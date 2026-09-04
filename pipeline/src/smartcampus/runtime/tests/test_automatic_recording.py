@@ -390,7 +390,7 @@ def test_retention_never_deletes_an_active_session_for_budget(tmp_path):
     assert active.exists()
 
 
-def test_event_promotes_recent_context_and_backfills_final_passage_id(tmp_path):
+def test_event_promotes_recent_context_without_attaching_later_passages_to_old_footage(tmp_path):
     policy = _policy(tmp_path / "recordings")
     recorder = AutomaticRecorder(
         policy,
@@ -418,10 +418,12 @@ def test_event_promotes_recent_context_and_backfills_final_passage_id(tmp_path):
     recorder.event_reasons.add("passage_confirmed")
     recorder._enter_background(85.0)
 
-    for path in (third, event):
-        metadata = load_json(path)["metadata"]
-        assert metadata["linked_event_ids"] == ["passage-9"]
-        assert "passage_confirmed" in metadata["trigger_reasons"]
+    context_metadata = load_json(third)["metadata"]
+    assert context_metadata["linked_event_ids"] == []
+    assert context_metadata["event_group_id"] == load_json(event)["metadata"]["event_group_id"]
+    event_metadata = load_json(event)["metadata"]
+    assert event_metadata["linked_event_ids"] == ["passage-9"]
+    assert "passage_confirmed" in event_metadata["trigger_reasons"]
     recorder._close_session()
 
 
@@ -505,7 +507,7 @@ def test_health_suspension_reason_is_saved_with_closed_recording(tmp_path):
     assert metadata["health_reasons"] == ["engine_throughput_low"]
 
 
-def test_event_rotation_keeps_one_group_and_backfills_late_passage_ids(tmp_path):
+def test_event_rotation_keeps_one_group_without_backfilling_late_passage_ids(tmp_path):
     policy = _policy(tmp_path / "recordings", event_chunk_seconds=60.0)
     recorder = AutomaticRecorder(
         policy,
@@ -527,11 +529,50 @@ def test_event_rotation_keeps_one_group_and_backfills_late_passage_ids(tmp_path)
     recorder._enter_background(80.0)
 
     assert first_event is not None and second_event is not None and group_id is not None
-    for path in (first_event, second_event):
-        metadata = load_json(path)["metadata"]
-        assert metadata["event_group_id"] == group_id
-        assert metadata["linked_event_ids"] == ["passage-9"]
-        assert "passage_confirmed" in metadata["trigger_reasons"]
+    first_metadata = load_json(first_event)["metadata"]
+    second_metadata = load_json(second_event)["metadata"]
+    assert first_metadata["event_group_id"] == group_id
+    assert second_metadata["event_group_id"] == group_id
+    assert first_metadata["linked_event_ids"] == []
+    assert second_metadata["linked_event_ids"] == ["passage-9"]
+    assert "passage_confirmed" in second_metadata["trigger_reasons"]
+    recorder._close_session()
+
+
+def test_passage_seen_during_health_gap_does_not_relabel_old_event_video(tmp_path):
+    recorder = AutomaticRecorder(
+        _policy(tmp_path / "recordings"),
+        ipc_dir=tmp_path / "ipc",
+        status_path=tmp_path / "status.json",
+    )
+    recorder.latest_status = _status()
+    recorder.mode = "event"
+    recorder.event_until = 20.0
+    recorder._event_group_id = "event-group"
+    recorder._start_session(0.0, RETENTION_EVENT, fps=15.0)
+    old_video = recorder.current_session
+    assert old_video is not None
+
+    recorder._last_health = RecorderHealthDecision(False, 0.0, ("camera_ring_backpressure",))
+    recorder._service_mode(2.0)
+    assert recorder.current_session is None
+
+    # A passage can arrive while recording is suspended. It belongs in the
+    # attendance journal, but there is no video for it and it must not be
+    # retroactively attached to the clip that ended before the passage.
+    recorder.event_ids.add("passage-gap")
+    recorder.event_details["passage-gap"] = {
+        "event_id": "passage-gap",
+        "direction": "entry",
+        "status": "confirmed",
+    }
+    recorder.event_reasons.add("passage_confirmed")
+    recorder._last_health = RecorderHealthDecision(True, 15.0, ())
+    recorder.event_until = 0.0
+    recorder._service_mode(40.0)
+
+    metadata = load_json(old_video)["metadata"]
+    assert metadata["linked_event_ids"] == []
     recorder._close_session()
 
 

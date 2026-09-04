@@ -519,8 +519,6 @@ class AutomaticRecorder:
         self.seen_event_ids: set[str] = set()
         self._seen_event_order: deque[str] = deque(maxlen=100)
         self._background_history: deque[Path] = deque(maxlen=1)
-        self._event_context_sessions: list[Path] = []
-        self._event_recording_sessions: list[Path] = []
         self._event_group_id: str | None = None
         self._last_health = RecorderHealthDecision(False, 0.0, ("starting",))
         self._effective_fps = 0.0
@@ -568,7 +566,6 @@ class AutomaticRecorder:
                 self.stop_event.wait(self._seconds_until_next_work())
         finally:
             self._close_session()
-            self._finalize_event_metadata()
             for reader in self.readers.values():
                 reader.close()
             self.mode = "stopped"
@@ -703,9 +700,7 @@ class AutomaticRecorder:
             self._background_history.append(closed)
         if self._event_group_id is None:
             self._event_group_id = uuid4().hex
-            self._event_recording_sessions = []
             contexts = [context for context in self._background_history if context.exists()]
-            self._event_context_sessions = contexts
             for context in contexts:
                 update_recording_metadata(context, self._event_link_metadata(RETENTION_CONTEXT))
             self._background_history.clear()
@@ -714,7 +709,6 @@ class AutomaticRecorder:
 
     def _enter_background(self, now: float, *, fps: float | None = None) -> None:
         self._close_session()
-        self._finalize_event_metadata()
         self.event_reasons.clear()
         self.event_ids.clear()
         self.event_details.clear()
@@ -769,8 +763,6 @@ class AutomaticRecorder:
             metadata=metadata,
         )
         self.recorder = recorder
-        if retention_class == RETENTION_EVENT:
-            self._event_recording_sessions.append(self.current_session)
         self.session_started_at = now
         self.next_sample_at = 0.0
         print(f"automatic recorder mode={retention_class} session={self.current_session.name}", flush=True)
@@ -812,22 +804,6 @@ class AutomaticRecorder:
             "trigger_reasons": sorted(self.event_reasons),
             "event_group_id": self._event_group_id,
         }
-
-    def _finalize_event_metadata(self) -> None:
-        sessions = [(context, RETENTION_CONTEXT) for context in self._event_context_sessions]
-        sessions.extend((event, RETENTION_EVENT) for event in self._event_recording_sessions)
-        for path, retention_class in sessions:
-            if not path.exists():
-                continue
-            try:
-                update_recording_metadata(
-                    path,
-                    self._event_link_metadata(retention_class),
-                )
-            except (OSError, ValueError, TypeError):
-                continue
-        self._event_context_sessions = []
-        self._event_recording_sessions = []
 
     def _sample_if_due(self, now: float) -> None:
         recorder = self.recorder

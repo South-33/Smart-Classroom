@@ -54,6 +54,7 @@ def _make_recording(root, session_id: str = "20260825_120000_deadbeef"):
                     "confidence": 0.92,
                     "source": {"slot_id": "B", "camera_role": "outside_cam"},
                     "arrival": {"slot_id": "A", "camera_role": "inside_cam"},
+                    "at_seconds": 0.75,
                 }
             ],
         },
@@ -470,6 +471,85 @@ def test_stale_last_passage_does_not_become_a_new_group_event_or_attendance(tmp_
     assert attendance["events"] == []
 
 
+def test_linked_passage_without_footage_timing_is_not_a_recording_event(tmp_path) -> None:
+    session = _make_recording(tmp_path)
+    manifest_path = session / "manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["metadata"]["trigger_reasons"] = ["doorway_person", "passage_confirmed"]
+    manifest["metadata"]["linked_event_ids"] = ["later-passage"]
+    manifest["metadata"]["linked_events"] = [{
+        "event_id": "later-passage",
+        "direction": "entry",
+        "status": "confirmed",
+        "identity_label": "Alice",
+        "confidence": 0.9,
+        "source": {"slot_id": "B", "camera_role": "outside_cam"},
+        "arrival": {"slot_id": "A", "camera_role": "inside_cam"},
+        # This is the broken historical shape seen on the live Jetson: a
+        # group-finalized passage was attached to an older clip without any
+        # sample or in-clip time proving that the crossing exists in the video.
+        "at_seconds": None,
+    }]
+    manifest["review_summary"]["passage_events"] = []
+    manifest["review_summary"]["known_labels"] = []
+    manifest["review_summary"]["cameras"]["A"]["known_labels"] = []
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    library = RecordingLibrary(root=tmp_path)
+    try:
+        catalog = library.list_day("2026-08-25")
+        attendance = library.attendance_evidence("2026-08-25")
+        overview = library.recording_year_overview("2026", month="2026-08")
+        with pytest.raises(ValueError, match="not backed"):
+            library.focus(session.name, event_id="later-passage")
+    finally:
+        library.close()
+
+    item = catalog["recordings"][0]
+    assert item["passage_events"] == []
+    assert item["entries"] == 0
+    assert item["exits"] == 0
+    assert attendance["events"] == []
+    day = next(day for day in overview["days"] if day["date"] == "2026-08-25")
+    assert day["event_counts"]["entry"] == 0
+    assert day["known_inside_moments"] == 0
+
+
+def test_stale_linked_passage_outside_clip_time_is_not_a_recording_event(tmp_path) -> None:
+    session = _make_recording(tmp_path)
+    manifest_path = session / "manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["metadata"]["trigger_reasons"] = ["passage_confirmed"]
+    manifest["metadata"]["linked_event_ids"] = ["stale-passage"]
+    manifest["metadata"]["linked_events"] = [{
+        "event_id": "stale-passage",
+        "direction": "entry",
+        "status": "confirmed",
+        "identity_label": "Alice",
+        "at_seconds": -20.0,
+    }]
+    manifest["review_summary"]["passage_events"] = [{
+        "event_id": "stale-passage",
+        "direction": "entry",
+        "status": "confirmed",
+        "identity_label": "Alice",
+        "sample_index": 0,
+        "at_seconds": -20.0,
+    }]
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    library = RecordingLibrary(root=tmp_path)
+    try:
+        item = library.list_day("2026-08-25")["recordings"][0]
+        with pytest.raises(ValueError, match="not backed"):
+            library.focus(session.name, event_id="stale-passage")
+    finally:
+        library.close()
+
+    assert item["passage_events"] == []
+    assert item["entries"] == 0
+
+
 def test_attendance_evidence_recovers_crossing_time_before_recording_sample(tmp_path) -> None:
     session = _make_recording(tmp_path)
     manifest_path = session / "manifest.json"
@@ -881,6 +961,28 @@ def test_event_focus_targets_requested_passage_at_exact_crossing_time(tmp_path) 
     manifest["videos"]["B"] = "camera_b.mp4"
     manifest["samples_file"] = "samples.jsonl"
     manifest["metadata"]["linked_event_ids"] = ["event-1", "event-2"]
+    manifest["review_summary"]["passage_events"] = [
+        {
+            "event_id": "event-1",
+            "direction": "entry",
+            "status": "confirmed",
+            "identity_label": None,
+            "source_camera": "A",
+            "arrival_camera": "B",
+            "sample_index": 0,
+            "at_seconds": -0.5,
+        },
+        {
+            "event_id": "event-2",
+            "direction": "exit",
+            "status": "confirmed",
+            "identity_label": None,
+            "source_camera": "B",
+            "arrival_camera": "A",
+            "sample_index": 4,
+            "at_seconds": 1.25,
+        },
+    ]
     manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
     samples = [
         {

@@ -31,6 +31,7 @@ MAX_SAMPLE_OFFSETS = 20_000
 CATALOG_CACHE_SIZE = 4
 OVERVIEW_CACHE_SIZE = 24
 ATTENDANCE_CACHE_SIZE = 14
+CATALOG_SEMANTICS_VERSION = 2
 
 
 @dataclass(frozen=True, slots=True)
@@ -369,13 +370,11 @@ class RecordingLibrary:
                     elif "outside" in role:
                         role_by_slot[slot] = "outside"
 
+                recorded_passages = self._recording_passage_events(manifest)
+
                 if retention == "event":
-                    raw_passage = list(review.get("passage_events") or [])
-                    raw_passage.extend(metadata.get("linked_events") or [])
                     has_crossing = False
-                    for p_ev in raw_passage:
-                        if not isinstance(p_ev, Mapping):
-                            continue
+                    for p_ev in recorded_passages:
                         p_dir = str(p_ev.get("direction") or "").casefold()
                         p_status = str(p_ev.get("status") or "").casefold()
                         if p_status == "confirmed":
@@ -413,36 +412,7 @@ class RecordingLibrary:
                     for label in (review.get("known_labels") or [])
                     if str(label).strip() and not str(label).casefold().startswith("unknown")
                 }
-                linked_event_ids = {
-                    str(value).strip()
-                    for value in (metadata.get("linked_event_ids") or [])
-                    if str(value).strip()
-                }
-                passage_triggered = "passage_confirmed" in {
-                    str(reason) for reason in (metadata.get("trigger_reasons") or [])
-                }
-                overview_passages: dict[str, dict[str, Any]] = {}
-                raw_overview_passages = list(review.get("passage_events") or [])
-                raw_overview_passages.extend(metadata.get("linked_events") or [])
-                for raw_event in raw_overview_passages:
-                    normalized_event = self._normalize_passage_event(raw_event)
-                    if normalized_event is None:
-                        continue
-                    event_id = str(normalized_event.get("event_id") or "").strip()
-                    overview_passages[event_id] = self._merge_passage_event(
-                        overview_passages.get(event_id),
-                        normalized_event,
-                    )
-                overview_passages = {
-                    event_id: self._apply_manual_identity_override(event, metadata)
-                    for event_id, event in overview_passages.items()
-                }
-                for event_id, event in overview_passages.items():
-                    if linked_event_ids:
-                        if event_id not in linked_event_ids:
-                            continue
-                    elif not passage_triggered:
-                        continue
+                for event in recorded_passages:
                     label = str(event.get("identity_label") or "").strip()
                     direction = str(event.get("direction") or "").casefold()
                     status = str(event.get("status") or "").casefold()
@@ -453,12 +423,7 @@ class RecordingLibrary:
                     person["inside_evidence"] = True
                     person["_inside_moments"].add(moment_key)
                     entry["known_inside_moment_keys"].add(moment_key)
-                for event_id, event in overview_passages.items():
-                    if linked_event_ids:
-                        if event_id not in linked_event_ids:
-                            continue
-                    elif not passage_triggered:
-                        continue
+                for event in recorded_passages:
                     label = str(event.get("identity_label") or "").strip()
                     if label and not label.casefold().startswith("unknown"):
                         known_labels.add(label)
@@ -600,6 +565,7 @@ class RecordingLibrary:
         """
 
         digest = hashlib.blake2b(digest_size=8)
+        digest.update(f"catalog-v{CATALOG_SEMANTICS_VERSION}".encode("ascii"))
         count = 0
         for path in sorted(manifest_paths, key=lambda item: item.parent.name):
             try:
@@ -667,8 +633,6 @@ class RecordingLibrary:
                     continue
                 metadata = manifest.get("metadata")
                 metadata = metadata if isinstance(metadata, Mapping) else {}
-                review = manifest.get("review_summary")
-                review = review if isinstance(review, Mapping) else {}
                 started_at = self._epoch_from_iso(manifest.get("started_at"))
                 if started_at is None:
                     continue
@@ -680,51 +644,16 @@ class RecordingLibrary:
                     )
                 )
                 group_id = str(metadata.get("event_group_id") or manifest_path.parent.name)
-                linked_event_ids = {
-                    str(value).strip()
-                    for value in (metadata.get("linked_event_ids") or [])
-                    if str(value).strip()
-                }
-                passage_triggered = "passage_confirmed" in {
-                    str(reason) for reason in (metadata.get("trigger_reasons") or [])
-                }
-                raw_events = list(review.get("passage_events") or [])
-                raw_events.extend(metadata.get("linked_events") or [])
-                events_by_id: dict[str, dict[str, Any]] = {}
-                for raw_event in raw_events:
-                    event = self._normalize_passage_event(raw_event)
-                    if event is None:
-                        continue
-                    event_id = str(event.get("event_id") or "").strip()
-                    if event_id:
-                        events_by_id[event_id] = self._merge_passage_event(
-                            events_by_id.get(event_id),
-                            event,
-                        )
-                events_by_id = {
-                    event_id: self._apply_manual_identity_override(event, metadata)
-                    for event_id, event in events_by_id.items()
-                }
-                for event in events_by_id.values():
+                for event in self._recording_passage_events(manifest):
                     label = str(event.get("identity_label") or "").strip()
                     direction = str(event.get("direction") or "").casefold()
                     status = str(event.get("status") or "").casefold()
                     event_id = str(event.get("event_id") or "").strip()
                     if status != "confirmed" or direction not in {"entry", "exit"} or not label:
                         continue
-                    # review_summary observes the current passage.last_event on
-                    # every sample. It can therefore contain an old passage in
-                    # a later doorway-person-only recording group. Only treat
-                    # the event as historical attendance when the recorder
-                    # explicitly linked it to this group. The passage-trigger
-                    # fallback is for older/interrupted manifests that predate
-                    # linked_event_ids backfill.
-                    if linked_event_ids:
-                        if event_id not in linked_event_ids:
-                            continue
-                    elif not passage_triggered:
+                    at_seconds = _optional_number(event.get("at_seconds"))
+                    if at_seconds is None:
                         continue
-                    at_seconds = _number(event.get("at_seconds"), 0.0)
                     occurrence = started_at + max(0.0, at_seconds)
                     key = (group_id, event_id, label, direction)
                     previous = candidates.get(key)
@@ -1322,6 +1251,37 @@ class RecordingLibrary:
             available.append(slot)
         default_slot = available[0] if available else "A"
 
+        if requested_event_id:
+            event = next(
+                (
+                    candidate
+                    for candidate in self._recording_passage_events(manifest)
+                    if str(candidate.get("event_id") or "").strip() == requested_event_id
+                ),
+                None,
+            )
+            if event is None:
+                raise ValueError("passage event is not backed by this recording")
+            at_seconds = _optional_number(event.get("at_seconds"))
+            if at_seconds is None:
+                raise ValueError("passage event has no saved recording time")
+            arrival_slot = str(event.get("arrival_camera") or "").upper()
+            source_slot = str(event.get("source_camera") or "").upper()
+            if arrival_slot in available:
+                primary_slot = arrival_slot
+                reason = "passage_arrival"
+            elif source_slot in available:
+                primary_slot = source_slot
+                reason = "passage_source"
+            else:
+                primary_slot = default_slot
+                reason = "passage_time"
+            return {
+                "primary_camera": primary_slot,
+                "at_seconds": round(at_seconds, 3),
+                "reason": reason,
+            }
+
         metadata = manifest.get("metadata")
         metadata = metadata if isinstance(metadata, Mapping) else {}
         retention_class = str(metadata.get("retention_class") or "background")
@@ -1641,6 +1601,101 @@ class RecordingLibrary:
         return None
 
     @staticmethod
+    def _recording_passage_events(manifest: Mapping[str, Any]) -> list[dict[str, Any]]:
+        """Return only passage facts backed by this recording's own footage.
+
+        ``linked_events`` is allowed to enrich identity/status after a clip is
+        closed, but it must not create a passage in a clip by itself. The
+        automatic recorder can remain in one event group across rotations or a
+        health pause, so group-wide metadata may contain a later passage that
+        never appears in an earlier video. Review-summary passage rows are
+        sample-derived and therefore prove footage coverage. Older metadata
+        that carries an explicit in-clip ``at_seconds`` is also accepted.
+        """
+        metadata = manifest.get("metadata")
+        metadata = metadata if isinstance(metadata, Mapping) else {}
+        review = manifest.get("review_summary")
+        review = review if isinstance(review, Mapping) else {}
+        linked_event_ids = {
+            str(value).strip()
+            for value in (metadata.get("linked_event_ids") or [])
+            if str(value).strip()
+        }
+        passage_triggered = bool(
+            {str(reason) for reason in (metadata.get("trigger_reasons") or [])}
+            & {"passage_confirmed", "passage_expired"}
+        )
+        if not linked_event_ids and not passage_triggered:
+            return []
+
+        duration = max(0.0, _number(manifest.get("duration_seconds"), 0.0))
+
+        def is_near_recording(event: Mapping[str, Any]) -> bool:
+            at_seconds = _optional_number(event.get("at_seconds"))
+            if at_seconds is None or at_seconds < -0.5:
+                return False
+            return duration <= 0.0 or at_seconds <= duration + 0.5
+
+        passages: dict[str, dict[str, Any]] = {}
+        footage_backed: set[str] = set()
+        raw_review = review.get("passage_events")
+        raw_review = raw_review if isinstance(raw_review, list) else []
+        for raw_event in raw_review:
+            event = RecordingLibrary._normalize_passage_event(raw_event)
+            if event is None:
+                continue
+            event_id = str(event.get("event_id") or "").strip()
+            if linked_event_ids and event_id not in linked_event_ids:
+                continue
+            if not is_near_recording(event):
+                continue
+            footage_backed.add(event_id)
+            passages[event_id] = RecordingLibrary._merge_passage_event(
+                passages.get(event_id),
+                event,
+            )
+
+        raw_linked = metadata.get("linked_events")
+        raw_linked = raw_linked if isinstance(raw_linked, list) else []
+        for raw_event in raw_linked:
+            event = RecordingLibrary._normalize_passage_event(raw_event)
+            if event is None:
+                continue
+            event_id = str(event.get("event_id") or "").strip()
+            if linked_event_ids and event_id not in linked_event_ids:
+                continue
+            if event_id not in footage_backed:
+                if not is_near_recording(event):
+                    continue
+                footage_backed.add(event_id)
+                passages[event_id] = event
+                continue
+            # Finalized metadata may gain a name/status after the sample was
+            # written. Use only those semantic fields. Camera geometry and
+            # timing stay sample-derived because they describe what this video
+            # actually contains.
+            existing = passages.get(event_id)
+            merged = dict(existing or event)
+            for key in (
+                "direction",
+                "status",
+                "identity_label",
+                "identity_source",
+                "identity_labeled_at",
+                "confidence",
+                "reason",
+            ):
+                if key in event:
+                    merged[key] = event.get(key)
+            passages[event_id] = merged
+
+        return [
+            RecordingLibrary._apply_manual_identity_override(event, metadata)
+            for event in passages.values()
+            if str(event.get("event_id") or "").strip() in footage_backed
+        ]
+
+    @staticmethod
     def _catalog_item(session_dir: Path, manifest: Mapping[str, Any]) -> dict[str, Any]:
         metadata = manifest.get("metadata")
         metadata = metadata if isinstance(metadata, Mapping) else {}
@@ -1676,47 +1731,7 @@ class RecordingLibrary:
                 "last_person_at_seconds": activity.get("last_person_at_seconds"),
             }
         linked_event_ids = [str(value) for value in (metadata.get("linked_event_ids") or []) if str(value).strip()]
-        linked_event_set = set(linked_event_ids)
-        passage_by_id: dict[str, dict[str, Any]] = {}
-        raw_passages = review.get("passage_events")
-        raw_passages = raw_passages if isinstance(raw_passages, list) else []
-        passage_triggered = bool(
-            {str(reason) for reason in (metadata.get("trigger_reasons") or [])}
-            & {"passage_confirmed", "passage_expired"}
-        )
-        if linked_event_set or passage_triggered:
-            for event in raw_passages:
-                normalized = RecordingLibrary._normalize_passage_event(event)
-                if normalized is None:
-                    continue
-                event_id = str(normalized.get("event_id") or "").strip()
-                if linked_event_set and event_id not in linked_event_set:
-                    continue
-                passage_by_id[event_id] = RecordingLibrary._merge_passage_event(
-                    passage_by_id.get(event_id),
-                    normalized,
-                )
-        linked_events = metadata.get("linked_events")
-        linked_events = linked_events if isinstance(linked_events, list) else []
-        for event in linked_events:
-            normalized = RecordingLibrary._normalize_passage_event(event)
-            if normalized is None:
-                continue
-            event_id = str(normalized.get("event_id") or "").strip()
-            if linked_event_set and event_id not in linked_event_set:
-                continue
-            # Recorder-finalized passage metadata is preferred for semantic
-            # fields because identity may resolve later. Keep exact timing from
-            # review_summary when the finalized event does not carry it.
-            passage_by_id[event_id] = RecordingLibrary._merge_passage_event(
-                passage_by_id.get(event_id),
-                normalized,
-            )
-        passage_by_id = {
-            event_id: RecordingLibrary._apply_manual_identity_override(event, metadata)
-            for event_id, event in passage_by_id.items()
-        }
-        passage_events = list(passage_by_id.values())
+        passage_events = RecordingLibrary._recording_passage_events(manifest)
         confirmed = [event for event in passage_events if str(event.get("status") or "").casefold() == "confirmed"]
         entries = sum(1 for event in confirmed if str(event.get("direction") or "").casefold() == "entry")
         exits = sum(1 for event in confirmed if str(event.get("direction") or "").casefold() == "exit")
@@ -1865,73 +1880,26 @@ class RecordingLibrary:
 
     @staticmethod
     def _enrich_event_groups(recordings: list[dict[str, Any]]) -> None:
-        groups: dict[str, dict[str, Any]] = {}
+        groups: dict[str, set[str]] = {}
         for item in recordings:
             group_id = str(item.get("event_group_id") or "").strip()
             if not group_id:
                 continue
-            group = groups.setdefault(
-                group_id,
-                {
-                    "known_labels": set(),
-                    "passage_events": {},
-                    "entries": 0,
-                    "exits": 0,
-                    "unconfirmed_passages": 0,
-                },
-            )
-            group["known_labels"].update(str(value) for value in (item.get("known_labels") or []) if str(value).strip())
-            for event in item.get("passage_events") or []:
-                if not isinstance(event, Mapping):
-                    continue
-                event_id = str(event.get("event_id") or "").strip()
-                if not event_id:
-                    continue
-                existing = group["passage_events"].get(event_id)
-                incoming_manual = str(event.get("identity_source") or "").casefold() == "manual"
-                existing_manual = (
-                    isinstance(existing, Mapping)
-                    and str(existing.get("identity_source") or "").casefold() == "manual"
-                )
-                if existing is None or incoming_manual or not existing_manual:
-                    group["passage_events"][event_id] = RecordingLibrary._merge_passage_event(
-                        existing if isinstance(existing, Mapping) else None,
-                        event,
-                    )
-                elif existing_manual:
-                    # Keep the human correction but fill any timing fields that
-                    # only exist on another copy of the same passage event.
-                    group["passage_events"][event_id] = RecordingLibrary._merge_passage_event(
-                        event,
-                        existing,
-                    )
-
-        for group in groups.values():
-            events = list(group["passage_events"].values())
-            confirmed = [event for event in events if str(event.get("status") or "").casefold() == "confirmed"]
-            group["entries"] = sum(
-                1 for event in confirmed if str(event.get("direction") or "").casefold() == "entry"
-            )
-            group["exits"] = sum(
-                1 for event in confirmed if str(event.get("direction") or "").casefold() == "exit"
-            )
-            group["unconfirmed_passages"] = sum(
-                1 for event in events if str(event.get("status") or "").casefold() != "confirmed"
+            labels = groups.setdefault(group_id, set())
+            labels.update(
+                str(value)
+                for value in (item.get("known_labels") or [])
+                if str(value).strip()
             )
 
         for item in recordings:
             group_id = str(item.get("event_group_id") or "").strip()
-            group = groups.get(group_id)
-            if group is None:
+            labels = groups.get(group_id)
+            if labels is None:
                 item["related_known_labels"] = []
                 continue
             own_labels = {str(value) for value in (item.get("known_labels") or []) if str(value).strip()}
-            item["related_known_labels"] = sorted(set(group["known_labels"]) - own_labels)
-            if item.get("retention_class") == "context" and not item.get("passage_events"):
-                item["passage_events"] = list(group["passage_events"].values())
-                item["entries"] = int(group["entries"])
-                item["exits"] = int(group["exits"])
-                item["unconfirmed_passages"] = int(group["unconfirmed_passages"])
+            item["related_known_labels"] = sorted(labels - own_labels)
 
 
 def _number(value: Any, default: float) -> float:
