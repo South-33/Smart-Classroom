@@ -79,15 +79,27 @@ def test_dedicated_terminal_session_avoids_unused_desktop_background_work() -> N
     installer = (ROOT / "jetson/deploy/install_services.sh").read_text(
         encoding="utf-8"
     )
+    terminal_session = (ROOT / "jetson/deploy/configure_terminal_session.sh").read_text(
+        encoding="utf-8"
+    )
 
-    assert "gnome-software-service.desktop" in installer
-    assert "update-notifier.desktop" in installer
-    assert "ubuntu-advantage-notification.desktop" in installer
-    assert "tracker-miner-fs-3.desktop" in installer
-    assert "org.gnome.Evolution-alarm-notify.desktop" in installer
-    assert "disable --now tracker-miner-fs-3.service" in installer
-    assert "pkill -x update-notifier" in installer
-    assert "pkill -f '^/usr/bin/python3 /usr/bin/update-manager( |$)'" in installer
+    assert "configure_terminal_session.sh" in installer
+    assert "gnome-software-service.desktop" in terminal_session
+    assert "update-notifier.desktop" in terminal_session
+    assert "ubuntu-advantage-notification.desktop" in terminal_session
+    assert "ubuntu-report-on-upgrade.desktop" in terminal_session
+    assert "snap-userd-autostart.desktop" in terminal_session
+    assert "nvpmodel_indicator.desktop" in terminal_session
+    assert "tracker-miner-fs-3.desktop" in terminal_session
+    assert "org.gnome.Evolution-alarm-notify.desktop" in terminal_session
+    assert "systemctl --user mask --now" in terminal_session
+    assert "tracker-miner-fs-3.service" in terminal_session
+    assert "org.gnome.SettingsDaemon.PrintNotifications.service" in terminal_session
+    assert "org.gnome.Software.service" in terminal_session
+    assert "org.freedesktop.PackageKit.service" in terminal_session
+    assert "Exec=/bin/false" in terminal_session
+    assert "pkill -x update-notifier" in terminal_session
+    assert "pkill -f '^/usr/bin/python3 /usr/bin/update-manager( |$)'" in terminal_session
     assert "xfce4-panel" not in installer
     assert "xfdesktop" not in installer
     assert "QT_QPA_PLATFORM=xcb" in installer
@@ -98,9 +110,9 @@ def test_dedicated_terminal_session_avoids_unused_desktop_background_work() -> N
     assert "mask --now packagekit.service fwupd.service" in installer
     assert "NetworkManager" in installer
     assert "tailscaled" in installer
-    assert "no-show-notifications true" in installer
-    assert "download-updates-notify false" in installer
-    assert "org.gnome.desktop.notifications show-banners false" in installer
+    assert "no-show-notifications true" in terminal_session
+    assert "download-updates-notify false" in terminal_session
+    assert "org.gnome.desktop.notifications show-banners false" in terminal_session
 
 
 def test_terminal_app_runs_fullscreen_capable() -> None:
@@ -108,6 +120,8 @@ def test_terminal_app_runs_fullscreen_capable() -> None:
         encoding="utf-8"
     )
     assert "showFullScreen" in terminal_app
+    assert "Qt.WindowStaysOnTopHint" in terminal_app
+    assert "Qt.FramelessWindowHint" in terminal_app
 
 
 

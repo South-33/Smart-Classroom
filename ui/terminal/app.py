@@ -82,6 +82,12 @@ def run_terminal(
     window.setWindowTitle(WINDOW_NAME)
     window.setStyleSheet("background: black;")
     window.setFocusPolicy(Qt.StrongFocus)
+    if fullscreen:
+        # The physical display is a dedicated appliance surface. A desktop
+        # helper that somehow survives the session lockdown must not be able to
+        # cover the terminal with an ordinary application window.
+        window.setWindowFlag(Qt.FramelessWindowHint, True)
+        window.setWindowFlag(Qt.WindowStaysOnTopHint, True)
 
     requested_width, requested_height = width, height
     if fullscreen:

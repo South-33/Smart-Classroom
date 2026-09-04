@@ -22,46 +22,9 @@ fi
 mkdir -p "$bin_dir" "$unit_dir" "$settings_dir"
 
 # This Jetson is a dedicated SmartCampus appliance, not a general GNOME
-# workstation. Keep the graphical session used by the physical terminal and keep
-# manual apt/update capability, but do not auto-start desktop/background
-# services that consume unified memory, CPU, or swap while hidden behind it.
-autostart_dir="$HOME/.config/autostart"
-mkdir -p "$autostart_dir"
-for desktop_entry in \
-  gnome-software-service.desktop \
-  update-notifier.desktop \
-  ubuntu-advantage-notification.desktop \
-  tracker-miner-fs-3.desktop \
-  org.gnome.Evolution-alarm-notify.desktop; do
-  cat >"$autostart_dir/$desktop_entry" <<'EOF'
-[Desktop Entry]
-Hidden=true
-EOF
-done
-systemctl --user disable --now tracker-miner-fs-3.service >/dev/null 2>&1 || true
-pkill -f '^/usr/bin/gnome-software --gapplication-service$' 2>/dev/null || true
-pkill -x update-notifier 2>/dev/null || true
-pkill -f '^/usr/bin/python3 /usr/bin/update-manager( |$)' 2>/dev/null || true
-pkill -f '^/usr/libexec/evolution-data-server/evolution-alarm-notify$' 2>/dev/null || true
-
-# Updates remain available through apt/SSH, but a kiosk should not place an
-# Ubuntu update banner over the physical terminal. Keep this scoped to the
-# update applications; other desktop notifications can still report faults.
-if command -v gsettings >/dev/null 2>&1; then
-  gsettings set com.ubuntu.update-notifier no-show-notifications true >/dev/null 2>&1 || true
-  gsettings set org.gnome.software download-updates-notify false >/dev/null 2>&1 || true
-  gsettings set \
-    org.gnome.desktop.notifications.application:/org/gnome/desktop/notifications/application/org-gnome-software/ \
-    show-banners false >/dev/null 2>&1 || true
-  gsettings set \
-    org.gnome.desktop.notifications.application:/org/gnome/desktop/notifications/application/update-manager/ \
-    show-banners false >/dev/null 2>&1 || true
-  # The physical terminal is a kiosk: do not let a stale or newly introduced
-  # desktop notification paint over the application. Health remains available
-  # through SmartCampus telemetry, logs, and the remote UI.
-  gsettings set org.gnome.desktop.notifications show-banners false >/dev/null 2>&1 || true
-  gsettings set org.gnome.desktop.notifications show-in-lock-screen false >/dev/null 2>&1 || true
-fi
+# workstation. Lock the graphical login to appliance behavior before installing
+# services so package/software helpers cannot appear over the terminal.
+bash "$repo_root/jetson/deploy/configure_terminal_session.sh"
 
 # Qualified on the dedicated 8 GiB Orin Nano appliance on 2026-08-18. None of
 # these services had an active SmartCampus role (no Docker containers,

@@ -53,8 +53,12 @@ The engine is the only process allowed to own cameras or live models. Remote acc
 The physical terminal runs fullscreen and takes its logical canvas from the
 active X11 screen after `xrandr` rotation. The width/height values in
 `~/.config/smartcampus/terminal.env` are only a windowed fallback. The deploy
-also disables graphical desktop notification banners for the kiosk session;
-updates are still available through normal `apt` maintenance over SSH.
+locks the graphical login to appliance behavior: Ubuntu update/software,
+first-run, backup, print, and similar desktop helpers are disabled for this
+user, GNOME Software cannot respawn through session D-Bus, and generic desktop
+notification banners are disabled. The terminal window is frameless and kept
+above ordinary desktop windows. OS maintenance remains available through normal
+`apt`/SSH workflows instead of appearing on the physical user screen.
 
 Install the laptop launcher once:
 

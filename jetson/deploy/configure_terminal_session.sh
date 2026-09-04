@@ -1,0 +1,77 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# The physical Jetson display is an appliance surface. Ubuntu maintenance is
+# still available through apt/SSH and SmartCampus health is available through
+# the desktop/CLI, but unrelated desktop applications must never paint over
+# the terminal.
+
+uid="$(id -u)"
+export DBUS_SESSION_BUS_ADDRESS="${DBUS_SESSION_BUS_ADDRESS:-unix:path=/run/user/$uid/bus}"
+
+autostart_dir="$HOME/.config/autostart"
+dbus_service_dir="$HOME/.local/share/dbus-1/services"
+mkdir -p "$autostart_dir" "$dbus_service_dir"
+
+# Hide only desktop helpers that can open windows, banners, first-run screens,
+# or background UI on this dedicated terminal. Core GNOME display/input/network
+# services remain untouched.
+for desktop_entry in \
+  gnome-initial-setup-copy-worker.desktop \
+  gnome-initial-setup-first-login.desktop \
+  gnome-software-service.desktop \
+  nvl4t-readme.sh \
+  nvpmodel_indicator.desktop \
+  org.gnome.DejaDup.Monitor.desktop \
+  org.gnome.Evolution-alarm-notify.desktop \
+  org.gnome.SettingsDaemon.DiskUtilityNotify.desktop \
+  org.gnome.SettingsDaemon.PrintNotifications.desktop \
+  print-applet.desktop \
+  snap-userd-autostart.desktop \
+  tracker-miner-fs-3.desktop \
+  ubuntu-advantage-notification.desktop \
+  ubuntu-report-on-upgrade.desktop \
+  update-notifier.desktop; do
+  cat >"$autostart_dir/$desktop_entry" <<'EOF'
+[Desktop Entry]
+Hidden=true
+EOF
+done
+
+# GNOME Software is session-D-Bus activatable even when its autostart entry is
+# hidden. Shadow the two activatable names for this user so another desktop
+# helper cannot silently respawn it later. This does not affect apt over SSH.
+block_dbus_service() {
+  local file_name="$1"
+  local service_name="$2"
+  cat >"$dbus_service_dir/$file_name" <<EOF
+[D-BUS Service]
+Name=$service_name
+Exec=/bin/false
+EOF
+}
+block_dbus_service org.gnome.Software.service org.gnome.Software
+block_dbus_service org.freedesktop.PackageKit.service org.freedesktop.PackageKit
+
+# Stop anything already launched in the current graphical login. The autostart
+# and D-Bus rules above keep the next login clean; these make the change take
+# effect immediately without rebooting the appliance.
+systemctl --user mask --now \
+  tracker-miner-fs-3.service \
+  org.gnome.SettingsDaemon.PrintNotifications.service >/dev/null 2>&1 || true
+pkill -f '^/usr/bin/gnome-software( |$)' 2>/dev/null || true
+pkill -x update-notifier 2>/dev/null || true
+pkill -f '^/usr/bin/python3 /usr/bin/update-manager( |$)' 2>/dev/null || true
+pkill -f '^/usr/libexec/evolution-data-server/evolution-alarm-notify$' 2>/dev/null || true
+pkill -x gsd-print-notifications 2>/dev/null || true
+
+# Do not allow generic OS notification banners on the physical terminal. The
+# terminal itself still shows SmartCampus state such as pipeline/camera faults.
+if command -v gsettings >/dev/null 2>&1; then
+  gsettings set com.ubuntu.update-notifier no-show-notifications true >/dev/null 2>&1 || true
+  gsettings set org.gnome.software download-updates-notify false >/dev/null 2>&1 || true
+  gsettings set org.gnome.desktop.notifications show-banners false >/dev/null 2>&1 || true
+  gsettings set org.gnome.desktop.notifications show-in-lock-screen false >/dev/null 2>&1 || true
+fi
+
+echo "SmartCampus terminal session is locked to appliance UI; OS maintenance remains available through SSH."
