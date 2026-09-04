@@ -250,24 +250,35 @@ export function mergeAttendanceEvents(
   journal: AttendanceEvent[],
   historical: AttendanceEvent[],
 ): AttendanceEvent[] {
-  const journalPassages = new Set(
-    journal
+  const recordedPassages = new Set(
+    historical
       .map((event) => {
         const passageId = text(event.passage_event_id).trim();
         if (!passageId) return "";
-        return `${text(event.identity_label)}:${text(event.kind)}:${passageId}:${localDayKey(number(event.occurred_at))}`;
+        return `${text(event.identity_label)}:${text(event.kind)}:${passageId}`;
       })
       .filter(Boolean),
   );
-  const merged = [...journal];
+  const recordedPresence = new Map<string, Set<string>>();
   for (const event of historical) {
-    const passageId = text(event.passage_event_id).trim();
-    const key = passageId
-      ? `${text(event.identity_label)}:${text(event.kind)}:${passageId}:${localDayKey(number(event.occurred_at))}`
-      : "";
-    if (key && journalPassages.has(key)) continue;
-    merged.push(event);
+    const kind = text(event.kind);
+    if (kind !== "seen_inside" && kind !== "seen_outside") continue;
+    const subject = text(event.subject_id);
+    const kinds = recordedPresence.get(subject) ?? new Set<string>();
+    kinds.add(kind);
+    recordedPresence.set(subject, kinds);
   }
+  const merged = journal.filter((event) => {
+    const kind = text(event.kind);
+    const subject = text(event.subject_id);
+    const passageId = text(event.passage_event_id).trim();
+    if (passageId && recordedPassages.has(`${text(event.identity_label)}:${kind}:${passageId}`)) return false;
+    const recordedKinds = recordedPresence.get(subject);
+    if (recordedKinds?.has(kind)) return false;
+    if (recordedKinds?.size && (kind === "entry_unconfirmed" || kind === "exit_unconfirmed")) return false;
+    return true;
+  });
+  merged.push(...historical);
   return merged.sort((a, b) => number(a.occurred_at) - number(b.occurred_at));
 }
 

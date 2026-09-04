@@ -43,9 +43,6 @@ class AttendanceStore:
         self._event_cache: dict[str, dict[str, Any]] = {}
         self._last_presence: dict[str, tuple[str, int, float]] = {}
         self._next_presence = itertools.count()
-        # Capture timestamps use the same monotonic clock as the engine. Keep
-        # one stable wall-clock offset for this run so sub-second ordering is
-        # preserved even on platforms with coarse time.time() resolution.
         self._wall_clock_offset = time.time() - time.monotonic()
         self._ensure_database()
 
@@ -147,16 +144,38 @@ class AttendanceStore:
             return changed
 
     def flush(self) -> int:
+        wall_clock_offset = time.time() - time.monotonic()
         with self._io_lock:
             with self._lock:
-                if not self._pending and not self._pending_deletes:
+                rebase_run = abs(wall_clock_offset - self._wall_clock_offset) >= 1.0
+                if not self._pending and not self._pending_deletes and not rebase_run:
                     return 0
+                if rebase_run:
+                    for payload in self._event_cache.values():
+                        monotonic_ms = payload.get("monotonic_ms")
+                        if monotonic_ms is not None:
+                            payload["occurred_at"] = wall_clock_offset + (float(monotonic_ms) / 1000.0)
+                    self._wall_clock_offset = wall_clock_offset
                 records = list(self._pending.values())
                 deletions = list(self._pending_deletes)
                 self._pending.clear()
                 self._pending_deletes.clear()
             try:
                 with self._connect() as database:
+                    if rebase_run:
+                        database.execute(
+                            """
+                            UPDATE attendance_events
+                            SET occurred_at = ? + (monotonic_ms / 1000.0)
+                            WHERE monotonic_ms IS NOT NULL
+                              AND (event_id LIKE ? OR event_id LIKE ?)
+                            """,
+                            (
+                                wall_clock_offset,
+                                f"presence:{self.run_id}:%",
+                                f"passage:{self.run_id}:%",
+                            ),
+                        )
                     database.executemany(
                         "DELETE FROM attendance_events WHERE event_id = ?",
                         ((event_id,) for event_id in deletions),
@@ -238,7 +257,7 @@ class AttendanceStore:
         self._pending[event_id] = payload
 
     def _epoch_seconds(self, timestamp_ms: float) -> float:
-        return self._wall_clock_offset + (timestamp_ms / 1000.0)
+        return (time.time() - time.monotonic()) + (timestamp_ms / 1000.0)
 
     def _connect(self) -> sqlite3.Connection:
         self.path.parent.mkdir(parents=True, exist_ok=True)

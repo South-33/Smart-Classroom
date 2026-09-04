@@ -678,12 +678,16 @@ export function RecordingsPage({
     const nearestKnown = matchingKnown.length
       ? [...matchingKnown].sort((a, b) => Math.abs(a.markerMs - openRequest.atMs) - Math.abs(b.markerMs - openRequest.atMs))[0]
       : null;
-    const nearest = nearestPassage ?? nearestKnown;
-    if (!nearestPassage && nearestKnown) setMode("known");
+    const nearest = [nearestPassage, nearestKnown]
+      .filter((event): event is TimelineEvent => event !== null)
+      .sort((a, b) => Math.abs(a.markerMs - openRequest.atMs) - Math.abs(b.markerMs - openRequest.atMs))[0] ?? null;
+    if (nearestKnown && nearest === nearestKnown) setMode("known");
     setSelectedEventId(nearest?.id ?? "");
-    positionRef.current = openRequest.atMs;
-    setPositionMs(openRequest.atMs);
-    void showAt(openRequest.atMs, "nearest");
+    const targetMs = nearest?.markerMs ?? openRequest.atMs;
+    const reviewStartMs = eventReviewStartMs(segmentsRef.current, targetMs);
+    positionRef.current = reviewStartMs;
+    setPositionMs(reviewStartMs);
+    void showAt(reviewStartMs, "nearest");
   }, [active, date, knownMoments, openRequest, passageEvents, payload?.date, segments, showAt]);
 
   useEffect(() => {

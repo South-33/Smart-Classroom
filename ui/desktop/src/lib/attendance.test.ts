@@ -115,7 +115,7 @@ describe("attendance state", () => {
     expect(subject.review).toBe(false);
   });
 
-  it("prefers the attendance journal over duplicate recording passage evidence", () => {
+  it("prefers recorded passage timing over a duplicate journal passage", () => {
     const base = new Date(2026, 7, 24, 9, 0, 0).getTime() / 1000;
     const journal: AttendanceEvent[] = [{
       ...event("entered", base),
@@ -130,7 +130,19 @@ describe("attendance state", () => {
       historical_source: "recording",
     }];
 
-    expect(mergeAttendanceEvents(journal, historical)).toEqual(journal);
+    expect(mergeAttendanceEvents(journal, historical)).toEqual(historical);
+  });
+
+  it("uses recorded sightings instead of duplicate journal sightings and unconfirmed noise", () => {
+    const base = new Date(2026, 7, 24, 9, 0, 0).getTime() / 1000;
+    const journal = [event("seen_inside", base), event("exit_unconfirmed", base + 2)];
+    const historical: AttendanceEvent[] = [{
+      ...event("seen_inside", base + 30 * 60),
+      event_id: "recording-presence:alice",
+      historical_source: "recording_presence",
+    }];
+
+    expect(mergeAttendanceEvents(journal, historical)).toEqual(historical);
   });
 
   it("does not turn repeated entries with a missed exit into one exact long visit", () => {

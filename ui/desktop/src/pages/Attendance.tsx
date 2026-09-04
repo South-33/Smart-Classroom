@@ -27,7 +27,6 @@ type IdentityRole = "student" | "teacher" | "admin" | "cleaner";
 interface AttendanceRosterRow {
   subject: AttendanceSubject;
   events: AttendanceEvent[];
-  timelineEvents: AttendanceEvent[];
   seen: boolean;
   review: boolean;
   insideNow: boolean;
@@ -77,6 +76,13 @@ function studentLabelsFrom(status: SmartCampusStatus | null): Set<string> {
 
 function overviewPerson(day: RecordingOverviewDay | undefined, label: string) {
   return (day?.people ?? []).find((person) => person.identity_label === label) ?? null;
+}
+
+function savedEvidence(payload: AttendancePayload): AttendanceEvent[] {
+  return [
+    ...(Array.isArray(payload.events) ? payload.events : []),
+    ...(Array.isArray(payload.presence_events) ? payload.presence_events : []),
+  ].sort((a, b) => number(a.occurred_at) - number(b.occurred_at));
 }
 
 function trackedTime(seconds: number): string {
@@ -138,8 +144,7 @@ export function AttendancePage({
   onOpenRecording?: (person: string, occurredAt: number) => void;
 }) {
   const [journalEvents, setJournalEvents] = useState<AttendanceEvent[]>([]);
-  const [historicalEvents, setHistoricalEvents] = useState<AttendanceEvent[]>([]);
-  const [historicalPresence, setHistoricalPresence] = useState<AttendanceEvent[]>([]);
+  const [recordingEvidence, setRecordingEvidence] = useState<AttendanceEvent[]>([]);
   const initialMonth = monthValue(localDayKey(Date.now() / 1000));
   const [overview, setOverview] = useState<RecordingOverviewPayload | null>(() => (
     globalAttendanceOverviewCache.get(initialMonth) ?? null
@@ -154,7 +159,6 @@ export function AttendancePage({
   const evidenceRequest = useRef(0);
   const overviewRequest = useRef(0);
   const evidenceCache = useRef(new Map<string, AttendancePayload>());
-  const evidencePrefetch = useRef(new Set<string>());
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<AttendanceFilter>("all");
@@ -229,36 +233,35 @@ export function AttendancePage({
     const today = localDayKey(Date.now() / 1000);
     const cached = selectedDay !== today ? evidenceCache.current.get(selectedDay) : null;
     if (cached) {
-      setHistoricalEvents(Array.isArray(cached.events) ? cached.events : []);
-      setHistoricalPresence(Array.isArray(cached.presence_events) ? cached.presence_events : []);
+      setRecordingEvidence(savedEvidence(cached));
       setEvidenceLoadedDay(selectedDay);
       setEvidenceLoading(false);
       return;
     }
-    const requestId = ++evidenceRequest.current;
-    setEvidenceLoading(true);
-    void apiGet<AttendancePayload>(`/api/v1/attendance/evidence?date=${encodeURIComponent(selectedDay)}`)
-      .then((payload) => {
-        if (evidenceRequest.current !== requestId) return;
-        evidenceCache.current.set(selectedDay, payload);
-        while (evidenceCache.current.size > EVIDENCE_CACHE_SIZE) {
-          const oldest = evidenceCache.current.keys().next().value as string | undefined;
-          if (!oldest) break;
-          evidenceCache.current.delete(oldest);
-        }
-        setHistoricalEvents(Array.isArray(payload.events) ? payload.events : []);
-        setHistoricalPresence(Array.isArray(payload.presence_events) ? payload.presence_events : []);
-        setEvidenceLoadedDay(selectedDay);
-        setEvidenceLoading(false);
-      })
-      .catch(() => {
-        if (evidenceRequest.current === requestId) {
-          setHistoricalEvents([]);
-          setHistoricalPresence([]);
+    const load = (silent = false) => {
+      const requestId = ++evidenceRequest.current;
+      if (!silent) setEvidenceLoading(true);
+      void apiGet<AttendancePayload>(`/api/v1/attendance/evidence?date=${encodeURIComponent(selectedDay)}`)
+        .then((payload) => {
+          if (evidenceRequest.current !== requestId) return;
+          evidenceCache.current.set(selectedDay, payload);
+          while (evidenceCache.current.size > EVIDENCE_CACHE_SIZE) {
+            const oldest = evidenceCache.current.keys().next().value as string | undefined;
+            if (!oldest) break;
+            evidenceCache.current.delete(oldest);
+          }
+          setRecordingEvidence(savedEvidence(payload));
           setEvidenceLoadedDay(selectedDay);
           setEvidenceLoading(false);
-        }
-      });
+        })
+        .catch(() => {
+          if (evidenceRequest.current === requestId) setEvidenceLoading(false);
+        });
+    };
+    load();
+    if (selectedDay !== today) return;
+    const timer = window.setInterval(() => load(true), 5000);
+    return () => window.clearInterval(timer);
   }, [active, selectedDay]);
 
   useEffect(() => {
@@ -288,43 +291,15 @@ export function AttendancePage({
   }, [active, overviewYear, selectedMonth]);
 
   const events = useMemo(
-    () => mergeAttendanceEvents(journalEvents, historicalEvents),
-    [historicalEvents, journalEvents],
+    () => mergeAttendanceEvents(journalEvents, recordingEvidence),
+    [journalEvents, recordingEvidence],
   );
   const studentLabels = useMemo(() => studentLabelsFrom(status), [status]);
 
-  const subjects = useMemo(() => {
-    const base = deriveAttendanceSubjects(events, status).filter((subject) => studentLabels.has(subject.label));
-    const byId = new Map(base.map((subject) => [subject.id, subject]));
-    for (const day of overviewDays) {
-      for (const person of day.people ?? []) {
-        const label = person.identity_label;
-        if (!label || !studentLabels.has(label)) continue;
-        const id = `known:${label}`;
-        const at = Math.max(0, number(person.last_seen_at));
-        const existing = byId.get(id);
-        if (existing) {
-          if (at > existing.latestAt) byId.set(id, { ...existing, latestAt: at });
-          continue;
-        }
-        byId.set(id, {
-          id,
-          known: true,
-          label,
-          state: "outside",
-          stateLabel: "Not in room",
-          events: [],
-          latestAt: at,
-          active: false,
-          review: false,
-        } satisfies AttendanceSubject);
-      }
-    }
-    return [...byId.values()].sort((a, b) => {
-      if (a.active !== b.active) return a.active ? -1 : 1;
-      return a.label.localeCompare(b.label);
-    });
-  }, [events, overviewDays, status, studentLabels]);
+  const subjects = useMemo(
+    () => deriveAttendanceSubjects(events, status).filter((subject) => studentLabels.has(subject.label)),
+    [events, status, studentLabels],
+  );
 
   useEffect(() => {
     if (!selectedId || subjects.some((subject) => subject.id === selectedId)) return;
@@ -339,34 +314,26 @@ export function AttendancePage({
   const today = localDayKey(Date.now() / 1000);
   const dayLoading = evidenceLoading || evidenceLoadedDay !== selectedDay;
   const calendarLoading = overviewLoading || !overviewMatchesMonth;
-  const selectedOverviewDay = overviewDays.find((day) => day.date === selectedDay);
-
   const rosterRows = useMemo<AttendanceRosterRow[]>(() => subjects.map((subject) => {
     const dayEvents = eventsForDay(subject.events, selectedDay);
-    const presence = historicalPresence.filter((event) => (
-      event.subject_id === subject.id
-      && localDayKey(number(event.occurred_at)) === selectedDay
-    ));
-    const timelineEvents = [...dayEvents, ...presence];
-    const estimate = attendancePresenceEstimate(timelineEvents, () => true);
+    const estimate = attendancePresenceEstimate(dayEvents, () => true);
     const summary = attendancePeriodSummary(dayEvents, () => true);
-    const person = overviewPerson(selectedOverviewDay, subject.label);
-    const insideEvidence = Boolean(person?.inside_evidence)
-      || dayEvents.some((event) => event.kind === "entered" || event.kind === "seen_inside");
-    const review = dayEvents.some((event) => event.kind === "entry_unconfirmed" || event.kind === "exit_unconfirmed")
-      || (selectedDay === today && subject.review);
+    const insideEvents = dayEvents.filter((event) => event.kind === "entered" || event.kind === "seen_inside");
+    const seen = insideEvents.length > 0;
+    const review = !seen && (
+      dayEvents.some((event) => event.kind === "entry_unconfirmed" || event.kind === "exit_unconfirmed")
+      || (selectedDay === today && subject.review)
+    );
     const insideNow = selectedDay === today && subject.active && !subject.review;
-    const seen = insideEvidence || estimate.evidencePoints > 0;
-    const firstSeenAt = Math.max(0, number(person?.inside_first_seen_at || person?.first_seen_at || estimate.firstSeenAt));
-    const lastSeenAt = Math.max(0, number(person?.inside_last_seen_at || person?.last_seen_at || estimate.lastSeenAt));
+    const firstSeenAt = insideEvents.length ? number(insideEvents[0].occurred_at) : 0;
+    const lastSeenAt = insideEvents.length ? number(insideEvents[insideEvents.length - 1].occurred_at) : 0;
     const likelySeconds = Math.max(summary.trackedSeconds, estimate.likelySeconds);
     const entries = dayEvents.filter((event) => event.kind === "entered").length;
     const exits = dayEvents.filter((event) => event.kind === "exited").length;
-    const statusKey = insideNow ? "inside" : review ? "review" : seen ? "seen" : "not-seen";
+    const statusKey = insideNow ? "inside" : seen ? "seen" : review ? "review" : "not-seen";
     return {
       subject,
       events: dayEvents,
-      timelineEvents,
       seen,
       review,
       insideNow,
@@ -376,9 +343,9 @@ export function AttendancePage({
       entries,
       exits,
       status: statusKey,
-      statusLabel: insideNow ? "Inside now" : review ? "Needs review" : seen ? "Present" : "Absent",
+      statusLabel: insideNow ? "Inside now" : seen ? "Present" : review ? "Needs review" : "Absent",
     };
-  }), [historicalPresence, selectedDay, selectedOverviewDay, subjects, today]);
+  }), [selectedDay, subjects, today]);
 
   const visibleRows = rosterRows.filter((row) => {
     if (search && !row.subject.label.toLowerCase().includes(search.toLowerCase())) return false;
@@ -428,35 +395,15 @@ export function AttendancePage({
       ]),
   ), [overviewDays, selectedMonth, studentLabels]);
 
-  useEffect(() => {
-    if (!active || !selected?.latestAt) return;
-    const day = localDayKey(selected.latestAt);
-    if (!day || day === today || evidenceCache.current.has(day) || evidencePrefetch.current.has(day)) return;
-    evidencePrefetch.current.add(day);
-    void apiGet<AttendancePayload>(`/api/v1/attendance/evidence?date=${encodeURIComponent(day)}`)
-      .then((payload) => {
-        evidenceCache.current.set(day, payload);
-        while (evidenceCache.current.size > EVIDENCE_CACHE_SIZE) {
-          const oldest = evidenceCache.current.keys().next().value as string | undefined;
-          if (!oldest) break;
-          evidenceCache.current.delete(oldest);
-        }
-      })
-      .catch(() => undefined)
-      .finally(() => evidencePrefetch.current.delete(day));
-  }, [active, selected?.latestAt, today]);
-
   const changeSelectedDay = (nextDay: string) => {
     if (!nextDay || nextDay > today) return;
     const cached = evidenceCache.current.get(nextDay);
     if (cached) {
-      setHistoricalEvents(Array.isArray(cached.events) ? cached.events : []);
-      setHistoricalPresence(Array.isArray(cached.presence_events) ? cached.presence_events : []);
+      setRecordingEvidence(savedEvidence(cached));
       setEvidenceLoadedDay(nextDay);
       setEvidenceLoading(false);
     } else {
-      setHistoricalEvents([]);
-      setHistoricalPresence([]);
+      setRecordingEvidence([]);
       setEvidenceLoadedDay("");
       setEvidenceLoading(true);
     }

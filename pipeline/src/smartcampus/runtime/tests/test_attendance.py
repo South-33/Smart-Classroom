@@ -63,6 +63,32 @@ def test_attendance_presence_is_throttled_but_side_changes_are_kept(tmp_path) ->
     assert [event["track_id"] for event in payload["events"]] == [7, 9]
 
 
+def test_attendance_rebases_current_run_after_wall_clock_correction(tmp_path, monkeypatch) -> None:
+    path = tmp_path / "attendance.sqlite3"
+    wall = [100_000.0]
+    monotonic = [1_000.0]
+    monkeypatch.setattr("smartcampus.runtime.attendance.time.time", lambda: wall[0])
+    monkeypatch.setattr("smartcampus.runtime.attendance.time.monotonic", lambda: monotonic[0])
+    store = AttendanceStore(path, run_id="test-run")
+
+    assert store.record_presence(
+        label="Alice",
+        camera_role="inside",
+        track_id=7,
+        timestamp_ms=1_000_000.0,
+        confidence=0.91,
+    )
+    assert store.flush() == 1
+    assert read_attendance_events(path=path)["events"][0]["occurred_at"] == 100_000.0
+
+    # Simulate NTP correcting the Jetson clock by 30 minutes while the engine
+    # keeps running. The next flush rebases already-saved rows from monotonic
+    # capture time, so old and new attendance stay on the same wall clock.
+    wall[0] += 1_800.0
+    assert store.flush() == 0
+    assert read_attendance_events(path=path)["events"][0]["occurred_at"] == 101_800.0
+
+
 def test_late_identity_relabels_anonymous_passage_in_place(tmp_path) -> None:
     path = tmp_path / "attendance.sqlite3"
     store = AttendanceStore(path, run_id="test-run")
