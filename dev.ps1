@@ -13,7 +13,7 @@ SmartCampus developer entry point for Windows.
 #>
 param(
     [Parameter(Position = 0)]
-    [ValidateSet("help", "doctor", "check", "validate", "desktop", "client", "test", "web-build", "clean", "link", "jetson")]
+    [ValidateSet("help", "doctor", "check", "validate", "desktop", "client", "test", "verify", "web-build", "clean", "link", "jetson")]
     [string]$Action = "help",
 
     [Parameter(Position = 1, ValueFromRemainingArguments = $true)]
@@ -42,6 +42,7 @@ function Show-Help {
     Write-Host "  smartcampus                    Launch the configured Jetson desktop UI globally (after ui/remote/install_command.ps1)"
     Write-Host "  .\dev.ps1 desktop --remote <tailscale-ip-or-name>  Repo-local remote desktop UI"
     Write-Host "  .\dev.ps1 test [pytest args]   Run tests in the repo virtual environment"
+    Write-Host "  .\dev.ps1 verify              Check Python, web, desktop, and native Tauri code"
     Write-Host "  .\dev.ps1 web-build           Build the hosted enrollment web app"
     Write-Host "  .\dev.ps1 clean               Remove disposable caches and build output"
     Write-Host "  .\dev.ps1 link status         Show offline Jetson link adapters"
@@ -62,7 +63,7 @@ function Show-Help {
 
 function Require-VenvPython {
     if (-not (Test-Path -LiteralPath $venvPython -PathType Leaf)) {
-        throw "Missing repo environment: $venvPython`nSee docs/engineering.md for setup and repository workflow."
+        throw "Missing repo environment: $venvPython`nSee README.md for local setup."
     }
 }
 
@@ -81,6 +82,31 @@ function Invoke-NativeChecked {
     if ($LASTEXITCODE -ne 0) {
         throw "$FailureMessage (exit $LASTEXITCODE)"
     }
+}
+
+function Invoke-PythonTests {
+    param([string[]]$PytestArgs = @())
+    Require-VenvPython
+    Write-Host "Checking Python static analysis and tests..."
+    Invoke-NativeChecked $venvPython @("-m", "pyflakes", "pipeline", "jetson", "ui") "Python static checks failed"
+    Invoke-NativeChecked $venvPython (@("-m", "pytest") + $PytestArgs) "Tests failed"
+}
+
+function Invoke-Verify {
+    if ($ActionArgs.Count) { throw "Usage: .\dev.ps1 verify (use test for targeted pytest arguments)" }
+    Require-VenvPython
+    foreach ($command in @("pnpm", "cargo")) {
+        if (-not (Test-ExternalCommand $command)) { throw "$command is required for full local verification." }
+    }
+    Invoke-PythonTests
+    foreach ($project in @("web", "ui/desktop")) {
+        Write-Host "Checking $project tests and build (including typechecks)..."
+        Invoke-NativeChecked "pnpm" @("--dir", $project, "test") "$project tests failed"
+        Invoke-NativeChecked "pnpm" @("--dir", $project, "build") "$project build failed"
+    }
+    Write-Host "Checking native Tauri code..."
+    Invoke-NativeChecked "cargo" @("check", "--locked", "--manifest-path", "ui/desktop/src-tauri/Cargo.toml") "Native Tauri check failed"
+    Write-Host "All local verification checks passed."
 }
 
 function Invoke-Doctor {
@@ -288,10 +314,9 @@ try {
             if ($LASTEXITCODE -ne 0) { throw "Desktop UI failed with exit code $LASTEXITCODE" }
         }
         "test" {
-            Require-VenvPython
-            Invoke-NativeChecked $venvPython @("-m", "pyflakes", "pipeline", "jetson", "ui") "Python static checks failed"
-            Invoke-NativeChecked $venvPython (@("-m", "pytest") + $ActionArgs) "Tests failed"
+            Invoke-PythonTests -PytestArgs $ActionArgs
         }
+        "verify" { Invoke-Verify }
         "web-build" {
             if (-not (Test-ExternalCommand "pnpm")) { throw "pnpm is not available on PATH." }
             Invoke-NativeChecked "pnpm" @("--dir", "web", "build") "Web build failed"

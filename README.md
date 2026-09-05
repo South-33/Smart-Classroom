@@ -5,9 +5,9 @@
 SmartCampus uses one camera inside a room and one outside. It tracks people across both views, recognizes enrolled faces when a good frame is available, and confirms whether someone actually entered or exited.
 
 ```text
-Inside camera ──┐
-                ├─> YOLO26n Detect -> SFSORT -> YOLO26n-pose grid -> passage logic -> ENTRY / EXIT
-Outside camera ─┘                                 └> face crop -> MiniFAS PAD -> AdaFace
+Inside camera  ---\
+                  +-> YOLO26n Detect -> SFSORT -> YOLO26n-pose grid -> passage logic -> ENTRY / EXIT
+Outside camera ---/                                  \-> face crop -> MiniFAS PAD -> AdaFace
 ```
 
 ## What it does
@@ -49,6 +49,10 @@ pnpm --dir ui/desktop install
 
 Run `.\dev.ps1 desktop --remote <jetson-host>` for the desktop client. Run
 `.\dev.ps1 help` for validation, web builds, and Jetson commands.
+
+Use `.\dev.ps1 verify` to run Python checks, both client test suites and builds,
+and the native Tauri check. This requires the Rust/Tauri development toolchain
+as well as the dependencies above; it does not replace Jetson qualification.
 
 ## More detail
 

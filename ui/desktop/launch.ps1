@@ -23,8 +23,13 @@ function Test-DesktopBuildNeeded {
         Get-ChildItem (Join-Path $desktopRoot "src") -Recurse -File -ErrorAction SilentlyContinue |
             Select-Object -ExpandProperty FullName
     ) + @(
-        Get-ChildItem (Join-Path $desktopRoot "src-tauri") -Recurse -File -ErrorAction SilentlyContinue |
-            Where-Object { $_.FullName -notmatch '\\target\\' } |
+        Get-ChildItem (Join-Path $desktopRoot "src-tauri") -File -ErrorAction SilentlyContinue |
+            Select-Object -ExpandProperty FullName
+    ) + @(
+        # Prune build output before recursion; filtering afterward still walks it all.
+        Get-ChildItem (Join-Path $desktopRoot "src-tauri") -Directory -ErrorAction SilentlyContinue |
+            Where-Object { $_.Name -ne "target" } |
+            ForEach-Object { Get-ChildItem $_.FullName -Recurse -File -ErrorAction SilentlyContinue } |
             Select-Object -ExpandProperty FullName
     )
     return [bool]($sources | Where-Object { (Get-Item $_).LastWriteTimeUtc -gt $builtAt } | Select-Object -First 1)
