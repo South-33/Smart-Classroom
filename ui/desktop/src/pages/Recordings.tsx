@@ -564,6 +564,14 @@ export function RecordingsPage({
     }
   }, [showBoxes, showLabels, showPose]);
 
+  useEffect(() => {
+    if (!active || !viewerError || playing || seeking) return;
+    const timer = window.setTimeout(() => {
+      void showAt(positionRef.current, "nearest", false);
+    }, 1200);
+    return () => window.clearTimeout(timer);
+  }, [active, playing, seeking, showAt, viewerError]);
+
   const jumpToEvent = useCallback(async (event: TimelineEvent) => {
     setSelectedEventId(event.id);
     const requestId = ++focusRequest.current;
