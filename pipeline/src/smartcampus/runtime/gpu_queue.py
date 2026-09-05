@@ -1,8 +1,8 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-import queue
 import threading
+import time
 from typing import Any, Callable
 
 from ..face.scrfd_batched import prepare_scrfd_batch
@@ -12,6 +12,7 @@ from ..face.scrfd_batched import prepare_scrfd_batch
 class GpuRequest:
     method: str
     args: tuple[Any, ...]
+    deadline: float
     completed: threading.Event = field(default_factory=threading.Event)
     result: Any = None
     error: BaseException | None = None
@@ -21,26 +22,58 @@ class LowPriorityGpuQueue:
     """Single pending enrollment call serviced between live inference batches."""
 
     def __init__(self) -> None:
-        self._queue: queue.Queue[GpuRequest] = queue.Queue(maxsize=1)
-        self._closed = threading.Event()
-        self._state_lock = threading.Lock()
+        self._condition = threading.Condition()
+        self._pending: GpuRequest | None = None
+        self._closed = False
 
     def call(self, method: str, *args: Any, timeout: float = 120.0) -> Any:
-        request = GpuRequest(method=method, args=args)
-        with self._state_lock:
-            if self._closed.is_set():
+        timeout_seconds = max(0.0, float(timeout))
+        deadline = time.monotonic() + timeout_seconds
+        request = GpuRequest(method=method, args=args, deadline=deadline)
+        timeout_error = TimeoutError(f"Enrollment GPU call '{method}' timed out")
+
+        with self._condition:
+            while self._pending is not None and not self._closed:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0.0:
+                    raise timeout_error
+                self._condition.wait(timeout=remaining)
+            if self._closed:
                 raise RuntimeError("GPU request queue is closed")
-            self._queue.put(request, timeout=min(5.0, timeout))
-        if not request.completed.wait(timeout):
-            raise TimeoutError(f"Enrollment GPU call '{method}' timed out")
+            if deadline <= time.monotonic():
+                raise timeout_error
+            self._pending = request
+            self._condition.notify_all()
+
+        remaining = max(0.0, deadline - time.monotonic())
+        if not request.completed.wait(remaining):
+            with self._condition:
+                # A pending request is safe to retract. Once process_one has
+                # claimed it, CUDA may already be running, so the caller times
+                # out without trying to interrupt that in-flight operation.
+                if self._pending is request:
+                    self._pending = None
+                    request.error = timeout_error
+                    request.completed.set()
+                    self._condition.notify_all()
+                elif request.completed.is_set():
+                    pass
+                else:
+                    raise timeout_error
         if request.error is not None:
             raise request.error
         return request.result
 
     def process_one(self, target: Any) -> str | None:
-        try:
-            request = self._queue.get_nowait()
-        except queue.Empty:
+        with self._condition:
+            request = self._pending
+            if request is None:
+                return None
+            self._pending = None
+            self._condition.notify_all()
+        if request.deadline <= time.monotonic():
+            request.error = TimeoutError(f"Enrollment GPU call '{request.method}' timed out")
+            request.completed.set()
             return None
         try:
             if request.method not in {
@@ -58,14 +91,16 @@ class LowPriorityGpuQueue:
         return request.method
 
     def close(self) -> None:
-        with self._state_lock:
-            self._closed.set()
-            try:
-                request = self._queue.get_nowait()
-            except queue.Empty:
+        with self._condition:
+            if self._closed:
                 return
-        request.error = RuntimeError("GPU request queue closed")
-        request.completed.set()
+            self._closed = True
+            request = self._pending
+            self._pending = None
+            if request is not None:
+                request.error = RuntimeError("GPU request queue closed")
+                request.completed.set()
+            self._condition.notify_all()
 
 
 class EnrollmentEmbedderProxy:

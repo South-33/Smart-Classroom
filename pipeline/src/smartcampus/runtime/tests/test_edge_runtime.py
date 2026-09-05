@@ -1330,7 +1330,7 @@ def test_enrollment_gpu_queue_close_unblocks_pending_call() -> None:
     worker = threading.Thread(target=call)
     worker.start()
     deadline = time.monotonic() + 1.0
-    while gpu_queue._queue.empty() and time.monotonic() < deadline:
+    while gpu_queue._pending is None and time.monotonic() < deadline:
         time.sleep(0.01)
 
     gpu_queue.close()
@@ -1341,6 +1341,98 @@ def test_enrollment_gpu_queue_close_unblocks_pending_call() -> None:
     assert str(errors[0]) == "GPU request queue closed"
     with pytest.raises(RuntimeError, match="GPU request queue is closed"):
         gpu_queue.call("detect_best", 42)
+
+
+def test_enrollment_gpu_timeout_retracts_unserviced_request() -> None:
+    class Target:
+        calls = 0
+
+        def detect_best(self, value):
+            self.calls += 1
+            return value + 1
+
+    gpu_queue = LowPriorityGpuQueue()
+    target = Target()
+
+    with pytest.raises(TimeoutError, match="timed out"):
+        gpu_queue.call("detect_best", 41, timeout=0.03)
+
+    assert gpu_queue._pending is None
+    assert gpu_queue.process_one(target) is None
+    assert target.calls == 0
+
+    result: list[object] = []
+    worker = threading.Thread(
+        target=lambda: result.append(gpu_queue.call("detect_best", 42, timeout=1.0))
+    )
+    worker.start()
+    deadline = time.monotonic() + 1.0
+    while gpu_queue._pending is None and time.monotonic() < deadline:
+        time.sleep(0.01)
+    assert gpu_queue.process_one(target) == "detect_best"
+    worker.join(timeout=1.0)
+
+    assert result == [43]
+    assert target.calls == 1
+
+
+def test_enrollment_gpu_timeout_budget_includes_waiting_for_pending_slot() -> None:
+    gpu_queue = LowPriorityGpuQueue()
+    first_errors: list[BaseException] = []
+
+    def first_call() -> None:
+        try:
+            gpu_queue.call("detect_best", 1, timeout=1.0)
+        except BaseException as exc:
+            first_errors.append(exc)
+
+    first = threading.Thread(target=first_call)
+    first.start()
+    deadline = time.monotonic() + 1.0
+    while gpu_queue._pending is None and time.monotonic() < deadline:
+        time.sleep(0.01)
+
+    started = time.monotonic()
+    with pytest.raises(TimeoutError, match="timed out"):
+        gpu_queue.call("detect_best", 2, timeout=0.04)
+    elapsed = time.monotonic() - started
+
+    assert elapsed < 0.25
+    assert gpu_queue._pending is not None
+    gpu_queue.close()
+    first.join(timeout=1.0)
+    assert len(first_errors) == 1
+    assert str(first_errors[0]) == "GPU request queue closed"
+
+
+def test_enrollment_gpu_close_unblocks_caller_waiting_for_pending_slot() -> None:
+    gpu_queue = LowPriorityGpuQueue()
+    errors: list[BaseException] = []
+
+    first = threading.Thread(
+        target=lambda: pytest.raises(RuntimeError, gpu_queue.call, "detect_best", 1, timeout=1.0)
+    )
+    first.start()
+    deadline = time.monotonic() + 1.0
+    while gpu_queue._pending is None and time.monotonic() < deadline:
+        time.sleep(0.01)
+
+    def second_call() -> None:
+        try:
+            gpu_queue.call("detect_best", 2, timeout=1.0)
+        except BaseException as exc:
+            errors.append(exc)
+
+    second = threading.Thread(target=second_call)
+    second.start()
+    time.sleep(0.02)
+    gpu_queue.close()
+    first.join(timeout=1.0)
+    second.join(timeout=1.0)
+
+    assert not second.is_alive()
+    assert len(errors) == 1
+    assert str(errors[0]) == "GPU request queue is closed"
 
 
 def test_enrollment_gpu_proxy_batches_embeddings_on_the_engine_thread() -> None:
