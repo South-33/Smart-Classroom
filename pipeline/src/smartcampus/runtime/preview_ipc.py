@@ -221,7 +221,13 @@ class PreviewStreamReader:
             return None
         return values[3:]
 
-    def read(self, *, retries: int = 2, after_sequence: int | None = None) -> PreviewFrame | None:
+    def read(
+        self,
+        *,
+        retries: int = 2,
+        after_sequence: int | None = None,
+        after_published_at_ns: int | None = None,
+    ) -> PreviewFrame | None:
         try:
             stream = self._get_stream()
             if stream is None:
@@ -249,7 +255,14 @@ class PreviewStreamReader:
                 ) = before
                 if sequence == 0 or sequence % 2 or active_slot >= SLOT_COUNT:
                     continue
-                if after_sequence is not None and sequence == after_sequence:
+                if (
+                    after_sequence is not None
+                    and sequence == after_sequence
+                    and (
+                        after_published_at_ns is None
+                        or published_at_ns == after_published_at_ns
+                    )
+                ):
                     return None
                 if min(width, height, channels, row_bytes, byte_count, published_at_ns) <= 0:
                     return None

@@ -9,8 +9,13 @@ export interface LaunchConfig {
 
 export interface PreviewPacket {
   dataUrl: string;
+  generation: string;
   sequence: number;
   frameIndex: number;
+  capturedAtNs: string;
+  publishedAtNs: string;
+  sourceAgeMs: number;
+  requestMs: number;
 }
 
 interface RecordingFramePacket {
@@ -58,8 +63,16 @@ async function apiPost<T = JsonObject>(path: string, payload: unknown): Promise<
   return invoke<T>("api_post", { path, payload });
 }
 
-export async function previewFrame(slot: "A" | "B", after?: number): Promise<PreviewPacket | null> {
-  return invoke<PreviewPacket | null>("preview_frame", { slot, after: after ?? null });
+export async function previewFrame(
+  slot: "A" | "B",
+  after?: number,
+  afterGeneration?: string,
+): Promise<PreviewPacket | null> {
+  return invoke<PreviewPacket | null>("preview_frame", {
+    slot,
+    after: after ?? null,
+    afterGeneration: afterGeneration ?? null,
+  });
 }
 
 export async function recordingFramePair(

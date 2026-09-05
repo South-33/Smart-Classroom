@@ -209,8 +209,8 @@ export default function App() {
           <div className="recording-rail-host" ref={setRecordingPreviewHost} />
         ) : (
           <div className="camera-stack">
-            <CameraPreview slot="A" active={livePreviewActive} role={cameraRoles.A} className="rail-camera" />
-            <CameraPreview slot="B" active={livePreviewActive} role={cameraRoles.B} className="rail-camera" />
+            <CameraPreview slot="A" active={livePreviewActive} role={cameraRoles.A} className="rail-camera" resetKey={connectionRevision} />
+            <CameraPreview slot="B" active={livePreviewActive} role={cameraRoles.B} className="rail-camera" resetKey={connectionRevision} />
           </div>
         )}
         <div className="rail-overlays" aria-label={page === "recordings" ? "Recording overlays" : "Preview overlays"}>

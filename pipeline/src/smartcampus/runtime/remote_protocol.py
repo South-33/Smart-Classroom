@@ -4,6 +4,7 @@ import struct
 
 
 STREAM_MAGIC = b"SCJF"
-STREAM_VERSION = 1
-# magic, version, sequence, frame index, captured ns, published ns, jpeg bytes
-STREAM_HEADER = struct.Struct("!4sB3xQQQQI")
+STREAM_VERSION = 2
+# magic, version, sequence, frame index, captured ns, published ns,
+# source age at server send time, jpeg bytes
+STREAM_HEADER = struct.Struct("!4sB3xQQQQQI")

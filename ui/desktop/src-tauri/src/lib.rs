@@ -2,9 +2,9 @@ use std::{
     env,
     sync::{
         atomic::{AtomicU64, Ordering},
-        RwLock,
+        Arc, RwLock,
     },
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
@@ -12,9 +12,15 @@ use reqwest::{Client, StatusCode};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tauri::State;
+use tokio::sync::{Mutex as AsyncMutex, Notify};
 use url::Url;
 
 const DEFAULT_PORT: u16 = 8765;
+const PREVIEW_STREAM_HEADER_BYTES: usize = 52;
+const PREVIEW_STREAM_VERSION: u8 = 2;
+const PREVIEW_STREAM_MAGIC: &[u8; 4] = b"SCJF";
+const MAX_PREVIEW_JPEG_BYTES: usize = 4 * 1024 * 1024;
+const PREVIEW_DEMAND_TTL: Duration = Duration::from_secs(2);
 
 #[derive(Clone, Default)]
 struct ConnectionConfig {
@@ -26,6 +32,54 @@ struct AppState {
     connection: RwLock<ConnectionConfig>,
     client: Client,
     recording_generation: AtomicU64,
+    preview_generation: Arc<AtomicU64>,
+    preview_a: Arc<PreviewSlot>,
+    preview_b: Arc<PreviewSlot>,
+}
+
+struct PreviewSlot {
+    state: AsyncMutex<PreviewSlotState>,
+    notify: Notify,
+}
+
+struct PreviewSlotState {
+    connection_generation: u64,
+    worker_running: bool,
+    latest: Option<Arc<RawPreviewFrame>>,
+    error: Option<String>,
+    last_requested: Instant,
+}
+
+impl PreviewSlot {
+    fn new() -> Self {
+        Self {
+            state: AsyncMutex::new(PreviewSlotState {
+                connection_generation: 0,
+                worker_running: false,
+                latest: None,
+                error: None,
+                last_requested: Instant::now(),
+            }),
+            notify: Notify::new(),
+        }
+    }
+}
+
+struct RawPreviewFrame {
+    generation: String,
+    sequence: u64,
+    frame_index: u64,
+    captured_at_ns: u64,
+    published_at_ns: u64,
+    source_age_ns: u64,
+    jpeg: Vec<u8>,
+}
+
+struct PreviewStreamConnection {
+    response: reqwest::Response,
+    buffer: Vec<u8>,
+    offset: usize,
+    server_generation: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -39,8 +93,13 @@ struct LaunchConfig {
 #[serde(rename_all = "camelCase")]
 struct PreviewPacket {
     data_url: String,
+    generation: String,
     sequence: u64,
     frame_index: u64,
+    captured_at_ns: String,
+    published_at_ns: String,
+    source_age_ms: f64,
+    request_ms: f64,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -209,10 +268,234 @@ fn set_connection(
     guard.base_url = normalized.clone();
     guard.token = token.clone();
     state.recording_generation.fetch_add(1, Ordering::AcqRel);
+    state.preview_generation.fetch_add(1, Ordering::AcqRel);
     Ok(LaunchConfig {
         remote_url: normalized,
         token,
     })
+}
+
+fn preview_header_u64(header: &[u8], start: usize) -> Result<u64, String> {
+    let bytes: [u8; 8] = header
+        .get(start..start + 8)
+        .ok_or_else(|| "invalid preview stream header".to_string())?
+        .try_into()
+        .map_err(|_| "invalid preview stream header".to_string())?;
+    Ok(u64::from_be_bytes(bytes))
+}
+
+fn preview_header_u32(header: &[u8], start: usize) -> Result<u32, String> {
+    let bytes: [u8; 4] = header
+        .get(start..start + 4)
+        .ok_or_else(|| "invalid preview stream header".to_string())?
+        .try_into()
+        .map_err(|_| "invalid preview stream header".to_string())?;
+    Ok(u32::from_be_bytes(bytes))
+}
+
+async fn preview_stream_read_exact(
+    stream: &mut PreviewStreamConnection,
+    size: usize,
+) -> Result<Vec<u8>, String> {
+    while stream.buffer.len().saturating_sub(stream.offset) < size {
+        let chunk = tokio::time::timeout(Duration::from_secs(2), stream.response.chunk())
+            .await
+            .map_err(|_| "preview stream timed out".to_string())?
+            .map_err(|error| error.to_string())?
+            .ok_or_else(|| "preview stream ended".to_string())?;
+        stream.buffer.extend_from_slice(&chunk);
+    }
+    let end = stream.offset + size;
+    let value = stream.buffer[stream.offset..end].to_vec();
+    stream.offset = end;
+    if stream.offset == stream.buffer.len() {
+        stream.buffer.clear();
+        stream.offset = 0;
+    } else if stream.offset >= 64 * 1024 {
+        stream.buffer.drain(..stream.offset);
+        stream.offset = 0;
+    }
+    Ok(value)
+}
+
+async fn open_preview_stream(
+    client: &Client,
+    config: &ConnectionConfig,
+    slot: &str,
+) -> Result<PreviewStreamConnection, String> {
+    let url = format!("{}/api/v1/stream/{slot}", config.base_url);
+    let mut request = client
+        .get(url)
+        .header("Accept", "application/x-smartcampus-preview");
+    if !config.token.is_empty() {
+        request = request.bearer_auth(&config.token);
+    }
+    let response = tokio::time::timeout(Duration::from_secs(4), request.send())
+        .await
+        .map_err(|_| "preview stream connection timed out".to_string())?
+        .map_err(|error| error.to_string())?;
+    if !response.status().is_success() {
+        return Err(response_error(response).await);
+    }
+    let server_generation = response
+        .headers()
+        .get("X-SmartCampus-Generation")
+        .and_then(|value| value.to_str().ok())
+        .map(str::to_string)
+        .ok_or_else(|| "preview stream missing generation".to_string())?;
+    if server_generation.is_empty()
+        || server_generation.len() > 64
+        || !server_generation
+            .chars()
+            .all(|value| value.is_ascii_hexdigit())
+    {
+        return Err("invalid preview generation".into());
+    }
+    Ok(PreviewStreamConnection {
+        response,
+        buffer: Vec::with_capacity(64 * 1024),
+        offset: 0,
+        server_generation,
+    })
+}
+
+async fn read_preview_stream_frame(
+    stream: &mut PreviewStreamConnection,
+) -> Result<RawPreviewFrame, String> {
+    let header = preview_stream_read_exact(stream, PREVIEW_STREAM_HEADER_BYTES).await?;
+    if header.get(0..4) != Some(PREVIEW_STREAM_MAGIC.as_slice())
+        || header.get(4).copied() != Some(PREVIEW_STREAM_VERSION)
+    {
+        return Err("invalid preview stream header".into());
+    }
+    let sequence = preview_header_u64(&header, 8)?;
+    let frame_index = preview_header_u64(&header, 16)?;
+    let captured_at_ns = preview_header_u64(&header, 24)?;
+    let published_at_ns = preview_header_u64(&header, 32)?;
+    let source_age_ns = preview_header_u64(&header, 40)?;
+    let jpeg_length = preview_header_u32(&header, 48)? as usize;
+    if sequence == 0 || captured_at_ns == 0 || published_at_ns == 0 {
+        return Err("invalid preview stream metadata".into());
+    }
+    if jpeg_length == 0 || jpeg_length > MAX_PREVIEW_JPEG_BYTES {
+        return Err("invalid preview frame size".into());
+    }
+    let jpeg = preview_stream_read_exact(stream, jpeg_length).await?;
+    Ok(RawPreviewFrame {
+        generation: stream.server_generation.clone(),
+        sequence,
+        frame_index,
+        captured_at_ns,
+        published_at_ns,
+        source_age_ns,
+        jpeg,
+    })
+}
+
+fn preview_frame_is_newer(
+    frame: &RawPreviewFrame,
+    after: Option<u64>,
+    after_generation: Option<&str>,
+) -> bool {
+    after_generation != Some(frame.generation.as_str())
+        || after.is_none_or(|previous| frame.sequence > previous)
+}
+
+async fn finish_preview_worker(slot_state: &PreviewSlot, connection_generation: u64) {
+    let mut state = slot_state.state.lock().await;
+    if state.connection_generation == connection_generation {
+        state.worker_running = false;
+        state.latest = None;
+        state.error = None;
+    }
+    drop(state);
+    slot_state.notify.notify_waiters();
+}
+
+async fn run_preview_worker(
+    client: Client,
+    config: ConnectionConfig,
+    slot: String,
+    connection_generation: u64,
+    preview_generation: Arc<AtomicU64>,
+    slot_state: Arc<PreviewSlot>,
+) {
+    loop {
+        if preview_generation.load(Ordering::Acquire) != connection_generation {
+            finish_preview_worker(&slot_state, connection_generation).await;
+            return;
+        }
+        {
+            let state = slot_state.state.lock().await;
+            if state.connection_generation != connection_generation
+                || state.last_requested.elapsed() > PREVIEW_DEMAND_TTL
+            {
+                drop(state);
+                finish_preview_worker(&slot_state, connection_generation).await;
+                return;
+            }
+        }
+
+        let mut stream = match open_preview_stream(&client, &config, &slot).await {
+            Ok(stream) => stream,
+            Err(error) => {
+                let mut state = slot_state.state.lock().await;
+                if state.connection_generation == connection_generation {
+                    state.latest = None;
+                    state.error = Some(error);
+                }
+                drop(state);
+                slot_state.notify.notify_waiters();
+                tokio::time::sleep(Duration::from_millis(300)).await;
+                continue;
+            }
+        };
+
+        loop {
+            if preview_generation.load(Ordering::Acquire) != connection_generation {
+                finish_preview_worker(&slot_state, connection_generation).await;
+                return;
+            }
+            {
+                let state = slot_state.state.lock().await;
+                if state.connection_generation != connection_generation
+                    || state.last_requested.elapsed() > PREVIEW_DEMAND_TTL
+                {
+                    drop(state);
+                    finish_preview_worker(&slot_state, connection_generation).await;
+                    return;
+                }
+            }
+
+            match read_preview_stream_frame(&mut stream).await {
+                Ok(frame) => {
+                    let mut state = slot_state.state.lock().await;
+                    if state.connection_generation != connection_generation {
+                        drop(state);
+                        finish_preview_worker(&slot_state, connection_generation).await;
+                        return;
+                    }
+                    // The drainer consumes every wire frame but retains exactly
+                    // one newest JPEG. A slower WebView therefore cannot build
+                    // a TCP/application backlog of obsolete preview images.
+                    state.latest = Some(Arc::new(frame));
+                    state.error = None;
+                    drop(state);
+                    slot_state.notify.notify_waiters();
+                }
+                Err(error) => {
+                    let mut state = slot_state.state.lock().await;
+                    if state.connection_generation == connection_generation {
+                        state.latest = None;
+                        state.error = Some(error);
+                    }
+                    drop(state);
+                    slot_state.notify.notify_waiters();
+                    break;
+                }
+            }
+        }
+    }
 }
 
 #[tauri::command]
@@ -266,50 +549,92 @@ async fn preview_frame(
     state: State<'_, AppState>,
     slot: String,
     after: Option<u64>,
+    after_generation: Option<String>,
 ) -> Result<Option<PreviewPacket>, String> {
     let slot = slot.trim().to_ascii_uppercase();
     if slot != "A" && slot != "B" {
         return Err("preview slot must be A or B".into());
     }
+    if let Some(generation) = after_generation.as_deref() {
+        if generation.is_empty()
+            || generation.len() > 64
+            || !generation.chars().all(|value| value.is_ascii_hexdigit())
+        {
+            return Err("invalid preview generation".into());
+        }
+    }
     let config = connection(&state)?;
-    let mut path = format!("/api/v1/preview/{slot}?wait=1");
-    if let Some(sequence) = after {
-        path.push_str(&format!("&after={sequence}"));
+    let connection_generation = state.preview_generation.load(Ordering::Acquire);
+    let request_started = Instant::now();
+    let slot_state = if slot == "A" {
+        state.preview_a.clone()
+    } else {
+        state.preview_b.clone()
+    };
+
+    let should_start = {
+        let mut preview = slot_state.state.lock().await;
+        if preview.connection_generation != connection_generation {
+            preview.connection_generation = connection_generation;
+            preview.worker_running = false;
+            preview.latest = None;
+            preview.error = None;
+        }
+        preview.last_requested = Instant::now();
+        let start = !preview.worker_running;
+        if start {
+            preview.worker_running = true;
+        }
+        start
+    };
+    if should_start {
+        let worker_slot = slot_state.clone();
+        let client = state.client.clone();
+        let preview_generation = state.preview_generation.clone();
+        tauri::async_runtime::spawn(run_preview_worker(
+            client,
+            config,
+            slot.clone(),
+            connection_generation,
+            preview_generation,
+            worker_slot,
+        ));
     }
-    let url = format!("{}{}", config.base_url, path);
-    let mut request = state
-        .client
-        .get(url)
-        .header("Accept", "image/jpeg")
-        .timeout(Duration::from_secs(4));
-    if !config.token.is_empty() {
-        request = request.bearer_auth(&config.token);
+
+    let deadline = Instant::now() + Duration::from_secs(2);
+    loop {
+        let notified = slot_state.notify.notified();
+        {
+            let preview = slot_state.state.lock().await;
+            if preview.connection_generation != connection_generation {
+                return Ok(None);
+            }
+            if let Some(frame) = preview.latest.as_ref() {
+                if preview_frame_is_newer(frame, after, after_generation.as_deref()) {
+                    return Ok(Some(PreviewPacket {
+                        data_url: format!("data:image/jpeg;base64,{}", BASE64.encode(&frame.jpeg)),
+                        generation: frame.generation.clone(),
+                        sequence: frame.sequence,
+                        frame_index: frame.frame_index,
+                        captured_at_ns: frame.captured_at_ns.to_string(),
+                        published_at_ns: frame.published_at_ns.to_string(),
+                        source_age_ms: frame.source_age_ns as f64 / 1_000_000.0,
+                        request_ms: request_started.elapsed().as_secs_f64() * 1000.0,
+                    }));
+                }
+            }
+            if let Some(error) = preview.error.as_ref() {
+                return Err(error.clone());
+            }
+        }
+        let remaining = deadline.saturating_duration_since(Instant::now());
+        if remaining.is_zero() {
+            return Ok(None);
+        }
+        if tokio::time::timeout(remaining, notified).await.is_err() {
+            return Ok(None);
+        }
     }
-    let response = request.send().await.map_err(|error| error.to_string())?;
-    if response.status() == StatusCode::NO_CONTENT {
-        return Ok(None);
-    }
-    if !response.status().is_success() {
-        return Err(response_error(response).await);
-    }
-    let sequence = response
-        .headers()
-        .get("X-SmartCampus-Sequence")
-        .and_then(|value| value.to_str().ok())
-        .and_then(|value| value.parse::<u64>().ok())
-        .unwrap_or_default();
-    let frame_index = response
-        .headers()
-        .get("X-SmartCampus-Frame-Index")
-        .and_then(|value| value.to_str().ok())
-        .and_then(|value| value.parse::<u64>().ok())
-        .unwrap_or_default();
-    let bytes = response.bytes().await.map_err(|error| error.to_string())?;
-    Ok(Some(PreviewPacket {
-        data_url: format!("data:image/jpeg;base64,{}", BASE64.encode(bytes)),
-        sequence,
-        frame_index,
-    }))
 }
 
 fn validate_recording_session(session_id: &str) -> Result<(), String> {
@@ -563,6 +888,9 @@ pub fn run() {
             }),
             client,
             recording_generation: AtomicU64::new(0),
+            preview_generation: Arc::new(AtomicU64::new(0)),
+            preview_a: Arc::new(PreviewSlot::new()),
+            preview_b: Arc::new(PreviewSlot::new()),
         })
         .invoke_handler(tauri::generate_handler![
             launch_config,
@@ -579,7 +907,11 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
-    use super::{normalize_remote_url, RecordingFrameFetchError};
+    use super::{
+        normalize_remote_url, preview_frame_is_newer, preview_header_u32, preview_header_u64,
+        RawPreviewFrame, RecordingFrameFetchError, PREVIEW_STREAM_HEADER_BYTES,
+        PREVIEW_STREAM_MAGIC, PREVIEW_STREAM_VERSION,
+    };
     use reqwest::StatusCode;
 
     #[test]
@@ -621,5 +953,59 @@ mod tests {
         assert!(missing_file.camera_unavailable());
         assert!(!missing_route.camera_unavailable());
         assert!(!network.camera_unavailable());
+    }
+
+    #[test]
+    fn parses_preview_stream_v2_metadata() {
+        let mut header = vec![0_u8; PREVIEW_STREAM_HEADER_BYTES];
+        header[0..4].copy_from_slice(PREVIEW_STREAM_MAGIC);
+        header[4] = PREVIEW_STREAM_VERSION;
+        header[8..16].copy_from_slice(&12_u64.to_be_bytes());
+        header[16..24].copy_from_slice(&34_u64.to_be_bytes());
+        header[24..32].copy_from_slice(&56_u64.to_be_bytes());
+        header[32..40].copy_from_slice(&78_u64.to_be_bytes());
+        header[40..48].copy_from_slice(&9_500_000_u64.to_be_bytes());
+        header[48..52].copy_from_slice(&1234_u32.to_be_bytes());
+
+        assert_eq!(preview_header_u64(&header, 8).unwrap(), 12);
+        assert_eq!(preview_header_u64(&header, 16).unwrap(), 34);
+        assert_eq!(preview_header_u64(&header, 24).unwrap(), 56);
+        assert_eq!(preview_header_u64(&header, 32).unwrap(), 78);
+        assert_eq!(preview_header_u64(&header, 40).unwrap(), 9_500_000);
+        assert_eq!(preview_header_u32(&header, 48).unwrap(), 1234);
+    }
+
+    #[test]
+    fn preview_cursor_accepts_resets_only_across_generations() {
+        let frame = RawPreviewFrame {
+            generation: "b".repeat(48),
+            sequence: 2,
+            frame_index: 1,
+            captured_at_ns: 10,
+            published_at_ns: 11,
+            source_age_ns: 1,
+            jpeg: vec![1],
+        };
+
+        assert!(preview_frame_is_newer(
+            &frame,
+            Some(100),
+            Some(&"a".repeat(48))
+        ));
+        assert!(!preview_frame_is_newer(
+            &frame,
+            Some(2),
+            Some(&"b".repeat(48))
+        ));
+        assert!(!preview_frame_is_newer(
+            &frame,
+            Some(3),
+            Some(&"b".repeat(48))
+        ));
+        assert!(preview_frame_is_newer(
+            &frame,
+            Some(1),
+            Some(&"b".repeat(48))
+        ));
     }
 }

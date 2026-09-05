@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { previewFrame } from "../api";
+import { acceptsPreviewPacket, previewCursor, type PreviewCursor } from "../lib/preview";
 
 export function CameraPreview({
   slot,
@@ -10,6 +11,7 @@ export function CameraPreview({
   src: suppliedSrc,
   statusLabel,
   emptyLabel,
+  resetKey,
 }: {
   slot: "A" | "B";
   active: boolean;
@@ -19,36 +21,54 @@ export function CameraPreview({
   src?: string | null;
   statusLabel?: string;
   emptyLabel?: string;
+  resetKey?: string | number;
 }) {
   const [src, setSrc] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const sequence = useRef<number | undefined>(undefined);
+  const [unavailable, setUnavailable] = useState(false);
+  const [sourceAgeMs, setSourceAgeMs] = useState<number | null>(null);
+  const cursor = useRef<PreviewCursor>({});
   const supplied = suppliedSrc !== undefined;
 
   useEffect(() => {
-    if (supplied) {
-      sequence.current = undefined;
+    const reset = () => {
+      cursor.current = {};
+      setSrc(null);
       setError(null);
+      setUnavailable(false);
+      setSourceAgeMs(null);
+    };
+    if (supplied) {
+      reset();
       return;
     }
     if (!active) {
-      sequence.current = undefined;
-      setError(null);
+      reset();
       return;
     }
     let cancelled = false;
     async function loop() {
       while (!cancelled) {
         try {
-          const packet = await previewFrame(slot, sequence.current);
+          const packet = await previewFrame(slot, cursor.current.sequence, cursor.current.generation);
           if (cancelled) return;
           if (packet) {
-            sequence.current = packet.sequence;
+            if (!acceptsPreviewPacket(cursor.current, packet)) continue;
+            cursor.current = previewCursor(packet);
             setSrc(packet.dataUrl);
+            setUnavailable(false);
+            setSourceAgeMs(packet.sourceAgeMs);
             setError(null);
+          } else {
+            setSrc(null);
+            setUnavailable(true);
+            setSourceAgeMs(null);
           }
         } catch (reason) {
           if (cancelled) return;
+          setSrc(null);
+          setUnavailable(true);
+          setSourceAgeMs(null);
           setError(reason instanceof Error ? reason.message : String(reason));
           await new Promise((resolve) => setTimeout(resolve, 700));
         }
@@ -58,11 +78,22 @@ export function CameraPreview({
     return () => {
       cancelled = true;
     };
-  }, [active, slot, supplied]);
+  }, [active, slot, supplied, resetKey]);
 
   const displaySrc = supplied ? suppliedSrc : src;
-  const displayStatus = statusLabel ?? (active ? (role || (slot === "A" ? "Inside" : "Outside")) : "Paused");
-  const displayEmpty = emptyLabel ?? (active ? "Waiting for frame..." : "Preview paused");
+  const liveRole = role || (slot === "A" ? "Inside" : "Outside");
+  const displayStatus = statusLabel ?? (
+    active
+      ? unavailable
+        ? "Preview unavailable"
+        : sourceAgeMs === null
+          ? liveRole
+          : `${liveRole} · ${Math.round(sourceAgeMs)} ms old`
+      : "Paused"
+  );
+  const displayEmpty = emptyLabel ?? (
+    active ? (unavailable ? "Preview unavailable" : "Waiting for frame...") : "Preview paused"
+  );
 
   return (
     <figure className={`camera-preview ${className}`.trim()}>

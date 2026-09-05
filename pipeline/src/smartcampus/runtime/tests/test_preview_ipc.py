@@ -70,6 +70,32 @@ def test_preview_reader_after_sequence_and_reopen_recovery(tmp_path):
         assert reader.read(after_sequence=seq1) is None
 
     reader.close()
+
+
+def test_preview_reader_detects_reused_sequence_after_writer_restart(tmp_path):
+    reader = PreviewStreamReader("A", ipc_dir=tmp_path)
+    frame = np.full((4, 4, 3), 25, dtype=np.uint8)
+    with PreviewStreamWriter("A", ipc_dir=tmp_path, max_width=4, max_height=4) as writer:
+        sequence = writer.publish(frame, frame_index=1)
+        first = reader.read()
+        assert first is not None
+        first_published = first.published_at_ns
+
+    reader.close()
+    time.sleep(0.001)
+    with PreviewStreamWriter("A", ipc_dir=tmp_path, max_width=4, max_height=4) as writer:
+        restarted_sequence = writer.publish(frame, frame_index=2)
+        assert restarted_sequence == sequence
+        restarted = reader.read(
+            after_sequence=sequence,
+            after_published_at_ns=first_published,
+        )
+        assert restarted is not None
+        assert restarted.sequence == sequence
+        assert restarted.frame_index == 2
+        assert restarted.published_at_ns != first_published
+
+    reader.close()
     # Recreate the writer with a different capacity after an engine restart.
     with PreviewStreamWriter("A", ipc_dir=tmp_path, max_width=8, max_height=8) as writer2:
         frame2 = np.full((8, 8, 3), 20, dtype=np.uint8)

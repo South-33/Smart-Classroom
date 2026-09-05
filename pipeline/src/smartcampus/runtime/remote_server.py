@@ -13,6 +13,7 @@ import threading
 import time
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
+from uuid import uuid4
 
 import cv2
 
@@ -34,6 +35,7 @@ from jetson.services.door_access import DoorAccess, LogicalDoorActuator
 DEFAULT_PORT = 8765
 DEFAULT_PREVIEW_FPS = 30.0
 DEFAULT_JPEG_QUALITY = 72
+DEFAULT_PREVIEW_MAX_AGE_SECONDS = 1.0
 ENGINE_SERVICE = "smartcampus-engine.service"
 AUTO_ROOM_CONTROLLER = object()
 
@@ -41,6 +43,7 @@ AUTO_ROOM_CONTROLLER = object()
 @dataclass(frozen=True, slots=True)
 class EncodedPreview:
     slot_id: str
+    generation_key: str
     sequence: int
     frame_index: int
     captured_at_ns: int
@@ -68,6 +71,9 @@ class RemotePreviewEncoder:
             for slot_id in self.slot_ids
         }
         self._last_sequences: dict[str, int | None] = {slot_id: None for slot_id in self.slot_ids}
+        self._last_published_ns: dict[str, int | None] = {slot_id: None for slot_id in self.slot_ids}
+        self._stream_generations: dict[str, int] = {slot_id: 0 for slot_id in self.slot_ids}
+        self._instance_id = uuid4().hex
         self._latest: dict[str, EncodedPreview] = {}
         self._metrics = MetricSet(
             tuple(
@@ -104,10 +110,13 @@ class RemotePreviewEncoder:
         slot_id: str,
         *,
         after_sequence: int | None = None,
+        after_generation: str | None = None,
         wait_seconds: float = 0.0,
+        max_age_seconds: float = DEFAULT_PREVIEW_MAX_AGE_SECONDS,
     ) -> EncodedPreview | None:
         slot = str(slot_id).upper()
         deadline = time.monotonic() + max(0.0, min(2.0, float(wait_seconds)))
+        max_age_ns = int(max(0.0, float(max_age_seconds)) * 1_000_000_000)
         with self._condition:
             # Do not spend CPU JPEG-encoding when nobody is watching. A
             # request keeps the encoder warm briefly so normal long-polling
@@ -116,10 +125,19 @@ class RemotePreviewEncoder:
             self._condition.notify_all()
             while not self._stop.is_set():
                 item = self._latest.get(slot)
-                if item is not None and (
-                    after_sequence is None or item.sequence != after_sequence
-                ):
-                    return item
+                if item is not None:
+                    source_age_ns = max(0, time.monotonic_ns() - item.captured_at_ns)
+                    fresh = max_age_ns > 0 and source_age_ns <= max_age_ns
+                    changed = (
+                        after_sequence is None
+                        or item.sequence != after_sequence
+                        or (
+                            after_generation is not None
+                            and item.generation_key != after_generation
+                        )
+                    )
+                    if fresh and changed:
+                        return item
                 remaining = deadline - time.monotonic()
                 if remaining <= 0.0:
                     return None
@@ -162,11 +180,19 @@ class RemotePreviewEncoder:
             for slot_id, reader in self.readers.items():
                 if now < next_encode[slot_id]:
                     continue
-                frame = reader.read(after_sequence=self._last_sequences[slot_id])
+                previous_sequence = self._last_sequences[slot_id]
+                previous_published_ns = self._last_published_ns[slot_id]
+                frame = reader.read(
+                    after_sequence=previous_sequence,
+                    after_published_at_ns=previous_published_ns,
+                )
                 if frame is None:
                     continue
                 scheduled_at = next_encode[slot_id]
+                if previous_sequence is not None and frame.sequence <= previous_sequence:
+                    self._stream_generations[slot_id] += 1
                 self._last_sequences[slot_id] = frame.sequence
+                self._last_published_ns[slot_id] = frame.published_at_ns
                 encode_started = time.perf_counter()
                 ok, encoded = cv2.imencode(".jpg", frame.frame, encode_params)
                 encode_ms = (time.perf_counter() - encode_started) * 1000.0
@@ -182,6 +208,9 @@ class RemotePreviewEncoder:
                 )
                 item = EncodedPreview(
                     slot_id=slot_id,
+                    generation_key=(
+                        f"{self._instance_id}{self._stream_generations[slot_id]:016x}"
+                    ),
                     sequence=frame.sequence,
                     frame_index=frame.frame_index,
                     captured_at_ns=frame.captured_at_ns,
@@ -508,21 +537,31 @@ class RemoteServer:
                     if slot_id not in owner.previews.slot_ids:
                         self._send_json(404, {"error": "unknown preview slot"})
                         return
+                    first_item: EncodedPreview | None = None
+                    while first_item is None:
+                        first_item = owner.previews.snapshot(slot_id, wait_seconds=1.0)
                     self.send_response(200)
                     self.send_header("Content-Type", "application/x-smartcampus-preview")
                     self.send_header("Cache-Control", "no-store")
                     self.send_header("Connection", "close")
+                    self.send_header("X-SmartCampus-Generation", first_item.generation_key)
                     self.end_headers()
                     sequence: int | None = None
+                    generation = first_item.generation_key
+                    item: EncodedPreview | None = first_item
                     try:
                         while True:
-                            item = owner.previews.snapshot(
-                                slot_id,
-                                after_sequence=sequence,
-                                wait_seconds=1.0,
-                            )
                             if item is None:
+                                item = owner.previews.snapshot(
+                                    slot_id,
+                                    after_sequence=sequence,
+                                    after_generation=generation,
+                                    wait_seconds=1.0,
+                                )
                                 continue
+                            if item.generation_key != generation:
+                                break
+                            source_age_ns = max(0, time.monotonic_ns() - item.captured_at_ns)
                             header = STREAM_HEADER.pack(
                                 STREAM_MAGIC,
                                 STREAM_VERSION,
@@ -530,12 +569,14 @@ class RemoteServer:
                                 item.frame_index,
                                 item.captured_at_ns,
                                 item.published_at_ns,
+                                source_age_ns,
                                 len(item.jpeg),
                             )
                             self.wfile.write(header)
                             self.wfile.write(item.jpeg)
                             self.wfile.flush()
                             sequence = item.sequence
+                            item = None
                     except (BrokenPipeError, ConnectionResetError, OSError):
                         pass
                     finally:
@@ -548,6 +589,7 @@ class RemoteServer:
                         return
                     query = parse_qs(parsed.query)
                     after: int | None = None
+                    after_generation = str(query.get("generation", [""])[0]).strip() or None
                     if query.get("after"):
                         try:
                             after = int(query["after"][0])
@@ -562,6 +604,7 @@ class RemoteServer:
                     item = owner.previews.snapshot(
                         slot_id,
                         after_sequence=after,
+                        after_generation=after_generation,
                         wait_seconds=wait_seconds,
                     )
                     if item is None:
@@ -575,9 +618,15 @@ class RemoteServer:
                     self.send_header("Cache-Control", "no-store")
                     self.send_header("Content-Length", str(len(item.jpeg)))
                     self.send_header("X-SmartCampus-Sequence", str(item.sequence))
+                    self.send_header("X-SmartCampus-Generation", item.generation_key)
                     self.send_header("X-SmartCampus-Frame-Index", str(item.frame_index))
                     self.send_header("X-SmartCampus-Captured-Ns", str(item.captured_at_ns))
                     self.send_header("X-SmartCampus-Published-Ns", str(item.published_at_ns))
+                    source_age_ms = max(
+                        0.0,
+                        (time.monotonic_ns() - item.captured_at_ns) / 1_000_000.0,
+                    )
+                    self.send_header("X-SmartCampus-Source-Age-Ms", f"{source_age_ms:.3f}")
                     self.end_headers()
                     self.wfile.write(item.jpeg)
                     return

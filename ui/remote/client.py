@@ -237,6 +237,7 @@ class RemotePreviewStreamReader:
                         frame_index,
                         captured_at_ns,
                         _published_at_ns,
+                        _source_age_ns,
                         jpeg_length,
                     ) = STREAM_HEADER.unpack(header)
                     if magic != STREAM_MAGIC or version != STREAM_VERSION:
