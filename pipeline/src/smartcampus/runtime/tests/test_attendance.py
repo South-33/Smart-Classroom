@@ -319,3 +319,144 @@ def test_attendance_reader_can_return_only_recent_updates(tmp_path) -> None:
     recent = read_attendance_events(path=path, since_epoch=cutoff)["events"]
     assert len(recent) == 1
     assert recent[0]["event_id"] == full[1]["event_id"]
+
+
+def test_attendance_reader_day_range_is_complete_beyond_legacy_limit(tmp_path) -> None:
+    path = tmp_path / "attendance.sqlite3"
+    AttendanceStore(path, run_id="test-run")
+    start = 1_700_000_000.0
+    rows = [
+        (
+            f"bulk:{index}",
+            start + index,
+            float(index * 1000),
+            "seen_inside",
+            "known:Alice",
+            "Alice",
+            "inside",
+            index,
+            0.9,
+            "observed",
+            None,
+            "bulk",
+        )
+        for index in range(5001)
+    ]
+    with sqlite3.connect(path) as database:
+        database.executemany(
+            """
+            INSERT INTO attendance_events (
+                event_id, occurred_at, monotonic_ms, kind, subject_id,
+                identity_label, camera_role, track_id, confidence, certainty,
+                passage_event_id, detail
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            rows,
+        )
+        database.commit()
+
+    payload = read_attendance_events(
+        path=path,
+        start_epoch=start,
+        end_epoch=start + 86_400.0,
+        limit=20_000,
+    )
+
+    assert payload["complete"] is True
+    assert len(payload["events"]) == 5001
+    assert payload["events"][0]["event_id"] == "bulk:0"
+    assert payload["events"][-1]["event_id"] == "bulk:5000"
+
+
+def test_attendance_reader_revision_changes_for_edit_and_delete(tmp_path) -> None:
+    path = tmp_path / "attendance.sqlite3"
+    AttendanceStore(path, run_id="test-run")
+    start = 1_700_000_000.0
+    with sqlite3.connect(path) as database:
+        database.execute(
+            """
+            INSERT INTO attendance_events (
+                event_id, occurred_at, monotonic_ms, kind, subject_id,
+                identity_label, camera_role, track_id, confidence, certainty,
+                passage_event_id, detail
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                "edit:1", start + 10, 10_000.0, "entry_unconfirmed", "known:Alice",
+                "Alice", "inside", 7, 0.9, "uncertain", None, "before",
+            ),
+        )
+        database.commit()
+
+    first = read_attendance_events(path=path, start_epoch=start, end_epoch=start + 100)
+    with sqlite3.connect(path) as database:
+        database.execute("UPDATE attendance_events SET detail = 'after' WHERE event_id = 'edit:1'")
+        database.commit()
+    edited = read_attendance_events(path=path, start_epoch=start, end_epoch=start + 100)
+    with sqlite3.connect(path) as database:
+        database.execute("DELETE FROM attendance_events WHERE event_id = 'edit:1'")
+        database.commit()
+    deleted = read_attendance_events(path=path, start_epoch=start, end_epoch=start + 100)
+
+    assert first["revision"] != edited["revision"]
+    assert edited["events"][0]["detail"] == "after"
+    assert edited["revision"] != deleted["revision"]
+    assert deleted["events"] == []
+
+
+def test_attendance_reader_range_is_start_inclusive_end_exclusive(tmp_path) -> None:
+    path = tmp_path / "attendance.sqlite3"
+    AttendanceStore(path, run_id="test-run")
+    start = 1_700_000_000.0
+    with sqlite3.connect(path) as database:
+        database.executemany(
+            """
+            INSERT INTO attendance_events (
+                event_id, occurred_at, monotonic_ms, kind, subject_id,
+                identity_label, camera_role, track_id, confidence, certainty,
+                passage_event_id, detail
+            ) VALUES (?, ?, ?, 'seen_inside', 'known:Alice', 'Alice', 'inside', 1, 0.9, 'observed', NULL, '')
+            """,
+            (
+                ("before", start - 0.001, 1.0),
+                ("start", start, 2.0),
+                ("inside", start + 10.0, 3.0),
+                ("end", start + 20.0, 4.0),
+            ),
+        )
+        database.commit()
+
+    payload = read_attendance_events(
+        path=path,
+        start_epoch=start,
+        end_epoch=start + 20.0,
+        limit=20_000,
+    )
+
+    assert [event["event_id"] for event in payload["events"]] == ["start", "inside"]
+
+
+def test_attendance_reader_marks_truncated_legacy_query_incomplete(tmp_path) -> None:
+    path = tmp_path / "attendance.sqlite3"
+    AttendanceStore(path, run_id="test-run")
+    with sqlite3.connect(path) as database:
+        database.executemany(
+            """
+            INSERT INTO attendance_events (
+                event_id, occurred_at, monotonic_ms, kind, subject_id,
+                identity_label, camera_role, track_id, confidence, certainty,
+                passage_event_id, detail
+            ) VALUES (?, ?, ?, 'seen_inside', 'known:Alice', 'Alice', 'inside', 1, 0.9, 'observed', NULL, '')
+            """,
+            ((f"limited:{index}", float(index), float(index * 1000)) for index in range(4)),
+        )
+        database.commit()
+
+    payload = read_attendance_events(path=path, limit=3)
+
+    assert payload["complete"] is False
+    assert [event["event_id"] for event in payload["events"]] == [
+        "limited:1",
+        "limited:2",
+        "limited:3",
+    ]

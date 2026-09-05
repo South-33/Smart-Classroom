@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { apiGet, roomControl, setDoorAccess, setRoomAutomation } from "../api";
 import { Switch } from "../components/Controls";
 import { number, record, text } from "../lib/data";
+import { startSerialPoll } from "../lib/serialPoll";
 import type { UnknownRecord } from "../types";
 
 interface AutomationDraft {
@@ -147,9 +148,11 @@ export function RoomPage({ active = true }: { active?: boolean }) {
   }, []);
 
   useEffect(() => {
-    void refresh();
-    const timer = window.setInterval(() => void refresh(), active ? 5000 : 15000);
-    return () => window.clearInterval(timer);
+    const stop = startSerialPoll(async () => { await refresh(); }, active ? 5000 : 15000);
+    return () => {
+      stop();
+      refreshRequestId.current += 1;
+    };
   }, [active, refresh]);
 
   const lights = record(room?.lights);

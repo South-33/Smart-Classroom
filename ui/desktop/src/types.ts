@@ -52,7 +52,11 @@ export interface AttendanceEvent extends UnknownRecord {
 
 export interface AttendancePayload extends UnknownRecord {
   available?: boolean;
+  complete?: boolean;
+  revision?: string;
   generated_at?: number;
+  range_start?: number | null;
+  range_end?: number | null;
   events?: AttendanceEvent[];
   presence_events?: AttendanceEvent[];
   error?: string;

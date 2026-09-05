@@ -51,6 +51,14 @@ export interface AttendancePresenceEstimate {
   evidencePoints: number;
 }
 
+export interface AttendanceDayState {
+  seen: boolean;
+  review: boolean;
+  insideNow: boolean;
+  status: "inside" | "last-known" | "seen" | "not-seen" | "review";
+  statusLabel: string;
+}
+
 const MINIMUM_MAX_SUPPORTED_GAP_SECONDS = 10 * 60;
 const ESTIMATE_MAX_UNSUPPORTED_GAP_SECONDS = 30 * 60;
 
@@ -358,7 +366,7 @@ export function deriveAttendanceSubjects(events: AttendanceEvent[], status: Smar
     // with the live inside/outside view.
     if (roles.inside.has(label)) {
       state = "inside";
-      stateLabel = "Inside now";
+      stateLabel = "Currently seen inside";
       active = true;
     } else if (roles.outside.has(label)) {
       state = "outside";
@@ -370,7 +378,7 @@ export function deriveAttendanceSubjects(events: AttendanceEvent[], status: Smar
       review = true;
     } else if (named.has(label)) {
       state = "inside-hidden";
-      stateLabel = "Inside - not visible";
+      stateLabel = "Last known inside";
       active = true;
     } else if (attendanceRecordOpen(group)) {
       state = "stale-open";
@@ -388,6 +396,36 @@ export function deriveAttendanceSubjects(events: AttendanceEvent[], status: Smar
     if (a.active !== b.active) return a.active ? -1 : 1;
     return a.label.localeCompare(b.label);
   });
+}
+
+export function attendanceDayState(
+  subject: AttendanceSubject,
+  dayEvents: AttendanceEvent[],
+  isToday: boolean,
+): AttendanceDayState {
+  const hasInsideEvidence = dayEvents.some(
+    (event) => event.kind === "entered" || event.kind === "seen_inside",
+  );
+  const insideNow = isToday && subject.state === "inside";
+  const lastKnownInside = isToday && subject.state === "inside-hidden";
+  const seen = hasInsideEvidence || insideNow;
+  const review = !seen && (
+    dayEvents.some((event) => event.kind === "entry_unconfirmed" || event.kind === "exit_unconfirmed")
+    || (isToday && subject.review)
+  );
+  if (insideNow) {
+    return { seen, review, insideNow, status: "inside", statusLabel: "Currently seen inside" };
+  }
+  if (seen) {
+    return { seen, review, insideNow, status: "seen", statusLabel: "Seen today" };
+  }
+  if (lastKnownInside) {
+    return { seen, review, insideNow, status: "last-known", statusLabel: "Last known inside" };
+  }
+  if (review) {
+    return { seen, review, insideNow, status: "review", statusLabel: "Needs review" };
+  }
+  return { seen, review, insideNow, status: "not-seen", statusLabel: "No observation" };
 }
 export function currentVisit(subject: AttendanceSubject): { value: string; lowerBound: boolean } {
   if (subject.state === "stale-open") return { value: "Open record", lowerBound: false };
@@ -413,9 +451,9 @@ export function subjectStatus(subject: AttendanceSubject): { title: string; deta
     case "review":
       return { title: "Presence uncertain", detail: "An unidentified exit conflicted with the named room roster. SmartCampus did not guess who left.", tone: "warn" };
     case "inside":
-      return { title: "Inside now", detail: "Currently recognized on the inside camera.", tone: "good" };
+      return { title: "Currently seen inside", detail: "Currently recognized on the inside camera.", tone: "good" };
     case "inside-hidden":
-      return { title: "Inside - not currently visible", detail: "No confirmed exit or accepted outside sighting has been seen, so this visit remains open.", tone: "warn" };
+      return { title: "Last known inside", detail: "No confirmed exit or accepted outside sighting has been seen, but there is no fresh inside-camera observation.", tone: "warn" };
     case "stale-open":
       return { title: "Exit not observed", detail: "The saved timeline ends inside, but the current runtime no longer has trusted inside state. The exact exit time is unknown, so no checkout time is invented.", tone: "warn" };
     case "outside":

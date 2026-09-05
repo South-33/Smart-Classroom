@@ -372,16 +372,30 @@ class RemoteServer:
                 if parsed.path == "/api/v1/attendance":
                     query = parse_qs(parsed.query)
                     raw_since = str(query.get("since", [""])[0]).strip()
+                    raw_start = str(query.get("start", [""])[0]).strip()
+                    raw_end = str(query.get("end", [""])[0]).strip()
                     try:
                         since_epoch = float(raw_since) if raw_since else None
+                        start_epoch = float(raw_start) if raw_start else None
+                        end_epoch = float(raw_end) if raw_end else None
                     except ValueError:
-                        self._send_json(400, {"error": "attendance since must be epoch seconds"})
+                        self._send_json(400, {"error": "attendance time bounds must be epoch seconds"})
+                        return
+                    if (
+                        start_epoch is not None
+                        and end_epoch is not None
+                        and end_epoch <= start_epoch
+                    ):
+                        self._send_json(400, {"error": "attendance end must be after start"})
                         return
                     self._send_json(
                         200,
                         read_attendance_events(
                             path=owner.attendance_path,
                             since_epoch=since_epoch,
+                            start_epoch=start_epoch,
+                            end_epoch=end_epoch,
+                            limit=20_000 if start_epoch is not None or end_epoch is not None else 5000,
                         ),
                     )
                     return

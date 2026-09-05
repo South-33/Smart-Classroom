@@ -3,6 +3,7 @@ import { apiGet, getLaunchConfig, openLcdWindow, sendControl, serviceAction, set
 import { CameraPreview } from "./components/CameraPreview";
 import { Switch } from "./components/Controls";
 import { record, text } from "./lib/data";
+import { startSerialPoll } from "./lib/serialPoll";
 import { AttendancePage } from "./pages/Attendance";
 import { CamerasPage } from "./pages/Cameras";
 import { EnrollmentPage } from "./pages/Enrollment";
@@ -34,8 +35,10 @@ export default function App() {
   const [page, setPage] = useState<Page>("health");
   const [status, setStatus] = useState<SmartCampusStatus | null>(null);
   const [statusError, setStatusError] = useState<string | null>(null);
+  const [connectionError, setConnectionError] = useState<string | null>(null);
   const [connection, setConnectionForm] = useState<ConnectionForm>({ remoteUrl: "", token: "" });
   const [connectionReady, setConnectionReady] = useState(false);
+  const [connectionRevision, setConnectionRevision] = useState(0);
   const [connectionOpen, setConnectionOpen] = useState(false);
   const [serviceWorking, setServiceWorking] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
@@ -47,6 +50,7 @@ export default function App() {
   });
   const overlayRequestId = useRef<Record<OverlayName, number>>({ boxes: 0, pose: 0, labels: 0 });
   const recordingRequestId = useRef(0);
+  const connectionGeneration = useRef(0);
   const [recordingOpenRequest, setRecordingOpenRequest] = useState<RecordingOpenRequest | null>(null);
   const [recordingPreviewHost, setRecordingPreviewHost] = useState<HTMLDivElement | null>(null);
 
@@ -61,10 +65,12 @@ export default function App() {
       try {
         const normalized = await setConnection(remoteUrl, launch.token);
         if (cancelled) return;
+        connectionGeneration.current += 1;
         setConnectionForm({ remoteUrl: normalized.remoteUrl, token: launch.token });
+        setConnectionRevision((value) => value + 1);
         setConnectionReady(true);
       } catch (error) {
-        setStatusError(error instanceof Error ? error.message : String(error));
+        setConnectionError(error instanceof Error ? error.message : String(error));
         setConnectionForm({ remoteUrl, token: launch.token });
         setConnectionOpen(true);
       }
@@ -75,23 +81,21 @@ export default function App() {
 
   useEffect(() => {
     if (!connectionReady) return;
-    let cancelled = false;
-    async function refresh() {
+    const generation = connectionGeneration.current;
+    const stop = startSerialPoll(async (isCurrent) => {
       try {
         const next = await apiGet<SmartCampusStatus>("/api/v1/status");
-        if (cancelled) return;
+        if (!isCurrent() || connectionGeneration.current !== generation) return;
         setStatus(next);
         setStatusError(null);
       } catch (error) {
-        if (cancelled) return;
+        if (!isCurrent() || connectionGeneration.current !== generation) return;
         setStatus(null);
         setStatusError(error instanceof Error ? error.message : String(error));
       }
-    }
-    void refresh();
-    const timer = window.setInterval(() => void refresh(), page === "trace" ? 700 : 1000);
-    return () => { cancelled = true; window.clearInterval(timer); };
-  }, [connectionReady, page]);
+    }, page === "trace" ? 700 : 1000);
+    return stop;
+  }, [connectionReady, connectionRevision, page]);
 
   useEffect(() => {
     if (!toast) return;
@@ -130,16 +134,23 @@ export default function App() {
 
   async function saveConnection(event: React.FormEvent) {
     event.preventDefault();
+    connectionGeneration.current += 1;
     try {
       const normalized = await setConnection(connection.remoteUrl, connection.token);
       setConnectionForm({ remoteUrl: normalized.remoteUrl, token: connection.token });
       window.localStorage.setItem("smartcampus.remoteUrl", normalized.remoteUrl);
       setConnectionReady(true);
       setConnectionOpen(false);
+      setConnectionError(null);
       setStatusError(null);
       setToast("Connection updated");
     } catch (error) {
-      setStatusError(error instanceof Error ? error.message : String(error));
+      setConnectionError(error instanceof Error ? error.message : String(error));
+    } finally {
+      // Restart polling after either a successful switch or a rejected edit.
+      // The generation bump above makes any old-device response stale before
+      // the Tauri connection mutation completes.
+      setConnectionRevision((value) => value + 1);
     }
   }
 
@@ -245,16 +256,17 @@ export default function App() {
           {connectionReady && (
             <>
               <div className={`page-pane ${page === "attendance" ? "active" : ""}`} aria-hidden={page !== "attendance"}>
-                <AttendancePage status={status} active={page === "attendance"} onOpenRecording={openAttendanceFootage} />
+                <AttendancePage key={`attendance-${connectionRevision}`} status={status} active={page === "attendance"} onOpenRecording={openAttendanceFootage} />
               </div>
               <div className={`page-pane ${page === "room" ? "active" : ""}`} aria-hidden={page !== "room"}>
-                <RoomPage active={page === "room"} />
+                <RoomPage key={`room-${connectionRevision}`} active={page === "room"} />
               </div>
               <div className={`page-pane ${page === "cameras" ? "active" : ""}`} aria-hidden={page !== "cameras"}>
                 <CamerasPage status={status} active={page === "cameras"} />
               </div>
               <div className={`page-pane ${page === "recordings" ? "active" : ""}`} aria-hidden={page !== "recordings"}>
                 <RecordingsPage
+                  key={`recordings-${connectionRevision}`}
                   active={page === "recordings"}
                   status={status}
                   showBoxes={recordingOverlays.boxes}
@@ -282,7 +294,7 @@ export default function App() {
             <h2>Connect to SmartCampus</h2>
             <label><span>Jetson address</span><input autoFocus value={connection.remoteUrl} placeholder="jetson-host:8765" onChange={(event) => setConnectionForm((value) => ({ ...value, remoteUrl: event.target.value }))} /></label>
             <label><span>Access token <small>optional</small></span><input type="password" value={connection.token} placeholder="Bearer token" onChange={(event) => setConnectionForm((value) => ({ ...value, token: event.target.value }))} /></label>
-            {statusError && <div className="connection-error">{statusError}</div>}
+            {connectionError && <div className="connection-error">{connectionError}</div>}
             <div className="modal-actions">{connectionReady && <button type="button" className="secondary-button" onClick={() => setConnectionOpen(false)}>Cancel</button>}<button className="primary-button" type="submit">Connect</button></div>
           </form>
         </div>

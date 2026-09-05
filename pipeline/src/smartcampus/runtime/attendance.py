@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import hashlib
 import itertools
+import json
 import os
 from pathlib import Path
 import sqlite3
@@ -316,12 +318,23 @@ def read_attendance_events(
     *,
     path: Path | None = None,
     since_epoch: float | None = None,
+    start_epoch: float | None = None,
+    end_epoch: float | None = None,
     limit: int = 5000,
 ) -> dict[str, Any]:
     """Read a bounded attendance timeline for local UI or remote bridge use."""
     target = default_attendance_path() if path is None else Path(path)
+    range_bounded = start_epoch is not None or end_epoch is not None
     if not target.exists():
-        return {"available": True, "events": [], "generated_at": time.time()}
+        return {
+            "available": True,
+            "complete": True,
+            "revision": hashlib.sha256(b"[]").hexdigest()[:20],
+            "events": [],
+            "generated_at": time.time(),
+            "range_start": start_epoch,
+            "range_end": end_epoch,
+        }
     bounded_limit = max(1, min(20_000, int(limit)))
     query = (
         "SELECT event_id, occurred_at, monotonic_ms, kind, subject_id, "
@@ -332,8 +345,17 @@ def read_attendance_events(
     if since_epoch is not None:
         query += " AND occurred_at >= ?"
         params.append(float(since_epoch))
-    query += " ORDER BY occurred_at DESC, monotonic_ms DESC, event_id DESC LIMIT ?"
-    params.append(bounded_limit)
+    if start_epoch is not None:
+        query += " AND occurred_at >= ?"
+        params.append(float(start_epoch))
+    if end_epoch is not None:
+        query += " AND occurred_at < ?"
+        params.append(float(end_epoch))
+    if range_bounded:
+        query += " ORDER BY occurred_at ASC, monotonic_ms ASC, event_id ASC LIMIT ?"
+    else:
+        query += " ORDER BY occurred_at DESC, monotonic_ms DESC, event_id DESC LIMIT ?"
+    params.append(bounded_limit + 1)
     try:
         database = sqlite3.connect(target, timeout=2.0)
         database.row_factory = sqlite3.Row
@@ -348,5 +370,23 @@ def read_attendance_events(
             "generated_at": time.time(),
             "error": str(exc),
         }
-    events = [dict(row) for row in reversed(rows)]
-    return {"available": True, "events": events, "generated_at": time.time()}
+    complete = len(rows) <= bounded_limit
+    rows = rows[:bounded_limit]
+    if not range_bounded:
+        rows = list(reversed(rows))
+    events = [dict(row) for row in rows]
+    revision_bytes = json.dumps(
+        events,
+        sort_keys=True,
+        separators=(",", ":"),
+        ensure_ascii=False,
+    ).encode("utf-8")
+    return {
+        "available": True,
+        "complete": complete,
+        "revision": hashlib.sha256(revision_bytes).hexdigest()[:20],
+        "events": events,
+        "generated_at": time.time(),
+        "range_start": start_epoch,
+        "range_end": end_epoch,
+    }

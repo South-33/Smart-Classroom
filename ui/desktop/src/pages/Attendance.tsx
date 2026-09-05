@@ -3,6 +3,7 @@ import { apiGet } from "../api";
 import { MonthNavigator, formatDayValue, monthValue } from "../components/MonthNavigator";
 import {
   type AttendanceSubject,
+  attendanceDayState,
   attendancePeriodSummary,
   attendancePresenceEstimate,
   attendanceTimelineChildTitle,
@@ -13,6 +14,7 @@ import {
   mergeAttendanceEvents,
 } from "../lib/attendance";
 import { clock, number, record } from "../lib/data";
+import { startSerialPoll } from "../lib/serialPoll";
 import type {
   AttendanceEvent,
   AttendancePayload,
@@ -35,7 +37,7 @@ interface AttendanceRosterRow {
   likelySeconds: number;
   entries: number;
   exits: number;
-  status: "inside" | "seen" | "not-seen" | "review";
+  status: "inside" | "last-known" | "seen" | "not-seen" | "review";
   statusLabel: string;
 }
 
@@ -109,29 +111,17 @@ function attendanceError(error: unknown): { hidden: boolean; message: string } {
   return { hidden: false, message: `Attendance history could not be loaded: ${raw}` };
 }
 
-const globalAttendanceOverviewCache = new Map<string, RecordingOverviewPayload>();
 const EVIDENCE_CACHE_SIZE = 14;
-const ATTENDANCE_UPDATE_OVERLAP_SECONDS = 120;
 
-function mergeJournalUpdates(
-  current: AttendanceEvent[],
-  updates: AttendanceEvent[],
-): AttendanceEvent[] {
-  if (!updates.length) return current;
-  const byId = new Map<string, AttendanceEvent>();
-  const withoutId: AttendanceEvent[] = [];
-  for (const event of current) {
-    const id = String(event.event_id || "").trim();
-    if (id) byId.set(id, event);
-    else withoutId.push(event);
-  }
-  for (const event of updates) {
-    const id = String(event.event_id || "").trim();
-    if (id) byId.set(id, event);
-    else withoutId.push(event);
-  }
-  return [...byId.values(), ...withoutId]
-    .sort((a, b) => number(a.occurred_at) - number(b.occurred_at));
+function localMonthBounds(monthValue: string): { start: number; end: number } | null {
+  const [year, month] = monthValue.split("-").map(Number);
+  if (!year || !month) return null;
+  const start = new Date(year, month - 1, 1);
+  const end = new Date(year, month, 1);
+  const startMs = start.getTime();
+  const endMs = end.getTime();
+  if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs <= startMs) return null;
+  return { start: startMs / 1000, end: endMs / 1000 };
 }
 
 export function AttendancePage({
@@ -146,19 +136,18 @@ export function AttendancePage({
   const [journalEvents, setJournalEvents] = useState<AttendanceEvent[]>([]);
   const [recordingEvidence, setRecordingEvidence] = useState<AttendanceEvent[]>([]);
   const initialMonth = monthValue(localDayKey(Date.now() / 1000));
-  const [overview, setOverview] = useState<RecordingOverviewPayload | null>(() => (
-    globalAttendanceOverviewCache.get(initialMonth) ?? null
-  ));
+  const [overview, setOverview] = useState<RecordingOverviewPayload | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [historySupported, setHistorySupported] = useState<boolean | null>(null);
+  const [journalLoadedMonth, setJournalLoadedMonth] = useState("");
   const [evidenceLoading, setEvidenceLoading] = useState(false);
   const [evidenceLoadedDay, setEvidenceLoadedDay] = useState("");
   const [overviewLoading, setOverviewLoading] = useState(false);
-  const loadingRef = useRef(false);
-  const journalLatestAt = useRef(0);
+  const journalRequest = useRef(0);
   const evidenceRequest = useRef(0);
   const overviewRequest = useRef(0);
   const evidenceCache = useRef(new Map<string, AttendancePayload>());
+  const overviewCache = useRef(new Map<string, RecordingOverviewPayload>());
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<AttendanceFilter>("all");
@@ -176,57 +165,43 @@ export function AttendancePage({
     [overview?.days, overviewMatchesMonth, selectedMonth],
   );
 
-  async function refresh(full = false) {
-    if (loadingRef.current) return;
-    loadingRef.current = true;
-    try {
-      const incremental = !full && journalLatestAt.current > 0;
-      const since = incremental
-        ? Math.max(0, journalLatestAt.current - ATTENDANCE_UPDATE_OVERLAP_SECONDS)
-        : 0;
-      const path = incremental
-        ? `/api/v1/attendance?since=${encodeURIComponent(String(since))}`
-        : "/api/v1/attendance";
-      const payload = await apiGet<AttendancePayload>(path);
-      if (payload.available === false) throw new Error(payload.error || "Attendance history is unavailable");
-      const nextEvents = Array.isArray(payload.events) ? payload.events : [];
-      if (incremental) {
-        setJournalEvents((current) => mergeJournalUpdates(current, nextEvents));
-      } else {
-        setJournalEvents(nextEvents);
-      }
-      const latestAt = nextEvents.reduce(
-        (latest, event) => Math.max(latest, number(event.occurred_at)),
-        0,
-      );
-      journalLatestAt.current = incremental
-        ? Math.max(journalLatestAt.current, latestAt)
-        : latestAt;
-      setHistorySupported(true);
-      setError(null);
-    } catch (reason) {
-      const state = attendanceError(reason);
-      if (state.hidden) {
-        setHistorySupported(false);
-        setError(null);
-      } else {
-        setError(state.message);
-      }
-    } finally {
-      loadingRef.current = false;
-    }
-  }
-
   useEffect(() => {
     if (!active) return;
-    // A full refresh on page entry catches rare edits such as identity renames.
-    // The five-second loop then asks only for a short overlap of recent rows.
-    void refresh(true);
-    const cadence = historySupported === false ? 30000 : 5000;
-    const timer = window.setInterval(() => void refresh(), cadence);
-    return () => window.clearInterval(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [active, historySupported]);
+    const bounds = localMonthBounds(selectedMonth);
+    if (!bounds) return;
+    const currentMonth = monthValue(localDayKey(Date.now() / 1000));
+    const cadence = historySupported === false || selectedMonth !== currentMonth ? 30000 : 5000;
+    const stop = startSerialPoll(async (isCurrent) => {
+      const requestId = ++journalRequest.current;
+      try {
+        const payload = await apiGet<AttendancePayload>(
+          `/api/v1/attendance?start=${encodeURIComponent(String(bounds.start))}&end=${encodeURIComponent(String(bounds.end))}`,
+        );
+        if (!isCurrent() || journalRequest.current !== requestId) return;
+        if (payload.available === false) throw new Error(payload.error || "Attendance history is unavailable");
+        if (payload.complete === false) throw new Error("Attendance history returned an incomplete range snapshot");
+        setJournalEvents(Array.isArray(payload.events) ? payload.events : []);
+        setJournalLoadedMonth(selectedMonth);
+        setHistorySupported(true);
+        setError(null);
+      } catch (reason) {
+        if (!isCurrent() || journalRequest.current !== requestId) return;
+        const state = attendanceError(reason);
+        if (state.hidden) {
+          setJournalEvents([]);
+          setJournalLoadedMonth(selectedMonth);
+          setHistorySupported(false);
+          setError(null);
+        } else {
+          setError(state.message);
+        }
+      }
+    }, cadence);
+    return () => {
+      stop();
+      journalRequest.current += 1;
+    };
+  }, [active, historySupported, selectedMonth]);
 
   useEffect(() => {
     if (!active) return;
@@ -238,35 +213,39 @@ export function AttendancePage({
       setEvidenceLoading(false);
       return;
     }
-    const load = (silent = false) => {
+    const load = async (silent = false) => {
       const requestId = ++evidenceRequest.current;
       if (!silent) setEvidenceLoading(true);
-      void apiGet<AttendancePayload>(`/api/v1/attendance/evidence?date=${encodeURIComponent(selectedDay)}`)
-        .then((payload) => {
-          if (evidenceRequest.current !== requestId) return;
-          evidenceCache.current.set(selectedDay, payload);
-          while (evidenceCache.current.size > EVIDENCE_CACHE_SIZE) {
-            const oldest = evidenceCache.current.keys().next().value as string | undefined;
-            if (!oldest) break;
-            evidenceCache.current.delete(oldest);
-          }
-          setRecordingEvidence(savedEvidence(payload));
-          setEvidenceLoadedDay(selectedDay);
-          setEvidenceLoading(false);
-        })
-        .catch(() => {
-          if (evidenceRequest.current === requestId) setEvidenceLoading(false);
-        });
+      try {
+        const payload = await apiGet<AttendancePayload>(`/api/v1/attendance/evidence?date=${encodeURIComponent(selectedDay)}`);
+        if (evidenceRequest.current !== requestId) return;
+        evidenceCache.current.set(selectedDay, payload);
+        while (evidenceCache.current.size > EVIDENCE_CACHE_SIZE) {
+          const oldest = evidenceCache.current.keys().next().value as string | undefined;
+          if (!oldest) break;
+          evidenceCache.current.delete(oldest);
+        }
+        setRecordingEvidence(savedEvidence(payload));
+        setEvidenceLoadedDay(selectedDay);
+        setEvidenceLoading(false);
+      } catch {
+        if (evidenceRequest.current === requestId) setEvidenceLoading(false);
+      }
     };
-    load();
-    if (selectedDay !== today) return;
-    const timer = window.setInterval(() => load(true), 5000);
-    return () => window.clearInterval(timer);
+    if (selectedDay !== today) {
+      void load();
+      return () => { evidenceRequest.current += 1; };
+    }
+    const stop = startSerialPoll(async () => { await load(true); }, 5000);
+    return () => {
+      stop();
+      evidenceRequest.current += 1;
+    };
   }, [active, selectedDay]);
 
   useEffect(() => {
     if (!active) return;
-    const cached = globalAttendanceOverviewCache.get(selectedMonth);
+    const cached = overviewCache.current.get(selectedMonth);
     if (cached) {
       setOverview(cached);
       setOverviewLoading(false);
@@ -278,7 +257,7 @@ export function AttendancePage({
     )
       .then((payload) => {
         if (overviewRequest.current !== requestId) return;
-        globalAttendanceOverviewCache.set(selectedMonth, payload);
+        overviewCache.current.set(selectedMonth, payload);
         setOverview(payload);
         setOverviewLoading(false);
       })
@@ -288,6 +267,9 @@ export function AttendancePage({
           setOverviewLoading(false);
         }
       });
+    return () => {
+      if (overviewRequest.current === requestId) overviewRequest.current += 1;
+    };
   }, [active, overviewYear, selectedMonth]);
 
   const events = useMemo(
@@ -312,41 +294,33 @@ export function AttendancePage({
 
   const passage = record(status?.passage);
   const today = localDayKey(Date.now() / 1000);
-  const dayLoading = evidenceLoading || evidenceLoadedDay !== selectedDay;
-  const calendarLoading = overviewLoading || !overviewMatchesMonth;
+  const journalLoading = historySupported !== false && journalLoadedMonth !== selectedMonth;
+  const dayLoading = evidenceLoading || evidenceLoadedDay !== selectedDay || journalLoading;
+  const calendarLoading = overviewLoading || !overviewMatchesMonth || journalLoading;
   const rosterRows = useMemo<AttendanceRosterRow[]>(() => subjects.map((subject) => {
     const dayEvents = eventsForDay(subject.events, selectedDay);
     const estimate = attendancePresenceEstimate(dayEvents, () => true);
     const summary = attendancePeriodSummary(dayEvents, () => true);
     const insideEvents = dayEvents.filter((event) => event.kind === "entered" || event.kind === "seen_inside");
-    const insideNow = selectedDay === today && subject.active && !subject.review;
-    // Current trusted occupancy is also attendance evidence for today. This
-    // keeps the Present filter, summary count and row status aligned while the
-    // persisted presence journal catches up.
-    const seen = insideEvents.length > 0 || insideNow;
-    const review = !seen && (
-      dayEvents.some((event) => event.kind === "entry_unconfirmed" || event.kind === "exit_unconfirmed")
-      || (selectedDay === today && subject.review)
-    );
+    const dayState = attendanceDayState(subject, dayEvents, selectedDay === today);
     const firstSeenAt = insideEvents.length ? number(insideEvents[0].occurred_at) : 0;
     const lastSeenAt = insideEvents.length ? number(insideEvents[insideEvents.length - 1].occurred_at) : 0;
     const likelySeconds = Math.max(summary.trackedSeconds, estimate.likelySeconds);
     const entries = dayEvents.filter((event) => event.kind === "entered").length;
     const exits = dayEvents.filter((event) => event.kind === "exited").length;
-    const statusKey = insideNow ? "inside" : seen ? "seen" : review ? "review" : "not-seen";
     return {
       subject,
       events: dayEvents,
-      seen,
-      review,
-      insideNow,
+      seen: dayState.seen,
+      review: dayState.review,
+      insideNow: dayState.insideNow,
       firstSeenAt,
       lastSeenAt,
       likelySeconds,
       entries,
       exits,
-      status: statusKey,
-      statusLabel: insideNow ? "Inside now" : seen ? "Present" : review ? "Needs review" : "Absent",
+      status: dayState.status,
+      statusLabel: dayState.statusLabel,
     };
   }), [selectedDay, subjects, today]);
 
@@ -364,39 +338,48 @@ export function AttendancePage({
     () => attendanceTimelineMoments(selectedRow?.events ?? []),
     [selectedRow?.events],
   );
-  const selectedOverviewDays = selected
-    ? overviewDays.filter((day) => overviewPerson(day, selected.label))
-    : [];
   const journalDays = selected
     ? new Set(selected.events
         .filter((event) => event.kind === "entered" || event.kind === "seen_inside")
         .map((event) => localDayKey(number(event.occurred_at)))
-        .filter((day) => Boolean(day) && day.startsWith(`${overviewYear}-`)))
+        .filter((day) => Boolean(day) && day.startsWith(selectedMonth)))
     : new Set<string>();
-  const yearDays = new Set(
-    selectedOverviewDays
+  const monthDays = new Set(
+    (selected
+      ? overviewDays.filter((day) => overviewPerson(day, selected.label))
+      : [])
       .filter((day) => Boolean(selected && overviewPerson(day, selected.label)?.inside_evidence))
       .map((day) => day.date),
   );
-  journalDays.forEach((day) => yearDays.add(day));
-  const monthDays = [...yearDays].filter((day) => day.startsWith(selectedMonth));
+  journalDays.forEach((day) => monthDays.add(day));
 
-  const inRoomNow = subjects.filter((subject) => subject.active && !subject.review).length;
+  const inRoomNow = subjects.filter((subject) => subject.state === "inside").length;
   const presentCount = rosterRows.filter((row) => row.seen).length;
   const absentCount = Math.max(0, subjects.length - presentCount);
   const reviewCount = rosterRows.filter((row) => row.review).length;
   const entries = rosterRows.reduce((sum, row) => sum + row.entries, 0);
   const exits = rosterRows.reduce((sum, row) => sum + row.exits, 0);
-  const monthStudentCounts = useMemo(() => new Map(
-    overviewDays
-      .filter((day) => day.date.startsWith(selectedMonth))
-      .map((day) => [
-        day.date,
-        new Set((day.people ?? [])
-          .filter((person) => studentLabels.has(person.identity_label) && person.inside_evidence)
-          .map((person) => person.identity_label)).size,
-      ]),
-  ), [overviewDays, selectedMonth, studentLabels]);
+  const monthStudentCounts = useMemo(() => {
+    const labelsByDay = new Map<string, Set<string>>();
+    const add = (day: string, label: string) => {
+      if (!day.startsWith(selectedMonth) || !studentLabels.has(label)) return;
+      const labels = labelsByDay.get(day) ?? new Set<string>();
+      labels.add(label);
+      labelsByDay.set(day, labels);
+    };
+    for (const day of overviewDays) {
+      for (const person of day.people ?? []) {
+        if (person.inside_evidence) add(day.date, person.identity_label);
+      }
+    }
+    for (const event of journalEvents) {
+      if (event.kind !== "entered" && event.kind !== "seen_inside") continue;
+      const label = String(event.identity_label ?? "").trim();
+      if (!label) continue;
+      add(localDayKey(number(event.occurred_at)), label);
+    }
+    return new Map([...labelsByDay].map(([day, labels]) => [day, labels.size]));
+  }, [journalEvents, overviewDays, selectedMonth, studentLabels]);
 
   const changeSelectedDay = (nextDay: string) => {
     if (!nextDay || nextDay > today) return;
@@ -434,10 +417,14 @@ export function AttendancePage({
       : passage.shadow_only
         ? "Passage tracking is in shadow mode. Crossings are logged, but occupancy is not authoritative."
         : null;
+  const historyNotice = historySupported === false
+    ? "The attendance journal is unavailable on this Jetson. Showing recording evidence only, so no-observation counts are incomplete."
+    : null;
 
   return (
     <div className="page attendance-page attendance-dashboard">
       {error && <div className="inline-error attendance-banner" role="alert">{error} Retrying automatically.</div>}
+      {historyNotice && <div className="inline-warning attendance-banner">{historyNotice}</div>}
       {quality && <div className="inline-warning attendance-banner">{quality}</div>}
 
       <section className="attendance-calendar-card" aria-label="Student attendance calendar">
@@ -464,7 +451,7 @@ export function AttendancePage({
                 disabled={future}
                 className={`attendance-calendar-day level-${level} ${selectedDay === cell.day ? "selected" : ""} ${cell.day === today ? "today" : ""}`}
                 onClick={() => changeSelectedDay(cell.day as string)}
-                title={`${formatDayValue(cell.day)} · ${count} of ${subjects.length} students present`}
+                title={`${formatDayValue(cell.day)} · ${count} of ${subjects.length} students seen`}
               >
                 <span>{cell.date}</span>
                 {!future && subjects.length ? <strong>{count}<small>/{subjects.length}</small></strong> : null}
@@ -479,10 +466,10 @@ export function AttendancePage({
       </section>
 
       <section className="attendance-summary-strip" aria-label="Student attendance summary">
-        <div><span>Students present</span><strong>{dayLoading ? "…" : presentCount}<em> / {subjects.length}</em></strong><small>{formatDayValue(selectedDay)}</small></div>
-        <div><span>Absent</span><strong>{dayLoading ? "…" : absentCount}</strong><small>Students without room evidence</small></div>
+        <div><span>Students seen</span><strong>{dayLoading ? "…" : presentCount}<em> / {subjects.length}</em></strong><small>{formatDayValue(selectedDay)}</small></div>
+        <div><span>No observation</span><strong>{dayLoading ? "…" : absentCount}</strong><small>Students without accepted room evidence</small></div>
         <div><span>Entries / exits</span><strong>{dayLoading ? "…" : entries}<em> / </em>{dayLoading ? "…" : exits}</strong><small>Confirmed student crossings</small></div>
-        <div className={reviewCount ? "needs-review" : ""}><span>Needs review</span><strong>{dayLoading ? "…" : reviewCount}</strong><small>{selectedDay === today ? `${inRoomNow} students inside now` : "Uncertain student records"}</small></div>
+        <div className={reviewCount ? "needs-review" : ""}><span>Needs review</span><strong>{dayLoading ? "…" : reviewCount}</strong><small>{selectedDay === today ? `${inRoomNow} students currently seen inside` : "Uncertain student records"}</small></div>
       </section>
 
       <div className="attendance-dashboard-grid">
@@ -496,8 +483,8 @@ export function AttendancePage({
               <input type="search" placeholder="Search students" value={search} onChange={(event) => setSearch(event.target.value)} />
               <select value={filter} onChange={(event) => setFilter(event.target.value as AttendanceFilter)} aria-label="Attendance filter">
                 <option value="all">All students</option>
-                <option value="present">Present</option>
-                <option value="absent">Absent</option>
+                <option value="present">Seen today</option>
+                <option value="absent">No observation</option>
                 <option value="review">Needs review</option>
               </select>
             </div>
@@ -538,7 +525,7 @@ export function AttendancePage({
                   <span className="attendance-person-avatar">{selected.label.slice(0, 1).toUpperCase()}</span>
                   <div><strong>{selected.label}</strong><span>{selectedRow.statusLabel}</span></div>
                 </div>
-                <div className="attendance-person-history"><span><strong>{monthDays.length}</strong> this month</span><span><strong>{yearDays.size}</strong> this year</span></div>
+                <div className="attendance-person-history"><span><strong>{monthDays.size}</strong> days seen this month</span></div>
               </div>
 
               <div className="attendance-person-metrics">

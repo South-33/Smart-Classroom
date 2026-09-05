@@ -27,6 +27,7 @@ import {
   type TimelineSegment,
 } from "../lib/recordingTimeline";
 import { record, text } from "../lib/data";
+import { startSerialPoll } from "../lib/serialPoll";
 import type {
   RecordingFocus,
   RecordingItem,
@@ -197,23 +198,28 @@ function recorderPauseReason(item: RecordingItem): string | null {
   return detail ? `Recorder paused because ${detail}` : "Recorder paused to protect the live pipeline";
 }
 
-const globalCatalogCache = new Map<string, RecordingsPayload>();
-
-function cachedCatalog(day: string): RecordingsPayload | undefined {
-  const cached = globalCatalogCache.get(day);
+function cachedCatalog(
+  cache: Map<string, RecordingsPayload>,
+  day: string,
+): RecordingsPayload | undefined {
+  const cached = cache.get(day);
   if (!cached) return undefined;
-  globalCatalogCache.delete(day);
-  globalCatalogCache.set(day, cached);
+  cache.delete(day);
+  cache.set(day, cached);
   return cached;
 }
 
-function rememberCatalog(day: string, payload: RecordingsPayload): void {
-  globalCatalogCache.delete(day);
-  globalCatalogCache.set(day, payload);
-  while (globalCatalogCache.size > CATALOG_CACHE_SIZE) {
-    const oldest = globalCatalogCache.keys().next().value as string | undefined;
+function rememberCatalog(
+  cache: Map<string, RecordingsPayload>,
+  day: string,
+  payload: RecordingsPayload,
+): void {
+  cache.delete(day);
+  cache.set(day, payload);
+  while (cache.size > CATALOG_CACHE_SIZE) {
+    const oldest = cache.keys().next().value as string | undefined;
     if (!oldest) break;
-    globalCatalogCache.delete(oldest);
+    cache.delete(oldest);
   }
 }
 
@@ -280,7 +286,7 @@ export function RecordingsPage({
   const [passageFilter, setPassageFilter] = useState<PassageFilter>("crossings");
   const [cameraFilter, setCameraFilter] = useState<CameraFilter>("all");
   const [personFilter, setPersonFilter] = useState("known");
-  const [payload, setPayload] = useState<RecordingsPayload | null>(() => cachedCatalog(localDayValue()) ?? null);
+  const [payload, setPayload] = useState<RecordingsPayload | null>(null);
   const [catalogLoading, setCatalogLoading] = useState(false);
   const [selectedEventId, setSelectedEventId] = useState("");
   const [expandedEventId, setExpandedEventId] = useState<string | null>(null);
@@ -310,6 +316,7 @@ export function RecordingsPage({
   const optionsRef = useRef<HTMLDetailsElement>(null);
   const overlayState = useRef(`${showBoxes}:${showPose}:${showLabels}`);
   const frameCache = useRef(new Map<string, RecordingFramePairPacket>());
+  const catalogCache = useRef(new Map<string, RecordingsPayload>());
 
   const recordings = useMemo(
     () => (payload?.date === date && Array.isArray(payload.recordings) ? payload.recordings : []),
@@ -393,7 +400,7 @@ export function RecordingsPage({
 
   const loadCatalog = useCallback(async (force = false, silent = false) => {
     const today = localDayValue();
-    const cached = cachedCatalog(date);
+    const cached = cachedCatalog(catalogCache.current, date);
     if (!force && cached) {
       setPayload(cached);
       setCatalogError(null);
@@ -413,7 +420,7 @@ export function RecordingsPage({
           revision: next.revision ?? cached.revision,
           recorder: next.recorder ?? null,
         };
-        rememberCatalog(date, merged);
+        rememberCatalog(catalogCache.current, date, merged);
         setPayload(merged);
         setCatalogError(null);
         if (!silent) setCatalogLoading(false);
@@ -433,7 +440,7 @@ export function RecordingsPage({
         return;
       }
       autoDaySelected.current = true;
-      rememberCatalog(date, next);
+      rememberCatalog(catalogCache.current, date, next);
       setPayload(next);
       setCatalogError(null);
       if (!silent) setCatalogLoading(false);
@@ -452,11 +459,13 @@ export function RecordingsPage({
   useEffect(() => {
     if (active) return;
     const today = localDayValue();
-    if (globalCatalogCache.has(today)) return;
+    if (catalogCache.current.has(today)) return;
     const timer = window.setTimeout(() => {
       void apiGet<RecordingsPayload>(`/api/v1/recordings?date=${encodeURIComponent(today)}`)
       .then((next) => {
-        if (!next.unchanged && Array.isArray(next.recordings)) rememberCatalog(today, next);
+        if (!next.unchanged && Array.isArray(next.recordings)) {
+          rememberCatalog(catalogCache.current, today, next);
+        }
       })
       .catch(() => undefined);
     }, 4500);
@@ -466,8 +475,14 @@ export function RecordingsPage({
   useEffect(() => {
     if (!active) return;
     if (playing || date !== localDayValue()) return;
-    const timer = window.setInterval(() => void loadCatalog(true, true), 5000);
-    return () => window.clearInterval(timer);
+    const stop = startSerialPoll(
+      async () => { await loadCatalog(true, true); },
+      5000,
+    );
+    return () => {
+      stop();
+      catalogRequest.current += 1;
+    };
   }, [active, date, loadCatalog, playing]);
 
   useEffect(() => {
@@ -790,7 +805,7 @@ export function RecordingsPage({
       eventJumpTimer.current = null;
     }
     setSelectedEventId("");
-    const cached = cachedCatalog(nextDate);
+    const cached = cachedCatalog(catalogCache.current, nextDate);
     if (cached) {
       setPayload(cached);
       setCatalogLoading(false);

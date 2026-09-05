@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   attendancePeriodSummary,
+  attendanceDayState,
   attendancePresenceEstimate,
   attendanceRecordOpen,
   attendanceTimelineMoments,
@@ -66,9 +67,45 @@ describe("attendance state", () => {
 
     const subject = deriveAttendanceSubjects([], status)[0];
     expect(subject.state).toBe("inside");
-    expect(subject.stateLabel).toBe("Inside now");
+    expect(subject.stateLabel).toBe("Currently seen inside");
     expect(subject.active).toBe(true);
     expect(subject.review).toBe(false);
+  });
+
+  it("does not present durable named occupancy as a fresh inside observation", () => {
+    const status = {
+      enrollment: { identities: ["Alice"] },
+      passage: { occupancy: { named: ["Alice"], uncertain: [] } },
+      streams: {},
+    } as SmartCampusStatus;
+
+    const subject = deriveAttendanceSubjects([], status)[0];
+    expect(subject.state).toBe("inside-hidden");
+    expect(subject.stateLabel).toBe("Last known inside");
+    expect(subjectStatus(subject).title).toBe("Last known inside");
+    expect(attendanceDayState(subject, [], true)).toMatchObject({
+      seen: false,
+      insideNow: false,
+      status: "last-known",
+      statusLabel: "Last known inside",
+    });
+  });
+
+  it("uses observation labels instead of claiming absence without evidence", () => {
+    const [subject] = deriveAttendanceSubjects(
+      [],
+      { enrollment: { identities: ["Alice"] }, passage: { occupancy: { named: [], uncertain: [] } } } as SmartCampusStatus,
+    );
+    expect(attendanceDayState(subject, [], false)).toMatchObject({
+      seen: false,
+      status: "not-seen",
+      statusLabel: "No observation",
+    });
+    expect(attendanceDayState(subject, [event("seen_inside", 100)], false)).toMatchObject({
+      seen: true,
+      status: "seen",
+      statusLabel: "Seen today",
+    });
   });
 
   it("lets an accepted live outside identity override stale occupancy state", () => {
