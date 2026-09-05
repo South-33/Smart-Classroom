@@ -9,6 +9,7 @@ import {
   eventReviewStartMs,
   focusedPassageEvent,
   mergedCoverageSeconds,
+  playbackTargetMs,
   resolveTimelineTime,
   timelineGapAt,
   timelineGaps,
@@ -25,6 +26,17 @@ function recording(overrides: Partial<RecordingItem>): RecordingItem {
     ...overrides,
   };
 }
+
+describe("recording playback clock", () => {
+  it("advances media time from wall time instead of completed decode count", () => {
+    expect(playbackTargetMs(10_000, 1_000, 1_350, 1)).toBe(10_350);
+    expect(playbackTargetMs(10_000, 1_000, 1_350, 4)).toBe(11_400);
+  });
+
+  it("never rewinds when the wall clock sample is older than its anchor", () => {
+    expect(playbackTargetMs(10_000, 1_000, 900, 2)).toBe(10_000);
+  });
+});
 
 describe("recording timeline", () => {
   it("keeps physical files as continuous timeline segments", () => {

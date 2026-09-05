@@ -63,6 +63,16 @@ export function eventReviewStartMs(segments: TimelineSegment[], eventMs: number)
   return Math.max(segments[0]?.startMs ?? eventMs, eventMs - 500);
 }
 
+export function playbackTargetMs(
+  anchorMediaMs: number,
+  anchorWallMs: number,
+  nowWallMs: number,
+  speed: number,
+): number {
+  const elapsedMs = Math.max(0, nowWallMs - anchorWallMs);
+  return anchorMediaMs + elapsedMs * Math.max(0, speed);
+}
+
 export function recordingStartMs(item: RecordingItem): number | null {
   if (!item.started_at) return null;
   const value = new Date(item.started_at).getTime();

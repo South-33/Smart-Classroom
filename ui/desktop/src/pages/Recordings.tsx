@@ -20,6 +20,7 @@ import {
   eventReviewStartMs,
   focusedPassageEvent,
   mergedCoverageSeconds,
+  playbackTargetMs,
   recordingStartMs,
   resolveTimelineTime,
   timelineGapAt,
@@ -737,17 +738,21 @@ export function RecordingsPage({
     let cancelled = false;
     let timer = 0;
     let consecutiveFailures = 0;
+    let anchorMediaMs = positionRef.current;
+    let anchorWallMs = performance.now();
 
     const tick = async () => {
       if (cancelled) return;
       const tickStarted = performance.now();
       const currentSegments = segmentsRef.current;
-      const resolved = resolveTimelineTime(currentSegments, positionRef.current, "forward");
+      const desiredMs = playbackTargetMs(anchorMediaMs, anchorWallMs, tickStarted, playbackSpeed);
+      const resolved = resolveTimelineTime(currentSegments, desiredMs, "forward");
       if (!resolved) {
         setPlaying(false);
         return;
       }
-      const shown = await showAt(resolved.timeMs, "forward", false);
+      const skippedGap = resolved.timeMs !== desiredMs;
+      const shown = await showAt(desiredMs, "forward", false);
       if (cancelled) return;
       if (!shown) {
         consecutiveFailures += 1;
@@ -760,31 +765,19 @@ export function RecordingsPage({
       }
       consecutiveFailures = 0;
 
+      if (skippedGap) {
+        // Missing footage is not playback time. Re-anchor at the first source
+        // sample after the gap so the presentation clock resumes from there.
+        anchorMediaMs = resolved.timeMs;
+        anchorWallMs = performance.now();
+      }
       const sourceFps = Math.max(1, shown.segment.item.target_fps ?? 1);
       const reviewFps = Math.min(REVIEW_FPS_CAP, sourceFps);
-      const stepMs = (1000 / reviewFps) * playbackSpeed;
-      const nextRequested = shown.timeMs + stepMs;
-      const next = resolveTimelineTime(segmentsRef.current, nextRequested, "forward");
-      if (!next) {
-        setPlaying(false);
-        return;
-      }
-      if (next.segment.item.session_id !== shown.segment.item.session_id) {
-        const missingMs = next.segment.startMs - shown.segment.endMs;
-        if (missingMs >= 1000) {
-          setGapNotice({
-            durationMs: missingMs,
-            availableAtMs: next.segment.startMs,
-            reason: recorderPauseReason(shown.segment.item),
-          });
-        }
-      }
-      positionRef.current = next.timeMs;
-      setPositionMs(next.timeMs);
-      // Decode/network time is part of the frame interval. Waiting a full
-      // interval after the request made 8 FPS review behave more like 5 FPS.
-      // Only wait for the remainder, and never queue multiple frame requests.
-      const remainingMs = Math.max(0, (1000 / reviewFps) - (performance.now() - tickStarted));
+      const frameIntervalMs = 1000 / reviewFps;
+      // Keep at most one request in flight. If decode/network is slow, the next
+      // desired media time still comes from the monotonic presentation clock,
+      // so playback skips obsolete frames instead of drifting below its speed.
+      const remainingMs = Math.max(0, frameIntervalMs - (performance.now() - tickStarted));
       timer = window.setTimeout(() => void tick(), remainingMs);
     };
 

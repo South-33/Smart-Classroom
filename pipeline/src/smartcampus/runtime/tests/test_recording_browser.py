@@ -867,6 +867,33 @@ def test_selected_recording_decodes_one_bounded_preview(tmp_path) -> None:
     assert item.at_seconds == pytest.approx(0.75, abs=0.26)
 
 
+def test_missing_sample_metadata_does_not_borrow_previous_tracks(tmp_path) -> None:
+    session = _make_recording(tmp_path)
+    manifest_path = session / "manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["samples_file"] = "samples.jsonl"
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    (session / "samples.jsonl").write_text(
+        json.dumps({
+            "tracks": {
+                "A": {
+                    "frame_size": [64, 48],
+                    "tracks": [{"track_id": 7, "identity_label": "Alice"}],
+                },
+            },
+        }) + "\n",
+        encoding="utf-8",
+    )
+
+    library = RecordingLibrary(root=tmp_path)
+    try:
+        tracks, _ = library._sample_tracks(session, manifest, "A", 1)
+    finally:
+        library.close()
+
+    assert tracks == []
+
+
 def test_source_indexed_frame_uses_observation_time_and_truncated_video_tail(tmp_path) -> None:
     session = _make_recording(tmp_path)
     _add_source_timing(

@@ -1177,7 +1177,12 @@ class RecordingLibrary:
         if self._sample_stream is None or not self._sample_offsets:
             return [], self._manifest_source_size(manifest, slot)
 
-        index = min(max(0, int(sample_index)), len(self._sample_offsets) - 1)
+        index = int(sample_index)
+        if index < 0 or index >= len(self._sample_offsets):
+            # Saved metadata is frame-specific. If a crash or truncated JSONL
+            # leaves the video/timing index ahead of samples.jsonl, never reuse
+            # the last good row and paint stale identities onto a later frame.
+            return [], self._manifest_source_size(manifest, slot)
         try:
             self._sample_stream.seek(self._sample_offsets[index])
             payload = json.loads(self._sample_stream.readline().decode("utf-8"))

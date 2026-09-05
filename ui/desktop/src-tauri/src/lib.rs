@@ -70,6 +70,21 @@ struct RecordingFramePairPacket {
     sample_index: Option<u32>,
 }
 
+#[derive(Debug)]
+struct RecordingFrameFetchError {
+    status: Option<StatusCode>,
+    message: String,
+}
+
+impl RecordingFrameFetchError {
+    fn camera_unavailable(&self) -> bool {
+        matches!(
+            self.status,
+            Some(StatusCode::NOT_FOUND | StatusCode::UNPROCESSABLE_ENTITY)
+        ) && !self.message.contains("API route unavailable")
+    }
+}
+
 fn normalize_remote_url(input: &str) -> Result<String, String> {
     let trimmed = input.trim();
     if trimmed.is_empty() {
@@ -193,6 +208,7 @@ fn set_connection(
         .map_err(|_| "connection state is unavailable".to_string())?;
     guard.base_url = normalized.clone();
     guard.token = token.clone();
+    state.recording_generation.fetch_add(1, Ordering::AcqRel);
     Ok(LaunchConfig {
         remote_url: normalized,
         token,
@@ -319,7 +335,7 @@ async fn fetch_recording_frame(
     show_boxes: bool,
     show_pose: bool,
     show_labels: bool,
-) -> Result<RecordingFramePacket, String> {
+) -> Result<RecordingFramePacket, RecordingFrameFetchError> {
     let url = format!(
         "{}/api/v1/recordings/{}/frame/{}?at={:.6}&boxes={}&pose={}&labels={}",
         config.base_url,
@@ -338,9 +354,19 @@ async fn fetch_recording_frame(
     if !config.token.is_empty() {
         request = request.bearer_auth(&config.token);
     }
-    let response = request.send().await.map_err(|error| error.to_string())?;
+    let response = request
+        .send()
+        .await
+        .map_err(|error| RecordingFrameFetchError {
+            status: None,
+            message: error.to_string(),
+        })?;
     if !response.status().is_success() {
-        return Err(response_error(response).await);
+        let status = response.status();
+        return Err(RecordingFrameFetchError {
+            status: Some(status),
+            message: response_error(response).await,
+        });
     }
 
     let header_f64 = |name: &str| -> f64 {
@@ -385,7 +411,13 @@ async fn fetch_recording_frame(
     let camera_at_seconds = header_optional_f64("X-SmartCampus-Camera-At-Seconds");
     let pair_skew_ms = header_optional_f64("X-SmartCampus-Pair-Skew-Ms");
     let timing_quality = header_string("X-SmartCampus-Timing-Quality");
-    let bytes = response.bytes().await.map_err(|error| error.to_string())?;
+    let bytes = response
+        .bytes()
+        .await
+        .map_err(|error| RecordingFrameFetchError {
+            status: None,
+            message: error.to_string(),
+        })?;
     Ok(RecordingFramePacket {
         data_url: format!("data:image/jpeg;base64,{}", BASE64.encode(bytes)),
         at_seconds,
@@ -419,51 +451,46 @@ async fn recording_frame_pair(
     }
     let config = connection(&state)?;
     let generation = state.recording_generation.fetch_add(1, Ordering::AcqRel) + 1;
-    // Start both HTTP requests together so their Tailscale/network latency can
-    // overlap. The Jetson RecordingLibrary still owns a single decoder lock,
-    // so this does not turn review into a parallel CPU burst or compete with
-    // the live inference pipeline.
-    let fetch_a = async {
-        if include_a {
-            fetch_recording_frame(
-                &state,
-                &config,
-                &session_id,
-                "A",
-                at_seconds,
-                show_boxes,
-                show_pose,
-                show_labels,
-            )
-            .await
-            .map(Some)
-        } else {
-            Ok(None)
-        }
+    let fetch_slot = |slot: &'static str| {
+        fetch_recording_frame(
+            &state,
+            &config,
+            &session_id,
+            slot,
+            at_seconds,
+            show_boxes,
+            show_pose,
+            show_labels,
+        )
     };
-    let fetch_b = async {
-        if include_b {
-            fetch_recording_frame(
-                &state,
-                &config,
-                &session_id,
-                "B",
-                at_seconds,
-                show_boxes,
-                show_pose,
-                show_labels,
-            )
-            .await
-            .map(Some)
-        } else {
-            Ok(None)
+    let camera_a = if include_a {
+        match fetch_slot("A").await {
+            Ok(frame) => Some(frame),
+            Err(error) if include_b && error.camera_unavailable() => None,
+            Err(error) => return Err(error.message),
         }
+    } else {
+        None
     };
-    let (camera_a, camera_b) = futures_util::future::join(fetch_a, fetch_b).await;
-    let camera_a = camera_a?;
-    let camera_b = camera_b?;
+    // The Jetson decoder is serial. Check freshness before asking for camera B
+    // so a superseded A+B request never spends a second obsolete decode.
     if state.recording_generation.load(Ordering::Acquire) != generation {
         return Err("recording request superseded".into());
+    }
+    let camera_b = if include_b {
+        match fetch_slot("B").await {
+            Ok(frame) => Some(frame),
+            Err(error) if camera_a.is_some() && error.camera_unavailable() => None,
+            Err(error) => return Err(error.message),
+        }
+    } else {
+        None
+    };
+    if state.recording_generation.load(Ordering::Acquire) != generation {
+        return Err("recording request superseded".into());
+    }
+    if camera_a.is_none() && camera_b.is_none() {
+        return Err("recording has no decodable camera files".into());
     }
     if let (Some(a), Some(b)) = (&camera_a, &camera_b) {
         if a.sample_index != b.sample_index {
@@ -552,7 +579,8 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
-    use super::normalize_remote_url;
+    use super::{normalize_remote_url, RecordingFrameFetchError};
+    use reqwest::StatusCode;
 
     #[test]
     fn normalizes_bare_host_and_default_port() {
@@ -568,5 +596,30 @@ mod tests {
             normalize_remote_url("https://campus.example:9443").unwrap(),
             "https://campus.example:9443"
         );
+    }
+
+    #[test]
+    fn only_frame_specific_failures_can_fall_back_to_the_other_camera() {
+        let corrupt = RecordingFrameFetchError {
+            status: Some(StatusCode::UNPROCESSABLE_ENTITY),
+            message: "recording frame could not be decoded".into(),
+        };
+        let missing_file = RecordingFrameFetchError {
+            status: Some(StatusCode::NOT_FOUND),
+            message: "recording video unavailable".into(),
+        };
+        let missing_route = RecordingFrameFetchError {
+            status: Some(StatusCode::NOT_FOUND),
+            message: "SmartCampus API route unavailable (404)".into(),
+        };
+        let network = RecordingFrameFetchError {
+            status: None,
+            message: "connection reset".into(),
+        };
+
+        assert!(corrupt.camera_unavailable());
+        assert!(missing_file.camera_unavailable());
+        assert!(!missing_route.camera_unavailable());
+        assert!(!network.camera_unavailable());
     }
 }
