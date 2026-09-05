@@ -31,6 +31,7 @@ from smartcampus.runtime.inference_batch import (  # noqa: E402
     DEFERRED_RECOGNITION_BATCH_SIZE,
     PRODUCTION_BATCH_EXECUTION_CONTRACT,
 )
+from smartcampus.runtime_provenance import compare_runtime_provenance  # noqa: E402
 from smartcampus.jetson_performance import DEFAULT_HELPER, HELPER_ENV  # noqa: E402
 
 # Keep workload profiling on the same recorded-video path used by direct replay.
@@ -1413,23 +1414,13 @@ def _gpu_sensitivity_evidence(
 
     balanced_metadata = metadata(balanced_report)
     boosted_metadata = metadata(boosted_report)
-    for field in (
-        "config_sha256",
-        "benchmark_source_sha256",
-        "production_adapter_source_sha256",
-        "shared_execution_module_sha256",
-    ):
-        left = balanced_metadata.get(field)
-        right = boosted_metadata.get(field)
-        if not isinstance(left, str) or not left or left != right:
-            mismatches.append(f"{field} differs")
-    balanced_commit = balanced_metadata.get("git_commit")
-    boosted_commit = boosted_metadata.get("git_commit")
-    if balanced_commit != boosted_commit or (
-        balanced_commit is not None
-        and (not isinstance(balanced_commit, str) or not balanced_commit)
-    ):
-        mismatches.append("git_commit differs")
+    provenance_comparison = compare_runtime_provenance(
+        balanced_metadata.get("runtime_provenance"),
+        boosted_metadata.get("runtime_provenance"),
+    )
+    if provenance_comparison.get("status") != "equivalent":
+        reason = provenance_comparison.get("reason") or "runtime provenance differs"
+        mismatches.append(f"runtime provenance is not equivalent: {reason}")
     for field in ("detector_model", "detector_task", "workload", "face_path"):
         if balanced_report.get(field) != boosted_report.get(field):
             mismatches.append(f"{field} differs")
@@ -1511,15 +1502,17 @@ def _gpu_sensitivity_evidence(
             "status": "unavailable",
             "label": "gpu-clock-sensitivity",
             "mismatches": mismatches,
+            "runtime_provenance": provenance_comparison,
             "reason": (
                 "GPU-clock sensitivity requires verified 612/816 MHz states, "
-                "identical input/code/config, equal sampling counts, and matching "
+                "complete equivalent runtime provenance, identical input, equal sampling counts, and matching "
                 "CPU/EMC invariants."
             ),
         }
     return {
         "status": "available",
         "label": "gpu-clock-sensitivity",
+        "runtime_provenance": provenance_comparison,
         "balanced_clock_mhz": 612,
         "boosted_clock_mhz": 816,
         "balanced_pipeline_pairs_per_second": float(balanced_throughput),

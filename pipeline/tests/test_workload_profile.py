@@ -595,6 +595,13 @@ def _gpu_report(
             "benchmark_source_sha256": "benchmark",
             "production_adapter_source_sha256": "adapter",
             "shared_execution_module_sha256": "shared",
+            "runtime_provenance": {
+                "schema_version": 1,
+                "complete": True,
+                "combined_digest_sha256": "combined",
+                "source": {"digest_sha256": "source"},
+                "artifacts": {"digest_sha256": "artifacts"},
+            },
         },
     }
 
@@ -620,6 +627,36 @@ def test_gpu_clock_sensitivity_accepts_matching_synced_trees_without_git_metadat
     evidence = PROFILE._gpu_sensitivity_evidence(balanced, boosted)
 
     assert evidence["status"] == "available"
+
+
+def test_gpu_clock_sensitivity_refuses_missing_runtime_provenance() -> None:
+    balanced = _gpu_report("balanced")
+    boosted = _gpu_report("boosted")
+    balanced["run_metadata"].pop("runtime_provenance")
+
+    evidence = PROFILE._gpu_sensitivity_evidence(balanced, boosted)
+
+    assert evidence["status"] == "unavailable"
+    assert evidence["runtime_provenance"]["status"] == "unsupported"
+    assert any("runtime provenance" in item for item in evidence["mismatches"])
+
+
+def test_gpu_clock_sensitivity_refuses_different_runtime_provenance() -> None:
+    balanced = _gpu_report("balanced")
+    boosted = _gpu_report("boosted")
+    boosted["run_metadata"]["runtime_provenance"] = {
+        "schema_version": 1,
+        "complete": True,
+        "combined_digest_sha256": "different",
+        "source": {"digest_sha256": "source"},
+        "artifacts": {"digest_sha256": "different-artifacts"},
+    }
+
+    evidence = PROFILE._gpu_sensitivity_evidence(balanced, boosted)
+
+    assert evidence["status"] == "unavailable"
+    assert evidence["runtime_provenance"]["status"] == "different"
+    assert evidence["runtime_provenance"]["differences"] == ["artifacts"]
 
 
 def test_gpu_profile_order_counterbalances_adjacent_pairs() -> None:

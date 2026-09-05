@@ -53,7 +53,11 @@ from smartcampus.person.rtmpose_topdown import (  # noqa: E402
     INSIDE_POSE_BOTTOM_EDGE_RATIO,
 )
 from smartcampus.person.ultralytics_tracker import prepare_detector_frame  # noqa: E402
-from smartcampus.config import load_config  # noqa: E402
+from smartcampus.config import (  # noqa: E402
+    available_runtime_artifact,
+    load_config,
+    preferred_runtime_artifact,
+)
 from smartcampus.passage.logic import (  # noqa: E402
     HandoffTransitionDetector,
     HandoffZone,
@@ -74,6 +78,10 @@ from smartcampus.runtime.inference_batch import (  # noqa: E402
     process_model_batch,
     sha256_file,
     validate_model_batch_contract,
+)
+from smartcampus.runtime_provenance import (  # noqa: E402
+    ArtifactSpec,
+    build_runtime_provenance,
 )
 from smartcampus.config import load_production_config  # noqa: E402
 from smartcampus.runtime.recognition import RecognitionPipeline  # noqa: E402
@@ -803,9 +811,119 @@ def _journal_evidence(started_wall_time: float, ended_wall_time: float) -> dict[
     }
 
 
-def _runtime_metadata(args: argparse.Namespace, config: Any, source_embedder: Any) -> dict[str, object]:
-    model_path = Path(str(config.model.adaface_model_path))
+def _runtime_metadata(
+    args: argparse.Namespace,
+    config: Any,
+    source_embedder: Any,
+    production_config: Any | None = None,
+    anti_spoof_policy: Any | None = None,
+) -> dict[str, object]:
+    model_config = config.model
+    model_path = Path(str(model_config.adaface_model_path))
     shared_execution_module = SRC / "smartcampus" / "runtime" / "inference_batch.py"
+    has_full_runtime_contract = bool(
+        production_config is not None
+        and anti_spoof_policy is not None
+        and getattr(args, "registry", None) is not None
+    )
+    yolo_model = getattr(model_config, "yolo_model", None)
+    detector_runtime = (
+        Path(
+            preferred_runtime_artifact(
+                yolo_model,
+                getattr(model_config, "yolo_engine_path", None),
+            )
+        )
+        if yolo_model is not None
+        else None
+    )
+    topdown_pose_model = getattr(model_config, "topdown_pose_model", None)
+    pose_runtime = (
+        None
+        if topdown_pose_model is None
+        else Path(
+            preferred_runtime_artifact(
+                topdown_pose_model,
+                getattr(model_config, "topdown_pose_engine_path", None),
+            )
+        )
+    )
+    adaface_runner = getattr(source_embedder, "_tensorrt_runner", None)
+    adaface_engine = getattr(adaface_runner, "engine_path", None)
+    if adaface_engine is None:
+        adaface_engine = available_runtime_artifact(
+            getattr(model_config, "adaface_engine_path", None)
+        )
+
+    recognition_policy = getattr(production_config, "recognition", None)
+    anti_spoof_enabled = bool(getattr(anti_spoof_policy, "enabled", False))
+    anti_spoof_runtime = str(getattr(anti_spoof_policy, "runtime", ""))
+    anti_spoof_engine_required = bool(
+        anti_spoof_enabled and anti_spoof_runtime == "tensorrt"
+    )
+
+    artifact_specs = [
+        ArtifactSpec("config", args.config),
+        ArtifactSpec(
+            "registry",
+            getattr(args, "registry", None),
+            required=has_full_runtime_contract,
+        ),
+        ArtifactSpec(
+            "tracker_config",
+            getattr(model_config, "tracker", None),
+            required=has_full_runtime_contract,
+        ),
+        ArtifactSpec(
+            "detector_runtime",
+            detector_runtime,
+            required=has_full_runtime_contract,
+        ),
+        ArtifactSpec("pose_runtime", pose_runtime, required=pose_runtime is not None),
+        ArtifactSpec("adaface_model", getattr(source_embedder, "model_path", model_path)),
+        ArtifactSpec("adaface_engine", adaface_engine, required=adaface_engine is not None),
+        ArtifactSpec(
+            "pose_calibration",
+            getattr(recognition_policy, "pose_calibration_path", None),
+            required=False,
+        ),
+        ArtifactSpec(
+            "anti_spoof_model",
+            getattr(anti_spoof_policy, "model_path", None) if anti_spoof_enabled else None,
+            required=anti_spoof_enabled,
+        ),
+        ArtifactSpec(
+            "anti_spoof_engine",
+            getattr(anti_spoof_policy, "engine_path", None)
+            if anti_spoof_engine_required
+            else None,
+            required=anti_spoof_engine_required,
+        ),
+    ]
+    for name, path, required in (
+        ("detector_runtime_manifest", detector_runtime, False),
+        ("pose_runtime_manifest", pose_runtime, False),
+        ("adaface_engine_manifest", adaface_engine, adaface_engine is not None),
+        (
+            "anti_spoof_engine_manifest",
+            getattr(anti_spoof_policy, "engine_path", None)
+            if anti_spoof_engine_required
+            else None,
+            anti_spoof_engine_required,
+        ),
+    ):
+        manifest_path = None
+        if path is not None and Path(path).suffix.lower() == ".engine":
+            engine_path = Path(path)
+            manifest_path = engine_path.with_suffix(engine_path.suffix + ".json")
+        artifact_specs.append(ArtifactSpec(name, manifest_path, required=bool(required)))
+
+    runtime_provenance = build_runtime_provenance(
+        source_root=SRC / "smartcampus",
+        repo_root=ROOT,
+        extra_source_files=(Path(__file__).resolve(),),
+        artifacts=artifact_specs,
+    )
     package_versions = {}
     for name in ("numpy", "opencv-python", "ultralytics", "torch", "onnxruntime-gpu"):
         version = _package_version(name)
@@ -830,6 +948,7 @@ def _runtime_metadata(args: argparse.Namespace, config: Any, source_embedder: An
             SRC / "smartcampus" / "runtime" / "engine.py"
         ),
         "shared_execution_module_sha256": _file_sha256(shared_execution_module),
+        "runtime_provenance": runtime_provenance,
         "embedding_backend": source_embedder.backend_id,
         "package_versions": package_versions,
     }
@@ -2100,7 +2219,13 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
     tegrastats_report: dict[str, object] = {}
     run_error: str | None = None
     completed_normally = False
-    runtime_metadata = _runtime_metadata(args, config, source_embedder)
+    runtime_metadata = _runtime_metadata(
+        args,
+        config,
+        source_embedder,
+        production_config,
+        anti_spoof_policy,
+    )
     runtime_metadata["input_videos"] = input_video_metadata
     runtime_metadata["performance_lease"] = {
         "requested": bool(args.performance_lease),
