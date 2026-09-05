@@ -74,14 +74,25 @@ def timing_row(
     observed_wall_offset_ms = (int(recorded_wall_ns) - anchor_wall_ns) / 1_000_000.0
     wall_clock_error_ms = observed_wall_offset_ms - recorded_offset_ms
 
-    cameras: dict[str, dict[str, float]] = {}
+    cameras: dict[str, dict[str, Any]] = {}
+    engine_run_ids: set[str] = set()
+    dispatch_ids: set[str] = set()
     for item in (camera_a, camera_b):
         slot = str(item.slot_id).upper()
         source_offset_ms = (int(item.captured_at_ns) - anchor_monotonic_ns) / 1_000_000.0
         published_offset_ms = (int(item.published_at_ns) - anchor_monotonic_ns) / 1_000_000.0
+        metadata = item.metadata if isinstance(getattr(item, "metadata", None), Mapping) else {}
+        engine_run_id = str(metadata.get("engine_run_id") or "").strip()
+        dispatch_id = str(metadata.get("dispatch_id") or "").strip()
+        frame_key = str(metadata.get("frame_key") or "").strip()
+        if engine_run_id:
+            engine_run_ids.add(engine_run_id)
+        if dispatch_id:
+            dispatch_ids.add(dispatch_id)
         cameras[slot] = {
             "source_offset_ms": _round_ms(source_offset_ms),
             "published_offset_ms": _round_ms(published_offset_ms),
+            "frame_key": frame_key or None,
         }
 
     source_offsets = [camera["source_offset_ms"] for camera in cameras.values()]
@@ -91,12 +102,22 @@ def timing_row(
         if "A" in cameras and "B" in cameras
         else None
     )
+    engine_run_id = next(iter(engine_run_ids)) if len(engine_run_ids) == 1 else None
+    dispatch_id = next(iter(dispatch_ids)) if len(dispatch_ids) == 1 else None
+    pairing_quality = (
+        "engine_dispatch"
+        if engine_run_id is not None and dispatch_id is not None
+        else "legacy_latest"
+    )
     return {
         "sample_index": int(sample_index),
         "video_index": int(video_index),
         "encoded_at_seconds": round(video_index / fps, 6) if fps > 0.0 else 0.0,
         "pair_source_offset_ms": _round_ms(pair_source_offset_ms),
         "pair_skew_ms": None if pair_skew_ms is None else _round_ms(pair_skew_ms),
+        "engine_run_id": engine_run_id,
+        "dispatch_id": dispatch_id,
+        "pairing_quality": pairing_quality,
         "recorded_monotonic_offset_ms": _round_ms(recorded_offset_ms),
         "observed_wall_offset_ms": _round_ms(observed_wall_offset_ms),
         "wall_clock_error_ms": _round_ms(wall_clock_error_ms),
@@ -180,6 +201,9 @@ def build_timing_summary(
     ) if value is not None]
     max_wall_error = max(wall_errors, default=0.0)
     adjusted = max_wall_error >= WALL_CLOCK_STEP_THRESHOLD_MS
+    pairing_qualities = {
+        str(row.get("pairing_quality") or "legacy_latest") for row in usable
+    }
     coverage_duration = max(0.0, intervals[-1][1])
     anchor_wall_ns = _integer(anchor.get("wall_unix_ns"))
     first_wall_error_ms = _number(usable[0].get("wall_clock_error_ms")) or 0.0
@@ -207,6 +231,9 @@ def build_timing_summary(
         "coverage_gaps": gaps,
         "expected_hold_seconds": round(expected_hold, 6),
         "sample_count": len(usable),
+        "pairing_quality": (
+            next(iter(pairing_qualities)) if len(pairing_qualities) == 1 else "mixed"
+        ),
         "first_sample_index": int(usable[0].get("sample_index", 0)),
         "last_sample_index": int(usable[-1].get("sample_index", len(usable) - 1)),
         "wall_mapping_source": "first_saved_sample",

@@ -312,14 +312,24 @@ def activity_from_status(
     if int(passage.get("pending") or 0) > 0:
         reasons.append("passage_pending")
 
+    raw_events = passage.get("events")
+    events = (
+        [event for event in raw_events if isinstance(event, Mapping)]
+        if isinstance(raw_events, list)
+        else []
+    )
     last_event = passage.get("last_event")
-    if isinstance(last_event, Mapping):
-        event_id = str(last_event.get("event_id") or "").strip()
-        event_status = str(last_event.get("status") or "").strip().lower()
+    if not events and isinstance(last_event, Mapping):
+        events = [last_event]
+    for event in events:
+        event_id = str(event.get("event_id") or "").strip()
+        event_status = str(event.get("status") or "").strip().lower()
         already_seen = seen_event_ids is not None and event_id in seen_event_ids
         if event_id and event_status in {"confirmed", "expired"} and not already_seen:
             event_ids.append(event_id)
-            reasons.append(f"passage_{event_status}")
+            reason = f"passage_{event_status}"
+            if reason not in reasons:
+                reasons.append(reason)
 
     return bool(reasons), tuple(reasons), tuple(event_ids)
 
@@ -549,6 +559,7 @@ class AutomaticRecorder:
         self._last_error: str | None = None
         self._last_retention: dict[str, Any] = {}
         self._last_source_pair_at = 0.0
+        self.engine_run_id: str | None = None
 
     def request_stop(self, *_args: Any) -> None:
         self.stop_event.set()
@@ -634,16 +645,48 @@ class AutomaticRecorder:
         self._last_health = self.health_gate.evaluate(status, now=now)
         if status is None:
             return
+        incoming_run_id = str(status.get("engine_run_id") or "").strip() or None
+        if self.engine_run_id is not None and incoming_run_id != self.engine_run_id:
+            closed = self._close_session()
+            if closed is not None:
+                try:
+                    update_recording_metadata(
+                        closed,
+                        {"ended_reason": "engine_run_changed"},
+                    )
+                except (OSError, ValueError, TypeError):
+                    pass
+            self.mode = "idle"
+            self.latest_previews.clear()
+            self.sequences = {"A": None, "B": None}
+            self.event_until = 0.0
+            self.event_reasons.clear()
+            self.event_ids.clear()
+            self.event_details.clear()
+            self._event_group_id = None
+        self.engine_run_id = incoming_run_id
         active, reasons, new_event_ids = activity_from_status(
             status,
             seen_event_ids=self.seen_event_ids,
         )
         passage = status.get("passage") if isinstance(status.get("passage"), Mapping) else {}
+        raw_events = passage.get("events")
+        events = (
+            [event for event in raw_events if isinstance(event, Mapping)]
+            if isinstance(raw_events, list)
+            else []
+        )
         last_event = passage.get("last_event")
-        if isinstance(last_event, Mapping):
-            event_id = str(last_event.get("event_id") or "").strip()
+        if not events and isinstance(last_event, Mapping):
+            events = [last_event]
+        for event in events:
+            event_id = str(event.get("event_id") or "").strip()
             if event_id and (event_id in self.event_ids or event_id in new_event_ids):
-                self.event_details[event_id] = dict(last_event)
+                previous = self.event_details.get(event_id)
+                previous_revision = int((previous or {}).get("revision") or 0)
+                revision = int(event.get("revision") or 1)
+                if previous is None or revision >= previous_revision:
+                    self.event_details[event_id] = dict(event)
         for event_id in new_event_ids:
             self._remember_event_id(event_id)
         if active:
@@ -773,6 +816,8 @@ class AutomaticRecorder:
         metadata = {
             AUTOMATIC_METADATA_KEY: True,
             "retention_class": retention_class,
+            "engine_run_id": self.engine_run_id,
+            "pairing_policy": "same_engine_dispatch_when_available",
             "trigger_reasons": sorted(self.event_reasons) if retention_class == RETENTION_EVENT else [],
             "linked_event_ids": sorted(self.event_ids) if retention_class == RETENTION_EVENT else [],
             "linked_events": (
@@ -854,6 +899,21 @@ class AutomaticRecorder:
         ):
             return
         if any(self.latest_previews[slot_id].age_seconds > 1.0 for slot_id in ("A", "B")):
+            return
+        dispatch_ids = {
+            slot_id: str(self.latest_previews[slot_id].metadata.get("dispatch_id") or "").strip()
+            for slot_id in ("A", "B")
+        }
+        if all(dispatch_ids.values()) and dispatch_ids["A"] != dispatch_ids["B"]:
+            # Production recording streams carry an engine dispatch ID. Wait
+            # for both latest-only slots to converge on the same inference
+            # batch instead of presenting nearest timestamps as synchronized.
+            return
+        run_ids = {
+            slot_id: str(self.latest_previews[slot_id].metadata.get("engine_run_id") or "").strip()
+            for slot_id in ("A", "B")
+        }
+        if all(run_ids.values()) and run_ids["A"] != run_ids["B"]:
             return
         self._last_source_pair_at = now
         accepted = recorder.submit(

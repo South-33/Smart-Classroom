@@ -94,7 +94,11 @@ class AttendanceStore:
         return True
 
     def record_passage(self, event: PassageEvent) -> bool:
-        storage_id = f"passage:{self.run_id}:{event.event_id}"
+        storage_id = (
+            event.event_id
+            if str(event.event_id).startswith("passage:")
+            else f"passage:{self.run_id}:{event.event_id}"
+        )
         label = str(event.identity_label or "").strip() or None
         # Attendance is an identity timeline, not an anonymous occupancy log.
         # An unnamed passage may later gain an accepted identity; the engine

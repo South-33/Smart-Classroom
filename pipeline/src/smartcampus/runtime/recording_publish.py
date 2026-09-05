@@ -22,6 +22,8 @@ class RecordingPublishItem:
     frame: np.ndarray
     source_frame_size: tuple[int, int]
     snapshots: tuple[RecognitionSnapshot, ...]
+    engine_run_id: str | None = None
+    dispatch_id: str | None = None
     lease: FrameLease | None = None
 
     def release(self) -> None:
@@ -83,16 +85,23 @@ class RecordingPublisher:
             return self._error
 
     def submit(self, item: RecordingPublishItem) -> None:
-        replaced: RecordingPublishItem | None = None
+        self.submit_batch((item,))
+
+    def submit_batch(self, items: tuple[RecordingPublishItem, ...] | list[RecordingPublishItem]) -> None:
+        replaced: list[RecordingPublishItem] = []
         with self._condition:
             if self._stop:
-                item.release()
+                for item in items:
+                    item.release()
                 return
-            replaced = self._latest.get(item.slot_id)
-            self._latest[item.slot_id] = item
+            for item in items:
+                previous = self._latest.get(item.slot_id)
+                if previous is not None:
+                    replaced.append(previous)
+                self._latest[item.slot_id] = item
             self._condition.notify()
-        if replaced is not None:
-            replaced.release()
+        for item in replaced:
+            item.release()
 
     def close(self) -> None:
         pending: list[RecordingPublishItem]
@@ -132,14 +141,22 @@ class RecordingPublisher:
                         self.prepare_timing_callback(
                             (time.perf_counter() - prepare_started) * 1000.0
                         )
+                    metadata = {
+                        "source_frame_size": list(item.source_frame_size),
+                        "tracks": [snapshot.payload() for snapshot in item.snapshots],
+                    }
+                    if item.engine_run_id:
+                        metadata["engine_run_id"] = item.engine_run_id
+                        metadata["frame_key"] = (
+                            f"{item.engine_run_id}:{item.slot_id}:{item.frame_index}"
+                        )
+                    if item.dispatch_id:
+                        metadata["dispatch_id"] = item.dispatch_id
                     self.writers[item.slot_id].publish(
                         recording_frame,
                         frame_index=item.frame_index,
                         captured_at_ns=int(item.captured_at * 1_000_000_000),
-                        metadata={
-                            "source_frame_size": list(item.source_frame_size),
-                            "tracks": [snapshot.payload() for snapshot in item.snapshots],
-                        },
+                        metadata=metadata,
                     )
                 except Exception as exc:
                     with self._error_lock:

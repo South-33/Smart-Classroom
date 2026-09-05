@@ -133,6 +133,7 @@ def status_document(
     health: Mapping[str, Any],
     enrollment: Mapping[str, Any],
     passage: Mapping[str, Any] | None = None,
+    engine_run_id: str | None = None,
     error: str | None = None,
 ) -> dict[str, Any]:
     return {
@@ -144,5 +145,6 @@ def status_document(
         "health": dict(health),
         "enrollment": dict(enrollment),
         "passage": {} if passage is None else dict(passage),
+        "engine_run_id": engine_run_id,
         "error": error,
     }

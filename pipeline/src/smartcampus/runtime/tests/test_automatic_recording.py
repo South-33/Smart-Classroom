@@ -36,7 +36,7 @@ def _policy(tmp_path: Path, **overrides):
     return AutomaticRecordingPolicy(**values)
 
 
-def _status(*, tracks=False, pending=0, event=None, memory="healthy", rate=29.0, ring=0):
+def _status(*, tracks=False, pending=0, event=None, events=None, memory="healthy", rate=29.0, ring=0):
     return {
         "state": "running",
         "health": {
@@ -60,6 +60,7 @@ def _status(*, tracks=False, pending=0, event=None, memory="healthy", rate=29.0,
         },
         "passage": {
             "pending": pending,
+            "events": list(events or ([] if event is None else [event])),
             "last_event": event,
         },
     }
@@ -120,6 +121,53 @@ def test_activity_promotes_doorway_people_pending_and_new_passage_events():
     assert active
     assert reasons == ("doorway_person",)
     assert event_ids == ()
+
+
+def test_activity_consumes_the_recent_event_ring_not_only_last_event():
+    first = {"event_id": "passage:run-a:1", "revision": 1, "status": "confirmed"}
+    second = {"event_id": "passage:run-a:2", "revision": 1, "status": "expired"}
+    status = _status(event=second, events=[first, second])
+
+    active, reasons, event_ids = activity_from_status(status, seen_event_ids=set())
+
+    assert active
+    assert reasons == ("passage_confirmed", "passage_expired")
+    assert event_ids == ("passage:run-a:1", "passage:run-a:2")
+
+
+def test_status_poll_updates_a_seen_event_when_revision_advances(tmp_path, monkeypatch):
+    recorder = AutomaticRecorder(
+        _policy(tmp_path / "recordings"),
+        ipc_dir=tmp_path / "ipc",
+        status_path=tmp_path / "status.json",
+    )
+    event_id = "passage:run-a:3"
+    recorder.engine_run_id = "run-a"
+    recorder.event_ids.add(event_id)
+    recorder.seen_event_ids.add(event_id)
+    recorder.event_details[event_id] = {
+        "event_id": event_id,
+        "revision": 1,
+        "status": "confirmed",
+        "identity_label": None,
+    }
+    revised = {
+        "event_id": event_id,
+        "revision": 2,
+        "status": "confirmed",
+        "identity_label": "Alice",
+    }
+    status = _status(event=revised, events=[revised])
+    status["engine_run_id"] = "run-a"
+    monkeypatch.setattr(
+        "smartcampus.runtime.automatic_recording.read_status",
+        lambda **_kwargs: status,
+    )
+
+    recorder._poll_status(10.0)
+
+    assert recorder.event_details[event_id]["revision"] == 2
+    assert recorder.event_details[event_id]["identity_label"] == "Alice"
 
     far = _status()
     far["streams"]["A"]["tracks"] = [{"track_id": 1, "pose_keypoints": None}]
@@ -291,6 +339,62 @@ def test_source_sequences_commit_only_after_pair_is_accepted(tmp_path):
     writer.accept = True
     recorder._sample_if_due(1.1)
     assert recorder.sequences == {"A": 2, "B": 4}
+
+
+def test_recorder_waits_until_both_slots_share_one_engine_dispatch(tmp_path):
+    recorder = AutomaticRecorder(
+        _policy(tmp_path / "recordings"),
+        ipc_dir=tmp_path / "ipc",
+        status_path=tmp_path / "status.json",
+    )
+
+    def frame(slot: str, sequence: int, dispatch_id: str) -> RecordingFrame:
+        return RecordingFrame(
+            slot_id=slot,
+            sequence=sequence,
+            frame_index=sequence,
+            captured_at_ns=1_000,
+            published_at_ns=time.monotonic_ns(),
+            frame=np.zeros((24, 32, 3), dtype=np.uint8),
+            metadata={
+                "engine_run_id": "run-a",
+                "dispatch_id": dispatch_id,
+                "source_frame_size": [32, 24],
+                "tracks": [],
+            },
+        )
+
+    class Reader:
+        def __init__(self, item: RecordingFrame) -> None:
+            self.item = item
+
+        def read(self, *, after_sequence=None):
+            return None if after_sequence == self.item.sequence else self.item
+
+    class Writer:
+        error = None
+        dropped_pairs = 0
+        written_pairs = 0
+
+        def submit(self, *_args, **_kwargs):
+            self.written_pairs += 1
+            return True
+
+    writer = Writer()
+    reader_a = Reader(frame("A", 2, "run-a:10"))
+    reader_b = Reader(frame("B", 4, "run-a:9"))
+    recorder.readers = {"A": reader_a, "B": reader_b}
+    recorder.recorder = writer  # type: ignore[assignment]
+    recorder._effective_fps = 15.0
+
+    recorder._sample_if_due(1.0)
+    assert writer.written_pairs == 0
+    assert recorder.sequences == {"A": None, "B": None}
+
+    reader_b.item = frame("B", 6, "run-a:10")
+    recorder._sample_if_due(1.01)
+    assert writer.written_pairs == 1
+    assert recorder.sequences == {"A": 2, "B": 6}
 
 
 def test_retention_enforcement_sizes_each_session_once(tmp_path, monkeypatch):

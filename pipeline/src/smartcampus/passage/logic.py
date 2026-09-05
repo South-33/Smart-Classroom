@@ -127,10 +127,12 @@ class PassageEvent:
     reason: str
     source: MotionEvidence
     arrival: MotionEvidence | None = None
+    revision: int = 1
 
     def payload(self) -> dict[str, object]:
         return {
             "event_id": self.event_id,
+            "revision": int(self.revision),
             "direction": self.direction,
             "status": self.status,
             "timestamp_ms": round(self.timestamp_ms, 3),
@@ -674,8 +676,9 @@ class PassageReconciler:
     offset.
     """
 
-    def __init__(self, policy: PassagePolicy | None = None) -> None:
+    def __init__(self, policy: PassagePolicy | None = None, *, run_id: str | None = None) -> None:
         self.policy = policy or PassagePolicy()
+        self.run_id = str(run_id or "").strip() or None
         self.occupancy = OccupancyLedger()
         self._pending: list[PassageEvent] = []
         self._events: list[PassageEvent] = []
@@ -802,7 +805,7 @@ class PassageReconciler:
                 holder = approach_pending or emerge_pending
                 if holder is None:
                     holder = PassageEvent(
-                        event_id=f"passage-{next(self._next_event)}",
+                        event_id=self._next_event_id(),
                         direction=direction,
                         status="pending",
                         timestamp_ms=approach.timestamp_ms,
@@ -948,6 +951,7 @@ class PassageReconciler:
             "enabled": self.policy.enabled,
             "shadow_only": self.policy.shadow_only,
             "mode": "handoff_zones",
+            "run_id": self.run_id,
             "pending": len(self._pending),
             "events": events,
             "last_event": None if not events else events[-1],
@@ -1056,6 +1060,7 @@ class PassageReconciler:
             source=source,
             arrival=arrival,
             identity_label=identity_label,
+            revision=event.revision + 1,
         )
 
     def _prune_track_identities(self, now_ms: float) -> None:
@@ -1082,11 +1087,12 @@ class PassageReconciler:
                     confidence=max(existing.confidence, evidence.confidence),
                     reason="awaiting compatible opposite-camera evidence",
                     source=evidence,
+                    revision=existing.revision + 1,
                 )
                 return
         self._pending.append(
             PassageEvent(
-                event_id=f"passage-{next(self._next_event)}",
+                event_id=self._next_event_id(),
                 direction=direction,
                 status="pending",
                 timestamp_ms=evidence.timestamp_ms,
@@ -1148,6 +1154,12 @@ class PassageReconciler:
         if len(self._events) > MAX_EVENT_HISTORY:
             del self._events[: len(self._events) - MAX_EVENT_HISTORY]
 
+    def _next_event_id(self) -> str:
+        suffix = next(self._next_event)
+        if self.run_id is None:
+            return f"passage-{suffix}"
+        return f"passage:{self.run_id}:{suffix}"
+
     def _confirm(
         self,
         pending: PassageEvent,
@@ -1165,6 +1177,7 @@ class PassageReconciler:
             reason="matched timestamped handoff evidence",
             source=source,
             arrival=arrival,
+            revision=pending.revision + 1,
         )
 
     def _expire(self, now_ms: float) -> list[PassageEvent]:
@@ -1183,6 +1196,7 @@ class PassageReconciler:
                 confidence=pending.confidence,
                 reason="no compatible opposite-camera evidence before expiry",
                 source=pending.source,
+                revision=pending.revision + 1,
             )
             self._record_event(event)
             expired.append(event)

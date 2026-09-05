@@ -9,6 +9,7 @@ from pathlib import Path
 import threading
 import time
 from typing import Any
+from uuid import uuid4
 
 from .cameras import CameraDevice, discover_linux_cameras, select_two_cameras
 from .inference_batch import (
@@ -456,6 +457,7 @@ class ProductionEngine:
         self.ipc_dir = default_ipc_dir() if ipc_dir is None else Path(ipc_dir)
         self.effective_config_sha256: str | None = None
         self.started_at = time.monotonic()
+        self.run_id = uuid4().hex
         self.stop_event = threading.Event()
         self.performance = JetsonPerformanceLease()
         self.config: AppConfig | None = None
@@ -599,10 +601,11 @@ class ProductionEngine:
                     maximum_lateral_delta=passage_policy.maximum_lateral_delta,
                     minimum_confidence=passage_policy.minimum_confidence,
                     pending_ttl_ms=passage_policy.pending_ttl_ms,
-                )
+                ),
+                run_id=self.run_id,
             )
             try:
-                self.attendance = AttendanceStore()
+                self.attendance = AttendanceStore(run_id=self.run_id)
             except Exception:
                 # Attendance is an application journal, not a prerequisite for
                 # camera inference. A broken/unwritable history path must not
@@ -1019,6 +1022,8 @@ class ProductionEngine:
             batch_exposure_ms = 0.0
             batch_preview_submit_ms = 0.0
             batch_recording_hotpath_ms = 0.0
+            recording_items: list[RecordingPublishItem] = []
+            recording_dispatch_id = f"{self.run_id}:{self.batch_count}"
             total_candidate_count = sum(
                 len(item.candidates) for item in processed.prepared
             )
@@ -1108,7 +1113,7 @@ class ProductionEngine:
                 assert self.recording_preview is not None
                 recording_hotpath_started = time.perf_counter()
                 recording_lease = packet.retain()
-                self.recording_preview.submit(
+                recording_items.append(
                     RecordingPublishItem(
                         slot_id=packet.slot_id,
                         frame_index=packet.frame_index,
@@ -1116,11 +1121,19 @@ class ProductionEngine:
                         frame=packet.frame,
                         source_frame_size=(packet.frame.shape[1], packet.frame.shape[0]),
                         snapshots=tuple(snapshots),
+                        engine_run_id=self.run_id,
+                        dispatch_id=recording_dispatch_id,
                         lease=recording_lease,
                     )
                 )
                 batch_recording_hotpath_ms += (
                     time.perf_counter() - recording_hotpath_started
+                ) * 1000.0
+            if recording_items:
+                recording_submit_started = time.perf_counter()
+                self.recording_preview.submit_batch(recording_items)
+                batch_recording_hotpath_ms += (
+                    time.perf_counter() - recording_submit_started
                 ) * 1000.0
             self.global_metrics.add("batch_exposure_ms", batch_exposure_ms)
             self.global_metrics.add("batch_preview_submit_ms", batch_preview_submit_ms)
@@ -1847,6 +1860,7 @@ class ProductionEngine:
                 if self.passage is None
                 else self.passage.snapshot()
             ),
+            engine_run_id=self.run_id,
             error=error,
         )
         write_status(document, ipc_dir=self.ipc_dir)

@@ -11,11 +11,18 @@ from smartcampus.runtime.recording_timing import (
 )
 
 
-def _frame(slot: str, captured_ns: int, published_ns: int | None = None):
+def _frame(
+    slot: str,
+    captured_ns: int,
+    published_ns: int | None = None,
+    *,
+    metadata: dict[str, str] | None = None,
+):
     return SimpleNamespace(
         slot_id=slot,
         captured_at_ns=captured_ns,
         published_at_ns=captured_ns + 1_000_000 if published_ns is None else published_ns,
+        metadata=dict(metadata or {}),
     )
 
 
@@ -44,6 +51,35 @@ def test_timing_rows_keep_source_wall_and_encoded_positions_separate() -> None:
     assert row["pair_skew_ms"] == pytest.approx(20.0)
     assert row["recorded_monotonic_offset_ms"] == pytest.approx(1250.0)
     assert row["wall_clock_error_ms"] == pytest.approx(0.0)
+    assert row["pairing_quality"] == "legacy_latest"
+
+
+def test_timing_rows_persist_engine_dispatch_pair_provenance() -> None:
+    common = {"engine_run_id": "run-a", "dispatch_id": "run-a:42"}
+    row = timing_row(
+        sample_index=0,
+        video_index=0,
+        fps=10.0,
+        anchor=ANCHOR,
+        recorded_wall_ns=1_788_584_400_100_000_000,
+        recorded_monotonic_ns=100_100_000_000,
+        camera_a=_frame(
+            "A",
+            100_080_000_000,
+            metadata={**common, "frame_key": "run-a:A:11"},
+        ),
+        camera_b=_frame(
+            "B",
+            100_090_000_000,
+            metadata={**common, "frame_key": "run-a:B:17"},
+        ),
+    )
+
+    assert row["engine_run_id"] == "run-a"
+    assert row["dispatch_id"] == "run-a:42"
+    assert row["pairing_quality"] == "engine_dispatch"
+    assert row["cameras"]["A"]["frame_key"] == "run-a:A:11"
+    assert row["cameras"]["B"]["frame_key"] == "run-a:B:17"
 
 
 def test_coverage_starts_at_first_saved_source_and_exposes_real_missing_gap() -> None:

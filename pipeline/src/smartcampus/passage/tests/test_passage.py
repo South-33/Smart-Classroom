@@ -58,6 +58,38 @@ def test_outside_approach_then_inside_emergence_confirms_entry() -> None:
     assert reconciler.snapshot()["occupancy"]["total"] == 0
 
 
+def test_production_run_scope_prevents_passage_id_collisions() -> None:
+    first = PassageReconciler(
+        PassagePolicy(enabled=True, shadow_only=True),
+        run_id="engine-a",
+    )
+    second = PassageReconciler(
+        PassagePolicy(enabled=True, shadow_only=True),
+        run_id="engine-b",
+    )
+
+    first.observe(_evidence("outside", "approach_handoff", 1_000))
+    second.observe(_evidence("outside", "approach_handoff", 1_000))
+
+    assert first._pending[0].event_id == "passage:engine-a:0"
+    assert second._pending[0].event_id == "passage:engine-b:0"
+    assert first.snapshot()["run_id"] == "engine-a"
+
+
+def test_late_identity_update_increments_event_revision_without_changing_id() -> None:
+    reconciler = _reconciler(shadow_only=True)
+    reconciler.observe(_evidence("outside", "approach_handoff", 1_000))
+    emitted = reconciler.observe(_evidence("inside", "emerge_handoff", 1_600, track_id=42))
+    original = emitted[0]
+
+    assert reconciler.resolve_identity("A", 42, "Alice", timestamp_ms=2_000)
+    revised = reconciler.events[0]
+
+    assert revised.event_id == original.event_id
+    assert revised.revision > original.revision
+    assert revised.identity_label == "Alice"
+
+
 def test_named_handoff_soft_links_only_the_exact_unidentified_arrival_track() -> None:
     reconciler = _reconciler(shadow_only=False)
 
