@@ -753,7 +753,10 @@ def _nested_number(payload: object, *path: str) -> float | None:
         if not isinstance(value, dict):
             return None
         value = value.get(key)
-    return float(value) if isinstance(value, (int, float)) else None
+    if not isinstance(value, (int, float)) or isinstance(value, bool):
+        return None
+    numeric = float(value)
+    return numeric if math.isfinite(numeric) else None
 
 
 def _nested_number_sum(payload: object, *path: str) -> float | None:
@@ -762,12 +765,17 @@ def _nested_number_sum(payload: object, *path: str) -> float | None:
         if not isinstance(value, dict):
             return None
         value = value.get(key)
-    if not isinstance(value, list) or not all(
-        isinstance(item, (int, float)) and not isinstance(item, bool)
-        for item in value
-    ):
+    if not isinstance(value, list):
         return None
-    return float(sum(value))
+    numeric: list[float] = []
+    for item in value:
+        if not isinstance(item, (int, float)) or isinstance(item, bool):
+            return None
+        converted = float(item)
+        if not math.isfinite(converted):
+            return None
+        numeric.append(converted)
+    return float(sum(numeric))
 
 
 def _qualification(
@@ -861,9 +869,28 @@ def _qualification(
             "operator": operator,
             "passed": passed,
         }
+    execution_passed = bool(
+        checks["process_succeeded"]["passed"]
+        and checks["production_execution_contract"]["passed"]
+    )
+    requirement_checks = [checks[str(name)] for name in configured]
+    requirements_passed = bool(configured) and all(
+        bool(check["passed"]) for check in requirement_checks
+    )
+    passed = execution_passed and requirements_passed
+    status = (
+        "qualified"
+        if passed
+        else "unqualified"
+        if execution_passed and not configured
+        else "failed"
+    )
     return {
         "requirements_configured": bool(configured),
-        "passed": all(bool(check["passed"]) for check in checks.values()),
+        "execution_passed": execution_passed,
+        "requirements_passed": requirements_passed,
+        "status": status,
+        "passed": passed,
         "checks": checks,
     }
 
@@ -1295,7 +1322,7 @@ def _run_variant(
     print(
         f"{workload['name']} {face_path} {gpu_profile} "
         f"run {run_index}: exit={completed.returncode} "
-        f"qualified={qualification['passed']} "
+        f"qualification={qualification['status']} "
         f"duration={duration_seconds:.1f}s",
         flush=True,
     )
@@ -1645,6 +1672,21 @@ def run(args: argparse.Namespace) -> dict[str, object]:
         bool((record.get("qualification") or {}).get("passed"))
         for record in run_records
     )
+    qualification_status = (
+        "qualified"
+        if qualification_passed
+        else "unqualified"
+        if run_records
+        and all(
+            bool((record.get("qualification") or {}).get("execution_passed"))
+            for record in run_records
+        )
+        and any(
+            (record.get("qualification") or {}).get("status") == "unqualified"
+            for record in run_records
+        )
+        else "failed"
+    )
     gpu_sensitivity = _gpu_clock_sensitivity(
         run_records,
         requested_profiles=args.gpu_profiles,
@@ -1675,6 +1717,7 @@ def run(args: argparse.Namespace) -> dict[str, object]:
         "profile_enabled": bool(args.profile),
         "gates_enforced": bool(args.enforce_gates),
         "qualification": {
+            "status": qualification_status,
             "passed": qualification_passed,
             "failed_runs": [
                 {
@@ -1743,6 +1786,7 @@ def _console_summary(result: dict[str, object], output: Path) -> dict[str, objec
                 "run_index": run.get("run_index"),
                 "process_exit_code": run.get("exit_code"),
                 "qualified": qualification.get("passed"),
+                "qualification_status": qualification.get("status"),
                 "duration_seconds": run.get("duration_seconds"),
                 "coverage": trace.get("coverage"),
                 "failed_checks": {
@@ -1762,6 +1806,22 @@ def _console_summary(result: dict[str, object], output: Path) -> dict[str, objec
     }
 
 
+def _should_exit_nonzero(
+    result: dict[str, object],
+    *,
+    enforce_gates: bool,
+    gpu_profile_count: int,
+) -> bool:
+    if not enforce_gates:
+        return False
+    if not bool((result.get("qualification") or {}).get("passed")):
+        return True
+    return bool(
+        gpu_profile_count > 1
+        and (result.get("gpu_clock_sensitivity") or {}).get("status") != "available"
+    )
+
+
 def main() -> None:
     args = _arguments()
     result = run(args)
@@ -1771,12 +1831,10 @@ def main() -> None:
     terminal_result = result if args.print_full_report else _console_summary(result, output)
     print(json.dumps(terminal_result, indent=2))
     print(f"\nSaved {output}")
-    if args.enforce_gates and (
-        not bool((result.get("qualification") or {}).get("passed"))
-        or (
-            len(args.gpu_profiles) > 1
-            and (result.get("gpu_clock_sensitivity") or {}).get("status") != "available"
-        )
+    if _should_exit_nonzero(
+        result,
+        enforce_gates=bool(args.enforce_gates),
+        gpu_profile_count=len(args.gpu_profiles),
     ):
         raise SystemExit(2)
 

@@ -122,6 +122,25 @@ def test_manifest_rejects_unknown_requirement(tmp_path: Path) -> None:
         raise AssertionError("unknown workload gates must fail closed")
 
 
+def test_canonical_workloads_all_configure_qualification_requirements() -> None:
+    manifest = json.loads(
+        (MODULE_PATH.parent / "production_workloads.json").read_text(encoding="utf-8")
+    )
+
+    workloads = manifest["workloads"]
+    assert workloads
+    assert all(workload.get("requirements") for workload in workloads)
+    timed_pair_gates = {
+        workload["name"]: workload["requirements"].get("min_timed_pairs")
+        for workload in workloads
+    }
+    assert timed_pair_gates == {
+        "easy_session3_quiet": 180,
+        "hard_session4_entry": 500,
+        "hard_session2_sustained": 500,
+    }
+
+
 def test_comparison_groups_runs_without_a_fixed_fps_threshold() -> None:
     comparison = PROFILE._comparison(
         [
@@ -407,6 +426,76 @@ def test_qualification_fails_when_scene_coverage_is_missing() -> None:
     assert qualification["checks"]["min_peak_tracks_per_stream"]["passed"] is False
     assert qualification["checks"]["min_pipeline_pairs_per_second"]["passed"] is True
     assert qualification["checks"]["min_target_accepted_frames"]["passed"] is True
+
+
+def test_successful_execution_without_requirements_is_unqualified() -> None:
+    qualification = PROFILE._qualification(
+        requirements={},
+        exit_code=0,
+        report={
+            "pipeline_execution_contract": PROFILE.PRODUCTION_BATCH_EXECUTION_CONTRACT,
+            "model_batch_contract": {
+                "contract_ok": True,
+                "adapter_name": "offline-replay",
+                "stream_order": ["A", "B"],
+            },
+        },
+        trace={},
+    )
+
+    assert qualification["execution_passed"] is True
+    assert qualification["requirements_configured"] is False
+    assert qualification["requirements_passed"] is False
+    assert qualification["status"] == "unqualified"
+    assert qualification["passed"] is False
+
+
+def test_qualification_fails_closed_for_missing_and_non_finite_metrics() -> None:
+    report = {
+        "pipeline_execution_contract": PROFILE.PRODUCTION_BATCH_EXECUTION_CONTRACT,
+        "model_batch_contract": {
+            "contract_ok": True,
+            "adapter_name": "offline-replay",
+            "stream_order": ["A", "B"],
+        },
+        "pipeline_pairs_per_second": float("nan"),
+        "cycle_ms": {"p95_ms": float("inf")},
+    }
+
+    qualification = PROFILE._qualification(
+        requirements={
+            "min_timed_pairs": 500,
+            "min_pipeline_pairs_per_second": 29.4,
+            "max_cycle_p95_ms": 33.5,
+        },
+        exit_code=0,
+        report=report,
+        trace={"coverage": {}},
+    )
+
+    assert qualification["status"] == "failed"
+    assert qualification["checks"]["min_timed_pairs"]["actual"] is None
+    assert qualification["checks"]["min_pipeline_pairs_per_second"]["actual"] is None
+    assert qualification["checks"]["max_cycle_p95_ms"]["actual"] is None
+    assert qualification["passed"] is False
+
+
+def test_enforced_qualification_exits_nonzero_for_unqualified_result() -> None:
+    result = {
+        "qualification": {"status": "unqualified", "passed": False},
+        "gpu_clock_sensitivity": {"status": "not_requested"},
+    }
+
+    assert PROFILE._should_exit_nonzero(
+        result,
+        enforce_gates=True,
+        gpu_profile_count=1,
+    ) is True
+    assert PROFILE._should_exit_nonzero(
+        result,
+        enforce_gates=False,
+        gpu_profile_count=1,
+    ) is False
 
 
 def test_console_summary_keeps_full_pair_evidence_out_of_terminal(tmp_path: Path) -> None:
