@@ -820,6 +820,33 @@ def test_historical_attendance_evidence_is_cached(tmp_path) -> None:
     assert second["events"] == []
 
 
+def test_attendance_evidence_distinguishes_missing_root_from_empty_day(tmp_path) -> None:
+    missing_root = tmp_path / "missing-recordings"
+    missing = RecordingLibrary(root=missing_root)
+    try:
+        unavailable = missing.attendance_evidence("2026-08-25")
+    finally:
+        missing.close()
+
+    assert unavailable["available"] is False
+    assert unavailable["events"] == []
+    assert unavailable["presence_events"] == []
+    assert "root" in unavailable["error"]
+
+    empty_root = tmp_path / "empty-recordings"
+    empty_root.mkdir()
+    empty = RecordingLibrary(root=empty_root)
+    try:
+        no_footage = empty.attendance_evidence("2026-08-25")
+    finally:
+        empty.close()
+
+    assert no_footage["available"] is True
+    assert no_footage["events"] == []
+    assert no_footage["presence_events"] == []
+    assert "error" not in no_footage
+
+
 def test_selected_recording_decodes_one_bounded_preview(tmp_path) -> None:
     _make_recording(tmp_path)
     library = RecordingLibrary(root=tmp_path)

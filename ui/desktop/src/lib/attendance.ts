@@ -55,8 +55,24 @@ export interface AttendanceDayState {
   seen: boolean;
   review: boolean;
   insideNow: boolean;
-  status: "inside" | "last-known" | "seen" | "not-seen" | "review";
+  status: "inside" | "last-known" | "seen" | "not-seen" | "review" | "unavailable";
   statusLabel: string;
+}
+
+export function attendanceEvidenceNotice(
+  journalAvailable: boolean | null,
+  recordingAvailable: boolean | null,
+): string | null {
+  if (journalAvailable === false && recordingAvailable === false) {
+    return "Attendance and recording evidence are unavailable for this day. No-observation counts are hidden.";
+  }
+  if (journalAvailable === false) {
+    return "The attendance journal is unavailable on this Jetson. Showing recording evidence only, so no-observation counts are incomplete.";
+  }
+  if (recordingAvailable === false) {
+    return "Recording evidence is unavailable for this day. Attendance journal results are still shown, so no-observation counts may be incomplete.";
+  }
+  return null;
 }
 
 const MINIMUM_MAX_SUPPORTED_GAP_SECONDS = 10 * 60;
@@ -402,6 +418,7 @@ export function attendanceDayState(
   subject: AttendanceSubject,
   dayEvents: AttendanceEvent[],
   isToday: boolean,
+  evidenceAvailable = true,
 ): AttendanceDayState {
   const hasInsideEvidence = dayEvents.some(
     (event) => event.kind === "entered" || event.kind === "seen_inside",
@@ -424,6 +441,9 @@ export function attendanceDayState(
   }
   if (review) {
     return { seen, review, insideNow, status: "review", statusLabel: "Needs review" };
+  }
+  if (!evidenceAvailable) {
+    return { seen, review, insideNow, status: "unavailable", statusLabel: "Evidence unavailable" };
   }
   return { seen, review, insideNow, status: "not-seen", statusLabel: "No observation" };
 }

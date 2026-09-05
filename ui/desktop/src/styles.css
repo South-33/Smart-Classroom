@@ -2495,6 +2495,7 @@ input::placeholder { color: #a1a19b; }
 .attendance-status.status-last-known { border-color: #d8d0b0; background: #f8f5e9; color: #756521; }
 .attendance-status.status-review { border-color: #e4c99c; background: #fbf5e9; color: #8a5a16; }
 .attendance-status.status-not-seen { color: #94948d; background: #f6f6f4; }
+.attendance-status.status-unavailable { color: #777771; background: #efefec; border-style: dashed; }
 .attendance-roster-empty { padding: 28px 14px; color: #85857f; font-size: 10px; text-align: center; }
 .attendance-roster-loading {
   position: absolute;

@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  type AttendanceSubject,
+  attendanceEvidenceNotice,
   attendancePeriodSummary,
   attendanceDayState,
   attendancePresenceEstimate,
@@ -24,6 +26,32 @@ const event = (kind: string, at: number, subject = "known:Alice"): AttendanceEve
 });
 
 describe("attendance state", () => {
+  it("states which attendance evidence source is unavailable", () => {
+    expect(attendanceEvidenceNotice(true, false)).toBe(
+      "Recording evidence is unavailable for this day. Attendance journal results are still shown, so no-observation counts may be incomplete.",
+    );
+    expect(attendanceEvidenceNotice(false, true)).toBe(
+      "The attendance journal is unavailable on this Jetson. Showing recording evidence only, so no-observation counts are incomplete.",
+    );
+    expect(attendanceEvidenceNotice(false, false)).toBe(
+      "Attendance and recording evidence are unavailable for this day. No-observation counts are hidden.",
+    );
+    expect(attendanceEvidenceNotice(true, true)).toBeNull();
+  });
+
+  it("does not call missing evidence a no-observation result", () => {
+    const subject: AttendanceSubject = {
+      id: "known:Alice", known: true, label: "Alice", state: "outside", stateLabel: "Outside",
+      events: [] as AttendanceEvent[], latestAt: 0, active: false, review: false,
+    };
+    expect(attendanceDayState(subject, [], false, false)).toMatchObject({
+      seen: false, status: "unavailable", statusLabel: "Evidence unavailable",
+    });
+    expect(attendanceDayState(subject, [], false, true)).toMatchObject({
+      seen: false, status: "not-seen", statusLabel: "No observation",
+    });
+  });
+
   it("keeps a saved inside record open when the runtime has no exit", () => {
     const events = [event("entered", 100), event("seen_inside", 120)];
     expect(attendanceRecordOpen(events)).toBe(true);

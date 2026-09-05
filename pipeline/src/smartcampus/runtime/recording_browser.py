@@ -691,44 +691,56 @@ class RecordingLibrary:
                 return cached[1]
         root = self.root()
         day_start, day_end = self._day_bounds(normalized_day)
+        if not root.is_dir():
+            # A missing/unmounted recording root is different from a valid
+            # recording store that simply has no footage for this day.  The
+            # desktop can still use the authoritative attendance journal, but
+            # must not interpret an unavailable sparse fallback as an empty
+            # observation set.
+            return {
+                "available": False,
+                "date": normalized_day,
+                "events": [],
+                "presence_events": [],
+                "error": "recording root is unavailable",
+            }
         candidates: dict[tuple[str, str, str, str], tuple[Path, dict[str, Any], dict[str, Any], float]] = {}
         presence_candidates: list[dict[str, Any]] = []
-        if root.is_dir():
-            for manifest_path in self._day_manifest_paths(root, normalized_day):
-                try:
-                    manifest = load_manifest(manifest_path.parent)
-                except (OSError, ValueError, TypeError):
-                    continue
-                metadata = manifest.get("metadata")
-                metadata = metadata if isinstance(metadata, Mapping) else {}
-                started_at = self._epoch_from_iso(self._coverage_started_at(manifest))
-                if started_at is None:
-                    continue
-                presence_candidates.extend(
-                    self._recording_presence_evidence(
-                        manifest_path.parent,
-                        manifest,
-                        started_at=started_at,
-                    )
+        for manifest_path in self._day_manifest_paths(root, normalized_day):
+            try:
+                manifest = load_manifest(manifest_path.parent)
+            except (OSError, ValueError, TypeError):
+                continue
+            metadata = manifest.get("metadata")
+            metadata = metadata if isinstance(metadata, Mapping) else {}
+            started_at = self._epoch_from_iso(self._coverage_started_at(manifest))
+            if started_at is None:
+                continue
+            presence_candidates.extend(
+                self._recording_presence_evidence(
+                    manifest_path.parent,
+                    manifest,
+                    started_at=started_at,
                 )
-                group_id = str(metadata.get("event_group_id") or manifest_path.parent.name)
-                for event in self._recording_passage_events(manifest):
-                    label = str(event.get("identity_label") or "").strip()
-                    direction = str(event.get("direction") or "").casefold()
-                    status = str(event.get("status") or "").casefold()
-                    event_id = str(event.get("event_id") or "").strip()
-                    if status != "confirmed" or direction not in {"entry", "exit"} or not label:
-                        continue
-                    at_seconds = _optional_number(event.get("at_seconds"))
-                    if at_seconds is None:
-                        continue
-                    occurrence = started_at + max(0.0, at_seconds)
-                    if occurrence < day_start or occurrence >= day_end:
-                        continue
-                    key = (group_id, event_id, label, direction)
-                    previous = candidates.get(key)
-                    if previous is None or occurrence < previous[3]:
-                        candidates[key] = (manifest_path.parent, manifest, event, occurrence)
+            )
+            group_id = str(metadata.get("event_group_id") or manifest_path.parent.name)
+            for event in self._recording_passage_events(manifest):
+                label = str(event.get("identity_label") or "").strip()
+                direction = str(event.get("direction") or "").casefold()
+                status = str(event.get("status") or "").casefold()
+                event_id = str(event.get("event_id") or "").strip()
+                if status != "confirmed" or direction not in {"entry", "exit"} or not label:
+                    continue
+                at_seconds = _optional_number(event.get("at_seconds"))
+                if at_seconds is None:
+                    continue
+                occurrence = started_at + max(0.0, at_seconds)
+                if occurrence < day_start or occurrence >= day_end:
+                    continue
+                key = (group_id, event_id, label, direction)
+                previous = candidates.get(key)
+                if previous is None or occurrence < previous[3]:
+                    candidates[key] = (manifest_path.parent, manifest, event, occurrence)
 
         events: list[dict[str, Any]] = []
         for (group_id, event_id, label, direction), (session_dir, manifest, event, fallback_at) in candidates.items():

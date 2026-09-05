@@ -4,6 +4,7 @@ import { MonthNavigator, formatDayValue, monthValue } from "../components/MonthN
 import {
   type AttendanceSubject,
   attendanceDayState,
+  attendanceEvidenceNotice,
   attendancePeriodSummary,
   attendancePresenceEstimate,
   attendanceTimelineChildTitle,
@@ -37,7 +38,7 @@ interface AttendanceRosterRow {
   likelySeconds: number;
   entries: number;
   exits: number;
-  status: "inside" | "last-known" | "seen" | "not-seen" | "review";
+  status: "inside" | "last-known" | "seen" | "not-seen" | "review" | "unavailable";
   statusLabel: string;
 }
 
@@ -139,6 +140,7 @@ export function AttendancePage({
   const [overview, setOverview] = useState<RecordingOverviewPayload | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [historySupported, setHistorySupported] = useState<boolean | null>(null);
+  const [recordingEvidenceAvailable, setRecordingEvidenceAvailable] = useState<boolean | null>(null);
   const [journalLoadedMonth, setJournalLoadedMonth] = useState("");
   const [evidenceLoading, setEvidenceLoading] = useState(false);
   const [evidenceLoadedDay, setEvidenceLoadedDay] = useState("");
@@ -209,6 +211,7 @@ export function AttendancePage({
     const cached = selectedDay !== today ? evidenceCache.current.get(selectedDay) : null;
     if (cached) {
       setRecordingEvidence(savedEvidence(cached));
+      setRecordingEvidenceAvailable(cached.available !== false);
       setEvidenceLoadedDay(selectedDay);
       setEvidenceLoading(false);
       return;
@@ -219,17 +222,25 @@ export function AttendancePage({
       try {
         const payload = await apiGet<AttendancePayload>(`/api/v1/attendance/evidence?date=${encodeURIComponent(selectedDay)}`);
         if (evidenceRequest.current !== requestId) return;
-        evidenceCache.current.set(selectedDay, payload);
-        while (evidenceCache.current.size > EVIDENCE_CACHE_SIZE) {
-          const oldest = evidenceCache.current.keys().next().value as string | undefined;
-          if (!oldest) break;
-          evidenceCache.current.delete(oldest);
+        if (payload.available !== false) {
+          evidenceCache.current.set(selectedDay, payload);
+          while (evidenceCache.current.size > EVIDENCE_CACHE_SIZE) {
+            const oldest = evidenceCache.current.keys().next().value as string | undefined;
+            if (!oldest) break;
+            evidenceCache.current.delete(oldest);
+          }
         }
-        setRecordingEvidence(savedEvidence(payload));
+        setRecordingEvidence(payload.available === false ? [] : savedEvidence(payload));
+        setRecordingEvidenceAvailable(payload.available !== false);
         setEvidenceLoadedDay(selectedDay);
         setEvidenceLoading(false);
       } catch {
-        if (evidenceRequest.current === requestId) setEvidenceLoading(false);
+        if (evidenceRequest.current === requestId) {
+          setRecordingEvidence([]);
+          setRecordingEvidenceAvailable(false);
+          setEvidenceLoadedDay(selectedDay);
+          setEvidenceLoading(false);
+        }
       }
     };
     if (selectedDay !== today) {
@@ -297,12 +308,13 @@ export function AttendancePage({
   const journalLoading = historySupported !== false && journalLoadedMonth !== selectedMonth;
   const dayLoading = evidenceLoading || evidenceLoadedDay !== selectedDay || journalLoading;
   const calendarLoading = overviewLoading || !overviewMatchesMonth || journalLoading;
+  const dayEvidenceAvailable = !(historySupported === false && recordingEvidenceAvailable === false);
   const rosterRows = useMemo<AttendanceRosterRow[]>(() => subjects.map((subject) => {
     const dayEvents = eventsForDay(subject.events, selectedDay);
     const estimate = attendancePresenceEstimate(dayEvents, () => true);
     const summary = attendancePeriodSummary(dayEvents, () => true);
     const insideEvents = dayEvents.filter((event) => event.kind === "entered" || event.kind === "seen_inside");
-    const dayState = attendanceDayState(subject, dayEvents, selectedDay === today);
+    const dayState = attendanceDayState(subject, dayEvents, selectedDay === today, dayEvidenceAvailable);
     const firstSeenAt = insideEvents.length ? number(insideEvents[0].occurred_at) : 0;
     const lastSeenAt = insideEvents.length ? number(insideEvents[insideEvents.length - 1].occurred_at) : 0;
     const likelySeconds = Math.max(summary.trackedSeconds, estimate.likelySeconds);
@@ -322,12 +334,12 @@ export function AttendancePage({
       status: dayState.status,
       statusLabel: dayState.statusLabel,
     };
-  }), [selectedDay, subjects, today]);
+  }), [dayEvidenceAvailable, selectedDay, subjects, today]);
 
   const visibleRows = rosterRows.filter((row) => {
     if (search && !row.subject.label.toLowerCase().includes(search.toLowerCase())) return false;
     if (filter === "present") return row.seen;
-    if (filter === "absent") return !row.seen;
+    if (filter === "absent") return row.status === "not-seen";
     if (filter === "review") return row.review;
     return true;
   });
@@ -355,7 +367,7 @@ export function AttendancePage({
 
   const inRoomNow = subjects.filter((subject) => subject.state === "inside").length;
   const presentCount = rosterRows.filter((row) => row.seen).length;
-  const absentCount = Math.max(0, subjects.length - presentCount);
+  const absentCount = rosterRows.filter((row) => row.status === "not-seen").length;
   const reviewCount = rosterRows.filter((row) => row.review).length;
   const entries = rosterRows.reduce((sum, row) => sum + row.entries, 0);
   const exits = rosterRows.reduce((sum, row) => sum + row.exits, 0);
@@ -386,10 +398,12 @@ export function AttendancePage({
     const cached = evidenceCache.current.get(nextDay);
     if (cached) {
       setRecordingEvidence(savedEvidence(cached));
+      setRecordingEvidenceAvailable(cached.available !== false);
       setEvidenceLoadedDay(nextDay);
       setEvidenceLoading(false);
     } else {
       setRecordingEvidence([]);
+      setRecordingEvidenceAvailable(null);
       setEvidenceLoadedDay("");
       setEvidenceLoading(true);
     }
@@ -417,9 +431,8 @@ export function AttendancePage({
       : passage.shadow_only
         ? "Passage tracking is in shadow mode. Crossings are logged, but occupancy is not authoritative."
         : null;
-  const historyNotice = historySupported === false
-    ? "The attendance journal is unavailable on this Jetson. Showing recording evidence only, so no-observation counts are incomplete."
-    : null;
+  const historyNotice = attendanceEvidenceNotice(historySupported, recordingEvidenceAvailable);
+  const noObservationAvailable = dayEvidenceAvailable;
 
   return (
     <div className="page attendance-page attendance-dashboard">
@@ -467,7 +480,7 @@ export function AttendancePage({
 
       <section className="attendance-summary-strip" aria-label="Student attendance summary">
         <div><span>Students seen</span><strong>{dayLoading ? "…" : presentCount}<em> / {subjects.length}</em></strong><small>{formatDayValue(selectedDay)}</small></div>
-        <div><span>No observation</span><strong>{dayLoading ? "…" : absentCount}</strong><small>Students without accepted room evidence</small></div>
+        <div><span>No observation</span><strong>{dayLoading ? "?" : noObservationAvailable ? absentCount : "-"}</strong><small>{noObservationAvailable ? "Students without accepted room evidence" : "Evidence unavailable for this day"}</small></div>
         <div><span>Entries / exits</span><strong>{dayLoading ? "…" : entries}<em> / </em>{dayLoading ? "…" : exits}</strong><small>Confirmed student crossings</small></div>
         <div className={reviewCount ? "needs-review" : ""}><span>Needs review</span><strong>{dayLoading ? "…" : reviewCount}</strong><small>{selectedDay === today ? `${inRoomNow} students currently seen inside` : "Uncertain student records"}</small></div>
       </section>
