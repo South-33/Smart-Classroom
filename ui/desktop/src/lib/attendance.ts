@@ -306,7 +306,11 @@ export function mergeAttendanceEvents(
   return merged.sort((a, b) => number(a.occurred_at) - number(b.occurred_at));
 }
 
-function attendanceGroups(events: AttendanceEvent[], status: SmartCampusStatus | null): Map<string, AttendanceEvent[]> {
+function attendanceGroups(
+  events: AttendanceEvent[],
+  status: SmartCampusStatus | null,
+  knownLabels: Iterable<string> = [],
+): Map<string, AttendanceEvent[]> {
   const groups = new Map<string, AttendanceEvent[]>();
   for (const event of events) {
     const subject = text(event.subject_id).trim();
@@ -324,6 +328,12 @@ function attendanceGroups(events: AttendanceEvent[], status: SmartCampusStatus |
     const id = `known:${label}`;
     if (!groups.has(id)) groups.set(id, []);
   });
+  for (const rawLabel of knownLabels) {
+    const label = text(rawLabel).trim();
+    if (!label) continue;
+    const id = `known:${label}`;
+    if (!groups.has(id)) groups.set(id, []);
+  }
   groups.forEach((group) => group.sort((a, b) => number(a.occurred_at) - number(b.occurred_at)));
   return groups;
 }
@@ -359,8 +369,12 @@ function liveRoles(status: SmartCampusStatus | null): { inside: Set<string>; out
   return { inside, outside };
 }
 
-export function deriveAttendanceSubjects(events: AttendanceEvent[], status: SmartCampusStatus | null): AttendanceSubject[] {
-  const groups = attendanceGroups(events, status);
+export function deriveAttendanceSubjects(
+  events: AttendanceEvent[],
+  status: SmartCampusStatus | null,
+  knownLabels: Iterable<string> = [],
+): AttendanceSubject[] {
+  const groups = attendanceGroups(events, status, knownLabels);
   const occupancy = record(record(status?.passage).occupancy);
   const named = new Set((Array.isArray(occupancy.named) ? occupancy.named : []).map(String));
   const uncertain = new Set((Array.isArray(occupancy.uncertain) ? occupancy.uncertain : []).map(String));

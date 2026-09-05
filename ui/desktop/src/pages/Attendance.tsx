@@ -77,6 +77,16 @@ function studentLabelsFrom(status: SmartCampusStatus | null): Set<string> {
   return students;
 }
 
+function studentRosterAvailable(status: SmartCampusStatus | null): boolean {
+  return Array.isArray(record(status?.enrollment).identity_states);
+}
+
+function sameLabels(left: Set<string>, right: Set<string>): boolean {
+  if (left.size !== right.size) return false;
+  for (const label of left) if (!right.has(label)) return false;
+  return true;
+}
+
 function overviewPerson(day: RecordingOverviewDay | undefined, label: string) {
   return (day?.people ?? []).find((person) => person.identity_label === label) ?? null;
 }
@@ -107,7 +117,7 @@ function attendanceError(error: unknown): { hidden: boolean; message: string } {
     return { hidden: false, message: "Attendance history is blocked by the Jetson connection. Check the access token." };
   }
   if (lower.includes("timed out") || lower.includes("connection") || lower.includes("request")) {
-    return { hidden: false, message: "Attendance history is temporarily unavailable. Live room state is still updating." };
+    return { hidden: false, message: "Attendance history is temporarily unavailable." };
   }
   return { hidden: false, message: `Attendance history could not be loaded: ${raw}` };
 }
@@ -287,10 +297,16 @@ export function AttendancePage({
     () => mergeAttendanceEvents(journalEvents, recordingEvidence),
     [journalEvents, recordingEvidence],
   );
-  const studentLabels = useMemo(() => studentLabelsFrom(status), [status]);
+  const liveStudentLabels = useMemo(() => studentLabelsFrom(status), [status]);
+  const [studentLabels, setStudentLabels] = useState<Set<string>>(() => new Set());
+
+  useEffect(() => {
+    if (!studentRosterAvailable(status)) return;
+    setStudentLabels((current) => sameLabels(current, liveStudentLabels) ? current : liveStudentLabels);
+  }, [liveStudentLabels, status]);
 
   const subjects = useMemo(
-    () => deriveAttendanceSubjects(events, status).filter((subject) => studentLabels.has(subject.label)),
+    () => deriveAttendanceSubjects(events, status, studentLabels).filter((subject) => studentLabels.has(subject.label)),
     [events, status, studentLabels],
   );
 
@@ -305,6 +321,7 @@ export function AttendancePage({
 
   const passage = record(status?.passage);
   const today = localDayKey(Date.now() / 1000);
+  const livePresenceAvailable = String(status?.state ?? "").toLowerCase() === "running";
   const journalLoading = historySupported !== false && journalLoadedMonth !== selectedMonth;
   const dayLoading = evidenceLoading || evidenceLoadedDay !== selectedDay || journalLoading;
   const calendarLoading = overviewLoading || !overviewMatchesMonth || journalLoading;
@@ -482,7 +499,7 @@ export function AttendancePage({
         <div><span>Students seen</span><strong>{dayLoading ? "…" : presentCount}<em> / {subjects.length}</em></strong><small>{formatDayValue(selectedDay)}</small></div>
         <div><span>No observation</span><strong>{dayLoading ? "?" : noObservationAvailable ? absentCount : "-"}</strong><small>{noObservationAvailable ? "Students without accepted room evidence" : "Evidence unavailable for this day"}</small></div>
         <div><span>Entries / exits</span><strong>{dayLoading ? "…" : entries}<em> / </em>{dayLoading ? "…" : exits}</strong><small>Confirmed student crossings</small></div>
-        <div className={reviewCount ? "needs-review" : ""}><span>Needs review</span><strong>{dayLoading ? "…" : reviewCount}</strong><small>{selectedDay === today ? `${inRoomNow} students currently seen inside` : "Uncertain student records"}</small></div>
+        <div className={reviewCount ? "needs-review" : ""}><span>Needs review</span><strong>{dayLoading ? "…" : reviewCount}</strong><small>{selectedDay === today ? (livePresenceAvailable ? `${inRoomNow} students currently seen inside` : "Current room presence unavailable") : "Uncertain student records"}</small></div>
       </section>
 
       <div className="attendance-dashboard-grid">

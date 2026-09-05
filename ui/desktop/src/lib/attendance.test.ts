@@ -163,6 +163,22 @@ describe("attendance state", () => {
     expect(deriveAttendanceSubjects([event("entered", 100, "unknown:1"), event("exited", 120, "unknown:1")], null)).toEqual([]);
   });
 
+  it("keeps a known roster label during live-status loss without inventing current presence", () => {
+    const [subject] = deriveAttendanceSubjects([], null, ["Alice"]);
+    expect(subject).toMatchObject({
+      id: "known:Alice",
+      label: "Alice",
+      state: "outside",
+      active: false,
+      review: false,
+    });
+    expect(attendanceDayState(subject, [], true)).toMatchObject({
+      insideNow: false,
+      status: "not-seen",
+      statusLabel: "No observation",
+    });
+  });
+
   it("labels an outside sighting without an observed exit as an uncertain end", () => {
     const events = [
       event("entered", 3_600),
