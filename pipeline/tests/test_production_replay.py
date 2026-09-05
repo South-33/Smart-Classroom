@@ -58,6 +58,65 @@ def test_production_replay_uses_the_exact_deployed_face_path() -> None:
     assert REPLAY._resolve_face_path("hybrid", production_config) == "hybrid"
 
 
+def test_replay_passage_batches_same_cycle_evidence_like_production() -> None:
+    evidences = [
+        SimpleNamespace(
+            slot_id="A",
+            camera_role="inside",
+            track_id=1,
+            timestamp_ms=1000.0,
+            state="approach_handoff",
+            identity_label=None,
+            identity_confident=False,
+        ),
+        SimpleNamespace(
+            slot_id="B",
+            camera_role="outside",
+            track_id=2,
+            timestamp_ms=1100.0,
+            state="emerge_handoff",
+            identity_label=None,
+            identity_confident=False,
+        ),
+    ]
+
+    class FakeTransitionDetector:
+        def observe(self, observations, *, timestamp_ms):
+            assert observations == []
+            assert timestamp_ms == 1100.0
+            return tuple(evidences)
+
+    class FakeEvent:
+        def payload(self):
+            return {"event_id": "batched"}
+
+    class FakePassage:
+        def __init__(self) -> None:
+            self.received = None
+
+        def advance(self, timestamp_ms):
+            assert timestamp_ms == 1100.0
+            return ()
+
+        def observe_many(self, batch):
+            self.received = tuple(batch)
+            return (FakeEvent(),)
+
+    passage = FakePassage()
+    serialized_evidence, emitted = REPLAY._service_replay_passage(
+        FakeTransitionDetector(),
+        passage,
+        snapshots_by_stream=[[], []],
+        frames=[SimpleNamespace(shape=(1080, 1920, 3)), SimpleNamespace(shape=(1080, 1920, 3))],
+        batch_timestamps_ms=[1000.0, 1100.0],
+        production_config=SimpleNamespace(passage=SimpleNamespace(doorway_lines={})),
+    )
+
+    assert passage.received == tuple(evidences)
+    assert len(serialized_evidence) == 2
+    assert emitted == [{"event_id": "batched"}]
+
+
 def test_timing_reservoir_is_bounded_and_reproducible() -> None:
     first = REPLAY._ReservoirSamples(8, seed=17)
     second = REPLAY._ReservoirSamples(8, seed=17)

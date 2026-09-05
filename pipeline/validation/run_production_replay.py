@@ -1855,8 +1855,9 @@ def _service_replay_passage(
     evidences = list(
         transition_detector.observe(observations, timestamp_ms=timestamp_ms)
     )
-    for evidence in evidences:
-        emitted.extend(passage.observe(evidence))
+    # Production associates all passage evidence from one service cycle as one
+    # bounded global assignment. Replay must preserve that ordering contract.
+    emitted.extend(passage.observe_many(evidences))
     for stream_index, snapshots in enumerate(snapshots_by_stream):
         for snapshot in snapshots:
             if (
