@@ -72,7 +72,10 @@ def test_preview_reader_after_sequence_and_reopen_recovery(tmp_path):
     reader.close()
 
 
-def test_preview_reader_detects_reused_sequence_after_writer_restart(tmp_path):
+def test_preview_reader_detects_reused_sequence_after_writer_restart(tmp_path, monkeypatch):
+    # Windows monotonic clocks can advance in ~15 ms ticks. Freeze the clock so
+    # the restart discriminator cannot accidentally rely on scheduler timing.
+    monkeypatch.setattr("smartcampus.runtime.preview_ipc.time.monotonic_ns", lambda: 123_456_000_000)
     reader = PreviewStreamReader("A", ipc_dir=tmp_path)
     frame = np.full((4, 4, 3), 25, dtype=np.uint8)
     with PreviewStreamWriter("A", ipc_dir=tmp_path, max_width=4, max_height=4) as writer:
@@ -82,7 +85,6 @@ def test_preview_reader_detects_reused_sequence_after_writer_restart(tmp_path):
         first_published = first.published_at_ns
 
     reader.close()
-    time.sleep(0.001)
     with PreviewStreamWriter("A", ipc_dir=tmp_path, max_width=4, max_height=4) as writer:
         restarted_sequence = writer.publish(frame, frame_index=2)
         assert restarted_sequence == sequence

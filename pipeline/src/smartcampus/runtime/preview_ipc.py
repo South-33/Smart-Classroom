@@ -28,6 +28,31 @@ STREAM_FILENAME = "preview_{slot_id}.shm"
 _HEADER = struct.Struct("<4sHHQIIIIIIQQQ")
 
 
+def _previous_published_at_ns(path: Path) -> int:
+    """Read the last complete publication cursor before a writer truncates the file."""
+    try:
+        with path.open("rb", buffering=0) as stream:
+            payload = stream.read(HEADER_SIZE)
+    except (FileNotFoundError, OSError, ValueError):
+        return 0
+    if len(payload) < _HEADER.size:
+        return 0
+    values = _HEADER.unpack(payload[: _HEADER.size])
+    magic, version, header_size = values[:3]
+    sequence = int(values[3])
+    published_at_ns = int(values[11])
+    if (
+        magic != MAGIC
+        or version != VERSION
+        or header_size != HEADER_SIZE
+        or sequence == 0
+        or sequence % 2
+        or published_at_ns <= 0
+    ):
+        return 0
+    return published_at_ns
+
+
 def default_ipc_dir() -> Path:
     shm = Path("/dev/shm")
     if shm.is_dir() and os.access(shm, os.W_OK):
@@ -76,6 +101,7 @@ class PreviewStreamWriter:
             raise ValueError("Preview shared-memory dimensions must be positive")
         self.slot_bytes = self.max_width * self.max_height * self.channels
         self.path = self.ipc_dir / STREAM_FILENAME.format(slot_id=self.slot_id)
+        self._last_published_at_ns = _previous_published_at_ns(self.path)
         self._file = self.path.open("w+b", buffering=0)
         self._file.truncate(HEADER_SIZE + (SLOT_COUNT * self.slot_bytes))
         self._map = mmap.mmap(self._file.fileno(), 0, access=mmap.ACCESS_WRITE)
@@ -150,7 +176,8 @@ class PreviewStreamWriter:
         # temporary bytes object before the shared-memory copy; preview frames
         # are already C-contiguous after the normalization above.
         self._map[offset : offset + byte_count] = memoryview(contiguous).cast("B")
-        published_ns = time.monotonic_ns()
+        published_ns = max(time.monotonic_ns(), self._last_published_at_ns + 1)
+        self._last_published_at_ns = published_ns
         self._sequence = writing_sequence + 1
         self._active_slot = next_slot
         self._write_header(
