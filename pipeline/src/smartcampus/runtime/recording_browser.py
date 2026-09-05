@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from collections import OrderedDict
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 import hashlib
 import json
 from pathlib import Path
@@ -17,6 +17,11 @@ from ..person.body_pose import COCO_SKELETON
 from .automatic_recording import default_automatic_recordings_dir
 from .recorder_status import read_recorder_status
 from .recording_sessions import load_manifest, update_recording_metadata
+from .recording_timing import (
+    load_timing_rows,
+    sample_time_seconds,
+    select_timing_sample,
+)
 
 
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -31,7 +36,8 @@ MAX_SAMPLE_OFFSETS = 20_000
 CATALOG_CACHE_SIZE = 4
 OVERVIEW_CACHE_SIZE = 24
 ATTENDANCE_CACHE_SIZE = 14
-CATALOG_SEMANTICS_VERSION = 2
+TIMING_CACHE_SIZE = 8
+CATALOG_SEMANTICS_VERSION = 3
 
 
 @dataclass(frozen=True, slots=True)
@@ -43,6 +49,11 @@ class RecordingFrame:
     width: int
     height: int
     track_count: int
+    sample_index: int
+    encoded_at_seconds: float
+    camera_at_seconds: float | None
+    pair_skew_ms: float | None
+    timing_quality: str
 
 
 @dataclass(slots=True)
@@ -74,10 +85,12 @@ class RecordingLibrary:
         self._decoder_lock = threading.Lock()
         self._captures: dict[str, _DecoderState] = {}
         self._focus_lock = threading.Lock()
-        self._focus_cache: OrderedDict[tuple[str, str, int, int, int, int], dict[str, Any]] = OrderedDict()
+        self._focus_cache: OrderedDict[tuple[object, ...], dict[str, Any]] = OrderedDict()
         self._sample_stream: BinaryIO | None = None
         self._sample_key: tuple[str, int, int] | None = None
         self._sample_offsets: list[int] = []
+        self._timing_lock = threading.Lock()
+        self._timing_cache: OrderedDict[tuple[str, int, int], list[dict[str, Any]]] = OrderedDict()
         self._overview_lock = threading.Lock()
         self._overview_cache: OrderedDict[str, tuple[str, dict[str, Any]]] = OrderedDict()
         self._attendance_cache: OrderedDict[str, tuple[float, dict[str, Any]]] = OrderedDict()
@@ -88,6 +101,8 @@ class RecordingLibrary:
         with self._decoder_lock:
             self._close_captures()
             self._close_samples()
+        with self._timing_lock:
+            self._timing_cache.clear()
         with self._focus_lock:
             self._focus_cache.clear()
         with self._overview_lock:
@@ -121,16 +136,52 @@ class RecordingLibrary:
                 stamp = name[:8]
                 if len(name) >= 9 and name[8] == "_" and stamp.isdigit():
                     days.add(f"{stamp[:4]}-{stamp[4:6]}-{stamp[6:8]}")
+                manifest_path = child / "manifest.json"
+                if not child.is_dir() or not manifest_path.is_file():
+                    continue
+                try:
+                    manifest = load_manifest(child)
+                except (OSError, ValueError, TypeError):
+                    continue
+                started_at = self._epoch_from_iso(self._coverage_started_at(manifest))
+                duration = self._coverage_duration(manifest)
+                if started_at is None or duration <= 0.0:
+                    continue
+                start_day = datetime.fromtimestamp(started_at).date()
+                end_day = datetime.fromtimestamp(max(started_at, started_at + duration - 0.001)).date()
+                current = start_day
+                while current <= end_day:
+                    days.add(current.isoformat())
+                    current += timedelta(days=1)
         except OSError:
             return []
         return sorted(days, reverse=True)[: max(1, int(limit))]
 
+    @staticmethod
+    def _day_bounds(day: str) -> tuple[float, float]:
+        start = datetime.strptime(day, "%Y-%m-%d").astimezone()
+        end = (datetime.strptime(day, "%Y-%m-%d") + timedelta(days=1)).astimezone()
+        return start.timestamp(), end.timestamp()
+
+    @staticmethod
+    def _day_manifest_paths(root: Path, day: str) -> list[Path]:
+        center = datetime.strptime(day, "%Y-%m-%d")
+        prefixes = {
+            (center + timedelta(days=offset)).strftime("%Y%m%d")
+            for offset in (-1, 0, 1)
+        }
+        paths: list[Path] = []
+        if root.is_dir():
+            for prefix in sorted(prefixes):
+                paths.extend(root.glob(f"{prefix}_*/manifest.json"))
+        return list(dict.fromkeys(paths))
+
     def list_day(self, day: str) -> dict[str, Any]:
         normalized_day = self._validate_day(day)
         root = self.root()
-        prefix = normalized_day.replace("-", "")
-        manifest_paths = list(root.glob(f"{prefix}_*/manifest.json")) if root.is_dir() else []
+        manifest_paths = self._day_manifest_paths(root, normalized_day)
         revision = self._manifest_revision(manifest_paths)
+        day_start, day_end = self._day_bounds(normalized_day)
         with self._catalog_lock:
             cached = self._catalog_cache.get(normalized_day)
             if cached is not None and cached[0] == revision:
@@ -143,7 +194,14 @@ class RecordingLibrary:
         for manifest_path in manifest_paths:
             try:
                 manifest = load_manifest(manifest_path.parent)
-                recordings.append(self._catalog_item(manifest_path.parent, manifest))
+                item = self._catalog_item(manifest_path.parent, manifest)
+                item_start = self._epoch_from_iso(item.get("started_at"))
+                item_duration = max(0.0, _number(item.get("duration_seconds"), 0.0))
+                if item_start is None or item_duration <= 0.0:
+                    continue
+                if item_start + item_duration <= day_start or item_start >= day_end:
+                    continue
+                recordings.append(item)
             except (OSError, ValueError, TypeError):
                 continue
         self._enrich_event_groups(recordings)
@@ -326,8 +384,8 @@ class RecordingLibrary:
                 metadata = metadata if isinstance(metadata, Mapping) else {}
                 review = manifest.get("review_summary")
                 review = review if isinstance(review, Mapping) else {}
-                started_at = self._epoch_from_iso(manifest.get("started_at"))
-                duration = max(0.0, _number(manifest.get("duration_seconds"), 0.0))
+                started_at = self._epoch_from_iso(self._coverage_started_at(manifest))
+                duration = self._coverage_duration(manifest)
                 entry = days.setdefault(
                     day,
                     {
@@ -349,7 +407,17 @@ class RecordingLibrary:
                 )
                 entry["recording_count"] += 1
                 if started_at is not None and duration > 0:
-                    entry["intervals"].append((started_at, started_at + duration))
+                    intervals = self._coverage_intervals(manifest)
+                    if intervals:
+                        entry["intervals"].extend(
+                            (
+                                started_at + interval["start_seconds"],
+                                started_at + interval["end_seconds"],
+                            )
+                            for interval in intervals
+                        )
+                    else:
+                        entry["intervals"].append((started_at, started_at + duration))
 
                 session_id = str(manifest.get("session_id") or session_dir.name)
                 retention = str(metadata.get("retention_class") or "background")
@@ -622,18 +690,18 @@ class RecordingLibrary:
                 self._attendance_cache.move_to_end(normalized_day)
                 return cached[1]
         root = self.root()
-        prefix = normalized_day.replace("-", "")
+        day_start, day_end = self._day_bounds(normalized_day)
         candidates: dict[tuple[str, str, str, str], tuple[Path, dict[str, Any], dict[str, Any], float]] = {}
         presence_candidates: list[dict[str, Any]] = []
         if root.is_dir():
-            for manifest_path in root.glob(f"{prefix}_*/manifest.json"):
+            for manifest_path in self._day_manifest_paths(root, normalized_day):
                 try:
                     manifest = load_manifest(manifest_path.parent)
                 except (OSError, ValueError, TypeError):
                     continue
                 metadata = manifest.get("metadata")
                 metadata = metadata if isinstance(metadata, Mapping) else {}
-                started_at = self._epoch_from_iso(manifest.get("started_at"))
+                started_at = self._epoch_from_iso(self._coverage_started_at(manifest))
                 if started_at is None:
                     continue
                 presence_candidates.extend(
@@ -655,6 +723,8 @@ class RecordingLibrary:
                     if at_seconds is None:
                         continue
                     occurrence = started_at + max(0.0, at_seconds)
+                    if occurrence < day_start or occurrence >= day_end:
+                        continue
                     key = (group_id, event_id, label, direction)
                     previous = candidates.get(key)
                     if previous is None or occurrence < previous[3]:
@@ -662,11 +732,13 @@ class RecordingLibrary:
 
         events: list[dict[str, Any]] = []
         for (group_id, event_id, label, direction), (session_dir, manifest, event, fallback_at) in candidates.items():
-            started_at = self._epoch_from_iso(manifest.get("started_at"))
+            started_at = self._epoch_from_iso(self._coverage_started_at(manifest))
             if started_at is None:
                 continue
             exact_occurrence = self._passage_occurrence_epoch(session_dir, manifest, event_id)
             occurred_at = fallback_at if exact_occurrence is None else exact_occurrence
+            if occurred_at < day_start or occurred_at >= day_end:
+                continue
             events.append(
                 {
                     "event_id": f"recording:{group_id}:{event_id}",
@@ -694,7 +766,11 @@ class RecordingLibrary:
                 }
             )
         events.sort(key=lambda item: float(item["occurred_at"]))
-        presence_events = self._dedupe_presence_events(presence_candidates)
+        presence_events = [
+            event
+            for event in self._dedupe_presence_events(presence_candidates)
+            if day_start <= float(event.get("occurred_at") or 0.0) < day_end
+        ]
         payload = {
             "available": True,
             "date": normalized_day,
@@ -798,6 +874,7 @@ class RecordingLibrary:
         if not samples_path.is_file():
             return []
         fps = _number(manifest.get("target_fps"), 0.0)
+        timing_rows = load_timing_rows(session_dir, manifest)
         session_id = str(manifest.get("session_id") or session_dir.name)
         endpoints: dict[tuple[str, str], dict[str, Any]] = {}
 
@@ -814,7 +891,11 @@ class RecordingLibrary:
                         sample_index = int(sample.get("sample_index", line_index))
                     except (TypeError, ValueError):
                         sample_index = line_index
-                    sample_wall = started_at + max(0.0, sample_index / fps) if fps > 0.0 else started_at
+                    actual_sample_time = sample_time_seconds(timing_rows, sample_index)
+                    if actual_sample_time is not None:
+                        sample_wall = started_at + actual_sample_time
+                    else:
+                        sample_wall = started_at + max(0.0, sample_index / fps) if fps > 0.0 else started_at
                     tracks_root = sample.get("tracks")
                     tracks_root = tracks_root if isinstance(tracks_root, Mapping) else {}
                     for slot, role in role_by_slot.items():
@@ -928,6 +1009,7 @@ class RecordingLibrary:
         session_dir, manifest = self._session(session_id)
         video_path = self._video_path(session_dir, manifest, slot)
         requested = max(0.0, float(at_seconds))
+        timing_rows = self._timing_rows_for_session(session_dir, manifest)
 
         with self._decoder_lock:
             key = (str(video_path), slot)
@@ -936,9 +1018,20 @@ class RecordingLibrary:
                 state = self._open_capture(slot, video_path, key)
             fps = state.fps
             frame_count = state.frame_count
-            target_index = 0 if fps <= 0.0 else int(round(requested * fps))
-            if frame_count > 0:
-                target_index = min(target_index, frame_count - 1)
+            timing_selection = select_timing_sample(
+                timing_rows,
+                requested_at_seconds=requested,
+                slot=slot,
+                frame_count=frame_count,
+            )
+            if timing_selection is not None:
+                target_index = timing_selection.video_index
+                sample_index = timing_selection.sample_index
+            else:
+                target_index = 0 if fps <= 0.0 else int(round(requested * fps))
+                if frame_count > 0:
+                    target_index = min(target_index, frame_count - 1)
+                sample_index = target_index
 
             frame = self._decode_target(state, target_index)
             if frame is None:
@@ -969,7 +1062,7 @@ class RecordingLibrary:
                     session_dir,
                     manifest,
                     slot,
-                    target_index,
+                    sample_index,
                 )
                 track_count = len(tracks)
                 if tracks:
@@ -989,10 +1082,33 @@ class RecordingLibrary:
             if not ok:
                 raise RuntimeError("recording preview could not be encoded")
 
-            manifest_duration = _number(manifest.get("duration_seconds"), 0.0)
-            measured_duration = frame_count / fps if fps > 0.0 and frame_count > 0 else 0.0
-            duration = max(manifest_duration, measured_duration)
-            actual_at = target_index / fps if fps > 0.0 else requested
+            if timing_selection is not None:
+                duration = self._coverage_duration(manifest)
+                # A crash can leave a valid timing row whose encoded frame was
+                # never committed. Never extend review past the last frame the
+                # decoder can actually open.
+                if frame_count > 0 and timing_rows:
+                    visible_rows = [
+                        row
+                        for row in timing_rows
+                        if int(_number(row.get("video_index"), -1.0)) < frame_count
+                    ]
+                    if visible_rows:
+                        first_offset = _optional_number(timing_rows[0].get("pair_source_offset_ms"))
+                        last_offset = _optional_number(visible_rows[-1].get("pair_source_offset_ms"))
+                        hold = 1.0 / max(0.001, _number(manifest.get("target_fps"), fps or 1.0))
+                        if first_offset is not None and last_offset is not None:
+                            decodable_duration = max(
+                                hold,
+                                (last_offset - first_offset) / 1000.0 + hold,
+                            )
+                            duration = min(duration, decodable_duration) if duration > 0.0 else decodable_duration
+                actual_at = timing_selection.at_seconds
+            else:
+                manifest_duration = _number(manifest.get("duration_seconds"), 0.0)
+                measured_duration = frame_count / fps if fps > 0.0 and frame_count > 0 else 0.0
+                duration = max(manifest_duration, measured_duration)
+                actual_at = target_index / fps if fps > 0.0 else requested
             return RecordingFrame(
                 jpeg=encoded.tobytes(),
                 at_seconds=max(0.0, actual_at),
@@ -1001,6 +1117,27 @@ class RecordingLibrary:
                 width=int(width),
                 height=int(height),
                 track_count=track_count,
+                sample_index=sample_index,
+                encoded_at_seconds=(
+                    timing_selection.encoded_at_seconds
+                    if timing_selection is not None
+                    else target_index / fps if fps > 0.0 else requested
+                ),
+                camera_at_seconds=(
+                    timing_selection.camera_at_seconds
+                    if timing_selection is not None
+                    else max(0.0, actual_at)
+                ),
+                pair_skew_ms=(
+                    timing_selection.pair_skew_ms
+                    if timing_selection is not None
+                    else None
+                ),
+                timing_quality=(
+                    timing_selection.timing_quality
+                    if timing_selection is not None
+                    else "approximate_legacy"
+                ),
             )
 
     def _sample_tracks(
@@ -1081,6 +1218,80 @@ class RecordingLibrary:
                 stream.close()
             except OSError:
                 pass
+
+    def _timing_rows_for_session(
+        self,
+        session_dir: Path,
+        manifest: Mapping[str, Any],
+    ) -> list[dict[str, Any]]:
+        timing = manifest.get("timing")
+        timing = timing if isinstance(timing, Mapping) else {}
+        name = str(timing.get("index_file") or "").strip()
+        if not name or Path(name).name != name:
+            return []
+        path = session_dir / name
+        try:
+            stat = path.stat()
+        except OSError:
+            return []
+        key = (str(path), int(stat.st_mtime_ns), int(stat.st_size))
+        with self._timing_lock:
+            cached = self._timing_cache.get(key)
+            if cached is not None:
+                self._timing_cache.move_to_end(key)
+                return cached
+            rows = load_timing_rows(session_dir, manifest)
+            self._timing_cache[key] = rows
+            self._timing_cache.move_to_end(key)
+            while len(self._timing_cache) > TIMING_CACHE_SIZE:
+                self._timing_cache.popitem(last=False)
+            return rows
+
+    @staticmethod
+    def _source_timing(manifest: Mapping[str, Any]) -> Mapping[str, Any] | None:
+        timing = manifest.get("timing")
+        if not isinstance(timing, Mapping):
+            return None
+        if str(timing.get("quality") or "").strip() != "source_indexed":
+            return None
+        if not str(timing.get("coverage_started_at") or "").strip():
+            return None
+        return timing
+
+    @staticmethod
+    def _coverage_started_at(manifest: Mapping[str, Any]) -> Any:
+        timing = RecordingLibrary._source_timing(manifest)
+        if timing is not None:
+            return timing.get("coverage_started_at")
+        return manifest.get("started_at")
+
+    @staticmethod
+    def _coverage_duration(manifest: Mapping[str, Any]) -> float:
+        timing = RecordingLibrary._source_timing(manifest)
+        if timing is not None:
+            return max(0.0, _number(timing.get("coverage_duration_seconds"), 0.0))
+        return max(0.0, _number(manifest.get("duration_seconds"), 0.0))
+
+    @staticmethod
+    def _coverage_intervals(manifest: Mapping[str, Any]) -> list[dict[str, float]]:
+        timing = RecordingLibrary._source_timing(manifest)
+        if timing is None:
+            duration = RecordingLibrary._coverage_duration(manifest)
+            return [] if duration <= 0.0 else [{"start_seconds": 0.0, "end_seconds": duration}]
+        intervals: list[dict[str, float]] = []
+        for raw in timing.get("coverage_intervals") or []:
+            if not isinstance(raw, Mapping):
+                continue
+            start = _optional_number(raw.get("start_seconds"))
+            end = _optional_number(raw.get("end_seconds"))
+            if start is None or end is None or end <= start:
+                continue
+            intervals.append({"start_seconds": max(0.0, start), "end_seconds": max(0.0, end)})
+        return intervals
+
+    @staticmethod
+    def _timing_quality(manifest: Mapping[str, Any]) -> str:
+        return "source_indexed" if RecordingLibrary._source_timing(manifest) is not None else "approximate_legacy"
 
     @staticmethod
     def _manifest_source_size(
@@ -1310,6 +1521,11 @@ class RecordingLibrary:
         try:
             manifest_stat = (session_dir / "manifest.json").stat()
             samples_stat = samples_path.stat()
+            timing = manifest.get("timing")
+            timing = timing if isinstance(timing, Mapping) else {}
+            timing_name = str(timing.get("index_file") or "").strip()
+            timing_path = session_dir / timing_name if timing_name and Path(timing_name).name == timing_name else None
+            timing_stat = timing_path.stat() if timing_path is not None and timing_path.is_file() else None
             cache_key = (
                 session_dir.name,
                 requested_event_id,
@@ -1317,9 +1533,11 @@ class RecordingLibrary:
                 int(manifest_stat.st_size),
                 int(samples_stat.st_mtime_ns),
                 int(samples_stat.st_size),
+                0 if timing_stat is None else int(timing_stat.st_mtime_ns),
+                0 if timing_stat is None else int(timing_stat.st_size),
             )
         except OSError:
-            cache_key = (session_dir.name, requested_event_id, 0, 0, 0, 0)
+            cache_key = (session_dir.name, requested_event_id, 0, 0, 0, 0, 0, 0)
         with self._focus_lock:
             cached = self._focus_cache.get(cache_key)
             if cached is not None:
@@ -1332,6 +1550,7 @@ class RecordingLibrary:
             if str(value).strip()
         }
         source_fps = max(0.0, _number(manifest.get("target_fps"), 0.0))
+        timing_rows = self._timing_rows_for_session(session_dir, manifest)
         scores = {"A": 0.0, "B": 0.0}
         strongest_sample = {"A": (0.0, 0), "B": (0.0, 0)}
         passage_choice: tuple[int, int, str, str, float] | None = None
@@ -1374,8 +1593,11 @@ class RecordingLibrary:
                             candidate_slot = arrival_slot if arrival_slot in available else source_slot
                             if candidate_slot in available:
                                 priority = 2 if arrival_slot == candidate_slot else 1
+                                indexed_time = sample_time_seconds(timing_rows, sample_index)
                                 event_at_seconds = (
-                                    sample_index / source_fps if source_fps > 0.0 else 0.0
+                                    indexed_time
+                                    if indexed_time is not None
+                                    else sample_index / source_fps if source_fps > 0.0 else 0.0
                                 )
                                 event_timestamp_ms = _optional_number(last_event.get("timestamp_ms"))
                                 captured_at_ns = _sample_capture_ns(sample)
@@ -1433,7 +1655,12 @@ class RecordingLibrary:
             )
             sample_index = strongest_sample.get(primary_slot, (0.0, 0))[1]
             reason = "activity" if scores.get(primary_slot, 0.0) > 0.0 else "default"
-            focus_at_seconds = round(sample_index / source_fps, 3) if source_fps > 0.0 else 0.0
+            indexed_time = sample_time_seconds(timing_rows, sample_index)
+            focus_at_seconds = (
+                round(indexed_time, 3)
+                if indexed_time is not None
+                else round(sample_index / source_fps, 3) if source_fps > 0.0 else 0.0
+            )
 
         result = {
             "primary_camera": primary_slot,
@@ -1559,9 +1786,12 @@ class RecordingLibrary:
             return None
         samples_path = session_dir / samples_name
         fps = _number(manifest.get("target_fps"), 0.0)
-        started_at = RecordingLibrary._epoch_from_iso(manifest.get("started_at"))
+        started_at = RecordingLibrary._epoch_from_iso(
+            RecordingLibrary._coverage_started_at(manifest)
+        )
         if fps <= 0.0 or started_at is None or not samples_path.is_file():
             return None
+        timing_rows = load_timing_rows(session_dir, manifest)
         try:
             with samples_path.open("r", encoding="utf-8") as handle:
                 for line_index, line in enumerate(handle):
@@ -1584,7 +1814,12 @@ class RecordingLibrary:
                         sample_index = int(sample.get("sample_index", line_index))
                     except (TypeError, ValueError):
                         sample_index = line_index
-                    sample_wall = started_at + max(0.0, sample_index / fps)
+                    actual_sample_time = sample_time_seconds(timing_rows, sample_index)
+                    sample_wall = started_at + (
+                        max(0.0, actual_sample_time)
+                        if actual_sample_time is not None
+                        else max(0.0, sample_index / fps)
+                    )
                     event_monotonic_ms = _optional_number(last_event.get("timestamp_ms"))
                     captured_monotonic_ns = _sample_capture_ns(sample)
                     if event_monotonic_ms is not None and captured_monotonic_ns is not None:
@@ -1628,7 +1863,7 @@ class RecordingLibrary:
         if not linked_event_ids and not passage_triggered:
             return []
 
-        duration = max(0.0, _number(manifest.get("duration_seconds"), 0.0))
+        duration = RecordingLibrary._coverage_duration(manifest)
 
         def is_near_recording(event: Mapping[str, Any]) -> bool:
             at_seconds = _optional_number(event.get("at_seconds"))
@@ -1772,9 +2007,22 @@ class RecordingLibrary:
         return {
             "session_id": session_dir.name,
             "state": manifest.get("state"),
-            "started_at": manifest.get("started_at"),
+            "started_at": RecordingLibrary._coverage_started_at(manifest),
+            "session_started_at": manifest.get("started_at"),
             "finished_at": manifest.get("finished_at"),
-            "duration_seconds": _number(manifest.get("duration_seconds"), 0.0),
+            "duration_seconds": RecordingLibrary._coverage_duration(manifest),
+            "recorder_elapsed_seconds": _number(
+                manifest.get("recorder_elapsed_seconds"),
+                _number(manifest.get("duration_seconds"), 0.0),
+            ),
+            "timing_quality": RecordingLibrary._timing_quality(manifest),
+            "coverage_intervals": RecordingLibrary._coverage_intervals(manifest),
+            "coverage_gaps": list(
+                (RecordingLibrary._source_timing(manifest) or {}).get("coverage_gaps") or []
+            ),
+            "wall_clock_adjusted": bool(
+                (RecordingLibrary._source_timing(manifest) or {}).get("wall_clock_adjusted")
+            ),
             "target_fps": _number(manifest.get("target_fps"), 0.0),
             "payload_bytes": int(manifest.get("payload_bytes") or 0),
             "paired_samples": int(manifest.get("paired_samples") or 0),

@@ -39,6 +39,29 @@ describe("recording timeline", () => {
     expect(buildCoveragePeriods(segments)).toHaveLength(1);
   });
 
+  it("keeps missing source samples as a real gap inside one physical file", () => {
+    const segments = buildTimelineSegments([
+      recording({
+        session_id: "source-indexed",
+        duration_seconds: 3.5,
+        timing_quality: "source_indexed",
+        coverage_intervals: [
+          { start_seconds: 0, end_seconds: 0.5 },
+          { start_seconds: 3, end_seconds: 3.5 },
+        ],
+      }),
+    ]);
+
+    expect(segments).toHaveLength(2);
+    expect(segments.map((segment) => segment.mediaStartSeconds)).toEqual([0, 3]);
+    expect(mergedCoverageSeconds(segments)).toBe(1);
+    expect(timelineGaps(segments)).toEqual([{
+      startMs: new Date("2026-08-25T08:00:00.500Z").getTime(),
+      endMs: new Date("2026-08-25T08:00:03.000Z").getTime(),
+      durationMs: 2500,
+    }]);
+  });
+
   it("presents physical chunks as merged saved-footage periods", () => {
     const periods = buildCoveragePeriods(buildTimelineSegments([
       recording({ session_id: "a", duration_seconds: 300 }),

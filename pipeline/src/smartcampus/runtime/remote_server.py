@@ -493,6 +493,13 @@ class RemoteServer:
                         self.send_header("X-SmartCampus-Width", str(item.width))
                         self.send_header("X-SmartCampus-Height", str(item.height))
                         self.send_header("X-SmartCampus-Track-Count", str(item.track_count))
+                        self.send_header("X-SmartCampus-Sample-Index", str(item.sample_index))
+                        self.send_header("X-SmartCampus-Encoded-At-Seconds", f"{item.encoded_at_seconds:.6f}")
+                        if item.camera_at_seconds is not None:
+                            self.send_header("X-SmartCampus-Camera-At-Seconds", f"{item.camera_at_seconds:.6f}")
+                        if item.pair_skew_ms is not None:
+                            self.send_header("X-SmartCampus-Pair-Skew-Ms", f"{item.pair_skew_ms:.3f}")
+                        self.send_header("X-SmartCampus-Timing-Quality", item.timing_quality)
                         self.end_headers()
                         self.wfile.write(item.jpeg)
                         return

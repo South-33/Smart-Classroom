@@ -53,6 +53,11 @@ struct RecordingFramePacket {
     width: u32,
     height: u32,
     track_count: u32,
+    sample_index: u32,
+    encoded_at_seconds: f64,
+    camera_at_seconds: Option<f64>,
+    pair_skew_ms: Option<f64>,
+    timing_quality: String,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -62,6 +67,7 @@ struct RecordingFramePairPacket {
     camera_b: Option<RecordingFramePacket>,
     at_seconds: f64,
     duration_seconds: f64,
+    sample_index: Option<u32>,
 }
 
 fn normalize_remote_url(input: &str) -> Result<String, String> {
@@ -353,12 +359,32 @@ async fn fetch_recording_frame(
             .and_then(|value| value.parse::<u32>().ok())
             .unwrap_or_default()
     };
+    let header_optional_f64 = |name: &str| -> Option<f64> {
+        response
+            .headers()
+            .get(name)
+            .and_then(|value| value.to_str().ok())
+            .and_then(|value| value.parse::<f64>().ok())
+    };
+    let header_string = |name: &str| -> String {
+        response
+            .headers()
+            .get(name)
+            .and_then(|value| value.to_str().ok())
+            .unwrap_or_default()
+            .to_owned()
+    };
     let at_seconds = header_f64("X-SmartCampus-At-Seconds");
     let duration_seconds = header_f64("X-SmartCampus-Duration-Seconds");
     let source_fps = header_f64("X-SmartCampus-Source-Fps");
     let width = header_u32("X-SmartCampus-Width");
     let height = header_u32("X-SmartCampus-Height");
     let track_count = header_u32("X-SmartCampus-Track-Count");
+    let sample_index = header_u32("X-SmartCampus-Sample-Index");
+    let encoded_at_seconds = header_f64("X-SmartCampus-Encoded-At-Seconds");
+    let camera_at_seconds = header_optional_f64("X-SmartCampus-Camera-At-Seconds");
+    let pair_skew_ms = header_optional_f64("X-SmartCampus-Pair-Skew-Ms");
+    let timing_quality = header_string("X-SmartCampus-Timing-Quality");
     let bytes = response.bytes().await.map_err(|error| error.to_string())?;
     Ok(RecordingFramePacket {
         data_url: format!("data:image/jpeg;base64,{}", BASE64.encode(bytes)),
@@ -368,6 +394,11 @@ async fn fetch_recording_frame(
         width,
         height,
         track_count,
+        sample_index,
+        encoded_at_seconds,
+        camera_at_seconds,
+        pair_skew_ms,
+        timing_quality,
     })
 }
 
@@ -434,26 +465,32 @@ async fn recording_frame_pair(
     if state.recording_generation.load(Ordering::Acquire) != generation {
         return Err("recording request superseded".into());
     }
+    if let (Some(a), Some(b)) = (&camera_a, &camera_b) {
+        if a.sample_index != b.sample_index {
+            return Err("recording camera files do not share the selected source sample".into());
+        }
+    }
     let at_seconds = camera_a
         .as_ref()
         .or(camera_b.as_ref())
         .map(|frame| frame.at_seconds)
         .unwrap_or_default();
-    let duration_seconds = camera_a
+    let duration_seconds = match (&camera_a, &camera_b) {
+        (Some(a), Some(b)) => a.duration_seconds.min(b.duration_seconds),
+        (Some(a), None) => a.duration_seconds,
+        (None, Some(b)) => b.duration_seconds,
+        (None, None) => 0.0,
+    };
+    let sample_index = camera_a
         .as_ref()
-        .map(|frame| frame.duration_seconds)
-        .unwrap_or_default()
-        .max(
-            camera_b
-                .as_ref()
-                .map(|frame| frame.duration_seconds)
-                .unwrap_or_default(),
-        );
+        .or(camera_b.as_ref())
+        .map(|frame| frame.sample_index);
     Ok(RecordingFramePairPacket {
         camera_a,
         camera_b,
         at_seconds,
         duration_seconds,
+        sample_index,
     })
 }
 

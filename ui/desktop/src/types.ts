@@ -126,8 +126,22 @@ export interface RecordingItem extends UnknownRecord {
   session_id: string;
   state?: string;
   started_at?: string;
+  session_started_at?: string;
   finished_at?: string | null;
   duration_seconds?: number;
+  recorder_elapsed_seconds?: number;
+  timing_quality?: "source_indexed" | "approximate_legacy" | string;
+  wall_clock_adjusted?: boolean;
+  coverage_intervals?: Array<{
+    start_seconds?: number;
+    end_seconds?: number;
+  }>;
+  coverage_gaps?: Array<{
+    start_seconds?: number;
+    end_seconds?: number;
+    duration_seconds?: number;
+    reason?: string;
+  }>;
   target_fps?: number;
   payload_bytes?: number;
   paired_samples?: number;

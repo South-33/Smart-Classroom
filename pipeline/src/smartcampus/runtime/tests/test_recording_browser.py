@@ -25,12 +25,14 @@ def _make_recording(root, session_id: str = "20260825_120000_deadbeef"):
         frame = np.full((48, 64, 3), index * 20, dtype=np.uint8)
         writer.write(frame)
     writer.release()
+    stamp = session_id[:8]
+    session_day = f"{stamp[:4]}-{stamp[4:6]}-{stamp[6:8]}"
     manifest = {
         "schema_version": 1,
         "session_id": session_id,
         "state": "complete",
-        "started_at": "2026-08-25T05:00:00.000+00:00",
-        "finished_at": "2026-08-25T05:00:02.000+00:00",
+        "started_at": f"{session_day}T05:00:00.000+00:00",
+        "finished_at": f"{session_day}T05:00:02.000+00:00",
         "duration_seconds": 2.0,
         "target_fps": 4.0,
         "paired_samples": 8,
@@ -80,6 +82,81 @@ def _make_recording(root, session_id: str = "20260825_120000_deadbeef"):
     return session
 
 
+def _add_source_timing(
+    session,
+    *,
+    offsets_ms: list[float],
+    coverage_started_at: str = "2026-08-25T05:00:02.000+00:00",
+    fps: float = 4.0,
+    recorder_elapsed_seconds: float = 10.0,
+) -> None:
+    manifest_path = session / "manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    rows = []
+    for index, offset_ms in enumerate(offsets_ms):
+        rows.append(
+            {
+                "sample_index": index,
+                "video_index": index,
+                "encoded_at_seconds": round(index / fps, 6),
+                "pair_source_offset_ms": offset_ms,
+                "pair_skew_ms": 8.0,
+                "cameras": {
+                    "A": {"source_offset_ms": offset_ms - 4.0},
+                    "B": {"source_offset_ms": offset_ms},
+                },
+            }
+        )
+    (session / "timing.jsonl").write_text(
+        "".join(json.dumps(row) + "\n" for row in rows),
+        encoding="utf-8",
+    )
+    hold = 1.0 / fps
+    local_times = [(offset - offsets_ms[0]) / 1000.0 for offset in offsets_ms]
+    intervals: list[dict[str, float]] = []
+    gaps: list[dict[str, float | str]] = []
+    start = local_times[0]
+    end = start + hold
+    previous = local_times[0]
+    for current in local_times[1:]:
+        if current - previous <= hold * 1.5:
+            end = current + hold
+        else:
+            intervals.append({"start_seconds": start, "end_seconds": end})
+            gaps.append(
+                {
+                    "start_seconds": end,
+                    "end_seconds": current,
+                    "duration_seconds": current - end,
+                    "reason": "missing_samples",
+                }
+            )
+            start = current
+            end = current + hold
+        previous = current
+    intervals.append({"start_seconds": start, "end_seconds": end})
+    manifest["duration_seconds"] = recorder_elapsed_seconds
+    manifest["recorder_elapsed_seconds"] = recorder_elapsed_seconds
+    manifest["timing"] = {
+        "version": 1,
+        "index_file": "timing.jsonl",
+        "quality": "source_indexed",
+        "coverage_started_at": coverage_started_at,
+        "coverage_duration_seconds": intervals[-1]["end_seconds"],
+        "coverage_intervals": intervals,
+        "coverage_gaps": gaps,
+        "sample_count": len(rows),
+        "wall_clock_adjusted": False,
+        "max_wall_clock_error_ms": 0.0,
+        "anchor": {
+            "wall_unix_ns": "0",
+            "monotonic_ns": "0",
+            "boot_id": "test-boot",
+        },
+    }
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+
 def test_catalog_is_date_scoped_and_metadata_only(tmp_path) -> None:
     session = _make_recording(tmp_path)
     manifest_path = session / "manifest.json"
@@ -122,6 +199,67 @@ def test_catalog_is_date_scoped_and_metadata_only(tmp_path) -> None:
     assert item["exits"] == 0
     assert item["peak_people"] == 2
     assert item["cameras"]["A"]["unique_tracks"] == 1
+    assert item["timing_quality"] == "approximate_legacy"
+
+
+def test_source_indexed_catalog_uses_actual_footage_start_duration_and_gaps(tmp_path) -> None:
+    session = _make_recording(tmp_path)
+    _add_source_timing(
+        session,
+        offsets_ms=[2000.0, 2250.0, 5000.0, 5250.0],
+    )
+    library = RecordingLibrary(root=tmp_path)
+    try:
+        item = library.list_day("2026-08-25")["recordings"][0]
+    finally:
+        library.close()
+
+    assert item["session_started_at"] == "2026-08-25T05:00:00.000+00:00"
+    assert item["started_at"] == "2026-08-25T05:00:02.000+00:00"
+    assert item["duration_seconds"] == pytest.approx(3.5)
+    assert item["recorder_elapsed_seconds"] == pytest.approx(10.0)
+    assert item["timing_quality"] == "source_indexed"
+    assert item["coverage_intervals"] == [
+        {"start_seconds": 0.0, "end_seconds": 0.5},
+        {"start_seconds": 3.0, "end_seconds": 3.5},
+    ]
+    assert item["coverage_gaps"] == [
+        {
+            "start_seconds": 0.5,
+            "end_seconds": 3.0,
+            "duration_seconds": 2.5,
+            "reason": "missing_samples",
+        }
+    ]
+
+
+def test_source_indexed_recording_crossing_local_midnight_appears_on_both_days(tmp_path) -> None:
+    session = _make_recording(tmp_path, "20260825_235959_crossing")
+    local_start = datetime.strptime(
+        "2026-08-25 23:59:59.500",
+        "%Y-%m-%d %H:%M:%S.%f",
+    ).astimezone()
+    _add_source_timing(
+        session,
+        offsets_ms=[0.0, 250.0, 500.0, 750.0, 1000.0],
+        coverage_started_at=local_start.isoformat(),
+        recorder_elapsed_seconds=2.0,
+    )
+
+    library = RecordingLibrary(root=tmp_path)
+    try:
+        previous = library.list_day("2026-08-25")
+        following = library.list_day("2026-08-26")
+        attendance = library.attendance_evidence("2026-08-26")
+    finally:
+        library.close()
+
+    assert [item["session_id"] for item in previous["recordings"]] == [session.name]
+    assert [item["session_id"] for item in following["recordings"]] == [session.name]
+    assert "2026-08-26" in following["days"]
+    assert len(attendance["events"]) == 1
+    occurred = datetime.fromtimestamp(attendance["events"][0]["occurred_at"]).astimezone()
+    assert occurred.date().isoformat() == "2026-08-26"
 
 
 def test_catalog_revision_reuses_parsed_day_until_manifest_changes(tmp_path, monkeypatch) -> None:
@@ -700,6 +838,70 @@ def test_selected_recording_decodes_one_bounded_preview(tmp_path) -> None:
     assert item.source_fps == pytest.approx(4.0, rel=0.05)
     assert item.duration_seconds >= 2.0
     assert item.at_seconds == pytest.approx(0.75, abs=0.26)
+
+
+def test_source_indexed_frame_uses_observation_time_and_truncated_video_tail(tmp_path) -> None:
+    session = _make_recording(tmp_path)
+    _add_source_timing(
+        session,
+        offsets_ms=[
+            2000.0,
+            2250.0,
+            5000.0,
+            5250.0,
+            5500.0,
+            5750.0,
+            6000.0,
+            6250.0,
+            6500.0,
+            6750.0,
+        ],
+    )
+    library = RecordingLibrary(root=tmp_path)
+    try:
+        # The timing index claims ten samples, but the fixture video contains
+        # only eight frames. Review must stop at the last decodable observation
+        # instead of repeating it through the nominal timing tail.
+        item = library.frame(session.name, "A", at_seconds=20.0)
+    finally:
+        library.close()
+
+    assert item.at_seconds == pytest.approx(4.25)
+    assert item.duration_seconds == pytest.approx(4.5)
+    assert item.sample_index == 7
+    assert item.encoded_at_seconds == pytest.approx(1.75)
+    assert item.camera_at_seconds == pytest.approx(4.246)
+    assert item.pair_skew_ms == pytest.approx(8.0)
+    assert item.timing_quality == "source_indexed"
+
+
+def test_source_indexed_compact_attendance_anchors_to_first_saved_observation(tmp_path) -> None:
+    session = _make_recording(tmp_path)
+    _add_source_timing(session, offsets_ms=[2000.0, 2250.0, 2500.0])
+    manifest_path = session / "manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["review_summary"]["version"] = 3
+    manifest["review_summary"]["known_presence"] = [{
+        "identity_label": "Alice",
+        "camera": "A",
+        "first_at_seconds": 0.25,
+        "last_at_seconds": 0.5,
+        "first_confidence": 0.86,
+        "last_confidence": 0.91,
+        "samples": 2,
+    }]
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    library = RecordingLibrary(root=tmp_path)
+    try:
+        payload = library.attendance_evidence("2026-08-25")
+    finally:
+        library.close()
+
+    started = datetime.fromisoformat("2026-08-25T05:00:02+00:00").timestamp()
+    assert [event["occurred_at"] for event in payload["presence_events"]] == pytest.approx([
+        started + 0.25,
+    ])
 
 
 def test_recording_review_reopens_decoder_after_one_failed_read(tmp_path) -> None:

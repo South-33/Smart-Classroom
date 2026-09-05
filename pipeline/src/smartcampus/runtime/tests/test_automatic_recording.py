@@ -597,3 +597,61 @@ def test_recover_interrupted_automatic_session(tmp_path):
     assert recovered["state"] == "interrupted"
     untouched = json.loads((manual / "manifest.json").read_text(encoding="utf-8"))
     assert untouched["state"] == "recording"
+
+
+def test_recover_interrupted_session_finalizes_saved_timing_and_review(tmp_path):
+    automatic = _session(
+        tmp_path,
+        "automatic",
+        RETENTION_EVENT,
+        "2026-01-01T00:00:00+00:00",
+        10,
+        state="recording",
+    )
+    manifest_path = automatic / "manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["target_fps"] = 2.0
+    manifest["samples_file"] = "samples.jsonl"
+    manifest["timing"] = {
+        "version": 1,
+        "index_file": "timing.jsonl",
+        "quality": "recording",
+        "anchor": {
+            "wall_unix_ns": "0",
+            "monotonic_ns": "0",
+            "boot_id": "boot-before-restart",
+        },
+    }
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    (automatic / "timing.jsonl").write_text(
+        json.dumps({
+            "sample_index": 0,
+            "video_index": 0,
+            "pair_source_offset_ms": 1000.0,
+            "wall_clock_error_ms": 0.0,
+        })
+        + "\n"
+        + json.dumps({
+            "sample_index": 1,
+            "video_index": 1,
+            "pair_source_offset_ms": 1500.0,
+            "wall_clock_error_ms": 0.0,
+        })
+        + "\n",
+        encoding="utf-8",
+    )
+    (automatic / "samples.jsonl").write_text(
+        json.dumps({"sample_index": 0, "tracks": {}}) + "\n"
+        + json.dumps({"sample_index": 1, "tracks": {}}) + "\n",
+        encoding="utf-8",
+    )
+
+    assert recover_interrupted_sessions(tmp_path) == 1
+    recovered = json.loads(manifest_path.read_text(encoding="utf-8"))
+
+    assert recovered["state"] == "interrupted"
+    assert recovered["paired_samples"] == 2
+    assert recovered["timing"]["quality"] == "source_indexed"
+    assert recovered["timing"]["coverage_duration_seconds"] == pytest.approx(1.0)
+    assert recovered["timing"]["anchor"]["boot_id"] == "boot-before-restart"
+    assert recovered["review_summary"]["version"] == 3

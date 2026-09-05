@@ -13,9 +13,17 @@ import cv2
 
 from .preview_ipc import PreviewFrame
 from .recording_ipc import RecordingFrame
+from .recording_timing import (
+    TIMING_INDEX_FILENAME,
+    build_timing_summary,
+    capture_clock_anchor,
+    load_timing_rows,
+    sample_time_seconds,
+    timing_row,
+)
 
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 DEFAULT_RECORDING_FPS = 10.0
 RecordableFrame = PreviewFrame | RecordingFrame
 
@@ -43,6 +51,7 @@ class RecordingReviewSummary:
         self._first_person_sample: int | None = None
         self._last_person_sample: int | None = None
         self._peak_people_total = 0
+        self._sample_times: dict[int, float] = {}
 
     def observe(
         self,
@@ -50,7 +59,10 @@ class RecordingReviewSummary:
         tracks: Mapping[str, Any] | None,
         *,
         captured_at_ns: int | float | None = None,
+        at_seconds: float | None = None,
     ) -> None:
+        if at_seconds is not None:
+            self._sample_times[int(sample_index)] = max(0.0, float(at_seconds))
         payload = tracks if isinstance(tracks, Mapping) else {}
         total_people = 0
         for slot in ("A", "B"):
@@ -209,6 +221,9 @@ class RecordingReviewSummary:
         }
 
     def _seconds(self, sample_index: int) -> float:
+        actual = self._sample_times.get(int(sample_index))
+        if actual is not None:
+            return round(actual, 3)
         return round(sample_index / self.fps, 3) if self.fps > 0.0 else 0.0
 
     def _seconds_optional(self, sample_index: int | None) -> float | None:
@@ -246,6 +261,7 @@ def build_recording_review_summary(session_dir: Path) -> dict[str, Any]:
         return RecordingReviewSummary(_safe_float(manifest.get("target_fps")) or 0.0).payload()
     samples_path = session_dir / samples_name
     summary = RecordingReviewSummary(_safe_float(manifest.get("target_fps")) or 0.0)
+    timing_rows = load_timing_rows(session_dir, manifest)
     if samples_path.is_file():
         with samples_path.open("r", encoding="utf-8") as samples:
             for line_index, line in enumerate(samples):
@@ -265,6 +281,7 @@ def build_recording_review_summary(session_dir: Path) -> dict[str, Any]:
                     sample_index,
                     tracks if isinstance(tracks, Mapping) else {},
                     captured_at_ns=captured_at_ns,
+                    at_seconds=sample_time_seconds(timing_rows, sample_index),
                 )
     payload = summary.payload()
     manifest["review_summary"] = payload
@@ -342,6 +359,8 @@ class DualPreviewRecorder:
         self._error: str | None = None
         self._lock = threading.Lock()
         self._review_summary = RecordingReviewSummary(self.fps)
+        self._clock_anchor: dict[str, Any] | None = None
+        self._timing_rows: list[dict[str, Any]] = []
 
     @property
     def active(self) -> bool:
@@ -380,6 +399,7 @@ class DualPreviewRecorder:
         session_dir = self.root / session_id
         session_dir.mkdir()
         self._session_dir = session_dir
+        self._clock_anchor = capture_clock_anchor()
         self._manifest = {
             "schema_version": SCHEMA_VERSION,
             "session_id": session_id,
@@ -396,6 +416,12 @@ class DualPreviewRecorder:
             "metadata": dict(metadata or {}),
             "videos": {},
             "samples_file": "samples.jsonl",
+            "timing": {
+                "version": 1,
+                "index_file": TIMING_INDEX_FILENAME,
+                "quality": "recording",
+                "anchor": dict(self._clock_anchor),
+            },
             "label": {
                 "classification": "",
                 "subject": "",
@@ -411,6 +437,7 @@ class DualPreviewRecorder:
         self._dropped_pairs = 0
         self._error = None
         self._review_summary = RecordingReviewSummary(self.fps)
+        self._timing_rows = []
         self._thread = threading.Thread(
             target=self._write_loop,
             name="dataset-recorder",
@@ -481,8 +508,12 @@ class DualPreviewRecorder:
         assert self._session_dir is not None
         writers: dict[str, cv2.VideoWriter] = {}
         video_paths: dict[str, Path] = {}
+        timing_origin_ms: float | None = None
         try:
-            with (self._session_dir / "samples.jsonl").open("w", encoding="utf-8") as samples:
+            with (
+                (self._session_dir / "samples.jsonl").open("w", encoding="utf-8") as samples,
+                (self._session_dir / TIMING_INDEX_FILENAME).open("w", encoding="utf-8") as timing,
+            ):
                 while True:
                     pair = self._queue.get()
                     if pair is None:
@@ -497,10 +528,28 @@ class DualPreviewRecorder:
                     sample_index = self.written_pairs
                     captured_at_ns = max(camera_a.captured_at_ns, camera_b.captured_at_ns)
                     recorded_at_monotonic_ns = time.monotonic_ns()
+                    recorded_at_wall_ns = time.time_ns()
+                    if self._clock_anchor is None:
+                        raise RuntimeError("recording timing anchor is missing")
+                    saved_timing = timing_row(
+                        sample_index=sample_index,
+                        video_index=sample_index,
+                        fps=self.fps,
+                        anchor=self._clock_anchor,
+                        recorded_wall_ns=recorded_at_wall_ns,
+                        recorded_monotonic_ns=recorded_at_monotonic_ns,
+                        camera_a=camera_a,
+                        camera_b=camera_b,
+                    )
+                    source_offset_ms = float(saved_timing["pair_source_offset_ms"])
+                    if timing_origin_ms is None:
+                        timing_origin_ms = source_offset_ms
+                    sample_at_seconds = max(0.0, (source_offset_ms - timing_origin_ms) / 1000.0)
                     self._review_summary.observe(
                         sample_index,
                         tracks,
                         captured_at_ns=captured_at_ns,
+                        at_seconds=sample_at_seconds,
                     )
                     for item in frames:
                         writers[item.slot_id].write(item.frame)
@@ -521,6 +570,8 @@ class DualPreviewRecorder:
                         )
                         + "\n"
                     )
+                    timing.write(json.dumps(saved_timing, separators=(",", ":")) + "\n")
+                    self._timing_rows.append(saved_timing)
                     with self._lock:
                         self._written_pairs += 1
         except Exception as exc:
@@ -570,18 +621,30 @@ class DualPreviewRecorder:
             for child in self._session_dir.iterdir()
             if child.is_file() and child.name != "manifest.json"
         )
+        recorder_elapsed_seconds = round(
+            max(0.0, time.monotonic() - self._started_monotonic),
+            3,
+        )
+        timing_summary = build_timing_summary(
+            self._timing_rows,
+            anchor=self._clock_anchor or {},
+            fps=self.fps,
+        )
+        timing_summary["anchor"] = dict(self._clock_anchor or {})
         self._manifest.update(
             {
                 "state": "complete" if self.error is None else "failed",
                 "finished_at": _utc_now(),
-                "duration_seconds": round(
-                    max(0.0, time.monotonic() - self._started_monotonic),
-                    3,
-                ),
+                # Kept for compatibility with old manifest readers. New review
+                # code takes footage coverage from ``timing`` instead of
+                # treating recorder lifetime as media duration.
+                "duration_seconds": recorder_elapsed_seconds,
+                "recorder_elapsed_seconds": recorder_elapsed_seconds,
                 "paired_samples": self.written_pairs,
                 "dropped_pairs": self.dropped_pairs,
                 "payload_bytes": payload_bytes,
                 "error": self.error,
+                "timing": timing_summary,
             }
         )
         _write_json(self._session_dir / "manifest.json", self._manifest)

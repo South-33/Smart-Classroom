@@ -12,6 +12,8 @@ export interface TimelineSegment {
   item: RecordingItem;
   startMs: number;
   endMs: number;
+  mediaStartSeconds?: number;
+  mediaEndSeconds?: number;
 }
 
 export interface TimelineGap {
@@ -90,13 +92,31 @@ function cameraHasActivity(item: RecordingItem, slot: "A" | "B"): boolean {
 
 export function buildTimelineSegments(recordings: RecordingItem[]): TimelineSegment[] {
   return recordings
-    .map((item) => {
-      const start = recordingStartMs(item);
-      const end = recordingEndMs(item);
-      if (start === null || end === null || end <= start || !item.playable) return null;
-      return { item, startMs: start, endMs: end } satisfies TimelineSegment;
+    .flatMap((item) => {
+      const recordingStart = recordingStartMs(item);
+      const recordingEnd = recordingEndMs(item);
+      if (recordingStart === null || recordingEnd === null || recordingEnd <= recordingStart || !item.playable) return [];
+      const duration = Math.max(0, Number(item.duration_seconds ?? 0));
+      const indexed = (item.coverage_intervals ?? [])
+        .map((interval) => ({
+          start: Math.max(0, Number(interval.start_seconds ?? 0)),
+          end: Math.max(0, Number(interval.end_seconds ?? 0)),
+        }))
+        .filter((interval) => Number.isFinite(interval.start) && Number.isFinite(interval.end) && interval.end > interval.start)
+        .map((interval) => ({
+          start: Math.min(interval.start, duration),
+          end: Math.min(interval.end, duration),
+        }))
+        .filter((interval) => interval.end > interval.start);
+      const intervals = indexed.length > 0 ? indexed : [{ start: 0, end: duration }];
+      return intervals.map((interval) => ({
+        item,
+        startMs: recordingStart + interval.start * 1000,
+        endMs: recordingStart + interval.end * 1000,
+        mediaStartSeconds: interval.start,
+        mediaEndSeconds: interval.end,
+      } satisfies TimelineSegment));
     })
-    .filter((value): value is TimelineSegment => value !== null)
     .sort((a, b) => a.startMs - b.startMs);
 }
 

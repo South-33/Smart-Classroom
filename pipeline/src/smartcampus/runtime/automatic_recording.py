@@ -18,10 +18,12 @@ from .recording_ipc import RecordingFrame, RecordingStreamReader
 from .recorder_status import default_recorder_status_path
 from .recording_sessions import (
     DualPreviewRecorder,
+    build_recording_review_summary,
     list_recordings,
     load_manifest,
     update_recording_metadata,
 )
+from .recording_timing import build_timing_summary, load_timing_rows
 
 
 GIB = 1024**3
@@ -473,12 +475,34 @@ def recover_interrupted_sessions(root: Path) -> int:
         metadata = _recording_metadata(manifest)
         if not metadata.get(AUTOMATIC_METADATA_KEY):
             continue
+        timing = manifest.get("timing")
+        timing = timing if isinstance(timing, Mapping) else {}
+        anchor = timing.get("anchor")
+        anchor = anchor if isinstance(anchor, Mapping) else {}
+        timing_rows = load_timing_rows(session_dir, manifest)
+        if timing_rows and anchor:
+            timing_summary = build_timing_summary(
+                timing_rows,
+                anchor=anchor,
+                fps=float(manifest.get("target_fps") or 0.0),
+            )
+            timing_summary["anchor"] = dict(anchor)
+            manifest["timing"] = timing_summary
+            manifest["paired_samples"] = max(
+                int(manifest.get("paired_samples") or 0),
+                len(timing_rows),
+            )
         manifest["state"] = "interrupted"
         manifest["finished_at"] = _utc_now()
         manifest["error"] = "automatic recorder stopped before clean finalization"
         temporary = session_dir / "manifest.tmp"
         temporary.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
         temporary.replace(session_dir / "manifest.json")
+        if timing_rows:
+            try:
+                build_recording_review_summary(session_dir)
+            except (OSError, ValueError, TypeError):
+                pass
         recovered += 1
     return recovered
 

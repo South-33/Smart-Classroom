@@ -21,6 +21,11 @@ interface RecordingFramePacket {
   width: number;
   height: number;
   trackCount: number;
+  sampleIndex: number;
+  encodedAtSeconds: number;
+  cameraAtSeconds: number | null;
+  pairSkewMs: number | null;
+  timingQuality: string;
 }
 
 export interface RecordingFramePairPacket {
@@ -28,6 +33,7 @@ export interface RecordingFramePairPacket {
   cameraB: RecordingFramePacket | null;
   atSeconds: number;
   durationSeconds: number;
+  sampleIndex: number | null;
 }
 
 export interface RecordingOverlayOptions {

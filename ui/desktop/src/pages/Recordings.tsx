@@ -509,9 +509,14 @@ export function RecordingsPage({
       });
     }
     const { segment } = resolved;
+    const mediaStartSeconds = Math.max(0, Number(segment.mediaStartSeconds ?? 0));
+    const mediaEndSeconds = Math.max(
+      mediaStartSeconds,
+      Number(segment.mediaEndSeconds ?? segment.item.duration_seconds ?? 0),
+    );
     const localSeconds = Math.max(0, Math.min(
-      (resolved.timeMs - segment.startMs) / 1000,
-      Math.max(0, segment.item.duration_seconds ?? 0),
+      mediaStartSeconds + (resolved.timeMs - segment.startMs) / 1000,
+      mediaEndSeconds,
     ));
     const includeA = segment.item.videos?.A !== false;
     const includeB = segment.item.videos?.B !== false;
@@ -543,7 +548,8 @@ export function RecordingsPage({
       setFrameA(includeA ? packet.cameraA?.dataUrl ?? null : null);
       setFrameB(includeB ? packet.cameraB?.dataUrl ?? null : null);
       const actualLocal = Number.isFinite(packet.atSeconds) ? packet.atSeconds : localSeconds;
-      const actualMs = segment.startMs + Math.max(0, actualLocal) * 1000;
+      const recordingStart = recordingStartMs(segment.item) ?? segment.startMs - mediaStartSeconds * 1000;
+      const actualMs = recordingStart + Math.max(0, actualLocal) * 1000;
       positionRef.current = actualMs;
       setPositionMs(actualMs);
       setViewerError(null);
