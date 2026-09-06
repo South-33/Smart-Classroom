@@ -152,6 +152,8 @@ pipeline/validation/experiments/passage_research/controlled_capture_recorder.ps1
 
 Do not start the helper before the people performing the bouts are ready; starting it intentionally changes recorder state. Do not stop it before all 12 bouts are complete.
 
+After `stop` produces a valid capture manifest, prepare the human-review inputs with `controlled_blind_review.py`. The helper verifies the manifest-bound hashes and copies only `camera_a.mp4`, `camera_b.mp4`, and `timing.jsonl` into an isolated review directory before generating any motion index or contact sheets; the session manifest and recorder samples are never materialized there. Its generated truth file is an unfrozen working template, so the reviewer must still watch the full paired footage, complete both exhaustive passes, and truthfully set the freeze fields before any candidate-output scoring.
+
 After a real acceptance pass, inspect capture-time telemetry and run the remaining representative person-load throughput/latency/memory/power/thermal/recording check. A failed fresh acceptance set becomes development evidence and must not be reused as certification after tuning.
 
 ## Maintenance rules
