@@ -68,6 +68,32 @@ def build_controlled_review_selection(
 ) -> dict[str, Any]:
     plan = _read_json(acceptance_plan_path)
     capture = _read_json(capture_manifest_path)
+    plan_sha = _sha256(acceptance_plan_path)
+    if bool((plan.get("truth_protocol") or {}).get("capture_plan_binding_required")):
+        capture_plan_id = str(capture.get("acceptance_plan_id") or "").strip()
+        plan_id = str(plan.get("plan_id") or "").strip()
+        if capture_plan_id != plan_id:
+            raise RuntimeError("controlled capture is bound to a different acceptance plan")
+        capture_plan_sha = str(capture.get("acceptance_plan_sha256") or "").strip().lower()
+        if capture_plan_sha != plan_sha:
+            raise RuntimeError("controlled capture does not match the acceptance-plan bytes")
+    protocol = plan.get("truth_protocol") or {}
+    if bool(protocol.get("capture_deployment_binding_required")):
+        deployed = capture.get("deployed_dependencies")
+        if not isinstance(deployed, Mapping):
+            raise RuntimeError("controlled capture is missing deployed runtime dependency hashes")
+        for dependency_name in protocol.get("capture_deployment_dependency_names") or []:
+            dependency_name = str(dependency_name)
+            expected = (plan.get("frozen_dependencies") or {}).get(dependency_name)
+            actual = deployed.get(dependency_name)
+            if not isinstance(expected, Mapping) or not isinstance(actual, Mapping):
+                raise RuntimeError(
+                    f"controlled capture is missing deployed dependency binding: {dependency_name}"
+                )
+            if str(actual.get("sha256") or "").lower() != str(expected.get("sha256") or "").lower():
+                raise RuntimeError(
+                    f"controlled capture deployed dependency SHA256 mismatch: {dependency_name}"
+                )
     allowed = tuple(str(value) for value in capture.get("review_inputs_only") or ())
     if set(allowed) != set(TRUTH_MEDIA_NAMES):
         raise RuntimeError("capture manifest does not preserve the frozen blind-review boundary")
@@ -116,7 +142,7 @@ def build_controlled_review_selection(
         "purpose": "candidate-blind exhaustive review of the fresh controlled V30 acceptance capture",
         "acceptance_plan": {
             "plan_id": str(plan.get("plan_id") or ""),
-            "sha256": _sha256(acceptance_plan_path),
+            "sha256": plan_sha,
         },
         "controlled_capture": {
             "capture_id": str(capture.get("capture_id") or ""),

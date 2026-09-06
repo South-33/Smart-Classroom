@@ -581,7 +581,15 @@ def test_v3_preflight_requires_exact_capture_manifest_binding(tmp_path: Path) ->
             "no_tuning_from_this_capture": True,
         },
         "production_constraints": {"production_passage_behavior_unchanged": True},
-        "truth_protocol": {"capture_manifest_required": True},
+        "truth_protocol": {
+            "capture_manifest_required": True,
+            "capture_plan_binding_required": True,
+            "capture_deployment_binding_required": True,
+            "capture_deployment_dependency_names": ["production_config"],
+        },
+        "frozen_dependencies": {
+            "production_config": {"path": "config.json", "sha256": "a" * 64},
+        },
         "script": [{"bout": 1}],
         "acceptance": {
             "minimum_true_crossings": 1,
@@ -600,6 +608,11 @@ def test_v3_preflight_requires_exact_capture_manifest_binding(tmp_path: Path) ->
         json.dumps(
             {
                 "capture_id": "capture-1",
+                "acceptance_plan_id": "controlled-v3",
+                "acceptance_plan_sha256": plan_sha,
+                "deployed_dependencies": {
+                    "production_config": {"path": "config.json", "sha256": "a" * 64}
+                },
                 "capture_valid_for_review": True,
                 "review_inputs_only": ["camera_a.mp4", "camera_b.mp4", "timing.jsonl"],
                 "sessions": [{"session_id": "s1"}],
@@ -648,11 +661,40 @@ def test_v3_preflight_requires_exact_capture_manifest_binding(tmp_path: Path) ->
     )
     assert report["capture_manifest"]["sha256"] == capture_sha
     assert report["capture_manifest"]["sessions"] == 1
+    assert report["capture_manifest"]["acceptance_plan_sha256"] == plan_sha
 
     bad_truth = json.loads(truth_path.read_text(encoding="utf-8"))
     bad_truth["capture_manifest_sha256"] = "0" * 64
     truth_path.write_text(json.dumps(bad_truth), encoding="utf-8")
     with pytest.raises(RuntimeError, match="capture-manifest bytes"):
+        validate_frozen_inputs(
+            acceptance_plan_path=plan_path,
+            replay_plan_path=replay_path,
+            candidate_path=candidate_path,
+            truth_path=truth_path,
+            capture_manifest_path=capture_path,
+        )
+
+    bad_capture = json.loads(capture_path.read_text(encoding="utf-8"))
+    bad_capture["acceptance_plan_sha256"] = "f" * 64
+    capture_path.write_text(json.dumps(bad_capture), encoding="utf-8")
+    bad_truth["capture_manifest_sha256"] = hashlib.sha256(capture_path.read_bytes()).hexdigest()
+    truth_path.write_text(json.dumps(bad_truth), encoding="utf-8")
+    with pytest.raises(RuntimeError, match="acceptance-plan bytes"):
+        validate_frozen_inputs(
+            acceptance_plan_path=plan_path,
+            replay_plan_path=replay_path,
+            candidate_path=candidate_path,
+            truth_path=truth_path,
+            capture_manifest_path=capture_path,
+        )
+
+    bad_capture["acceptance_plan_sha256"] = plan_sha
+    bad_capture["deployed_dependencies"]["production_config"]["sha256"] = "b" * 64
+    capture_path.write_text(json.dumps(bad_capture), encoding="utf-8")
+    bad_truth["capture_manifest_sha256"] = hashlib.sha256(capture_path.read_bytes()).hexdigest()
+    truth_path.write_text(json.dumps(bad_truth), encoding="utf-8")
+    with pytest.raises(RuntimeError, match="deployed dependency SHA256 mismatch"):
         validate_frozen_inputs(
             acceptance_plan_path=plan_path,
             replay_plan_path=replay_path,

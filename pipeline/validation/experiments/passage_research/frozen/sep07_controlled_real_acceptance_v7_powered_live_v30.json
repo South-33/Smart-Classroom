@@ -145,6 +145,21 @@
                            "first_pass":  "label anonymous actor, direction, crossing interval, easy_or_crowded, confidence; explicit negatives",
                            "second_pass":  "independent re-review of all positive windows and every actor/direction ambiguity before scoring; resolve disagreements before truth freeze",
                            "capture_manifest_required":  true,
+                           "capture_plan_binding_required":  true,
+                           "capture_deployment_binding_required":  true,
+                           "capture_deployment_dependency_names":  [
+                                                                       "production_config",
+                                                                       "personvit_model",
+                                                                       "passage_logic_source",
+                                                                       "v30_source",
+                                                                       "v30_runtime_source",
+                                                                       "v30_profile_source",
+                                                                       "edge_engine_source",
+                                                                       "automatic_recording_source",
+                                                                       "recording_sessions_source",
+                                                                       "production_config_source",
+                                                                       "personvit_runtime_source"
+                                                                   ],
                            "capture_manifest_sha256_recorded_in_truth":  true,
                            "capture_file_sha256_verified_before_scoring":  true,
                            "review_entire_capture_manifest":  true,
@@ -176,7 +191,7 @@
     "stop_rule":  "start the full-rate recorder safeguard before block 1, wait for healthy continuous 15 FPS capture, perform every repetition of all 9 frozen blocks regardless of observed outcome, then run the restore tool after block 9; preserve the blind-safe capture manifest, freeze exhaustive truth before opening samples.jsonl or any V30 output, and do not score if capture checks fail",
     "after_pass":  "after V30 real acceptance passes the empirical recall/precision, zero wrong-person/direction, and false-event Wilson upper95 gates, inspect capture-time telemetry and run the remaining representative person-load Jetson throughput/latency/memory/power/thermal/recording qualification",
     "capture_rate_safety":  {
-                                "reason":  "normal production now has a candidate-independent doorway-near trigger on both cameras, but controlled acceptance still forces 15 FPS before bout 1 through after bout 12 so recall evidence cannot depend on trigger timing or on the passage candidate being evaluated",
+                                "reason":  "normal production now has a candidate-independent doorway-near trigger on both cameras, but controlled acceptance still forces 15 FPS before the first frozen block through after the final frozen block so recall evidence cannot depend on trigger timing or on the passage candidate being evaluated",
                                 "recorder":  "existing smartcampus-recorder.service",
                                 "temporary_environment_overrides":  {
                                                                         "SMARTCAMPUS_RECORDING_BACKGROUND_FPS":  "15",
@@ -232,15 +247,15 @@
                                                               },
                                 "controlled_capture_helper":  {
                                                                   "path":  "pipeline/validation/experiments/passage_research/controlled_capture_recorder.ps1",
-                                                                  "sha256":  "084731249a2f37f8b624f616239f25d626cba3acb0b9f6510bd8756255fc6aea"
+                                                                  "sha256":  "9f5bcac310c65794c893be256c376028a2a8a2369b18ee6226f8d88ecd0e97af"
                                                               },
                                 "controlled_blind_review_source":  {
                                                                         "path":  "pipeline/validation/experiments/passage_research/controlled_blind_review.py",
-                                                                        "sha256":  "d7b47828cb296a9c82bb4bf82be029be05cbae4cbf94447c6dbaef4fc4ca8695"
+                                                                        "sha256":  "8f3e5ffab42ff232e5cbf7f8c3531c9964532c0a2861d725c4566e144fe8e7fa"
                                                                     },
                                 "acceptance_evaluator_source":  {
-                                                                    "path":  "pipeline/validation/experiments/passage_research/controlled_real_acceptance.py",
-                                                                    "sha256":  "c3f424a533034071515860e386e690483565b98e93a01d021c9b6be7d969de48"
+                                                                   "path":  "pipeline/validation/experiments/passage_research/controlled_real_acceptance.py",
+                                                                    "sha256":  "2dbe081e21de812816ff38edd067ab2bf67a02402a2fdc791d7ce21b5d656679"
                                                                 },
                                 "controlled_v30_replay_source":  {
                                                                      "path":  "pipeline/validation/experiments/passage_research/controlled_v30_replay.py",

@@ -291,6 +291,36 @@ def _capture_manifest_binding(
         raise RuntimeError("capture manifest does not preserve the blind review input boundary")
     _capture_session_ids(capture_manifest)
 
+    if bool(protocol.get("capture_plan_binding_required")):
+        capture_plan_id = str(capture_manifest.get("acceptance_plan_id") or "").strip()
+        capture_plan_sha = str(capture_manifest.get("acceptance_plan_sha256") or "").strip().lower()
+        if capture_plan_id != str(plan.get("plan_id") or ""):
+            raise RuntimeError("capture manifest is bound to a different acceptance plan")
+        truth_plan_sha = str(truth.get("acceptance_plan_sha256") or "").strip().lower()
+        if capture_plan_sha != truth_plan_sha:
+            raise RuntimeError("capture manifest does not match the acceptance-plan bytes used for truth")
+
+    if bool(protocol.get("capture_deployment_binding_required")):
+        deployed = capture_manifest.get("deployed_dependencies")
+        if not isinstance(deployed, Mapping):
+            raise RuntimeError("capture manifest is missing deployed runtime dependency hashes")
+        for dependency_name in protocol.get("capture_deployment_dependency_names") or []:
+            dependency_name = str(dependency_name)
+            expected = (plan.get("frozen_dependencies") or {}).get(dependency_name)
+            actual = deployed.get(dependency_name)
+            if not isinstance(expected, Mapping) or not isinstance(actual, Mapping):
+                raise RuntimeError(
+                    f"capture manifest is missing deployed dependency binding: {dependency_name}"
+                )
+            if str(actual.get("path") or "") != str(expected.get("path") or ""):
+                raise RuntimeError(
+                    f"capture manifest deployed dependency path mismatch: {dependency_name}"
+                )
+            if str(actual.get("sha256") or "").lower() != str(expected.get("sha256") or "").lower():
+                raise RuntimeError(
+                    f"capture manifest deployed dependency SHA256 mismatch: {dependency_name}"
+                )
+
     if truth.get("capture_id") != capture_id:
         raise RuntimeError("truth artifact is bound to a different controlled capture")
     if truth.get("capture_manifest_sha256") != capture_sha:
@@ -305,6 +335,9 @@ def _capture_manifest_binding(
             "path": str(capture_manifest_path),
             "sha256": capture_sha,
             "capture_id": capture_id,
+            "acceptance_plan_id": capture_manifest.get("acceptance_plan_id"),
+            "acceptance_plan_sha256": capture_manifest.get("acceptance_plan_sha256"),
+            "deployed_dependencies": capture_manifest.get("deployed_dependencies"),
             "sessions": len(capture_manifest["sessions"]),
             "capture_valid_for_review": True,
         },

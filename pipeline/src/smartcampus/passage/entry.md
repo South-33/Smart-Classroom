@@ -125,7 +125,7 @@ After production promotion, the live Jetson passed a 120 s idle/quiet-doorway so
 
 Hot standalone PersonViT TensorRT timings after startup warm-up were about 5.0 ms B1, 5.5 ms B2, 14.0 ms B4, and 17.7 ms B8. The quiet-doorway soak did not exercise sustained person-load PersonViT work, so it does not replace the remaining representative person-load qualification.
 
-Current verification: repository Python static analysis passed and the full configured Python test suite completed with **836 passed, 1 skipped** on Sep 7, 2026.
+Current verification: repository Python static analysis passed and the full configured Python test suite completed with **838 passed, 1 skipped** on Sep 7, 2026.
 
 ## Remaining certification gate
 
@@ -134,13 +134,13 @@ V30 is deployed, but **fresh representative real positive/crowded acceptance is 
 Current pre-capture plan:
 
 - `pipeline/validation/experiments/passage_research/frozen/sep07_controlled_real_acceptance_v7_powered_live_v30.json`
-- plan SHA256 `84f6abd24ae3eeaf04f8670e04eefa5d53050abee551d14b01621a2f6851a045`
+- plan SHA256 `666acda54081782baa5c48a14b1b9c7d988c01d913064792e32f3c645d523445`
 - production config SHA256 bound by the plan: `6bfe54366fd98ec2b045f48ab2aa1c2850a3dec5543de6c7c406abe1c6dae847`
 - installed replay-plan SHA256 `5c17cede57399ac22516fe09deb33a74dbc773caf593a93ef0db5e8029d27236`
 
 V6 was retired before any capture because 10 planned true crossings were statistically too small for the project's own false-event safety rule: with zero false events, a two-sided 95% Wilson upper bound does not fall to 5% until 73 emitted events. V7 keeps the same frozen production candidate and blind protocol but expands the controlled session to 100 planned true crossings across easy entry/exit, close-following entry/exit, and simultaneous opposite-direction cases, plus 20 crowded noncrossing repetitions. At the 80% recall floor, a zero-false-event run should emit about 80 true events, which clears the 73-event minimum with margin. The evaluator now reports Wilson intervals and rejects an underpowered plan before truth review.
 
-Capture every frozen block and repetition regardless of observed outcome. Blind truth records exact completed repetition counts for the scripted stress blocks; negative actions are verified through those counts plus exhaustive full-capture review rather than pretending each action is a separate recorder segment. The capture is invalid if the recorder reports writer drops or timing coverage gaps. Blind truth may use only `camera_a.mp4`, `camera_b.mp4`, and `timing.jsonl`, must be exhaustively re-reviewed and frozen before `samples.jsonl` or any production passage output is opened, and must bind the controlled capture manifest and media hashes. Wrong-person review happens only after truth freeze. No threshold or rule may be tuned from this capture.
+Capture every frozen block and repetition regardless of observed outcome. `controlled_capture_recorder.ps1 start` now freezes the exact acceptance-plan ID and SHA256 into recorder state before changing recorder policy; the final capture manifest carries that binding, plus the exact Jetson hashes for the frozen production config, PersonViT model, V30 sources, engine, and recorder sources; both blind-review preparation and scoring reject a different plan or deployed runtime. Blind truth records exact completed repetition counts for the scripted stress blocks; negative actions are verified through those counts plus exhaustive full-capture review rather than pretending each action is a separate recorder segment. The capture is invalid if the recorder reports writer drops or timing coverage gaps. Blind truth may use only `camera_a.mp4`, `camera_b.mp4`, and `timing.jsonl`, must be exhaustively re-reviewed and frozen before `samples.jsonl` or any production passage output is opened, and must bind the controlled capture manifest and media hashes. Wrong-person review happens only after truth freeze. No threshold or rule may be tuned from this capture.
 
 The actual 30 FPS production V30 output remains the primary acceptance score. The recorder preserves the engine's recent event ring plus a monotonically increasing `event_history_total` in the hash-bound `samples.jsonl`. After blind truth is frozen, the scorer proves that every counter increase is represented by newly observed run-scoped event IDs, rejects ring rollover loss or an engine/candidate/mode change, and scores every confirmed live event in the capture. `controlled_v30_replay.py` still reuses the actual production `V30PassageRuntime` and mirrors its 100 ms PersonViT scheduler, but >=15 FPS saved-track replay remains a secondary consistency check because it cannot recreate unsaved 30 FPS tracker observations.
 

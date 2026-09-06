@@ -1,12 +1,73 @@
 param(
     [Parameter(Position = 0)]
     [ValidateSet('start', 'stop', 'status', 'last')]
-    [string]$Action = 'status'
+    [string]$Action = 'status',
+
+    [string]$AcceptancePlan
 )
 
 $ErrorActionPreference = 'Stop'
 $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..\..')).Path
 $Dev = Join-Path $RepoRoot 'dev.ps1'
+$DefaultAcceptancePlan = Join-Path $PSScriptRoot 'frozen\sep07_controlled_real_acceptance_v7_powered_live_v30.json'
+
+function Get-AcceptancePlanBinding([string]$Path) {
+    if (-not $Path) {
+        $Path = $DefaultAcceptancePlan
+    }
+    $Resolved = (Resolve-Path $Path).Path
+    $Plan = Get-Content -Raw $Resolved | ConvertFrom-Json
+    $PlanId = [string]$Plan.plan_id
+    if (-not $PlanId -or $PlanId -notmatch '^[A-Za-z0-9._-]+$') {
+        throw "Acceptance plan has a missing or unsafe plan_id: $Resolved"
+    }
+    if ($Plan.created_before_capture -ne $true) {
+        throw "Acceptance plan is not marked created_before_capture: $Resolved"
+    }
+    $PlanSha = (Get-FileHash -Algorithm SHA256 $Resolved).Hash.ToLowerInvariant()
+    $ExpectedHelperSha = [string]$Plan.frozen_dependencies.controlled_capture_helper.sha256
+    $HelperSha = (Get-FileHash -Algorithm SHA256 $PSCommandPath).Hash.ToLowerInvariant()
+    if (-not $ExpectedHelperSha -or $HelperSha -ne $ExpectedHelperSha.ToLowerInvariant()) {
+        throw "This controlled-capture helper does not match the frozen acceptance plan"
+    }
+
+    $DeploymentNames = @(
+        'production_config',
+        'personvit_model',
+        'passage_logic_source',
+        'v30_source',
+        'v30_runtime_source',
+        'v30_profile_source',
+        'edge_engine_source',
+        'automatic_recording_source',
+        'recording_sessions_source',
+        'production_config_source',
+        'personvit_runtime_source'
+    )
+    $Deployment = [ordered]@{}
+    foreach ($Name in $DeploymentNames) {
+        $Dependency = $Plan.frozen_dependencies.$Name
+        $DependencyPath = [string]$Dependency.path
+        $DependencySha = ([string]$Dependency.sha256).ToLowerInvariant()
+        if (
+            -not $DependencyPath -or
+            $DependencyPath -notmatch '^[A-Za-z0-9._/-]+$' -or
+            $DependencySha -notmatch '^[0-9a-f]{64}$'
+        ) {
+            throw "Frozen deployment dependency is incomplete or unsafe: $Name"
+        }
+        $Deployment[$Name] = [ordered]@{
+            path = $DependencyPath
+            sha256 = $DependencySha
+        }
+    }
+    [PSCustomObject]@{
+        Path = $Resolved
+        PlanId = $PlanId
+        Sha256 = $PlanSha
+        Deployment = $Deployment
+    }
+}
 
 function Invoke-Jetson([string]$Command) {
     & $Dev jetson exec $Command
@@ -50,7 +111,21 @@ sha256sum "$latest"
 }
 
 if ($Action -eq 'start') {
-    Invoke-Jetson @'
+    $PlanBinding = Get-AcceptancePlanBinding $AcceptancePlan
+    $DeploymentChecks = @()
+    foreach ($Item in $PlanBinding.Deployment.GetEnumerator()) {
+        $Name = [string]$Item.Key
+        $DependencyPath = [string]$Item.Value.path
+        $DependencySha = [string]$Item.Value.sha256
+        $DeploymentChecks += "actual=`$(sha256sum '$DependencyPath' | awk '{print `$1}')"
+        $DeploymentChecks += "if [ `"`$actual`" != '$DependencySha' ]; then echo 'deployed dependency SHA256 mismatch: $Name' >&2; exit 9; fi"
+    }
+    $DeploymentChecks = $DeploymentChecks -join "`n"
+    $DeploymentJson = ConvertTo-Json $PlanBinding.Deployment -Compress -Depth 4
+    Write-Output "acceptance_plan=$($PlanBinding.Path)"
+    Write-Output "acceptance_plan_id=$($PlanBinding.PlanId)"
+    Write-Output "acceptance_plan_sha256=$($PlanBinding.Sha256)"
+    $StartCommand = @'
 set -e
 env_file="$HOME/.config/smartcampus/recorder.env"
 state_dir="$HOME/.local/state/smartcampus/recorder"
@@ -65,6 +140,7 @@ if [ -f "$state_file" ]; then
   echo "controlled capture is already active; refusing to overwrite restore state" >&2
   exit 3
 fi
+__DEPLOYMENT_CHECKS__
 old_fps=$(sed -n 's/^SMARTCAMPUS_RECORDING_BACKGROUND_FPS=//p' "$env_file" | tail -1)
 old_chunk=$(sed -n 's/^SMARTCAMPUS_RECORDING_BACKGROUND_CHUNK_SECONDS=//p' "$env_file" | tail -1)
 if [ -z "$old_fps" ] || [ -z "$old_chunk" ]; then
@@ -74,7 +150,10 @@ fi
 jq -n \
   --arg fps "$old_fps" \
   --arg chunk "$old_chunk" \
-  '{schema_version:1, original_background_fps:$fps, original_background_chunk_seconds:$chunk}' \
+  --arg acceptance_plan_id "__ACCEPTANCE_PLAN_ID__" \
+  --arg acceptance_plan_sha256 "__ACCEPTANCE_PLAN_SHA256__" \
+  --argjson deployed_dependencies '__DEPLOYMENT_JSON__' \
+  '{schema_version:3, acceptance_plan_id:$acceptance_plan_id, acceptance_plan_sha256:$acceptance_plan_sha256, deployed_dependencies:$deployed_dependencies, original_background_fps:$fps, original_background_chunk_seconds:$chunk}' \
   > "$state_file"
 sed -i \
   -e 's/^SMARTCAMPUS_RECORDING_BACKGROUND_FPS=.*/SMARTCAMPUS_RECORDING_BACKGROUND_FPS=15/' \
@@ -88,7 +167,7 @@ for _ in $(seq 1 160); do
     compact=$(date -u +%Y%m%dT%H%M%SZ)
     session_id=$(jq -r '.session' "$status")
     recording_root=$(jq -r '.root' "$status")
-    capture_id="sep06_controlled_${compact}"
+    capture_id="controlled_${compact}"
     tmp=$(mktemp)
     jq \
       --arg capture_id "$capture_id" \
@@ -105,6 +184,8 @@ for _ in $(seq 1 160); do
     mv "$tmp" "$state_file"
     echo "controlled capture recorder ready"
     echo "capture_id=$capture_id"
+    echo "acceptance_plan_id=__ACCEPTANCE_PLAN_ID__"
+    echo "acceptance_plan_sha256=__ACCEPTANCE_PLAN_SHA256__"
     cat "$status"
     exit 0
   fi
@@ -124,6 +205,11 @@ systemctl --user restart smartcampus-recorder.service || true
 rm -f "$state_file"
 exit 5
 '@
+    $StartCommand = $StartCommand.Replace('__ACCEPTANCE_PLAN_ID__', $PlanBinding.PlanId)
+    $StartCommand = $StartCommand.Replace('__ACCEPTANCE_PLAN_SHA256__', $PlanBinding.Sha256)
+    $StartCommand = $StartCommand.Replace('__DEPLOYMENT_CHECKS__', $DeploymentChecks)
+    $StartCommand = $StartCommand.Replace('__DEPLOYMENT_JSON__', $DeploymentJson)
+    Invoke-Jetson $StartCommand
     return
 }
 
@@ -194,6 +280,10 @@ state = json.loads(state_path.read_text(encoding="utf-8"))
 recording_root = Path(state["recording_root"])
 capture_start = datetime.fromisoformat(state["capture_started_at_utc"].replace("Z", "+00:00")).astimezone(timezone.utc)
 capture_stop = datetime.fromisoformat(capture_stopped_at.replace("Z", "+00:00")).astimezone(timezone.utc)
+acceptance_plan_id = str(state.get("acceptance_plan_id") or "").strip()
+acceptance_plan_sha256 = str(state.get("acceptance_plan_sha256") or "").strip().lower()
+deployed_dependencies = state.get("deployed_dependencies")
+deployed_dependencies = deployed_dependencies if isinstance(deployed_dependencies, dict) else {}
 
 def parse_time(value: object) -> datetime | None:
     text = str(value or "").strip()
@@ -269,6 +359,8 @@ if cursor < capture_stop:
 max_gap = max(gaps, default=0.0)
 minimum_fps = float(state.get("required_minimum_fps") or 15.0)
 checks = {
+    "acceptance_plan_binding_present": bool(acceptance_plan_id) and len(acceptance_plan_sha256) == 64,
+    "deployed_dependency_binding_present": bool(deployed_dependencies),
     "has_recording_sessions": bool(sessions),
     "all_sessions_at_or_above_minimum_fps": bool(sessions) and all(float(item["target_fps"]) + 1e-6 >= minimum_fps for item in sessions),
     "all_sessions_complete": bool(sessions) and all(item["state"] == "complete" for item in sessions),
@@ -285,6 +377,8 @@ checks = {
 valid = all(
     bool(checks[key])
     for key in (
+        "acceptance_plan_binding_present",
+        "deployed_dependency_binding_present",
         "has_recording_sessions",
         "all_sessions_at_or_above_minimum_fps",
         "all_sessions_complete",
@@ -297,6 +391,9 @@ valid = all(
 payload = {
     "schema_version": 1,
     "capture_id": state["capture_id"],
+    "acceptance_plan_id": acceptance_plan_id or None,
+    "acceptance_plan_sha256": acceptance_plan_sha256 or None,
+    "deployed_dependencies": deployed_dependencies,
     "capture_started_at_utc": state["capture_started_at_utc"],
     "capture_stopped_at_utc": capture_stopped_at,
     "recording_root": str(recording_root),
