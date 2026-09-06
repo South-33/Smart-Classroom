@@ -23,6 +23,7 @@ from copy import deepcopy
 from dataclasses import asdict
 from datetime import datetime, timezone
 import json
+import math
 from pathlib import Path
 from statistics import median
 from typing import Any, Mapping, Sequence
@@ -54,6 +55,55 @@ def _read_json(path: Path) -> dict[str, Any]:
 
 def _event_key(unit: Mapping[str, Any], event: Mapping[str, Any]) -> str:
     return f"{unit['unit_id']}::{event['event_id']}"
+
+
+def _wilson_interval(
+    successes: int, total: int, *, z: float = 1.959963984540054
+) -> tuple[float, float]:
+    """Return the two-sided Wilson 95% interval for a binomial proportion."""
+
+    if total <= 0:
+        return (0.0, 1.0)
+    if successes < 0 or successes > total:
+        raise ValueError("successes must be between zero and total")
+    proportion = successes / total
+    z2 = z * z
+    denominator = 1.0 + z2 / total
+    center = (proportion + z2 / (2.0 * total)) / denominator
+    half = (
+        z
+        * math.sqrt((proportion * (1.0 - proportion) + z2 / (4.0 * total)) / total)
+        / denominator
+    )
+    return (max(0.0, center - half), min(1.0, center + half))
+
+
+def _validate_script_completion(
+    plan: Mapping[str, Any], truth: Mapping[str, Any]
+) -> None:
+    planned_bouts = {int(item["bout"]) for item in plan["script"]}
+    completed_bouts = {int(value) for value in truth.get("completed_bouts") or []}
+    if completed_bouts != planned_bouts:
+        missing = sorted(planned_bouts - completed_bouts)
+        extra = sorted(completed_bouts - planned_bouts)
+        raise RuntimeError(
+            f"controlled capture bouts incomplete; missing={missing}, extra={extra}"
+        )
+
+    if not any("repetitions" in item for item in plan["script"]):
+        return
+    planned_repetitions = {
+        str(int(item["bout"])): int(item.get("repetitions") or 1)
+        for item in plan["script"]
+    }
+    completed_repetitions = {
+        str(key): int(value)
+        for key, value in (truth.get("completed_repetitions_by_bout") or {}).items()
+    }
+    if completed_repetitions != planned_repetitions:
+        raise RuntimeError(
+            "controlled capture repetition counts do not match the frozen script"
+        )
 
 
 def _dependency_sha(
@@ -109,6 +159,7 @@ def _validate_runtime_dependencies(
         "automatic_recording_source",
         "recording_sessions_source",
         "controlled_capture_helper",
+        "controlled_blind_review_source",
     ):
         dependency = (acceptance_plan.get("frozen_dependencies") or {}).get(dependency_name)
         if not isinstance(dependency, Mapping):
@@ -683,6 +734,26 @@ def validate_frozen_inputs(
     if expected_replay_sha is not None and replay_plan_sha != expected_replay_sha:
         raise RuntimeError("installed-camera replay plan SHA256 does not match frozen acceptance plan")
 
+    acceptance = plan["acceptance"]
+    if "false_event_wilson_upper95_max" in acceptance:
+        maximum_upper = float(acceptance["false_event_wilson_upper95_max"])
+        minimum_emitted = int(acceptance.get("minimum_emitted_events") or 0)
+        if not 0.0 < maximum_upper < 1.0:
+            raise RuntimeError("false-event Wilson upper95 acceptance bound must be between 0 and 1")
+        if minimum_emitted <= 0:
+            raise RuntimeError("Wilson-bounded acceptance requires minimum_emitted_events")
+        _, best_case_upper = _wilson_interval(0, minimum_emitted)
+        if best_case_upper > maximum_upper:
+            raise RuntimeError(
+                "controlled acceptance is statistically underpowered for its false-event Wilson bound"
+            )
+        minimum_truth = int(acceptance["minimum_true_crossings"])
+        recall_min = float(acceptance["recall_min"])
+        if math.floor(minimum_truth * recall_min + 1e-12) < minimum_emitted:
+            raise RuntimeError(
+                "controlled acceptance cannot reach minimum_emitted_events at its recall floor"
+            )
+
     live_policy = plan.get("live_output_evidence") or {}
     if bool(live_policy.get("required_for_primary_score")):
         truth_protocol = plan.get("truth_protocol") or {}
@@ -728,12 +799,7 @@ def validate_frozen_inputs(
     if not truth.get("exhaustive_within_scored_units"):
         raise RuntimeError("controlled truth must be exhaustive within every scored replay unit")
 
-    planned_bouts = {int(item["bout"]) for item in plan["script"]}
-    completed_bouts = {int(value) for value in truth.get("completed_bouts") or []}
-    if completed_bouts != planned_bouts:
-        missing = sorted(planned_bouts - completed_bouts)
-        extra = sorted(completed_bouts - planned_bouts)
-        raise RuntimeError(f"controlled capture bouts incomplete; missing={missing}, extra={extra}")
+    _validate_script_completion(plan, truth)
 
     crossings = list(truth.get("crossings") or [])
     noncrossings = list(truth.get("noncrossing_targets") or [])
@@ -758,6 +824,23 @@ def validate_frozen_inputs(
             raise RuntimeError("every controlled noncrossing target needs a slice label")
 
     slices = {str(item["slice"]) for item in crossings + noncrossings}
+    minimum_truth_by_slice = acceptance.get("minimum_truth_by_slice") or {}
+    if minimum_truth_by_slice:
+        truth_counts_by_slice: dict[str, int] = defaultdict(int)
+        for item in crossings + noncrossings:
+            truth_counts_by_slice[str(item["slice"])] += 1
+        coverage_gaps = {
+            str(slice_name): {
+                "required": int(required),
+                "actual": truth_counts_by_slice.get(str(slice_name), 0),
+            }
+            for slice_name, required in minimum_truth_by_slice.items()
+            if truth_counts_by_slice.get(str(slice_name), 0) < int(required)
+        }
+        if coverage_gaps:
+            raise RuntimeError(
+                f"controlled truth does not meet minimum per-slice coverage: {coverage_gaps}"
+            )
     if acceptance.get("easy_entries_required") and "easy_entry" not in slices:
         raise RuntimeError("controlled truth is missing required easy-entry coverage")
     if acceptance.get("crowded_cases_required") and not any(item.startswith("crowded_") for item in slices):
@@ -858,8 +941,12 @@ def _match_reports(
     misses = sorted(set(crossings) - matched_truth)
     true_positive = len(matched_truth)
     false_positive = len(unmatched_events)
-    precision = true_positive / max(1, true_positive + false_positive)
+    emitted_events = true_positive + false_positive
+    precision = true_positive / max(1, emitted_events)
     recall = true_positive / max(1, len(crossings))
+    precision_wilson_lower95, _ = _wilson_interval(true_positive, emitted_events)
+    recall_wilson_lower95, _ = _wilson_interval(true_positive, len(crossings))
+    _, false_event_wilson_upper95 = _wilson_interval(false_positive, emitted_events)
 
     by_slice: dict[str, dict[str, int | float]] = {}
     slice_truth_ids: dict[str, set[str]] = defaultdict(set)
@@ -881,6 +968,10 @@ def _match_reports(
         "false_negative": len(misses),
         "precision": precision,
         "recall": recall,
+        "precision_wilson_lower95": precision_wilson_lower95,
+        "recall_wilson_lower95": recall_wilson_lower95,
+        "false_event_wilson_upper95": false_event_wilson_upper95,
+        "emitted_events": emitted_events,
         "matches": matches,
         "misses": misses,
         "unmatched_events": unmatched_events,
@@ -1090,6 +1181,15 @@ def evaluate(
         if not linkage["complete"]
         else int(linkage["wrong_person_events"]) <= int(acceptance["wrong_person_events_max"]),
     }
+    if "false_event_wilson_upper95_max" in acceptance:
+        checks["false_event_wilson_upper95_max"] = (
+            score["false_event_wilson_upper95"]
+            <= float(acceptance["false_event_wilson_upper95_max"])
+        )
+    if "minimum_emitted_events" in acceptance:
+        checks["minimum_emitted_events"] = score["emitted_events"] >= int(
+            acceptance["minimum_emitted_events"]
+        )
     if bool(live_policy.get("required_for_primary_score")):
         checks["live_v30_output_complete"] = bool(live_output and live_output["complete"])
     if bool((acceptance_plan.get("truth_protocol") or {}).get("capture_manifest_required")):
@@ -1158,7 +1258,7 @@ def main() -> None:
         type=Path,
         default=Path(
             "pipeline/validation/experiments/passage_research/frozen/"
-            "sep07_controlled_real_acceptance_v6_live_v30.json"
+            "sep07_controlled_real_acceptance_v7_powered_live_v30.json"
         ),
     )
     parser.add_argument(

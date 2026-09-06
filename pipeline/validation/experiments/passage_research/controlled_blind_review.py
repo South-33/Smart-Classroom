@@ -163,11 +163,13 @@ def build_truth_template(selection_path: Path, output_path: Path) -> dict[str, A
         "exhaustive_within_scored_units": False,
         "exhaustive_capture_review": False,
         "completed_bouts": [],
+        "completed_repetitions_by_bout": {},
         "crossings": [],
         "noncrossing_targets": [],
         "review_notes": (
             "Working template only. Complete two exhaustive video-only review passes, "
-            "resolve disagreements, then set the freeze/review fields truthfully before scoring."
+            "resolve disagreements, record actual completed repetitions from the footage "
+            "rather than copying planned counts, then set the freeze/review fields truthfully before scoring."
         ),
     }
     output_path.parent.mkdir(parents=True, exist_ok=True)

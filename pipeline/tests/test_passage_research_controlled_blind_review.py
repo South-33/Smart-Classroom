@@ -110,6 +110,7 @@ def test_truth_template_starts_unfrozen_and_bound_to_selection(tmp_path: Path) -
     assert template["candidate_blind_review"] is False
     assert template["review_passes_completed"] == 0
     assert template["completed_bouts"] == []
+    assert template["completed_repetitions_by_bout"] == {}
 
 
 def test_blind_media_materialization_contains_only_review_inputs(tmp_path: Path) -> None:

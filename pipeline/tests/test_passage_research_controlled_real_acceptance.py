@@ -12,8 +12,10 @@ from pipeline.validation.experiments.passage_research.controlled_real_acceptance
     _linkage_review_status,
     _live_v30_capture_reports,
     _match_reports,
+    _wilson_interval,
     _validate_capture_universe,
     _validate_capture_rates,
+    _validate_script_completion,
     _validate_runtime_dependencies,
     validate_frozen_inputs,
 )
@@ -200,6 +202,47 @@ def test_live_v30_capture_report_detects_event_ring_rollover_loss(tmp_path: Path
         )
 
 
+def test_wilson_safety_bound_requires_enough_emitted_events() -> None:
+    _, upper_10 = _wilson_interval(0, 10)
+    _, upper_72 = _wilson_interval(0, 72)
+    _, upper_73 = _wilson_interval(0, 73)
+
+    assert upper_10 > 0.27
+    assert upper_72 > 0.05
+    assert upper_73 <= 0.05
+
+
+def test_script_completion_requires_exact_repetition_counts() -> None:
+    plan = {
+        "script": [
+            {"bout": 1, "repetitions": 2},
+            {"bout": 2, "repetitions": 3},
+        ]
+    }
+    truth = {
+        "completed_bouts": [1, 2],
+        "completed_repetitions_by_bout": {"1": 2, "2": 3},
+    }
+
+    _validate_script_completion(plan, truth)
+
+    with pytest.raises(RuntimeError, match="repetition counts"):
+        _validate_script_completion(
+            plan,
+            {
+                "completed_bouts": [1, 2],
+                "completed_repetitions_by_bout": {"1": 2, "2": 2},
+            },
+        )
+
+
+def test_script_completion_keeps_legacy_single_bout_plans_compatible() -> None:
+    _validate_script_completion(
+        {"script": [{"bout": 1}]},
+        {"completed_bouts": [1]},
+    )
+
+
 def test_controlled_score_counts_every_unmatched_event_as_false() -> None:
     truth = {
         "crossings": [
@@ -227,6 +270,8 @@ def test_controlled_score_counts_every_unmatched_event_as_false() -> None:
     assert score["false_positive"] == 1
     assert score["precision"] == 0.5
     assert score["recall"] == 1.0
+    assert score["emitted_events"] == 2
+    assert score["false_event_wilson_upper95"] > 0.5
     assert score["by_slice"]["easy_entry"]["recall"] == 1.0
 
 
@@ -270,6 +315,59 @@ def test_linkage_review_is_required_for_emitted_events(tmp_path: Path) -> None:
     )
     assert reviewed["complete"] is True
     assert reviewed["wrong_person_events"] == 1
+
+
+def test_preflight_rejects_statistically_underpowered_acceptance_plan(tmp_path: Path) -> None:
+    candidate_path = tmp_path / "candidate.json"
+    candidate_path.write_text(
+        json.dumps(
+            {
+                "candidate_id": "v20",
+                "do_not_tune_on_transfer": True,
+                "production_changes_allowed": False,
+            }
+        ),
+        encoding="utf-8",
+    )
+    candidate_sha = hashlib.sha256(candidate_path.read_bytes()).hexdigest()
+    plan_path = tmp_path / "plan.json"
+    plan_path.write_text(
+        json.dumps(
+            {
+                "plan_id": "underpowered",
+                "created_before_capture": True,
+                "candidate": {
+                    "candidate_id": "v20",
+                    "sha256": candidate_sha,
+                    "frozen": True,
+                    "no_tuning_from_this_capture": True,
+                },
+                "production_constraints": {"production_passage_behavior_unchanged": True},
+                "script": [{"bout": 1}],
+                "acceptance": {
+                    "minimum_true_crossings": 10,
+                    "minimum_crowded_noncrossing_bouts": 0,
+                    "easy_entries_required": False,
+                    "crowded_cases_required": False,
+                    "recall_min": 0.8,
+                    "false_event_wilson_upper95_max": 0.05,
+                    "minimum_emitted_events": 10,
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    replay_path = tmp_path / "replay.json"
+    replay_path.write_text(
+        json.dumps({"geometry": {}, "replay_scoring": {}}), encoding="utf-8"
+    )
+
+    with pytest.raises(RuntimeError, match="statistically underpowered"):
+        validate_frozen_inputs(
+            acceptance_plan_path=plan_path,
+            replay_plan_path=replay_path,
+            candidate_path=candidate_path,
+        )
 
 
 def test_preflight_rejects_truth_without_all_planned_bouts(tmp_path: Path) -> None:
