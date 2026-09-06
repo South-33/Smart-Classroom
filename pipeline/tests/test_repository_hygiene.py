@@ -119,5 +119,6 @@ def test_documentation_set_stays_intentionally_small() -> None:
             "docs/cameras.md",
             "docs/engineering.md",
             "jetson/jetson.md",
+            "pipeline/src/smartcampus/passage/entry.md",
         ]
     )

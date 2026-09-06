@@ -1,0 +1,209 @@
+{
+  "schema_version": 1,
+  "truth_id": "archive_blind_independent_negative_truth_v1",
+  "frozen_before_v30_replay": true,
+  "selection_plan": {
+    "path": "pipeline/validation/experiments/passage_research/frozen/archive_blind_benchmark_v1.json",
+    "sha256": "9b922a22f3c3f562dcd8f4f6a8d6fa2e0ae9efdae8ac2c8df118fdce8992cadf"
+  },
+  "review_source": "camera_a.mp4 + camera_b.mp4 + timing.jsonl + frozen selection only; no manifest contents, passage output, trigger metadata, tracks, identities, or candidate replay were viewed before this freeze",
+  "review_protocol": {
+    "candidate_blind": true,
+    "production_passage_blind": true,
+    "media_integrity": "321 / 321 selected truth-review files matched the byte lengths and SHA256 values frozen in the selection plan",
+    "first_pass": "every selected saved frame was processed by candidate-independent synchronized A/B pixel-motion screening; each independent unit was then human-reviewed on a sheet containing separated highest-motion centers plus uniform temporal coverage",
+    "second_pass": "all 36 chronological inside-camera motion episodes at score_a >= 0.003 were human-reviewed with synchronized A/B context at -0.5 s, center, and +0.5 s; no person was visible in any audited episode",
+    "inside_motion_threshold": 0.003,
+    "inside_motion_episode_count": 36,
+    "truth_rule": "a doorway crossing must traverse the inside-camera field of view; the complete saved-frame motion screen plus human review of every low-threshold inside excursion and uniform/top-motion context is treated as exhaustive for crossing truth in these negative windows",
+    "human_frame_by_frame_claim": false
+  },
+  "provenance_audit": {
+    "performed_after_selection_and_before_candidate_replay": true,
+    "audit_inputs": "prior raw-media directory membership only; candidate and production passage outputs were not opened",
+    "prior_media_root": "output/experiments/passage_research/sep05_fresh_real_holdout_v1_media",
+    "selected_high_cadence_sessions": 60,
+    "previously_handled_high_cadence_sessions": 56,
+    "previously_handled_units": [
+      "H001", "H002", "H003", "H004", "H005", "H006", "H007", "H008",
+      "H009", "H010", "H011", "H012", "H013", "H014", "H015", "H016",
+      "H017", "H018", "H019", "H020", "H021", "H022", "H023", "H024",
+      "H025", "H026", "H027", "H028", "H029", "H030", "H031", "H032",
+      "H033", "H034", "H035", "H036", "H037", "H038", "H039", "H040",
+      "H041", "H042", "H043", "H044", "H045", "H046", "H047", "H048",
+      "H049", "H050", "H051", "H052", "H053", "H054", "H055", "H056"
+    ],
+    "independent_high_cadence_units": ["H057", "H058", "H059", "H060"],
+    "policy": "H001-H056 remain development-contaminated archive evidence and are excluded from every independent or acceptance claim based on this truth artifact"
+  },
+  "units": [
+    {
+      "unit_id": "W001",
+      "shard": "chronological_coverage",
+      "window_start_utc": "2026-09-05T16:00:00.000+00:00",
+      "window_end_utc": "2026-09-05T16:15:00.000+00:00",
+      "session_ids": ["20260905_225615_c37ab0b4", "20260905_230115_8551f886", "20260905_230615_66c5792e", "20260905_231115_da11bd46"],
+      "target_fps": 2.0,
+      "crossings": [],
+      "exhaustive_for_crossing_truth": true
+    },
+    {
+      "unit_id": "W002",
+      "shard": "chronological_coverage",
+      "window_start_utc": "2026-09-05T16:15:00.000+00:00",
+      "window_end_utc": "2026-09-05T16:30:00.000+00:00",
+      "session_ids": ["20260905_231115_da11bd46", "20260905_231615_70a23ca5", "20260905_232115_7afa0a23", "20260905_232615_eafed465"],
+      "target_fps": 2.0,
+      "crossings": [],
+      "exhaustive_for_crossing_truth": true
+    },
+    {
+      "unit_id": "W003",
+      "shard": "chronological_coverage",
+      "window_start_utc": "2026-09-05T19:00:00.000+00:00",
+      "window_end_utc": "2026-09-05T19:15:00.000+00:00",
+      "session_ids": ["20260906_015615_b4368085", "20260906_020115_8d255c76", "20260906_020615_72a35e84", "20260906_021115_30279331"],
+      "target_fps": 2.0,
+      "crossings": [],
+      "exhaustive_for_crossing_truth": true
+    },
+    {
+      "unit_id": "W004",
+      "shard": "chronological_coverage",
+      "window_start_utc": "2026-09-05T20:00:00.000+00:00",
+      "window_end_utc": "2026-09-05T20:15:00.000+00:00",
+      "session_ids": ["20260906_025615_05839b6f", "20260906_030115_945f60e2", "20260906_030615_9c010ce2", "20260906_031115_0c7edc2b"],
+      "target_fps": 2.0,
+      "crossings": [],
+      "exhaustive_for_crossing_truth": true
+    },
+    {
+      "unit_id": "W005",
+      "shard": "chronological_coverage",
+      "window_start_utc": "2026-09-06T01:45:00.000+00:00",
+      "window_end_utc": "2026-09-06T02:00:00.000+00:00",
+      "session_ids": ["20260906_084043_301fe6c4", "20260906_084543_65b04e54", "20260906_085043_b03f0fd5", "20260906_085543_420ec4ec"],
+      "target_fps": 2.0,
+      "crossings": [],
+      "exhaustive_for_crossing_truth": true
+    },
+    {
+      "unit_id": "W006",
+      "shard": "chronological_coverage",
+      "window_start_utc": "2026-09-06T02:15:00.000+00:00",
+      "window_end_utc": "2026-09-06T02:30:00.000+00:00",
+      "session_ids": ["20260906_091043_67829db8", "20260906_091543_2549018a", "20260906_092043_d56add64", "20260906_092543_c48386e5"],
+      "target_fps": 2.0,
+      "crossings": [],
+      "exhaustive_for_crossing_truth": true
+    },
+    {
+      "unit_id": "W007",
+      "shard": "chronological_coverage",
+      "window_start_utc": "2026-09-06T07:30:00.000+00:00",
+      "window_end_utc": "2026-09-06T07:45:00.000+00:00",
+      "session_ids": ["20260906_142921_33d922b4", "20260906_143421_359fc1ee", "20260906_143921_bf609817", "20260906_144421_f36bacb0"],
+      "target_fps": 2.0,
+      "crossings": [],
+      "exhaustive_for_crossing_truth": true
+    },
+    {
+      "unit_id": "W008",
+      "shard": "chronological_coverage",
+      "window_start_utc": "2026-09-06T10:15:00.000+00:00",
+      "window_end_utc": "2026-09-06T10:30:00.000+00:00",
+      "session_ids": ["20260906_171421_3de3890f", "20260906_171921_5433209a", "20260906_172421_29f966c8", "20260906_172921_de15fe23"],
+      "target_fps": 2.0,
+      "crossings": [],
+      "exhaustive_for_crossing_truth": true
+    },
+    {
+      "unit_id": "W009",
+      "shard": "chronological_coverage",
+      "window_start_utc": "2026-09-06T12:00:00.000+00:00",
+      "window_end_utc": "2026-09-06T12:15:00.000+00:00",
+      "session_ids": ["20260906_185921_eb077399", "20260906_190421_c0da1051", "20260906_190921_36688783", "20260906_191421_eb0df24f"],
+      "target_fps": 2.0,
+      "crossings": [],
+      "exhaustive_for_crossing_truth": true
+    },
+    {
+      "unit_id": "W010",
+      "shard": "chronological_coverage",
+      "window_start_utc": "2026-09-06T15:00:00.000+00:00",
+      "window_end_utc": "2026-09-06T15:15:00.000+00:00",
+      "session_ids": ["20260906_215921_f1373d9f", "20260906_220421_3327cc31", "20260906_220921_1055bd3f", "20260906_221421_a70383a2"],
+      "target_fps": 2.0,
+      "crossings": [],
+      "exhaustive_for_crossing_truth": true
+    },
+    {
+      "unit_id": "W011",
+      "shard": "chronological_coverage",
+      "window_start_utc": "2026-09-06T17:30:00.000+00:00",
+      "window_end_utc": "2026-09-06T17:45:00.000+00:00",
+      "session_ids": ["20260907_002542_c455e5ef", "20260907_003042_f5bbd7d6", "20260907_003542_30b69257", "20260907_004042_853b6049"],
+      "target_fps": 2.0,
+      "crossings": [],
+      "exhaustive_for_crossing_truth": true
+    },
+    {
+      "unit_id": "W012",
+      "shard": "chronological_coverage",
+      "window_start_utc": "2026-09-06T19:00:00.000+00:00",
+      "window_end_utc": "2026-09-06T19:15:00.000+00:00",
+      "session_ids": ["20260907_015917_8c6ba005", "20260907_020417_34e472b3", "20260907_020917_a245a832", "20260907_021417_dd1d47b3"],
+      "target_fps": 2.0,
+      "crossings": [],
+      "exhaustive_for_crossing_truth": true
+    },
+    {
+      "unit_id": "H057",
+      "shard": "independent_high_cadence",
+      "window_start_utc": "2026-09-06T03:12:31.323+00:00",
+      "window_end_utc": "2026-09-06T03:12:45.991+00:00",
+      "session_ids": ["20260906_101231_2bb85a06"],
+      "target_fps": 15.0,
+      "crossings": [],
+      "exhaustive_for_crossing_truth": true
+    },
+    {
+      "unit_id": "H058",
+      "shard": "independent_high_cadence",
+      "window_start_utc": "2026-09-06T03:14:10.142+00:00",
+      "window_end_utc": "2026-09-06T03:14:45.793+00:00",
+      "session_ids": ["20260906_101410_8452a368"],
+      "target_fps": 15.0,
+      "crossings": [],
+      "exhaustive_for_crossing_truth": true
+    },
+    {
+      "unit_id": "H059",
+      "shard": "independent_high_cadence",
+      "window_start_utc": "2026-09-06T03:29:28.259+00:00",
+      "window_end_utc": "2026-09-06T03:29:40.851+00:00",
+      "session_ids": ["20260906_102928_eedb09a3"],
+      "target_fps": 15.0,
+      "crossings": [],
+      "exhaustive_for_crossing_truth": true
+    },
+    {
+      "unit_id": "H060",
+      "shard": "independent_high_cadence",
+      "window_start_utc": "2026-09-06T03:35:29.529+00:00",
+      "window_end_utc": "2026-09-06T03:35:39.125+00:00",
+      "session_ids": ["20260906_103529_d535b530"],
+      "target_fps": 15.0,
+      "crossings": [],
+      "exhaustive_for_crossing_truth": true
+    }
+  ],
+  "summary": {
+    "independent_units": 16,
+    "chronological_negative_hours": 3.0,
+    "independent_high_cadence_negative_seconds": 72.507,
+    "truth_crossings": 0,
+    "recall_claim_supported": false,
+    "intended_use": "independent false-event and wrong-direction falsification only"
+  }
+}

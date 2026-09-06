@@ -78,6 +78,37 @@ Real falsification evidence available before promotion:
 - Touched archival batch 2, after a post-replay truth correction: 4 true events, 0 false events, 0 misses. The corrected truth is development-contaminated and must never be called acceptance evidence.
 - Independent Market appearance transfer for the physical exit gate: 51 / 51 true exits and 0 / 10 false events. This is sample-limited component transfer, not end-to-end site acceptance.
 
+## Archive-first blinded benchmark
+
+The installed automatic-recording archive is large enough to support a real development benchmark instead of relying mainly on staged capture. A Sep-7 inventory found about 77.0 camera-pair hours across 9,501 sessions from Aug 17 through Sep 6, 2026.
+
+Use `pipeline/validation/experiments/passage_research/archive_blind_benchmark.py` for candidate-blind archive selection. Before truth freeze it has a strict manifest allowlist (`started_at`, `finished_at`, `duration_seconds`, `target_fps`, `paired_samples`) and uses only those fields, media presence/size/hash, wall-clock coverage, and fixed deterministic stratification. It must not read passage state/output, recorder trigger/link metadata, track metadata, identities, or `samples.jsonl` before truth is frozen.
+
+Current frozen development selection:
+
+- `pipeline/validation/experiments/passage_research/frozen/archive_blind_benchmark_v1.json`
+- selection SHA256 `9b922a22f3c3f562dcd8f4f6a8d6fa2e0ae9efdae8ac2c8df118fdce8992cadf`
+- 12 candidate-blind 15-minute chronological windows = 3.0 hours of wall-clock coverage.
+- All 60 truth-ready high-cadence sessions admitted by the same strict media contract = about 0.224 hours at 15 FPS.
+- 107 unique sessions, about 3.278 GiB, with exact SHA256s for every selected manifest, A/B video, and timing file.
+- The already reviewed Sep-4 local day, Sep-5 14:00-16:00 local slice, and Sep-6 07:00-08:30 local background holdout were excluded from this selection.
+
+Truth review used only `camera_a.mp4`, `camera_b.mp4`, and `timing.jsonl`. All 321 truth-review files matched the hashes in the frozen selection. Candidate-blind uniform/peak review plus a second pass over every inside-camera motion excursion above a deliberately low pixel-motion threshold found no physical crossings in the independent portion of this selection.
+
+Frozen independent negative truth:
+
+- `pipeline/validation/experiments/passage_research/frozen/archive_blind_independent_negative_truth_v1.json`
+- truth SHA256 `2b7125d62112c302e6e1bb12a534b3088bcd7f2572df43aa4b63922bf1d10a83`
+- 12 chronological windows = 3.0 hours of candidate-blind negative video.
+- 4 additional untouched 15 FPS sessions = 72.507 seconds of negative video.
+- 0 truth crossings. This set supports false-event falsification only and provides **no recall evidence**.
+
+The original 60-session high-cadence enrichment must not be treated as an independent set. After truth freeze, provenance review found that **56 / 60 sessions were already present in the Sep-5 development media set**. H001-H056 are therefore development-contaminated. The remaining H057-H060 sessions are independent of those earlier media copies, but their manifests show `retention_class=background`, no trigger reasons, no linked events, no event group, and zero people. Their 15 FPS cadence came from a 15 FPS background-recorder setting, the same override used by `controlled_capture_recorder.ps1`, rather than a passage-triggered event. Describe them as controlled-recorder-override negatives, not normal-policy high-rate passage captures.
+
+After the negative truth was frozen, `archive_blind_v30_negative_audit.py` inspected the still-retained exact tracker metadata and fed zero-track rows through the actual production `V30PassageRuntime`. The reproducible local report is `output/experiments/passage_research/archive_blind_independent_negative_v30_audit_v1.json`, SHA256 `674cb31ee2045ab92e49704cc3ee29f8a5174b9a0834c151eeec16a04d189f2e`. Result: 15 / 16 independent units had replayable metadata, covering 9,597.31 seconds and 19,875 exact saved pairs, with 0 person-track observations and 0 V30 events. W001 remains video-only negative evidence because its raw `manifest.json`/`samples.jsonl` had already aged out of recorder retention before post-truth replay metadata was preserved. Do not turn that missing metadata into an inferred V30 result.
+
+This benchmark materially strengthens quiet-background false-event evidence, but it does not expose a real V30 failure family and does not justify V31 tuning. More importantly, it confirms that the available untouched archive does not close the positive/crowded recall gap: the useful high-rate positive archive material had already been touched during development. Fresh supervised positive/crowded capture remains necessary for independent end-to-end recall certification.
+
 ## Jetson qualification already completed
 
 After production promotion, the live Jetson passed a 120 s idle/quiet-doorway soak with V30 and the updated recorder active:
@@ -94,7 +125,7 @@ After production promotion, the live Jetson passed a 120 s idle/quiet-doorway so
 
 Hot standalone PersonViT TensorRT timings after startup warm-up were about 5.0 ms B1, 5.5 ms B2, 14.0 ms B4, and 17.7 ms B8. The quiet-doorway soak did not exercise sustained person-load PersonViT work, so it does not replace the remaining representative person-load qualification.
 
-Handoff verification: repository Python static analysis passed and the full configured Python test suite completed with **813 passed, 1 skipped** on Sep 7, 2026.
+Current verification: repository Python static analysis passed and the full configured Python test suite completed with **821 passed, 1 skipped** on Sep 7, 2026.
 
 ## Remaining certification gate
 
