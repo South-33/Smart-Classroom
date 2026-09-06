@@ -1,0 +1,143 @@
+{
+  "schema_version": 1,
+  "evaluation_id": "sep04_real_pilot_v1",
+  "frozen_at": "2026-09-06",
+  "candidate": {
+    "path": "output/experiments/passage_research/finalist_candidate_v1.json",
+    "candidate_id": "passage_personvit_pairwise_v1",
+    "parameters_may_change": false
+  },
+  "geometry": {
+    "source": "geometry_calibration(installed_research_cameras(), Scene())",
+    "doorway_line": null,
+    "inside": [0.003282398161505006, 0.5161538185475906, 0.975, 1.025, 0.3446714253471895],
+    "outside": [0.8325646259272723, 1.0, 0.975, 1.025, 0.1920362786025304],
+    "note": "These are the frozen synthetic-candidate image gates instantiated on 1920x1080 real recording coordinates. They are not retuned from Sep-4 outcomes. Installed-camera calibration mismatch is a declared limitation."
+  },
+  "selection": {
+    "rules": [
+      "include both previously identified post-fix easy-entry misses passage-69 and passage-109",
+      "include every Sep-4 footage-backed confirmed production passage recording with peak_people >= 2",
+      "include crowded paired recordings with peak_people >= 3, both cameras having at least one track, no footage-backed passage event, duration 5..60 seconds, sorted by peak_people descending then session_id ascending, at most one recording per event_group_id"
+    ],
+    "known_easy_miss_sessions": [
+      "20260904_070041_d429e5d7",
+      "20260904_135846_cd41ccd5"
+    ],
+    "confirmed_passage_sessions": [
+      "20260904_153522_adc03659",
+      "20260904_153928_e7af043d",
+      "20260904_155225_3d7cc01c",
+      "20260904_164237_125ef4d1",
+      "20260904_164240_3bf9b73f",
+      "20260904_164249_e452e9e0"
+    ],
+    "crowded_no_event_sessions": [
+      "20260904_073914_78f48ba7",
+      "20260904_080722_b9a70ce7",
+      "20260904_072300_6df3f0a1",
+      "20260904_081500_d23cf6e1",
+      "20260904_085923_b572372f",
+      "20260904_070836_9d96e41c",
+      "20260904_153451_44e6ef37"
+    ]
+  },
+  "ground_truth_contract": {
+    "source": "manual review of synchronized saved A/B footage; production passage status is hidden from the truth decision once a clip is opened",
+    "unit": "physical person crossing the doorway and continuing to the opposite side",
+    "labels": ["entry", "exit", "noncrossing", "uncertain_or_insufficient_coverage"],
+    "wrong_direction_or_invented_crossing": "false event",
+    "uncertain_or_insufficient_coverage": "excluded from recall/precision denominator and reported separately",
+    "note": "Selection may use production metadata to find hard scenes, but production passage success/failure is not ground truth. Recorder file boundaries are not semantic boundaries: context is used to determine whether a disappearance near the end of a target clip continues through the doorway."
+  },
+  "supplemental_context": {
+    "purpose": "supply up to 15 seconds of wall-clock footage before/after selected positive/event sessions when the selected recorder segment alone does not show the full physical transition",
+    "adds_evaluation_units": false,
+    "session_ids": [
+      "20260904_070021_814f78e1",
+      "20260904_135645_1ee9a2da",
+      "20260904_135843_79930756",
+      "20260904_135845_099531da",
+      "20260904_153451_44e6ef37",
+      "20260904_153518_4af241c7",
+      "20260904_153519_1739fc6e",
+      "20260904_153908_9d693c17",
+      "20260904_153924_f1e7da39",
+      "20260904_153927_329c0485",
+      "20260904_153932_71ea283c",
+      "20260904_153932_c6aeae73",
+      "20260904_153937_2e8b49f4",
+      "20260904_155107_38911686",
+      "20260904_155221_3b497dba",
+      "20260904_155222_0b4f8620",
+      "20260904_155232_d90d6c82",
+      "20260904_155234_91f507dc",
+      "20260904_163952_595df083",
+      "20260904_164234_ac0b7071",
+      "20260904_164235_1787d6e3",
+      "20260904_164239_55a51934",
+      "20260904_164240_c4d8ae70",
+      "20260904_164242_b67f6c85",
+      "20260904_164242_f7bf92b8",
+      "20260904_164244_74e7cfdf",
+      "20260904_164245_e6757f83",
+      "20260904_164247_217b0dd1",
+      "20260904_164251_c95a3053",
+      "20260904_164253_93c1e1d4",
+      "20260904_164254_9c704563"
+    ]
+  },
+  "negative_target_context": {
+    "purpose": "prevent isolated-file scoring from turning a doorway approach at the end of a selected no-event clip into an artificial negative",
+    "adds_evaluation_units": false,
+    "manual_negative_rule": "a selected no-event target is a true noncrossing only when same-group before/after footage shows that target-clip doorway approaches/disappearances do not continue as a physical crossing to the opposite camera",
+    "session_ids": [
+      "20260904_070816_44b5b24b",
+      "20260904_070825_ec7ce7ad",
+      "20260904_070828_763e2c6f",
+      "20260904_070828_7dacac18",
+      "20260904_070830_3d1332a9",
+      "20260904_070834_c602c932",
+      "20260904_072359_eff62268",
+      "20260904_073814_7e9500ab",
+      "20260904_074003_af0e8731",
+      "20260904_074004_390132ef",
+      "20260904_080716_a9a74c6c",
+      "20260904_080807_6164f7f7",
+      "20260904_080807_9e12924a",
+      "20260904_081555_19218f40",
+      "20260904_081555_2d8ad650",
+      "20260904_081557_1b380681",
+      "20260904_085936_7c6f4ebd",
+      "20260904_085937_16cf9b9d",
+      "20260904_153518_4af241c7",
+      "20260904_153519_1739fc6e",
+      "20260904_153522_adc03659"
+    ]
+  },
+  "pilot_acceptance": {
+    "purpose": "validate real replay correctness and falsify obvious installed-camera transfer failure before scaling manual labels",
+    "minimum_reviewed_true_crossings": 6,
+    "minimum_reviewed_crowded_noncrossing_clips": 5,
+    "candidate_wrong_person_or_wrong_direction_events": 0,
+    "candidate_precision_minimum": 0.98,
+    "candidate_recall_minimum": 0.80,
+    "known_easy_entries_required": ["passage-69", "passage-109"],
+    "known_easy_entries_must_both_be_detected": true
+  },
+  "replay_scoring": {
+    "legacy_wall_clock_mapping": "for each saved sample, estimate wall-minus-monotonic offset as manifest.started_at + sample_index / target_fps - max(A.captured_at_ns, B.captured_at_ns); use the median across the replay window",
+    "maximum_allowed_clock_offset_span_ms": 250.0,
+    "truth_match": "a confirmed candidate event matches a crossing truth only when direction agrees and the closed interval between its source and arrival capture times overlaps the manually frozen truth time window",
+    "wrong_direction": "a confirmed candidate event interval overlapping a crossing truth window with the opposite direction is a false event and does not satisfy that truth",
+    "negative_target_false_event": "any confirmed candidate event whose source-arrival interval overlaps the selected target session wall-clock interval is false after that target has been independently reviewed as noncrossing",
+    "positive_precision_scope": "candidate events outside all frozen crossing truth windows are not precision-scored in positive replay windows because nearby unlabelled physical crossings were deliberately excluded rather than guessed",
+    "one_to_one_matching": true
+  },
+  "fidelity_limits_known_before_scoring": [
+    "Saved recording video is 960x540 rather than the live 1920x1080 source; stored track boxes are scaled to the saved image for PersonViT crops.",
+    "The archived recording samples contain production track observations, not fresh detector/tracker reruns.",
+    "The approximate installed camera model used to derive the frozen candidate zones is not a solved calibration of the current physical cameras.",
+    "This is a bounded real pilot, not final statistical certification."
+  ]
+}

@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import argparse
 from collections import defaultdict
+from copy import deepcopy
 import json
 from pathlib import Path
 from typing import Any, Mapping, Sequence
@@ -44,6 +45,50 @@ def _read_json(path: Path) -> dict[str, Any]:
 
 def _event_key(unit: Mapping[str, Any], event: Mapping[str, Any]) -> str:
     return f"{unit['unit_id']}::{event['event_id']}"
+
+
+def _dependency_sha(
+    plan: Mapping[str, Any], dependency_name: str
+) -> str | None:
+    dependency = (plan.get("frozen_dependencies") or {}).get(dependency_name)
+    if not isinstance(dependency, Mapping):
+        return None
+    value = str(dependency.get("sha256") or "").strip().lower()
+    return value or None
+
+
+def _validate_runtime_dependencies(
+    *,
+    acceptance_plan: Mapping[str, Any],
+    candidate: Mapping[str, Any],
+    config_path: Path,
+    model_path: Path,
+) -> dict[str, Any]:
+    actual_config_sha = _sha256(config_path)
+    expected_config_sha = _dependency_sha(acceptance_plan, "production_config")
+    if expected_config_sha is not None and actual_config_sha != expected_config_sha:
+        raise RuntimeError("production config SHA256 does not match frozen acceptance plan")
+
+    actual_model_sha = _sha256(model_path)
+    expected_model_sha = _dependency_sha(acceptance_plan, "personvit_model")
+    candidate_model_sha = str(
+        ((candidate.get("local_appearance") or {}).get("model_sha256") or "")
+    ).strip().lower()
+    if expected_model_sha is not None and actual_model_sha != expected_model_sha:
+        raise RuntimeError("PersonViT model SHA256 does not match frozen acceptance plan")
+    if candidate_model_sha and actual_model_sha != candidate_model_sha:
+        raise RuntimeError("PersonViT model SHA256 does not match frozen candidate")
+
+    return {
+        "production_config": {
+            "path": str(config_path),
+            "sha256": actual_config_sha,
+        },
+        "personvit_model": {
+            "path": str(model_path),
+            "sha256": actual_model_sha,
+        },
+    }
 
 
 def _validate_capture_rates(
@@ -85,12 +130,229 @@ def _validate_capture_rates(
     return {"minimum_saved_fps": minimum_fps, "checked_sessions": checked}
 
 
+def _truth_session_ids(truth: Mapping[str, Any]) -> set[str]:
+    session_ids = {
+        str(item["anchor_session_id"])
+        for item in truth.get("crossings") or []
+        if item.get("anchor_session_id")
+    }
+    session_ids.update(
+        str(item["session_id"])
+        for item in truth.get("noncrossing_targets") or []
+        if item.get("session_id")
+    )
+    return session_ids
+
+
+def _capture_session_ids(capture_manifest: Mapping[str, Any]) -> list[str]:
+    session_ids = [
+        str(item.get("session_id") or "").strip()
+        for item in capture_manifest.get("sessions") or []
+    ]
+    if not session_ids or any(not value for value in session_ids):
+        raise RuntimeError("capture manifest contains no complete session list")
+    if len(session_ids) != len(set(session_ids)):
+        raise RuntimeError("capture manifest contains duplicate session ids")
+    return session_ids
+
+
+def _capture_manifest_binding(
+    *,
+    plan: Mapping[str, Any],
+    truth: Mapping[str, Any],
+    capture_manifest_path: Path | None,
+) -> tuple[dict[str, Any] | None, dict[str, Any]]:
+    protocol = plan.get("truth_protocol") or {}
+    required = bool(protocol.get("capture_manifest_required"))
+    if capture_manifest_path is None:
+        if required:
+            raise RuntimeError("controlled truth requires a blind-safe capture manifest")
+        return None, {"required": False}
+
+    capture_manifest = _read_json(capture_manifest_path)
+    capture_sha = _sha256(capture_manifest_path)
+    capture_id = str(capture_manifest.get("capture_id") or "").strip()
+    if not capture_id:
+        raise RuntimeError("capture manifest is missing capture_id")
+    if not capture_manifest.get("capture_valid_for_review"):
+        raise RuntimeError("capture manifest failed its pre-candidate capture checks")
+    review_inputs = list(capture_manifest.get("review_inputs_only") or [])
+    if set(review_inputs) != {"camera_a.mp4", "camera_b.mp4", "timing.jsonl"}:
+        raise RuntimeError("capture manifest does not preserve the blind review input boundary")
+    _capture_session_ids(capture_manifest)
+
+    if truth.get("capture_id") != capture_id:
+        raise RuntimeError("truth artifact is bound to a different controlled capture")
+    if truth.get("capture_manifest_sha256") != capture_sha:
+        raise RuntimeError("truth artifact does not match the capture-manifest bytes")
+    if required and not truth.get("exhaustive_capture_review"):
+        raise RuntimeError("truth artifact is not marked exhaustive over the full capture manifest")
+
+    return (
+        capture_manifest,
+        {
+            "required": required,
+            "path": str(capture_manifest_path),
+            "sha256": capture_sha,
+            "capture_id": capture_id,
+            "sessions": len(capture_manifest["sessions"]),
+            "capture_valid_for_review": True,
+        },
+    )
+
+
+def _validate_capture_universe(
+    *,
+    acceptance_plan: Mapping[str, Any],
+    truth: Mapping[str, Any],
+    capture_manifest: Mapping[str, Any],
+    sessions: Mapping[str, Session],
+) -> dict[str, Any]:
+    capture_rows = {
+        str(item["session_id"]): item
+        for item in capture_manifest.get("sessions") or []
+    }
+    capture_ids = set(_capture_session_ids(capture_manifest))
+    extra_media_sessions = sorted(set(sessions) - capture_ids)
+    if extra_media_sessions:
+        raise RuntimeError(
+            "media root contains sessions outside the frozen controlled capture: "
+            f"{extra_media_sessions}"
+        )
+    outside_truth = sorted(_truth_session_ids(truth) - capture_ids)
+    if outside_truth:
+        raise RuntimeError(
+            f"truth references sessions outside the frozen controlled capture: {outside_truth}"
+        )
+
+    minimum_fps = float(
+        (acceptance_plan.get("capture_precondition") or {}).get("minimum_saved_fps") or 0.0
+    )
+    checked: list[dict[str, Any]] = []
+    for session_id in sorted(capture_ids):
+        session = sessions.get(session_id)
+        if session is None:
+            raise RuntimeError(f"capture manifest session is missing from media root: {session_id}")
+        manifest_fps = float(capture_rows[session_id].get("target_fps") or 0.0)
+        if abs(float(session.fps) - manifest_fps) > 1e-6:
+            raise RuntimeError(
+                f"capture manifest/media FPS mismatch for {session_id}: "
+                f"{manifest_fps:g} vs {session.fps:g}"
+            )
+        if minimum_fps > 0.0 and float(session.fps) + 1e-6 < minimum_fps:
+            raise RuntimeError(
+                f"capture manifest contains session below {minimum_fps:g} FPS: {session_id}"
+            )
+        expected_files = {
+            "manifest.json",
+            "samples.jsonl",
+            "timing.jsonl",
+            "camera_a.mp4",
+            "camera_b.mp4",
+        }
+        frozen_files = capture_rows[session_id].get("files")
+        if not isinstance(frozen_files, Mapping) or set(frozen_files) != expected_files:
+            raise RuntimeError(
+                f"capture manifest does not freeze the exact required file set for {session_id}"
+            )
+        verified_files: dict[str, dict[str, Any]] = {}
+        for name in sorted(expected_files):
+            file_path = session.path / name
+            frozen = frozen_files[name]
+            if not isinstance(frozen, Mapping) or not frozen.get("present"):
+                raise RuntimeError(f"capture manifest marks required file absent: {session_id}/{name}")
+            if not file_path.is_file():
+                raise RuntimeError(f"capture media is missing frozen file: {session_id}/{name}")
+            expected_bytes = int(frozen.get("bytes") or -1)
+            actual_bytes = file_path.stat().st_size
+            if actual_bytes != expected_bytes:
+                raise RuntimeError(
+                    f"capture media byte-size mismatch for {session_id}/{name}: "
+                    f"{actual_bytes} vs {expected_bytes}"
+                )
+            expected_sha = str(frozen.get("sha256") or "")
+            actual_sha = _sha256(file_path)
+            if actual_sha != expected_sha:
+                raise RuntimeError(
+                    f"capture media SHA256 mismatch for {session_id}/{name}"
+                )
+            verified_files[name] = {
+                "bytes": actual_bytes,
+                "sha256": actual_sha,
+            }
+        checked.append(
+            {
+                "session_id": session_id,
+                "target_fps": float(session.fps),
+                "group_id": session.group_id,
+                "files": verified_files,
+            }
+        )
+    return {
+        "capture_session_ids": sorted(capture_ids),
+        "checked_sessions": checked,
+        "truth_session_ids": sorted(_truth_session_ids(truth)),
+    }
+
+
+def _augment_truth_for_capture(
+    truth: Mapping[str, Any], capture_manifest: Mapping[str, Any]
+) -> tuple[dict[str, Any], list[str]]:
+    augmented = deepcopy(dict(truth))
+    augmented["crossings"] = [dict(item) for item in truth.get("crossings") or []]
+    augmented["noncrossing_targets"] = [
+        dict(item) for item in truth.get("noncrossing_targets") or []
+    ]
+    referenced = _truth_session_ids(augmented)
+    added: list[str] = []
+    for session_id in _capture_session_ids(capture_manifest):
+        if session_id in referenced:
+            continue
+        augmented["noncrossing_targets"].append(
+            {
+                "session_id": session_id,
+                "slice": "capture_coverage",
+                "coverage_only": True,
+                "review_note": (
+                    "automatic replay anchor for a capture-manifest segment already covered "
+                    "by exhaustive blind review"
+                ),
+            }
+        )
+        added.append(session_id)
+    return augmented, added
+
+
+def _capture_sessions_covered_by_units(
+    *,
+    capture_manifest: Mapping[str, Any],
+    sessions: Mapping[str, Session],
+    units: Sequence[Any],
+) -> dict[str, Any]:
+    uncovered: list[str] = []
+    for session_id in _capture_session_ids(capture_manifest):
+        session = sessions[session_id]
+        covered = any(
+            unit.group_id == session.group_id
+            and unit.window_start <= session.finished_at
+            and unit.window_end >= session.started_at
+            for unit in units
+        )
+        if not covered:
+            uncovered.append(session_id)
+    return {
+        "all_capture_sessions_replayed": not uncovered,
+        "uncovered_session_ids": uncovered,
+    }
+
+
 def validate_frozen_inputs(
     *,
     acceptance_plan_path: Path,
     replay_plan_path: Path,
     candidate_path: Path,
     truth_path: Path | None = None,
+    capture_manifest_path: Path | None = None,
 ) -> dict[str, Any]:
     """Validate protocol invariants before any candidate scoring is consumed."""
 
@@ -99,6 +361,7 @@ def validate_frozen_inputs(
     candidate = _read_json(candidate_path)
     plan_sha = _sha256(acceptance_plan_path)
     candidate_sha = _sha256(candidate_path)
+    replay_plan_sha = _sha256(replay_plan_path)
 
     if not plan.get("created_before_capture"):
         raise RuntimeError("acceptance plan is not marked created before capture")
@@ -118,13 +381,16 @@ def validate_frozen_inputs(
 
     if "geometry" not in replay_plan or "replay_scoring" not in replay_plan:
         raise RuntimeError("replay support plan is missing frozen geometry/scoring fidelity settings")
+    expected_replay_sha = _dependency_sha(plan, "installed_camera_replay_plan")
+    if expected_replay_sha is not None and replay_plan_sha != expected_replay_sha:
+        raise RuntimeError("installed-camera replay plan SHA256 does not match frozen acceptance plan")
 
     result: dict[str, Any] = {
         "plan_id": plan["plan_id"],
         "acceptance_plan_sha256": plan_sha,
         "candidate_id": candidate["candidate_id"],
         "candidate_sha256": candidate_sha,
-        "replay_plan_sha256": _sha256(replay_plan_path),
+        "replay_plan_sha256": replay_plan_sha,
         "truth_ready": False,
     }
     if truth_path is None:
@@ -180,6 +446,12 @@ def validate_frozen_inputs(
     if acceptance.get("crowded_cases_required") and not any(item.startswith("crowded_") for item in slices):
         raise RuntimeError("controlled truth is missing required crowded coverage")
 
+    _capture_manifest, capture_binding = _capture_manifest_binding(
+        plan=plan,
+        truth=truth,
+        capture_manifest_path=capture_manifest_path,
+    )
+
     result.update(
         {
             "truth_ready": True,
@@ -187,6 +459,7 @@ def validate_frozen_inputs(
             "truth_crossings": len(crossings),
             "truth_noncrossing_targets": len(noncrossings),
             "truth_slices": sorted(slices),
+            "capture_manifest": capture_binding,
         }
     )
     return result
@@ -376,6 +649,7 @@ def evaluate(
     acceptance_plan_path: Path,
     replay_plan_path: Path,
     truth_path: Path,
+    capture_manifest_path: Path | None,
     candidate_path: Path,
     config_path: Path,
     model_path: Path,
@@ -389,20 +663,56 @@ def evaluate(
         replay_plan_path=replay_plan_path,
         candidate_path=candidate_path,
         truth_path=truth_path,
+        capture_manifest_path=capture_manifest_path,
     )
     acceptance_plan = _read_json(acceptance_plan_path)
     replay_plan = _read_json(replay_plan_path)
     truth = _read_json(truth_path)
     candidate = _read_json(candidate_path)
     config = _read_json(config_path)
+    runtime_dependencies = _validate_runtime_dependencies(
+        acceptance_plan=acceptance_plan,
+        candidate=candidate,
+        config_path=config_path,
+        model_path=model_path,
+    )
+    capture_manifest = (
+        None if capture_manifest_path is None else _read_json(capture_manifest_path)
+    )
 
     sessions = _load_sessions(media_root)
+    capture_universe = None
+    coverage_truth = truth
+    coverage_added_session_ids: list[str] = []
+    if capture_manifest is not None:
+        capture_universe = _validate_capture_universe(
+            acceptance_plan=acceptance_plan,
+            truth=truth,
+            capture_manifest=capture_manifest,
+            sessions=sessions,
+        )
+        coverage_truth, coverage_added_session_ids = _augment_truth_for_capture(
+            truth, capture_manifest
+        )
     capture_rate = _validate_capture_rates(
         acceptance_plan=acceptance_plan,
-        truth=truth,
+        truth=coverage_truth,
         sessions=sessions,
     )
-    units = _make_units(truth, sessions)
+    units = _make_units(coverage_truth, sessions)
+    capture_coverage = None
+    if capture_manifest is not None:
+        capture_coverage = _capture_sessions_covered_by_units(
+            capture_manifest=capture_manifest,
+            sessions=sessions,
+            units=units,
+        )
+        capture_coverage["coverage_anchor_session_ids_added"] = coverage_added_session_ids
+        if not capture_coverage["all_capture_sessions_replayed"]:
+            raise RuntimeError(
+                "controlled replay does not cover every capture-manifest session: "
+                f"{capture_coverage['uncovered_session_ids']}"
+            )
     cache_build = None
     if rebuild_cache or not cache_path.is_file():
         cache_build = build_embedding_cache(
@@ -411,6 +721,7 @@ def evaluate(
             model_path=model_path,
             cache_path=cache_path,
             batch_size=cache_batch_size,
+            truth_override=coverage_truth,
         )
     embedding_cache, cache_metadata = _load_embedding_cache(cache_path, model_path=model_path)
     sessions_by_group: dict[str, list[Session]] = defaultdict(list)
@@ -448,6 +759,13 @@ def evaluate(
         if not linkage["complete"]
         else int(linkage["wrong_person_events"]) <= int(acceptance["wrong_person_events_max"]),
     }
+    if bool((acceptance_plan.get("truth_protocol") or {}).get("capture_manifest_required")):
+        checks["capture_manifest_valid"] = bool(
+            capture_manifest is not None and capture_manifest.get("capture_valid_for_review")
+        )
+        checks["all_capture_sessions_replayed"] = bool(
+            capture_coverage and capture_coverage["all_capture_sessions_replayed"]
+        )
     complete = all(value is not None for value in checks.values())
     passed = all(bool(value) for value in checks.values()) if complete else None
 
@@ -469,6 +787,9 @@ def evaluate(
             "noncrossing_targets": len(truth["noncrossing_targets"]),
         },
         "capture_rate": capture_rate,
+        "runtime_dependencies": runtime_dependencies,
+        "capture_universe": capture_universe,
+        "capture_coverage": capture_coverage,
         "embedding_cache": cache_metadata,
         "embedding_cache_build": cache_build,
         "units": reports,
@@ -486,20 +807,30 @@ def main() -> None:
     parser.add_argument(
         "--acceptance-plan",
         type=Path,
-        default=Path("output/experiments/passage_research/sep06_controlled_real_acceptance_v2_plan.json"),
+        default=Path(
+            "pipeline/validation/experiments/passage_research/frozen/"
+            "sep06_controlled_real_acceptance_v3.json"
+        ),
     )
     parser.add_argument(
         "--replay-plan",
         type=Path,
-        default=Path("output/experiments/passage_research/sep04_real_pilot_v1_plan.json"),
+        default=Path(
+            "pipeline/validation/experiments/passage_research/frozen/"
+            "installed_camera_replay_plan_v1.json"
+        ),
         help="Frozen installed-camera geometry and replay clock-fidelity settings used by V20.",
     )
     parser.add_argument(
         "--candidate",
         type=Path,
-        default=Path("output/experiments/passage_research/candidate_first_fragment_proxy_v20_frozen.json"),
+        default=Path(
+            "pipeline/validation/experiments/passage_research/frozen/"
+            "candidate_first_fragment_proxy_v20.json"
+        ),
     )
     parser.add_argument("--truth", type=Path)
+    parser.add_argument("--capture-manifest", type=Path)
     parser.add_argument("--media-root", type=Path)
     parser.add_argument("--config", type=Path, default=Path("config.json"))
     parser.add_argument(
@@ -525,6 +856,13 @@ def main() -> None:
             replay_plan_path=args.replay_plan,
             candidate_path=args.candidate,
             truth_path=args.truth,
+            capture_manifest_path=args.capture_manifest,
+        )
+        report["runtime_dependencies"] = _validate_runtime_dependencies(
+            acceptance_plan=_read_json(args.acceptance_plan),
+            candidate=_read_json(args.candidate),
+            config_path=args.config,
+            model_path=args.model,
         )
     else:
         if args.truth is None or args.media_root is None or args.output is None:
@@ -534,6 +872,7 @@ def main() -> None:
             acceptance_plan_path=args.acceptance_plan,
             replay_plan_path=args.replay_plan,
             truth_path=args.truth,
+            capture_manifest_path=args.capture_manifest,
             candidate_path=args.candidate,
             config_path=args.config,
             model_path=args.model,

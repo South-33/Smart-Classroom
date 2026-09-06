@@ -98,10 +98,15 @@ def build_embedding_cache(
     model_path: Path,
     cache_path: Path,
     batch_size: int = 64,
+    truth_override: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     if batch_size <= 0:
         raise ValueError("batch_size must be positive")
-    truth = json.loads(truth_path.read_text(encoding="utf-8-sig"))
+    truth = (
+        dict(truth_override)
+        if truth_override is not None
+        else json.loads(truth_path.read_text(encoding="utf-8-sig"))
+    )
     sessions = _load_sessions(media_root)
     units = _make_units(truth, sessions)
     cycles = _needed_cycles(sessions, units)

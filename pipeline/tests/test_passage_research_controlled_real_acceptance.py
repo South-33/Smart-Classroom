@@ -1,15 +1,19 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+import hashlib
 import json
 from pathlib import Path
 
 import pytest
 
 from pipeline.validation.experiments.passage_research.controlled_real_acceptance import (
+    _augment_truth_for_capture,
     _linkage_review_status,
     _match_reports,
+    _validate_capture_universe,
     _validate_capture_rates,
+    _validate_runtime_dependencies,
     validate_frozen_inputs,
 )
 from pipeline.validation.experiments.passage_research.real_recording_candidate_replay import Session
@@ -109,8 +113,6 @@ def test_preflight_rejects_truth_without_all_planned_bouts(tmp_path: Path) -> No
         ),
         encoding="utf-8",
     )
-    import hashlib
-
     candidate_sha = hashlib.sha256(candidate_path.read_bytes()).hexdigest()
     plan_path = tmp_path / "plan.json"
     plan = {
@@ -180,3 +182,246 @@ def test_controlled_capture_rejects_low_rate_truth_anchor(tmp_path: Path) -> Non
     }
     with pytest.raises(RuntimeError, match="below 15 FPS"):
         _validate_capture_rates(acceptance_plan=plan, truth=truth, sessions={"s1": session})
+
+
+def test_capture_manifest_adds_replay_anchor_for_unlabelled_segment() -> None:
+    truth = {
+        "crossings": [{"anchor_session_id": "s1", "truth_id": "t1"}],
+        "noncrossing_targets": [],
+    }
+    capture_manifest = {
+        "sessions": [{"session_id": "s1"}, {"session_id": "s2"}],
+    }
+
+    augmented, added = _augment_truth_for_capture(truth, capture_manifest)
+
+    assert added == ["s2"]
+    assert augmented["crossings"] == truth["crossings"]
+    assert augmented["noncrossing_targets"] == [
+        {
+            "session_id": "s2",
+            "slice": "capture_coverage",
+            "coverage_only": True,
+            "review_note": (
+                "automatic replay anchor for a capture-manifest segment already covered "
+                "by exhaustive blind review"
+            ),
+        }
+    ]
+
+
+def test_capture_universe_rejects_truth_outside_capture() -> None:
+    with pytest.raises(RuntimeError, match="outside the frozen controlled capture"):
+        _validate_capture_universe(
+            acceptance_plan={"capture_precondition": {"minimum_saved_fps": 15.0}},
+            truth={
+                "crossings": [{"anchor_session_id": "outside"}],
+                "noncrossing_targets": [],
+            },
+            capture_manifest={"sessions": [{"session_id": "s1"}]},
+            sessions={},
+        )
+
+
+def _frozen_capture_session(tmp_path: Path, session_id: str) -> tuple[Session, dict]:
+    session_path = tmp_path / session_id
+    session_path.mkdir()
+    file_rows = {}
+    for name, payload in {
+        "manifest.json": b"{}\n",
+        "samples.jsonl": b"{}\n",
+        "timing.jsonl": b"{}\n",
+        "camera_a.mp4": b"camera-a",
+        "camera_b.mp4": b"camera-b",
+    }.items():
+        path = session_path / name
+        path.write_bytes(payload)
+        file_rows[name] = {
+            "present": True,
+            "bytes": len(payload),
+            "sha256": hashlib.sha256(payload).hexdigest(),
+        }
+    session = Session(
+        session_id=session_id,
+        path=session_path,
+        manifest={"target_fps": 15.0},
+        group_id=session_id,
+        started_at=datetime(2026, 9, 6, tzinfo=timezone.utc),
+        finished_at=datetime(2026, 9, 6, 0, 1, tzinfo=timezone.utc),
+        fps=15.0,
+    )
+    return session, {"session_id": session_id, "target_fps": 15.0, "files": file_rows}
+
+
+def test_capture_universe_requires_exact_sessions_and_file_hashes(tmp_path: Path) -> None:
+    session, capture_row = _frozen_capture_session(tmp_path, "s1")
+    plan = {"capture_precondition": {"minimum_saved_fps": 15.0}}
+    capture = {"sessions": [capture_row]}
+    truth = {"crossings": [], "noncrossing_targets": []}
+
+    valid = _validate_capture_universe(
+        acceptance_plan=plan,
+        truth=truth,
+        capture_manifest=capture,
+        sessions={"s1": session},
+    )
+    assert valid["capture_session_ids"] == ["s1"]
+    assert valid["checked_sessions"][0]["files"]["camera_a.mp4"]["sha256"] == capture_row["files"]["camera_a.mp4"]["sha256"]
+
+    extra_session, _ = _frozen_capture_session(tmp_path, "s2")
+    with pytest.raises(RuntimeError, match="outside the frozen controlled capture"):
+        _validate_capture_universe(
+            acceptance_plan=plan,
+            truth=truth,
+            capture_manifest=capture,
+            sessions={"s1": session, "s2": extra_session},
+        )
+
+    (session.path / "camera_a.mp4").write_bytes(b"tampered")
+    with pytest.raises(RuntimeError, match="byte-size mismatch|SHA256 mismatch"):
+        _validate_capture_universe(
+            acceptance_plan=plan,
+            truth=truth,
+            capture_manifest=capture,
+            sessions={"s1": session},
+        )
+
+
+def test_v3_preflight_requires_exact_capture_manifest_binding(tmp_path: Path) -> None:
+    candidate_path = tmp_path / "candidate.json"
+    candidate_path.write_text(
+        json.dumps(
+            {
+                "candidate_id": "v20",
+                "do_not_tune_on_transfer": True,
+                "production_changes_allowed": False,
+            }
+        ),
+        encoding="utf-8",
+    )
+    candidate_sha = hashlib.sha256(candidate_path.read_bytes()).hexdigest()
+
+    plan_path = tmp_path / "plan.json"
+    plan = {
+        "plan_id": "controlled-v3",
+        "created_before_capture": True,
+        "candidate": {
+            "candidate_id": "v20",
+            "sha256": candidate_sha,
+            "frozen": True,
+            "no_tuning_from_this_capture": True,
+        },
+        "production_constraints": {"production_passage_behavior_unchanged": True},
+        "truth_protocol": {"capture_manifest_required": True},
+        "script": [{"bout": 1}],
+        "acceptance": {
+            "minimum_true_crossings": 1,
+            "minimum_crowded_noncrossing_bouts": 0,
+            "easy_entries_required": False,
+            "crowded_cases_required": False,
+        },
+    }
+    plan_path.write_text(json.dumps(plan), encoding="utf-8")
+    plan_sha = hashlib.sha256(plan_path.read_bytes()).hexdigest()
+    replay_path = tmp_path / "replay.json"
+    replay_path.write_text(json.dumps({"geometry": {}, "replay_scoring": {}}), encoding="utf-8")
+
+    capture_path = tmp_path / "capture.json"
+    capture_path.write_text(
+        json.dumps(
+            {
+                "capture_id": "capture-1",
+                "capture_valid_for_review": True,
+                "review_inputs_only": ["camera_a.mp4", "camera_b.mp4", "timing.jsonl"],
+                "sessions": [{"session_id": "s1"}],
+            }
+        ),
+        encoding="utf-8",
+    )
+    capture_sha = hashlib.sha256(capture_path.read_bytes()).hexdigest()
+    truth_path = tmp_path / "truth.json"
+    truth_path.write_text(
+        json.dumps(
+            {
+                "frozen_before_candidate_replay": True,
+                "acceptance_plan_id": "controlled-v3",
+                "acceptance_plan_sha256": plan_sha,
+                "capture_id": "capture-1",
+                "capture_manifest_sha256": capture_sha,
+                "candidate_blind_review": True,
+                "review_passes_completed": 2,
+                "exhaustive_within_scored_units": True,
+                "exhaustive_capture_review": True,
+                "completed_bouts": [1],
+                "crossings": [
+                    {
+                        "truth_id": "t1",
+                        "direction": "entry",
+                        "time_window_local": (
+                            "2026-09-06T10:00:00+07:00/2026-09-06T10:00:02+07:00"
+                        ),
+                        "anchor_session_id": "s1",
+                        "slice": "easy_entry",
+                    }
+                ],
+                "noncrossing_targets": [],
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    report = validate_frozen_inputs(
+        acceptance_plan_path=plan_path,
+        replay_plan_path=replay_path,
+        candidate_path=candidate_path,
+        truth_path=truth_path,
+        capture_manifest_path=capture_path,
+    )
+    assert report["capture_manifest"]["sha256"] == capture_sha
+    assert report["capture_manifest"]["sessions"] == 1
+
+    bad_truth = json.loads(truth_path.read_text(encoding="utf-8"))
+    bad_truth["capture_manifest_sha256"] = "0" * 64
+    truth_path.write_text(json.dumps(bad_truth), encoding="utf-8")
+    with pytest.raises(RuntimeError, match="capture-manifest bytes"):
+        validate_frozen_inputs(
+            acceptance_plan_path=plan_path,
+            replay_plan_path=replay_path,
+            candidate_path=candidate_path,
+            truth_path=truth_path,
+            capture_manifest_path=capture_path,
+        )
+
+
+def test_runtime_dependencies_are_hash_bound(tmp_path: Path) -> None:
+    config_path = tmp_path / "config.json"
+    model_path = tmp_path / "model.onnx"
+    config_path.write_bytes(b"config")
+    model_path.write_bytes(b"model")
+    config_sha = hashlib.sha256(b"config").hexdigest()
+    model_sha = hashlib.sha256(b"model").hexdigest()
+    plan = {
+        "frozen_dependencies": {
+            "production_config": {"sha256": config_sha},
+            "personvit_model": {"sha256": model_sha},
+        }
+    }
+    candidate = {"local_appearance": {"model_sha256": model_sha}}
+
+    report = _validate_runtime_dependencies(
+        acceptance_plan=plan,
+        candidate=candidate,
+        config_path=config_path,
+        model_path=model_path,
+    )
+    assert report["production_config"]["sha256"] == config_sha
+    assert report["personvit_model"]["sha256"] == model_sha
+
+    config_path.write_bytes(b"different-config")
+    with pytest.raises(RuntimeError, match="production config SHA256"):
+        _validate_runtime_dependencies(
+            acceptance_plan=plan,
+            candidate=candidate,
+            config_path=config_path,
+            model_path=model_path,
+        )
