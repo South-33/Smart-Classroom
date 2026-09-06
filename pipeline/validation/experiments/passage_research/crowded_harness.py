@@ -1,0 +1,2213 @@
+from __future__ import annotations
+
+import argparse
+import dataclasses
+import hashlib
+import json
+import math
+import random
+from collections import Counter, defaultdict
+from dataclasses import dataclass
+from pathlib import Path
+from types import SimpleNamespace
+from typing import Any, Literal, Sequence
+
+import numpy as np
+
+from smartcampus.passage.logic import (
+    HandoffTransitionDetector,
+    HandoffZone,
+    MotionEvidence,
+    PassagePolicy,
+    PassageReconciler,
+    TrackObservation,
+    doorway_position_from_image,
+)
+from smartcampus.person.sfsort_adapter import SFSORTTracker
+
+try:
+    from .physical_harness import (
+        Actor,
+        Camera,
+        ObservationStressProfile,
+        Role,
+        Scene,
+        TruthEvent,
+        _StressState,
+        _event_payload,
+        _tracker_args,
+        _wilson_upper,
+        _world_seed,
+        actor_state,
+        articulated_body_points,
+        geometry_calibration,
+        ideal_detection,
+        installed_research_cameras,
+        passage_policy,
+        production_zones,
+        project_body,
+        stressed_detection,
+    )
+except ImportError:  # Direct experiment-script invocation from the repository root.
+    from physical_harness import (  # type: ignore[no-redef]
+        Actor,
+        Camera,
+        ObservationStressProfile,
+        Role,
+        Scene,
+        TruthEvent,
+        _StressState,
+        _event_payload,
+        _tracker_args,
+        _wilson_upper,
+        _world_seed,
+        actor_state,
+        articulated_body_points,
+        geometry_calibration,
+        ideal_detection,
+        installed_research_cameras,
+        passage_policy,
+        production_zones,
+        project_body,
+        stressed_detection,
+    )
+
+
+CrowdPattern = Literal[
+    "opposite_close",
+    "double_entry_close",
+    "entry_hall_passby",
+    "exit_inside_passby",
+    "dual_passby_negative",
+    "entry_retreat_close",
+]
+
+
+@dataclass(frozen=True, slots=True)
+class CrowdedWorld:
+    world_id: str
+    split: str
+    seed: int
+    pattern: CrowdPattern
+    actors: tuple[Actor, ...]
+
+
+class _DelayedDisappearanceTransitionDetector(HandoffTransitionDetector):
+    """Research-only detector that separates disappearance hold from emergence grace.
+
+    Production currently uses ``missing_after_ms`` for both meanings. This
+    ablation leaves the inherited 220 ms emergence grace unchanged and varies
+    only how long a missing local track must stay absent before it can emit an
+    ``approach_handoff`` endpoint.
+    """
+
+    def __init__(
+        self,
+        zones: dict[str, HandoffZone],
+        *,
+        disappearance_after_ms: float,
+        emergence_grace_ms: float = 220.0,
+        minimum_observations: int = 3,
+    ) -> None:
+        if disappearance_after_ms <= 0:
+            raise ValueError("disappearance_after_ms must be positive")
+        super().__init__(
+            zones,
+            missing_after_ms=emergence_grace_ms,
+            minimum_observations=minimum_observations,
+        )
+        self.disappearance_after_ms = float(disappearance_after_ms)
+
+    def _finish_missing(
+        self,
+        active: set[tuple[str, int]],
+        timestamp_ms: float,
+        *,
+        force: bool = False,
+        observed_slots: set[str] | None = None,
+    ) -> list[MotionEvidence]:
+        emitted: list[MotionEvidence] = []
+        for key, local in list(self._tracks.items()):
+            if key in active:
+                continue
+            if not force and observed_slots is not None and key[0] not in observed_slots:
+                continue
+            if (
+                not force
+                and timestamp_ms - local.last.timestamp_ms < self.disappearance_after_ms
+            ):
+                continue
+            self._tracks.pop(key, None)
+            if (
+                local.observations >= self.minimum_observations
+                and self.zones[local.last.camera_role].contains(local.last)
+            ):
+                emitted.append(
+                    self._evidence(
+                        local.last,
+                        state="approach_handoff",
+                        observations=local.observations,
+                    )
+                )
+        return emitted
+
+
+@dataclass(frozen=True, slots=True)
+class _ProjectedActor:
+    actor_id: str
+    bbox: tuple[float, float, float, float]
+    depth: float
+    confidence: float
+
+
+@dataclass(slots=True)
+class _AppearanceTrackletState:
+    prototype: np.ndarray
+    gallery: list[np.ndarray]
+    last_seen_ms: float
+    observations: int = 1
+
+
+class _AppearanceTrackletStabilizer:
+    """Research-only local ID layer driven by measured appearance embeddings.
+
+    Raw tracker IDs are treated as continuity hints, not authoritative person
+    identities. A raw ID may keep its local identity across short gaps when
+    appearance agrees. Otherwise the observation is matched against recently
+    seen local appearance prototypes or starts a new local generation.
+
+    This class is only used by the hybrid synthetic/real-embedding experiment.
+    It is not a production tracker and never receives synthetic actor truth.
+    """
+
+    def __init__(
+        self,
+        *,
+        match_threshold: float,
+        continuation_threshold: float,
+        minimum_margin: float,
+        stitch_window_ms: float,
+        raw_trust_gap_ms: float,
+        id_base: int,
+        gallery_size: int = 5,
+        gallery_top_k: int = 0,
+        gallery_novelty_similarity: float = 0.9995,
+    ) -> None:
+        if gallery_size <= 0:
+            raise ValueError("gallery_size must be positive")
+        if gallery_top_k < 0:
+            raise ValueError("gallery_top_k must be non-negative")
+        self.match_threshold = float(match_threshold)
+        self.continuation_threshold = float(continuation_threshold)
+        self.minimum_margin = float(minimum_margin)
+        self.stitch_window_ms = float(stitch_window_ms)
+        self.raw_trust_gap_ms = float(raw_trust_gap_ms)
+        self.gallery_size = int(gallery_size)
+        self.gallery_top_k = int(gallery_top_k)
+        self.gallery_novelty_similarity = float(gallery_novelty_similarity)
+        self.next_id = int(id_base)
+        self.raw_binding: dict[int, int] = {}
+        self.raw_last_seen_ms: dict[int, float] = {}
+        self.states: dict[int, _AppearanceTrackletState] = {}
+
+    @staticmethod
+    def _normalized(vector: np.ndarray) -> np.ndarray:
+        value = np.asarray(vector, dtype=np.float32).reshape(-1)
+        norm = float(np.linalg.norm(value))
+        if norm <= 1e-12:
+            return value
+        return value / norm
+
+    def _new_identity(self, embedding: np.ndarray, timestamp_ms: float) -> int:
+        identity = self.next_id
+        self.next_id += 1
+        normalized = self._normalized(embedding)
+        self.states[identity] = _AppearanceTrackletState(
+            prototype=normalized,
+            gallery=[np.ascontiguousarray(normalized)],
+            last_seen_ms=float(timestamp_ms),
+        )
+        return identity
+
+    def _state_similarity(
+        self,
+        current: np.ndarray,
+        state: _AppearanceTrackletState,
+    ) -> float:
+        if self.gallery_top_k <= 0 or not state.gallery:
+            return float(np.dot(current, state.prototype))
+        scores = np.sort(
+            np.asarray([float(np.dot(current, exemplar)) for exemplar in state.gallery])
+        )[::-1]
+        count = min(self.gallery_top_k, len(scores))
+        return float(np.mean(scores[:count]))
+
+    def _update(self, identity: int, embedding: np.ndarray, timestamp_ms: float) -> None:
+        state = self.states[identity]
+        current = self._normalized(embedding)
+        # A short cumulative prototype is deliberately conservative. It avoids
+        # letting one bad frame overwrite the local appearance history while
+        # still adapting across the five measured samples used by the probe.
+        count = min(8, state.observations)
+        state.prototype = self._normalized(state.prototype * count + current)
+        if (
+            not state.gallery
+            or max(float(np.dot(current, exemplar)) for exemplar in state.gallery)
+            < self.gallery_novelty_similarity
+        ):
+            state.gallery.append(np.ascontiguousarray(current))
+            if len(state.gallery) > self.gallery_size:
+                del state.gallery[: len(state.gallery) - self.gallery_size]
+        state.observations = min(8, state.observations + 1)
+        state.last_seen_ms = float(timestamp_ms)
+
+    def assign(
+        self,
+        *,
+        raw_track_id: int,
+        embedding: np.ndarray,
+        timestamp_ms: float,
+        occupied: set[int],
+    ) -> int:
+        current = self._normalized(embedding)
+        prior_identity = self.raw_binding.get(raw_track_id)
+        prior_seen = self.raw_last_seen_ms.get(raw_track_id)
+        raw_gap = None if prior_seen is None else float(timestamp_ms) - prior_seen
+        self.raw_last_seen_ms[raw_track_id] = float(timestamp_ms)
+
+        if prior_identity is not None and prior_identity not in occupied:
+            state = self.states.get(prior_identity)
+            if state is not None and raw_gap is not None and raw_gap <= self.raw_trust_gap_ms:
+                similarity = self._state_similarity(current, state)
+                if similarity >= self.continuation_threshold:
+                    self._update(prior_identity, current, timestamp_ms)
+                    return prior_identity
+
+        ranked: list[tuple[float, int]] = []
+        for identity, state in self.states.items():
+            if identity in occupied:
+                continue
+            if float(timestamp_ms) - state.last_seen_ms > self.stitch_window_ms:
+                continue
+            ranked.append((self._state_similarity(current, state), identity))
+        ranked.sort(reverse=True)
+        if ranked and ranked[0][0] >= self.match_threshold:
+            second = ranked[1][0] if len(ranked) > 1 else -1.0
+            if ranked[0][0] - second >= self.minimum_margin:
+                identity = ranked[0][1]
+                self.raw_binding[raw_track_id] = identity
+                self._update(identity, current, timestamp_ms)
+                return identity
+
+        identity = self._new_identity(current, timestamp_ms)
+        self.raw_binding[raw_track_id] = identity
+        return identity
+
+
+@dataclass(slots=True)
+class _CrossCameraAppearanceState:
+    prototype: np.ndarray
+    last_seen_ms: float
+    label: str
+    linked: bool = False
+    observations: int = 1
+
+
+class _CrossCameraAppearanceResolver:
+    """Research-only transient identity clusters from cross-camera appearance.
+
+    Every camera-local track starts with its own label. A still-unlinked track
+    may adopt the label of one recent opposite-camera track when appearance is
+    both strong enough and separated from the next-best candidate. Linked
+    labels are then frozen for the remainder of that local track.
+
+    The labels are deliberately transient experiment IDs, not known-person
+    identities. They are used only to exercise the reconciler's existing exact
+    identity gate without synthetic actor truth.
+    """
+
+    def __init__(
+        self,
+        *,
+        match_threshold: float,
+        minimum_margin: float,
+        window_ms: float,
+    ) -> None:
+        self.match_threshold = float(match_threshold)
+        self.minimum_margin = float(minimum_margin)
+        self.window_ms = float(window_ms)
+        self.next_label = 1
+        self.states: dict[tuple[Role, int], _CrossCameraAppearanceState] = {}
+
+    @staticmethod
+    def _normalized(vector: np.ndarray) -> np.ndarray:
+        value = np.asarray(vector, dtype=np.float32).reshape(-1)
+        norm = float(np.linalg.norm(value))
+        return value if norm <= 1e-12 else value / norm
+
+    def _new_state(
+        self,
+        role: Role,
+        local_identity: int,
+        embedding: np.ndarray,
+        timestamp_ms: float,
+    ) -> _CrossCameraAppearanceState:
+        state = _CrossCameraAppearanceState(
+            prototype=self._normalized(embedding),
+            last_seen_ms=float(timestamp_ms),
+            label=f"appearance-cluster:{self.next_label}",
+        )
+        self.next_label += 1
+        self.states[(role, local_identity)] = state
+        return state
+
+    def _update(
+        self,
+        state: _CrossCameraAppearanceState,
+        embedding: np.ndarray,
+        timestamp_ms: float,
+    ) -> None:
+        current = self._normalized(embedding)
+        count = min(8, state.observations)
+        state.prototype = self._normalized(state.prototype * count + current)
+        state.observations = min(8, state.observations + 1)
+        state.last_seen_ms = float(timestamp_ms)
+
+    def assign(
+        self,
+        *,
+        role: Role,
+        local_identity: int,
+        embedding: np.ndarray,
+        timestamp_ms: float,
+    ) -> str:
+        key = (role, int(local_identity))
+        state = self.states.get(key)
+        if state is None:
+            state = self._new_state(role, int(local_identity), embedding, timestamp_ms)
+        else:
+            self._update(state, embedding, timestamp_ms)
+
+        if state.linked:
+            return state.label
+
+        ranked: list[tuple[float, tuple[Role, int], _CrossCameraAppearanceState]] = []
+        for candidate_key, candidate in self.states.items():
+            if candidate_key[0] == role:
+                continue
+            # One transient cluster represents one camera-local track pair.
+            # Reusing an already-linked state would allow unrelated tracks to
+            # acquire the same label through a transitive bridge even when
+            # their direct appearance similarity is below threshold.
+            if candidate.linked:
+                continue
+            age_ms = float(timestamp_ms) - candidate.last_seen_ms
+            if age_ms < 0.0 or age_ms > self.window_ms:
+                continue
+            ranked.append(
+                (
+                    float(np.dot(state.prototype, candidate.prototype)),
+                    candidate_key,
+                    candidate,
+                )
+            )
+        ranked.sort(key=lambda item: item[0], reverse=True)
+        if not ranked or ranked[0][0] < self.match_threshold:
+            return state.label
+        second = ranked[1][0] if len(ranked) > 1 else -1.0
+        if ranked[0][0] - second < self.minimum_margin:
+            return state.label
+
+        candidate = ranked[0][2]
+        state.label = candidate.label
+        state.linked = True
+        candidate.linked = True
+        return state.label
+
+
+def _release_delayed_emergence_evidence(
+    evidences: Sequence[MotionEvidence],
+    *,
+    now_ms: float,
+    delay_ms: float,
+    pending: list[tuple[float, MotionEvidence]],
+) -> list[MotionEvidence]:
+    """Release passage evidence while causally delaying arrival decisions.
+
+    Capture timestamps remain unchanged. Only ``emerge_handoff`` evidence is
+    held, allowing a live local track to accumulate a short appearance gallery
+    before cross-camera reconciliation. A zero delay is exactly pass-through.
+    """
+
+    if delay_ms < 0:
+        raise ValueError("delay_ms must be non-negative")
+    ready: list[MotionEvidence] = []
+    retained: list[tuple[float, MotionEvidence]] = []
+    for release_ms, evidence in pending:
+        if release_ms <= float(now_ms) + 1e-9:
+            ready.append(evidence)
+        else:
+            retained.append((release_ms, evidence))
+    pending[:] = retained
+    for evidence in evidences:
+        if delay_ms > 0 and evidence.state == "emerge_handoff":
+            pending.append((float(evidence.timestamp_ms) + float(delay_ms), evidence))
+        else:
+            ready.append(evidence)
+    ready.sort(key=lambda item: item.timestamp_ms)
+    return ready
+
+
+def _release_batched_emergence_evidence(
+    evidences: Sequence[MotionEvidence],
+    *,
+    now_ms: float,
+    delay_ms: float,
+    pending: list[tuple[float, MotionEvidence]],
+) -> list[MotionEvidence]:
+    """Release causal arrival cohorts together instead of greedily one by one.
+
+    The first held emergence opens a cohort spanning ``delay_ms`` of capture
+    time. Every emergence captured in that span is released in one
+    ``observe_many`` call only after the newest member has itself aged by the
+    same delay. This preserves the existing per-arrival appearance hold while
+    allowing the reconciler's bipartite matcher to compare close arrivals as a
+    batch. Non-emergence evidence remains immediate.
+    """
+
+    if delay_ms < 0:
+        raise ValueError("delay_ms must be non-negative")
+    if delay_ms == 0:
+        return _release_delayed_emergence_evidence(
+            evidences,
+            now_ms=now_ms,
+            delay_ms=delay_ms,
+            pending=pending,
+        )
+
+    ready: list[MotionEvidence] = []
+    for evidence in evidences:
+        if evidence.state == "emerge_handoff":
+            pending.append((float(evidence.timestamp_ms) + float(delay_ms), evidence))
+        else:
+            ready.append(evidence)
+
+    pending.sort(key=lambda item: item[1].timestamp_ms)
+    while pending:
+        first_timestamp_ms = float(pending[0][1].timestamp_ms)
+        cohort_limit_ms = first_timestamp_ms + float(delay_ms)
+        cohort_count = 0
+        cohort_release_ms = first_timestamp_ms + float(delay_ms)
+        for release_ms, evidence in pending:
+            if float(evidence.timestamp_ms) > cohort_limit_ms + 1e-9:
+                break
+            cohort_count += 1
+            cohort_release_ms = max(cohort_release_ms, float(release_ms))
+        if cohort_release_ms > float(now_ms) + 1e-9:
+            break
+        ready.extend(evidence for _release_ms, evidence in pending[:cohort_count])
+        del pending[:cohort_count]
+
+    ready.sort(key=lambda item: item.timestamp_ms)
+    return ready
+
+
+class _AppearancePassageReconciler(PassageReconciler):
+    """Research-only pairwise passage gate over camera-local appearance galleries."""
+
+    def __init__(
+        self,
+        policy: PassagePolicy,
+        *,
+        galleries: dict[tuple[str, int], list[np.ndarray]],
+        match_threshold: float,
+        top_k: int,
+        appearance_weight: float,
+        reject_active_source: bool = False,
+        defer_better_active_arrival: bool = False,
+        ignore_same_lineage_active_arrival: bool = False,
+    ) -> None:
+        super().__init__(policy)
+        if top_k <= 0:
+            raise ValueError("top_k must be positive")
+        self.galleries = galleries
+        self.match_threshold = float(match_threshold)
+        self.top_k = int(top_k)
+        self.appearance_weight = float(appearance_weight)
+        self.reject_active_source = bool(reject_active_source)
+        self.defer_better_active_arrival = bool(defer_better_active_arrival)
+        self.ignore_same_lineage_active_arrival = bool(ignore_same_lineage_active_arrival)
+        self.active_track_keys: set[tuple[str, int]] = set()
+        self.track_lineages: dict[tuple[str, int], int] = {}
+
+    @staticmethod
+    def _score(
+        first_gallery: Sequence[np.ndarray],
+        second_gallery: Sequence[np.ndarray],
+        *,
+        top_k: int,
+    ) -> float | None:
+        if not first_gallery or not second_gallery:
+            return None
+        first = np.asarray(first_gallery, dtype=np.float32)
+        second = np.asarray(second_gallery, dtype=np.float32)
+        scores = np.sort((first @ second.T).reshape(-1))[::-1]
+        count = min(int(top_k), len(scores))
+        return float(np.mean(scores[:count]))
+
+    def _pair_cost(
+        self,
+        direction: str,
+        first: MotionEvidence,
+        second: MotionEvidence,
+    ) -> float | None:
+        if self.reject_active_source:
+            approach = first if first.state == "approach_handoff" else second
+            if (approach.slot_id, approach.track_id) in self.active_track_keys:
+                return None
+        base = super()._pair_cost(direction, first, second)  # type: ignore[arg-type]
+        if base is None:
+            return None
+        appearance_score = self._score(
+            self.galleries.get((first.slot_id, first.track_id), ()),
+            self.galleries.get((second.slot_id, second.track_id), ()),
+            top_k=self.top_k,
+        )
+        if appearance_score is None or appearance_score < self.match_threshold:
+            return None
+        if self.defer_better_active_arrival:
+            approach = first if first.state == "approach_handoff" else second
+            emerge = second if first.state == "approach_handoff" else first
+            approach_gallery = self.galleries.get((approach.slot_id, approach.track_id), ())
+            emerge_lineage = self.track_lineages.get((emerge.slot_id, emerge.track_id))
+            for active_key in self.active_track_keys:
+                if active_key == (emerge.slot_id, emerge.track_id):
+                    continue
+                if active_key[0] != emerge.slot_id:
+                    continue
+                if (
+                    self.ignore_same_lineage_active_arrival
+                    and emerge_lineage is not None
+                    and self.track_lineages.get(active_key) == emerge_lineage
+                ):
+                    continue
+                competitor_score = self._score(
+                    approach_gallery,
+                    self.galleries.get(active_key, ()),
+                    top_k=self.top_k,
+                )
+                if competitor_score is not None and competitor_score > appearance_score + 1e-9:
+                    return None
+        return base + self.appearance_weight * (1.0 - appearance_score)
+
+
+def generate_crowded_worlds(
+    count: int,
+    *,
+    split: str,
+    base_seed: int = 20260906,
+) -> list[CrowdedWorld]:
+    patterns: tuple[CrowdPattern, ...] = (
+        "opposite_close",
+        "double_entry_close",
+        "entry_hall_passby",
+        "exit_inside_passby",
+        "dual_passby_negative",
+        "entry_retreat_close",
+    )
+    worlds: list[CrowdedWorld] = []
+    for index in range(count):
+        seed = _world_seed(base_seed, split, index)
+        rng = random.Random(seed)
+        pattern = patterns[index % len(patterns)]
+        base_x = rng.uniform(1.92, 2.55)
+        separation = rng.uniform(0.22, 0.42)
+        second_x = min(2.92, base_x + separation)
+        delay_ms = rng.uniform(80.0, 420.0)
+        first_height = rng.uniform(1.58, 1.91)
+        second_height = rng.uniform(1.55, 1.94)
+
+        def actor(
+            suffix: str,
+            scenario: str,
+            x: float,
+            height: float,
+            start_ms: float,
+        ) -> Actor:
+            return Actor(
+                actor_id=f"actor-{index:04d}-{suffix}",
+                scenario=scenario,  # type: ignore[arg-type]
+                x=x,
+                height=height,
+                start_ms=start_ms,
+                end_ms=start_ms + 3900.0,
+            )
+
+        if pattern == "opposite_close":
+            actors = (
+                actor("a", "entry", base_x, first_height, 300.0),
+                actor("b", "exit", second_x, second_height, 300.0 + delay_ms),
+            )
+        elif pattern == "double_entry_close":
+            actors = (
+                actor("a", "entry", base_x, first_height, 300.0),
+                actor("b", "entry", second_x, second_height, 300.0 + delay_ms),
+            )
+        elif pattern == "entry_hall_passby":
+            actors = (
+                actor("a", "entry", base_x, first_height, 300.0 + delay_ms * 0.5),
+                actor("b", "hall_passby", second_x, second_height, 300.0),
+            )
+        elif pattern == "exit_inside_passby":
+            actors = (
+                actor("a", "exit", base_x, first_height, 300.0 + delay_ms * 0.5),
+                actor("b", "inside_passby", second_x, second_height, 300.0),
+            )
+        elif pattern == "dual_passby_negative":
+            actors = (
+                actor("a", "hall_passby", base_x, first_height, 300.0),
+                actor("b", "inside_passby", second_x, second_height, 300.0 + delay_ms),
+            )
+        else:
+            actors = (
+                actor("a", "entry", base_x, first_height, 300.0),
+                actor("b", "hall_retreat", second_x, second_height, 300.0 + delay_ms * 0.5),
+            )
+        worlds.append(
+            CrowdedWorld(
+                world_id=f"{split}-{index:04d}",
+                split=split,
+                seed=seed,
+                pattern=pattern,
+                actors=actors,
+            )
+        )
+    return worlds
+
+
+def _truth_for_actor(world_id: str, actor: Actor) -> TruthEvent | None:
+    if actor.scenario not in {"entry", "exit"}:
+        return None
+    previous: tuple[float, float] | None = None
+    for timestamp_ms in np.linspace(actor.start_ms, actor.end_ms, 2001):
+        state = actor_state(actor, float(timestamp_ms))
+        if state is None:
+            continue
+        y = state[0][1]
+        if previous is not None and ((previous[1] <= 0.0 < y) or (previous[1] >= 0.0 > y)):
+            t0, y0 = previous
+            delta_y = y - y0
+            if abs(delta_y) <= 1e-12:
+                continue
+            fraction = -y0 / delta_y
+            crossing_ms = t0 + (float(timestamp_ms) - t0) * fraction
+            return TruthEvent(
+                world_id=world_id,
+                actor_id=actor.actor_id,
+                occurrence=0,
+                direction=actor.scenario,  # type: ignore[arg-type]
+                timestamp_ms=crossing_ms,
+            )
+        previous = (float(timestamp_ms), y)
+    raise RuntimeError(f"crossing actor {actor.actor_id} did not cross")
+
+
+def truth_for_crowded_world(world: CrowdedWorld) -> list[TruthEvent]:
+    return [
+        truth
+        for actor in world.actors
+        if (truth := _truth_for_actor(world.world_id, actor)) is not None
+    ]
+
+
+def _bbox_area(box: Sequence[float]) -> float:
+    return max(0.0, float(box[2]) - float(box[0])) * max(0.0, float(box[3]) - float(box[1]))
+
+
+def _intersection_fraction(target: Sequence[float], blocker: Sequence[float]) -> float:
+    x1 = max(float(target[0]), float(blocker[0]))
+    y1 = max(float(target[1]), float(blocker[1]))
+    x2 = min(float(target[2]), float(blocker[2]))
+    y2 = min(float(target[3]), float(blocker[3]))
+    intersection = max(0.0, x2 - x1) * max(0.0, y2 - y1)
+    return intersection / max(1.0, _bbox_area(target))
+
+
+def _iou(left: Sequence[float], right: Sequence[float]) -> float:
+    x1 = max(float(left[0]), float(right[0]))
+    y1 = max(float(left[1]), float(right[1]))
+    x2 = min(float(left[2]), float(right[2]))
+    y2 = min(float(left[3]), float(right[3]))
+    intersection = max(0.0, x2 - x1) * max(0.0, y2 - y1)
+    union = _bbox_area(left) + _bbox_area(right) - intersection
+    return 0.0 if union <= 0.0 else intersection / union
+
+
+def generate_crowded_detection_stream(
+    world: CrowdedWorld,
+    *,
+    cameras: dict[Role, Camera],
+    scene: Scene,
+    fps: float = 30.0,
+    stress_profile: ObservationStressProfile | None = None,
+) -> dict[str, Any]:
+    """Generate shared ideal rows with a bounded person-person occlusion proxy.
+
+    The proxy only suppresses a farther box when a nearer box covers most of
+    it. It does not claim detector-equivalent crowd behavior or simulate merged
+    YOLO boxes. Its purpose is to exercise production tracking/reconciliation
+    with multiple simultaneous actors before a richer renderer is qualified.
+    """
+
+    frame_period_ms = 1000.0 / fps
+    final_ms = max(actor.end_ms for actor in world.actors) + 400.0
+    frame_count = int(math.ceil(final_ms / frame_period_ms)) + 1
+    frames: list[dict[Role, dict[str, Any]]] = []
+    digest = hashlib.sha256()
+    max_simultaneous = Counter()
+    occlusion_drops = Counter()
+    stress_drops = Counter()
+    stress_states: dict[tuple[Role, str], _StressState] = {}
+    for role in cameras:
+        for actor in world.actors:
+            digest_seed = hashlib.sha256(
+                f"{world.seed}:crowd-stress:{role}:{actor.actor_id}".encode("utf-8")
+            ).digest()
+            stress_states[(role, actor.actor_id)] = _StressState(
+                random.Random(int.from_bytes(digest_seed[:8], "big"))
+            )
+
+    for frame_index in range(frame_count):
+        timestamp_ms = frame_index * frame_period_ms
+        frame_payload: dict[Role, dict[str, Any]] = {}
+        for role, camera in cameras.items():
+            projected: list[_ProjectedActor] = []
+            for actor in world.actors:
+                state = actor_state(actor, timestamp_ms)
+                if state is None:
+                    continue
+                center, heading = state
+                body = articulated_body_points(
+                    center,
+                    height=actor.height,
+                    heading=heading,
+                    gait_phase=timestamp_ms / 430.0 * math.tau,
+                )
+                body_projection = project_body(camera, body, scene)
+                if stress_profile is None:
+                    row = ideal_detection(body_projection, camera)
+                else:
+                    row, stress_dropped = stressed_detection(
+                        body_projection,
+                        camera,
+                        profile=stress_profile,
+                        state=stress_states[(role, actor.actor_id)],
+                    )
+                    if stress_dropped:
+                        stress_drops[role] += 1
+                if not len(row):
+                    continue
+                torso = camera.project((center[0], center[1], actor.height * 0.5))
+                if torso is None:
+                    continue
+                projected.append(
+                    _ProjectedActor(
+                        actor_id=actor.actor_id,
+                        bbox=tuple(float(value) for value in row[0, :4]),
+                        depth=float(torso[2]),
+                        confidence=float(row[0, 4]),
+                    )
+                )
+
+            max_simultaneous[role] = max(max_simultaneous[role], len(projected))
+            kept: list[_ProjectedActor] = []
+            for candidate in sorted(projected, key=lambda item: item.depth):
+                covered = max(
+                    (_intersection_fraction(candidate.bbox, nearer.bbox) for nearer in kept),
+                    default=0.0,
+                )
+                if covered >= 0.72:
+                    occlusion_drops[role] += 1
+                    continue
+                confidence = max(0.05, candidate.confidence - 0.18 * covered)
+                kept.append(dataclasses.replace(candidate, confidence=confidence))
+
+            rows = np.asarray(
+                [(*item.bbox, item.confidence, 0.0) for item in kept],
+                dtype=np.float32,
+            )
+            if not len(rows):
+                rows = np.empty((0, 6), dtype=np.float32)
+            actors = [item.actor_id for item in kept]
+            frame_payload[role] = {"rows": rows, "actors": actors}
+            digest.update(role.encode("ascii"))
+            digest.update(frame_index.to_bytes(4, "little", signed=False))
+            digest.update(rows.tobytes())
+            digest.update("|".join(actors).encode("utf-8"))
+        frames.append(frame_payload)
+
+    return {
+        "fps": fps,
+        "frames": frames,
+        "digest_sha256": digest.hexdigest(),
+        "max_simultaneous_detections": dict(max_simultaneous),
+        "occlusion_drops": dict(occlusion_drops),
+        "stress_drops": dict(stress_drops),
+        "stress_profile": None if stress_profile is None else dataclasses.asdict(stress_profile),
+    }
+
+
+def _assign_track_actors(
+    tracked: np.ndarray,
+    detections: np.ndarray,
+    detection_actors: Sequence[str],
+    previous: dict[int, str],
+) -> dict[int, str | None]:
+    assignments: dict[int, str | None] = {
+        int(row[4]): previous.get(int(row[4])) for row in tracked
+    }
+    if not len(tracked) or not len(detections):
+        return assignments
+
+    overlaps = np.asarray(
+        [
+            [_iou(track[:4], detection[:4]) for detection in detections]
+            for track in tracked
+        ],
+        dtype=np.float64,
+    )
+    minimum_iou = 0.25
+    minimum_margin = 0.08
+
+    for track_index, track in enumerate(tracked):
+        ranked_detections = np.argsort(overlaps[track_index])[::-1]
+        detection_index = int(ranked_detections[0])
+        best = float(overlaps[track_index, detection_index])
+        second = (
+            float(overlaps[track_index, int(ranked_detections[1])])
+            if len(ranked_detections) > 1
+            else 0.0
+        )
+        if best < minimum_iou or best - second < minimum_margin:
+            continue
+
+        ranked_tracks = np.argsort(overlaps[:, detection_index])[::-1]
+        if int(ranked_tracks[0]) != track_index:
+            continue
+        competing = (
+            float(overlaps[int(ranked_tracks[1]), detection_index])
+            if len(ranked_tracks) > 1
+            else 0.0
+        )
+        if best - competing < minimum_margin:
+            continue
+
+        track_id = int(track[4])
+        assignments[track_id] = detection_actors[detection_index]
+    return assignments
+
+
+def run_crowded_world(
+    world: CrowdedWorld,
+    *,
+    cameras: dict[Role, Camera],
+    zones: dict[Role, HandoffZone],
+    doorway_lines: dict[Role, tuple[float, float, float, float]] | None,
+    policy: PassagePolicy,
+    tracker_args: SimpleNamespace,
+    detection_stream: dict[str, Any],
+    disappearance_after_ms: float | None = None,
+    use_oracle_tracker: bool = False,
+    use_oracle_identity: bool = False,
+    oracle_identity_actor_ids: set[str] | None = None,
+    oracle_identity_roles: set[Role] | None = None,
+    raw_track_reuse_after_ms: float | None = None,
+    use_oracle_local_identity: bool = False,
+    synthetic_appearance_bank: dict[str, dict[Role, np.ndarray]] | None = None,
+    appearance_match_threshold: float = 0.62,
+    appearance_continuation_threshold: float = 0.50,
+    appearance_minimum_margin: float = 0.04,
+    appearance_stitch_window_ms: float = 900.0,
+    appearance_raw_trust_gap_ms: float = 80.0,
+    appearance_gallery_size: int = 5,
+    appearance_gallery_top_k: int = 0,
+    appearance_gallery_novelty_similarity: float = 0.9995,
+    cross_camera_appearance_match_threshold: float | None = None,
+    cross_camera_appearance_minimum_margin: float = 0.04,
+    cross_camera_appearance_window_ms: float = 2500.0,
+    passage_appearance_match_threshold: float | None = None,
+    passage_appearance_top_k: int = 5,
+    passage_appearance_weight: float = 1.0,
+    passage_appearance_gallery_size: int = 5,
+    passage_appearance_novelty_similarity: float = 0.9995,
+    passage_decision_delay_ms: float = 0.0,
+    passage_reject_active_source: bool = False,
+    passage_batch_arrivals: bool = False,
+    passage_defer_better_active_arrival: bool = False,
+    passage_ignore_same_lineage_active_arrival: bool = False,
+    passage_suppress_recent_local_turnover: bool = False,
+    passage_turnover_requires_resurrection: bool = False,
+    raw_source_transition_detector: Any | None = None,
+    raw_shadow_emit_approach: bool = True,
+    raw_shadow_emit_emergence: bool = False,
+    raw_shadow_emergence_use_stable_id: bool = False,
+    raw_timing_require_same_lineage_turnover_at_release: bool = False,
+    raw_timing_drop_if_stable_same_endpoint: bool = False,
+    raw_source_require_single_active_lifetime: bool = False,
+    raw_source_isolation_history_ms: float = 0.0,
+    raw_source_proxy_stable_fragments: bool = False,
+    raw_source_proxy_first_fragment_only: bool = False,
+    raw_source_fragment_history_ms: float = 0.0,
+    raw_source_suppress_stable_while_active: bool = True,
+    stabilize_local_appearance: bool = True,
+    transition_detector: Any | None = None,
+) -> dict[str, Any]:
+    fps = float(detection_stream["fps"])
+    trackers = (
+        {}
+        if use_oracle_tracker
+        else {role: SFSORTTracker(args=tracker_args, frame_rate=round(fps)) for role in cameras}
+    )
+    oracle_track_ids = {
+        actor.actor_id: index for index, actor in enumerate(world.actors, start=1)
+    }
+    transition = (
+        transition_detector
+        if transition_detector is not None
+        else (
+            HandoffTransitionDetector(zones)
+            if disappearance_after_ms is None
+            else _DelayedDisappearanceTransitionDetector(
+                zones,
+                disappearance_after_ms=disappearance_after_ms,
+            )
+        )
+    )
+    raw_source_transition = raw_source_transition_detector
+    if passage_appearance_gallery_size <= 0:
+        raise ValueError("passage_appearance_gallery_size must be positive")
+    appearance_galleries: dict[tuple[str, int], list[np.ndarray]] = defaultdict(list)
+    if passage_appearance_match_threshold is not None and synthetic_appearance_bank is None:
+        raise ValueError("passage appearance matching requires synthetic_appearance_bank")
+    reconciler: PassageReconciler = (
+        PassageReconciler(policy)
+        if passage_appearance_match_threshold is None
+        else _AppearancePassageReconciler(
+            policy,
+            galleries=appearance_galleries,
+            match_threshold=passage_appearance_match_threshold,
+            top_k=passage_appearance_top_k,
+            appearance_weight=passage_appearance_weight,
+                reject_active_source=passage_reject_active_source,
+                defer_better_active_arrival=passage_defer_better_active_arrival,
+                ignore_same_lineage_active_arrival=passage_ignore_same_lineage_active_arrival,
+            )
+    )
+    previous_actor: dict[str, dict[int, str]] = {role: {} for role in cameras}
+    previous_raw_actor: dict[str, dict[int, str]] = {role: {} for role in cameras}
+    raw_track_last_seen_ms: dict[str, dict[int, float]] = {role: {} for role in cameras}
+    raw_track_generation: dict[str, dict[int, int]] = {role: {} for role in cameras}
+    next_generated_track_id: dict[str, int] = {role: 1_000_000 for role in cameras}
+    actor_by_id = {actor.actor_id: actor for actor in world.actors}
+    appearance_stabilizers = (
+        None
+        if synthetic_appearance_bank is None or not stabilize_local_appearance
+        else {
+            role: _AppearanceTrackletStabilizer(
+                match_threshold=appearance_match_threshold,
+                continuation_threshold=appearance_continuation_threshold,
+                minimum_margin=appearance_minimum_margin,
+                stitch_window_ms=appearance_stitch_window_ms,
+                raw_trust_gap_ms=appearance_raw_trust_gap_ms,
+                id_base=2_000_000 + index * 100_000,
+                gallery_size=appearance_gallery_size,
+                gallery_top_k=appearance_gallery_top_k,
+                gallery_novelty_similarity=appearance_gallery_novelty_similarity,
+            )
+            for index, role in enumerate(cameras)
+        }
+    )
+    cross_camera_appearance = (
+        None
+        if synthetic_appearance_bank is None
+        or cross_camera_appearance_match_threshold is None
+        else _CrossCameraAppearanceResolver(
+            match_threshold=cross_camera_appearance_match_threshold,
+            minimum_margin=cross_camera_appearance_minimum_margin,
+            window_ms=cross_camera_appearance_window_ms,
+        )
+    )
+    track_actor_history: dict[tuple[str, int], set[str]] = defaultdict(set)
+    actor_at_timestamp: dict[tuple[str, int, float], str] = {}
+    actor_track_observations: dict[tuple[str, str], list[tuple[float, int]]] = defaultdict(list)
+    association_at_timestamp: dict[tuple[str, int, float], dict[str, Any]] = {}
+    track_generation_at_timestamp: dict[tuple[str, int, float], int] = {}
+    track_generation: dict[tuple[str, int], int] = {}
+    track_last_seen_ms: dict[tuple[str, int], float] = {}
+    confirmation_context: dict[str, dict[str, Any]] = {}
+    all_evidence = []
+    stable_evidence_history: list[MotionEvidence] = []
+    stable_raw_at_timestamp: dict[tuple[str, int, float], int] = {}
+    raw_stable_at_timestamp: dict[tuple[str, int, float], int] = {}
+    raw_source_contested: set[tuple[str, int]] = set()
+    raw_source_history_contested: set[tuple[str, int]] = set()
+    raw_last_seen_by_slot_id: dict[tuple[str, int], float] = {}
+    raw_stable_history: dict[tuple[str, int], list[tuple[float, int]]] = defaultdict(list)
+    raw_timed_emergence_keys: set[tuple[str, int, float]] = set()
+    raw_timed_emergence_objects: dict[int, MotionEvidence] = {}
+    observation_payloads: list[dict[str, Any]] = []
+    if passage_decision_delay_ms < 0:
+        raise ValueError("passage_decision_delay_ms must be non-negative")
+    delayed_emergence_evidence: list[tuple[float, MotionEvidence]] = []
+    suppressed_local_turnover: list[dict[str, Any]] = []
+    suppressed_stable_source_fragments: list[dict[str, Any]] = []
+    release_emergence_evidence = (
+        _release_batched_emergence_evidence
+        if passage_batch_arrivals
+        else _release_delayed_emergence_evidence
+    )
+
+    def suppress_recent_local_turnover(
+        ready: Sequence[MotionEvidence],
+    ) -> list[MotionEvidence]:
+        if not passage_suppress_recent_local_turnover:
+            return list(ready)
+        if not isinstance(reconciler, _AppearancePassageReconciler):
+            return list(ready)
+        filtered: list[MotionEvidence] = []
+        for item in ready:
+            if item.state != "emerge_handoff":
+                filtered.append(item)
+                continue
+            generation = track_generation_at_timestamp.get(
+                (item.slot_id, item.track_id, round(float(item.timestamp_ms), 3)),
+                track_generation.get((item.slot_id, item.track_id), 0),
+            )
+            if passage_turnover_requires_resurrection and generation <= 0:
+                filtered.append(item)
+                continue
+            best_match: tuple[float, MotionEvidence] | None = None
+            for prior in stable_evidence_history:
+                if prior.state != "approach_handoff":
+                    continue
+                if prior.slot_id != item.slot_id or prior.track_id == item.track_id:
+                    continue
+                gap_ms = float(item.timestamp_ms) - float(prior.timestamp_ms)
+                if gap_ms < 0 or gap_ms > float(transition.missing_after_ms) + 1e-9:
+                    continue
+                score = reconciler._score(
+                    appearance_galleries.get((prior.slot_id, prior.track_id), ()),
+                    appearance_galleries.get((item.slot_id, item.track_id), ()),
+                    top_k=reconciler.top_k,
+                )
+                if score is None or score < reconciler.match_threshold:
+                    continue
+                if best_match is None or score > best_match[0]:
+                    best_match = (score, prior)
+            if best_match is None:
+                filtered.append(item)
+                continue
+            score, prior = best_match
+            suppressed_local_turnover.append(
+                {
+                    "slot_id": item.slot_id,
+                    "emerge_track_id": item.track_id,
+                    "emerge_timestamp_ms": item.timestamp_ms,
+                    "prior_track_id": prior.track_id,
+                    "prior_timestamp_ms": prior.timestamp_ms,
+                    "gap_ms": float(item.timestamp_ms) - float(prior.timestamp_ms),
+                    "appearance_score": score,
+                    "emerge_track_generation": generation,
+                }
+            )
+        return filtered
+
+    frame_period_ms = 1000.0 / fps
+    last_timestamp = 0.0
+    for frame_index, frame_payload in enumerate(detection_stream["frames"]):
+        timestamp_ms = frame_index * frame_period_ms
+        last_timestamp = timestamp_ms
+        observations: list[TrackObservation] = []
+        raw_source_observations: list[TrackObservation] = []
+        raw_source_active_keys: set[tuple[str, int]] = set()
+        raw_active_count_by_slot: dict[str, int] = {}
+        for role, camera in cameras.items():
+            detections = np.asarray(frame_payload[role]["rows"], dtype=np.float32)
+            detection_actors = list(frame_payload[role]["actors"])
+            if use_oracle_tracker:
+                tracked = np.empty((len(detections), 8), dtype=np.float32)
+                if len(detections):
+                    tracked[:, :4] = detections[:, :4]
+                    tracked[:, 4] = [oracle_track_ids[actor_id] for actor_id in detection_actors]
+                    tracked[:, 5:7] = detections[:, 4:6]
+                    tracked[:, 7] = np.arange(len(detections), dtype=np.float32)
+                tracker_state_by_id: dict[int, Any] = {}
+                assignments = {
+                    oracle_track_ids[actor_id]: actor_id for actor_id in detection_actors
+                }
+            else:
+                tracked = trackers[role].update(detections)
+                tracker_state_by_id = {
+                    int(state.track_id): state for state in trackers[role].tracked_stracks
+                }
+                assignments = _assign_track_actors(
+                    tracked,
+                    detections,
+                    detection_actors,
+                    previous_raw_actor[role],
+                )
+            raw_active_count_by_slot[camera.slot_id] = int(len(tracked))
+            current_raw_ids = {int(row[4]) for row in tracked}
+            if raw_source_isolation_history_ms > 0.0:
+                for raw_track_id in current_raw_ids:
+                    current_key = (camera.slot_id, raw_track_id)
+                    prefixed_current = (
+                        camera.slot_id,
+                        (8_000_000 if role == "inside" else 9_000_000) + raw_track_id,
+                    )
+                    for (prior_slot, prior_raw_id), prior_seen_ms in list(
+                        raw_last_seen_by_slot_id.items()
+                    ):
+                        if prior_slot != camera.slot_id or prior_raw_id == raw_track_id:
+                            continue
+                        if timestamp_ms - prior_seen_ms > raw_source_isolation_history_ms:
+                            continue
+                        raw_source_history_contested.add(prefixed_current)
+                        raw_source_history_contested.add(
+                            (
+                                camera.slot_id,
+                                (8_000_000 if role == "inside" else 9_000_000)
+                                + prior_raw_id,
+                            )
+                        )
+                    raw_last_seen_by_slot_id[current_key] = timestamp_ms
+            occupied_appearance_ids: set[int] = set()
+            for row in tracked:
+                raw_track_id = int(row[4])
+                actor_id = assignments.get(raw_track_id)
+                if actor_id is not None:
+                    previous_raw_actor[role][raw_track_id] = actor_id
+                detection_index = int(row[7]) if len(row) > 7 else -1
+                observed_actor_id = (
+                    detection_actors[detection_index]
+                    if 0 <= detection_index < len(detection_actors)
+                    else None
+                )
+                track_id = raw_track_id
+                appearance_embedding: np.ndarray | None = None
+                if (
+                    appearance_stabilizers is not None
+                    and observed_actor_id is not None
+                    and not use_oracle_tracker
+                ):
+                    sequence = np.asarray(
+                        synthetic_appearance_bank[observed_actor_id][role],
+                        dtype=np.float32,
+                    )
+                    actor = actor_by_id[observed_actor_id]
+                    phase = max(
+                        0.0,
+                        min(
+                            1.0,
+                            (timestamp_ms - actor.start_ms)
+                            / max(1.0, actor.end_ms - actor.start_ms),
+                        ),
+                    )
+                    sample_index = min(
+                        len(sequence) - 1,
+                        int(round(phase * max(0, len(sequence) - 1))),
+                    )
+                    appearance_embedding = np.asarray(sequence[sample_index], dtype=np.float32)
+                    track_id = appearance_stabilizers[role].assign(
+                        raw_track_id=raw_track_id,
+                        embedding=appearance_embedding,
+                        timestamp_ms=timestamp_ms,
+                        occupied=occupied_appearance_ids,
+                    )
+                    occupied_appearance_ids.add(track_id)
+                elif synthetic_appearance_bank is not None and observed_actor_id is not None:
+                    sequence = np.asarray(
+                        synthetic_appearance_bank[observed_actor_id][role],
+                        dtype=np.float32,
+                    )
+                    actor = actor_by_id[observed_actor_id]
+                    phase = max(
+                        0.0,
+                        min(
+                            1.0,
+                            (timestamp_ms - actor.start_ms)
+                            / max(1.0, actor.end_ms - actor.start_ms),
+                        ),
+                    )
+                    sample_index = min(
+                        len(sequence) - 1,
+                        int(round(phase * max(0, len(sequence) - 1))),
+                    )
+                    appearance_embedding = np.asarray(sequence[sample_index], dtype=np.float32)
+                elif use_oracle_local_identity and actor_id is not None and not use_oracle_tracker:
+                    track_id = oracle_track_ids[actor_id]
+                elif raw_track_reuse_after_ms is not None and not use_oracle_tracker:
+                    last_seen_ms = raw_track_last_seen_ms[role].get(raw_track_id)
+                    if raw_track_id not in raw_track_generation[role]:
+                        raw_track_generation[role][raw_track_id] = raw_track_id
+                    elif (
+                        last_seen_ms is not None
+                        and timestamp_ms - last_seen_ms > float(raw_track_reuse_after_ms)
+                    ):
+                        raw_track_generation[role][raw_track_id] = next_generated_track_id[role]
+                        next_generated_track_id[role] += 1
+                    track_id = raw_track_generation[role][raw_track_id]
+                    raw_track_last_seen_ms[role][raw_track_id] = timestamp_ms
+                tracker_state = tracker_state_by_id.get(raw_track_id)
+                association_at_timestamp[
+                    (camera.slot_id, track_id, round(timestamp_ms, 3))
+                ] = {
+                    "stage": (
+                        None
+                        if tracker_state is None
+                        else getattr(tracker_state, "association_stage", None)
+                    ),
+                    "cost": (
+                        None
+                        if tracker_state is None
+                        or getattr(tracker_state, "association_cost", None) is None
+                        else float(tracker_state.association_cost)
+                    ),
+                    "margin": (
+                        None
+                        if tracker_state is None
+                        or getattr(tracker_state, "association_margin", None) is None
+                        else float(tracker_state.association_margin)
+                    ),
+                    "reciprocal": (
+                        None
+                        if tracker_state is None
+                        or getattr(tracker_state, "association_reciprocal", None) is None
+                        else bool(tracker_state.association_reciprocal)
+                    ),
+                }
+                if actor_id is not None:
+                    previous_actor[role][track_id] = actor_id
+                    track_actor_history[(camera.slot_id, track_id)].add(actor_id)
+                    actor_at_timestamp[(camera.slot_id, track_id, round(timestamp_ms, 3))] = actor_id
+                    actor_track_observations[(camera.slot_id, actor_id)].append(
+                        (timestamp_ms, track_id)
+                    )
+                generation_key = (camera.slot_id, track_id)
+                previous_seen_ms = track_last_seen_ms.get(generation_key)
+                if generation_key not in track_generation:
+                    track_generation[generation_key] = 0
+                elif (
+                    previous_seen_ms is not None
+                    and timestamp_ms - previous_seen_ms > float(transition.missing_after_ms) + 1e-9
+                ):
+                    track_generation[generation_key] += 1
+                track_last_seen_ms[generation_key] = timestamp_ms
+                track_generation_at_timestamp[
+                    (camera.slot_id, track_id, round(timestamp_ms, 3))
+                ] = track_generation[generation_key]
+                bbox = tuple(int(round(float(value))) for value in row[:4])
+                line = None if doorway_lines is None else doorway_lines[role]
+                actor_identity_selected = (
+                    actor_id is not None
+                    and (
+                        oracle_identity_actor_ids is None
+                        or actor_id in oracle_identity_actor_ids
+                    )
+                    and (
+                        oracle_identity_roles is None
+                        or role in oracle_identity_roles
+                    )
+                )
+                expose_oracle_identity = use_oracle_identity and actor_identity_selected
+                appearance_identity_label = (
+                    None
+                    if cross_camera_appearance is None or appearance_embedding is None
+                    else cross_camera_appearance.assign(
+                        role=role,
+                        local_identity=track_id,
+                        embedding=appearance_embedding,
+                        timestamp_ms=timestamp_ms,
+                    )
+                )
+                if appearance_embedding is not None:
+                    normalized = _AppearanceTrackletStabilizer._normalized(appearance_embedding)
+                    gallery = appearance_galleries[(camera.slot_id, track_id)]
+                    if (
+                        not gallery
+                        or float(np.dot(normalized, gallery[-1]))
+                        < float(passage_appearance_novelty_similarity)
+                    ):
+                        gallery.append(np.ascontiguousarray(normalized))
+                        if len(gallery) > passage_appearance_gallery_size:
+                            del gallery[: len(gallery) - passage_appearance_gallery_size]
+                    if raw_source_transition is not None:
+                        raw_source_track_id = (
+                            8_000_000 if role == "inside" else 9_000_000
+                        ) + raw_track_id
+                        raw_gallery = appearance_galleries[(camera.slot_id, raw_source_track_id)]
+                        if (
+                            not raw_gallery
+                            or float(np.dot(normalized, raw_gallery[-1]))
+                            < float(passage_appearance_novelty_similarity)
+                        ):
+                            raw_gallery.append(np.ascontiguousarray(normalized))
+                            if len(raw_gallery) > passage_appearance_gallery_size:
+                                del raw_gallery[: len(raw_gallery) - passage_appearance_gallery_size]
+                identity_label = (
+                    actor_id
+                    if expose_oracle_identity
+                    else appearance_identity_label
+                )
+                observations.append(
+                    TrackObservation(
+                        slot_id=camera.slot_id,
+                        camera_role=role,
+                        track_id=track_id,
+                        timestamp_ms=timestamp_ms,
+                        frame_index=frame_index,
+                        bbox=bbox,
+                        frame_size=(camera.width, camera.height),
+                        doorway_position=doorway_position_from_image(
+                            bbox,
+                            (camera.width, camera.height),
+                            line,
+                        ),
+                        identity_label=identity_label,
+                        identity_confident=identity_label is not None,
+                    )
+                )
+                stable_raw_at_timestamp[
+                    (camera.slot_id, track_id, round(timestamp_ms, 3))
+                ] = raw_track_id
+                if isinstance(reconciler, _AppearancePassageReconciler):
+                    reconciler.track_lineages[(camera.slot_id, track_id)] = raw_track_id
+                raw_stable_at_timestamp[
+                    (camera.slot_id, raw_track_id, round(timestamp_ms, 3))
+                ] = track_id
+                if raw_source_transition is not None:
+                    raw_source_track_id = (
+                        8_000_000 if role == "inside" else 9_000_000
+                    ) + raw_track_id
+                    raw_stable_history[(camera.slot_id, raw_source_track_id)].append(
+                        (timestamp_ms, track_id)
+                    )
+                    raw_source_active_keys.add((camera.slot_id, raw_source_track_id))
+                    if (
+                        raw_source_require_single_active_lifetime
+                        and raw_active_count_by_slot.get(camera.slot_id, 0) != 1
+                    ):
+                        raw_source_contested.add((camera.slot_id, raw_source_track_id))
+                    raw_source_observations.append(
+                        TrackObservation(
+                            slot_id=camera.slot_id,
+                            camera_role=role,
+                            track_id=raw_source_track_id,
+                            timestamp_ms=timestamp_ms,
+                            frame_index=frame_index,
+                            bbox=bbox,
+                            frame_size=(camera.width, camera.height),
+                            doorway_position=doorway_position_from_image(
+                                bbox,
+                                (camera.width, camera.height),
+                                line,
+                            ),
+                            identity_label=None,
+                            identity_confident=False,
+                        )
+                    )
+                    if actor_id is not None:
+                        previous_actor[role][raw_source_track_id] = actor_id
+                        track_actor_history[(camera.slot_id, raw_source_track_id)].add(actor_id)
+                        actor_at_timestamp[
+                            (camera.slot_id, raw_source_track_id, round(timestamp_ms, 3))
+                        ] = actor_id
+                    association_at_timestamp[
+                        (camera.slot_id, raw_source_track_id, round(timestamp_ms, 3))
+                    ] = association_at_timestamp[
+                        (camera.slot_id, track_id, round(timestamp_ms, 3))
+                    ]
+                observation_payloads.append(
+                    {
+                        "slot_id": camera.slot_id,
+                        "camera_role": role,
+                        "track_id": track_id,
+                        "timestamp_ms": timestamp_ms,
+                        "bbox": list(bbox),
+                        "scorer_actor_id": actor_id,
+                    }
+                )
+        active_tracks_by_slot: dict[str, set[int]] = defaultdict(set)
+        zone_tracks_by_slot: dict[str, set[int]] = defaultdict(set)
+        for observation in observations:
+            active_tracks_by_slot[observation.slot_id].add(observation.track_id)
+            if zones[observation.camera_role].contains(observation):
+                zone_tracks_by_slot[observation.slot_id].add(observation.track_id)
+        if isinstance(reconciler, _AppearancePassageReconciler):
+            reconciler.active_track_keys = {
+                (observation.slot_id, observation.track_id)
+                for observation in observations
+            }
+        stable_evidence = transition.observe(
+            observations,
+            timestamp_ms=timestamp_ms,
+            observed_slots=(camera.slot_id for camera in cameras.values()),
+        )
+        stable_evidence_history.extend(stable_evidence)
+        shadow_evidence: tuple[MotionEvidence, ...] = ()
+        if raw_source_transition is not None:
+            shadow_evidence = tuple(
+                item
+                for item in raw_source_transition.observe(
+                    raw_source_observations,
+                    timestamp_ms=timestamp_ms,
+                    observed_slots=(camera.slot_id for camera in cameras.values()),
+                )
+                if (raw_shadow_emit_approach and item.state == "approach_handoff")
+                or (raw_shadow_emit_emergence and item.state == "emerge_handoff")
+            )
+            if raw_shadow_emit_emergence and raw_shadow_emergence_use_stable_id:
+                remapped: list[MotionEvidence] = []
+                for item in shadow_evidence:
+                    if item.state != "emerge_handoff":
+                        remapped.append(item)
+                        continue
+                    raw_track_id = int(item.track_id) - (
+                        8_000_000 if item.camera_role == "inside" else 9_000_000
+                    )
+                    stable_id = raw_stable_at_timestamp.get(
+                        (item.slot_id, raw_track_id, round(float(item.timestamp_ms), 3))
+                    )
+                    if stable_id is None:
+                        continue
+                    remapped_item = dataclasses.replace(item, track_id=stable_id)
+                    remapped.append(remapped_item)
+                    raw_timed_emergence_objects[id(remapped_item)] = remapped_item
+                    raw_timed_emergence_keys.add(
+                        (item.slot_id, stable_id, round(float(item.timestamp_ms), 3))
+                    )
+                shadow_evidence = tuple(remapped)
+        if raw_timing_drop_if_stable_same_endpoint and shadow_evidence:
+            stable_emergence_keys = {
+                (item.slot_id, int(item.track_id), round(float(item.timestamp_ms), 3))
+                for item in stable_evidence
+                if item.state == "emerge_handoff"
+            }
+            shadow_evidence = tuple(
+                item
+                for item in shadow_evidence
+                if raw_timed_emergence_objects.get(id(item)) is not item
+                or (item.slot_id, int(item.track_id), round(float(item.timestamp_ms), 3))
+                not in stable_emergence_keys
+            )
+        shadow_approaches = tuple(
+            item for item in shadow_evidence if item.state == "approach_handoff"
+        )
+        if raw_source_require_single_active_lifetime:
+            shadow_evidence = tuple(
+                item
+                for item in shadow_evidence
+                if item.state != "approach_handoff"
+                or (item.slot_id, int(item.track_id)) not in raw_source_contested
+            )
+            shadow_approaches = tuple(
+                item for item in shadow_evidence if item.state == "approach_handoff"
+            )
+        if raw_source_isolation_history_ms > 0.0:
+            shadow_evidence = tuple(
+                item
+                for item in shadow_evidence
+                if item.state != "approach_handoff"
+                or (item.slot_id, int(item.track_id)) not in raw_source_history_contested
+            )
+            shadow_approaches = tuple(
+                item for item in shadow_evidence if item.state == "approach_handoff"
+            )
+        if raw_source_proxy_stable_fragments and raw_source_fragment_history_ms > 0.0:
+            proxied: list[MotionEvidence] = []
+            for item in shadow_evidence:
+                if item.state != "approach_handoff":
+                    proxied.append(item)
+                    continue
+                cutoff = float(item.timestamp_ms) - raw_source_fragment_history_ms
+                stable_ids: list[int] = []
+                for seen_ms, stable_id in raw_stable_history.get(
+                    (item.slot_id, int(item.track_id)), ()
+                ):
+                    if seen_ms < cutoff - 1e-9 or seen_ms > float(item.timestamp_ms) + 1e-9:
+                        continue
+                    if stable_id not in stable_ids:
+                        stable_ids.append(stable_id)
+                if raw_source_proxy_first_fragment_only and stable_ids:
+                    stable_ids = stable_ids[:1]
+                proxied.extend(
+                    dataclasses.replace(item, track_id=stable_id)
+                    for stable_id in stable_ids
+                )
+            shadow_evidence = tuple(proxied)
+            shadow_approaches = tuple(
+                item for item in shadow_evidence if item.state == "approach_handoff"
+            )
+        shadow_keys = {
+            (item.slot_id, item.track_id, round(float(item.timestamp_ms), 3))
+            for item in shadow_approaches
+        }
+        effective_stable: list[MotionEvidence] = []
+        for item in stable_evidence:
+            if item.state != "approach_handoff" or raw_source_transition is None:
+                effective_stable.append(item)
+                continue
+            raw_track_id = stable_raw_at_timestamp.get(
+                (item.slot_id, item.track_id, round(float(item.timestamp_ms), 3))
+            )
+            if raw_track_id is None:
+                effective_stable.append(item)
+                continue
+            raw_source_track_id = (
+                8_000_000 if item.camera_role == "inside" else 9_000_000
+            ) + raw_track_id
+            still_active = (
+                raw_source_suppress_stable_while_active
+                and (item.slot_id, raw_source_track_id) in raw_source_active_keys
+                and (
+                    not raw_source_require_single_active_lifetime
+                    or (item.slot_id, raw_source_track_id) not in raw_source_contested
+                )
+            )
+            replaced_by_shadow = (
+                item.slot_id,
+                raw_source_track_id,
+                round(float(item.timestamp_ms), 3),
+            ) in shadow_keys
+            if not still_active and not replaced_by_shadow:
+                effective_stable.append(item)
+                continue
+            suppressed_stable_source_fragments.append(
+                {
+                    "slot_id": item.slot_id,
+                    "stable_track_id": item.track_id,
+                    "raw_track_id": raw_track_id,
+                    "timestamp_ms": item.timestamp_ms,
+                    "reason": (
+                        "same_raw_track_still_active"
+                        if still_active
+                        else "replaced_by_raw_source_retirement"
+                    ),
+                }
+            )
+        evidence = tuple(effective_stable) + shadow_evidence
+        all_evidence.extend(evidence)
+        ready_evidence = release_emergence_evidence(
+            evidence,
+            now_ms=timestamp_ms,
+            delay_ms=passage_decision_delay_ms,
+            pending=delayed_emergence_evidence,
+        )
+        if raw_timing_require_same_lineage_turnover_at_release:
+            filtered_ready: list[MotionEvidence] = []
+            for item in ready_evidence:
+                if (
+                    item.state != "emerge_handoff"
+                    or raw_timed_emergence_objects.get(id(item)) is not item
+                ):
+                    filtered_ready.append(item)
+                    continue
+                if not isinstance(reconciler, _AppearancePassageReconciler):
+                    continue
+                lineage = reconciler.track_lineages.get((item.slot_id, int(item.track_id)))
+                if lineage is None:
+                    continue
+                if any(
+                    active_key != (item.slot_id, int(item.track_id))
+                    and active_key[0] == item.slot_id
+                    and reconciler.track_lineages.get(active_key) == lineage
+                    for active_key in reconciler.active_track_keys
+                ):
+                    filtered_ready.append(item)
+            ready_evidence = filtered_ready
+        ready_evidence = suppress_recent_local_turnover(ready_evidence)
+        reconciler.advance(timestamp_ms)
+        reconciler.observe_many(ready_evidence)
+        for event in reconciler.events:
+            if event.status != "confirmed" or event.event_id in confirmation_context:
+                continue
+            source = event.source
+            arrival = event.arrival
+            confirmation_context[event.event_id] = {
+                "confirmation_timestamp_ms": timestamp_ms,
+                "source_track_active_at_confirmation": (
+                    source is not None
+                    and source.track_id in active_tracks_by_slot.get(source.slot_id, set())
+                ),
+                "source_active_track_count_at_confirmation": (
+                    None
+                    if source is None
+                    else len(active_tracks_by_slot.get(source.slot_id, set()))
+                ),
+                "arrival_active_track_count_at_confirmation": (
+                    None
+                    if arrival is None
+                    else len(active_tracks_by_slot.get(arrival.slot_id, set()))
+                ),
+                "arrival_zone_track_count_at_confirmation": (
+                    None
+                    if arrival is None
+                    else len(zone_tracks_by_slot.get(arrival.slot_id, set()))
+                ),
+            }
+
+    flush_timestamp = last_timestamp + transition.missing_after_ms
+    stable_flushed = transition.flush(flush_timestamp)
+    stable_evidence_history.extend(stable_flushed)
+    shadow_flushed: tuple[MotionEvidence, ...] = ()
+    if raw_source_transition is not None:
+        shadow_flushed = tuple(
+            item
+            for item in raw_source_transition.flush(flush_timestamp)
+            if (raw_shadow_emit_approach and item.state == "approach_handoff")
+            or (raw_shadow_emit_emergence and item.state == "emerge_handoff")
+        )
+        if raw_shadow_emit_emergence and raw_shadow_emergence_use_stable_id:
+            remapped_flushed: list[MotionEvidence] = []
+            for item in shadow_flushed:
+                if item.state != "emerge_handoff":
+                    remapped_flushed.append(item)
+                    continue
+                raw_track_id = int(item.track_id) - (
+                    8_000_000 if item.camera_role == "inside" else 9_000_000
+                )
+                stable_id = raw_stable_at_timestamp.get(
+                    (item.slot_id, raw_track_id, round(float(item.timestamp_ms), 3))
+                )
+                if stable_id is None:
+                    continue
+                remapped_item = dataclasses.replace(item, track_id=stable_id)
+                remapped_flushed.append(remapped_item)
+                raw_timed_emergence_objects[id(remapped_item)] = remapped_item
+                raw_timed_emergence_keys.add(
+                    (item.slot_id, stable_id, round(float(item.timestamp_ms), 3))
+                )
+            shadow_flushed = tuple(remapped_flushed)
+        if raw_source_require_single_active_lifetime:
+            shadow_flushed = tuple(
+                item
+                for item in shadow_flushed
+                if item.state != "approach_handoff"
+                or (item.slot_id, int(item.track_id)) not in raw_source_contested
+            )
+        if raw_source_isolation_history_ms > 0.0:
+            shadow_flushed = tuple(
+                item
+                for item in shadow_flushed
+                if item.state != "approach_handoff"
+                or (item.slot_id, int(item.track_id)) not in raw_source_history_contested
+            )
+        if raw_source_proxy_stable_fragments and raw_source_fragment_history_ms > 0.0:
+            proxied_flushed: list[MotionEvidence] = []
+            for item in shadow_flushed:
+                if item.state != "approach_handoff":
+                    proxied_flushed.append(item)
+                    continue
+                cutoff = float(item.timestamp_ms) - raw_source_fragment_history_ms
+                stable_ids: list[int] = []
+                for seen_ms, stable_id in raw_stable_history.get(
+                    (item.slot_id, int(item.track_id)), ()
+                ):
+                    if seen_ms < cutoff - 1e-9 or seen_ms > float(item.timestamp_ms) + 1e-9:
+                        continue
+                    if stable_id not in stable_ids:
+                        stable_ids.append(stable_id)
+                if raw_source_proxy_first_fragment_only and stable_ids:
+                    stable_ids = stable_ids[:1]
+                proxied_flushed.extend(
+                    dataclasses.replace(item, track_id=stable_id)
+                    for stable_id in stable_ids
+                )
+            shadow_flushed = tuple(proxied_flushed)
+    shadow_keys = {
+        (item.slot_id, item.track_id, round(float(item.timestamp_ms), 3))
+        for item in shadow_flushed
+        if item.state == "approach_handoff"
+    }
+    effective_stable_flushed: list[MotionEvidence] = []
+    for item in stable_flushed:
+        if item.state != "approach_handoff" or raw_source_transition is None:
+            effective_stable_flushed.append(item)
+            continue
+        raw_track_id = stable_raw_at_timestamp.get(
+            (item.slot_id, item.track_id, round(float(item.timestamp_ms), 3))
+        )
+        if raw_track_id is None:
+            effective_stable_flushed.append(item)
+            continue
+        raw_source_track_id = (
+            8_000_000 if item.camera_role == "inside" else 9_000_000
+        ) + raw_track_id
+        if (
+            item.slot_id,
+            raw_source_track_id,
+            round(float(item.timestamp_ms), 3),
+        ) not in shadow_keys:
+            effective_stable_flushed.append(item)
+            continue
+        suppressed_stable_source_fragments.append(
+            {
+                "slot_id": item.slot_id,
+                "stable_track_id": item.track_id,
+                "raw_track_id": raw_track_id,
+                "timestamp_ms": item.timestamp_ms,
+                "reason": "replaced_by_raw_source_retirement",
+            }
+        )
+    flushed = tuple(effective_stable_flushed) + shadow_flushed
+    all_evidence.extend(flushed)
+    if isinstance(reconciler, _AppearancePassageReconciler):
+        reconciler.active_track_keys = set()
+    ready_flushed = release_emergence_evidence(
+        flushed,
+        now_ms=flush_timestamp,
+        delay_ms=passage_decision_delay_ms,
+        pending=delayed_emergence_evidence,
+    )
+    if raw_timing_require_same_lineage_turnover_at_release:
+        ready_flushed = [
+            item
+            for item in ready_flushed
+            if (
+                item.state != "emerge_handoff"
+                or raw_timed_emergence_objects.get(id(item)) is not item
+            )
+        ]
+    ready_flushed = suppress_recent_local_turnover(ready_flushed)
+    reconciler.advance(flush_timestamp)
+    reconciler.observe_many(ready_flushed)
+    if delayed_emergence_evidence:
+        final_release_ms = max(item[0] for item in delayed_emergence_evidence)
+        ready_delayed = release_emergence_evidence(
+            (),
+            now_ms=final_release_ms,
+            delay_ms=passage_decision_delay_ms,
+            pending=delayed_emergence_evidence,
+        )
+        ready_delayed = suppress_recent_local_turnover(ready_delayed)
+        reconciler.advance(final_release_ms)
+        reconciler.observe_many(ready_delayed)
+    reconciler.advance(
+        last_timestamp
+        + policy.pending_ttl_ms
+        + transition.missing_after_ms
+        + passage_decision_delay_ms
+        + 1.0
+    )
+
+    def endpoint_actor(endpoint: Any) -> str | None:
+        if endpoint is None:
+            return None
+        return actor_at_timestamp.get(
+            (endpoint.slot_id, endpoint.track_id, round(float(endpoint.timestamp_ms), 3))
+        ) or previous_actor[endpoint.camera_role].get(endpoint.track_id)
+
+    def local_fragment_distance(endpoint: Any, actor_id: str | None, *, before: bool) -> float | None:
+        """Private-truth distance to another local track for the same actor.
+
+        This is scorer-only oracle information. It must never be exposed as an
+        observable passage feature because the actor ID comes from synthetic
+        ground truth rather than the production sensor stream.
+        """
+
+        if endpoint is None or actor_id is None:
+            return None
+        timestamp_ms = float(endpoint.timestamp_ms)
+        candidates: list[float] = []
+        for observed_ms, track_id in actor_track_observations.get(
+            (endpoint.slot_id, actor_id), []
+        ):
+            if track_id == endpoint.track_id:
+                continue
+            if before and observed_ms < timestamp_ms:
+                candidates.append(timestamp_ms - observed_ms)
+            elif not before and observed_ms > timestamp_ms:
+                candidates.append(observed_ms - timestamp_ms)
+        return min(candidates) if candidates else None
+
+    events: list[dict[str, Any]] = []
+    for event in reconciler.events:
+        if event.status != "confirmed":
+            continue
+        payload = _event_payload(event)
+        source_actor = endpoint_actor(event.source)
+        arrival_actor = endpoint_actor(event.arrival)
+        payload["scorer_source_actor_id"] = source_actor
+        payload["scorer_arrival_actor_id"] = arrival_actor
+        payload["scorer_actor_id"] = source_actor if source_actor is not None and source_actor == arrival_actor else None
+        payload["scorer_wrong_actor_pair"] = (
+            source_actor is not None and arrival_actor is not None and source_actor != arrival_actor
+        )
+        payload["scorer_contaminated_endpoint"] = any(
+            len(track_actor_history.get((endpoint.slot_id, endpoint.track_id), set())) > 1
+            for endpoint in (event.source, event.arrival)
+            if endpoint is not None
+        )
+        payload["scorer_local_fragment_oracle"] = {
+            "source_same_actor_other_track_after_ms": local_fragment_distance(
+                event.source,
+                source_actor,
+                before=False,
+            ),
+            "arrival_same_actor_other_track_before_ms": local_fragment_distance(
+                event.arrival,
+                arrival_actor,
+                before=True,
+            ),
+        }
+        payload["research_observable_context"] = confirmation_context.get(event.event_id)
+        payload["research_endpoint_association"] = {
+            "source": (
+                None
+                if event.source is None
+                else association_at_timestamp.get(
+                    (
+                        event.source.slot_id,
+                        event.source.track_id,
+                        round(float(event.source.timestamp_ms), 3),
+                    )
+                )
+            ),
+            "arrival": (
+                None
+                if event.arrival is None
+                else association_at_timestamp.get(
+                    (
+                        event.arrival.slot_id,
+                        event.arrival.track_id,
+                        round(float(event.arrival.timestamp_ms), 3),
+                    )
+                )
+            ),
+        }
+        events.append(payload)
+
+    evidence_payloads = [
+        {
+            "slot_id": evidence.slot_id,
+            "camera_role": evidence.camera_role,
+            "track_id": evidence.track_id,
+            "timestamp_ms": evidence.timestamp_ms,
+            "state": evidence.state,
+            "confidence": evidence.confidence,
+            "doorway_position": evidence.doorway_position,
+            "scorer_actor_id": endpoint_actor(evidence),
+        }
+        for evidence in all_evidence
+    ]
+
+    truth = truth_for_crowded_world(world)
+    contaminated_tracks = {
+        f"{slot}:{track_id}": sorted(actors)
+        for (slot, track_id), actors in track_actor_history.items()
+        if len(actors) > 1
+    }
+    return {
+        "world": dataclasses.asdict(world),
+        "truth": [dataclasses.asdict(item) for item in truth],
+        "events": events,
+        "evidence": evidence_payloads,
+        "observations": observation_payloads,
+        "contaminated_tracks": contaminated_tracks,
+        "observation_stream_digest": detection_stream["digest_sha256"],
+        "oracle_tracker": use_oracle_tracker,
+        "oracle_identity": use_oracle_identity,
+        "oracle_identity_actor_ids": (
+            None
+            if oracle_identity_actor_ids is None
+            else sorted(oracle_identity_actor_ids)
+        ),
+        "oracle_identity_roles": (
+            None if oracle_identity_roles is None else sorted(oracle_identity_roles)
+        ),
+        "raw_track_reuse_after_ms": raw_track_reuse_after_ms,
+        "oracle_local_identity": use_oracle_local_identity,
+        "appearance_stabilizer": (
+            synthetic_appearance_bank is not None and stabilize_local_appearance
+        ),
+        "passage_decision_delay_ms": passage_decision_delay_ms,
+        "passage_batch_arrivals": passage_batch_arrivals,
+        "passage_defer_better_active_arrival": passage_defer_better_active_arrival,
+        "passage_suppress_recent_local_turnover": passage_suppress_recent_local_turnover,
+        "passage_turnover_requires_resurrection": passage_turnover_requires_resurrection,
+        "suppressed_local_turnover": suppressed_local_turnover,
+        "suppressed_stable_source_fragments": suppressed_stable_source_fragments,
+        "appearance_parameters": (
+            None
+            if synthetic_appearance_bank is None or not stabilize_local_appearance
+            else {
+                "match_threshold": appearance_match_threshold,
+                "continuation_threshold": appearance_continuation_threshold,
+                "minimum_margin": appearance_minimum_margin,
+                "stitch_window_ms": appearance_stitch_window_ms,
+                "raw_trust_gap_ms": appearance_raw_trust_gap_ms,
+                "gallery_size": appearance_gallery_size,
+                "gallery_top_k": appearance_gallery_top_k,
+                "gallery_novelty_similarity": appearance_gallery_novelty_similarity,
+            }
+        ),
+        "cross_camera_appearance_parameters": (
+            None
+            if cross_camera_appearance_match_threshold is None
+            else {
+                "match_threshold": cross_camera_appearance_match_threshold,
+                "minimum_margin": cross_camera_appearance_minimum_margin,
+                "window_ms": cross_camera_appearance_window_ms,
+            }
+        ),
+        "passage_appearance_parameters": (
+            None
+            if passage_appearance_match_threshold is None
+            else {
+                "match_threshold": passage_appearance_match_threshold,
+                "top_k": passage_appearance_top_k,
+                "appearance_weight": passage_appearance_weight,
+                "gallery_size": passage_appearance_gallery_size,
+                "novelty_similarity": passage_appearance_novelty_similarity,
+            }
+        ),
+    }
+
+
+def _match_world(result: dict[str, Any], tolerance_ms: float = 1500.0) -> dict[str, Any]:
+    matched_event_indices: set[int] = set()
+    matches: list[dict[str, Any]] = []
+    misses: list[dict[str, Any]] = []
+    for truth in result["truth"]:
+        candidates = [
+            (index, event)
+            for index, event in enumerate(result["events"])
+            if index not in matched_event_indices
+            and event["direction"] == truth["direction"]
+            and event.get("scorer_actor_id") == truth["actor_id"]
+            and abs(float(event["timestamp_ms"]) - float(truth["timestamp_ms"])) <= tolerance_ms
+        ]
+        if not candidates:
+            misses.append(truth)
+            continue
+        index, event = min(
+            candidates,
+            key=lambda item: abs(float(item[1]["timestamp_ms"]) - float(truth["timestamp_ms"])),
+        )
+        matched_event_indices.add(index)
+        matches.append({"truth": truth, "event": event})
+    false_events = [
+        event for index, event in enumerate(result["events"]) if index not in matched_event_indices
+    ]
+    return {"matches": matches, "misses": misses, "false_events": false_events}
+
+
+def score_crowded_results(results: Sequence[dict[str, Any]]) -> dict[str, Any]:
+    matched = 0
+    expected = 0
+    false_events = 0
+    wrong_actor_pairs = 0
+    contaminated_events = 0
+    negative_worlds = 0
+    negative_worlds_with_false = 0
+    by_pattern: dict[str, Counter[str]] = defaultdict(Counter)
+    world_scores = []
+    for result in results:
+        score = _match_world(result)
+        pattern = result["world"]["pattern"]
+        truth_count = len(result["truth"])
+        matched_count = len(score["matches"])
+        false_count = len(score["false_events"])
+        expected += truth_count
+        matched += matched_count
+        false_events += false_count
+        wrong_actor_pairs += sum(bool(event.get("scorer_wrong_actor_pair")) for event in result["events"])
+        contaminated_events += sum(bool(event.get("scorer_contaminated_endpoint")) for event in result["events"])
+        by_pattern[pattern]["truth"] += truth_count
+        by_pattern[pattern]["matched"] += matched_count
+        by_pattern[pattern]["false_events"] += false_count
+        if truth_count == 0:
+            negative_worlds += 1
+            if false_count:
+                negative_worlds_with_false += 1
+        world_scores.append({"world_id": result["world"]["world_id"], **score})
+
+    precision = matched / max(1, matched + false_events)
+    recall = matched / max(1, expected)
+    return {
+        "worlds": len(results),
+        "expected_events": expected,
+        "matched_events": matched,
+        "false_events": false_events,
+        "precision": precision,
+        "recall": recall,
+        "f1": 0.0 if precision + recall == 0.0 else 2.0 * precision * recall / (precision + recall),
+        "wrong_actor_pair_events": wrong_actor_pairs,
+        "contaminated_endpoint_events": contaminated_events,
+        "negative_worlds": negative_worlds,
+        "negative_worlds_with_false_event": negative_worlds_with_false,
+        "negative_world_false_rate_wilson_upper95": _wilson_upper(
+            negative_worlds_with_false, negative_worlds
+        ),
+        "by_pattern": {key: dict(value) for key, value in sorted(by_pattern.items())},
+        "world_scores": world_scores,
+    }
+
+
+def oracle_fragment_filter(
+    results: Sequence[dict[str, Any]],
+    *,
+    window_ms: float,
+) -> list[dict[str, Any]]:
+    """Return a scorer-only ceiling with perfect local fragment knowledge.
+
+    An event is removed when private actor truth says either its disappearing
+    source reappears under another track on the same camera shortly afterward,
+    or its arriving actor was already present under another local track shortly
+    beforehand. This intentionally uses unavailable ground truth and therefore
+    is an upper-bound diagnostic, never a deployable candidate.
+    """
+
+    filtered: list[dict[str, Any]] = []
+    for result in results:
+        kept_events: list[dict[str, Any]] = []
+        for event in result["events"]:
+            diagnostic = event.get("scorer_local_fragment_oracle") or {}
+            source_after = diagnostic.get("source_same_actor_other_track_after_ms")
+            arrival_before = diagnostic.get("arrival_same_actor_other_track_before_ms")
+            reject = (
+                source_after is not None and float(source_after) <= window_ms
+            ) or (
+                arrival_before is not None and float(arrival_before) <= window_ms
+            )
+            if not reject:
+                kept_events.append(event)
+        filtered.append({**result, "events": kept_events})
+    return filtered
+
+
+def run_benchmark(
+    *,
+    count: int,
+    split: str,
+    config_path: Path,
+    tracker_path: Path,
+) -> dict[str, Any]:
+    config = json.loads(config_path.read_text(encoding="utf-8"))
+    cameras = installed_research_cameras()
+    scene = Scene()
+    calibration = geometry_calibration(cameras, scene)
+    policy = passage_policy(config)
+    tracker_args = _tracker_args(tracker_path)
+    worlds = generate_crowded_worlds(count, split=split)
+    streams = {
+        world.world_id: generate_crowded_detection_stream(
+            world,
+            cameras=cameras,
+            scene=scene,
+        )
+        for world in worlds
+    }
+    variants = {
+        "production_image_zones": (production_zones(config), None),
+        "production_image_zones_plus_line": (production_zones(config), calibration.doorway_lines),
+        "geometry_zones": (calibration.zones, None),
+        "geometry_zones_plus_line": (calibration.zones, calibration.doorway_lines),
+    }
+    reports: dict[str, Any] = {}
+    for name, (zones, doorway_lines) in variants.items():
+        results = [
+            run_crowded_world(
+                world,
+                cameras=cameras,
+                zones=zones,
+                doorway_lines=doorway_lines,
+                policy=policy,
+                tracker_args=tracker_args,
+                detection_stream=streams[world.world_id],
+            )
+            for world in worlds
+        ]
+        reports[name] = {
+            "zones": {role: dataclasses.asdict(zone) for role, zone in zones.items()},
+            "doorway_lines": doorway_lines,
+            "score": score_crowded_results(results),
+            "world_results": results,
+        }
+    production_line_results = reports["production_image_zones_plus_line"]["world_results"]
+    oracle_fragment_ceiling = {
+        str(int(window_ms)): score_crowded_results(
+            oracle_fragment_filter(production_line_results, window_ms=window_ms)
+        )
+        for window_ms in (250.0, 500.0, 750.0, 1000.0, 1500.0, 2000.0)
+    }
+    return {
+        "schema_version": 1,
+        "purpose": "multi-actor structural passage reconstruction smoke",
+        "split": split,
+        "count": count,
+        "scoring_contract": {
+            "truth_key": ["world_id", "actor_id", "occurrence", "direction"],
+            "wrong_actor_pair": "false event; unmatched physical crossing remains a miss",
+            "matching_tolerance_ms": 1500.0,
+        },
+        "stream_summary": {
+            world_id: {
+                "digest_sha256": stream["digest_sha256"],
+                "max_simultaneous_detections": stream["max_simultaneous_detections"],
+                "occlusion_drops": stream["occlusion_drops"],
+            }
+            for world_id, stream in streams.items()
+        },
+        "variants": reports,
+        "oracle_local_fragment_ceiling": {
+            "warning": (
+                "Uses private synthetic actor truth to remove events and is not an observable "
+                "or deployable passage candidate. It only measures the ceiling of perfect "
+                "same-camera fragment knowledge."
+            ),
+            "base_variant": "production_image_zones_plus_line",
+            "scores_by_window_ms": oracle_fragment_ceiling,
+        },
+        "fidelity_limits": [
+            "Crowd observations remain articulated-body synthetic boxes, not YOLO outputs.",
+            "Person-person occlusion is a deterministic image-space coverage proxy; detector box merging is not modeled.",
+            "Inside camera FOV remains an archived 88-degree assumption rather than a verified installed calibration.",
+            "This smoke is for tracker/reconciliation structure and false-pair discovery, not certification.",
+        ],
+    }
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--count", type=int, default=24)
+    parser.add_argument("--split", default="crowd_smoke")
+    parser.add_argument("--config", type=Path, default=Path("config.json"))
+    parser.add_argument(
+        "--tracker",
+        type=Path,
+        default=Path("pipeline/src/smartcampus/person/sfsort.yaml"),
+    )
+    parser.add_argument("--output", type=Path, required=True)
+    args = parser.parse_args()
+    report = run_benchmark(
+        count=args.count,
+        split=args.split,
+        config_path=args.config,
+        tracker_path=args.tracker,
+    )
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    args.output.write_text(json.dumps(report, indent=2), encoding="utf-8")
+    print(
+        json.dumps(
+            {
+                name: value["score"]
+                for name, value in report["variants"].items()
+            },
+            indent=2,
+        )
+    )
+
+
+if __name__ == "__main__":
+    main()
