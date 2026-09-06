@@ -1,6 +1,6 @@
 param(
     [Parameter(Position = 0)]
-    [ValidateSet('start', 'stop', 'status', 'last')]
+    [ValidateSet('preflight', 'start', 'stop', 'status', 'last')]
     [string]$Action = 'status',
 
     [string]$AcceptancePlan
@@ -107,6 +107,61 @@ fi
 cat "$latest"
 sha256sum "$latest"
 '@
+    return
+}
+
+if ($Action -eq 'preflight') {
+    $PlanBinding = Get-AcceptancePlanBinding $AcceptancePlan
+    $DeploymentChecks = @()
+    foreach ($Item in $PlanBinding.Deployment.GetEnumerator()) {
+        $Name = [string]$Item.Key
+        $DependencyPath = [string]$Item.Value.path
+        $DependencySha = [string]$Item.Value.sha256
+        $DeploymentChecks += "actual=`$(sha256sum '$DependencyPath' | awk '{print `$1}')"
+        $DeploymentChecks += "if [ `"`$actual`" != '$DependencySha' ]; then echo 'deployed dependency SHA256 mismatch: $Name' >&2; exit 9; fi"
+    }
+    $DeploymentChecks = $DeploymentChecks -join "`n"
+    Write-Output "acceptance_plan=$($PlanBinding.Path)"
+    Write-Output "acceptance_plan_id=$($PlanBinding.PlanId)"
+    Write-Output "acceptance_plan_sha256=$($PlanBinding.Sha256)"
+    $PreflightCommand = @'
+set -e
+env_file="$HOME/.config/smartcampus/recorder.env"
+state_file="$HOME/.local/state/smartcampus/recorder/controlled-capture.json"
+status="$HOME/.local/state/smartcampus/recorder/status.json"
+if [ ! -f "$env_file" ]; then
+  echo "missing recorder env: $env_file" >&2
+  exit 2
+fi
+if [ -f "$state_file" ]; then
+  echo "controlled capture is already active; preflight requires an inactive recorder override" >&2
+  exit 3
+fi
+__DEPLOYMENT_CHECKS__
+old_fps=$(sed -n 's/^SMARTCAMPUS_RECORDING_BACKGROUND_FPS=//p' "$env_file" | tail -1)
+old_chunk=$(sed -n 's/^SMARTCAMPUS_RECORDING_BACKGROUND_CHUNK_SECONDS=//p' "$env_file" | tail -1)
+event_fps=$(sed -n 's/^SMARTCAMPUS_RECORDING_EVENT_FPS=//p' "$env_file" | tail -1)
+if [ -z "$old_fps" ] || [ -z "$old_chunk" ] || [ -z "$event_fps" ]; then
+  echo "recorder env is missing required recording settings" >&2
+  exit 4
+fi
+if [ ! -f "$status" ]; then
+  echo "recorder status is missing: $status" >&2
+  exit 10
+fi
+if ! jq -e '.health_allowed == true and .mode == "background" and (.writer_pairs // 0) >= 2 and (.writer_drops // 0) == 0 and (.session // "") != "" and (.root // "") != "" and .event_group_id == null' "$status" >/dev/null 2>&1; then
+  echo "recorder is not in a clean healthy background state for controlled capture" >&2
+  cat "$status" >&2
+  exit 10
+fi
+echo "controlled capture preflight passed"
+echo "normal_background_fps=$old_fps"
+echo "normal_background_chunk_seconds=$old_chunk"
+echo "normal_event_fps=$event_fps"
+cat "$status"
+'@
+    $PreflightCommand = $PreflightCommand.Replace('__DEPLOYMENT_CHECKS__', $DeploymentChecks)
+    Invoke-Jetson $PreflightCommand
     return
 }
 

@@ -247,7 +247,7 @@
                                                               },
                                 "controlled_capture_helper":  {
                                                                   "path":  "pipeline/validation/experiments/passage_research/controlled_capture_recorder.ps1",
-                                                                  "sha256":  "9f5bcac310c65794c893be256c376028a2a8a2369b18ee6226f8d88ecd0e97af"
+                                                                  "sha256":  "65b6c999999f8296b058691b91def41205720f4499153f6f37037c6f0b5b1881"
                                                               },
                                 "controlled_blind_review_source":  {
                                                                         "path":  "pipeline/validation/experiments/passage_research/controlled_blind_review.py",

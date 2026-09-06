@@ -134,7 +134,7 @@ V30 is deployed, but **fresh representative real positive/crowded acceptance is 
 Current pre-capture plan:
 
 - `pipeline/validation/experiments/passage_research/frozen/sep07_controlled_real_acceptance_v7_powered_live_v30.json`
-- plan SHA256 `666acda54081782baa5c48a14b1b9c7d988c01d913064792e32f3c645d523445`
+- plan SHA256 `c8ad980d1d686a27f5b898204f623d520efcaf1336556854ac0453bd97c48457`
 - production config SHA256 bound by the plan: `6bfe54366fd98ec2b045f48ab2aa1c2850a3dec5543de6c7c406abe1c6dae847`
 - installed replay-plan SHA256 `5c17cede57399ac22516fe09deb33a74dbc773caf593a93ef0db5e8029d27236`
 
@@ -144,9 +144,10 @@ Capture every frozen block and repetition regardless of observed outcome. `contr
 
 The actual 30 FPS production V30 output remains the primary acceptance score. The recorder preserves the engine's recent event ring plus a monotonically increasing `event_history_total` in the hash-bound `samples.jsonl`. After blind truth is frozen, the scorer proves that every counter increase is represented by newly observed run-scoped event IDs, rejects ring rollover loss or an engine/candidate/mode change, and scores every confirmed live event in the capture. `controlled_v30_replay.py` still reuses the actual production `V30PassageRuntime` and mirrors its 100 ms PersonViT scheduler, but >=15 FPS saved-track replay remains a secondary consistency check because it cannot recreate unsaved 30 FPS tracker observations.
 
-When people are physically ready, use:
+Before people are physically ready, the read-only preflight may be run without changing recorder policy. It verifies the frozen plan/helper binding, every deployed Jetson dependency, an inactive controlled override, and a clean healthy background recorder state. Then, when the participants are in position, start the controlled capture:
 
 ```powershell
+pipeline/validation/experiments/passage_research/controlled_capture_recorder.ps1 preflight
 pipeline/validation/experiments/passage_research/controlled_capture_recorder.ps1 start
 # perform every repetition of all 9 blocks in the frozen v7 plan
 pipeline/validation/experiments/passage_research/controlled_capture_recorder.ps1 stop
