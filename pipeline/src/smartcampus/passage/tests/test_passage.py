@@ -618,6 +618,7 @@ def test_event_history_stays_bounded() -> None:
 
     events = reconciler.events
     assert len(events) == 500
+    assert reconciler.snapshot()["event_history_total"] == 600
     # The oldest crossings were dropped; the newest are intact.
     assert events[-1].timestamp_ms == 1_000.0 + 599 * 10_000.0 + 500
     assert all(event.status == "confirmed" for event in events)

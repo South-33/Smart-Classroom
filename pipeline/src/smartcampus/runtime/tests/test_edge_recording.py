@@ -125,6 +125,37 @@ def test_review_summary_keeps_first_passage_time_while_identity_updates() -> Non
     assert event["identity_label"] is None
 
 
+def test_review_summary_consumes_the_recent_passage_event_ring() -> None:
+    summary = RecordingReviewSummary(4.0)
+    first = {
+        "event_id": "event-1",
+        "direction": "entry",
+        "status": "confirmed",
+        "timestamp_ms": 100_000.0,
+        "source": {"slot_id": "B", "camera_role": "outside"},
+        "arrival": {"slot_id": "A", "camera_role": "inside"},
+    }
+    second = {
+        "event_id": "event-2",
+        "direction": "exit",
+        "status": "confirmed",
+        "timestamp_ms": 100_100.0,
+        "source": {"slot_id": "A", "camera_role": "inside"},
+        "arrival": {"slot_id": "B", "camera_role": "outside"},
+    }
+
+    summary.observe(
+        0,
+        {"passage": {"events": [first, second], "last_event": second}},
+        captured_at_ns=100_200_000_000,
+    )
+
+    assert [event["event_id"] for event in summary.payload()["passage_events"]] == [
+        "event-1",
+        "event-2",
+    ]
+
+
 def test_review_summary_compacts_accepted_known_presence() -> None:
     summary = RecordingReviewSummary(2.0)
     accepted = {

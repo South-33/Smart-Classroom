@@ -962,8 +962,19 @@ class AutomaticRecorder:
             }
         passage = status.get("passage")
         if isinstance(passage, Mapping):
+            raw_events = passage.get("events")
+            events = (
+                [dict(event) for event in raw_events if isinstance(event, Mapping)]
+                if isinstance(raw_events, list)
+                else []
+            )
             payload["passage"] = {
                 "pending": int(passage.get("pending") or 0),
+                "run_id": passage.get("run_id"),
+                "mode": passage.get("mode"),
+                "candidate_id": passage.get("candidate_id"),
+                "event_history_total": passage.get("event_history_total"),
+                "events": events,
                 "last_event": passage.get("last_event"),
             }
         return payload

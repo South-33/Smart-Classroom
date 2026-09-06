@@ -264,6 +264,17 @@ def test_track_metadata_comes_from_the_exact_recording_frame(tmp_path):
     status = _status()
     status["streams"]["A"]["frame_index"] = 3
     status["streams"]["B"]["frame_index"] = 4
+    status["passage"].update(
+        {
+            "run_id": "run-a",
+            "mode": "v30_personvit",
+            "candidate_id": "candidate-v30",
+            "event_history_total": 7,
+            "events": [
+                {"event_id": "passage:run-a:6", "revision": 1, "status": "confirmed"}
+            ],
+        }
+    )
 
     payload = recorder._track_metadata(status)
 
@@ -272,6 +283,17 @@ def test_track_metadata_comes_from_the_exact_recording_frame(tmp_path):
     assert payload["A"]["frame_index"] == 123
     assert payload["A"]["tracks"][0]["track_id"] == 7
     assert payload["B"]["tracks"][0]["track_id"] == 8
+    assert payload["passage"] == {
+        "pending": 0,
+        "run_id": "run-a",
+        "mode": "v30_personvit",
+        "candidate_id": "candidate-v30",
+        "event_history_total": 7,
+        "events": [
+            {"event_id": "passage:run-a:6", "revision": 1, "status": "confirmed"}
+        ],
+        "last_event": None,
+    }
 
 
 def test_event_metadata_keeps_final_linked_passage_facts(tmp_path):

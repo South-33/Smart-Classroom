@@ -9,9 +9,10 @@ important ways:
   is frozen.  A run cannot pass until every emitted event has that linkage
   review.
 
-Replay itself is delegated to ``real_recording_v8_replay`` because that module
-contains the frozen V20 raw-lineage endpoint behavior and cached PersonViT path.
-Production code and root configuration are not changed by this evaluator.
+Replay uses the production ``V30PassageRuntime`` directly.  The older V8/V20
+research harness is used only as a candidate-independent PersonViT crop cache;
+it does not own passage decisions.  Production code and root configuration are
+not changed by this evaluator.
 """
 
 from __future__ import annotations
@@ -19,8 +20,11 @@ from __future__ import annotations
 import argparse
 from collections import defaultdict
 from copy import deepcopy
+from dataclasses import asdict
+from datetime import datetime, timezone
 import json
 from pathlib import Path
+from statistics import median
 from typing import Any, Mapping, Sequence
 
 from .real_recording_candidate_replay import (
@@ -30,12 +34,17 @@ from .real_recording_candidate_replay import (
     _make_units,
     _overlaps,
     _parse_datetime,
+    _session_samples,
     _sha256,
 )
 from .real_recording_v8_replay import (
     _load_embedding_cache,
-    _replay_unit_v8,
     build_embedding_cache,
+)
+from .controlled_v30_replay import (
+    production_v30_runtime_config,
+    replay_unit_v30,
+    validate_v30_candidate_binding,
 )
 
 
@@ -64,6 +73,7 @@ def _validate_runtime_dependencies(
     config_path: Path,
     model_path: Path,
 ) -> dict[str, Any]:
+    validate_v30_candidate_binding(candidate)
     actual_config_sha = _sha256(config_path)
     expected_config_sha = _dependency_sha(acceptance_plan, "production_config")
     if expected_config_sha is not None and actual_config_sha != expected_config_sha:
@@ -79,6 +89,45 @@ def _validate_runtime_dependencies(
     if candidate_model_sha and actual_model_sha != candidate_model_sha:
         raise RuntimeError("PersonViT model SHA256 does not match frozen candidate")
 
+    v30_runtime = production_v30_runtime_config(config_path)
+    if str(v30_runtime["model_sha256"]) != actual_model_sha:
+        raise RuntimeError("production V30 profile PersonViT SHA256 does not match model artifact")
+
+    source_files: dict[str, dict[str, str]] = {}
+    for dependency_name in (
+        "acceptance_evaluator_source",
+        "controlled_v30_replay_source",
+        "shared_recording_replay_source",
+        "embedding_cache_replay_source",
+        "production_config_source",
+        "passage_logic_source",
+        "v30_source",
+        "v30_runtime_source",
+        "v30_profile_source",
+        "personvit_runtime_source",
+        "edge_engine_source",
+        "automatic_recording_source",
+        "recording_sessions_source",
+        "controlled_capture_helper",
+    ):
+        dependency = (acceptance_plan.get("frozen_dependencies") or {}).get(dependency_name)
+        if not isinstance(dependency, Mapping):
+            continue
+        path_value = str(dependency.get("path") or "").strip()
+        expected_sha = str(dependency.get("sha256") or "").strip().lower()
+        if not path_value or not expected_sha:
+            raise RuntimeError(f"frozen dependency {dependency_name} is incomplete")
+        source_path = Path(path_value)
+        if not source_path.is_file():
+            raise RuntimeError(f"frozen dependency file is missing: {source_path}")
+        actual_sha = _sha256(source_path)
+        if actual_sha != expected_sha:
+            raise RuntimeError(f"{dependency_name} SHA256 does not match frozen acceptance plan")
+        source_files[dependency_name] = {
+            "path": str(source_path),
+            "sha256": actual_sha,
+        }
+
     return {
         "production_config": {
             "path": str(config_path),
@@ -88,6 +137,16 @@ def _validate_runtime_dependencies(
             "path": str(model_path),
             "sha256": actual_model_sha,
         },
+        "passage_runtime": {
+            "implementation": "V30PassageRuntime",
+            "candidate_id": str(v30_runtime["candidate_id"]),
+            "shadow_only": bool(v30_runtime["shadow_only"]),
+            "handoff_zones": {
+                role: asdict(zone)
+                for role, zone in v30_runtime["zones"].items()
+            },
+        },
+        "source_files": source_files,
     }
 
 
@@ -346,6 +405,245 @@ def _capture_sessions_covered_by_units(
     }
 
 
+def _live_event_interval(
+    event: Mapping[str, Any], *, wall_minus_monotonic_seconds: float
+) -> tuple[str, str]:
+    source = event.get("source")
+    arrival = event.get("arrival")
+    if not isinstance(source, Mapping) or not isinstance(arrival, Mapping):
+        raise RuntimeError("confirmed live V30 event is missing source/arrival evidence")
+    try:
+        source_ms = float(source["timestamp_ms"])
+        arrival_ms = float(arrival["timestamp_ms"])
+    except (KeyError, TypeError, ValueError) as exc:
+        raise RuntimeError("confirmed live V30 event has invalid endpoint timestamps") from exc
+    low = min(source_ms, arrival_ms) / 1000.0 + wall_minus_monotonic_seconds
+    high = max(source_ms, arrival_ms) / 1000.0 + wall_minus_monotonic_seconds
+    return (
+        datetime.fromtimestamp(low, tz=timezone.utc).isoformat(),
+        datetime.fromtimestamp(high, tz=timezone.utc).isoformat(),
+    )
+
+
+def _live_v30_capture_reports(
+    *,
+    acceptance_plan: Mapping[str, Any],
+    replay_plan: Mapping[str, Any],
+    truth: Mapping[str, Any],
+    capture_manifest: Mapping[str, Any],
+    sessions: Mapping[str, Session],
+    expected_candidate_id: str,
+) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """Recover the exact live V30 event stream committed inside samples.jsonl.
+
+    The engine exposes a bounded recent-event ring. The recorder also stores a
+    monotonically increasing finished-event counter. Checking every counter
+    increase against newly observed ring IDs proves that no ring rollover hid
+    an event between recorder samples. This makes the live 30 FPS production
+    output the primary score while keeping saved-track replay diagnostic only.
+    """
+
+    evidence_policy = acceptance_plan.get("live_output_evidence") or {}
+    ring_size = int(evidence_policy.get("event_ring_size") or 20)
+    expected_mode = str(evidence_policy.get("mode") or "v30_personvit")
+    if ring_size <= 0:
+        raise RuntimeError("live V30 evidence ring size must be positive")
+
+    capture_start = _parse_datetime(str(capture_manifest["capture_started_at_utc"]))
+    capture_stop = _parse_datetime(str(capture_manifest["capture_stopped_at_utc"]))
+    if capture_stop <= capture_start:
+        raise RuntimeError("controlled capture has an invalid start/stop interval")
+
+    cycles = []
+    for session_id in _capture_session_ids(capture_manifest):
+        session = sessions[session_id]
+        cycles.extend(
+            cycle
+            for cycle in _session_samples(session)
+            if capture_start <= cycle.wall_time <= capture_stop
+        )
+    cycles.sort(key=lambda item: (item.cycle_monotonic_ms, item.session_id, item.sample_index))
+    if not cycles:
+        raise RuntimeError("controlled capture contains no in-window saved samples")
+
+    offsets = [
+        cycle.wall_time.timestamp() - cycle.cycle_monotonic_ms / 1000.0
+        for cycle in cycles
+    ]
+    offset_span_ms = (max(offsets) - min(offsets)) * 1000.0
+    maximum_span_ms = float(
+        (replay_plan.get("replay_scoring") or {}).get(
+            "maximum_allowed_clock_offset_span_ms", 250.0
+        )
+    )
+    if offset_span_ms > maximum_span_ms + 1e-9:
+        raise RuntimeError(
+            f"live V30 clock mapping span {offset_span_ms:.3f} ms exceeds frozen "
+            f"{maximum_span_ms:.3f} ms gate"
+        )
+    wall_minus_monotonic_seconds = float(median(offsets))
+
+    run_id: str | None = None
+    previous_total: int | None = None
+    first_total: int | None = None
+    seen_event_ids: set[str] = set()
+    latest_events: dict[str, dict[str, Any]] = {}
+    counter_increases: list[dict[str, Any]] = []
+
+    for cycle in cycles:
+        tracks = cycle.row.get("tracks")
+        tracks = tracks if isinstance(tracks, Mapping) else {}
+        passage = tracks.get("passage")
+        if not isinstance(passage, Mapping):
+            raise RuntimeError(
+                f"live V30 provenance is missing from {cycle.session_id} sample {cycle.sample_index}"
+            )
+        sample_run_id = str(passage.get("run_id") or "").strip()
+        sample_mode = str(passage.get("mode") or "").strip()
+        sample_candidate = str(passage.get("candidate_id") or "").strip()
+        if not sample_run_id:
+            raise RuntimeError("live V30 sample is missing passage run_id")
+        if sample_mode != expected_mode:
+            raise RuntimeError(
+                f"live passage mode changed during capture: {sample_mode!r} != {expected_mode!r}"
+            )
+        if sample_candidate != expected_candidate_id:
+            raise RuntimeError("live passage candidate does not match frozen V30 candidate")
+        if run_id is None:
+            run_id = sample_run_id
+        elif sample_run_id != run_id:
+            raise RuntimeError("passage engine run changed during controlled capture")
+
+        raw_total = passage.get("event_history_total")
+        try:
+            total = int(raw_total)
+        except (TypeError, ValueError) as exc:
+            raise RuntimeError("live V30 sample is missing event_history_total") from exc
+        if total < 0:
+            raise RuntimeError("live V30 event_history_total is negative")
+
+        raw_events = passage.get("events")
+        if not isinstance(raw_events, list):
+            raise RuntimeError("live V30 sample is missing the recent event ring")
+        events = [event for event in raw_events if isinstance(event, Mapping)]
+        if len(events) != len(raw_events):
+            raise RuntimeError("live V30 recent event ring contains a non-object row")
+        current_ids: set[str] = set()
+        for event in events:
+            event_id = str(event.get("event_id") or "").strip()
+            if not event_id:
+                raise RuntimeError("live V30 recent event ring contains an event without event_id")
+            if event_id in current_ids:
+                raise RuntimeError("live V30 recent event ring contains duplicate event ids")
+            if not event_id.startswith(f"passage:{sample_run_id}:"):
+                raise RuntimeError("live V30 event id is not bound to the active passage run")
+            current_ids.add(event_id)
+            revision = int(event.get("revision") or 1)
+            previous = latest_events.get(event_id)
+            previous_revision = int((previous or {}).get("revision") or 0)
+            if previous is None or revision >= previous_revision:
+                latest_events[event_id] = dict(event)
+
+        expected_ring_count = min(total, ring_size)
+        if len(current_ids) != expected_ring_count:
+            raise RuntimeError(
+                "live V30 event ring length does not match event_history_total; "
+                f"expected {expected_ring_count}, saw {len(current_ids)}"
+            )
+
+        if previous_total is None:
+            first_total = total
+            seen_event_ids.update(current_ids)
+        else:
+            delta = total - previous_total
+            if delta < 0:
+                raise RuntimeError("live V30 event_history_total decreased during capture")
+            new_ids = current_ids - seen_event_ids
+            if len(new_ids) != delta:
+                raise RuntimeError(
+                    "live V30 event ring lost or invented events between recorder samples; "
+                    f"counter advanced by {delta}, newly observed ids={len(new_ids)}"
+                )
+            if delta:
+                counter_increases.append(
+                    {
+                        "session_id": cycle.session_id,
+                        "sample_index": cycle.sample_index,
+                        "delta": delta,
+                        "new_event_ids": sorted(new_ids),
+                    }
+                )
+            seen_event_ids.update(current_ids)
+        previous_total = total
+
+    assert run_id is not None and first_total is not None and previous_total is not None
+
+    evidence_start = cycles[0].wall_time
+    evidence_end = cycles[-1].wall_time
+    for crossing in truth.get("crossings") or []:
+        truth_start, truth_end = _interval(str(crossing["time_window_local"]))
+        if truth_start < evidence_start or truth_end > evidence_end:
+            raise RuntimeError(
+                f"truth crossing {crossing.get('truth_id')} falls outside complete live-output evidence"
+            )
+
+    confirmed_events: list[dict[str, Any]] = []
+    capture_interval = (capture_start, capture_stop)
+    for event_id, event in sorted(latest_events.items()):
+        if str(event.get("status") or "").casefold() != "confirmed":
+            continue
+        if str(event.get("direction") or "") not in {"entry", "exit"}:
+            raise RuntimeError(f"confirmed live V30 event has invalid direction: {event_id}")
+        wall_interval = _live_event_interval(
+            event, wall_minus_monotonic_seconds=wall_minus_monotonic_seconds
+        )
+        parsed_interval = (_parse_datetime(wall_interval[0]), _parse_datetime(wall_interval[1]))
+        if not _overlaps(parsed_interval, capture_interval):
+            continue
+        payload = dict(event)
+        payload["wall_interval_utc"] = list(wall_interval)
+        confirmed_events.append(payload)
+
+    unit_id = f"live::{capture_manifest['capture_id']}"
+    reports = [
+        {
+            "unit": {
+                "unit_id": unit_id,
+                "group_id": "controlled_capture_live_output",
+                "window_start": capture_start.isoformat(),
+                "window_end": capture_stop.isoformat(),
+                "positive_truth_ids": [
+                    str(item["truth_id"]) for item in truth.get("crossings") or []
+                ],
+                "negative_session_ids": _capture_session_ids(capture_manifest),
+            },
+            "confirmed_events": confirmed_events,
+        }
+    ]
+    evidence = {
+        "complete": True,
+        "source": "hash-bound samples.jsonl tracks.passage.events",
+        "mode": expected_mode,
+        "candidate_id": expected_candidate_id,
+        "run_id": run_id,
+        "ring_size": ring_size,
+        "samples_checked": len(cycles),
+        "first_event_history_total": first_total,
+        "last_event_history_total": previous_total,
+        "events_finished_after_first_sample": previous_total - first_total,
+        "unique_ring_events_observed": len(seen_event_ids),
+        "confirmed_capture_events": len(confirmed_events),
+        "counter_increases": counter_increases,
+        "evidence_interval_utc": [evidence_start.isoformat(), evidence_end.isoformat()],
+        "clock_mapping": {
+            "median_wall_minus_monotonic_seconds": wall_minus_monotonic_seconds,
+            "span_ms": offset_span_ms,
+            "maximum_allowed_span_ms": maximum_span_ms,
+        },
+    }
+    return reports, evidence
+
+
 def validate_frozen_inputs(
     *,
     acceptance_plan_path: Path,
@@ -384,6 +682,25 @@ def validate_frozen_inputs(
     expected_replay_sha = _dependency_sha(plan, "installed_camera_replay_plan")
     if expected_replay_sha is not None and replay_plan_sha != expected_replay_sha:
         raise RuntimeError("installed-camera replay plan SHA256 does not match frozen acceptance plan")
+
+    live_policy = plan.get("live_output_evidence") or {}
+    if bool(live_policy.get("required_for_primary_score")):
+        truth_protocol = plan.get("truth_protocol") or {}
+        review_inputs = set(truth_protocol.get("review_inputs_only") or [])
+        if "samples.jsonl" in review_inputs:
+            raise RuntimeError("live-output acceptance leaks samples.jsonl into blind truth review")
+        if not truth_protocol.get("blind_to_candidate_and_production_passage_output"):
+            raise RuntimeError("live-output acceptance must keep truth blind to production output")
+        if not truth_protocol.get("capture_manifest_required"):
+            raise RuntimeError("live-output acceptance requires a hash-bound capture manifest")
+        if str(live_policy.get("mode") or "") != "v30_personvit":
+            raise RuntimeError("live-output acceptance is not bound to production V30 mode")
+        if int(live_policy.get("event_ring_size") or 0) != 20:
+            raise RuntimeError("live-output acceptance must bind the production 20-event status ring")
+        if str(live_policy.get("primary_score_source") or "") != (
+            "hash-bound samples.jsonl tracks.passage.events"
+        ):
+            raise RuntimeError("live-output acceptance has an unexpected primary score source")
 
     result: dict[str, Any] = {
         "plan_id": plan["plan_id"],
@@ -669,13 +986,13 @@ def evaluate(
     replay_plan = _read_json(replay_plan_path)
     truth = _read_json(truth_path)
     candidate = _read_json(candidate_path)
-    config = _read_json(config_path)
     runtime_dependencies = _validate_runtime_dependencies(
         acceptance_plan=acceptance_plan,
         candidate=candidate,
         config_path=config_path,
         model_path=model_path,
     )
+    runtime_config = production_v30_runtime_config(config_path)
     capture_manifest = (
         None if capture_manifest_path is None else _read_json(capture_manifest_path)
     )
@@ -728,19 +1045,33 @@ def evaluate(
     for session in sessions.values():
         sessions_by_group[session.group_id].append(session)
     reports = [
-        _replay_unit_v8(
+        replay_unit_v30(
             unit,
             group_sessions=sessions_by_group[unit.group_id],
-            plan=replay_plan,
-            candidate=candidate,
-            config=config,
+            replay_plan=replay_plan,
+            runtime_config=runtime_config,
             embedding_cache=embedding_cache,
         )
         for unit in units
     ]
-    score = _match_reports(truth, reports)
+    replay_score = _match_reports(truth, reports)
+    live_output = None
+    score_reports = reports
+    live_policy = acceptance_plan.get("live_output_evidence") or {}
+    if bool(live_policy.get("required_for_primary_score")):
+        if capture_manifest is None:
+            raise RuntimeError("primary live V30 scoring requires a controlled capture manifest")
+        score_reports, live_output = _live_v30_capture_reports(
+            acceptance_plan=acceptance_plan,
+            replay_plan=replay_plan,
+            truth=truth,
+            capture_manifest=capture_manifest,
+            sessions=sessions,
+            expected_candidate_id=str(candidate["candidate_id"]),
+        )
+    score = _match_reports(truth, score_reports)
     linkage = _linkage_review_status(
-        unit_reports=reports,
+        unit_reports=score_reports,
         truth_sha256=protocol["truth_sha256"],
         candidate_sha256=protocol["candidate_sha256"],
         linkage_review_path=linkage_review_path,
@@ -759,6 +1090,8 @@ def evaluate(
         if not linkage["complete"]
         else int(linkage["wrong_person_events"]) <= int(acceptance["wrong_person_events_max"]),
     }
+    if bool(live_policy.get("required_for_primary_score")):
+        checks["live_v30_output_complete"] = bool(live_output and live_output["complete"])
     if bool((acceptance_plan.get("truth_protocol") or {}).get("capture_manifest_required")):
         checks["capture_manifest_valid"] = bool(
             capture_manifest is not None and capture_manifest.get("capture_valid_for_review")
@@ -792,13 +1125,29 @@ def evaluate(
         "capture_coverage": capture_coverage,
         "embedding_cache": cache_metadata,
         "embedding_cache_build": cache_build,
-        "units": reports,
+        "score_source": (
+            "live_v30_capture_output"
+            if bool(live_policy.get("required_for_primary_score"))
+            else "saved_track_replay"
+        ),
+        "units": score_reports,
+        "live_output_evidence": live_output,
+        "replay_units": reports,
+        "replay_score": replay_score,
         "score": score,
         "linkage_review": linkage,
         "acceptance_checks": checks,
         "acceptance_complete": complete,
         "pass": passed,
-        "fidelity_limits": list(replay_plan["fidelity_limits_known_before_scoring"]),
+        "fidelity_limits": list(replay_plan["fidelity_limits_known_before_scoring"])
+        + [
+            "Saved-track replay feeds >=15 FPS observations into production V30 while the live "
+            "engine observes cameras at 30 FPS, so replay remains a secondary consistency check "
+            "and is not the primary acceptance score when live-output evidence is required.",
+            "PersonViT embeddings are precomputed offline from the saved 960x540 crops, but "
+            "their admission cadence, priority order, and maximum batch of eight mirror the "
+            "live EdgeEngine V30 scheduling path.",
+        ],
     }
 
 
@@ -809,7 +1158,7 @@ def main() -> None:
         type=Path,
         default=Path(
             "pipeline/validation/experiments/passage_research/frozen/"
-            "sep06_controlled_real_acceptance_v3.json"
+            "sep07_controlled_real_acceptance_v6_live_v30.json"
         ),
     )
     parser.add_argument(
@@ -819,14 +1168,17 @@ def main() -> None:
             "pipeline/validation/experiments/passage_research/frozen/"
             "installed_camera_replay_plan_v1.json"
         ),
-        help="Frozen installed-camera geometry and replay clock-fidelity settings used by V20.",
+        help=(
+            "Frozen installed-camera replay clock-fidelity contract. Production V30 handoff "
+            "zones come from the hash-bound root config, exactly as in the live engine."
+        ),
     )
     parser.add_argument(
         "--candidate",
         type=Path,
         default=Path(
             "pipeline/validation/experiments/passage_research/frozen/"
-            "candidate_first_fragment_proxy_v20.json"
+            "candidate_v30_ignore_preexisting_active_arrival.json"
         ),
     )
     parser.add_argument("--truth", type=Path)
@@ -841,7 +1193,9 @@ def main() -> None:
     parser.add_argument(
         "--cache",
         type=Path,
-        default=Path("output/experiments/passage_research/sep06_controlled_real_v20_personvit_cache.npz"),
+        default=Path(
+            "output/experiments/passage_research/sep07_controlled_real_v30_personvit_cache.npz"
+        ),
     )
     parser.add_argument("--linkage-review", type=Path)
     parser.add_argument("--rebuild-cache", action="store_true")

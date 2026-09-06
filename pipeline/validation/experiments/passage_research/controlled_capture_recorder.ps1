@@ -83,7 +83,7 @@ sed -i \
 systemctl --user restart smartcampus-recorder.service
 for _ in $(seq 1 160); do
   status="$HOME/.local/state/smartcampus/recorder/status.json"
-  if [ -f "$status" ] && jq -e '.health_allowed == true and .effective_fps >= 14.9 and (.session // "") != "" and (.root // "") != ""' "$status" >/dev/null 2>&1; then
+  if [ -f "$status" ] && jq -e '.health_allowed == true and .effective_fps >= 14.9 and (.writer_pairs // 0) >= 2 and (.session // "") != "" and (.root // "") != ""' "$status" >/dev/null 2>&1; then
     started_at=$(date -u +%Y-%m-%dT%H:%M:%S.%3NZ)
     compact=$(date -u +%Y%m%dT%H%M%SZ)
     session_id=$(jq -r '.session' "$status")
@@ -147,6 +147,11 @@ if [ -z "$capture_id" ] || [ -z "$capture_started_at" ] || [ -z "$recording_root
   cat "$state_file" >&2
   exit 6
 fi
+# Keep the full-rate recorder alive for one final engine-status publication
+# and several 15 FPS samples. V30 can confirm a crossing shortly after the
+# actor has cleared the doorway; this tail makes the hash-bound samples carry
+# the final live event ring before recorder policy is restored.
+sleep 1
 capture_stopped_at=$(date -u +%Y-%m-%dT%H:%M:%S.%3NZ)
 
 # Restore policy first. Keep the state file until restoration and manifest
@@ -245,6 +250,7 @@ for session_dir in sorted(path for path in recording_root.iterdir() if path.is_d
         "state": str(source.get("state") or ""),
         "paired_samples": int(source.get("paired_samples") or 0),
         "dropped_pairs": int(source.get("dropped_pairs") or 0),
+        "timing_coverage_gaps": list((source.get("timing") or {}).get("coverage_gaps") or []),
         "files": files,
     }
     sessions.append(row)
@@ -270,6 +276,8 @@ checks = {
         all(file_info["present"] for file_info in item["files"].values())
         for item in sessions
     ),
+    "writer_drops_zero": bool(sessions) and all(int(item["dropped_pairs"]) == 0 for item in sessions),
+    "timing_coverage_gaps_zero": bool(sessions) and all(not item["timing_coverage_gaps"] for item in sessions),
     "maximum_coverage_gap_seconds": max_gap,
     "coverage_gap_at_or_below_1s": max_gap <= 1.0,
     "writer_drops_total": sum(int(item["dropped_pairs"]) for item in sessions),
@@ -281,6 +289,8 @@ valid = all(
         "all_sessions_at_or_above_minimum_fps",
         "all_sessions_complete",
         "all_required_files_present",
+        "writer_drops_zero",
+        "timing_coverage_gaps_zero",
         "coverage_gap_at_or_below_1s",
     )
 )

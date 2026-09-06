@@ -125,26 +125,28 @@ After production promotion, the live Jetson passed a 120 s idle/quiet-doorway so
 
 Hot standalone PersonViT TensorRT timings after startup warm-up were about 5.0 ms B1, 5.5 ms B2, 14.0 ms B4, and 17.7 ms B8. The quiet-doorway soak did not exercise sustained person-load PersonViT work, so it does not replace the remaining representative person-load qualification.
 
-Current verification: repository Python static analysis passed and the full configured Python test suite completed with **821 passed, 1 skipped** on Sep 7, 2026.
+Current verification: repository Python static analysis passed and the full configured Python test suite completed with **828 passed, 1 skipped** on Sep 7, 2026.
 
 ## Remaining certification gate
 
-V30 is deployed, but **fresh representative real positive/crowded acceptance is still missing**. Do not claim that the deployed detector has passed this gate until the physical capture, blind truth freeze, candidate replay, and linkage review are complete.
+V30 is deployed, but **fresh representative real positive/crowded acceptance is still missing**. Do not claim that the deployed detector has passed this gate until the physical capture, blind truth freeze, live-output score, secondary V30 replay, and linkage review are complete.
 
 Current pre-capture plan:
 
-- `pipeline/validation/experiments/passage_research/frozen/sep07_controlled_real_acceptance_v5_promoted_v30.json`
-- plan SHA256 `3798985ca65a8f41ec02d8807afc360ed552b1ccdfdd19c70e4c73c20573d80a`
+- `pipeline/validation/experiments/passage_research/frozen/sep07_controlled_real_acceptance_v6_live_v30.json`
+- plan SHA256 `a3a22bca3dda9917475c781d6069ba4a0098fd99d5b0b886435012de40cf48d8`
 - production config SHA256 bound by the plan: `6bfe54366fd98ec2b045f48ab2aa1c2850a3dec5543de6c7c406abe1c6dae847`
 - installed replay-plan SHA256 `5c17cede57399ac22516fe09deb33a74dbc773caf593a93ef0db5e8029d27236`
 
-The plan requires 12 supervised bouts at >=15 FPS across easy entry/exit, close followers, simultaneous opposite directions, pass-bys, approaches/retreats, and doorway-near noncrossings. Capture all bouts regardless of observed outcome. Blind truth may use only `camera_a.mp4`, `camera_b.mp4`, and `timing.jsonl`, must be exhaustively re-reviewed and frozen before V30 scoring, and must bind the controlled capture manifest and media hashes. Wrong-person review happens only after truth freeze. No threshold or rule may be tuned from this capture.
+The plan requires 12 supervised bouts at >=15 FPS across easy entry/exit, close followers, simultaneous opposite directions, pass-bys, approaches/retreats, and doorway-near noncrossings. Capture all bouts regardless of observed outcome. The capture is invalid if the recorder reports writer drops or timing coverage gaps. Blind truth may use only `camera_a.mp4`, `camera_b.mp4`, and `timing.jsonl`, must be exhaustively re-reviewed and frozen before `samples.jsonl` or any production passage output is opened, and must bind the controlled capture manifest and media hashes. Wrong-person review happens only after truth freeze. No threshold or rule may be tuned from this capture.
+
+V6 makes the actual 30 FPS production V30 output the primary acceptance score. The recorder preserves the engine's recent event ring plus a monotonically increasing `event_history_total` in the hash-bound `samples.jsonl`. After blind truth is frozen, the scorer proves that every counter increase is represented by newly observed run-scoped event IDs, rejects ring rollover loss or an engine/candidate/mode change, and scores every confirmed live event in the capture. `controlled_v30_replay.py` still reuses the actual production `V30PassageRuntime` and mirrors its 100 ms PersonViT scheduler, but >=15 FPS saved-track replay is now explicitly a secondary consistency check because it cannot recreate unsaved 30 FPS tracker observations.
 
 When people are physically ready, use:
 
 ```powershell
 pipeline/validation/experiments/passage_research/controlled_capture_recorder.ps1 start
-# perform all 12 bouts in the frozen v5 plan
+# perform all 12 bouts in the frozen v6 plan
 pipeline/validation/experiments/passage_research/controlled_capture_recorder.ps1 stop
 ```
 

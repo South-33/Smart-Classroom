@@ -132,8 +132,17 @@ class RecordingReviewSummary:
 
         passage = payload.get("passage")
         passage = passage if isinstance(passage, Mapping) else {}
-        event = passage.get("last_event")
-        if isinstance(event, Mapping):
+        raw_events = passage.get("events")
+        events = (
+            [event for event in raw_events if isinstance(event, Mapping)]
+            if isinstance(raw_events, list)
+            else []
+        )
+        if not events:
+            last_event = passage.get("last_event")
+            if isinstance(last_event, Mapping):
+                events = [last_event]
+        for event in events:
             event_id = str(event.get("event_id") or "").strip()
             if event_id:
                 source = event.get("source")

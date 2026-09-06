@@ -10,6 +10,7 @@ import pytest
 from pipeline.validation.experiments.passage_research.controlled_real_acceptance import (
     _augment_truth_for_capture,
     _linkage_review_status,
+    _live_v30_capture_reports,
     _match_reports,
     _validate_capture_universe,
     _validate_capture_rates,
@@ -27,6 +28,176 @@ def _event(event_id: str, direction: str, start: str, end: str) -> dict:
         "source": {"slot_id": "B", "track_id": 10},
         "arrival": {"slot_id": "A", "track_id": 20},
     }
+
+
+def _live_event(event_id: str, direction: str, source_ms: float, arrival_ms: float) -> dict:
+    return {
+        "event_id": event_id,
+        "revision": 1,
+        "direction": direction,
+        "status": "confirmed",
+        "timestamp_ms": arrival_ms,
+        "identity_label": None,
+        "confidence": 0.9,
+        "reason": "matched timestamped handoff evidence",
+        "source": {
+            "slot_id": "B" if direction == "entry" else "A",
+            "camera_role": "outside" if direction == "entry" else "inside",
+            "track_id": 10,
+            "timestamp_ms": source_ms,
+        },
+        "arrival": {
+            "slot_id": "A" if direction == "entry" else "B",
+            "camera_role": "inside" if direction == "entry" else "outside",
+            "track_id": 20,
+            "timestamp_ms": arrival_ms,
+        },
+    }
+
+
+def _write_live_session(
+    tmp_path: Path,
+    rows: list[dict],
+    *,
+    session_id: str = "s1",
+) -> Session:
+    session_path = tmp_path / session_id
+    session_path.mkdir()
+    samples = []
+    timing = []
+    for index, passage in enumerate(rows):
+        captured_ns = 1_000_000_000 + index * 100_000_000
+        samples.append(
+            {
+                "sample_index": index,
+                "A": {"captured_at_ns": captured_ns},
+                "B": {"captured_at_ns": captured_ns},
+                "tracks": {"passage": passage},
+            }
+        )
+        timing.append(
+            {
+                "sample_index": index,
+                "observed_wall_offset_ms": index * 100.0,
+            }
+        )
+    (session_path / "samples.jsonl").write_text(
+        "".join(json.dumps(row) + "\n" for row in samples), encoding="utf-8"
+    )
+    (session_path / "timing.jsonl").write_text(
+        "".join(json.dumps(row) + "\n" for row in timing), encoding="utf-8"
+    )
+    return Session(
+        session_id=session_id,
+        path=session_path,
+        manifest={"target_fps": 15.0},
+        group_id=session_id,
+        started_at=datetime(2026, 9, 6, 3, 0, 0, tzinfo=timezone.utc),
+        finished_at=datetime(2026, 9, 6, 3, 0, 1, tzinfo=timezone.utc),
+        fps=15.0,
+    )
+
+
+def test_live_v30_capture_report_recovers_complete_production_event_stream(tmp_path: Path) -> None:
+    event = _live_event("passage:run-a:0", "entry", 1_050.0, 1_150.0)
+    common = {
+        "run_id": "run-a",
+        "mode": "v30_personvit",
+        "candidate_id": "candidate-v30",
+    }
+    session = _write_live_session(
+        tmp_path,
+        [
+            {**common, "event_history_total": 0, "events": []},
+            {**common, "event_history_total": 1, "events": [event]},
+            {**common, "event_history_total": 1, "events": [event]},
+        ],
+    )
+    capture = {
+        "capture_id": "capture-a",
+        "capture_started_at_utc": "2026-09-06T02:59:59.900000+00:00",
+        "capture_stopped_at_utc": "2026-09-06T03:00:00.300000+00:00",
+        "sessions": [{"session_id": "s1"}],
+    }
+    truth = {
+        "crossings": [
+                {
+                    "truth_id": "t1",
+                    "direction": "entry",
+                    "slice": "easy_entry",
+                    "time_window_local": (
+                    "2026-09-06T10:00:00.040000+07:00/"
+                    "2026-09-06T10:00:00.200000+07:00"
+                ),
+            }
+        ]
+    }
+
+    reports, evidence = _live_v30_capture_reports(
+        acceptance_plan={
+            "live_output_evidence": {
+                "event_ring_size": 20,
+                "mode": "v30_personvit",
+            }
+        },
+        replay_plan={"replay_scoring": {"maximum_allowed_clock_offset_span_ms": 250.0}},
+        truth=truth,
+        capture_manifest=capture,
+        sessions={"s1": session},
+        expected_candidate_id="candidate-v30",
+    )
+
+    assert evidence["complete"] is True
+    assert evidence["events_finished_after_first_sample"] == 1
+    assert evidence["confirmed_capture_events"] == 1
+    assert reports[0]["confirmed_events"][0]["event_id"] == "passage:run-a:0"
+    assert _match_reports(truth, reports)["true_positive"] == 1
+
+
+def test_live_v30_capture_report_detects_event_ring_rollover_loss(tmp_path: Path) -> None:
+    common = {
+        "run_id": "run-a",
+        "mode": "v30_personvit",
+        "candidate_id": "candidate-v30",
+    }
+    overflow_ring = [
+        {
+            "event_id": f"passage:run-a:{index}",
+            "revision": 1,
+            "status": "expired",
+        }
+        for index in range(5, 25)
+    ]
+    session = _write_live_session(
+        tmp_path,
+        [
+            {**common, "event_history_total": 0, "events": []},
+            {**common, "event_history_total": 25, "events": overflow_ring},
+        ],
+    )
+    capture = {
+        "capture_id": "capture-a",
+        "capture_started_at_utc": "2026-09-06T02:59:59.900000+00:00",
+        "capture_stopped_at_utc": "2026-09-06T03:00:00.300000+00:00",
+        "sessions": [{"session_id": "s1"}],
+    }
+
+    with pytest.raises(RuntimeError, match="lost or invented events"):
+        _live_v30_capture_reports(
+            acceptance_plan={
+                "live_output_evidence": {
+                    "event_ring_size": 20,
+                    "mode": "v30_personvit",
+                }
+            },
+            replay_plan={
+                "replay_scoring": {"maximum_allowed_clock_offset_span_ms": 250.0}
+            },
+            truth={"crossings": []},
+            capture_manifest=capture,
+            sessions={"s1": session},
+            expected_candidate_id="candidate-v30",
+        )
 
 
 def test_controlled_score_counts_every_unmatched_event_as_false() -> None:
@@ -393,20 +564,37 @@ def test_v3_preflight_requires_exact_capture_manifest_binding(tmp_path: Path) ->
         )
 
 
-def test_runtime_dependencies_are_hash_bound(tmp_path: Path) -> None:
+def test_runtime_dependencies_are_hash_bound(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import pipeline.validation.experiments.passage_research.controlled_real_acceptance as module
+
     config_path = tmp_path / "config.json"
     model_path = tmp_path / "model.onnx"
     config_path.write_bytes(b"config")
     model_path.write_bytes(b"model")
     config_sha = hashlib.sha256(b"config").hexdigest()
     model_sha = hashlib.sha256(b"model").hexdigest()
+    candidate_id = "passage_personvit_v30_ignore_preexisting_active_arrival_dev"
+    monkeypatch.setattr(module, "validate_v30_candidate_binding", lambda _candidate: None)
+    monkeypatch.setattr(
+        module,
+        "production_v30_runtime_config",
+        lambda _path: {
+            "zones": {},
+            "shadow_only": False,
+            "candidate_id": candidate_id,
+            "model_sha256": model_sha,
+        },
+    )
     plan = {
         "frozen_dependencies": {
             "production_config": {"sha256": config_sha},
             "personvit_model": {"sha256": model_sha},
         }
     }
-    candidate = {"local_appearance": {"model_sha256": model_sha}}
+    candidate = {
+        "candidate_id": candidate_id,
+        "local_appearance": {"model_sha256": model_sha},
+    }
 
     report = _validate_runtime_dependencies(
         acceptance_plan=plan,

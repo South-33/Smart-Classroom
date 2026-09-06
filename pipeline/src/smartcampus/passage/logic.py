@@ -713,6 +713,7 @@ class PassageReconciler:
         self.occupancy = OccupancyLedger()
         self._pending: list[PassageEvent] = []
         self._events: list[PassageEvent] = []
+        self._event_history_total = 0
         self._next_event = itertools.count()
         self._recently_consumed: dict[tuple[str, int], tuple[float, MotionState]] = {}
         self._track_identities: dict[tuple[str, int], tuple[str, float | None]] = {}
@@ -984,6 +985,7 @@ class PassageReconciler:
             "mode": "handoff_zones",
             "run_id": self.run_id,
             "pending": len(self._pending),
+            "event_history_total": self._event_history_total,
             "events": events,
             "last_event": None if not events else events[-1],
             "occupancy": self.occupancy.payload(),
@@ -1181,6 +1183,7 @@ class PassageReconciler:
 
     def _record_event(self, event: PassageEvent) -> None:
         """Append one finished event and keep the history bounded."""
+        self._event_history_total += 1
         self._events.append(event)
         if len(self._events) > MAX_EVENT_HISTORY:
             del self._events[: len(self._events) - MAX_EVENT_HISTORY]
