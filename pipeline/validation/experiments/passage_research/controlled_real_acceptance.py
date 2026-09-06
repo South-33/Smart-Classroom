@@ -46,6 +46,45 @@ def _event_key(unit: Mapping[str, Any], event: Mapping[str, Any]) -> str:
     return f"{unit['unit_id']}::{event['event_id']}"
 
 
+def _validate_capture_rates(
+    *,
+    acceptance_plan: Mapping[str, Any],
+    truth: Mapping[str, Any],
+    sessions: Mapping[str, Session],
+) -> dict[str, Any]:
+    minimum_fps = float(
+        (acceptance_plan.get("capture_precondition") or {}).get("minimum_saved_fps") or 0.0
+    )
+    if minimum_fps <= 0.0:
+        return {"minimum_saved_fps": None, "checked_sessions": []}
+
+    session_ids = {
+        str(item["anchor_session_id"])
+        for item in truth.get("crossings") or []
+        if item.get("anchor_session_id")
+    }
+    session_ids.update(
+        str(item["session_id"])
+        for item in truth.get("noncrossing_targets") or []
+        if item.get("session_id")
+    )
+    checked: list[dict[str, Any]] = []
+    low_rate: list[dict[str, Any]] = []
+    for session_id in sorted(session_ids):
+        if session_id not in sessions:
+            raise RuntimeError(f"truth references missing recording session: {session_id}")
+        fps = float(sessions[session_id].fps)
+        row = {"session_id": session_id, "target_fps": fps}
+        checked.append(row)
+        if fps + 1e-6 < minimum_fps:
+            low_rate.append(row)
+    if low_rate:
+        raise RuntimeError(
+            f"controlled holdout contains recording sessions below {minimum_fps:g} FPS: {low_rate}"
+        )
+    return {"minimum_saved_fps": minimum_fps, "checked_sessions": checked}
+
+
 def validate_frozen_inputs(
     *,
     acceptance_plan_path: Path,
@@ -358,6 +397,11 @@ def evaluate(
     config = _read_json(config_path)
 
     sessions = _load_sessions(media_root)
+    capture_rate = _validate_capture_rates(
+        acceptance_plan=acceptance_plan,
+        truth=truth,
+        sessions=sessions,
+    )
     units = _make_units(truth, sessions)
     cache_build = None
     if rebuild_cache or not cache_path.is_file():
@@ -424,6 +468,7 @@ def evaluate(
             "crossings": len(truth["crossings"]),
             "noncrossing_targets": len(truth["noncrossing_targets"]),
         },
+        "capture_rate": capture_rate,
         "embedding_cache": cache_metadata,
         "embedding_cache_build": cache_build,
         "units": reports,
@@ -441,7 +486,7 @@ def main() -> None:
     parser.add_argument(
         "--acceptance-plan",
         type=Path,
-        default=Path("output/experiments/passage_research/sep06_controlled_real_acceptance_v1_plan.json"),
+        default=Path("output/experiments/passage_research/sep06_controlled_real_acceptance_v2_plan.json"),
     )
     parser.add_argument(
         "--replay-plan",

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import datetime, timezone
 import json
 from pathlib import Path
 
@@ -8,8 +9,10 @@ import pytest
 from pipeline.validation.experiments.passage_research.controlled_real_acceptance import (
     _linkage_review_status,
     _match_reports,
+    _validate_capture_rates,
     validate_frozen_inputs,
 )
+from pipeline.validation.experiments.passage_research.real_recording_candidate_replay import Session
 
 
 def _event(event_id: str, direction: str, start: str, end: str) -> dict:
@@ -157,3 +160,23 @@ def test_preflight_rejects_truth_without_all_planned_bouts(tmp_path: Path) -> No
             candidate_path=candidate_path,
             truth_path=truth_path,
         )
+
+
+def test_controlled_capture_rejects_low_rate_truth_anchor(tmp_path: Path) -> None:
+    manifest = {"target_fps": 2.0}
+    session = Session(
+        session_id="s1",
+        path=tmp_path / "s1",
+        manifest=manifest,
+        group_id="g1",
+        started_at=datetime(2026, 9, 6, tzinfo=timezone.utc),
+        finished_at=datetime(2026, 9, 6, 0, 1, tzinfo=timezone.utc),
+        fps=2.0,
+    )
+    plan = {"capture_precondition": {"minimum_saved_fps": 15.0}}
+    truth = {
+        "crossings": [{"anchor_session_id": "s1"}],
+        "noncrossing_targets": [],
+    }
+    with pytest.raises(RuntimeError, match="below 15 FPS"):
+        _validate_capture_rates(acceptance_plan=plan, truth=truth, sessions={"s1": session})
