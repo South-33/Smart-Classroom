@@ -124,8 +124,10 @@ def build_timeline_review(
     target_session_ids: list[str],
     output_dir: Path,
     *,
+    related_session_ids: list[str] | None = None,
     before_seconds: float = 15.0,
     after_seconds: float = 15.0,
+    focus_epoch: float | None = None,
     interval_seconds: float = 0.5,
     page_seconds: float = 20.0,
     columns: int = 4,
@@ -142,9 +144,17 @@ def build_timeline_review(
     group_id = next(iter(group_ids))
     loaded_by_id = {segment.session_id: segment for segment in targets}
     try:
-        start = min(segment.start_epoch for segment in targets) - before_seconds
-        stop = max(segment.end_epoch for segment in targets) + after_seconds
-        for session_dir in root.iterdir():
+        if focus_epoch is None:
+            start = min(segment.start_epoch for segment in targets) - before_seconds
+            stop = max(segment.end_epoch for segment in targets) + after_seconds
+        else:
+            start = float(focus_epoch) - before_seconds
+            stop = float(focus_epoch) + after_seconds
+        if related_session_ids is not None:
+            candidates = [root / session_id for session_id in related_session_ids]
+        else:
+            candidates = list(root.iterdir())
+        for session_dir in candidates:
             if not session_dir.is_dir() or session_dir.name in loaded_by_id:
                 continue
             manifest_path = session_dir / "manifest.json"
@@ -219,19 +229,31 @@ def main() -> None:
     parser.add_argument("root", type=Path)
     parser.add_argument("output_dir", type=Path)
     parser.add_argument("--target-session", action="append", required=True)
+    parser.add_argument(
+        "--related-session",
+        action="append",
+        help="Known session in the same recorder event group. Supplying these avoids a full recording-root scan.",
+    )
     parser.add_argument("--before-seconds", type=float, default=15.0)
     parser.add_argument("--after-seconds", type=float, default=15.0)
+    parser.add_argument(
+        "--focus-utc",
+        help="Optional ISO-8601 wall-clock instant. When set, review only the before/after window around this instant.",
+    )
     parser.add_argument("--interval-seconds", type=float, default=0.5)
     parser.add_argument("--page-seconds", type=float, default=20.0)
     parser.add_argument("--columns", type=int, default=4)
     args = parser.parse_args()
     cv2.setNumThreads(1)
+    focus_epoch = None if not args.focus_utc else _epoch(args.focus_utc)
     paths = build_timeline_review(
         args.root,
         list(args.target_session),
         args.output_dir,
+        related_session_ids=None if args.related_session is None else list(args.related_session),
         before_seconds=args.before_seconds,
         after_seconds=args.after_seconds,
+        focus_epoch=focus_epoch,
         interval_seconds=args.interval_seconds,
         page_seconds=args.page_seconds,
         columns=args.columns,

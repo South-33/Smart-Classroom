@@ -6,14 +6,14 @@ SmartCampus uses one camera inside a room and one outside. It tracks people acro
 
 ```text
 Inside camera  ---\
-                  +-> YOLO26n Detect -> SFSORT -> YOLO26n-pose grid -> passage logic -> ENTRY / EXIT
-Outside camera ---/                                  \-> face crop -> MiniFAS PAD -> AdaFace
+                  +-> YOLO26n Detect -> SFSORT -> V30 passage + sparse PersonViT -> ENTRY / EXIT
+Outside camera ---/                         \-> YOLO26n-pose -> MiniFAS PAD -> AdaFace
 ```
 
 ## What it does
 
 - Tracks multiple people across two 1080p cameras at about 30 paired frames per second.
-- Uses cross-camera handoff and motion to distinguish a real doorway crossing from someone standing nearby.
+- Uses a causal cross-camera handoff with sparse PersonViT appearance matching to distinguish a real doorway crossing from nearby activity.
 - Carries a named crossing onto the exact opposite-camera track as a yellow `Name ?` hypothesis until face evidence verifies or rejects it.
 - Runs YOLO26n, SFSORT, a known-box YOLO26n-pose grid, MiniFAS PAD, and AdaFace on the Jetson with TensorRT and CUDA.
 - Keeps face recognition off the critical path. AdaFace runs when there is GPU room instead of delaying fresh camera frames.
@@ -28,6 +28,7 @@ Outside camera ---/                                  \-> face crop -> MiniFAS PA
 | --- | --- |
 | YOLO26n | Person detection |
 | SFSORT | Multi-person tracking from YOLO person boxes only |
+| PersonViT | Camera-local track stabilization and cross-camera passage appearance matching |
 | YOLO26n-pose grid | Body pose and live face alignment for known tracks |
 | MiniFASNetV2 | Passive presentation-attack detection (PAD) |
 | AdaFace IR101 | Face recognition |

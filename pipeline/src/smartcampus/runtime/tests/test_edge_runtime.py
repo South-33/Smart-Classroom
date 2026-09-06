@@ -489,27 +489,42 @@ def test_production_config_rejects_noncanonical_live_face_paths(tmp_path: Path) 
             load_production_config(path)
 
 
-def test_production_config_validates_camera_perspective_doorway_lines(tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    ("setting", "value"),
+    (
+        ("mode", "model_free"),
+        ("model_path", "retired.onnx"),
+        ("sequence_seconds", 2.0),
+        ("sample_hz", 4.0),
+        ("minimum_transition_ms", 100.0),
+        ("maximum_transition_ms", 8_000.0),
+        ("maximum_lateral_delta", 0.35),
+        ("minimum_confidence", 0.70),
+        ("pending_ttl_ms", 12_000.0),
+        ("doorway_lines", {"inside": [0.2, 0.8, 0.8, 0.8]}),
+    ),
+)
+def test_production_config_rejects_retired_passage_settings(
+    tmp_path: Path,
+    setting: str,
+    value: object,
+) -> None:
     payload = _production_payload()
-    payload["passage"]["doorway_lines"] = {
-        "inside": [0.2, 0.8, 0.8, 0.8],
-        "outside": [0.1, 0.7, 0.9, 0.7],
-    }
+    payload["passage"][setting] = value
     path = tmp_path / "production.json"
     path.write_text(json.dumps(payload), encoding="utf-8")
 
-    config = load_production_config(path)
+    with pytest.raises(ValueError, match="one V30 PersonViT path"):
+        load_production_config(path)
 
-    assert config.passage.doorway_lines["inside"] == (0.2, 0.8, 0.8, 0.8)
 
-
-def test_production_config_rejects_retired_motion_classifier_settings(tmp_path: Path) -> None:
+def test_enabled_passage_requires_personvit_artifacts(tmp_path: Path) -> None:
     payload = _production_payload()
-    payload["passage"]["model_path"] = "retired.onnx"
+    payload["passage"].pop("personvit_engine_path")
     path = tmp_path / "production.json"
     path.write_text(json.dumps(payload), encoding="utf-8")
 
-    with pytest.raises(ValueError, match="production passage is model-free"):
+    with pytest.raises(ValueError, match="requires personvit_model_path and personvit_engine_path"):
         load_production_config(path)
 
 

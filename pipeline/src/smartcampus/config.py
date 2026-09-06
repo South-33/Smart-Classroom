@@ -854,26 +854,20 @@ class EnrollmentPolicy:
 class PassagePolicy:
     enabled: bool = False
     shadow_only: bool = True
-    minimum_transition_ms: float = 100.0
-    maximum_transition_ms: float = 8_000.0
-    maximum_lateral_delta: float = 0.35
-    minimum_confidence: float = 0.70
-    pending_ttl_ms: float = 12_000.0
+    personvit_model_path: str | None = None
+    personvit_engine_path: str | None = None
     handoff_zones: dict[str, tuple[float, float, float, float, float]] = field(
         default_factory=lambda: {
             "inside": (0.0, 0.45, 0.80, 1.05, 0.55),
             "outside": (0.62, 1.0, 0.80, 1.05, 0.50),
         }
     )
-    doorway_lines: dict[str, tuple[float, float, float, float]] = field(
-        default_factory=dict
-    )
 
     def __post_init__(self) -> None:
-        if self.maximum_transition_ms <= self.minimum_transition_ms:
-            raise ValueError("passage maximum_transition_ms must exceed minimum_transition_ms")
-        if self.pending_ttl_ms < self.maximum_transition_ms:
-            raise ValueError("passage pending_ttl_ms must cover maximum_transition_ms")
+        if self.enabled and (not self.personvit_model_path or not self.personvit_engine_path):
+            raise ValueError(
+                "enabled production passage requires personvit_model_path and personvit_engine_path"
+            )
         if self.enabled and set(self.handoff_zones) != {"inside", "outside"}:
             raise ValueError(
                 "enabled passage requires handoff_zones for inside and outside"
@@ -962,14 +956,19 @@ def load_production_config(path: str | Path) -> ProductionConfig:
     passage = _production_section(payload, "passage")
     resources = _production_section(payload, "resources")
 
-    retired_motion_keys = sorted(
-        set(passage) & {"model_path", "sequence_seconds", "sample_hz"}
-    )
-    if retired_motion_keys:
+    supported_passage_keys = {
+        "enabled",
+        "shadow_only",
+        "personvit_model_path",
+        "personvit_engine_path",
+        "handoff_zones",
+    }
+    unsupported_passage_keys = sorted(set(passage) - supported_passage_keys)
+    if unsupported_passage_keys:
         raise ValueError(
-            "Retired learned-motion passage setting(s): "
-            + ", ".join(retired_motion_keys)
-            + "; production passage is model-free"
+            "Unsupported production passage setting(s): "
+            + ", ".join(unsupported_passage_keys)
+            + "; production passage has one V30 PersonViT path"
         )
 
     recognition_policy = RecognitionPolicy(
@@ -1125,27 +1124,13 @@ def load_production_config(path: str | Path) -> ProductionConfig:
         passage=PassagePolicy(
             enabled=bool(passage.get("enabled", False)),
             shadow_only=bool(passage.get("shadow_only", True)),
-            minimum_transition_ms=_bounded_float(
-                passage, "minimum_transition_ms", 100.0, minimum=0.0, maximum=30_000.0
+            personvit_model_path=_optional_config_path(
+                config_path, passage.get("personvit_model_path")
             ),
-            maximum_transition_ms=_bounded_float(
-                passage,
-                "maximum_transition_ms",
-                8_000.0,
-                minimum=100.0,
-                maximum=60_000.0,
-            ),
-            maximum_lateral_delta=_bounded_float(
-                passage, "maximum_lateral_delta", 0.35, minimum=0.0, maximum=1.0
-            ),
-            minimum_confidence=_bounded_float(
-                passage, "minimum_confidence", 0.70, minimum=0.0, maximum=1.0
-            ),
-            pending_ttl_ms=_bounded_float(
-                passage, "pending_ttl_ms", 12_000.0, minimum=100.0, maximum=120_000.0
+            personvit_engine_path=_optional_config_path(
+                config_path, passage.get("personvit_engine_path")
             ),
             handoff_zones=_passage_handoff_zones(passage.get("handoff_zones")),
-            doorway_lines=_passage_doorway_lines(passage.get("doorway_lines")),
         ),
         resources=ResourcePolicy(
             memory_warning_mib=_bounded_int(
@@ -1162,28 +1147,6 @@ def _optional_config_path(config_path: Path, value: object) -> str | None:
     raw = "" if value is None else str(value).strip()
     return None if not raw else str((config_path.parent / raw).resolve())
 
-
-def _passage_doorway_lines(
-    value: object,
-) -> dict[str, tuple[float, float, float, float]]:
-    if value is None:
-        return {}
-    if not isinstance(value, Mapping):
-        raise ValueError("passage.doorway_lines must be an object")
-    lines: dict[str, tuple[float, float, float, float]] = {}
-    for role, points in value.items():
-        normalized_role = str(role).casefold()
-        if normalized_role not in {"inside", "outside"}:
-            raise ValueError("passage.doorway_lines supports inside and outside only")
-        if not isinstance(points, (list, tuple)) or len(points) != 4:
-            raise ValueError(f"passage.doorway_lines.{role} must contain four values")
-        line = tuple(float(item) for item in points)
-        if any(item < 0.0 or item > 1.0 for item in line):
-            raise ValueError(f"passage.doorway_lines.{role} values must be normalized 0..1")
-        if line[:2] == line[2:]:
-            raise ValueError(f"passage.doorway_lines.{role} points must differ")
-        lines[normalized_role] = line  # type: ignore[assignment]
-    return lines
 
 
 def _passage_handoff_zones(

@@ -14,7 +14,7 @@ import argparse
 from collections import defaultdict
 import json
 from pathlib import Path
-from typing import Any, Mapping, Sequence
+from typing import Any, Sequence
 
 import numpy as np
 

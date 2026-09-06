@@ -12,10 +12,9 @@ from __future__ import annotations
 import argparse
 from collections import defaultdict
 from dataclasses import dataclass
-from datetime import datetime
 import json
 from pathlib import Path
-from typing import Any, Iterable, Mapping, Sequence
+from typing import Any, Sequence
 
 import numpy as np
 
@@ -25,7 +24,6 @@ from .crowded_harness import _AppearancePassageReconciler
 from .real_recording_candidate_replay import (
     ReplayUnit,
     SavedCycle,
-    Session,
     _VideoReader,
     _clock_mapping,
     _interval,

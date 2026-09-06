@@ -26,7 +26,16 @@ from smartcampus.passage.logic import (
 from smartcampus.person.sfsort_adapter import SFSORTTracker
 
 
-Scenario = Literal["entry", "exit", "hall_passby", "hall_retreat", "inside_passby"]
+Scenario = Literal[
+    "entry",
+    "exit",
+    "hall_passby",
+    "hall_retreat",
+    "inside_passby",
+    "inside_edge_linger",
+    "outside_edge_linger",
+    "exit_return_entry",
+]
 Role = Literal["inside", "outside"]
 
 
@@ -370,6 +379,35 @@ def actor_state(actor: Actor, timestamp_ms: float) -> tuple[tuple[float, float, 
         x = 1.10 + 2.75 * s
         y = 0.90
         heading = (1.0, 0.0)
+    elif scenario == "inside_edge_linger":
+        # Real-archive-inspired negative. A person can remain partially clipped
+        # near the inside camera edge and later disappear without crossing.
+        # Small motion prevents this from degenerating into a static-box test.
+        x = actor.x + 0.035 * math.sin(progress * math.tau)
+        y = 0.90 + 0.035 * math.sin(progress * math.tau * 1.7)
+        heading = (1.0, 0.0)
+    elif scenario == "outside_edge_linger":
+        # Independent outside-side person. Used with inside_edge_linger to
+        # exercise invented cross-camera handoffs when both sides contain people.
+        x = actor.x + 0.045 * math.sin(progress * math.tau * 1.3)
+        y = -0.90 + 0.045 * math.sin(progress * math.tau * 0.9)
+        heading = (1.0, 0.0)
+    elif scenario == "exit_return_entry":
+        # Same physical actor exits, spends time outside, then re-enters. This
+        # reconstructs the archive out-and-back failure class while allowing
+        # duration/position variation in the caller.
+        if progress <= 0.42:
+            leg = progress / 0.42
+            y = 1.60 - 3.05 * _smoothstep(leg)
+            heading = (0.0, -1.0)
+        elif progress < 0.58:
+            y = -1.45
+            heading = (0.0, 1.0 if progress >= 0.50 else -1.0)
+        else:
+            leg = (progress - 0.58) / 0.42
+            y = -1.45 + 3.05 * _smoothstep(leg)
+            heading = (0.0, 1.0)
+        x = actor.x + 0.05 * math.sin(progress * math.tau)
     else:
         # Approach the doorway from the hall and retreat without crossing.
         triangle = 1.0 - abs(2.0 * progress - 1.0)

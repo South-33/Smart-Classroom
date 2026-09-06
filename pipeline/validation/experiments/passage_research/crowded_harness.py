@@ -23,6 +23,11 @@ from smartcampus.passage.logic import (
     TrackObservation,
     doorway_position_from_image,
 )
+from smartcampus.passage.v30 import (
+    AppearancePassageReconciler as _AppearancePassageReconciler,
+    AppearanceTrackletStabilizer as _AppearanceTrackletStabilizer,
+    release_delayed_emergence_evidence as _release_delayed_emergence_evidence,
+)
 from smartcampus.person.sfsort_adapter import SFSORTTracker
 
 try:
@@ -80,6 +85,9 @@ CrowdPattern = Literal[
     "exit_inside_passby",
     "dual_passby_negative",
     "entry_retreat_close",
+    "edge_linger_pair_negative",
+    "reverse_edge_linger_pair_negative",
+    "exit_return_entry",
 ]
 
 
@@ -158,150 +166,6 @@ class _ProjectedActor:
     bbox: tuple[float, float, float, float]
     depth: float
     confidence: float
-
-
-@dataclass(slots=True)
-class _AppearanceTrackletState:
-    prototype: np.ndarray
-    gallery: list[np.ndarray]
-    last_seen_ms: float
-    observations: int = 1
-
-
-class _AppearanceTrackletStabilizer:
-    """Research-only local ID layer driven by measured appearance embeddings.
-
-    Raw tracker IDs are treated as continuity hints, not authoritative person
-    identities. A raw ID may keep its local identity across short gaps when
-    appearance agrees. Otherwise the observation is matched against recently
-    seen local appearance prototypes or starts a new local generation.
-
-    This class is only used by the hybrid synthetic/real-embedding experiment.
-    It is not a production tracker and never receives synthetic actor truth.
-    """
-
-    def __init__(
-        self,
-        *,
-        match_threshold: float,
-        continuation_threshold: float,
-        minimum_margin: float,
-        stitch_window_ms: float,
-        raw_trust_gap_ms: float,
-        id_base: int,
-        gallery_size: int = 5,
-        gallery_top_k: int = 0,
-        gallery_novelty_similarity: float = 0.9995,
-    ) -> None:
-        if gallery_size <= 0:
-            raise ValueError("gallery_size must be positive")
-        if gallery_top_k < 0:
-            raise ValueError("gallery_top_k must be non-negative")
-        self.match_threshold = float(match_threshold)
-        self.continuation_threshold = float(continuation_threshold)
-        self.minimum_margin = float(minimum_margin)
-        self.stitch_window_ms = float(stitch_window_ms)
-        self.raw_trust_gap_ms = float(raw_trust_gap_ms)
-        self.gallery_size = int(gallery_size)
-        self.gallery_top_k = int(gallery_top_k)
-        self.gallery_novelty_similarity = float(gallery_novelty_similarity)
-        self.next_id = int(id_base)
-        self.raw_binding: dict[int, int] = {}
-        self.raw_last_seen_ms: dict[int, float] = {}
-        self.states: dict[int, _AppearanceTrackletState] = {}
-
-    @staticmethod
-    def _normalized(vector: np.ndarray) -> np.ndarray:
-        value = np.asarray(vector, dtype=np.float32).reshape(-1)
-        norm = float(np.linalg.norm(value))
-        if norm <= 1e-12:
-            return value
-        return value / norm
-
-    def _new_identity(self, embedding: np.ndarray, timestamp_ms: float) -> int:
-        identity = self.next_id
-        self.next_id += 1
-        normalized = self._normalized(embedding)
-        self.states[identity] = _AppearanceTrackletState(
-            prototype=normalized,
-            gallery=[np.ascontiguousarray(normalized)],
-            last_seen_ms=float(timestamp_ms),
-        )
-        return identity
-
-    def _state_similarity(
-        self,
-        current: np.ndarray,
-        state: _AppearanceTrackletState,
-    ) -> float:
-        if self.gallery_top_k <= 0 or not state.gallery:
-            return float(np.dot(current, state.prototype))
-        scores = np.sort(
-            np.asarray([float(np.dot(current, exemplar)) for exemplar in state.gallery])
-        )[::-1]
-        count = min(self.gallery_top_k, len(scores))
-        return float(np.mean(scores[:count]))
-
-    def _update(self, identity: int, embedding: np.ndarray, timestamp_ms: float) -> None:
-        state = self.states[identity]
-        current = self._normalized(embedding)
-        # A short cumulative prototype is deliberately conservative. It avoids
-        # letting one bad frame overwrite the local appearance history while
-        # still adapting across the five measured samples used by the probe.
-        count = min(8, state.observations)
-        state.prototype = self._normalized(state.prototype * count + current)
-        if (
-            not state.gallery
-            or max(float(np.dot(current, exemplar)) for exemplar in state.gallery)
-            < self.gallery_novelty_similarity
-        ):
-            state.gallery.append(np.ascontiguousarray(current))
-            if len(state.gallery) > self.gallery_size:
-                del state.gallery[: len(state.gallery) - self.gallery_size]
-        state.observations = min(8, state.observations + 1)
-        state.last_seen_ms = float(timestamp_ms)
-
-    def assign(
-        self,
-        *,
-        raw_track_id: int,
-        embedding: np.ndarray,
-        timestamp_ms: float,
-        occupied: set[int],
-    ) -> int:
-        current = self._normalized(embedding)
-        prior_identity = self.raw_binding.get(raw_track_id)
-        prior_seen = self.raw_last_seen_ms.get(raw_track_id)
-        raw_gap = None if prior_seen is None else float(timestamp_ms) - prior_seen
-        self.raw_last_seen_ms[raw_track_id] = float(timestamp_ms)
-
-        if prior_identity is not None and prior_identity not in occupied:
-            state = self.states.get(prior_identity)
-            if state is not None and raw_gap is not None and raw_gap <= self.raw_trust_gap_ms:
-                similarity = self._state_similarity(current, state)
-                if similarity >= self.continuation_threshold:
-                    self._update(prior_identity, current, timestamp_ms)
-                    return prior_identity
-
-        ranked: list[tuple[float, int]] = []
-        for identity, state in self.states.items():
-            if identity in occupied:
-                continue
-            if float(timestamp_ms) - state.last_seen_ms > self.stitch_window_ms:
-                continue
-            ranked.append((self._state_similarity(current, state), identity))
-        ranked.sort(reverse=True)
-        if ranked and ranked[0][0] >= self.match_threshold:
-            second = ranked[1][0] if len(ranked) > 1 else -1.0
-            if ranked[0][0] - second >= self.minimum_margin:
-                identity = ranked[0][1]
-                self.raw_binding[raw_track_id] = identity
-                self._update(identity, current, timestamp_ms)
-                return identity
-
-        identity = self._new_identity(current, timestamp_ms)
-        self.raw_binding[raw_track_id] = identity
-        return identity
 
 
 @dataclass(slots=True)
@@ -425,39 +289,6 @@ class _CrossCameraAppearanceResolver:
         return state.label
 
 
-def _release_delayed_emergence_evidence(
-    evidences: Sequence[MotionEvidence],
-    *,
-    now_ms: float,
-    delay_ms: float,
-    pending: list[tuple[float, MotionEvidence]],
-) -> list[MotionEvidence]:
-    """Release passage evidence while causally delaying arrival decisions.
-
-    Capture timestamps remain unchanged. Only ``emerge_handoff`` evidence is
-    held, allowing a live local track to accumulate a short appearance gallery
-    before cross-camera reconciliation. A zero delay is exactly pass-through.
-    """
-
-    if delay_ms < 0:
-        raise ValueError("delay_ms must be non-negative")
-    ready: list[MotionEvidence] = []
-    retained: list[tuple[float, MotionEvidence]] = []
-    for release_ms, evidence in pending:
-        if release_ms <= float(now_ms) + 1e-9:
-            ready.append(evidence)
-        else:
-            retained.append((release_ms, evidence))
-    pending[:] = retained
-    for evidence in evidences:
-        if delay_ms > 0 and evidence.state == "emerge_handoff":
-            pending.append((float(evidence.timestamp_ms) + float(delay_ms), evidence))
-        else:
-            ready.append(evidence)
-    ready.sort(key=lambda item: item.timestamp_ms)
-    return ready
-
-
 def _release_batched_emergence_evidence(
     evidences: Sequence[MotionEvidence],
     *,
@@ -512,93 +343,6 @@ def _release_batched_emergence_evidence(
     return ready
 
 
-class _AppearancePassageReconciler(PassageReconciler):
-    """Research-only pairwise passage gate over camera-local appearance galleries."""
-
-    def __init__(
-        self,
-        policy: PassagePolicy,
-        *,
-        galleries: dict[tuple[str, int], list[np.ndarray]],
-        match_threshold: float,
-        top_k: int,
-        appearance_weight: float,
-        reject_active_source: bool = False,
-        defer_better_active_arrival: bool = False,
-        ignore_same_lineage_active_arrival: bool = False,
-    ) -> None:
-        super().__init__(policy)
-        if top_k <= 0:
-            raise ValueError("top_k must be positive")
-        self.galleries = galleries
-        self.match_threshold = float(match_threshold)
-        self.top_k = int(top_k)
-        self.appearance_weight = float(appearance_weight)
-        self.reject_active_source = bool(reject_active_source)
-        self.defer_better_active_arrival = bool(defer_better_active_arrival)
-        self.ignore_same_lineage_active_arrival = bool(ignore_same_lineage_active_arrival)
-        self.active_track_keys: set[tuple[str, int]] = set()
-        self.track_lineages: dict[tuple[str, int], int] = {}
-
-    @staticmethod
-    def _score(
-        first_gallery: Sequence[np.ndarray],
-        second_gallery: Sequence[np.ndarray],
-        *,
-        top_k: int,
-    ) -> float | None:
-        if not first_gallery or not second_gallery:
-            return None
-        first = np.asarray(first_gallery, dtype=np.float32)
-        second = np.asarray(second_gallery, dtype=np.float32)
-        scores = np.sort((first @ second.T).reshape(-1))[::-1]
-        count = min(int(top_k), len(scores))
-        return float(np.mean(scores[:count]))
-
-    def _pair_cost(
-        self,
-        direction: str,
-        first: MotionEvidence,
-        second: MotionEvidence,
-    ) -> float | None:
-        if self.reject_active_source:
-            approach = first if first.state == "approach_handoff" else second
-            if (approach.slot_id, approach.track_id) in self.active_track_keys:
-                return None
-        base = super()._pair_cost(direction, first, second)  # type: ignore[arg-type]
-        if base is None:
-            return None
-        appearance_score = self._score(
-            self.galleries.get((first.slot_id, first.track_id), ()),
-            self.galleries.get((second.slot_id, second.track_id), ()),
-            top_k=self.top_k,
-        )
-        if appearance_score is None or appearance_score < self.match_threshold:
-            return None
-        if self.defer_better_active_arrival:
-            approach = first if first.state == "approach_handoff" else second
-            emerge = second if first.state == "approach_handoff" else first
-            approach_gallery = self.galleries.get((approach.slot_id, approach.track_id), ())
-            emerge_lineage = self.track_lineages.get((emerge.slot_id, emerge.track_id))
-            for active_key in self.active_track_keys:
-                if active_key == (emerge.slot_id, emerge.track_id):
-                    continue
-                if active_key[0] != emerge.slot_id:
-                    continue
-                if (
-                    self.ignore_same_lineage_active_arrival
-                    and emerge_lineage is not None
-                    and self.track_lineages.get(active_key) == emerge_lineage
-                ):
-                    continue
-                competitor_score = self._score(
-                    approach_gallery,
-                    self.galleries.get(active_key, ()),
-                    top_k=self.top_k,
-                )
-                if competitor_score is not None and competitor_score > appearance_score + 1e-9:
-                    return None
-        return base + self.appearance_weight * (1.0 - appearance_score)
 
 
 def generate_crowded_worlds(
@@ -685,11 +429,108 @@ def generate_crowded_worlds(
     return worlds
 
 
-def _truth_for_actor(world_id: str, actor: Actor) -> TruthEvent | None:
-    if actor.scenario not in {"entry", "exit"}:
-        return None
+
+
+def generate_reverse_edge_linger_worlds(
+    count: int,
+    *,
+    split: str,
+    base_seed: int = 20260906,
+) -> list[CrowdedWorld]:
+    """Generate no-passage worlds that can mimic a false *entry*.
+
+    An unrelated outside person retires near the handoff region while a
+    different inside person appears around the same time. This is the
+    direction-reversed companion to the archive-derived false-exit family.
+    """
+
+    if count <= 0:
+        raise ValueError("count must be positive")
+    worlds: list[CrowdedWorld] = []
+    for index in range(count):
+        seed = _world_seed(base_seed, f"{split}:reverse_edge_linger_pair_negative", index)
+        rng = random.Random(seed)
+        outside_start = rng.uniform(250.0, 700.0)
+        outside_duration = rng.uniform(1600.0, 4200.0)
+        outside = Actor(
+            actor_id=f"reverse-edge-{index:04d}-outside",
+            scenario="outside_edge_linger",
+            x=rng.uniform(1.98, 2.62),
+            height=rng.uniform(1.55, 1.93),
+            start_ms=outside_start,
+            end_ms=outside_start + outside_duration,
+        )
+        inside_start = max(100.0, outside.end_ms + rng.uniform(-950.0, 250.0))
+        inside = Actor(
+            actor_id=f"reverse-edge-{index:04d}-inside",
+            scenario="inside_edge_linger",
+            x=rng.uniform(1.44, 1.74),
+            height=rng.uniform(1.55, 1.93),
+            start_ms=inside_start,
+            end_ms=inside_start + rng.uniform(1400.0, 3600.0),
+        )
+        worlds.append(
+            CrowdedWorld(
+                world_id=f"{split}-{index:04d}",
+                split=split,
+                seed=seed,
+                pattern="reverse_edge_linger_pair_negative",
+                actors=(outside, inside),
+            )
+        )
+    return worlds
+
+def generate_slow_passage_worlds(
+    count: int,
+    *,
+    split: str,
+    base_seed: int = 20260906,
+) -> list[CrowdedWorld]:
+    """Generate slow out-and-back passages that stress short endpoint motion.
+
+    The original archive-failure family deliberately remains unchanged. This
+    companion family targets a fidelity gap exposed by reviewed real exits:
+    genuine departures can move only a fraction of one box width during the
+    final 600 ms before retirement. Longer crossing durations reduce the
+    synthetic endpoint displacement without changing physical truth.
+    """
+
+    if count <= 0:
+        raise ValueError("count must be positive")
+    worlds: list[CrowdedWorld] = []
+    for index in range(count):
+        seed = _world_seed(base_seed, f"{split}:slow_exit_return_entry", index)
+        rng = random.Random(seed)
+        start_ms = rng.uniform(350.0, 850.0)
+        # Empirically this range places the final 600 ms source motion in the
+        # same order as reviewed installed-camera exits while keeping the
+        # cross-camera transition inside the existing 2.6 s pairing window.
+        duration = rng.uniform(19_000.0, 25_000.0)
+        actor = Actor(
+            actor_id=f"slow-passage-{index:04d}-returner",
+            scenario="exit_return_entry",
+            x=rng.uniform(1.90, 2.72),
+            height=rng.uniform(1.56, 1.94),
+            start_ms=start_ms,
+            end_ms=start_ms + duration,
+        )
+        worlds.append(
+            CrowdedWorld(
+                world_id=f"{split}-{index:04d}",
+                split=split,
+                seed=seed,
+                pattern="exit_return_entry",
+                actors=(actor,),
+            )
+        )
+    return worlds
+
+def _truth_for_actor(world_id: str, actor: Actor) -> list[TruthEvent]:
+    if actor.scenario not in {"entry", "exit", "exit_return_entry"}:
+        return []
+    crossings: list[tuple[str, float]] = []
     previous: tuple[float, float] | None = None
-    for timestamp_ms in np.linspace(actor.start_ms, actor.end_ms, 2001):
+    for timestamp_ms in np.linspace(actor.start_ms, actor.end_ms, 4001):
         state = actor_state(actor, float(timestamp_ms))
         if state is None:
             continue
@@ -701,23 +542,110 @@ def _truth_for_actor(world_id: str, actor: Actor) -> TruthEvent | None:
                 continue
             fraction = -y0 / delta_y
             crossing_ms = t0 + (float(timestamp_ms) - t0) * fraction
-            return TruthEvent(
-                world_id=world_id,
-                actor_id=actor.actor_id,
-                occurrence=0,
-                direction=actor.scenario,  # type: ignore[arg-type]
-                timestamp_ms=crossing_ms,
-            )
+            direction = "entry" if y > y0 else "exit"
+            if not crossings or abs(crossing_ms - crossings[-1][1]) > 1e-6:
+                crossings.append((direction, crossing_ms))
         previous = (float(timestamp_ms), y)
-    raise RuntimeError(f"crossing actor {actor.actor_id} did not cross")
+    if actor.scenario in {"entry", "exit"} and len(crossings) != 1:
+        raise RuntimeError(
+            f"crossing actor {actor.actor_id} expected one crossing, got {crossings}"
+        )
+    if actor.scenario == "exit_return_entry":
+        directions = [direction for direction, _timestamp in crossings]
+        if directions != ["exit", "entry"]:
+            raise RuntimeError(
+                f"out-and-back actor {actor.actor_id} expected exit+entry, got {crossings}"
+            )
+    return [
+        TruthEvent(
+            world_id=world_id,
+            actor_id=actor.actor_id,
+            occurrence=occurrence,
+            direction=direction,  # type: ignore[arg-type]
+            timestamp_ms=crossing_ms,
+        )
+        for occurrence, (direction, crossing_ms) in enumerate(crossings)
+    ]
 
 
 def truth_for_crowded_world(world: CrowdedWorld) -> list[TruthEvent]:
     return [
         truth
         for actor in world.actors
-        if (truth := _truth_for_actor(world.world_id, actor)) is not None
+        for truth in _truth_for_actor(world.world_id, actor)
     ]
+
+
+def generate_archive_failure_family_worlds(
+    count_per_pattern: int,
+    *,
+    split: str,
+    base_seed: int = 20260906,
+) -> list[CrowdedWorld]:
+    """Generate varied development worlds reconstructed from real archive failures.
+
+    This family is intentionally separate from ``generate_crowded_worlds`` so
+    historical synthetic splits stay stable. The real clips define failure
+    mechanisms only. Numeric world instances are randomized and remain
+    development evidence, never acceptance evidence.
+    """
+
+    if count_per_pattern <= 0:
+        raise ValueError("count_per_pattern must be positive")
+    worlds: list[CrowdedWorld] = []
+    index = 0
+    for pattern in ("edge_linger_pair_negative", "exit_return_entry"):
+        for local_index in range(count_per_pattern):
+            seed = _world_seed(base_seed, f"{split}:{pattern}", local_index)
+            rng = random.Random(seed)
+            if pattern == "edge_linger_pair_negative":
+                inside_start = rng.uniform(250.0, 700.0)
+                duration = rng.uniform(1600.0, 4200.0)
+                inside = Actor(
+                    actor_id=f"archive-failure-{index:04d}-inside",
+                    scenario="inside_edge_linger",
+                    x=rng.uniform(1.44, 1.74),
+                    height=rng.uniform(1.55, 1.93),
+                    start_ms=inside_start,
+                    end_ms=inside_start + duration,
+                )
+                # Outside person overlaps the inside retirement. The offset is
+                # varied around that retirement so local-ID turnover, emergence
+                # timing and appearance ambiguity can all be stressed later.
+                outside_start = max(100.0, inside.end_ms + rng.uniform(-950.0, 250.0))
+                outside = Actor(
+                    actor_id=f"archive-failure-{index:04d}-outside",
+                    scenario="outside_edge_linger",
+                    x=rng.uniform(1.98, 2.62),
+                    height=rng.uniform(1.52, 1.96),
+                    start_ms=outside_start,
+                    end_ms=outside_start + rng.uniform(1400.0, 3600.0),
+                )
+                actors = (inside, outside)
+            else:
+                start_ms = rng.uniform(250.0, 650.0)
+                duration = rng.uniform(5200.0, 9000.0)
+                actors = (
+                    Actor(
+                        actor_id=f"archive-failure-{index:04d}-returner",
+                        scenario="exit_return_entry",
+                        x=rng.uniform(1.90, 2.72),
+                        height=rng.uniform(1.56, 1.94),
+                        start_ms=start_ms,
+                        end_ms=start_ms + duration,
+                    ),
+                )
+            worlds.append(
+                CrowdedWorld(
+                    world_id=f"{split}-{index:04d}",
+                    split=split,
+                    seed=seed,
+                    pattern=pattern,  # type: ignore[arg-type]
+                    actors=actors,
+                )
+            )
+            index += 1
+    return worlds
 
 
 def _bbox_area(box: Sequence[float]) -> float:
@@ -945,6 +873,20 @@ def run_crowded_world(
     passage_batch_arrivals: bool = False,
     passage_defer_better_active_arrival: bool = False,
     passage_ignore_same_lineage_active_arrival: bool = False,
+    passage_ignore_preexisting_active_arrival_for_entry: bool = False,
+    passage_reject_preexisting_arrival_lineage: bool = False,
+    passage_minimum_entry_transition_ms: float = 0.0,
+    passage_maximum_entry_transition_ms: float | None = None,
+    passage_minimum_exit_transition_ms: float = 0.0,
+    passage_entry_lineage_pair_dedup_ms: float = 0.0,
+    passage_entry_lineage_source_repeat_ms: float = 0.0,
+    passage_entry_lineage_source_similarity_threshold: float | None = None,
+    passage_exit_lineage_overlap_dedup_source_similarity_threshold: float | None = None,
+    passage_physical_entry_gate_model: dict[str, Any] | None = None,
+    passage_physical_entry_gate_threshold: float | None = None,
+    passage_physical_entry_gate_appearance_threshold: float | None = None,
+    passage_physical_exit_gate_model: dict[str, Any] | None = None,
+    passage_physical_exit_gate_threshold: float | None = None,
     passage_suppress_recent_local_turnover: bool = False,
     passage_turnover_requires_resurrection: bool = False,
     raw_source_transition_detector: Any | None = None,
@@ -959,8 +901,10 @@ def run_crowded_world(
     raw_source_proxy_first_fragment_only: bool = False,
     raw_source_fragment_history_ms: float = 0.0,
     raw_source_suppress_stable_while_active: bool = True,
+    raw_source_suppress_stable_while_active_even_if_contested: bool = False,
     stabilize_local_appearance: bool = True,
     transition_detector: Any | None = None,
+    capture_pair_diagnostics: bool = False,
 ) -> dict[str, Any]:
     fps = float(detection_stream["fps"])
     trackers = (
@@ -987,6 +931,7 @@ def run_crowded_world(
     if passage_appearance_gallery_size <= 0:
         raise ValueError("passage_appearance_gallery_size must be positive")
     appearance_galleries: dict[tuple[str, int], list[np.ndarray]] = defaultdict(list)
+    observation_payloads: list[dict[str, Any]] = []
     if passage_appearance_match_threshold is not None and synthetic_appearance_bank is None:
         raise ValueError("passage appearance matching requires synthetic_appearance_bank")
     reconciler: PassageReconciler = (
@@ -998,10 +943,32 @@ def run_crowded_world(
             match_threshold=passage_appearance_match_threshold,
             top_k=passage_appearance_top_k,
             appearance_weight=passage_appearance_weight,
-                reject_active_source=passage_reject_active_source,
-                defer_better_active_arrival=passage_defer_better_active_arrival,
-                ignore_same_lineage_active_arrival=passage_ignore_same_lineage_active_arrival,
-            )
+            reject_active_source=passage_reject_active_source,
+            defer_better_active_arrival=passage_defer_better_active_arrival,
+            ignore_same_lineage_active_arrival=passage_ignore_same_lineage_active_arrival,
+            ignore_preexisting_active_arrival_for_entry=(
+                passage_ignore_preexisting_active_arrival_for_entry
+            ),
+            reject_preexisting_arrival_lineage=passage_reject_preexisting_arrival_lineage,
+            minimum_entry_transition_ms=passage_minimum_entry_transition_ms,
+            maximum_entry_transition_ms=passage_maximum_entry_transition_ms,
+            minimum_exit_transition_ms=passage_minimum_exit_transition_ms,
+            entry_lineage_pair_dedup_ms=passage_entry_lineage_pair_dedup_ms,
+            entry_lineage_source_repeat_ms=passage_entry_lineage_source_repeat_ms,
+            entry_lineage_source_similarity_threshold=(
+                passage_entry_lineage_source_similarity_threshold
+            ),
+            exit_lineage_overlap_dedup_source_similarity_threshold=(
+                passage_exit_lineage_overlap_dedup_source_similarity_threshold
+            ),
+            capture_pair_diagnostics=capture_pair_diagnostics,
+            physical_entry_gate_model=passage_physical_entry_gate_model,
+            physical_entry_gate_threshold=passage_physical_entry_gate_threshold,
+            physical_entry_gate_appearance_threshold=passage_physical_entry_gate_appearance_threshold,
+            physical_exit_gate_model=passage_physical_exit_gate_model,
+            physical_exit_gate_threshold=passage_physical_exit_gate_threshold,
+            observation_payloads=observation_payloads,
+        )
     )
     previous_actor: dict[str, dict[int, str]] = {role: {} for role in cameras}
     previous_raw_actor: dict[str, dict[int, str]] = {role: {} for role in cameras}
@@ -1055,7 +1022,6 @@ def run_crowded_world(
     raw_stable_history: dict[tuple[str, int], list[tuple[float, int]]] = defaultdict(list)
     raw_timed_emergence_keys: set[tuple[str, int, float]] = set()
     raw_timed_emergence_objects: dict[int, MotionEvidence] = {}
-    observation_payloads: list[dict[str, Any]] = []
     if passage_decision_delay_ms < 0:
         raise ValueError("passage_decision_delay_ms must be non-negative")
     delayed_emergence_evidence: list[tuple[float, MotionEvidence]] = []
@@ -1382,6 +1348,10 @@ def run_crowded_world(
                 ] = raw_track_id
                 if isinstance(reconciler, _AppearancePassageReconciler):
                     reconciler.track_lineages[(camera.slot_id, track_id)] = raw_track_id
+                    lineage_key = (camera.slot_id, raw_track_id)
+                    previous_first_seen = reconciler.lineage_first_seen_ms.get(lineage_key)
+                    if previous_first_seen is None or timestamp_ms < previous_first_seen:
+                        reconciler.lineage_first_seen_ms[lineage_key] = timestamp_ms
                 raw_stable_at_timestamp[
                     (camera.slot_id, raw_track_id, round(timestamp_ms, 3))
                 ] = track_id
@@ -1432,8 +1402,10 @@ def run_crowded_world(
                         "slot_id": camera.slot_id,
                         "camera_role": role,
                         "track_id": track_id,
+                        "raw_track_id": raw_track_id,
                         "timestamp_ms": timestamp_ms,
                         "bbox": list(bbox),
+                        "frame_size": [camera.width, camera.height],
                         "scorer_actor_id": actor_id,
                     }
                 )
@@ -1570,7 +1542,8 @@ def run_crowded_world(
                 raw_source_suppress_stable_while_active
                 and (item.slot_id, raw_source_track_id) in raw_source_active_keys
                 and (
-                    not raw_source_require_single_active_lifetime
+                    raw_source_suppress_stable_while_active_even_if_contested
+                    or not raw_source_require_single_active_lifetime
                     or (item.slot_id, raw_source_track_id) not in raw_source_contested
                 )
             )
@@ -1901,6 +1874,47 @@ def run_crowded_world(
         for evidence in all_evidence
     ]
 
+    pair_diagnostics: list[dict[str, Any]] = []
+    if capture_pair_diagnostics and isinstance(reconciler, _AppearancePassageReconciler):
+        for diagnostic in reconciler.pair_diagnostics:
+            payload = dict(diagnostic)
+            approach_payload = dict(payload["approach"])
+            emerge_payload = dict(payload["emerge"])
+            approach_actor = endpoint_actor(
+                MotionEvidence(
+                    slot_id=approach_payload["slot_id"],
+                    camera_role=approach_payload["camera_role"],
+                    track_id=int(approach_payload["track_id"]),
+                    timestamp_ms=float(approach_payload["timestamp_ms"]),
+                    state="approach_handoff",
+                    confidence=float(approach_payload["confidence"]),
+                    doorway_position=None,
+                    identity_label=None,
+                    identity_confident=False,
+                )
+            )
+            emerge_actor = endpoint_actor(
+                MotionEvidence(
+                    slot_id=emerge_payload["slot_id"],
+                    camera_role=emerge_payload["camera_role"],
+                    track_id=int(emerge_payload["track_id"]),
+                    timestamp_ms=float(emerge_payload["timestamp_ms"]),
+                    state="emerge_handoff",
+                    confidence=float(emerge_payload["confidence"]),
+                    doorway_position=None,
+                    identity_label=None,
+                    identity_confident=False,
+                )
+            )
+            payload["scorer_approach_actor_id"] = approach_actor
+            payload["scorer_emerge_actor_id"] = emerge_actor
+            payload["scorer_same_actor_pair"] = (
+                approach_actor is not None
+                and emerge_actor is not None
+                and approach_actor == emerge_actor
+            )
+            pair_diagnostics.append(payload)
+
     truth = truth_for_crowded_world(world)
     contaminated_tracks = {
         f"{slot}:{track_id}": sorted(actors)
@@ -1913,6 +1927,7 @@ def run_crowded_world(
         "events": events,
         "evidence": evidence_payloads,
         "observations": observation_payloads,
+        "pair_diagnostics": pair_diagnostics,
         "contaminated_tracks": contaminated_tracks,
         "observation_stream_digest": detection_stream["digest_sha256"],
         "oracle_tracker": use_oracle_tracker,
@@ -1970,6 +1985,33 @@ def run_crowded_world(
                 "gallery_size": passage_appearance_gallery_size,
                 "novelty_similarity": passage_appearance_novelty_similarity,
             }
+        ),
+        "physical_exit_gate_parameters": (
+            None
+            if passage_physical_exit_gate_model is None
+            else {
+                "threshold": passage_physical_exit_gate_threshold,
+                "feature_names": list(passage_physical_exit_gate_model.get("feature_names") or []),
+            }
+        ),
+        "physical_entry_gate_parameters": (
+            None
+            if passage_physical_entry_gate_model is None
+            else {
+                "threshold": passage_physical_entry_gate_threshold,
+                "appearance_threshold": passage_physical_entry_gate_appearance_threshold,
+                "minimum_transition_ms": passage_minimum_entry_transition_ms,
+                "maximum_transition_ms": passage_maximum_entry_transition_ms,
+                "lineage_pair_dedup_ms": passage_entry_lineage_pair_dedup_ms,
+                "lineage_source_repeat_ms": passage_entry_lineage_source_repeat_ms,
+                "lineage_source_similarity_threshold": (
+                    passage_entry_lineage_source_similarity_threshold
+                ),
+                "feature_names": list(passage_physical_entry_gate_model.get("feature_names") or []),
+            }
+        ),
+        "exit_lineage_overlap_dedup_source_similarity_threshold": (
+            passage_exit_lineage_overlap_dedup_source_similarity_threshold
         ),
     }
 

@@ -3,7 +3,6 @@
 import argparse
 import hashlib
 import json
-import math
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any

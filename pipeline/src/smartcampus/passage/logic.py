@@ -243,6 +243,37 @@ class HandoffZone:
         )
 
 
+def recording_doorway_relevant(
+    camera_role: str,
+    bbox: tuple[int, int, int, int],
+    frame_size: tuple[int, int],
+    *,
+    has_pose: bool = False,
+) -> bool:
+    """Candidate-independent trigger for high-FPS doorway recording.
+
+    The trigger is deliberately broader than passage confirmation and uses only
+    current camera-local observations.  It gives the recorder useful source
+    history before a crossing while avoiding ordinary outside hallway walk-bys.
+    """
+    width, height = frame_size
+    if width <= 0 or height <= 0:
+        return False
+    x1, y1, x2, y2 = bbox
+    center_x = (x1 + x2) * 0.5 / width
+    foot_y = y2 / height
+    box_height = max(0, y2 - y1) / height
+    role = str(camera_role).strip().lower()
+    if role == "inside":
+        # Existing inside pose is already doorway-gated.  The geometric fallback
+        # also covers a near-door body before pose becomes available.
+        return bool(has_pose) or (box_height >= 0.60 and foot_y >= 0.95)
+    if role == "outside":
+        # Outside pose runs broadly, so require the measured approach envelope.
+        return box_height >= 0.40 and foot_y >= 0.95 and center_x >= 0.50
+    return False
+
+
 @dataclass(slots=True)
 class _LocalTrack:
     first: TrackObservation

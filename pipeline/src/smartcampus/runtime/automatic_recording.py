@@ -277,35 +277,32 @@ def activity_from_status(
 ) -> tuple[bool, tuple[str, ...], tuple[str, ...]]:
     """Return current activity and newly observed passage IDs.
 
-    Doorway-relevant posed tracks/pending passage evidence keep an event
-    recording alive. A newly emitted confirmed or expired passage can
-    start/extend post-roll even after camera-local tracks disappear.
+    High-FPS recording is driven first by a candidate-independent doorway-near
+    signal published per track by the engine.  Passage pending/events only
+    extend coverage; they are not required to start source-history capture.
     """
     reasons: list[str] = []
     event_ids: list[str] = []
     streams = status.get("streams") if isinstance(status.get("streams"), Mapping) else {}
-    inside_doorway_person = False
+    doorway_person = False
     for slot_id, stream in streams.items():
         if not isinstance(stream, Mapping):
             continue
         camera = stream.get("camera")
         camera = camera if isinstance(camera, Mapping) else {}
         role = str(camera.get("role") or "").strip().casefold()
-        # The production inside stream only carries pose on doorway-relevant
-        # tracks. The outside stream intentionally poses everyone, so using any
-        # outside pose as an event trigger turns ordinary walk-bys into event
-        # recordings. Fall back to slot A only for older status fixtures that
-        # predate camera roles.
-        is_inside = role in {"inside", "inside_cam"} or (not role and str(slot_id).upper() == "A")
-        if not is_inside:
-            continue
-        if any(
-            isinstance(track, Mapping) and bool(track.get("pose_keypoints"))
-            for track in (stream.get("tracks") or ())
-        ):
-            inside_doorway_person = True
+        tracks = [track for track in (stream.get("tracks") or ()) if isinstance(track, Mapping)]
+        if any(bool(track.get("doorway_recording_relevant")) for track in tracks):
+            doorway_person = True
             break
-    if inside_doorway_person:
+        # Compatibility for status produced by an older engine during rolling
+        # deployment: inside pose was already doorway-gated.  Never infer an
+        # outside trigger from pose alone because outside pose is intentionally broad.
+        is_inside = role in {"inside", "inside_cam"} or (not role and str(slot_id).upper() == "A")
+        if is_inside and any(bool(track.get("pose_keypoints")) for track in tracks):
+            doorway_person = True
+            break
+    if doorway_person:
         reasons.append("doorway_person")
 
     passage = status.get("passage") if isinstance(status.get("passage"), Mapping) else {}

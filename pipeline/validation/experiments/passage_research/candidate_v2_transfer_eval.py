@@ -10,17 +10,16 @@ endpoint envelopes from ``candidate_rawtrack_envelope_history_v2.json``.
 from __future__ import annotations
 
 import argparse
-from collections import deque
 import dataclasses
 import hashlib
 import json
-from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Iterable, Mapping, Sequence
+from typing import Any, Mapping
 
 import numpy as np
 
-from smartcampus.passage.logic import HandoffZone, MotionEvidence, PassagePolicy, TrackObservation
+from smartcampus.passage.logic import HandoffZone, PassagePolicy
+from smartcampus.passage.v30 import EndpointEnvelopeTransitionDetector
 
 from .candidate_transfer_eval import _direction_slice
 from .crowded_harness import (
@@ -45,218 +44,6 @@ def _sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
-def _metrics(observation: TrackObservation) -> tuple[float, float, float]:
-    width, height = observation.frame_size
-    x1, y1, x2, y2 = observation.bbox
-    center_x = (x1 + x2) * 0.5 / max(1.0, float(width))
-    foot_y = y2 / max(1.0, float(height))
-    box_height = max(0.0, float(y2 - y1)) / max(1.0, float(height))
-    return center_x, foot_y, box_height
-
-
-@dataclass(slots=True)
-class _EnvelopeTrack:
-    first: TrackObservation
-    last: TrackObservation
-    observations: int = 1
-    start_window: list[TrackObservation] = field(default_factory=list)
-    tail_window: deque[TrackObservation] = field(default_factory=deque)
-    emerged: bool = False
-
-
-class EndpointEnvelopeTransitionDetector:
-    """Research-only causal raw-track endpoint detector for frozen V2."""
-
-    def __init__(
-        self,
-        *,
-        history_window_ms: float,
-        missing_after_ms: float,
-        minimum_observations: int,
-        emerge_min_height: float,
-        emerge_min_foot_y: float,
-        inside_approach_min_height: float,
-        inside_approach_min_foot_y: float,
-        outside_approach_min_height: float,
-        outside_approach_min_foot_y: float,
-        outside_approach_min_center_x: float,
-        fallback_zones: Mapping[str, HandoffZone] | None = None,
-    ) -> None:
-        self.history_window_ms = float(history_window_ms)
-        self.missing_after_ms = float(missing_after_ms)
-        self.minimum_observations = int(minimum_observations)
-        self.emerge_min_height = float(emerge_min_height)
-        self.emerge_min_foot_y = float(emerge_min_foot_y)
-        self.inside_approach_min_height = float(inside_approach_min_height)
-        self.inside_approach_min_foot_y = float(inside_approach_min_foot_y)
-        self.outside_approach_min_height = float(outside_approach_min_height)
-        self.outside_approach_min_foot_y = float(outside_approach_min_foot_y)
-        self.outside_approach_min_center_x = float(outside_approach_min_center_x)
-        self.fallback_zones = None if fallback_zones is None else dict(fallback_zones)
-        self._tracks: dict[tuple[str, int], _EnvelopeTrack] = {}
-
-    @staticmethod
-    def _evidence(
-        observation: TrackObservation,
-        *,
-        state: str,
-        timestamp_ms: float,
-        observations: int,
-        max_height: float,
-    ) -> MotionEvidence:
-        confidence = min(
-            0.98,
-            0.72 + min(0.16, max_height * 0.16) + min(0.10, observations / 100.0),
-        )
-        return MotionEvidence(
-            slot_id=observation.slot_id,
-            camera_role=observation.camera_role,
-            track_id=observation.track_id,
-            timestamp_ms=float(timestamp_ms),
-            state=state,  # type: ignore[arg-type]
-            confidence=confidence,
-            doorway_position=None,
-            identity_label=observation.identity_label,
-            identity_confident=observation.identity_confident,
-        )
-
-    def _emerge_candidate(self, local: _EnvelopeTrack) -> MotionEvidence | None:
-        if local.emerged or local.observations < self.minimum_observations:
-            return None
-        metrics = [(_metrics(item), item) for item in local.start_window]
-        qualifying = [
-            (values, item)
-            for values, item in metrics
-            if values[2] >= self.emerge_min_height and values[1] >= self.emerge_min_foot_y
-        ]
-        geometry_qualifying: list[tuple[tuple[float, float, float], TrackObservation]] = []
-        if self.fallback_zones is not None:
-            geometry_qualifying = [
-                (_metrics(item), item)
-                for item in local.start_window
-                if item.timestamp_ms - local.first.timestamp_ms <= self.missing_after_ms
-                and self.fallback_zones[item.camera_role].contains(item)
-            ]
-        if qualifying:
-            _values, representative = max(qualifying, key=lambda pair: pair[0][2])
-            evidence_timestamp = local.first.timestamp_ms
-        elif geometry_qualifying:
-            _values, representative = geometry_qualifying[0]
-            evidence_timestamp = representative.timestamp_ms
-        else:
-            return None
-        local.emerged = True
-        max_height = max(values[2] for values, _item in metrics)
-        return self._evidence(
-            representative,
-            state="emerge_handoff",
-            timestamp_ms=evidence_timestamp,
-            observations=local.observations,
-            max_height=max_height,
-        )
-
-    def _approach_candidate(self, local: _EnvelopeTrack) -> MotionEvidence | None:
-        if local.observations < self.minimum_observations:
-            return None
-        metrics = [(_metrics(item), item) for item in local.tail_window]
-        if not metrics:
-            return None
-        if local.last.camera_role == "inside":
-            qualifying = [
-                (values, item)
-                for values, item in metrics
-                if values[2] >= self.inside_approach_min_height
-                and values[1] >= self.inside_approach_min_foot_y
-            ]
-        else:
-            qualifying = [
-                (values, item)
-                for values, item in metrics
-                if values[2] >= self.outside_approach_min_height
-                and values[1] >= self.outside_approach_min_foot_y
-                and values[0] >= self.outside_approach_min_center_x
-            ]
-        if qualifying:
-            _values, representative = max(qualifying, key=lambda pair: pair[0][2])
-        elif (
-            self.fallback_zones is not None
-            and self.fallback_zones[local.last.camera_role].contains(local.last)
-        ):
-            representative = local.last
-        else:
-            return None
-        max_height = max(values[2] for values, _item in metrics)
-        return self._evidence(
-            representative,
-            state="approach_handoff",
-            timestamp_ms=local.last.timestamp_ms,
-            observations=local.observations,
-            max_height=max_height,
-        )
-
-    def observe(
-        self,
-        observations: Iterable[TrackObservation],
-        *,
-        timestamp_ms: float,
-        observed_slots: Iterable[str] | None = None,
-    ) -> tuple[MotionEvidence, ...]:
-        prepared = list(observations)
-        active = {(item.slot_id, item.track_id) for item in prepared}
-        observed = None if observed_slots is None else set(observed_slots)
-        emitted = self._finish_missing(active, timestamp_ms, observed_slots=observed)
-        for observation in prepared:
-            key = (observation.slot_id, observation.track_id)
-            local = self._tracks.get(key)
-            if local is None:
-                local = _EnvelopeTrack(first=observation, last=observation)
-                local.start_window.append(observation)
-                local.tail_window.append(observation)
-                self._tracks[key] = local
-            else:
-                local.last = observation
-                local.observations += 1
-                if observation.timestamp_ms - local.first.timestamp_ms <= self.history_window_ms:
-                    local.start_window.append(observation)
-                local.tail_window.append(observation)
-                while (
-                    local.tail_window
-                    and observation.timestamp_ms - local.tail_window[0].timestamp_ms
-                    > self.history_window_ms
-                ):
-                    local.tail_window.popleft()
-            candidate = self._emerge_candidate(local)
-            if candidate is not None:
-                emitted.append(candidate)
-        emitted.sort(key=lambda item: item.timestamp_ms)
-        return tuple(emitted)
-
-    def _finish_missing(
-        self,
-        active: set[tuple[str, int]],
-        timestamp_ms: float,
-        *,
-        force: bool = False,
-        observed_slots: set[str] | None = None,
-    ) -> list[MotionEvidence]:
-        emitted: list[MotionEvidence] = []
-        for key, local in list(self._tracks.items()):
-            if key in active:
-                continue
-            if not force and observed_slots is not None and key[0] not in observed_slots:
-                continue
-            if not force and timestamp_ms - local.last.timestamp_ms < self.missing_after_ms:
-                continue
-            self._tracks.pop(key, None)
-            candidate = self._approach_candidate(local)
-            if candidate is not None:
-                emitted.append(candidate)
-        return emitted
-
-    def flush(self, timestamp_ms: float) -> tuple[MotionEvidence, ...]:
-        emitted = self._finish_missing(set(), timestamp_ms, force=True)
-        emitted.sort(key=lambda item: item.timestamp_ms)
-        return tuple(emitted)
 
 
 def _load_identity_slice(path: Path, *, start: int, stop_inclusive: int) -> tuple[np.ndarray, dict[str, Any]]:
@@ -316,6 +103,12 @@ def _transition_from_candidate(
         emerge_min_foot_y=float(emerge["minimum_max_foot_y"]),
         inside_approach_min_height=float(inside["minimum_max_box_height"]),
         inside_approach_min_foot_y=float(inside["minimum_max_foot_y"]),
+        inside_approach_min_box_aspect_ratio=float(
+            inside.get("minimum_max_box_aspect_ratio", 0.0)
+        ),
+        inside_approach_min_last_box_aspect_ratio=float(
+            inside.get("minimum_last_box_aspect_ratio", 0.0)
+        ),
         outside_approach_min_height=float(outside["minimum_max_box_height"]),
         outside_approach_min_foot_y=float(outside["minimum_max_foot_y"]),
         outside_approach_min_center_x=float(outside["minimum_max_center_x"]),

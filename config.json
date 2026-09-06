@@ -225,16 +225,12 @@
   "passage": {
     "enabled": true,
     "shadow_only": false,
-    "minimum_transition_ms": 0.0,
-    "maximum_transition_ms": 2500.0,
-    "maximum_lateral_delta": 0.35,
-    "minimum_confidence": 0.7,
-    "pending_ttl_ms": 4000.0,
+    "personvit_model_path": "output/soma_personvit/personvit_vits16_ain_unified_aug_n.onnx",
+    "personvit_engine_path": "output/soma_personvit/personvit_vits16_ain_unified_aug_n_fp16.engine",
     "handoff_zones": {
       "inside": [0.0, 0.45, 0.8, 1.05, 0.55],
       "outside": [0.62, 1.0, 0.8, 1.05, 0.5]
-    },
-    "doorway_lines": {}
+    }
   },
   "resources": {
     "memory_warning_mib": 1024,

@@ -2,12 +2,9 @@
 
 from __future__ import annotations
 
-import dataclasses
 import json
 from pathlib import Path
 from typing import Any
-
-import numpy as np
 
 from .candidate_v2_transfer_eval import (
     _load_identity_slice,

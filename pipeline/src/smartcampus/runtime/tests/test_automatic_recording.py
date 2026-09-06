@@ -179,6 +179,12 @@ def test_status_poll_updates_a_seen_event_when_revision_advances(tmp_path, monke
     ]
     assert activity_from_status(outside_walk_by) == (False, (), ())
 
+    outside_near_door = _status()
+    outside_near_door["streams"]["B"]["tracks"] = [
+        {"track_id": 2, "doorway_recording_relevant": True}
+    ]
+    assert activity_from_status(outside_near_door) == (True, ("doorway_person",), ())
+
     active, reasons, event_ids = activity_from_status(_status(pending=1))
     assert active
     assert reasons == ("passage_pending",)

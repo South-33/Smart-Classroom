@@ -8,6 +8,7 @@ from smartcampus.passage.logic import (
     PassageReconciler,
     TrackObservation,
     doorway_position_from_image,
+    recording_doorway_relevant,
 )
 
 
@@ -636,3 +637,12 @@ def test_repeated_identity_resolution_does_not_rewalk_history() -> None:
     # person stays visible; a repeat must be a cheap no-op.
     assert not reconciler.resolve_identity("A", 4, "John", timestamp_ms=1_800)
     assert reconciler.events == history_after_first
+
+
+def test_recording_doorway_relevant_is_bidirectional_but_rejects_outside_walkby():
+    frame = (1000, 1000)
+    assert recording_doorway_relevant("inside", (100, 350, 450, 1000), frame)
+    assert recording_doorway_relevant("inside", (100, 500, 300, 800), frame, has_pose=True)
+    assert recording_doorway_relevant("outside", (600, 500, 900, 1000), frame)
+    assert not recording_doorway_relevant("outside", (50, 500, 350, 1000), frame)
+    assert not recording_doorway_relevant("outside", (600, 600, 900, 900), frame)

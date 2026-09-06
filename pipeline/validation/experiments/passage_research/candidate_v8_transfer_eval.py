@@ -111,6 +111,12 @@ def evaluate(*, candidate_path: Path, transfer_plan_path: Path, config_path: Pat
     raw_source_suppress_stable_while_active = bool(
         source_continuity.get("suppress_stable_source_while_raw_active", True)
     )
+    raw_source_suppress_stable_while_active_even_if_contested = bool(
+        source_continuity.get(
+            "suppress_stable_source_while_raw_active_even_if_contested",
+            False,
+        )
+    )
 
     results: list[dict[str, Any]] = []
     stream_manifest: dict[str, Any] = {}
@@ -169,6 +175,7 @@ def evaluate(*, candidate_path: Path, transfer_plan_path: Path, config_path: Pat
                 raw_source_proxy_first_fragment_only=raw_source_proxy_first_fragment_only,
                 raw_source_fragment_history_ms=raw_source_fragment_history_ms,
                 raw_source_suppress_stable_while_active=raw_source_suppress_stable_while_active,
+                raw_source_suppress_stable_while_active_even_if_contested=raw_source_suppress_stable_while_active_even_if_contested,
                 passage_appearance_match_threshold=float(pairing["personvit_match_threshold"]),
                 passage_appearance_top_k=int(pairing["personvit_top_k"]),
                 passage_appearance_weight=float(pairing["appearance_weight"]),
@@ -179,6 +186,12 @@ def evaluate(*, candidate_path: Path, transfer_plan_path: Path, config_path: Pat
                 passage_defer_better_active_arrival=bool(pairing["defer_better_active_arrival"]),
                 passage_ignore_same_lineage_active_arrival=bool(
                     pairing.get("ignore_same_raw_lineage_active_arrival", False)
+                ),
+                passage_reject_preexisting_arrival_lineage=bool(
+                    pairing.get("reject_preexisting_arrival_lineage", False)
+                ),
+                passage_minimum_exit_transition_ms=float(
+                    pairing.get("minimum_exit_transition_ms", 0.0)
                 ),
                 passage_suppress_recent_local_turnover=bool(turnover["enabled"]),
                 passage_turnover_requires_resurrection=bool(turnover["resurrected_local_id_required"]),

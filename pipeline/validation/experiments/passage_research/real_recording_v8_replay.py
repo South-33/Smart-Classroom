@@ -91,24 +91,17 @@ def _needed_cycles(
     return sorted(unique.values(), key=lambda item: (item.wall_time, item.session_id, item.sample_index))
 
 
-def build_embedding_cache(
+def build_embedding_cache_for_units(
     *,
     media_root: Path,
-    truth_path: Path,
+    units: Sequence[ReplayUnit],
     model_path: Path,
     cache_path: Path,
     batch_size: int = 64,
-    truth_override: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     if batch_size <= 0:
         raise ValueError("batch_size must be positive")
-    truth = (
-        dict(truth_override)
-        if truth_override is not None
-        else json.loads(truth_path.read_text(encoding="utf-8-sig"))
-    )
     sessions = _load_sessions(media_root)
-    units = _make_units(truth, sessions)
     cycles = _needed_cycles(sessions, units)
     encoder = PersonViTEncoder(model_path)
     video = _VideoReader()
@@ -188,6 +181,31 @@ def build_embedding_cache(
     }
 
 
+def build_embedding_cache(
+    *,
+    media_root: Path,
+    truth_path: Path,
+    model_path: Path,
+    cache_path: Path,
+    batch_size: int = 64,
+    truth_override: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
+    truth = (
+        dict(truth_override)
+        if truth_override is not None
+        else json.loads(truth_path.read_text(encoding="utf-8-sig"))
+    )
+    sessions = _load_sessions(media_root)
+    units = _make_units(truth, sessions)
+    return build_embedding_cache_for_units(
+        media_root=media_root,
+        units=units,
+        model_path=model_path,
+        cache_path=cache_path,
+        batch_size=batch_size,
+    )
+
+
 def _load_embedding_cache(cache_path: Path, *, model_path: Path) -> tuple[dict[str, np.ndarray], dict[str, Any]]:
     payload = np.load(cache_path)
     keys = [str(value) for value in payload["keys"]]
@@ -239,11 +257,12 @@ def _replay_unit_v8(
     candidate: Mapping[str, Any],
     config: Mapping[str, Any],
     embedding_cache: Mapping[str, np.ndarray],
+    enforce_clock_span: bool = True,
 ) -> dict[str, Any]:
     cycles = _window_cycles(group_sessions, start=unit.window_start, end=unit.window_end)
     mapping = _clock_mapping(cycles)
     maximum_span = float(plan["replay_scoring"]["maximum_allowed_clock_offset_span_ms"])
-    if mapping["span_ms"] > maximum_span:
+    if enforce_clock_span and mapping["span_ms"] > maximum_span:
         raise RuntimeError(
             f"clock mapping span {mapping['span_ms']:.3f} ms exceeds frozen {maximum_span:.3f} ms gate"
         )
@@ -253,6 +272,8 @@ def _replay_unit_v8(
     appearance = candidate["appearance_gallery"]
     turnover = candidate["local_turnover_suppression"]
     source_continuity = candidate.get("source_continuity", {})
+    physical_entry_gate = candidate.get("physical_entry_gate")
+    physical_exit_gate = candidate.get("physical_exit_gate")
     raw_shadow_emit_approach = bool(source_continuity.get("emit_approach", True))
     raw_shadow_emit_emergence = bool(source_continuity.get("emit_emergence"))
     raw_shadow_emergence_use_stable_id = bool(
@@ -284,6 +305,12 @@ def _replay_unit_v8(
     raw_source_suppress_stable_while_active = bool(
         source_continuity.get("suppress_stable_source_while_raw_active", True)
     )
+    raw_source_suppress_stable_while_active_even_if_contested = bool(
+        source_continuity.get(
+            "suppress_stable_source_while_raw_active_even_if_contested",
+            False,
+        )
+    )
     zones = _zones(plan)
     policy = _policy_from_candidate(passage_policy(dict(config)), candidate)
     transition = _transition_from_candidate(candidate, fallback_zones=zones)
@@ -294,6 +321,7 @@ def _replay_unit_v8(
     )
     galleries: dict[tuple[str, int], list[np.ndarray]] = defaultdict(list)
     gallery_entries: dict[tuple[str, int], list[tuple[float, np.ndarray]]] = defaultdict(list)
+    observation_payloads: list[dict[str, Any]] = []
     stabilizers = {
         "inside": _AppearanceTrackletStabilizer(
             match_threshold=float(local["match_threshold"]),
@@ -329,6 +357,68 @@ def _replay_unit_v8(
         ignore_same_lineage_active_arrival=bool(
             pairing.get("ignore_same_raw_lineage_active_arrival", False)
         ),
+        ignore_preexisting_active_arrival_for_entry=bool(
+            pairing.get("ignore_preexisting_active_arrival_for_entry", False)
+        ),
+        reject_preexisting_arrival_lineage=bool(
+            pairing.get("reject_preexisting_arrival_lineage", False)
+        ),
+        minimum_entry_transition_ms=(
+            0.0
+            if physical_entry_gate is None
+            else float(physical_entry_gate.get("minimum_transition_ms", 0.0))
+        ),
+        maximum_entry_transition_ms=(
+            None
+            if physical_entry_gate is None
+            or physical_entry_gate.get("maximum_transition_ms") is None
+            else float(physical_entry_gate["maximum_transition_ms"])
+        ),
+        minimum_exit_transition_ms=float(
+            pairing.get("minimum_exit_transition_ms", 0.0)
+        ),
+        entry_lineage_pair_dedup_ms=(
+            0.0
+            if physical_entry_gate is None
+            else float(physical_entry_gate.get("lineage_pair_dedup_ms", 0.0))
+        ),
+        entry_lineage_source_repeat_ms=(
+            0.0
+            if physical_entry_gate is None
+            else float(physical_entry_gate.get("lineage_source_repeat_ms", 0.0))
+        ),
+        entry_lineage_source_similarity_threshold=(
+            None
+            if physical_entry_gate is None
+            or physical_entry_gate.get("lineage_source_similarity_threshold") is None
+            else float(physical_entry_gate["lineage_source_similarity_threshold"])
+        ),
+        physical_entry_gate_model=(
+            None if physical_entry_gate is None else physical_entry_gate["model"]
+        ),
+        physical_entry_gate_threshold=(
+            None if physical_entry_gate is None else float(physical_entry_gate["threshold"])
+        ),
+        physical_entry_gate_appearance_threshold=(
+            None
+            if physical_entry_gate is None
+            or physical_entry_gate.get("appearance_threshold") is None
+            else float(physical_entry_gate["appearance_threshold"])
+        ),
+        physical_exit_gate_model=(
+            None if physical_exit_gate is None else physical_exit_gate["model"]
+        ),
+        physical_exit_gate_threshold=(
+            None if physical_exit_gate is None else float(physical_exit_gate["threshold"])
+        ),
+        exit_lineage_overlap_dedup_source_similarity_threshold=(
+            None
+            if physical_exit_gate is None
+            or physical_exit_gate.get("lineage_overlap_dedup_source_similarity_threshold") is None
+            else float(physical_exit_gate["lineage_overlap_dedup_source_similarity_threshold"])
+        ),
+        capture_pair_diagnostics=True,
+        observation_payloads=observation_payloads,
     )
     delayed: list[tuple[float, MotionEvidence]] = []
     decision_delay_ms = float(pairing["decision_delay_ms"])
@@ -530,10 +620,25 @@ def _replay_unit_v8(
                         doorway_position=None,
                     )
                 )
+                observation_payloads.append(
+                    {
+                        "slot_id": slot,
+                        "camera_role": role,
+                        "track_id": stable_id,
+                        "raw_track_id": raw_track_id,
+                        "timestamp_ms": timestamp_ms,
+                        "bbox": [float(value) for value in track["bbox"]],
+                        "frame_size": [int(value) for value in source_size],
+                    }
+                )
                 stable_raw_at_timestamp[
                     (slot, stable_id, round(timestamp_ms, 3))
                 ] = raw_track_id
                 reconciler.track_lineages[(slot, stable_id)] = raw_track_id
+                lineage_key = (slot, raw_track_id)
+                previous_first_seen = reconciler.lineage_first_seen_ms.get(lineage_key)
+                if previous_first_seen is None or timestamp_ms < previous_first_seen:
+                    reconciler.lineage_first_seen_ms[lineage_key] = timestamp_ms
                 raw_stable_at_timestamp[
                     (slot, raw_track_id, round(timestamp_ms, 3))
                 ] = stable_id
@@ -685,7 +790,8 @@ def _replay_unit_v8(
                 raw_source_suppress_stable_while_active
                 and (item.slot_id, raw_source_track_id) in raw_source_active_keys
                 and (
-                    not raw_source_require_single_active_lifetime
+                    raw_source_suppress_stable_while_active_even_if_contested
+                    or not raw_source_require_single_active_lifetime
                     or (item.slot_id, raw_source_track_id) not in raw_source_contested
                 )
             )
@@ -899,6 +1005,7 @@ def _replay_unit_v8(
         "cycle_count": len(cycles),
         "embedding_cache_hits": cache_hits,
         "clock_mapping": mapping,
+        "clock_span_gate_enforced": bool(enforce_clock_span),
         "evidence": [asdict(item) for item in all_evidence],
         "confirmed_events": [_event_payload(event, offset) for event in confirmed],
         "all_events": [_event_payload(event, offset) for event in reconciler.events],
@@ -909,6 +1016,7 @@ def _replay_unit_v8(
             for item in assignment_records
             if (str(item["slot_id"]), int(item["stable_track_id"])) in evidence_track_ids
         ],
+        "pair_diagnostics": reconciler.pair_diagnostics,
     }
 
 
