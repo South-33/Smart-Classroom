@@ -166,6 +166,21 @@ The media-only review verified all 270 selected camera/timing files against thei
 
 The same post-freeze analysis exposed the recorder defect that retired V7 before capture. Across the morning, 109 / 113 recorder health suspensions were caused by the old `engine_throughput_low` gate. Persistent telemetry showed camera-ring exhaustion remained zero during those low-throughput periods and that the dips commonly continued after recording had already stopped. Seventeen unique live V30 confirmations recoverable from the event history mapped into unsaved intervals created by those suspensions. Those event IDs are model output, not truth, so they cannot establish precision or recall; they demonstrate that the old recorder policy was destroying the evidence needed to evaluate real crossings. V8 freezes the corrected recorder policy.
 
+### Sep-7 evening candidate-blind observational negative
+
+After the recorder fix was deployed, a separate candidate-blind observational window forced 15 FPS recording without staged actors. Selection and physical truth were frozen before opening manifests, `samples.jsonl`, trigger metadata, tracks, identities, or passage output:
+
+- selection: `pipeline/validation/experiments/passage_research/frozen/sep07_evening_observational_blind_v1.json`;
+- selection file SHA256: `a1cd786a7244131a847e63ca4f326a799731cd9af923fca6300121c4b56f4877`;
+- embedded selection SHA256: `a19ed3d9129a2660c4c4384d5ec1f5bac2e3bbc822d24f8c2950446839beecf0`;
+- frozen zero-crossing truth: `pipeline/validation/experiments/passage_research/frozen/sep07_evening_observational_independent_negative_truth_v1.json`, SHA256 `7d152ea97ef1ae3c0cdd3dd37f52f2bd85a78c0c113ef5305a550e65a06d21a1`;
+- post-truth live V30 audit: `pipeline/validation/experiments/passage_research/frozen/sep07_evening_observational_live_v30_audit_v1.json`, SHA256 `fb3649fc7098f4557f0332566b64aec7eafeb09ff31158b75e9bf9135e382191`.
+
+The truth-safe corpus contains 9 sessions and 9,017 paired 15 FPS samples. All 27 selected A/B/timing files matched their frozen byte lengths and SHA256 values. Candidate-independent 0.25 s motion screening produced 2,246 review records; all 165 low-threshold inside-camera motion episodes and both outside-camera episodes were human-reviewed with synchronized context. No person was visible, so physical crossing truth is empty.
+
+Post-truth inspection then exposed a useful fail-closed stress case. Low-light noise on the inside camera produced 790 saved tracker observations across 18 raw track IDs while the outside camera produced zero track observations. Those false tracks generated 74 in-window passage hypotheses, 42 exit and 32 entry, and **all 74 expired** for lack of compatible opposite-camera evidence. The actual live output contained **0 confirmed events and therefore 0 false confirmed events** in this zero-crossing window.
+
+Treat this as independent installed-camera negative evidence, not acceptance. The observational capture was not started by the controlled V8 helper, so deployment hashes were not manifest-bound at capture time. It also contains about 4.899 s of saved timing gaps, dominated by a 3.853 s startup gap, despite zero recorder writer drops. Do not tune V30 from this pass: the passage confirmation safety gate behaved correctly under the false-track pressure, and changing it would spend independent evidence without a demonstrated passage failure.
 ### Jetson qualification
 
 The deployed Jetson passed a 120 s quiet-doorway soak with V30 and the updated recorder active:

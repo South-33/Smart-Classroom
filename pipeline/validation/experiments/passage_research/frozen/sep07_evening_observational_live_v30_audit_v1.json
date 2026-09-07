@@ -1,0 +1,1439 @@
+{
+  "schema_version": 1,
+  "audit_id": "sep07_evening_observational_live_v30_audit_v1",
+  "performed_after_truth_freeze": true,
+  "truth": {
+    "path": "pipeline/validation/experiments/passage_research/frozen/sep07_evening_observational_independent_negative_truth_v1.json",
+    "sha256": "7d152ea97ef1ae3c0cdd3dd37f52f2bd85a78c0c113ef5305a550e65a06d21a1",
+    "truth_crossings": 0
+  },
+  "selection": {
+    "path": "pipeline/validation/experiments/passage_research/frozen/sep07_evening_observational_blind_v1.json",
+    "file_sha256": "a1cd786a7244131a847e63ca4f326a799731cd9af923fca6300121c4b56f4877",
+    "embedded_selection_sha256": "a19ed3d9129a2660c4c4384d5ec1f5bac2e3bbc822d24f8c2950446839beecf0"
+  },
+  "candidate_id": "passage_personvit_v30_ignore_preexisting_active_arrival_dev",
+  "engine_run_ids": [
+    "4dbab7a7f24640cd92b3cdd61cb9f404"
+  ],
+  "source_semantics": "actual production recorder manifests and saved live samples.jsonl inspected only after independent zero-crossing truth was frozen; passage events are deduplicated by event_id and counted only when review_summary.at_seconds falls within that physical session duration",
+  "sessions": [
+    {
+      "session_id": "20260907_191143_3c2bf7e1",
+      "manifest_sha256": "bc432cb58e4059698f2f881fb1e9a1a50ea4aed66e08d78b1a1ed3b30b53dc11",
+      "samples_sha256": "5a4c55452d961731507e3a88c67048432f9ffb702c3845dfeba2fcc32fb78445",
+      "manifest_started_at": "2026-09-07T12:11:43.360+00:00",
+      "manifest_finished_at": "2026-09-07T12:12:32.418+00:00",
+      "target_fps": 15.0,
+      "paired_samples": 679,
+      "dropped_pairs": 0,
+      "timing_coverage_seconds": 45.205842,
+      "timing_gap_seconds": 3.852952,
+      "timing_gaps": [
+        {
+          "start_seconds": 0.066667,
+          "end_seconds": 3.919619,
+          "duration_seconds": 3.852952,
+          "reason": "missing_samples"
+        }
+      ],
+      "track_observations": {
+        "A": 185,
+        "B": 0
+      },
+      "unique_track_ids": {
+        "A": 1,
+        "B": 0
+      },
+      "current_window_passage_event_count": 20,
+      "current_window_passage_status_counts": {
+        "expired": 20
+      },
+      "samples_rows_containing_confirmed_text": 0
+    },
+    {
+      "session_id": "20260907_191232_b90f61a9",
+      "manifest_sha256": "f09f73b07f1460682aed2ba83954dc8bdc0983887f80c1418cdf59ae1b35fa53",
+      "samples_sha256": "f144468dda2abbdf234af476451fefc9513aea772e997651a8ed275a5be4468f",
+      "manifest_started_at": "2026-09-07T12:12:32.432+00:00",
+      "manifest_finished_at": "2026-09-07T12:13:47.309+00:00",
+      "target_fps": 15.0,
+      "paired_samples": 1124,
+      "dropped_pairs": 0,
+      "timing_coverage_seconds": 74.793368,
+      "timing_gap_seconds": 0.108576,
+      "timing_gaps": [
+        {
+          "start_seconds": 37.259673,
+          "end_seconds": 37.313502,
+          "duration_seconds": 0.053829,
+          "reason": "missing_samples"
+        },
+        {
+          "start_seconds": 57.855978,
+          "end_seconds": 57.910725,
+          "duration_seconds": 0.054747,
+          "reason": "missing_samples"
+        }
+      ],
+      "track_observations": {
+        "A": 37,
+        "B": 0
+      },
+      "unique_track_ids": {
+        "A": 4,
+        "B": 0
+      },
+      "current_window_passage_event_count": 0,
+      "current_window_passage_status_counts": {},
+      "samples_rows_containing_confirmed_text": 0
+    },
+    {
+      "session_id": "20260907_191347_b54abacf",
+      "manifest_sha256": "dc3a358cc985e27f72951f373503f88353e55ce35dba1e466544fa59b53513da",
+      "samples_sha256": "a3ed10054c509e5394e3d5c3fdee94e9f39b08f3caeddb84e03d31436f831d80",
+      "manifest_started_at": "2026-09-07T12:13:47.318+00:00",
+      "manifest_finished_at": "2026-09-07T12:14:25.608+00:00",
+      "target_fps": 15.0,
+      "paired_samples": 575,
+      "dropped_pairs": 0,
+      "timing_coverage_seconds": 38.289254,
+      "timing_gap_seconds": 0,
+      "timing_gaps": [],
+      "track_observations": {
+        "A": 147,
+        "B": 0
+      },
+      "unique_track_ids": {
+        "A": 2,
+        "B": 0
+      },
+      "current_window_passage_event_count": 9,
+      "current_window_passage_status_counts": {
+        "expired": 9
+      },
+      "samples_rows_containing_confirmed_text": 0
+    },
+    {
+      "session_id": "20260907_191425_11b0dd31",
+      "manifest_sha256": "eb11f013729a6cbc6e71e501ddd55bda11215da8387ca850a91c4ac1a597e565",
+      "samples_sha256": "d8f9f8458ef0512d75157fb18346b5fa9b2bdd876ccf95b9b314d773b94915a5",
+      "manifest_started_at": "2026-09-07T12:14:25.615+00:00",
+      "manifest_finished_at": "2026-09-07T12:15:49.116+00:00",
+      "target_fps": 15.0,
+      "paired_samples": 1253,
+      "dropped_pairs": 0,
+      "timing_coverage_seconds": 83.389612,
+      "timing_gap_seconds": 0.118697,
+      "timing_gaps": [
+        {
+          "start_seconds": 44.081283,
+          "end_seconds": 44.133072,
+          "duration_seconds": 0.051789,
+          "reason": "missing_samples"
+        },
+        {
+          "start_seconds": 71.010454,
+          "end_seconds": 71.077362,
+          "duration_seconds": 0.066908,
+          "reason": "missing_samples"
+        }
+      ],
+      "track_observations": {
+        "A": 36,
+        "B": 0
+      },
+      "unique_track_ids": {
+        "A": 4,
+        "B": 0
+      },
+      "current_window_passage_event_count": 0,
+      "current_window_passage_status_counts": {},
+      "samples_rows_containing_confirmed_text": 0
+    },
+    {
+      "session_id": "20260907_191549_45b61522",
+      "manifest_sha256": "2add96eb055e4fe7324ff34c00a9715c7b6e6c85866d19d049b52130e012df67",
+      "samples_sha256": "8d83be62d5a97869b5e88ad6ad8167c86073f53a840af77fcd333beeedb3fe8d",
+      "manifest_started_at": "2026-09-07T12:15:49.127+00:00",
+      "manifest_finished_at": "2026-09-07T12:16:04.405+00:00",
+      "target_fps": 15.0,
+      "paired_samples": 230,
+      "dropped_pairs": 0,
+      "timing_coverage_seconds": 15.297762,
+      "timing_gap_seconds": 0,
+      "timing_gaps": [],
+      "track_observations": {
+        "A": 85,
+        "B": 0
+      },
+      "unique_track_ids": {
+        "A": 2,
+        "B": 0
+      },
+      "current_window_passage_event_count": 2,
+      "current_window_passage_status_counts": {
+        "expired": 2
+      },
+      "samples_rows_containing_confirmed_text": 0
+    },
+    {
+      "session_id": "20260907_191604_f1d5a17e",
+      "manifest_sha256": "546999001a33d63c13f55fcb7a9787672032be97f5259e4e0569dcd7e59e562e",
+      "samples_sha256": "d286d69355ec880346e0dc2b3e9bd874d9a8535dd4a02f35e77cde594c260d91",
+      "manifest_started_at": "2026-09-07T12:16:04.412+00:00",
+      "manifest_finished_at": "2026-09-07T12:18:08.666+00:00",
+      "target_fps": 15.0,
+      "paired_samples": 1864,
+      "dropped_pairs": 0,
+      "timing_coverage_seconds": 124.077038,
+      "timing_gap_seconds": 0.175249,
+      "timing_gaps": [
+        {
+          "start_seconds": 42.466478,
+          "end_seconds": 42.526015,
+          "duration_seconds": 0.059537,
+          "reason": "missing_samples"
+        },
+        {
+          "start_seconds": 63.196666,
+          "end_seconds": 63.257397,
+          "duration_seconds": 0.060731,
+          "reason": "missing_samples"
+        },
+        {
+          "start_seconds": 92.150747,
+          "end_seconds": 92.205728,
+          "duration_seconds": 0.054981,
+          "reason": "missing_samples"
+        }
+      ],
+      "track_observations": {
+        "A": 26,
+        "B": 0
+      },
+      "unique_track_ids": {
+        "A": 3,
+        "B": 0
+      },
+      "current_window_passage_event_count": 0,
+      "current_window_passage_status_counts": {},
+      "samples_rows_containing_confirmed_text": 0
+    },
+    {
+      "session_id": "20260907_191808_f906e45e",
+      "manifest_sha256": "61395d221b4591d2466e5fa8e96d4d1f4dc72dfa559c7d2dd4d5ef4c91aafdaf",
+      "samples_sha256": "894cd67c8d42ca9018c44e563572380d3374792cf6a8772173c54cf65241d398",
+      "manifest_started_at": "2026-09-07T12:18:08.677+00:00",
+      "manifest_finished_at": "2026-09-07T12:19:08.622+00:00",
+      "target_fps": 15.0,
+      "paired_samples": 900,
+      "dropped_pairs": 0,
+      "timing_coverage_seconds": 59.72036,
+      "timing_gap_seconds": 0.234118,
+      "timing_gaps": [
+        {
+          "start_seconds": 1.034714,
+          "end_seconds": 1.09283,
+          "duration_seconds": 0.058116,
+          "reason": "missing_samples"
+        },
+        {
+          "start_seconds": 5.17417,
+          "end_seconds": 5.225698,
+          "duration_seconds": 0.051528,
+          "reason": "missing_samples"
+        },
+        {
+          "start_seconds": 23.834281,
+          "end_seconds": 23.889364,
+          "duration_seconds": 0.055083,
+          "reason": "missing_samples"
+        },
+        {
+          "start_seconds": 38.289005,
+          "end_seconds": 38.358396,
+          "duration_seconds": 0.069391,
+          "reason": "missing_samples"
+        }
+      ],
+      "track_observations": {
+        "A": 263,
+        "B": 0
+      },
+      "unique_track_ids": {
+        "A": 1,
+        "B": 0
+      },
+      "current_window_passage_event_count": 38,
+      "current_window_passage_status_counts": {
+        "expired": 38
+      },
+      "samples_rows_containing_confirmed_text": 0
+    },
+    {
+      "session_id": "20260907_191908_e5cd6b93",
+      "manifest_sha256": "84313683c464ae921fcfe3188c0654cdd4ca9c064911b0c00b18c076e903f601",
+      "samples_sha256": "8b22ed01c16012a6280c202ebfd1d319f08dd1d835564b489dd6c3fddfc2e1e4",
+      "manifest_started_at": "2026-09-07T12:19:08.635+00:00",
+      "manifest_finished_at": "2026-09-07T12:19:20.393+00:00",
+      "target_fps": 15.0,
+      "paired_samples": 177,
+      "dropped_pairs": 0,
+      "timing_coverage_seconds": 11.702017,
+      "timing_gap_seconds": 0.055991,
+      "timing_gaps": [
+        {
+          "start_seconds": 3.2382,
+          "end_seconds": 3.294191,
+          "duration_seconds": 0.055991,
+          "reason": "missing_samples"
+        }
+      ],
+      "track_observations": {
+        "A": 3,
+        "B": 0
+      },
+      "unique_track_ids": {
+        "A": 1,
+        "B": 0
+      },
+      "current_window_passage_event_count": 5,
+      "current_window_passage_status_counts": {
+        "expired": 5
+      },
+      "samples_rows_containing_confirmed_text": 0
+    },
+    {
+      "session_id": "20260907_191920_f05e643d",
+      "manifest_sha256": "0954de26a0817c020fc7f935fd656ed8ae0280babfcb1b131d8c3f7dbb0827e7",
+      "samples_sha256": "6dfd25f46c5f0539a0e54b765daafec27235c77ccd4e87eb50db5f45ecf7b2e9",
+      "manifest_started_at": "2026-09-07T12:19:20.404+00:00",
+      "manifest_finished_at": "2026-09-07T12:21:48.021+00:00",
+      "target_fps": 15.0,
+      "paired_samples": 2215,
+      "dropped_pairs": 0,
+      "timing_coverage_seconds": 147.255315,
+      "timing_gap_seconds": 0.352925,
+      "timing_gaps": [
+        {
+          "start_seconds": 18.49677,
+          "end_seconds": 18.550772,
+          "duration_seconds": 0.054002,
+          "reason": "missing_samples"
+        },
+        {
+          "start_seconds": 37.160066,
+          "end_seconds": 37.211089,
+          "duration_seconds": 0.051023,
+          "reason": "missing_samples"
+        },
+        {
+          "start_seconds": 43.359179,
+          "end_seconds": 43.420057,
+          "duration_seconds": 0.060878,
+          "reason": "missing_samples"
+        },
+        {
+          "start_seconds": 57.823377,
+          "end_seconds": 57.876676,
+          "duration_seconds": 0.053299,
+          "reason": "missing_samples"
+        },
+        {
+          "start_seconds": 82.619832,
+          "end_seconds": 82.685707,
+          "duration_seconds": 0.065875,
+          "reason": "missing_samples"
+        },
+        {
+          "start_seconds": 111.485739,
+          "end_seconds": 111.553587,
+          "duration_seconds": 0.067848,
+          "reason": "missing_samples"
+        }
+      ],
+      "track_observations": {
+        "A": 8,
+        "B": 0
+      },
+      "unique_track_ids": {
+        "A": 4,
+        "B": 0
+      },
+      "current_window_passage_event_count": 0,
+      "current_window_passage_status_counts": {},
+      "samples_rows_containing_confirmed_text": 0
+    }
+  ],
+  "events": [
+    {
+      "event_id": "passage:4dbab7a7f24640cd92b3cdd61cb9f404:823",
+      "direction": "exit",
+      "status": "expired",
+      "identity_label": null,
+      "confidence": 0.9773,
+      "reason": "no compatible opposite-camera evidence before expiry",
+      "source_camera": "A",
+      "source_role": "inside",
+      "arrival_camera": null,
+      "arrival_role": null,
+      "sample_index": 196,
+      "at_seconds": 16.399
+    },
+    {
+      "event_id": "passage:4dbab7a7f24640cd92b3cdd61cb9f404:824",
+      "direction": "entry",
+      "status": "expired",
+      "identity_label": null,
+      "confidence": 0.9096,
+      "reason": "no compatible opposite-camera evidence before expiry",
+      "source_camera": "A",
+      "source_role": "inside",
+      "arrival_camera": null,
+      "arrival_role": null,
+      "sample_index": 288,
+      "at_seconds": 22.647
+    },
+    {
+      "event_id": "passage:4dbab7a7f24640cd92b3cdd61cb9f404:826",
+      "direction": "exit",
+      "status": "expired",
+      "identity_label": null,
+      "confidence": 0.9754,
+      "reason": "no compatible opposite-camera evidence before expiry",
+      "source_camera": "A",
+      "source_role": "inside",
+      "arrival_camera": null,
+      "arrival_role": null,
+      "sample_index": 1,
+      "at_seconds": 2.584
+    },
+    {
+      "event_id": "passage:4dbab7a7f24640cd92b3cdd61cb9f404:827",
+      "direction": "exit",
+      "status": "expired",
+      "identity_label": null,
+      "confidence": 0.9667,
+      "reason": "no compatible opposite-camera evidence before expiry",
+      "source_camera": "A",
+      "source_role": "inside",
+      "arrival_camera": null,
+      "arrival_role": null,
+      "sample_index": 40,
+      "at_seconds": 6.133
+    },
+    {
+      "event_id": "passage:4dbab7a7f24640cd92b3cdd61cb9f404:828",
+      "direction": "exit",
+      "status": "expired",
+      "identity_label": null,
+      "confidence": 0.9561,
+      "reason": "no compatible opposite-camera evidence before expiry",
+      "source_camera": "A",
+      "source_role": "inside",
+      "arrival_camera": null,
+      "arrival_role": null,
+      "sample_index": 55,
+      "at_seconds": 6.866
+    },
+    {
+      "event_id": "passage:4dbab7a7f24640cd92b3cdd61cb9f404:829",
+      "direction": "exit",
+      "status": "expired",
+      "identity_label": null,
+      "confidence": 0.9251,
+      "reason": "no compatible opposite-camera evidence before expiry",
+      "source_camera": "A",
+      "source_role": "inside",
+      "arrival_camera": null,
+      "arrival_role": null,
+      "sample_index": 77,
+      "at_seconds": 8.598
+    },
+    {
+      "event_id": "passage:4dbab7a7f24640cd92b3cdd61cb9f404:830",
+      "direction": "entry",
+      "status": "expired",
+      "identity_label": null,
+      "confidence": 0.9044,
+      "reason": "no compatible opposite-camera evidence before expiry",
+      "source_camera": "A",
+      "source_role": "inside",
+      "arrival_camera": null,
+      "arrival_role": null,
+      "sample_index": 228,
+      "at_seconds": 18.574
+    },
+    {
+      "event_id": "passage:4dbab7a7f24640cd92b3cdd61cb9f404:831",
+      "direction": "exit",
+      "status": "expired",
+      "identity_label": null,
+      "confidence": 0.9754,
+      "reason": "no compatible opposite-camera evidence before expiry",
+      "source_camera": "A",
+      "source_role": "inside",
+      "arrival_camera": null,
+      "arrival_role": null,
+      "sample_index": 280,
+      "at_seconds": 22.197
+    },
+    {
+      "event_id": "passage:4dbab7a7f24640cd92b3cdd61cb9f404:832",
+      "direction": "exit",
+      "status": "expired",
+      "identity_label": null,
+      "confidence": 0.927,
+      "reason": "no compatible opposite-camera evidence before expiry",
+      "source_camera": "A",
+      "source_role": "inside",
+      "arrival_camera": null,
+      "arrival_role": null,
+      "sample_index": 280,
+      "at_seconds": 22.197
+    },
+    {
+      "event_id": "passage:4dbab7a7f24640cd92b3cdd61cb9f404:833",
+      "direction": "exit",
+      "status": "expired",
+      "identity_label": null,
+      "confidence": 0.9778,
+      "reason": "no compatible opposite-camera evidence before expiry",
+      "source_camera": "A",
+      "source_role": "inside",
+      "arrival_camera": null,
+      "arrival_role": null,
+      "sample_index": 503,
+      "at_seconds": 36.895
+    },
+    {
+      "event_id": "passage:4dbab7a7f24640cd92b3cdd61cb9f404:834",
+      "direction": "entry",
+      "status": "expired",
+      "identity_label": null,
+      "confidence": 0.9048,
+      "reason": "no compatible opposite-camera evidence before expiry",
+      "source_camera": "A",
+      "source_role": "inside",
+      "arrival_camera": null,
+      "arrival_role": null,
+      "sample_index": 363,
+      "at_seconds": 27.796
+    },
+    {
+      "event_id": "passage:4dbab7a7f24640cd92b3cdd61cb9f404:835",
+      "direction": "exit",
+      "status": "expired",
+      "identity_label": null,
+      "confidence": 0.9045,
+      "reason": "no compatible opposite-camera evidence before expiry",
+      "source_camera": "A",
+      "source_role": "inside",
+      "arrival_camera": null,
+      "arrival_role": null,
+      "sample_index": 363,
+      "at_seconds": 27.495
+    },
+    {
+      "event_id": "passage:4dbab7a7f24640cd92b3cdd61cb9f404:836",
+      "direction": "entry",
+      "status": "expired",
+      "identity_label": null,
+      "confidence": 0.9041,
+      "reason": "no compatible opposite-camera evidence before expiry",
+      "source_camera": "A",
+      "source_role": "inside",
+      "arrival_camera": null,
+      "arrival_role": null,
+      "sample_index": 378,
+      "at_seconds": 28.729
+    },
+    {
+      "event_id": "passage:4dbab7a7f24640cd92b3cdd61cb9f404:837",
+      "direction": "entry",
+      "status": "expired",
+      "identity_label": null,
+      "confidence": 0.9073,
+      "reason": "no compatible opposite-camera evidence before expiry",
+      "source_camera": "A",
+      "source_role": "inside",
+      "arrival_camera": null,
+      "arrival_role": null,
+      "sample_index": 495,
+      "at_seconds": 36.368
+    },
+    {
+      "event_id": "passage:4dbab7a7f24640cd92b3cdd61cb9f404:838",
+      "direction": "exit",
+      "status": "expired",
+      "identity_label": null,
+      "confidence": 0.9085,
+      "reason": "no compatible opposite-camera evidence before expiry",
+      "source_camera": "A",
+      "source_role": "inside",
+      "arrival_camera": null,
+      "arrival_role": null,
+      "sample_index": 471,
+      "at_seconds": 34.865
+    },
+    {
+      "event_id": "passage:4dbab7a7f24640cd92b3cdd61cb9f404:839",
+      "direction": "entry",
+      "status": "expired",
+      "identity_label": null,
+      "confidence": 0.9085,
+      "reason": "no compatible opposite-camera evidence before expiry",
+      "source_camera": "A",
+      "source_role": "inside",
+      "arrival_camera": null,
+      "arrival_role": null,
+      "sample_index": 471,
+      "at_seconds": 34.798
+    },
+    {
+      "event_id": "passage:4dbab7a7f24640cd92b3cdd61cb9f404:840",
+      "direction": "exit",
+      "status": "expired",
+      "identity_label": null,
+      "confidence": 0.937,
+      "reason": "no compatible opposite-camera evidence before expiry",
+      "source_camera": "A",
+      "source_role": "inside",
+      "arrival_camera": null,
+      "arrival_role": null,
+      "sample_index": 503,
+      "at_seconds": 36.895
+    },
+    {
+      "event_id": "passage:4dbab7a7f24640cd92b3cdd61cb9f404:841",
+      "direction": "entry",
+      "status": "expired",
+      "identity_label": null,
+      "confidence": 0.9079,
+      "reason": "no compatible opposite-camera evidence before expiry",
+      "source_camera": "A",
+      "source_role": "inside",
+      "arrival_camera": null,
+      "arrival_role": null,
+      "sample_index": 503,
+      "at_seconds": 37.163
+    },
+    {
+      "event_id": "passage:4dbab7a7f24640cd92b3cdd61cb9f404:842",
+      "direction": "exit",
+      "status": "expired",
+      "identity_label": null,
+      "confidence": 0.9788,
+      "reason": "no compatible opposite-camera evidence before expiry",
+      "source_camera": "A",
+      "source_role": "inside",
+      "arrival_camera": null,
+      "arrival_role": null,
+      "sample_index": 529,
+      "at_seconds": 38.495
+    },
+    {
+      "event_id": "passage:4dbab7a7f24640cd92b3cdd61cb9f404:843",
+      "direction": "exit",
+      "status": "expired",
+      "identity_label": null,
+      "confidence": 0.9788,
+      "reason": "no compatible opposite-camera evidence before expiry",
+      "source_camera": "A",
+      "source_role": "inside",
+      "arrival_camera": null,
+      "arrival_role": null,
+      "sample_index": 529,
+      "at_seconds": 38.495
+    },
+    {
+      "event_id": "passage:4dbab7a7f24640cd92b3cdd61cb9f404:844",
+      "direction": "entry",
+      "status": "expired",
+      "identity_label": null,
+      "confidence": 0.9063,
+      "reason": "no compatible opposite-camera evidence before expiry",
+      "source_camera": "A",
+      "source_role": "inside",
+      "arrival_camera": null,
+      "arrival_role": null,
+      "sample_index": 112,
+      "at_seconds": 6.751
+    },
+    {
+      "event_id": "passage:4dbab7a7f24640cd92b3cdd61cb9f404:845",
+      "direction": "exit",
+      "status": "expired",
+      "identity_label": null,
+      "confidence": 0.9791,
+      "reason": "no compatible opposite-camera evidence before expiry",
+      "source_camera": "A",
+      "source_role": "inside",
+      "arrival_camera": null,
+      "arrival_role": null,
+      "sample_index": 320,
+      "at_seconds": 21.198
+    },
+    {
+      "event_id": "passage:4dbab7a7f24640cd92b3cdd61cb9f404:846",
+      "direction": "entry",
+      "status": "expired",
+      "identity_label": null,
+      "confidence": 0.9035,
+      "reason": "no compatible opposite-camera evidence before expiry",
+      "source_camera": "A",
+      "source_role": "inside",
+      "arrival_camera": null,
+      "arrival_role": null,
+      "sample_index": 112,
+      "at_seconds": 7.017
+    },
+    {
+      "event_id": "passage:4dbab7a7f24640cd92b3cdd61cb9f404:847",
+      "direction": "entry",
+      "status": "expired",
+      "identity_label": null,
+      "confidence": 0.9021,
+      "reason": "no compatible opposite-camera evidence before expiry",
+      "source_camera": "A",
+      "source_role": "inside",
+      "arrival_camera": null,
+      "arrival_role": null,
+      "sample_index": 127,
+      "at_seconds": 7.983
+    },
+    {
+      "event_id": "passage:4dbab7a7f24640cd92b3cdd61cb9f404:848",
+      "direction": "entry",
+      "status": "expired",
+      "identity_label": null,
+      "confidence": 0.9091,
+      "reason": "no compatible opposite-camera evidence before expiry",
+      "source_camera": "A",
+      "source_role": "inside",
+      "arrival_camera": null,
+      "arrival_role": null,
+      "sample_index": 331,
+      "at_seconds": 21.431
+    },
+    {
+      "event_id": "passage:4dbab7a7f24640cd92b3cdd61cb9f404:849",
+      "direction": "exit",
+      "status": "expired",
+      "identity_label": null,
+      "confidence": 0.9363,
+      "reason": "no compatible opposite-camera evidence before expiry",
+      "source_camera": "A",
+      "source_role": "inside",
+      "arrival_camera": null,
+      "arrival_role": null,
+      "sample_index": 260,
+      "at_seconds": 16.882
+    },
+    {
+      "event_id": "passage:4dbab7a7f24640cd92b3cdd61cb9f404:850",
+      "direction": "exit",
+      "status": "expired",
+      "identity_label": null,
+      "confidence": 0.9063,
+      "reason": "no compatible opposite-camera evidence before expiry",
+      "source_camera": "A",
+      "source_role": "inside",
+      "arrival_camera": null,
+      "arrival_role": null,
+      "sample_index": 275,
+      "at_seconds": 18.215
+    },
+    {
+      "event_id": "passage:4dbab7a7f24640cd92b3cdd61cb9f404:851",
+      "direction": "exit",
+      "status": "expired",
+      "identity_label": null,
+      "confidence": 0.9751,
+      "reason": "no compatible opposite-camera evidence before expiry",
+      "source_camera": "A",
+      "source_role": "inside",
+      "arrival_camera": null,
+      "arrival_role": null,
+      "sample_index": 425,
+      "at_seconds": 27.813
+    },
+    {
+      "event_id": "passage:4dbab7a7f24640cd92b3cdd61cb9f404:852",
+      "direction": "entry",
+      "status": "expired",
+      "identity_label": null,
+      "confidence": 0.9082,
+      "reason": "no compatible opposite-camera evidence before expiry",
+      "source_camera": "A",
+      "source_role": "inside",
+      "arrival_camera": null,
+      "arrival_role": null,
+      "sample_index": 414,
+      "at_seconds": 27.113
+    },
+    {
+      "event_id": "passage:4dbab7a7f24640cd92b3cdd61cb9f404:853",
+      "direction": "entry",
+      "status": "expired",
+      "identity_label": null,
+      "confidence": 0.9041,
+      "reason": "no compatible opposite-camera evidence before expiry",
+      "source_camera": "A",
+      "source_role": "inside",
+      "arrival_camera": null,
+      "arrival_role": null,
+      "sample_index": 65,
+      "at_seconds": 3.719
+    },
+    {
+      "event_id": "passage:4dbab7a7f24640cd92b3cdd61cb9f404:854",
+      "direction": "exit",
+      "status": "expired",
+      "identity_label": null,
+      "confidence": 0.9769,
+      "reason": "no compatible opposite-camera evidence before expiry",
+      "source_camera": "A",
+      "source_role": "inside",
+      "arrival_camera": null,
+      "arrival_role": null,
+      "sample_index": 80,
+      "at_seconds": 4.766
+    },
+    {
+      "event_id": "passage:4dbab7a7f24640cd92b3cdd61cb9f404:855",
+      "direction": "exit",
+      "status": "expired",
+      "identity_label": null,
+      "confidence": 0.9776,
+      "reason": "no compatible opposite-camera evidence before expiry",
+      "source_camera": "A",
+      "source_role": "inside",
+      "arrival_camera": null,
+      "arrival_role": null,
+      "sample_index": 207,
+      "at_seconds": 13.119
+    },
+    {
+      "event_id": "passage:4dbab7a7f24640cd92b3cdd61cb9f404:856",
+      "direction": "entry",
+      "status": "expired",
+      "identity_label": null,
+      "confidence": 0.9036,
+      "reason": "no compatible opposite-camera evidence before expiry",
+      "source_camera": "A",
+      "source_role": "inside",
+      "arrival_camera": null,
+      "arrival_role": null,
+      "sample_index": 58,
+      "at_seconds": 3.339
+    },
+    {
+      "event_id": "passage:4dbab7a7f24640cd92b3cdd61cb9f404:857",
+      "direction": "entry",
+      "status": "expired",
+      "identity_label": null,
+      "confidence": 0.9075,
+      "reason": "no compatible opposite-camera evidence before expiry",
+      "source_camera": "A",
+      "source_role": "inside",
+      "arrival_camera": null,
+      "arrival_role": null,
+      "sample_index": 219,
+      "at_seconds": 14.158
+    },
+    {
+      "event_id": "passage:4dbab7a7f24640cd92b3cdd61cb9f404:858",
+      "direction": "exit",
+      "status": "expired",
+      "identity_label": null,
+      "confidence": 0.9469,
+      "reason": "no compatible opposite-camera evidence before expiry",
+      "source_camera": "A",
+      "source_role": "inside",
+      "arrival_camera": null,
+      "arrival_role": null,
+      "sample_index": 118,
+      "at_seconds": 7.477
+    },
+    {
+      "event_id": "passage:4dbab7a7f24640cd92b3cdd61cb9f404:859",
+      "direction": "entry",
+      "status": "expired",
+      "identity_label": null,
+      "confidence": 0.9085,
+      "reason": "no compatible opposite-camera evidence before expiry",
+      "source_camera": "A",
+      "source_role": "inside",
+      "arrival_camera": null,
+      "arrival_role": null,
+      "sample_index": 103,
+      "at_seconds": 6.292
+    },
+    {
+      "event_id": "passage:4dbab7a7f24640cd92b3cdd61cb9f404:860",
+      "direction": "entry",
+      "status": "expired",
+      "identity_label": null,
+      "confidence": 0.9069,
+      "reason": "no compatible opposite-camera evidence before expiry",
+      "source_camera": "A",
+      "source_role": "inside",
+      "arrival_camera": null,
+      "arrival_role": null,
+      "sample_index": 125,
+      "at_seconds": 7.844
+    },
+    {
+      "event_id": "passage:4dbab7a7f24640cd92b3cdd61cb9f404:861",
+      "direction": "entry",
+      "status": "expired",
+      "identity_label": null,
+      "confidence": 0.9056,
+      "reason": "no compatible opposite-camera evidence before expiry",
+      "source_camera": "A",
+      "source_role": "inside",
+      "arrival_camera": null,
+      "arrival_role": null,
+      "sample_index": 172,
+      "at_seconds": 11.324
+    },
+    {
+      "event_id": "passage:4dbab7a7f24640cd92b3cdd61cb9f404:862",
+      "direction": "exit",
+      "status": "expired",
+      "identity_label": null,
+      "confidence": 0.9256,
+      "reason": "no compatible opposite-camera evidence before expiry",
+      "source_camera": "A",
+      "source_role": "inside",
+      "arrival_camera": null,
+      "arrival_role": null,
+      "sample_index": 180,
+      "at_seconds": 11.483
+    },
+    {
+      "event_id": "passage:4dbab7a7f24640cd92b3cdd61cb9f404:863",
+      "direction": "exit",
+      "status": "expired",
+      "identity_label": null,
+      "confidence": 0.9276,
+      "reason": "no compatible opposite-camera evidence before expiry",
+      "source_camera": "A",
+      "source_role": "inside",
+      "arrival_camera": null,
+      "arrival_role": null,
+      "sample_index": 219,
+      "at_seconds": 14.292
+    },
+    {
+      "event_id": "passage:4dbab7a7f24640cd92b3cdd61cb9f404:864",
+      "direction": "entry",
+      "status": "expired",
+      "identity_label": null,
+      "confidence": 0.9051,
+      "reason": "no compatible opposite-camera evidence before expiry",
+      "source_camera": "A",
+      "source_role": "inside",
+      "arrival_camera": null,
+      "arrival_role": null,
+      "sample_index": 243,
+      "at_seconds": 15.724
+    },
+    {
+      "event_id": "passage:4dbab7a7f24640cd92b3cdd61cb9f404:865",
+      "direction": "entry",
+      "status": "expired",
+      "identity_label": null,
+      "confidence": 0.9044,
+      "reason": "no compatible opposite-camera evidence before expiry",
+      "source_camera": "A",
+      "source_role": "inside",
+      "arrival_camera": null,
+      "arrival_role": null,
+      "sample_index": 243,
+      "at_seconds": 15.957
+    },
+    {
+      "event_id": "passage:4dbab7a7f24640cd92b3cdd61cb9f404:866",
+      "direction": "entry",
+      "status": "expired",
+      "identity_label": null,
+      "confidence": 0.9067,
+      "reason": "no compatible opposite-camera evidence before expiry",
+      "source_camera": "A",
+      "source_role": "inside",
+      "arrival_camera": null,
+      "arrival_role": null,
+      "sample_index": 277,
+      "at_seconds": 17.86
+    },
+    {
+      "event_id": "passage:4dbab7a7f24640cd92b3cdd61cb9f404:867",
+      "direction": "exit",
+      "status": "expired",
+      "identity_label": null,
+      "confidence": 0.9791,
+      "reason": "no compatible opposite-camera evidence before expiry",
+      "source_camera": "A",
+      "source_role": "inside",
+      "arrival_camera": null,
+      "arrival_role": null,
+      "sample_index": 691,
+      "at_seconds": 45.733
+    },
+    {
+      "event_id": "passage:4dbab7a7f24640cd92b3cdd61cb9f404:868",
+      "direction": "entry",
+      "status": "expired",
+      "identity_label": null,
+      "confidence": 0.9035,
+      "reason": "no compatible opposite-camera evidence before expiry",
+      "source_camera": "A",
+      "source_role": "inside",
+      "arrival_camera": null,
+      "arrival_role": null,
+      "sample_index": 307,
+      "at_seconds": 19.897
+    },
+    {
+      "event_id": "passage:4dbab7a7f24640cd92b3cdd61cb9f404:869",
+      "direction": "exit",
+      "status": "expired",
+      "identity_label": null,
+      "confidence": 0.9753,
+      "reason": "no compatible opposite-camera evidence before expiry",
+      "source_camera": "A",
+      "source_role": "inside",
+      "arrival_camera": null,
+      "arrival_role": null,
+      "sample_index": 322,
+      "at_seconds": 21.197
+    },
+    {
+      "event_id": "passage:4dbab7a7f24640cd92b3cdd61cb9f404:870",
+      "direction": "entry",
+      "status": "expired",
+      "identity_label": null,
+      "confidence": 0.9082,
+      "reason": "no compatible opposite-camera evidence before expiry",
+      "source_camera": "A",
+      "source_role": "inside",
+      "arrival_camera": null,
+      "arrival_role": null,
+      "sample_index": 485,
+      "at_seconds": 32.021
+    },
+    {
+      "event_id": "passage:4dbab7a7f24640cd92b3cdd61cb9f404:871",
+      "direction": "exit",
+      "status": "expired",
+      "identity_label": null,
+      "confidence": 0.9781,
+      "reason": "no compatible opposite-camera evidence before expiry",
+      "source_camera": "A",
+      "source_role": "inside",
+      "arrival_camera": null,
+      "arrival_role": null,
+      "sample_index": 429,
+      "at_seconds": 27.989
+    },
+    {
+      "event_id": "passage:4dbab7a7f24640cd92b3cdd61cb9f404:872",
+      "direction": "exit",
+      "status": "expired",
+      "identity_label": null,
+      "confidence": 0.9482,
+      "reason": "no compatible opposite-camera evidence before expiry",
+      "source_camera": "A",
+      "source_role": "inside",
+      "arrival_camera": null,
+      "arrival_role": null,
+      "sample_index": 453,
+      "at_seconds": 29.688
+    },
+    {
+      "event_id": "passage:4dbab7a7f24640cd92b3cdd61cb9f404:873",
+      "direction": "entry",
+      "status": "expired",
+      "identity_label": null,
+      "confidence": 0.9076,
+      "reason": "no compatible opposite-camera evidence before expiry",
+      "source_camera": "A",
+      "source_role": "inside",
+      "arrival_camera": null,
+      "arrival_role": null,
+      "sample_index": 520,
+      "at_seconds": 34.52
+    },
+    {
+      "event_id": "passage:4dbab7a7f24640cd92b3cdd61cb9f404:874",
+      "direction": "exit",
+      "status": "expired",
+      "identity_label": null,
+      "confidence": 0.9191,
+      "reason": "no compatible opposite-camera evidence before expiry",
+      "source_camera": "A",
+      "source_role": "inside",
+      "arrival_camera": null,
+      "arrival_role": null,
+      "sample_index": 559,
+      "at_seconds": 36.855
+    },
+    {
+      "event_id": "passage:4dbab7a7f24640cd92b3cdd61cb9f404:875",
+      "direction": "entry",
+      "status": "expired",
+      "identity_label": null,
+      "confidence": 0.9079,
+      "reason": "no compatible opposite-camera evidence before expiry",
+      "source_camera": "A",
+      "source_role": "inside",
+      "arrival_camera": null,
+      "arrival_role": null,
+      "sample_index": 547,
+      "at_seconds": 36.12
+    },
+    {
+      "event_id": "passage:4dbab7a7f24640cd92b3cdd61cb9f404:876",
+      "direction": "entry",
+      "status": "expired",
+      "identity_label": null,
+      "confidence": 0.9053,
+      "reason": "no compatible opposite-camera evidence before expiry",
+      "source_camera": "A",
+      "source_role": "inside",
+      "arrival_camera": null,
+      "arrival_role": null,
+      "sample_index": 582,
+      "at_seconds": 38.49
+    },
+    {
+      "event_id": "passage:4dbab7a7f24640cd92b3cdd61cb9f404:877",
+      "direction": "exit",
+      "status": "expired",
+      "identity_label": null,
+      "confidence": 0.9754,
+      "reason": "no compatible opposite-camera evidence before expiry",
+      "source_camera": "A",
+      "source_role": "inside",
+      "arrival_camera": null,
+      "arrival_role": null,
+      "sample_index": 601,
+      "at_seconds": 39.424
+    },
+    {
+      "event_id": "passage:4dbab7a7f24640cd92b3cdd61cb9f404:878",
+      "direction": "entry",
+      "status": "expired",
+      "identity_label": null,
+      "confidence": 0.9073,
+      "reason": "no compatible opposite-camera evidence before expiry",
+      "source_camera": "A",
+      "source_role": "inside",
+      "arrival_camera": null,
+      "arrival_role": null,
+      "sample_index": 725,
+      "at_seconds": 48.037
+    },
+    {
+      "event_id": "passage:4dbab7a7f24640cd92b3cdd61cb9f404:879",
+      "direction": "exit",
+      "status": "expired",
+      "identity_label": null,
+      "confidence": 0.9173,
+      "reason": "no compatible opposite-camera evidence before expiry",
+      "source_camera": "A",
+      "source_role": "inside",
+      "arrival_camera": null,
+      "arrival_role": null,
+      "sample_index": 641,
+      "at_seconds": 42.328
+    },
+    {
+      "event_id": "passage:4dbab7a7f24640cd92b3cdd61cb9f404:880",
+      "direction": "exit",
+      "status": "expired",
+      "identity_label": null,
+      "confidence": 0.909,
+      "reason": "no compatible opposite-camera evidence before expiry",
+      "source_camera": "A",
+      "source_role": "inside",
+      "arrival_camera": null,
+      "arrival_role": null,
+      "sample_index": 703,
+      "at_seconds": 46.334
+    },
+    {
+      "event_id": "passage:4dbab7a7f24640cd92b3cdd61cb9f404:881",
+      "direction": "exit",
+      "status": "expired",
+      "identity_label": null,
+      "confidence": 0.919,
+      "reason": "no compatible opposite-camera evidence before expiry",
+      "source_camera": "A",
+      "source_role": "inside",
+      "arrival_camera": null,
+      "arrival_role": null,
+      "sample_index": 703,
+      "at_seconds": 46.401
+    },
+    {
+      "event_id": "passage:4dbab7a7f24640cd92b3cdd61cb9f404:882",
+      "direction": "entry",
+      "status": "expired",
+      "identity_label": null,
+      "confidence": 0.909,
+      "reason": "no compatible opposite-camera evidence before expiry",
+      "source_camera": "A",
+      "source_role": "inside",
+      "arrival_camera": null,
+      "arrival_role": null,
+      "sample_index": 703,
+      "at_seconds": 46.267
+    },
+    {
+      "event_id": "passage:4dbab7a7f24640cd92b3cdd61cb9f404:883",
+      "direction": "exit",
+      "status": "expired",
+      "identity_label": null,
+      "confidence": 0.9781,
+      "reason": "no compatible opposite-camera evidence before expiry",
+      "source_camera": "A",
+      "source_role": "inside",
+      "arrival_camera": null,
+      "arrival_role": null,
+      "sample_index": 771,
+      "at_seconds": 50.807
+    },
+    {
+      "event_id": "passage:4dbab7a7f24640cd92b3cdd61cb9f404:884",
+      "direction": "exit",
+      "status": "expired",
+      "identity_label": null,
+      "confidence": 0.9656,
+      "reason": "no compatible opposite-camera evidence before expiry",
+      "source_camera": "A",
+      "source_role": "inside",
+      "arrival_camera": null,
+      "arrival_role": null,
+      "sample_index": 828,
+      "at_seconds": 54.45
+    },
+    {
+      "event_id": "passage:4dbab7a7f24640cd92b3cdd61cb9f404:885",
+      "direction": "entry",
+      "status": "expired",
+      "identity_label": null,
+      "confidence": 0.9053,
+      "reason": "no compatible opposite-camera evidence before expiry",
+      "source_camera": "A",
+      "source_role": "inside",
+      "arrival_camera": null,
+      "arrival_role": null,
+      "sample_index": 749,
+      "at_seconds": 49.251
+    },
+    {
+      "event_id": "passage:4dbab7a7f24640cd92b3cdd61cb9f404:886",
+      "direction": "exit",
+      "status": "expired",
+      "identity_label": null,
+      "confidence": 0.9253,
+      "reason": "no compatible opposite-camera evidence before expiry",
+      "source_camera": "A",
+      "source_role": "inside",
+      "arrival_camera": null,
+      "arrival_role": null,
+      "sample_index": 741,
+      "at_seconds": 48.819
+    },
+    {
+      "event_id": "passage:4dbab7a7f24640cd92b3cdd61cb9f404:887",
+      "direction": "exit",
+      "status": "expired",
+      "identity_label": null,
+      "confidence": 0.9081,
+      "reason": "no compatible opposite-camera evidence before expiry",
+      "source_camera": "A",
+      "source_role": "inside",
+      "arrival_camera": null,
+      "arrival_role": null,
+      "sample_index": 756,
+      "at_seconds": 50.051
+    },
+    {
+      "event_id": "passage:4dbab7a7f24640cd92b3cdd61cb9f404:888",
+      "direction": "entry",
+      "status": "expired",
+      "identity_label": null,
+      "confidence": 0.9081,
+      "reason": "no compatible opposite-camera evidence before expiry",
+      "source_camera": "A",
+      "source_role": "inside",
+      "arrival_camera": null,
+      "arrival_role": null,
+      "sample_index": 756,
+      "at_seconds": 49.984
+    },
+    {
+      "event_id": "passage:4dbab7a7f24640cd92b3cdd61cb9f404:889",
+      "direction": "entry",
+      "status": "expired",
+      "identity_label": null,
+      "confidence": 0.905,
+      "reason": "no compatible opposite-camera evidence before expiry",
+      "source_camera": "A",
+      "source_role": "inside",
+      "arrival_camera": null,
+      "arrival_role": null,
+      "sample_index": 801,
+      "at_seconds": 53.05
+    },
+    {
+      "event_id": "passage:4dbab7a7f24640cd92b3cdd61cb9f404:890",
+      "direction": "exit",
+      "status": "expired",
+      "identity_label": null,
+      "confidence": 0.925,
+      "reason": "no compatible opposite-camera evidence before expiry",
+      "source_camera": "A",
+      "source_role": "inside",
+      "arrival_camera": null,
+      "arrival_role": null,
+      "sample_index": 809,
+      "at_seconds": 53.417
+    },
+    {
+      "event_id": "passage:4dbab7a7f24640cd92b3cdd61cb9f404:892",
+      "direction": "exit",
+      "status": "expired",
+      "identity_label": null,
+      "confidence": 0.9776,
+      "reason": "no compatible opposite-camera evidence before expiry",
+      "source_camera": "A",
+      "source_role": "inside",
+      "arrival_camera": null,
+      "arrival_role": null,
+      "sample_index": 12,
+      "at_seconds": 0.199
+    },
+    {
+      "event_id": "passage:4dbab7a7f24640cd92b3cdd61cb9f404:893",
+      "direction": "exit",
+      "status": "expired",
+      "identity_label": null,
+      "confidence": 0.917,
+      "reason": "no compatible opposite-camera evidence before expiry",
+      "source_camera": "A",
+      "source_role": "inside",
+      "arrival_camera": null,
+      "arrival_role": null,
+      "sample_index": 840,
+      "at_seconds": 55.55
+    },
+    {
+      "event_id": "passage:4dbab7a7f24640cd92b3cdd61cb9f404:894",
+      "direction": "exit",
+      "status": "expired",
+      "identity_label": null,
+      "confidence": 0.9776,
+      "reason": "no compatible opposite-camera evidence before expiry",
+      "source_camera": "A",
+      "source_role": "inside",
+      "arrival_camera": null,
+      "arrival_role": null,
+      "sample_index": 896,
+      "at_seconds": 59.256
+    },
+    {
+      "event_id": "passage:4dbab7a7f24640cd92b3cdd61cb9f404:895",
+      "direction": "exit",
+      "status": "expired",
+      "identity_label": null,
+      "confidence": 0.937,
+      "reason": "no compatible opposite-camera evidence before expiry",
+      "source_camera": "A",
+      "source_role": "inside",
+      "arrival_camera": null,
+      "arrival_role": null,
+      "sample_index": 12,
+      "at_seconds": 0.199
+    },
+    {
+      "event_id": "passage:4dbab7a7f24640cd92b3cdd61cb9f404:896",
+      "direction": "entry",
+      "status": "expired",
+      "identity_label": null,
+      "confidence": 0.9084,
+      "reason": "no compatible opposite-camera evidence before expiry",
+      "source_camera": "A",
+      "source_role": "inside",
+      "arrival_camera": null,
+      "arrival_role": null,
+      "sample_index": 27,
+      "at_seconds": 1.3
+    },
+    {
+      "event_id": "passage:4dbab7a7f24640cd92b3cdd61cb9f404:897",
+      "direction": "exit",
+      "status": "expired",
+      "identity_label": null,
+      "confidence": 0.9284,
+      "reason": "no compatible opposite-camera evidence before expiry",
+      "source_camera": "A",
+      "source_role": "inside",
+      "arrival_camera": null,
+      "arrival_role": null,
+      "sample_index": 27,
+      "at_seconds": 1.434
+    },
+    {
+      "event_id": "passage:4dbab7a7f24640cd92b3cdd61cb9f404:898",
+      "direction": "exit",
+      "status": "expired",
+      "identity_label": null,
+      "confidence": 0.9284,
+      "reason": "no compatible opposite-camera evidence before expiry",
+      "source_camera": "A",
+      "source_role": "inside",
+      "arrival_camera": null,
+      "arrival_role": null,
+      "sample_index": 27,
+      "at_seconds": 1.434
+    }
+  ],
+  "summary": {
+    "sessions": 9,
+    "saved_sample_rows": 9017,
+    "timing_coverage_seconds": 599.730568,
+    "timing_gap_seconds": 4.898508,
+    "writer_dropped_pairs": 0,
+    "track_observations": {
+      "A": 790,
+      "B": 0
+    },
+    "unique_track_ids": {
+      "A": 18,
+      "B": 0
+    },
+    "passage_hypotheses": 74,
+    "passage_status_counts": {
+      "expired": 74
+    },
+    "passage_direction_counts": {
+      "exit": 42,
+      "entry": 32
+    },
+    "confirmed_events": 0,
+    "false_confirmed_events": 0
+  },
+  "result": "pass",
+  "limitations": [
+    "Negative installed-camera evidence only; no positive recall denominator exists in this window.",
+    "This observational capture was not started by the controlled V8 helper, so capture-time deployment source hashes were not manifest-bound even though all nine sessions share one engine_run_id.",
+    "Saved coverage contains approximately 4.899 seconds of timing gaps in total, dominated by a 3.853-second startup gap in the first segment; therefore this is not a controlled-acceptance capture.",
+    "The media review found no visible person, while live tracking produced false inside-camera person tracks in low light. This audit tests that V30 failed closed at cross-camera confirmation, not detector false-positive rate."
+  ]
+}
