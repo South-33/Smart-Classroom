@@ -11,9 +11,10 @@ from __future__ import annotations
 import argparse
 import json
 from pathlib import Path
-from typing import Any, Sequence
+from typing import Any, Mapping, Sequence
 
 import numpy as np
+from smartcampus.passage.logic import PassagePolicy
 
 from .candidate_transfer_eval import _direction_slice
 from .candidate_v2_transfer_eval import _policy_from_candidate, _sha256, _transition_from_candidate
@@ -29,6 +30,15 @@ from .crowded_harness import (
     score_crowded_results,
 )
 from .physical_harness import Scene, calibrated_observation_stress_v2
+
+
+_LEGACY_POLICY_FIELDS = (
+    "minimum_transition_ms",
+    "maximum_transition_ms",
+    "maximum_lateral_delta",
+    "minimum_confidence",
+    "pending_ttl_ms",
+)
 
 
 def _normalized_embeddings(path: Path) -> np.ndarray:
@@ -123,12 +133,55 @@ def _select_return_identities(
     return [(scored[int(round(float(pos)))][1], scored[int(round(float(pos)))][0]) for pos in positions]
 
 
+def _base_policy_for_candidate(
+    config: Mapping[str, Any], candidate: Mapping[str, Any]
+) -> PassagePolicy:
+    """Build the research policy without inventing removed production fields.
+
+    Older experiment configs carried the five reconciler policy scalars in the
+    root passage section. Current production config intentionally does not: the
+    frozen research candidate owns those values. Preserve the old path when a
+    complete legacy policy is present, but fail on a partial legacy policy so a
+    mixed/stale config cannot silently influence an experiment.
+    """
+
+    passage = config.get("passage")
+    if not isinstance(passage, Mapping):
+        raise RuntimeError("config passage section is missing or is not an object")
+    present = [field for field in _LEGACY_POLICY_FIELDS if field in passage]
+    if present:
+        missing = [field for field in _LEGACY_POLICY_FIELDS if field not in passage]
+        if missing:
+            raise RuntimeError(
+                "legacy passage policy is partial; missing fields: " + ", ".join(missing)
+            )
+        return passage_policy(dict(config))
+
+    pairing = candidate.get("passage_pairing")
+    if not isinstance(pairing, Mapping):
+        raise RuntimeError("candidate passage_pairing section is missing or is not an object")
+    missing = [field for field in _LEGACY_POLICY_FIELDS if field not in pairing]
+    if missing:
+        raise RuntimeError(
+            "candidate passage_pairing is missing policy fields: " + ", ".join(missing)
+        )
+    return PassagePolicy(
+        enabled=True,
+        shadow_only=True,
+        minimum_transition_ms=float(pairing["minimum_transition_ms"]),
+        maximum_transition_ms=float(pairing["maximum_transition_ms"]),
+        maximum_lateral_delta=float(pairing["maximum_lateral_delta"]),
+        minimum_confidence=float(pairing["minimum_confidence"]),
+        pending_ttl_ms=float(pairing["pending_ttl_ms"]),
+    )
+
+
 def _candidate_runtime(candidate: dict[str, Any], config_path: Path) -> dict[str, Any]:
     config = json.loads(config_path.read_text(encoding="utf-8"))
     cameras = installed_research_cameras()
     scene = Scene()
     calibration = geometry_calibration(cameras, scene)
-    policy = _policy_from_candidate(passage_policy(config), candidate)
+    policy = _policy_from_candidate(_base_policy_for_candidate(config, candidate), candidate)
     tracker_args = _tracker_args(Path("pipeline/src/smartcampus/person/sfsort.yaml"))
     return {
         "cameras": cameras,
