@@ -210,6 +210,48 @@ def test_status_poll_updates_a_seen_event_when_revision_advances(tmp_path, monke
     assert event_ids == ()
 
 
+def test_status_poll_does_not_attach_new_passage_seen_during_health_gap(tmp_path, monkeypatch):
+    recorder = AutomaticRecorder(
+        _policy(tmp_path / "recordings"),
+        ipc_dir=tmp_path / "ipc",
+        status_path=tmp_path / "status.json",
+    )
+    recorder.engine_run_id = "run-a"
+    event = {
+        "event_id": "passage:run-a:gap",
+        "revision": 1,
+        "status": "confirmed",
+        "direction": "exit",
+    }
+    unhealthy = _status(event=event, events=[event], memory="critical")
+    unhealthy["engine_run_id"] = "run-a"
+    monkeypatch.setattr(
+        "smartcampus.runtime.automatic_recording.read_status",
+        lambda **_kwargs: unhealthy,
+    )
+
+    recorder._poll_status(10.0)
+
+    assert "passage:run-a:gap" in recorder.seen_event_ids
+    assert recorder.event_ids == set()
+    assert recorder.event_details == {}
+    assert recorder.event_reasons == set()
+    assert recorder.event_until == 0.0
+
+    healthy = _status(event=event, events=[event])
+    healthy["engine_run_id"] = "run-a"
+    monkeypatch.setattr(
+        "smartcampus.runtime.automatic_recording.read_status",
+        lambda **_kwargs: healthy,
+    )
+    recorder._poll_status(20.0)
+
+    assert recorder.event_ids == set()
+    assert recorder.event_details == {}
+    assert recorder.event_reasons == set()
+    assert recorder.event_until == 0.0
+
+
 def test_health_gate_degrades_before_it_suspends(tmp_path):
     gate = RecorderHealthGate(_policy(tmp_path))
     warning = gate.evaluate(_status(memory="warning"), now=10.0)
@@ -229,13 +271,13 @@ def test_health_gate_degrades_before_it_suspends(tmp_path):
     assert recovered.allowed
 
 
-def test_health_gate_requires_sustained_low_throughput(tmp_path):
+def test_health_gate_does_not_hide_evidence_for_engine_throughput_dips(tmp_path):
     gate = RecorderHealthGate(_policy(tmp_path))
-    assert gate.evaluate(_status(rate=25.0), now=1.0).allowed
-    assert gate.evaluate(_status(rate=25.0), now=2.0).allowed
-    third = gate.evaluate(_status(rate=25.0), now=3.0)
-    assert not third.allowed
-    assert third.reasons == ("engine_throughput_low",)
+    for now in range(1, 8):
+        decision = gate.evaluate(_status(rate=20.0), now=float(now))
+        assert decision.allowed
+        assert decision.max_fps == 15.0
+        assert decision.reasons == ()
 
 
 def test_track_metadata_comes_from_the_exact_recording_frame(tmp_path):

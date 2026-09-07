@@ -103,8 +103,6 @@ class AutomaticRecordingPolicy:
     status_poll_seconds: float = 0.25
     retention_check_seconds: float = 1800.0
     health_suspend_seconds: float = 30.0
-    throughput_suspend_fraction: float = 0.90
-    throughput_degrade_fraction: float = 0.95
     temperature_degrade_c: float = 65.0
     temperature_suspend_c: float = 70.0
     background_budget_bytes: int = 16 * GIB
@@ -181,7 +179,6 @@ class RecorderHealthGate:
         self.policy = policy
         self._last_ring_counts: dict[str, int] = {}
         self._suspended_until = 0.0
-        self._low_throughput_samples = 0
 
     def evaluate(
         self,
@@ -216,7 +213,6 @@ class RecorderHealthGate:
             degrade_reasons.append("temperature_warm")
 
         ring_incremented = False
-        processed_rates: list[float] = []
         for slot_id, raw_stream in streams.items():
             if not isinstance(raw_stream, Mapping):
                 continue
@@ -228,29 +224,17 @@ class RecorderHealthGate:
                 ring_incremented = True
             self._last_ring_counts[str(slot_id)] = ring_count
 
-            processed = raw_stream.get("processed")
-            processed = processed if isinstance(processed, Mapping) else {}
-            rate = processed.get("current_2s")
-            if isinstance(rate, (int, float)):
-                processed_rates.append(float(rate))
-
         if ring_incremented:
             hard_reasons.append("camera_ring_backpressure")
 
-        target = health.get("target_pair_fps")
-        if isinstance(target, (int, float)) and float(target) > 0 and processed_rates:
-            minimum_rate = min(processed_rates)
-            target_rate = float(target)
-            if minimum_rate < target_rate * self.policy.throughput_suspend_fraction:
-                self._low_throughput_samples += 1
-            else:
-                self._low_throughput_samples = 0
-            if self._low_throughput_samples >= 3:
-                hard_reasons.append("engine_throughput_low")
-            elif minimum_rate < target_rate * self.policy.throughput_degrade_fraction:
-                degrade_reasons.append("engine_throughput_soft")
-        else:
-            self._low_throughput_samples = 0
+        # Engine throughput is deliberately not a recorder health gate. The
+        # recorder is already CPU/IO deprioritized, bounded, and non-blocking;
+        # ring exhaustion is the direct signal that it is interfering with
+        # capture. Installed-camera evidence showed person-heavy throughput
+        # dips persisted after recording stopped while ring_no_free_slots stayed
+        # at zero. Suspending on the correlated throughput metric therefore hid
+        # the crossings we need to preserve without relieving engine load.
+        # Persistent telemetry remains responsible for reporting throughput.
 
         if hard_reasons:
             self._suspended_until = max(
@@ -676,9 +660,13 @@ class AutomaticRecorder:
         last_event = passage.get("last_event")
         if not events and isinstance(last_event, Mapping):
             events = [last_event]
+        can_attach_new_events = self._last_health.allowed
         for event in events:
             event_id = str(event.get("event_id") or "").strip()
-            if event_id and (event_id in self.event_ids or event_id in new_event_ids):
+            if event_id and (
+                event_id in self.event_ids
+                or (can_attach_new_events and event_id in new_event_ids)
+            ):
                 previous = self.event_details.get(event_id)
                 previous_revision = int((previous or {}).get("revision") or 0)
                 revision = int(event.get("revision") or 1)
@@ -686,6 +674,12 @@ class AutomaticRecorder:
                     self.event_details[event_id] = dict(event)
         for event_id in new_event_ids:
             self._remember_event_id(event_id)
+        if not can_attach_new_events:
+            # Passage history can advance while recording is stopped for a
+            # genuine hard health fault. Consume those IDs so they cannot be
+            # attached to unrelated footage after recovery, but do not extend
+            # the old event group or label future video with unseen activity.
+            return
         if active:
             self.event_reasons.update(reasons)
             self.event_ids.update(new_event_ids)

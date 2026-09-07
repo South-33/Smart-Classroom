@@ -66,6 +66,16 @@ def _load_segment(session_dir: Path) -> Segment:
     )
 
 
+def _read_candidate_manifest(path: Path) -> dict[str, object] | None:
+    """Read an unrelated archive manifest without letting one bad file abort review."""
+
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+    return payload if isinstance(payload, dict) else None
+
+
 def _read(capture: cv2.VideoCapture, frame_index: int) -> np.ndarray:
     capture.set(cv2.CAP_PROP_POS_FRAMES, int(frame_index))
     ok, frame = capture.read()
@@ -160,12 +170,17 @@ def build_timeline_review(
             manifest_path = session_dir / "manifest.json"
             if not manifest_path.is_file():
                 continue
-            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            manifest = _read_candidate_manifest(manifest_path)
+            if manifest is None:
+                continue
             metadata = manifest.get("metadata") or {}
             if str(metadata.get("event_group_id") or session_dir.name) != group_id:
                 continue
-            seg_start = _epoch(str(manifest["started_at"]))
-            seg_stop = seg_start + float(manifest.get("duration_seconds") or 0.0)
+            try:
+                seg_start = _epoch(str(manifest["started_at"]))
+                seg_stop = seg_start + float(manifest.get("duration_seconds") or 0.0)
+            except (KeyError, TypeError, ValueError):
+                continue
             if seg_stop < start or seg_start > stop:
                 continue
             segment = _load_segment(session_dir)
