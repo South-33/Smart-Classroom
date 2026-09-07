@@ -125,6 +125,16 @@ def _build_pose_runner(config: AppConfig):
             ),
             input_size=config.model.topdown_pose_input,
         )
+    if config.model.topdown_pose_backend == "yolo_pose_frame":
+        from smartcampus.person.yolo_pose_frame import YoloPoseFrameRunner
+
+        return YoloPoseFrameRunner(
+            preferred_runtime_artifact(
+                config.model.topdown_pose_model,
+                config.model.topdown_pose_engine_path,
+            ),
+            input_size=config.model.topdown_pose_input,
+        )
     return RTMPoseCudaRunner(
         config.model.topdown_pose_model,
         input_size=config.model.topdown_pose_input,
@@ -135,6 +145,8 @@ def _pose_batch_plan(pose_runner: Any, count: int) -> list[int]:
     """Report how one pose workload is chunked into accelerator calls."""
     if isinstance(pose_runner, RTMPoseCudaRunner):
         return list(pose_runner._batch_plan(count))
+    if getattr(pose_runner, "backend_name", None) == "yolo_pose_frame":
+        return [] if count <= 0 else [min(2, int(count))]
     from smartcampus.person.yolo_pose_grid import GRID_MAX_PEOPLE
 
     full, remainder = divmod(max(0, int(count)), GRID_MAX_PEOPLE)
@@ -981,8 +993,28 @@ def _benchmark_pose(
             )
             continue
 
+        frame_pose = callable(getattr(runner, "infer_frames", None))
+        pose_frames: list[np.ndarray] = []
+        pose_input: Any | None = None
+        if frame_pose:
+            batch_size = min(2, count)
+            detector_frame = prepare_detector_frame(frame, runner.input_size[0])
+            pose_frames = [detector_frame] * batch_size
+            host = np.stack(pose_frames, axis=0)
+            pose_input = torch.from_numpy(host).to(device="cuda", dtype=torch.uint8)
+            pose_input = pose_input.permute(0, 3, 1, 2)[:, [2, 1, 0], :, :]
+            backend = getattr(getattr(runner.model, "predictor", None), "model", None)
+            dtype = torch.float16 if bool(getattr(backend, "fp16", False)) else torch.float32
+            pose_input = pose_input.to(dtype=dtype).mul_(1.0 / 255.0).contiguous()
+
         def operation() -> dict[str, float]:
-            _keypoints, preprocess_ms, inference_ms, postprocess_ms = runner.infer_many(samples)
+            if frame_pose:
+                _detections, preprocess_ms, inference_ms, postprocess_ms = runner.infer_frames(
+                    pose_frames,
+                    model_input=pose_input,
+                )
+            else:
+                _keypoints, preprocess_ms, inference_ms, postprocess_ms = runner.infer_many(samples)
             return {
                 "preprocess_ms": preprocess_ms,
                 "inference_ms": inference_ms,
@@ -1320,6 +1352,9 @@ def _scenario(args: argparse.Namespace) -> dict[str, object]:
         points: list[dict[str, object]] = []
         for pose_count in pose_counts:
             pose_samples = [(frame, box) for box in _grid_boxes(pose_count, width, height)]
+            frame_pose = callable(getattr(pose_runner, "infer_frames", None))
+            pose_stream_count = min(streams, max(1, min(2, pose_count))) if pose_count else 0
+            pose_frames = detector_frames[:pose_stream_count]
             active_faces = min(face_candidates, pose_count)
             face_tracks = [
                 _pose_track(index + 1, box)
@@ -1330,7 +1365,17 @@ def _scenario(args: argparse.Namespace) -> dict[str, object]:
             anti_spoof_faces = min(requested_anti_spoof_faces, active_faces)
 
             def pose_once() -> None:
-                if pose_samples:
+                if frame_pose and pose_frames:
+                    shared_input = getattr(base, "last_prepared_model_input", None)
+                    pose_runner.infer_frames(
+                        pose_frames,
+                        model_input=(
+                            None
+                            if shared_input is None
+                            else shared_input[:pose_stream_count]
+                        ),
+                    )
+                elif pose_samples:
                     pose_runner.infer_many(pose_samples)
 
             def face_once() -> None:

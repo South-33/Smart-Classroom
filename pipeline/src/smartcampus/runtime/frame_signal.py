@@ -64,21 +64,44 @@ def sparse_luma_percentile(frame: np.ndarray, percentile: float = 75.0) -> float
 
 
 def sparse_luma_signal(frame: np.ndarray) -> tuple[float, float]:
-    """Return sparse p75 luma and p99-p1 contrast on the 0..255 luma scale."""
+    """Return sparse p75 luma and p95-p5 coherent contrast on the 0..255 scale."""
 
     luma = _sparse_luma(frame)
-    low, level, high = np.percentile(luma, (1.0, 75.0, 99.0))
+    low, level, high = np.percentile(luma, (5.0, 75.0, 95.0))
     return float(level), float(high - low)
 
 
 def _sparse_luma(frame: np.ndarray) -> np.ndarray:
-    """Return a bounded luma grid without resizing or copying the full frame."""
+    """Return a bounded grid of noise-resistant luma samples.
+
+    Four nearby pixels are averaged at each sparse location. That collapses
+    uncorrelated dark sensor speckle without paying for a full-frame blur on
+    every camera tick.
+    """
 
     if not isinstance(frame, np.ndarray) or frame.ndim != 3 or frame.shape[2] < 3:
         raise ValueError("frame must be an HWC color image")
     height, width = frame.shape[:2]
-    sample = frame[:: max(1, height // 48), :: max(1, width // 64), :3].astype(
-        np.float32,
-        copy=False,
-    )
-    return sample[..., 0] * 0.114 + sample[..., 1] * 0.587 + sample[..., 2] * 0.299
+    if height < 3 or width < 3:
+        sample = frame[..., :3].astype(np.float32, copy=False)
+        return sample[..., 0] * 0.114 + sample[..., 1] * 0.587 + sample[..., 2] * 0.299
+
+    radius = 1
+    step_y = max(1, height // 48)
+    step_x = max(1, width // 64)
+    ys = np.arange(radius, height - radius, step_y, dtype=np.intp)
+    xs = np.arange(radius, width - radius, step_x, dtype=np.intp)
+    luma = np.zeros((len(ys), len(xs)), dtype=np.float32)
+    for offset_y, offset_x in ((-1, -1), (-1, 1), (1, -1), (1, 1)):
+        pixels = frame[
+            ys[:, None] + offset_y,
+            xs[None, :] + offset_x,
+            :3,
+        ]
+        luma += (
+            pixels[..., 0] * 0.114
+            + pixels[..., 1] * 0.587
+            + pixels[..., 2] * 0.299
+        )
+    luma *= 0.25
+    return luma

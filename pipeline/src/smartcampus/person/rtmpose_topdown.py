@@ -639,6 +639,7 @@ class TopDownPoseTracker:
         self.pose.last_timeline = None
         pre_ms = infer_ms = post_ms = 0.0
         run_pose = self.pose_schedule == "all" or not detect_now
+        frame_pose = callable(getattr(self.pose, "infer_frames", None))
         pose_work: list[
             tuple[int, int, tuple[float, float, float, float], np.ndarray]
         ] = []
@@ -649,14 +650,71 @@ class TopDownPoseTracker:
             stream_rois = rois_by_output[output_index]
             eligible = self._pose_eligible_track_ids(int(stream_index), frame, stream_rois)
             eligible_by_output.append(eligible)
-            if run_pose:
+            if run_pose and not frame_pose:
                 pose_work.extend(
                     (int(stream_index), int(track_id), bbox, frame)
                     for track_id, (bbox, _score) in stream_rois.items()
                     if track_id in eligible
                 )
 
-        if pose_work:
+        if run_pose and frame_pose:
+            pose_output_indices = [
+                output_index
+                for output_index, eligible in enumerate(eligible_by_output)
+                if eligible
+            ]
+            if pose_output_indices:
+                from .ultralytics_tracker import prepare_detector_frame
+                from .yolo_pose_frame import match_pose_to_tracks
+
+                pose_frames = [
+                    (
+                        detector_frames[output_index]
+                        if detector_frames is not None
+                        else prepare_detector_frame(
+                            frames[output_index],
+                            getattr(self.base, "detector_max_side", None),
+                        )
+                    )
+                    for output_index in pose_output_indices
+                ]
+                shared_input = getattr(self.base, "last_prepared_model_input", None)
+                pose_input = None
+                if shared_input is not None:
+                    if pose_output_indices == list(range(len(frames))):
+                        pose_input = shared_input
+                    elif len(pose_output_indices) == 1:
+                        output_index = pose_output_indices[0]
+                        pose_input = shared_input[output_index : output_index + 1]
+
+                pose_detections, pre_ms, infer_ms, post_ms = self.pose.infer_frames(
+                    pose_frames,
+                    model_input=pose_input,
+                )
+                for local_index, output_index in enumerate(pose_output_indices):
+                    stream_index = int(stream_indices[output_index])
+                    eligible = eligible_by_output[output_index]
+                    stream_rois = rois_by_output[output_index]
+                    matches = match_pose_to_tracks(
+                        pose_detections[local_index],
+                        {
+                            int(track_id): bbox
+                            for track_id, (bbox, _score) in stream_rois.items()
+                            if track_id in eligible
+                        },
+                        detector_shape=tuple(int(value) for value in pose_frames[local_index].shape[:2]),
+                        original_shape=tuple(int(value) for value in frames[output_index].shape[:2]),
+                    )
+                    for track_id, keypoints in matches.items():
+                        key = (stream_index, int(track_id))
+                        bbox = stream_rois[int(track_id)][0]
+                        fresh_poses[key] = keypoints
+                        self._pose_cache[key] = _PoseCacheEntry(
+                            pair_index=pair_index,
+                            bbox=bbox,
+                            keypoints=keypoints,
+                        )
+        elif pose_work:
             fresh_keypoints, pre_ms, infer_ms, post_ms = self.pose.infer_many(
                 [(frame, bbox) for _stream, _track, bbox, frame in pose_work]
             )

@@ -15,7 +15,7 @@ Outside camera ---/                         \-> YOLO26n-pose -> MiniFAS PAD -> A
 - Tracks multiple people across two 1080p cameras at about 30 paired frames per second.
 - Uses a causal cross-camera handoff with sparse PersonViT appearance matching to distinguish a real doorway crossing from nearby activity.
 - Carries a named crossing onto the exact opposite-camera track as a yellow `Name ?` hypothesis until face evidence verifies or rejects it.
-- Runs YOLO26n, SFSORT, a known-box YOLO26n-pose grid, MiniFAS PAD, and AdaFace on the Jetson with TensorRT and CUDA.
+- Runs YOLO26n, SFSORT, YOLO26n-pose on the same detector-sized camera tensor, MiniFAS PAD, and AdaFace on the Jetson with TensorRT and CUDA.
 - Keeps face recognition off the critical path. AdaFace runs when there is GPU room instead of delaying fresh camera frames.
 - Runs passive presentation-attack detection (PAD) before identity acceptance; confirmed spoof evidence blocks recognition while ambiguous or unavailable PAD evidence fails open.
 - Supports guided browser enrollment with React, Convex, SCRFD, and AdaFace.
@@ -29,7 +29,7 @@ Outside camera ---/                         \-> YOLO26n-pose -> MiniFAS PAD -> A
 | YOLO26n | Person detection |
 | SFSORT | Multi-person tracking from YOLO person boxes only |
 | PersonViT | Camera-local track stabilization and cross-camera passage appearance matching |
-| YOLO26n-pose grid | Body pose and live face alignment for known tracks |
+| YOLO26n-pose | Body pose and live face alignment, reusing the detector-sized camera frame |
 | MiniFASNetV2 | Passive presentation-attack detection (PAD) |
 | AdaFace IR101 | Face recognition |
 | SCRFD | Enrollment face detection |

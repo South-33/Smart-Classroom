@@ -137,8 +137,7 @@ fi
   --task pose \
   --model "$yolo_pose_model" \
   --imgsz 640 \
-  --batch 1 \
-  --static \
+  --batch 2 \
   --output yolo26n-pose.engine
 
 trap - EXIT

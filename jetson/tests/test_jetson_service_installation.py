@@ -336,8 +336,8 @@ def test_model_preparation_has_exclusive_cuda_ownership_and_restores_engine() ->
     assert "--output yolo26n.engine" in prepare
     assert "--task pose" in prepare
     assert "--imgsz 640" in prepare
-    assert "--batch 1" in prepare
-    assert "--static" in prepare
+    assert "--batch 2" in prepare
+    assert "--static" not in prepare
     assert "--output yolo26n-pose.engine" in prepare
 
 

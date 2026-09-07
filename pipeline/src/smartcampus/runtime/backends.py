@@ -64,6 +64,17 @@ def create_person_tracker(
             input_size=config.model.topdown_pose_input,
         )
         pose_model = None
+    elif config.model.topdown_pose_backend == "yolo_pose_frame":
+        from ..person.yolo_pose_frame import YoloPoseFrameRunner
+
+        pose_runner = YoloPoseFrameRunner(
+            preferred_runtime_artifact(
+                config.model.topdown_pose_model,
+                config.model.topdown_pose_engine_path,
+            ),
+            input_size=config.model.topdown_pose_input,
+        )
+        pose_model = None
 
     return TopDownPoseTracker(
         base,

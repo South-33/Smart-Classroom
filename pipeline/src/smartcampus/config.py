@@ -614,8 +614,10 @@ def _validate(config: AppConfig) -> None:
         raise ValueError("model.detector_iou must be in (0, 1]")
     if model.detector_max_side < 32:
         raise ValueError("model.detector_max_side must be >= 32")
-    if model.topdown_pose_backend not in {"rtmpose", "yolo_pose_grid"}:
-        raise ValueError("model.topdown_pose_backend must be 'rtmpose' or 'yolo_pose_grid'")
+    if model.topdown_pose_backend not in {"rtmpose", "yolo_pose_grid", "yolo_pose_frame"}:
+        raise ValueError(
+            "model.topdown_pose_backend must be 'rtmpose', 'yolo_pose_grid', or 'yolo_pose_frame'"
+        )
     if len(model.topdown_pose_input) != 2 or min(model.topdown_pose_input) < 32:
         raise ValueError("model.topdown_pose_input must contain two values >= 32")
     if model.topdown_detect_every < 1:
@@ -630,6 +632,12 @@ def _validate(config: AppConfig) -> None:
         and model.topdown_pose_model is None
     ):
         raise ValueError("model.topdown_pose_model is required for yolo_pose_grid")
+    if (
+        model.topdown_pose_backend == "yolo_pose_frame"
+        and model.yolo_task == "detect"
+        and model.topdown_pose_model is None
+    ):
+        raise ValueError("model.topdown_pose_model is required for yolo_pose_frame")
     if (
         model.topdown_pose_backend == "yolo_pose_grid"
         and model.topdown_pose_model is not None

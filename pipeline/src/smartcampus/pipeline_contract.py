@@ -11,13 +11,15 @@ CANONICAL_DETECTOR_SOURCE = "pipeline/src/smartcampus/person/models/yolo26n.pt"
 CANONICAL_YOLO_TASK = "detect"
 CANONICAL_DETECTOR_MAX_SIDE = 640
 CANONICAL_TRACKER_CONFIG = "pipeline/src/smartcampus/person/sfsort.yaml"
-CANONICAL_TOPDOWN_POSE_BACKEND = "yolo_pose_grid"
+CANONICAL_TOPDOWN_POSE_BACKEND = "yolo_pose_frame"
 CANONICAL_TOPDOWN_POSE_MODEL_NAME = "yolo26n-pose.pt"
 CANONICAL_TOPDOWN_POSE_MODEL_SOURCE = (
     f"pipeline/src/smartcampus/person/models/{CANONICAL_TOPDOWN_POSE_MODEL_NAME}"
 )
 CANONICAL_TOPDOWN_POSE_ENGINE = "yolo26n-pose.engine"
-CANONICAL_TOPDOWN_POSE_INPUT = (640, 640)
+CANONICAL_TOPDOWN_POSE_INPUT = (640, 384)
+CANONICAL_TOPDOWN_POSE_ENGINE_BATCH = 2
+CANONICAL_TOPDOWN_POSE_ENGINE_DYNAMIC = True
 CANONICAL_TOPDOWN_DETECT_EVERY = 1
 CANONICAL_TOPDOWN_POSE_SCHEDULE = "all"
 CANONICAL_TOPDOWN_POSE_CACHE_FRAMES = 2
@@ -209,7 +211,7 @@ def contract_payload() -> dict[str, Any]:
         "recognition": {
             "embedding_model": CANONICAL_ADAFACE_MODEL_SOURCE,
             "face_path_mode": CANONICAL_FACE_PATH_MODE,
-            "note": "The known-box YOLO pose grid supplies the production face crop; SCRFD is reserved for guided enrollment.",
+            "note": "YOLO-pose reuses the detector's 384x640 camera tensor and only decorates detector-owned tracks with landmarks; SCRFD is reserved for guided enrollment.",
         },
         "anti_spoof": {
             "enabled": CANONICAL_ANTI_SPOOF_ENABLED,

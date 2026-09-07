@@ -22,6 +22,8 @@ from smartcampus.pipeline_contract import (  # noqa: E402
     CANONICAL_ADAFACE_MODEL_SOURCE,
     CANONICAL_DETECTOR_SOURCE,
     CANONICAL_TOPDOWN_POSE_ENGINE,
+    CANONICAL_TOPDOWN_POSE_ENGINE_BATCH,
+    CANONICAL_TOPDOWN_POSE_ENGINE_DYNAMIC,
     CANONICAL_TOPDOWN_POSE_MODEL_SOURCE,
 )
 
@@ -112,6 +114,38 @@ def _jetson_release_info() -> dict[str, Any]:
     }
 
 
+def _pose_engine_file_info(path: Path) -> dict[str, Any]:
+    info: dict[str, Any] = {
+        "exists": path.exists(),
+        "path": str(path),
+        "size_mb": round(path.stat().st_size / (1024 * 1024), 2) if path.exists() else None,
+    }
+    manifest_path = path.with_suffix(path.suffix + ".json")
+    info["manifest_path"] = str(manifest_path)
+    info["manifest_exists"] = manifest_path.exists()
+    if not path.exists() or not manifest_path.exists():
+        info["profile_ok"] = False
+        return info
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        info["profile_ok"] = False
+        info["manifest_error"] = f"{type(exc).__name__}: {exc}"
+        return info
+    expected = {
+        "task": "pose",
+        "imgsz": 640,
+        "batch": CANONICAL_TOPDOWN_POSE_ENGINE_BATCH,
+        "dynamic": CANONICAL_TOPDOWN_POSE_ENGINE_DYNAMIC,
+    }
+    info["manifest"] = {
+        key: manifest.get(key)
+        for key in ("task", "imgsz", "batch", "dynamic", "precision")
+    }
+    info["profile_ok"] = all(manifest.get(key) == value for key, value in expected.items())
+    return info
+
+
 def _model_file_info() -> dict[str, Any]:
     paths = {
         "canonical_yolo_detect": ROOT_DIR / CANONICAL_DETECTOR_SOURCE,
@@ -119,7 +153,7 @@ def _model_file_info() -> dict[str, Any]:
         "canonical_yolo_pose_engine": ROOT_DIR / CANONICAL_TOPDOWN_POSE_ENGINE,
         "adaface_ir101_webface12m": ROOT_DIR / CANONICAL_ADAFACE_MODEL_SOURCE,
     }
-    return {
+    info = {
         name: {
             "exists": path.exists(),
             "path": str(path),
@@ -127,13 +161,17 @@ def _model_file_info() -> dict[str, Any]:
         }
         for name, path in paths.items()
     }
+    info["canonical_yolo_pose_engine"] = _pose_engine_file_info(
+        paths["canonical_yolo_pose_engine"]
+    )
+    return info
 
 
 def _missing_model_files(models: dict[str, Any]) -> list[str]:
     return [
         name
         for name, status in models.items()
-        if not status.get("exists")
+        if not status.get("exists") or status.get("profile_ok") is False
     ]
 
 

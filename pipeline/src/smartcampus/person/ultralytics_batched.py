@@ -194,6 +194,10 @@ class UltralyticsBatchedByteTracker:
         self._prepared_cuda_rgb: torch.Tensor | None = None
         self._prepared_cuda_input: torch.Tensor | None = None
         self._prepared_rgb_index: torch.Tensor | None = None
+        # Borrowed by the downstream pose model during the same observation
+        # tick. It is valid only until the next detector call and must never be
+        # retained by pose/recognition code.
+        self.last_prepared_model_input: torch.Tensor | None = None
 
     def set_forensic_trace(self, enabled: bool) -> None:
         self.forensic_trace_enabled = bool(enabled)
@@ -344,6 +348,7 @@ class UltralyticsBatchedByteTracker:
             device=getattr(predictor, "device", None),
             fp16=bool(getattr(backend, "fp16", False)),
         )
+        self.last_prepared_model_input = image_tensor
         mark("preprocess_end")
         preprocess_end_ns = timeline["preprocess_end"]["wall_ns"]
 
@@ -446,6 +451,7 @@ class UltralyticsBatchedByteTracker:
         canonical detector pass while keeping the decoded frame available to
         appearance-aware association. Production callers leave both unset.
         """
+        self.last_prepared_model_input = None
         if not frames:
             return []
         if stream_indices is None:

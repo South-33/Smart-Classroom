@@ -56,9 +56,28 @@ def test_signal_gate_keeps_dark_but_contrasting_scene_usable() -> None:
     )
     black = np.full((48, 64, 3), 15, dtype=np.uint8)
     dark_scene = black.copy()
-    dark_scene[:, -6:] = 35
+    dark_scene[:, -20:] = 35
 
     assert gate.observe(black)
     assert not gate.observe(black)
     assert not gate.observe(dark_scene)
     assert gate.observe(dark_scene)
+
+def test_signal_gate_treats_dark_sensor_speckle_as_noise() -> None:
+    gate = FrameSignalGate(
+        reject_below=20.0,
+        resume_above=24.0,
+        reject_contrast_below=12.0,
+        resume_contrast_above=16.0,
+        consecutive_frames=2,
+    )
+    rng = np.random.default_rng(7)
+    noisy_dark = np.full((480, 640, 3), 5, dtype=np.uint8)
+    noisy_dark[..., 2] = rng.integers(0, 60, size=noisy_dark.shape[:2], dtype=np.uint8)
+
+    luma, contrast = sparse_luma_signal(noisy_dark)
+
+    assert luma < 20.0
+    assert contrast < 12.0
+    assert gate.observe(noisy_dark)
+    assert not gate.observe(noisy_dark)
