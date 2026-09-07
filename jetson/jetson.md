@@ -1,6 +1,6 @@
 # Jetson operations
 
-Use this file for deploying, checking, and recovering the SmartCampus Jetson. Camera behavior lives in [`../docs/cameras.md`](../docs/cameras.md). Inference design decisions live in [`../docs/engineering.md`](../docs/engineering.md).
+Use this file for deploying, checking, and recovering the SmartCampus Jetson. Camera behavior lives in [`../docs/cameras.md`](../docs/cameras.md), shared inference decisions live in [`../docs/engineering.md`](../docs/engineering.md), and passage-specific architecture and acceptance live in [`../docs/passage.md`](../docs/passage.md).
 
 ## Normal workflow
 

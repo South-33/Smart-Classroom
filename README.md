@@ -57,7 +57,8 @@ as well as the dependencies above; it does not replace Jetson qualification.
 
 ## More detail
 
-- [`docs/engineering.md`](docs/engineering.md) for engineering decisions and measured constraints.
+- [`docs/engineering.md`](docs/engineering.md) for shared engineering decisions and measured constraints.
+- [`docs/passage.md`](docs/passage.md) for passage architecture, evidence, and installed-camera acceptance.
 - [`docs/cameras.md`](docs/cameras.md) for camera setup and exposure policy.
 - [`jetson/jetson.md`](jetson/jetson.md) for deployment, health checks, and recovery.
 - [`classroom-automation/classroom-automation.md`](classroom-automation/classroom-automation.md)
