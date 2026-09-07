@@ -66,9 +66,31 @@ def sparse_luma_percentile(frame: np.ndarray, percentile: float = 75.0) -> float
 def sparse_luma_signal(frame: np.ndarray) -> tuple[float, float]:
     """Return sparse p75 luma and p95-p5 coherent contrast on the 0..255 scale."""
 
-    luma = _sparse_luma(frame)
-    low, level, high = np.percentile(luma, (5.0, 75.0, 95.0))
-    return float(level), float(high - low)
+    luma = _sparse_luma(frame).reshape(-1)
+    last = luma.size - 1
+    positions = (last * 0.05, last * 0.75, last * 0.95)
+    bounds = tuple(
+        sorted(
+            {
+                index
+                for position in positions
+                for index in (int(position), min(last, int(position) + 1))
+            }
+        )
+    )
+    partitioned = np.partition(luma, bounds)
+
+    def percentile_at(position: float) -> float:
+        lower = int(position)
+        upper = min(last, lower + 1)
+        fraction = position - lower
+        return float(
+            partitioned[lower]
+            + (partitioned[upper] - partitioned[lower]) * fraction
+        )
+
+    low, level, high = (percentile_at(position) for position in positions)
+    return level, high - low
 
 
 def _sparse_luma(frame: np.ndarray) -> np.ndarray:
@@ -86,22 +108,40 @@ def _sparse_luma(frame: np.ndarray) -> np.ndarray:
         sample = frame[..., :3].astype(np.float32, copy=False)
         return sample[..., 0] * 0.114 + sample[..., 1] * 0.587 + sample[..., 2] * 0.299
 
-    radius = 1
     step_y = max(1, height // 48)
     step_x = max(1, width // 64)
-    ys = np.arange(radius, height - radius, step_y, dtype=np.intp)
-    xs = np.arange(radius, width - radius, step_x, dtype=np.intp)
-    luma = np.zeros((len(ys), len(xs)), dtype=np.float32)
-    for offset_y, offset_x in ((-1, -1), (-1, 1), (1, -1), (1, 1)):
-        pixels = frame[
-            ys[:, None] + offset_y,
-            xs[None, :] + offset_x,
-            :3,
-        ]
-        luma += (
-            pixels[..., 0] * 0.114
-            + pixels[..., 1] * 0.587
-            + pixels[..., 2] * 0.299
-        )
-    luma *= 0.25
-    return luma
+    top_left = frame[0 : height - 2 : step_y, 0 : width - 2 : step_x, :3].astype(
+        np.float32,
+        copy=False,
+    )
+    top_right = frame[0 : height - 2 : step_y, 2:width:step_x, :3].astype(
+        np.float32,
+        copy=False,
+    )
+    bottom_left = frame[2:height:step_y, 0 : width - 2 : step_x, :3].astype(
+        np.float32,
+        copy=False,
+    )
+    bottom_right = frame[2:height:step_y, 2:width:step_x, :3].astype(
+        np.float32,
+        copy=False,
+    )
+    blue = (
+        top_left[..., 0]
+        + top_right[..., 0]
+        + bottom_left[..., 0]
+        + bottom_right[..., 0]
+    ) * 0.25
+    green = (
+        top_left[..., 1]
+        + top_right[..., 1]
+        + bottom_left[..., 1]
+        + bottom_right[..., 1]
+    ) * 0.25
+    red = (
+        top_left[..., 2]
+        + top_right[..., 2]
+        + bottom_left[..., 2]
+        + bottom_right[..., 2]
+    ) * 0.25
+    return blue * 0.114 + green * 0.587 + red * 0.299
