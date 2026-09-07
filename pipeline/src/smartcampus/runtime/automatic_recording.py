@@ -19,7 +19,7 @@ from .recorder_status import default_recorder_status_path
 from .recording_sessions import (
     DualPreviewRecorder,
     build_recording_review_summary,
-    list_recordings,
+    iter_recordings,
     load_manifest,
     update_recording_metadata,
 )
@@ -345,7 +345,7 @@ class RecordingRetention:
         usage = {name: 0 for name in RETENTION_CLASSES}
         counts = {name: 0 for name in RETENTION_CLASSES}
         if root.exists():
-            for session_dir, manifest in list_recordings(root):
+            for session_dir, manifest in iter_recordings(root):
                 retention_class = _retention_class(manifest)
                 if retention_class is None:
                     continue
@@ -369,7 +369,7 @@ class RecordingRetention:
         root = self.policy.root
         root.mkdir(parents=True, exist_ok=True)
         all_sessions: list[dict[str, Any]] = []
-        for session_dir, manifest in list_recordings(root):
+        for session_dir, manifest in iter_recordings(root):
             retention_class = _retention_class(manifest)
             if retention_class is None:
                 continue
@@ -460,7 +460,7 @@ def recover_interrupted_sessions(root: Path) -> int:
     recovered = 0
     if not root.exists():
         return recovered
-    for session_dir, manifest in list_recordings(root):
+    for session_dir, manifest in iter_recordings(root):
         if manifest.get("state") != "recording":
             continue
         metadata = _recording_metadata(manifest)

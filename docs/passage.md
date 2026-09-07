@@ -4,20 +4,23 @@ This is the canonical engineering guide for SmartCampus doorway passage detectio
 
 ## Current status
 
-V30 is deployed and the software-side acceptance workflow is ready. Development and negative-falsification evidence are strong enough to justify the current candidate, but **fresh installed-camera positive/crowded acceptance is still missing**. Do not claim production passage certification until the V8 physical capture, blind truth freeze, live-output score, secondary replay, exact-person linkage review, and representative person-load Jetson qualification are complete.
+V30 is deployed and the software-side acceptance workflow is ready. Development and negative-falsification evidence are strong enough to justify the current candidate, but **fresh installed-camera positive/crowded acceptance is still missing**. Do not claim production passage certification until the V9 physical capture, blind truth freeze, live-output score, secondary replay, exact-person linkage review, and representative person-load Jetson qualification are complete.
 
 The current frozen acceptance assets are:
 
-- plan: `pipeline/validation/experiments/passage_research/frozen/sep07_controlled_real_acceptance_v8_recorder_safe_live_v30.json`
-- plan SHA256: `e86bbaf80effde6526920e5b7079665d60cad5087e7119f6edc6fac40e763064`
-- operator run sheet: `pipeline/validation/experiments/passage_research/frozen/v8_operator_run_sheet.txt`
+- plan: `pipeline/validation/experiments/passage_research/frozen/sep07_controlled_real_acceptance_v9_bound_runtime_live_v30.json`
+- plan SHA256: `3df09148e8720d9f0d31ddb7300f31901e1f653976928d78d0fa3cb57013872b`
+- operator run sheet: `pipeline/validation/experiments/passage_research/frozen/v9_operator_run_sheet.txt`
 - frozen production candidate: `pipeline/validation/experiments/passage_research/frozen/candidate_v30_ignore_preexisting_active_arrival.json`
 - candidate SHA256: `bce6c857e6d68312f77d2bab9e1e5f19bbd2424bde6d19c822a1e9d3d3be29c7`
 - candidate ID: `passage_personvit_v30_ignore_preexisting_active_arrival_dev`
 - frozen PersonViT model SHA256: `2349528f4c97d519a80f99ff4d8950993de7f2e37801d4c3bc8a445448b37d23`
-- production config SHA256 bound by the V8 plan: `6bfe54366fd98ec2b045f48ab2aa1c2850a3dec5543de6c7c406abe1c6dae847`
+- production config SHA256 bound by the V9 plan: `88720f33af94aa2c78e747da1a656346dfb48ed439cf25f1cf2ebe1ada45ae27`
 - installed replay-plan SHA256: `5c17cede57399ac22516fe09deb33a74dbc773caf593a93ef0db5e8029d27236`
-- V8 recorder source SHA256: `35870c8e52451443b476af4d5302ef72a220c15e5598b4c29d13d726dba94933`
+- automatic recorder source SHA256: `7ee46d52011419ed35fb801cd2267ea37dc29a71322e480bc6a402ee28f7baf9`
+- recording session source SHA256: `1897552b94be320249f799a6abeda81c2a8638d72ed76a8297d6838ca41c7a80`
+
+V9 supersedes V8 for capture provenance only. The qualified shared YOLO-pose runtime and inside dark-frame signal gate changed after V8 was frozen, so V9 binds the current config, runtime backend, signal gate, YOLO/SFSORT wrapper and config, top-down pose wrapper, active YOLO-pose runner, and detector/pose TensorRT engines in addition to the existing V30, recorder, and PersonViT dependencies. The first V9 live preflight also exposed a separate recorder archive-scan memory failure: loading about 10,000 manifests at once crossed the recorder's existing `MemoryHigh` and stalled its writer. The recorder now streams startup/recovery/retention manifest scans, which restored zero-drop background recording without changing the memory limit or passage behavior. V30 behavior, handoff zones, thresholds, PersonViT, SFSORT policy, physical script, and statistical gates are unchanged. Keep V8 as historical evidence; do not roll production back to satisfy its stale hashes.
 
 ## Production design
 
@@ -199,13 +202,13 @@ Hot standalone PersonViT TensorRT timings after warm-up were about 5.0 ms B1, 5.
 
 After deploying the V8 recorder correction, the normal Jetson deploy passed with both cameras at 30.0 FPS, recorder background at 2 FPS, 9.67 W sampled board input, and 54.8 C. A separate non-acceptance 15 FPS recorder smoke run then held 15 FPS for 50 seconds and wrote 767 paired samples with zero writer drops or recorder health faults. Seven persistent telemetry samples across that interval showed minimum processed camera rate 30.0 FPS, maximum camera-ring exhaustion 0, maximum sampled board input 10.38 W, and maximum temperature 57.4 C. The temporary override restored automatically to healthy 2 FPS background recording. This validates the corrected recorder under quiet full-rate capture; representative person-load qualification still remains after passage acceptance.
 
-Repository verification on Sep 7, 2026: Python static analysis passed and the full configured Python suite completed with **841 passed, 1 skipped**.
+Repository verification on Sep 8, 2026: Python static analysis passed and the full configured Python suite completed with **847 passed, 1 skipped**.
 
-## V8 installed-camera acceptance
+## V9 installed-camera acceptance
 
-V6 was retired before capture because it was statistically underpowered. V7 was then superseded before acceptance capture after the Sep-7 morning evidence showed its frozen recorder could suspend exactly when person-heavy inference slowed, leaving unsaved crossing intervals. V8 keeps the same passage candidate, script, statistical gates, and >=15 FPS controlled-capture requirement while freezing the corrected recorder. With zero false events, a two-sided 95% Wilson upper bound does not fall to 5% until 73 emitted events. V8 plans 100 true crossings so an 80% recall run should emit about 80 true events and clear that minimum with margin.
+V6 was retired before capture because it was statistically underpowered. V7 was then superseded before acceptance capture after the Sep-7 morning evidence showed its frozen recorder could suspend exactly when person-heavy inference slowed, leaving unsaved crossing intervals. V8 froze the corrected recorder, then became stale before controlled capture when later qualified shared-runtime changes altered whether a usable person observation reaches passage. V9 supersedes V8 only for deployment provenance. With zero false events, a two-sided 95% Wilson upper bound does not fall to 5% until 73 emitted events. V9 plans 100 true crossings so an 80% recall run should emit about 80 true events and clear that minimum with margin.
 
-V8 contains 60 physical repetitions across 9 bouts. **This does not require 60 people.** The protocol uses at most two actors, and the same one or two people can perform all repetitions:
+V9 contains 60 physical repetitions across 9 bouts. **This does not require 60 people.** The protocol uses at most two actors, and the same one or two people can perform all repetitions:
 
 - 20 easy solo cycles producing 40 planned truths.
 - 10 close-follower cycles producing 40 planned crowded truths.
@@ -228,7 +231,7 @@ When every participant is physically ready:
 pipeline/validation/experiments/passage_research/controlled_capture_recorder.ps1 start
 ```
 
-Perform all 60 repetitions in the tracked V8 operator run sheet. Capture every repetition regardless of observed outcome. Do not inspect passage output during the run.
+Perform all 60 repetitions in the tracked V9 operator run sheet. Capture every repetition regardless of observed outcome. Do not inspect passage output during the run.
 
 After the final repetition:
 
@@ -248,7 +251,7 @@ After `stop`, use `controlled_blind_review.py` to prepare the review material. I
 
 The reviewer must watch the full paired footage, record actual completed repetitions from the video, label unintended crossings too, and freeze truth before any `samples.jsonl` or passage output is opened. The operator sheet is not truth evidence.
 
-No threshold or rule may be tuned from this capture before scoring. If V8 fails and the system is changed, that capture becomes development evidence and cannot later be reused as certification.
+No threshold or rule may be tuned from this capture before scoring. If V9 fails and the system is changed, that capture becomes development evidence and cannot later be reused as certification.
 
 ### Scoring and pass criteria
 
@@ -268,7 +271,7 @@ The required gates are:
 
 `controlled_v30_replay.py` provides the secondary >=15 FPS saved-track consistency check. It reuses the production `V30PassageRuntime` and mirrors the 100 ms PersonViT scheduler, but it cannot recreate unsaved 30 FPS tracker observations and is not the primary acceptance score.
 
-After a real V8 acceptance pass, inspect capture-time telemetry and run the remaining representative sustained person-load throughput, latency, memory, power, thermal, and recording qualification on Jetson.
+After a real V9 acceptance pass, inspect capture-time telemetry and run the remaining representative sustained person-load throughput, latency, memory, power, thermal, and recording qualification on Jetson.
 
 ## Passage decisions we do not want to repeat
 

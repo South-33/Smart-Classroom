@@ -9,7 +9,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..\..')).Path
 $Dev = Join-Path $RepoRoot 'dev.ps1'
-$DefaultAcceptancePlan = Join-Path $PSScriptRoot 'frozen\sep07_controlled_real_acceptance_v8_recorder_safe_live_v30.json'
+$DefaultAcceptancePlan = Join-Path $PSScriptRoot 'frozen\sep07_controlled_real_acceptance_v9_bound_runtime_live_v30.json'
 
 function Get-AcceptancePlanBinding([string]$Path) {
     if (-not $Path) {
@@ -42,6 +42,14 @@ function Get-AcceptancePlanBinding([string]$Path) {
         'automatic_recording_source',
         'recording_sessions_source',
         'production_config_source',
+        'runtime_backends_source',
+        'frame_signal_source',
+        'person_tracker_source',
+        'topdown_pose_tracker_source',
+        'tracker_config',
+        'yolo_pose_frame_source',
+        'detector_engine',
+        'pose_engine',
         'personvit_runtime_source'
     )
     $Deployment = [ordered]@{}

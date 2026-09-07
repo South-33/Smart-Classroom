@@ -150,6 +150,12 @@ def _validate_runtime_dependencies(
         "shared_recording_replay_source",
         "embedding_cache_replay_source",
         "production_config_source",
+        "runtime_backends_source",
+        "frame_signal_source",
+        "person_tracker_source",
+        "topdown_pose_tracker_source",
+        "tracker_config",
+        "yolo_pose_frame_source",
         "passage_logic_source",
         "v30_source",
         "v30_runtime_source",
@@ -1291,7 +1297,7 @@ def main() -> None:
         type=Path,
         default=Path(
             "pipeline/validation/experiments/passage_research/frozen/"
-            "sep07_controlled_real_acceptance_v8_recorder_safe_live_v30.json"
+            "sep07_controlled_real_acceptance_v9_bound_runtime_live_v30.json"
         ),
     )
     parser.add_argument(

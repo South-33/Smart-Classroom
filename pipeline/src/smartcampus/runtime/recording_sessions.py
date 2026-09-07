@@ -6,7 +6,7 @@ from pathlib import Path
 import queue
 import threading
 import time
-from typing import Any, Mapping
+from typing import Any, Iterator, Mapping
 from uuid import uuid4
 
 import cv2
@@ -312,16 +312,20 @@ def load_manifest(session_dir: Path) -> dict[str, Any]:
     return json.loads((Path(session_dir) / "manifest.json").read_text(encoding="utf-8"))
 
 
-def list_recordings(root: Path) -> list[tuple[Path, dict[str, Any]]]:
+def iter_recordings(root: Path) -> Iterator[tuple[Path, dict[str, Any]]]:
+    """Yield recording manifests without retaining the whole archive in memory."""
     root = Path(root)
     if not root.exists():
-        return []
-    recordings: list[tuple[Path, dict[str, Any]]] = []
+        return
     for manifest_path in root.glob("*/manifest.json"):
         try:
-            recordings.append((manifest_path.parent, load_manifest(manifest_path.parent)))
+            yield manifest_path.parent, load_manifest(manifest_path.parent)
         except (OSError, ValueError, TypeError):
             continue
+
+
+def list_recordings(root: Path) -> list[tuple[Path, dict[str, Any]]]:
+    recordings = list(iter_recordings(root))
     recordings.sort(key=lambda item: str(item[1].get("started_at") or ""), reverse=True)
     return recordings
 

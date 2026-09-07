@@ -21,6 +21,7 @@ from smartcampus.runtime.automatic_recording import (
     recover_interrupted_sessions,
 )
 from smartcampus.runtime.recording_ipc import RecordingFrame
+from smartcampus.runtime.recording_sessions import iter_recordings
 
 
 def _policy(tmp_path: Path, **overrides):
@@ -500,6 +501,33 @@ def test_retention_enforcement_sizes_each_session_once(tmp_path, monkeypatch):
         RETENTION_CONTEXT: 0,
         RETENTION_EVENT: 1,
     }
+
+
+def test_recording_iteration_loads_manifests_lazily(tmp_path, monkeypatch):
+    first = tmp_path / "first"
+    second = tmp_path / "second"
+    first.mkdir()
+    second.mkdir()
+    for session_dir in (first, second):
+        (session_dir / "manifest.json").write_text("{}", encoding="utf-8")
+
+    from smartcampus.runtime import recording_sessions
+
+    original = recording_sessions.load_manifest
+    calls: list[Path] = []
+
+    def counted(session_dir: Path):
+        calls.append(session_dir)
+        return original(session_dir)
+
+    monkeypatch.setattr(recording_sessions, "load_manifest", counted)
+    recordings = iter_recordings(tmp_path)
+
+    assert calls == []
+    next(recordings)
+    assert len(calls) == 1
+    list(recordings)
+    assert len(calls) == 2
 
 
 def test_retention_deletes_old_background_before_protected_classes(tmp_path):
