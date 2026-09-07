@@ -121,8 +121,9 @@ Current policy:
 - 10 seconds of event post-roll;
 - 60-second event chunks so an abrupt power loss cannot lose an arbitrarily long open MP4;
 - at most one preceding background chunk promoted as pre-event context;
-- warning mode caps event recording at 5 FPS;
-- camera-ring pressure, low engine throughput, critical memory pressure, or 70 C thermals suspend recording for a cooldown;
+- warning-level memory pressure or 65 C thermals cap event recording at 5 FPS;
+- engine-down, camera-ring pressure, critical memory pressure, or 70 C thermals suspend recording for a cooldown;
+- low engine throughput is recorded by telemetry but does not itself throttle or suspend recording; the recorder is already bounded and low priority, and camera-ring pressure is the direct interference signal;
 - retention budgets are 16 GiB background, 16 GiB promoted context, and 48 GiB events;
 - cleanup keeps at least 48 GiB free on the recording filesystem.
 

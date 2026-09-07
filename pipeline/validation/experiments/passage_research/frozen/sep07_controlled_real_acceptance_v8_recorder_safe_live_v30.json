@@ -1,0 +1,306 @@
+{
+  "schema_version": 1,
+  "plan_id": "sep07_controlled_real_acceptance_v8_recorder_safe_live_v30",
+  "created_before_capture": true,
+  "purpose": "fresh installed-camera acceptance of the already-promoted frozen V30 production path after the recorder evidence-preservation correction; candidate-blind truth is scored against the actual live 30 FPS V30 event stream, and the capture remains sized so a zero-false-event run can meet the project false-event Wilson upper95 <=5% safety gate",
+  "candidate": {
+    "candidate_id": "passage_personvit_v30_ignore_preexisting_active_arrival_dev",
+    "path": "pipeline/validation/experiments/passage_research/frozen/candidate_v30_ignore_preexisting_active_arrival.json",
+    "sha256": "bce6c857e6d68312f77d2bab9e1e5f19bbd2424bde6d19c822a1e9d3d3be29c7",
+    "frozen": true,
+    "frozen_before_capture": true,
+    "no_tuning_from_this_capture": true,
+    "development_only_predecessor": "output/experiments/passage_research/candidate_v30_ignore_preexisting_active_arrival_dev.json",
+    "development_note": "V30 was selected using touched synthetic development, touched archival batch2 diagnostics, and a previously reviewed Sep-6 pure-negative background holdout. None of those sources may be claimed as acceptance evidence."
+  },
+  "production_constraints": {
+    "production_passage_is_promoted_v30": true,
+    "production_passage_behavior_unchanged_during_capture": true,
+    "root_config_unchanged_during_capture": true,
+    "use_existing_automatic_recorder": true,
+    "camera_ownership_unchanged": true,
+    "no_tuning_from_this_capture": true,
+    "recorder_evidence_preservation_fix_frozen": true
+  },
+  "capture_precondition": {
+    "both_A_and_B_views_unobscured": true,
+    "recorder_healthy": true,
+    "saved_resolution": [
+      960,
+      540
+    ],
+    "minimum_saved_fps": 15.0,
+    "full_rate_before_first_bout": true,
+    "full_rate_until_after_last_bout": true,
+    "blind_safe_capture_manifest_required": true,
+    "every_capture_session_scored": true,
+    "exact_capture_file_hashes_required": true,
+    "media_root_must_equal_capture_session_set": true,
+    "maximum_capture_coverage_gap_seconds": 1.0,
+    "writer_drops_must_be_zero": true,
+    "timing_coverage_gaps_must_be_zero": true,
+    "live_v30_event_stream_required": true
+  },
+  "script": [
+    {
+      "bout": 1,
+      "actors": 1,
+      "repetitions": 10,
+      "action": "normal solo cycle: enter clearly, remain inside at least 3 s, exit clearly, remain outside at least 3 s",
+      "truth_occurrences_per_repetition": 2,
+      "expected_truth_occurrences": 20,
+      "required_slices": [
+        "easy_entry",
+        "easy_exit"
+      ]
+    },
+    {
+      "bout": 2,
+      "actors": 1,
+      "repetitions": 10,
+      "action": "slow/pause solo cycle: enter with a brief natural pause before the doorway, remain inside at least 3 s, then exit slowly and remain outside at least 3 s",
+      "truth_occurrences_per_repetition": 2,
+      "expected_truth_occurrences": 20,
+      "required_slices": [
+        "easy_entry",
+        "easy_exit"
+      ]
+    },
+    {
+      "bout": 3,
+      "actors": 2,
+      "repetitions": 10,
+      "action": "close-follower cycle: both enter in close succession with overlap but no contact, remain inside at least 3 s, then both exit in close succession with overlap and remain outside at least 3 s",
+      "truth_occurrences_per_repetition": 4,
+      "expected_truth_occurrences": 40,
+      "required_slices": [
+        "crowded_entry",
+        "crowded_exit"
+      ]
+    },
+    {
+      "bout": 4,
+      "actors": 2,
+      "repetitions": 10,
+      "action": "simultaneous opposite-direction swap: one actor enters while the other exits at approximately the same time; both complete the crossing and settle on the new side before the next repetition",
+      "truth_occurrences_per_repetition": 2,
+      "expected_truth_occurrences": 20,
+      "required_slices": [
+        "crowded_opposite_direction"
+      ]
+    },
+    {
+      "bout": 5,
+      "actors": 2,
+      "repetitions": 4,
+      "action": "outside pass-by plus inside doorway-near movement; neither actor crosses",
+      "truth_occurrences_per_repetition": 0,
+      "expected_truth_occurrences": 0,
+      "required_slice": "crowded_non_crossing"
+    },
+    {
+      "bout": 6,
+      "actors": 2,
+      "repetitions": 4,
+      "action": "approach and retreat on opposite sides without crossing",
+      "truth_occurrences_per_repetition": 0,
+      "expected_truth_occurrences": 0,
+      "required_slice": "crowded_non_crossing"
+    },
+    {
+      "bout": 7,
+      "actors": 2,
+      "repetitions": 4,
+      "action": "outside pass-by while inside actor remains near doorway; no crossing",
+      "truth_occurrences_per_repetition": 0,
+      "expected_truth_occurrences": 0,
+      "required_slice": "crowded_non_crossing"
+    },
+    {
+      "bout": 8,
+      "actors": 2,
+      "repetitions": 4,
+      "action": "inside pass-by while outside actor remains near doorway; no crossing",
+      "truth_occurrences_per_repetition": 0,
+      "expected_truth_occurrences": 0,
+      "required_slice": "crowded_non_crossing"
+    },
+    {
+      "bout": 9,
+      "actors": 2,
+      "repetitions": 4,
+      "action": "both approach doorway from opposite sides, pause naturally, then retreat; no crossing",
+      "truth_occurrences_per_repetition": 0,
+      "expected_truth_occurrences": 0,
+      "required_slice": "crowded_non_crossing"
+    }
+  ],
+  "expected_truth_occurrences": 100,
+  "truth_protocol": {
+    "review_inputs_only": [
+      "camera_a.mp4",
+      "camera_b.mp4",
+      "timing.jsonl"
+    ],
+    "blind_to_candidate_and_production_passage_output": true,
+    "first_pass": "label anonymous actor, direction, crossing interval, easy_or_crowded, confidence; explicit negatives",
+    "second_pass": "independent re-review of all positive windows and every actor/direction ambiguity before scoring; resolve disagreements before truth freeze",
+    "capture_manifest_required": true,
+    "capture_plan_binding_required": true,
+    "capture_deployment_binding_required": true,
+    "capture_deployment_dependency_names": [
+      "production_config",
+      "personvit_model",
+      "passage_logic_source",
+      "v30_source",
+      "v30_runtime_source",
+      "v30_profile_source",
+      "edge_engine_source",
+      "automatic_recording_source",
+      "recording_sessions_source",
+      "production_config_source",
+      "personvit_runtime_source"
+    ],
+    "capture_manifest_sha256_recorded_in_truth": true,
+    "capture_file_sha256_verified_before_scoring": true,
+    "review_entire_capture_manifest": true,
+    "unintended_crossings_must_be_labeled": true,
+    "exhaustive_capture_review_required": true,
+    "truth_sha256_recorded_before_v30_scoring": true,
+    "samples_jsonl_must_remain_hidden_until_truth_freeze": true,
+    "live_output_read_only_after_truth_sha256_frozen": true
+  },
+  "acceptance": {
+    "recall_min": 0.8,
+    "precision_min": 0.98,
+    "wrong_person_events_max": 0,
+    "wrong_direction_events_max": 0,
+    "easy_entries_required": true,
+    "crowded_cases_required": true,
+    "minimum_true_crossings": 100,
+    "minimum_crowded_noncrossing_bouts": 0,
+    "minimum_emitted_events": 73,
+    "false_event_wilson_upper95_max": 0.05,
+    "minimum_truth_by_slice": {
+      "easy_entry": 20,
+      "easy_exit": 20,
+      "crowded_entry": 20,
+      "crowded_exit": 20,
+      "crowded_opposite_direction": 20
+    }
+  },
+  "stop_rule": "start the full-rate recorder safeguard before block 1, wait for healthy continuous 15 FPS capture, perform every repetition of all 9 frozen blocks regardless of observed outcome, then run the restore tool after block 9; preserve the blind-safe capture manifest, freeze exhaustive truth before opening samples.jsonl or any V30 output, and do not score if capture checks fail",
+  "after_pass": "after V30 real acceptance passes the empirical recall/precision, zero wrong-person/direction, and false-event Wilson upper95 gates, inspect capture-time telemetry and run the remaining representative person-load Jetson throughput/latency/memory/power/thermal/recording qualification",
+  "capture_rate_safety": {
+    "reason": "controlled acceptance forces 15 FPS before the first frozen block through after the final frozen block so recall evidence cannot depend on trigger timing or on the passage candidate. The V8 recorder no longer suspends or degrades on correlated engine-throughput dips; direct hard faults still suspend recording and therefore invalidate the capture through the existing coverage/fps checks.",
+    "recorder": "existing smartcampus-recorder.service",
+    "temporary_environment_overrides": {
+      "SMARTCAMPUS_RECORDING_BACKGROUND_FPS": "15",
+      "SMARTCAMPUS_RECORDING_BACKGROUND_CHUNK_SECONDS": "3600"
+    },
+    "event_fps_unchanged": 15.0,
+    "setup_tool": "pipeline/validation/experiments/passage_research/controlled_capture_recorder.ps1 start",
+    "restore_tool": "pipeline/validation/experiments/passage_research/controlled_capture_recorder.ps1 stop",
+    "acceptance_rule": "the capture manifest must be valid and freeze SHA256+size for manifest.json, samples.jsonl, timing.jsonl, and both videos of every >=15 FPS capture session; all sessions must have zero writer drops and zero timing coverage gaps; the scoring media root must contain exactly that session set with matching bytes; blind truth must bind the capture-manifest SHA256 and exhaustively review only A/B video plus timing; after truth freeze the evaluator must prove the live V30 event ring complete from event_history_total and replay every listed session through production V30",
+    "capture_manifest_output": "~/.local/state/smartcampus/recorder/controlled-captures/<capture_id>.json",
+    "restore_tail_seconds": 1.0
+  },
+  "frozen_dependencies": {
+    "production_config": {
+      "path": "config.json",
+      "sha256": "6bfe54366fd98ec2b045f48ab2aa1c2850a3dec5543de6c7c406abe1c6dae847"
+    },
+    "installed_camera_replay_plan": {
+      "path": "pipeline/validation/experiments/passage_research/frozen/installed_camera_replay_plan_v1.json",
+      "sha256": "5c17cede57399ac22516fe09deb33a74dbc773caf593a93ef0db5e8029d27236"
+    },
+    "personvit_model": {
+      "path": "output/soma_personvit/personvit_vits16_ain_unified_aug_n.onnx",
+      "sha256": "2349528f4c97d519a80f99ff4d8950993de7f2e37801d4c3bc8a445448b37d23"
+    },
+    "passage_logic_source": {
+      "path": "pipeline/src/smartcampus/passage/logic.py",
+      "sha256": "c2da682507cbca4a3f8cda6a5a91ef5ed2593de5834e10f115ffadb519d69fdb"
+    },
+    "v30_source": {
+      "path": "pipeline/src/smartcampus/passage/v30.py",
+      "sha256": "df38bafd9ee0023b41f9af96060769c7f2f1ffea8e03f9ea8799b7cee75d9d97"
+    },
+    "v30_runtime_source": {
+      "path": "pipeline/src/smartcampus/passage/v30_runtime.py",
+      "sha256": "2c97c08c0d568d17df8a40bf11dc11a1f94bdbf117c239fdf45715587421270a"
+    },
+    "v30_profile_source": {
+      "path": "pipeline/src/smartcampus/passage/v30_profile.py",
+      "sha256": "a974ae30544eae1488d55ade347fb46c837490867b1ad1423cd453dabc289a10"
+    },
+    "edge_engine_source": {
+      "path": "pipeline/src/smartcampus/runtime/engine.py",
+      "sha256": "6452100f023fb74043328cc72da5675a9c36faab2a1bac714dc695553abb0b8b"
+    },
+    "automatic_recording_source": {
+      "path": "pipeline/src/smartcampus/runtime/automatic_recording.py",
+      "sha256": "35870c8e52451443b476af4d5302ef72a220c15e5598b4c29d13d726dba94933"
+    },
+    "recording_sessions_source": {
+      "path": "pipeline/src/smartcampus/runtime/recording_sessions.py",
+      "sha256": "1f3a1d1a73c65b00e0bebc129d1763fa92870ea56db94070f74631a631f068f9"
+    },
+    "controlled_capture_helper": {
+      "path": "pipeline/validation/experiments/passage_research/controlled_capture_recorder.ps1",
+      "sha256": "95f5e43a9a4b4c2f855aa639dcb4fbc6fcd83655d012a99761a72a0aa21b9d34"
+    },
+    "controlled_blind_review_source": {
+      "path": "pipeline/validation/experiments/passage_research/controlled_blind_review.py",
+      "sha256": "8f3e5ffab42ff232e5cbf7f8c3531c9964532c0a2861d725c4566e144fe8e7fa"
+    },
+    "acceptance_evaluator_source": {
+      "path": "pipeline/validation/experiments/passage_research/controlled_real_acceptance.py",
+      "sha256": "abbd42ac793c7949ba8f602d7bdfbeb6903587369ea491d8165bc7c3052dbe9a"
+    },
+    "controlled_v30_replay_source": {
+      "path": "pipeline/validation/experiments/passage_research/controlled_v30_replay.py",
+      "sha256": "7010e3eabf3511b1d7feddc9fef5bcbb357e9e363eb8c9d77335f016d1a599c3"
+    },
+    "shared_recording_replay_source": {
+      "path": "pipeline/validation/experiments/passage_research/real_recording_candidate_replay.py",
+      "sha256": "17e91d4e5464272a10dca6db8016a543df0049f85ca279a0d7838f53a540159b"
+    },
+    "embedding_cache_replay_source": {
+      "path": "pipeline/validation/experiments/passage_research/real_recording_v8_replay.py",
+      "sha256": "2ae23b8479276200043d271066245e14ab9127ac7f8c55db7504c18ba7eed872"
+    },
+    "production_config_source": {
+      "path": "pipeline/src/smartcampus/config.py",
+      "sha256": "85c2104ba991483d8fb91b624ea40c00ac45e02a5a019924554af6d836076979"
+    },
+    "personvit_runtime_source": {
+      "path": "pipeline/src/smartcampus/passage/personvit_tensorrt.py",
+      "sha256": "1088ce8beb23b483896c362ea31fa913d88375ccbb59ef2012d03ce67f2eff0a"
+    }
+  },
+  "live_output_evidence": {
+    "required_for_primary_score": true,
+    "primary_score_source": "hash-bound samples.jsonl tracks.passage.events",
+    "mode": "v30_personvit",
+    "candidate_id": "passage_personvit_v30_ignore_preexisting_active_arrival_dev",
+    "event_ring_size": 20,
+    "event_history_total_required": true,
+    "single_passage_run_required": true,
+    "completeness_rule": "for every increase in event_history_total after the first in-window saved sample, the recent-event ring must reveal exactly that many previously unseen run-scoped event ids; any counter decrease, ring-length mismatch, run/candidate/mode change, or unaccounted increment invalidates acceptance",
+    "primary_score_scope": "after blind truth is frozen, union the highest revision of each run-scoped event from every capture-manifest samples.jsonl; score every confirmed event whose source-arrival capture interval overlaps the controlled capture interval; every unmatched confirmed event is false because truth review is exhaustive over the full capture",
+    "clock_mapping": "map live monotonic endpoint timestamps to wall time using the median wall-minus-monotonic offset from hash-bound timing.jsonl/saved sample pairs and enforce the frozen 250 ms offset-span gate",
+    "truth_boundary": "samples.jsonl, passage event ids, statuses, candidate id, identities, and event_history_total are forbidden truth-review inputs and may be opened only after the truth artifact SHA256 is frozen",
+    "replay_role": "mandatory secondary consistency check only; saved >=15 FPS replay cannot recreate unsaved 30 FPS tracker observations and cannot replace the live-output primary score"
+  },
+  "expected_noncrossing_repetitions": 20,
+  "statistical_power": {
+    "interval": "two-sided Wilson 95%",
+    "metric": "false events among emitted confirmed events",
+    "reason": "with zero false events, 72 emitted events still have an upper95 above 5%; 73 is the first integer that reaches <=5%",
+    "design": "100 reviewed true crossings means the 80% recall floor yields about 80 true emitted events if no false events occur, leaving margin above the 73-event safety minimum",
+    "does_not_claim": "the controlled actor script is not a population-representative prevalence estimate; negative stress is verified by frozen repetition counts plus exhaustive full-capture review, with independent quiet-negative archive evidence kept separate"
+  },
+  "supersedes_plan": "sep07_controlled_real_acceptance_v7_powered_live_v30",
+  "supersession_reason": "Sep-7 installed-camera evidence showed the old recorder throughput gate suspended capture during person-heavy inference dips even though camera ring exhaustion stayed zero and the throughput dips persisted after recording stopped. V8 freezes the corrected recorder that preserves evidence through throughput dips while retaining direct hard gates for engine-down, camera-ring backpressure, critical memory pressure, and excessive temperature."
+}

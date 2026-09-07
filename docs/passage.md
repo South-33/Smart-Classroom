@@ -4,19 +4,20 @@ This is the canonical engineering guide for SmartCampus doorway passage detectio
 
 ## Current status
 
-V30 is deployed and the software-side acceptance workflow is ready. Development and negative-falsification evidence are strong enough to justify the current candidate, but **fresh installed-camera positive/crowded acceptance is still missing**. Do not claim production passage certification until the V7 physical capture, blind truth freeze, live-output score, secondary replay, exact-person linkage review, and representative person-load Jetson qualification are complete.
+V30 is deployed and the software-side acceptance workflow is ready. Development and negative-falsification evidence are strong enough to justify the current candidate, but **fresh installed-camera positive/crowded acceptance is still missing**. Do not claim production passage certification until the V8 physical capture, blind truth freeze, live-output score, secondary replay, exact-person linkage review, and representative person-load Jetson qualification are complete.
 
 The current frozen acceptance assets are:
 
-- plan: `pipeline/validation/experiments/passage_research/frozen/sep07_controlled_real_acceptance_v7_powered_live_v30.json`
-- plan SHA256: `c8ad980d1d686a27f5b898204f623d520efcaf1336556854ac0453bd97c48457`
-- operator run sheet: `pipeline/validation/experiments/passage_research/frozen/v7_operator_run_sheet.txt`
+- plan: `pipeline/validation/experiments/passage_research/frozen/sep07_controlled_real_acceptance_v8_recorder_safe_live_v30.json`
+- plan SHA256: `e86bbaf80effde6526920e5b7079665d60cad5087e7119f6edc6fac40e763064`
+- operator run sheet: `pipeline/validation/experiments/passage_research/frozen/v8_operator_run_sheet.txt`
 - frozen production candidate: `pipeline/validation/experiments/passage_research/frozen/candidate_v30_ignore_preexisting_active_arrival.json`
 - candidate SHA256: `bce6c857e6d68312f77d2bab9e1e5f19bbd2424bde6d19c822a1e9d3d3be29c7`
 - candidate ID: `passage_personvit_v30_ignore_preexisting_active_arrival_dev`
 - frozen PersonViT model SHA256: `2349528f4c97d519a80f99ff4d8950993de7f2e37801d4c3bc8a445448b37d23`
-- production config SHA256 bound by the V7 plan: `6bfe54366fd98ec2b045f48ab2aa1c2850a3dec5543de6c7c406abe1c6dae847`
+- production config SHA256 bound by the V8 plan: `6bfe54366fd98ec2b045f48ab2aa1c2850a3dec5543de6c7c406abe1c6dae847`
 - installed replay-plan SHA256: `5c17cede57399ac22516fe09deb33a74dbc773caf593a93ef0db5e8029d27236`
+- V8 recorder source SHA256: `35870c8e52451443b476af4d5302ef72a220c15e5598b4c29d13d726dba94933`
 
 ## Production design
 
@@ -71,7 +72,7 @@ Normal recording policy is 2 FPS paired background and 15 FPS paired event recor
 
 Inside pose remains a compatibility trigger because production inside pose is already doorway-gated. Outside pose alone is intentionally insufficient so ordinary distant hallway walk-bys do not become 15 FPS events merely because a person is visible.
 
-Recorder health degradation remains fail-closed and never feeds passage decisions. Uniform 2 FPS background recordings are useful negative evidence but are not a valid substitute for timing-sensitive positive acceptance.
+Recorder protection remains fail-closed on direct faults and never feeds passage decisions. Engine-down, camera-ring backpressure, critical memory pressure, and excessive temperature may suspend recording; warning-level memory or temperature may reduce recording cadence. Engine throughput by itself is telemetry, not a recorder gate. Sep-7 installed-camera evidence showed person-heavy throughput dips persisted after recording stopped while camera-ring exhaustion stayed zero, so suspending on throughput hid the crossing evidence without relieving the load. Uniform 2 FPS background recordings remain useful negative evidence but are not a valid substitute for timing-sensitive positive acceptance.
 
 ## Downstream passage semantics
 
@@ -151,6 +152,20 @@ The post-truth V30 audit replayed metadata for 15 / 16 independent units, coveri
 
 The original 60-session high-cadence enrichment is not independent: 56 / 60 sessions were already present in Sep-5 development media. H057-H060 are independent but are quiet controlled-recorder-override negatives with zero people. None of this closes the positive/crowded recall gap.
 
+### Sep-7 morning candidate-blind real archive
+
+Before opening passage output or trigger metadata, the Sep-7 morning archive selection was frozen at:
+
+- selection: `pipeline/validation/experiments/passage_research/frozen/sep07_morning_blind_v1.json`;
+- selection SHA256: `1a86176d8e80674b48abc4ab1cef35e7a6546402bd5eb5db3d2a2c836c8aa0f0`;
+- 8 fixed 15-minute chronological windows totaling 2.0 wall-clock hours;
+- all 57 eligible 15 FPS morning sessions;
+- 90 unique sessions and about 1.233 GiB of hash-bound media.
+
+The media-only review verified all 270 selected camera/timing files against their frozen hashes before post-freeze provenance analysis. The high-rate material contains real doorway-near and multi-person activity, but most fragments do not independently show a complete crossing and therefore do not provide a defensible positive recall denominator. Post-freeze metadata showed 41 / 57 high-rate sessions were started by the candidate-independent `doorway_person` trigger and 22 / 57 had at least two simultaneous tracked people on one camera, so the corpus is useful real crowd/noncrossing pressure rather than merely passage-selected footage.
+
+The same post-freeze analysis exposed the recorder defect that retired V7 before capture. Across the morning, 109 / 113 recorder health suspensions were caused by the old `engine_throughput_low` gate. Persistent telemetry showed camera-ring exhaustion remained zero during those low-throughput periods and that the dips commonly continued after recording had already stopped. Seventeen unique live V30 confirmations recoverable from the event history mapped into unsaved intervals created by those suspensions. Those event IDs are model output, not truth, so they cannot establish precision or recall; they demonstrate that the old recorder policy was destroying the evidence needed to evaluate real crossings. V8 freezes the corrected recorder policy.
+
 ### Jetson qualification
 
 The deployed Jetson passed a 120 s quiet-doorway soak with V30 and the updated recorder active:
@@ -167,13 +182,15 @@ The deployed Jetson passed a 120 s quiet-doorway soak with V30 and the updated r
 
 Hot standalone PersonViT TensorRT timings after warm-up were about 5.0 ms B1, 5.5 ms B2, 14.0 ms B4, and 17.7 ms B8. This quiet soak does not replace the remaining representative sustained person-load qualification.
 
-Repository verification on Sep 7, 2026: Python static analysis passed and the full configured Python suite completed with **838 passed, 1 skipped**.
+After deploying the V8 recorder correction, the normal Jetson deploy passed with both cameras at 30.0 FPS, recorder background at 2 FPS, 9.67 W sampled board input, and 54.8 C. A separate non-acceptance 15 FPS recorder smoke run then held 15 FPS for 50 seconds and wrote 767 paired samples with zero writer drops or recorder health faults. Seven persistent telemetry samples across that interval showed minimum processed camera rate 30.0 FPS, maximum camera-ring exhaustion 0, maximum sampled board input 10.38 W, and maximum temperature 57.4 C. The temporary override restored automatically to healthy 2 FPS background recording. This validates the corrected recorder under quiet full-rate capture; representative person-load qualification still remains after passage acceptance.
 
-## V7 installed-camera acceptance
+Repository verification on Sep 7, 2026: Python static analysis passed and the full configured Python suite completed with **841 passed, 1 skipped**.
 
-V6 was retired before capture because it was statistically underpowered. With zero false events, a two-sided 95% Wilson upper bound does not fall to 5% until 73 emitted events. V7 plans 100 true crossings so an 80% recall run should emit about 80 true events and clear that minimum with margin.
+## V8 installed-camera acceptance
 
-V7 contains 60 physical repetitions across 9 bouts:
+V6 was retired before capture because it was statistically underpowered. V7 was then superseded before acceptance capture after the Sep-7 morning evidence showed its frozen recorder could suspend exactly when person-heavy inference slowed, leaving unsaved crossing intervals. V8 keeps the same passage candidate, script, statistical gates, and >=15 FPS controlled-capture requirement while freezing the corrected recorder. With zero false events, a two-sided 95% Wilson upper bound does not fall to 5% until 73 emitted events. V8 plans 100 true crossings so an 80% recall run should emit about 80 true events and clear that minimum with margin.
+
+V8 contains 60 physical repetitions across 9 bouts. **This does not require 60 people.** The protocol uses at most two actors, and the same one or two people can perform all repetitions:
 
 - 20 easy solo cycles producing 40 planned truths.
 - 10 close-follower cycles producing 40 planned crowded truths.
@@ -196,7 +213,7 @@ When every participant is physically ready:
 pipeline/validation/experiments/passage_research/controlled_capture_recorder.ps1 start
 ```
 
-Perform all 60 repetitions in the tracked V7 operator run sheet. Capture every repetition regardless of observed outcome. Do not inspect passage output during the run.
+Perform all 60 repetitions in the tracked V8 operator run sheet. Capture every repetition regardless of observed outcome. Do not inspect passage output during the run.
 
 After the final repetition:
 
@@ -216,7 +233,7 @@ After `stop`, use `controlled_blind_review.py` to prepare the review material. I
 
 The reviewer must watch the full paired footage, record actual completed repetitions from the video, label unintended crossings too, and freeze truth before any `samples.jsonl` or passage output is opened. The operator sheet is not truth evidence.
 
-No threshold or rule may be tuned from this capture before scoring. If V7 fails and the system is changed, that capture becomes development evidence and cannot later be reused as certification.
+No threshold or rule may be tuned from this capture before scoring. If V8 fails and the system is changed, that capture becomes development evidence and cannot later be reused as certification.
 
 ### Scoring and pass criteria
 
@@ -236,7 +253,7 @@ The required gates are:
 
 `controlled_v30_replay.py` provides the secondary >=15 FPS saved-track consistency check. It reuses the production `V30PassageRuntime` and mirrors the 100 ms PersonViT scheduler, but it cannot recreate unsaved 30 FPS tracker observations and is not the primary acceptance score.
 
-After a real V7 acceptance pass, inspect capture-time telemetry and run the remaining representative sustained person-load throughput, latency, memory, power, thermal, and recording qualification on Jetson.
+After a real V8 acceptance pass, inspect capture-time telemetry and run the remaining representative sustained person-load throughput, latency, memory, power, thermal, and recording qualification on Jetson.
 
 ## Passage decisions we do not want to repeat
 

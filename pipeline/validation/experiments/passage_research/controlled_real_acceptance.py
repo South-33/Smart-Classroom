@@ -1291,7 +1291,7 @@ def main() -> None:
         type=Path,
         default=Path(
             "pipeline/validation/experiments/passage_research/frozen/"
-            "sep07_controlled_real_acceptance_v7_powered_live_v30.json"
+            "sep07_controlled_real_acceptance_v8_recorder_safe_live_v30.json"
         ),
     )
     parser.add_argument(

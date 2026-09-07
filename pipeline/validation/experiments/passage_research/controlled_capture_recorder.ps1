@@ -9,7 +9,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..\..')).Path
 $Dev = Join-Path $RepoRoot 'dev.ps1'
-$DefaultAcceptancePlan = Join-Path $PSScriptRoot 'frozen\sep07_controlled_real_acceptance_v7_powered_live_v30.json'
+$DefaultAcceptancePlan = Join-Path $PSScriptRoot 'frozen\sep07_controlled_real_acceptance_v8_recorder_safe_live_v30.json'
 
 function Get-AcceptancePlanBinding([string]$Path) {
     if (-not $Path) {

@@ -15,7 +15,7 @@ This is the project's AGENTS.md
 - Convex subscriptions inside the engine must use the async Python iterator; the synchronous iterator retains the GIL while waiting and freezes inference.
 - Keep both-camera production latest-only and bounded. Do not add FIFO backlog or intentionally wait across camera ticks to fill a larger batch.
 - Keep BLAS/OMP at one thread in the production engine unless a new Jetson validation run proves otherwise.
-- Capture writers must never block inference/capture. Treat camera-ring exhaustion as a fault signal, not a normal queueing mode.
+- Capture writers must never block inference/capture. Treat camera-ring exhaustion as a fault signal, not a normal queueing mode. Do not suspend recording from engine throughput alone; throughput is telemetry, while direct engine-down, ring-pressure, memory, and thermal faults own recorder protection.
 - Telemetry may persist bounded health only; never identities, tracks, passage events, frames, or images.
 - Keep the documentation set small. When an experiment rejects or removes an idea, add one concise row to the owning decision table in `docs/engineering.md` or `docs/passage.md` instead of writing an experiment diary.
 - Prefer improving an existing validation or hardware tool over adding one-off probes. Archived tools are for reproducing old decisions, not normal starting points.
