@@ -1,0 +1,394 @@
+{
+  "schema_version": 1,
+  "audit_id": "sep08_morning_observational_live_v30_audit_v1",
+  "performed_after_truth_freeze": true,
+  "evidence_class": "independent observational positive development evidence; not formal V9 acceptance",
+  "truth": {
+    "path": "pipeline/validation/experiments/passage_research/frozen/sep08_morning_observational_positive_slice_truth_v1.json",
+    "sha256": "54f959419ad8167beb2d39205b10a5edaae5863ca8965b2572a5b1a9ca36e478",
+    "truth_crossings": 6
+  },
+  "selection": {
+    "path": "pipeline/validation/experiments/passage_research/frozen/sep08_morning_blind_v1.json",
+    "sha256": "688234cd53fa65e469ce2267b2d2c66b99423bfee664ef9a9ae1b7d9dcc34efc"
+  },
+  "candidate": {
+    "path": "pipeline/validation/experiments/passage_research/frozen/candidate_v30_ignore_preexisting_active_arrival.json",
+    "candidate_id": "passage_personvit_v30_ignore_preexisting_active_arrival_dev",
+    "sha256": "bce6c857e6d68312f77d2bab9e1e5f19bbd2424bde6d19c822a1e9d3d3be29c7"
+  },
+  "engine_run_ids": [
+    "f895d44b2576497d8d846740be29020e"
+  ],
+  "source_semantics": "actual saved live production recorder manifests were inspected only after candidate-blind physical truth was frozen; each match is the sole confirmed live event inside its independently frozen exhaustive short review window",
+  "scoring_contract": {
+    "truth_match": "one-to-one live confirmation whose source-arrival wall interval overlaps the frozen crossing interval and whose direction agrees",
+    "duplicate": "more than one confirmed event inside a frozen review window containing exactly one physical crossing",
+    "wrong_direction": "confirmed event in a frozen review window with direction opposite the sole frozen truth",
+    "wrong_person": "post-truth exact-endpoint visual review shows source and arrival are not the same frozen physical actor; nearest-person and nearest-timestamp relabeling are forbidden"
+  },
+  "sessions": [
+    {
+      "unit_id": "H018",
+      "session_id": "20260908_071417_041ac05a",
+      "manifest_sha256": "ce0dbfe8c8b5b275d6f736f9692ea02c7e71a0607ebd26003dbeccdbd1b1dd63",
+      "samples_sha256": "c0cb7390f6fc541eb985af8ff61cc0c203266ccd103a71aeea9a4b9b38a7d627",
+      "manifest_started_at": "2026-09-08T00:14:17.176+00:00",
+      "manifest_finished_at": "2026-09-08T00:14:51.132+00:00",
+      "target_fps": 15.0,
+      "paired_samples": 510,
+      "dropped_pairs": 0,
+      "frozen_review_window_utc": "2026-09-08T00:14:21.702+00:00/2026-09-08T00:14:28.699+00:00",
+      "frozen_crossing_window_utc": "2026-09-08T00:14:23.176+00:00/2026-09-08T00:14:25.676+00:00",
+      "truth_direction": "exit",
+      "confirmed_events_in_frozen_review_window": 1,
+      "matched_live_event_id": "passage:f895d44b2576497d8d846740be29020e:87",
+      "matched_live_direction": "exit",
+      "arrival_at_seconds": 6.891
+    },
+    {
+      "unit_id": "H028",
+      "session_id": "20260908_072653_4b88bed5",
+      "manifest_sha256": "1c2e6b8888f73e85cf815afac3630c096f8531a881bb560e92b90c4bed1f9649",
+      "samples_sha256": "a492f58d2ed52fb2d112e35276ef2d3b215a919d83241f27c0c9c16da424a317",
+      "manifest_started_at": "2026-09-08T00:26:53.119+00:00",
+      "manifest_finished_at": "2026-09-08T00:27:53.114+00:00",
+      "target_fps": 15.0,
+      "paired_samples": 900,
+      "dropped_pairs": 0,
+      "frozen_review_window_utc": "2026-09-08T00:27:32.643+00:00/2026-09-08T00:27:39.644+00:00",
+      "frozen_crossing_window_utc": "2026-09-08T00:27:34.619+00:00/2026-09-08T00:27:37.619+00:00",
+      "truth_direction": "exit",
+      "confirmed_events_in_frozen_review_window": 1,
+      "matched_live_event_id": "passage:f895d44b2576497d8d846740be29020e:196",
+      "matched_live_direction": "exit",
+      "arrival_at_seconds": 42.62
+    },
+    {
+      "unit_id": "H045",
+      "session_id": "20260908_074414_98e138c3",
+      "manifest_sha256": "4dfb22c05f44649465aeee8596a15d75dfa6f01679d627e5b96097fe612f956d",
+      "samples_sha256": "cc4f700f11c32672f399c317411adfdc50cf9cc4056211ce6bdf55037bae46c8",
+      "manifest_started_at": "2026-09-08T00:44:14.334+00:00",
+      "manifest_finished_at": "2026-09-08T00:45:14.323+00:00",
+      "target_fps": 15.0,
+      "paired_samples": 895,
+      "dropped_pairs": 0,
+      "frozen_review_window_utc": "2026-09-08T00:45:09.364+00:00/2026-09-08T00:45:13.853+00:00",
+      "frozen_crossing_window_utc": "2026-09-08T00:45:11.834+00:00/2026-09-08T00:45:13.084+00:00",
+      "truth_direction": "entry",
+      "confirmed_events_in_frozen_review_window": 1,
+      "matched_live_event_id": "passage:f895d44b2576497d8d846740be29020e:301",
+      "matched_live_direction": "entry",
+      "arrival_at_seconds": 58.378
+    },
+    {
+      "unit_id": "H105",
+      "session_id": "20260908_085306_883a680f",
+      "manifest_sha256": "cdb897a27dc03d4c37128bfe99a5aaf6a63ac989ce14eae7c39bd824a69bb8e2",
+      "samples_sha256": "1c04650c15ad1fc22b1caf8bdabf588733fdf7e4a3161b4d62987c3b906e5341",
+      "manifest_started_at": "2026-09-08T01:53:06.839+00:00",
+      "manifest_finished_at": "2026-09-08T01:53:29.934+00:00",
+      "target_fps": 15.0,
+      "paired_samples": 347,
+      "dropped_pairs": 0,
+      "frozen_review_window_utc": "2026-09-08T01:53:12.833+00:00/2026-09-08T01:53:19.366+00:00",
+      "frozen_crossing_window_utc": "2026-09-08T01:53:15.339+00:00/2026-09-08T01:53:17.589+00:00",
+      "truth_direction": "exit",
+      "confirmed_events_in_frozen_review_window": 1,
+      "matched_live_event_id": "passage:f895d44b2576497d8d846740be29020e:512",
+      "matched_live_direction": "exit",
+      "arrival_at_seconds": 9.598
+    },
+    {
+      "unit_id": "H110",
+      "session_id": "20260908_085754_32a6ac97",
+      "manifest_sha256": "f02d653928650ba6a7d9ae00ca8c1c7fec8f1cea68025f09e520a8b745a73cd5",
+      "samples_sha256": "b872d94b8685bcd575e697a06146cb98df8b994eb19cc7b7eec9fe8572fe4b20",
+      "manifest_started_at": "2026-09-08T01:57:54.030+00:00",
+      "manifest_finished_at": "2026-09-08T01:58:54.029+00:00",
+      "target_fps": 15.0,
+      "paired_samples": 846,
+      "dropped_pairs": 0,
+      "frozen_review_window_utc": "2026-09-08T01:57:54.556+00:00/2026-09-08T01:58:01.557+00:00",
+      "frozen_crossing_window_utc": "2026-09-08T01:57:58.030+00:00/2026-09-08T01:57:59.780+00:00",
+      "truth_direction": "exit",
+      "confirmed_events_in_frozen_review_window": 1,
+      "matched_live_event_id": "passage:f895d44b2576497d8d846740be29020e:676",
+      "matched_live_direction": "exit",
+      "arrival_at_seconds": 4.915
+    },
+    {
+      "unit_id": "H122",
+      "session_id": "20260908_091027_33ba55bc",
+      "manifest_sha256": "c4cb371a6189ab5ab1951fc5690210950eab494611faea04800fe9f43a52478d",
+      "samples_sha256": "4bcaba7a38289fc3e49efd78057fbeff3bfc2a302ce3609ff8779fc6d9f283e7",
+      "manifest_started_at": "2026-09-08T02:10:27.941+00:00",
+      "manifest_finished_at": "2026-09-08T02:10:49.484+00:00",
+      "target_fps": 15.0,
+      "paired_samples": 318,
+      "dropped_pairs": 0,
+      "frozen_review_window_utc": "2026-09-08T02:10:28.965+00:00/2026-09-08T02:10:33.764+00:00",
+      "frozen_crossing_window_utc": "2026-09-08T02:10:30.441+00:00/2026-09-08T02:10:32.941+00:00",
+      "truth_direction": "entry",
+      "confirmed_events_in_frozen_review_window": 1,
+      "matched_live_event_id": "passage:f895d44b2576497d8d846740be29020e:797",
+      "matched_live_direction": "entry",
+      "arrival_at_seconds": 4.371
+    }
+  ],
+  "linkage_review": {
+    "review_complete": true,
+    "links": [
+      {
+        "event_key": "H018::passage:f895d44b2576497d8d846740be29020e:87",
+        "unit_id": "H018",
+        "truth_id": "sep08-h018-exit-1",
+        "actor": "h018_actor_1",
+        "truth_direction": "exit",
+        "event_id": "passage:f895d44b2576497d8d846740be29020e:87",
+        "direction": "exit",
+        "confidence": 0.8887,
+        "source": {
+          "slot_id": "A",
+          "camera_role": "inside",
+          "track_id": 2000224,
+          "timestamp_ms": 149745353.041,
+          "state": "approach_handoff",
+          "confidence": 0.9779
+        },
+        "arrival": {
+          "slot_id": "B",
+          "camera_role": "outside",
+          "track_id": 3000095,
+          "timestamp_ms": 149745633.646,
+          "state": "emerge_handoff",
+          "confidence": 0.8887
+        },
+        "source_wall_time_utc": "2026-09-08T00:14:23.786395+00:00",
+        "arrival_wall_time_utc": "2026-09-08T00:14:24.067000+00:00",
+        "source_arrival_interval_overlaps_frozen_truth": true,
+        "same_physical_person": true,
+        "review_note": "Exact live endpoint times visually match frozen actor h018_actor_1 (light shirt; glasses; short graying/dark hair); no nearest-person or nearest-timestamp relabeling was used.",
+        "review_sheet": {
+          "path": "output/experiments/passage_research/sep08_morning_blind_review_v1/exact_linkage/H018_exact_linkage.jpg",
+          "sha256": "cc4b84e6093628ddfbaa5c069927c18cde754b8df8e621c87d14aea534ca8eee",
+          "bytes": 149198,
+          "semantics": "post-truth synchronized A/B frames at exact live source and arrival endpoint times"
+        }
+      },
+      {
+        "event_key": "H028::passage:f895d44b2576497d8d846740be29020e:196",
+        "unit_id": "H028",
+        "truth_id": "sep08-h028-exit-1",
+        "actor": "h028_actor_1",
+        "truth_direction": "exit",
+        "event_id": "passage:f895d44b2576497d8d846740be29020e:196",
+        "direction": "exit",
+        "confidence": 0.9091,
+        "source": {
+          "slot_id": "A",
+          "camera_role": "inside",
+          "track_id": 2007494,
+          "timestamp_ms": 150537064.336,
+          "state": "approach_handoff",
+          "confidence": 0.9578
+        },
+        "arrival": {
+          "slot_id": "B",
+          "camera_role": "outside",
+          "track_id": 3000169,
+          "timestamp_ms": 150537257.464,
+          "state": "emerge_handoff",
+          "confidence": 0.9091
+        },
+        "source_wall_time_utc": "2026-09-08T00:27:35.545872+00:00",
+        "arrival_wall_time_utc": "2026-09-08T00:27:35.739000+00:00",
+        "source_arrival_interval_overlaps_frozen_truth": true,
+        "same_physical_person": true,
+        "review_note": "Exact live endpoint times visually match frozen actor h028_actor_1 (blue button-up shirt; glasses; light outer layer/backpack strap); no nearest-person or nearest-timestamp relabeling was used.",
+        "review_sheet": {
+          "path": "output/experiments/passage_research/sep08_morning_blind_review_v1/exact_linkage/H028_exact_linkage.jpg",
+          "sha256": "111befcdd0bae08908f6a6009f6f73389e5e90c7a1225c5daa76488670b652a7",
+          "bytes": 124220,
+          "semantics": "post-truth synchronized A/B frames at exact live source and arrival endpoint times"
+        }
+      },
+      {
+        "event_key": "H045::passage:f895d44b2576497d8d846740be29020e:301",
+        "unit_id": "H045",
+        "truth_id": "sep08-h045-entry-1",
+        "actor": "h045_actor_1",
+        "truth_direction": "entry",
+        "event_id": "passage:f895d44b2576497d8d846740be29020e:301",
+        "direction": "entry",
+        "confidence": 0.9076,
+        "source": {
+          "slot_id": "B",
+          "camera_role": "outside",
+          "track_id": 3000276,
+          "timestamp_ms": 151593160.635,
+          "state": "approach_handoff",
+          "confidence": 0.979
+        },
+        "arrival": {
+          "slot_id": "A",
+          "camera_role": "inside",
+          "track_id": 2014301,
+          "timestamp_ms": 151594284.977,
+          "state": "emerge_handoff",
+          "confidence": 0.9076
+        },
+        "source_wall_time_utc": "2026-09-08T00:45:11.587658+00:00",
+        "arrival_wall_time_utc": "2026-09-08T00:45:12.712000+00:00",
+        "source_arrival_interval_overlaps_frozen_truth": true,
+        "same_physical_person": true,
+        "review_note": "Exact live endpoint times visually match frozen actor h045_actor_1 (dark hair; white-collar/dark outer layer; black backpack with visible patches); no nearest-person or nearest-timestamp relabeling was used.",
+        "review_sheet": {
+          "path": "output/experiments/passage_research/sep08_morning_blind_review_v1/exact_linkage/H045_exact_linkage.jpg",
+          "sha256": "a373f6006687423c52294c43c32d020000b2fe6a239393972ba41feb0ecaa77c",
+          "bytes": 119080,
+          "semantics": "post-truth synchronized A/B frames at exact live source and arrival endpoint times"
+        }
+      },
+      {
+        "event_key": "H105::passage:f895d44b2576497d8d846740be29020e:512",
+        "unit_id": "H105",
+        "truth_id": "sep08-h105-exit-1",
+        "actor": "h105_actor_1",
+        "truth_direction": "exit",
+        "event_id": "passage:f895d44b2576497d8d846740be29020e:512",
+        "direction": "exit",
+        "confidence": 0.9088,
+        "source": {
+          "slot_id": "A",
+          "camera_role": "inside",
+          "track_id": 2052699,
+          "timestamp_ms": 155677344.956,
+          "state": "approach_handoff",
+          "confidence": 0.9272
+        },
+        "arrival": {
+          "slot_id": "B",
+          "camera_role": "outside",
+          "track_id": 3000489,
+          "timestamp_ms": 155677978.396,
+          "state": "emerge_handoff",
+          "confidence": 0.9088
+        },
+        "source_wall_time_utc": "2026-09-08T01:53:15.803560+00:00",
+        "arrival_wall_time_utc": "2026-09-08T01:53:16.437000+00:00",
+        "source_arrival_interval_overlaps_frozen_truth": true,
+        "same_physical_person": true,
+        "review_note": "Exact live endpoint times visually match frozen actor h105_actor_1 (light-blue button-up shirt; glasses; short dark hair); no nearest-person or nearest-timestamp relabeling was used.",
+        "review_sheet": {
+          "path": "output/experiments/passage_research/sep08_morning_blind_review_v1/exact_linkage/H105_exact_linkage.jpg",
+          "sha256": "c77ae334f51c59a5231fce6fbccc568013a71469e612cb184d563b6235b56b7a",
+          "bytes": 117278,
+          "semantics": "post-truth synchronized A/B frames at exact live source and arrival endpoint times"
+        }
+      },
+      {
+        "event_key": "H110::passage:f895d44b2576497d8d846740be29020e:676",
+        "unit_id": "H110",
+        "truth_id": "sep08-h110-exit-1",
+        "actor": "h110_actor_1",
+        "truth_direction": "exit",
+        "event_id": "passage:f895d44b2576497d8d846740be29020e:676",
+        "direction": "exit",
+        "confidence": 0.8885,
+        "source": {
+          "slot_id": "A",
+          "camera_role": "inside",
+          "track_id": 2055433,
+          "timestamp_ms": 155959844.197,
+          "state": "approach_handoff",
+          "confidence": 0.979
+        },
+        "arrival": {
+          "slot_id": "B",
+          "camera_role": "outside",
+          "track_id": 3000639,
+          "timestamp_ms": 155960487.214,
+          "state": "emerge_handoff",
+          "confidence": 0.8885
+        },
+        "source_wall_time_utc": "2026-09-08T01:57:58.301983+00:00",
+        "arrival_wall_time_utc": "2026-09-08T01:57:58.945000+00:00",
+        "source_arrival_interval_overlaps_frozen_truth": true,
+        "same_physical_person": true,
+        "review_note": "Exact live endpoint times visually match frozen actor h110_actor_1 (tan shirt; glasses; dark hair); no nearest-person or nearest-timestamp relabeling was used.",
+        "review_sheet": {
+          "path": "output/experiments/passage_research/sep08_morning_blind_review_v1/exact_linkage/H110_exact_linkage.jpg",
+          "sha256": "fd07ebff91d047ff8e9d7e7ed5645c0b8b5e9491dd6943634a240d0a4e418d3a",
+          "bytes": 125058,
+          "semantics": "post-truth synchronized A/B frames at exact live source and arrival endpoint times"
+        }
+      },
+      {
+        "event_key": "H122::passage:f895d44b2576497d8d846740be29020e:797",
+        "unit_id": "H122",
+        "truth_id": "sep08-h122-entry-1",
+        "actor": "h122_actor_1",
+        "truth_direction": "entry",
+        "event_id": "passage:f895d44b2576497d8d846740be29020e:797",
+        "direction": "entry",
+        "confidence": 0.9088,
+        "source": {
+          "slot_id": "B",
+          "camera_role": "outside",
+          "track_id": 3000799,
+          "timestamp_ms": 156712737.223,
+          "state": "approach_handoff",
+          "confidence": 0.9788
+        },
+        "arrival": {
+          "slot_id": "A",
+          "camera_role": "inside",
+          "track_id": 2060414,
+          "timestamp_ms": 156713820.579,
+          "state": "emerge_handoff",
+          "confidence": 0.9088
+        },
+        "source_wall_time_utc": "2026-09-08T02:10:31.228644+00:00",
+        "arrival_wall_time_utc": "2026-09-08T02:10:32.312000+00:00",
+        "source_arrival_interval_overlaps_frozen_truth": true,
+        "same_physical_person": true,
+        "review_note": "Exact live endpoint times visually match frozen actor h122_actor_1 (gray shirt; glasses; short dark hair); no nearest-person or nearest-timestamp relabeling was used.",
+        "review_sheet": {
+          "path": "output/experiments/passage_research/sep08_morning_blind_review_v1/exact_linkage/H122_exact_linkage.jpg",
+          "sha256": "6e6103020421b971171abe8b0a4415e669ec0e79968940d5e60be18cff7b2c78",
+          "bytes": 123071,
+          "semantics": "post-truth synchronized A/B frames at exact live source and arrival endpoint times"
+        }
+      }
+    ]
+  },
+  "summary": {
+    "truth_crossings": 6,
+    "matched_live_events": 6,
+    "observed_case_hit_rate": 1.0,
+    "entries": {
+      "truth": 2,
+      "matched": 2
+    },
+    "exits": {
+      "truth": 4,
+      "matched": 4
+    },
+    "wrong_direction_events": 0,
+    "duplicate_confirmed_events_in_frozen_windows": 0,
+    "wrong_person_events": 0,
+    "writer_dropped_pairs": 0,
+    "precision_claim_supported": false,
+    "population_recall_claim_supported": false,
+    "formal_certification_supported": false
+  },
+  "result": "pass_observational_slice_only",
+  "limitations": [
+    "The six windows were discovered from candidate-blind footage for high-information complete crossings and are intentionally positive-enriched; observed 6/6 is a case-level sensitivity slice, not a population recall estimate.",
+    "No exhaustive negative truth exists for the rest of the Sep 8 parent selection, so this audit cannot estimate site-wide precision or a false-event Wilson bound.",
+    "The observational recording was not started by the controlled V9 helper, so capture-time deployment hashes are not V9 manifest-bound even though all six events came from one live engine run.",
+    "Formal certification still requires the frozen V9 physical controlled acceptance run with its scripted positives, noncrossings, minimum emitted-event count, precision/recall/Wilson gates, and zero wrong-person/direction requirements."
+  ]
+}
