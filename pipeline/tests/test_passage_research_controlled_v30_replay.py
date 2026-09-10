@@ -118,6 +118,60 @@ def test_v30_scheduler_mirrors_production_batch_cap_and_order() -> None:
     assert [int(item[1]["track_id"]) for item in selected] == list(range(8))
 
 
+def test_v30_runtime_expires_old_appearance_gallery_entries() -> None:
+    runtime = V30PassageRuntime(zones=_zones(), shadow_only=False, run_id="test")
+    first = np.zeros(384, dtype=np.float32)
+    first[0] = 1.0
+    second = np.zeros(384, dtype=np.float32)
+    second[1] = 1.0
+
+    key = ("A", 2_000_001)
+    runtime._append_gallery(key, 1_000.0, first)
+    runtime._append_gallery(key, 5_000.0, second)
+    assert len(runtime.galleries[key]) == 2
+
+    runtime._prune(11_001.0)
+    assert len(runtime.galleries[key]) == 1
+    assert np.array_equal(runtime.galleries[key][0], second)
+
+    runtime._prune(15_001.0)
+    assert key not in runtime.galleries
+    assert key not in runtime.gallery_entries
+
+
+def test_v30_runtime_timestamp_history_stays_bounded() -> None:
+    runtime = V30PassageRuntime(zones=_zones(), shadow_only=False, run_id="test")
+    vector = np.ones(384, dtype=np.float32)
+    vector /= np.linalg.norm(vector)
+
+    for frame_index in range(1_200):
+        timestamp_ms = frame_index * (1000.0 / 30.0)
+        runtime.observe_cycle(
+            [
+                V30Track(
+                    slot_id="A",
+                    camera_role="inside",
+                    raw_track_id=1,
+                    timestamp_ms=timestamp_ms,
+                    frame_index=frame_index,
+                    bbox=(700, 300, 1100, 1060),
+                    frame_size=(1920, 1080),
+                    embedding=vector if frame_index % 3 == 0 else None,
+                )
+            ],
+            timestamp_ms=timestamp_ms,
+            observed_slots={"A", "B"},
+        )
+
+    # Ten seconds of 30 FPS history plus one boundary row is enough for every
+    # timestamp-indexed mapping. Long process uptime must not grow these maps.
+    assert len(runtime.stable_raw_at_timestamp) <= 302
+    assert len(runtime.raw_stable_at_timestamp) <= 302
+    assert len(runtime.generation_at_timestamp) <= 302
+    assert len(runtime.observation_payloads) <= 62
+    assert len(runtime.galleries) <= 2
+
+
 def test_replay_unit_requires_cache_only_when_embedding_is_due(tmp_path: Path) -> None:
     session_path = tmp_path / "s1"
     session_path.mkdir()

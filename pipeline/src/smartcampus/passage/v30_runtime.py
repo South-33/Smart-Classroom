@@ -6,7 +6,8 @@ replay semantics while adding rolling pruning required by a long-lived service.
 
 from __future__ import annotations
 
-from collections import defaultdict
+import heapq
+from collections import defaultdict, deque
 from dataclasses import dataclass, replace
 from typing import Iterable, Sequence
 
@@ -97,7 +98,8 @@ class V30PassageRuntime:
         self.raw_transition = EndpointEnvelopeTransitionDetector(**detector_kwargs)
         self.galleries: dict[tuple[str, int], list[np.ndarray]] = defaultdict(list)
         self.gallery_entries: dict[tuple[str, int], list[tuple[float, np.ndarray]]] = defaultdict(list)
-        self.observation_payloads: list[dict[str, object]] = []
+        self._gallery_expirations: list[tuple[float, tuple[str, int]]] = []
+        self.observation_payloads: deque[dict[str, object]] = deque()
         self.stabilizers = {
             "inside": AppearanceTrackletStabilizer(
                 match_threshold=float(local["match_threshold"]),
@@ -154,13 +156,16 @@ class V30PassageRuntime:
         self.raw_source_contested: set[tuple[str, int]] = set()
         self.raw_source_history_contested: set[tuple[str, int]] = set()
         self.raw_last_seen_by_slot_id: dict[tuple[str, int], float] = {}
-        self.raw_stable_history: dict[tuple[str, int], list[tuple[float, int]]] = defaultdict(list)
+        self.raw_stable_history: dict[tuple[str, int], deque[tuple[float, int]]] = defaultdict(deque)
         self.raw_timed_emergence_objects: dict[int, MotionEvidence] = {}
         self.stable_generation: dict[tuple[str, int], int] = {}
         self.stable_last_seen_ms: dict[tuple[str, int], float] = {}
         self.generation_at_timestamp: dict[tuple[str, int, float], int] = {}
         self.raw_to_stable: dict[tuple[str, int], int] = {}
         self.last_embedding_ms: dict[tuple[str, int], float] = {}
+        self._stable_raw_expirations: list[tuple[float, tuple[str, int, float]]] = []
+        self._raw_stable_expirations: list[tuple[float, tuple[str, int, float]]] = []
+        self._generation_expirations: list[tuple[float, tuple[str, int, float]]] = []
         self.suppressed_turnover_count = 0
         self.suppressed_stable_source_count = 0
 
@@ -215,6 +220,7 @@ class V30PassageRuntime:
         entries[:] = [(ts, item) for ts, item in entries if ts >= cutoff - 1e-9]
         if not entries or max(float(np.dot(normalized, item)) for _ts, item in entries) < self.novelty_similarity:
             entries.append((float(timestamp_ms), np.ascontiguousarray(normalized)))
+            heapq.heappush(self._gallery_expirations, (float(timestamp_ms), key))
         self.galleries[key][:] = [item for _ts, item in entries]
 
     def _suppress_turnover(self, ready: Sequence[MotionEvidence]) -> list[MotionEvidence]:
@@ -256,21 +262,46 @@ class V30PassageRuntime:
     def _prune(self, now_ms: float) -> None:
         history_cutoff = float(now_ms) - self.source_history_ms
         feature_cutoff = float(now_ms) - 2_000.0
-        self.observation_payloads[:] = [
-            item for item in self.observation_payloads if float(item["timestamp_ms"]) >= feature_cutoff
-        ]
+        while (
+            self.observation_payloads
+            and float(self.observation_payloads[0]["timestamp_ms"]) < feature_cutoff
+        ):
+            self.observation_payloads.popleft()
         self.stable_evidence_history[:] = [
             item for item in self.stable_evidence_history if item.timestamp_ms >= feature_cutoff
         ]
-        for mapping in (self.stable_raw_at_timestamp, self.raw_stable_at_timestamp, self.generation_at_timestamp):
-            for key in list(mapping):
-                if float(key[2]) < history_cutoff:
-                    mapping.pop(key, None)
-        for key, values in list(self.raw_stable_history.items()):
-            kept = [(ts, stable) for ts, stable in values if ts >= history_cutoff]
-            if kept:
-                self.raw_stable_history[key] = kept
+
+        for expirations, mapping in (
+            (self._stable_raw_expirations, self.stable_raw_at_timestamp),
+            (self._raw_stable_expirations, self.raw_stable_at_timestamp),
+            (self._generation_expirations, self.generation_at_timestamp),
+        ):
+            while expirations and expirations[0][0] < history_cutoff:
+                _timestamp_ms, key = heapq.heappop(expirations)
+                mapping.pop(key, None)
+
+        while self._gallery_expirations and self._gallery_expirations[0][0] < history_cutoff:
+            _entry_timestamp_ms, key = heapq.heappop(self._gallery_expirations)
+            entries = self.gallery_entries.get(key)
+            if not entries:
+                self.gallery_entries.pop(key, None)
+                self.galleries.pop(key, None)
+                continue
+            entries[:] = [
+                (timestamp_ms, item)
+                for timestamp_ms, item in entries
+                if timestamp_ms >= history_cutoff - 1e-9
+            ]
+            if not entries:
+                self.gallery_entries.pop(key, None)
+                self.galleries.pop(key, None)
             else:
+                self.galleries[key][:] = [item for _timestamp_ms, item in entries]
+
+        for key, values in list(self.raw_stable_history.items()):
+            while values and values[0][0] < history_cutoff:
+                values.popleft()
+            if not values:
                 self.raw_stable_history.pop(key, None)
         for key, last in list(self.raw_last_seen_by_slot_id.items()):
             if last < history_cutoff:
@@ -389,8 +420,23 @@ class V30PassageRuntime:
                 "frame_size": list(track.frame_size),
             })
             rounded = round(float(track.timestamp_ms), 3)
-            self.stable_raw_at_timestamp[(track.slot_id, stable_id, rounded)] = raw_id
-            self.raw_stable_at_timestamp[(track.slot_id, raw_id, rounded)] = stable_id
+            stable_raw_key = (track.slot_id, stable_id, rounded)
+            raw_stable_key = (track.slot_id, raw_id, rounded)
+            generation_timestamp_key = (track.slot_id, stable_id, rounded)
+            self.stable_raw_at_timestamp[stable_raw_key] = raw_id
+            self.raw_stable_at_timestamp[raw_stable_key] = stable_id
+            heapq.heappush(
+                self._stable_raw_expirations,
+                (float(track.timestamp_ms), stable_raw_key),
+            )
+            heapq.heappush(
+                self._raw_stable_expirations,
+                (float(track.timestamp_ms), raw_stable_key),
+            )
+            heapq.heappush(
+                self._generation_expirations,
+                (float(track.timestamp_ms), generation_timestamp_key),
+            )
             self.reconciler.track_lineages[(track.slot_id, stable_id)] = raw_id
             lineage_key = (track.slot_id, raw_id)
             first_seen = self.reconciler.lineage_first_seen_ms.get(lineage_key)
