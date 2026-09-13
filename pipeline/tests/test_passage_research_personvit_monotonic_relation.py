@@ -7,6 +7,9 @@ from pipeline.validation.experiments.passage_research.personvit_monotonic_relati
     PersonViTMonotonicRelationScorer,
     relation_grids,
 )
+from pipeline.validation.experiments.passage_research.personvit_monotonic_relation_probe import (
+    _training_rows,
+)
 
 
 def _normalized(batch: int = 4, frames: int = 4) -> torch.Tensor:
@@ -51,3 +54,13 @@ def test_monotonic_relation_requires_preregistered_four_frame_sequences() -> Non
     model = PersonViTMonotonicRelationScorer()
     with pytest.raises(ValueError, match="expected fixed sequence shape"):
         model(_normalized(frames=3), _normalized(frames=3))
+
+
+def test_monotonic_training_rows_use_every_cross_identity_orientation() -> None:
+    rows = _training_rows(4)
+
+    assert tuple(rows.shape) == (16, 5)
+    assert int(rows[:, 4].sum()) == 4
+    negatives = rows[rows[:, 4] == 0]
+    assert len(negatives) == 12
+    assert torch.all(negatives[:, 0] != negatives[:, 2])
