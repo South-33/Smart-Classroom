@@ -148,7 +148,8 @@ export function RoomPage({ active = true }: { active?: boolean }) {
   }, []);
 
   useEffect(() => {
-    const stop = startSerialPoll(async () => { await refresh(); }, active ? 5000 : 15000);
+    if (!active) return;
+    const stop = startSerialPoll(async () => { await refresh(); }, 5000);
     return () => {
       stop();
       refreshRequestId.current += 1;
@@ -310,9 +311,9 @@ export function RoomPage({ active = true }: { active?: boolean }) {
   return (
     <div className="page room-page compact-page">
       <div className="room-runtime-bar">
-        <div className="room-runtime-stat"><strong>{insideTotal}</strong> <span>inside</span></div>
-        <div className="room-runtime-stat"><strong>{named}</strong> <span>recognized</span></div>
-        <div className="room-runtime-state"><span className={`status-dot ${automationDraft.enabled ? "good" : "idle"}`} /><strong>{runtimeLine}</strong></div>
+        <div className="room-runtime-stat"><strong>{room ? insideTotal : "…"}</strong> <span>inside</span></div>
+        <div className="room-runtime-stat"><strong>{room ? named : "…"}</strong> <span>recognized</span></div>
+        <div className="room-runtime-state"><span className={`status-dot ${automationDraft.enabled ? "good" : "idle"}`} /><strong>{room ? runtimeLine : error ? "Room unavailable" : "Connecting to room…"}</strong></div>
       </div>
       {error && <div className="inline-error">{error}</div>}
       {!error && roomControlError && <div className="inline-error">Room controls: {roomControlError}</div>}
@@ -327,7 +328,7 @@ export function RoomPage({ active = true }: { active?: boolean }) {
             <div className="room-card-head">
               <h3 className="compact-section-title">Lights</h3>
               <span className={`connection-tag ${lightsOnline ? "online" : "offline"}`}>
-                {lightsOnline ? "Gateway online" : "Gateway offline"}
+                {!room && !error ? "Connecting…" : lightsOnline ? "Gateway online" : "Gateway offline"}
               </span>
             </div>
             {room && !lightsOnline && (

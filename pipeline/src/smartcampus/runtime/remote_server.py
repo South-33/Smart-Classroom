@@ -19,6 +19,7 @@ import cv2
 
 from .ipc_contracts import MAX_CONTROL_MESSAGE_BYTES, ControlRequest, ControlResponse
 from .attendance import default_attendance_path, read_attendance_events
+from .attendance_calendar import AttendanceCalendar
 from .control_ipc import send_control_request
 from .runtime_metrics import MetricSet, RollingRate
 from .recorder_status import read_recorder_status
@@ -301,6 +302,7 @@ class RemoteServer:
             recorder_status_path=self.recorder_status_path,
         )
         self.resources = HostResourceSampler()
+        self.attendance_calendar = AttendanceCalendar(self.recordings, self.attendance_path)
         self.httpd = ThreadingHTTPServer((self.host, self.port), self._handler_type())
         self.httpd.daemon_threads = True
 
@@ -398,6 +400,13 @@ class RemoteServer:
                     room["door"] = owner.door_access.snapshot()
                     self._send_json(200, room)
                     return
+                if parsed.path == "/api/v1/attendance/calendar":
+                    query = parse_qs(parsed.query)
+                    try:
+                        self._send_json(200, owner.attendance_calendar.month(str(query.get("month", [time.strftime("%Y-%m")])[0])))
+                    except ValueError as exc:
+                        self._send_json(400, {"error": str(exc)})
+                    return
                 if parsed.path == "/api/v1/attendance":
                     query = parse_qs(parsed.query)
                     raw_since = str(query.get("since", [""])[0]).strip()
@@ -450,7 +459,10 @@ class RemoteServer:
                     day = str(query.get("date", [time.strftime("%Y-%m-%d")])[0])
                     requested_revision = str(query.get("revision", [""])[0]).strip()
                     try:
-                        payload = owner.recordings.list_day(day)
+                        payload = owner.recordings.list_day(
+                            day,
+                            include_days=str(query.get("include_days", ["true"])[0]).lower() != "false",
+                        )
                         if requested_revision and requested_revision == str(payload.get("revision") or ""):
                             payload = {
                                 "available": True,

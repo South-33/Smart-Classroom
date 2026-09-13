@@ -53,6 +53,7 @@ h1, h2, h3, p { margin-top: 0; }
 .camera-stack { display: grid; gap: 12px; }
 .camera-preview { margin: 0; min-width: 0; }
 .camera-image-wrap {
+  position: relative;
   background: #10100f;
   aspect-ratio: 16 / 9;
   display: grid;
@@ -60,6 +61,7 @@ h1, h2, h3, p { margin-top: 0; }
   overflow: hidden;
 }
 .camera-image-wrap img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.camera-stale { position: absolute; inset: auto 8px 8px; padding: 8px; border-radius: 6px; background: rgba(20,20,20,.85); color: #fff; text-align: center; font-size: 12px; }
 .camera-empty { color: #85857f; font-size: 11px; }
 .camera-preview figcaption {
   display: flex;
@@ -1003,11 +1005,7 @@ input::placeholder { color: #a1a19b; }
 .attendance-page.compact-page { padding-top: 18px; }
 .attendance-page > .inline-error,
 .attendance-page > .inline-warning { flex: 0 0 auto; }
-.enrollment-summary { display: grid; grid-template-columns: repeat(4,1fr); gap: 7px; margin-bottom: 18px; }
-.enrollment-summary div { background: var(--soft); padding: 11px 13px; min-height: 68px; }
-.enrollment-summary span, .enrollment-summary strong { display: block; }
-.enrollment-summary span { color: var(--muted); text-transform: uppercase; letter-spacing: .07em; font-size: 11px; }
-.enrollment-summary strong { font-size: 23px; font-weight: 550; margin-top: 6px; }
+
 .attendance-workspace, .enrollment-workspace { display: grid; grid-template-columns: 330px minmax(0,1fr); gap: 14px; min-height: 0; }
 .attendance-page .attendance-workspace { flex: 1 1 auto; min-height: 0; overflow: hidden; }
 .attendance-sidebar { min-width: 0; min-height: 0; display: grid; grid-template-rows: minmax(0, 1fr); overflow: hidden; }
@@ -1296,10 +1294,6 @@ input::placeholder { color: #a1a19b; }
 .empty-detail h2 { color: var(--ink); font-size: 19px; font-weight: 540; margin-bottom: 7px; }
 .empty-detail p { font-size: 11px; }
 
-/* Enrollment */
-.enrollment-summary-3col {
-  grid-template-columns: repeat(3, 1fr) !important;
-}
 .enrollment-tools {
   display: flex;
   flex-direction: column;
@@ -1521,71 +1515,7 @@ input::placeholder { color: #a1a19b; }
   background-color: var(--white);
 }
 .recordings-context-filters .recordings-person-filter select { width: 148px; }
-.recordings-options { position: relative; flex: 0 0 auto; }
-.recordings-options > summary {
-  height: 30px;
-  min-width: 92px;
-  border: 1px solid var(--rule);
-  background: var(--white);
-  color: #555550;
-  padding: 0 25px 0 10px;
-  display: flex;
-  align-items: center;
-  font-size: 11px;
-  font-weight: 650;
-  cursor: pointer;
-  list-style: none;
-  position: relative;
-}
-.recordings-options > summary::-webkit-details-marker { display: none; }
-.recordings-options > summary::after {
-  content: "⌄";
-  position: absolute;
-  right: 9px;
-  top: 5px;
-  color: var(--muted);
-  font-size: 13px;
-}
-.recordings-options[open] > summary { border-color: #9a9a94; color: var(--ink); }
-.recordings-options-panel {
-  position: absolute;
-  z-index: 30;
-  top: calc(100% + 5px);
-  left: 0;
-  width: 270px;
-  padding: 11px;
-  display: grid;
-  gap: 11px;
-  border: 1px solid var(--rule);
-  background: var(--white);
-  box-shadow: 0 14px 34px rgba(20,20,18,.14);
-}
-.recordings-options-panel label { display: grid; gap: 5px; }
-.recordings-options-panel label > span,
-.recordings-option-section > strong {
-  color: var(--muted);
-  font-size: 10px;
-  font-weight: 750;
-  letter-spacing: .07em;
-  text-transform: uppercase;
-}
-.recordings-options-panel select { width: 100%; height: 32px; font-size: 11.5px; background: var(--white); }
-.recordings-option-section { display: grid; gap: 5px; }
-.recordings-option-section button {
-  border: 1px solid var(--rule);
-  background: #f5f5f2;
-  color: var(--ink);
-  padding: 8px 9px;
-  display: grid;
-  gap: 2px;
-  text-align: left;
-  font-size: 11.5px;
-  font-weight: 680;
-  cursor: pointer;
-}
-.recordings-option-section button:hover,
-.recordings-option-section button.selected { border-color: #9b9b94; background: #ecece7; }
-.recordings-option-section button small { color: var(--muted); font-size: 10.5px; font-weight: 450; line-height: 1.35; }
+
 .recordings-month-overview { flex: 0 0 auto; min-width: 0; margin: 0 0 10px; }
 .recordings-day-strip { position: relative; min-width: 0; display: grid; grid-template-columns: repeat(31, minmax(0, 1fr)); gap: 3px; }
 .recordings-day-btn {
@@ -2605,8 +2535,7 @@ input::placeholder { color: #a1a19b; }
 }
 .recordings-primary-controls > .segmented button:last-child { border-right: 0; }
 .recordings-primary-controls > .segmented button.active { background: #20201e; color: #fff; }
-.recordings-inline-select,
-.recordings-options > summary {
+.recordings-inline-select{
   height: 32px;
   border: 1px solid #d9d9d5;
   background: #fff;
@@ -2616,35 +2545,7 @@ input::placeholder { color: #a1a19b; }
 }
 .recordings-inline-select { max-width: 170px; }
 .recordings-person-filter { max-width: 210px; }
-.recordings-options { position: relative; }
-.recordings-options > summary {
-  list-style: none;
-  min-width: 54px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-}
-.recordings-options > summary::-webkit-details-marker { display: none; }
-.recordings-options-panel {
-  position: absolute;
-  z-index: 70;
-  top: 36px;
-  right: 0;
-  width: 220px;
-  padding: 10px;
-  border: 1px solid #d7d7d3;
-  background: #fff;
-  box-shadow: 0 14px 30px rgba(20,20,18,.08);
-  display: grid;
-  gap: 11px;
-}
-.recordings-options-panel > label > span,
-.recordings-overlay-options > strong { display: block; margin-bottom: 5px; color: #777771; font-size: 9px; font-weight: 650; }
-.recordings-options-panel select { width: 100%; height: 29px; border: 1px solid #dededa; background: #fff; padding: 0 7px; font-size: 10px; }
-.recordings-overlay-options { display: grid; gap: 6px; }
-.recordings-overlay-options label { display: flex; align-items: center; gap: 7px; color: #444440; font-size: 10px; }
-.recordings-overlay-options input { width: 13px; height: 13px; accent-color: #252523; }
+
 .recordings-day-summary { display: flex; align-items: center; justify-content: flex-end; gap: 13px; white-space: nowrap; }
 .recordings-day-summary span { color: #85857f; font-size: 9.5px; }
 .recordings-day-summary strong { color: #32322f; font-weight: 650; }
@@ -3133,6 +3034,7 @@ input::placeholder { color: #a1a19b; }
 }
 .attendance-calendar-day:disabled { background: #fafaf8; color: #c0c0ba; opacity: .55; cursor: default; }
 .attendance-calendar-grid > .attendance-calendar-loading {
+  pointer-events: none;
   position: absolute;
   inset: 0;
   z-index: 3;

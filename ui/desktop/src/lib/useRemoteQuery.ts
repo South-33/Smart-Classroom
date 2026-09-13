@@ -1,0 +1,50 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { startSerialPoll } from "./serialPoll";
+
+// Each mounted page owns its cache. Connection changes remount pages, so data
+// from one device can never populate another device's attendance or catalog.
+export function useRemoteQuery<T>(
+  key: string,
+  fetcher: (key: string) => Promise<T>,
+  { active, intervalMs, cacheSize = 14 }: { active: boolean; intervalMs: number; cacheSize?: number },
+) {
+  const cache = useRef(new Map<string, T>());
+  const pending = useRef(new Map<string, Promise<T>>());
+  const [snapshot, setSnapshot] = useState<{ key: string; data?: T; error?: string; refreshing: boolean }>({ key, refreshing: false });
+  const [revision, setRevision] = useState(0);
+  const retry = useCallback(() => setRevision((value) => value + 1), []);
+
+  useEffect(() => {
+    if (!active) return;
+    return startSerialPoll(async (isCurrent) => {
+      const data = cache.current.get(key);
+      setSnapshot((previous) => ({ key, data, error: previous.key === key ? previous.error : undefined, refreshing: true }));
+      try {
+        let request = pending.current.get(key);
+        if (!request) {
+          request = fetcher(key);
+          pending.current.set(key, request);
+          void request.finally(() => pending.current.delete(key)).catch(() => undefined);
+        }
+        const next = await request;
+        if (!isCurrent()) return;
+        cache.current.delete(key);
+        cache.current.set(key, next);
+        while (cache.current.size > cacheSize) cache.current.delete(cache.current.keys().next().value!);
+        setSnapshot({ key, data: next, refreshing: false });
+      } catch (error) {
+        if (!isCurrent()) return;
+        setSnapshot({ key, data, error: error instanceof Error ? error.message : String(error), refreshing: false });
+      }
+    }, intervalMs);
+  }, [active, cacheSize, fetcher, intervalMs, key, revision]);
+
+  const current = snapshot.key === key ? snapshot : { key, data: cache.current.get(key), refreshing: active };
+  return {
+    data: current.data,
+    error: current.error,
+    loading: active && current.data === undefined && !current.error,
+    refreshing: current.refreshing,
+    retry,
+  };
+}

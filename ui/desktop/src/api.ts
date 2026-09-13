@@ -52,11 +52,23 @@ export async function getLaunchConfig(): Promise<LaunchConfig> {
 }
 
 export async function setConnection(remoteUrl: string, token: string): Promise<LaunchConfig> {
+  pendingGets.clear();
   return invoke<LaunchConfig>("set_connection", { remoteUrl, token });
 }
 
+const pendingGets = new Map<string, Promise<unknown>>();
+
 export async function apiGet<T = JsonObject>(path: string): Promise<T> {
-  return invoke<T>("api_get", { path });
+  let request = pendingGets.get(path);
+  if (!request) {
+    request = invoke<T>("api_get", { path });
+    pendingGets.set(path, request);
+    const ownedRequest = request;
+    void request.finally(() => {
+      if (pendingGets.get(path) === ownedRequest) pendingGets.delete(path);
+    }).catch(() => undefined);
+  }
+  return request as Promise<T>;
 }
 
 async function apiPost<T = JsonObject>(path: string, payload: unknown): Promise<T> {

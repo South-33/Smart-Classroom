@@ -256,7 +256,7 @@ function CameraControlPanel({ slot, status, active }: { slot: Slot; status: Smar
         <div><strong>{slot} / {role}</strong><span>{fmt(processed.current_2s, 1, " FPS")}</span></div>
         <div className="camera-head-actions">
           <span>Adaptive</span>
-          <Switch checked={adaptive} onChange={(enabled) => void setAdaptive(enabled)} disabled={!status || Boolean(loadError && !controls.length)} />
+          <Switch checked={adaptive} ariaLabel={`Camera ${slot} adaptive exposure`} onChange={(enabled) => void setAdaptive(enabled)} disabled={!status || Boolean(loadError && !controls.length)} />
         </div>
       </div>
       {message && <div className="camera-message">{message}</div>}

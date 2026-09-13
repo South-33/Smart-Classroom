@@ -46,6 +46,7 @@ export function CameraPreview({
       reset();
       return;
     }
+    reset();
     let cancelled = false;
     async function loop() {
       while (!cancelled) {
@@ -60,13 +61,12 @@ export function CameraPreview({
             setSourceAgeMs(packet.sourceAgeMs);
             setError(null);
           } else {
-            setSrc(null);
             setUnavailable(true);
             setSourceAgeMs(null);
+            await new Promise((resolve) => setTimeout(resolve, 150));
           }
         } catch (reason) {
           if (cancelled) return;
-          setSrc(null);
           setUnavailable(true);
           setSourceAgeMs(null);
           setError(reason instanceof Error ? reason.message : String(reason));
@@ -85,7 +85,7 @@ export function CameraPreview({
   const displayStatus = statusLabel ?? (
     active
       ? unavailable
-        ? "Preview unavailable"
+        ? src ? "Last frame · reconnecting" : "Preview unavailable"
         : sourceAgeMs === null
           ? liveRole
           : `${liveRole} · ${Math.round(sourceAgeMs)} ms old`
@@ -99,6 +99,7 @@ export function CameraPreview({
     <figure className={`camera-preview ${className}`.trim()}>
       <div className="camera-image-wrap">
         {displaySrc ? <img src={displaySrc} alt={`Camera ${slot} preview`} /> : <div className="camera-empty">{displayEmpty}</div>}
+        {!supplied && displaySrc && unavailable && <div className="camera-stale" role="status">Reconnecting · showing last frame</div>}
       </div>
       {showCaption && (
         <figcaption>

@@ -5,10 +5,10 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import threading
-import time
 from typing import Any, BinaryIO, Mapping
 
 import cv2
@@ -94,7 +94,7 @@ class RecordingLibrary:
         self._timing_cache: OrderedDict[tuple[str, int, int], list[dict[str, Any]]] = OrderedDict()
         self._overview_lock = threading.Lock()
         self._overview_cache: OrderedDict[str, tuple[str, dict[str, Any]]] = OrderedDict()
-        self._attendance_cache: OrderedDict[str, tuple[float, dict[str, Any]]] = OrderedDict()
+        self._attendance_cache: OrderedDict[str, tuple[str, dict[str, Any]]] = OrderedDict()
         self._catalog_lock = threading.Lock()
         self._catalog_cache: OrderedDict[str, tuple[str, dict[str, Any]]] = OrderedDict()
 
@@ -171,13 +171,15 @@ class RecordingLibrary:
             (center + timedelta(days=offset)).strftime("%Y%m%d")
             for offset in (-1, 0, 1)
         }
-        paths: list[Path] = []
-        if root.is_dir():
-            for prefix in sorted(prefixes):
-                paths.extend(root.glob(f"{prefix}_*/manifest.json"))
-        return list(dict.fromkeys(paths))
+        if not root.is_dir():
+            return []
+        with os.scandir(root) as sessions:
+            paths = [Path(session.path) / "manifest.json" for session in sessions
+                     if len(session.name) > 8 and session.name[8] == "_"
+                     and session.name[:8] in prefixes]
+        return [path for path in paths if path.is_file()]
 
-    def list_day(self, day: str) -> dict[str, Any]:
+    def list_day(self, day: str, *, include_days: bool = True) -> dict[str, Any]:
         normalized_day = self._validate_day(day)
         root = self.root()
         manifest_paths = self._day_manifest_paths(root, normalized_day)
@@ -189,6 +191,11 @@ class RecordingLibrary:
                 self._catalog_cache.move_to_end(normalized_day)
                 payload = dict(cached[1])
                 payload["recorder"] = self._recorder_snapshot()
+                if include_days and "days" not in payload:
+                    payload["days"] = self.list_days()
+                    self._catalog_cache[normalized_day] = (revision, dict(payload))
+                if not include_days:
+                    payload.pop("days", None)
                 return payload
 
         recordings: list[dict[str, Any]] = []
@@ -211,10 +218,11 @@ class RecordingLibrary:
             "available": True,
             "date": normalized_day,
             "revision": revision,
-            "days": self.list_days(),
             "recordings": recordings,
             "recorder": self._recorder_snapshot(),
         }
+        if include_days:
+            payload["days"] = self.list_days()
         with self._catalog_lock:
             self._catalog_cache[normalized_day] = (revision, payload)
             self._catalog_cache.move_to_end(normalized_day)
@@ -369,215 +377,226 @@ class RecordingLibrary:
                 self._overview_cache.move_to_end(cache_key)
                 return cached[1]
 
+        overview_days = self._overview_days(manifest_paths)
+        payload = {"available": True, "year": normalized_year, "revision": revision, "days": overview_days}
+        if normalized_month is not None:
+            payload["month"] = normalized_month
+        with self._overview_lock:
+            self._overview_cache[cache_key] = (revision, payload)
+            self._overview_cache.move_to_end(cache_key)
+            while len(self._overview_cache) > OVERVIEW_CACHE_SIZE:
+                self._overview_cache.popitem(last=False)
+        return payload
+
+    def _overview_days(self, manifest_paths: list[Path]) -> list[dict[str, Any]]:
         days: dict[str, dict[str, Any]] = {}
-        if root.is_dir():
-            for manifest_path in manifest_paths:
-                session_dir = manifest_path.parent
-                stamp = session_dir.name[:8]
-                if len(stamp) != 8 or not stamp.isdigit():
-                    continue
-                day = f"{stamp[:4]}-{stamp[4:6]}-{stamp[6:8]}"
-                try:
-                    manifest = load_manifest(session_dir)
-                except (OSError, ValueError, TypeError):
-                    continue
-                metadata = manifest.get("metadata")
-                metadata = metadata if isinstance(metadata, Mapping) else {}
-                review = manifest.get("review_summary")
-                review = review if isinstance(review, Mapping) else {}
-                started_at = self._epoch_from_iso(self._coverage_started_at(manifest))
-                duration = self._coverage_duration(manifest)
-                entry = days.setdefault(
-                    day,
-                    {
-                        "date": day,
-                        "intervals": [],
-                        "recording_count": 0,
-                        "event_groups": set(),
-                        "entry_event_groups": set(),
-                        "exit_event_groups": set(),
-                        "unconfirmed_event_groups": set(),
-                        "inside_event_groups": set(),
-                        "outside_event_groups": set(),
-                        "known_recordings": 0,
-                        "known_moment_keys": set(),
-                        "known_inside_moment_keys": set(),
-                        "known_outside_moment_keys": set(),
-                        "people": {},
-                    },
-                )
-                entry["recording_count"] += 1
-                if started_at is not None and duration > 0:
-                    intervals = self._coverage_intervals(manifest)
-                    if intervals:
-                        entry["intervals"].extend(
-                            (
-                                started_at + interval["start_seconds"],
-                                started_at + interval["end_seconds"],
-                            )
-                            for interval in intervals
+        for manifest_path in manifest_paths:
+            session_dir = manifest_path.parent
+            stamp = session_dir.name[:8]
+            if len(stamp) != 8 or not stamp.isdigit():
+                continue
+            day = f"{stamp[:4]}-{stamp[4:6]}-{stamp[6:8]}"
+            try:
+                manifest = load_manifest(session_dir)
+            except (OSError, ValueError, TypeError):
+                continue
+            metadata = manifest.get("metadata")
+            metadata = metadata if isinstance(metadata, Mapping) else {}
+            review = manifest.get("review_summary")
+            review = review if isinstance(review, Mapping) else {}
+            started_at = self._epoch_from_iso(self._coverage_started_at(manifest))
+            duration = self._coverage_duration(manifest)
+            entry = days.setdefault(
+                day,
+                {
+                    "date": day,
+                    "intervals": [],
+                    "recording_count": 0,
+                    "event_groups": set(),
+                    "entry_event_groups": set(),
+                    "exit_event_groups": set(),
+                    "unconfirmed_event_groups": set(),
+                    "inside_event_groups": set(),
+                    "outside_event_groups": set(),
+                    "known_recordings": 0,
+                    "known_moment_keys": set(),
+                    "known_inside_moment_keys": set(),
+                    "known_outside_moment_keys": set(),
+                    "people": {},
+                },
+            )
+            entry["recording_count"] += 1
+            if started_at is not None and duration > 0:
+                intervals = self._coverage_intervals(manifest)
+                if intervals:
+                    entry["intervals"].extend(
+                        (
+                            started_at + interval["start_seconds"],
+                            started_at + interval["end_seconds"],
                         )
-                    else:
-                        entry["intervals"].append((started_at, started_at + duration))
+                        for interval in intervals
+                    )
+                else:
+                    entry["intervals"].append((started_at, started_at + duration))
 
-                session_id = str(manifest.get("session_id") or session_dir.name)
-                retention = str(metadata.get("retention_class") or "background")
-                event_group = str(metadata.get("event_group_id") or session_id)
-                moment_key = f"event:{event_group}" if retention == "event" else f"recording:{session_id}"
-                if retention == "event":
-                    entry["event_groups"].add(event_group)
+            session_id = str(manifest.get("session_id") or session_dir.name)
+            retention = str(metadata.get("retention_class") or "background")
+            event_group = str(metadata.get("event_group_id") or session_id)
+            moment_key = f"event:{event_group}" if retention == "event" else f"recording:{session_id}"
+            if retention == "event":
+                entry["event_groups"].add(event_group)
 
-                cameras = manifest.get("cameras")
-                cameras = cameras if isinstance(cameras, Mapping) else {}
-                role_by_slot: dict[str, str] = {}
-                for slot in ("A", "B"):
-                    camera = cameras.get(slot)
-                    camera = camera if isinstance(camera, Mapping) else {}
-                    role = str(camera.get("role") or "").casefold()
-                    if "inside" in role:
-                        role_by_slot[slot] = "inside"
-                    elif "outside" in role:
-                        role_by_slot[slot] = "outside"
+            cameras = manifest.get("cameras")
+            cameras = cameras if isinstance(cameras, Mapping) else {}
+            role_by_slot: dict[str, str] = {}
+            for slot in ("A", "B"):
+                camera = cameras.get(slot)
+                camera = camera if isinstance(camera, Mapping) else {}
+                role = str(camera.get("role") or "").casefold()
+                if "inside" in role:
+                    role_by_slot[slot] = "inside"
+                elif "outside" in role:
+                    role_by_slot[slot] = "outside"
 
-                recorded_passages = self._recording_passage_events(manifest)
+            recorded_passages = self._recording_passage_events(manifest)
 
-                if retention == "event":
-                    has_crossing = False
-                    for p_ev in recorded_passages:
-                        p_dir = str(p_ev.get("direction") or "").casefold()
-                        p_status = str(p_ev.get("status") or "").casefold()
-                        if p_status == "confirmed":
-                            if p_dir == "entry":
-                                entry["entry_event_groups"].add(event_group)
-                                has_crossing = True
-                            elif p_dir == "exit":
-                                entry["exit_event_groups"].add(event_group)
-                                has_crossing = True
-                        elif p_status or p_dir:
-                            entry["unconfirmed_event_groups"].add(event_group)
+            if retention == "event":
+                has_crossing = False
+                for p_ev in recorded_passages:
+                    p_dir = str(p_ev.get("direction") or "").casefold()
+                    p_status = str(p_ev.get("status") or "").casefold()
+                    if p_status == "confirmed":
+                        if p_dir == "entry":
+                            entry["entry_event_groups"].add(event_group)
                             has_crossing = True
+                        elif p_dir == "exit":
+                            entry["exit_event_groups"].add(event_group)
+                            has_crossing = True
+                    elif p_status or p_dir:
+                        entry["unconfirmed_event_groups"].add(event_group)
+                        has_crossing = True
 
-                    rev_cams = review.get("cameras")
-                    rev_cams = rev_cams if isinstance(rev_cams, Mapping) else {}
-                    has_inside = False
-                    has_outside = False
-                    for slot, role in role_by_slot.items():
-                        c_rev = rev_cams.get(slot) if isinstance(rev_cams, Mapping) else {}
-                        tracks = int(c_rev.get("unique_tracks") or 0) if isinstance(c_rev, Mapping) else 0
-                        labels = c_rev.get("known_labels") or [] if isinstance(c_rev, Mapping) else []
-                        if tracks > 0 or labels:
-                            if role == "inside":
-                                has_inside = True
-                            elif role == "outside":
-                                has_outside = True
-                    if not has_crossing:
-                        if has_inside:
-                            entry["inside_event_groups"].add(event_group)
-                        if has_outside:
-                            entry["outside_event_groups"].add(event_group)
-
-                known_labels = {
-                    str(label).strip()
-                    for label in (review.get("known_labels") or [])
-                    if str(label).strip() and not str(label).casefold().startswith("unknown")
-                }
-                for event in recorded_passages:
-                    label = str(event.get("identity_label") or "").strip()
-                    direction = str(event.get("direction") or "").casefold()
-                    status = str(event.get("status") or "").casefold()
-                    if not label or status != "confirmed" or direction not in {"entry", "exit"}:
-                        continue
-                    known_labels.add(label)
-                    person = _overview_person(entry, label)
-                    person["inside_evidence"] = True
-                    person["_inside_moments"].add(moment_key)
-                    entry["known_inside_moment_keys"].add(moment_key)
-                for event in recorded_passages:
-                    label = str(event.get("identity_label") or "").strip()
-                    if label and not label.casefold().startswith("unknown"):
-                        known_labels.add(label)
-                compact_presence = review.get("known_presence")
-                compact_presence = compact_presence if isinstance(compact_presence, list) else []
-                seen_in_presence: set[str] = set()
-                if started_at is not None:
-                    for raw_presence in compact_presence:
-                        if not isinstance(raw_presence, Mapping):
-                            continue
-                        label = str(raw_presence.get("identity_label") or "").strip()
-                        if not label or label.casefold().startswith("unknown"):
-                            continue
-                        first_at = _optional_number(raw_presence.get("first_at_seconds"))
-                        last_at = _optional_number(raw_presence.get("last_at_seconds"))
-                        if first_at is None:
-                            continue
-                        if last_at is None:
-                            last_at = first_at
-                        person = _overview_person(entry, label)
-                        current_first = _optional_number(person.get("first_seen_at"))
-                        current_last = _optional_number(person.get("last_seen_at"))
-                        person["first_seen_at"] = started_at + first_at if current_first is None else min(current_first, started_at + first_at)
-                        person["last_seen_at"] = started_at + last_at if current_last is None else max(current_last, started_at + last_at)
-                        person["samples"] += max(1, int(raw_presence.get("samples") or 0))
-                        role = role_by_slot.get(str(raw_presence.get("camera") or "").upper())
-                        if role is not None:
-                            person[f"{role}_evidence"] = True
-                            person[f"_{role}_moments"].add(moment_key)
-                            entry[f"known_{role}_moment_keys"].add(moment_key)
-                            role_first = _optional_number(person.get(f"{role}_first_seen_at"))
-                            role_last = _optional_number(person.get(f"{role}_last_seen_at"))
-                            person[f"{role}_first_seen_at"] = (
-                                started_at + first_at
-                                if role_first is None
-                                else min(role_first, started_at + first_at)
-                            )
-                            person[f"{role}_last_seen_at"] = (
-                                started_at + last_at
-                                if role_last is None
-                                else max(role_last, started_at + last_at)
-                            )
-                        seen_in_presence.add(label)
-
-                # Older review summaries still retain per-camera known labels.
-                # Use those only as a side/evidence flag. The camera-wide
-                # first/last person timestamps are not identity-specific, so we
-                # deliberately do not turn them into fake per-person times.
-                review_cameras = review.get("cameras")
-                review_cameras = review_cameras if isinstance(review_cameras, Mapping) else {}
+                rev_cams = review.get("cameras")
+                rev_cams = rev_cams if isinstance(rev_cams, Mapping) else {}
+                has_inside = False
+                has_outside = False
                 for slot, role in role_by_slot.items():
-                    camera_review = review_cameras.get(slot)
-                    camera_review = camera_review if isinstance(camera_review, Mapping) else {}
-                    for raw_label in camera_review.get("known_labels") or []:
-                        label = str(raw_label).strip()
-                        if not label or label.casefold().startswith("unknown"):
-                            continue
-                        known_labels.add(label)
-                        person = _overview_person(entry, label)
+                    c_rev = rev_cams.get(slot) if isinstance(rev_cams, Mapping) else {}
+                    tracks = int(c_rev.get("unique_tracks") or 0) if isinstance(c_rev, Mapping) else 0
+                    labels = c_rev.get("known_labels") or [] if isinstance(c_rev, Mapping) else []
+                    if tracks > 0 or labels:
+                        if role == "inside":
+                            has_inside = True
+                        elif role == "outside":
+                            has_outside = True
+                if not has_crossing:
+                    if has_inside:
+                        entry["inside_event_groups"].add(event_group)
+                    if has_outside:
+                        entry["outside_event_groups"].add(event_group)
+
+            known_labels = {
+                str(label).strip()
+                for label in (review.get("known_labels") or [])
+                if str(label).strip() and not str(label).casefold().startswith("unknown")
+            }
+            for event in recorded_passages:
+                label = str(event.get("identity_label") or "").strip()
+                direction = str(event.get("direction") or "").casefold()
+                status = str(event.get("status") or "").casefold()
+                if not label or status != "confirmed" or direction not in {"entry", "exit"}:
+                    continue
+                known_labels.add(label)
+                person = _overview_person(entry, label)
+                person["inside_evidence"] = True
+                person["_inside_moments"].add(moment_key)
+                entry["known_inside_moment_keys"].add(moment_key)
+            for event in recorded_passages:
+                label = str(event.get("identity_label") or "").strip()
+                if label and not label.casefold().startswith("unknown"):
+                    known_labels.add(label)
+            compact_presence = review.get("known_presence")
+            compact_presence = compact_presence if isinstance(compact_presence, list) else []
+            seen_in_presence: set[str] = set()
+            if started_at is not None:
+                for raw_presence in compact_presence:
+                    if not isinstance(raw_presence, Mapping):
+                        continue
+                    label = str(raw_presence.get("identity_label") or "").strip()
+                    if not label or label.casefold().startswith("unknown"):
+                        continue
+                    first_at = _optional_number(raw_presence.get("first_at_seconds"))
+                    last_at = _optional_number(raw_presence.get("last_at_seconds"))
+                    if first_at is None:
+                        continue
+                    if last_at is None:
+                        last_at = first_at
+                    person = _overview_person(entry, label)
+                    current_first = _optional_number(person.get("first_seen_at"))
+                    current_last = _optional_number(person.get("last_seen_at"))
+                    person["first_seen_at"] = started_at + first_at if current_first is None else min(current_first, started_at + first_at)
+                    person["last_seen_at"] = started_at + last_at if current_last is None else max(current_last, started_at + last_at)
+                    person["samples"] += max(1, int(raw_presence.get("samples") or 0))
+                    role = role_by_slot.get(str(raw_presence.get("camera") or "").upper())
+                    if role is not None:
                         person[f"{role}_evidence"] = True
                         person[f"_{role}_moments"].add(moment_key)
                         entry[f"known_{role}_moment_keys"].add(moment_key)
+                        role_first = _optional_number(person.get(f"{role}_first_seen_at"))
+                        role_last = _optional_number(person.get(f"{role}_last_seen_at"))
+                        person[f"{role}_first_seen_at"] = (
+                            started_at + first_at
+                            if role_first is None
+                            else min(role_first, started_at + first_at)
+                        )
+                        person[f"{role}_last_seen_at"] = (
+                            started_at + last_at
+                            if role_last is None
+                            else max(role_last, started_at + last_at)
+                        )
+                    seen_in_presence.add(label)
 
-                if known_labels or seen_in_presence:
-                    entry["known_recordings"] += 1
-
-                # Older summaries can still tell us that a known person was in
-                # a recording. That is enough to light the calendar day without
-                # pretending we know exact sighting times.
-                for label in known_labels:
-                    person = _overview_person(entry, label)
-                    if label in seen_in_presence or started_at is None:
+            # Older review summaries still retain per-camera known labels.
+            # Use those only as a side/evidence flag. The camera-wide
+            # first/last person timestamps are not identity-specific, so we
+            # deliberately do not turn them into fake per-person times.
+            review_cameras = review.get("cameras")
+            review_cameras = review_cameras if isinstance(review_cameras, Mapping) else {}
+            for slot, role in role_by_slot.items():
+                camera_review = review_cameras.get(slot)
+                camera_review = camera_review if isinstance(camera_review, Mapping) else {}
+                for raw_label in camera_review.get("known_labels") or []:
+                    label = str(raw_label).strip()
+                    if not label or label.casefold().startswith("unknown"):
                         continue
-                    current_first = _optional_number(person.get("first_seen_at"))
-                    current_last = _optional_number(person.get("last_seen_at"))
-                    person["first_seen_at"] = started_at if current_first is None else min(current_first, started_at)
-                    # We only know the identity appeared somewhere in this
-                    # recording, not that they stayed for its entire duration.
-                    person["last_seen_at"] = started_at if current_last is None else max(current_last, started_at)
-
-                for label in known_labels | seen_in_presence:
+                    known_labels.add(label)
                     person = _overview_person(entry, label)
-                    person["recordings"] += 1
-                    person["_moments"].add(moment_key)
-                    entry["known_moment_keys"].add(moment_key)
+                    person[f"{role}_evidence"] = True
+                    person[f"_{role}_moments"].add(moment_key)
+                    entry[f"known_{role}_moment_keys"].add(moment_key)
+
+            if known_labels or seen_in_presence:
+                entry["known_recordings"] += 1
+
+            # Older summaries can still tell us that a known person was in
+            # a recording. That is enough to light the calendar day without
+            # pretending we know exact sighting times.
+            for label in known_labels:
+                person = _overview_person(entry, label)
+                if label in seen_in_presence or started_at is None:
+                    continue
+                current_first = _optional_number(person.get("first_seen_at"))
+                current_last = _optional_number(person.get("last_seen_at"))
+                person["first_seen_at"] = started_at if current_first is None else min(current_first, started_at)
+                # We only know the identity appeared somewhere in this
+                # recording, not that they stayed for its entire duration.
+                person["last_seen_at"] = started_at if current_last is None else max(current_last, started_at)
+
+            for label in known_labels | seen_in_presence:
+                person = _overview_person(entry, label)
+                person["recordings"] += 1
+                person["_moments"].add(moment_key)
+                entry["known_moment_keys"].add(moment_key)
 
         overview_days: list[dict[str, Any]] = []
         for day in sorted(days):
@@ -613,15 +632,7 @@ class RecordingLibrary:
                     "people": people,
                 }
             )
-        payload = {"available": True, "year": normalized_year, "revision": revision, "days": overview_days}
-        if normalized_month is not None:
-            payload["month"] = normalized_month
-        with self._overview_lock:
-            self._overview_cache[cache_key] = (revision, payload)
-            self._overview_cache.move_to_end(cache_key)
-            while len(self._overview_cache) > OVERVIEW_CACHE_SIZE:
-                self._overview_cache.popitem(last=False)
-        return payload
+        return overview_days
 
     @staticmethod
     def _manifest_revision(manifest_paths: list[Path]) -> str:
@@ -683,14 +694,14 @@ class RecordingLibrary:
         """
 
         normalized_day = self._validate_day(day)
-        cache_ttl = 5.0 if normalized_day == datetime.now().strftime("%Y-%m-%d") else 3600.0
-        now = time.monotonic()
+        root = self.root()
+        manifest_paths = self._day_manifest_paths(root, normalized_day)
+        revision = f"{root}:{self._manifest_revision(manifest_paths)}"
         with self._overview_lock:
             cached = self._attendance_cache.get(normalized_day)
-            if cached is not None and now - cached[0] < cache_ttl:
+            if root.is_dir() and cached is not None and cached[0] == revision:
                 self._attendance_cache.move_to_end(normalized_day)
                 return cached[1]
-        root = self.root()
         day_start, day_end = self._day_bounds(normalized_day)
         if not root.is_dir():
             # A missing/unmounted recording root is different from a valid
@@ -707,7 +718,7 @@ class RecordingLibrary:
             }
         candidates: dict[tuple[str, str, str, str], tuple[Path, dict[str, Any], dict[str, Any], float]] = {}
         presence_candidates: list[dict[str, Any]] = []
-        for manifest_path in self._day_manifest_paths(root, normalized_day):
+        for manifest_path in manifest_paths:
             try:
                 manifest = load_manifest(manifest_path.parent)
             except (OSError, ValueError, TypeError):
@@ -791,7 +802,7 @@ class RecordingLibrary:
             "presence_events": presence_events,
         }
         with self._overview_lock:
-            self._attendance_cache[normalized_day] = (time.monotonic(), payload)
+            self._attendance_cache[normalized_day] = (revision, payload)
             self._attendance_cache.move_to_end(normalized_day)
             while len(self._attendance_cache) > ATTENDANCE_CACHE_SIZE:
                 self._attendance_cache.popitem(last=False)

@@ -6,6 +6,13 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+# dev.ps1 forwards an argument array; PowerShell does not bind switch names
+# contained in that array as named parameters to another script.
+$ForwardArgs = @($ForwardArgs | Where-Object {
+    if ($_ -eq "-BuildOnly") { $script:BuildOnly = $true; $false }
+    elseif ($_ -eq "-ForceBuild") { $script:ForceBuild = $true; $false }
+    else { $true }
+})
 $desktopRoot = $PSScriptRoot
 $repoRoot = (Resolve-Path (Join-Path $desktopRoot "..\..")).Path
 $exe = Join-Path $desktopRoot "src-tauri\target\release\smartcampus-desktop.exe"

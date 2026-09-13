@@ -178,11 +178,7 @@ export function EnrollmentPage({ status }: { status: SmartCampusStatus | null })
 
   return (
     <div className="page enrollment-page compact-page">
-      <section className="enrollment-summary enrollment-summary-3col">
-        <div><span>Enrolled</span><strong>{count}</strong></div>
-        <div><span>Active</span><strong>{active}</strong></div>
-        <div><span>Inactive</span><strong>{inactive}</strong></div>
-      </section>
+
 
       {message && <div className="inline-message" role="status">{message}<button onClick={() => setMessage(null)} aria-label="Dismiss">x</button></div>}
 
@@ -192,6 +188,7 @@ export function EnrollmentPage({ status }: { status: SmartCampusStatus | null })
             <input
               type="search"
               placeholder="Search enrolled people..."
+              aria-label="Search enrolled people"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
             />
@@ -217,6 +214,7 @@ export function EnrollmentPage({ status }: { status: SmartCampusStatus | null })
                     checked={row.enabled}
                     onChange={(enabled) => void toggleIdentity(row.label, enabled)}
                     disabled={working}
+                    ariaLabel={`${row.label} active`}
                   />
                 </div>
               </div>

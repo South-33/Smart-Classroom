@@ -42,7 +42,7 @@ type CameraFilter = "all" | "A" | "B";
 type PlaybackSpeed = 1 | 2 | 4;
 type RecordingMode = "all" | "events" | "known";
 
-const REVIEW_FPS_CAP = 10;
+const REVIEW_FPS_CAP = 8;
 const FRAME_CACHE_SIZE = 24;
 const CATALOG_CACHE_SIZE = 4;
 const PLAYBACK_SPEEDS: PlaybackSpeed[] = [1, 2, 4];
@@ -233,8 +233,8 @@ function recordingFrameCacheKey(
   showPose: boolean,
   showLabels: boolean,
 ): string {
-  const fps = Math.max(1, Number(item.target_fps ?? 1));
-  const frameIndex = Math.max(0, Math.round(localSeconds * fps));
+  // Saved samples have source timestamps; nominal writer FPS is not a seek index.
+  const frameIndex = Math.max(0, Math.round(localSeconds * 1000));
   return `${item.session_id}:${frameIndex}:${includeA ? 1 : 0}${includeB ? 1 : 0}:${showBoxes ? 1 : 0}${showPose ? 1 : 0}${showLabels ? 1 : 0}`;
 }
 
@@ -269,7 +269,6 @@ export function RecordingsPage({
   showBoxes,
   showPose,
   showLabels,
-  onOverlayChange,
   openRequest,
   previewHost,
 }: {
@@ -278,7 +277,6 @@ export function RecordingsPage({
   showBoxes: boolean;
   showPose: boolean;
   showLabels: boolean;
-  onOverlayChange?: (name: "boxes" | "pose" | "labels", enabled: boolean) => void;
   openRequest?: RecordingOpenRequest | null;
   previewHost?: HTMLElement | null;
 }) {
@@ -298,6 +296,7 @@ export function RecordingsPage({
   const [seeking, setSeeking] = useState(false);
   const [playbackSpeed, setPlaybackSpeed] = useState<PlaybackSpeed>(1);
   const [catalogError, setCatalogError] = useState<string | null>(null);
+  const [frameLoading, setFrameLoading] = useState(false);
   const [viewerError, setViewerError] = useState<string | null>(null);
   const [gapNotice, setGapNotice] = useState<{ durationMs: number; availableAtMs: number; reason?: string | null } | null>(null);
   const [identityDraft, setIdentityDraft] = useState("");
@@ -308,13 +307,11 @@ export function RecordingsPage({
   const frameRequest = useRef(0);
   const focusRequest = useRef(0);
   const positionRef = useRef(0);
-  const autoDaySelected = useRef(false);
   const initializedDate = useRef("");
   const seekingRef = useRef(false);
   const seekRequest = useRef(0);
   const handledOpenRequest = useRef(0);
   const eventJumpTimer = useRef<number | null>(null);
-  const optionsRef = useRef<HTMLDetailsElement>(null);
   const overlayState = useRef(`${showBoxes}:${showPose}:${showLabels}`);
   const frameCache = useRef(new Map<string, RecordingFramePairPacket>());
   const catalogCache = useRef(new Map<string, RecordingsPayload>());
@@ -400,20 +397,18 @@ export function RecordingsPage({
   }, { entries: 0, exits: 0, needsReview: 0 }), [passageEvents]);
 
   const loadCatalog = useCallback(async (force = false, silent = false) => {
-    const today = localDayValue();
     const cached = cachedCatalog(catalogCache.current, date);
     if (!force && cached) {
       setPayload(cached);
       setCatalogError(null);
       setCatalogLoading(false);
-      if (date !== today) return;
       silent = true;
     }
     const requestId = ++catalogRequest.current;
     if (!silent) setCatalogLoading(true);
     try {
       const revision = cached?.revision ? `&revision=${encodeURIComponent(cached.revision)}` : "";
-      const next = await apiGet<RecordingsPayload>(`/api/v1/recordings?date=${encodeURIComponent(date)}${revision}`);
+      const next = await apiGet<RecordingsPayload>(`/api/v1/recordings?date=${encodeURIComponent(date)}&include_days=false${revision}`);
       if (catalogRequest.current !== requestId) return;
       if (next.unchanged && cached) {
         const merged: RecordingsPayload = {
@@ -427,20 +422,6 @@ export function RecordingsPage({
         if (!silent) setCatalogLoading(false);
         return;
       }
-      const nextRecordings = Array.isArray(next.recordings) ? next.recordings : [];
-      if (
-        !autoDaySelected.current
-        && nextRecordings.length === 0
-        && !(date === localDayValue() && next.recorder?.recording)
-        && Array.isArray(next.days)
-        && next.days.length
-        && next.days[0] !== date
-      ) {
-        autoDaySelected.current = true;
-        setDate(next.days[0]);
-        return;
-      }
-      autoDaySelected.current = true;
       rememberCatalog(catalogCache.current, date, next);
       setPayload(next);
       setCatalogError(null);
@@ -453,38 +434,30 @@ export function RecordingsPage({
   }, [date]);
 
   useEffect(() => {
-    if (!active) return;
-    void loadCatalog();
-  }, [active, loadCatalog]);
-
-  useEffect(() => {
-    if (active) return;
-    const today = localDayValue();
-    if (catalogCache.current.has(today)) return;
-    const timer = window.setTimeout(() => {
-      void apiGet<RecordingsPayload>(`/api/v1/recordings?date=${encodeURIComponent(today)}`)
-      .then((next) => {
-        if (!next.unchanged && Array.isArray(next.recordings)) {
-          rememberCatalog(catalogCache.current, today, next);
-        }
-      })
-      .catch(() => undefined);
-    }, 4500);
-    return () => window.clearTimeout(timer);
-  }, [active]);
-
-  useEffect(() => {
-    if (!active) return;
-    if (playing || date !== localDayValue()) return;
-    const stop = startSerialPoll(
-      async () => { await loadCatalog(true, true); },
-      5000,
-    );
+    if (!active || playing) return;
+    let initial = true;
+    const stop = startSerialPoll(async () => {
+      await loadCatalog(false, !initial);
+      initial = false;
+    }, date === localDayValue() ? 5000 : 30000);
     return () => {
       stop();
       catalogRequest.current += 1;
     };
   }, [active, date, loadCatalog, playing]);
+
+  useEffect(() => {
+    // A date switch must never leave yesterday's image under today's caption.
+    frameRequest.current += 1;
+    focusRequest.current += 1;
+    setFrameA(null);
+    setFrameB(null);
+    setViewerError(null);
+    setFrameLoading(false);
+    setGapNotice(null);
+    positionRef.current = 0;
+    setPositionMs(0);
+  }, [date]);
 
   useEffect(() => {
     if (!gapNotice) return;
@@ -533,6 +506,7 @@ export function RecordingsPage({
       showPose,
       showLabels,
     );
+    setFrameLoading(true);
     try {
       let packet = cachedFrame(frameCache.current, cacheKey);
       if (!packet) {
@@ -561,15 +535,17 @@ export function RecordingsPage({
       setViewerError(recordingError(error));
       if (stopPlaybackOnError) setPlaying(false);
       return null;
+    } finally {
+      if (frameRequest.current === requestId) setFrameLoading(false);
     }
   }, [showBoxes, showLabels, showPose]);
 
   useEffect(() => {
     if (!active || !viewerError || playing || seeking) return;
-    const timer = window.setTimeout(() => {
-      void showAt(positionRef.current, "nearest", false);
-    }, 1200);
-    return () => window.clearTimeout(timer);
+    const stop = startSerialPoll(async () => {
+      await showAt(positionRef.current || segmentsRef.current[0]?.startMs || 0, "nearest", false);
+    }, 3000);
+    return stop;
   }, [active, playing, seeking, showAt, viewerError]);
 
   const jumpToEvent = useCallback(async (event: TimelineEvent) => {
@@ -658,7 +634,7 @@ export function RecordingsPage({
 
   useEffect(() => {
     if (!active || !segments.length) return;
-    if (initializedDate.current === date) return;
+    if (initializedDate.current === date || (openRequest && handledOpenRequest.current !== openRequest.id)) return;
     initializedDate.current = date;
     const firstEvent = mode === "all" ? null : visibleEvents[0] ?? null;
     if (firstEvent) {
@@ -669,7 +645,7 @@ export function RecordingsPage({
     positionRef.current = target;
     setPositionMs(target);
     void showAt(target);
-  }, [active, date, jumpToEvent, mode, segments, showAt, timelineEndMs, visibleEvents]);
+  }, [active, date, jumpToEvent, mode, openRequest, segments, showAt, timelineEndMs, visibleEvents]);
 
   useEffect(() => {
     if (!active || !openRequest || handledOpenRequest.current === openRequest.id) return;
@@ -688,14 +664,14 @@ export function RecordingsPage({
     }
     initializedDate.current = requestDate;
     if (date !== requestDate) {
-      autoDaySelected.current = true;
       setDate(requestDate);
       setSelectedEventId("");
       return;
     }
-    if (payload?.date !== requestDate || !segments.length) return;
+    if (payload?.date !== requestDate) return;
 
     handledOpenRequest.current = openRequest.id;
+    if (!segments.length) return;
     const matchingPassages = openRequest.person
       ? passageEvents.filter((event) => passageIdentityLabel(focusedPassageEvent(event)) === openRequest.person)
       : passageEvents;
@@ -729,6 +705,8 @@ export function RecordingsPage({
 
   useEffect(() => {
     if (active) return;
+    if (!frameA && !frameB) initializedDate.current = "";
+    setFrameLoading(false);
     setPlaying(false);
     seekingRef.current = false;
     setSeeking(false);
@@ -799,7 +777,6 @@ export function RecordingsPage({
 
   const changeDate = (nextDate: string) => {
     if (!nextDate || nextDate === date) return;
-    autoDaySelected.current = true;
     initializedDate.current = "";
     frameRequest.current += 1;
     focusRequest.current += 1;
@@ -825,7 +802,6 @@ export function RecordingsPage({
   };
 
   const changeMode = (nextMode: RecordingMode) => {
-    optionsRef.current?.removeAttribute("open");
     setMode(nextMode);
     if (nextMode === "known" && personFilter === "") setPersonFilter("known");
   };
@@ -972,23 +948,23 @@ export function RecordingsPage({
               slot="A"
               active
               role="Inside"
-              statusLabel="Inside"
+              statusLabel={frameLoading && !playing ? "Loading selected moment…" : viewerError ? "Preview unavailable" : "Inside"}
               src={frameA}
-              emptyLabel={currentSegment?.item.videos?.A === false ? "No footage from this camera here." : "Loading recording..."}
+              emptyLabel={currentSegment?.item.videos?.A === false ? "No footage from this camera here." : viewerError ? "Preview unavailable. Retrying…" : "Loading recording..."}
               className="rail-camera"
             />
             <CameraPreview
               slot="B"
               active
               role="Outside"
-              statusLabel="Outside"
+              statusLabel={frameLoading && !playing ? "Loading selected moment…" : viewerError ? "Preview unavailable" : "Outside"}
               src={frameB}
-              emptyLabel={currentSegment?.item.videos?.B === false ? "No footage from this camera here." : "Loading recording..."}
+              emptyLabel={currentSegment?.item.videos?.B === false ? "No footage from this camera here." : viewerError ? "Preview unavailable. Retrying…" : "Loading recording..."}
               className="rail-camera"
             />
           </div>
 
-          {viewerError ? <div className="recording-viewer-error" role="alert">{viewerError}</div> : null}
+          {viewerError ? <div className="recording-viewer-error" role="alert">{viewerError} <button type="button" onClick={() => void showAt(positionRef.current || timelineStartMs)}>Retry preview</button></div> : null}
           {gapNotice ? <div className="recording-gap-notice" role="status"><strong>{(gapNotice.durationMs / 1000).toFixed(gapNotice.durationMs < 10_000 ? 1 : 0)}s recording gap</strong><span>{gapNotice.reason ? `${gapNotice.reason}. ` : ""}Showing the next available frame.</span></div> : null}
 
           <div className="recording-rail-playback">
@@ -1016,7 +992,7 @@ export function RecordingsPage({
           </div>
         </>
       ) : (
-        <div className="recording-rail-empty"><strong>{catalogLoading ? "Loading recordings" : currentRecorder?.recording ? "Recording now" : "No recorded footage"}</strong><span>{catalogLoading ? `Checking ${formatDayValue(date)}.` : currentRecorder?.recording ? "The current segment will appear after it closes." : "Choose another date to review saved footage."}</span></div>
+        <div className="recording-rail-empty"><strong>{catalogLoading ? "Loading recordings" : catalogError ? "Recordings unavailable" : currentRecorder?.recording ? "Recording now" : "No recorded footage"}</strong><span>{catalogLoading ? `Checking ${formatDayValue(date)}.` : catalogError ? "The library is unavailable. Retrying automatically." : currentRecorder?.recording ? "The current segment will appear after it closes." : "Choose another date to review saved footage."}</span></div>
       )}
     </div>
   );
@@ -1062,34 +1038,23 @@ export function RecordingsPage({
               <span className="recordings-filter-placeholder">Entire saved day</span>
             )}
           </div>
-          <details className="recordings-options" ref={optionsRef}>
-            <summary>View</summary>
-            <div className="recordings-options-panel">
-              {mode !== "all" ? (
-                <label><span>Camera</span><select value={cameraFilter} onChange={(event) => setCameraFilter(event.target.value as CameraFilter)}><option value="all">Inside + outside</option><option value="A">Inside only</option><option value="B">Outside only</option></select></label>
-              ) : null}
-              <div className="recordings-overlay-options">
-                <strong>Saved footage overlays</strong>
-                <label><input type="checkbox" checked={showBoxes} onChange={(event) => onOverlayChange?.("boxes", event.target.checked)} />Boxes</label>
-                <label><input type="checkbox" checked={showPose} onChange={(event) => onOverlayChange?.("pose", event.target.checked)} />Pose</label>
-                <label><input type="checkbox" checked={showLabels} onChange={(event) => onOverlayChange?.("labels", event.target.checked)} />Names</label>
-              </div>
-            </div>
-          </details>
+          {mode !== "all" && <select className="recordings-inline-select" aria-label="Camera filter" value={cameraFilter} onChange={(event) => setCameraFilter(event.target.value as CameraFilter)}>
+            <option value="all">Both cameras</option><option value="A">Inside only</option><option value="B">Outside only</option>
+          </select>}
         </div>
 
         <div className="recordings-day-summary" aria-label="Recording day summary">
-          <span><strong>{doorStats.entries}</strong> entries</span><span><strong>{doorStats.exits}</strong> exits</span><span className={doorStats.needsReview ? "needs-review" : ""}><strong>{doorStats.needsReview}</strong> review</span><span><strong>{formatSavedDuration(coverageSeconds)}</strong> saved</span>
+          <span><strong>{catalogLoading ? "…" : catalogError && !payload ? "-" : doorStats.entries}</strong> entries</span><span><strong>{catalogLoading ? "…" : catalogError && !payload ? "-" : doorStats.exits}</strong> exits</span><span className={doorStats.needsReview ? "needs-review" : ""}><strong>{catalogLoading ? "…" : catalogError && !payload ? "-" : doorStats.needsReview}</strong> review</span><span><strong>{catalogLoading ? "…" : catalogError && !payload ? "-" : formatSavedDuration(coverageSeconds)}</strong> saved</span>
         </div>
       </header>
 
-      {catalogError && <div className="recordings-error" role="alert">{catalogError}</div>}
+      {catalogError && <div className="recordings-error" role="alert">{catalogError} <button type="button" onClick={() => void loadCatalog(true)}>Retry now</button></div>}
 
       <div className="recordings-workspace recordings-workspace-2col">
         <aside className="recordings-browser" aria-label={mode === "all" ? "Saved footage" : mode === "known" ? "Known person moments" : "Door events"}>
           <div className="recordings-list-head"><div><strong>{mode === "all" ? "Saved footage" : mode === "known" ? "People seen" : "Door events"}</strong><span>{formatDayValue(date)}</span></div><span>{mode === "all" ? coveragePeriods.length : visibleEvents.length}</span></div>
           <div className="recordings-list">
-            {catalogLoading ? <div className="recordings-loading" role="status"><i />Loading footage…</div> : mode === "all" ? (
+            {catalogLoading ? <div className="recordings-loading" role="status"><i />Loading footage…</div> : catalogError && !payload ? <div className="recordings-empty">Recordings could not be loaded. Use Retry now to try again.</div> : mode === "all" ? (
               coveragePeriods.length ? coveragePeriods.map((period) => (
                 <button key={`${period.startMs}-${period.endMs}`} type="button" className={`recording-coverage-row ${positionMs >= period.startMs && positionMs <= period.endMs ? "selected" : ""}`} onClick={() => jumpToCoverage(period.startMs)}><span className="recording-coverage-main"><strong>{formatClockMinute(period.startMs)} – {formatClockMinute(period.endMs)}</strong><small>{formatSavedDuration(period.durationMs / 1000)} saved</small></span></button>
               )) : <div className="recordings-empty">{currentRecorder?.recording ? "The current segment is still being saved." : "No saved footage on this day."}</div>

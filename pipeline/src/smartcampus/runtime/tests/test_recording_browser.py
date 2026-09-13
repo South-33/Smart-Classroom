@@ -808,16 +808,15 @@ def test_historical_attendance_evidence_is_cached(tmp_path) -> None:
         first = library.attendance_evidence("2026-08-25")
         assert first["events"] == []
 
-        # Historical recording metadata is immutable during normal browsing.
-        # A second request should use the in-process cache rather than rescan
-        # a day just because the desktop navigated away and back.
+        assert library.attendance_evidence("2026-08-25") is first
+        # Newly restored footage must invalidate an empty-day result immediately.
         _make_recording(tmp_path)
         second = library.attendance_evidence("2026-08-25")
     finally:
         library.close()
 
-    assert second is first
-    assert second["events"] == []
+    assert second is not first
+    assert len(second["events"]) == 1
 
 
 def test_attendance_evidence_distinguishes_missing_root_from_empty_day(tmp_path) -> None:
@@ -1412,5 +1411,140 @@ def test_manual_passage_identity_is_group_wide_and_feeds_attendance(tmp_path) ->
         for session in (first, second):
             manifest = json.loads((session / "manifest.json").read_text(encoding="utf-8"))
             assert "event-1" not in manifest["metadata"].get("manual_identity_labels", {})
+    finally:
+        library.close()
+
+
+def test_day_only_catalog_never_scans_archive_days(tmp_path, monkeypatch):
+    _make_recording(tmp_path)
+    library = RecordingLibrary(root=tmp_path)
+    def forbidden_scan():
+        raise AssertionError("Desktop day loads must not scan the whole archive")
+    monkeypatch.setattr(library, "list_days", forbidden_scan)
+    try:
+        cold = library.list_day("2026-08-25", include_days=False)
+        warm = library.list_day("2026-08-25", include_days=False)
+        assert cold["recordings"] == warm["recordings"]
+        assert "days" not in cold
+        assert "days" not in warm
+        assert cold["revision"] == warm["revision"]
+    finally:
+        library.close()
+
+
+def test_day_catalog_legacy_dates_are_lazy_and_do_not_leak_to_compact_reads(tmp_path, monkeypatch):
+    _make_recording(tmp_path)
+    library = RecordingLibrary(root=tmp_path)
+    calls = []
+    def days():
+        calls.append(True)
+        return ["2026-08-25"]
+    monkeypatch.setattr(library, "list_days", days)
+    try:
+        compact = library.list_day("2026-08-25", include_days=False)
+        assert "days" not in compact
+        assert library.list_day("2026-08-25")["days"] == ["2026-08-25"]
+        assert "days" not in compact  # Another response may still be serializing it.
+        assert library.list_day("2026-08-25")["days"] == ["2026-08-25"]
+        assert "days" not in library.list_day("2026-08-25", include_days=False)
+        assert len(calls) == 1
+    finally:
+        library.close()
+
+
+def test_compact_calendar_matches_overview_and_survives_restart(tmp_path, monkeypatch):
+    from smartcampus.runtime.attendance_calendar import AttendanceCalendar
+    root = tmp_path / "recordings"
+    _make_recording(root)
+    library = RecordingLibrary(root=root)
+    calendar = AttendanceCalendar(library, tmp_path / "journal.sqlite", tmp_path / "cache")
+    try:
+        expected = [{"date": day["date"], "labels": [person["identity_label"] for person in day["people"] if person["inside_evidence"]]}
+                    for day in library.recording_year_overview("2026", month="2026-08")["days"]]
+        first = calendar.month("2026-08")
+        assert first["available"]
+        assert first["days"] == expected
+        def no_parse(*args):
+            raise AssertionError("Unchanged calendar must not reopen any manifest")
+        monkeypatch.setattr(library, "_overview_days", no_parse)
+        restarted = AttendanceCalendar(library, tmp_path / "journal.sqlite", tmp_path / "cache")
+        assert restarted.month("2026-08") == first
+    finally:
+        library.close()
+
+
+def test_compact_calendar_updates_only_changed_manifests_and_removes_retained_files(tmp_path, monkeypatch):
+    from smartcampus.runtime.attendance_calendar import AttendanceCalendar
+    root = tmp_path / "recordings"
+    first = _make_recording(root, "20260825_120000_first")
+    second = _make_recording(root, "20260826_120000_second")
+    library = RecordingLibrary(root=root)
+    calendar = AttendanceCalendar(library, tmp_path / "journal.sqlite", tmp_path / "cache")
+    try:
+        calendar.month("2026-08")
+        original = library._overview_days
+        read_paths = []
+        def observe(paths):
+            read_paths.extend(paths)
+            return original(paths)
+        monkeypatch.setattr(library, "_overview_days", observe)
+        manifest_path = first / "manifest.json"
+        manifest = json.loads(manifest_path.read_text())
+        manifest["review_summary"]["cameras"]["A"]["known_labels"].append("New student")
+        manifest_path.write_text(json.dumps(manifest))
+        updated = calendar.month("2026-08")
+        assert read_paths == [manifest_path]
+        assert "New student" in updated["days"][0]["labels"]
+        (second / "manifest.json").unlink()
+        assert len(calendar.month("2026-08")["days"]) == 1
+    finally:
+        library.close()
+
+
+def test_compact_calendar_joins_journal_without_event_details_and_recovers_corrupt_cache(tmp_path):
+    import sqlite3
+    from smartcampus.runtime.attendance import AttendanceStore
+    from smartcampus.runtime.attendance_calendar import AttendanceCalendar
+    root = tmp_path / "recordings"
+    _make_recording(root)
+    journal = tmp_path / "journal.sqlite"
+    AttendanceStore(journal)
+    with sqlite3.connect(journal) as db:
+        db.execute("INSERT INTO attendance_events (event_id, occurred_at, kind, subject_id, identity_label, certainty) VALUES (?,?,?,?,?,?)",
+                   ("one", datetime(2026, 8, 25, 14).timestamp(), "seen_inside", "known:Bob", "Bob", "observed"))
+        db.execute("INSERT INTO attendance_events (event_id, occurred_at, kind, subject_id, identity_label, certainty) VALUES (?,?,?,?,?,?)",
+                   ("two", datetime(2026, 8, 25, 14).timestamp(), "seen_outside", "known:Outside", "Outside", "observed"))
+    library = RecordingLibrary(root=root)
+    calendar = AttendanceCalendar(library, journal, tmp_path / "cache")
+    try:
+        first = calendar.month("2026-08")
+        assert first["days"][0]["labels"] == ["Alice", "Bob"]
+        next((tmp_path / "cache").glob("*.json")).write_text("broken")
+        assert calendar.month("2026-08") == first
+        with sqlite3.connect(journal) as db:
+            db.execute("DELETE FROM attendance_events WHERE event_id='one'")
+        assert calendar.month("2026-08")["days"][0]["labels"] == ["Alice"]
+    finally:
+        library.close()
+
+
+def test_compact_calendar_reports_unavailable_archive_and_retries_partial_manifest(tmp_path):
+    from smartcampus.runtime.attendance_calendar import AttendanceCalendar
+    root = tmp_path / "recordings"
+    library = RecordingLibrary(root=root)
+    calendar = AttendanceCalendar(library, tmp_path / "journal.sqlite", tmp_path / "cache")
+    try:
+        assert calendar.month("2026-08")["available"] is False
+        session = _make_recording(root)
+        manifest_path = session / "manifest.json"
+        original = manifest_path.read_text()
+        manifest_path.write_text("{")
+        assert calendar.month("2026-08")["available"] is False
+        manifest_path.write_text(original)
+        recovered = calendar.month("2026-08")
+        assert recovered["available"]
+        assert recovered["days"][0]["labels"] == ["Alice"]
+        with pytest.raises(ValueError):
+            calendar.month("2026-13")
     finally:
         library.close()

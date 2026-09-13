@@ -62,49 +62,10 @@ export interface AttendancePayload extends UnknownRecord {
   error?: string;
 }
 
-interface RecordingOverviewPerson extends UnknownRecord {
-  identity_label: string;
-  first_seen_at?: number | null;
-  last_seen_at?: number | null;
-  inside_first_seen_at?: number | null;
-  inside_last_seen_at?: number | null;
-  outside_first_seen_at?: number | null;
-  outside_last_seen_at?: number | null;
-  inside_evidence?: boolean;
-  outside_evidence?: boolean;
-  samples?: number;
-  recordings?: number;
-  moments?: number;
-  inside_moments?: number;
-  outside_moments?: number;
-}
-
-export interface RecordingOverviewDay extends UnknownRecord {
-  date: string;
-  coverage_seconds?: number;
-  recording_count?: number;
-  event_count?: number;
-  event_counts?: {
-    entry?: number;
-    exit?: number;
-    unconfirmed?: number;
-    inside?: number;
-    outside?: number;
-  };
-  known_recordings?: number;
-  known_moments?: number;
-  known_inside_moments?: number;
-  known_outside_moments?: number;
-  known_people_count?: number;
-  people?: RecordingOverviewPerson[];
-}
-
-export interface RecordingOverviewPayload extends UnknownRecord {
-  available?: boolean;
-  year?: string;
-  month?: string;
-  revision?: string;
-  days?: RecordingOverviewDay[];
+export interface AttendanceCalendarPayload {
+  available: boolean;
+  month: string;
+  days: Array<{ date: string; labels: string[] }>;
   error?: string;
 }
 

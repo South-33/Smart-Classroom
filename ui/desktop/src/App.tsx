@@ -33,6 +33,9 @@ interface ConnectionForm {
 
 export default function App() {
   const [page, setPage] = useState<Page>("health");
+  const [visible, setVisible] = useState(() => document.visibilityState !== "hidden");
+  const statusPollDelay = useRef(1000);
+  statusPollDelay.current = page === "trace" ? 700 : 1000;
   const [status, setStatus] = useState<SmartCampusStatus | null>(null);
   const [statusError, setStatusError] = useState<string | null>(null);
   const [connectionError, setConnectionError] = useState<string | null>(null);
@@ -53,6 +56,12 @@ export default function App() {
   const connectionGeneration = useRef(0);
   const [recordingOpenRequest, setRecordingOpenRequest] = useState<RecordingOpenRequest | null>(null);
   const [recordingPreviewHost, setRecordingPreviewHost] = useState<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const update = () => setVisible(document.visibilityState !== "hidden");
+    document.addEventListener("visibilitychange", update);
+    return () => document.removeEventListener("visibilitychange", update);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -80,7 +89,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (!connectionReady) return;
+    if (!connectionReady || !visible) return;
     const generation = connectionGeneration.current;
     const stop = startSerialPoll(async (isCurrent) => {
       try {
@@ -93,9 +102,9 @@ export default function App() {
         setStatus(null);
         setStatusError(error instanceof Error ? error.message : String(error));
       }
-    }, page === "trace" ? 700 : 1000);
+    }, () => statusPollDelay.current);
     return stop;
-  }, [connectionReady, connectionRevision, page]);
+  }, [connectionReady, connectionRevision, visible]);
 
   useEffect(() => {
     if (!toast) return;
@@ -130,7 +139,7 @@ export default function App() {
     A: text(record(record(streams.A).camera).role, "Inside").replace("_cam", "").replaceAll("_", " "),
     B: text(record(record(streams.B).camera).role, "Outside").replace("_cam", "").replaceAll("_", " "),
   }), [streams]);
-  const livePreviewActive = connectionReady && page !== "recordings";
+  const livePreviewActive = visible && connectionReady && page !== "recordings";
 
   async function saveConnection(event: React.FormEvent) {
     event.preventDefault();
@@ -230,7 +239,7 @@ export default function App() {
         <header className="topbar">
           <nav className="topnav" aria-label="SmartCampus pages">
             {nav.map((item) => (
-              <button key={item.page} className={page === item.page ? "active" : ""} onClick={() => setPage(item.page)}>{item.label}</button>
+              <button key={item.page} className={page === item.page ? "active" : ""} aria-current={page === item.page ? "page" : undefined} onClick={() => setPage(item.page)}>{item.label}</button>
             ))}
           </nav>
           <div className="topbar-actions">
@@ -251,37 +260,36 @@ export default function App() {
         </header>
         <div className="content-scroll page-stack">
           <div className={`page-pane ${page === "health" ? "active" : ""}`} aria-hidden={page !== "health"}>
-            <HealthPage status={status} />
+            {page === "health" && <HealthPage status={status} />}
           </div>
           {connectionReady && (
             <>
               <div className={`page-pane ${page === "attendance" ? "active" : ""}`} aria-hidden={page !== "attendance"}>
-                <AttendancePage key={`attendance-${connectionRevision}`} status={status} active={page === "attendance"} onOpenRecording={openAttendanceFootage} />
+                <AttendancePage key={`attendance-${connectionRevision}`} status={status} active={visible && page === "attendance"} onOpenRecording={openAttendanceFootage} />
               </div>
               <div className={`page-pane ${page === "room" ? "active" : ""}`} aria-hidden={page !== "room"}>
-                <RoomPage key={`room-${connectionRevision}`} active={page === "room"} />
+                <RoomPage key={`room-${connectionRevision}`} active={visible && page === "room"} />
               </div>
               <div className={`page-pane ${page === "cameras" ? "active" : ""}`} aria-hidden={page !== "cameras"}>
-                <CamerasPage status={status} active={page === "cameras"} />
+                <CamerasPage key={`cameras-${connectionRevision}`} status={status} active={visible && page === "cameras"} />
               </div>
               <div className={`page-pane ${page === "recordings" ? "active" : ""}`} aria-hidden={page !== "recordings"}>
                 <RecordingsPage
                   key={`recordings-${connectionRevision}`}
-                  active={page === "recordings"}
+                  active={visible && page === "recordings"}
                   status={status}
                   showBoxes={recordingOverlays.boxes}
                   showPose={recordingOverlays.pose}
                   showLabels={recordingOverlays.labels}
-                  onOverlayChange={(name, enabled) => setRecordingOverlays((current) => ({ ...current, [name]: enabled }))}
                   openRequest={recordingOpenRequest}
                   previewHost={recordingPreviewHost}
                 />
               </div>
               <div className={`page-pane ${page === "enrollment" ? "active" : ""}`} aria-hidden={page !== "enrollment"}>
-                <EnrollmentPage status={status} />
+                <EnrollmentPage key={`enrollment-${connectionRevision}`} status={status} />
               </div>
               <div className={`page-pane ${page === "trace" ? "active" : ""}`} aria-hidden={page !== "trace"}>
-                <TracePage status={status} />
+                {page === "trace" && <TracePage status={status} />}
               </div>
             </>
           )}

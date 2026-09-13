@@ -3,11 +3,13 @@ export function Switch({
   onChange,
   disabled,
   label,
+  ariaLabel,
 }: {
   checked: boolean;
   onChange: (value: boolean) => void;
   disabled?: boolean;
   label?: string;
+  ariaLabel?: string;
 }) {
   return (
     <label className={`switch-row ${disabled ? "disabled" : ""}`}>
@@ -15,7 +17,9 @@ export function Switch({
       <button
         type="button"
         className={`switch ${checked ? "on" : ""}`}
-        aria-pressed={checked}
+        role="switch"
+        aria-checked={checked}
+        aria-label={ariaLabel ?? label}
         onClick={() => onChange(!checked)}
         disabled={disabled}
       >
@@ -41,6 +45,7 @@ export function Segmented<T extends string>({
           type="button"
           key={option.value}
           className={value === option.value ? "active" : ""}
+          aria-pressed={value === option.value}
           onClick={() => onChange(option.value)}
         >
           {option.label}
