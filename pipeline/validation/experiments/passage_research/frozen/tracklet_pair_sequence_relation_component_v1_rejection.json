@@ -1,0 +1,66 @@
+{
+  "schema_version": 1,
+  "experiment": "tracklet_pair_sequence_relation_component_v1",
+  "status": "rejected",
+  "base_plan": "pipeline\\validation\\experiments\\passage_research\\frozen\\tracklet_pair_sequence_relation_component_v1_plan.json",
+  "base_plan_sha256": "5b656b9f0d6eddda29c2808c75f919ed648def016c0f398f217d8a3a3caed381",
+  "decision": "reject_component_safety",
+  "reason": "full short PersonViT sequence relation reduced but did not eliminate different-person compatibility on both identity-disjoint transfer populations",
+  "active_prospective_cohort_used": false,
+  "threshold_sweep": false,
+  "model": {
+    "parameter_count": 37250,
+    "checkpoint_sha256": "3aad274faf293b4568297749f4787a99a16c31fd896bdb98e970ddb43cf247e6"
+  },
+  "training": {
+    "identities": 192,
+    "same_person_recall": 1.0,
+    "different_person_false_pairs": 0,
+    "frozen_cosine_false_pairs": 78
+  },
+  "holdouts": {
+    "holdout_fresh3": {
+      "provenance": {
+        "path": "output/experiments/passage_research/personvit_market_v32_fresh3_192_embeddings.npz",
+        "sha256": "e43888231258be5a8d54426c2ba3d935d3bfa4402684b83a0c516e608c085a0e",
+        "key": "holdout_fresh3"
+      },
+      "identities": 192,
+      "frames_per_view": 3,
+      "same_person_positive": 187,
+      "same_person_total": 192,
+      "same_person_recall": 0.9739583333333334,
+      "different_person_total_pairs": 18336,
+      "different_person_false_pairs": 4,
+      "different_person_oriented_false": 4,
+      "frozen_cosine_same_person_recall": 1.0,
+      "frozen_cosine_false_pairs": 60,
+      "maximum_different_person_margin": 3.044188976287842,
+      "minimum_same_person_margin": -8.194157600402832
+    },
+    "holdout_system_fresh2": {
+      "provenance": {
+        "path": "output/experiments/passage_research/personvit_market_v32_system_fresh2_140_embeddings.npz",
+        "sha256": "4487694338fbf347cc9099fda7b80d8fabf720f2c5c1e0e0864bcf9e85128d16",
+        "key": "holdout_system_fresh2"
+      },
+      "identities": 140,
+      "frames_per_view": 2,
+      "same_person_positive": 137,
+      "same_person_total": 140,
+      "same_person_recall": 0.9785714285714285,
+      "different_person_total_pairs": 9730,
+      "different_person_false_pairs": 6,
+      "different_person_oriented_false": 6,
+      "frozen_cosine_same_person_recall": 1.0,
+      "frozen_cosine_false_pairs": 27,
+      "maximum_different_person_margin": 2.2894108295440674,
+      "minimum_same_person_margin": -3.769258737564087
+    }
+  },
+  "checks": {
+    "zero_different_person_false_pairs_fresh3": false,
+    "zero_different_person_false_pairs_system_fresh2": false
+  },
+  "interpretation": "The learned relation is materially more selective than frozen cosine, but zero wrong-person compatibility is the gate. Do not tune logits or add a post-hoc score threshold. A successor needs a different formulation or genuinely new independent evidence."
+}
