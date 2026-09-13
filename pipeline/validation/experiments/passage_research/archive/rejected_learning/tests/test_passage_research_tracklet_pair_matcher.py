@@ -3,12 +3,12 @@ from __future__ import annotations
 import numpy as np
 import torch
 
-from pipeline.validation.experiments.passage_research.scene_temporal_passage import (
+from pipeline.validation.experiments.passage_research.archive.rejected_learning.scene_temporal_passage import (
     EventTarget,
     FEATURE_NAMES,
     SceneSnapshot,
 )
-from pipeline.validation.experiments.passage_research.tracklet_pair_matcher import (
+from pipeline.validation.experiments.passage_research.archive.rejected_learning.tracklet_pair_matcher import (
     ScoredTrackletPair,
     TrackletPairCandidate,
     TrackletPairScorer,

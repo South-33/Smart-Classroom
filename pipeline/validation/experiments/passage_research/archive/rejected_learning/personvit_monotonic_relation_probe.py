@@ -12,10 +12,10 @@ import numpy as np
 import torch
 import torch.nn.functional as F
 
-from pipeline.validation.experiments.passage_research.personvit_monotonic_relation import (
+from pipeline.validation.experiments.passage_research.archive.rejected_learning.personvit_monotonic_relation import (
     PersonViTMonotonicRelationScorer,
 )
-from pipeline.validation.experiments.passage_research.personvit_sequence_relation import (
+from pipeline.validation.experiments.passage_research.archive.rejected_learning.personvit_sequence_relation import (
     MarketSequenceCache,
     load_market_sequence_cache,
     unordered_identity_pairs,

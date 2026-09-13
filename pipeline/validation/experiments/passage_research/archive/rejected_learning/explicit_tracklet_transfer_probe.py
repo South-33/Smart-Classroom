@@ -15,12 +15,12 @@ import json
 from pathlib import Path
 from typing import Any, Mapping
 
-from pipeline.validation.experiments.passage_research.scene_passage_proposal_scale import (
+from pipeline.validation.experiments.passage_research.archive.rejected_learning.scene_passage_proposal_scale import (
     HOLDOUT_SUITES,
     REPORT as NEURAL_SCALE_REPORT,
     _runtime,
 )
-from pipeline.validation.experiments.passage_research.scene_temporal_factorized_probe import (
+from pipeline.validation.experiments.passage_research.archive.rejected_learning.scene_temporal_factorized_probe import (
     PAIRING_MATCH_THRESHOLD,
     PAIRING_TOP_K,
     _hybrid_summary,
@@ -28,7 +28,7 @@ from pipeline.validation.experiments.passage_research.scene_temporal_factorized_
     _reference_summary,
     _rescue_diagnostics,
 )
-from pipeline.validation.experiments.passage_research.scene_temporal_passage import (
+from pipeline.validation.experiments.passage_research.archive.rejected_learning.scene_temporal_passage import (
     build_world_snapshots,
     explicit_tracklet_transfers,
     score_world_predictions,

@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from pipeline.validation.experiments.passage_research.fresh_market_cache import (
+from pipeline.validation.experiments.passage_research.archive.rejected_learning.fresh_market_cache import (
     boundary_selection,
     census,
 )

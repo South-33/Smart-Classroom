@@ -35,7 +35,7 @@ if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
 from pipeline.validation.experiments.passage_research.candidate_transfer_eval import evaluate  # noqa: E402
-from pipeline.validation.experiments.passage_research.scene_temporal_passage import (  # noqa: E402
+from pipeline.validation.experiments.passage_research.archive.rejected_learning.scene_temporal_passage import (  # noqa: E402
     MAX_DECISION_DELAY_MS,
     SceneSnapshot,
     SceneTemporalPassage,

@@ -87,6 +87,8 @@ CrowdPattern = Literal[
     "exit_inside_passby",
     "dual_passby_negative",
     "entry_retreat_close",
+    "double_exit_close",
+    "exit_inside_retreat_close",
     "edge_linger_pair_negative",
     "reverse_edge_linger_pair_negative",
     "exit_return_entry",
@@ -886,6 +888,98 @@ def generate_crowded_worlds(
     return worlds
 
 
+
+
+def generate_mirrored_crowded_worlds(
+    count: int,
+    *,
+    split: str,
+    base_seed: int = 20260906,
+) -> list[CrowdedWorld]:
+    """Exit-heavy mirror of ``generate_crowded_worlds`` for balanced training.
+
+    Historical crowded splits remain untouched. Equal counts from the original
+    and mirrored generators yield symmetric entry/exit truth pressure.
+    """
+
+    if count <= 0:
+        raise ValueError("count must be positive")
+    patterns: tuple[CrowdPattern, ...] = (
+        "opposite_close",
+        "double_exit_close",
+        "exit_inside_passby",
+        "entry_hall_passby",
+        "dual_passby_negative",
+        "exit_inside_retreat_close",
+    )
+    worlds: list[CrowdedWorld] = []
+    for index in range(count):
+        seed = _world_seed(base_seed, f"{split}:mirrored", index)
+        rng = random.Random(seed)
+        pattern = patterns[index % len(patterns)]
+        base_x = rng.uniform(1.92, 2.55)
+        separation = rng.uniform(0.22, 0.42)
+        second_x = min(2.92, base_x + separation)
+        delay_ms = rng.uniform(80.0, 420.0)
+        first_height = rng.uniform(1.58, 1.91)
+        second_height = rng.uniform(1.55, 1.94)
+
+        def actor(
+            suffix: str,
+            scenario: str,
+            x: float,
+            height: float,
+            start_ms: float,
+        ) -> Actor:
+            return Actor(
+                actor_id=f"mirror-{index:04d}-{suffix}",
+                scenario=scenario,  # type: ignore[arg-type]
+                x=x,
+                height=height,
+                start_ms=start_ms,
+                end_ms=start_ms + 3900.0,
+            )
+
+        if pattern == "opposite_close":
+            actors = (
+                actor("a", "entry", base_x, first_height, 300.0),
+                actor("b", "exit", second_x, second_height, 300.0 + delay_ms),
+            )
+        elif pattern == "double_exit_close":
+            actors = (
+                actor("a", "exit", base_x, first_height, 300.0),
+                actor("b", "exit", second_x, second_height, 300.0 + delay_ms),
+            )
+        elif pattern == "exit_inside_passby":
+            actors = (
+                actor("a", "exit", base_x, first_height, 300.0 + delay_ms * 0.5),
+                actor("b", "inside_passby", second_x, second_height, 300.0),
+            )
+        elif pattern == "entry_hall_passby":
+            actors = (
+                actor("a", "entry", base_x, first_height, 300.0 + delay_ms * 0.5),
+                actor("b", "hall_passby", second_x, second_height, 300.0),
+            )
+        elif pattern == "dual_passby_negative":
+            actors = (
+                actor("a", "hall_passby", base_x, first_height, 300.0),
+                actor("b", "inside_passby", second_x, second_height, 300.0 + delay_ms),
+            )
+        else:
+            actors = (
+                actor("a", "exit", base_x, first_height, 300.0),
+                actor("b", "inside_retreat", second_x, second_height, 300.0 + delay_ms * 0.5),
+            )
+        worlds.append(
+            CrowdedWorld(
+                world_id=f"{split}-{index:04d}",
+                split=split,
+                seed=seed,
+                pattern=pattern,
+                actors=actors,
+            )
+        )
+    return worlds
 
 
 def generate_reverse_edge_linger_worlds(

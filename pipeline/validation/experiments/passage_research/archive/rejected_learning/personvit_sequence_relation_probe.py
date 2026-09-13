@@ -12,7 +12,7 @@ import numpy as np
 import torch
 import torch.nn.functional as F
 
-from pipeline.validation.experiments.passage_research.personvit_sequence_relation import (
+from pipeline.validation.experiments.passage_research.archive.rejected_learning.personvit_sequence_relation import (
     MarketSequenceCache,
     PersonViTSequenceRelationScorer,
     load_market_sequence_cache,

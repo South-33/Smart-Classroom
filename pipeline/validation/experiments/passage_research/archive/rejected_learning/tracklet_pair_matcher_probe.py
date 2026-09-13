@@ -23,16 +23,16 @@ import numpy as np
 import torch
 import torch.nn.functional as F
 
-from pipeline.validation.experiments.passage_research.scene_temporal_factorized_probe import (
+from pipeline.validation.experiments.passage_research.archive.rejected_learning.scene_temporal_factorized_probe import (
     _hybrid_summary,
     _recovered_reference_misses,
     _reference_summary,
     _rescue_diagnostics,
 )
-from pipeline.validation.experiments.passage_research.explicit_tracklet_transfer_probe import (
+from pipeline.validation.experiments.passage_research.archive.rejected_learning.explicit_tracklet_transfer_probe import (
     _predict as _predict_explicit,
 )
-from pipeline.validation.experiments.passage_research.scene_temporal_passage import (
+from pipeline.validation.experiments.passage_research.archive.rejected_learning.scene_temporal_passage import (
     _appearance_gallery_score,
     build_world_snapshots,
     explicit_tracklet_transfers,
@@ -40,7 +40,7 @@ from pipeline.validation.experiments.passage_research.scene_temporal_passage imp
     summarize_world_scores,
     truth_observability,
 )
-from pipeline.validation.experiments.passage_research.tracklet_pair_matcher import (
+from pipeline.validation.experiments.passage_research.archive.rejected_learning.tracklet_pair_matcher import (
     APPEARANCE_TOP_K,
     ScoredTrackletPair,
     TrackletPairExample,

@@ -19,7 +19,7 @@ from typing import Any, Mapping
 
 import torch
 
-from pipeline.validation.experiments.passage_research.scene_temporal_passage import (
+from pipeline.validation.experiments.passage_research.archive.rejected_learning.scene_temporal_passage import (
     SceneTemporalPassage,
     build_world_snapshots,
     collate_snapshots,
@@ -35,7 +35,7 @@ from pipeline.validation.experiments.passage_research.scene_temporal_passage imp
     summarize_world_scores,
     truth_observability,
 )
-from pipeline.validation.experiments.passage_research.scene_temporal_passage_probe import (
+from pipeline.validation.experiments.passage_research.archive.rejected_learning.scene_temporal_passage_probe import (
     HOLDOUT_APPEARANCE,
     HOLDOUT_SEED,
     HOLDOUT_SPLIT,

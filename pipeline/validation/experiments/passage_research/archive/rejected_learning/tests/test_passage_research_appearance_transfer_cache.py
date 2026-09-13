@@ -2,10 +2,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from pipeline.validation.experiments.passage_research.appearance_transfer_cache import (
+from pipeline.validation.experiments.passage_research.archive.rejected_learning.appearance_transfer_cache import (
     select_market_identities,
 )
-from pipeline.validation.experiments.passage_research.sequence_reid_cache import (
+from pipeline.validation.experiments.passage_research.archive.rejected_learning.sequence_reid_cache import (
     select_two_camera_sequence_identities,
 )
 

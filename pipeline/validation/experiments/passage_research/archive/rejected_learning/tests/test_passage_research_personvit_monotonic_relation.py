@@ -3,11 +3,11 @@ from __future__ import annotations
 import pytest
 import torch
 
-from pipeline.validation.experiments.passage_research.personvit_monotonic_relation import (
+from pipeline.validation.experiments.passage_research.archive.rejected_learning.personvit_monotonic_relation import (
     PersonViTMonotonicRelationScorer,
     relation_grids,
 )
-from pipeline.validation.experiments.passage_research.personvit_monotonic_relation_probe import (
+from pipeline.validation.experiments.passage_research.archive.rejected_learning.personvit_monotonic_relation_probe import (
     _training_rows,
 )
 

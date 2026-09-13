@@ -32,6 +32,7 @@ Scenario = Literal[
     "hall_passby",
     "hall_retreat",
     "inside_passby",
+    "inside_retreat",
     "inside_edge_linger",
     "outside_edge_linger",
     "exit_return_entry",
@@ -447,6 +448,13 @@ def actor_state(actor: Actor, timestamp_ms: float) -> tuple[tuple[float, float, 
         x = 1.10 + 2.75 * s
         y = 0.90
         heading = (1.0, 0.0)
+    elif scenario == "inside_retreat":
+        # Mirror of hall_retreat: approach the doorway from inside, then turn
+        # back into the room without crossing. This is a hard false-exit negative.
+        triangle = 1.0 - abs(2.0 * progress - 1.0)
+        y = 1.40 - 1.15 * _smoothstep(triangle)
+        x = actor.x
+        heading = (0.0, -1.0 if progress < 0.5 else 1.0)
     elif scenario == "inside_edge_linger":
         # Real-archive-inspired negative. A person can remain partially clipped
         # near the inside camera edge and later disappear without crossing.

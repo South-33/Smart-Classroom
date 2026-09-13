@@ -20,7 +20,7 @@ from typing import Any, Mapping, Sequence
 import numpy as np
 import torch
 
-from pipeline.validation.experiments.passage_research.scene_temporal_factorized_probe import (
+from pipeline.validation.experiments.passage_research.archive.rejected_learning.scene_temporal_factorized_probe import (
     PAIRING_MATCH_THRESHOLD,
     PAIRING_TOP_K,
     _hybrid_summary,
@@ -28,7 +28,7 @@ from pipeline.validation.experiments.passage_research.scene_temporal_factorized_
     _reference_summary,
     _rescue_diagnostics,
 )
-from pipeline.validation.experiments.passage_research.scene_temporal_passage import (
+from pipeline.validation.experiments.passage_research.archive.rejected_learning.scene_temporal_passage import (
     ScenePassageProposal,
     SceneSnapshot,
     build_world_snapshots,
@@ -43,7 +43,7 @@ from pipeline.validation.experiments.passage_research.scene_temporal_passage imp
     summarize_world_scores,
     truth_observability,
 )
-from pipeline.validation.experiments.passage_research.scene_temporal_passage_probe import (
+from pipeline.validation.experiments.passage_research.archive.rejected_learning.scene_temporal_passage_probe import (
     HOLDOUT_APPEARANCE,
     TRAIN_APPEARANCE,
     _compact_runtime_provenance,

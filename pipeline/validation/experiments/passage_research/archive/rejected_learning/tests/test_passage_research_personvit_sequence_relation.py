@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import torch
 
-from pipeline.validation.experiments.passage_research.personvit_sequence_relation import (
+from pipeline.validation.experiments.passage_research.archive.rejected_learning.personvit_sequence_relation import (
     PersonViTSequenceRelationScorer,
     oriented_negative_pairs,
     unordered_identity_pairs,
