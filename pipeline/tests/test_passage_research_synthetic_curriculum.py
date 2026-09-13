@@ -48,7 +48,8 @@ def test_manifest_locks_two_camera_runtime_scope_and_label_boundary():
     scope = manifest["summary"]["scope"]
     assert scope["runtime_inputs"] == "two_fixed_jetson_cameras_only"
     assert scope["camera_roles"] == ["inside", "outside"]
-    assert scope["output_classes"] == ["no_event", "entry", "exit"]
+    assert scope["learned_output_classes"] == ["no_transfer", "A_to_B", "B_to_A"]
+    assert scope["product_direction_mapping"] == {"A_to_B": "exit", "B_to_A": "entry"}
     assert "synthetic_actor_id" in scope["labels_only"]
     assert "synthetic_crossing_truth" in scope["labels_only"]
 

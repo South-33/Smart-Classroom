@@ -17,6 +17,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import random
 import sys
 from types import SimpleNamespace
 from typing import Any, Iterator, Mapping, Sequence
@@ -31,7 +32,11 @@ for _import_root in (_REPO_ROOT, _PIPELINE_SRC):
 
 from smartcampus.person.sfsort_adapter import SFSORTTracker
 
-from .crowded_harness import CrowdedWorld, generate_crowded_detection_stream
+from .crowded_harness import (
+    CrowdedWorld,
+    crowded_detection_frame_count,
+    generate_crowded_detection_stream,
+)
 from .physical_harness import (
     ObservationStressProfile,
     Scene,
@@ -41,6 +46,7 @@ from .physical_harness import (
     calibrated_observation_stress_v2,
     installed_research_cameras,
     modest_observation_stress,
+    sensitivity_research_cameras,
 )
 from .synthetic_curriculum import (
     DEFAULT_COUNTS,
@@ -53,7 +59,77 @@ from .synthetic_curriculum import (
 
 DEFAULT_TRACKER = Path("pipeline/src/smartcampus/person/sfsort.yaml")
 DEFAULT_STRESS_PROFILE = "calibrated_v2"
+DEFAULT_CAMERA_TIMING_PROFILE = "installed_healthy_v1"
+DEFAULT_CAMERA_GEOMETRY_PROFILE = "installed_uncertainty_v1"
 DEFAULT_WORKERS = min(16, max(1, (os.cpu_count() or 2) - 1))
+
+CAMERA_TIMING_PROFILES: dict[str, dict[str, Any]] = {
+    "synchronized_v1": {
+        "name": "synchronized_v1",
+        "description": "legacy synthetic assumption: Camera A and B have identical source timestamps",
+    },
+    "installed_healthy_v1": {
+        "name": "installed_healthy_v1",
+        "description": (
+            "persistent unbiased A-minus-B source skew with small drift and rare one-frame pairing slips"
+        ),
+        "empirical_basis": {
+            "recording_sessions": 378,
+            "camera_pairs": 957205,
+            "absolute_pair_skew_ms": {
+                "p50": 9.162,
+                "p95": 24.284,
+                "p99": 30.202,
+                "p999": 38.410,
+            },
+            "signed_a_minus_b_skew_ms": {
+                "p50": -0.140,
+                "a_newer_fraction": 0.496620,
+                "b_newer_fraction": 0.503086,
+            },
+            "adjacent_absolute_skew_delta_ms_first_120_sessions": {
+                "pairs": 55120,
+                "p50": 0.656,
+                "p90": 3.033,
+                "p95": 6.161,
+                "p99": 33.941,
+            },
+        },
+        "model": {
+            "initial_sigma_ms": 13.0,
+            "ar_coefficient": 0.99,
+            "ordinary_step_sigma_ms": 1.3,
+            "larger_step_probability": 0.15,
+            "larger_step_sigma_ms": 3.0,
+            "pairing_slip_probability_per_frame": 0.006,
+            "base_skew_clip_ms": 38.0,
+            "total_skew_clip_ms": 45.0,
+        },
+        "notes": [
+            "This is a bounded training-noise model, not a fitted probability law.",
+            "Rare >45 ms source-skew tails are outside this nominal healthy profile and belong in a separately declared timing-stress family rather than being mixed into ordinary training.",
+        ],
+    },
+}
+
+CAMERA_GEOMETRY_PROFILES: dict[str, dict[str, Any]] = {
+    "nominal_v1": {
+        "name": "nominal_v1",
+        "description": "one nominal checked-in installed-camera geometry for every world",
+    },
+    "installed_uncertainty_v1": {
+        "name": "installed_uncertainty_v1",
+        "description": (
+            "world-level bounded installed-camera sensitivity envelope; Camera B stays near its documented view "
+            "while Camera A varies more because its current horizontal FOV is unverified"
+        ),
+        "source": "physical_harness.sensitivity_research_cameras",
+        "notes": [
+            "The envelope is a robustness curriculum, not a probability model of the installed optics.",
+            "Synthetic geometry stays centered on the fixed installed two-camera layout; camera relocation is not a successor architecture.",
+        ],
+    },
+}
 
 RUNTIME_OBSERVATION_KEYS = frozenset(
     {
@@ -77,6 +153,7 @@ FORBIDDEN_RUNTIME_KEYS = frozenset(
         "scenario",
         "truth",
         "direction",
+        "transfer",
         "occurrence",
         "crossing_timestamp_ms",
         "world_seed",
@@ -124,6 +201,76 @@ def _stress_profile(name: str) -> ObservationStressProfile | None:
         raise ValueError(f"unknown observation stress profile: {name}") from exc
 
 
+def _derived_seed(world_seed: int, namespace: str) -> int:
+    digest = hashlib.sha256(f"{int(world_seed)}:{namespace}".encode("utf-8")).digest()
+    return int.from_bytes(digest[:8], "big", signed=False)
+
+
+def camera_pair_source_skew_ms(
+    *,
+    world_seed: int,
+    frame_count: int,
+    fps: float,
+    profile_name: str = DEFAULT_CAMERA_TIMING_PROFILE,
+) -> list[float]:
+    """Return deterministic signed Camera-A-minus-Camera-B source skew.
+
+    The installed profile intentionally models the *shape* of measured healthy
+    timing: persistent skew with small frame-to-frame movement and occasional
+    one-frame pairing slips. It is not a fitted probability law and it excludes
+    the severe source-gap tail that the validation recorder already treats as an
+    acquisition-fault boundary.
+    """
+
+    if frame_count <= 0:
+        raise ValueError("frame_count must be positive")
+    if fps <= 0.0:
+        raise ValueError("fps must be positive")
+    if profile_name not in CAMERA_TIMING_PROFILES:
+        raise ValueError(f"unknown camera timing profile: {profile_name!r}")
+    if profile_name == "synchronized_v1":
+        return [0.0] * frame_count
+
+    rng = random.Random(_derived_seed(world_seed, f"camera-timing:{profile_name}"))
+    base = max(-38.0, min(38.0, rng.gauss(0.0, 13.0)))
+    frame_period_ms = 1000.0 / fps
+    result: list[float] = []
+    for frame_index in range(frame_count):
+        if frame_index:
+            innovation = rng.gauss(0.0, 1.3)
+            if rng.random() < 0.15:
+                innovation += rng.gauss(0.0, 3.0)
+            base = max(-38.0, min(38.0, 0.99 * base + innovation))
+        slip = 0.0
+        if rng.random() < 0.006:
+            slip = frame_period_ms if rng.random() < 0.5 else -frame_period_ms
+        result.append(max(-45.0, min(45.0, base + slip)))
+    return result
+
+
+def cameras_for_world(
+    *,
+    world_seed: int,
+    profile_name: str = DEFAULT_CAMERA_GEOMETRY_PROFILE,
+) -> Mapping[str, Any]:
+    """Resolve one deterministic fixed-pair geometry for a synthetic world."""
+
+    if profile_name not in CAMERA_GEOMETRY_PROFILES:
+        raise ValueError(f"unknown camera geometry profile: {profile_name!r}")
+    if profile_name == "nominal_v1":
+        return installed_research_cameras()
+    return sensitivity_research_cameras(
+        _derived_seed(world_seed, f"camera-geometry:{profile_name}")
+    )
+
+
+def _physical_transfer(direction: str) -> str:
+    try:
+        return {"entry": "B_to_A", "exit": "A_to_B"}[direction]
+    except KeyError as exc:
+        raise ValueError(f"unsupported passage direction: {direction!r}") from exc
+
+
 def _association_payload(state: Any | None) -> dict[str, Any]:
     if state is None:
         return {"stage": None, "cost": None, "margin": None, "reciprocal": None}
@@ -158,8 +305,11 @@ def runtime_observations_from_stream(
     }
     observations: list[dict[str, Any]] = []
     for frame_index, frame_payload in enumerate(detection_stream["frames"]):
-        timestamp_ms = frame_index * frame_period_ms
+        nominal_timestamp_ms = frame_index * frame_period_ms
         for role, camera in cameras.items():
+            timestamp_ms = float(
+                frame_payload[role].get("source_timestamp_ms", nominal_timestamp_ms)
+            )
             detections = np.asarray(frame_payload[role]["rows"], dtype=np.float32)
             tracked = trackers[role].update(detections)
             tracker_state_by_id = {
@@ -194,16 +344,32 @@ def runtime_observations_from_stream(
 def _runtime_record(
     item: CurriculumWorld,
     *,
-    cameras: Mapping[str, Any],
     tracker_args: SimpleNamespace,
     stress_profile: ObservationStressProfile | None,
+    camera_timing_profile_name: str,
+    camera_geometry_profile_name: str,
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     world = _as_crowded_world(item)
+    cameras = cameras_for_world(
+        world_seed=world.seed,
+        profile_name=camera_geometry_profile_name,
+    )
+    if set(cameras) != {"inside", "outside"}:
+        raise RuntimeError(f"passage cache requires exactly inside+outside cameras: {set(cameras)}")
+    fps = 30.0
+    pair_source_skew = camera_pair_source_skew_ms(
+        world_seed=world.seed,
+        frame_count=crowded_detection_frame_count(world, fps=fps),
+        fps=fps,
+        profile_name=camera_timing_profile_name,
+    )
     stream = generate_crowded_detection_stream(
         world,
         cameras=dict(cameras),
         scene=Scene(),
+        fps=fps,
         stress_profile=stress_profile,
+        pair_source_skew_ms=pair_source_skew,
     )
     observations = runtime_observations_from_stream(
         stream,
@@ -227,6 +393,7 @@ def _runtime_record(
                     "actor_id": str(event.actor_id),
                     "occurrence": int(event.occurrence),
                     "direction": str(event.direction),
+                    "transfer": _physical_transfer(str(event.direction)),
                     "timestamp_ms": float(event.timestamp_ms),
                 }
                 for event in truth
@@ -266,41 +433,54 @@ def iter_cache_records(
     *,
     tracker_args: SimpleNamespace,
     stress_profile: ObservationStressProfile | None,
+    camera_timing_profile_name: str = DEFAULT_CAMERA_TIMING_PROFILE,
+    camera_geometry_profile_name: str = DEFAULT_CAMERA_GEOMETRY_PROFILE,
 ) -> Iterator[tuple[dict[str, Any], dict[str, Any]]]:
-    cameras = installed_research_cameras()
-    if set(cameras) != {"inside", "outside"}:
-        raise RuntimeError(f"passage cache requires exactly inside+outside cameras: {set(cameras)}")
     for item in items:
         yield _runtime_record(
             item,
-            cameras=cameras,
             tracker_args=tracker_args,
             stress_profile=stress_profile,
+            camera_timing_profile_name=camera_timing_profile_name,
+            camera_geometry_profile_name=camera_geometry_profile_name,
         )
 
 
-_WORKER_CAMERAS: Mapping[str, Any] | None = None
 _WORKER_TRACKER_ARGS: SimpleNamespace | None = None
 _WORKER_STRESS_PROFILE: ObservationStressProfile | None = None
+_WORKER_CAMERA_TIMING_PROFILE_NAME: str | None = None
+_WORKER_CAMERA_GEOMETRY_PROFILE_NAME: str | None = None
 
 
-def _initialize_cache_worker(tracker_path: str, stress_profile_name: str) -> None:
-    global _WORKER_CAMERAS, _WORKER_TRACKER_ARGS, _WORKER_STRESS_PROFILE
-    _WORKER_CAMERAS = installed_research_cameras()
+def _initialize_cache_worker(
+    tracker_path: str,
+    stress_profile_name: str,
+    camera_timing_profile_name: str,
+    camera_geometry_profile_name: str,
+) -> None:
+    global _WORKER_TRACKER_ARGS, _WORKER_STRESS_PROFILE
+    global _WORKER_CAMERA_TIMING_PROFILE_NAME, _WORKER_CAMERA_GEOMETRY_PROFILE_NAME
     _WORKER_TRACKER_ARGS = _tracker_args(Path(tracker_path))
     _WORKER_STRESS_PROFILE = _stress_profile(stress_profile_name)
+    _WORKER_CAMERA_TIMING_PROFILE_NAME = camera_timing_profile_name
+    _WORKER_CAMERA_GEOMETRY_PROFILE_NAME = camera_geometry_profile_name
 
 
 def _cache_record_worker(
     item: CurriculumWorld,
 ) -> tuple[bytes, bytes, int, int]:
-    if _WORKER_CAMERAS is None or _WORKER_TRACKER_ARGS is None:
+    if (
+        _WORKER_TRACKER_ARGS is None
+        or _WORKER_CAMERA_TIMING_PROFILE_NAME is None
+        or _WORKER_CAMERA_GEOMETRY_PROFILE_NAME is None
+    ):
         raise RuntimeError("synthetic cache worker was not initialized")
     runtime, labels = _runtime_record(
         item,
-        cameras=_WORKER_CAMERAS,
         tracker_args=_WORKER_TRACKER_ARGS,
         stress_profile=_WORKER_STRESS_PROFILE,
+        camera_timing_profile_name=_WORKER_CAMERA_TIMING_PROFILE_NAME,
+        camera_geometry_profile_name=_WORKER_CAMERA_GEOMETRY_PROFILE_NAME,
     )
     return (
         _canonical_line(runtime),
@@ -372,6 +552,8 @@ def write_training_cache(
     base_seed: int = 20260916,
     tracker_path: Path = DEFAULT_TRACKER,
     stress_profile_name: str = DEFAULT_STRESS_PROFILE,
+    camera_timing_profile_name: str = DEFAULT_CAMERA_TIMING_PROFILE,
+    camera_geometry_profile_name: str = DEFAULT_CAMERA_GEOMETRY_PROFILE,
     workers: int = 1,
     progress_every: int = 0,
 ) -> dict[str, Any]:
@@ -383,6 +565,10 @@ def write_training_cache(
         raise ValueError("workers must be positive")
     if progress_every < 0:
         raise ValueError("progress_every must be non-negative")
+    if camera_timing_profile_name not in CAMERA_TIMING_PROFILES:
+        raise ValueError(f"unknown camera timing profile: {camera_timing_profile_name!r}")
+    if camera_geometry_profile_name not in CAMERA_GEOMETRY_PROFILES:
+        raise ValueError(f"unknown camera geometry profile: {camera_geometry_profile_name!r}")
     output_dir.mkdir(parents=True, exist_ok=True)
     items = build_curriculum(split=split, counts=counts, base_seed=base_seed)
     tracker_args = _tracker_args(tracker_path)
@@ -399,6 +585,8 @@ def write_training_cache(
                 items,
                 tracker_args=tracker_args,
                 stress_profile=profile,
+                camera_timing_profile_name=camera_timing_profile_name,
+                camera_geometry_profile_name=camera_geometry_profile_name,
             )
             records: Iterator[tuple[bytes, bytes, int, int]] = (
                 (
@@ -414,7 +602,12 @@ def write_training_cache(
             executor = ProcessPoolExecutor(
                 max_workers=workers,
                 initializer=_initialize_cache_worker,
-                initargs=(str(tracker_path), stress_profile_name),
+                initargs=(
+                    str(tracker_path),
+                    stress_profile_name,
+                    camera_timing_profile_name,
+                    camera_geometry_profile_name,
+                ),
             )
             records = executor.map(_cache_record_worker, items, chunksize=4)
         for index, (runtime_line, labels_line, observations, truth_events) in enumerate(
@@ -442,7 +635,7 @@ def write_training_cache(
     labels_info = labels_writer.close()
 
     manifest = {
-        "schema_version": 1,
+        "schema_version": 2,
         "purpose": "two-camera synthetic passage training cache",
         "split": split,
         "base_seed": int(base_seed),
@@ -463,6 +656,14 @@ def write_training_cache(
             if profile is None
             else asdict(profile)
         ),
+        "camera_timing": CAMERA_TIMING_PROFILES[camera_timing_profile_name],
+        "camera_geometry": CAMERA_GEOMETRY_PROFILES[camera_geometry_profile_name],
+        "learned_event_contract": {
+            "classes": ["no_transfer", "A_to_B", "B_to_A"],
+            "fixed_slot_mapping": {"A": "inside", "B": "outside"},
+            "product_mapping": {"A_to_B": "exit", "B_to_A": "entry"},
+            "note": "entry/exit remain truth/scoring labels; the learned semantic is physical camera transfer",
+        },
         "tracker": {
             "path": tracker_path.as_posix(),
             "sha256": _sha256(tracker_path),
@@ -477,6 +678,7 @@ def write_training_cache(
             "labels.jsonl.gz contains synthetic actor IDs and exact crossing truth",
             "sample_id is a dataset join key and is not a model feature",
             "model inputs must be constructed only from each runtime record's runtime object",
+            "camera source timing and camera geometry are generated from independent salted world seeds",
         ],
     }
     manifest_path = output_dir / "manifest.json"
@@ -512,6 +714,16 @@ def main() -> None:
         choices=("ideal", "modest", "calibrated_v1", "calibrated_v2"),
         default=DEFAULT_STRESS_PROFILE,
     )
+    parser.add_argument(
+        "--camera-timing-profile",
+        choices=tuple(CAMERA_TIMING_PROFILES),
+        default=DEFAULT_CAMERA_TIMING_PROFILE,
+    )
+    parser.add_argument(
+        "--camera-geometry-profile",
+        choices=tuple(CAMERA_GEOMETRY_PROFILES),
+        default=DEFAULT_CAMERA_GEOMETRY_PROFILE,
+    )
     parser.add_argument("--tracker", type=Path, default=DEFAULT_TRACKER)
     parser.add_argument("--workers", type=int, default=DEFAULT_WORKERS)
     parser.add_argument("--progress-every", type=int, default=100)
@@ -533,6 +745,8 @@ def main() -> None:
         base_seed=args.base_seed,
         tracker_path=args.tracker,
         stress_profile_name=args.stress_profile,
+        camera_timing_profile_name=args.camera_timing_profile,
+        camera_geometry_profile_name=args.camera_geometry_profile,
         workers=args.workers,
         progress_every=args.progress_every,
     )

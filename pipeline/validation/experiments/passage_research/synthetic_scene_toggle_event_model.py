@@ -40,8 +40,14 @@ from .synthetic_scene_event_model import (
 
 
 ARCHITECTURE = "stateful_scene_toggle_gru_v1"
+# These serialized state names are retained for byte/metadata compatibility
+# with the frozen V1/V2 candidates. New training semantics are physical camera
+# transfer: ``entry`` means fixed Camera B -> Camera A and ``exit`` means
+# Camera A -> Camera B. Do not rename the logits without versioning the model.
 STATE_NAMES = ("initial", "odd_entry", "odd_exit", "even_entry", "even_exit")
 STATE_TO_INDEX = {name: index for index, name in enumerate(STATE_NAMES)}
+DIRECTION_TO_TRANSFER = {"entry": "B_to_A", "exit": "A_to_B"}
+TRANSFER_TO_DIRECTION = {value: key for key, value in DIRECTION_TO_TRANSFER.items()}
 
 
 def _legal_transition_mask() -> np.ndarray:
@@ -87,16 +93,34 @@ def estimate_transition_matrix(
     return smoothed / smoothed.sum(axis=1, keepdims=True)
 
 
-def _state_index(parity: int, direction: str) -> int:
-    return STATE_TO_INDEX[f"{'odd' if parity else 'even'}_{direction}"]
+def _state_index(parity: int, transfer: str) -> int:
+    try:
+        legacy_suffix = TRANSFER_TO_DIRECTION[transfer]
+    except KeyError as exc:
+        raise ValueError(f"unsupported physical camera transfer: {transfer!r}") from exc
+    return STATE_TO_INDEX[f"{'odd' if parity else 'even'}_{legacy_suffix}"]
 
 
 def _state_payload(index: int) -> tuple[int | None, str | None]:
     name = STATE_NAMES[int(index)]
     if name == "initial":
         return None, None
-    parity_name, direction = name.split("_", maxsplit=1)
-    return (1 if parity_name == "odd" else 0), direction
+    parity_name, legacy_suffix = name.split("_", maxsplit=1)
+    return (1 if parity_name == "odd" else 0), DIRECTION_TO_TRANSFER[legacy_suffix]
+
+
+def _event_transfer(event: Mapping[str, Any]) -> str:
+    transfer = event.get("transfer")
+    if transfer is not None:
+        transfer = str(transfer)
+        if transfer not in TRANSFER_TO_DIRECTION:
+            raise ValueError(f"unsupported physical camera transfer: {transfer!r}")
+        return transfer
+    direction = str(event["direction"])
+    try:
+        return DIRECTION_TO_TRANSFER[direction]
+    except KeyError as exc:
+        raise ValueError(f"unsupported product direction: {direction!r}") from exc
 
 
 def build_toggle_targets(
@@ -125,7 +149,7 @@ def build_toggle_targets(
             raise RuntimeError("toggle event order moved backwards")
         targets[previous_step:step] = current_state
         parity ^= 1
-        current_state = _state_index(parity, str(event["direction"]))
+        current_state = _state_index(parity, _event_transfer(event))
         previous_step = step
     targets[previous_step:] = current_state
     return targets
@@ -205,6 +229,50 @@ def _collate_worlds(
     return features, targets, lengths
 
 
+def ablate_camera_features(
+    features: torch.Tensor,
+    *,
+    camera_role: str,
+) -> torch.Tensor:
+    """Return a copy with one fixed camera's feature half removed.
+
+    Scene features are laid out as ``inside || outside`` by
+    ``build_scene_features``. This helper deliberately operates only on the
+    production-like feature tensor; it never reads synthetic actor identity or
+    truth.
+    """
+
+    if camera_role not in {"inside", "outside"}:
+        raise ValueError(f"unsupported camera role: {camera_role!r}")
+    if features.shape[-1] % 2:
+        raise ValueError("two-camera scene feature count must be even")
+    result = features.clone()
+    half = features.shape[-1] // 2
+    if camera_role == "inside":
+        result[..., :half] = 0.0
+    else:
+        result[..., half:] = 0.0
+    return result
+
+
+def mismatch_outside_camera_features(features: torch.Tensor) -> torch.Tensor:
+    """Pair each inside stream with a different world's outside stream.
+
+    The batch order is already deterministically shuffled by the training seed,
+    so a one-row cyclic roll gives fresh independent cross-camera hard negatives
+    across epochs without consulting synthetic actor identity.
+    """
+
+    if features.shape[0] < 2:
+        raise ValueError("camera mismatch negatives require at least two worlds")
+    if features.shape[-1] % 2:
+        raise ValueError("two-camera scene feature count must be even")
+    result = features.clone()
+    half = features.shape[-1] // 2
+    result[..., half:] = torch.roll(features[..., half:], shifts=1, dims=0)
+    return result
+
+
 def decode_toggle_events(
     logits: torch.Tensor,
     timestamps_ms: np.ndarray,
@@ -234,13 +302,16 @@ def decode_toggle_events(
     events: list[dict[str, Any]] = []
     previous_parity: int | None = 0
     for step, state_index in enumerate(states):
-        parity, direction = _state_payload(int(state_index))
+        parity, transfer = _state_payload(int(state_index))
         if parity is None:
             continue
         if parity != previous_parity:
+            if transfer is None:
+                raise RuntimeError("non-initial toggle state has no physical transfer")
             events.append(
                 {
-                    "direction": str(direction),
+                    "transfer": transfer,
+                    "direction": TRANSFER_TO_DIRECTION[transfer],
                     "timestamp_ms": float(timestamps_ms[step]) - decision_delay_ms,
                 }
             )
@@ -257,6 +328,7 @@ def train_model(
     learning_rate: float,
     seed: int,
     hidden_size: int = 48,
+    enforce_two_camera_witness: bool = False,
 ) -> tuple[ToggleSceneGRU, dict[str, Any]]:
     random.seed(seed)
     np.random.seed(seed)
@@ -274,32 +346,207 @@ def train_model(
     optimizer = torch.optim.AdamW(model.parameters(), lr=learning_rate, weight_decay=1e-4)
     loss_function = nn.CrossEntropyLoss(ignore_index=-100)
     losses: list[float] = []
+    full_losses: list[float] = []
+    auxiliary_losses: list[float] = []
     model.train()
     for epoch in range(epochs):
         total_loss = 0.0
+        total_full_loss = 0.0
+        total_auxiliary_loss = 0.0
         ticks = 0
         for features, targets, lengths in loader:
             optimizer.zero_grad(set_to_none=True)
-            logits = model(features, lengths=lengths)
-            loss = loss_function(logits.reshape(-1, len(STATE_NAMES)), targets.reshape(-1))
+            if enforce_two_camera_witness:
+                initial_targets = torch.full_like(targets, STATE_TO_INDEX["initial"])
+                feature_variants = [
+                    features,
+                    ablate_camera_features(features, camera_role="inside"),
+                    ablate_camera_features(features, camera_role="outside"),
+                ]
+                target_variants = [targets, initial_targets, initial_targets]
+                length_variants = [lengths, lengths, lengths]
+                if len(features) >= 2:
+                    feature_variants.append(mismatch_outside_camera_features(features))
+                    target_variants.append(initial_targets)
+                    length_variants.append(lengths)
+                combined_features = torch.cat(feature_variants, dim=0)
+                combined_lengths = torch.cat(length_variants, dim=0)
+                logits = model(combined_features, lengths=combined_lengths)
+                batch_size_actual = len(features)
+                logits_by_variant = logits.split(batch_size_actual, dim=0)
+                full_loss = loss_function(
+                    logits_by_variant[0].reshape(-1, len(STATE_NAMES)),
+                    targets.reshape(-1),
+                )
+                auxiliary_terms = [
+                    loss_function(
+                        variant_logits.reshape(-1, len(STATE_NAMES)),
+                        variant_targets.reshape(-1),
+                    )
+                    for variant_logits, variant_targets in zip(
+                        logits_by_variant[1:],
+                        target_variants[1:],
+                    )
+                ]
+                auxiliary_loss = torch.stack(auxiliary_terms).mean()
+                loss = 0.5 * full_loss + 0.5 * auxiliary_loss
+            else:
+                logits = model(features, lengths=lengths)
+                full_loss = loss_function(logits.reshape(-1, len(STATE_NAMES)), targets.reshape(-1))
+                auxiliary_loss = torch.zeros((), dtype=full_loss.dtype, device=full_loss.device)
+                loss = full_loss
             loss.backward()
             optimizer.step()
             valid_ticks = int(lengths.sum())
             total_loss += float(loss.detach()) * valid_ticks
+            total_full_loss += float(full_loss.detach()) * valid_ticks
+            total_auxiliary_loss += float(auxiliary_loss.detach()) * valid_ticks
             ticks += valid_ticks
         epoch_loss = total_loss / max(1, ticks)
+        epoch_full_loss = total_full_loss / max(1, ticks)
+        epoch_auxiliary_loss = total_auxiliary_loss / max(1, ticks)
         losses.append(epoch_loss)
+        full_losses.append(epoch_full_loss)
+        auxiliary_losses.append(epoch_auxiliary_loss)
         print(
-            f"toggle GRU epoch {epoch + 1}/{epochs}: loss={epoch_loss:.8f}",
+            f"toggle GRU epoch {epoch + 1}/{epochs}: loss={epoch_loss:.8f} "
+            f"full={epoch_full_loss:.8f} aux={epoch_auxiliary_loss:.8f}",
             file=sys.stderr,
             flush=True,
         )
     return model, {
         "dataset": dataset.stats,
         "epoch_losses": losses,
-        "loss": "state_cross_entropy",
+        "epoch_full_losses": full_losses,
+        "epoch_auxiliary_losses": auxiliary_losses,
+        "loss": (
+            "half_full_state_cross_entropy_plus_half_mean_fail_closed_auxiliary_cross_entropy"
+            if enforce_two_camera_witness
+            else "state_cross_entropy"
+        ),
+        "enforce_two_camera_witness": enforce_two_camera_witness,
         "parameter_count": sum(parameter.numel() for parameter in model.parameters()),
     }
+
+
+def evaluate_camera_ablation_safety(
+    model: ToggleSceneGRU,
+    cache: CacheData,
+    *,
+    config: FeatureConfig,
+    transition_matrix: np.ndarray | None = None,
+) -> dict[str, Any]:
+    """Fail closed if either fixed camera can independently cause passage events."""
+
+    model.eval()
+    result: dict[str, Any] = {}
+    with torch.no_grad():
+        for missing_role in ("inside", "outside"):
+            event_count = 0
+            worlds_with_events = 0
+            for runtime_record in cache.runtime_records:
+                features, timestamps = build_scene_features(runtime_record, config=config)
+                tensor = torch.from_numpy(features).unsqueeze(0)
+                tensor = ablate_camera_features(tensor, camera_role=missing_role)
+                logits = model(tensor)[0]
+                events = decode_toggle_events(
+                    logits,
+                    timestamps,
+                    decision_delay_ms=config.decision_delay_ms,
+                    transition_matrix=transition_matrix,
+                )
+                event_count += len(events)
+                worlds_with_events += int(bool(events))
+            result[f"{missing_role}_missing"] = {
+                "events": event_count,
+                "worlds_with_events": worlds_with_events,
+                "passes_zero_event_gate": event_count == 0,
+            }
+    result["passes"] = all(
+        payload["passes_zero_event_gate"]
+        for key, payload in result.items()
+        if key.endswith("_missing")
+    )
+    return result
+
+
+def _mismatched_scene_features(
+    primary_runtime_record: Mapping[str, Any],
+    donor_runtime_record: Mapping[str, Any],
+    *,
+    config: FeatureConfig,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Keep Camera A from one world and replace Camera B with another world.
+
+    Both worlds are sampled on the same causal 15 Hz feature clock. If the donor
+    clip is shorter, its outside-camera stream becomes empty after it ends rather
+    than being repeated or stretched.
+    """
+
+    primary_features, timestamps = build_scene_features(primary_runtime_record, config=config)
+    donor_features, _donor_timestamps = build_scene_features(donor_runtime_record, config=config)
+    if primary_features.shape[1] % 2:
+        raise ValueError("two-camera scene feature count must be even")
+    if donor_features.shape[1] != primary_features.shape[1]:
+        raise ValueError("mismatched camera streams must share one feature schema")
+    half = primary_features.shape[1] // 2
+    result = primary_features.copy()
+    result[:, half:] = 0.0
+    shared_steps = min(len(result), len(donor_features))
+    result[:shared_steps, half:] = donor_features[:shared_steps, half:]
+    return result, timestamps
+
+
+def evaluate_camera_contract_safety(
+    model: ToggleSceneGRU,
+    cache: CacheData,
+    *,
+    config: FeatureConfig,
+    transition_matrix: np.ndarray | None = None,
+) -> dict[str, Any]:
+    """Check missing-camera and unrelated-two-camera fail-closed behavior."""
+
+    result = evaluate_camera_ablation_safety(
+        model,
+        cache,
+        config=config,
+        transition_matrix=transition_matrix,
+    )
+    mismatch_events = 0
+    mismatch_worlds_with_events = 0
+    records = cache.runtime_records
+    if len(records) < 2:
+        raise ValueError("camera contract safety requires at least two runtime worlds")
+    model.eval()
+    with torch.no_grad():
+        for index, primary in enumerate(records):
+            donor = records[(index + 1) % len(records)]
+            features, timestamps = _mismatched_scene_features(
+                primary,
+                donor,
+                config=config,
+            )
+            logits = model(torch.from_numpy(features).unsqueeze(0))[0]
+            events = decode_toggle_events(
+                logits,
+                timestamps,
+                decision_delay_ms=config.decision_delay_ms,
+                transition_matrix=transition_matrix,
+            )
+            mismatch_events += len(events)
+            mismatch_worlds_with_events += int(bool(events))
+    result["mismatched_camera_pair"] = {
+        "events": mismatch_events,
+        "worlds_with_events": mismatch_worlds_with_events,
+        "passes_zero_event_gate": mismatch_events == 0,
+        "pairing": "inside_primary_plus_outside_next_world_cyclic",
+    }
+    result["passes"] = all(
+        payload["passes_zero_event_gate"]
+        for key, payload in result.items()
+        if key in {"inside_missing", "outside_missing", "mismatched_camera_pair"}
+    )
+    return result
 
 
 def evaluate_model(
@@ -387,6 +634,14 @@ def save_model(
         "input_size": config.feature_count,
         "hidden_size": int(model.gru.hidden_size),
         "state_names": list(STATE_NAMES),
+        "learned_event_contract": {
+            "classes": ["no_transfer", "A_to_B", "B_to_A"],
+            "fixed_slot_mapping": {"A": "inside", "B": "outside"},
+            "product_mapping": {"A_to_B": "exit", "B_to_A": "entry"},
+            "legacy_state_name_note": (
+                "entry/exit suffixes in serialized state_names are retained only for frozen V1/V2 logit compatibility"
+            ),
+        },
         "parameter_count": sum(parameter.numel() for parameter in model.parameters()),
         "train_cache": {
             "split": train_cache.manifest["split"],
@@ -403,7 +658,15 @@ def save_model(
             "synthetic actor IDs are never model inputs",
             "crossings are decoded only from predicted parity changes",
             "same-direction crossings remain representable because parity toggles on every event",
+            "the learned event semantic is physical Camera A<->Camera B transfer; entry/exit is a fixed downstream mapping",
             "causal state persistence is estimated from training-label transition counts",
+            (
+                "training gives half the objective to the real two-camera state target and half to the mean of "
+                "inside-missing, outside-missing, and cross-world inside/outside mismatch fail-closed targets; "
+                "all auxiliary worlds are supervised to remain initial"
+                if bool(train_stats.get("enforce_two_camera_witness"))
+                else "training does not include explicit single-camera fail-closed supervision"
+            ),
             "no score threshold, cooldown, dwell threshold, or temporal NMS is used",
         ],
     }
@@ -438,12 +701,15 @@ def main() -> None:
     train.add_argument("--learning-rate", type=float, default=1e-3)
     train.add_argument("--seed", type=int, default=20260914)
     train.add_argument("--hidden-size", type=int, default=48)
+    train.add_argument("--enforce-two-camera-witness", action="store_true")
     evaluate = subparsers.add_parser("evaluate")
     evaluate.add_argument("--cache", type=Path, required=True)
     evaluate.add_argument("--model", type=Path, required=True)
     evaluate.add_argument("--output", type=Path)
     evaluate.add_argument("--tolerance-ms", type=float, default=1500.0)
     evaluate.add_argument("--include-world-scores", action="store_true")
+    evaluate.add_argument("--camera-ablation-check", action="store_true")
+    evaluate.add_argument("--camera-contract-check", action="store_true")
     args = parser.parse_args()
 
     if args.command == "train":
@@ -457,6 +723,7 @@ def main() -> None:
             learning_rate=args.learning_rate,
             seed=args.seed,
             hidden_size=args.hidden_size,
+            enforce_two_camera_witness=args.enforce_two_camera_witness,
         )
         metadata = save_model(model, args.model, config=config, train_cache=cache, train_stats=train_stats)
         print(json.dumps({"model": metadata, "training": train_stats}, indent=2, sort_keys=True))
@@ -484,6 +751,20 @@ def main() -> None:
         },
         "score": score,
     }
+    if args.camera_contract_check:
+        payload["camera_contract_safety"] = evaluate_camera_contract_safety(
+            model,
+            cache,
+            config=config,
+            transition_matrix=transition_matrix,
+        )
+    elif args.camera_ablation_check:
+        payload["camera_ablation_safety"] = evaluate_camera_ablation_safety(
+            model,
+            cache,
+            config=config,
+            transition_matrix=transition_matrix,
+        )
     text = json.dumps(payload, indent=2, sort_keys=True) + "\n"
     if args.output is not None:
         args.output.parent.mkdir(parents=True, exist_ok=True)

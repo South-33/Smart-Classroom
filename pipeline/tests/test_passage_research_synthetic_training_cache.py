@@ -10,11 +10,15 @@ from pipeline.validation.experiments.passage_research.synthetic_curriculum impor
     build_curriculum,
 )
 from pipeline.validation.experiments.passage_research.synthetic_training_cache import (
+    DEFAULT_CAMERA_GEOMETRY_PROFILE,
+    DEFAULT_CAMERA_TIMING_PROFILE,
     DEFAULT_TRACKER,
     FORBIDDEN_RUNTIME_KEYS,
     RUNTIME_OBSERVATION_KEYS,
     _stress_profile,
     assert_runtime_feature_boundary,
+    camera_pair_source_skew_ms,
+    cameras_for_world,
     iter_cache_records,
     write_training_cache,
 )
@@ -59,8 +63,49 @@ def test_runtime_cache_boundary_strips_all_synthetic_identity_and_truth() -> Non
             assert frozenset(observation) == RUNTIME_OBSERVATION_KEYS
             assert 0.0 <= observation["detection_confidence"] <= 1.0
         for event in labels["labels"]["events"]:
-            assert set(event) == {"actor_id", "occurrence", "direction", "timestamp_ms"}
+            assert set(event) == {
+                "actor_id",
+                "occurrence",
+                "direction",
+                "transfer",
+                "timestamp_ms",
+            }
             assert event["direction"] in {"entry", "exit"}
+            assert event["transfer"] == {
+                "entry": "B_to_A",
+                "exit": "A_to_B",
+            }[event["direction"]]
+
+
+def test_installed_timing_profile_is_deterministic_unbiased_and_not_synchronized() -> None:
+    first = camera_pair_source_skew_ms(
+        world_seed=12345,
+        frame_count=600,
+        fps=30.0,
+    )
+    second = camera_pair_source_skew_ms(
+        world_seed=12345,
+        frame_count=600,
+        fps=30.0,
+    )
+
+    assert first == second
+    assert any(value > 0.0 for value in first)
+    assert any(value < 0.0 for value in first)
+    assert max(abs(value) for value in first) <= 45.0
+    assert first != [0.0] * len(first)
+
+
+def test_camera_geometry_profile_is_seeded_per_world_and_keeps_fixed_slots() -> None:
+    first = cameras_for_world(world_seed=501)
+    repeated = cameras_for_world(world_seed=501)
+    other = cameras_for_world(world_seed=502)
+
+    assert first == repeated
+    assert {camera.slot_id for camera in first.values()} == {"A", "B"}
+    assert first["inside"].slot_id == "A"
+    assert first["outside"].slot_id == "B"
+    assert first != other
 
 
 def test_training_cache_writes_runtime_and_labels_as_separate_deterministic_files(
@@ -91,3 +136,9 @@ def test_training_cache_writes_runtime_and_labels_as_separate_deterministic_file
     assert first_manifest["worlds"] == len(runtime_records)
     assert first_manifest["runtime_boundary"]["appearance_embeddings"] is False
     assert first_manifest["runtime_boundary"]["synthetic_ids_or_truth"] is False
+    assert first_manifest["camera_timing"]["name"] == DEFAULT_CAMERA_TIMING_PROFILE
+    assert first_manifest["camera_geometry"]["name"] == DEFAULT_CAMERA_GEOMETRY_PROFILE
+    assert first_manifest["learned_event_contract"]["product_mapping"] == {
+        "A_to_B": "exit",
+        "B_to_A": "entry",
+    }

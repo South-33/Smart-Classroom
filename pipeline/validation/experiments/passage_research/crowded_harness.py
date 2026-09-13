@@ -1222,6 +1222,14 @@ def _iou(left: Sequence[float], right: Sequence[float]) -> float:
     return 0.0 if union <= 0.0 else intersection / union
 
 
+def crowded_detection_frame_count(world: CrowdedWorld, *, fps: float = 30.0) -> int:
+    if fps <= 0.0:
+        raise ValueError("fps must be positive")
+    frame_period_ms = 1000.0 / fps
+    final_ms = max(actor.end_ms for actor in world.actors) + 400.0
+    return int(math.ceil(final_ms / frame_period_ms)) + 1
+
+
 def generate_crowded_detection_stream(
     world: CrowdedWorld,
     *,
@@ -1229,6 +1237,7 @@ def generate_crowded_detection_stream(
     scene: Scene,
     fps: float = 30.0,
     stress_profile: ObservationStressProfile | None = None,
+    pair_source_skew_ms: Sequence[float] | None = None,
 ) -> dict[str, Any]:
     """Generate shared ideal rows with a bounded person-person occlusion proxy.
 
@@ -1239,8 +1248,11 @@ def generate_crowded_detection_stream(
     """
 
     frame_period_ms = 1000.0 / fps
-    final_ms = max(actor.end_ms for actor in world.actors) + 400.0
-    frame_count = int(math.ceil(final_ms / frame_period_ms)) + 1
+    frame_count = crowded_detection_frame_count(world, fps=fps)
+    if pair_source_skew_ms is not None and len(pair_source_skew_ms) != frame_count:
+        raise ValueError(
+            "pair_source_skew_ms must contain exactly one signed A-minus-B skew per frame"
+        )
     frames: list[dict[Role, dict[str, Any]]] = []
     digest = hashlib.sha256()
     max_simultaneous = Counter()
@@ -1260,9 +1272,17 @@ def generate_crowded_detection_stream(
         timestamp_ms = frame_index * frame_period_ms
         frame_payload: dict[Role, dict[str, Any]] = {}
         for role, camera in cameras.items():
+            role_timestamp_ms = timestamp_ms
+            if pair_source_skew_ms is not None:
+                signed_skew_ms = float(pair_source_skew_ms[frame_index])
+                # Camera A is the fixed inside view and Camera B is the fixed
+                # outside view. Split the signed A-minus-B source skew around
+                # the nominal pair center so neither camera receives a built-in
+                # lead or lag bias.
+                role_timestamp_ms += (0.5 if role == "inside" else -0.5) * signed_skew_ms
             projected: list[_ProjectedActor] = []
             for actor in world.actors:
-                state = actor_state(actor, timestamp_ms)
+                state = actor_state(actor, role_timestamp_ms)
                 if state is None:
                     continue
                 center, heading = state
@@ -1270,7 +1290,7 @@ def generate_crowded_detection_stream(
                     center,
                     height=actor.height,
                     heading=heading,
-                    gait_phase=timestamp_ms / 430.0 * math.tau,
+                    gait_phase=role_timestamp_ms / 430.0 * math.tau,
                 )
                 body_projection = project_body(camera, body, scene)
                 if stress_profile is None:
@@ -1362,6 +1382,8 @@ def generate_crowded_detection_stream(
                 # it can be reproduced from production person boxes alone.
                 "crowd_overlap_fraction": crowd_overlap_fractions,
             }
+            if pair_source_skew_ms is not None:
+                frame_payload[role]["source_timestamp_ms"] = float(role_timestamp_ms)
             digest.update(role.encode("ascii"))
             digest.update(frame_index.to_bytes(4, "little", signed=False))
             digest.update(rows.tobytes())

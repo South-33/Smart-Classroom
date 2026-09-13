@@ -3,12 +3,16 @@ from __future__ import annotations
 import numpy as np
 import torch
 
-from pipeline.validation.experiments.passage_research.synthetic_scene_event_model import FeatureConfig
+from pipeline.validation.experiments.passage_research.synthetic_scene_event_model import CacheData, FeatureConfig
 from pipeline.validation.experiments.passage_research.synthetic_scene_toggle_event_model import (
     STATE_TO_INDEX,
     ToggleSceneGRU,
+    ablate_camera_features,
     build_toggle_targets,
     decode_toggle_events,
+    evaluate_camera_ablation_safety,
+    evaluate_camera_contract_safety,
+    mismatch_outside_camera_features,
 )
 
 
@@ -41,8 +45,8 @@ def test_toggle_decoder_emits_only_parity_changes() -> None:
         logits[step, STATE_TO_INDEX[state]] = 10.0
     timestamps = np.asarray([0.0, 100.0, 200.0, 300.0, 400.0], dtype=np.float32)
     assert decode_toggle_events(logits, timestamps, decision_delay_ms=0.0) == [
-        {"direction": "entry", "timestamp_ms": 100.0},
-        {"direction": "entry", "timestamp_ms": 300.0},
+        {"transfer": "B_to_A", "direction": "entry", "timestamp_ms": 100.0},
+        {"transfer": "B_to_A", "direction": "entry", "timestamp_ms": 300.0},
     ]
 
 
@@ -68,8 +72,25 @@ def test_transition_filter_suppresses_low_confidence_parity_flicker() -> None:
         decision_delay_ms=0.0,
         transition_matrix=matrix,
     ) == [
-        {"direction": "entry", "timestamp_ms": 100.0},
-        {"direction": "entry", "timestamp_ms": 200.0},
+        {"transfer": "B_to_A", "direction": "entry", "timestamp_ms": 100.0},
+        {"transfer": "B_to_A", "direction": "entry", "timestamp_ms": 200.0},
+    ]
+
+
+def test_toggle_targets_accept_physical_transfer_without_product_direction() -> None:
+    config = FeatureConfig(sample_hz=10.0, decision_delay_ms=0.0)
+    timestamps = np.asarray([0.0, 100.0, 200.0], dtype=np.float32)
+    labels = {
+        "sample_id": "physical-transfer",
+        "labels": {"events": [{"transfer": "A_to_B", "timestamp_ms": 100.0}]},
+    }
+
+    targets = build_toggle_targets(timestamps, labels, config=config)
+
+    assert targets.tolist() == [
+        STATE_TO_INDEX["initial"],
+        STATE_TO_INDEX["odd_exit"],
+        STATE_TO_INDEX["odd_exit"],
     ]
 
 
@@ -83,3 +104,93 @@ def test_toggle_gru_is_causal() -> None:
         first_logits = model(first)
         second_logits = model(second)
     torch.testing.assert_close(first_logits[:, :10], second_logits[:, :10])
+
+
+def test_camera_ablation_zeroes_exact_fixed_camera_half() -> None:
+    features = torch.arange(24, dtype=torch.float32).reshape(1, 3, 8)
+    inside_missing = ablate_camera_features(features, camera_role="inside")
+    outside_missing = ablate_camera_features(features, camera_role="outside")
+
+    torch.testing.assert_close(inside_missing[..., :4], torch.zeros_like(features[..., :4]))
+    torch.testing.assert_close(inside_missing[..., 4:], features[..., 4:])
+    torch.testing.assert_close(outside_missing[..., :4], features[..., :4])
+    torch.testing.assert_close(outside_missing[..., 4:], torch.zeros_like(features[..., 4:]))
+    torch.testing.assert_close(features, torch.arange(24, dtype=torch.float32).reshape(1, 3, 8))
+
+
+def test_camera_ablation_safety_reports_zero_events_for_initial_only_model() -> None:
+    config = FeatureConfig(sample_hz=15.0)
+    model = ToggleSceneGRU(input_size=config.feature_count, hidden_size=5).eval()
+    with torch.no_grad():
+        for parameter in model.parameters():
+            parameter.zero_()
+    cache = CacheData(
+        manifest={},
+        runtime_records=[
+            {
+                "sample_id": "empty-world",
+                "runtime": {"fps": 30.0, "frame_count": 61, "observations": []},
+            }
+        ],
+        label_records=[],
+    )
+
+    result = evaluate_camera_ablation_safety(model, cache, config=config)
+
+    assert result == {
+        "inside_missing": {
+            "events": 0,
+            "worlds_with_events": 0,
+            "passes_zero_event_gate": True,
+        },
+        "outside_missing": {
+            "events": 0,
+            "worlds_with_events": 0,
+            "passes_zero_event_gate": True,
+        },
+        "passes": True,
+    }
+
+
+def test_camera_contract_safety_includes_cross_world_mismatch_gate() -> None:
+    config = FeatureConfig(sample_hz=15.0)
+    model = ToggleSceneGRU(input_size=config.feature_count, hidden_size=5).eval()
+    with torch.no_grad():
+        for parameter in model.parameters():
+            parameter.zero_()
+    cache = CacheData(
+        manifest={},
+        runtime_records=[
+            {
+                "sample_id": "world-a",
+                "runtime": {"fps": 30.0, "frame_count": 61, "observations": []},
+            },
+            {
+                "sample_id": "world-b",
+                "runtime": {"fps": 30.0, "frame_count": 91, "observations": []},
+            },
+        ],
+        label_records=[],
+    )
+
+    result = evaluate_camera_contract_safety(model, cache, config=config)
+
+    assert result["inside_missing"]["events"] == 0
+    assert result["outside_missing"]["events"] == 0
+    assert result["mismatched_camera_pair"] == {
+        "events": 0,
+        "worlds_with_events": 0,
+        "passes_zero_event_gate": True,
+        "pairing": "inside_primary_plus_outside_next_world_cyclic",
+    }
+    assert result["passes"] is True
+
+
+def test_camera_mismatch_keeps_inside_and_rotates_outside_between_worlds() -> None:
+    features = torch.arange(48, dtype=torch.float32).reshape(2, 3, 8)
+
+    mismatched = mismatch_outside_camera_features(features)
+
+    torch.testing.assert_close(mismatched[..., :4], features[..., :4])
+    torch.testing.assert_close(mismatched[0, ..., 4:], features[1, ..., 4:])
+    torch.testing.assert_close(mismatched[1, ..., 4:], features[0, ..., 4:])

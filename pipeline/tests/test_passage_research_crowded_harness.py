@@ -21,6 +21,7 @@ from pipeline.validation.experiments.passage_research.crowded_harness import (
     _release_delayed_emergence_evidence,
     _assign_track_actors,
     _support_identity_candidate,
+    crowded_detection_frame_count,
     generate_archive_failure_family_worlds,
     generate_crowded_detection_stream,
     generate_crowded_worlds,
@@ -288,6 +289,30 @@ def test_crowded_detection_stream_is_deterministic_and_contains_overlap_pressure
     assert first["digest_sha256"] == second["digest_sha256"]
     assert max(first["max_simultaneous_detections"].values()) >= 2
     assert sum(first["occlusion_drops"].values()) > 0
+
+
+def test_crowded_detection_stream_renders_each_camera_at_its_source_timestamp() -> None:
+    world = generate_crowded_worlds(1, split="camera_source_skew_test")[0]
+    cameras = installed_research_cameras()
+    frame_count = crowded_detection_frame_count(world, fps=30.0)
+    skew_ms = [20.0] * frame_count
+
+    nominal = generate_crowded_detection_stream(world, cameras=cameras, scene=Scene())
+    skewed = generate_crowded_detection_stream(
+        world,
+        cameras=cameras,
+        scene=Scene(),
+        pair_source_skew_ms=skew_ms,
+    )
+
+    assert skewed["frames"][10]["inside"]["source_timestamp_ms"] == pytest.approx(
+        10 * 1000.0 / 30.0 + 10.0
+    )
+    assert skewed["frames"][10]["outside"]["source_timestamp_ms"] == pytest.approx(
+        10 * 1000.0 / 30.0 - 10.0
+    )
+    # Source skew changes the physical observation time, not just metadata.
+    assert skewed["digest_sha256"] != nominal["digest_sha256"]
 
 
 def test_crowded_detection_stream_exposes_aligned_surviving_overlap_metadata() -> None:
