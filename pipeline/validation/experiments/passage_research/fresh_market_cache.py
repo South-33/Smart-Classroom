@@ -32,7 +32,16 @@ def _excluded_person_ids(plan: dict[str, Any]) -> set[int]:
         if _sha256(path) != str(source["sha256"]):
             raise RuntimeError(f"exclusion manifest hash changed: {path}")
         manifest = json.loads(path.read_text(encoding="utf-8"))
-        excluded.update(int(item["person_id"]) for item in manifest["identities"])
+        person_ids_field = source.get("person_ids_field")
+        if person_ids_field is not None:
+            values = manifest.get(str(person_ids_field))
+            if not isinstance(values, list):
+                raise RuntimeError(
+                    f"exclusion source field {person_ids_field!r} is not a list: {path}"
+                )
+            excluded.update(int(value) for value in values)
+        else:
+            excluded.update(int(item["person_id"]) for item in manifest["identities"])
     return excluded
 
 

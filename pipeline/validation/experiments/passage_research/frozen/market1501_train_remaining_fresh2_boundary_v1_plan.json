@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "selection_id": "market1501_train_remaining_fresh2_boundary_v1",
+  "frozen_at": "2026-09-13",
+  "created_before_identity_census_embedding_training_and_scoring": true,
+  "source_archive": {
+    "path": "data/evaluation/reid/market1501/Market-1501-v15.09.15-train.zip",
+    "sha256": "f3f38bdf349b68eba7aede920bd83795c1c796ed988d6561229148ade0518ab7",
+    "usage": "research only; dataset bytes remain local and are not committed"
+  },
+  "dataset_root": "data/evaluation/reid/market1501/Market-1501-v15.09.15/bounding_box_train",
+  "exclude_manifests": [
+    {
+      "path": "output/experiments/passage_research/personvit_market_v20_fresh4_192_manifest.json",
+      "sha256": "70d6a505f73d72efaf83daecc5291e22b61874dcf1766007cac0a22590ae6701"
+    },
+    {
+      "path": "output/experiments/passage_research/personvit_market_v32_fresh3_192_manifest.json",
+      "sha256": "ee8571c2394db90e10f769f1b59edbbd01ca7613ec84bbffa638a906ff0e73b8"
+    },
+    {
+      "path": "output/experiments/passage_research/personvit_market_v32_system_fresh2_140_manifest.json",
+      "sha256": "54795d235e5a54f427e313081a9cdbbccfc44d274c46fb3e9d7db1ddbe4f35a1"
+    },
+    {
+      "path": "output/experiments/passage_research/personvit_market_transfer128_manifest.json",
+      "sha256": "399e677030059f70cb54f5339543b1139d1d0a5209a535b0aedfd1c5f2362084"
+    },
+    {
+      "path": "output/experiments/passage_research/personvit_market_transfer64b_manifest.json",
+      "sha256": "aa334aada7fcf8445abd70613a490ba5fce07d58598890dff0a14b31f5b3fb34"
+    },
+    {
+      "path": "pipeline/validation/experiments/passage_research/frozen/market1501_train_fresh4_boundary_v1_census.json",
+      "sha256": "cc4885a1f9d7648e12c9dcef60f7c59b7f014070baa445fb49196ea5d3f9f6cd",
+      "person_ids_field": "eligible_person_ids"
+    }
+  ],
+  "selection_rule": {
+    "positive_person_ids_sorted_ascending": true,
+    "exclude_every_person_id_in_exclude_manifests": true,
+    "require_frames_per_camera": 2,
+    "require_at_least_two_eligible_cameras": true,
+    "choose_first_two_eligible_camera_ids": true,
+    "choose_first_frames_sorted_by_filename": true
+  },
+  "census_frames_per_camera": [1, 2, 3, 4],
+  "boundary_rule": {
+    "minimum_eligible_identities_to_continue": 256,
+    "ordering": "person_id ascending after exclusion and eligibility",
+    "train_fraction_numerator": 3,
+    "train_fraction_denominator": 4,
+    "fraction_rounding": "train=floor(3*N/4), holdout=remainder",
+    "minimum_holdout_identities": 64,
+    "if_capacity_fails": "do not recycle any of the 396 four-frame identities or lower the two-frame requirement after seeing the census; acquire another fresh identity source before defining the next safety screen"
+  },
+  "purpose": "Reserve a second identity-disjoint Market population for a genuinely independent appearance-signal screen after repeated PersonViT-only relation formulations failed the zero-wrong-person gate. Every identity eligible for the prior 297/99 four-frame boundary is excluded, including both its training and now-spent holdout identities.",
+  "evidence_policy": "The census may use only source filenames, camera counts, and frozen exclusion provenance. No PersonViT similarity, alternate-ReID similarity, relation score, monotonic holdout failure, passage outcome, or active prospective cohort data may influence eligibility or the deterministic split. The population must be frozen before any alternate representation is scored on it."
+}

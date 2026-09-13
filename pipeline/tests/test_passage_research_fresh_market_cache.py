@@ -113,6 +113,33 @@ def test_census_rejects_changed_exclusion_manifest(tmp_path: Path) -> None:
         )
 
 
+def test_census_can_exclude_person_ids_from_frozen_census_field(tmp_path: Path) -> None:
+    for person_id in (1, 2, 3):
+        _touch_market(tmp_path, person_id, 1, 2)
+        _touch_market(tmp_path, person_id, 2, 2)
+    prior = tmp_path / "prior_census.json"
+    prior.write_text(json.dumps({"eligible_person_ids": [1, 3]}) + "\n", encoding="utf-8")
+    prior_sha = hashlib.sha256(prior.read_bytes()).hexdigest()
+
+    report = census(
+        {
+            "dataset_root": str(tmp_path),
+            "exclude_manifests": [
+                {
+                    "path": str(prior),
+                    "sha256": prior_sha,
+                    "person_ids_field": "eligible_person_ids",
+                }
+            ],
+            "selection_rule": {"require_frames_per_camera": 2},
+        }
+    )
+
+    assert report["excluded_identity_count"] == 2
+    assert report["unused_person_ids"] == [2]
+    assert report["eligible_person_ids"] == [2]
+
+
 def test_census_rejects_changed_source_archive(tmp_path: Path) -> None:
     archive = tmp_path / "source.zip"
     archive.write_bytes(b"original")
