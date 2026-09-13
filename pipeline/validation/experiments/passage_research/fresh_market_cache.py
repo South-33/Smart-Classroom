@@ -36,6 +36,21 @@ def _excluded_person_ids(plan: dict[str, Any]) -> set[int]:
     return excluded
 
 
+def _verify_source_archive(plan: dict[str, Any]) -> dict[str, Any] | None:
+    source = plan.get("source_archive")
+    if source is None:
+        return None
+    path = Path(source["path"])
+    expected = str(source["sha256"]).lower()
+    actual = _sha256(path)
+    if actual != expected:
+        raise RuntimeError(f"source archive hash changed: {path}")
+    return {
+        "path": str(path),
+        "sha256": actual,
+    }
+
+
 def _identity_camera_paths(root: Path) -> dict[int, dict[int, list[Path]]]:
     by_identity: dict[int, dict[int, list[Path]]] = defaultdict(lambda: defaultdict(list))
     for path in sorted(root.glob("*.jpg")):
@@ -56,6 +71,7 @@ def census(plan: dict[str, Any]) -> dict[str, Any]:
     root = Path(plan["dataset_root"])
     rule = plan["selection_rule"]
     frames_per_camera = int(rule["require_frames_per_camera"])
+    source_archive = _verify_source_archive(plan)
     excluded = _excluded_person_ids(plan)
     by_identity = _identity_camera_paths(root)
     unused = sorted(person_id for person_id in by_identity if person_id not in excluded)
@@ -122,6 +138,8 @@ def census(plan: dict[str, Any]) -> dict[str, Any]:
         "eligible_person_ids": eligible_person_ids,
         "eligibility_by_frames_per_camera": eligibility,
     }
+    if source_archive is not None:
+        report["source_archive"] = source_archive
     if boundary is not None:
         report["boundary"] = boundary
     return report

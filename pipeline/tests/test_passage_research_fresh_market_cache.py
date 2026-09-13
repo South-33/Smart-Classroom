@@ -108,3 +108,20 @@ def test_census_rejects_changed_exclusion_manifest(tmp_path: Path) -> None:
                 "selection_rule": {"require_frames_per_camera": 2},
             }
         )
+
+
+def test_census_rejects_changed_source_archive(tmp_path: Path) -> None:
+    archive = tmp_path / "source.zip"
+    archive.write_bytes(b"original")
+    archive_sha = hashlib.sha256(archive.read_bytes()).hexdigest()
+    archive.write_bytes(b"changed")
+
+    with pytest.raises(RuntimeError, match="source archive hash changed"):
+        census(
+            {
+                "dataset_root": str(tmp_path),
+                "source_archive": {"path": str(archive), "sha256": archive_sha},
+                "exclude_manifests": [],
+                "selection_rule": {"require_frames_per_camera": 2},
+            }
+        )
