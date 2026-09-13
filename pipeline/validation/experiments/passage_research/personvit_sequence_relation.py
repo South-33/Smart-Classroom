@@ -137,4 +137,3 @@ def oriented_negative_pairs(identity_count: int) -> list[tuple[int, int, int, in
         rows.append((first, 0, second, 1))
         rows.append((second, 0, first, 1))
     return rows
-

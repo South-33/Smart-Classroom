@@ -67,4 +67,3 @@ def test_identity_pair_enumeration_is_complete_without_self_pairs() -> None:
     oriented = oriented_negative_pairs(4)
     assert len(oriented) == 12
     assert all(first != second for first, _a, second, _b in oriented)
-
