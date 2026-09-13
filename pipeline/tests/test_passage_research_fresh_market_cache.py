@@ -57,6 +57,8 @@ def test_census_excludes_hash_bound_prior_identities_and_reports_frame_richness(
 
     assert report["positive_identity_count"] == 4
     assert report["excluded_identity_count"] == 1
+    assert report["exclusion_provenance_identity_count"] == 1
+    assert report["excluded_present_identity_count"] == 1
     assert report["unused_identity_count"] == 3
     assert report["unused_person_ids"] == [2, 3, 4]
     assert report["eligible_identity_count"] == 2
@@ -137,6 +139,8 @@ def test_census_can_exclude_person_ids_from_frozen_census_field(tmp_path: Path) 
 
     assert report["excluded_identity_count"] == 2
     assert report["unused_person_ids"] == [2]
+    assert report["exclusion_provenance_identity_count"] == 2
+    assert report["excluded_present_identity_count"] == 2
     assert report["eligible_person_ids"] == [2]
 
 

@@ -183,6 +183,8 @@ def census(plan: dict[str, Any]) -> dict[str, Any]:
         "dataset_root": str(root),
         "positive_identity_count": len(by_identity),
         "excluded_identity_count": len(excluded),
+        "exclusion_provenance_identity_count": len(excluded),
+        "excluded_present_identity_count": len(set(by_identity) & excluded),
         "unused_identity_count": len(unused),
         "unused_person_ids": unused,
         "require_frames_per_camera": frames_per_camera,
