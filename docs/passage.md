@@ -256,6 +256,8 @@ The Sep-13 unused-identity census closes an important loophole in that plan. Aft
 
 The missing standard Market training split was then restored locally as research-only data and bound by archive SHA256 before any identity census. The preregistered `market1501_train_fresh4_boundary_v1_plan.json` fixed a four-frame/two-camera requirement and a deterministic 3:1 identity split before inspecting identity richness. Its census found 751 training identities with zero overlap against the 716 IDs in all five prior cache manifests; 396 identities satisfy the four-frame requirement. The frozen boundary is therefore **297 train identities / 99 untouched holdout identities**. The five-frame and six-frame richness counts are diagnostic only and must not be used to revise this boundary after the fact. No relation model has been trained or scored on this population yet.
 
+The two boundary caches were then encoded separately with the existing PersonViT model, without computing pair similarities or relation scores. The train cache is `(297, 2, 4, 384)` and the holdout cache is `(99, 2, 4, 384)`. `market1501_train_fresh4_boundary_v1_cache_receipt.json` binds the plan, census, source archive, PersonViT model, cache manifests, and NPZ hashes. Keep the 99-identity holdout out of training and architecture iteration; it is reserved for the preregistered safety screen of the next materially different relation formulation.
+
 ### Independent archive negative evidence
 
 The candidate-blind archive benchmark is frozen at:
