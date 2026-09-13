@@ -1,0 +1,110 @@
+{
+  "curriculum": {
+    "base_seed": 20260916,
+    "holdout": {
+      "do_not_generate_until_both_development_gates_pass": true,
+      "expected_truth_events": 3780,
+      "expected_worlds": 4200,
+      "scale": 1.0,
+      "score_once": true,
+      "split": "synthetic-pass-v2-holdout"
+    },
+    "implementation": "pipeline/validation/experiments/passage_research/synthetic_curriculum.py",
+    "observation_stress": "calibrated_v2",
+    "prospective_development_gates": [
+      {
+        "expected_truth_events": 3780,
+        "expected_worlds": 4200,
+        "scale": 1.0,
+        "split": "synthetic-pass-v2-dev-a"
+      },
+      {
+        "expected_truth_events": 3780,
+        "expected_worlds": 4200,
+        "scale": 1.0,
+        "split": "synthetic-pass-v2-dev-b"
+      }
+    ],
+    "train": {
+      "expected_truth_events": 7560,
+      "expected_worlds": 8400,
+      "scale": 2.0,
+      "split": "synthetic-pass-v2-train"
+    }
+  },
+  "frozen_at": "2026-09-14",
+  "model_recipe": {
+    "architecture": "stateful_scene_toggle_gru_v1",
+    "batch_size": 8,
+    "decoder": "causal_transition_filtered_parity_change",
+    "epochs": 20,
+    "feature_config": {
+      "adjacent_negative_radius": 2,
+      "count_scale": 4.0,
+      "decision_delay_ms": 1000.0,
+      "grid_cols": 4,
+      "grid_rows": 4,
+      "history_ms": 4000.0,
+      "regular_negative_anchors": 4,
+      "sample_hz": 15.0,
+      "velocity_scale_per_second": 2.0
+    },
+    "hidden_size": 48,
+    "implementation": "pipeline/validation/experiments/passage_research/synthetic_scene_toggle_event_model.py",
+    "learning_rate": 0.001,
+    "no_threshold_cooldown_dwell_or_nms": true,
+    "seed": 20260914,
+    "transition_prior": "training_label_counts_add_one_on_legal_transitions"
+  },
+  "plan_id": "two_camera_synthetic_learning_v2",
+  "predecessor": {
+    "holdout_failure_worlds_inspected": false,
+    "lesson_used": "a 420-world perfect development gate was too small for a zero-unsafe-event objective at 4200-world scale",
+    "plan_id": "two_camera_synthetic_learning_v1",
+    "rejection_path": "pipeline/validation/experiments/passage_research/frozen/two_camera_stateful_toggle_gru_transition_filtered_v1_rejection.json",
+    "rejection_sha256": "b86ae0a84c76afa2d3d11ae86d4470bf0a5db0e5e1808e11d400ec4a01b38abc"
+  },
+  "product_scope": {
+    "appearance_embeddings": false,
+    "camera_a_role": "inside",
+    "camera_b_role": "outside",
+    "camera_count": 2,
+    "cameras_fixed": true,
+    "runtime_sources_allowed": [
+      "YOLO_person_detections",
+      "local_tracker_history"
+    ],
+    "runtime_sources_forbidden": [
+      "synthetic_actor_id",
+      "synthetic_truth",
+      "radar",
+      "mmwave",
+      "third_camera",
+      "beam_sensor",
+      "door_contact_sensor",
+      "smart_lock_side_channel",
+      "camera_relocation_or_reaim_as_algorithmic_input"
+    ]
+  },
+  "promotion_gate": {
+    "both_development_splits_must_pass": true,
+    "each_prospective_development_split_requires": {
+      "duplicate_events": 0,
+      "invented_events": 0,
+      "wrong_direction_events": 0,
+      "wrong_person_events": 0
+    },
+    "then_jetson_efficiency": true,
+    "then_recall": true
+  },
+  "purpose": "improve tail safety by scaling the common two-camera synthetic curriculum and requiring holdout-sized prospective development gates before one-shot holdout scoring",
+  "research_guardrails": [
+    "do not inspect individual synthetic-pass-v1-holdout failures for successor design",
+    "do not use synthetic-pass-v1-holdout for training model selection or threshold selection",
+    "do not change the frozen v2 model recipe after prospective development scoring starts",
+    "do not open synthetic-pass-v2-holdout unless both full-size development gates pass",
+    "if either development gate fails reject or restart under a newly frozen successor plan",
+    "prefer shared curriculum scale and diversity over one-off failure patches"
+  ],
+  "schema_version": 1
+}

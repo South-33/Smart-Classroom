@@ -75,8 +75,8 @@ def test_training_cache_writes_runtime_and_labels_as_separate_deterministic_file
         "tracker_path": DEFAULT_TRACKER,
         "stress_profile_name": "calibrated_v2",
     }
-    first_manifest = write_training_cache(output_dir=first, **kwargs)
-    second_manifest = write_training_cache(output_dir=second, **kwargs)
+    first_manifest = write_training_cache(output_dir=first, workers=1, **kwargs)
+    second_manifest = write_training_cache(output_dir=second, workers=2, **kwargs)
 
     assert first_manifest["files"]["runtime"]["content_sha256"] == second_manifest["files"]["runtime"]["content_sha256"]
     assert first_manifest["files"]["labels"]["content_sha256"] == second_manifest["files"]["labels"]["content_sha256"]

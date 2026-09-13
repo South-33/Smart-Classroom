@@ -53,7 +53,7 @@ from .synthetic_curriculum import (
 
 DEFAULT_TRACKER = Path("pipeline/src/smartcampus/person/sfsort.yaml")
 DEFAULT_STRESS_PROFILE = "calibrated_v2"
-DEFAULT_WORKERS = min(8, max(1, (os.cpu_count() or 2) - 1))
+DEFAULT_WORKERS = min(16, max(1, (os.cpu_count() or 2) - 1))
 
 RUNTIME_OBSERVATION_KEYS = frozenset(
     {
@@ -293,14 +293,20 @@ def _initialize_cache_worker(tracker_path: str, stress_profile_name: str) -> Non
 
 def _cache_record_worker(
     item: CurriculumWorld,
-) -> tuple[dict[str, Any], dict[str, Any]]:
+) -> tuple[bytes, bytes, int, int]:
     if _WORKER_CAMERAS is None or _WORKER_TRACKER_ARGS is None:
         raise RuntimeError("synthetic cache worker was not initialized")
-    return _runtime_record(
+    runtime, labels = _runtime_record(
         item,
         cameras=_WORKER_CAMERAS,
         tracker_args=_WORKER_TRACKER_ARGS,
         stress_profile=_WORKER_STRESS_PROFILE,
+    )
+    return (
+        _canonical_line(runtime),
+        _canonical_line(labels),
+        len(runtime["runtime"]["observations"]),
+        len(labels["labels"]["events"]),
     )
 
 
@@ -321,7 +327,11 @@ class _DeterministicJsonlGzip:
         self._gzip = gzip.GzipFile(filename="", mode="wb", fileobj=self._raw, mtime=0)
 
     def write(self, payload: Mapping[str, Any]) -> None:
-        line = _canonical_line(payload)
+        self.write_line(_canonical_line(payload))
+
+    def write_line(self, line: bytes) -> None:
+        if not line.endswith(b"\n"):
+            raise ValueError("JSONL record must end with a newline")
         self.digest.update(line)
         self._gzip.write(line)
         self.records += 1
@@ -385,10 +395,19 @@ def write_training_cache(
     truth_event_count = 0
     try:
         if workers == 1:
-            records: Iterator[tuple[dict[str, Any], dict[str, Any]]] = iter_cache_records(
+            object_records = iter_cache_records(
                 items,
                 tracker_args=tracker_args,
                 stress_profile=profile,
+            )
+            records: Iterator[tuple[bytes, bytes, int, int]] = (
+                (
+                    _canonical_line(runtime),
+                    _canonical_line(labels),
+                    len(runtime["runtime"]["observations"]),
+                    len(labels["labels"]["events"]),
+                )
+                for runtime, labels in object_records
             )
             executor = None
         else:
@@ -397,12 +416,15 @@ def write_training_cache(
                 initializer=_initialize_cache_worker,
                 initargs=(str(tracker_path), stress_profile_name),
             )
-            records = executor.map(_cache_record_worker, items, chunksize=1)
-        for index, (runtime, labels) in enumerate(records, start=1):
-            runtime_writer.write(runtime)
-            labels_writer.write(labels)
-            observation_count += len(runtime["runtime"]["observations"])
-            truth_event_count += len(labels["labels"]["events"])
+            records = executor.map(_cache_record_worker, items, chunksize=4)
+        for index, (runtime_line, labels_line, observations, truth_events) in enumerate(
+            records,
+            start=1,
+        ):
+            runtime_writer.write_line(runtime_line)
+            labels_writer.write_line(labels_line)
+            observation_count += observations
+            truth_event_count += truth_events
             if progress_every and (index % progress_every == 0 or index == len(items)):
                 print(
                     f"synthetic cache: {index}/{len(items)} worlds",

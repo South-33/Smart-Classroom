@@ -1,0 +1,85 @@
+{
+  "candidate_id": "two_camera_stateful_toggle_gru_transition_filtered_v2",
+  "development_gate": {
+    "events": {
+      "correct": 3780,
+      "missed": 0,
+      "precision": 0.9994711792702274,
+      "predicted": 3782,
+      "recall": 1.0,
+      "truth": 3780
+    },
+    "family_summary": {
+      "archive_failure": {
+        "correct": 600,
+        "duplicate": 0,
+        "invented": 0,
+        "missed": 0,
+        "wrong_direction": 0
+      },
+      "crowded": {
+        "correct": 1050,
+        "duplicate": 0,
+        "invented": 0,
+        "missed": 0,
+        "wrong_direction": 0
+      },
+      "mirrored_crowded": {
+        "correct": 1050,
+        "duplicate": 1,
+        "invented": 0,
+        "missed": 0,
+        "wrong_direction": 0
+      },
+      "ordinary": {
+        "correct": 480,
+        "duplicate": 0,
+        "invented": 1,
+        "missed": 0,
+        "wrong_direction": 0
+      },
+      "reverse_edge_negative": {
+        "correct": 0,
+        "duplicate": 0,
+        "invented": 0,
+        "missed": 0,
+        "wrong_direction": 0
+      },
+      "slow_out_and_back": {
+        "correct": 600,
+        "duplicate": 0,
+        "invented": 0,
+        "missed": 0,
+        "wrong_direction": 0
+      }
+    },
+    "prescore_receipt": {
+      "path": "pipeline/validation/experiments/passage_research/frozen/two_camera_stateful_toggle_gru_transition_filtered_v2_dev_a_prescore.json",
+      "sha256": "b853ac162915f0348fa682937a9e70fc773f359eb02df0965f896901c1b65b08"
+    },
+    "safety": {
+      "duplicate_events": 1,
+      "invented_events": 1,
+      "passes_zero_unsafe_event_gate": false,
+      "unsafe_event_count": 2,
+      "wrong_direction_events": 0,
+      "wrong_person_events": 0
+    },
+    "score_output": {
+      "path": "output/experiments/passage_research/scene_toggle_filtered_full_v2_dev_a.json",
+      "sha256": "3b07c0bdff9795c07e3f3c6c6e8c78c7fbdfe2a1fb0cb9b2dc0af993bb45f6cb"
+    },
+    "split": "synthetic-pass-v2-dev-a",
+    "worlds": 4200
+  },
+  "rejected_at": "2026-09-14",
+  "result": "rejected_before_second_development_gate",
+  "rules": [
+    "development gate B must not be generated or scored for V2",
+    "synthetic-pass-v2-holdout must not be generated or scored for V2",
+    "do not threshold, cooldown, dwell, NMS, or seed-sweep rescue this candidate",
+    "successor work may use V2 dev-A as spent development evidence but must freeze a new prospective protocol before new gates"
+  ],
+  "schema_version": 1,
+  "summary": "Doubling the common training population removed the V1 wrong-direction and recall tail on the first holdout-sized prospective development gate, but one duplicate and one invented event still violate the fail-closed zero-unsafe objective. V2 is therefore rejected without opening dev-B or the holdout."
+}

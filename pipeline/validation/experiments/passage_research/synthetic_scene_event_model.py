@@ -6,10 +6,11 @@ permutation-invariant spatial grids, then emits one of ``no_event``, ``entry``
 or ``exit``. Synthetic actor identity is never consumed by the model.
 
 Training uses exact synthetic crossing times only to place delayed supervision
-pulses and to choose deterministic hard no-event anchors around those pulses.
-Evaluation runs densely over the whole world and counts every non-no-event tick
-as an emitted event, so duplicate or invented pulses fail closed rather than
-being hidden behind a score threshold or post-hoc NMS.
+pulses. The default dense sampler trains on every causal decision tick so the
+synthetic event prior matches runtime rather than an event-heavy sampled set.
+Evaluation likewise runs densely over the whole world and counts every
+non-no-event tick as an emitted event, so duplicate or invented pulses fail
+closed rather than being hidden behind a score threshold or post-hoc NMS.
 """
 
 from __future__ import annotations
@@ -32,7 +33,7 @@ import numpy as np
 import torch
 from torch import nn
 from torch.nn import functional as F
-from torch.utils.data import DataLoader, TensorDataset
+from torch.utils.data import DataLoader, Dataset
 
 _REPO_ROOT = Path(__file__).resolve().parents[4]
 if str(_REPO_ROOT) not in sys.path:
@@ -320,57 +321,123 @@ def _regular_negative_steps(targets: np.ndarray, count: int, warmup: int) -> lis
     return sorted({int(candidates[position]) for position in positions})
 
 
+def _selected_training_steps(
+    dense_targets: np.ndarray,
+    event_steps: Mapping[int, int],
+    *,
+    config: FeatureConfig,
+) -> tuple[list[tuple[int, int]], Counter[str]]:
+    selected: dict[int, int] = {}
+    stats: Counter[str] = Counter()
+    for step in event_steps.values():
+        selected[step] = int(dense_targets[step])
+        stats["positive_examples"] += 1
+        for delta in range(-config.adjacent_negative_radius, config.adjacent_negative_radius + 1):
+            if delta == 0:
+                continue
+            neighbor = step + delta
+            if 0 <= neighbor < len(dense_targets) and dense_targets[neighbor] == 0:
+                if neighbor not in selected:
+                    stats["adjacent_negative_examples"] += 1
+                selected[neighbor] = 0
+    for step in _regular_negative_steps(
+        dense_targets,
+        config.regular_negative_anchors,
+        warmup=max(0, config.history_steps // 2),
+    ):
+        if step not in selected:
+            stats["regular_negative_examples"] += 1
+        selected.setdefault(step, 0)
+    return sorted(selected.items()), stats
+
+
+class SceneWindowDataset(Dataset[tuple[torch.Tensor, torch.Tensor]]):
+    """Store each world's scene sequence once and slice histories lazily."""
+
+    def __init__(
+        self,
+        cache: CacheData,
+        *,
+        config: FeatureConfig,
+        sampling: str = "dense",
+    ) -> None:
+        if sampling not in {"dense", "sparse"}:
+            raise ValueError(f"unsupported training sampling: {sampling}")
+        self.config = config
+        self.sampling = sampling
+        self.world_features: list[np.ndarray] = []
+        self.examples: list[tuple[int, int, int]] = []
+        self.stats: Counter[str] = Counter()
+        class_counts: Counter[str] = Counter()
+        for world_index, (runtime_record, label_record) in enumerate(
+            zip(cache.runtime_records, cache.label_records)
+        ):
+            features, timestamps = build_scene_features(runtime_record, config=config)
+            dense_targets, event_steps = build_dense_targets(timestamps, label_record, config=config)
+            self.world_features.append(features)
+            if sampling == "dense":
+                selected = list(enumerate(int(target) for target in dense_targets))
+                self.stats["positive_examples"] += len(event_steps)
+                self.stats["dense_no_event_examples"] += int(np.count_nonzero(dense_targets == 0))
+            else:
+                selected, world_stats = _selected_training_steps(
+                    dense_targets,
+                    event_steps,
+                    config=config,
+                )
+                self.stats.update(world_stats)
+            for step, target in selected:
+                self.examples.append((world_index, step, target))
+                class_counts[CLASS_NAMES[target]] += 1
+        if not self.examples:
+            raise RuntimeError("training cache produced no scene windows")
+        self.stats["worlds"] = len(cache.runtime_records)
+        self.stats["examples"] = len(self.examples)
+        self.class_counts = dict(class_counts)
+
+    def __len__(self) -> int:
+        return len(self.examples)
+
+    def __getitem__(self, index: int) -> tuple[torch.Tensor, torch.Tensor]:
+        world_index, step, target = self.examples[index]
+        window = _window_ending_at(
+            self.world_features[world_index],
+            step,
+            self.config.history_steps,
+        )
+        return torch.from_numpy(window), torch.tensor(target, dtype=torch.int64)
+
+    def summary(self) -> dict[str, Any]:
+        return {
+            "worlds": int(self.stats["worlds"]),
+            "examples": int(self.stats["examples"]),
+            "positive_examples": int(self.stats["positive_examples"]),
+            "adjacent_negative_examples": int(self.stats["adjacent_negative_examples"]),
+            "regular_negative_examples": int(self.stats["regular_negative_examples"]),
+            "dense_no_event_examples": int(self.stats["dense_no_event_examples"]),
+            "class_counts": self.class_counts,
+            "sampling": self.sampling,
+            "stored_scene_bytes": int(sum(features.nbytes for features in self.world_features)),
+        }
+
+
 def build_training_dataset(
     cache: CacheData,
     *,
     config: FeatureConfig,
+    sampling: str = "dense",
 ) -> tuple[np.ndarray, np.ndarray, dict[str, Any]]:
+    """Materialize training windows for small diagnostics and regression tests."""
+
+    dataset = SceneWindowDataset(cache, config=config, sampling=sampling)
     windows: list[np.ndarray] = []
     targets_out: list[int] = []
-    positive_count = 0
-    adjacent_negative_count = 0
-    regular_negative_count = 0
-    for runtime_record, label_record in zip(cache.runtime_records, cache.label_records):
-        features, timestamps = build_scene_features(runtime_record, config=config)
-        dense_targets, event_steps = build_dense_targets(timestamps, label_record, config=config)
-        selected: dict[int, int] = {}
-        for step in event_steps.values():
-            selected[step] = int(dense_targets[step])
-            positive_count += 1
-            for delta in range(-config.adjacent_negative_radius, config.adjacent_negative_radius + 1):
-                if delta == 0:
-                    continue
-                neighbor = step + delta
-                if 0 <= neighbor < len(dense_targets) and dense_targets[neighbor] == 0:
-                    if neighbor not in selected:
-                        adjacent_negative_count += 1
-                    selected[neighbor] = 0
-        for step in _regular_negative_steps(
-            dense_targets,
-            config.regular_negative_anchors,
-            warmup=max(0, config.history_steps // 2),
-        ):
-            if step not in selected:
-                regular_negative_count += 1
-            selected.setdefault(step, 0)
-        for step, target in sorted(selected.items()):
-            windows.append(_window_ending_at(features, step, config.history_steps))
-            targets_out.append(target)
-    if not windows:
-        raise RuntimeError("training cache produced no scene windows")
+    for index in range(len(dataset)):
+        window, target = dataset[index]
+        windows.append(window.numpy())
+        targets_out.append(int(target))
     array_targets = np.asarray(targets_out, dtype=np.int64)
-    return (
-        np.stack(windows).astype(np.float32),
-        array_targets,
-        {
-            "worlds": len(cache.runtime_records),
-            "examples": len(windows),
-            "positive_examples": positive_count,
-            "adjacent_negative_examples": adjacent_negative_count,
-            "regular_negative_examples": regular_negative_count,
-            "class_counts": dict(Counter(CLASS_NAMES[index] for index in array_targets.tolist())),
-        },
-    )
+    return np.stack(windows).astype(np.float32), array_targets, dataset.summary()
 
 
 def train_model(
@@ -381,13 +448,14 @@ def train_model(
     batch_size: int,
     learning_rate: float,
     seed: int,
+    sampling: str = "dense",
 ) -> tuple[SceneEventTCN, dict[str, Any]]:
     random.seed(seed)
     np.random.seed(seed)
     torch.manual_seed(seed)
     torch.set_num_threads(1)
-    features, targets, dataset_stats = build_training_dataset(cache, config=config)
-    dataset = TensorDataset(torch.from_numpy(features), torch.from_numpy(targets))
+    dataset = SceneWindowDataset(cache, config=config, sampling=sampling)
+    dataset_stats = dataset.summary()
     generator = torch.Generator().manual_seed(seed)
     loader = DataLoader(dataset, batch_size=batch_size, shuffle=True, generator=generator)
     model = SceneEventTCN(input_size=config.feature_count)
@@ -395,7 +463,7 @@ def train_model(
     loss_function = nn.CrossEntropyLoss()
     losses: list[float] = []
     model.train()
-    for _epoch in range(epochs):
+    for epoch in range(epochs):
         total_loss = 0.0
         rows = 0
         for batch_features, batch_targets in loader:
@@ -406,7 +474,13 @@ def train_model(
             optimizer.step()
             total_loss += float(loss.detach()) * len(batch_targets)
             rows += len(batch_targets)
-        losses.append(total_loss / max(1, rows))
+        epoch_loss = total_loss / max(1, rows)
+        losses.append(epoch_loss)
+        print(
+            f"scene event training: epoch {epoch + 1}/{epochs} loss={epoch_loss:.6f}",
+            file=sys.stderr,
+            flush=True,
+        )
     return model, {
         "dataset": dataset_stats,
         "epoch_losses": losses,
@@ -618,6 +692,7 @@ def main() -> None:
     train.add_argument("--batch-size", type=int, default=128)
     train.add_argument("--learning-rate", type=float, default=1e-3)
     train.add_argument("--seed", type=int, default=20260914)
+    train.add_argument("--sampling", choices=("dense", "sparse"), default="dense")
 
     evaluate = subparsers.add_parser("evaluate")
     evaluate.add_argument("--cache", type=Path, required=True)
@@ -637,6 +712,7 @@ def main() -> None:
             batch_size=args.batch_size,
             learning_rate=args.learning_rate,
             seed=args.seed,
+            sampling=args.sampling,
         )
         metadata = save_model(
             model,
