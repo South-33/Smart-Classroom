@@ -111,6 +111,7 @@ class AdaFaceEmbedder:
         model_path: str | None,
         face_config: FaceConfig,
         engine_path: str | None = None,
+        require_tensorrt: bool = False,
         shared_embedding_source: "AdaFaceEmbedder | None" = None,
     ) -> None:
         self.face_config = face_config
@@ -171,10 +172,20 @@ class AdaFaceEmbedder:
                         engine_path,
                         self.model_path,
                     )
-                except Exception:
+                except Exception as exc:
+                    if require_tensorrt:
+                        raise RuntimeError(
+                            "AdaFace TensorRT is required for this runtime, but the "
+                            f"engine could not be initialized: {engine_path}"
+                        ) from exc
                     logger.exception(
                         "AdaFace TensorRT engine unavailable; falling back to PyTorch"
                     )
+            elif require_tensorrt:
+                raise RuntimeError(
+                    "AdaFace TensorRT is required for this runtime, but no engine "
+                    "path was provided"
+                )
             self.model = (
                 None
                 if self._tensorrt_runner is not None
@@ -221,6 +232,11 @@ class AdaFaceEmbedder:
                 "_tensorrt_runner",
                 None,
             )
+            if require_tensorrt and self._tensorrt_runner is None:
+                raise RuntimeError(
+                    "AdaFace TensorRT is required for this runtime, but the shared "
+                    "embedding source is not using TensorRT"
+                )
             self.embedding_runtime = getattr(
                 shared_embedding_source,
                 "embedding_runtime",

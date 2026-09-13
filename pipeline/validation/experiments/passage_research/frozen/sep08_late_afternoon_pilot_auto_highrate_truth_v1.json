@@ -1,0 +1,166 @@
+{
+  "schema_version": 1,
+  "truth_id": "sep08_late_afternoon_pilot_auto_highrate_truth_v1",
+  "evidence_class": "pilot automatic-recorder installed-camera truth",
+  "selection": {
+    "path": "pipeline\\validation\\experiments\\passage_research\\frozen\\sep08_late_afternoon_pilot_auto_blind_v1.json",
+    "sha256": "9e982af50ce96a51ac244ca0e774cfe4c883f5b7c42968d5df74a6b33b29452e"
+  },
+  "annotations": {
+    "path": "pipeline\\validation\\experiments\\passage_research\\frozen\\sep08_late_afternoon_pilot_auto_highrate_annotations_v1.json",
+    "sha256": "8458ad7c54e5c2caffd68f7d34ad988545e167f975eea9b3acdddd1355dc4f34"
+  },
+  "truth_frozen_before_live_output_review": true,
+  "reviewed_segments": [
+    {
+      "session_id": "20260908_163150_4c36ed03",
+      "session_started_at": "2026-09-08T09:31:50.929+00:00",
+      "review_window_utc": "2026-09-08T09:31:50.929+00:00/2026-09-08T09:32:08.185+00:00",
+      "origin_units": [
+        "H001"
+      ],
+      "target_fps": 15.0,
+      "segment_id": "R0001",
+      "crossing_truth_ids": [],
+      "review_note": "Exhaustive synchronized 4 Hz review of saved 15 FPS camera A/B media; no physical A<->B crossing. Camera A remained empty throughout the reviewed interval.",
+      "exhaustive_for_physical_crossings": true
+    },
+    {
+      "session_id": "20260908_163511_b0f06ad6",
+      "session_started_at": "2026-09-08T09:35:11.952+00:00",
+      "review_window_utc": "2026-09-08T09:35:11.952+00:00/2026-09-08T09:35:27.782+00:00",
+      "origin_units": [
+        "H002"
+      ],
+      "target_fps": 15.0,
+      "segment_id": "R0002",
+      "crossing_truth_ids": [],
+      "review_note": "Exhaustive synchronized 4 Hz review of saved 15 FPS camera A/B media; no physical A<->B crossing. Camera A remained empty throughout the reviewed interval.",
+      "exhaustive_for_physical_crossings": true
+    },
+    {
+      "session_id": "20260908_163638_8c06bd9e",
+      "session_started_at": "2026-09-08T09:36:38.449+00:00",
+      "review_window_utc": "2026-09-08T09:36:38.449+00:00/2026-09-08T09:36:50.828+00:00",
+      "origin_units": [
+        "H003"
+      ],
+      "target_fps": 15.0,
+      "segment_id": "R0003",
+      "crossing_truth_ids": [],
+      "review_note": "Exhaustive synchronized 4 Hz review of saved 15 FPS camera A/B media; no physical A<->B crossing. Camera A remained empty throughout the reviewed interval.",
+      "exhaustive_for_physical_crossings": true
+    },
+    {
+      "session_id": "20260908_163816_530f37b7",
+      "session_started_at": "2026-09-08T09:38:16.665+00:00",
+      "review_window_utc": "2026-09-08T09:38:16.665+00:00/2026-09-08T09:38:33.306+00:00",
+      "origin_units": [
+        "H004"
+      ],
+      "target_fps": 15.0,
+      "segment_id": "R0004",
+      "crossing_truth_ids": [],
+      "review_note": "Exhaustive synchronized 4 Hz review of saved 15 FPS camera A/B media; no physical A<->B crossing. Camera A remained empty throughout the reviewed interval.",
+      "exhaustive_for_physical_crossings": true
+    },
+    {
+      "session_id": "20260908_164217_0422b9ec",
+      "session_started_at": "2026-09-08T09:42:17.258+00:00",
+      "review_window_utc": "2026-09-08T09:42:17.258+00:00/2026-09-08T09:42:34.410+00:00",
+      "origin_units": [
+        "H005"
+      ],
+      "target_fps": 15.0,
+      "segment_id": "R0005",
+      "crossing_truth_ids": [],
+      "review_note": "Exhaustive synchronized 4 Hz review of saved 15 FPS camera A/B media; no physical A<->B crossing. Camera A remained empty throughout the reviewed interval.",
+      "exhaustive_for_physical_crossings": true
+    },
+    {
+      "session_id": "20260908_164453_17de561a",
+      "session_started_at": "2026-09-08T09:44:53.745+00:00",
+      "review_window_utc": "2026-09-08T09:44:53.745+00:00/2026-09-08T09:45:14.077+00:00",
+      "origin_units": [
+        "H006",
+        "W001"
+      ],
+      "target_fps": 15.0,
+      "segment_id": "R0006",
+      "crossing_truth_ids": [],
+      "review_note": "Exhaustive synchronized 4 Hz review of saved 15 FPS camera A/B media; no physical A<->B crossing. Camera A remained empty throughout the reviewed interval.",
+      "exhaustive_for_physical_crossings": true
+    },
+    {
+      "session_id": "20260908_164746_79e84d24",
+      "session_started_at": "2026-09-08T09:47:46.621+00:00",
+      "review_window_utc": "2026-09-08T09:47:46.621+00:00/2026-09-08T09:47:58.130+00:00",
+      "origin_units": [
+        "H007",
+        "W001"
+      ],
+      "target_fps": 15.0,
+      "segment_id": "R0008",
+      "crossing_truth_ids": [],
+      "review_note": "Exhaustive synchronized 4 Hz review of saved 15 FPS camera A/B media; no physical A<->B crossing. Camera A remained empty throughout the reviewed interval.",
+      "exhaustive_for_physical_crossings": true
+    },
+    {
+      "session_id": "20260908_165008_3c2ec212",
+      "session_started_at": "2026-09-08T09:50:08.115+00:00",
+      "review_window_utc": "2026-09-08T09:50:08.115+00:00/2026-09-08T09:50:23.868+00:00",
+      "origin_units": [
+        "H008",
+        "W001"
+      ],
+      "target_fps": 15.0,
+      "segment_id": "R0010",
+      "crossing_truth_ids": [],
+      "review_note": "Exhaustive synchronized 4 Hz review of saved 15 FPS camera A/B media; no physical A<->B crossing. Camera A remained empty throughout the reviewed interval.",
+      "exhaustive_for_physical_crossings": true
+    },
+    {
+      "session_id": "20260908_165633_6bb769a1",
+      "session_started_at": "2026-09-08T09:56:33.925+00:00",
+      "review_window_utc": "2026-09-08T09:56:33.925+00:00/2026-09-08T09:56:47.552+00:00",
+      "origin_units": [
+        "H009",
+        "W001"
+      ],
+      "target_fps": 15.0,
+      "segment_id": "R0013",
+      "crossing_truth_ids": [],
+      "review_note": "Exhaustive synchronized 4 Hz review of saved 15 FPS camera A/B media; no physical A<->B crossing. Camera A remained empty throughout the reviewed interval.",
+      "exhaustive_for_physical_crossings": true
+    },
+    {
+      "session_id": "20260908_165823_9262718f",
+      "session_started_at": "2026-09-08T09:58:23.498+00:00",
+      "review_window_utc": "2026-09-08T09:58:23.498+00:00/2026-09-08T09:58:39.185+00:00",
+      "origin_units": [
+        "H010",
+        "W001"
+      ],
+      "target_fps": 15.0,
+      "segment_id": "R0015",
+      "crossing_truth_ids": [],
+      "review_note": "Exhaustive synchronized 4 Hz review of saved 15 FPS camera A/B media; no physical A<->B crossing. Camera A remained empty throughout the reviewed interval.",
+      "exhaustive_for_physical_crossings": true
+    }
+  ],
+  "crossings": [],
+  "summary": {
+    "reviewed_segments": 10,
+    "exhaustive_reviewed_segments": 10,
+    "nonexhaustive_reviewed_segments": 0,
+    "truth_crossings": 0,
+    "entries": 0,
+    "exits": 0
+  },
+  "claims": {
+    "formal_certification_supported": false,
+    "pilot_release_evidence_supported": true,
+    "all_reviewed_segments_exhaustive_for_physical_crossings": true,
+    "population_representativeness_requires_selection_review": true
+  }
+}

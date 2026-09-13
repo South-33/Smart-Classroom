@@ -1,0 +1,55 @@
+{
+  "schema_version": 1,
+  "purpose": "media-only pilot passage truth annotations; fill before score-live",
+  "selection_sha256": "928e532432f4aa507758498de4e3d872a630457d3c67699cddf0e7646f2bff06",
+  "review_complete": true,
+  "instructions": {
+    "allowed_pre_truth_inputs": [
+      "camera_a.mp4",
+      "camera_b.mp4",
+      "timing.jsonl",
+      "review sheets"
+    ],
+    "forbidden_until_truth_frozen": [
+      "samples.jsonl",
+      "passage events",
+      "track IDs",
+      "trigger reasons"
+    ],
+    "direction": "entry = outside B to inside A; exit = inside A to outside B",
+    "crossing_coordinate": "for clip_source_relative_v1 segments, record crossing clip_window_seconds=[start,end]; legacy wall-clock segments continue to use time_window_utc"
+  },
+  "segments": [
+    {
+      "session_id": "20260909_041942_60e14243",
+      "session_started_at": "2026-09-08T21:19:42.000+00:00",
+      "origin_units": [
+        "H001"
+      ],
+      "target_fps": 15.0,
+      "coordinate_system": "clip_source_relative_v1",
+      "review_clock_window": "2026-09-08T21:19:42.000+00:00/2026-09-08T21:20:01.995+00:00",
+      "clip_window_seconds": [
+        0.0,
+        19.995
+      ],
+      "segment_id": "R0001",
+      "reviewed": true,
+      "review_note": "Reviewed every synchronized saved A/B frame; no visible physical crossing.",
+      "crossings": [],
+      "review_mode": "every_saved_frame",
+      "saved_media_supports_exhaustive_physical_truth": true,
+      "exhaustive_for_physical_crossings": true,
+      "truth_scope_note": "set review_mode=every_saved_frame only after checking every saved paired frame; sampled review may discover positives but may not prove crossing absence"
+    }
+  ],
+  "review_evidence": {
+    "path": "output\\experiments\\passage_research\\sep09_eighth_audit_every_frame_v1\\index.json",
+    "sha256": "2f46bb1ed6450ace7ca17d34cb0eec9f079b0954b42f86144f49f251fb1ab7f3",
+    "reviewed_segment_count": 1,
+    "verified_page_count": 5,
+    "verified_frame_count": 300,
+    "review_sampling": "every_saved_frame",
+    "explicit_no_crossings_confirmed": true
+  }
+}

@@ -10,6 +10,7 @@ Machine-specific connection settings belong in ignored `.codex/jetson.env`. Star
 .\dev.ps1 jetson doctor
 .\dev.ps1 jetson plan
 .\dev.ps1 jetson deploy
+.\dev.ps1 jetson recorder-deploy pipeline/src/smartcampus/runtime/automatic_recording.py
 .\dev.ps1 jetson health
 ```
 
@@ -26,6 +27,8 @@ Machine-specific connection settings belong in ignored `.codex/jetson.env`. Star
 Normal deploys reuse existing model artifacts. A blank device or intentional model refresh can transfer models with `-WithModels -ForceLarge`.
 The default payload omits the hosted `web/` app, laptop Tauri desktop, test suite,
 and reference documents. Use `-WithTests` only when debugging tests on the Jetson.
+
+Use `jetson recorder-deploy` for a recorder-only runtime change that should not restart V30 or the UI stack. It accepts only recorder-owned runtime paths, selectively syncs those files, restarts only `smartcampus-recorder.service`, and fails if the engine PID, engine restart count, or persisted validation-audit schedule changes across the restart. It is deliberately narrower than generic selective sync. Do not use it for engine, passage, camera, model, or configuration changes.
 
 Use selective sync only when the remote checkout contains work that a normal delete-sync must not touch:
 
@@ -97,7 +100,7 @@ Start with:
 .\dev.ps1 jetson health
 ```
 
-It checks service state, engine IPC, TensorRT runtimes, camera throughput, recorder attachment, telemetry freshness, remote access, and process memory. Recent logs print only when a check fails; use `jetson diagnose` for the full resource snapshot. Deployment and health use the same production-runtime acceptance check, so a CPU fallback cannot pass one path while failing the other.
+It checks service state, engine IPC, TensorRT runtimes, camera throughput, recorder attachment, telemetry freshness, remote access, and process memory. The production-runtime line also reports passage input availability separately from runtime readiness: a full-rate inside camera at its low-light exposure endpoint may be `DEGRADED`, and a closed inside signal gate is `UNAVAILABLE`, without pretending that the service itself crashed. This availability label is diagnostic and does not by itself fail deployment or restart services. Recent logs print only when a check fails; use `jetson diagnose` for the full resource snapshot. Deployment and health use the same production-runtime acceptance check, so a CPU fallback cannot pass one path while failing the other.
 
 Useful direct checks:
 

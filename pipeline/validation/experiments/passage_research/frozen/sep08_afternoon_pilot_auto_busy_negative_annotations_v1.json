@@ -1,0 +1,646 @@
+{
+  "schema_version": 1,
+  "purpose": "media-only pilot passage truth annotations; fill before score-live",
+  "selection_sha256": "348b9910a00078842c36400474b5d1e623f3c0cdbc8c777f516abaf9aa7f986b",
+  "review_complete": true,
+  "instructions": {
+    "allowed_pre_truth_inputs": [
+      "camera_a.mp4",
+      "camera_b.mp4",
+      "timing.jsonl",
+      "review sheets"
+    ],
+    "forbidden_until_truth_frozen": [
+      "samples.jsonl",
+      "passage events",
+      "track IDs",
+      "trigger reasons"
+    ],
+    "direction": "entry = outside B to inside A; exit = inside A to outside B",
+    "crossing_time_window": "tight wall-clock interval covering the physical doorway transition"
+  },
+  "segments": [
+    {
+      "session_id": "20260908_145531_ff61a54d",
+      "session_started_at": "2026-09-08T07:55:31.095+00:00",
+      "review_window_utc": "2026-09-08T08:00:00.000+00:00/2026-09-08T08:00:31.067+00:00",
+      "origin_units": [
+        "W001"
+      ],
+      "target_fps": 2.0,
+      "segment_id": "R0001",
+      "reviewed": false,
+      "review_note": "",
+      "crossings": []
+    },
+    {
+      "session_id": "20260908_150031_4e4c746e",
+      "session_started_at": "2026-09-08T08:00:31.075+00:00",
+      "review_window_utc": "2026-09-08T08:00:31.075+00:00/2026-09-08T08:05:31.070+00:00",
+      "origin_units": [
+        "W001"
+      ],
+      "target_fps": 2.0,
+      "segment_id": "R0002",
+      "reviewed": false,
+      "review_note": "",
+      "crossings": []
+    },
+    {
+      "session_id": "20260908_150531_f53033dc",
+      "session_started_at": "2026-09-08T08:05:31.077+00:00",
+      "review_window_utc": "2026-09-08T08:05:31.077+00:00/2026-09-08T08:05:49.729+00:00",
+      "origin_units": [
+        "W001"
+      ],
+      "target_fps": 2.0,
+      "segment_id": "R0003",
+      "reviewed": false,
+      "review_note": "",
+      "crossings": []
+    },
+    {
+      "session_id": "20260908_150549_baaa34ea",
+      "session_started_at": "2026-09-08T08:05:49.735+00:00",
+      "review_window_utc": "2026-09-08T08:05:49.735+00:00/2026-09-08T08:06:05.388+00:00",
+      "origin_units": [
+        "H001",
+        "W001"
+      ],
+      "target_fps": 15.0,
+      "segment_id": "R0004",
+      "reviewed": false,
+      "review_note": "",
+      "crossings": []
+    },
+    {
+      "session_id": "20260908_150605_884bec75",
+      "session_started_at": "2026-09-08T08:06:05.395+00:00",
+      "review_window_utc": "2026-09-08T08:06:05.395+00:00/2026-09-08T08:09:51.645+00:00",
+      "origin_units": [
+        "W001"
+      ],
+      "target_fps": 2.0,
+      "segment_id": "R0005",
+      "reviewed": false,
+      "review_note": "",
+      "crossings": []
+    },
+    {
+      "session_id": "20260908_150951_9b619591",
+      "session_started_at": "2026-09-08T08:09:51.654+00:00",
+      "review_window_utc": "2026-09-08T08:09:51.654+00:00/2026-09-08T08:10:03.158+00:00",
+      "origin_units": [
+        "H002",
+        "W001"
+      ],
+      "target_fps": 15.0,
+      "segment_id": "R0006",
+      "reviewed": true,
+      "review_note": "4 Hz synchronized full-window A/B review. One outside actor passes close to B; A remains empty. No physical crossing. Review page SHA256 8a0bcf28170004dd760531d765372bf8a82316b531c28a4e7a8ae09efe8ec026.",
+      "crossings": []
+    },
+    {
+      "session_id": "20260908_151003_9011a0a7",
+      "session_started_at": "2026-09-08T08:10:03.169+00:00",
+      "review_window_utc": "2026-09-08T08:10:03.169+00:00/2026-09-08T08:10:04.766+00:00",
+      "origin_units": [
+        "W001"
+      ],
+      "target_fps": 2.0,
+      "segment_id": "R0007",
+      "reviewed": false,
+      "review_note": "",
+      "crossings": []
+    },
+    {
+      "session_id": "20260908_151004_bd51daf8",
+      "session_started_at": "2026-09-08T08:10:04.786+00:00",
+      "review_window_utc": "2026-09-08T08:10:04.786+00:00/2026-09-08T08:10:21.337+00:00",
+      "origin_units": [
+        "W001"
+      ],
+      "target_fps": 15.0,
+      "segment_id": "R0008",
+      "reviewed": false,
+      "review_note": "",
+      "crossings": []
+    },
+    {
+      "session_id": "20260908_151021_713d3243",
+      "session_started_at": "2026-09-08T08:10:21.343+00:00",
+      "review_window_utc": "2026-09-08T08:10:21.343+00:00/2026-09-08T08:15:00.000+00:00",
+      "origin_units": [
+        "W001"
+      ],
+      "target_fps": 2.0,
+      "segment_id": "R0009",
+      "reviewed": false,
+      "review_note": "",
+      "crossings": []
+    },
+    {
+      "session_id": "20260908_152033_1882745b",
+      "session_started_at": "2026-09-08T08:20:33.954+00:00",
+      "review_window_utc": "2026-09-08T08:20:33.954+00:00/2026-09-08T08:20:50.845+00:00",
+      "origin_units": [
+        "H003"
+      ],
+      "target_fps": 15.0,
+      "segment_id": "R0010",
+      "reviewed": true,
+      "review_note": "4 Hz synchronized full-window A/B review. Outside actors approach/pass B; A remains empty. No physical crossing. Review page SHA256 633dabd22e185cfefabc8d2d46def37098381ac8f4c8118d4676cf9278c437df.",
+      "crossings": []
+    },
+    {
+      "session_id": "20260908_152342_db36a850",
+      "session_started_at": "2026-09-08T08:23:42.077+00:00",
+      "review_window_utc": "2026-09-08T08:23:42.077+00:00/2026-09-08T08:23:59.710+00:00",
+      "origin_units": [
+        "H004"
+      ],
+      "target_fps": 15.0,
+      "segment_id": "R0011",
+      "reviewed": false,
+      "review_note": "",
+      "crossings": []
+    },
+    {
+      "session_id": "20260908_152545_adad7db8",
+      "session_started_at": "2026-09-08T08:25:45.380+00:00",
+      "review_window_utc": "2026-09-08T08:25:45.380+00:00/2026-09-08T08:26:02.473+00:00",
+      "origin_units": [
+        "H005"
+      ],
+      "target_fps": 15.0,
+      "segment_id": "R0012",
+      "reviewed": false,
+      "review_note": "",
+      "crossings": []
+    },
+    {
+      "session_id": "20260908_152850_af811e42",
+      "session_started_at": "2026-09-08T08:28:50.773+00:00",
+      "review_window_utc": "2026-09-08T08:28:50.773+00:00/2026-09-08T08:29:07.470+00:00",
+      "origin_units": [
+        "H006"
+      ],
+      "target_fps": 15.0,
+      "segment_id": "R0013",
+      "reviewed": false,
+      "review_note": "",
+      "crossings": []
+    },
+    {
+      "session_id": "20260908_152938_d1b3acf0",
+      "session_started_at": "2026-09-08T08:29:38.066+00:00",
+      "review_window_utc": "2026-09-08T08:29:38.066+00:00/2026-09-08T08:30:26.642+00:00",
+      "origin_units": [
+        "H007",
+        "W002"
+      ],
+      "target_fps": 15.0,
+      "segment_id": "R0014",
+      "reviewed": false,
+      "review_note": "",
+      "crossings": []
+    },
+    {
+      "session_id": "20260908_153026_9c47e510",
+      "session_started_at": "2026-09-08T08:30:26.659+00:00",
+      "review_window_utc": "2026-09-08T08:30:26.659+00:00/2026-09-08T08:30:27.358+00:00",
+      "origin_units": [
+        "W002"
+      ],
+      "target_fps": 2.0,
+      "segment_id": "R0015",
+      "reviewed": false,
+      "review_note": "",
+      "crossings": []
+    },
+    {
+      "session_id": "20260908_153027_61300217",
+      "session_started_at": "2026-09-08T08:30:27.363+00:00",
+      "review_window_utc": "2026-09-08T08:30:27.363+00:00/2026-09-08T08:30:44.719+00:00",
+      "origin_units": [
+        "H008",
+        "W002"
+      ],
+      "target_fps": 15.0,
+      "segment_id": "R0016",
+      "reviewed": false,
+      "review_note": "",
+      "crossings": []
+    },
+    {
+      "session_id": "20260908_153044_5b6954f6",
+      "session_started_at": "2026-09-08T08:30:44.725+00:00",
+      "review_window_utc": "2026-09-08T08:30:44.725+00:00/2026-09-08T08:32:24.768+00:00",
+      "origin_units": [
+        "W002"
+      ],
+      "target_fps": 2.0,
+      "segment_id": "R0017",
+      "reviewed": false,
+      "review_note": "",
+      "crossings": []
+    },
+    {
+      "session_id": "20260908_153224_892f3627",
+      "session_started_at": "2026-09-08T08:32:24.779+00:00",
+      "review_window_utc": "2026-09-08T08:32:24.779+00:00/2026-09-08T08:32:41.929+00:00",
+      "origin_units": [
+        "H009",
+        "W002"
+      ],
+      "target_fps": 15.0,
+      "segment_id": "R0018",
+      "reviewed": true,
+      "review_note": "4 Hz synchronized full-window A/B review. Outside actors pass B; A remains empty. No physical crossing. Review page SHA256 cb7bcf791edf56d56258d38c534adf4419a215223eb9cad6a9279317e724f9c1.",
+      "crossings": []
+    },
+    {
+      "session_id": "20260908_153241_345d7341",
+      "session_started_at": "2026-09-08T08:32:41.941+00:00",
+      "review_window_utc": "2026-09-08T08:32:41.941+00:00/2026-09-08T08:32:57.803+00:00",
+      "origin_units": [
+        "W002"
+      ],
+      "target_fps": 2.0,
+      "segment_id": "R0019",
+      "reviewed": false,
+      "review_note": "",
+      "crossings": []
+    },
+    {
+      "session_id": "20260908_153257_c6b337bc",
+      "session_started_at": "2026-09-08T08:32:57.813+00:00",
+      "review_window_utc": "2026-09-08T08:32:57.813+00:00/2026-09-08T08:33:25.846+00:00",
+      "origin_units": [
+        "H010",
+        "W002"
+      ],
+      "target_fps": 15.0,
+      "segment_id": "R0020",
+      "reviewed": true,
+      "review_note": "4 Hz synchronized full-window A/B review. Crowded group of roughly three actors gathers close to B then leaves; A remains empty. No physical crossing. Review page SHA256 90f78523018d37c319943ee8e762383374c9515127a7f4b4c94cea7759b5302c and eb462a053b8bc9c464aef820acaaf6a301d177d8a07e7d4962e6413d89dfc033.",
+      "crossings": []
+    },
+    {
+      "session_id": "20260908_153325_c59e1d13",
+      "session_started_at": "2026-09-08T08:33:25.859+00:00",
+      "review_window_utc": "2026-09-08T08:33:25.859+00:00/2026-09-08T08:34:06.037+00:00",
+      "origin_units": [
+        "W002"
+      ],
+      "target_fps": 2.0,
+      "segment_id": "R0021",
+      "reviewed": false,
+      "review_note": "",
+      "crossings": []
+    },
+    {
+      "session_id": "20260908_153406_f5547fa9",
+      "session_started_at": "2026-09-08T08:34:06.042+00:00",
+      "review_window_utc": "2026-09-08T08:34:06.042+00:00/2026-09-08T08:34:32.079+00:00",
+      "origin_units": [
+        "H011",
+        "W002"
+      ],
+      "target_fps": 15.0,
+      "segment_id": "R0022",
+      "reviewed": false,
+      "review_note": "",
+      "crossings": []
+    },
+    {
+      "session_id": "20260908_153432_03d93df1",
+      "session_started_at": "2026-09-08T08:34:32.089+00:00",
+      "review_window_utc": "2026-09-08T08:34:32.089+00:00/2026-09-08T08:39:32.080+00:00",
+      "origin_units": [
+        "W002"
+      ],
+      "target_fps": 2.0,
+      "segment_id": "R0023",
+      "reviewed": false,
+      "review_note": "",
+      "crossings": []
+    },
+    {
+      "session_id": "20260908_153932_a140d647",
+      "session_started_at": "2026-09-08T08:39:32.084+00:00",
+      "review_window_utc": "2026-09-08T08:39:32.084+00:00/2026-09-08T08:39:51.462+00:00",
+      "origin_units": [
+        "W002"
+      ],
+      "target_fps": 2.0,
+      "segment_id": "R0024",
+      "reviewed": false,
+      "review_note": "",
+      "crossings": []
+    },
+    {
+      "session_id": "20260908_153951_04bc86ab",
+      "session_started_at": "2026-09-08T08:39:51.467+00:00",
+      "review_window_utc": "2026-09-08T08:39:51.467+00:00/2026-09-08T08:40:12.308+00:00",
+      "origin_units": [
+        "W002"
+      ],
+      "target_fps": 15.0,
+      "segment_id": "R0025",
+      "reviewed": false,
+      "review_note": "",
+      "crossings": []
+    },
+    {
+      "session_id": "20260908_154012_2fb19697",
+      "session_started_at": "2026-09-08T08:40:12.314+00:00",
+      "review_window_utc": "2026-09-08T08:40:12.314+00:00/2026-09-08T08:40:17.877+00:00",
+      "origin_units": [
+        "W002"
+      ],
+      "target_fps": 2.0,
+      "segment_id": "R0026",
+      "reviewed": false,
+      "review_note": "",
+      "crossings": []
+    },
+    {
+      "session_id": "20260908_154017_b3c3feb7",
+      "session_started_at": "2026-09-08T08:40:17.886+00:00",
+      "review_window_utc": "2026-09-08T08:40:17.886+00:00/2026-09-08T08:40:34.651+00:00",
+      "origin_units": [
+        "W002"
+      ],
+      "target_fps": 15.0,
+      "segment_id": "R0027",
+      "reviewed": false,
+      "review_note": "",
+      "crossings": []
+    },
+    {
+      "session_id": "20260908_154034_031bb931",
+      "session_started_at": "2026-09-08T08:40:34.657+00:00",
+      "review_window_utc": "2026-09-08T08:40:34.657+00:00/2026-09-08T08:40:53.444+00:00",
+      "origin_units": [
+        "W002"
+      ],
+      "target_fps": 2.0,
+      "segment_id": "R0028",
+      "reviewed": false,
+      "review_note": "",
+      "crossings": []
+    },
+    {
+      "session_id": "20260908_154053_60982024",
+      "session_started_at": "2026-09-08T08:40:53.449+00:00",
+      "review_window_utc": "2026-09-08T08:40:53.449+00:00/2026-09-08T08:41:13.802+00:00",
+      "origin_units": [
+        "W002"
+      ],
+      "target_fps": 15.0,
+      "segment_id": "R0029",
+      "reviewed": false,
+      "review_note": "",
+      "crossings": []
+    },
+    {
+      "session_id": "20260908_154113_70548dd3",
+      "session_started_at": "2026-09-08T08:41:13.808+00:00",
+      "review_window_utc": "2026-09-08T08:41:13.808+00:00/2026-09-08T08:42:01.109+00:00",
+      "origin_units": [
+        "W002"
+      ],
+      "target_fps": 2.0,
+      "segment_id": "R0030",
+      "reviewed": false,
+      "review_note": "",
+      "crossings": []
+    },
+    {
+      "session_id": "20260908_154201_62a724cb",
+      "session_started_at": "2026-09-08T08:42:01.114+00:00",
+      "review_window_utc": "2026-09-08T08:42:01.114+00:00/2026-09-08T08:42:17.867+00:00",
+      "origin_units": [
+        "H012",
+        "W002"
+      ],
+      "target_fps": 15.0,
+      "segment_id": "R0031",
+      "reviewed": false,
+      "review_note": "",
+      "crossings": []
+    },
+    {
+      "session_id": "20260908_154217_c8582ad1",
+      "session_started_at": "2026-09-08T08:42:17.872+00:00",
+      "review_window_utc": "2026-09-08T08:42:17.872+00:00/2026-09-08T08:42:39.850+00:00",
+      "origin_units": [
+        "W002"
+      ],
+      "target_fps": 2.0,
+      "segment_id": "R0032",
+      "reviewed": false,
+      "review_note": "",
+      "crossings": []
+    },
+    {
+      "session_id": "20260908_154239_588fd898",
+      "session_started_at": "2026-09-08T08:42:39.856+00:00",
+      "review_window_utc": "2026-09-08T08:42:39.856+00:00/2026-09-08T08:42:58.563+00:00",
+      "origin_units": [
+        "W002"
+      ],
+      "target_fps": 15.0,
+      "segment_id": "R0033",
+      "reviewed": false,
+      "review_note": "",
+      "crossings": []
+    },
+    {
+      "session_id": "20260908_154258_083cdf12",
+      "session_started_at": "2026-09-08T08:42:58.577+00:00",
+      "review_window_utc": "2026-09-08T08:42:58.577+00:00/2026-09-08T08:43:29.839+00:00",
+      "origin_units": [
+        "W002"
+      ],
+      "target_fps": 2.0,
+      "segment_id": "R0034",
+      "reviewed": false,
+      "review_note": "",
+      "crossings": []
+    },
+    {
+      "session_id": "20260908_154329_314a7092",
+      "session_started_at": "2026-09-08T08:43:29.847+00:00",
+      "review_window_utc": "2026-09-08T08:43:29.847+00:00/2026-09-08T08:43:47.600+00:00",
+      "origin_units": [
+        "H013",
+        "W002"
+      ],
+      "target_fps": 15.0,
+      "segment_id": "R0035",
+      "reviewed": false,
+      "review_note": "",
+      "crossings": []
+    },
+    {
+      "session_id": "20260908_154347_d6990923",
+      "session_started_at": "2026-09-08T08:43:47.608+00:00",
+      "review_window_utc": "2026-09-08T08:43:47.608+00:00/2026-09-08T08:44:56.629+00:00",
+      "origin_units": [
+        "W002"
+      ],
+      "target_fps": 2.0,
+      "segment_id": "R0036",
+      "reviewed": false,
+      "review_note": "",
+      "crossings": []
+    },
+    {
+      "session_id": "20260908_154456_cae78f44",
+      "session_started_at": "2026-09-08T08:44:56.634+00:00",
+      "review_window_utc": "2026-09-08T08:44:56.634+00:00/2026-09-08T08:45:13.987+00:00",
+      "origin_units": [
+        "H014",
+        "W002"
+      ],
+      "target_fps": 15.0,
+      "segment_id": "R0037",
+      "reviewed": false,
+      "review_note": "",
+      "crossings": []
+    },
+    {
+      "session_id": "20260908_154618_713342d9",
+      "session_started_at": "2026-09-08T08:46:18.021+00:00",
+      "review_window_utc": "2026-09-08T08:46:18.021+00:00/2026-09-08T08:47:18.018+00:00",
+      "origin_units": [
+        "H015"
+      ],
+      "target_fps": 15.0,
+      "segment_id": "R0038",
+      "reviewed": false,
+      "review_note": "",
+      "crossings": []
+    },
+    {
+      "session_id": "20260908_154718_c4fa7f27",
+      "session_started_at": "2026-09-08T08:47:18.029+00:00",
+      "review_window_utc": "2026-09-08T08:47:18.029+00:00/2026-09-08T08:48:18.016+00:00",
+      "origin_units": [
+        "H016"
+      ],
+      "target_fps": 15.0,
+      "segment_id": "R0039",
+      "reviewed": false,
+      "review_note": "",
+      "crossings": []
+    },
+    {
+      "session_id": "20260908_154818_297401b1",
+      "session_started_at": "2026-09-08T08:48:18.029+00:00",
+      "review_window_utc": "2026-09-08T08:48:18.029+00:00/2026-09-08T08:49:18.018+00:00",
+      "origin_units": [
+        "H017"
+      ],
+      "target_fps": 15.0,
+      "segment_id": "R0040",
+      "reviewed": false,
+      "review_note": "",
+      "crossings": []
+    },
+    {
+      "session_id": "20260908_154918_f38dbdff",
+      "session_started_at": "2026-09-08T08:49:18.046+00:00",
+      "review_window_utc": "2026-09-08T08:49:18.046+00:00/2026-09-08T08:50:18.018+00:00",
+      "origin_units": [
+        "H018"
+      ],
+      "target_fps": 15.0,
+      "segment_id": "R0041",
+      "reviewed": false,
+      "review_note": "",
+      "crossings": []
+    },
+    {
+      "session_id": "20260908_155018_0c4d5452",
+      "session_started_at": "2026-09-08T08:50:18.046+00:00",
+      "review_window_utc": "2026-09-08T08:50:18.046+00:00/2026-09-08T08:51:18.017+00:00",
+      "origin_units": [
+        "H019"
+      ],
+      "target_fps": 15.0,
+      "segment_id": "R0042",
+      "reviewed": false,
+      "review_note": "",
+      "crossings": []
+    },
+    {
+      "session_id": "20260908_155318_db7fcb93",
+      "session_started_at": "2026-09-08T08:53:18.052+00:00",
+      "review_window_utc": "2026-09-08T08:53:18.052+00:00/2026-09-08T08:53:49.040+00:00",
+      "origin_units": [
+        "H020"
+      ],
+      "target_fps": 15.0,
+      "segment_id": "R0043",
+      "reviewed": true,
+      "review_note": "4 Hz synchronized full-window A/B review. Outside actor remains near edge of B then leaves; A remains empty. No physical crossing. Review page SHA256 7d8875caea7202c97f30de0a48e27e01a415ae33ace2bff5c1f3185ec089f3df and 836cf1c65fb5073e3677ca006a7e1a07993543b35d82e137befc0c5100741404.",
+      "crossings": []
+    },
+    {
+      "session_id": "20260908_155403_159e572e",
+      "session_started_at": "2026-09-08T08:54:03.876+00:00",
+      "review_window_utc": "2026-09-08T08:54:03.876+00:00/2026-09-08T08:54:19.703+00:00",
+      "origin_units": [
+        "H021"
+      ],
+      "target_fps": 15.0,
+      "segment_id": "R0044",
+      "reviewed": false,
+      "review_note": "",
+      "crossings": []
+    },
+    {
+      "session_id": "20260908_155647_cea828a9",
+      "session_started_at": "2026-09-08T08:56:47.933+00:00",
+      "review_window_utc": "2026-09-08T08:56:47.933+00:00/2026-09-08T08:57:04.140+00:00",
+      "origin_units": [
+        "H022"
+      ],
+      "target_fps": 15.0,
+      "segment_id": "R0045",
+      "reviewed": false,
+      "review_note": "",
+      "crossings": []
+    },
+    {
+      "session_id": "20260908_162808_37ed87df",
+      "session_started_at": "2026-09-08T09:28:08.996+00:00",
+      "review_window_utc": "2026-09-08T09:28:08.996+00:00/2026-09-08T09:28:25.081+00:00",
+      "origin_units": [
+        "H023"
+      ],
+      "target_fps": 15.0,
+      "segment_id": "R0046",
+      "reviewed": false,
+      "review_note": "",
+      "crossings": []
+    },
+    {
+      "session_id": "20260908_162929_4a45e718",
+      "session_started_at": "2026-09-08T09:29:29.784+00:00",
+      "review_window_utc": "2026-09-08T09:29:29.784+00:00/2026-09-08T09:29:58.840+00:00",
+      "origin_units": [
+        "H024"
+      ],
+      "target_fps": 15.0,
+      "segment_id": "R0047",
+      "reviewed": true,
+      "review_note": "4 Hz synchronized full-window A/B review. Several outside actors/groups pass and gather near B; A remains empty. No physical crossing. Review page SHA256 411d04e8140bbf0991eecd8c834d1bb3621eacb19f984249580a6a68c9aa1a83 and 927081198a188c784df8f1c4698ba25c80691c71087f1769f46454edbb4d8cd9.",
+      "crossings": []
+    }
+  ],
+  "review_scope_note": "This annotation batch is complete for the six explicitly reviewed segments only. Unreviewed parent-selection segments carry no crossing truth."
+}

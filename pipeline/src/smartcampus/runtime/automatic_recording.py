@@ -2,28 +2,36 @@ from __future__ import annotations
 
 from collections import deque
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+import hashlib
 import json
+import math
 import os
 from pathlib import Path
+import random
 import shutil
 import signal
 import threading
 import time
-from typing import Any, Mapping
+from typing import Any, Iterable, Mapping
 from uuid import uuid4
+
+import cv2
 
 from .preview_ipc import default_ipc_dir, read_status
 from .recording_ipc import RecordingFrame, RecordingStreamReader
 from .recorder_status import default_recorder_status_path
 from .recording_sessions import (
     DualPreviewRecorder,
+    RECORDING_COMPLETE_MARKER,
+    VALIDATION_AUDIT_COMPLETE_MARKER,
+    VALIDATION_AUDIT_MARKER,
     build_recording_review_summary,
     iter_recordings,
     load_manifest,
     update_recording_metadata,
 )
-from .recording_timing import build_timing_summary, load_timing_rows
+from .recording_timing import build_timing_summary, load_timing_rows, read_boot_id
 
 
 GIB = 1024**3
@@ -33,6 +41,78 @@ RETENTION_BACKGROUND = "background"
 RETENTION_CONTEXT = "context"
 RETENTION_EVENT = "event"
 RETENTION_CLASSES = (RETENTION_BACKGROUND, RETENTION_CONTEXT, RETENTION_EVENT)
+VALIDATION_AUDIT_SCHEDULE_VERSION = 1
+VALIDATION_AUDIT_START_LATE_TOLERANCE_SECONDS = 2.0
+
+
+class ValidationAuditRecorder(DualPreviewRecorder):
+    """Audit-only saved-pixel resize without changing source-coordinate samples.
+
+    This small adapter intentionally lives in the automatic-recorder module so
+    the acquisition policy can bind and deploy one implementation file.  The
+    underlying recording-session writer still receives ordinary source frames
+    for every non-audit session.  For validation audits only, ``submit`` makes
+    a frame copy at the declared saved-video size while preserving sequence,
+    timing, metadata, and the independent ``tracks`` payload unchanged.
+
+    Keeping this adapter above the generic writer also avoids coupling the
+    prospective camera experiment to unrelated recording-session changes.
+    """
+
+    def __init__(self, *args: Any, output_size: tuple[int, int] | None = None, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        if output_size is not None:
+            width, height = (int(value) for value in output_size)
+            if width <= 0 or height <= 0:
+                raise ValueError("output_size dimensions must be positive")
+            self.output_size: tuple[int, int] | None = (width, height)
+        else:
+            self.output_size = None
+        self._audit_source_frame_sizes: dict[str, list[int]] = {}
+
+    def start(
+        self,
+        *,
+        camera_metadata: dict[str, Any] | None = None,
+        metadata: dict[str, Any] | None = None,
+    ) -> Path:
+        session_dir = super().start(camera_metadata=camera_metadata, metadata=metadata)
+        if self.output_size is not None and self._manifest is not None:
+            self._manifest["saved_video_size"] = list(self.output_size)
+            self._manifest["source_frame_sizes"] = {}
+            self._manifest["sample_coordinate_space"] = "source_frame_pixels"
+            _atomic_json(session_dir / "manifest.json", self._manifest)
+        return session_dir
+
+    def submit(
+        self,
+        camera_a: RecordingFrame,
+        camera_b: RecordingFrame,
+        *,
+        tracks: dict[str, Any] | None = None,
+    ) -> bool:
+        if self.output_size is None:
+            return super().submit(camera_a, camera_b, tracks=tracks)
+
+        resized: list[RecordingFrame] = []
+        for item in (camera_a, camera_b):
+            source_height, source_width = item.frame.shape[:2]
+            self._audit_source_frame_sizes[item.slot_id] = [source_width, source_height]
+            frame = cv2.resize(item.frame, self.output_size, interpolation=cv2.INTER_AREA)
+            resized.append(
+                RecordingFrame(
+                    slot_id=item.slot_id,
+                    sequence=item.sequence,
+                    frame_index=item.frame_index,
+                    captured_at_ns=item.captured_at_ns,
+                    published_at_ns=item.published_at_ns,
+                    frame=frame,
+                    metadata=dict(item.metadata),
+                )
+            )
+        if self._manifest is not None:
+            self._manifest["source_frame_sizes"] = dict(self._audit_source_frame_sizes)
+        return super().submit(resized[0], resized[1], tracks=tracks)
 
 
 def _next_periodic_deadline(deadline: float, now: float, interval: float) -> float:
@@ -57,6 +137,17 @@ def _atomic_json(path: Path, payload: Mapping[str, Any]) -> None:
     temporary = path.with_suffix(".tmp")
     temporary.write_text(json.dumps(dict(payload), separators=(",", ":")) + "\n", encoding="utf-8")
     temporary.replace(path)
+
+
+def _append_jsonl_durable(path: Path, payload: Mapping[str, Any]) -> None:
+    """Append one small evidence row and make it durable before returning."""
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    encoded = json.dumps(dict(payload), separators=(",", ":")) + "\n"
+    with path.open("a", encoding="utf-8") as handle:
+        handle.write(encoded)
+        handle.flush()
+        os.fsync(handle.fileno())
 
 
 def _bool_env(name: str, default: bool) -> bool:
@@ -91,6 +182,59 @@ def default_automatic_recordings_dir() -> Path:
 
     return Path(__file__).resolve().parents[4] / "output" / "automatic_recordings"
 
+
+def _validation_audit_weekdays_env(name: str) -> tuple[int, ...]:
+    raw = os.environ.get(name, "").strip()
+    if not raw:
+        return ()
+    try:
+        values = tuple(sorted({int(part.strip()) for part in raw.split(",") if part.strip()}))
+    except ValueError as exc:
+        raise ValueError(f"{name} must contain comma-separated ISO weekdays 1..7") from exc
+    if not values or any(value < 1 or value > 7 for value in values):
+        raise ValueError(f"{name} must contain comma-separated ISO weekdays 1..7")
+    return values
+
+
+def _validation_audit_clock_seconds(value: str, *, allow_24: bool = False) -> int:
+    parts = str(value).strip().split(":")
+    if len(parts) != 2:
+        raise ValueError(f"invalid validation-audit local clock {value!r}; expected HH:MM")
+    try:
+        hour, minute = (int(part) for part in parts)
+    except ValueError as exc:
+        raise ValueError(f"invalid validation-audit local clock {value!r}; expected HH:MM") from exc
+    if allow_24 and hour == 24 and minute == 0:
+        return 24 * 60 * 60
+    if hour < 0 or hour > 23 or minute < 0 or minute > 59:
+        raise ValueError(f"invalid validation-audit local clock {value!r}; expected HH:MM")
+    return hour * 60 * 60 + minute * 60
+
+
+def _validation_audit_window_bounds(value: str) -> tuple[int, int]:
+    parts = str(value).strip().split("-")
+    if len(parts) != 2:
+        raise ValueError(
+            f"invalid validation-audit local window {value!r}; expected HH:MM-HH:MM"
+        )
+    start = _validation_audit_clock_seconds(parts[0])
+    end = _validation_audit_clock_seconds(parts[1], allow_24=True)
+    if end <= start:
+        raise ValueError(
+            f"validation-audit local window must end after it starts on the same day: {value!r}"
+        )
+    return start, end
+
+
+def _validation_audit_windows_env(name: str) -> tuple[str, ...]:
+    raw = os.environ.get(name, "").strip()
+    if not raw:
+        return ()
+    values = tuple(part.strip() for part in raw.split(",") if part.strip())
+    for value in values:
+        _validation_audit_window_bounds(value)
+    return values
+
 @dataclass(frozen=True, slots=True)
 class AutomaticRecordingPolicy:
     root: Path
@@ -100,6 +244,20 @@ class AutomaticRecordingPolicy:
     background_chunk_seconds: float = 300.0
     event_chunk_seconds: float = 60.0
     event_post_roll_seconds: float = 10.0
+    validation_audit_interval_seconds: float = 900.0
+    validation_audit_duration_seconds: float = 60.0
+    validation_audit_jitter_seconds: float = 300.0
+    validation_audit_min_retention_seconds: float = 7 * 24 * 60 * 60
+    validation_audit_require_passage_input_usable: bool = False
+    validation_audit_output_width: int = 0
+    validation_audit_output_height: int = 0
+    # Optional predeclared local-time sampling scope. ISO weekdays are 1=Mon
+    # through 7=Sun. Empty weekdays means every day; empty windows means all
+    # day. A fixed UTC offset is intentional for this installed-camera site so
+    # the acquisition claim does not depend on host timezone configuration.
+    validation_audit_local_utc_offset_minutes: int = 0
+    validation_audit_weekdays: tuple[int, ...] = ()
+    validation_audit_local_windows: tuple[str, ...] = ()
     status_poll_seconds: float = 0.25
     retention_check_seconds: float = 1800.0
     health_suspend_seconds: float = 30.0
@@ -111,8 +269,34 @@ class AutomaticRecordingPolicy:
     minimum_free_bytes: int = 48 * GIB
     enabled: bool = True
 
+    def __post_init__(self) -> None:
+        width = int(self.validation_audit_output_width)
+        height = int(self.validation_audit_output_height)
+        if (width == 0) != (height == 0):
+            raise ValueError(
+                "validation audit output width and height must both be zero or both be set"
+            )
+        if width < 0 or height < 0:
+            raise ValueError("validation audit output dimensions cannot be negative")
+        offset = int(self.validation_audit_local_utc_offset_minutes)
+        if offset < -12 * 60 or offset > 14 * 60:
+            raise ValueError("validation audit local UTC offset must be between -720 and +840 minutes")
+        weekdays = tuple(int(value) for value in self.validation_audit_weekdays)
+        if len(set(weekdays)) != len(weekdays) or any(value < 1 or value > 7 for value in weekdays):
+            raise ValueError("validation audit weekdays must be unique ISO weekdays 1..7")
+        for window in self.validation_audit_local_windows:
+            _validation_audit_window_bounds(window)
+
     @classmethod
     def from_environment(cls) -> "AutomaticRecordingPolicy":
+        audit_interval = max(
+            0.0,
+            _float_env("SMARTCAMPUS_RECORDING_VALIDATION_AUDIT_INTERVAL_SECONDS", 900.0),
+        )
+        audit_duration = max(
+            0.0,
+            _float_env("SMARTCAMPUS_RECORDING_VALIDATION_AUDIT_DURATION_SECONDS", 60.0),
+        )
         return cls(
             root=default_automatic_recordings_dir(),
             background_fps=max(0.2, _float_env("SMARTCAMPUS_RECORDING_BACKGROUND_FPS", 2.0)),
@@ -132,6 +316,41 @@ class AutomaticRecordingPolicy:
             event_post_roll_seconds=max(
                 0.0,
                 _float_env("SMARTCAMPUS_RECORDING_POST_ROLL_SECONDS", 10.0),
+            ),
+            validation_audit_interval_seconds=audit_interval,
+            validation_audit_duration_seconds=audit_duration,
+            validation_audit_jitter_seconds=min(
+                max(
+                    0.0,
+                    _float_env("SMARTCAMPUS_RECORDING_VALIDATION_AUDIT_JITTER_SECONDS", 300.0),
+                ),
+                max(0.0, audit_interval - audit_duration - 1.0),
+            ),
+            validation_audit_min_retention_seconds=max(
+                0.0,
+                _float_env(
+                    "SMARTCAMPUS_RECORDING_VALIDATION_AUDIT_MIN_RETENTION_SECONDS",
+                    7 * 24 * 60 * 60,
+                ),
+            ),
+            validation_audit_require_passage_input_usable=_bool_env(
+                "SMARTCAMPUS_RECORDING_VALIDATION_AUDIT_REQUIRE_PASSAGE_INPUT_USABLE",
+                False,
+            ),
+            validation_audit_output_width=_int_env(
+                "SMARTCAMPUS_RECORDING_VALIDATION_AUDIT_OUTPUT_WIDTH", 0
+            ),
+            validation_audit_output_height=_int_env(
+                "SMARTCAMPUS_RECORDING_VALIDATION_AUDIT_OUTPUT_HEIGHT", 0
+            ),
+            validation_audit_local_utc_offset_minutes=_int_env(
+                "SMARTCAMPUS_RECORDING_VALIDATION_AUDIT_LOCAL_UTC_OFFSET_MINUTES", 0
+            ),
+            validation_audit_weekdays=_validation_audit_weekdays_env(
+                "SMARTCAMPUS_RECORDING_VALIDATION_AUDIT_WEEKDAYS"
+            ),
+            validation_audit_local_windows=_validation_audit_windows_env(
+                "SMARTCAMPUS_RECORDING_VALIDATION_AUDIT_LOCAL_WINDOWS"
             ),
             status_poll_seconds=max(
                 0.1,
@@ -365,8 +584,17 @@ class RecordingRetention:
             "disk_total_bytes": total_bytes,
         }
 
-    def enforce(self) -> dict[str, Any]:
+    def enforce(
+        self,
+        *,
+        now: datetime | None = None,
+        protected_paths: Iterable[Path] = (),
+    ) -> dict[str, Any]:
         root = self.policy.root
+        current_time = datetime.now(timezone.utc) if now is None else now
+        if current_time.tzinfo is None:
+            raise ValueError("retention enforcement requires a timezone-aware current time")
+        protected = {Path(path) for path in protected_paths}
         root.mkdir(parents=True, exist_ok=True)
         all_sessions: list[dict[str, Any]] = []
         for session_dir, manifest in iter_recordings(root):
@@ -385,12 +613,31 @@ class RecordingRetention:
                         else _directory_size(session_dir)
                     ),
                     "active": manifest.get("state") == "recording",
+                    "validation_audit": (session_dir / VALIDATION_AUDIT_MARKER).is_file(),
                 }
             )
         sessions = [item for item in all_sessions if not item["active"]]
         sessions.sort(key=lambda item: item["started_at"])
 
         deleted: list[str] = []
+        audit_budget_protected: list[str] = []
+
+        def budget_protects_validation_audit(item: Mapping[str, Any]) -> bool:
+            if not item.get("validation_audit"):
+                return False
+            minimum_age = float(self.policy.validation_audit_min_retention_seconds)
+            if minimum_age <= 0.0:
+                return False
+            raw_started_at = str(item.get("started_at") or "").strip()
+            try:
+                started_at = datetime.fromisoformat(raw_started_at.replace("Z", "+00:00"))
+            except ValueError:
+                return False
+            if started_at.tzinfo is None:
+                return False
+            age_seconds = max(0.0, (current_time - started_at).total_seconds())
+            return age_seconds < minimum_age
+
         budgets = {
             RETENTION_BACKGROUND: self.policy.background_budget_bytes,
             RETENTION_CONTEXT: self.policy.context_budget_bytes,
@@ -402,6 +649,11 @@ class RecordingRetention:
             while class_sessions and total > budgets[retention_class]:
                 victim = class_sessions.pop(0)
                 if not Path(victim["path"]).exists():
+                    continue
+                if Path(victim["path"]) in protected:
+                    continue
+                if budget_protects_validation_audit(victim):
+                    audit_budget_protected.append(Path(victim["path"]).name)
                     continue
                 shutil.rmtree(victim["path"], ignore_errors=False)
                 deleted.append(Path(victim["path"]).name)
@@ -420,6 +672,8 @@ class RecordingRetention:
                     break
                 path = Path(victim["path"])
                 if not path.exists():
+                    continue
+                if path in protected:
                     continue
                 shutil.rmtree(path, ignore_errors=False)
                 deleted.append(path.name)
@@ -452,6 +706,7 @@ class RecordingRetention:
             "disk_free_bytes": free_bytes,
             "disk_total_bytes": total_bytes,
             "deleted": deleted,
+            "audit_budget_protected": audit_budget_protected,
         }
 
 
@@ -507,6 +762,7 @@ class AutomaticRecorder:
         status_path: Path | None = None,
     ) -> None:
         self.policy = AutomaticRecordingPolicy.from_environment() if policy is None else policy
+        self.implementation_sha256 = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
         self.ipc_dir = default_ipc_dir() if ipc_dir is None else Path(ipc_dir)
         self.status_path = default_recorder_status_path() if status_path is None else Path(status_path)
         self.readers = {
@@ -527,6 +783,23 @@ class AutomaticRecorder:
         self.next_status_poll_at = 0.0
         self.next_retention_at = 0.0
         self.next_state_publish_at = 0.0
+        self.next_validation_audit_at = 0.0
+        self.validation_audit_schedule_path = self.status_path.with_name("validation_audit_schedule.json")
+        self.validation_audit_opportunities_path = self.status_path.with_name(
+            "validation_audit_opportunities.jsonl"
+        )
+        self.validation_audit_schedule_boot_id = read_boot_id()
+        self.validation_audit_schedule_loaded = False
+        self.validation_audit_schedule_persisted = False
+        self.validation_audit_missed_count = 0
+        self.validation_audit_schedule_reset_count = 0
+        self.validation_audit_opportunity_count = 0
+        self.validation_audit_input_usable_count = 0
+        self.validation_audit_input_unavailable_count = 0
+        self.validation_audit_input_unknown_count = 0
+        self.validation_audit_operational_missed_count = 0
+        self._pending_validation_audit_opportunity: dict[str, Any] | None = None
+        self.validation_audit_until = 0.0
         self.event_until = 0.0
         self.event_reasons: set[str] = set()
         self.event_ids: set[str] = set()
@@ -535,15 +808,85 @@ class AutomaticRecorder:
         self._seen_event_order: deque[str] = deque(maxlen=100)
         self._background_history: deque[Path] = deque(maxlen=1)
         self._event_group_id: str | None = None
+        self._session_validation_audit = False
+        self._audit_random = random.SystemRandom()
         self._last_health = RecorderHealthDecision(False, 0.0, ("starting",))
         self._effective_fps = 0.0
         self._last_error: str | None = None
         self._last_retention: dict[str, Any] = {}
+        self._retention_running = False
+        self._retention_run_count = 0
+        self._retention_last_duration_seconds: float | None = None
+        self._retention_last_started_at: str | None = None
+        self._retention_last_completed_at: str | None = None
+        self._retention_stop_event = threading.Event()
+        self._retention_thread: threading.Thread | None = None
         self._last_source_pair_at = 0.0
         self.engine_run_id: str | None = None
 
     def request_stop(self, *_args: Any) -> None:
         self.stop_event.set()
+        self._retention_stop_event.set()
+
+    def _run_retention_once(self, *, raise_on_error: bool = False) -> None:
+        """Run archive maintenance without making it part of the sample clock."""
+
+        started_monotonic = time.monotonic()
+        self._retention_running = True
+        self._retention_last_started_at = _utc_now()
+        try:
+            current_session = self.current_session
+            self._last_retention = self.retention.enforce(
+                protected_paths=(() if current_session is None else (current_session,))
+            )
+            self._retention_run_count += 1
+        except Exception as exc:
+            message = f"{type(exc).__name__}: {exc}"
+            self._last_retention = {
+                "state": "error",
+                "error": message,
+            }
+            self._last_error = f"retention: {message}"
+            print(f"automatic recorder retention error: {message}", flush=True)
+            if raise_on_error:
+                raise
+        finally:
+            self._retention_last_duration_seconds = round(
+                max(0.0, time.monotonic() - started_monotonic),
+                3,
+            )
+            self._retention_last_completed_at = _utc_now()
+            self._retention_running = False
+
+    def _run_retention_worker(self) -> None:
+        interval = self.policy.retention_check_seconds
+        while not self._retention_stop_event.is_set():
+            now = time.monotonic()
+            wait_seconds = max(0.0, self.next_retention_at - now)
+            if self._retention_stop_event.wait(wait_seconds):
+                return
+            started_at = time.monotonic()
+            # Preserve the old start-to-start cadence. A slow maintenance pass
+            # must not drift forever, but it also must never block sampling.
+            self.next_retention_at = started_at + interval
+            self._run_retention_once()
+
+    def _start_retention_worker(self) -> None:
+        if self.stop_event.is_set() or self._retention_thread is not None:
+            return
+        self.next_retention_at = time.monotonic() + self.policy.retention_check_seconds
+        self._retention_thread = threading.Thread(
+            target=self._run_retention_worker,
+            name="recording-retention",
+            daemon=True,
+        )
+        self._retention_thread.start()
+
+    def _stop_retention_worker(self) -> None:
+        self._retention_stop_event.set()
+        thread = self._retention_thread
+        if thread is not None and thread.ident is not None:
+            thread.join(timeout=5.0)
 
     def run(self) -> int:
         signal.signal(signal.SIGTERM, self.request_stop)
@@ -556,15 +899,38 @@ class AutomaticRecorder:
             self.mode = "stopped"
             self._publish_state(force=True)
             return 0
+        # Publish ownership immediately. Startup recovery/retention can take
+        # several seconds on a large archive; leaving the previous process's
+        # final ``stopped`` record in place makes a healthy restart look dead.
+        # Restore the audit deadline before that scan, but do not consume an
+        # overdue deadline until the recorder is actually ready to start it.
+        self.mode = "starting"
+        now = time.monotonic()
+        if (
+            self.policy.validation_audit_interval_seconds > 0.0
+            and self.policy.validation_audit_duration_seconds > 0.0
+        ):
+            self._load_validation_audit_schedule(now)
+        else:
+            self._validation_audit_active(now, available=False)
+        self._last_retention = {"state": "starting"}
+        self._publish_state(force=True)
         self.policy.root.mkdir(parents=True, exist_ok=True)
         recovered = recover_interrupted_sessions(self.policy.root)
         if recovered:
             print(f"automatic recorder recovered {recovered} interrupted session(s)", flush=True)
-        self._last_retention = self.retention.enforce()
+        # Startup keeps the historical fail-closed behavior: if storage
+        # maintenance cannot establish a sane archive state before recording
+        # begins, surface that failure instead of silently running on. Only
+        # later periodic maintenance is isolated from the sampling clock.
+        self._run_retention_once(raise_on_error=True)
+        self._start_retention_worker()
         print(
             "automatic recorder started "
             f"root={self.policy.root} background={self.policy.background_fps:g}fps "
-            f"event={self.policy.event_fps:g}fps",
+            f"event={self.policy.event_fps:g}fps "
+            f"validation_audit={self.policy.validation_audit_duration_seconds:g}s/"
+            f"{self.policy.validation_audit_interval_seconds:g}s",
             flush=True,
         )
         try:
@@ -575,12 +941,10 @@ class AutomaticRecorder:
                     self.next_status_poll_at = now + self.policy.status_poll_seconds
                 self._service_mode(now)
                 self._sample_if_due(now)
-                if now >= self.next_retention_at:
-                    self._last_retention = self.retention.enforce()
-                    self.next_retention_at = now + self.policy.retention_check_seconds
                 self._publish_state()
                 self.stop_event.wait(self._seconds_until_next_work())
         finally:
+            self._stop_retention_worker()
             self._close_session()
             for reader in self.readers.values():
                 reader.close()
@@ -605,9 +969,12 @@ class AutomaticRecorder:
             return 0.01
         deadlines = [
             self.next_status_poll_at,
-            self.next_retention_at,
             self.next_state_publish_at,
         ]
+        if self.next_validation_audit_at > now:
+            deadlines.append(self.next_validation_audit_at)
+        if self.validation_audit_until > now:
+            deadlines.append(self.validation_audit_until)
         if self.recorder is not None and self._effective_fps > 0.0:
             deadlines.append(self.next_sample_at)
         if self.event_until > now:
@@ -645,6 +1012,9 @@ class AutomaticRecorder:
             self.event_ids.clear()
             self.event_details.clear()
             self._event_group_id = None
+            # The independent audit clock belongs to the recorder, not an engine
+            # run. Resetting it here would let an engine restart postpone the
+            # samples intended to expose engine-correlated failures.
         self.engine_run_id = incoming_run_id
         active, reasons, new_event_ids = activity_from_status(
             status,
@@ -697,8 +1067,417 @@ class AutomaticRecorder:
         self._seen_event_order.append(event_id)
         self.seen_event_ids.add(event_id)
 
+    def _persist_validation_audit_schedule(self) -> None:
+        try:
+            _atomic_json(
+                self.validation_audit_schedule_path,
+                {
+                    "version": VALIDATION_AUDIT_SCHEDULE_VERSION,
+                    "boot_id": self.validation_audit_schedule_boot_id,
+                    "next_monotonic_seconds": self.next_validation_audit_at,
+                    "missed_count": self.validation_audit_missed_count,
+                    "reset_count": self.validation_audit_schedule_reset_count,
+                    "opportunity_count": self.validation_audit_opportunity_count,
+                    "input_usable_count": self.validation_audit_input_usable_count,
+                    "input_unavailable_count": self.validation_audit_input_unavailable_count,
+                    "input_unknown_count": self.validation_audit_input_unknown_count,
+                    "operational_missed_count": self.validation_audit_operational_missed_count,
+                },
+            )
+            self.validation_audit_schedule_persisted = True
+        except OSError as exc:
+            self.validation_audit_schedule_persisted = False
+            self._last_error = f"validation_audit_schedule_write: {type(exc).__name__}: {exc}"
+
+    def _load_validation_audit_schedule(self, now: float) -> None:
+        if self.validation_audit_schedule_loaded:
+            return
+        self.validation_audit_schedule_loaded = True
+        if self.next_validation_audit_at > 0.0:
+            # Explicit in-process deadlines are useful in tests and maintenance.
+            # Persist them so the same path still follows restart-safe semantics.
+            self._persist_validation_audit_schedule()
+            return
+        invalid_persisted_state = False
+        try:
+            payload = json.loads(self.validation_audit_schedule_path.read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            payload = None
+        except (OSError, ValueError, TypeError) as exc:
+            payload = None
+            invalid_persisted_state = True
+            self._last_error = f"validation_audit_schedule_read: {type(exc).__name__}: {exc}"
+
+        if isinstance(payload, Mapping):
+            try:
+                version = int(payload.get("version") or 0)
+                saved_boot_id = payload.get("boot_id")
+                next_deadline = float(payload.get("next_monotonic_seconds") or 0.0)
+                missed_count = max(0, int(payload.get("missed_count") or 0))
+                reset_count = max(0, int(payload.get("reset_count") or 0))
+                opportunity_count = max(0, int(payload.get("opportunity_count") or 0))
+                input_usable_count = max(0, int(payload.get("input_usable_count") or 0))
+                input_unavailable_count = max(
+                    0, int(payload.get("input_unavailable_count") or 0)
+                )
+                input_unknown_count = max(0, int(payload.get("input_unknown_count") or 0))
+                operational_missed_count = max(
+                    0, int(payload.get("operational_missed_count") or 0)
+                )
+            except (TypeError, ValueError):
+                version = 0
+                saved_boot_id = None
+                next_deadline = 0.0
+                missed_count = 0
+                reset_count = 0
+                opportunity_count = 0
+                input_usable_count = 0
+                input_unavailable_count = 0
+                input_unknown_count = 0
+                operational_missed_count = 0
+                invalid_persisted_state = True
+            if version == VALIDATION_AUDIT_SCHEDULE_VERSION:
+                self.validation_audit_missed_count = missed_count
+                self.validation_audit_schedule_reset_count = reset_count
+                self.validation_audit_opportunity_count = opportunity_count
+                self.validation_audit_input_usable_count = input_usable_count
+                self.validation_audit_input_unavailable_count = input_unavailable_count
+                self.validation_audit_input_unknown_count = input_unknown_count
+                self.validation_audit_operational_missed_count = operational_missed_count
+                valid_deadline = math.isfinite(next_deadline) and next_deadline > 0.0
+                if (
+                    self.validation_audit_schedule_boot_id is not None
+                    and saved_boot_id == self.validation_audit_schedule_boot_id
+                    and valid_deadline
+                ):
+                    self.next_validation_audit_at = next_deadline
+                    self.validation_audit_schedule_persisted = True
+                    return
+                if valid_deadline:
+                    self.validation_audit_schedule_reset_count += 1
+                elif next_deadline != 0.0:
+                    invalid_persisted_state = True
+            else:
+                invalid_persisted_state = True
+        elif payload is not None:
+            invalid_persisted_state = True
+
+        if invalid_persisted_state:
+            self.validation_audit_schedule_reset_count += 1
+
+        self.next_validation_audit_at = now + self._next_validation_audit_delay()
+        self._persist_validation_audit_schedule()
+
+    def _advance_validation_audit_schedule(self, scheduled_at: float, *, persist: bool = True) -> None:
+        self.next_validation_audit_at = scheduled_at + self._next_validation_audit_delay()
+        if persist:
+            self._persist_validation_audit_schedule()
+
+    def _next_validation_audit_delay(self) -> float:
+        interval = float(self.policy.validation_audit_interval_seconds)
+        duration = float(self.policy.validation_audit_duration_seconds)
+        if interval <= 0.0 or duration <= 0.0:
+            return 0.0
+        jitter = min(
+            float(self.policy.validation_audit_jitter_seconds),
+            max(0.0, interval - duration - 1.0),
+        )
+        offset = self._audit_random.uniform(-jitter, jitter) if jitter > 0.0 else 0.0
+        return max(duration + 1.0, interval + offset)
+
+    def _validation_audit_deadline_local_time(
+        self,
+        scheduled_at: float,
+        *,
+        now_monotonic: float,
+        now_wall_seconds: float | None = None,
+    ) -> datetime:
+        """Map a same-boot monotonic audit deadline onto the frozen site clock."""
+
+        wall_now = time.time() if now_wall_seconds is None else float(now_wall_seconds)
+        scheduled_wall = wall_now + (float(scheduled_at) - float(now_monotonic))
+        offset = timezone(timedelta(minutes=int(self.policy.validation_audit_local_utc_offset_minutes)))
+        return datetime.fromtimestamp(scheduled_wall, tz=offset)
+
+    def _validation_audit_deadline_in_scope(
+        self,
+        scheduled_at: float,
+        *,
+        now_monotonic: float,
+        now_wall_seconds: float | None = None,
+    ) -> bool:
+        """Return whether a full audit belongs to the predeclared clock-time stratum.
+
+        Scope filtering happens before opportunity accounting. A deadline outside
+        the declared weekday/window population is neither an acquisition
+        opportunity nor a miss; it simply is not part of that prospective
+        population. When no scope is configured, legacy all-clock behavior is
+        preserved exactly.
+        """
+
+        weekdays = tuple(int(value) for value in self.policy.validation_audit_weekdays)
+        windows = tuple(str(value) for value in self.policy.validation_audit_local_windows)
+        if not weekdays and not windows:
+            return True
+        local = self._validation_audit_deadline_local_time(
+            scheduled_at,
+            now_monotonic=now_monotonic,
+            now_wall_seconds=now_wall_seconds,
+        )
+        if weekdays and local.isoweekday() not in weekdays:
+            return False
+        if not windows:
+            return True
+        start_seconds = (
+            local.hour * 60 * 60
+            + local.minute * 60
+            + local.second
+            + local.microsecond / 1_000_000.0
+        )
+        finish_seconds = start_seconds + float(self.policy.validation_audit_duration_seconds)
+        return any(
+            float(window_start) <= start_seconds and finish_seconds <= float(window_end)
+            for window_start, window_end in (
+                _validation_audit_window_bounds(window) for window in windows
+            )
+        )
+
+    @staticmethod
+    def _safe_signal_number(value: Any) -> float | None:
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            return None
+        number = float(value)
+        return number if math.isfinite(number) else None
+
+    def _validation_audit_passage_input(self) -> tuple[str, dict[str, Any]]:
+        """Return the pre-outcome Camera A acquisition state for an audit deadline."""
+
+        status = self.latest_status if isinstance(self.latest_status, Mapping) else {}
+        streams = status.get("streams") if isinstance(status.get("streams"), Mapping) else {}
+        stream = streams.get("A") if isinstance(streams, Mapping) else {}
+        stream = stream if isinstance(stream, Mapping) else {}
+        signal = stream.get("detector_signal")
+        signal = signal if isinstance(signal, Mapping) else {}
+        enabled = signal.get("enabled") if isinstance(signal.get("enabled"), bool) else None
+        usable = signal.get("usable") if isinstance(signal.get("usable"), bool) else None
+        snapshot = {
+            "camera": "A",
+            "signal_gate_enabled": enabled,
+            "usable": usable,
+            "luma": self._safe_signal_number(signal.get("luma")),
+            "contrast": self._safe_signal_number(signal.get("contrast")),
+        }
+        if enabled is not True or usable is None:
+            return "unknown", snapshot
+        return ("usable" if usable else "unavailable"), snapshot
+
+    def _validation_audit_runtime_binding(self) -> dict[str, Any]:
+        status = self.latest_status if isinstance(self.latest_status, Mapping) else {}
+        passage = status.get("passage") if isinstance(status.get("passage"), Mapping) else {}
+        return {
+            "mode": passage.get("mode"),
+            "candidate_id": passage.get("candidate_id"),
+            "profile_sha256": passage.get("profile_sha256"),
+        }
+
+    @staticmethod
+    def _unknown_validation_audit_input_snapshot() -> dict[str, Any]:
+        return {
+            "camera": "A",
+            "signal_gate_enabled": None,
+            "usable": None,
+            "luma": None,
+            "contrast": None,
+        }
+
+    def _validation_audit_opportunity_id(self, scheduled_at: float) -> str:
+        boot_id = str(self.validation_audit_schedule_boot_id or "unknown")
+        return f"{boot_id}:{scheduled_at:.6f}"
+
+    def _append_validation_audit_opportunity(
+        self,
+        *,
+        scheduled_at: float,
+        lateness: float,
+        disposition: str,
+        input_snapshot: Mapping[str, Any],
+    ) -> dict[str, Any] | None:
+        row = {
+            "schema_version": 1,
+            "opportunity_id": self._validation_audit_opportunity_id(scheduled_at),
+            "observed_at_utc": _utc_now(),
+            "boot_id": self.validation_audit_schedule_boot_id,
+            "scheduled_monotonic_seconds": round(float(scheduled_at), 6),
+            "lateness_seconds": round(max(0.0, float(lateness)), 6),
+            "disposition": disposition,
+            "input": dict(input_snapshot),
+            "runtime_binding": self._validation_audit_runtime_binding(),
+        }
+        try:
+            _append_jsonl_durable(self.validation_audit_opportunities_path, row)
+        except OSError as exc:
+            self._last_error = f"validation_audit_opportunity_write: {type(exc).__name__}: {exc}"
+            return None
+        return row
+
+    def _append_validation_audit_opportunity_outcome(
+        self,
+        disposition: str,
+        *,
+        session_id: str | None = None,
+    ) -> None:
+        pending = self._pending_validation_audit_opportunity
+        if pending is None:
+            return
+        row = {
+            **pending,
+            "observed_at_utc": _utc_now(),
+            "disposition": disposition,
+        }
+        if session_id:
+            row["session_id"] = session_id
+        try:
+            _append_jsonl_durable(self.validation_audit_opportunities_path, row)
+        except OSError as exc:
+            # The durable `recording_eligible` row is already present. Surface
+            # failure to append the outcome, but do not destroy valid media.
+            self._last_error = f"validation_audit_opportunity_write: {type(exc).__name__}: {exc}"
+        finally:
+            self._pending_validation_audit_opportunity = None
+
+    def _validation_audit_active(self, now: float, *, available: bool = True) -> bool:
+        """Advance the process-independent high-rate audit schedule.
+
+        Deadlines persist across recorder service restarts on the same Linux
+        boot. A due audit that cannot start is counted and skipped rather than
+        shifted into a later healthy period, which would bias the sample.
+        """
+
+        if (
+            self.policy.validation_audit_interval_seconds <= 0.0
+            or self.policy.validation_audit_duration_seconds <= 0.0
+        ):
+            # Persist a disabled state once so re-enabling later cannot revive
+            # a stale deadline and misclassify intentionally disabled time as
+            # recorder downtime. Load the prior schedule first so an intentional
+            # pause clears only the future deadline, not the accumulated
+            # missed/reset history.
+            if not self.validation_audit_schedule_loaded:
+                self._load_validation_audit_schedule(now)
+            if (
+                self.next_validation_audit_at > 0.0
+                or self.validation_audit_until > 0.0
+            ):
+                self.next_validation_audit_at = 0.0
+                self.validation_audit_until = 0.0
+                self._persist_validation_audit_schedule()
+            return False
+        self._load_validation_audit_schedule(now)
+        if self.validation_audit_until > now:
+            return True
+        schedule_changed = False
+        while now >= self.next_validation_audit_at:
+            scheduled_at = self.next_validation_audit_at
+            lateness = max(0.0, now - scheduled_at)
+            if not self._validation_audit_deadline_in_scope(
+                scheduled_at,
+                now_monotonic=now,
+            ):
+                # Keep advancing the independent random schedule so entering an
+                # allowed window does not create a new outcome-conditioned
+                # phase. Out-of-scope deadlines are deliberately absent from
+                # the opportunity denominator and missed-audit counters.
+                self._advance_validation_audit_schedule(scheduled_at, persist=False)
+                schedule_changed = True
+                continue
+            if self.policy.validation_audit_require_passage_input_usable:
+                # Count the independently scheduled opportunity before any
+                # health, lateness, signal, or writer decision. The total is
+                # therefore an all-clock denominator, not just a count of the
+                # opportunities that happened to be convenient to record.
+                self.validation_audit_opportunity_count += 1
+            if available and not self.validation_audit_schedule_persisted:
+                # A marked audit is only useful as independent evidence if its
+                # deadline was durable before the sample started. Retry once at
+                # the due boundary, not on the recorder hot path.
+                self._persist_validation_audit_schedule()
+            if (
+                available
+                and self.validation_audit_schedule_persisted
+                and lateness <= VALIDATION_AUDIT_START_LATE_TOLERANCE_SECONDS
+            ):
+                if self.policy.validation_audit_require_passage_input_usable:
+                    input_state, input_snapshot = self._validation_audit_passage_input()
+                    disposition = {
+                        "usable": "recording_eligible",
+                        "unavailable": "input_unavailable",
+                        "unknown": "input_unknown",
+                    }[input_state]
+                    opportunity = self._append_validation_audit_opportunity(
+                        scheduled_at=scheduled_at,
+                        lateness=lateness,
+                        disposition=disposition,
+                        input_snapshot=input_snapshot,
+                    )
+                    if opportunity is None:
+                        # Without the durable opportunity row the conditional
+                        # cohort denominator would be incomplete. Fail closed
+                        # rather than starting unaccounted media.
+                        self.validation_audit_missed_count += 1
+                        self.validation_audit_operational_missed_count += 1
+                        self._advance_validation_audit_schedule(scheduled_at, persist=False)
+                        schedule_changed = True
+                        continue
+                    if input_state == "unavailable":
+                        self.validation_audit_input_unavailable_count += 1
+                        self._advance_validation_audit_schedule(scheduled_at, persist=False)
+                        schedule_changed = True
+                        continue
+                    if input_state == "unknown":
+                        self.validation_audit_input_unknown_count += 1
+                        self._advance_validation_audit_schedule(scheduled_at, persist=False)
+                        schedule_changed = True
+                        continue
+                    self.validation_audit_input_usable_count += 1
+                    self._pending_validation_audit_opportunity = opportunity
+                self.validation_audit_until = now + self.policy.validation_audit_duration_seconds
+                self._advance_validation_audit_schedule(scheduled_at)
+                return True
+            if self.policy.validation_audit_require_passage_input_usable:
+                if not available:
+                    disposition = "recorder_unavailable"
+                elif not self.validation_audit_schedule_persisted:
+                    disposition = "schedule_not_durable"
+                else:
+                    disposition = "deadline_late"
+                self._append_validation_audit_opportunity(
+                    scheduled_at=scheduled_at,
+                    lateness=lateness,
+                    disposition=disposition,
+                    input_snapshot=self._unknown_validation_audit_input_snapshot(),
+                )
+                self.validation_audit_operational_missed_count += 1
+            self.validation_audit_missed_count += 1
+            self._advance_validation_audit_schedule(scheduled_at, persist=False)
+            schedule_changed = True
+        if schedule_changed:
+            self._persist_validation_audit_schedule()
+        self.validation_audit_until = 0.0
+        return False
+
+    def _record_validation_audit_start_failure(self) -> None:
+        """Count a due audit that could not create its marked recording."""
+
+        self._append_validation_audit_opportunity_outcome("recording_start_failed")
+        self.validation_audit_missed_count += 1
+        if self.policy.validation_audit_require_passage_input_usable:
+            self.validation_audit_operational_missed_count += 1
+        self.validation_audit_until = 0.0
+        self._persist_validation_audit_schedule()
+
     def _service_mode(self, now: float) -> None:
         health = self._last_health
+        validation_audit_active = self._validation_audit_active(now, available=health.allowed)
         if not health.allowed:
             if self.mode != "suspended":
                 closed = self._close_session()
@@ -719,40 +1498,108 @@ class AutomaticRecorder:
 
         event_active = now < self.event_until
         target_mode = "event" if event_active else "background"
+        if validation_audit_active and self._session_validation_audit and self.mode in {"background", "event"}:
+            # A validation audit is a short model-independent holdout window.
+            # Do not let model-driven event/background transitions split one
+            # scheduled audit into multiple marked recorder sessions. Apply
+            # any pending mode transition after the audit boundary instead.
+            target_mode = self.mode
         requested = (
             self.policy.event_fps
-            if target_mode == "event"
+            if target_mode == "event" or validation_audit_active
             else self.policy.background_fps
         )
         effective_fps = min(requested, health.max_fps)
         if self.recorder is not None and (not self.recorder.active or self.recorder.error):
             self._last_error = self.recorder.error or "recording writer stopped unexpectedly"
             if self.mode == "event":
-                self._rotate_event(now, fps=effective_fps)
+                self._rotate_event(
+                    now,
+                    fps=effective_fps,
+                    validation_audit=validation_audit_active,
+                )
             else:
-                self._rotate_background(now, fps=effective_fps)
+                self._rotate_background(
+                    now,
+                    fps=effective_fps,
+                    validation_audit=validation_audit_active,
+                )
             self._effective_fps = effective_fps
             return
         if self.mode != target_mode:
             if target_mode == "event":
-                self._enter_event(now, fps=effective_fps)
+                self._enter_event(
+                    now,
+                    fps=effective_fps,
+                    validation_audit=validation_audit_active,
+                )
             else:
-                self._enter_background(now, fps=effective_fps)
+                self._enter_background(
+                    now,
+                    fps=effective_fps,
+                    validation_audit=validation_audit_active,
+                )
+        elif self.recorder is not None and self._session_validation_audit != validation_audit_active:
+            # Split at audit boundaries even when the writer FPS is already
+            # identical (for example an event overlapping an audit). This
+            # makes marker presence describe the entire saved segment exactly.
+            if self.mode == "event":
+                self._rotate_event(
+                    now,
+                    fps=effective_fps,
+                    validation_audit=validation_audit_active,
+                )
+            else:
+                self._rotate_background(
+                    now,
+                    fps=effective_fps,
+                    validation_audit=validation_audit_active,
+                )
         elif self.recorder is not None and abs(self.recorder.fps - effective_fps) > 1e-6:
             # VideoWriter FPS is fixed in the file header. Rotate when health
             # changes the sampling rate so playback timing stays truthful.
             if self.mode == "event":
-                self._rotate_event(now, fps=effective_fps)
+                self._rotate_event(
+                    now,
+                    fps=effective_fps,
+                    validation_audit=validation_audit_active,
+                )
             else:
-                self._rotate_background(now, fps=effective_fps)
-        elif self.mode == "background" and now - self.session_started_at >= self.policy.background_chunk_seconds:
-            self._rotate_background(now, fps=effective_fps)
-        elif self.mode == "event" and now - self.session_started_at >= self.policy.event_chunk_seconds:
-            self._rotate_event(now, fps=effective_fps)
+                self._rotate_background(
+                    now,
+                    fps=effective_fps,
+                    validation_audit=validation_audit_active,
+                )
+        elif (
+            not validation_audit_active
+            and self.mode == "background"
+            and now - self.session_started_at >= self.policy.background_chunk_seconds
+        ):
+            self._rotate_background(
+                now,
+                fps=effective_fps,
+                validation_audit=validation_audit_active,
+            )
+        elif (
+            not validation_audit_active
+            and self.mode == "event"
+            and now - self.session_started_at >= self.policy.event_chunk_seconds
+        ):
+            self._rotate_event(
+                now,
+                fps=effective_fps,
+                validation_audit=validation_audit_active,
+            )
 
         self._effective_fps = effective_fps
 
-    def _enter_event(self, now: float, *, fps: float | None = None) -> None:
+    def _enter_event(
+        self,
+        now: float,
+        *,
+        fps: float | None = None,
+        validation_audit: bool = False,
+    ) -> None:
         closed = self._close_session()
         if closed is not None and _retention_class(load_manifest(closed)) == RETENTION_BACKGROUND:
             self._background_history.append(closed)
@@ -763,26 +1610,64 @@ class AutomaticRecorder:
                 update_recording_metadata(context, self._event_link_metadata(RETENTION_CONTEXT))
             self._background_history.clear()
         self.mode = "event"
-        self._start_session(now, RETENTION_EVENT, fps=fps)
+        self._start_session(
+            now,
+            RETENTION_EVENT,
+            fps=fps,
+            validation_audit=validation_audit,
+        )
 
-    def _enter_background(self, now: float, *, fps: float | None = None) -> None:
+    def _enter_background(
+        self,
+        now: float,
+        *,
+        fps: float | None = None,
+        validation_audit: bool = False,
+    ) -> None:
         self._close_session()
         self.event_reasons.clear()
         self.event_ids.clear()
         self.event_details.clear()
         self._event_group_id = None
         self.mode = "background"
-        self._start_session(now, RETENTION_BACKGROUND, fps=fps)
+        self._start_session(
+            now,
+            RETENTION_BACKGROUND,
+            fps=fps,
+            validation_audit=validation_audit,
+        )
 
-    def _rotate_background(self, now: float, *, fps: float | None = None) -> None:
+    def _rotate_background(
+        self,
+        now: float,
+        *,
+        fps: float | None = None,
+        validation_audit: bool = False,
+    ) -> None:
         closed = self._close_session()
         if closed is not None:
             self._background_history.append(closed)
-        self._start_session(now, RETENTION_BACKGROUND, fps=fps)
+        self._start_session(
+            now,
+            RETENTION_BACKGROUND,
+            fps=fps,
+            validation_audit=validation_audit,
+        )
 
-    def _rotate_event(self, now: float, *, fps: float | None = None) -> None:
+    def _rotate_event(
+        self,
+        now: float,
+        *,
+        fps: float | None = None,
+        validation_audit: bool = False,
+    ) -> None:
         self._close_session()
-        self._start_session(now, RETENTION_EVENT, fps=fps)
+        self._start_session(
+            now,
+            RETENTION_EVENT,
+            fps=fps,
+            validation_audit=validation_audit,
+        )
 
     def _start_session(
         self,
@@ -790,6 +1675,7 @@ class AutomaticRecorder:
         retention_class: str,
         *,
         fps: float | None = None,
+        validation_audit: bool = False,
     ) -> None:
         status = self.latest_status or {}
         if fps is None:
@@ -798,15 +1684,24 @@ class AutomaticRecorder:
                 if retention_class == RETENTION_EVENT
                 else self.policy.background_fps
             )
-        recorder = DualPreviewRecorder(
+        recorder = ValidationAuditRecorder(
             self.policy.root,
             fps=fps,
             queue_size=2,
             source="clean_recording_shared_memory_960x540",
+            output_size=(
+                (
+                    self.policy.validation_audit_output_width,
+                    self.policy.validation_audit_output_height,
+                )
+                if validation_audit and self.policy.validation_audit_output_width > 0
+                else None
+            ),
         )
         metadata = {
             AUTOMATIC_METADATA_KEY: True,
             "retention_class": retention_class,
+            "validation_audit": bool(validation_audit),
             "engine_run_id": self.engine_run_id,
             "pairing_policy": "same_engine_dispatch_when_available",
             "trigger_reasons": sorted(self.event_reasons) if retention_class == RETENTION_EVENT else [],
@@ -818,11 +1713,33 @@ class AutomaticRecorder:
             ),
             "event_group_id": self._event_group_id if retention_class == RETENTION_EVENT else None,
         }
-        self.current_session = recorder.start(
-            camera_metadata=self._camera_metadata(status),
-            metadata=metadata,
-        )
+        try:
+            self.current_session = recorder.start(
+                camera_metadata=self._camera_metadata(status),
+                metadata=metadata,
+            )
+        except Exception:
+            if validation_audit:
+                self._record_validation_audit_start_failure()
+            raise
         self.recorder = recorder
+        try:
+            if validation_audit:
+                (self.current_session / VALIDATION_AUDIT_MARKER).touch(exist_ok=False)
+            self._session_validation_audit = bool(validation_audit)
+        except OSError:
+            recorder.stop()
+            self.recorder = None
+            self.current_session = None
+            self._session_validation_audit = False
+            if validation_audit:
+                self._record_validation_audit_start_failure()
+            raise
+        if validation_audit:
+            self._append_validation_audit_opportunity_outcome(
+                "recording_started",
+                session_id=self.current_session.name,
+            )
         self.session_started_at = now
         self.next_sample_at = 0.0
         print(f"automatic recorder mode={retention_class} session={self.current_session.name}", flush=True)
@@ -830,8 +1747,10 @@ class AutomaticRecorder:
     def _close_session(self) -> Path | None:
         recorder = self.recorder
         session = self.current_session
+        validation_audit = self._session_validation_audit
         self.recorder = None
         self.current_session = None
+        self._session_validation_audit = False
         if recorder is None:
             return session
         try:
@@ -845,6 +1764,22 @@ class AutomaticRecorder:
                         )
                 except (OSError, ValueError, TypeError):
                     pass
+                if recorder.error is None:
+                    # Empty candidate-independent completion provenance for
+                    # every healthy automatic-recorder session. This is
+                    # written only after the writer thread has drained, the
+                    # media handles are closed, and any final event metadata
+                    # update above has completed. Blind tooling can therefore
+                    # fetch ordinary background/event media without opening
+                    # manifest.json or relying on a byte-stability heuristic.
+                    (completed / RECORDING_COMPLETE_MARKER).touch(exist_ok=False)
+                if validation_audit and recorder.error is None:
+                    # This empty, model-independent sentinel is written only
+                    # after the writer thread has drained and all session files
+                    # are closed. Pre-truth tooling can therefore distinguish a
+                    # complete audit from an in-progress one without opening the
+                    # manifest or copying the media twice.
+                    (completed / VALIDATION_AUDIT_COMPLETE_MARKER).touch(exist_ok=False)
                 print(
                     f"automatic recorder closed session={completed.name} "
                     f"pairs={recorder.written_pairs} drops={recorder.dropped_pairs}",
@@ -987,6 +1922,8 @@ class AutomaticRecorder:
         )
         payload = {
             "version": 1,
+            "pid": os.getpid(),
+            "implementation_sha256": self.implementation_sha256,
             "updated_at": _utc_now(),
             "mode": self.mode if mode is None else mode,
             "effective_fps": round(self._effective_fps, 3),
@@ -997,9 +1934,65 @@ class AutomaticRecorder:
                 0.0 if self.current_session is None else round(max(0.0, now - self.session_started_at), 3)
             ),
             "event_group_id": self._event_group_id,
+            "validation_audit_active": self._session_validation_audit,
+            "validation_audit_remaining_seconds": (
+                round(max(0.0, self.validation_audit_until - now), 3)
+                if self._session_validation_audit
+                else 0.0
+            ),
+            "validation_audit_missed_count": self.validation_audit_missed_count,
+            "validation_audit_schedule_reset_count": self.validation_audit_schedule_reset_count,
+            "validation_audit_opportunity_count": self.validation_audit_opportunity_count,
+            "validation_audit_input_usable_count": self.validation_audit_input_usable_count,
+            "validation_audit_input_unavailable_count": self.validation_audit_input_unavailable_count,
+            "validation_audit_input_unknown_count": self.validation_audit_input_unknown_count,
+            "validation_audit_operational_missed_count": (
+                self.validation_audit_operational_missed_count
+            ),
+            "validation_audit_require_passage_input_usable": (
+                self.policy.validation_audit_require_passage_input_usable
+            ),
+            "validation_audit_opportunities_path": str(self.validation_audit_opportunities_path),
+            "validation_audit_schedule_persisted": self.validation_audit_schedule_persisted,
+            "validation_audit_schedule_boot_id": self.validation_audit_schedule_boot_id,
+            "validation_audit_interval_seconds": self.policy.validation_audit_interval_seconds,
+            "validation_audit_duration_seconds": self.policy.validation_audit_duration_seconds,
+            "validation_audit_jitter_seconds": self.policy.validation_audit_jitter_seconds,
+            "validation_audit_local_utc_offset_minutes": (
+                self.policy.validation_audit_local_utc_offset_minutes
+            ),
+            "validation_audit_weekdays": list(self.policy.validation_audit_weekdays),
+            "validation_audit_local_windows": list(self.policy.validation_audit_local_windows),
+            "validation_audit_current_time_in_scope": self._validation_audit_deadline_in_scope(
+                now,
+                now_monotonic=now,
+            ),
+            "validation_audit_output_size": (
+                None
+                if self.policy.validation_audit_output_width <= 0
+                else [
+                    self.policy.validation_audit_output_width,
+                    self.policy.validation_audit_output_height,
+                ]
+            ),
+            "next_validation_audit_seconds": (
+                None
+                if self.next_validation_audit_at <= 0.0
+                else round(max(0.0, self.next_validation_audit_at - now), 3)
+            ),
             "writer_pairs": 0 if recorder is None else recorder.written_pairs,
             "writer_drops": 0 if recorder is None else recorder.dropped_pairs,
             "source_age_seconds": source_age_seconds,
+            "retention_running": self._retention_running,
+            "retention_run_count": self._retention_run_count,
+            "retention_last_duration_seconds": self._retention_last_duration_seconds,
+            "retention_last_started_at": self._retention_last_started_at,
+            "retention_last_completed_at": self._retention_last_completed_at,
+            "next_retention_seconds": (
+                None
+                if self.next_retention_at <= 0.0
+                else round(max(0.0, self.next_retention_at - now), 3)
+            ),
             "source_frame_sizes": {
                 slot_id: (
                     None

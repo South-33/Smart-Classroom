@@ -1,0 +1,661 @@
+﻿{
+    "schema_version":  1,
+    "purpose":  "media-only pilot passage truth annotations; fill before score-live",
+    "selection_sha256":  "01721034c8d3cbc2ede6a4724544716eeb6f2fc2fed6ec938dbd01655bd9206c",
+    "review_complete":  true,
+    "instructions":  {
+                         "allowed_pre_truth_inputs":  [
+                                                          "camera_a.mp4",
+                                                          "camera_b.mp4",
+                                                          "timing.jsonl",
+                                                          "review sheets"
+                                                      ],
+                         "forbidden_until_truth_frozen":  [
+                                                              "samples.jsonl",
+                                                              "passage events",
+                                                              "track IDs",
+                                                              "trigger reasons"
+                                                          ],
+                         "direction":  "entry = outside B to inside A; exit = inside A to outside B",
+                         "crossing_coordinate":  "for clip_source_relative_v1 segments, record crossing clip_window_seconds=[start,end]; legacy wall-clock segments continue to use time_window_utc"
+                     },
+    "segments":  [
+                     {
+                         "session_id":  "20260911_143210_a85d77b1",
+                         "session_started_at":  "2026-09-11T07:32:10.000+00:00",
+                         "origin_units":  [
+                                              "H001"
+                                          ],
+                         "target_fps":  15.0,
+                         "coordinate_system":  "clip_source_relative_v1",
+                         "review_clock_window":  "2026-09-11T07:32:10.000+00:00/2026-09-11T07:37:09.952+00:00",
+                         "clip_window_seconds":  [
+                                                     0.0,
+                                                     299.952
+                                                 ],
+                         "segment_id":  "R0001",
+                         "truth_scope":  "negative_capable_after_every_saved_frame_review",
+                         "pre_truth_provenance":  "independent_validation_audit",
+                         "source_timing_continuous":  true,
+                         "reviewed":  false,
+                         "review_note":  "",
+                         "crossings":  [
+
+                                       ],
+                         "review_mode":  "sampled",
+                         "saved_media_supports_exhaustive_physical_truth":  true,
+                         "exhaustive_for_physical_crossings":  false,
+                         "truth_scope_note":  "set review_mode=every_saved_frame only after checking every saved paired frame; sampled review may discover positives but may not prove crossing absence"
+                     },
+                     {
+                         "session_id":  "20260911_143711_1de78124",
+                         "session_started_at":  "2026-09-11T07:37:11.000+00:00",
+                         "origin_units":  [
+                                              "H002"
+                                          ],
+                         "target_fps":  15.0,
+                         "coordinate_system":  "clip_source_relative_v1",
+                         "review_clock_window":  "2026-09-11T07:37:11.000+00:00/2026-09-11T07:42:10.990+00:00",
+                         "clip_window_seconds":  [
+                                                     0.0,
+                                                     299.99
+                                                 ],
+                         "segment_id":  "R0002",
+                         "truth_scope":  "negative_capable_after_every_saved_frame_review",
+                         "pre_truth_provenance":  "independent_validation_audit",
+                         "source_timing_continuous":  true,
+                         "reviewed":  false,
+                         "review_note":  "",
+                         "crossings":  [
+
+                                       ],
+                         "review_mode":  "sampled",
+                         "saved_media_supports_exhaustive_physical_truth":  true,
+                         "exhaustive_for_physical_crossings":  false,
+                         "truth_scope_note":  "set review_mode=every_saved_frame only after checking every saved paired frame; sampled review may discover positives but may not prove crossing absence"
+                     },
+                     {
+                         "session_id":  "20260911_144212_dcdd137d",
+                         "session_started_at":  "2026-09-11T07:42:12.000+00:00",
+                         "origin_units":  [
+                                              "H003"
+                                          ],
+                         "target_fps":  15.0,
+                         "coordinate_system":  "clip_source_relative_v1",
+                         "review_clock_window":  "2026-09-11T07:42:12.000+00:00/2026-09-11T07:47:11.999+00:00",
+                         "clip_window_seconds":  [
+                                                     0.0,
+                                                     299.999
+                                                 ],
+                         "segment_id":  "R0003",
+                         "truth_scope":  "negative_capable_after_every_saved_frame_review",
+                         "pre_truth_provenance":  "independent_validation_audit",
+                         "source_timing_continuous":  true,
+                         "reviewed":  false,
+                         "review_note":  "",
+                         "crossings":  [
+
+                                       ],
+                         "review_mode":  "sampled",
+                         "saved_media_supports_exhaustive_physical_truth":  true,
+                         "exhaustive_for_physical_crossings":  false,
+                         "truth_scope_note":  "set review_mode=every_saved_frame only after checking every saved paired frame; sampled review may discover positives but may not prove crossing absence"
+                     },
+                     {
+                         "session_id":  "20260911_144713_18d5d891",
+                         "session_started_at":  "2026-09-11T07:47:13.000+00:00",
+                         "origin_units":  [
+                                              "H004"
+                                          ],
+                         "target_fps":  15.0,
+                         "coordinate_system":  "clip_source_relative_v1",
+                         "review_clock_window":  "2026-09-11T07:47:13.000+00:00/2026-09-11T07:52:12.993+00:00",
+                         "clip_window_seconds":  [
+                                                     0.0,
+                                                     299.993
+                                                 ],
+                         "segment_id":  "R0004",
+                         "truth_scope":  "negative_capable_after_every_saved_frame_review",
+                         "pre_truth_provenance":  "independent_validation_audit",
+                         "source_timing_continuous":  true,
+                         "reviewed":  false,
+                         "review_note":  "",
+                         "crossings":  [
+
+                                       ],
+                         "review_mode":  "sampled",
+                         "saved_media_supports_exhaustive_physical_truth":  true,
+                         "exhaustive_for_physical_crossings":  false,
+                         "truth_scope_note":  "set review_mode=every_saved_frame only after checking every saved paired frame; sampled review may discover positives but may not prove crossing absence"
+                     },
+                     {
+                         "session_id":  "20260911_145214_484478c5",
+                         "session_started_at":  "2026-09-11T07:52:14.000+00:00",
+                         "origin_units":  [
+                                              "H005"
+                                          ],
+                         "target_fps":  15.0,
+                         "coordinate_system":  "clip_source_relative_v1",
+                         "review_clock_window":  "2026-09-11T07:52:14.000+00:00/2026-09-11T07:57:13.973+00:00",
+                         "clip_window_seconds":  [
+                                                     0.0,
+                                                     299.973
+                                                 ],
+                         "segment_id":  "R0005",
+                         "truth_scope":  "negative_capable_after_every_saved_frame_review",
+                         "pre_truth_provenance":  "independent_validation_audit",
+                         "source_timing_continuous":  true,
+                         "reviewed":  false,
+                         "review_note":  "",
+                         "crossings":  [
+
+                                       ],
+                         "review_mode":  "sampled",
+                         "saved_media_supports_exhaustive_physical_truth":  true,
+                         "exhaustive_for_physical_crossings":  false,
+                         "truth_scope_note":  "set review_mode=every_saved_frame only after checking every saved paired frame; sampled review may discover positives but may not prove crossing absence"
+                     },
+                     {
+                         "session_id":  "20260911_145715_92669841",
+                         "session_started_at":  "2026-09-11T07:57:15.000+00:00",
+                         "origin_units":  [
+                                              "H006"
+                                          ],
+                         "target_fps":  15.0,
+                         "coordinate_system":  "clip_source_relative_v1",
+                         "review_clock_window":  "2026-09-11T07:57:15.000+00:00/2026-09-11T08:02:14.986+00:00",
+                         "clip_window_seconds":  [
+                                                     0.0,
+                                                     299.986
+                                                 ],
+                         "segment_id":  "R0006",
+                         "truth_scope":  "negative_capable_after_every_saved_frame_review",
+                         "pre_truth_provenance":  "independent_validation_audit",
+                         "source_timing_continuous":  true,
+                         "reviewed":  false,
+                         "review_note":  "",
+                         "crossings":  [
+
+                                       ],
+                         "review_mode":  "sampled",
+                         "saved_media_supports_exhaustive_physical_truth":  true,
+                         "exhaustive_for_physical_crossings":  false,
+                         "truth_scope_note":  "set review_mode=every_saved_frame only after checking every saved paired frame; sampled review may discover positives but may not prove crossing absence"
+                     },
+                     {
+                         "session_id":  "20260911_150216_84440efa",
+                         "session_started_at":  "2026-09-11T08:02:16.000+00:00",
+                         "origin_units":  [
+                                              "H007"
+                                          ],
+                         "target_fps":  15.0,
+                         "coordinate_system":  "clip_source_relative_v1",
+                         "review_clock_window":  "2026-09-11T08:02:16.000+00:00/2026-09-11T08:07:15.995+00:00",
+                         "clip_window_seconds":  [
+                                                     0.0,
+                                                     299.995
+                                                 ],
+                         "segment_id":  "R0007",
+                         "truth_scope":  "negative_capable_after_every_saved_frame_review",
+                         "pre_truth_provenance":  "independent_validation_audit",
+                         "source_timing_continuous":  true,
+                         "reviewed":  false,
+                         "review_note":  "",
+                         "crossings":  [
+
+                                       ],
+                         "review_mode":  "sampled",
+                         "saved_media_supports_exhaustive_physical_truth":  true,
+                         "exhaustive_for_physical_crossings":  false,
+                         "truth_scope_note":  "set review_mode=every_saved_frame only after checking every saved paired frame; sampled review may discover positives but may not prove crossing absence"
+                     },
+                     {
+                         "session_id":  "20260911_150717_50a5d0aa",
+                         "session_started_at":  "2026-09-11T08:07:17.000+00:00",
+                         "origin_units":  [
+                                              "H008"
+                                          ],
+                         "target_fps":  15.0,
+                         "coordinate_system":  "clip_source_relative_v1",
+                         "review_clock_window":  "2026-09-11T08:07:17.000+00:00/2026-09-11T08:12:17.001+00:00",
+                         "clip_window_seconds":  [
+                                                     0.0,
+                                                     300.001
+                                                 ],
+                         "segment_id":  "R0008",
+                         "truth_scope":  "negative_capable_after_every_saved_frame_review",
+                         "pre_truth_provenance":  "independent_validation_audit",
+                         "source_timing_continuous":  true,
+                         "reviewed":  false,
+                         "review_note":  "",
+                         "crossings":  [
+
+                                       ],
+                         "review_mode":  "sampled",
+                         "saved_media_supports_exhaustive_physical_truth":  true,
+                         "exhaustive_for_physical_crossings":  false,
+                         "truth_scope_note":  "set review_mode=every_saved_frame only after checking every saved paired frame; sampled review may discover positives but may not prove crossing absence"
+                     },
+                     {
+                         "session_id":  "20260911_151218_b615403d",
+                         "session_started_at":  "2026-09-11T08:12:18.000+00:00",
+                         "origin_units":  [
+                                              "H009"
+                                          ],
+                         "target_fps":  15.0,
+                         "coordinate_system":  "clip_source_relative_v1",
+                         "review_clock_window":  "2026-09-11T08:12:18.000+00:00/2026-09-11T08:17:17.984+00:00",
+                         "clip_window_seconds":  [
+                                                     0.0,
+                                                     299.984
+                                                 ],
+                         "segment_id":  "R0009",
+                         "truth_scope":  "negative_capable_after_every_saved_frame_review",
+                         "pre_truth_provenance":  "independent_validation_audit",
+                         "source_timing_continuous":  true,
+                         "reviewed":  false,
+                         "review_note":  "",
+                         "crossings":  [
+
+                                       ],
+                         "review_mode":  "sampled",
+                         "saved_media_supports_exhaustive_physical_truth":  true,
+                         "exhaustive_for_physical_crossings":  false,
+                         "truth_scope_note":  "set review_mode=every_saved_frame only after checking every saved paired frame; sampled review may discover positives but may not prove crossing absence"
+                     },
+                     {
+                         "session_id":  "20260911_151720_89ed3923",
+                         "session_started_at":  "2026-09-11T08:17:20.000+00:00",
+                         "origin_units":  [
+                                              "H010"
+                                          ],
+                         "target_fps":  15.0,
+                         "coordinate_system":  "clip_source_relative_v1",
+                         "review_clock_window":  "2026-09-11T08:17:20.000+00:00/2026-09-11T08:22:20.024+00:00",
+                         "clip_window_seconds":  [
+                                                     0.0,
+                                                     300.024
+                                                 ],
+                         "segment_id":  "R0010",
+                         "truth_scope":  "negative_capable_after_every_saved_frame_review",
+                         "pre_truth_provenance":  "independent_validation_audit",
+                         "source_timing_continuous":  true,
+                         "reviewed":  false,
+                         "review_note":  "",
+                         "crossings":  [
+
+                                       ],
+                         "review_mode":  "sampled",
+                         "saved_media_supports_exhaustive_physical_truth":  true,
+                         "exhaustive_for_physical_crossings":  false,
+                         "truth_scope_note":  "set review_mode=every_saved_frame only after checking every saved paired frame; sampled review may discover positives but may not prove crossing absence"
+                     },
+                     {
+                         "session_id":  "20260911_152220_9643003d",
+                         "session_started_at":  "2026-09-11T08:22:20.000+00:00",
+                         "origin_units":  [
+                                              "H011"
+                                          ],
+                         "target_fps":  15.0,
+                         "coordinate_system":  "clip_source_relative_v1",
+                         "review_clock_window":  "2026-09-11T08:22:20.000+00:00/2026-09-11T08:27:19.964+00:00",
+                         "clip_window_seconds":  [
+                                                     0.0,
+                                                     299.964
+                                                 ],
+                         "segment_id":  "R0011",
+                         "truth_scope":  "negative_capable_after_every_saved_frame_review",
+                         "pre_truth_provenance":  "independent_validation_audit",
+                         "source_timing_continuous":  true,
+                         "reviewed":  false,
+                         "review_note":  "",
+                         "crossings":  [
+
+                                       ],
+                         "review_mode":  "sampled",
+                         "saved_media_supports_exhaustive_physical_truth":  true,
+                         "exhaustive_for_physical_crossings":  false,
+                         "truth_scope_note":  "set review_mode=every_saved_frame only after checking every saved paired frame; sampled review may discover positives but may not prove crossing absence"
+                     },
+                     {
+                         "session_id":  "20260911_152721_a580c1a6",
+                         "session_started_at":  "2026-09-11T08:27:21.000+00:00",
+                         "origin_units":  [
+                                              "H012"
+                                          ],
+                         "target_fps":  15.0,
+                         "coordinate_system":  "clip_source_relative_v1",
+                         "review_clock_window":  "2026-09-11T08:27:21.000+00:00/2026-09-11T08:32:20.968+00:00",
+                         "clip_window_seconds":  [
+                                                     0.0,
+                                                     299.968
+                                                 ],
+                         "segment_id":  "R0012",
+                         "truth_scope":  "negative_capable_after_every_saved_frame_review",
+                         "pre_truth_provenance":  "independent_validation_audit",
+                         "source_timing_continuous":  true,
+                         "reviewed":  false,
+                         "review_note":  "",
+                         "crossings":  [
+
+                                       ],
+                         "review_mode":  "sampled",
+                         "saved_media_supports_exhaustive_physical_truth":  true,
+                         "exhaustive_for_physical_crossings":  false,
+                         "truth_scope_note":  "set review_mode=every_saved_frame only after checking every saved paired frame; sampled review may discover positives but may not prove crossing absence"
+                     },
+                     {
+                         "session_id":  "20260911_153222_6118b91e",
+                         "session_started_at":  "2026-09-11T08:32:22.000+00:00",
+                         "origin_units":  [
+                                              "H013"
+                                          ],
+                         "target_fps":  15.0,
+                         "coordinate_system":  "clip_source_relative_v1",
+                         "review_clock_window":  "2026-09-11T08:32:22.000+00:00/2026-09-11T08:37:21.972+00:00",
+                         "clip_window_seconds":  [
+                                                     0.0,
+                                                     299.972
+                                                 ],
+                         "segment_id":  "R0013",
+                         "truth_scope":  "negative_capable_after_every_saved_frame_review",
+                         "pre_truth_provenance":  "independent_validation_audit",
+                         "source_timing_continuous":  true,
+                         "reviewed":  false,
+                         "review_note":  "",
+                         "crossings":  [
+
+                                       ],
+                         "review_mode":  "sampled",
+                         "saved_media_supports_exhaustive_physical_truth":  true,
+                         "exhaustive_for_physical_crossings":  false,
+                         "truth_scope_note":  "set review_mode=every_saved_frame only after checking every saved paired frame; sampled review may discover positives but may not prove crossing absence"
+                     },
+                     {
+                         "session_id":  "20260911_153723_8e1cf633",
+                         "session_started_at":  "2026-09-11T08:37:23.000+00:00",
+                         "origin_units":  [
+                                              "H014"
+                                          ],
+                         "target_fps":  15.0,
+                         "coordinate_system":  "clip_source_relative_v1",
+                         "review_clock_window":  "2026-09-11T08:37:23.000+00:00/2026-09-11T08:42:22.967+00:00",
+                         "clip_window_seconds":  [
+                                                     0.0,
+                                                     299.967
+                                                 ],
+                         "segment_id":  "R0014",
+                         "truth_scope":  "negative_capable_after_every_saved_frame_review",
+                         "pre_truth_provenance":  "independent_validation_audit",
+                         "source_timing_continuous":  true,
+                         "reviewed":  false,
+                         "review_note":  "",
+                         "crossings":  [
+
+                                       ],
+                         "review_mode":  "sampled",
+                         "saved_media_supports_exhaustive_physical_truth":  true,
+                         "exhaustive_for_physical_crossings":  false,
+                         "truth_scope_note":  "set review_mode=every_saved_frame only after checking every saved paired frame; sampled review may discover positives but may not prove crossing absence"
+                     },
+                     {
+                         "session_id":  "20260911_154224_5e247b10",
+                         "session_started_at":  "2026-09-11T08:42:24.000+00:00",
+                         "origin_units":  [
+                                              "H015"
+                                          ],
+                         "target_fps":  15.0,
+                         "coordinate_system":  "clip_source_relative_v1",
+                         "review_clock_window":  "2026-09-11T08:42:24.000+00:00/2026-09-11T08:47:23.981+00:00",
+                         "clip_window_seconds":  [
+                                                     0.0,
+                                                     299.981
+                                                 ],
+                         "segment_id":  "R0015",
+                         "truth_scope":  "negative_capable_after_every_saved_frame_review",
+                         "pre_truth_provenance":  "independent_validation_audit",
+                         "source_timing_continuous":  true,
+                         "reviewed":  false,
+                         "review_note":  "",
+                         "crossings":  [
+
+                                       ],
+                         "review_mode":  "sampled",
+                         "saved_media_supports_exhaustive_physical_truth":  true,
+                         "exhaustive_for_physical_crossings":  false,
+                         "truth_scope_note":  "set review_mode=every_saved_frame only after checking every saved paired frame; sampled review may discover positives but may not prove crossing absence"
+                     },
+                     {
+                         "session_id":  "20260911_154725_86eb6ea5",
+                         "session_started_at":  "2026-09-11T08:47:25.000+00:00",
+                         "origin_units":  [
+                                              "H016"
+                                          ],
+                         "target_fps":  15.0,
+                         "coordinate_system":  "clip_source_relative_v1",
+                         "review_clock_window":  "2026-09-11T08:47:25.000+00:00/2026-09-11T08:52:24.995+00:00",
+                         "clip_window_seconds":  [
+                                                     0.0,
+                                                     299.995
+                                                 ],
+                         "segment_id":  "R0016",
+                         "truth_scope":  "negative_capable_after_every_saved_frame_review",
+                         "pre_truth_provenance":  "independent_validation_audit",
+                         "source_timing_continuous":  true,
+                         "reviewed":  true,
+                         "review_note":  "Candidate-blind positive-only review of two visually confirmed paired-camera transfer windows. This review does not establish absence elsewhere in the five-minute audit.",
+                         "crossings":  [
+                                           {
+                                               "truth_id":  "prospective-20260911-154725-entry-1",
+                                               "direction":  "entry",
+                                               "clip_window_seconds":  [
+                                                                           126,
+                                                                           130.2
+                                                                       ],
+                                               "actor":  null,
+                                               "appearance":  "one person moving from B / OUTSIDE through the doorway into A / INSIDE",
+                                               "review_note":  "Candidate-blind locator sheet C001 shows outside-B appearance followed by inside-A continuity through the doorway."
+                                           },
+                                           {
+                                               "truth_id":  "prospective-20260911-154725-exit-1",
+                                               "direction":  "exit",
+                                               "clip_window_seconds":  [
+                                                                           176,
+                                                                           182
+                                                                       ],
+                                               "actor":  null,
+                                               "appearance":  "one person moving from A / INSIDE through the doorway to B / OUTSIDE",
+                                               "review_note":  "Candidate-blind locator sheet C002 shows inside-A appearance followed by outside-B continuity through the doorway."
+                                           }
+                                       ],
+                         "review_mode":  "sampled",
+                         "saved_media_supports_exhaustive_physical_truth":  true,
+                         "exhaustive_for_physical_crossings":  false,
+                         "truth_scope_note":  "set review_mode=every_saved_frame only after checking every saved paired frame; sampled review may discover positives but may not prove crossing absence"
+                     },
+                     {
+                         "session_id":  "20260911_155226_6e8b2125",
+                         "session_started_at":  "2026-09-11T08:52:26.000+00:00",
+                         "origin_units":  [
+                                              "H017"
+                                          ],
+                         "target_fps":  15.0,
+                         "coordinate_system":  "clip_source_relative_v1",
+                         "review_clock_window":  "2026-09-11T08:52:26.000+00:00/2026-09-11T08:57:26.002+00:00",
+                         "clip_window_seconds":  [
+                                                     0.0,
+                                                     300.002
+                                                 ],
+                         "segment_id":  "R0017",
+                         "truth_scope":  "negative_capable_after_every_saved_frame_review",
+                         "pre_truth_provenance":  "independent_validation_audit",
+                         "source_timing_continuous":  true,
+                         "reviewed":  false,
+                         "review_note":  "",
+                         "crossings":  [
+
+                                       ],
+                         "review_mode":  "sampled",
+                         "saved_media_supports_exhaustive_physical_truth":  true,
+                         "exhaustive_for_physical_crossings":  false,
+                         "truth_scope_note":  "set review_mode=every_saved_frame only after checking every saved paired frame; sampled review may discover positives but may not prove crossing absence"
+                     },
+                     {
+                         "session_id":  "20260911_155727_c61d90a3",
+                         "session_started_at":  "2026-09-11T08:57:27.000+00:00",
+                         "origin_units":  [
+                                              "H018"
+                                          ],
+                         "target_fps":  15.0,
+                         "coordinate_system":  "clip_source_relative_v1",
+                         "review_clock_window":  "2026-09-11T08:57:27.000+00:00/2026-09-11T09:02:26.984+00:00",
+                         "clip_window_seconds":  [
+                                                     0.0,
+                                                     299.984
+                                                 ],
+                         "segment_id":  "R0018",
+                         "truth_scope":  "negative_capable_after_every_saved_frame_review",
+                         "pre_truth_provenance":  "independent_validation_audit",
+                         "source_timing_continuous":  true,
+                         "reviewed":  false,
+                         "review_note":  "",
+                         "crossings":  [
+
+                                       ],
+                         "review_mode":  "sampled",
+                         "saved_media_supports_exhaustive_physical_truth":  true,
+                         "exhaustive_for_physical_crossings":  false,
+                         "truth_scope_note":  "set review_mode=every_saved_frame only after checking every saved paired frame; sampled review may discover positives but may not prove crossing absence"
+                     },
+                     {
+                         "session_id":  "20260911_160228_c93f1b50",
+                         "session_started_at":  "2026-09-11T09:02:28.000+00:00",
+                         "origin_units":  [
+                                              "H019"
+                                          ],
+                         "target_fps":  15.0,
+                         "coordinate_system":  "clip_source_relative_v1",
+                         "review_clock_window":  "2026-09-11T09:02:28.000+00:00/2026-09-11T09:07:27.961+00:00",
+                         "clip_window_seconds":  [
+                                                     0.0,
+                                                     299.961
+                                                 ],
+                         "segment_id":  "R0019",
+                         "truth_scope":  "negative_capable_after_every_saved_frame_review",
+                         "pre_truth_provenance":  "independent_validation_audit",
+                         "source_timing_continuous":  true,
+                         "reviewed":  false,
+                         "review_note":  "",
+                         "crossings":  [
+
+                                       ],
+                         "review_mode":  "sampled",
+                         "saved_media_supports_exhaustive_physical_truth":  true,
+                         "exhaustive_for_physical_crossings":  false,
+                         "truth_scope_note":  "set review_mode=every_saved_frame only after checking every saved paired frame; sampled review may discover positives but may not prove crossing absence"
+                     },
+                     {
+                         "session_id":  "20260911_160729_3444e65e",
+                         "session_started_at":  "2026-09-11T09:07:29.000+00:00",
+                         "origin_units":  [
+                                              "H020"
+                                          ],
+                         "target_fps":  15.0,
+                         "coordinate_system":  "clip_source_relative_v1",
+                         "review_clock_window":  "2026-09-11T09:07:29.000+00:00/2026-09-11T09:12:28.971+00:00",
+                         "clip_window_seconds":  [
+                                                     0.0,
+                                                     299.971
+                                                 ],
+                         "segment_id":  "R0020",
+                         "truth_scope":  "negative_capable_after_every_saved_frame_review",
+                         "pre_truth_provenance":  "independent_validation_audit",
+                         "source_timing_continuous":  true,
+                         "reviewed":  false,
+                         "review_note":  "",
+                         "crossings":  [
+
+                                       ],
+                         "review_mode":  "sampled",
+                         "saved_media_supports_exhaustive_physical_truth":  true,
+                         "exhaustive_for_physical_crossings":  false,
+                         "truth_scope_note":  "set review_mode=every_saved_frame only after checking every saved paired frame; sampled review may discover positives but may not prove crossing absence"
+                     },
+                     {
+                         "session_id":  "20260911_161230_4ad6b7e3",
+                         "session_started_at":  "2026-09-11T09:12:30.000+00:00",
+                         "origin_units":  [
+                                              "H021"
+                                          ],
+                         "target_fps":  15.0,
+                         "coordinate_system":  "clip_source_relative_v1",
+                         "review_clock_window":  "2026-09-11T09:12:30.000+00:00/2026-09-11T09:17:29.982+00:00",
+                         "clip_window_seconds":  [
+                                                     0.0,
+                                                     299.982
+                                                 ],
+                         "segment_id":  "R0021",
+                         "truth_scope":  "negative_capable_after_every_saved_frame_review",
+                         "pre_truth_provenance":  "independent_validation_audit",
+                         "source_timing_continuous":  true,
+                         "reviewed":  false,
+                         "review_note":  "",
+                         "crossings":  [
+
+                                       ],
+                         "review_mode":  "sampled",
+                         "saved_media_supports_exhaustive_physical_truth":  true,
+                         "exhaustive_for_physical_crossings":  false,
+                         "truth_scope_note":  "set review_mode=every_saved_frame only after checking every saved paired frame; sampled review may discover positives but may not prove crossing absence"
+                     },
+                     {
+                         "session_id":  "20260911_161731_cd7918f0",
+                         "session_started_at":  "2026-09-11T09:17:31.000+00:00",
+                         "origin_units":  [
+                                              "H022"
+                                          ],
+                         "target_fps":  15.0,
+                         "coordinate_system":  "clip_source_relative_v1",
+                         "review_clock_window":  "2026-09-11T09:17:31.000+00:00/2026-09-11T09:22:30.970+00:00",
+                         "clip_window_seconds":  [
+                                                     0.0,
+                                                     299.97
+                                                 ],
+                         "segment_id":  "R0022",
+                         "truth_scope":  "negative_capable_after_every_saved_frame_review",
+                         "pre_truth_provenance":  "independent_validation_audit",
+                         "source_timing_continuous":  true,
+                         "reviewed":  false,
+                         "review_note":  "",
+                         "crossings":  [
+
+                                       ],
+                         "review_mode":  "sampled",
+                         "saved_media_supports_exhaustive_physical_truth":  true,
+                         "exhaustive_for_physical_crossings":  false,
+                         "truth_scope_note":  "set review_mode=every_saved_frame only after checking every saved paired frame; sampled review may discover positives but may not prove crossing absence"
+                     }
+                 ],
+    "review_complete_scope":  "R0016 sampled candidate-blind positive-only review; no crossing-absence claim",
+    "review_evidence":  {
+                            "kind":  "candidate_blind_positive_locator_review_v1",
+                            "candidate_output_opened":  false,
+                            "authoritative_for_crossing_absence":  false,
+                            "positive_mine_index":  {
+                                                        "path":  "output\\passage_validation\\prospective_audit_review_20260911_143210_20260911_161731_positive_mine_v1\\index.json",
+                                                        "sha256":  "8abe399d7ab35328985682b0c3c65d94c27756fdcdad41d52d05c37f8be8cf82"
+                                                    },
+                            "reviewed_locator_sheets":  [
+                                                            {
+                                                                "locator_id":  "C001",
+                                                                "path":  "output\\passage_validation\\prospective_audit_review_20260911_143210_20260911_161731_positive_mine_v1\\20260911_154725_86eb6ea5\\C001.jpg",
+                                                                "sha256":  "db418120954d82a5970c79233b7cd6b12ac0b224595969e48db9ea4638f27903"
+                                                            },
+                                                            {
+                                                                "locator_id":  "C002",
+                                                                "path":  "output\\passage_validation\\prospective_audit_review_20260911_143210_20260911_161731_positive_mine_v1\\20260911_154725_86eb6ea5\\C002.jpg",
+                                                                "sha256":  "7412a4d80b5a0e2876b9d817c1a111cb74d8a5aaeb73383e1f8cee3101623e83"
+                                                            }
+                                                        ]
+                        }
+}

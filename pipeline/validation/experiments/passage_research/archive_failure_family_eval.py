@@ -11,13 +11,11 @@ from __future__ import annotations
 import argparse
 import json
 from pathlib import Path
-from typing import Any, Mapping, Sequence
+from typing import Any, Sequence
 
 import numpy as np
-from smartcampus.passage.logic import PassagePolicy
-
 from .candidate_transfer_eval import _direction_slice
-from .candidate_v2_transfer_eval import _policy_from_candidate, _sha256, _transition_from_candidate
+from .candidate_v2_transfer_eval import _sha256
 from .crowded_harness import (
     _tracker_args,
     _wilson_upper,
@@ -25,19 +23,15 @@ from .crowded_harness import (
     generate_crowded_detection_stream,
     geometry_calibration,
     installed_research_cameras,
-    passage_policy,
     run_crowded_world,
     score_crowded_results,
 )
 from .physical_harness import Scene, calibrated_observation_stress_v2
-
-
-_LEGACY_POLICY_FIELDS = (
-    "minimum_transition_ms",
-    "maximum_transition_ms",
-    "maximum_lateral_delta",
-    "minimum_confidence",
-    "pending_ttl_ms",
+from .research_candidate_profile import (
+    base_policy_for_candidate,
+    crowded_runtime_kwargs,
+    load_research_candidate,
+    policy_from_candidate,
 )
 
 
@@ -133,55 +127,12 @@ def _select_return_identities(
     return [(scored[int(round(float(pos)))][1], scored[int(round(float(pos)))][0]) for pos in positions]
 
 
-def _base_policy_for_candidate(
-    config: Mapping[str, Any], candidate: Mapping[str, Any]
-) -> PassagePolicy:
-    """Build the research policy without inventing removed production fields.
-
-    Older experiment configs carried the five reconciler policy scalars in the
-    root passage section. Current production config intentionally does not: the
-    frozen research candidate owns those values. Preserve the old path when a
-    complete legacy policy is present, but fail on a partial legacy policy so a
-    mixed/stale config cannot silently influence an experiment.
-    """
-
-    passage = config.get("passage")
-    if not isinstance(passage, Mapping):
-        raise RuntimeError("config passage section is missing or is not an object")
-    present = [field for field in _LEGACY_POLICY_FIELDS if field in passage]
-    if present:
-        missing = [field for field in _LEGACY_POLICY_FIELDS if field not in passage]
-        if missing:
-            raise RuntimeError(
-                "legacy passage policy is partial; missing fields: " + ", ".join(missing)
-            )
-        return passage_policy(dict(config))
-
-    pairing = candidate.get("passage_pairing")
-    if not isinstance(pairing, Mapping):
-        raise RuntimeError("candidate passage_pairing section is missing or is not an object")
-    missing = [field for field in _LEGACY_POLICY_FIELDS if field not in pairing]
-    if missing:
-        raise RuntimeError(
-            "candidate passage_pairing is missing policy fields: " + ", ".join(missing)
-        )
-    return PassagePolicy(
-        enabled=True,
-        shadow_only=True,
-        minimum_transition_ms=float(pairing["minimum_transition_ms"]),
-        maximum_transition_ms=float(pairing["maximum_transition_ms"]),
-        maximum_lateral_delta=float(pairing["maximum_lateral_delta"]),
-        minimum_confidence=float(pairing["minimum_confidence"]),
-        pending_ttl_ms=float(pairing["pending_ttl_ms"]),
-    )
-
-
 def _candidate_runtime(candidate: dict[str, Any], config_path: Path) -> dict[str, Any]:
     config = json.loads(config_path.read_text(encoding="utf-8"))
     cameras = installed_research_cameras()
     scene = Scene()
     calibration = geometry_calibration(cameras, scene)
-    policy = _policy_from_candidate(_base_policy_for_candidate(config, candidate), candidate)
+    policy = policy_from_candidate(base_policy_for_candidate(config, candidate), candidate)
     tracker_args = _tracker_args(Path("pipeline/src/smartcampus/person/sfsort.yaml"))
     return {
         "cameras": cameras,
@@ -202,14 +153,6 @@ def _run_world(
     cameras = runtime["cameras"]
     scene = runtime["scene"]
     calibration = runtime["calibration"]
-    local = candidate["local_appearance"]
-    pairing = candidate["passage_pairing"]
-    appearance_cfg = candidate["appearance_gallery"]
-    turnover = candidate["local_turnover_suppression"]
-    source_continuity = candidate.get("source_continuity", {})
-    physical_entry_gate = candidate.get("physical_entry_gate")
-    physical_exit_gate = candidate.get("physical_exit_gate")
-    raw_shadow_enabled = bool(source_continuity.get("enabled"))
     stream = generate_crowded_detection_stream(
         world,
         cameras=cameras,
@@ -225,118 +168,11 @@ def _run_world(
         tracker_args=runtime["tracker_args"],
         detection_stream=stream,
         synthetic_appearance_bank=bank,
-        stabilize_local_appearance=True,
-        appearance_match_threshold=float(local["match_threshold"]),
-        appearance_continuation_threshold=float(local["continuation_threshold"]),
-        appearance_minimum_margin=float(local["minimum_margin"]),
-        appearance_stitch_window_ms=float(local["stitch_window_ms"]),
-        appearance_raw_trust_gap_ms=float(local["raw_trust_gap_ms"]),
-        appearance_gallery_size=int(local["gallery_size"]),
-        appearance_gallery_top_k=int(local["gallery_top_k"]),
-        appearance_gallery_novelty_similarity=float(local["gallery_novelty_similarity"]),
-        transition_detector=_transition_from_candidate(candidate, fallback_zones=calibration.zones),
-        raw_source_transition_detector=(
-            _transition_from_candidate(candidate, fallback_zones=calibration.zones)
-            if raw_shadow_enabled
-            else None
+        **crowded_runtime_kwargs(
+            candidate,
+            fallback_zones=calibration.zones,
+            capture_pair_diagnostics=True,
         ),
-        raw_shadow_emit_approach=bool(source_continuity.get("emit_approach", True)),
-        raw_shadow_emit_emergence=bool(source_continuity.get("emit_emergence")),
-        raw_shadow_emergence_use_stable_id=bool(source_continuity.get("emergence_use_stable_id")),
-        raw_timing_require_same_lineage_turnover_at_release=bool(
-            source_continuity.get("timing_require_same_lineage_turnover_at_release")
-        ),
-        raw_timing_drop_if_stable_same_endpoint=bool(
-            source_continuity.get("timing_drop_if_stable_same_endpoint")
-        ),
-        raw_source_require_single_active_lifetime=bool(
-            source_continuity.get("require_single_active_source_lifetime")
-        ),
-        raw_source_isolation_history_ms=float(source_continuity.get("source_isolation_history_ms", 0.0)),
-        raw_source_proxy_stable_fragments=bool(source_continuity.get("proxy_source_to_stable_fragments")),
-        raw_source_proxy_first_fragment_only=bool(source_continuity.get("proxy_first_stable_fragment_only")),
-        raw_source_fragment_history_ms=float(
-            source_continuity.get(
-                "source_fragment_history_ms",
-                appearance_cfg.get("source_history_ms", 0.0),
-            )
-        ),
-        raw_source_suppress_stable_while_active=bool(
-            source_continuity.get("suppress_stable_source_while_raw_active", True)
-        ),
-        raw_source_suppress_stable_while_active_even_if_contested=bool(
-            source_continuity.get("suppress_stable_source_while_raw_active_even_if_contested", False)
-        ),
-        passage_appearance_match_threshold=float(pairing["personvit_match_threshold"]),
-        passage_appearance_top_k=int(pairing["personvit_top_k"]),
-        passage_appearance_weight=float(pairing["appearance_weight"]),
-        passage_appearance_gallery_size=1000,
-        passage_appearance_novelty_similarity=float(appearance_cfg["novelty_similarity"]),
-        passage_decision_delay_ms=float(pairing["decision_delay_ms"]),
-        passage_reject_active_source=bool(pairing["reject_active_source"]),
-        passage_defer_better_active_arrival=bool(pairing["defer_better_active_arrival"]),
-        passage_ignore_same_lineage_active_arrival=bool(
-            pairing.get("ignore_same_raw_lineage_active_arrival", False)
-        ),
-        passage_ignore_preexisting_active_arrival_for_entry=bool(
-            pairing.get("ignore_preexisting_active_arrival_for_entry", False)
-        ),
-        passage_reject_preexisting_arrival_lineage=bool(
-            pairing.get("reject_preexisting_arrival_lineage", False)
-        ),
-        passage_minimum_entry_transition_ms=(
-            0.0
-            if physical_entry_gate is None
-            else float(physical_entry_gate.get("minimum_transition_ms", 0.0))
-        ),
-        passage_maximum_entry_transition_ms=(
-            None
-            if physical_entry_gate is None or physical_entry_gate.get("maximum_transition_ms") is None
-            else float(physical_entry_gate["maximum_transition_ms"])
-        ),
-        passage_minimum_exit_transition_ms=float(pairing.get("minimum_exit_transition_ms", 0.0)),
-        passage_entry_lineage_pair_dedup_ms=(
-            0.0
-            if physical_entry_gate is None
-            else float(physical_entry_gate.get("lineage_pair_dedup_ms", 0.0))
-        ),
-        passage_entry_lineage_source_repeat_ms=(
-            0.0
-            if physical_entry_gate is None
-            else float(physical_entry_gate.get("lineage_source_repeat_ms", 0.0))
-        ),
-        passage_entry_lineage_source_similarity_threshold=(
-            None
-            if physical_entry_gate is None
-            or physical_entry_gate.get("lineage_source_similarity_threshold") is None
-            else float(physical_entry_gate["lineage_source_similarity_threshold"])
-        ),
-        passage_physical_entry_gate_model=(
-            None if physical_entry_gate is None else physical_entry_gate["model"]
-        ),
-        passage_physical_entry_gate_threshold=(
-            None if physical_entry_gate is None else float(physical_entry_gate["threshold"])
-        ),
-        passage_physical_entry_gate_appearance_threshold=(
-            None
-            if physical_entry_gate is None or physical_entry_gate.get("appearance_threshold") is None
-            else float(physical_entry_gate["appearance_threshold"])
-        ),
-        passage_physical_exit_gate_model=(
-            None if physical_exit_gate is None else physical_exit_gate["model"]
-        ),
-        passage_physical_exit_gate_threshold=(
-            None if physical_exit_gate is None else float(physical_exit_gate["threshold"])
-        ),
-        passage_exit_lineage_overlap_dedup_source_similarity_threshold=(
-            None
-            if physical_exit_gate is None
-            or physical_exit_gate.get("lineage_overlap_dedup_source_similarity_threshold") is None
-            else float(physical_exit_gate["lineage_overlap_dedup_source_similarity_threshold"])
-        ),
-        passage_suppress_recent_local_turnover=bool(turnover["enabled"]),
-        passage_turnover_requires_resurrection=bool(turnover["resurrected_local_id_required"]),
-        capture_pair_diagnostics=True,
     )
     result["failure_family_stream"] = {
         "digest_sha256": stream["digest_sha256"],
@@ -551,9 +387,10 @@ def evaluate(
     split: str,
     identity_indices: Sequence[int] | None = None,
 ) -> dict[str, Any]:
-    candidate = json.loads(candidate_path.read_text(encoding="utf-8-sig"))
-    if not candidate.get("do_not_tune_on_transfer"):
-        raise RuntimeError("candidate must be frozen before failure-family scoring")
+    candidate, candidate_provenance = load_research_candidate(
+        candidate_path,
+        require_frozen=True,
+    )
     appearance = _normalized_embeddings(appearance_path)
     worlds = generate_archive_failure_family_worlds(count_per_pattern, split=split)
     negative_pairs = _select_negative_pairs(
@@ -621,6 +458,7 @@ def evaluate(
             "path": str(candidate_path),
             "sha256": _sha256(candidate_path),
             "candidate_id": candidate["candidate_id"],
+            "profile_provenance": candidate_provenance,
         },
         "appearance_source": {
             "path": str(appearance_path),

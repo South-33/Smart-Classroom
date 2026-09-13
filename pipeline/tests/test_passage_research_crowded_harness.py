@@ -3,14 +3,22 @@ from __future__ import annotations
 from dataclasses import replace
 
 import numpy as np
+import pytest
 
 from pipeline.validation.experiments.passage_research.crowded_harness import (
     _AppearancePassageReconciler,
     _AppearanceTrackletStabilizer,
+    _FailClosedAppearancePassageReconciler,
     _CrossCameraAppearanceResolver,
     _DelayedDisappearanceTransitionDetector,
+    _appearance_dissimilar_stable_turnover,
+    _appearance_sequence_index,
+    _camera_local_visibility_windows,
+    _match_world,
+    _match_world_physical_interval,
     _release_delayed_emergence_evidence,
     _assign_track_actors,
+    _support_identity_candidate,
     generate_archive_failure_family_worlds,
     generate_crowded_detection_stream,
     generate_crowded_worlds,
@@ -33,6 +41,50 @@ from smartcampus.passage.logic import (
 )
 
 
+def test_camera_local_appearance_timing_maps_each_camera_clip_independently() -> None:
+    stream = {
+        "fps": 10.0,
+        "frames": [
+            {
+                "outside": {"actors": ["actor-a"]},
+                "inside": {"actors": []},
+            },
+            {
+                "outside": {"actors": ["actor-a"]},
+                "inside": {"actors": []},
+            },
+            {
+                "outside": {"actors": []},
+                "inside": {"actors": ["actor-a"]},
+            },
+            {
+                "outside": {"actors": []},
+                "inside": {"actors": ["actor-a"]},
+            },
+        ],
+    }
+
+    windows = _camera_local_visibility_windows(
+        stream,
+        roles=("outside", "inside"),
+    )
+
+    assert windows[("actor-a", "outside")] == (0.0, 100.0)
+    assert windows[("actor-a", "inside")] == (200.0, 300.0)
+    assert _appearance_sequence_index(0.0, 5, start_ms=0.0, end_ms=100.0) == 0
+    assert _appearance_sequence_index(100.0, 5, start_ms=0.0, end_ms=100.0) == 4
+    assert _appearance_sequence_index(200.0, 5, start_ms=200.0, end_ms=300.0) == 0
+    assert _appearance_sequence_index(300.0, 5, start_ms=200.0, end_ms=300.0) == 4
+
+
+def test_appearance_sequence_index_clamps_and_handles_single_observation() -> None:
+    assert _appearance_sequence_index(-50.0, 5, start_ms=0.0, end_ms=100.0) == 0
+    assert _appearance_sequence_index(150.0, 5, start_ms=0.0, end_ms=100.0) == 4
+    assert _appearance_sequence_index(50.0, 5, start_ms=20.0, end_ms=20.0) == 0
+    with pytest.raises(ValueError, match="at least one embedding"):
+        _appearance_sequence_index(0.0, 0, start_ms=0.0, end_ms=1.0)
+
+
 def test_crowded_world_patterns_have_expected_physical_truth_counts() -> None:
     worlds = generate_crowded_worlds(6, split="crowd_test")
 
@@ -47,6 +99,127 @@ def test_crowded_world_patterns_have_expected_physical_truth_counts() -> None:
     assert [len(truth_for_crowded_world(world)) for world in worlds] == [2, 2, 1, 1, 0, 1]
 
 
+def test_appearance_dissimilar_stable_turnover_reuses_passage_gate_fail_closed() -> None:
+    source = np.asarray([1.0, 0.0], dtype=np.float32)
+    same_person = np.asarray([0.8, 0.6], dtype=np.float32)
+    different_person = np.asarray([0.4, 0.9165151], dtype=np.float32)
+    reconciler = _AppearancePassageReconciler(
+        PassagePolicy(),
+        galleries={},
+        match_threshold=0.5,
+        top_k=1,
+        appearance_weight=1.0,
+    )
+
+    release, score = _appearance_dissimilar_stable_turnover(
+        reconciler,
+        {("B", 1): [source], ("B", 2): [same_person]},
+        slot_id="B",
+        source_track_id=1,
+        active_track_id=2,
+    )
+    assert release is False
+    assert score == pytest.approx(0.8)
+
+    release, score = _appearance_dissimilar_stable_turnover(
+        reconciler,
+        {("B", 1): [source], ("B", 2): [different_person]},
+        slot_id="B",
+        source_track_id=1,
+        active_track_id=2,
+    )
+    assert release is True
+    assert score == pytest.approx(0.4)
+
+    release, score = _appearance_dissimilar_stable_turnover(
+        reconciler,
+        {("B", 1): [source]},
+        slot_id="B",
+        source_track_id=1,
+        active_track_id=2,
+    )
+    assert release is False
+    assert score is None
+
+
+
+
+def _scoring_result(
+    *,
+    truth_direction: str = "entry",
+    truth_actor: str = "actor-a",
+    truth_ms: float = 2000.0,
+    event_direction: str = "entry",
+    event_actor: str = "actor-a",
+    source_ms: float = 1700.0,
+    arrival_ms: float = 3700.0,
+) -> dict[str, object]:
+    return {
+        "world": {"world_id": "score-test", "pattern": "score-test"},
+        "truth": [
+            {
+                "world_id": "score-test",
+                "actor_id": truth_actor,
+                "occurrence": 0,
+                "direction": truth_direction,
+                "timestamp_ms": truth_ms,
+            }
+        ],
+        "events": [
+            {
+                "event_id": "event-1",
+                "direction": event_direction,
+                "timestamp_ms": arrival_ms,
+                "scorer_actor_id": event_actor,
+                "source": {"timestamp_ms": source_ms},
+                "arrival": {"timestamp_ms": arrival_ms},
+            }
+        ],
+    }
+
+
+def test_physical_interval_score_matches_crossing_between_endpoints() -> None:
+    result = _scoring_result()
+
+    legacy = _match_world(result)
+    interval = _match_world_physical_interval(result)
+
+    assert len(legacy["matches"]) == 0
+    assert len(legacy["misses"]) == 1
+    assert len(legacy["false_events"]) == 1
+    assert len(interval["matches"]) == 1
+    assert interval["misses"] == []
+    assert interval["false_events"] == []
+
+
+def test_physical_interval_score_does_not_rescue_wrong_direction() -> None:
+    result = _scoring_result(event_direction="exit")
+
+    interval = _match_world_physical_interval(result)
+
+    assert interval["matches"] == []
+    assert len(interval["misses"]) == 1
+    assert len(interval["false_events"]) == 1
+
+
+def test_physical_interval_score_does_not_rescue_wrong_actor() -> None:
+    result = _scoring_result(event_actor="actor-b")
+
+    interval = _match_world_physical_interval(result)
+
+    assert interval["matches"] == []
+    assert len(interval["misses"]) == 1
+    assert len(interval["false_events"]) == 1
+
+
+def test_physical_interval_score_requires_overlap_with_truth_tolerance_window() -> None:
+    result = _scoring_result(truth_ms=0.0)
+
+    interval = _match_world_physical_interval(result)
+
+    assert interval["matches"] == []
+    assert len(interval["misses"]) == 1
+    assert len(interval["false_events"]) == 1
 
 
 def test_archive_failure_family_truth_is_separate_and_multi_occurrence_aware() -> None:
@@ -112,6 +285,32 @@ def test_crowded_detection_stream_is_deterministic_and_contains_overlap_pressure
     assert first["digest_sha256"] == second["digest_sha256"]
     assert max(first["max_simultaneous_detections"].values()) >= 2
     assert sum(first["occlusion_drops"].values()) > 0
+
+
+def test_crowded_detection_stream_exposes_aligned_surviving_overlap_metadata() -> None:
+    world = generate_crowded_worlds(6, split="crowd_stream_test")[5]
+    cameras = installed_research_cameras()
+    stream = generate_crowded_detection_stream(world, cameras=cameras, scene=Scene())
+
+    overlaps = []
+    for frame in stream["frames"]:
+        for role in cameras:
+            payload = frame[role]
+            assert len(payload["appearance_overlap"]) == len(payload["actors"])
+            assert len(payload["appearance_overlap"]) == len(payload["rows"])
+            assert len(payload["crowd_overlap_fraction"]) == len(payload["actors"])
+            assert len(payload["crowd_overlap_fraction"]) == len(payload["rows"])
+            assert all(
+                0.0 <= float(fraction) <= 1.0
+                for fraction in payload["crowd_overlap_fraction"]
+            )
+            overlaps.extend(
+                item for item in payload["appearance_overlap"] if item["fraction"] > 0.0
+            )
+
+    assert overlaps
+    assert all(item["occluder_actor_id"] for item in overlaps)
+    assert max(item["fraction"] for item in overlaps) < 0.72
 
 
 def test_crowded_detection_stress_is_deterministic_and_changes_observations() -> None:
@@ -198,6 +397,65 @@ def test_appearance_tracklet_stabilizer_stitches_similar_new_raw_id_and_forks_mi
 
     assert first == stitched
     assert forked != stitched
+
+
+def test_support_identity_candidate_requires_established_recent_unique_match() -> None:
+    stabilizer = _AppearanceTrackletStabilizer(
+        match_threshold=0.65,
+        continuation_threshold=0.6,
+        minimum_margin=0.04,
+        stitch_window_ms=1600.0,
+        raw_trust_gap_ms=0.0,
+        id_base=100,
+    )
+    person_a = np.asarray([1.0, 0.0, 0.0], dtype=np.float32)
+    person_b = np.asarray([0.0, 1.0, 0.0], dtype=np.float32)
+    a_id = stabilizer.assign(
+        raw_track_id=1, embedding=person_a, timestamp_ms=0.0, occupied=set()
+    )
+    stabilizer.assign(
+        raw_track_id=2, embedding=person_a, timestamp_ms=33.0, occupied=set()
+    )
+    b_id = stabilizer.assign(
+        raw_track_id=3, embedding=person_b, timestamp_ms=33.0, occupied={a_id}
+    )
+
+    matched = _support_identity_candidate(
+        stabilizer,
+        np.asarray([0.99, 0.01, 0.0], dtype=np.float32),
+        timestamp_ms=66.0,
+        occupied=set(),
+        maximum_gap_ms=220.0,
+        minimum_prior_observations=2,
+    )
+    assert matched is not None
+    assert matched[0] == a_id
+    assert matched[1] > 0.99
+    assert matched[2] > 0.9
+
+    assert (
+        _support_identity_candidate(
+            stabilizer,
+            person_b,
+            timestamp_ms=66.0,
+            occupied=set(),
+            maximum_gap_ms=220.0,
+            minimum_prior_observations=2,
+        )
+        is None
+    )
+    assert b_id != a_id
+    assert (
+        _support_identity_candidate(
+            stabilizer,
+            person_a,
+            timestamp_ms=400.0,
+            occupied=set(),
+            maximum_gap_ms=220.0,
+            minimum_prior_observations=2,
+        )
+        is None
+    )
 
 
 def test_cross_camera_appearance_resolver_links_only_clear_opposite_camera_match() -> None:
@@ -762,6 +1020,21 @@ def test_physical_entry_gate_can_relax_but_not_remove_entry_appearance_floor() -
     assert stricter._pair_cost("entry", source, arrival) is None
     assert stricter.pair_diagnostics[-1]["reason"] == "physical_entry_appearance_below_threshold"
 
+    strong_physical_override = _AppearancePassageReconciler(
+        PassagePolicy(),
+        galleries={("B", 7): [source_vector], ("A", 9): [low_similarity]},
+        match_threshold=0.5,
+        top_k=1,
+        appearance_weight=1.0,
+        physical_entry_gate_model=always_accept,
+        physical_entry_gate_threshold=0.2,
+        physical_entry_gate_appearance_threshold=0.45,
+        physical_entry_gate_appearance_override_threshold=0.9,
+        capture_pair_diagnostics=True,
+    )
+    assert strong_physical_override._pair_cost("entry", source, arrival) is not None
+    assert strong_physical_override.pair_diagnostics[-1]["physical_entry_gate"]["score"] > 0.99
+
 
 def test_physical_entry_gate_rejection_is_fail_closed_and_diagnostic() -> None:
     feature_names = [
@@ -1093,3 +1366,428 @@ def test_research_exit_lineage_overlap_dedup_requires_same_appearance_and_overla
     later_source = replace(replacement_source, timestamp_ms=1900.0)
     later_arrival = replace(replacement_arrival, timestamp_ms=2500.0)
     assert reconciler._pair_cost("exit", later_source, later_arrival) is not None
+
+
+def test_research_exit_lineage_pair_dedup_rejects_stable_fragments_without_appearance() -> None:
+    vector = np.asarray([1.0, 0.0], dtype=np.float32)
+    other_vector = np.asarray([0.0, 1.0], dtype=np.float32)
+    source = MotionEvidence(
+        slot_id="A",
+        camera_role="inside",
+        track_id=7,
+        timestamp_ms=1000.0,
+        state="approach_handoff",
+        confidence=0.9,
+    )
+    arrival = MotionEvidence(
+        slot_id="B",
+        camera_role="outside",
+        track_id=9,
+        timestamp_ms=1800.0,
+        state="emerge_handoff",
+        confidence=0.9,
+    )
+    replacement_source = replace(source, track_id=8, timestamp_ms=2100.0)
+    replacement_arrival = replace(arrival, track_id=10, timestamp_ms=2700.0)
+    reconciler = _AppearancePassageReconciler(
+        PassagePolicy(enabled=True),
+        galleries={
+            ("A", 7): [vector],
+            ("B", 9): [vector],
+            ("A", 8): [other_vector],
+            ("B", 10): [other_vector],
+        },
+        match_threshold=0.5,
+        top_k=1,
+        appearance_weight=1.0,
+        exit_lineage_pair_dedup_ms=3000.0,
+        capture_pair_diagnostics=True,
+    )
+    reconciler.track_lineages.update(
+        {
+            ("A", 7): 3,
+            ("A", 8): 3,
+            ("B", 9): 4,
+            ("B", 10): 4,
+        }
+    )
+    reconciler._record_event(
+        PassageEvent(
+            event_id="first-exit",
+            direction="exit",
+            status="confirmed",
+            timestamp_ms=1800.0,
+            identity_label=None,
+            confidence=0.9,
+            reason="test",
+            source=source,
+            arrival=arrival,
+        )
+    )
+
+    assert reconciler._pair_cost("exit", replacement_source, replacement_arrival) is None
+    assert reconciler.pair_diagnostics[-1]["reason"] == "exit_consumed_lineage_pair"
+
+    reconciler.track_lineages[("B", 10)] = 5
+    assert reconciler._pair_cost("exit", replacement_source, replacement_arrival) is not None
+
+    reconciler.track_lineages[("B", 10)] = 4
+    much_later_source = replace(replacement_source, timestamp_ms=4800.0)
+    much_later_arrival = replace(replacement_arrival, timestamp_ms=5400.0)
+    assert reconciler._pair_cost("exit", much_later_source, much_later_arrival) is not None
+
+
+def test_research_source_lineage_dedup_ignores_arrival_fragmentation_but_preserves_followers() -> None:
+    vector = np.asarray([1.0, 0.0], dtype=np.float32)
+    source = MotionEvidence(
+        slot_id="B",
+        camera_role="outside",
+        track_id=7,
+        timestamp_ms=1000.0,
+        state="approach_handoff",
+        confidence=0.9,
+    )
+    arrival = MotionEvidence(
+        slot_id="A",
+        camera_role="inside",
+        track_id=9,
+        timestamp_ms=1800.0,
+        state="emerge_handoff",
+        confidence=0.9,
+    )
+    fragmented_source = replace(source, track_id=8, timestamp_ms=2050.0)
+    fragmented_arrival = replace(arrival, track_id=10, timestamp_ms=2700.0)
+    follower_source = replace(source, track_id=11, timestamp_ms=2100.0)
+    follower_arrival = replace(arrival, track_id=12, timestamp_ms=2800.0)
+    reconciler = _AppearancePassageReconciler(
+        PassagePolicy(enabled=True),
+        galleries={
+            ("B", 7): [vector],
+            ("A", 9): [vector],
+            ("B", 8): [vector],
+            ("A", 10): [vector],
+            ("B", 11): [vector],
+            ("A", 12): [vector],
+        },
+        match_threshold=0.5,
+        top_k=1,
+        appearance_weight=1.0,
+        entry_lineage_source_dedup_ms=3000.0,
+        capture_pair_diagnostics=True,
+    )
+    reconciler.track_lineages.update(
+        {
+            ("B", 7): 65,
+            ("A", 9): 71,
+            ("B", 8): 65,
+            ("A", 10): 99,
+            ("B", 11): 66,
+            ("A", 12): 100,
+        }
+    )
+    reconciler._record_event(
+        PassageEvent(
+            event_id="first-entry",
+            direction="entry",
+            status="confirmed",
+            timestamp_ms=1800.0,
+            identity_label=None,
+            confidence=0.9,
+            reason="test",
+            source=source,
+            arrival=arrival,
+        )
+    )
+
+    # Same physical source lifetime is already consumed even though the
+    # destination fragmented onto a completely different raw lineage.
+    assert reconciler._pair_cost("entry", fragmented_source, fragmented_arrival) is None
+    assert reconciler.pair_diagnostics[-1]["reason"] == "entry_consumed_source_lineage"
+
+    # A close follower has a different raw source lineage and must remain a
+    # valid candidate even if its timing is almost identical.
+    assert reconciler._pair_cost("entry", follower_source, follower_arrival) is not None
+
+    # The guard is deliberately bounded rather than consuming a raw ID forever.
+    later_source = replace(fragmented_source, timestamp_ms=4200.0)
+    later_arrival = replace(fragmented_arrival, timestamp_ms=4900.0)
+    assert reconciler._pair_cost("entry", later_source, later_arrival) is not None
+
+
+def test_research_exit_source_lineage_dedup_catches_same_source_with_new_arrival() -> None:
+    vector = np.asarray([1.0, 0.0], dtype=np.float32)
+    source = MotionEvidence(
+        slot_id="A",
+        camera_role="inside",
+        track_id=7,
+        timestamp_ms=1000.0,
+        state="approach_handoff",
+        confidence=0.9,
+    )
+    arrival = MotionEvidence(
+        slot_id="B",
+        camera_role="outside",
+        track_id=9,
+        timestamp_ms=1800.0,
+        state="emerge_handoff",
+        confidence=0.9,
+    )
+    repeated_source = replace(source, track_id=8, timestamp_ms=2350.0)
+    different_arrival = replace(arrival, track_id=10, timestamp_ms=3100.0)
+    reconciler = _AppearancePassageReconciler(
+        PassagePolicy(enabled=True),
+        galleries={
+            ("A", 7): [vector],
+            ("B", 9): [vector],
+            ("A", 8): [vector],
+            ("B", 10): [vector],
+        },
+        match_threshold=0.5,
+        top_k=1,
+        appearance_weight=1.0,
+        exit_lineage_source_dedup_ms=3000.0,
+        capture_pair_diagnostics=True,
+    )
+    reconciler.track_lineages.update(
+        {
+            ("A", 7): 70,
+            ("B", 9): 72,
+            ("A", 8): 70,
+            ("B", 10): 73,
+        }
+    )
+    reconciler._record_event(
+        PassageEvent(
+            event_id="first-exit",
+            direction="exit",
+            status="confirmed",
+            timestamp_ms=1800.0,
+            identity_label=None,
+            confidence=0.9,
+            reason="test",
+            source=source,
+            arrival=arrival,
+        )
+    )
+
+    assert reconciler._pair_cost("exit", repeated_source, different_arrival) is None
+    assert reconciler.pair_diagnostics[-1]["reason"] == "exit_consumed_source_lineage"
+
+
+def test_research_source_lineage_dedup_uses_appearance_to_detect_raw_id_switches() -> None:
+    first_person = np.asarray([1.0, 0.0], dtype=np.float32)
+    second_person = np.asarray([0.0, 1.0], dtype=np.float32)
+    source = MotionEvidence(
+        slot_id="B",
+        camera_role="outside",
+        track_id=7,
+        timestamp_ms=1000.0,
+        state="approach_handoff",
+        confidence=0.9,
+    )
+    arrival = MotionEvidence(
+        slot_id="A",
+        camera_role="inside",
+        track_id=9,
+        timestamp_ms=1700.0,
+        state="emerge_handoff",
+        confidence=0.9,
+    )
+    same_person_fragment = replace(source, track_id=8, timestamp_ms=1900.0)
+    switched_person_fragment = replace(source, track_id=10, timestamp_ms=2000.0)
+    next_arrival = replace(arrival, track_id=11, timestamp_ms=2700.0)
+    reconciler = _AppearancePassageReconciler(
+        PassagePolicy(enabled=True),
+        galleries={
+            ("B", 7): [first_person],
+            ("A", 9): [first_person],
+            ("B", 8): [first_person],
+            ("B", 10): [second_person],
+            ("A", 11): [second_person],
+        },
+        match_threshold=0.5,
+        top_k=1,
+        appearance_weight=1.0,
+        entry_lineage_source_dedup_ms=3000.0,
+        entry_lineage_source_dedup_similarity_threshold=0.5,
+        capture_pair_diagnostics=True,
+    )
+    reconciler.track_lineages.update(
+        {
+            ("B", 7): 65,
+            ("A", 9): 71,
+            ("B", 8): 65,
+            ("B", 10): 65,
+            ("A", 11): 72,
+        }
+    )
+    reconciler._record_event(
+        PassageEvent(
+            event_id="first-entry",
+            direction="entry",
+            status="confirmed",
+            timestamp_ms=1700.0,
+            identity_label=None,
+            confidence=0.9,
+            reason="test",
+            source=source,
+            arrival=arrival,
+        )
+    )
+
+    # A stable-ID split of the same person on the same raw lineage is a duplicate.
+    assert reconciler._pair_cost("entry", same_person_fragment, next_arrival) is None
+    assert reconciler.pair_diagnostics[-1]["reason"] == "entry_consumed_source_lineage"
+    assert reconciler.pair_diagnostics[-1]["source_dedup_similarity"] == pytest.approx(1.0)
+
+    # The same raw tracker ID carrying a different appearance is an ID switch,
+    # not evidence that the second physical person was already counted.
+    assert reconciler._pair_cost("entry", switched_person_fragment, next_arrival) is not None
+    assert reconciler.pair_diagnostics[-1]["reason"] == "accepted"
+    assert reconciler.pair_diagnostics[-1]["source_dedup_similarity"] == pytest.approx(0.0)
+
+
+def test_research_source_lineage_dedup_state_is_bounded_by_active_window() -> None:
+    reconciler = _AppearancePassageReconciler(
+        PassagePolicy(enabled=True),
+        galleries={},
+        match_threshold=0.5,
+        top_k=1,
+        appearance_weight=1.0,
+        entry_lineage_source_dedup_ms=1000.0,
+        exit_lineage_source_dedup_ms=3000.0,
+    )
+
+    for index, source_ms in enumerate((0.0, 3100.0, 6200.0)):
+        source_track_id = 100 + index
+        arrival_track_id = 200 + index
+        reconciler.track_lineages[("A", source_track_id)] = 1000 + index
+        reconciler.track_lineages[("B", arrival_track_id)] = 2000 + index
+        source = MotionEvidence(
+            slot_id="A",
+            camera_role="inside",
+            track_id=source_track_id,
+            timestamp_ms=source_ms,
+            state="approach_handoff",
+            confidence=0.9,
+        )
+        arrival = MotionEvidence(
+            slot_id="B",
+            camera_role="outside",
+            track_id=arrival_track_id,
+            timestamp_ms=source_ms + 500.0,
+            state="emerge_handoff",
+            confidence=0.9,
+        )
+        reconciler._record_event(
+            PassageEvent(
+                event_id=f"exit-{index}",
+                direction="exit",
+                status="confirmed",
+                timestamp_ms=source_ms + 500.0,
+                identity_label=None,
+                confidence=0.9,
+                reason="test",
+                source=source,
+                arrival=arrival,
+            )
+        )
+        assert len(reconciler.consumed_source_lineages) == 1
+
+
+
+def _weak_entry_pair() -> tuple[MotionEvidence, MotionEvidence]:
+    source = MotionEvidence(
+        slot_id="B",
+        camera_role="outside",
+        track_id=7,
+        timestamp_ms=1000.0,
+        state="approach_handoff",
+        confidence=0.9,
+    )
+    arrival = MotionEvidence(
+        slot_id="A",
+        camera_role="inside",
+        track_id=9,
+        timestamp_ms=1600.0,
+        state="emerge_handoff",
+        confidence=0.9,
+    )
+    return source, arrival
+
+
+def test_pending_pair_refresh_requires_new_exact_track_appearance_evidence() -> None:
+    source, arrival = _weak_entry_pair()
+    source_vector = np.asarray([1.0, 0.0], dtype=np.float32)
+    weak_arrival = np.asarray([0.4, 0.9165151], dtype=np.float32)
+    galleries = {("B", 7): [source_vector], ("A", 9): [weak_arrival]}
+    reconciler = _FailClosedAppearancePassageReconciler(
+        PassagePolicy(enabled=True, shadow_only=True),
+        galleries=galleries,
+        match_threshold=0.5,
+        top_k=1,
+        appearance_weight=1.0,
+        capture_pair_diagnostics=True,
+        retry_pending_pair_on_gallery_growth=True,
+    )
+
+    assert reconciler.observe_many((source, arrival)) == ()
+    assert reconciler.refresh_pending_appearance_pairs() == ()
+    assert reconciler.pending_pair_refresh_attempts == []
+
+    galleries[("A", 9)].append(np.asarray([0.45, 0.89302856], dtype=np.float32))
+    assert reconciler.refresh_pending_appearance_pairs() == ()
+    assert len(reconciler.pending_pair_refresh_attempts) == 1
+    assert reconciler.pending_pair_refresh_attempts[-1]["accepted"] is False
+
+    # No additional embedding means no additional retry.
+    assert reconciler.refresh_pending_appearance_pairs() == ()
+    assert len(reconciler.pending_pair_refresh_attempts) == 1
+
+    galleries[("A", 9)].append(source_vector.copy())
+    emitted = reconciler.refresh_pending_appearance_pairs()
+    assert len(emitted) == 1
+    assert emitted[0].status == "confirmed"
+    assert emitted[0].direction == "entry"
+    assert emitted[0].timestamp_ms == arrival.timestamp_ms
+    assert emitted[0].source.track_id == source.track_id
+    assert emitted[0].arrival is not None
+    assert emitted[0].arrival.track_id == arrival.track_id
+
+
+def test_pending_pair_refresh_reruns_source_return_contradiction() -> None:
+    source, arrival = _weak_entry_pair()
+    source_vector = np.asarray([1.0, 0.0], dtype=np.float32)
+    weak_arrival = np.asarray([0.4, 0.9165151], dtype=np.float32)
+    galleries = {("B", 7): [source_vector], ("A", 9): [weak_arrival]}
+    reconciler = _FailClosedAppearancePassageReconciler(
+        PassagePolicy(enabled=True, shadow_only=True),
+        galleries=galleries,
+        match_threshold=0.5,
+        top_k=1,
+        appearance_weight=1.0,
+        capture_pair_diagnostics=True,
+        reject_source_return_after_arrival=True,
+        retry_pending_pair_on_gallery_growth=True,
+    )
+
+    assert reconciler.observe_many((source, arrival)) == ()
+    reconciler.note_local_observations(
+        (
+            TrackObservation(
+                slot_id="B",
+                camera_role="outside",
+                track_id=7,
+                timestamp_ms=1700.0,
+                frame_index=17,
+                bbox=(30, 20, 70, 100),
+                frame_size=(100, 100),
+                doorway_position=0.5,
+            ),
+        )
+    )
+    galleries[("A", 9)].append(source_vector.copy())
+
+    assert reconciler.refresh_pending_appearance_pairs() == ()
+    assert reconciler.pending_pair_refresh_attempts[-1]["accepted"] is False
+    assert reconciler.source_contradictions[-1]["track_id"] == 7

@@ -58,63 +58,56 @@ def test_production_replay_uses_the_exact_deployed_face_path() -> None:
     assert REPLAY._resolve_face_path("hybrid", production_config) == "hybrid"
 
 
-def test_replay_passage_batches_same_cycle_evidence_like_production() -> None:
-    evidences = [
-        SimpleNamespace(
-            slot_id="A",
-            camera_role="inside",
-            track_id=1,
-            timestamp_ms=1000.0,
-            state="approach_handoff",
-            identity_label=None,
-            identity_confident=False,
-        ),
-        SimpleNamespace(
-            slot_id="B",
-            camera_role="outside",
-            track_id=2,
-            timestamp_ms=1100.0,
-            state="emerge_handoff",
-            identity_label=None,
-            identity_confident=False,
-        ),
-    ]
-
-    class FakeTransitionDetector:
-        def observe(self, observations, *, timestamp_ms):
-            assert observations == []
-            assert timestamp_ms == 1100.0
-            return tuple(evidences)
+def test_replay_passage_uses_shared_production_cycle(monkeypatch) -> None:
+    received = {}
 
     class FakeEvent:
         def payload(self):
-            return {"event_id": "batched"}
+            return {"event_id": "shared-v32"}
 
-    class FakePassage:
-        def __init__(self) -> None:
-            self.received = None
+    class FakeResult:
+        elapsed_ms = 4.5
+        personvit_ms = 1.25
+        personvit_batch_size = 2
+        personvit_eligible_count = 3
+        emitted = (FakeEvent(),)
 
-        def advance(self, timestamp_ms):
-            assert timestamp_ms == 1100.0
-            return ()
+    def fake_service(runtime, personvit, streams):
+        received["runtime"] = runtime
+        received["personvit"] = personvit
+        received["streams"] = streams
+        return FakeResult()
 
-        def observe_many(self, batch):
-            self.received = tuple(batch)
-            return (FakeEvent(),)
+    monkeypatch.setattr(REPLAY, "service_passage_cycle", fake_service)
+    runtime = SimpleNamespace(reconciler=SimpleNamespace())
+    personvit = object()
+    frames = [SimpleNamespace(shape=(1080, 1920, 3)), SimpleNamespace(shape=(720, 1280, 3))]
 
-    passage = FakePassage()
-    serialized_evidence, emitted = REPLAY._service_replay_passage(
-        FakeTransitionDetector(),
-        passage,
+    evidence, emitted, timing = REPLAY._service_replay_passage(
+        runtime,
+        personvit,
         snapshots_by_stream=[[], []],
-        frames=[SimpleNamespace(shape=(1080, 1920, 3)), SimpleNamespace(shape=(1080, 1920, 3))],
+        frames=frames,
         batch_timestamps_ms=[1000.0, 1100.0],
-        production_config=SimpleNamespace(passage=SimpleNamespace(doorway_lines={})),
     )
 
-    assert passage.received == tuple(evidences)
-    assert len(serialized_evidence) == 2
-    assert emitted == [{"event_id": "batched"}]
+    assert evidence == []
+    assert emitted == [{"event_id": "shared-v32"}]
+    assert timing == {
+        "elapsed_ms": 4.5,
+        "personvit_ms": 1.25,
+        "personvit_batch_size": 2,
+        "personvit_eligible_count": 3,
+    }
+    assert received["runtime"] is runtime
+    assert received["personvit"] is personvit
+    streams = received["streams"]
+    assert [(stream.slot_id, stream.camera_role) for stream in streams] == [
+        ("A", "inside"),
+        ("B", "outside"),
+    ]
+    assert [stream.frame for stream in streams] == frames
+    assert [stream.captured_at for stream in streams] == [1.0, 1.1]
 
 
 def test_timing_reservoir_is_bounded_and_reproducible() -> None:

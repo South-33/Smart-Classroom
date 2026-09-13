@@ -1,0 +1,129 @@
+{
+  "schema_version": 3,
+  "purpose": "pilot candidate-output-blind media-only automatic-recorder passage selection",
+  "selection_policy": {
+    "queue_role": "review_queue",
+    "preservation_only": false,
+    "selection_unit": "complete recorder session",
+    "selection_basis": "explicit candidate-blind recorder session IDs + paired MP4 cadence + saved-source continuity from timing.jsonl",
+    "validation_audit_only": false,
+    "truth_coordinate_system": "clip_source_relative_v1",
+    "truth_coordinate_rule": "clip time zero is the first saved paired source timestamp; absolute wall time is not needed before truth freeze",
+    "directory_timestamp_used_as_exact_review_clock": false,
+    "activity_used_for_selection": false,
+    "candidate_or_production_passage_output_used_for_selection": false,
+    "manifest_opened_for_selection": false,
+    "samples_opened_for_selection": false,
+    "seed": "sep09-first-generic-completed-ordinary-positive-discovery-v1",
+    "minimum_fps": 2.0,
+    "session_count_limit": 1,
+    "requested_session_ids": [
+      "20260909_152611_e5db3aff"
+    ],
+    "truth_rule": "Freeze human truth in clip-relative saved-source coordinates from camera_a.mp4, camera_b.mp4, timing.jsonl, and optional zero-content recording.complete/validation_audit.marker/validation_audit.complete provenance before opening manifest contents, samples.jsonl, passage output, track identity, or trigger metadata."
+  },
+  "pilot_policy": {
+    "manual_staged_capture_required": false,
+    "ordinary_automatic_recorder_only": true,
+    "label_before_live_output_score": true
+  },
+  "source": {
+    "recording_root": "output\\automatic_recordings",
+    "census_summary": {
+      "session_count": 1,
+      "complete_session_count": 1,
+      "high_cadence_session_count": 1,
+      "validation_audit_session_count": 0,
+      "validation_audit_completed_session_count": 0,
+      "complete_session_fps_distribution": {
+        "15.0": 1
+      }
+    },
+    "start": null,
+    "finish": null,
+    "eligible_high_cadence_session_count": 1,
+    "strict_timing_ready_session_count": 1,
+    "validation_audit_only": false,
+    "requested_session_ids": [
+      "20260909_152611_e5db3aff"
+    ],
+    "strict_timing_rejections": []
+  },
+  "summary": {
+    "chronological_window_count": 0,
+    "chronological_wall_clock_hours": 0.0,
+    "high_cadence_session_count": 1,
+    "negative_capable_session_count": 1,
+    "high_cadence_selection_exhaustive": true,
+    "high_cadence_media_hours": 0.003,
+    "unique_session_count": 1,
+    "selected_session_fps_distribution": {
+      "15.0": 1
+    }
+  },
+  "shards": {
+    "chronological_coverage": {
+      "role": "empty for strict media-only high-cadence holdout selection",
+      "windows": []
+    },
+    "high_cadence_enrichment": {
+      "role": "candidate-blind high-cadence sessions selected without manifest or model-derived metadata",
+      "sessions": [
+        {
+          "session_sample_id": "H001",
+          "date_band": "media_only_holdout",
+          "daypart": "unstratified",
+          "cadence_band": "15plus_fps",
+          "session_id": "20260909_152611_e5db3aff",
+          "coordinate_system": "clip_source_relative_v1",
+          "clip_window_seconds": [
+            0.0,
+            10.026946
+          ],
+          "frame_window": [
+            0,
+            91
+          ],
+          "source_origin_ms": -46.61,
+          "started_at": "2026-09-09T08:26:11.000+00:00",
+          "finished_at": "2026-09-09T08:26:21.026+00:00",
+          "directory_started_at": "2026-09-09T08:26:11.000+00:00",
+          "directory_local_started_at": "2026-09-09T15:26:11+07:00",
+          "duration_seconds": 10.026946,
+          "target_fps": 15.0,
+          "paired_samples": 91,
+          "media_bytes": 1355148,
+          "source_timing_continuous": false,
+          "max_source_gap_ms": 4063.365,
+          "source_gap_limit_ms": 150.0,
+          "clock_source": "timing.jsonl.pair_source_offset_ms normalized to the first saved pair",
+          "truth_scope": "positive_discovery_only",
+          "pre_truth_provenance": "completed_automatic_recording"
+        }
+      ]
+    }
+  },
+  "selected_media": [
+    {
+      "session_id": "20260909_152611_e5db3aff",
+      "files": {
+        "camera_a.mp4": {
+          "bytes": 415207,
+          "sha256": "2abf5707b964c5add20332433a3e7a06eaf15459218839732f63b851910c0542"
+        },
+        "camera_b.mp4": {
+          "bytes": 939941,
+          "sha256": "6ea49c64a49f6ad004fa776f69427d786cd5b3dd651f47027e2e438d0a5cd98f"
+        },
+        "timing.jsonl": {
+          "bytes": 56601,
+          "sha256": "9bd45da5ef75c78fd42a3b75e24f4140b7caf2369d821d1eedfbbe3608c67b7e"
+        },
+        "recording.complete": {
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      }
+    }
+  ]
+}

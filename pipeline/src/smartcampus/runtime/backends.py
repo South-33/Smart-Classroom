@@ -10,6 +10,7 @@ from ..config import (
     available_runtime_artifact,
     preferred_runtime_artifact,
 )
+from ..jetson_performance import is_jetson
 
 
 def create_person_tracker(
@@ -92,11 +93,24 @@ def create_person_tracker(
 def create_face_embedder(config: AppConfig, *, shared_embedding_source=None):
     if config.model.face_backend != "adaface":
         raise ValueError("The production face backend must be 'adaface'")
+    require_tensorrt = is_jetson()
+    configured_engine = config.model.adaface_engine_path
+    engine_path = available_runtime_artifact(configured_engine)
+    if require_tensorrt and engine_path is None:
+        detail = (
+            f"configured engine does not exist: {configured_engine}"
+            if configured_engine
+            else "no adaface_engine_path is configured"
+        )
+        raise RuntimeError(
+            "Jetson production AdaFace requires its TensorRT engine; " + detail
+        )
     return AdaFaceEmbedder(
         det_size=config.model.face_det_size,
         providers=config.model.face_providers,
         model_path=config.model.adaface_model_path,
-        engine_path=available_runtime_artifact(config.model.adaface_engine_path),
+        engine_path=engine_path,
+        require_tensorrt=require_tensorrt,
         face_config=config.face,
         shared_embedding_source=shared_embedding_source,
     )

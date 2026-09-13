@@ -38,7 +38,8 @@ from ..passage.logic import (
     PassageReconciler,
     recording_doorway_relevant,
 )
-from ..passage.v30_runtime import V30PassageRuntime, V30Track
+from ..passage.v30_runtime import V30PassageRuntime
+from ..passage.runtime_cycle import PassageCycleStream, service_passage_cycle
 from .preview_publish import PreviewItem, PreviewPublisher, prepared_detector_content
 from .recording_publish import RecordingPublishItem, RecordingPublisher
 from .recognition import PreparedRecognition, RecognitionPipeline, RecognitionSnapshot
@@ -1382,89 +1383,29 @@ class ProductionEngine:
         runtime = self.passage_v30
         if runtime is None or self.personvit is None:
             return 0.0
-        started = time.perf_counter()
-        observed_slots = {packet.slot_id for packet, _item in prepared}
-        packet_by_slot = {packet.slot_id: packet for packet, _item in prepared}
-        candidates: list[tuple[tuple[float, float, str, int], str, RecognitionSnapshot]] = []
+        streams: list[PassageCycleStream] = []
         for packet, _item in prepared:
             stream = self.streams[packet.slot_id]
             role = _passage_camera_role(stream.device.role)
             if role is None:
                 continue
-            frame_size = (packet.frame.shape[1], packet.frame.shape[0])
-            for snapshot in stream.latest_snapshots:
-                if not runtime.embedding_due(
-                    packet.slot_id, snapshot.track_id, snapshot.timestamp_ms
-                ):
-                    continue
-                mapped = runtime.stable_id_for_raw(packet.slot_id, snapshot.track_id)
-                doorway = recording_doorway_relevant(
-                    role, snapshot.bbox, frame_size, has_pose=bool(snapshot.pose_keypoints)
+            streams.append(
+                PassageCycleStream(
+                    slot_id=packet.slot_id,
+                    camera_role=role,
+                    frame=packet.frame,
+                    snapshots=tuple(stream.latest_snapshots),
+                    captured_at=float(packet.captured_at),
                 )
-                # New tracks first, then doorway-near tracks, then stalest galleries.
-                tier = 0.0 if mapped is None else (1.0 if doorway else 2.0)
-                age = runtime.embedding_age_ms(
-                    packet.slot_id, snapshot.track_id, snapshot.timestamp_ms
-                )
-                candidates.append(
-                    ((tier, -age, packet.slot_id, int(snapshot.track_id)), packet.slot_id, snapshot)
-                )
-        candidates.sort(key=lambda item: item[0])
-        selected = candidates[: runtime.max_embed_batch]
-        embeddings: dict[tuple[str, int], Any] = {}
-        if selected:
-            crops = [
-                self.personvit.crop(packet_by_slot[slot_id].frame, snapshot.bbox)
-                for _priority, slot_id, snapshot in selected
-            ]
-            vectors = self.personvit.embed_crops(crops)
-            for (_priority, slot_id, snapshot), vector in zip(selected, vectors, strict=True):
-                embeddings[(slot_id, int(snapshot.track_id))] = vector
-            self.global_metrics.add("passage_personvit_ms", self.personvit.last_inference_ms)
-            self.global_metrics.add("passage_personvit_batch_size", len(selected))
-
-        tracks: list[V30Track] = []
-        snapshots_by_track: dict[tuple[str, int], RecognitionSnapshot] = {}
-        for packet, _item in prepared:
-            stream = self.streams[packet.slot_id]
-            role = _passage_camera_role(stream.device.role)
-            if role is None:
-                continue
-            frame_size = (packet.frame.shape[1], packet.frame.shape[0])
-            for snapshot in stream.latest_snapshots:
-                identity_label = (
-                    snapshot.decision_label
-                    if snapshot.is_known and snapshot.decision_status == "accepted"
-                    else None
-                )
-                tracks.append(
-                    V30Track(
-                        slot_id=packet.slot_id,
-                        camera_role=role,
-                        raw_track_id=int(snapshot.track_id),
-                        timestamp_ms=float(snapshot.timestamp_ms),
-                        frame_index=int(snapshot.frame_index),
-                        bbox=snapshot.bbox,
-                        frame_size=frame_size,
-                        embedding=embeddings.get((packet.slot_id, int(snapshot.track_id))),
-                        identity_label=identity_label,
-                        identity_confident=identity_label is not None,
-                    )
-                )
-                snapshots_by_track[(packet.slot_id, int(snapshot.track_id))] = snapshot
-
-        timestamp_ms = (
-            max((packet.captured_at for packet, _item in prepared), default=time.monotonic())
-            * 1_000.0
-        )
-        emitted = runtime.observe_cycle(
-            tracks, timestamp_ms=timestamp_ms, observed_slots=observed_slots
-        )
+            )
+        result = service_passage_cycle(runtime, self.personvit, streams)
+        if result.personvit_batch_size:
+            self.global_metrics.add("passage_personvit_ms", result.personvit_ms)
+            self.global_metrics.add("passage_personvit_batch_size", result.personvit_batch_size)
         if self.attendance is not None:
-            for event in emitted:
+            for event in result.emitted:
                 self.attendance.record_passage(event)
-
-        for (slot_id, track_id), snapshot in snapshots_by_track.items():
+        for (slot_id, track_id), snapshot in result.snapshots_by_track.items():
             if snapshot.is_known and snapshot.decision_status == "accepted" and snapshot.decision_label:
                 self._resolve_passage_identity(
                     slot_id=slot_id,
@@ -1477,26 +1418,20 @@ class ProductionEngine:
                         else snapshot.confidence
                     ),
                 )
-        runtime.retain_identity_links(
-            set(snapshots_by_track),
-            timestamp_ms=timestamp_ms,
-            observed_slots=observed_slots,
-        )
-        elapsed_ms = (time.perf_counter() - started) * 1000.0
-        self.global_metrics.add("passage_ms", elapsed_ms)
-        if emitted:
+        self.global_metrics.add("passage_ms", result.elapsed_ms)
+        if result.emitted:
             logger.info(
                 "passage %s",
                 json.dumps(
                     {
                         "event": "passage_update",
-                        "mode": "v30_personvit",
-                        "events": [event.payload() for event in emitted],
+                        "mode": runtime.mode,
+                        "events": [event.payload() for event in result.emitted],
                     },
                     separators=(",", ":"),
                 ),
             )
-        return elapsed_ms
+        return result.elapsed_ms
 
     def _attach_passage_identity(
         self,

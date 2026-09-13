@@ -1,0 +1,337 @@
+{
+  "schema_version": 1,
+  "truth_id": "sep08_afternoon_pilot_auto_untouched_highrate_23_truth_v1",
+  "evidence_class": "pilot automatic-recorder installed-camera truth",
+  "selection": {
+    "path": "pipeline\\validation\\experiments\\passage_research\\frozen\\sep08_afternoon_pilot_auto_blind_v1.json",
+    "sha256": "348b9910a00078842c36400474b5d1e623f3c0cdbc8c777f516abaf9aa7f986b"
+  },
+  "annotations": {
+    "path": "pipeline\\validation\\experiments\\passage_research\\frozen\\sep08_afternoon_pilot_auto_untouched_highrate_23_annotations_v1.json",
+    "sha256": "e3b18d9034f93831833694045771d853bf294c09fd1f34faf70a28fd3cd61e11"
+  },
+  "truth_frozen_before_live_output_review": true,
+  "reviewed_segments": [
+    {
+      "session_id": "20260908_150549_baaa34ea",
+      "session_started_at": "2026-09-08T08:05:49.735+00:00",
+      "review_window_utc": "2026-09-08T08:05:49.735+00:00/2026-09-08T08:06:05.388+00:00",
+      "origin_units": [
+        "H001",
+        "W001"
+      ],
+      "target_fps": 15.0,
+      "segment_id": "R0004",
+      "crossing_truth_ids": [],
+      "review_note": "Exhaustive end-to-end review of saved 15 FPS camera-only media found zero physical A<->B crossings; camera A remained empty.",
+      "exhaustive_for_physical_crossings": true
+    },
+    {
+      "session_id": "20260908_151004_bd51daf8",
+      "session_started_at": "2026-09-08T08:10:04.786+00:00",
+      "review_window_utc": "2026-09-08T08:10:04.786+00:00/2026-09-08T08:10:21.337+00:00",
+      "origin_units": [
+        "W001"
+      ],
+      "target_fps": 15.0,
+      "segment_id": "R0008",
+      "crossing_truth_ids": [],
+      "review_note": "Exhaustive end-to-end review of saved 15 FPS camera-only media found zero physical A<->B crossings; camera A remained empty.",
+      "exhaustive_for_physical_crossings": true
+    },
+    {
+      "session_id": "20260908_152342_db36a850",
+      "session_started_at": "2026-09-08T08:23:42.077+00:00",
+      "review_window_utc": "2026-09-08T08:23:42.077+00:00/2026-09-08T08:23:59.710+00:00",
+      "origin_units": [
+        "H004"
+      ],
+      "target_fps": 15.0,
+      "segment_id": "R0011",
+      "crossing_truth_ids": [],
+      "review_note": "Exhaustive end-to-end review of saved 15 FPS camera-only media found zero physical A<->B crossings; camera A remained empty.",
+      "exhaustive_for_physical_crossings": true
+    },
+    {
+      "session_id": "20260908_152545_adad7db8",
+      "session_started_at": "2026-09-08T08:25:45.380+00:00",
+      "review_window_utc": "2026-09-08T08:25:45.380+00:00/2026-09-08T08:26:02.473+00:00",
+      "origin_units": [
+        "H005"
+      ],
+      "target_fps": 15.0,
+      "segment_id": "R0012",
+      "crossing_truth_ids": [],
+      "review_note": "Exhaustive end-to-end review of saved 15 FPS camera-only media found zero physical A<->B crossings; camera A remained empty.",
+      "exhaustive_for_physical_crossings": true
+    },
+    {
+      "session_id": "20260908_152850_af811e42",
+      "session_started_at": "2026-09-08T08:28:50.773+00:00",
+      "review_window_utc": "2026-09-08T08:28:50.773+00:00/2026-09-08T08:29:07.470+00:00",
+      "origin_units": [
+        "H006"
+      ],
+      "target_fps": 15.0,
+      "segment_id": "R0013",
+      "crossing_truth_ids": [],
+      "review_note": "Exhaustive end-to-end review of saved 15 FPS camera-only media found zero physical A<->B crossings; camera A remained empty.",
+      "exhaustive_for_physical_crossings": true
+    },
+    {
+      "session_id": "20260908_152938_d1b3acf0",
+      "session_started_at": "2026-09-08T08:29:38.066+00:00",
+      "review_window_utc": "2026-09-08T08:29:38.066+00:00/2026-09-08T08:30:26.642+00:00",
+      "origin_units": [
+        "H007",
+        "W002"
+      ],
+      "target_fps": 15.0,
+      "segment_id": "R0014",
+      "crossing_truth_ids": [],
+      "review_note": "Exhaustive end-to-end review of saved 15 FPS camera-only media found zero physical A<->B crossings; camera A remained empty.",
+      "exhaustive_for_physical_crossings": true
+    },
+    {
+      "session_id": "20260908_153027_61300217",
+      "session_started_at": "2026-09-08T08:30:27.363+00:00",
+      "review_window_utc": "2026-09-08T08:30:27.363+00:00/2026-09-08T08:30:44.719+00:00",
+      "origin_units": [
+        "H008",
+        "W002"
+      ],
+      "target_fps": 15.0,
+      "segment_id": "R0016",
+      "crossing_truth_ids": [],
+      "review_note": "Exhaustive end-to-end review of saved 15 FPS camera-only media found zero physical A<->B crossings; camera A remained empty.",
+      "exhaustive_for_physical_crossings": true
+    },
+    {
+      "session_id": "20260908_153406_f5547fa9",
+      "session_started_at": "2026-09-08T08:34:06.042+00:00",
+      "review_window_utc": "2026-09-08T08:34:06.042+00:00/2026-09-08T08:34:32.079+00:00",
+      "origin_units": [
+        "H011",
+        "W002"
+      ],
+      "target_fps": 15.0,
+      "segment_id": "R0022",
+      "crossing_truth_ids": [],
+      "review_note": "Exhaustive end-to-end review of saved 15 FPS camera-only media found zero physical A<->B crossings; camera A remained empty.",
+      "exhaustive_for_physical_crossings": true
+    },
+    {
+      "session_id": "20260908_153951_04bc86ab",
+      "session_started_at": "2026-09-08T08:39:51.467+00:00",
+      "review_window_utc": "2026-09-08T08:39:51.467+00:00/2026-09-08T08:40:12.308+00:00",
+      "origin_units": [
+        "W002"
+      ],
+      "target_fps": 15.0,
+      "segment_id": "R0025",
+      "crossing_truth_ids": [],
+      "review_note": "Exhaustive end-to-end review of saved 15 FPS camera-only media found zero physical A<->B crossings; camera A remained empty.",
+      "exhaustive_for_physical_crossings": true
+    },
+    {
+      "session_id": "20260908_154017_b3c3feb7",
+      "session_started_at": "2026-09-08T08:40:17.886+00:00",
+      "review_window_utc": "2026-09-08T08:40:17.886+00:00/2026-09-08T08:40:34.651+00:00",
+      "origin_units": [
+        "W002"
+      ],
+      "target_fps": 15.0,
+      "segment_id": "R0027",
+      "crossing_truth_ids": [],
+      "review_note": "Exhaustive end-to-end review of saved 15 FPS camera-only media found zero physical A<->B crossings; camera A remained empty.",
+      "exhaustive_for_physical_crossings": true
+    },
+    {
+      "session_id": "20260908_154053_60982024",
+      "session_started_at": "2026-09-08T08:40:53.449+00:00",
+      "review_window_utc": "2026-09-08T08:40:53.449+00:00/2026-09-08T08:41:13.802+00:00",
+      "origin_units": [
+        "W002"
+      ],
+      "target_fps": 15.0,
+      "segment_id": "R0029",
+      "crossing_truth_ids": [],
+      "review_note": "Exhaustive end-to-end review of saved 15 FPS camera-only media found zero physical A<->B crossings; camera A remained empty.",
+      "exhaustive_for_physical_crossings": true
+    },
+    {
+      "session_id": "20260908_154201_62a724cb",
+      "session_started_at": "2026-09-08T08:42:01.114+00:00",
+      "review_window_utc": "2026-09-08T08:42:01.114+00:00/2026-09-08T08:42:17.867+00:00",
+      "origin_units": [
+        "H012",
+        "W002"
+      ],
+      "target_fps": 15.0,
+      "segment_id": "R0031",
+      "crossing_truth_ids": [],
+      "review_note": "Exhaustive end-to-end review of saved 15 FPS camera-only media found zero physical A<->B crossings; camera A remained empty.",
+      "exhaustive_for_physical_crossings": true
+    },
+    {
+      "session_id": "20260908_154239_588fd898",
+      "session_started_at": "2026-09-08T08:42:39.856+00:00",
+      "review_window_utc": "2026-09-08T08:42:39.856+00:00/2026-09-08T08:42:58.563+00:00",
+      "origin_units": [
+        "W002"
+      ],
+      "target_fps": 15.0,
+      "segment_id": "R0033",
+      "crossing_truth_ids": [],
+      "review_note": "Exhaustive end-to-end review of saved 15 FPS camera-only media found zero physical A<->B crossings; camera A remained empty.",
+      "exhaustive_for_physical_crossings": true
+    },
+    {
+      "session_id": "20260908_154329_314a7092",
+      "session_started_at": "2026-09-08T08:43:29.847+00:00",
+      "review_window_utc": "2026-09-08T08:43:29.847+00:00/2026-09-08T08:43:47.600+00:00",
+      "origin_units": [
+        "H013",
+        "W002"
+      ],
+      "target_fps": 15.0,
+      "segment_id": "R0035",
+      "crossing_truth_ids": [],
+      "review_note": "Exhaustive end-to-end review of saved 15 FPS camera-only media found zero physical A<->B crossings; camera A remained empty.",
+      "exhaustive_for_physical_crossings": true
+    },
+    {
+      "session_id": "20260908_154456_cae78f44",
+      "session_started_at": "2026-09-08T08:44:56.634+00:00",
+      "review_window_utc": "2026-09-08T08:44:56.634+00:00/2026-09-08T08:45:13.987+00:00",
+      "origin_units": [
+        "H014",
+        "W002"
+      ],
+      "target_fps": 15.0,
+      "segment_id": "R0037",
+      "crossing_truth_ids": [],
+      "review_note": "Exhaustive end-to-end review of saved 15 FPS camera-only media found zero physical A<->B crossings; camera A remained empty.",
+      "exhaustive_for_physical_crossings": true
+    },
+    {
+      "session_id": "20260908_154618_713342d9",
+      "session_started_at": "2026-09-08T08:46:18.021+00:00",
+      "review_window_utc": "2026-09-08T08:46:18.021+00:00/2026-09-08T08:47:18.018+00:00",
+      "origin_units": [
+        "H015"
+      ],
+      "target_fps": 15.0,
+      "segment_id": "R0038",
+      "crossing_truth_ids": [],
+      "review_note": "Exhaustive end-to-end review of saved 15 FPS camera-only media found zero physical A<->B crossings; camera A remained empty.",
+      "exhaustive_for_physical_crossings": true
+    },
+    {
+      "session_id": "20260908_154718_c4fa7f27",
+      "session_started_at": "2026-09-08T08:47:18.029+00:00",
+      "review_window_utc": "2026-09-08T08:47:18.029+00:00/2026-09-08T08:48:18.016+00:00",
+      "origin_units": [
+        "H016"
+      ],
+      "target_fps": 15.0,
+      "segment_id": "R0039",
+      "crossing_truth_ids": [],
+      "review_note": "Exhaustive end-to-end review of saved 15 FPS camera-only media found zero physical A<->B crossings; camera A remained empty.",
+      "exhaustive_for_physical_crossings": true
+    },
+    {
+      "session_id": "20260908_154818_297401b1",
+      "session_started_at": "2026-09-08T08:48:18.029+00:00",
+      "review_window_utc": "2026-09-08T08:48:18.029+00:00/2026-09-08T08:49:18.018+00:00",
+      "origin_units": [
+        "H017"
+      ],
+      "target_fps": 15.0,
+      "segment_id": "R0040",
+      "crossing_truth_ids": [],
+      "review_note": "Exhaustive end-to-end review of saved 15 FPS camera-only media found zero physical A<->B crossings; camera A remained empty.",
+      "exhaustive_for_physical_crossings": true
+    },
+    {
+      "session_id": "20260908_154918_f38dbdff",
+      "session_started_at": "2026-09-08T08:49:18.046+00:00",
+      "review_window_utc": "2026-09-08T08:49:18.046+00:00/2026-09-08T08:50:18.018+00:00",
+      "origin_units": [
+        "H018"
+      ],
+      "target_fps": 15.0,
+      "segment_id": "R0041",
+      "crossing_truth_ids": [],
+      "review_note": "Exhaustive end-to-end review of saved 15 FPS camera-only media found zero physical A<->B crossings; camera A remained empty.",
+      "exhaustive_for_physical_crossings": true
+    },
+    {
+      "session_id": "20260908_155018_0c4d5452",
+      "session_started_at": "2026-09-08T08:50:18.046+00:00",
+      "review_window_utc": "2026-09-08T08:50:18.046+00:00/2026-09-08T08:51:18.017+00:00",
+      "origin_units": [
+        "H019"
+      ],
+      "target_fps": 15.0,
+      "segment_id": "R0042",
+      "crossing_truth_ids": [],
+      "review_note": "Exhaustive end-to-end review of saved 15 FPS camera-only media found zero physical A<->B crossings; camera A remained empty.",
+      "exhaustive_for_physical_crossings": true
+    },
+    {
+      "session_id": "20260908_155403_159e572e",
+      "session_started_at": "2026-09-08T08:54:03.876+00:00",
+      "review_window_utc": "2026-09-08T08:54:03.876+00:00/2026-09-08T08:54:19.703+00:00",
+      "origin_units": [
+        "H021"
+      ],
+      "target_fps": 15.0,
+      "segment_id": "R0044",
+      "crossing_truth_ids": [],
+      "review_note": "Exhaustive end-to-end review of saved 15 FPS camera-only media found zero physical A<->B crossings; camera A remained empty.",
+      "exhaustive_for_physical_crossings": true
+    },
+    {
+      "session_id": "20260908_155647_cea828a9",
+      "session_started_at": "2026-09-08T08:56:47.933+00:00",
+      "review_window_utc": "2026-09-08T08:56:47.933+00:00/2026-09-08T08:57:04.140+00:00",
+      "origin_units": [
+        "H022"
+      ],
+      "target_fps": 15.0,
+      "segment_id": "R0045",
+      "crossing_truth_ids": [],
+      "review_note": "Exhaustive end-to-end review of saved 15 FPS camera-only media found zero physical A<->B crossings; camera A remained empty.",
+      "exhaustive_for_physical_crossings": true
+    },
+    {
+      "session_id": "20260908_162808_37ed87df",
+      "session_started_at": "2026-09-08T09:28:08.996+00:00",
+      "review_window_utc": "2026-09-08T09:28:08.996+00:00/2026-09-08T09:28:25.081+00:00",
+      "origin_units": [
+        "H023"
+      ],
+      "target_fps": 15.0,
+      "segment_id": "R0046",
+      "crossing_truth_ids": [],
+      "review_note": "Exhaustive end-to-end review of saved 15 FPS camera-only media found zero physical A<->B crossings; camera A remained empty.",
+      "exhaustive_for_physical_crossings": true
+    }
+  ],
+  "crossings": [],
+  "summary": {
+    "reviewed_segments": 23,
+    "exhaustive_reviewed_segments": 23,
+    "nonexhaustive_reviewed_segments": 0,
+    "truth_crossings": 0,
+    "entries": 0,
+    "exits": 0
+  },
+  "claims": {
+    "formal_certification_supported": false,
+    "pilot_release_evidence_supported": true,
+    "all_reviewed_segments_exhaustive_for_physical_crossings": true,
+    "population_representativeness_requires_selection_review": true
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "evidence_class": "frozen evidence invalidation",
+  "reason": "Candidate-blind camera-side re-review disproved the recorder-boundary exit label: A/inside is empty while the same person remains on B/outside in both adjacent recordings. The original truth was a human A/B seam misread, so neither it nor its derived V30 score is valid passage-performance evidence.",
+  "invalidates": [
+    {
+      "path": "pipeline/validation/experiments/passage_research/frozen/ordinary_positive_discovery_20260909_153121_20260909_153256_boundary_exit_annotations_v1.json",
+      "sha256": "d5836db85d92174c0992c970b5f475b998dd7f58a99c5f31aeb005ff310a9675"
+    },
+    {
+      "path": "pipeline/validation/experiments/passage_research/frozen/ordinary_positive_discovery_20260909_153121_20260909_153256_boundary_exit_truth_v1.json",
+      "sha256": "04c9bfeb52ec4a6096bdf4e36d0a4ac539555ba4510df3ae2098c56e32e99ac3"
+    },
+    {
+      "path": "pipeline/validation/experiments/passage_research/frozen/ordinary_positive_discovery_20260909_153121_20260909_153256_boundary_exit_live_v30_score_v1.json",
+      "sha256": "7e7748e98a495506a0a5162b605bcbad9f13927f2fd56c8358e21339ea140910"
+    }
+  ],
+  "correction_basis": {
+    "candidate_blind_recheck": true,
+    "camera_a_inside": "empty in both checked boundary observations",
+    "camera_b_outside": "same visible person remains outside across recorder rotation",
+    "candidate_output_needed_for_correction": false
+  },
+  "candidate_output_opened_before_correction": true,
+  "candidate_output_opened_only_after_original_truth_freeze": true,
+  "candidate_performance_denominator": false,
+  "truth_scope": "ordinary_positive_discovery_only"
+}

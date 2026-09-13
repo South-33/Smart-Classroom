@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "challenge_id": "v32_source_lineage_appearance_challenge_v1",
+  "status": "invalid_pre_scoring_tooling_failure",
+  "recorded_at": "2026-09-11",
+  "plan": {
+    "path": "pipeline/validation/experiments/passage_research/frozen/v32_source_lineage_appearance_challenge_v1.json",
+    "sha256": "c85855aa79d843e2bbacba22060ca327e378ce733b17ee1ba80d78b09211b94c"
+  },
+  "failure": "The challenge evaluator referenced passage_pairing.top_k, but the inherited V30 profile field is passage_pairing.personvit_top_k.",
+  "evidence_status": "No appearance similarities or candidate outcomes were opened. The evaluator failed before np.load was called for the fresh appearance cache, and no result file was created.",
+  "policy": "Do not repair this frozen plan in place. Freeze a corrected successor plan with a new evaluator hash before opening the fresh cache."
+}

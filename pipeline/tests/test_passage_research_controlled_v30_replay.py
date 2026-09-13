@@ -107,6 +107,51 @@ def test_v30_scheduler_obeys_100ms_embedding_cadence() -> None:
     assert [int(item[1]["track_id"]) for item in selected] == [1]
 
 
+def test_v30_runtime_research_profile_is_explicit_and_does_not_mutate_production() -> None:
+    from copy import deepcopy
+    from smartcampus.passage.production_profile import (
+        PRODUCTION_PASSAGE_CANDIDATE_ID,
+        PRODUCTION_PASSAGE_PROFILE_SHA256,
+    )
+    from smartcampus.passage.v30_profile import V30_PROFILE
+
+    profile = deepcopy(V30_PROFILE)
+    profile["physical_entry_gate"]["appearance_override_physical_threshold"] = 0.85
+    historical_threshold = V30_PROFILE["physical_entry_gate"].get(
+        "appearance_override_physical_threshold"
+    )
+
+    research = V30PassageRuntime(
+        zones=_zones(),
+        shadow_only=False,
+        run_id="research-test",
+        research_profile=profile,
+        research_candidate_id="research-v31",
+    )
+    production = V30PassageRuntime(zones=_zones(), shadow_only=False, run_id="production-test")
+
+    assert research.candidate_id == "research-v31"
+    assert research.snapshot()["profile_sha256"] is None
+    assert research.reconciler.physical_entry_gate_appearance_override_threshold == 0.85
+    assert production.candidate_id == PRODUCTION_PASSAGE_CANDIDATE_ID
+    assert production.snapshot()["profile_sha256"] == PRODUCTION_PASSAGE_PROFILE_SHA256
+    assert (
+        production.reconciler.physical_entry_gate_appearance_override_threshold
+        == 0.85
+    )
+    assert (
+        V30_PROFILE["physical_entry_gate"].get("appearance_override_physical_threshold")
+        == historical_threshold
+    )
+
+    with pytest.raises(ValueError, match="supplied together"):
+        V30PassageRuntime(
+            zones=_zones(),
+            shadow_only=False,
+            research_profile=profile,
+        )
+
+
 def test_v30_scheduler_mirrors_production_batch_cap_and_order() -> None:
     runtime = V30PassageRuntime(zones=_zones(), shadow_only=False, run_id="test")
     cycle = _cycle(0, 1000.0, [_track(track_id, 1000.0) for track_id in range(10)])

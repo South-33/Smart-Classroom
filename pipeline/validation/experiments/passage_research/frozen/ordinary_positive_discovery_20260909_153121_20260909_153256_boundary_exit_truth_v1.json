@@ -1,0 +1,109 @@
+{
+  "schema_version": 1,
+  "truth_id": "ordinary_positive_discovery_20260909_153121_20260909_153256_boundary_exit_truth_v1",
+  "evidence_class": "pilot automatic-recorder installed-camera truth",
+  "selection": {
+    "path": "pipeline\\validation\\experiments\\passage_research\\frozen\\ordinary_positive_discovery_20260909_153121_20260909_153306_v1.json",
+    "sha256": "09d9f8dfa99a3dfba1a8406f664999d6bd874dfe4dc288f14d42a78fa6ff339c"
+  },
+  "annotations": {
+    "path": "pipeline\\validation\\experiments\\passage_research\\frozen\\ordinary_positive_discovery_20260909_153121_20260909_153256_boundary_exit_annotations_v1.json",
+    "sha256": "d5836db85d92174c0992c970b5f475b998dd7f58a99c5f31aeb005ff310a9675"
+  },
+  "truth_frozen_before_live_output_review": true,
+  "reviewed_segments": [
+    {
+      "session_id": "20260909_153121_ef3c4ba2",
+      "session_started_at": "2026-09-09T08:31:21.000+00:00",
+      "origin_units": [
+        "H001"
+      ],
+      "target_fps": 2.0,
+      "coordinate_system": "clip_source_relative_v1",
+      "review_clock_window": "2026-09-09T08:31:21.000+00:00/2026-09-09T08:32:55.475+00:00",
+      "clip_window_seconds": [
+        0.0,
+        94.475
+      ],
+      "segment_id": "R0001",
+      "truth_scope": "positive_discovery_only",
+      "pre_truth_provenance": "completed_automatic_recording",
+      "source_timing_continuous": true,
+      "crossing_truth_ids": [
+        "natural-exit-20260909-153255-boundary-1"
+      ],
+      "review_note": "Candidate-blind boundary review: adult in white shirt with dark backpack is visible on inside camera A approaching/leaving through the doorway at the recorder tail; outside B is empty in these saved pairs.",
+      "review_mode": "sampled",
+      "visual_observability_for_absence": null,
+      "saved_media_supports_exhaustive_physical_truth": false,
+      "exhaustive_for_physical_crossings": false
+    },
+    {
+      "session_id": "20260909_153256_ba460908",
+      "session_started_at": "2026-09-09T08:32:56.000+00:00",
+      "origin_units": [
+        "H002"
+      ],
+      "target_fps": 15.0,
+      "coordinate_system": "clip_source_relative_v1",
+      "review_clock_window": "2026-09-09T08:32:56.000+00:00/2026-09-09T08:33:06.541+00:00",
+      "clip_window_seconds": [
+        0.0,
+        10.541
+      ],
+      "segment_id": "R0002",
+      "truth_scope": "negative_capable_after_every_saved_frame_review",
+      "pre_truth_provenance": "completed_automatic_recording",
+      "source_timing_continuous": true,
+      "crossing_truth_ids": [
+        "natural-exit-20260909-153255-boundary-1"
+      ],
+      "review_note": "Candidate-blind boundary review: same white-shirt/dark-backpack adult is visible immediately on outside camera B at the next recorder head moving away; inside A is empty in these saved pairs.",
+      "review_mode": "sampled",
+      "visual_observability_for_absence": null,
+      "saved_media_supports_exhaustive_physical_truth": false,
+      "exhaustive_for_physical_crossings": false
+    }
+  ],
+  "crossings": [
+    {
+      "truth_id": "natural-exit-20260909-153255-boundary-1",
+      "truth_kind": "recorder_boundary_interval_censored_v1",
+      "segment_id": "R0002",
+      "session_id": "20260909_153256_ba460908",
+      "coordinate_system": "recorder_boundary_interval_censored_v1",
+      "direction": "exit",
+      "source_segment_id": "R0001",
+      "source_session_id": "20260909_153121_ef3c4ba2",
+      "source_evidence_clip_window_seconds": [
+        92.506991,
+        93.975068
+      ],
+      "arrival_segment_id": "R0002",
+      "arrival_session_id": "20260909_153256_ba460908",
+      "arrival_evidence_clip_window_seconds": [
+        0.0,
+        1.2
+      ],
+      "recorder_gap_seconds": 0.525,
+      "actor": "one adult",
+      "appearance": "white shirt, dark backpack, glasses; same visible appearance across the adjacent recorder boundary",
+      "review_note": "Interval-censored natural exit: actor is visibly on inside A at the source-file tail and visibly on outside B immediately at the adjacent arrival-file head. The physical A-to-B transition itself falls in the unsaved recorder rotation gap; no exact crossing timestamp is invented.",
+      "candidate_performance_denominator": false
+    }
+  ],
+  "summary": {
+    "reviewed_segments": 2,
+    "exhaustive_reviewed_segments": 0,
+    "nonexhaustive_reviewed_segments": 2,
+    "truth_crossings": 1,
+    "entries": 0,
+    "exits": 1
+  },
+  "claims": {
+    "formal_certification_supported": false,
+    "pilot_release_evidence_supported": true,
+    "all_reviewed_segments_exhaustive_for_physical_crossings": false,
+    "population_representativeness_requires_selection_review": true
+  }
+}

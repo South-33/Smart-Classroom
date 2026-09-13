@@ -1,0 +1,143 @@
+{
+  "schema_version": 1,
+  "score_id": "sep09_audit25_fragmented_live_v30_score_v1",
+  "evidence_class": "post-truth actual saved live V30 pilot score",
+  "selection": {
+    "path": "pipeline\\validation\\experiments\\passage_research\\frozen\\sep09_audit25_fragmented_blind_v1.json",
+    "sha256": "16caa91f37caac3607ee9ab0b36f706dfd530f1a88c188a842158b3c3209ab53"
+  },
+  "truth": {
+    "path": "pipeline\\validation\\experiments\\passage_research\\frozen\\sep09_audit25_fragmented_truth_v1.json",
+    "sha256": "34736d197e46eadee7ed672f3529583e983f02b0362066f0a66253aaaceed6dd"
+  },
+  "media_verification": {
+    "session_count": 2,
+    "required_file_count": 10,
+    "verified_file_count": 10,
+    "mismatches": [],
+    "passed": true
+  },
+  "source": "automatic recorder samples.jsonl tracks.passage.events",
+  "session_provenance": [
+    {
+      "session_id": "20260909_084642_d26fecce",
+      "sample_count": 227,
+      "candidate_ids": [
+        "passage_personvit_v30_ignore_preexisting_active_arrival_dev"
+      ],
+      "run_ids": [
+        "1274d714e4ef47ddbe2abbcab05b3498"
+      ],
+      "clock_mapping_span_ms": 76.13253593444824,
+      "clip_clock_mapping_span_ms": 0.000997,
+      "wall_minus_monotonic_seconds": 1788676718.4314466,
+      "confirmed_event_count": 3,
+      "writer_drops": 0,
+      "automatic_recording": true,
+      "retention_class": "context",
+      "trigger_reasons": [
+        "passage_pending"
+      ],
+      "event_group_id": "18c4b441ee1844508d85f5f5ba01a0b7",
+      "linked_event_count": 0
+    },
+    {
+      "session_id": "20260909_084657_65f8c76b",
+      "sample_count": 73,
+      "candidate_ids": [
+        "passage_personvit_v30_ignore_preexisting_active_arrival_dev"
+      ],
+      "run_ids": [
+        "1274d714e4ef47ddbe2abbcab05b3498"
+      ],
+      "clock_mapping_span_ms": 101.45378112792969,
+      "clip_clock_mapping_span_ms": 0.000991,
+      "wall_minus_monotonic_seconds": 1788676718.450144,
+      "confirmed_event_count": 4,
+      "writer_drops": 0,
+      "automatic_recording": true,
+      "retention_class": "event",
+      "trigger_reasons": [
+        "doorway_person",
+        "passage_confirmed",
+        "passage_expired",
+        "passage_pending"
+      ],
+      "event_group_id": "18c4b441ee1844508d85f5f5ba01a0b7",
+      "linked_event_count": 3
+    }
+  ],
+  "score": {
+    "truth_crossings": 1,
+    "true_positive": 1,
+    "false_positive": 0,
+    "false_negative": 0,
+    "emitted_events": 1,
+    "observed_emitted_events": 1,
+    "unclassified_event_count": 0,
+    "precision": 1.0,
+    "recall": 1.0,
+    "precision_wilson_lower95": 0.20654931437723745,
+    "recall_wilson_lower95": 0.20654931437723745,
+    "false_event_wilson_upper95": 0.7934506856227626,
+    "matches": [
+      {
+        "truth_id": "audit25_entry_1",
+        "session_id": "20260909_084657_65f8c76b",
+        "event": {
+          "event_id": "passage:1274d714e4ef47ddbe2abbcab05b3498:187",
+          "revision": 2,
+          "direction": "entry",
+          "status": "confirmed",
+          "timestamp_ms": 241702867.205,
+          "identity_label": null,
+          "confidence": 0.9078,
+          "reason": "matched timestamped handoff evidence",
+          "source": {
+            "slot_id": "B",
+            "camera_role": "outside",
+            "track_id": 3000358,
+            "timestamp_ms": 241702403.904,
+            "state": "approach_handoff",
+            "confidence": 0.9787,
+            "doorway_position": null,
+            "identity_label": null
+          },
+          "arrival": {
+            "slot_id": "A",
+            "camera_role": "inside",
+            "track_id": 2002020,
+            "timestamp_ms": 241702867.205,
+            "state": "emerge_handoff",
+            "confidence": 0.9078,
+            "doorway_position": null,
+            "identity_label": null
+          },
+          "clip_interval_seconds": [
+            3.408183,
+            3.871484
+          ],
+          "wall_interval_utc": [
+            "2026-09-09T01:47:00.854+00:00",
+            "2026-09-09T01:47:01.317+00:00"
+          ]
+        },
+        "observed_sessions": [
+          "20260909_084657_65f8c76b"
+        ]
+      }
+    ],
+    "misses": [],
+    "unmatched_events": [],
+    "unclassified_events": [],
+    "wrong_direction_events": [],
+    "duplicate_events": []
+  },
+  "claims": {
+    "formal_certification_supported": false,
+    "pilot_evidence_supported": true,
+    "all_reviewed_segments_exhaustive_for_physical_crossings": true,
+    "unclassified_live_events_present": false,
+    "population_claims_require_review_of_selection_and_trigger_provenance": true
+  }
+}

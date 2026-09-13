@@ -3,6 +3,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
+
 from pipeline.validation.experiments.passage_research.archive_blind_benchmark import (
     PRE_TRUTH_MANIFEST_FIELDS,
     build_plan,
@@ -108,3 +110,56 @@ def test_plan_is_deterministic_and_coverage_only(tmp_path: Path) -> None:
     assert len(strata) >= 4
     assert all(window["coverage_fraction"] == 1.0 for window in windows)
     assert first["summary"]["high_cadence_session_count"] == len(strata)
+
+
+def test_plan_can_explicitly_allow_chronological_only_selection(tmp_path: Path) -> None:
+    root = tmp_path / "archive"
+    _session(
+        root,
+        "session-low",
+        started_at="2026-09-01T00:00:00+00:00",
+        duration_seconds=1800.0,
+        forbidden_marker="candidate-output",
+        target_fps=2.0,
+    )
+
+    plan = build_plan(
+        recording_root=root,
+        seed="fixed",
+        window_minutes=15,
+        windows_per_stratum=1,
+        minimum_coverage_fraction=0.95,
+        high_cadence_minimum_fps=15.0,
+        high_cadence_sessions_per_stratum=1,
+        exclusions=[],
+        allow_empty_high_cadence=True,
+    )
+
+    assert plan["summary"]["chronological_window_count"] == 1
+    assert plan["summary"]["high_cadence_session_count"] == 0
+    assert plan["source"]["eligible_high_cadence_session_count"] == 0
+    assert plan["summary"]["selected_session_fps_distribution"] == {"2.0": 1}
+
+
+def test_plan_still_requires_high_cadence_by_default(tmp_path: Path) -> None:
+    root = tmp_path / "archive"
+    _session(
+        root,
+        "session-low",
+        started_at="2026-09-01T00:00:00+00:00",
+        duration_seconds=1800.0,
+        forbidden_marker="candidate-output",
+        target_fps=2.0,
+    )
+
+    with pytest.raises(RuntimeError, match="no eligible high-cadence benchmark sessions"):
+        build_plan(
+            recording_root=root,
+            seed="fixed",
+            window_minutes=15,
+            windows_per_stratum=1,
+            minimum_coverage_fraction=0.95,
+            high_cadence_minimum_fps=15.0,
+            high_cadence_sessions_per_stratum=1,
+            exclusions=[],
+        )

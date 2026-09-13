@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "evidence_class": "candidate-blind audit acquisition qualification",
+  "qualification": "unscorable_acquisition_fault",
+  "qualification_basis": "source_timing_discontinuity",
+  "selection": {
+    "path": "pipeline\\validation\\experiments\\passage_research\\frozen\\prospective_audit_review_20260911_100618_20260911_100618_v1.json",
+    "sha256": "afd64101a559c74044dff026aa6adba7ff65ddc8995f8741a5bc4424ebaa6474"
+  },
+  "positive_search": {
+    "path": "output\\passage_validation\\prospective_audit_review_20260911_100618_20260911_100618_positive_search_v1\\index.json",
+    "sha256": "c553f9b86d25593c1068b3a16150d8ee6cec2fb12034f8798b4b16712fd332c0",
+    "review_complete": true,
+    "visible_crossing_found": false,
+    "authoritative_for_crossing_absence": false
+  },
+  "review": null,
+  "candidate_output_opened": false,
+  "candidate_performance_denominator": false,
+  "session_ids": [
+    "20260911_100618_11966c52"
+  ],
+  "reason": "candidate-blind positive discovery found no visible crossing, while acquisition quality cannot support crossing absence; this closes acquisition availability only and is not zero-crossing truth",
+  "segments": [
+    {
+      "session_id": "20260911_100618_11966c52",
+      "target_fps": 15.0,
+      "source_timing_continuous": false,
+      "max_source_gap_ms": 195.994,
+      "source_gap_limit_ms": 150.0
+    }
+  ],
+  "summary": {
+    "selected_session_count": 1,
+    "acquisition_fault_session_count": 1,
+    "scorable_session_count": 0,
+    "visible_positive_crossing_count": 0
+  }
+}

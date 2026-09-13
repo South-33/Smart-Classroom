@@ -808,3 +808,24 @@ def test_gpu_clock_sensitivity_aggregate_exposes_invalid_pair() -> None:
     assert result["available_pair_count"] == 1
     assert result["pairs"][1]["evidence"]["status"] == "unavailable"
     assert any("sampling timed_pairs" in item for item in result["pairs"][1]["evidence"]["mismatches"])
+
+
+def test_execution_contract_fails_closed_on_wrong_production_passage_profile() -> None:
+    report = {
+        "pipeline_execution_contract": PROFILE.PRODUCTION_BATCH_EXECUTION_CONTRACT,
+        "model_batch_contract": {
+            "contract_ok": True,
+            "adapter_name": "offline-replay",
+            "stream_order": ["A", "B"],
+        },
+        "passage": {"enabled": True},
+        "production_passage": {
+            "runtime_mode": PROFILE.PRODUCTION_PASSAGE_MODE,
+            "runtime_profile_sha256": "wrong",
+        },
+    }
+    assert PROFILE._execution_contract_ok(report) is False
+    report["production_passage"]["runtime_profile_sha256"] = (
+        PROFILE.PRODUCTION_PASSAGE_PROFILE_SHA256
+    )
+    assert PROFILE._execution_contract_ok(report) is True

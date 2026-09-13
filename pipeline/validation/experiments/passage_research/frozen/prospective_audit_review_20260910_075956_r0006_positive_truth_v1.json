@@ -1,0 +1,102 @@
+{
+  "schema_version": 1,
+  "truth_id": "prospective_audit_review_20260910_075956_r0006_positive_truth_v1",
+  "evidence_class": "pilot automatic-recorder installed-camera truth",
+  "selection": {
+    "path": "pipeline\\validation\\experiments\\passage_research\\frozen\\prospective_audit_review_20260910_064630_20260910_075956_v1.json",
+    "sha256": "13605eaaeb86d907d1171111e16cffe724e3e03f68eb538951e992376a95efad"
+  },
+  "annotations": {
+    "path": "pipeline\\validation\\experiments\\passage_research\\frozen\\prospective_audit_review_20260910_075956_r0006_positive_annotations_v1.json",
+    "sha256": "43ef15f2fd6a8e2289558fe263e5688a17252f6e2887e7c1ec411f972c4a2e68"
+  },
+  "truth_frozen_before_live_output_review": true,
+  "reviewed_segments": [
+    {
+      "session_id": "20260910_075956_04d9bce3",
+      "session_started_at": "2026-09-10T00:59:56.000+00:00",
+      "origin_units": [
+        "H006"
+      ],
+      "target_fps": 15.0,
+      "coordinate_system": "clip_source_relative_v1",
+      "review_clock_window": "2026-09-10T00:59:56.000+00:00/2026-09-10T01:04:55.967+00:00",
+      "clip_window_seconds": [
+        0.0,
+        299.967
+      ],
+      "segment_id": "R0006",
+      "truth_scope": "negative_capable_after_every_saved_frame_review",
+      "pre_truth_provenance": "independent_validation_audit",
+      "source_timing_continuous": true,
+      "crossing_truth_ids": [
+        "sep10_075956_entry_01",
+        "sep10_075956_exit_01",
+        "sep10_075956_entry_02"
+      ],
+      "review_note": "Candidate-blind positive discovery only from raw synchronized A/inside and B/outside side-transition windows; no crossing-absence claim.",
+      "review_mode": "sampled",
+      "visual_observability_for_absence": null,
+      "saved_media_supports_exhaustive_physical_truth": true,
+      "exhaustive_for_physical_crossings": false
+    }
+  ],
+  "crossings": [
+    {
+      "truth_id": "sep10_075956_entry_01",
+      "segment_id": "R0006",
+      "session_id": "20260910_075956_04d9bce3",
+      "coordinate_system": "clip_source_relative_v1",
+      "direction": "entry",
+      "clip_window_seconds": [
+        72.9,
+        74.2
+      ],
+      "actor": "person_01",
+      "appearance": "dark shirt, glasses",
+      "review_note": "Visible on B/outside immediately before appearing on A/inside and continuing into the room."
+    },
+    {
+      "truth_id": "sep10_075956_exit_01",
+      "segment_id": "R0006",
+      "session_id": "20260910_075956_04d9bce3",
+      "coordinate_system": "clip_source_relative_v1",
+      "direction": "exit",
+      "clip_window_seconds": [
+        227.2,
+        228.3
+      ],
+      "actor": "person_02",
+      "appearance": "dark shirt, glasses",
+      "review_note": "Visible on A/inside through the doorway approach, then on B/outside immediately afterward."
+    },
+    {
+      "truth_id": "sep10_075956_entry_02",
+      "segment_id": "R0006",
+      "session_id": "20260910_075956_04d9bce3",
+      "coordinate_system": "clip_source_relative_v1",
+      "direction": "entry",
+      "clip_window_seconds": [
+        277.5,
+        279.0
+      ],
+      "actor": "person_03",
+      "appearance": "dark shirt, glasses",
+      "review_note": "Visible on B/outside through about 277.9 s, then on A/inside from about 278.2 s."
+    }
+  ],
+  "summary": {
+    "reviewed_segments": 1,
+    "exhaustive_reviewed_segments": 0,
+    "nonexhaustive_reviewed_segments": 1,
+    "truth_crossings": 3,
+    "entries": 2,
+    "exits": 1
+  },
+  "claims": {
+    "formal_certification_supported": false,
+    "pilot_release_evidence_supported": true,
+    "all_reviewed_segments_exhaustive_for_physical_crossings": false,
+    "population_representativeness_requires_selection_review": true
+  }
+}

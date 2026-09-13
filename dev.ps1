@@ -37,7 +37,40 @@ function Show-Help {
     Write-Host "  .\dev.ps1 validate enrollment ... Compare enrollment template strategies"
     Write-Host "  .\dev.ps1 validate record ...     Record synchronized doorway cameras"
     Write-Host "  .\dev.ps1 validate passage ...    Replay raw video through passage logic"
+    Write-Host "  .\dev.ps1 validate pilot-passage ...  Blind automatic-recorder passage validation"
+    Write-Host "      status                         Show one read-only bird's-eye pilot/evidence/compute status"
+    Write-Host "      audit-inbox ...               List remote completed audit occurrences using markers only"
+    Write-Host "      policy-status ...              Verify live recorder audit policy against the frozen prospective contract"
+    Write-Host "      opportunities                  Verify the all-clock audit opportunity ledger for the active policy"
+    Write-Host "      activate-policy <policy.json>  Guardedly activate a frozen prospective policy on the Jetson"
+    Write-Host "      close-at-truth-target ...      Pause at the raw truth target, then freeze the exact cutoff after chronology cleanup"
+    Write-Host "      supersede-acquisition ...      Guardedly close the old cohort and activate the 300s/301s 480x270 successor"
+    Write-Host "      recording-inbox ...           List completed automatic recordings using zero-byte markers only"
+    Write-Host "      cycle                          Preserve new audits and scout camera-only positives without eager exhaustive rendering"
+    Write-Host "      audit-cycle ...               Preserve new audits and run candidate-blind motion ranking"
+    Write-Host "      prospective-review ...        Prepare exhaustive review, or -PositiveOnly / -UpgradeSessionId fast paths"
+    Write-Host "      idle-cleanup-plan              Show the one earliest pre-target exhaustive review that cannot become wasted cutoff work"
+    Write-Host "      freeze-positive ...            Freeze visually confirmed sampled positive truth; auto-pause at the fixed target"
+    Write-Host "      freeze-salvage ...             Finalize a negative-incapable audit after full positive-search review"
+    Write-Host "      freeze-exhaustive ...          Finalize one every-frame audit by session ID; auto-advance cutoff cleanup"
+    Write-Host "      score-prospective ...          After the frozen cutoff, fetch/score V32 once and render linkage review sheets"
+    Write-Host "      prepare-linkage-review ...     Rebuild/reuse post-score synchronized A|B actor-linkage review sheets"
+    Write-Host "      freeze-linkage-review ...      Freeze explicit same-person/wrong-person review for every scored event"
+    Write-Host "      positive-scout ...            Scout preserved-unselected prospective audits without spending them as truth selections"
+    Write-Host "      positive-cycle ...            Preserve/screen completed ordinary recordings for visible positives"
+    Write-Host "      preserve-new-audits ...       Fetch and hash-bind every completed audit not yet frozen"
+    Write-Host "      fetch-blind-media ...         Copy completed ordinary A/B media without candidate output"
+    Write-Host "      fetch-audit ...               Copy only pre-truth-safe audit media from the Jetson"
+    Write-Host "      fetch-frozen-media ...        Restore or verify only media bound by a frozen selection"
+    Write-Host "      fetch-live ...                Copy live metadata only after frozen-truth binding checks"
+    Write-Host "      audit-status ...              Derive scored/unspent audit state from frozen artifacts"
+    Write-Host "      prospective-status ...        Show only evidence governed by the frozen prospective audit policy"
+    Write-Host "      acceptance-status ...         Aggregate the prospective score and hash-bound wrong-person review gate"
+    Write-Host "      audit-review-plan ...         List the next prospective preserved audits in chronological order"
+    Write-Host "      recall-evidence-target ...    Plan independent positives needed for a requested recall Wilson lower95"
+    Write-Host "      review-progress ...           Resume an exhaustive every-frame page review from a disposable checklist"
     Write-Host "  .\dev.ps1 validate inspect ...    Build the synchronized replay viewer"
+    Write-Host "  .\dev.ps1 validate video ...      Fast coarse-to-fine recording investigation for agents"
     Write-Host "  .\dev.ps1 desktop             Launch the Tauri desktop UI"
     Write-Host "  smartcampus                    Launch the configured Jetson desktop UI globally (after ui/remote/install_command.ps1)"
     Write-Host "  .\dev.ps1 desktop --remote <tailscale-ip-or-name>  Repo-local remote desktop UI"
@@ -50,6 +83,7 @@ function Show-Help {
     Write-Host "  .\dev.ps1 link usb            Set Jetson USB/RNDIS to 192.168.55.100/24"
     Write-Host "  .\dev.ps1 link dhcp           Restore the Ethernet adapter to DHCP"
     Write-Host "  .\dev.ps1 jetson deploy       Sync, verify hardware, and reload all SmartCampus services"
+    Write-Host "  .\dev.ps1 jetson engine-deploy <paths...>    Sync engine Python only and restart only the engine"
     Write-Host "  .\dev.ps1 jetson check        Verify the current Jetson and cameras"
     Write-Host "  .\dev.ps1 jetson doctor       Diagnose SSH and remote checkout setup"
     Write-Host "  .\dev.ps1 jetson health       Check services, acceleration, cameras, IPC, and telemetry"
@@ -81,6 +115,24 @@ function Invoke-NativeChecked {
     & $Program @Arguments
     if ($LASTEXITCODE -ne 0) {
         throw "$FailureMessage (exit $LASTEXITCODE)"
+    }
+}
+
+function Invoke-NativeJsonChecked {
+    param(
+        [string]$Program,
+        [string[]]$Arguments,
+        [string]$FailureMessage
+    )
+    $output = @(& $Program @Arguments)
+    if ($LASTEXITCODE -ne 0) {
+        throw "$FailureMessage (exit $LASTEXITCODE)"
+    }
+    try {
+        return (($output -join "`n") | ConvertFrom-Json)
+    }
+    catch {
+        throw "$FailureMessage (command did not return valid JSON): $($_.Exception.Message)"
     }
 }
 
@@ -289,7 +341,378 @@ try {
         "validate" {
             Require-VenvPython
             $validationAction = if ($ActionArgs.Count) { $ActionArgs[0].ToLowerInvariant() } else { "profile" }
-            $validationArgs = if ($ActionArgs.Count -gt 1) { @($ActionArgs[1..($ActionArgs.Count - 1)]) } else { @() }
+            [string[]]$validationArgs = if ($ActionArgs.Count -gt 1) {
+                @($ActionArgs[1..($ActionArgs.Count - 1)] | ForEach-Object { [string]$_ })
+            }
+            else {
+                @()
+            }
+            if ($validationAction -eq "pilot-passage") {
+                $pilotSubcommand = if ($validationArgs.Count -gt 0) { [string]$validationArgs[0] } else { "" }
+                $activeProspectivePolicy = $null
+                if ($pilotSubcommand.ToLowerInvariant() -in @("cycle", "status", "policy-status", "prospective-status", "acceptance-status", "opportunities", "idle-cleanup-plan")) {
+                    . (Join-Path $repoRoot "pipeline\validation\experiments\passage_research\pilot_policy.ps1")
+                    $activeProspectivePolicy = Get-PilotActiveProspectivePolicy -RepoRoot $repoRoot
+                }
+                if ($pilotSubcommand.ToLowerInvariant() -eq "status") {
+                    if ($validationArgs.Count -gt 1) {
+                        throw "pilot-passage status takes no arguments."
+                    }
+                    $statusScript = Join-Path $repoRoot "pipeline\validation\experiments\passage_research\pilot_status.ps1"
+                    Invoke-NativeChecked "powershell" @(
+                        "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $statusScript
+                    ) "Pilot passage status failed"
+                    break
+                }
+                if ($pilotSubcommand.ToLowerInvariant() -eq "idle-cleanup-plan") {
+                    if ($validationArgs.Count -gt 1) {
+                        throw "pilot-passage idle-cleanup-plan takes no arguments."
+                    }
+                    $frozenDir = "pipeline/validation/experiments/passage_research/frozen"
+                    $policy = [string]$activeProspectivePolicy.path
+                    Invoke-NativeChecked $venvPython @(
+                        "-m", "pipeline.validation.experiments.passage_research.pilot_auto_passage_harness",
+                        "prospective-idle-cleanup-plan",
+                        "--frozen-dir", $frozenDir,
+                        "--policy", $policy
+                    ) "Prospective pilot idle cleanup planning failed"
+                    break
+                }
+                if ($pilotSubcommand.ToLowerInvariant() -eq "cycle") {
+                    if ($validationArgs.Count -gt 1) {
+                        throw "pilot-passage cycle takes no arguments. Use audit-cycle or positive-cycle for custom paths/options."
+                    }
+                    $preserveScript = Join-Path $repoRoot "pipeline\validation\experiments\passage_research\pilot_audit_preserve.ps1"
+                    $prospectiveScoutScript = Join-Path $repoRoot "pipeline\validation\experiments\passage_research\pilot_prospective_audit_scout.ps1"
+                    $positiveScript = Join-Path $repoRoot "pipeline\validation\experiments\passage_research\pilot_positive_cycle.ps1"
+                    $transferScript = Join-Path $repoRoot "pipeline\validation\experiments\passage_research\pilot_recording_transfer.ps1"
+                    $prospectivePolicy = [string]$activeProspectivePolicy.path
+                    $policyStatus = Invoke-NativeJsonChecked "powershell" @(
+                        "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $transferScript,
+                        "policy-status", "-Policy", $prospectivePolicy
+                    ) "Pilot passage live audit-policy status failed"
+                    # Preservation is chronological and activity-blind. Motion screening is
+                    # useful only when a person deliberately wants navigation hints, so the
+                    # normal catch-up path does not spend time rendering it for every audit.
+                    $audit = Invoke-NativeJsonChecked "powershell" @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $preserveScript) "Pilot passage audit cycle failed"
+                    $prospectiveStatus = Invoke-NativeJsonChecked $venvPython @(
+                        "-m", "pipeline.validation.experiments.passage_research.pilot_auto_passage_harness",
+                        "prospective-audit-status",
+                        "--frozen-dir", (Join-Path $repoRoot "pipeline\validation\experiments\passage_research\frozen"),
+                        "--policy", $prospectivePolicy
+                    ) "Prospective pilot audit status failed"
+                    # Never let current live-state drift block preservation of already closed
+                    # evidence. Preserve first, then fail closed before qualification/review so
+                    # the off-contract capture remains available for chronological disposition.
+                    # A frozen cohort closure intentionally permits interval=0 after every
+                    # pre-pause audit has been preserved. That is a healthy terminal collection
+                    # state, not live-policy drift. Any new audit after the closure fails closed
+                    # here and must be assigned to a new prospective policy before review.
+                    $collectionClosure = $prospectiveStatus.collection_closure
+                    $pausedClosedCohort = (
+                        $null -ne $collectionClosure -and
+                        [bool]$collectionClosure.resume_requires_new_prospective_policy -and
+                        [double]$policyStatus.live.interval_seconds -eq 0.0 -and
+                        -not [bool]$policyStatus.live.validation_audit_active -and
+                        [int]$audit.summary.new_session_count -eq 0
+                    )
+                    if (-not [bool]$policyStatus.conformant -and -not $pausedClosedCohort) {
+                        $preserved = if ($null -ne $audit.preservation_artifact) { [string]$audit.preservation_artifact.path } else { "none" }
+                        throw "Live recorder audit policy does not match the frozen prospective contract after preservation (artifact=$preserved): $(@($policyStatus.mismatches) -join '; ')"
+                    }
+
+                    # The stopping rule is driven by positive camera-only truth, not by proving
+                    # every quiet five-minute audit negative as it arrives. Scout the immutable
+                    # preservation queue first. This leaves cohort membership untouched and
+                    # avoids rendering every saved frame until a session is worth immediate
+                    # positive review or the target-reaching cutoff needs exhaustive cleanup.
+                    $prospectiveScout = Invoke-NativeJsonChecked "powershell" @(
+                        "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $prospectiveScoutScript
+                    ) "Prospective pilot camera-only scout failed"
+                    # Refresh after preservation/scouting so the compact cycle result reports
+                    # the current evidence state. Scouting itself never changes that state.
+                    $prospectiveStatus = Invoke-NativeJsonChecked $venvPython @(
+                        "-m", "pipeline.validation.experiments.passage_research.pilot_auto_passage_harness",
+                        "prospective-audit-status",
+                        "--frozen-dir", (Join-Path $repoRoot "pipeline\validation\experiments\passage_research\frozen"),
+                        "--policy", $prospectivePolicy
+                    ) "Prospective pilot audit status refresh failed"
+                    $idleCleanup = Invoke-NativeJsonChecked $venvPython @(
+                        "-m", "pipeline.validation.experiments.passage_research.pilot_auto_passage_harness",
+                        "prospective-idle-cleanup-plan",
+                        "--frozen-dir", (Join-Path $repoRoot "pipeline\validation\experiments\passage_research\frozen"),
+                        "--policy", $prospectivePolicy
+                    ) "Prospective pilot idle cleanup planning failed"
+
+                    # Routine cycle owns the prospective population-evidence lane. Ordinary
+                    # recorder footage can help deliberately hunt for positive examples, but
+                    # it cannot make prospective recall identifiable. Report that backlog
+                    # without fetching/screening it here; `positive-cycle` remains the
+                    # explicit lower-priority discovery command.
+                    $positive = Invoke-NativeJsonChecked "powershell" @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $positiveScript, "-PlanOnly") "Pilot passage positive-discovery planning failed"
+                    [pscustomobject]@{
+                        mode = "pilot-passage-cycle"
+                        live_policy = $policyStatus
+                        collection_state = if ($pausedClosedCohort) { "paused_closed_cohort" } elseif ([bool]$policyStatus.conformant) { "scheduled_open_cohort" } else { "unexpected_policy_drift" }
+                        operational_policy_conformant = [bool]([bool]$policyStatus.conformant -or $pausedClosedCohort)
+                        changed = [bool](
+                            $audit.changed -or
+                            $prospectiveScout.changed
+                        )
+                        audit = [pscustomobject]@{
+                            changed = [bool]$audit.changed
+                            new_session_count = [int]($audit.summary.new_session_count)
+                            preservation_artifact = $audit.preservation_artifact
+                            motion_screen_ran = $false
+                        }
+                        prospective_scout = [pscustomobject]@{
+                            changed = [bool]$prospectiveScout.changed
+                            selected_session_count = [int]$prospectiveScout.plan.selected_session_count
+                            candidate_window_count = [int]$prospectiveScout.candidate_window_count
+                            candidate_session_ids = @($prospectiveScout.candidate_session_ids)
+                            review_queue = @($prospectiveScout.review_queue)
+                            disposition = if (@($prospectiveScout.candidate_session_ids).Count) { "candidate_sessions_need_full_camera_review" } elseif ([int]$prospectiveScout.plan.selected_session_count) { "scouted_no_positive_proof" } else { "caught_up" }
+                            next_action = [string]$prospectiveScout.next_action
+                        }
+                        prospective_review = [pscustomobject]@{
+                            changed = $false
+                            selected_session_count = 0
+                            disposition = if (@($prospectiveScout.candidate_session_ids).Count) {
+                                "deferred_while_scout_positive_needs_confirmation"
+                            } elseif ($null -ne $idleCleanup.next_item) {
+                                "earliest_guaranteed_cutoff_cleanup_available"
+                            } else {
+                                "deferred_until_new_in_scope_evidence"
+                            }
+                            pending_page_count = 0
+                            review_complete = $false
+                            idle_truth_cleanup = $idleCleanup
+                            next_command = if (@($prospectiveScout.candidate_session_ids).Count) {
+                                $null
+                            } elseif ($null -ne $idleCleanup.next_item) {
+                                [string]$idleCleanup.next_item.command
+                            } else {
+                                $null
+                            }
+                        }
+                        prospective_evidence = [pscustomobject]@{
+                            selected_session_count = [int]$prospectiveStatus.summary.selected_session_count
+                            acquisition_fault_session_count = [int]$prospectiveStatus.summary.acquisition_fault_session_count
+                            acquisition_fault_session_fraction = [double]$prospectiveStatus.summary.acquisition_fault_session_fraction
+                            acquisition_fault_free_session_count = [int]$prospectiveStatus.summary.acquisition_fault_free_session_count
+                            acquisition_fault_free_session_fraction = [double]$prospectiveStatus.summary.acquisition_fault_free_session_fraction
+                            acquisition_fault_basis_session_counts = $prospectiveStatus.summary.acquisition_fault_basis_session_counts
+                            acquisition_fault_camera_session_counts = $prospectiveStatus.summary.acquisition_fault_camera_session_counts
+                            acquisition_fault_local_hour_counts = $prospectiveStatus.local_hour_counts.acquisition_fault_sessions
+                            acquisition_fault_free_local_hour_counts = $prospectiveStatus.local_hour_counts.acquisition_fault_free_sessions
+                            positive_salvage_candidate_session_count = [int]$prospectiveStatus.summary.positive_salvage_candidate_session_count
+                            truth_crossings = [int]$prospectiveStatus.summary.truth_crossings
+                            recall_identifiable = [bool]$prospectiveStatus.summary.recall_identifiable
+                            recall_evidence_state = [string]$prospectiveStatus.summary.recall_evidence_state
+                            preserved_unselected_session_count = [int]$prospectiveStatus.summary.preserved_unselected_session_count
+                            acceptance_error_budget = $prospectiveStatus.acceptance_error_budget
+                            unspent_session_count = [int]$prospectiveStatus.summary.unspent_session_count
+                            chain_error_count = [int]$prospectiveStatus.summary.chain_error_count
+                        }
+                        next_action = if (@($prospectiveScout.candidate_session_ids).Count) {
+                            [string]$prospectiveScout.next_action
+                        } elseif ($null -ne $idleCleanup.next_item) {
+                            [string]$idleCleanup.next_item.command
+                        } else {
+                            [string]$prospectiveScout.next_action
+                        }
+                        ordinary_positive_discovery = [pscustomobject]@{
+                            changed = $false
+                            disposition = "reported_only"
+                            discovered_new_session_count = [int]($positive.summary.new_session_count)
+                            processed_session_count = 0
+                            deferred_session_count = [int]($positive.summary.new_session_count)
+                            selection = $null
+                            top_handoff_motion_score = $null
+                            next_action = "Run .\dev.ps1 validate pilot-passage positive-cycle when deliberate ordinary positive discovery is useful."
+                        }
+                    } | ConvertTo-Json -Depth 8
+                    break
+                }
+                if ($pilotSubcommand.ToLowerInvariant() -eq "policy-status") {
+                    $policyArgs = if ($validationArgs.Count -gt 1) { @($validationArgs[1..($validationArgs.Count - 1)]) } else { @() }
+                    if ($policyArgs.Count) {
+                        throw "pilot-passage policy-status takes no arguments."
+                    }
+                    $transferScript = Join-Path $repoRoot "pipeline\validation\experiments\passage_research\pilot_recording_transfer.ps1"
+                    $prospectivePolicy = [string]$activeProspectivePolicy.path
+                    Invoke-NativeChecked "powershell" @(
+                        "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $transferScript,
+                        "policy-status", "-Policy", $prospectivePolicy
+                    ) "Pilot passage live audit-policy status failed"
+                    break
+                }
+                if ($pilotSubcommand.ToLowerInvariant() -eq "runtime-status") {
+                    if ($validationArgs.Count -gt 1) {
+                        throw "pilot-passage runtime-status takes no arguments."
+                    }
+                    $transferScript = Join-Path $repoRoot "pipeline\validation\experiments\passage_research\pilot_recording_transfer.ps1"
+                    Invoke-NativeChecked "powershell" @(
+                        "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $transferScript,
+                        "runtime-status"
+                    ) "Pilot passage live runtime-boundary status failed"
+                    break
+                }
+                if ($pilotSubcommand.ToLowerInvariant() -eq "opportunities") {
+                    if ($validationArgs.Count -gt 1) {
+                        throw "pilot-passage opportunities takes no arguments."
+                    }
+                    $transferScript = Join-Path $repoRoot "pipeline\validation\experiments\passage_research\pilot_recording_transfer.ps1"
+                    $snapshot = Invoke-NativeJsonChecked "powershell" @(
+                        "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $transferScript,
+                        "opportunities"
+                    ) "Pilot passage opportunity snapshot failed"
+                    $tempOpportunityPath = Join-Path ([System.IO.Path]::GetTempPath()) "smartcampus-opportunities-$PID-$([guid]::NewGuid().ToString('N')).json"
+                    try {
+                        $snapshot | ConvertTo-Json -Depth 12 | Set-Content -LiteralPath $tempOpportunityPath -Encoding UTF8
+                        Invoke-NativeChecked $venvPython @(
+                            "-m", "pipeline.validation.experiments.passage_research.pilot_auto_passage_harness",
+                            "audit-opportunity-status",
+                            "--snapshot", $tempOpportunityPath,
+                            "--policy", ([string]$activeProspectivePolicy.path)
+                        ) "Pilot passage opportunity verification failed"
+                    }
+                    finally {
+                        Remove-Item -LiteralPath $tempOpportunityPath -Force -ErrorAction SilentlyContinue
+                    }
+                    break
+                }
+                if ($pilotSubcommand.ToLowerInvariant() -eq "activate-policy") {
+                    $activateArgs = if ($validationArgs.Count -gt 1) { @($validationArgs[1..($validationArgs.Count - 1)]) } else { @() }
+                    if ($activateArgs.Count -lt 1) {
+                        throw "Usage: .\dev.ps1 validate pilot-passage activate-policy <policy.json> [-PlanOnly]"
+                    }
+                    $activateScript = Join-Path $repoRoot "pipeline\validation\experiments\passage_research\pilot_activate_policy.ps1"
+                    Invoke-NativeChecked "powershell" (@("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $activateScript) + $activateArgs) "Pilot passage policy activation failed"
+                    break
+                }
+                if ($pilotSubcommand.ToLowerInvariant() -eq "close-at-truth-target") {
+                    $closeArgs = if ($validationArgs.Count -gt 1) { @($validationArgs[1..($validationArgs.Count - 1)]) } else { @() }
+                    $closeScript = Join-Path $repoRoot "pipeline\validation\experiments\passage_research\pilot_close_at_truth_target.ps1"
+                    Invoke-NativeChecked "powershell" (@("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $closeScript) + $closeArgs) "Pilot passage truth-target close failed"
+                    break
+                }
+                if ($pilotSubcommand.ToLowerInvariant() -eq "supersede-acquisition") {
+                    $supersedeArgs = if ($validationArgs.Count -gt 1) { @($validationArgs[1..($validationArgs.Count - 1)]) } else { @() }
+                    $supersedeScript = Join-Path $repoRoot "pipeline\validation\experiments\passage_research\pilot_supersede_acquisition_policy.ps1"
+                    Invoke-NativeChecked "powershell" (@("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $supersedeScript) + $supersedeArgs) "Pilot passage acquisition-policy supersession failed"
+                    break
+                }
+                if ($pilotSubcommand.ToLowerInvariant() -eq "prospective-review") {
+                    $prospectiveArgs = if ($validationArgs.Count -gt 1) { @($validationArgs[1..($validationArgs.Count - 1)]) } else { @() }
+                    $prospectiveReviewScript = Join-Path $repoRoot "pipeline\validation\experiments\passage_research\pilot_prospective_audit_review.ps1"
+                    Invoke-NativeChecked "powershell" (@("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $prospectiveReviewScript) + $prospectiveArgs) "Prospective pilot audit review preparation failed"
+                    break
+                }
+                if ($pilotSubcommand.ToLowerInvariant() -eq "freeze-positive") {
+                    $positiveTruthArgs = if ($validationArgs.Count -gt 1) { @($validationArgs[1..($validationArgs.Count - 1)]) } else { @() }
+                    $positiveTruthScript = Join-Path $repoRoot "pipeline\validation\experiments\passage_research\pilot_freeze_confirmed_positive.ps1"
+                    Invoke-NativeChecked "powershell" (@("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $positiveTruthScript) + $positiveTruthArgs) "Prospective confirmed positive truth freeze failed"
+                    break
+                }
+                if ($pilotSubcommand.ToLowerInvariant() -eq "freeze-salvage") {
+                    $salvageArgs = if ($validationArgs.Count -gt 1) { @($validationArgs[1..($validationArgs.Count - 1)]) } else { @() }
+                    $salvageScript = Join-Path $repoRoot "pipeline\validation\experiments\passage_research\pilot_freeze_positive_salvage.ps1"
+                    Invoke-NativeChecked "powershell" (@("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $salvageScript) + $salvageArgs) "Prospective positive-salvage finalization failed"
+                    break
+                }
+                if ($pilotSubcommand.ToLowerInvariant() -eq "freeze-exhaustive") {
+                    $exhaustiveTruthArgs = if ($validationArgs.Count -gt 1) { @($validationArgs[1..($validationArgs.Count - 1)]) } else { @() }
+                    $exhaustiveTruthScript = Join-Path $repoRoot "pipeline\validation\experiments\passage_research\pilot_freeze_exhaustive_truth.ps1"
+                    Invoke-NativeChecked "powershell" (@("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $exhaustiveTruthScript) + $exhaustiveTruthArgs) "Prospective exhaustive truth freeze failed"
+                    break
+                }
+                if ($pilotSubcommand.ToLowerInvariant() -eq "score-prospective") {
+                    $scoreProspectiveArgs = if ($validationArgs.Count -gt 1) { @($validationArgs[1..($validationArgs.Count - 1)]) } else { @() }
+                    $scoreProspectiveScript = Join-Path $repoRoot "pipeline\validation\experiments\passage_research\pilot_score_prospective.ps1"
+                    Invoke-NativeChecked "powershell" (@("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $scoreProspectiveScript) + $scoreProspectiveArgs) "Prospective passage score transaction failed"
+                    break
+                }
+                if ($pilotSubcommand.ToLowerInvariant() -eq "prepare-linkage-review") {
+                    $linkagePacketArgs = if ($validationArgs.Count -gt 1) { @($validationArgs[1..($validationArgs.Count - 1)]) } else { @() }
+                    $linkagePacketScript = Join-Path $repoRoot "pipeline\validation\experiments\passage_research\pilot_prepare_linkage_review.ps1"
+                    Invoke-NativeChecked "powershell" (@("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $linkagePacketScript) + $linkagePacketArgs) "Prospective actor-linkage review packet preparation failed"
+                    break
+                }
+                if ($pilotSubcommand.ToLowerInvariant() -eq "freeze-linkage-review") {
+                    $linkageArgs = if ($validationArgs.Count -gt 1) { @($validationArgs[1..($validationArgs.Count - 1)]) } else { @() }
+                    $linkageScript = Join-Path $repoRoot "pipeline\validation\experiments\passage_research\pilot_freeze_linkage_review.ps1"
+                    Invoke-NativeChecked "powershell" (@("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $linkageScript) + $linkageArgs) "Prospective actor-linkage review freeze failed"
+                    break
+                }
+                if ($pilotSubcommand.ToLowerInvariant() -eq "positive-scout") {
+                    $scoutArgs = if ($validationArgs.Count -gt 1) { @($validationArgs[1..($validationArgs.Count - 1)]) } else { @() }
+                    $scoutScript = Join-Path $repoRoot "pipeline\validation\experiments\passage_research\pilot_prospective_audit_scout.ps1"
+                    Invoke-NativeChecked "powershell" (@("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $scoutScript) + $scoutArgs) "Prospective pilot camera-only scout failed"
+                    break
+                }
+                if ($pilotSubcommand.ToLowerInvariant() -eq "prospective-status") {
+                    $statusArgs = if ($validationArgs.Count -gt 1) { @($validationArgs[1..($validationArgs.Count - 1)]) } else { @() }
+                    $frozenDir = "pipeline/validation/experiments/passage_research/frozen"
+                    $policy = [string]$activeProspectivePolicy.path
+                    Invoke-NativeChecked $venvPython (@(
+                        "-m", "pipeline.validation.experiments.passage_research.pilot_auto_passage_harness",
+                        "prospective-audit-status",
+                        "--frozen-dir", $frozenDir,
+                        "--policy", $policy
+                    ) + $statusArgs) "Prospective pilot audit status failed"
+                    break
+                }
+                if ($pilotSubcommand.ToLowerInvariant() -eq "acceptance-status") {
+                    $acceptanceArgs = if ($validationArgs.Count -gt 1) { @($validationArgs[1..($validationArgs.Count - 1)]) } else { @() }
+                    $frozenDir = "pipeline/validation/experiments/passage_research/frozen"
+                    $policy = [string]$activeProspectivePolicy.path
+                    Invoke-NativeChecked $venvPython (@(
+                        "-m", "pipeline.validation.experiments.passage_research.pilot_auto_passage_harness",
+                        "prospective-acceptance-status",
+                        "--frozen-dir", $frozenDir,
+                        "--policy", $policy
+                    ) + $acceptanceArgs) "Prospective pilot acceptance status failed"
+                    break
+                }
+                if ($pilotSubcommand.ToLowerInvariant() -eq "positive-cycle") {
+                    $positiveArgs = if ($validationArgs.Count -gt 1) { @($validationArgs[1..($validationArgs.Count - 1)]) } else { @() }
+                    $positiveScript = Join-Path $repoRoot "pipeline\validation\experiments\passage_research\pilot_positive_cycle.ps1"
+                    Invoke-NativeChecked "powershell" (@("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $positiveScript) + $positiveArgs) "Pilot passage positive-discovery cycle failed"
+                    break
+                }
+                if ($pilotSubcommand.ToLowerInvariant() -eq "audit-cycle") {
+                    $preserveArgs = @("-Screen")
+                    if ($validationArgs.Count -gt 1) {
+                        $preserveArgs += @($validationArgs[1..($validationArgs.Count - 1)])
+                    }
+                    $preserveScript = Join-Path $repoRoot "pipeline\validation\experiments\passage_research\pilot_audit_preserve.ps1"
+                    Invoke-NativeChecked "powershell" (@("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $preserveScript) + $preserveArgs) "Pilot passage audit cycle failed"
+                    break
+                }
+                if ($pilotSubcommand.ToLowerInvariant() -eq "preserve-new-audits") {
+                    $preserveArgs = if ($validationArgs.Count -gt 1) { @($validationArgs[1..($validationArgs.Count - 1)]) } else { @() }
+                    $preserveScript = Join-Path $repoRoot "pipeline\validation\experiments\passage_research\pilot_audit_preserve.ps1"
+                    Invoke-NativeChecked "powershell" (@("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $preserveScript) + $preserveArgs) "Pilot passage audit preservation failed"
+                    break
+                }
+                if ($pilotSubcommand.ToLowerInvariant() -in @("audit-inbox", "recording-inbox", "fetch-blind-media", "fetch-audit", "fetch-frozen-media", "fetch-live")) {
+                    $transferMode = switch ($pilotSubcommand.ToLowerInvariant()) {
+                        "audit-inbox" { "inbox" }
+                        "recording-inbox" { "recording-inbox" }
+                        "fetch-blind-media" { "blind" }
+                        "fetch-audit" { "audit" }
+                        "fetch-frozen-media" { "media" }
+                        "fetch-live" { "live" }
+                    }
+                    $fetchArgs = if ($validationArgs.Count -gt 1) { @($validationArgs[1..($validationArgs.Count - 1)]) } else { @() }
+                    $fetchScript = Join-Path $repoRoot "pipeline\validation\experiments\passage_research\pilot_recording_transfer.ps1"
+                    Invoke-NativeChecked "powershell" (@("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $fetchScript, $transferMode) + $fetchArgs) "Pilot passage recording transfer failed"
+                    break
+                }
+                Invoke-NativeChecked $venvPython (@("-m", "pipeline.validation.experiments.passage_research.pilot_auto_passage_harness") + $validationArgs) "Pilot passage validation command failed"
+                break
+            }
             $validationScript = switch ($validationAction) {
                 "replay" { "pipeline/validation/run_production_replay.py" }
                 "profile" { "pipeline/validation/run_workload_profile.py" }
@@ -298,7 +721,8 @@ try {
                 "record" { "pipeline/src/smartcampus/cameras/validation/record_dual_camera_dataset.py" }
                 "passage" { "pipeline/src/smartcampus/passage/validation/replay_passage_dataset.py" }
                 "inspect" { "pipeline/validation/inspect_production_replay.py" }
-                default { throw "Usage: .\dev.ps1 validate replay|profile|capacity|enrollment|record|passage|inspect [args]" }
+                "video" { "pipeline/validation/video_agent_harness.py" }
+                default { throw "Usage: .\dev.ps1 validate replay|profile|capacity|enrollment|record|passage|pilot-passage|inspect|video [args]" }
             }
             Invoke-NativeChecked $venvPython (@($validationScript) + $validationArgs) "Validation command failed"
         }

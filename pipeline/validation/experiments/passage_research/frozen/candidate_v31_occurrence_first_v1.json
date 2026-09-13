@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "candidate_id": "passage_v31_occurrence_first_v1",
+  "status": "frozen_research_candidate",
+  "frozen_at": "2026-09-11",
+  "do_not_tune_on_transfer": true,
+  "production_changes_allowed": false,
+  "base_profile": {
+    "kind": "production_v30",
+    "candidate_id": "passage_personvit_v30_ignore_preexisting_active_arrival_dev",
+    "profile_sha256": "69b2cc37133a791761e7399fc35015a331fb4128764a1c78c4d92c452e3a57bd"
+  },
+  "expected_profile_changes": [
+    "physical_entry_gate.appearance_override_physical_threshold",
+    "physical_entry_gate.lineage_source_dedup_ms",
+    "physical_exit_gate.lineage_source_dedup_ms"
+  ],
+  "profile_patch": {
+    "physical_entry_gate": {
+      "appearance_override_physical_threshold": 0.85,
+      "lineage_source_dedup_ms": 3000.0
+    },
+    "physical_exit_gate": {
+      "lineage_source_dedup_ms": 3000.0
+    }
+  },
+  "hypothesis": {
+    "occurrence": "A continuous camera-local raw SFSORT source lifetime may produce at most one confirmed crossing in one direction during the bounded cooldown, even if PersonViT stable IDs or opposite-camera arrivals fragment.",
+    "entry_recall": "A physically very strong entry may count as an anonymous crossing when cross-camera PersonViT is weak; PersonViT still participates in ranking and all inherited V30 ambiguity gates remain unchanged.",
+    "identity": "Raw lineage is occurrence evidence only. It is not durable person identity and does not change exact-track face identity linkage."
+  },
+  "development_basis": [
+    "Spent Sep-10 R0005 live metadata showed both duplicate entry confirmations came from raw outside SFSORT track 65.",
+    "Spent Sep-10 R0005 live metadata showed all three duplicate exit confirmations came from raw inside SFSORT track 70, with raw outside track 72 on the arrival side.",
+    "Spent Sep-10 R0006 replay recovered the previously missed entry with a 0.85 physical override while preserving the adjacent good entry.",
+    "Spent Sep-10 15 FPS replay preserved one reconstructable entry and one reconstructable exit in the duplicate windows but cannot certify the original 30 FPS live fragmentation mechanism.",
+    "Focused source-lineage tests preserve close followers carrying different raw source IDs and expire the guard after the configured window."
+  ],
+  "acceptance_note": "Frozen before broader archive failure-family transfer. Sep-10 recordings already influenced the candidate and remain development evidence only. This file is not deployment authorization or installed-camera acceptance."
+}

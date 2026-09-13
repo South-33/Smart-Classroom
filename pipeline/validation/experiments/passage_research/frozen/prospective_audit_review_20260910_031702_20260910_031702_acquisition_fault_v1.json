@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "evidence_class": "candidate-blind audit acquisition qualification",
+  "qualification": "unscorable_acquisition_fault",
+  "qualification_basis": "completed_media_duration_contract",
+  "selection": {
+    "path": "D:\\Project\\SmartCampus2\\pipeline\\validation\\experiments\\passage_research\\frozen\\prospective_audit_review_20260910_031702_20260910_031702_v1.json",
+    "sha256": "2f77ab3835055016b59f86da1f93e8d049416adb978711d81f9a80398cabe608"
+  },
+  "prospective_policy": {
+    "path": "D:\\Project\\SmartCampus2\\pipeline\\validation\\experiments\\passage_research\\frozen\\sep10_300s_prospective_audit_cohort_policy_v1.json",
+    "sha256": "33732734edca6f1d57df77cae78dde2b97ec3230efb215f6feb3b1efb287448a"
+  },
+  "review": null,
+  "candidate_output_opened": false,
+  "candidate_performance_denominator": false,
+  "session_ids": [
+    "20260910_031702_06f672d8"
+  ],
+  "reason": "completed candidate-blind audit media duration falls outside the frozen prospective capture contract, so this audit is an acquisition fault rather than ordinary reviewable evidence",
+  "capture_contract": {
+    "expected_duration_seconds": 300.0,
+    "tolerance_seconds": 2.0,
+    "minimum_duration_seconds": 298.0,
+    "maximum_duration_seconds": 302.0
+  },
+  "segments": [
+    {
+      "session_id": "20260910_031702_06f672d8",
+      "observed_duration_seconds": 59.979162,
+      "expected_duration_seconds": 300.0,
+      "tolerance_seconds": 2.0,
+      "minimum_duration_seconds": 298.0,
+      "maximum_duration_seconds": 302.0,
+      "compliant": false
+    }
+  ],
+  "summary": {
+    "selected_session_count": 1,
+    "acquisition_fault_session_count": 1,
+    "scorable_session_count": 0
+  }
+}

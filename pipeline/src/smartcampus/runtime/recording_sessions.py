@@ -13,6 +13,12 @@ import cv2
 
 from .preview_ipc import PreviewFrame
 from .recording_ipc import RecordingFrame
+from .recording_sidecars import (
+    SAMPLES_JSONL,
+    SAMPLES_JSONL_GZ,
+    compress_closed_jsonl,
+    open_jsonl_text,
+)
 from .recording_timing import (
     TIMING_INDEX_FILENAME,
     build_timing_summary,
@@ -25,13 +31,16 @@ from .recording_timing import (
 
 SCHEMA_VERSION = 2
 DEFAULT_RECORDING_FPS = 10.0
+RECORDING_COMPLETE_MARKER = "recording.complete"
+VALIDATION_AUDIT_MARKER = "validation_audit.marker"
+VALIDATION_AUDIT_COMPLETE_MARKER = "validation_audit.complete"
 RecordableFrame = PreviewFrame | RecordingFrame
 
 
 class RecordingReviewSummary:
     """Small searchable index derived from metadata already written per frame.
 
-    The exact detector/tracker/pose payload remains in ``samples.jsonl``. This
+    The exact detector/tracker/pose payload remains in the sample sidecar. This
     class only keeps compact facts that the recordings UI needs for filtering
     and browsing, so new recordings do not need a later metadata scan.
     """
@@ -272,7 +281,7 @@ def build_recording_review_summary(session_dir: Path) -> dict[str, Any]:
     summary = RecordingReviewSummary(_safe_float(manifest.get("target_fps")) or 0.0)
     timing_rows = load_timing_rows(session_dir, manifest)
     if samples_path.is_file():
-        with samples_path.open("r", encoding="utf-8") as samples:
+        with open_jsonl_text(samples_path) as samples:
             for line_index, line in enumerate(samples):
                 try:
                     sample = json.loads(line)
@@ -354,10 +363,18 @@ class DualPreviewRecorder:
         fps: float = DEFAULT_RECORDING_FPS,
         queue_size: int = 4,
         source: str = "shared_memory_recording",
+        output_size: tuple[int, int] | None = None,
     ) -> None:
         self.root = Path(root)
         self.fps = float(fps)
         self.source = str(source)
+        if output_size is not None:
+            width, height = (int(output_size[0]), int(output_size[1]))
+            if width <= 0 or height <= 0:
+                raise ValueError("output_size dimensions must be positive")
+            self.output_size: tuple[int, int] | None = (width, height)
+        else:
+            self.output_size = None
         self._queue_size = max(1, int(queue_size))
         self._queue: queue.Queue[
             tuple[RecordableFrame, RecordableFrame, dict[str, Any]] | None
@@ -422,13 +439,18 @@ class DualPreviewRecorder:
             "duration_seconds": 0.0,
             "source": self.source,
             "target_fps": self.fps,
+            "saved_video_size": (
+                None if self.output_size is None else list(self.output_size)
+            ),
+            "sample_coordinate_space": "source_frame_pixels",
+            "source_frame_sizes": {},
             "paired_samples": 0,
             "dropped_pairs": 0,
             "payload_bytes": 0,
             "cameras": camera_metadata or {},
             "metadata": dict(metadata or {}),
             "videos": {},
-            "samples_file": "samples.jsonl",
+            "samples_file": SAMPLES_JSONL,
             "timing": {
                 "version": 1,
                 "index_file": TIMING_INDEX_FILENAME,
@@ -524,7 +546,7 @@ class DualPreviewRecorder:
         timing_origin_ms: float | None = None
         try:
             with (
-                (self._session_dir / "samples.jsonl").open("w", encoding="utf-8") as samples,
+                (self._session_dir / SAMPLES_JSONL).open("w", encoding="utf-8") as samples,
                 (self._session_dir / TIMING_INDEX_FILENAME).open("w", encoding="utf-8") as timing,
             ):
                 while True:
@@ -538,6 +560,11 @@ class DualPreviewRecorder:
                             writer, path = self._open_writer(item)
                             writers[item.slot_id] = writer
                             video_paths[item.slot_id] = path
+                            if self._manifest is not None:
+                                self._manifest["source_frame_sizes"][item.slot_id] = [
+                                    int(item.frame.shape[1]),
+                                    int(item.frame.shape[0]),
+                                ]
                     sample_index = self.written_pairs
                     captured_at_ns = max(camera_a.captured_at_ns, camera_b.captured_at_ns)
                     recorded_at_monotonic_ns = time.monotonic_ns()
@@ -565,7 +592,7 @@ class DualPreviewRecorder:
                         at_seconds=sample_at_seconds,
                     )
                     for item in frames:
-                        writers[item.slot_id].write(item.frame)
+                        writers[item.slot_id].write(self._saved_video_frame(item.frame))
                     samples.write(
                         json.dumps(
                             {
@@ -601,7 +628,8 @@ class DualPreviewRecorder:
 
     def _open_writer(self, item: RecordableFrame) -> tuple[cv2.VideoWriter, Path]:
         assert self._session_dir is not None
-        height, width = item.frame.shape[:2]
+        source_height, source_width = item.frame.shape[:2]
+        width, height = self.output_size or (source_width, source_height)
         candidates = (("mp4v", ".mp4"), ("MJPG", ".avi"))
         for codec, suffix in candidates:
             path = self._session_dir / f"camera_{item.slot_id.lower()}{suffix}"
@@ -617,6 +645,14 @@ class DualPreviewRecorder:
             path.unlink(missing_ok=True)
         raise RuntimeError("No supported MP4 or MJPEG video encoder is available")
 
+    def _saved_video_frame(self, frame: Any) -> Any:
+        if self.output_size is None:
+            return frame
+        width, height = self.output_size
+        if frame.shape[1] == width and frame.shape[0] == height:
+            return frame
+        return cv2.resize(frame, (width, height), interpolation=cv2.INTER_AREA)
+
     @staticmethod
     def _frame_metadata(item: RecordableFrame) -> dict[str, int]:
         return {
@@ -629,6 +665,20 @@ class DualPreviewRecorder:
     def _finish_manifest(self) -> None:
         if self._manifest is None or self._session_dir is None:
             return
+        if self.error is None:
+            samples_path = self._session_dir / SAMPLES_JSONL
+            if samples_path.is_file():
+                try:
+                    compression = compress_closed_jsonl(samples_path)
+                except (OSError, ValueError) as exc:
+                    # Compression is a storage optimization, not captured
+                    # evidence. Preserve the complete plain sidecar if it fails.
+                    self._manifest["sidecar_compression_warning"] = (
+                        f"{type(exc).__name__}: {exc}"
+                    )
+                else:
+                    self._manifest["samples_file"] = SAMPLES_JSONL_GZ
+                    self._manifest["sidecar_compression"] = {"samples": compression}
         payload_bytes = sum(
             child.stat().st_size
             for child in self._session_dir.iterdir()

@@ -31,6 +31,10 @@ from smartcampus.runtime.inference_batch import (  # noqa: E402
     DEFERRED_RECOGNITION_BATCH_SIZE,
     PRODUCTION_BATCH_EXECUTION_CONTRACT,
 )
+from smartcampus.passage.production_profile import (  # noqa: E402
+    PRODUCTION_PASSAGE_MODE,
+    PRODUCTION_PASSAGE_PROFILE_SHA256,
+)
 from smartcampus.runtime_provenance import compare_runtime_provenance  # noqa: E402
 from smartcampus.jetson_performance import DEFAULT_HELPER, HELPER_ENV  # noqa: E402
 
@@ -738,6 +742,16 @@ def _execution_contract_ok(report: object) -> bool:
     if not isinstance(report, dict):
         return False
     contract = report.get("model_batch_contract")
+    passage = report.get("passage")
+    passage_contract_ok = True
+    if isinstance(passage, dict) and passage.get("enabled") is True:
+        production_passage = report.get("production_passage")
+        passage_contract_ok = bool(
+            isinstance(production_passage, dict)
+            and production_passage.get("runtime_mode") == PRODUCTION_PASSAGE_MODE
+            and production_passage.get("runtime_profile_sha256")
+            == PRODUCTION_PASSAGE_PROFILE_SHA256
+        )
     return bool(
         report.get("pipeline_execution_contract")
         == PRODUCTION_BATCH_EXECUTION_CONTRACT
@@ -745,6 +759,7 @@ def _execution_contract_ok(report: object) -> bool:
         and contract.get("contract_ok") is True
         and contract.get("adapter_name") == "offline-replay"
         and list(contract.get("stream_order") or []) == ["A", "B"]
+        and passage_contract_ok
     )
 
 

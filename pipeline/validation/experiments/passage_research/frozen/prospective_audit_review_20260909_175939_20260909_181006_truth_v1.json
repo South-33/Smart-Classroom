@@ -1,0 +1,218 @@
+{
+  "schema_version": 1,
+  "truth_id": "prospective_audit_review_20260909_175939_20260909_181006_truth_v1",
+  "evidence_class": "pilot automatic-recorder installed-camera truth",
+  "selection": {
+    "path": "pipeline\\validation\\experiments\\passage_research\\frozen\\prospective_audit_review_20260909_175939_20260909_181006_v1.json",
+    "sha256": "3326dde8b9ece8c55f817e00fbb5b9a64bc9ef383132085e00b77d972bebe8f3"
+  },
+  "annotations": {
+    "path": "pipeline\\validation\\experiments\\passage_research\\frozen\\prospective_audit_review_20260909_175939_20260909_181006_annotations_v1.json",
+    "sha256": "492bf095a9cd9d3497e682befed31de5b2a05779272ce8cb8ef3507a9a7a07ee"
+  },
+  "truth_frozen_before_live_output_review": true,
+  "reviewed_segments": [
+    {
+      "session_id": "20260909_175939_f58a3ee6",
+      "session_started_at": "2026-09-09T10:59:39.000+00:00",
+      "origin_units": [
+        "H001"
+      ],
+      "target_fps": 15.0,
+      "coordinate_system": "clip_source_relative_v1",
+      "review_clock_window": "2026-09-09T10:59:39.000+00:00/2026-09-09T11:00:38.984+00:00",
+      "clip_window_seconds": [
+        0.0,
+        59.984
+      ],
+      "segment_id": "R0001",
+      "truth_scope": "negative_capable_after_every_saved_frame_review",
+      "pre_truth_provenance": "independent_validation_audit",
+      "source_timing_continuous": true,
+      "crossing_truth_ids": [],
+      "review_note": "All 1,800 saved synchronized A/B pairs across 18 hash-bound review pages were inspected sequentially before candidate output was opened; no person and no physical doorway crossing were visible in either 60-second audit.",
+      "review_mode": "every_saved_frame",
+      "saved_media_supports_exhaustive_physical_truth": true,
+      "exhaustive_for_physical_crossings": true
+    },
+    {
+      "session_id": "20260909_181006_469753d4",
+      "session_started_at": "2026-09-09T11:10:06.000+00:00",
+      "origin_units": [
+        "H002"
+      ],
+      "target_fps": 15.0,
+      "coordinate_system": "clip_source_relative_v1",
+      "review_clock_window": "2026-09-09T11:10:06.000+00:00/2026-09-09T11:11:05.981+00:00",
+      "clip_window_seconds": [
+        0.0,
+        59.981
+      ],
+      "segment_id": "R0002",
+      "truth_scope": "negative_capable_after_every_saved_frame_review",
+      "pre_truth_provenance": "independent_validation_audit",
+      "source_timing_continuous": true,
+      "crossing_truth_ids": [],
+      "review_note": "All 1,800 saved synchronized A/B pairs across 18 hash-bound review pages were inspected sequentially before candidate output was opened; no person and no physical doorway crossing were visible in either 60-second audit.",
+      "review_mode": "every_saved_frame",
+      "saved_media_supports_exhaustive_physical_truth": true,
+      "exhaustive_for_physical_crossings": true
+    }
+  ],
+  "crossings": [],
+  "summary": {
+    "reviewed_segments": 2,
+    "exhaustive_reviewed_segments": 2,
+    "nonexhaustive_reviewed_segments": 0,
+    "truth_crossings": 0,
+    "entries": 0,
+    "exits": 0
+  },
+  "claims": {
+    "formal_certification_supported": false,
+    "pilot_release_evidence_supported": true,
+    "all_reviewed_segments_exhaustive_for_physical_crossings": true,
+    "population_representativeness_requires_selection_review": true
+  },
+  "review_evidence": {
+    "path": "output\\passage_validation\\prospective_audit_review_20260909_175939_20260909_181006_every_frame_v1\\index.json",
+    "sha256": "51c8e1fe2e7550a620c227eaf292ddbb0c8eda872000a9d090b19fa7ddecf90a",
+    "reviewed_segment_count": 2,
+    "verified_page_count": 18,
+    "verified_frame_count": 1800,
+    "review_sampling": "every_saved_frame",
+    "segments": [
+      {
+        "segment_id": "R0001",
+        "session_id": "20260909_175939_f58a3ee6",
+        "frame_window": [
+          0,
+          900
+        ],
+        "frames_rendered": 900,
+        "pages": [
+          {
+            "first_frame": 0,
+            "last_frame": 99,
+            "tiles": 100,
+            "sha256": "739bc9b60732f21a2ca6cf87c44bf4d593b3aece9941678f79a17e9f749307c6"
+          },
+          {
+            "first_frame": 100,
+            "last_frame": 199,
+            "tiles": 100,
+            "sha256": "c87d0f2058e2b6cd89c343a3ad480a1a81c9f520e0baf551146eba2152a58fc5"
+          },
+          {
+            "first_frame": 200,
+            "last_frame": 299,
+            "tiles": 100,
+            "sha256": "2f802d5e324c41c15f817c682e401b7ab3b5dc0f16ef070ad90808ca1e4565d5"
+          },
+          {
+            "first_frame": 300,
+            "last_frame": 399,
+            "tiles": 100,
+            "sha256": "500c0f26d1ae37164676ca8bfb5e78c430adb41a64e85670b59795109c44abe2"
+          },
+          {
+            "first_frame": 400,
+            "last_frame": 499,
+            "tiles": 100,
+            "sha256": "17e1bae05c443afec0506ef816e7636e91dc7b645f973a34736a03add13f4045"
+          },
+          {
+            "first_frame": 500,
+            "last_frame": 599,
+            "tiles": 100,
+            "sha256": "2acd6f6af8c91f0b136e6b75a38fe48be1a2344a2208ac88ce584f4cba5f697d"
+          },
+          {
+            "first_frame": 600,
+            "last_frame": 699,
+            "tiles": 100,
+            "sha256": "d844289638e29aa4c66464810fd116160abb31aec93a83abad078b4e39516c8d"
+          },
+          {
+            "first_frame": 700,
+            "last_frame": 799,
+            "tiles": 100,
+            "sha256": "e10930c40bb460cf28e015c1adc9819c0a375032141cbebc722df5f6392c2e36"
+          },
+          {
+            "first_frame": 800,
+            "last_frame": 899,
+            "tiles": 100,
+            "sha256": "448a208f076d16abbe0d2cdaf817c4e83dabef96b98f59552cac206debe644e6"
+          }
+        ]
+      },
+      {
+        "segment_id": "R0002",
+        "session_id": "20260909_181006_469753d4",
+        "frame_window": [
+          0,
+          900
+        ],
+        "frames_rendered": 900,
+        "pages": [
+          {
+            "first_frame": 0,
+            "last_frame": 99,
+            "tiles": 100,
+            "sha256": "52038da31670e69a15c1c0acca45ce85a504281ca9788b43f75c50ab36150ffc"
+          },
+          {
+            "first_frame": 100,
+            "last_frame": 199,
+            "tiles": 100,
+            "sha256": "9b5c3a2175b6d9f44364a60427ffd62665ffb20efd8405191ec146eb2031f892"
+          },
+          {
+            "first_frame": 200,
+            "last_frame": 299,
+            "tiles": 100,
+            "sha256": "38fa543f4c689da603d9bba93934ea6e91164dd03dbd6d7919dd106d65d1ad09"
+          },
+          {
+            "first_frame": 300,
+            "last_frame": 399,
+            "tiles": 100,
+            "sha256": "cebafb27ba31e4930f8eb025118bd9c94d738fd39163ac64aa20b48834eddcbe"
+          },
+          {
+            "first_frame": 400,
+            "last_frame": 499,
+            "tiles": 100,
+            "sha256": "716d58ab955aa35ca023f93b3c46cc24dae1760679ccb9bd98b7b58bc53f51c1"
+          },
+          {
+            "first_frame": 500,
+            "last_frame": 599,
+            "tiles": 100,
+            "sha256": "f7c4f57b3e6eb8166716ca7a9541bb10d50987526a87e1d1a55a5aecffe5f2f4"
+          },
+          {
+            "first_frame": 600,
+            "last_frame": 699,
+            "tiles": 100,
+            "sha256": "7adb33fc8e5fa3b19cf780be058f2c3c04853d4bc128b065c2ea63595ecdae10"
+          },
+          {
+            "first_frame": 700,
+            "last_frame": 799,
+            "tiles": 100,
+            "sha256": "c08c39e47d2159a8453c1237d64fbea16183c82f56c33e0604b5dcb3a5399d30"
+          },
+          {
+            "first_frame": 800,
+            "last_frame": 899,
+            "tiles": 100,
+            "sha256": "d8711555839af65d3c84c2c6d0eb2dd6321bbe3915be0167d34629c44118a0a3"
+          }
+        ]
+      }
+    ],
+    "explicit_no_crossings_confirmed": true
+  }
+}

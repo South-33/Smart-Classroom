@@ -122,3 +122,32 @@ def test_documentation_set_stays_intentionally_small() -> None:
             "docs/passage.md",
         ]
     )
+
+
+def test_powershell_parameter_aliases_do_not_repeat_parameter_names() -> None:
+    violations: list[str] = []
+    alias_pattern = re.compile(r'^\s*\[Alias\((?P<args>.*)\)\]\s*$')
+    parameter_pattern = re.compile(r'\]\s*\$(?P<name>[A-Za-z_][A-Za-z0-9_]*)\s*(?:=|,|\)|$)')
+
+    for path in sorted(PROJECT_ROOT.rglob("*.ps1")):
+        if any(part in {"node_modules", ".venv", "target", "dist"} for part in path.parts):
+            continue
+        pending_aliases: list[str] = []
+        for line in path.read_text(encoding="utf-8-sig").splitlines():
+            alias_match = alias_pattern.match(line)
+            if alias_match:
+                pending_aliases.extend(re.findall(r'["\']([^"\']+)["\']', alias_match.group("args")))
+                continue
+            parameter_match = parameter_pattern.search(line)
+            if parameter_match:
+                parameter = parameter_match.group("name")
+                for alias in pending_aliases:
+                    if alias.casefold() == parameter.casefold():
+                        violations.append(
+                            f"{path.relative_to(PROJECT_ROOT)}: alias {alias!r} duplicates parameter {parameter!r}"
+                        )
+                pending_aliases = []
+            elif line.strip() and not line.lstrip().startswith("["):
+                pending_aliases = []
+
+    assert violations == []

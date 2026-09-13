@@ -17,7 +17,6 @@ from .crowded_harness import (
     generate_crowded_detection_stream,
     geometry_calibration,
     installed_research_cameras,
-    passage_policy,
     run_crowded_world,
     score_crowded_results,
 )
@@ -26,6 +25,12 @@ from .physical_harness import (
     calibrated_observation_stress_v2,
     generate_worlds,
     modest_observation_stress,
+)
+from .research_candidate_profile import (
+    base_policy_for_candidate,
+    crowded_runtime_kwargs,
+    load_research_candidate,
+    policy_from_candidate,
 )
 
 
@@ -73,9 +78,10 @@ def evaluate_solo(
     tracker_path: Path,
     observation_stress: str,
 ) -> dict[str, Any]:
-    candidate = json.loads(candidate_path.read_text(encoding="utf-8-sig"))
-    if not candidate.get("do_not_tune_on_transfer"):
-        raise RuntimeError("candidate manifest is not marked frozen for transfer")
+    candidate, candidate_provenance = load_research_candidate(
+        candidate_path,
+        require_frozen=True,
+    )
     embeddings, appearance_provenance = _load_appearance_caches(appearance_paths)
     if appearance_offset < 0 or appearance_offset + count > len(embeddings):
         raise RuntimeError("appearance offset/count exceed available transfer identities")
@@ -84,7 +90,7 @@ def evaluate_solo(
     cameras = installed_research_cameras()
     scene = Scene()
     calibration = geometry_calibration(cameras, scene)
-    policy = passage_policy(config)
+    policy = policy_from_candidate(base_policy_for_candidate(config, candidate), candidate)
     tracker_args = _tracker_args(tracker_path)
     worlds = _solo_worlds(count=count, split=split, mode=mode)
     if observation_stress == "ideal":
@@ -97,9 +103,6 @@ def evaluate_solo(
         stress_profile = calibrated_observation_stress_v2()
     else:
         raise ValueError(f"unsupported observation stress: {observation_stress}")
-    local = candidate["local_appearance"]
-    pairing = candidate["passage_pairing"]
-
     results: list[dict[str, Any]] = []
     streams: list[dict[str, Any]] = []
     duration_seconds = 0.0
@@ -139,17 +142,10 @@ def evaluate_solo(
                 tracker_args=tracker_args,
                 detection_stream=stream,
                 synthetic_appearance_bank=bank,
-                appearance_match_threshold=float(local["match_threshold"]),
-                appearance_continuation_threshold=float(local["continuation_threshold"]),
-                appearance_minimum_margin=float(local["minimum_margin"]),
-                appearance_stitch_window_ms=float(local["stitch_window_ms"]),
-                appearance_raw_trust_gap_ms=float(local["raw_trust_gap_ms"]),
-                appearance_gallery_top_k=int(local["gallery_top_k"]),
-                passage_appearance_match_threshold=float(pairing["match_threshold"]),
-                passage_appearance_top_k=int(pairing["top_k"]),
-                passage_appearance_weight=float(pairing["appearance_weight"]),
-                passage_decision_delay_ms=float(pairing["decision_delay_ms"]),
-                passage_reject_active_source=bool(pairing["reject_active_source"]),
+                **crowded_runtime_kwargs(
+                    candidate,
+                    fallback_zones=calibration.zones,
+                ),
             )
         )
 
@@ -184,6 +180,7 @@ def evaluate_solo(
             "path": str(candidate_path),
             "sha256": _sha256(candidate_path),
             "candidate_id": candidate["candidate_id"],
+            "profile_provenance": candidate_provenance,
         },
         "slice": {
             "mode": mode,

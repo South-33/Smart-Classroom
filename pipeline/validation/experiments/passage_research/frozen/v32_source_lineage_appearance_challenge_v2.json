@@ -1,0 +1,65 @@
+{
+  "schema_version": 1,
+  "challenge_id": "v32_source_lineage_appearance_challenge_v2",
+  "status": "frozen_lineage_appearance_challenge",
+  "frozen_at": "2026-09-11",
+  "created_before_similarity_analysis": true,
+  "candidate": {
+    "path": "pipeline/validation/experiments/passage_research/frozen/candidate_v32_appearance_conditioned_occurrence_v1.json",
+    "sha256": "0ff17c166847a8c795c634ad4a37f1c9ed44d2985c9fe35f50306762886bb7bb"
+  },
+  "appearance_cache": {
+    "path": "output/experiments/passage_research/personvit_market_v32_fresh3_192_embeddings.npz",
+    "sha256": "e43888231258be5a8d54426c2ba3d935d3bfa4402684b83a0c516e608c085a0e"
+  },
+  "appearance_manifest": {
+    "path": "output/experiments/passage_research/personvit_market_v32_fresh3_192_manifest.json",
+    "sha256": "ee8571c2394db90e10f769f1b59edbbd01ca7613ec84bbffa638a906ff0e73b8"
+  },
+  "selection_plan": {
+    "path": "pipeline/validation/experiments/passage_research/frozen/v32_market_fresh3_192_selection_v1.json",
+    "sha256": "7f10a1b7f66f6d0698ee17c1c65734c813cfac0e31bd5efcd9a762e082788029"
+  },
+  "evaluator": {
+    "path": "pipeline/validation/experiments/passage_research/source_lineage_appearance_challenge.py",
+    "sha256": "44f9f1f6776f930a54d4d0973d09402b75cef7cceb4e38f9086e0bc34ba8cbf8"
+  },
+  "protocol": {
+    "raw_lineage_condition": "The prior and repeated source fragments are treated as sharing the exact same raw SFSORT lineage within the 3000 ms V32 guard.",
+    "frames_per_camera": 3,
+    "camera_axes": [
+      0,
+      1
+    ],
+    "same_person_partitions": [
+      {
+        "history_frames": [
+          0,
+          1
+        ],
+        "fragment_frames": [
+          2
+        ]
+      },
+      {
+        "history_frames": [
+          1,
+          2
+        ],
+        "fragment_frames": [
+          0
+        ]
+      }
+    ],
+    "different_person_pairing": "all_unordered_pairs",
+    "different_person_gallery": "all three source-camera frames for each identity",
+    "threshold_source": "Use the frozen candidate entry/exit lineage_source_dedup_similarity_threshold and passage top_k exactly."
+  },
+  "success_criteria": {
+    "maximum_same_person_dedup_miss_fraction": 0.05,
+    "maximum_different_person_false_suppress_fraction": 0.02
+  },
+  "criteria_basis": "These are transfer acceptance limits, not detector parameters. The 5% same-person miss ceiling matches the existing transfer false-event risk ceiling; the 2% different-person false-suppression ceiling matches the existing 0.98 precision target. Neither value was selected after seeing this cache's similarities.",
+  "policy_after_run": "Do not change V32 after seeing this challenge. A failure rejects V32 v1 and spends this challenge as development evidence. A pass is necessary but not sufficient; V32 must still survive the separately frozen end-to-end transfer plan.",
+  "predecessor_note": "V1 was invalidated before loading the appearance cache because of a profile-key tooling error. V2 changes only the evaluator hash after correcting personvit_top_k lookup; protocol and success criteria are unchanged."
+}

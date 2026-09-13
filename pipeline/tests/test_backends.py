@@ -1,10 +1,13 @@
 from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+import sys
 import threading
 from types import SimpleNamespace
 
 import numpy as np
+import pytest
 import torch
 
 from smartcampus.face.backend_ids import (
@@ -87,12 +90,47 @@ def test_create_face_embedder_selects_adaface(monkeypatch) -> None:
             captured.update(kwargs)
 
     monkeypatch.setattr(factory, "AdaFaceEmbedder", DummyAdaFace)
+    monkeypatch.setattr(factory, "is_jetson", lambda: False)
 
     embedder = factory.create_face_embedder(make_config("adaface"))
 
     assert isinstance(embedder, DummyAdaFace)
     assert captured["model_path"] == "pipeline/src/smartcampus/face/models/adaface_ir101_ms1mv2.pt"
     assert captured["engine_path"] is None
+    assert captured["require_tensorrt"] is False
+
+
+def test_create_face_embedder_requires_existing_tensorrt_engine_on_jetson(
+    monkeypatch, tmp_path: Path
+) -> None:
+    config = make_config("adaface")
+    config.model.adaface_engine_path = str(tmp_path / "missing.engine")
+    monkeypatch.setattr(factory, "is_jetson", lambda: True)
+
+    with pytest.raises(RuntimeError, match="requires its TensorRT engine"):
+        factory.create_face_embedder(config)
+
+
+def test_create_face_embedder_requires_tensorrt_runner_on_jetson(
+    monkeypatch, tmp_path: Path
+) -> None:
+    captured: dict[str, object] = {}
+    engine = tmp_path / "adaface.engine"
+    engine.write_bytes(b"engine")
+    config = make_config("adaface")
+    config.model.adaface_engine_path = str(engine)
+
+    class DummyAdaFace:
+        def __init__(self, **kwargs) -> None:
+            captured.update(kwargs)
+
+    monkeypatch.setattr(factory, "AdaFaceEmbedder", DummyAdaFace)
+    monkeypatch.setattr(factory, "is_jetson", lambda: True)
+
+    factory.create_face_embedder(config)
+
+    assert captured["engine_path"] == str(engine)
+    assert captured["require_tensorrt"] is True
 
 
 def test_create_face_embedder_forwards_shared_adaface_embedding_source(monkeypatch) -> None:
@@ -104,10 +142,59 @@ def test_create_face_embedder_forwards_shared_adaface_embedding_source(monkeypat
             captured.update(kwargs)
 
     monkeypatch.setattr(factory, "AdaFaceEmbedder", DummyAdaFace)
+    monkeypatch.setattr(factory, "is_jetson", lambda: False)
 
     factory.create_face_embedder(make_config("adaface"), shared_embedding_source=shared_source)
 
     assert captured["shared_embedding_source"] is shared_source
+
+
+def test_adaface_required_tensorrt_failure_never_loads_pytorch(
+    monkeypatch, tmp_path: Path
+) -> None:
+    import smartcampus.face.adaface_embedder as module
+
+    class DummyDetector:
+        def __init__(self, *_args, **_kwargs) -> None:
+            self.models = {}
+
+        def get(self, _frame):
+            return []
+
+    class FailingRunner:
+        def __init__(self, *_args, **_kwargs) -> None:
+            raise RuntimeError("bad TensorRT engine")
+
+    monkeypatch.setattr(module, "is_jetson", lambda: True)
+    monkeypatch.setattr(module, "verified_scrfd_batch_model", lambda: "scrfd.onnx")
+    monkeypatch.setattr(module, "configured_scrfd_batch_limit", lambda: 1)
+    monkeypatch.setattr(module, "BatchedScrfdDetector", DummyDetector)
+    monkeypatch.setattr(AdaFaceEmbedder, "_warm_up_face_detector", lambda *_args: None)
+    monkeypatch.setattr(
+        AdaFaceEmbedder,
+        "_ensure_model_file",
+        lambda _self, _path: tmp_path / "adaface_ir101_webface12m.pt",
+    )
+
+    def fail_pytorch(*_args, **_kwargs):
+        pytest.fail("required TensorRT failure must not load the PyTorch model")
+
+    monkeypatch.setattr(AdaFaceEmbedder, "_load_model", fail_pytorch)
+    monkeypatch.setitem(
+        sys.modules,
+        "smartcampus.face.adaface_tensorrt",
+        SimpleNamespace(TensorRTAdaFaceRunner=FailingRunner),
+    )
+
+    with pytest.raises(RuntimeError, match="TensorRT is required"):
+        AdaFaceEmbedder(
+            det_size=(320, 320),
+            providers=("CUDAExecutionProvider",),
+            model_path="adaface.pt",
+            face_config=FaceConfig(),
+            engine_path=str(tmp_path / "adaface.engine"),
+            require_tensorrt=True,
+        )
 
 
 def test_shared_adaface_source_reuses_detector_and_model() -> None:

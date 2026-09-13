@@ -223,10 +223,14 @@ def test_windows_selective_sync_is_non_destructive() -> None:
 
     assert "function Test-SyncIncluded" in sync_script
     assert '[string[]]$Only = @()' in sync_script
+    assert '[switch]$IncludeUntracked' in sync_script
+    assert '"-IncludeUntracked is only allowed with an explicit -Only selection."' in sync_script
     assert '$deleteFlag = if ($Only -and $Only.Count -gt 0) { "" } else { "--delete" }' in sync_script
     assert 'Write-Host ("Selective sync    : {0}"' in sync_script
     assert "Skipping Windows device-name entry from sync payload" in sync_script
-    assert "Selective sync matched no tracked or explicitly included files" in sync_script
+    assert "function Get-UnmatchedOnlySelections" in sync_script
+    assert "Selective sync omitted requested path(s)" in sync_script
+    assert "re-run with -IncludeUntracked" in sync_script
 
 
 def test_windows_sync_defaults_to_tracked_runtime_source() -> None:
@@ -235,6 +239,8 @@ def test_windows_sync_defaults_to_tracked_runtime_source() -> None:
     assert "git -C $repoRoot ls-files" in sync_script
     assert "function Test-SyncSourceAllowed" in sync_script
     assert "(Test-SyncSourceAllowed -RelativePath $relative)" in sync_script
+    assert '$IncludeUntracked -and' in sync_script
+    assert '(Test-SyncIncluded -RelativePath $path -IsDirectory:$false)' in sync_script
     assert '        "ui/desktop/",' in sync_script
     assert '        "web/",' in sync_script
     assert '        "classroom-automation/private/",' in sync_script
@@ -290,6 +296,46 @@ def test_jetson_front_door_owns_qualification_and_diagnostic_harnesses() -> None
     assert "jetson/services/soak.py" in front_door
     assert "pipeline/validation/run_workload_profile.py" in front_door
     assert "verify_restart_isolation.sh" in front_door
+
+
+def test_recorder_deploy_is_narrow_and_preserves_engine_and_audit_schedule() -> None:
+    front_door = (ROOT / "jetson/deploy/jetson.ps1").read_text(encoding="utf-8")
+    recorder_block = front_door.split('    "recorder-deploy" {', 1)[1].split(
+        '    "recorder-audit-policy" {', 1
+    )[0]
+
+    assert '"recorder-deploy"' in front_door
+    assert 'Invoke-HelperDirect "jetson_sync.ps1" @{ Only = $requested }' in recorder_block
+    assert "smartcampus-recorder.service" in recorder_block
+    assert "systemctl --user restart smartcampus-recorder.service" in recorder_block
+    assert "systemctl --user restart smartcampus-engine.service" not in recorder_block
+    assert "engine_pid_before" in recorder_block
+    assert "engine_restarts_before" in recorder_block
+    assert "schedule_sha_before" in recorder_block
+    assert "schedule_sha_after" in recorder_block
+    assert "Persisted validation-audit schedule changed across recorder restart" in recorder_block
+
+
+def test_engine_deploy_is_narrow_and_verifies_exact_passage_profile() -> None:
+    front_door = (ROOT / "jetson/deploy/jetson.ps1").read_text(encoding="utf-8")
+    engine_block = front_door.split('    "engine-deploy" {', 1)[1].split(
+        '    "recorder-deploy" {', 1
+    )[0]
+
+    assert '"engine-deploy"' in front_door
+    assert "IncludeUntracked = $true" in engine_block
+    assert 'Only = $requested' in engine_block
+    assert "Get-FileHash" in engine_block
+    assert "sha256sum -c -" in engine_block
+    assert "Refusing engine deploy while a validation audit is active" in engine_block
+    assert "systemctl --user restart smartcampus-engine.service" in engine_block
+    assert "systemctl --user restart smartcampus-recorder.service" not in engine_block
+    assert "PRODUCTION_PASSAGE_CANDIDATE_ID" in engine_block
+    assert "PRODUCTION_PASSAGE_PROFILE_SHA256" in engine_block
+    assert "profile_sha256" in engine_block
+    assert "recorder_pid_before" in engine_block
+    assert "recorder_restarts_before" in engine_block
+    assert "Persisted validation-audit schedule changed across engine restart" in engine_block
 
 
 def test_stale_duplicate_jetson_harnesses_are_not_tracked() -> None:

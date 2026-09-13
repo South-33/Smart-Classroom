@@ -1,0 +1,130 @@
+{
+  "schema_version": 1,
+  "truth_id": "sep09_prospective_60s_cohort_batch1_truth_v1",
+  "evidence_class": "pilot automatic-recorder installed-camera truth",
+  "selection": {
+    "path": "pipeline\\validation\\experiments\\passage_research\\frozen\\sep09_prospective_60s_cohort_batch1_blind_v1.json",
+    "sha256": "b461dedbde6d558b9a3d9fcb4d4d0fed1eec892c250606c48304bc8764a110fd"
+  },
+  "annotations": {
+    "path": "pipeline\\validation\\experiments\\passage_research\\frozen\\sep09_prospective_60s_cohort_batch1_annotations_v1.json",
+    "sha256": "d33ee171f1a2671fc903c7d502078f053a556b1e95e173fc532e5e40d02bf7ac"
+  },
+  "truth_frozen_before_live_output_review": true,
+  "reviewed_segments": [
+    {
+      "session_id": "20260909_163723_8e5bbaff",
+      "session_started_at": "2026-09-09T09:37:23.000+00:00",
+      "origin_units": [
+        "H001"
+      ],
+      "target_fps": 15.0,
+      "coordinate_system": "clip_source_relative_v1",
+      "review_clock_window": "2026-09-09T09:37:23.000+00:00/2026-09-09T09:38:22.982+00:00",
+      "clip_window_seconds": [
+        0.0,
+        59.982
+      ],
+      "segment_id": "R0001",
+      "truth_scope": "negative_capable_after_every_saved_frame_review",
+      "pre_truth_provenance": "independent_validation_audit",
+      "source_timing_continuous": true,
+      "crossing_truth_ids": [],
+      "review_note": "Reviewed every synchronized saved A/B frame; no visible physical crossing.",
+      "review_mode": "every_saved_frame",
+      "saved_media_supports_exhaustive_physical_truth": true,
+      "exhaustive_for_physical_crossings": true
+    }
+  ],
+  "crossings": [],
+  "summary": {
+    "reviewed_segments": 1,
+    "exhaustive_reviewed_segments": 1,
+    "nonexhaustive_reviewed_segments": 0,
+    "truth_crossings": 0,
+    "entries": 0,
+    "exits": 0
+  },
+  "claims": {
+    "formal_certification_supported": false,
+    "pilot_release_evidence_supported": true,
+    "all_reviewed_segments_exhaustive_for_physical_crossings": true,
+    "population_representativeness_requires_selection_review": true
+  },
+  "review_evidence": {
+    "path": "output\\passage_validation\\sep09_prospective_60s_cohort_batch1_every_frame_v1\\index.json",
+    "sha256": "6b21f6c40a30fa9844b08d52f12439c54d802bde41b8cca0233107b31b98be50",
+    "reviewed_segment_count": 1,
+    "verified_page_count": 9,
+    "verified_frame_count": 900,
+    "review_sampling": "every_saved_frame",
+    "segments": [
+      {
+        "segment_id": "R0001",
+        "session_id": "20260909_163723_8e5bbaff",
+        "frame_window": [
+          0,
+          900
+        ],
+        "frames_rendered": 900,
+        "pages": [
+          {
+            "first_frame": 0,
+            "last_frame": 99,
+            "tiles": 100,
+            "sha256": "9e53f4a1c3f676e0608ca2c7d22298db9b56d6f0f10bc2f23a24262686778fc3"
+          },
+          {
+            "first_frame": 100,
+            "last_frame": 199,
+            "tiles": 100,
+            "sha256": "8131006cc61975b9b5ecca3b49dccf0b4dc579dbfc5098ddad1cd40cc3655893"
+          },
+          {
+            "first_frame": 200,
+            "last_frame": 299,
+            "tiles": 100,
+            "sha256": "3b84354d016f3965cbd0b9bab31dfb01968ebce89abcb6a25cb921ce4a48c53c"
+          },
+          {
+            "first_frame": 300,
+            "last_frame": 399,
+            "tiles": 100,
+            "sha256": "99d5df97315082cf6fcdd09fd93f26f43f26a6c3d1dd2d0d3667c4b30fd045cc"
+          },
+          {
+            "first_frame": 400,
+            "last_frame": 499,
+            "tiles": 100,
+            "sha256": "92dc15752166bcecb9ec7a8d2c80ca365b2f7212255420e816204a214e1a5bfc"
+          },
+          {
+            "first_frame": 500,
+            "last_frame": 599,
+            "tiles": 100,
+            "sha256": "bd03434728beba4ef868ea49ae79adcbfabe14555a8cc512b3ef81c79fa3e510"
+          },
+          {
+            "first_frame": 600,
+            "last_frame": 699,
+            "tiles": 100,
+            "sha256": "75b73670c5b3826146a343c114f414e8050e64edccbbb810385b48316f15af75"
+          },
+          {
+            "first_frame": 700,
+            "last_frame": 799,
+            "tiles": 100,
+            "sha256": "a8d7cb6dbd70da3cabf8c2c03dfb687b9b6c93a95a12f7ad5adb524ca409d6e0"
+          },
+          {
+            "first_frame": 800,
+            "last_frame": 899,
+            "tiles": 100,
+            "sha256": "fabedc88cfd900a931a839d71ef6c084e1fc01b362042c8aa163a4002f0bb5a0"
+          }
+        ]
+      }
+    ],
+    "explicit_no_crossings_confirmed": true
+  }
+}

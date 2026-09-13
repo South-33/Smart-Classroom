@@ -1,0 +1,137 @@
+{
+  "schema_version": 1,
+  "policy_id": "sep11_v32_300s_input_qualified_prospective_policy_v1",
+  "purpose": "fresh candidate-blind installed-camera pilot acceptance for the exact promoted V32 runtime using independently scheduled audits and a separately accounted all-clock acquisition denominator",
+  "created_before_capture": true,
+  "frozen_candidate": "V32",
+  "candidate": {
+    "candidate_id": "passage_v32_appearance_conditioned_occurrence_v1",
+    "path": "pipeline/validation/experiments/passage_research/frozen/candidate_v32_appearance_conditioned_occurrence_v1.json",
+    "sha256": "0ff17c166847a8c795c634ad4a37f1c9ed44d2985c9fe35f50306762886bb7bb",
+    "candidate_tuned_after_transfer": false
+  },
+  "authorization": {
+    "path": "pipeline/validation/experiments/passage_research/frozen/candidate_v32_transfer_verdict_v1.json",
+    "sha256": "71a12c59106ada8c60218150217aa0bebedf8aee702e276364b3995de966bff1",
+    "decision": "authorized_for_new_installed_camera_runtime_boundary",
+    "production_acceptance_before_this_cohort": false
+  },
+  "predecessor": {
+    "policy_path": "pipeline/validation/experiments/passage_research/frozen/sep10_300s_prospective_audit_cohort_policy_v1.json",
+    "policy_sha256": "33732734edca6f1d57df77cae78dde2b97ec3230efb215f6feb3b1efb287448a",
+    "collection_closure_path": "pipeline/validation/experiments/passage_research/frozen/prospective_collection_closure_20260910_223250_v1.json",
+    "collection_closure_sha256": "c79138aeb378df8a583a46c84d000b5d7eab84639146fa268569a89b19a75522"
+  },
+  "prospective_boundary": {
+    "last_pre_policy_session_id": "20260910_223250_dc432f9f",
+    "basis": "latest completed validation-audit session in the frozen predecessor closure before V32 collection activation"
+  },
+  "runtime_contract": {
+    "expected_binding": {
+      "mode": "v32_personvit",
+      "candidate_id": "passage_v32_appearance_conditioned_occurrence_v1",
+      "profile_sha256": "f5ac44ef13a8607644b6eb699342ad9293c25eee83390ac55a963669bca6b9ab"
+    },
+    "inference_schedule": {
+      "schedule_id": "endpoint_demand_v1",
+      "hot_refresh_ms": 100.0,
+      "hold_ms": 400.0,
+      "cold_refresh_ms": 10000.0,
+      "max_batch_size": 8
+    },
+    "personvit_expected_sha256": "2349528f4c97d519a80f99ff4d8950993de7f2e37801d4c3bc8a445448b37d23",
+    "engine_must_not_change_during_policy_activation": true
+  },
+  "collector_contract": {
+    "implementation_path": "pipeline/src/smartcampus/runtime/automatic_recording.py",
+    "implementation_sha256": "678deea36607f5bd668d06d62829cca77cbacc267e4bf7c978b2f8e48930d192",
+    "opportunity_reader_path": "jetson/services/read_validation_audit_opportunities.py",
+    "sampling_semantics": "count every independent deadline before health/signal/writer decisions; record high-rate media only when the pre-outcome Camera A detector signal is classified usable"
+  },
+  "opportunity_boundary": {
+    "boot_id": "009a5335-c5f8-41ff-946d-c4f1b208b9de",
+    "opportunity_count": 0,
+    "input_usable_count": 0,
+    "input_unavailable_count": 0,
+    "input_unknown_count": 0,
+    "operational_missed_count": 0,
+    "missed_count": 1,
+    "reset_count": 1,
+    "ledger_row_count": 0,
+    "ledger_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "captured_while_audits_paused": true
+  },
+  "capture_contract": {
+    "expected_duration_seconds": 300.0,
+    "completed_media_duration_tolerance_seconds": 2.0,
+    "accepted_duration_seconds": {
+      "minimum": 298.0,
+      "maximum": 302.0
+    },
+    "duration_measurement": "frozen candidate-blind session duration_seconds derived from saved timing",
+    "out_of_contract_disposition": "candidate_blind_acquisition_fault",
+    "materially_short_capture_is_reviewable_evidence": false
+  },
+  "collection_schedule": {
+    "audit_interval_seconds": 900.0,
+    "audit_jitter_seconds": 300.0,
+    "require_passage_input_usable": true,
+    "input_camera": "A",
+    "input_signal_source": "detector_signal",
+    "input_decision_made_before_recording_or_candidate_outcome": true,
+    "all_clock_opportunities_remain_in_availability_denominator": true
+  },
+  "inclusion_rule": {
+    "population": "every recording_started opportunity after the frozen opportunity boundary and before the truth-based collection cutoff",
+    "selection_must_not_use": [
+      "motion ranking",
+      "passage events",
+      "candidate output",
+      "identity",
+      "track metadata",
+      "later score"
+    ],
+    "input_unavailable_or_unknown_opportunities": "retain in acquisition availability accounting but do not fabricate V32 recall outcomes without truth-capable media",
+    "operational_misses": "retain separately as recorder/scheduler availability failures",
+    "source": "independently scheduled validation audits only",
+    "order": "chronological",
+    "include_every_later_completed_audit": true,
+    "motion_or_activity_used_for_inclusion": false,
+    "candidate_output_used_for_inclusion": false,
+    "skip_boring_or_low_motion_audits": false,
+    "acquisition_faults_remain_in_cohort": true
+  },
+  "truth_contract": {
+    "candidate_output_hidden_until_truth_frozen": true,
+    "review_complete_recorded_audits_in_chronological_order": true,
+    "every_saved_frame_required_for_absence_and_false_event_classification": true,
+    "full_audit_containing_final_required_truth_is_included": true,
+    "no_post_hoc_clock_window_or_motion_filter": true
+  },
+  "stopping_contract": {
+    "kind": "candidate_blind_fixed_truth_count",
+    "minimum_reviewed_truth_crossings": 16,
+    "cutoff": "after the first chronologically complete included audit whose frozen camera-only truth brings cumulative truth crossings to at least 16",
+    "candidate_output_must_remain_closed_until_cutoff_frozen": true,
+    "do_not_extend_collection_after_seeing_candidate_score": true,
+    "rationale": "16 of 16 is the first perfect result whose two-sided 95% Wilson recall lower bound reaches 0.80; stopping on camera-only truth avoids candidate-outcome optional stopping"
+  },
+  "acceptance": {
+    "minimum_truth_crossings": 16,
+    "minimum_recall": 0.8,
+    "minimum_recall_wilson_lower95": 0.8,
+    "minimum_precision": 0.98,
+    "maximum_wrong_person_events": 0,
+    "maximum_wrong_direction_events": 0,
+    "maximum_unclassified_events": 0,
+    "score_once_after_truth_boundary_is_frozen": true,
+    "formal_v9_certification_required": false
+  },
+  "availability_reporting": {
+    "separate_from_v32_recall_and_precision": true,
+    "report_all_clock_input_usable_unavailable_unknown_and_operational_miss_counts": true,
+    "no_acceptance_threshold_predeclared": true
+  },
+  "stopping_rule": "Collect and review chronological input-qualified random audits until camera-only frozen truth reaches at least 16 natural crossings, include the complete audit that crosses that threshold, freeze the cutoff, then open and score V32 once. Do not extend the cohort after seeing V32 outcomes.",
+  "candidate_tuning_allowed": false
+}

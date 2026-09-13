@@ -17,6 +17,7 @@ from ..person.body_pose import COCO_SKELETON
 from .automatic_recording import default_automatic_recordings_dir
 from .recorder_status import read_recorder_status
 from .recording_sessions import load_manifest, update_recording_metadata
+from .recording_sidecars import open_jsonl_binary, open_jsonl_text
 from .recording_timing import (
     load_timing_rows,
     sample_time_seconds,
@@ -891,7 +892,7 @@ class RecordingLibrary:
         endpoints: dict[tuple[str, str], dict[str, Any]] = {}
 
         try:
-            with samples_path.open("r", encoding="utf-8") as handle:
+            with open_jsonl_text(samples_path) as handle:
                 for line_index, line in enumerate(handle):
                     if line_index >= MAX_SAMPLE_OFFSETS:
                         break
@@ -1211,7 +1212,7 @@ class RecordingLibrary:
     def _open_samples(self, path: Path, key: tuple[str, int, int]) -> None:
         self._close_samples()
         try:
-            stream = path.open("rb", buffering=0)
+            stream = open_jsonl_binary(path)
             offsets: list[int] = []
             while len(offsets) < MAX_SAMPLE_OFFSETS:
                 offset = stream.tell()
@@ -1810,7 +1811,7 @@ class RecordingLibrary:
             return None
         timing_rows = load_timing_rows(session_dir, manifest)
         try:
-            with samples_path.open("r", encoding="utf-8") as handle:
+            with open_jsonl_text(samples_path) as handle:
                 for line_index, line in enumerate(handle):
                     if line_index >= MAX_SAMPLE_OFFSETS:
                         break

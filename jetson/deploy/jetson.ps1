@@ -21,7 +21,7 @@ powershell -ExecutionPolicy Bypass -File jetson\deploy\jetson.ps1 plan
 #>
 param(
     [Parameter(Position = 0)]
-    [ValidateSet("deploy", "check", "doctor", "calibrate", "health", "diagnose", "soak", "profile", "capacity", "verify-restarts", "shell", "plan", "sync", "exec", "script", "run", "readiness", "help")]
+    [ValidateSet("deploy", "engine-deploy", "recorder-deploy", "recorder-audit-policy", "recorder-audit-from-policy", "check", "doctor", "calibrate", "health", "diagnose", "soak", "profile", "capacity", "verify-restarts", "shell", "plan", "sync", "exec", "script", "run", "readiness", "help")]
     [string]$Action = "help",
 
     [Parameter(Position = 1, ValueFromRemainingArguments = $true)]
@@ -91,6 +91,10 @@ function Show-Help {
     Write-Host ""
     Write-Host "Everyday commands:"
     Write-Host "  .\dev.ps1 jetson deploy       Sync, verify hardware, and reload the full service stack"
+    Write-Host "  .\dev.ps1 jetson engine-deploy <paths...>    Sync engine-owned Python only and restart only the engine"
+    Write-Host "  .\dev.ps1 jetson recorder-deploy <paths...>  Sync recorder Python only and restart only the recorder"
+    Write-Host "  .\dev.ps1 jetson recorder-audit-policy <seconds|pause|drain-pause>  Change audit duration or pause independent audits"
+    Write-Host "  .\dev.ps1 jetson recorder-audit-from-policy <policy.json>  Activate the exact frozen audit schedule/scope"
     Write-Host "  .\dev.ps1 jetson check        Full runtime/camera check; briefly restarts the engine"
     Write-Host "  .\dev.ps1 jetson doctor       Quick, read-only SSH and checkout setup check"
     Write-Host "  .\dev.ps1 jetson health       Read-only live production health summary"
@@ -220,6 +224,443 @@ systemctl --user is-active --quiet smartcampus-remote.service
             }
         }
         Write-Host "Jetson deploy passed."
+    }
+    "engine-deploy" {
+        if (-not $ForwardArgs -or $ForwardArgs.Count -eq 0) {
+            throw "Usage: .\dev.ps1 jetson engine-deploy pipeline/src/smartcampus/passage/v30.py [other engine-owned .py paths]"
+        }
+        $allowedEngineFiles = @(
+            "pipeline/src/smartcampus/passage/v30.py",
+            "pipeline/src/smartcampus/passage/v30_runtime.py",
+            "pipeline/src/smartcampus/passage/v30_profile.py",
+            "pipeline/src/smartcampus/passage/v32_profile.py",
+            "pipeline/src/smartcampus/passage/production_profile.py",
+            "pipeline/src/smartcampus/runtime/engine.py",
+            "pipeline/src/smartcampus/runtime/backends.py",
+            "pipeline/src/smartcampus/face/adaface_embedder.py"
+        )
+        $requested = @(
+            $ForwardArgs |
+                ForEach-Object { ([string]$_).Replace("\", "/").TrimStart("./") } |
+                Where-Object { $_ } |
+                Select-Object -Unique
+        )
+        $unexpected = @($requested | Where-Object { $_ -notin $allowedEngineFiles })
+        if ($unexpected.Count) {
+            throw "Engine deploy accepts only engine-owned runtime files. Refusing: $($unexpected -join ', ')"
+        }
+
+        Write-Host "[1/4] Selectively syncing engine-owned source"
+        Invoke-TimedStep "Engine source sync" {
+            Invoke-HelperDirect "jetson_sync.ps1" @{
+                Only = $requested
+                IncludeUntracked = $true
+            }
+        }
+
+        $quotedCompilePaths = @($requested | ForEach-Object { Quote-BashArgument $_ }) -join " "
+        $remoteHashChecks = @(
+            $requested | ForEach-Object {
+                $relative = $_
+                $localPath = Join-Path (Resolve-Path (Join-Path $PSScriptRoot "..\..")) $relative
+                if (-not (Test-Path -LiteralPath $localPath -PathType Leaf)) {
+                    throw "Engine deploy source disappeared before verification: $relative"
+                }
+                $sha256 = (Get-FileHash -LiteralPath $localPath -Algorithm SHA256).Hash.ToLowerInvariant()
+                "echo $sha256  $(Quote-BashArgument $relative) | sha256sum -c -"
+            }
+        ) -join "`n"
+        $remoteDeploy = @'
+set -euo pipefail
+schedule="$HOME/.local/state/smartcampus/recorder/validation_audit_schedule.json"
+
+echo '[2/4] Checking source and recorder boundary'
+__SOURCE_HASH_CHECKS__
+.venv/bin/python -m py_compile __COMPILE_PATHS__
+.venv/bin/python - <<'PY'
+from smartcampus.runtime.recorder_status import read_recorder_status
+
+status = read_recorder_status(max_age_seconds=15.0)
+if not status:
+    raise SystemExit('Recorder status is unavailable or stale')
+audit = status.get('validation_audit') or {}
+active = bool(audit.get('active', status.get('validation_audit_active', False)))
+if active:
+    raise SystemExit('Refusing engine deploy while a validation audit is active')
+PY
+
+recorder_pid_before=$(systemctl --user show smartcampus-recorder.service -p MainPID --value)
+recorder_restarts_before=$(systemctl --user show smartcampus-recorder.service -p NRestarts --value)
+if [ ! -f "$schedule" ]; then
+  echo "Missing persisted audit schedule: $schedule" >&2
+  exit 41
+fi
+schedule_sha_before=$(sha256sum "$schedule" | awk '{print $1}')
+
+echo '[3/4] Restarting only smartcampus-engine.service'
+systemctl --user restart smartcampus-engine.service
+python jetson/services/check_production_runtime.py --wait-seconds 120 --summary
+
+echo '[4/4] Verifying exact passage profile and recorder isolation'
+.venv/bin/python - <<'PY'
+from smartcampus.passage.production_profile import (
+    PRODUCTION_PASSAGE_CANDIDATE_ID,
+    PRODUCTION_PASSAGE_PROFILE_SHA256,
+)
+from smartcampus.runtime.preview_ipc import read_status
+
+status = read_status(max_age_seconds=5.0)
+if not status:
+    raise SystemExit('Engine status is unavailable or stale after restart')
+passage = status.get('passage') or {}
+actual_candidate = passage.get('candidate_id')
+actual_sha = passage.get('profile_sha256')
+if actual_candidate != PRODUCTION_PASSAGE_CANDIDATE_ID:
+    raise SystemExit(
+        f'Passage candidate mismatch: live={actual_candidate!r} '
+        f'expected={PRODUCTION_PASSAGE_CANDIDATE_ID!r}'
+    )
+if actual_sha != PRODUCTION_PASSAGE_PROFILE_SHA256:
+    raise SystemExit(
+        f'Passage profile mismatch: live={actual_sha!r} '
+        f'expected={PRODUCTION_PASSAGE_PROFILE_SHA256!r}'
+    )
+print(f'passage_candidate={actual_candidate} profile_sha256={actual_sha}')
+PY
+
+recorder_pid_after=$(systemctl --user show smartcampus-recorder.service -p MainPID --value)
+recorder_restarts_after=$(systemctl --user show smartcampus-recorder.service -p NRestarts --value)
+schedule_sha_after=$(sha256sum "$schedule" | awk '{print $1}')
+if [ "$recorder_pid_after" != "$recorder_pid_before" ] || [ "$recorder_restarts_after" != "$recorder_restarts_before" ]; then
+  echo "Recorder changed during engine-only deploy: pid $recorder_pid_before -> $recorder_pid_after; restarts $recorder_restarts_before -> $recorder_restarts_after" >&2
+  exit 42
+fi
+if [ "$schedule_sha_after" != "$schedule_sha_before" ]; then
+  echo 'Persisted validation-audit schedule changed across engine restart' >&2
+  exit 43
+fi
+echo "recorder_pid=$recorder_pid_after recorder_restarts=$recorder_restarts_after schedule_sha256=$schedule_sha_after"
+'@
+        $remoteDeploy = $remoteDeploy.Replace("__COMPILE_PATHS__", $quotedCompilePaths)
+        $remoteDeploy = $remoteDeploy.Replace("__SOURCE_HASH_CHECKS__", $remoteHashChecks)
+        Invoke-TimedStep "Engine restart" {
+            Invoke-HelperDirect "jetson_exec.ps1" @{ Command = $remoteDeploy }
+        }
+        Write-Host "Jetson engine deploy passed."
+    }
+    "recorder-deploy" {
+        if (-not $ForwardArgs -or $ForwardArgs.Count -eq 0) {
+            throw "Usage: .\dev.ps1 jetson recorder-deploy pipeline/src/smartcampus/runtime/automatic_recording.py [other recorder runtime .py paths]"
+        }
+        $allowedRecorderFiles = @(
+            "pipeline/src/smartcampus/runtime/automatic_recording.py",
+            "pipeline/src/smartcampus/runtime/recording_sessions.py",
+            "pipeline/src/smartcampus/runtime/recording_timing.py",
+            "pipeline/src/smartcampus/runtime/recorder_status.py"
+        )
+        $requested = @(
+            $ForwardArgs |
+                ForEach-Object { ([string]$_).Replace("\", "/").TrimStart("./") } |
+                Where-Object { $_ } |
+                Select-Object -Unique
+        )
+        $unexpected = @($requested | Where-Object { $_ -notin $allowedRecorderFiles })
+        if ($unexpected.Count) {
+            throw "Recorder deploy accepts only recorder-owned runtime files. Refusing: $($unexpected -join ', ')"
+        }
+
+        Write-Host "[1/3] Selectively syncing recorder-owned source"
+        Invoke-TimedStep "Recorder source sync" {
+            Invoke-HelperDirect "jetson_sync.ps1" @{ Only = $requested }
+        }
+
+        $quotedCompilePaths = @($requested | ForEach-Object { Quote-BashArgument $_ }) -join " "
+        $remoteDeploy = @'
+set -euo pipefail
+schedule="$HOME/.local/state/smartcampus/recorder/validation_audit_schedule.json"
+echo '[2/3] Checking recorder source and preserving runtime invariants'
+.venv/bin/python -m py_compile __COMPILE_PATHS__
+engine_pid_before=$(systemctl --user show smartcampus-engine.service -p MainPID --value)
+engine_restarts_before=$(systemctl --user show smartcampus-engine.service -p NRestarts --value)
+recorder_restarts_before=$(systemctl --user show smartcampus-recorder.service -p NRestarts --value)
+if [ ! -f "$schedule" ]; then
+  echo "Missing persisted audit schedule: $schedule" >&2
+  exit 31
+fi
+schedule_sha_before=$(sha256sum "$schedule" | awk '{print $1}')
+schedule_json_before=$(cat "$schedule")
+
+echo '[3/3] Restarting only smartcampus-recorder.service'
+systemctl --user restart smartcampus-recorder.service
+recorder_pid_after=$(systemctl --user show smartcampus-recorder.service -p MainPID --value)
+for _ in $(seq 1 30); do
+  if systemctl --user is-active --quiet smartcampus-recorder.service; then
+    ready=$(python - "$recorder_pid_after" <<'PY'
+import json
+import sys
+from pathlib import Path
+p = Path.home() / '.local/state/smartcampus/recorder/status.json'
+try:
+    row = json.loads(p.read_text())
+except Exception:
+    print('false')
+else:
+    current_pid = int(row.get('pid') or 0)
+    mode = str(row.get('mode') or '')
+    health_allowed = bool(row.get('health_allowed'))
+    source_age = row.get('source_age_seconds')
+    source_ready = source_age is not None and float(source_age) <= 2.0
+    ok = (
+        current_pid == int(sys.argv[1])
+        and mode not in ('', 'starting', 'stopped')
+        and health_allowed
+        and source_ready
+    )
+    print('true' if ok else 'false')
+PY
+)
+    if [ "$ready" = true ]; then break; fi
+  fi
+  sleep 1
+done
+systemctl --user is-active --quiet smartcampus-recorder.service
+if [ "${ready:-false}" != true ]; then
+  echo "Recorder did not publish ready state for pid $recorder_pid_after within 30 seconds" >&2
+  exit 34
+fi
+engine_pid_after=$(systemctl --user show smartcampus-engine.service -p MainPID --value)
+engine_restarts_after=$(systemctl --user show smartcampus-engine.service -p NRestarts --value)
+recorder_restarts_after=$(systemctl --user show smartcampus-recorder.service -p NRestarts --value)
+schedule_sha_after=$(sha256sum "$schedule" | awk '{print $1}')
+schedule_json_after=$(cat "$schedule")
+if [ "$engine_pid_after" != "$engine_pid_before" ] || [ "$engine_restarts_after" != "$engine_restarts_before" ]; then
+  echo "Engine changed during recorder-only deploy: pid $engine_pid_before -> $engine_pid_after; restarts $engine_restarts_before -> $engine_restarts_after" >&2
+  exit 32
+fi
+if [ "$schedule_sha_after" != "$schedule_sha_before" ]; then
+  echo 'Persisted validation-audit schedule changed across recorder restart' >&2
+  echo "before=$schedule_json_before" >&2
+  echo "after=$schedule_json_after" >&2
+  exit 33
+fi
+echo "engine_pid=$engine_pid_after engine_restarts=$engine_restarts_after recorder_pid=$recorder_pid_after recorder_restarts=$recorder_restarts_before->$recorder_restarts_after schedule_sha256=$schedule_sha_after"
+'@
+        $remoteDeploy = $remoteDeploy.Replace("__COMPILE_PATHS__", $quotedCompilePaths)
+        Invoke-TimedStep "Recorder restart" {
+            Invoke-HelperDirect "jetson_exec.ps1" @{ Command = $remoteDeploy }
+        }
+        Write-Host "Recorder-only deploy passed."
+    }
+    "recorder-audit-policy" {
+        if ($ForwardArgs.Count -ne 1) {
+            throw "Usage: .\dev.ps1 jetson recorder-audit-policy <duration-seconds|pause|drain-pause>"
+        }
+        $policyArg = ([string]$ForwardArgs[0]).ToLowerInvariant()
+        $drainPause = $policyArg -eq "drain-pause"
+        $pauseAudits = $policyArg -in @("pause", "drain-pause")
+        $duration = 0
+        if (-not $pauseAudits -and (-not [int]::TryParse([string]$ForwardArgs[0], [ref]$duration) -or $duration -lt 10 -or $duration -gt 840)) {
+            throw "Recorder audit duration must be an integer from 10 to 840 seconds."
+        }
+        $remotePolicy = @'
+set -euo pipefail
+duration=__DURATION__
+pause_audits=__PAUSE_AUDITS__
+drain_pause=__DRAIN_PAUSE__
+env_file="$HOME/.config/smartcampus/recorder.env"
+schedule="$HOME/.local/state/smartcampus/recorder/validation_audit_schedule.json"
+status="$HOME/.local/state/smartcampus/recorder/status.json"
+backup=$(mktemp)
+schedule_backup=$(mktemp)
+success=0
+cleanup() {
+  rc=$?
+  if [ "$success" -ne 1 ]; then
+    echo "Audit policy verification failed; restoring previous recorder.env and audit schedule" >&2
+    cp "$backup" "$env_file"
+    cp "$schedule_backup" "$schedule"
+    systemctl --user restart smartcampus-recorder.service || true
+  fi
+  rm -f "$backup" "$schedule_backup"
+  exit "$rc"
+}
+
+if [ ! -f "$env_file" ] || [ ! -f "$schedule" ] || [ ! -f "$status" ]; then
+  echo 'Recorder policy state is incomplete; refusing audit-policy change' >&2
+  rm -f "$backup" "$schedule_backup"
+  exit 41
+fi
+audit_active=$(python - <<'PY'
+import json
+from pathlib import Path
+p = Path.home() / '.local/state/smartcampus/recorder/status.json'
+print('true' if json.loads(p.read_text()).get('validation_audit_active') else 'false')
+PY
+)
+if [ "$audit_active" = true ] && [ "$drain_pause" = 1 ]; then
+  # A 300s/301s validation schedule leaves only about one second between
+  # audits. Poll on the Jetson itself so SSH round trips cannot repeatedly
+  # miss that gap. Once the current audit closes, stop the recorder before
+  # the next deadline can start another audit. The engine remains untouched.
+  for _ in $(seq 1 9000); do
+    sleep 0.05
+    audit_active=$(python - <<'PY'
+import json
+from pathlib import Path
+p = Path.home() / '.local/state/smartcampus/recorder/status.json'
+try:
+    row=json.loads(p.read_text())
+except Exception:
+    print('true')
+else:
+    print('true' if row.get('validation_audit_active') else 'false')
+PY
+)
+    if [ "$audit_active" = false ]; then break; fi
+  done
+fi
+if [ "$audit_active" = true ]; then
+  echo 'A validation audit is active; refusing to change its policy' >&2
+  rm -f "$backup" "$schedule_backup"
+  exit 42
+fi
+if [ "$drain_pause" = 1 ]; then
+  systemctl --user stop smartcampus-recorder.service
+fi
+
+cp "$env_file" "$backup"
+cp "$schedule" "$schedule_backup"
+trap cleanup EXIT
+
+engine_pid_before=$(systemctl --user show smartcampus-engine.service -p MainPID --value)
+engine_restarts_before=$(systemctl --user show smartcampus-engine.service -p NRestarts --value)
+schedule_sha_before=$(sha256sum "$schedule" | awk '{print $1}')
+read -r boot_before missed_before reset_before next_before < <(python - "$schedule" <<'PY'
+import json, sys
+row = json.load(open(sys.argv[1], encoding='utf-8'))
+print(row.get('boot_id', ''), int(row.get('missed_count', 0)), int(row.get('reset_count', 0)), float(row.get('next_monotonic_seconds', 0.0)))
+PY
+)
+
+python - "$env_file" "$duration" "$pause_audits" <<'PY'
+from pathlib import Path
+import sys
+path = Path(sys.argv[1])
+duration = int(sys.argv[2])
+pause = sys.argv[3] == '1'
+key = (
+    'SMARTCAMPUS_RECORDING_VALIDATION_AUDIT_INTERVAL_SECONDS'
+    if pause
+    else 'SMARTCAMPUS_RECORDING_VALIDATION_AUDIT_DURATION_SECONDS'
+)
+value = 0 if pause else duration
+lines = path.read_text(encoding='utf-8').splitlines()
+replacement = f'{key}={value}'
+out = []
+seen = False
+for line in lines:
+    if line.startswith(key + '='):
+        if not seen:
+            out.append(replacement)
+            seen = True
+        continue
+    out.append(line)
+if not seen:
+    out.append(replacement)
+path.write_text('\n'.join(out) + '\n', encoding='utf-8')
+PY
+
+systemctl --user restart smartcampus-recorder.service
+for _ in $(seq 1 30); do
+  if systemctl --user is-active --quiet smartcampus-recorder.service; then
+    ready=$(python - "$duration" "$pause_audits" <<'PY'
+import json, sys
+from pathlib import Path
+want = float(sys.argv[1])
+pause = sys.argv[2] == '1'
+p = Path.home() / '.local/state/smartcampus/recorder/status.json'
+try:
+    row = json.loads(p.read_text())
+except Exception:
+    print('false')
+else:
+    ready = row.get('mode') not in (None, '', 'starting')
+    if pause:
+        ok = ready and float(row.get('validation_audit_interval_seconds', -1)) == 0.0 and not bool(row.get('validation_audit_active'))
+    else:
+        ok = ready and float(row.get('validation_audit_duration_seconds', -1)) == want
+    print('true' if ok else 'false')
+PY
+)
+    if [ "$ready" = true ]; then break; fi
+  fi
+  sleep 1
+done
+systemctl --user is-active --quiet smartcampus-recorder.service
+
+engine_pid_after=$(systemctl --user show smartcampus-engine.service -p MainPID --value)
+engine_restarts_after=$(systemctl --user show smartcampus-engine.service -p NRestarts --value)
+schedule_sha_after=$(sha256sum "$schedule" | awk '{print $1}')
+if [ "$engine_pid_after" != "$engine_pid_before" ] || [ "$engine_restarts_after" != "$engine_restarts_before" ]; then
+  echo "Engine changed during audit-policy switch: pid $engine_pid_before -> $engine_pid_after; restarts $engine_restarts_before -> $engine_restarts_after" >&2
+  exit 43
+fi
+if [ "$pause_audits" = 1 ]; then
+  read -r boot_after missed_after reset_after next_after < <(python - "$schedule" <<'PY'
+import json, sys
+row = json.load(open(sys.argv[1], encoding='utf-8'))
+print(row.get('boot_id', ''), int(row.get('missed_count', 0)), int(row.get('reset_count', 0)), float(row.get('next_monotonic_seconds', 0.0)))
+PY
+  )
+  if [ "$boot_after" != "$boot_before" ] || [ "$missed_after" != "$missed_before" ] || [ "$reset_after" != "$reset_before" ]; then
+    echo "Audit counters changed during pause: boot $boot_before->$boot_after missed $missed_before->$missed_after reset $reset_before->$reset_after" >&2
+    exit 44
+  fi
+  if ! python - "$next_after" <<'PY'
+import sys
+raise SystemExit(0 if abs(float(sys.argv[1])) <= 1e-9 else 1)
+PY
+  then
+    echo "Paused audit schedule still has a future deadline: $next_after" >&2
+    exit 45
+  fi
+elif [ "$schedule_sha_after" != "$schedule_sha_before" ]; then
+  echo 'Persisted validation-audit deadline/counters changed during audit-duration switch' >&2
+  exit 44
+fi
+
+python - "$duration" "$pause_audits" <<'PY'
+import json, sys
+from pathlib import Path
+want = float(sys.argv[1])
+pause = sys.argv[2] == '1'
+p = Path.home() / '.local/state/smartcampus/recorder/status.json'
+row = json.loads(p.read_text())
+actual = float(row.get('validation_audit_duration_seconds', -1))
+interval = float(row.get('validation_audit_interval_seconds', -1))
+if pause and interval != 0.0:
+    raise SystemExit(f'live recorder audit interval {interval} != paused value 0')
+if not pause and actual != want:
+    raise SystemExit(f'live recorder audit duration {actual} != requested {want}')
+print(json.dumps({
+    'mode': 'recorder-audit-policy',
+    'collection_state': 'paused' if pause else 'scheduled',
+    'duration_seconds': actual,
+    'interval_seconds': interval,
+    'jitter_seconds': row.get('validation_audit_jitter_seconds'),
+    'next_validation_audit_seconds': row.get('next_validation_audit_seconds'),
+    'validation_audit_missed_count': row.get('validation_audit_missed_count'),
+    'validation_audit_schedule_reset_count': row.get('validation_audit_schedule_reset_count'),
+}, sort_keys=True))
+PY
+success=1
+trap - EXIT
+rm -f "$backup" "$schedule_backup"
+'@
+        $remotePolicy = $remotePolicy.Replace("__DURATION__", [string]$duration)
+        $remotePolicy = $remotePolicy.Replace("__PAUSE_AUDITS__", $(if ($pauseAudits) { "1" } else { "0" }))
+        $remotePolicy = $remotePolicy.Replace("__DRAIN_PAUSE__", $(if ($drainPause) { "1" } else { "0" }))
+        Invoke-HelperDirect "jetson_exec.ps1" @{ Command = $remotePolicy }
     }
     "check" {
         Invoke-Check

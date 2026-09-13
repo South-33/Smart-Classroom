@@ -1,0 +1,218 @@
+{
+  "schema_version": 1,
+  "evidence_class": "candidate-blind audit acquisition qualification",
+  "qualification": "unscorable_acquisition_fault",
+  "selection": {
+    "path": "D:\\Project\\SmartCampus2\\pipeline\\validation\\experiments\\passage_research\\frozen\\prospective_audit_review_20260909_182933_20260909_191612_v1.json",
+    "sha256": "71dfd5e374b8428999d438153a282c4aa6acd025b968fc589b2e6de3d9d8f138"
+  },
+  "review": {
+    "path": "D:\\Project\\SmartCampus2\\output\\passage_validation\\prospective_audit_review_20260909_182933_20260909_191612_every_frame_v1\\index.json",
+    "sha256": "a6923bb70cf19fbc14336ae63e77025ac59197bed2c92d3890d123d8f62bfbdd"
+  },
+  "candidate_output_opened": false,
+  "candidate_performance_denominator": false,
+  "session_ids": [
+    "20260909_182933_eed3a4bc",
+    "20260909_184406_0346be13",
+    "20260909_185903_7f4d5cc8",
+    "20260909_191612_d5eff583"
+  ],
+  "reason": "required saved camera signal was not continuously observable enough to support physical-crossing absence",
+  "visual_observability_policy": {
+    "policy_id": "saved_media_resume_signal_v1",
+    "config_path": "D:\\Project\\SmartCampus2\\config.json",
+    "config_sha256": "88720f33af94aa2c78e747da1a656346dfb48ed439cf25f1cf2ebe1ada45ae27",
+    "minimum_luma": 24.0,
+    "minimum_contrast": 16.0,
+    "maximum_consecutive_insufficient_frames": 2,
+    "required_cameras": [
+      "A",
+      "B"
+    ],
+    "rule": "each saved frame is signal-sufficient when p75 luma reaches minimum_luma OR p95-p5 coherent contrast reaches minimum_contrast; a longer consecutive insufficient run makes crossing absence unscorable"
+  },
+  "segments": [
+    {
+      "segment_id": "R0001",
+      "session_id": "20260909_182933_eed3a4bc",
+      "visual_observability": {
+        "measured_every_saved_frame": true,
+        "required_cameras_observable_for_absence": false,
+        "cameras": {
+          "A": {
+            "measured_every_saved_frame": true,
+            "frame_count": 900,
+            "signal_sufficient_frame_count": 0,
+            "signal_insufficient_frame_count": 900,
+            "signal_sufficient_fraction": 0.0,
+            "longest_consecutive_insufficient_frames": 900,
+            "absence_observable": false,
+            "luma_range": [
+              20.797,
+              21.972
+            ],
+            "contrast_range": [
+              5.901,
+              8.583
+            ]
+          },
+          "B": {
+            "measured_every_saved_frame": true,
+            "frame_count": 900,
+            "signal_sufficient_frame_count": 900,
+            "signal_insufficient_frame_count": 0,
+            "signal_sufficient_fraction": 1.0,
+            "longest_consecutive_insufficient_frames": 0,
+            "absence_observable": true,
+            "luma_range": [
+              112.395,
+              120.682
+            ],
+            "contrast_range": [
+              171.585,
+              181.424
+            ]
+          }
+        }
+      }
+    },
+    {
+      "segment_id": "R0002",
+      "session_id": "20260909_184406_0346be13",
+      "visual_observability": {
+        "measured_every_saved_frame": true,
+        "required_cameras_observable_for_absence": false,
+        "cameras": {
+          "A": {
+            "measured_every_saved_frame": true,
+            "frame_count": 900,
+            "signal_sufficient_frame_count": 0,
+            "signal_insufficient_frame_count": 900,
+            "signal_sufficient_fraction": 0.0,
+            "longest_consecutive_insufficient_frames": 900,
+            "absence_observable": false,
+            "luma_range": [
+              20.797,
+              22.178
+            ],
+            "contrast_range": [
+              5.985,
+              8.404
+            ]
+          },
+          "B": {
+            "measured_every_saved_frame": true,
+            "frame_count": 900,
+            "signal_sufficient_frame_count": 900,
+            "signal_insufficient_frame_count": 0,
+            "signal_sufficient_fraction": 1.0,
+            "longest_consecutive_insufficient_frames": 0,
+            "absence_observable": true,
+            "luma_range": [
+              128.697,
+              131.107
+            ],
+            "contrast_range": [
+              227.917,
+              228.878
+            ]
+          }
+        }
+      }
+    },
+    {
+      "segment_id": "R0003",
+      "session_id": "20260909_185903_7f4d5cc8",
+      "visual_observability": {
+        "measured_every_saved_frame": true,
+        "required_cameras_observable_for_absence": false,
+        "cameras": {
+          "A": {
+            "measured_every_saved_frame": true,
+            "frame_count": 900,
+            "signal_sufficient_frame_count": 0,
+            "signal_insufficient_frame_count": 900,
+            "signal_sufficient_fraction": 0.0,
+            "longest_consecutive_insufficient_frames": 900,
+            "absence_observable": false,
+            "luma_range": [
+              21.118,
+              22.107
+            ],
+            "contrast_range": [
+              5.985,
+              8.077
+            ]
+          },
+          "B": {
+            "measured_every_saved_frame": true,
+            "frame_count": 900,
+            "signal_sufficient_frame_count": 900,
+            "signal_insufficient_frame_count": 0,
+            "signal_sufficient_fraction": 1.0,
+            "longest_consecutive_insufficient_frames": 0,
+            "absence_observable": true,
+            "luma_range": [
+              125.168,
+              127.615
+            ],
+            "contrast_range": [
+              222.239,
+              224.294
+            ]
+          }
+        }
+      }
+    },
+    {
+      "segment_id": "R0004",
+      "session_id": "20260909_191612_d5eff583",
+      "visual_observability": {
+        "measured_every_saved_frame": true,
+        "required_cameras_observable_for_absence": false,
+        "cameras": {
+          "A": {
+            "measured_every_saved_frame": true,
+            "frame_count": 900,
+            "signal_sufficient_frame_count": 0,
+            "signal_insufficient_frame_count": 900,
+            "signal_sufficient_fraction": 0.0,
+            "longest_consecutive_insufficient_frames": 900,
+            "absence_observable": false,
+            "luma_range": [
+              21.118,
+              22.116
+            ],
+            "contrast_range": [
+              6.059,
+              8.034
+            ]
+          },
+          "B": {
+            "measured_every_saved_frame": true,
+            "frame_count": 900,
+            "signal_sufficient_frame_count": 900,
+            "signal_insufficient_frame_count": 0,
+            "signal_sufficient_fraction": 1.0,
+            "longest_consecutive_insufficient_frames": 0,
+            "absence_observable": true,
+            "luma_range": [
+              125.348,
+              127.481
+            ],
+            "contrast_range": [
+              222.692,
+              224.829
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "summary": {
+    "selected_session_count": 4,
+    "acquisition_fault_session_count": 4,
+    "scorable_session_count": 0
+  }
+}

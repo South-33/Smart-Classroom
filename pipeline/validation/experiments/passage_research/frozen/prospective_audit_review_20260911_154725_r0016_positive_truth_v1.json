@@ -1,0 +1,108 @@
+{
+  "schema_version": 1,
+  "truth_id": "prospective_audit_review_20260911_154725_r0016_positive_truth_v1",
+  "evidence_class": "pilot automatic-recorder installed-camera truth",
+  "selection": {
+    "path": "pipeline\\validation\\experiments\\passage_research\\frozen\\prospective_audit_review_20260911_143210_20260911_161731_v1.json",
+    "sha256": "01721034c8d3cbc2ede6a4724544716eeb6f2fc2fed6ec938dbd01655bd9206c"
+  },
+  "annotations": {
+    "path": "pipeline\\validation\\experiments\\passage_research\\frozen\\prospective_audit_review_20260911_154725_r0016_positive_annotations_v1.json",
+    "sha256": "064c8cfb6b58589608f68fd43590e820943e8d2c44319b8768599ac8b5163d64"
+  },
+  "truth_frozen_before_live_output_review": true,
+  "reviewed_segments": [
+    {
+      "session_id": "20260911_154725_86eb6ea5",
+      "session_started_at": "2026-09-11T08:47:25.000+00:00",
+      "origin_units": [
+        "H016"
+      ],
+      "target_fps": 15.0,
+      "coordinate_system": "clip_source_relative_v1",
+      "review_clock_window": "2026-09-11T08:47:25.000+00:00/2026-09-11T08:52:24.995+00:00",
+      "clip_window_seconds": [
+        0.0,
+        299.995
+      ],
+      "segment_id": "R0016",
+      "truth_scope": "negative_capable_after_every_saved_frame_review",
+      "pre_truth_provenance": "independent_validation_audit",
+      "source_timing_continuous": true,
+      "crossing_truth_ids": [
+        "prospective-20260911-154725-entry-1",
+        "prospective-20260911-154725-exit-1"
+      ],
+      "review_note": "Candidate-blind positive-only review of two visually confirmed paired-camera transfer windows. This review does not establish absence elsewhere in the five-minute audit.",
+      "review_mode": "sampled",
+      "visual_observability_for_absence": null,
+      "saved_media_supports_exhaustive_physical_truth": true,
+      "exhaustive_for_physical_crossings": false
+    }
+  ],
+  "crossings": [
+    {
+      "truth_id": "prospective-20260911-154725-entry-1",
+      "segment_id": "R0016",
+      "session_id": "20260911_154725_86eb6ea5",
+      "coordinate_system": "clip_source_relative_v1",
+      "direction": "entry",
+      "clip_window_seconds": [
+        126.0,
+        130.2
+      ],
+      "actor": null,
+      "appearance": "one person moving from B / OUTSIDE through the doorway into A / INSIDE",
+      "review_note": "Candidate-blind locator sheet C001 shows outside-B appearance followed by inside-A continuity through the doorway."
+    },
+    {
+      "truth_id": "prospective-20260911-154725-exit-1",
+      "segment_id": "R0016",
+      "session_id": "20260911_154725_86eb6ea5",
+      "coordinate_system": "clip_source_relative_v1",
+      "direction": "exit",
+      "clip_window_seconds": [
+        176.0,
+        182.0
+      ],
+      "actor": null,
+      "appearance": "one person moving from A / INSIDE through the doorway to B / OUTSIDE",
+      "review_note": "Candidate-blind locator sheet C002 shows inside-A appearance followed by outside-B continuity through the doorway."
+    }
+  ],
+  "summary": {
+    "reviewed_segments": 1,
+    "exhaustive_reviewed_segments": 0,
+    "nonexhaustive_reviewed_segments": 1,
+    "truth_crossings": 2,
+    "entries": 1,
+    "exits": 1
+  },
+  "claims": {
+    "formal_certification_supported": false,
+    "pilot_release_evidence_supported": true,
+    "all_reviewed_segments_exhaustive_for_physical_crossings": false,
+    "population_representativeness_requires_selection_review": true
+  },
+  "review_evidence": {
+    "kind": "candidate_blind_positive_locator_review_v1",
+    "candidate_output_opened": false,
+    "authoritative_for_crossing_absence": false,
+    "positive_mine_index": {
+      "path": "output\\passage_validation\\prospective_audit_review_20260911_143210_20260911_161731_positive_mine_v1\\index.json",
+      "sha256": "8abe399d7ab35328985682b0c3c65d94c27756fdcdad41d52d05c37f8be8cf82"
+    },
+    "reviewed_locator_sheets": [
+      {
+        "locator_id": "C001",
+        "path": "output\\passage_validation\\prospective_audit_review_20260911_143210_20260911_161731_positive_mine_v1\\20260911_154725_86eb6ea5\\C001.jpg",
+        "sha256": "db418120954d82a5970c79233b7cd6b12ac0b224595969e48db9ea4638f27903"
+      },
+      {
+        "locator_id": "C002",
+        "path": "output\\passage_validation\\prospective_audit_review_20260911_143210_20260911_161731_positive_mine_v1\\20260911_154725_86eb6ea5\\C002.jpg",
+        "sha256": "7412a4d80b5a0e2876b9d817c1a111cb74d8a5aaeb73383e1f8cee3101623e83"
+      }
+    ]
+  }
+}

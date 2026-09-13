@@ -1,0 +1,172 @@
+{
+  "schema_version": 1,
+  "qualification_id": "v30_endpoint_demand_personvit_schedule_jetson_weighted_v1",
+  "evidence_class": "spent-development replay plus isolated production-runner Jetson compute qualification",
+  "acceptance_eligible": false,
+  "detector_semantics_changed": false,
+  "production_deploy_allowed": false,
+  "production_deploy_blocker": "preserve the active prospective V30 evidence boundary; deploy only after an explicit clean post-cohort runtime boundary and then run integrated live hardware validation",
+  "inputs": {
+    "frozen_design": {
+      "path": "D:\\Project\\SmartCampus2\\pipeline\\validation\\experiments\\passage_research\\frozen\\v30_endpoint_demand_personvit_schedule_v1.json",
+      "sha256": "0fc69c3c096616e17bfa1281daec44e4b0d419732daae8ab358be83f37604b98"
+    },
+    "replay": {
+      "path": "output\\experiments\\passage_research\\v30_compute_schedule_probe_exact_endpoint_implemented_v2.json",
+      "sha256": "7d02c5a2ddd111c93bb251ae6a3cb7a47a3140d6f2d65e2be7b7eb62f343f8b9"
+    },
+    "jetson_benchmark": {
+      "path": "output\\experiments\\passage_research\\personvit_jetson_benchmark_v2.json",
+      "sha256": "1c25dbfea04c2dc64e9c93094b1bae69427ab47cb40c22c5caf217ddef84d5e8"
+    },
+    "prospective_policy": {
+      "path": "pipeline\\validation\\experiments\\passage_research\\frozen\\sep10_300s_prospective_audit_cohort_policy_v1.json",
+      "sha256": "33732734edca6f1d57df77cae78dde2b97ec3230efb215f6feb3b1efb287448a",
+      "boundary": "20260910_025801_4634a7b6"
+    },
+    "personvit_model_sha256": "2349528f4c97d519a80f99ff4d8950993de7f2e37801d4c3bc8a445448b37d23",
+    "production_config_sha256": "88720f33af94aa2c78e747da1a656346dfb48ed439cf25f1cf2ebe1ada45ae27"
+  },
+  "implementation_binding": {
+    "runtime_source": {
+      "path": "D:\\Project\\SmartCampus2\\pipeline\\src\\smartcampus\\passage\\v30_runtime.py",
+      "sha256": "f2d6b74416a3369cd7a13fb404f4445d010260810cf255cebffc24289e2af593"
+    },
+    "engine_source": {
+      "path": "D:\\Project\\SmartCampus2\\pipeline\\src\\smartcampus\\runtime\\engine.py",
+      "sha256": "de31f72af0da73e3af000f9f02c085ebab494222567a0c53e0dafb43915805a2"
+    },
+    "probe_source": {
+      "path": "D:\\Project\\SmartCampus2\\pipeline\\validation\\experiments\\passage_research\\v30_compute_schedule_probe.py",
+      "sha256": "7f79e5a358c16101f7cebbe26444be39af4c0268f550431fce5553316ebd9b89"
+    },
+    "runtime_schedule_contract": {
+      "schedule_id": "endpoint_demand_v1",
+      "hot_refresh_ms": 100.0,
+      "hot_hold_ms": 400.0,
+      "cold_refresh_ms": 10000.0,
+      "maximum_batch": 8
+    },
+    "engine_shared_scheduler_static_guard": true,
+    "integrated_live_runtime_still_required": true
+  },
+  "replay_guard": {
+    "dataset": "spent Sep-4 development recordings only",
+    "unit_count": 10,
+    "semantic_event_units_equal_to_baseline": 10,
+    "semantic_mismatch_count": 0,
+    "truth_crossings": 6,
+    "true_positive": 5,
+    "false_events": 0
+  },
+  "work": {
+    "baseline": {
+      "selected_crops": 9575,
+      "batch_calls": 2887,
+      "batch_histogram": {
+        "1": 684,
+        "2": 319,
+        "3": 150,
+        "4": 921,
+        "5": 770,
+        "6": 32,
+        "7": 11,
+        "8": 0
+      }
+    },
+    "candidate": {
+      "selected_crops": 561,
+      "batch_calls": 425,
+      "batch_histogram": {
+        "1": 365,
+        "2": 25,
+        "3": 4,
+        "4": 21,
+        "5": 10,
+        "6": 0,
+        "7": 0,
+        "8": 0
+      }
+    },
+    "selected_crop_reduction_fraction": 0.941409922,
+    "batch_call_reduction_fraction": 0.852788362
+  },
+  "jetson_runner": {
+    "runtime_name": "tensorrt-fp16/10.3.0",
+    "engine_artifact": {
+      "path": "output/soma_personvit/personvit_vits16_ain_unified_aug_n_fp16.engine",
+      "sha256": "33bc90e36ab7d994e1ce13e2f5ad5fd40aa1376edb770b04e19da2a9c8a02977",
+      "bytes": 47941684,
+      "manifest_path": "output/soma_personvit/personvit_vits16_ain_unified_aug_n_fp16.engine.json",
+      "manifest_sha256": "1833aa0b0439abfe2530fdbf8c17267976459f79e24a8843f64607caf2c49853"
+    },
+    "engine_service": {
+      "active_before": true,
+      "nrestarts_before": 0,
+      "active_after": true,
+      "nrestarts_after": 0,
+      "nrestarts_delta": 0
+    },
+    "batch_costs_mean_ms": {
+      "1": {
+        "crop_mean_ms": 1.2599249399499968,
+        "tensorrt_stream_mean_ms": 7.089360957145691,
+        "crop_plus_embed_wall_mean_ms": 8.791494790457364
+      },
+      "2": {
+        "crop_mean_ms": 2.4707576098808204,
+        "tensorrt_stream_mean_ms": 8.012136969566345,
+        "crop_plus_embed_wall_mean_ms": 10.982584790108376
+      },
+      "3": {
+        "crop_mean_ms": 3.8043159899825696,
+        "tensorrt_stream_mean_ms": 10.944216613769532,
+        "crop_plus_embed_wall_mean_ms": 15.290999969911354
+      },
+      "4": {
+        "crop_mean_ms": 4.850108470091072,
+        "tensorrt_stream_mean_ms": 13.66666974067688,
+        "crop_plus_embed_wall_mean_ms": 19.131529160003993
+      },
+      "5": {
+        "crop_mean_ms": 6.188276309731009,
+        "tensorrt_stream_mean_ms": 13.159383993148804,
+        "crop_plus_embed_wall_mean_ms": 19.988516780213104
+      },
+      "6": {
+        "crop_mean_ms": 7.468842659909569,
+        "tensorrt_stream_mean_ms": 15.292204465866089,
+        "crop_plus_embed_wall_mean_ms": 23.44395459007501
+      },
+      "7": {
+        "crop_mean_ms": 8.82149475019105,
+        "tensorrt_stream_mean_ms": 17.361195774078368,
+        "crop_plus_embed_wall_mean_ms": 26.93287801990664
+      },
+      "8": {
+        "crop_mean_ms": 10.355005420096859,
+        "tensorrt_stream_mean_ms": 19.5283180809021,
+        "crop_plus_embed_wall_mean_ms": 30.676807790005114
+      }
+    }
+  },
+  "hardware_weighted_replay": {
+    "crop_mean_ms": {
+      "baseline_total_ms": 11788.57,
+      "candidate_total_ms": 700.594,
+      "reduction_fraction": 0.940570073
+    },
+    "tensorrt_stream_mean_ms": {
+      "baseline_total_ms": 32446.679,
+      "candidate_total_ms": 3250.291,
+      "reduction_fraction": 0.8998267
+    },
+    "crop_plus_embed_wall_mean_ms": {
+      "baseline_total_ms": 45868.241,
+      "candidate_total_ms": 4146.271,
+      "reduction_fraction": 0.909604742
+    }
+  },
+  "decision": "endpoint-demand scheduling is compute-qualified for a future post-cohort integrated Jetson run; it is not detector acceptance and is not authorized for mid-cohort production deployment",
+  "next_gate": "after an explicit prospective evidence boundary, deploy the exact shared scheduler and compare integrated live PersonViT work rate, passage latency, engine health, and event semantics"
+}

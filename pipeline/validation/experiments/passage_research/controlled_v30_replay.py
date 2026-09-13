@@ -19,7 +19,7 @@ import numpy as np
 
 from smartcampus.config import load_production_config
 from smartcampus.passage.logic import HandoffZone, recording_doorway_relevant
-from smartcampus.passage.v30_profile import V30_CANDIDATE_ID, V30_MODEL_SHA256
+from smartcampus.passage.v30_profile import V30_CANDIDATE_ID, V30_MODEL_SHA256, V30_PROFILE
 from smartcampus.passage.v30_runtime import V30PassageRuntime, V30Track
 
 from .real_recording_candidate_replay import (
@@ -33,7 +33,7 @@ from .real_recording_v8_replay import _embedding_key
 
 
 def production_v30_runtime_config(config_path: Path) -> dict[str, Any]:
-    """Load the exact operational V30 inputs used by the production engine."""
+    """Load operational geometry plus the immutable historical V30 binding."""
 
     production = load_production_config(config_path)
     passage = production.passage
@@ -104,12 +104,18 @@ def _selected_embedding_keys(
     runtime: V30PassageRuntime,
     cycle: Any,
 ) -> tuple[list[tuple[str, Mapping[str, Any], str]], int]:
-    """Mirror ``EdgeEngine._service_passage`` PersonViT scheduling."""
+    """Mirror ``EdgeEngine._service_passage`` PersonViT scheduling exactly.
+
+    Keep this helper deliberately thin.  The runtime owns the endpoint-demand
+    scheduling policy, including the hot latch and cold refresh interval.  The
+    replay should only reproduce the engine's cross-camera batch ordering and
+    cap, otherwise a research replay can silently exercise a different
+    PersonViT gallery history than production.
+    """
 
     candidates: list[
-        tuple[tuple[float, float, str, int], str, Mapping[str, Any], str]
+        tuple[tuple[float, float, str, int], str, Mapping[str, Any], str, Any]
     ] = []
-    due_count = 0
     for slot, role in (("A", "inside"), ("B", "outside")):
         payload = ((cycle.row.get("tracks") or {}).get(slot) or {})
         if not bool(payload.get("matched")):
@@ -119,13 +125,17 @@ def _selected_embedding_keys(
         for track in payload.get("tracks") or []:
             raw_track_id = int(track["track_id"])
             timestamp_ms = float(track["timestamp_ms"])
-            if not runtime.embedding_due(slot, raw_track_id, timestamp_ms):
+            bbox = tuple(int(round(float(value))) for value in track["bbox"])
+            decision = runtime.embedding_schedule_decision(
+                slot,
+                raw_track_id,
+                timestamp_ms,
+                camera_role=role,
+                bbox=bbox,  # type: ignore[arg-type]
+                frame_size=frame_size,
+            )
+            if decision is None:
                 continue
-            due_count += 1
-            mapped = runtime.stable_id_for_raw(slot, raw_track_id)
-            doorway = _doorway_relevant(role, track, frame_size)
-            tier = 0.0 if mapped is None else (1.0 if doorway else 2.0)
-            age = runtime.embedding_age_ms(slot, raw_track_id, timestamp_ms)
             key = _embedding_key(
                 cycle.session_id,
                 cycle.sample_index,
@@ -134,14 +144,25 @@ def _selected_embedding_keys(
                 timestamp_ms,
             )
             candidates.append(
-                ((tier, -age, slot, raw_track_id), slot, track, key)
+                (
+                    (*decision.priority, slot, raw_track_id),
+                    slot,
+                    track,
+                    key,
+                    decision,
+                )
             )
     candidates.sort(key=lambda item: item[0])
+    selected_candidates = candidates[: runtime.max_embed_batch]
+    runtime.record_embedding_batch(
+        [decision for _priority, _slot, _track, _key, decision in selected_candidates],
+        eligible_count=len(candidates),
+    )
     selected = [
         (slot, track, key)
-        for _priority, slot, track, key in candidates[: runtime.max_embed_batch]
+        for _priority, slot, track, key, _decision in selected_candidates
     ]
-    return selected, due_count
+    return selected, len(candidates)
 
 
 def replay_unit_v30(
@@ -153,6 +174,46 @@ def replay_unit_v30(
     embedding_cache: Mapping[str, np.ndarray],
 ) -> dict[str, Any]:
     """Replay one exhaustive controlled unit through production V30 semantics."""
+
+    runtime = V30PassageRuntime(
+        zones=dict(runtime_config["zones"]),
+        shadow_only=bool(runtime_config["shadow_only"]),
+        run_id=f"controlled-v30-{unit.unit_id}",
+        research_profile=V30_PROFILE,
+        research_candidate_id=V30_CANDIDATE_ID,
+    )
+    if runtime.candidate_id != str(runtime_config["candidate_id"]):
+        raise RuntimeError("production V30 runtime candidate identity changed during replay")
+    return _replay_unit_with_runtime(
+        unit,
+        group_sessions=group_sessions,
+        replay_plan=replay_plan,
+        runtime=runtime,
+        embedding_cache=embedding_cache,
+        replay_implementation="production_v30_runtime_saved_track_observations",
+    )
+
+
+def _replay_unit_with_runtime(
+    unit: ReplayUnit,
+    *,
+    group_sessions: Sequence[Session],
+    replay_plan: Mapping[str, Any],
+    runtime: V30PassageRuntime,
+    embedding_cache: Mapping[str, np.ndarray],
+    replay_implementation: str,
+    embedding_selector: Any = _selected_embedding_keys,
+) -> dict[str, Any]:
+    """Replay saved tracks through an already-constructed V30-family runtime.
+
+    Production acceptance enters through :func:`replay_unit_v30`, which always
+    constructs the frozen production runtime first.  Research probes can reuse
+    this lower-level ingestion loop with an explicit research runtime and, when
+    reconstructing historical behavior, a historical embedding selector.  This
+    keeps track ingestion, clock checks, and event serialization identical
+    instead of letting one-off diagnostics grow their own subtly different
+    replay stack.
+    """
 
     cycles = _window_cycles(
         group_sessions,
@@ -169,14 +230,6 @@ def replay_unit_v30(
             f"{maximum_span:.3f} ms gate"
         )
 
-    runtime = V30PassageRuntime(
-        zones=dict(runtime_config["zones"]),
-        shadow_only=bool(runtime_config["shadow_only"]),
-        run_id=f"controlled-v30-{unit.unit_id}",
-    )
-    if runtime.candidate_id != str(runtime_config["candidate_id"]):
-        raise RuntimeError("production V30 runtime candidate identity changed during replay")
-
     cache_hits = 0
     due_total = 0
     selected_total = 0
@@ -185,7 +238,7 @@ def replay_unit_v30(
     maximum_selected_in_cycle = 0
 
     for cycle in cycles:
-        selected, due_count = _selected_embedding_keys(runtime, cycle)
+        selected, due_count = embedding_selector(runtime, cycle)
         due_total += due_count
         selected_total += len(selected)
         maximum_due_in_cycle = max(maximum_due_in_cycle, due_count)
@@ -246,7 +299,7 @@ def replay_unit_v30(
             "positive_truth_ids": list(unit.positive_truth_ids),
             "negative_session_ids": list(unit.negative_session_ids),
         },
-        "replay_implementation": "production_v30_runtime_saved_track_observations",
+        "replay_implementation": replay_implementation,
         "cycle_count": len(cycles),
         "clock_mapping": mapping,
         "embedding_schedule": {

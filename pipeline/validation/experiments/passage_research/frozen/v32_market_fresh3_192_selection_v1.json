@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "selection_id": "market1501_v32_fresh_3frame_192_v1",
+  "frozen_at": "2026-09-11",
+  "created_before_embedding_and_scoring": true,
+  "dataset_root": "data/evaluation/reid/market1501/Market-1501-v15.09.15/bounding_box_test",
+  "exclude_manifests": [
+    {
+      "path": "output/experiments/passage_research/personvit_market_transfer128_manifest.json",
+      "sha256": "399e677030059f70cb54f5339543b1139d1d0a5209a535b0aedfd1c5f2362084"
+    },
+    {
+      "path": "output/experiments/passage_research/personvit_market_transfer64b_manifest.json",
+      "sha256": "aa334aada7fcf8445abd70613a490ba5fce07d58598890dff0a14b31f5b3fb34"
+    },
+    {
+      "path": "output/experiments/passage_research/personvit_market_v20_fresh4_192_manifest.json",
+      "sha256": "70d6a505f73d72efaf83daecc5291e22b61874dcf1766007cac0a22590ae6701"
+    }
+  ],
+  "selection_rule": {
+    "positive_person_ids_sorted_ascending": true,
+    "exclude_every_person_id_in_exclude_manifests": true,
+    "require_frames_per_camera": 3,
+    "require_at_least_two_eligible_cameras": true,
+    "choose_first_two_eligible_camera_ids": true,
+    "choose_first_frames_sorted_by_filename": true,
+    "take_first_n_eligible_after_exclusion": 192
+  },
+  "expected_identity_count": 192,
+  "purpose": "Untouched V32 appearance transfer identities. Three frames per camera is fixed before embedding because only 23 never-used identities satisfy the old five-frame rule, while 214 satisfy this three-frame rule. No candidate output may influence identity selection."
+}

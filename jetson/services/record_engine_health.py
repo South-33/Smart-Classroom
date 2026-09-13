@@ -62,6 +62,8 @@ def _stream_record(stream: Any) -> dict[str, Any]:
     freshness = freshness if isinstance(freshness, dict) else {}
     processed = stream.get("processed")
     processed = processed if isinstance(processed, dict) else {}
+    detector_signal = stream.get("detector_signal")
+    detector_signal = detector_signal if isinstance(detector_signal, dict) else {}
     return {
         "processed_fps_2s": processed.get("current_2s"),
         "processed_fps_30s": processed.get("current_30s"),
@@ -76,6 +78,14 @@ def _stream_record(stream: Any) -> dict[str, Any]:
         "camera_reconnects": capture_health.get("camera_reconnects"),
         "ring_no_free_slots": capture_health.get("ring_no_free_slots"),
         "scheduler_state": capture_health.get("scheduler_state"),
+        # These are scene-acquisition scalars, not semantic detector output.
+        # Keeping them in the long-lived health log lets validation measure
+        # how often a camera is physically capable of supporting a passage
+        # decision without persisting people, tracks, identities, or events.
+        "detector_signal_enabled": detector_signal.get("enabled"),
+        "detector_signal_usable": detector_signal.get("usable"),
+        "detector_signal_luma": detector_signal.get("luma"),
+        "detector_signal_contrast": detector_signal.get("contrast"),
     }
 
 
@@ -128,6 +138,14 @@ def build_health_record(
     batch_total = batch_total if isinstance(batch_total, dict) else {}
     batch_wait = stages.get("batch_wait_ms")
     batch_wait = batch_wait if isinstance(batch_wait, dict) else {}
+    passage = stages.get("passage_ms")
+    passage = passage if isinstance(passage, dict) else {}
+    passage_personvit = stages.get("passage_personvit_ms")
+    passage_personvit = passage_personvit if isinstance(passage_personvit, dict) else {}
+    passage_personvit_batch = stages.get("passage_personvit_batch_size")
+    passage_personvit_batch = (
+        passage_personvit_batch if isinstance(passage_personvit_batch, dict) else {}
+    )
     streams = status.get("streams")
     streams = streams if isinstance(streams, dict) else {}
     safe_streams = {
@@ -172,6 +190,18 @@ def build_health_record(
                 "batch_total_p50_ms_30s": batch_total.get("p50_30s"),
                 "batch_total_p95_ms_30s": batch_total.get("p95_30s"),
                 "batch_wait_p50_ms_30s": batch_wait.get("p50_30s"),
+                # Passage timing is deliberately copied without any passage
+                # events, track IDs, identities, occupancy, or candidate
+                # decisions. This lets performance work use the long-lived
+                # health log without opening semantic passage output.
+                "passage_current_ms_2s": passage.get("current_2s"),
+                "passage_p50_ms_30s": passage.get("p50_30s"),
+                "passage_p95_ms_30s": passage.get("p95_30s"),
+                "passage_personvit_current_ms_2s": passage_personvit.get("current_2s"),
+                "passage_personvit_p50_ms_30s": passage_personvit.get("p50_30s"),
+                "passage_personvit_p95_ms_30s": passage_personvit.get("p95_30s"),
+                "passage_personvit_batch_p50_30s": passage_personvit_batch.get("p50_30s"),
+                "passage_personvit_batch_p95_30s": passage_personvit_batch.get("p95_30s"),
             },
             "resources": {
                 "memory_available_bytes": health.get("memory_available_bytes"),

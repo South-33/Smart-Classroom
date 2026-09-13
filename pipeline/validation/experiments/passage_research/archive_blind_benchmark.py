@@ -370,6 +370,7 @@ def build_plan(
     high_cadence_minimum_fps: float,
     high_cadence_sessions_per_stratum: int,
     exclusions: Sequence[tuple[datetime, datetime]],
+    allow_empty_high_cadence: bool = False,
 ) -> dict[str, Any]:
     sessions = inventory(recording_root)
     if not sessions:
@@ -394,7 +395,7 @@ def build_plan(
         sessions_per_stratum=high_cadence_sessions_per_stratum,
         exclusions=exclusions,
     )
-    if not high_cadence:
+    if not high_cadence and not allow_empty_high_cadence:
         raise RuntimeError("no eligible high-cadence benchmark sessions")
     eligible_high_cadence = [
         item
@@ -577,6 +578,7 @@ def main() -> None:
     parser.add_argument("--minimum-coverage-fraction", type=float, default=0.95)
     parser.add_argument("--high-cadence-minimum-fps", type=float, default=10.0)
     parser.add_argument("--high-cadence-sessions-per-stratum", type=int, default=4)
+    parser.add_argument("--allow-empty-high-cadence", action="store_true")
     parser.add_argument("--exclude", action="append", type=_parse_exclusion, default=[])
     args = parser.parse_args()
 
@@ -589,6 +591,7 @@ def main() -> None:
         high_cadence_minimum_fps=args.high_cadence_minimum_fps,
         high_cadence_sessions_per_stratum=args.high_cadence_sessions_per_stratum,
         exclusions=args.exclude,
+        allow_empty_high_cadence=args.allow_empty_high_cadence,
     )
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(plan, indent=2) + "\n", encoding="utf-8")

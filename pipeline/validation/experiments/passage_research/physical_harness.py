@@ -60,14 +60,17 @@ class Camera:
 
     @property
     def right(self) -> tuple[float, float, float]:
-        fx, fy, fz = self.forward
-        if abs(fz) > 1e-6:
-            raise ValueError("research camera derivation currently expects horizontal optical axes")
-        return _normalize((fy, -fx, 0.0))
+        forward = _normalize(self.forward)
+        right = _cross(forward, (0.0, 0.0, 1.0))
+        if _dot(right, right) <= 1e-12:
+            # A straight-down research view has no natural image roll. Choose
+            # a stable horizontal reference so the projection stays defined.
+            right = _cross(forward, (0.0, 1.0, 0.0))
+        return _normalize(right)
 
     @property
     def up(self) -> tuple[float, float, float]:
-        return (0.0, 0.0, 1.0)
+        return _normalize(_cross(self.right, _normalize(self.forward)))
 
     @property
     def focal_x(self) -> float:
@@ -255,6 +258,19 @@ def _dot(left: Sequence[float], right: Sequence[float]) -> float:
     return sum(float(a) * float(b) for a, b in zip(left, right))
 
 
+def _cross(
+    left: Sequence[float],
+    right: Sequence[float],
+) -> tuple[float, float, float]:
+    ax, ay, az = (float(value) for value in left)
+    bx, by, bz = (float(value) for value in right)
+    return (
+        ay * bz - az * by,
+        az * bx - ax * bz,
+        ax * by - ay * bx,
+    )
+
+
 def _normalize(vector: Sequence[float]) -> tuple[float, float, float]:
     norm = math.sqrt(_dot(vector, vector))
     if norm <= 1e-12:
@@ -292,6 +308,58 @@ def installed_research_cameras() -> dict[Role, Camera]:
             forward=inside_forward,
             hfov_deg=88.0,
             hfov_source="archive doorway model only; current installed ELP FOV is unverified",
+        ),
+    }
+
+
+def sensitivity_research_cameras(seed: int) -> dict[Role, Camera]:
+    """Draw one broad, reproducible installed-camera sensitivity variant.
+
+    These ranges are deliberately an uncertainty envelope, not a probability
+    model or a claim about the installed optics.  Camera B stays close to the
+    documented roughly-88-degree view.  Camera A varies much more because its
+    current horizontal FOV is not verified.  Small mount/yaw perturbations are
+    included so experiments do not accidentally depend on one exact STEP pose.
+    """
+
+    rng = random.Random(int(seed))
+    cameras = installed_research_cameras()
+
+    def rotate_xy(vector: tuple[float, float, float], degrees: float) -> tuple[float, float, float]:
+        radians = math.radians(degrees)
+        x, y, z = vector
+        return _normalize(
+            (
+                x * math.cos(radians) - y * math.sin(radians),
+                x * math.sin(radians) + y * math.cos(radians),
+                z,
+            )
+        )
+
+    outside = cameras["outside"]
+    inside = cameras["inside"]
+    return {
+        "outside": dataclasses.replace(
+            outside,
+            origin=(
+                outside.origin[0] + rng.uniform(-0.03, 0.03),
+                outside.origin[1] + rng.uniform(-0.03, 0.03),
+                outside.origin[2] + rng.uniform(-0.03, 0.03),
+            ),
+            forward=rotate_xy(outside.forward, rng.uniform(-2.0, 2.0)),
+            hfov_deg=rng.uniform(84.0, 92.0),
+            hfov_source="research sensitivity envelope around documented B0497 view",
+        ),
+        "inside": dataclasses.replace(
+            inside,
+            origin=(
+                inside.origin[0] + rng.uniform(-0.06, 0.06),
+                inside.origin[1] + rng.uniform(-0.06, 0.06),
+                inside.origin[2] + rng.uniform(-0.04, 0.04),
+            ),
+            forward=rotate_xy(inside.forward, rng.uniform(-8.0, 8.0)),
+            hfov_deg=rng.uniform(72.0, 104.0),
+            hfov_source="research sensitivity envelope; installed ELP horizontal FOV unverified",
         ),
     }
 

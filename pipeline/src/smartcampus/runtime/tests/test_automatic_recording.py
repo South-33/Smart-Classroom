@@ -1,7 +1,10 @@
 from __future__ import annotations
 
 import json
+import os
+from datetime import datetime, timezone
 from pathlib import Path
+import threading
 import time
 
 import pytest
@@ -21,7 +24,12 @@ from smartcampus.runtime.automatic_recording import (
     recover_interrupted_sessions,
 )
 from smartcampus.runtime.recording_ipc import RecordingFrame
-from smartcampus.runtime.recording_sessions import iter_recordings
+from smartcampus.runtime.recording_sessions import (
+    RECORDING_COMPLETE_MARKER,
+    VALIDATION_AUDIT_COMPLETE_MARKER,
+    VALIDATION_AUDIT_MARKER,
+    iter_recordings,
+)
 
 
 def _policy(tmp_path: Path, **overrides):
@@ -67,7 +75,41 @@ def _status(*, tracks=False, pending=0, event=None, events=None, memory="healthy
     }
 
 
-def _session(root: Path, name: str, retention_class: str, started_at: str, size: int, *, state="complete"):
+def _status_with_inside_signal(*, usable: bool | None, enabled: bool = True):
+    status = _status(tracks=True, event={"event_id": "private-event", "status": "confirmed"})
+    status["streams"]["A"]["detector_signal"] = {
+        "enabled": enabled,
+        "usable": usable,
+        "luma": 19.25,
+        "contrast": 10.5,
+    }
+    status["passage"].update(
+        {
+            "mode": "v32_personvit",
+            "candidate_id": "passage-v32",
+            "profile_sha256": "a" * 64,
+        }
+    )
+    return status
+
+
+def _opportunity_rows(recorder: AutomaticRecorder):
+    path = recorder.validation_audit_opportunities_path
+    if not path.is_file():
+        return []
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line]
+
+
+def _session(
+    root: Path,
+    name: str,
+    retention_class: str,
+    started_at: str,
+    size: int,
+    *,
+    state="complete",
+    validation_audit: bool = False,
+):
     session = root / name
     session.mkdir(parents=True)
     (session / "payload.bin").write_bytes(b"x" * size)
@@ -84,6 +126,8 @@ def _session(root: Path, name: str, retention_class: str, started_at: str, size:
         ),
         encoding="utf-8",
     )
+    if validation_audit:
+        (session / VALIDATION_AUDIT_MARKER).write_bytes(b"")
     return session
 
 
@@ -91,6 +135,13 @@ def test_periodic_deadline_stays_phase_aligned_and_skips_missed_slots():
     assert _next_periodic_deadline(0.0, 10.0, 0.1) == 10.1
     assert _next_periodic_deadline(10.1, 10.12, 0.1) == 10.2
     assert _next_periodic_deadline(10.2, 10.56, 0.1) == 10.6
+
+
+def test_default_validation_audit_duration_is_one_minute(tmp_path):
+    policy = AutomaticRecordingPolicy(root=tmp_path)
+
+    assert policy.validation_audit_duration_seconds == 60.0
+    assert policy.validation_audit_require_passage_input_usable is False
 
 
 def test_recorder_waits_for_real_deadlines_instead_of_polling_at_50hz(tmp_path, monkeypatch):
@@ -134,6 +185,29 @@ def test_activity_consumes_the_recent_event_ring_not_only_last_event():
     assert active
     assert reasons == ("passage_confirmed", "passage_expired")
     assert event_ids == ("passage:run-a:1", "passage:run-a:2")
+
+
+def test_engine_run_change_does_not_reschedule_independent_validation_audit(tmp_path, monkeypatch):
+    recorder = AutomaticRecorder(
+        _policy(tmp_path / "recordings"),
+        ipc_dir=tmp_path / "ipc",
+        status_path=tmp_path / "status.json",
+    )
+    recorder.engine_run_id = "run-a"
+    recorder.next_validation_audit_at = 90.0
+    recorder.validation_audit_until = 20.0
+    status = _status()
+    status["engine_run_id"] = "run-b"
+    monkeypatch.setattr(
+        "smartcampus.runtime.automatic_recording.read_status",
+        lambda **_kwargs: status,
+    )
+
+    recorder._poll_status(10.0)
+
+    assert recorder.engine_run_id == "run-b"
+    assert recorder.next_validation_audit_at == 90.0
+    assert recorder.validation_audit_until == 20.0
 
 
 def test_status_poll_updates_a_seen_event_when_revision_advances(tmp_path, monkeypatch):
@@ -576,6 +650,79 @@ def test_retention_deletes_old_background_before_protected_classes(tmp_path):
     assert "old-background" in result["deleted"]
 
 
+def test_retention_keeps_young_validation_audit_despite_background_budget(tmp_path):
+    audit = _session(
+        tmp_path,
+        "audit",
+        RETENTION_BACKGROUND,
+        "2026-09-08T23:00:00+00:00",
+        8_000,
+        validation_audit=True,
+    )
+    ordinary = _session(
+        tmp_path,
+        "ordinary",
+        RETENTION_BACKGROUND,
+        "2026-09-08T23:30:00+00:00",
+        8_000,
+    )
+    retention = RecordingRetention(
+        _policy(tmp_path, background_budget_bytes=8_000, validation_audit_min_retention_seconds=7 * 24 * 60 * 60)
+    )
+
+    result = retention.enforce(now=datetime(2026, 9, 9, 0, 0, tzinfo=timezone.utc))
+
+    assert audit.exists()
+    assert not ordinary.exists()
+    assert result["audit_budget_protected"] == ["audit"]
+
+
+def test_retention_allows_old_validation_audit_to_age_out_of_budget(tmp_path):
+    audit = _session(
+        tmp_path,
+        "old-audit",
+        RETENTION_BACKGROUND,
+        "2026-09-01T00:00:00+00:00",
+        8_000,
+        validation_audit=True,
+    )
+    retention = RecordingRetention(
+        _policy(tmp_path, background_budget_bytes=1, validation_audit_min_retention_seconds=7 * 24 * 60 * 60)
+    )
+
+    retention.enforce(now=datetime(2026, 9, 9, 0, 0, tzinfo=timezone.utc))
+
+    assert not audit.exists()
+
+
+def test_low_disk_emergency_can_delete_young_validation_audit(tmp_path, monkeypatch):
+    audit = _session(
+        tmp_path,
+        "audit",
+        RETENTION_BACKGROUND,
+        "2026-09-08T23:00:00+00:00",
+        8_000,
+        validation_audit=True,
+    )
+    retention = RecordingRetention(
+        _policy(
+            tmp_path,
+            background_budget_bytes=1,
+            minimum_free_bytes=1,
+            validation_audit_min_retention_seconds=7 * 24 * 60 * 60,
+        )
+    )
+
+    class Disk:
+        free = 0
+        total = 100_000
+
+    monkeypatch.setattr("smartcampus.runtime.automatic_recording.shutil.disk_usage", lambda _path: Disk())
+    retention.enforce(now=datetime(2026, 9, 9, 0, 0, tzinfo=timezone.utc))
+
+    assert not audit.exists()
+
+
 def test_retention_never_deletes_an_active_session_for_budget(tmp_path):
     active = _session(
         tmp_path,
@@ -590,6 +737,75 @@ def test_retention_never_deletes_an_active_session_for_budget(tmp_path):
     )
     retention.enforce()
     assert active.exists()
+
+
+def test_retention_never_deletes_an_explicitly_protected_session(tmp_path):
+    protected = _session(
+        tmp_path,
+        "protected",
+        RETENTION_BACKGROUND,
+        "2026-01-01T00:00:00+00:00",
+        20_000,
+    )
+    retention = RecordingRetention(
+        _policy(tmp_path, background_budget_bytes=1)
+    )
+
+    retention.enforce(protected_paths=(protected,))
+
+    assert protected.exists()
+
+
+def test_periodic_retention_runs_off_the_recorder_sampling_thread(tmp_path, monkeypatch):
+    recorder = AutomaticRecorder(
+        _policy(tmp_path / "recordings", retention_check_seconds=0.02),
+        ipc_dir=tmp_path / "ipc",
+        status_path=tmp_path / "status.json",
+    )
+    started = threading.Event()
+    release = threading.Event()
+    retention_threads: list[int] = []
+
+    def slow_enforce(**_kwargs):
+        retention_threads.append(threading.get_ident())
+        started.set()
+        assert release.wait(timeout=1.0)
+        return {
+            "bytes": {},
+            "counts": {},
+            "disk_free_bytes": 0,
+            "disk_total_bytes": 0,
+            "deleted": [],
+            "audit_budget_protected": [],
+        }
+
+    monkeypatch.setattr(recorder.retention, "enforce", slow_enforce)
+    caller_thread = threading.get_ident()
+    recorder._last_retention = {"state": "ready"}
+    recorder._start_retention_worker()
+    try:
+        assert started.wait(timeout=1.0)
+        assert recorder._retention_running
+        assert retention_threads == [recorder._retention_thread.ident]
+        assert retention_threads[0] != caller_thread
+        # A slow archive walk is still in progress, but the recorder control
+        # thread remains free to compute its next sampling deadline.
+        recorder.next_status_poll_at = time.monotonic() + 0.1
+        recorder.next_state_publish_at = time.monotonic() + 0.2
+        # monotonic() may be a large floating-point value on a long-lived host,
+        # so adding/subtracting 100 ms can round a few picoseconds above 0.1.
+        assert recorder._seconds_until_next_work() <= 0.1 + 1e-6
+    finally:
+        release.set()
+        deadline = time.monotonic() + 1.0
+        while recorder._retention_running and time.monotonic() < deadline:
+            time.sleep(0.005)
+        recorder._stop_retention_worker()
+
+    assert recorder._retention_run_count == 1
+    assert recorder._retention_last_duration_seconds is not None
+    assert recorder._retention_last_started_at is not None
+    assert recorder._retention_last_completed_at is not None
 
 
 def test_event_promotes_recent_context_without_attaching_later_passages_to_old_footage(tmp_path):
@@ -647,6 +863,8 @@ def test_service_mode_rotates_event_chunk_without_leaving_event_mode(tmp_path):
     recorder._last_health = RecorderHealthDecision(True, 10.0, ())
     recorder._start_session(0.0, RETENTION_EVENT)
     first = recorder.current_session
+    assert first is not None
+    assert not (first / RECORDING_COMPLETE_MARKER).exists()
 
     recorder._service_mode(60.0)
 
@@ -654,7 +872,933 @@ def test_service_mode_rotates_event_chunk_without_leaving_event_mode(tmp_path):
     assert recorder.current_session is not None
     assert recorder.current_session != first
     assert recorder._event_group_id == "event-group"
+    assert (first / RECORDING_COMPLETE_MARKER).is_file()
+    assert (first / RECORDING_COMPLETE_MARKER).stat().st_size == 0
     recorder._close_session()
+
+
+def test_validation_audit_schedule_survives_recorder_restart_on_same_boot(tmp_path, monkeypatch):
+    monkeypatch.setattr("smartcampus.runtime.automatic_recording.read_boot_id", lambda: "boot-a")
+    policy = _policy(
+        tmp_path / "recordings",
+        validation_audit_interval_seconds=30.0,
+        validation_audit_duration_seconds=10.0,
+        validation_audit_jitter_seconds=0.0,
+    )
+    status_path = tmp_path / "status.json"
+    first = AutomaticRecorder(
+        policy,
+        ipc_dir=tmp_path / "ipc-first",
+        status_path=status_path,
+    )
+
+    assert not first._validation_audit_active(10.0)
+    assert first.next_validation_audit_at == 40.0
+    assert first.validation_audit_schedule_persisted
+
+    second = AutomaticRecorder(
+        policy,
+        ipc_dir=tmp_path / "ipc-second",
+        status_path=status_path,
+    )
+    assert not second._validation_audit_active(12.0)
+    assert second.next_validation_audit_at == 40.0
+    assert second.validation_audit_missed_count == 0
+
+
+def test_validation_audit_scope_environment_is_canonical_and_validated(tmp_path, monkeypatch):
+    monkeypatch.setenv("SMARTCAMPUS_RECORDING_ROOT", str(tmp_path / "recordings"))
+    monkeypatch.setenv("SMARTCAMPUS_RECORDING_VALIDATION_AUDIT_LOCAL_UTC_OFFSET_MINUTES", "420")
+    monkeypatch.setenv("SMARTCAMPUS_RECORDING_VALIDATION_AUDIT_WEEKDAYS", "5,1,3,2,4,1")
+    monkeypatch.setenv(
+        "SMARTCAMPUS_RECORDING_VALIDATION_AUDIT_LOCAL_WINDOWS",
+        "08:00-11:00,14:00-17:00",
+    )
+
+    policy = AutomaticRecordingPolicy.from_environment()
+
+    assert policy.validation_audit_local_utc_offset_minutes == 420
+    assert policy.validation_audit_weekdays == (1, 2, 3, 4, 5)
+    assert policy.validation_audit_local_windows == ("08:00-11:00", "14:00-17:00")
+
+    with pytest.raises(ValueError, match="end after it starts"):
+        _policy(tmp_path, validation_audit_local_windows=("17:00-14:00",))
+
+
+def test_validation_audit_scope_requires_full_capture_inside_declared_window(tmp_path):
+    recorder = AutomaticRecorder(
+        _policy(
+            tmp_path / "recordings",
+            validation_audit_duration_seconds=300.0,
+            validation_audit_local_utc_offset_minutes=420,
+            validation_audit_weekdays=(1, 2, 3, 4, 5),
+            validation_audit_local_windows=("08:00-11:00", "14:00-17:00"),
+        ),
+        ipc_dir=tmp_path / "ipc",
+        status_path=tmp_path / "status.json",
+    )
+
+    monday_1055_local = datetime(2026, 9, 14, 3, 55, tzinfo=timezone.utc).timestamp()
+    monday_1056_local = datetime(2026, 9, 14, 3, 56, tzinfo=timezone.utc).timestamp()
+    saturday_0800_local = datetime(2026, 9, 12, 1, 0, tzinfo=timezone.utc).timestamp()
+
+    assert recorder._validation_audit_deadline_in_scope(
+        10.0, now_monotonic=10.0, now_wall_seconds=monday_1055_local
+    )
+    assert not recorder._validation_audit_deadline_in_scope(
+        10.0, now_monotonic=10.0, now_wall_seconds=monday_1056_local
+    )
+    assert not recorder._validation_audit_deadline_in_scope(
+        10.0, now_monotonic=10.0, now_wall_seconds=saturday_0800_local
+    )
+
+
+def test_out_of_scope_audit_deadline_is_not_an_opportunity_or_miss(tmp_path, monkeypatch):
+    recorder = AutomaticRecorder(
+        _policy(
+            tmp_path / "recordings",
+            validation_audit_interval_seconds=301.0,
+            validation_audit_duration_seconds=300.0,
+            validation_audit_jitter_seconds=0.0,
+            validation_audit_require_passage_input_usable=True,
+            validation_audit_local_utc_offset_minutes=420,
+            validation_audit_weekdays=(1, 2, 3, 4, 5),
+            validation_audit_local_windows=("08:00-11:00", "14:00-17:00"),
+        ),
+        ipc_dir=tmp_path / "ipc",
+        status_path=tmp_path / "status.json",
+    )
+    recorder.next_validation_audit_at = 5.0
+    # 2026-09-12 01:00Z is Saturday 08:00 at UTC+7, explicitly outside the
+    # weekday population even though a monotonic deadline is due.
+    monkeypatch.setattr(
+        "smartcampus.runtime.automatic_recording.time.time",
+        lambda: datetime(2026, 9, 12, 1, 0, tzinfo=timezone.utc).timestamp(),
+    )
+
+    assert not recorder._validation_audit_active(5.0, available=False)
+
+    assert recorder.next_validation_audit_at == pytest.approx(306.0)
+    assert recorder.validation_audit_opportunity_count == 0
+    assert recorder.validation_audit_missed_count == 0
+    assert recorder.validation_audit_operational_missed_count == 0
+    assert _opportunity_rows(recorder) == []
+
+
+def test_in_scope_weekday_audit_still_uses_normal_input_qualified_ledger(tmp_path, monkeypatch):
+    recorder = AutomaticRecorder(
+        _policy(
+            tmp_path / "recordings",
+            validation_audit_interval_seconds=301.0,
+            validation_audit_duration_seconds=300.0,
+            validation_audit_jitter_seconds=0.0,
+            validation_audit_require_passage_input_usable=True,
+            validation_audit_local_utc_offset_minutes=420,
+            validation_audit_weekdays=(1, 2, 3, 4, 5),
+            validation_audit_local_windows=("08:00-11:00", "14:00-17:00"),
+        ),
+        ipc_dir=tmp_path / "ipc",
+        status_path=tmp_path / "status.json",
+    )
+    recorder.latest_status = _status_with_inside_signal(usable=False)
+    recorder.next_validation_audit_at = 5.0
+    # Monday 08:00 local, so the full five-minute capture belongs to the
+    # predeclared operational-hours population.
+    monkeypatch.setattr(
+        "smartcampus.runtime.automatic_recording.time.time",
+        lambda: datetime(2026, 9, 14, 1, 0, tzinfo=timezone.utc).timestamp(),
+    )
+
+    assert not recorder._validation_audit_active(5.0, available=True)
+
+    assert recorder.validation_audit_opportunity_count == 1
+    assert recorder.validation_audit_input_unavailable_count == 1
+    assert recorder.validation_audit_missed_count == 0
+    assert [row["disposition"] for row in _opportunity_rows(recorder)] == ["input_unavailable"]
+
+
+def test_run_publishes_starting_status_before_archive_scan(tmp_path, monkeypatch):
+    monkeypatch.setattr("smartcampus.runtime.automatic_recording.read_boot_id", lambda: "boot-a")
+    monkeypatch.setattr("smartcampus.runtime.automatic_recording.signal.signal", lambda *_args: None)
+    policy = _policy(
+        tmp_path / "recordings",
+        validation_audit_interval_seconds=30.0,
+        validation_audit_duration_seconds=10.0,
+        validation_audit_jitter_seconds=0.0,
+    )
+    status_path = tmp_path / "status.json"
+    recorder = AutomaticRecorder(policy, ipc_dir=tmp_path / "ipc", status_path=status_path)
+    deadline = time.monotonic() + 30.0
+    recorder.next_validation_audit_at = deadline
+    observed: dict[str, object] = {}
+
+    def fake_recover(_root: Path) -> int:
+        observed.update(json.loads(status_path.read_text(encoding="utf-8")))
+        recorder.request_stop()
+        return 0
+
+    monkeypatch.setattr("smartcampus.runtime.automatic_recording.recover_interrupted_sessions", fake_recover)
+    monkeypatch.setattr(
+        recorder.retention,
+        "enforce",
+        lambda **_kwargs: {
+            "bytes": {},
+            "counts": {},
+            "disk_free_bytes": 0,
+            "disk_total_bytes": 0,
+            "deleted": [],
+            "audit_budget_protected": [],
+        },
+    )
+
+    assert recorder.run() == 0
+
+    assert observed["pid"] == os.getpid()
+    assert observed["implementation_sha256"] == recorder.implementation_sha256
+    assert len(observed["implementation_sha256"]) == 64
+    assert observed["mode"] == "starting"
+    assert observed["health_allowed"] is False
+    assert observed["health_reasons"] == ["starting"]
+    assert observed["retention"] == {"state": "starting"}
+    assert observed["validation_audit_schedule_persisted"] is True
+    assert observed["validation_audit_schedule_boot_id"] == "boot-a"
+    assert observed["validation_audit_interval_seconds"] == policy.validation_audit_interval_seconds
+    assert observed["validation_audit_duration_seconds"] == policy.validation_audit_duration_seconds
+    assert observed["validation_audit_jitter_seconds"] == policy.validation_audit_jitter_seconds
+    persisted = json.loads(status_path.with_name("validation_audit_schedule.json").read_text(encoding="utf-8"))
+    assert persisted["next_monotonic_seconds"] == deadline
+
+
+def test_validation_audit_due_while_recorder_is_down_is_missed_not_postponed(tmp_path, monkeypatch):
+    monkeypatch.setattr("smartcampus.runtime.automatic_recording.read_boot_id", lambda: "boot-a")
+    policy = _policy(
+        tmp_path / "recordings",
+        validation_audit_interval_seconds=30.0,
+        validation_audit_duration_seconds=10.0,
+        validation_audit_jitter_seconds=0.0,
+    )
+    status_path = tmp_path / "status.json"
+    first = AutomaticRecorder(
+        policy,
+        ipc_dir=tmp_path / "ipc-first",
+        status_path=status_path,
+    )
+    first.next_validation_audit_at = 5.0
+    first._load_validation_audit_schedule(0.0)
+
+    restarted = AutomaticRecorder(
+        policy,
+        ipc_dir=tmp_path / "ipc-second",
+        status_path=status_path,
+    )
+    assert not restarted._validation_audit_active(20.0, available=True)
+    assert restarted.validation_audit_missed_count == 1
+    assert restarted.next_validation_audit_at == 35.0
+    assert restarted.validation_audit_until == 0.0
+
+
+def test_validation_audit_due_during_health_suspension_is_counted_and_skipped(tmp_path):
+    policy = _policy(
+        tmp_path / "recordings",
+        validation_audit_interval_seconds=30.0,
+        validation_audit_duration_seconds=10.0,
+        validation_audit_jitter_seconds=0.0,
+    )
+    recorder = AutomaticRecorder(
+        policy,
+        ipc_dir=tmp_path / "ipc",
+        status_path=tmp_path / "status.json",
+    )
+    recorder.next_validation_audit_at = 5.0
+    recorder._last_health = RecorderHealthDecision(False, 0.0, ("memory_critical",))
+
+    recorder._service_mode(5.0)
+
+    assert recorder.mode == "suspended"
+    assert recorder.validation_audit_missed_count == 1
+    assert recorder.next_validation_audit_at == 35.0
+    recorder._last_health = RecorderHealthDecision(True, 15.0, ())
+    assert not recorder._validation_audit_active(10.0, available=True)
+    assert recorder.validation_audit_until == 0.0
+
+
+def test_input_qualified_audit_skips_unusable_inside_signal_without_rotating_video(tmp_path):
+    policy = _policy(
+        tmp_path / "recordings",
+        validation_audit_interval_seconds=30.0,
+        validation_audit_duration_seconds=10.0,
+        validation_audit_jitter_seconds=0.0,
+        validation_audit_require_passage_input_usable=True,
+    )
+    recorder = AutomaticRecorder(
+        policy,
+        ipc_dir=tmp_path / "ipc",
+        status_path=tmp_path / "status.json",
+    )
+    recorder.latest_status = _status_with_inside_signal(usable=False)
+    recorder.mode = "background"
+    recorder._last_health = RecorderHealthDecision(True, 15.0, ())
+    recorder._start_session(0.0, RETENTION_BACKGROUND, fps=2.0)
+    before = recorder.current_session
+    recorder.next_validation_audit_at = 5.0
+
+    recorder._service_mode(5.0)
+
+    assert recorder.current_session == before
+    assert recorder.recorder is not None and recorder.recorder.fps == 2.0
+    assert recorder.validation_audit_until == 0.0
+    assert recorder.next_validation_audit_at == 35.0
+    assert recorder.validation_audit_opportunity_count == 1
+    assert recorder.validation_audit_input_usable_count == 0
+    assert recorder.validation_audit_input_unavailable_count == 1
+    assert recorder.validation_audit_input_unknown_count == 0
+    assert recorder.validation_audit_operational_missed_count == 0
+    assert recorder.validation_audit_missed_count == 0
+    rows = _opportunity_rows(recorder)
+    assert [row["disposition"] for row in rows] == ["input_unavailable"]
+    assert rows[0]["input"]["usable"] is False
+    assert rows[0]["runtime_binding"] == {
+        "mode": "v32_personvit",
+        "candidate_id": "passage-v32",
+        "profile_sha256": "a" * 64,
+    }
+    # The opportunity ledger is deliberately blind to semantic runtime state.
+    serialized = json.dumps(rows)
+    assert "private-event" not in serialized
+    assert "tracks" not in serialized
+    recorder._close_session()
+
+
+def test_input_qualified_audit_treats_missing_signal_state_as_unknown(tmp_path):
+    recorder = AutomaticRecorder(
+        _policy(
+            tmp_path / "recordings",
+            validation_audit_interval_seconds=30.0,
+            validation_audit_duration_seconds=10.0,
+            validation_audit_jitter_seconds=0.0,
+            validation_audit_require_passage_input_usable=True,
+        ),
+        ipc_dir=tmp_path / "ipc",
+        status_path=tmp_path / "status.json",
+    )
+    recorder.latest_status = _status_with_inside_signal(usable=None)
+    recorder.next_validation_audit_at = 5.0
+
+    assert not recorder._validation_audit_active(5.0, available=True)
+
+    assert recorder.validation_audit_opportunity_count == 1
+    assert recorder.validation_audit_input_unknown_count == 1
+    assert recorder.validation_audit_missed_count == 0
+    assert [row["disposition"] for row in _opportunity_rows(recorder)] == ["input_unknown"]
+
+
+def test_input_qualified_audit_records_eligible_then_started_with_same_opportunity_id(tmp_path):
+    recorder = AutomaticRecorder(
+        _policy(
+            tmp_path / "recordings",
+            validation_audit_interval_seconds=30.0,
+            validation_audit_duration_seconds=10.0,
+            validation_audit_jitter_seconds=0.0,
+            validation_audit_require_passage_input_usable=True,
+        ),
+        ipc_dir=tmp_path / "ipc",
+        status_path=tmp_path / "status.json",
+    )
+    recorder.latest_status = _status_with_inside_signal(usable=True)
+    recorder.mode = "background"
+    recorder._last_health = RecorderHealthDecision(True, 15.0, ())
+    recorder._start_session(0.0, RETENTION_BACKGROUND, fps=2.0)
+    before = recorder.current_session
+    recorder.next_validation_audit_at = 5.0
+
+    recorder._service_mode(5.0)
+
+    audit = recorder.current_session
+    assert audit is not None and audit != before
+    assert recorder.recorder is not None and recorder.recorder.fps == 15.0
+    assert (audit / VALIDATION_AUDIT_MARKER).is_file()
+    assert recorder.validation_audit_opportunity_count == 1
+    assert recorder.validation_audit_input_usable_count == 1
+    assert recorder.validation_audit_operational_missed_count == 0
+    rows = _opportunity_rows(recorder)
+    assert [row["disposition"] for row in rows] == ["recording_eligible", "recording_started"]
+    assert rows[0]["opportunity_id"] == rows[1]["opportunity_id"]
+    assert rows[1]["session_id"] == audit.name
+    assert "private-event" not in json.dumps(rows)
+    recorder._close_session()
+
+
+def test_input_qualified_audit_records_recorder_unavailable_without_signal_guess(tmp_path):
+    recorder = AutomaticRecorder(
+        _policy(
+            tmp_path / "recordings",
+            validation_audit_interval_seconds=30.0,
+            validation_audit_duration_seconds=10.0,
+            validation_audit_jitter_seconds=0.0,
+            validation_audit_require_passage_input_usable=True,
+        ),
+        ipc_dir=tmp_path / "ipc",
+        status_path=tmp_path / "status.json",
+    )
+    recorder.latest_status = _status_with_inside_signal(usable=True)
+    recorder.next_validation_audit_at = 5.0
+
+    assert not recorder._validation_audit_active(5.0, available=False)
+
+    assert recorder.validation_audit_opportunity_count == 1
+    assert recorder.validation_audit_operational_missed_count == 1
+    assert recorder.validation_audit_missed_count == 1
+    assert recorder.validation_audit_input_usable_count == 0
+    rows = _opportunity_rows(recorder)
+    assert [row["disposition"] for row in rows] == ["recorder_unavailable"]
+    assert rows[0]["input"]["usable"] is None
+
+
+def test_input_qualified_audit_writer_failure_is_a_durable_operational_miss(tmp_path, monkeypatch):
+    recorder = AutomaticRecorder(
+        _policy(
+            tmp_path / "recordings",
+            validation_audit_interval_seconds=30.0,
+            validation_audit_duration_seconds=10.0,
+            validation_audit_jitter_seconds=0.0,
+            validation_audit_require_passage_input_usable=True,
+        ),
+        ipc_dir=tmp_path / "ipc",
+        status_path=tmp_path / "status.json",
+    )
+    recorder.latest_status = _status_with_inside_signal(usable=True)
+    recorder.mode = "background"
+    recorder._last_health = RecorderHealthDecision(True, 15.0, ())
+    recorder._start_session(0.0, RETENTION_BACKGROUND, fps=2.0)
+    recorder.next_validation_audit_at = 5.0
+
+    def fail_start(*_args, **_kwargs):
+        raise OSError("writer start failed")
+
+    monkeypatch.setattr("smartcampus.runtime.automatic_recording.DualPreviewRecorder.start", fail_start)
+
+    with pytest.raises(OSError, match="writer start failed"):
+        recorder._service_mode(5.0)
+
+    rows = _opportunity_rows(recorder)
+    assert [row["disposition"] for row in rows] == [
+        "recording_eligible",
+        "recording_start_failed",
+    ]
+    assert rows[0]["opportunity_id"] == rows[1]["opportunity_id"]
+    assert recorder.validation_audit_opportunity_count == 1
+    assert recorder.validation_audit_input_usable_count == 1
+    assert recorder.validation_audit_operational_missed_count == 1
+    assert recorder.validation_audit_missed_count == 1
+
+
+def test_input_qualified_audit_fails_closed_when_opportunity_ledger_is_not_durable(
+    tmp_path, monkeypatch
+):
+    recorder = AutomaticRecorder(
+        _policy(
+            tmp_path / "recordings",
+            validation_audit_interval_seconds=30.0,
+            validation_audit_duration_seconds=10.0,
+            validation_audit_jitter_seconds=0.0,
+            validation_audit_require_passage_input_usable=True,
+        ),
+        ipc_dir=tmp_path / "ipc",
+        status_path=tmp_path / "status.json",
+    )
+    recorder.latest_status = _status_with_inside_signal(usable=True)
+    recorder.next_validation_audit_at = 5.0
+    monkeypatch.setattr(
+        "smartcampus.runtime.automatic_recording._append_jsonl_durable",
+        lambda *_args, **_kwargs: (_ for _ in ()).throw(OSError("read-only")),
+    )
+
+    assert not recorder._validation_audit_active(5.0, available=True)
+
+    assert recorder.validation_audit_opportunity_count == 1
+    assert recorder.validation_audit_input_usable_count == 0
+    assert recorder.validation_audit_operational_missed_count == 1
+    assert recorder.validation_audit_missed_count == 1
+    assert recorder.validation_audit_until == 0.0
+    assert "validation_audit_opportunity_write" in recorder._last_error
+
+
+def test_input_qualified_opportunity_counters_survive_same_boot_restart(tmp_path, monkeypatch):
+    monkeypatch.setattr("smartcampus.runtime.automatic_recording.read_boot_id", lambda: "boot-a")
+    policy = _policy(
+        tmp_path / "recordings",
+        validation_audit_interval_seconds=30.0,
+        validation_audit_duration_seconds=10.0,
+        validation_audit_jitter_seconds=0.0,
+        validation_audit_require_passage_input_usable=True,
+    )
+    status_path = tmp_path / "status.json"
+    first = AutomaticRecorder(policy, ipc_dir=tmp_path / "ipc-first", status_path=status_path)
+    first.latest_status = _status_with_inside_signal(usable=False)
+    first.next_validation_audit_at = 5.0
+    assert not first._validation_audit_active(5.0, available=True)
+
+    restarted = AutomaticRecorder(
+        policy,
+        ipc_dir=tmp_path / "ipc-second",
+        status_path=status_path,
+    )
+    assert not restarted._validation_audit_active(6.0, available=True)
+
+    assert restarted.next_validation_audit_at == 35.0
+    assert restarted.validation_audit_opportunity_count == 1
+    assert restarted.validation_audit_input_unavailable_count == 1
+    assert restarted.validation_audit_input_usable_count == 0
+    assert restarted.validation_audit_operational_missed_count == 0
+
+
+def test_validation_audit_schedule_resets_explicitly_on_new_boot(tmp_path, monkeypatch):
+    boot_id = ["boot-a"]
+    monkeypatch.setattr("smartcampus.runtime.automatic_recording.read_boot_id", lambda: boot_id[0])
+    policy = _policy(
+        tmp_path / "recordings",
+        validation_audit_interval_seconds=30.0,
+        validation_audit_duration_seconds=10.0,
+        validation_audit_jitter_seconds=0.0,
+    )
+    status_path = tmp_path / "status.json"
+    first = AutomaticRecorder(policy, ipc_dir=tmp_path / "ipc-first", status_path=status_path)
+    assert not first._validation_audit_active(10.0)
+    assert first.next_validation_audit_at == 40.0
+
+    boot_id[0] = "boot-b"
+    after_reboot = AutomaticRecorder(
+        policy,
+        ipc_dir=tmp_path / "ipc-second",
+        status_path=status_path,
+    )
+    assert not after_reboot._validation_audit_active(3.0)
+    assert after_reboot.next_validation_audit_at == 33.0
+    assert after_reboot.validation_audit_schedule_reset_count == 1
+
+
+def test_validation_audit_corrupt_schedule_resets_and_counts_reset(tmp_path, monkeypatch):
+    monkeypatch.setattr("smartcampus.runtime.automatic_recording.read_boot_id", lambda: "boot-a")
+    policy = _policy(
+        tmp_path / "recordings",
+        validation_audit_interval_seconds=30.0,
+        validation_audit_duration_seconds=10.0,
+        validation_audit_jitter_seconds=0.0,
+    )
+    status_path = tmp_path / "status.json"
+    status_path.with_name("validation_audit_schedule.json").write_text("{broken", encoding="utf-8")
+    recorder = AutomaticRecorder(policy, ipc_dir=tmp_path / "ipc", status_path=status_path)
+
+    assert not recorder._validation_audit_active(10.0)
+    assert recorder.next_validation_audit_at == 40.0
+    assert recorder.validation_audit_schedule_reset_count == 1
+    assert recorder.validation_audit_schedule_persisted
+
+
+def test_validation_audit_disabled_policy_clears_stale_deadline(tmp_path, monkeypatch):
+    monkeypatch.setattr("smartcampus.runtime.automatic_recording.read_boot_id", lambda: "boot-a")
+    status_path = tmp_path / "status.json"
+    enabled = _policy(
+        tmp_path / "recordings",
+        validation_audit_interval_seconds=30.0,
+        validation_audit_duration_seconds=10.0,
+        validation_audit_jitter_seconds=0.0,
+    )
+    first = AutomaticRecorder(enabled, ipc_dir=tmp_path / "ipc-first", status_path=status_path)
+    assert not first._validation_audit_active(10.0)
+    assert first.next_validation_audit_at == 40.0
+    first.validation_audit_missed_count = 4
+    first.validation_audit_schedule_reset_count = 2
+    first._persist_validation_audit_schedule()
+
+    disabled = _policy(
+        tmp_path / "recordings",
+        validation_audit_interval_seconds=0.0,
+        validation_audit_duration_seconds=10.0,
+        validation_audit_jitter_seconds=0.0,
+    )
+    off = AutomaticRecorder(disabled, ipc_dir=tmp_path / "ipc-off", status_path=status_path)
+    assert not off._validation_audit_active(12.0)
+    assert off.next_validation_audit_at == 0.0
+    assert off.validation_audit_missed_count == 4
+    assert off.validation_audit_schedule_reset_count == 2
+    persisted = json.loads(status_path.with_name("validation_audit_schedule.json").read_text(encoding="utf-8"))
+    assert persisted["next_monotonic_seconds"] == 0.0
+    assert persisted["missed_count"] == 4
+    assert persisted["reset_count"] == 2
+
+    restarted = AutomaticRecorder(enabled, ipc_dir=tmp_path / "ipc-restarted", status_path=status_path)
+    assert not restarted._validation_audit_active(100.0)
+    assert restarted.validation_audit_missed_count == 4
+    assert restarted.validation_audit_schedule_reset_count == 2
+    assert restarted.next_validation_audit_at == 130.0
+
+
+def test_validation_audit_long_downtime_batches_missed_schedule_write(tmp_path, monkeypatch):
+    recorder = AutomaticRecorder(
+        _policy(
+            tmp_path / "recordings",
+            validation_audit_interval_seconds=30.0,
+            validation_audit_duration_seconds=10.0,
+            validation_audit_jitter_seconds=0.0,
+        ),
+        ipc_dir=tmp_path / "ipc",
+        status_path=tmp_path / "status.json",
+    )
+    recorder.validation_audit_schedule_loaded = True
+    recorder.next_validation_audit_at = 5.0
+    writes = []
+    monkeypatch.setattr(recorder, "_persist_validation_audit_schedule", lambda: writes.append(True))
+
+    assert not recorder._validation_audit_active(100.0, available=False)
+    assert recorder.validation_audit_missed_count == 4
+    assert recorder.next_validation_audit_at == 125.0
+    assert len(writes) == 1
+
+
+def test_validation_audit_schedule_write_failure_is_visible(tmp_path, monkeypatch):
+    monkeypatch.setattr("smartcampus.runtime.automatic_recording.read_boot_id", lambda: "boot-a")
+
+    def fail_write(*_args, **_kwargs):
+        raise OSError("read-only")
+
+    monkeypatch.setattr("smartcampus.runtime.automatic_recording._atomic_json", fail_write)
+    recorder = AutomaticRecorder(
+        _policy(
+            tmp_path / "recordings",
+            validation_audit_interval_seconds=30.0,
+            validation_audit_duration_seconds=10.0,
+            validation_audit_jitter_seconds=0.0,
+        ),
+        ipc_dir=tmp_path / "ipc",
+        status_path=tmp_path / "status.json",
+    )
+
+    assert not recorder._validation_audit_active(10.0)
+    assert recorder.next_validation_audit_at == 40.0
+    assert not recorder.validation_audit_schedule_persisted
+    assert "validation_audit_schedule_write" in recorder._last_error
+
+    assert not recorder._validation_audit_active(40.0, available=True)
+    assert recorder.validation_audit_missed_count == 1
+    assert recorder.next_validation_audit_at == 70.0
+    assert recorder.validation_audit_until == 0.0
+
+
+def test_validation_audit_writer_start_failure_is_counted_as_missed(tmp_path, monkeypatch):
+    policy = _policy(
+        tmp_path / "recordings",
+        validation_audit_interval_seconds=30.0,
+        validation_audit_duration_seconds=10.0,
+        validation_audit_jitter_seconds=0.0,
+    )
+    status_path = tmp_path / "status.json"
+    recorder = AutomaticRecorder(policy, ipc_dir=tmp_path / "ipc", status_path=status_path)
+    recorder.latest_status = _status()
+    recorder.mode = "background"
+    recorder._last_health = RecorderHealthDecision(True, 15.0, ())
+    recorder._start_session(0.0, RETENTION_BACKGROUND, fps=2.0)
+    recorder.next_validation_audit_at = 5.0
+
+    def fail_start(*_args, **_kwargs):
+        raise OSError("writer start failed")
+
+    monkeypatch.setattr("smartcampus.runtime.automatic_recording.DualPreviewRecorder.start", fail_start)
+
+    with pytest.raises(OSError, match="writer start failed"):
+        recorder._service_mode(5.0)
+
+    assert recorder.validation_audit_missed_count == 1
+    assert recorder.validation_audit_until == 0.0
+    assert recorder.next_validation_audit_at == 35.0
+    state = json.loads(status_path.with_name("validation_audit_schedule.json").read_text(encoding="utf-8"))
+    assert state["missed_count"] == 1
+    assert state["next_monotonic_seconds"] == 35.0
+
+
+def test_validation_audit_does_not_restore_deadline_without_boot_id(tmp_path, monkeypatch):
+    monkeypatch.setattr("smartcampus.runtime.automatic_recording.read_boot_id", lambda: None)
+    policy = _policy(
+        tmp_path / "recordings",
+        validation_audit_interval_seconds=30.0,
+        validation_audit_duration_seconds=10.0,
+        validation_audit_jitter_seconds=0.0,
+    )
+    status_path = tmp_path / "status.json"
+    schedule_path = status_path.with_name("validation_audit_schedule.json")
+    schedule_path.write_text(
+        json.dumps(
+            {
+                "version": 1,
+                "boot_id": None,
+                "next_monotonic_seconds": 40.0,
+                "missed_count": 0,
+                "reset_count": 0,
+            }
+        ),
+        encoding="utf-8",
+    )
+    recorder = AutomaticRecorder(policy, ipc_dir=tmp_path / "ipc", status_path=status_path)
+
+    assert not recorder._validation_audit_active(12.0)
+    assert recorder.next_validation_audit_at == 42.0
+    assert recorder.validation_audit_schedule_reset_count == 1
+
+
+def test_validation_audit_reuses_background_mode_and_splits_exact_marker_boundaries(tmp_path):
+    policy = _policy(
+        tmp_path / "recordings",
+        validation_audit_interval_seconds=30.0,
+        validation_audit_duration_seconds=10.0,
+        validation_audit_jitter_seconds=0.0,
+    )
+    recorder = AutomaticRecorder(
+        policy,
+        ipc_dir=tmp_path / "ipc",
+        status_path=tmp_path / "status.json",
+    )
+    recorder.latest_status = _status()
+    recorder.mode = "background"
+    recorder._last_health = RecorderHealthDecision(True, 15.0, ())
+    recorder._start_session(0.0, RETENTION_BACKGROUND, fps=2.0)
+    ordinary = recorder.current_session
+    recorder.next_validation_audit_at = 5.0
+
+    recorder._service_mode(5.0)
+
+    audit = recorder.current_session
+    assert recorder.mode == "background"
+    assert audit is not None and audit != ordinary
+    assert recorder.recorder is not None and recorder.recorder.fps == 15.0
+    assert (audit / VALIDATION_AUDIT_MARKER).is_file()
+    assert not (audit / VALIDATION_AUDIT_COMPLETE_MARKER).exists()
+    assert load_json(audit)["metadata"]["validation_audit"] is True
+
+    recorder._service_mode(15.0)
+
+    after = recorder.current_session
+    assert (audit / RECORDING_COMPLETE_MARKER).is_file()
+    assert (audit / RECORDING_COMPLETE_MARKER).stat().st_size == 0
+    assert (audit / VALIDATION_AUDIT_COMPLETE_MARKER).is_file()
+    assert (audit / VALIDATION_AUDIT_COMPLETE_MARKER).stat().st_size == 0
+    assert recorder.mode == "background"
+    assert after is not None and after != audit
+    assert recorder.recorder is not None and recorder.recorder.fps == 2.0
+    assert not (after / VALIDATION_AUDIT_MARKER).exists()
+    recorder._close_session()
+
+
+def test_long_validation_audit_stays_one_session_across_normal_chunk_boundaries(tmp_path):
+    policy = _policy(
+        tmp_path / "recordings",
+        background_chunk_seconds=30.0,
+        event_chunk_seconds=30.0,
+        validation_audit_interval_seconds=900.0,
+        validation_audit_duration_seconds=300.0,
+        validation_audit_jitter_seconds=0.0,
+    )
+    recorder = AutomaticRecorder(
+        policy,
+        ipc_dir=tmp_path / "ipc",
+        status_path=tmp_path / "status.json",
+    )
+    recorder.latest_status = _status()
+    recorder.mode = "background"
+    recorder._last_health = RecorderHealthDecision(True, 15.0, ())
+    recorder._start_session(0.0, RETENTION_BACKGROUND, fps=2.0)
+    recorder.next_validation_audit_at = 5.0
+
+    recorder._service_mode(5.0)
+    audit = recorder.current_session
+    assert audit is not None
+    assert (audit / VALIDATION_AUDIT_MARKER).is_file()
+
+    # Ordinary chunk deadlines must never fragment one independently scheduled
+    # audit, even when the audit spans several normal chunk lengths.
+    for now in (35.0, 65.0, 125.0, 185.0, 245.0, 304.9):
+        recorder._service_mode(now)
+        assert recorder.current_session == audit
+        assert not (audit / VALIDATION_AUDIT_COMPLETE_MARKER).exists()
+
+    recorder._service_mode(305.0)
+    assert (audit / VALIDATION_AUDIT_COMPLETE_MARKER).is_file()
+    assert (audit / RECORDING_COMPLETE_MARKER).is_file()
+    assert recorder.current_session is not None and recorder.current_session != audit
+    recorder._close_session()
+
+
+def test_failed_writer_does_not_publish_generic_completion_marker(tmp_path):
+    session = tmp_path / "recordings" / "failed-session"
+    session.mkdir(parents=True)
+
+    class FailedWriter:
+        error = "encoder failed"
+        written_pairs = 3
+        dropped_pairs = 1
+
+        def stop(self):
+            return session
+
+    recorder = AutomaticRecorder(
+        _policy(tmp_path / "recordings"),
+        ipc_dir=tmp_path / "ipc",
+        status_path=tmp_path / "status.json",
+    )
+    recorder.recorder = FailedWriter()  # type: ignore[assignment]
+    recorder.current_session = session
+
+    assert recorder._close_session() == session
+    assert not (session / RECORDING_COMPLETE_MARKER).exists()
+
+
+def test_validation_audit_splits_an_existing_event_without_changing_event_group(tmp_path):
+    policy = _policy(
+        tmp_path / "recordings",
+        validation_audit_interval_seconds=30.0,
+        validation_audit_duration_seconds=10.0,
+        validation_audit_jitter_seconds=0.0,
+    )
+    recorder = AutomaticRecorder(
+        policy,
+        ipc_dir=tmp_path / "ipc",
+        status_path=tmp_path / "status.json",
+    )
+    recorder.latest_status = _status()
+    recorder.mode = "event"
+    recorder.event_until = 100.0
+    recorder._event_group_id = "event-group"
+    recorder._last_health = RecorderHealthDecision(True, 15.0, ())
+    recorder._start_session(0.0, RETENTION_EVENT, fps=15.0)
+    before = recorder.current_session
+    recorder.next_validation_audit_at = 5.0
+
+    recorder._service_mode(5.0)
+
+    audit = recorder.current_session
+    assert audit is not None and audit != before
+    assert recorder.mode == "event"
+    assert recorder._event_group_id == "event-group"
+    assert (audit / VALIDATION_AUDIT_MARKER).is_file()
+    assert not (audit / VALIDATION_AUDIT_COMPLETE_MARKER).exists()
+    assert load_json(audit)["metadata"]["event_group_id"] == "event-group"
+
+    recorder._service_mode(15.0)
+
+    after = recorder.current_session
+    assert (audit / VALIDATION_AUDIT_COMPLETE_MARKER).is_file()
+    assert after is not None and after != audit
+    assert recorder.mode == "event"
+    assert recorder._event_group_id == "event-group"
+    assert not (after / VALIDATION_AUDIT_MARKER).exists()
+    assert load_json(after)["metadata"]["event_group_id"] == "event-group"
+    recorder._close_session()
+
+
+def test_validation_audit_defers_event_entry_until_audit_ends(tmp_path):
+    policy = _policy(
+        tmp_path / "recordings",
+        validation_audit_interval_seconds=30.0,
+        validation_audit_duration_seconds=10.0,
+        validation_audit_jitter_seconds=0.0,
+    )
+    recorder = AutomaticRecorder(
+        policy,
+        ipc_dir=tmp_path / "ipc",
+        status_path=tmp_path / "status.json",
+    )
+    recorder.latest_status = _status()
+    recorder.mode = "background"
+    recorder._last_health = RecorderHealthDecision(True, 15.0, ())
+    recorder._start_session(0.0, RETENTION_BACKGROUND, fps=2.0)
+    recorder.next_validation_audit_at = 5.0
+
+    recorder._service_mode(5.0)
+    audit = recorder.current_session
+    assert audit is not None and (audit / VALIDATION_AUDIT_MARKER).is_file()
+
+    recorder.event_until = 100.0
+    recorder._service_mode(7.0)
+
+    assert recorder.current_session == audit
+    assert recorder.mode == "background"
+    assert recorder.recorder is not None and recorder.recorder.fps == 15.0
+
+    recorder._service_mode(15.0)
+
+    assert (audit / VALIDATION_AUDIT_COMPLETE_MARKER).is_file()
+    assert recorder.current_session is not None and recorder.current_session != audit
+    assert recorder.mode == "event"
+    assert not (recorder.current_session / VALIDATION_AUDIT_MARKER).exists()
+    recorder._close_session()
+
+
+def test_validation_audit_defers_event_exit_until_audit_ends(tmp_path):
+    policy = _policy(
+        tmp_path / "recordings",
+        validation_audit_interval_seconds=30.0,
+        validation_audit_duration_seconds=10.0,
+        validation_audit_jitter_seconds=0.0,
+    )
+    recorder = AutomaticRecorder(
+        policy,
+        ipc_dir=tmp_path / "ipc",
+        status_path=tmp_path / "status.json",
+    )
+    recorder.latest_status = _status()
+    recorder.mode = "event"
+    recorder.event_until = 100.0
+    recorder._event_group_id = "event-group"
+    recorder._last_health = RecorderHealthDecision(True, 15.0, ())
+    recorder._start_session(0.0, RETENTION_EVENT, fps=15.0)
+    recorder.next_validation_audit_at = 5.0
+
+    recorder._service_mode(5.0)
+    audit = recorder.current_session
+    assert audit is not None and (audit / VALIDATION_AUDIT_MARKER).is_file()
+
+    recorder.event_until = 0.0
+    recorder._service_mode(7.0)
+
+    assert recorder.current_session == audit
+    assert recorder.mode == "event"
+    assert recorder._event_group_id == "event-group"
+
+    recorder._service_mode(15.0)
+
+    assert (audit / VALIDATION_AUDIT_COMPLETE_MARKER).is_file()
+    assert recorder.current_session is not None and recorder.current_session != audit
+    assert recorder.mode == "background"
+    assert not (recorder.current_session / VALIDATION_AUDIT_MARKER).exists()
+    recorder._close_session()
+
+
+def test_validation_audit_remains_fail_closed_under_health_degradation(tmp_path):
+    policy = _policy(
+        tmp_path / "recordings",
+        validation_audit_interval_seconds=30.0,
+        validation_audit_duration_seconds=10.0,
+        validation_audit_jitter_seconds=0.0,
+    )
+    recorder = AutomaticRecorder(
+        policy,
+        ipc_dir=tmp_path / "ipc",
+        status_path=tmp_path / "status.json",
+    )
+    recorder.latest_status = _status(memory="warning")
+    recorder.mode = "background"
+    recorder._last_health = RecorderHealthDecision(True, 5.0, ("memory_warning",))
+    recorder._start_session(0.0, RETENTION_BACKGROUND, fps=2.0)
+    recorder.next_validation_audit_at = 5.0
+
+    recorder._service_mode(5.0)
+
+    audit = recorder.current_session
+    assert audit is not None
+    assert (audit / VALIDATION_AUDIT_MARKER).is_file()
+    assert not (audit / VALIDATION_AUDIT_COMPLETE_MARKER).exists()
+    assert recorder.recorder is not None and recorder.recorder.fps == 5.0
+    recorder._close_session()
+    assert (audit / VALIDATION_AUDIT_COMPLETE_MARKER).is_file()
 
 
 def test_event_health_rate_change_rotates_writer_to_truthful_fps(tmp_path):
@@ -857,3 +2001,38 @@ def test_recover_interrupted_session_finalizes_saved_timing_and_review(tmp_path)
     assert recovered["timing"]["coverage_duration_seconds"] == pytest.approx(1.0)
     assert recovered["timing"]["anchor"]["boot_id"] == "boot-before-restart"
     assert recovered["review_summary"]["version"] == 3
+
+
+def test_validation_audit_output_size_is_audit_only(tmp_path):
+    recorder = AutomaticRecorder(
+        _policy(
+            tmp_path / "recordings",
+            validation_audit_output_width=16,
+            validation_audit_output_height=12,
+        ),
+        ipc_dir=tmp_path / "ipc",
+        status_path=tmp_path / "status.json",
+    )
+
+    recorder._start_session(0.0, RETENTION_BACKGROUND, fps=2.0, validation_audit=False)
+    assert recorder.recorder is not None
+    assert recorder.recorder.output_size is None
+    recorder._close_session()
+
+    recorder._start_session(1.0, RETENTION_BACKGROUND, fps=15.0, validation_audit=True)
+    assert recorder.recorder is not None
+    assert recorder.recorder.output_size == (16, 12)
+    manifest = json.loads((recorder.current_session / "manifest.json").read_text(encoding="utf-8"))
+    assert manifest["saved_video_size"] == [16, 12]
+    recorder._close_session()
+
+
+def test_validation_audit_output_size_environment_is_bound_as_a_pair(monkeypatch):
+    monkeypatch.setenv("SMARTCAMPUS_RECORDING_VALIDATION_AUDIT_OUTPUT_WIDTH", "480")
+    monkeypatch.setenv("SMARTCAMPUS_RECORDING_VALIDATION_AUDIT_OUTPUT_HEIGHT", "270")
+    policy = AutomaticRecordingPolicy.from_environment()
+    assert (policy.validation_audit_output_width, policy.validation_audit_output_height) == (480, 270)
+
+    monkeypatch.setenv("SMARTCAMPUS_RECORDING_VALIDATION_AUDIT_OUTPUT_HEIGHT", "0")
+    with pytest.raises(ValueError, match="must both be zero or both be set"):
+        AutomaticRecordingPolicy.from_environment()

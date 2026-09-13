@@ -1,12 +1,15 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# Jetson-only microbenchmark for the exact production PersonViT TensorRT path.
+# It deliberately stops the production engine because TensorRT/PyTorch CUDA
+# timings are not trustworthy when they contend with the live inference loop.
+# _EngineGuard restores the engine even when this benchmark raises.
 python - <<'PY'
 from __future__ import annotations
 
 import hashlib
 import json
-import os
 from pathlib import Path
 import resource
 import subprocess
@@ -15,13 +18,16 @@ import time
 import numpy as np
 
 from pipeline.validation.run_workload_profile import _EngineGuard
-from smartcampus.person.archive.personvit_encoder import PersonViTEncoder
+from smartcampus.passage.personvit_tensorrt import TensorRTPersonViT, engine_manifest_path
+from smartcampus.system_resources import jetson_power_snapshot, jetson_thermal_snapshot
 
 
 ROOT = Path.cwd()
-MODEL = ROOT / "output/soma_personvit/personvit_vits16_ain_unified_aug_n.onnx"
-OUTPUT = ROOT / "output/experiments/passage_research/personvit_jetson_benchmark_v1.json"
-EXPECTED_SHA256 = "2349528f4c97d519a80f99ff4d8950993de7f2e37801d4c3bc8a445448b37d23"
+CONFIG = ROOT / "config.json"
+OUTPUT = ROOT / "output/experiments/passage_research/personvit_jetson_benchmark_v2.json"
+EXPECTED_MODEL_SHA256 = "2349528f4c97d519a80f99ff4d8950993de7f2e37801d4c3bc8a445448b37d23"
+WARMUP_CALLS = 12
+MEASURED_CALLS = 100
 
 
 def sha256(path: Path) -> str:
@@ -59,28 +65,6 @@ def rss_mib() -> float:
     return float(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss) / 1024.0
 
 
-def mem_available_mib() -> float:
-    for line in Path("/proc/meminfo").read_text(encoding="utf-8").splitlines():
-        if line.startswith("MemAvailable:"):
-            return float(line.split()[1]) / 1024.0
-    raise RuntimeError("MemAvailable missing from /proc/meminfo")
-
-
-def tegrastats_once() -> str | None:
-    try:
-        completed = subprocess.run(
-            ["tegrastats", "--interval", "100", "--count", "1"],
-            capture_output=True,
-            check=False,
-            text=True,
-            timeout=3.0,
-        )
-    except (OSError, subprocess.TimeoutExpired):
-        return None
-    text = (completed.stdout or completed.stderr).strip()
-    return text or None
-
-
 def summary(values: list[float]) -> dict[str, float]:
     arr = np.asarray(values, dtype=np.float64)
     return {
@@ -93,8 +77,15 @@ def summary(values: list[float]) -> dict[str, float]:
     }
 
 
-model_sha = sha256(MODEL)
-if model_sha != EXPECTED_SHA256:
+config = json.loads(CONFIG.read_text(encoding="utf-8"))
+passage = config.get("passage") or {}
+if not bool(passage.get("enabled")):
+    raise RuntimeError("production passage is disabled")
+model = (ROOT / str(passage["personvit_model_path"])).resolve()
+engine = (ROOT / str(passage["personvit_engine_path"])).resolve()
+manifest = engine_manifest_path(engine)
+model_sha = sha256(model)
+if model_sha != EXPECTED_MODEL_SHA256:
     raise RuntimeError(f"model sha mismatch: {model_sha}")
 
 before_restarts = nrestarts()
@@ -103,91 +94,109 @@ if not was_active:
     raise RuntimeError("production engine was not active before the benchmark")
 
 result: dict[str, object] = {
-    "schema_version": 1,
-    "benchmark_id": "personvit_jetson_benchmark_v1",
-    "model": {"path": str(MODEL.relative_to(ROOT)), "sha256": model_sha, "bytes": MODEL.stat().st_size},
-    "engine": {"active_before": was_active, "nrestarts_before": before_restarts},
+    "schema_version": 2,
+    "benchmark_id": "personvit_jetson_benchmark_v2_production_tensorrt",
+    "purpose": "measure the exact production PersonViT TensorRT runner by supported batch size",
+    "model": {"path": str(model.relative_to(ROOT)), "sha256": model_sha, "bytes": model.stat().st_size},
+    "engine_artifact": {
+        "path": str(engine.relative_to(ROOT)),
+        "sha256": sha256(engine),
+        "bytes": engine.stat().st_size,
+        "manifest_path": str(manifest.relative_to(ROOT)),
+        "manifest_sha256": sha256(manifest),
+    },
+    "production_config": {"path": "config.json", "sha256": sha256(CONFIG)},
+    "engine_service": {"active_before": was_active, "nrestarts_before": before_restarts},
+    "method": {
+        "warmup_calls_per_batch": WARMUP_CALLS,
+        "measured_calls_per_batch": MEASURED_CALLS,
+        "batch_sizes": list(range(1, 9)),
+        "input": "deterministic uint8 BGR 1920x1080 frame with eight fixed person boxes; production crop() then production embed_crops()",
+    },
 }
 
 with _EngineGuard(manage_engine=True) as guard:
     if engine_active():
         raise RuntimeError("engine guard did not stop the engine")
     rss_before = rss_mib()
-    mem_before = mem_available_mib()
-    tegra_before = tegrastats_once()
+    power_before = jetson_power_snapshot()
+    thermal_before = jetson_thermal_snapshot()
 
     init_started = time.perf_counter()
-    encoder = PersonViTEncoder(MODEL)
+    runner = TensorRTPersonViT(engine, model)
     init_ms = (time.perf_counter() - init_started) * 1000.0
-    rss_after_init = rss_mib()
-    mem_after_init = mem_available_mib()
-    tegra_after_init = tegrastats_once()
 
-    if "CUDAExecutionProvider" not in encoder.providers_active:
-        raise RuntimeError(f"CUDA provider not active: {encoder.providers_active}")
-
-    rng = np.random.default_rng(20260906)
+    rng = np.random.default_rng(20260910)
     frame = rng.integers(0, 256, size=(1080, 1920, 3), dtype=np.uint8)
-    detections = np.asarray(
-        [
-            [520.0, 600.0, 300.0, 700.0],
-            [960.0, 570.0, 280.0, 650.0],
-            [1350.0, 560.0, 260.0, 620.0],
-            [1650.0, 590.0, 220.0, 580.0],
-        ],
-        dtype=np.float32,
-    )
+    boxes = [
+        (40, 280, 250, 1010),
+        (270, 310, 490, 1020),
+        (500, 260, 730, 1000),
+        (740, 300, 960, 1030),
+        (970, 290, 1180, 1015),
+        (1190, 270, 1400, 1005),
+        (1410, 300, 1630, 1025),
+        (1640, 280, 1880, 1010),
+    ]
 
     batches: dict[str, object] = {}
-    for batch_size in (1, 2, 4):
-        batch = detections[:batch_size]
-        for _ in range(10):
-            encoder(frame, batch)
-        end_to_end_ms: list[float] = []
-        inference_ms: list[float] = []
-        for _ in range(80):
-            started = time.perf_counter()
-            embeddings = encoder(frame, batch)
-            end_to_end_ms.append((time.perf_counter() - started) * 1000.0)
-            inference_ms.append(float(encoder.last_inference_ms))
+    for batch_size in range(1, 9):
+        active_boxes = boxes[:batch_size]
+        for _ in range(WARMUP_CALLS):
+            crops = [runner.crop(frame, box) for box in active_boxes]
+            runner.embed_crops(crops)
+
+        crop_ms: list[float] = []
+        embed_wall_ms: list[float] = []
+        tensorrt_ms: list[float] = []
+        total_ms: list[float] = []
+        for _ in range(MEASURED_CALLS):
+            total_started = time.perf_counter()
+            crop_started = time.perf_counter()
+            crops = [runner.crop(frame, box) for box in active_boxes]
+            crop_ms.append((time.perf_counter() - crop_started) * 1000.0)
+            embed_started = time.perf_counter()
+            embeddings = runner.embed_crops(crops)
+            embed_wall_ms.append((time.perf_counter() - embed_started) * 1000.0)
+            tensorrt_ms.append(float(runner.last_inference_ms))
+            total_ms.append((time.perf_counter() - total_started) * 1000.0)
             if len(embeddings) != batch_size:
                 raise RuntimeError("embedding batch size mismatch")
         batches[str(batch_size)] = {
-            "calls": len(end_to_end_ms),
+            "calls": MEASURED_CALLS,
             "images_per_call": batch_size,
-            "end_to_end_ms": summary(end_to_end_ms),
-            "onnx_inference_ms": summary(inference_ms),
+            "crop_ms": summary(crop_ms),
+            "embed_wall_ms": summary(embed_wall_ms),
+            "tensorrt_stream_ms": summary(tensorrt_ms),
+            "crop_plus_embed_wall_ms": summary(total_ms),
         }
 
-    rss_after_benchmark = rss_mib()
-    mem_after_benchmark = mem_available_mib()
-    tegra_after_benchmark = tegrastats_once()
     result.update(
         {
-            "encoder": encoder.metadata,
-            "session_init_ms": init_ms,
+            "runner": {
+                "runtime_name": runner.runtime_name,
+                "init_ms": init_ms,
+                "inference_calls_after_measurement": runner.inference_calls,
+                "inference_images_after_measurement": runner.inference_images,
+            },
             "resource": {
                 "rss_before_mib": rss_before,
-                "rss_after_init_mib": rss_after_init,
-                "rss_after_benchmark_mib": rss_after_benchmark,
-                "rss_increase_mib": rss_after_benchmark - rss_before,
-                "mem_available_before_mib": mem_before,
-                "mem_available_after_init_mib": mem_after_init,
-                "mem_available_after_benchmark_mib": mem_after_benchmark,
-                "system_ram_used_increase_mib": mem_before - mem_after_benchmark,
-                "tegrastats_before": tegra_before,
-                "tegrastats_after_init": tegra_after_init,
-                "tegrastats_after_benchmark": tegra_after_benchmark,
+                "rss_after_mib": rss_mib(),
+                "power_before": power_before,
+                "power_after": jetson_power_snapshot(),
+                "thermal_before": thermal_before,
+                "thermal_after": jetson_thermal_snapshot(),
             },
             "batches": batches,
             "guard": {"was_active": guard.was_active},
         }
     )
+    runner.close()
 
 after_restarts = nrestarts()
 active_after = engine_active()
-result["engine"] = {
-    **result["engine"],
+result["engine_service"] = {
+    **result["engine_service"],
     "active_after": active_after,
     "nrestarts_after": after_restarts,
     "nrestarts_delta": after_restarts - before_restarts if min(before_restarts, after_restarts) >= 0 else None,

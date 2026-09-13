@@ -1,0 +1,137 @@
+{
+  "schema_version": 1,
+  "purpose": "media-only pilot passage truth annotations; fill before score-live",
+  "selection_sha256": "722031ae8115c1cb7fb6d94f088107da678425798e1ef9ccb4af8f92ac855e12",
+  "review_complete": true,
+  "instructions": {
+    "allowed_pre_truth_inputs": [
+      "camera_a.mp4",
+      "camera_b.mp4",
+      "timing.jsonl",
+      "review sheets"
+    ],
+    "forbidden_until_truth_frozen": [
+      "samples.jsonl",
+      "passage events",
+      "track IDs",
+      "trigger reasons"
+    ],
+    "direction": "entry = outside B to inside A; exit = inside A to outside B",
+    "crossing_coordinate": "for clip_source_relative_v1 segments, record crossing clip_window_seconds=[start,end]; legacy wall-clock segments continue to use time_window_utc"
+  },
+  "segments": [
+    {
+      "session_id": "20260909_102654_dd1b69eb",
+      "session_started_at": "2026-09-09T03:26:54.000+00:00",
+      "origin_units": [
+        "H001"
+      ],
+      "target_fps": 15.0,
+      "coordinate_system": "clip_source_relative_v1",
+      "review_clock_window": "2026-09-09T03:26:54.000+00:00/2026-09-09T03:26:56.100+00:00",
+      "clip_window_seconds": [
+        0.0,
+        2.1
+      ],
+      "segment_id": "R0001",
+      "reviewed": true,
+      "review_note": "Reviewed all 301 synchronized saved A/B pairs across both pre-fix recorder fragments. Person remains on camera A inside; camera B outside stays clear. No physical crossing.",
+      "crossings": [],
+      "review_mode": "every_saved_frame",
+      "saved_media_supports_exhaustive_physical_truth": true,
+      "exhaustive_for_physical_crossings": true,
+      "truth_scope_note": "set review_mode=every_saved_frame only after checking every saved paired frame; sampled review may discover positives but may not prove crossing absence"
+    },
+    {
+      "session_id": "20260909_102656_a3f69b86",
+      "session_started_at": "2026-09-09T03:26:56.000+00:00",
+      "origin_units": [
+        "H002"
+      ],
+      "target_fps": 15.0,
+      "coordinate_system": "clip_source_relative_v1",
+      "review_clock_window": "2026-09-09T03:26:56.000+00:00/2026-09-09T03:27:13.920+00:00",
+      "clip_window_seconds": [
+        0.0,
+        17.92
+      ],
+      "segment_id": "R0002",
+      "reviewed": true,
+      "review_note": "Reviewed all 301 synchronized saved A/B pairs across both pre-fix recorder fragments. Person remains on camera A inside; camera B outside stays clear. No physical crossing.",
+      "crossings": [],
+      "review_mode": "every_saved_frame",
+      "saved_media_supports_exhaustive_physical_truth": true,
+      "exhaustive_for_physical_crossings": true,
+      "truth_scope_note": "set review_mode=every_saved_frame only after checking every saved paired frame; sampled review may discover positives but may not prove crossing absence"
+    }
+  ],
+  "review_evidence": {
+    "path": "output\\passage_validation\\sep09_audit32_exhaustive\\index.json",
+    "sha256": "68015c1460d2b646f1164d18221829b5d46299e267f8aa37d1b29f6e2e4fe3fd",
+    "reviewed_segment_count": 2,
+    "verified_page_count": 6,
+    "verified_frame_count": 301,
+    "review_sampling": "every_saved_frame",
+    "segments": [
+      {
+        "segment_id": "R0001",
+        "session_id": "20260909_102654_dd1b69eb",
+        "frame_window": [
+          0,
+          32
+        ],
+        "frames_rendered": 32,
+        "pages": [
+          {
+            "first_frame": 0,
+            "last_frame": 31,
+            "tiles": 32,
+            "sha256": "25e23b0514e91ff6016aa504841b527aa0d905a5f6b504f94174e7b34c4c68a1"
+          }
+        ]
+      },
+      {
+        "segment_id": "R0002",
+        "session_id": "20260909_102656_a3f69b86",
+        "frame_window": [
+          0,
+          269
+        ],
+        "frames_rendered": 269,
+        "pages": [
+          {
+            "first_frame": 0,
+            "last_frame": 59,
+            "tiles": 60,
+            "sha256": "bfc4105200130f9201a02c441354762fca5c8a2eba3b0d509320e37dda992af3"
+          },
+          {
+            "first_frame": 60,
+            "last_frame": 119,
+            "tiles": 60,
+            "sha256": "5d5ecbe15322fb49b742c584b69e23a53b28d4a8bd6de63d33fa590f2690e98f"
+          },
+          {
+            "first_frame": 120,
+            "last_frame": 179,
+            "tiles": 60,
+            "sha256": "be5ab45c7eb6ddab05a06a9b946d4362cd682eef9d28b6a3862d267425e472b5"
+          },
+          {
+            "first_frame": 180,
+            "last_frame": 239,
+            "tiles": 60,
+            "sha256": "afb84fb54d51c65f9fc6a051cc0043ee91154fa1c90b9333b4a12a419f09839d"
+          },
+          {
+            "first_frame": 240,
+            "last_frame": 268,
+            "tiles": 29,
+            "sha256": "af357bb4097532ad5f4b25242003212007483b0035e641be6e61313a3f31afa3"
+          }
+        ]
+      }
+    ],
+    "explicit_no_crossings_confirmed": true
+  }
+}

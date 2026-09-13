@@ -44,6 +44,59 @@ def _rate(stream: Mapping[str, Any], source: str) -> float | None:
     return float(value) if isinstance(value, (int, float)) else None
 
 
+def _passage_task_availability(streams: Mapping[str, Any]) -> dict[str, Any]:
+    """Describe current inside-camera task availability without failing runtime health.
+
+    Runtime readiness answers whether the appliance, models, cameras, and recorder
+    are operating correctly. Passage availability is a separate question: the
+    inside camera may be delivering full-rate frames while the physical scene is
+    too dark for inference. Keep that distinction visible rather than turning a
+    dark empty room into a service failure or hiding it behind a generic PASS.
+    """
+
+    inside = _mapping(streams.get("A"))
+    signal = _mapping(inside.get("detector_signal"))
+    exposure = _mapping(inside.get("exposure"))
+    signal_enabled = signal.get("enabled") is True
+    signal_usable = signal.get("usable") if signal_enabled else None
+    at_exposure_endpoint = str(exposure.get("adaptive_exposure_decision") or "") == "endpoint"
+    measured_luma = exposure.get("adaptive_exposure_measured_luma")
+    target_luma = exposure.get("adaptive_exposure_target_luma")
+
+    if signal_enabled and signal_usable is False:
+        state = "unavailable"
+        reason = "inside detector signal gate is closed"
+    elif signal_enabled and signal_usable is True and at_exposure_endpoint:
+        state = "degraded"
+        reason = "inside detector signal is currently usable but exposure headroom is exhausted"
+    elif signal_enabled and signal_usable is True:
+        state = "available"
+        reason = "inside detector signal gate is open"
+    elif signal_enabled:
+        state = "unknown"
+        reason = "inside detector signal state is missing"
+    else:
+        state = "unknown"
+        reason = "inside detector signal gate is not reported"
+
+    return {
+        "state": state,
+        "reason": reason,
+        "inside_detector_signal_enabled": signal_enabled,
+        "inside_detector_signal_usable": signal_usable,
+        "inside_detector_signal_luma": signal.get("luma"),
+        "inside_detector_signal_contrast": signal.get("contrast"),
+        "inside_exposure_endpoint": at_exposure_endpoint,
+        "inside_exposure_control_name": exposure.get("adaptive_exposure_control_name"),
+        "inside_exposure_control_value": exposure.get("adaptive_exposure_exposure"),
+        "inside_exposure_control_max": exposure.get("adaptive_exposure_max_exposure"),
+        "inside_exposure_shutter": exposure.get("adaptive_exposure_shutter_exposure"),
+        "inside_exposure_measured_luma": measured_luma,
+        "inside_exposure_target_luma": target_luma,
+        "diagnostic_only": True,
+    }
+
+
 def evaluate_runtime(
     status: Mapping[str, Any] | None,
     recorder: Mapping[str, Any] | None,
@@ -52,6 +105,7 @@ def evaluate_runtime(
     status = _mapping(status)
     health = _mapping(status.get("health"))
     streams = _mapping(status.get("streams"))
+    task_availability = _passage_task_availability(streams)
 
     if not status:
         failures.append("engine status is unavailable or stale")
@@ -172,6 +226,7 @@ def evaluate_runtime(
             "effective_fps": recorder.get("effective_fps"),
             "writer_drops": recorder.get("writer_drops"),
         },
+        "passage_task_availability": task_availability,
     }
 
 
@@ -199,6 +254,7 @@ def _success_summary(report: Mapping[str, Any]) -> str:
     engine = _mapping(report.get("engine"))
     streams = _mapping(engine.get("streams"))
     recorder = _mapping(report.get("recorder"))
+    task_availability = _mapping(report.get("passage_task_availability"))
     rates: list[str] = []
     for slot in REQUIRED_SLOTS:
         rate = _mapping(streams.get(slot)).get("processed_fps")
@@ -225,10 +281,41 @@ def _success_summary(report: Mapping[str, Any]) -> str:
         if isinstance(recorder_fps, (int, float))
         else "? FPS"
     )
+    task_state = str(task_availability.get("state") or "unknown").upper()
+    task_detail = f"passage input {task_state}"
+    if task_state in {"DEGRADED", "UNAVAILABLE"} and task_availability.get(
+        "inside_exposure_endpoint"
+    ):
+        control_name = task_availability.get("inside_exposure_control_name")
+        control_value = task_availability.get("inside_exposure_control_value")
+        control_max = task_availability.get("inside_exposure_control_max")
+        shutter = task_availability.get("inside_exposure_shutter")
+        measured = task_availability.get("inside_exposure_measured_luma")
+        target = task_availability.get("inside_exposure_target_luma")
+        endpoint_parts: list[str] = []
+        if (
+            isinstance(control_name, str)
+            and isinstance(control_value, (int, float))
+            and isinstance(control_max, (int, float))
+        ):
+            endpoint_parts.append(
+                f"{control_name} {float(control_value):g}/{float(control_max):g}"
+            )
+        if isinstance(shutter, (int, float)):
+            endpoint_parts.append(f"shutter {float(shutter):g}")
+        if isinstance(measured, (int, float)) and isinstance(target, (int, float)):
+            endpoint_parts.append(f"luma {float(measured):.1f}/{float(target):.1f}")
+        if endpoint_parts:
+            task_detail += f" (inside exposure endpoint {', '.join(endpoint_parts)})"
+    elif task_state == "UNAVAILABLE":
+        luma = task_availability.get("inside_detector_signal_luma")
+        contrast = task_availability.get("inside_detector_signal_contrast")
+        if isinstance(luma, (int, float)) and isinstance(contrast, (int, float)):
+            task_detail += f" (inside signal luma {float(luma):.1f}, contrast {float(contrast):.1f})"
     return (
         "Production runtime: PASS "
         f"(TensorRT detector/pose/face; {', '.join(rates)}; "
-        f"recorder {recorder.get('mode')} {recorder_rate}; {power}; {temperature})"
+        f"recorder {recorder.get('mode')} {recorder_rate}; {task_detail}; {power}; {temperature})"
     )
 
 

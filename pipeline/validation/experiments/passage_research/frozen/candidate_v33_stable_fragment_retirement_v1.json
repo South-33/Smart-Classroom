@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "candidate_id": "passage_v33_stable_fragment_retirement_v1",
+  "status": "frozen_research_candidate",
+  "frozen_at": "2026-09-12",
+  "do_not_tune_on_transfer": true,
+  "production_changes_allowed": false,
+  "base_profile": {
+    "kind": "production_v30",
+    "candidate_id": "passage_personvit_v30_ignore_preexisting_active_arrival_dev",
+    "profile_sha256": "69b2cc37133a791761e7399fc35015a331fb4128764a1c78c4d92c452e3a57bd"
+  },
+  "expected_profile_changes": [
+    "physical_entry_gate.appearance_override_physical_threshold",
+    "physical_entry_gate.lineage_source_dedup_ms",
+    "physical_entry_gate.lineage_source_dedup_similarity_threshold",
+    "physical_exit_gate.lineage_source_dedup_ms",
+    "physical_exit_gate.lineage_source_dedup_similarity_threshold",
+    "source_continuity.proxy_first_stable_fragment_only",
+    "source_continuity.proxy_last_stable_fragment_only",
+    "source_continuity.suppress_stable_source_only_while_same_fragment_active"
+  ],
+  "profile_patch": {
+    "physical_entry_gate": {
+      "appearance_override_physical_threshold": 0.85,
+      "lineage_source_dedup_ms": 3000.0,
+      "lineage_source_dedup_similarity_threshold": 0.5
+    },
+    "physical_exit_gate": {
+      "lineage_source_dedup_ms": 3000.0,
+      "lineage_source_dedup_similarity_threshold": 0.5
+    },
+    "source_continuity": {
+      "proxy_first_stable_fragment_only": false,
+      "proxy_last_stable_fragment_only": true,
+      "suppress_stable_source_only_while_same_fragment_active": true
+    }
+  },
+  "hypothesis": {
+    "stable_fragment_ownership": "Raw SFSORT continuity is a geometry/timing hint, not person identity. Once PersonViT has split one raw ID into a new stable local person, the old stable fragment may retire for passage even while the numeric raw ID remains active.",
+    "retirement_proxy": "When a raw source lineage finally retires after a stable-person turnover, attach that retirement to the last/current stable fragment observed on the raw lineage rather than the first historical fragment.",
+    "safety": "Keep V32 PersonViT matching, physical gates, source-lineage appearance dedup, arrival vetoes, endpoint minimum observations, and all numeric thresholds unchanged."
+  },
+  "development_basis": [
+    "The frozen V32 70-world transfer had 77/83 matches with zero false or wrong-actor events.",
+    "Post-transfer diagnosis found two deterministic misses where SFSORT reused one raw ID across different people while PersonViT already separated those people.",
+    "A development-only replay of this semantic change on the spent V32 transfer reached 79/83 with zero false events, zero wrong-actor events, and zero contaminated confirmed endpoints.",
+    "The four residual spent misses were three observation-limited endpoints plus one short SFSORT tail; no V32 threshold was relaxed to chase them."
+  ],
+  "acceptance_note": "Frozen before any V33 prospective transfer scoring. All V32 transfer outcomes and V33 spent-world replays are development evidence only. V33 must use new/fresh transfer worlds and a later genuinely new appearance source before any promotion decision. This file does not authorize deployment and does not change the open V3 installed-camera cohort."
+}

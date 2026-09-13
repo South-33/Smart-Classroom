@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "purpose": "append-only candidate-blind Sep-9 automatic-recorder media census; not passage truth or a V30 score",
+  "local_date": "2026-09-09",
+  "input_contract": "session directory names plus camera_a.mp4/camera_b.mp4 container metadata only; no manifest contents, samples.jsonl, passage output, tracks, identities, or trigger reasons opened",
+  "selection_status": "unspent_output_blind_low_rate_slice",
+  "claims": {
+    "v30_failure_found": false,
+    "physical_zero_crossing_truth_supported": false,
+    "false_positive_denominator_supported": false,
+    "positive_discovery_still_allowed": true
+  },
+  "completed_sessions": [
+    {"session_id":"20260909_000148_7c20488f","camera_a_fps":2.0,"camera_b_fps":2.0,"camera_a_frames":594,"camera_b_frames":594,"camera_a_duration_seconds":297.0,"camera_b_duration_seconds":297.0},
+    {"session_id":"20260909_000648_8ae07d3f","camera_a_fps":2.0,"camera_b_fps":2.0,"camera_a_frames":600,"camera_b_frames":600,"camera_a_duration_seconds":300.0,"camera_b_duration_seconds":300.0},
+    {"session_id":"20260909_001148_a34b3f9c","camera_a_fps":2.0,"camera_b_fps":2.0,"camera_a_frames":600,"camera_b_frames":600,"camera_a_duration_seconds":300.0,"camera_b_duration_seconds":300.0},
+    {"session_id":"20260909_001648_bca6e5a7","camera_a_fps":2.0,"camera_b_fps":2.0,"camera_a_frames":600,"camera_b_frames":600,"camera_a_duration_seconds":300.0,"camera_b_duration_seconds":300.0},
+    {"session_id":"20260909_002148_16b11d3e","camera_a_fps":2.0,"camera_b_fps":2.0,"camera_a_frames":600,"camera_b_frames":600,"camera_a_duration_seconds":300.0,"camera_b_duration_seconds":300.0},
+    {"session_id":"20260909_002648_9bfb2ae5","camera_a_fps":2.0,"camera_b_fps":2.0,"camera_a_frames":600,"camera_b_frames":600,"camera_a_duration_seconds":300.0,"camera_b_duration_seconds":300.0},
+    {"session_id":"20260909_003148_6aff5159","camera_a_fps":2.0,"camera_b_fps":2.0,"camera_a_frames":593,"camera_b_frames":593,"camera_a_duration_seconds":296.5,"camera_b_duration_seconds":296.5},
+    {"session_id":"20260909_003648_bcd2bc3e","camera_a_fps":2.0,"camera_b_fps":2.0,"camera_a_frames":600,"camera_b_frames":600,"camera_a_duration_seconds":300.0,"camera_b_duration_seconds":300.0}
+  ],
+  "incomplete_at_latest_probe": [
+    {"session_id":"20260909_004148_796ed80c","camera_a_status":"unfinalized_or_unreadable_mp4","camera_b_status":"unfinalized_or_unreadable_mp4"}
+  ],
+  "summary": {
+    "completed_session_count": 8,
+    "completed_media_seconds": 2393.5,
+    "completed_fps_distribution": {"2.0": 8},
+    "sessions_at_or_above_15_fps": 0
+  },
+  "handling": "Do not open candidate-dependent metadata for this slice merely to classify negatives. At 2 FPS it may be used for candidate-blind positive discovery only. Continue with later untouched >=15 FPS sessions for exhaustive negative truth."
+}

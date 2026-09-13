@@ -1,0 +1,493 @@
+{
+  "schema_version": 1,
+  "purpose": "media-only pilot passage truth annotations; fill before score-live",
+  "selection_sha256": "ffa6d538bfd3ea5ffa13b5232eaeb1651b741a036bbdfdb2e3d9a2a37ff6be1f",
+  "review_complete": true,
+  "instructions": {
+    "allowed_pre_truth_inputs": [
+      "camera_a.mp4",
+      "camera_b.mp4",
+      "timing.jsonl",
+      "review sheets"
+    ],
+    "forbidden_until_truth_frozen": [
+      "samples.jsonl",
+      "passage events",
+      "track IDs",
+      "trigger reasons"
+    ],
+    "direction": "entry = outside B to inside A; exit = inside A to outside B",
+    "crossing_time_window": "tight wall-clock interval covering the physical doorway transition"
+  },
+  "segments": [
+    {
+      "session_id": "20260908_165839_847efdf5",
+      "session_started_at": "2026-09-08T09:58:39.190+00:00",
+      "review_window_utc": "2026-09-08T10:00:00.000+00:00/2026-09-08T10:01:57.611+00:00",
+      "origin_units": [
+        "W001"
+      ],
+      "target_fps": 2.0,
+      "segment_id": "R0001",
+      "reviewed": true,
+      "review_note": "Candidate-blind chronological review. Every saved 2 FPS frame was included in the camera-only motion screen; all 170 low-threshold camera-A motion episodes across W001-W007 were visually audited and were illumination/exposure changes, with no person visible on camera A. Chronological triage showed person activity only on outside camera B. No physical crossing.",
+      "crossings": []
+    },
+    {
+      "session_id": "20260908_170157_f11423ff",
+      "session_started_at": "2026-09-08T10:01:57.619+00:00",
+      "review_window_utc": "2026-09-08T10:01:57.619+00:00/2026-09-08T10:02:13.709+00:00",
+      "origin_units": [
+        "H001",
+        "W001"
+      ],
+      "target_fps": 15.0,
+      "segment_id": "R0002",
+      "reviewed": true,
+      "review_note": "Candidate-blind synchronized 4 Hz end-to-end review of the full saved 15 FPS interval. Visible people remained on outside camera B; camera A stayed empty with no cross-camera actor continuity. No physical crossing.",
+      "crossings": []
+    },
+    {
+      "session_id": "20260908_170213_21f5f660",
+      "session_started_at": "2026-09-08T10:02:13.714+00:00",
+      "review_window_utc": "2026-09-08T10:02:13.714+00:00/2026-09-08T10:02:23.031+00:00",
+      "origin_units": [
+        "W001"
+      ],
+      "target_fps": 2.0,
+      "segment_id": "R0003",
+      "reviewed": true,
+      "review_note": "Candidate-blind chronological review. Every saved 2 FPS frame was included in the camera-only motion screen; all 170 low-threshold camera-A motion episodes across W001-W007 were visually audited and were illumination/exposure changes, with no person visible on camera A. Chronological triage showed person activity only on outside camera B. No physical crossing.",
+      "crossings": []
+    },
+    {
+      "session_id": "20260908_170223_1142a558",
+      "session_started_at": "2026-09-08T10:02:23.038+00:00",
+      "review_window_utc": "2026-09-08T10:02:23.038+00:00/2026-09-08T10:02:55.293+00:00",
+      "origin_units": [
+        "H002",
+        "W001"
+      ],
+      "target_fps": 15.0,
+      "segment_id": "R0004",
+      "reviewed": true,
+      "review_note": "Candidate-blind synchronized 4 Hz end-to-end review of the full saved 15 FPS interval. Visible people remained on outside camera B; camera A stayed empty with no cross-camera actor continuity. No physical crossing.",
+      "crossings": []
+    },
+    {
+      "session_id": "20260908_170255_5ab37a11",
+      "session_started_at": "2026-09-08T10:02:55.302+00:00",
+      "review_window_utc": "2026-09-08T10:02:55.302+00:00/2026-09-08T10:03:00.768+00:00",
+      "origin_units": [
+        "W001"
+      ],
+      "target_fps": 2.0,
+      "segment_id": "R0005",
+      "reviewed": true,
+      "review_note": "Candidate-blind chronological review. Every saved 2 FPS frame was included in the camera-only motion screen; all 170 low-threshold camera-A motion episodes across W001-W007 were visually audited and were illumination/exposure changes, with no person visible on camera A. Chronological triage showed person activity only on outside camera B. No physical crossing.",
+      "crossings": []
+    },
+    {
+      "session_id": "20260908_170300_b6487b58",
+      "session_started_at": "2026-09-08T10:03:00.773+00:00",
+      "review_window_utc": "2026-09-08T10:03:00.773+00:00/2026-09-08T10:03:28.931+00:00",
+      "origin_units": [
+        "H003",
+        "W001"
+      ],
+      "target_fps": 15.0,
+      "segment_id": "R0006",
+      "reviewed": true,
+      "review_note": "Candidate-blind synchronized 4 Hz end-to-end review of the full saved 15 FPS interval. Visible people remained on outside camera B; camera A stayed empty with no cross-camera actor continuity. No physical crossing.",
+      "crossings": []
+    },
+    {
+      "session_id": "20260908_170328_19692da9",
+      "session_started_at": "2026-09-08T10:03:28.937+00:00",
+      "review_window_utc": "2026-09-08T10:03:28.937+00:00/2026-09-08T10:03:38.072+00:00",
+      "origin_units": [
+        "W001"
+      ],
+      "target_fps": 2.0,
+      "segment_id": "R0007",
+      "reviewed": true,
+      "review_note": "Candidate-blind chronological review. Every saved 2 FPS frame was included in the camera-only motion screen; all 170 low-threshold camera-A motion episodes across W001-W007 were visually audited and were illumination/exposure changes, with no person visible on camera A. Chronological triage showed person activity only on outside camera B. No physical crossing.",
+      "crossings": []
+    },
+    {
+      "session_id": "20260908_170338_e1813bcb",
+      "session_started_at": "2026-09-08T10:03:38.077+00:00",
+      "review_window_utc": "2026-09-08T10:03:38.077+00:00/2026-09-08T10:03:54.163+00:00",
+      "origin_units": [
+        "H004",
+        "W001"
+      ],
+      "target_fps": 15.0,
+      "segment_id": "R0008",
+      "reviewed": true,
+      "review_note": "Candidate-blind synchronized 4 Hz end-to-end review of the full saved 15 FPS interval. Visible people remained on outside camera B; camera A stayed empty with no cross-camera actor continuity. No physical crossing.",
+      "crossings": []
+    },
+    {
+      "session_id": "20260908_170354_4bc4b25f",
+      "session_started_at": "2026-09-08T10:03:54.169+00:00",
+      "review_window_utc": "2026-09-08T10:03:54.169+00:00/2026-09-08T10:08:54.157+00:00",
+      "origin_units": [
+        "W001"
+      ],
+      "target_fps": 2.0,
+      "segment_id": "R0009",
+      "reviewed": true,
+      "review_note": "Candidate-blind chronological review. Every saved 2 FPS frame was included in the camera-only motion screen; all 170 low-threshold camera-A motion episodes across W001-W007 were visually audited and were illumination/exposure changes, with no person visible on camera A. Chronological triage showed person activity only on outside camera B. No physical crossing.",
+      "crossings": []
+    },
+    {
+      "session_id": "20260908_170854_755cebc3",
+      "session_started_at": "2026-09-08T10:08:54.161+00:00",
+      "review_window_utc": "2026-09-08T10:08:54.161+00:00/2026-09-08T10:13:54.157+00:00",
+      "origin_units": [
+        "W001"
+      ],
+      "target_fps": 2.0,
+      "segment_id": "R0010",
+      "reviewed": true,
+      "review_note": "Candidate-blind chronological review. Every saved 2 FPS frame was included in the camera-only motion screen; all 170 low-threshold camera-A motion episodes across W001-W007 were visually audited and were illumination/exposure changes, with no person visible on camera A. Chronological triage showed person activity only on outside camera B. No physical crossing.",
+      "crossings": []
+    },
+    {
+      "session_id": "20260908_171354_a06d6387",
+      "session_started_at": "2026-09-08T10:13:54.162+00:00",
+      "review_window_utc": "2026-09-08T10:13:54.162+00:00/2026-09-08T10:16:18.773+00:00",
+      "origin_units": [
+        "W001",
+        "W002"
+      ],
+      "target_fps": 2.0,
+      "segment_id": "R0011",
+      "reviewed": true,
+      "review_note": "Candidate-blind chronological review. Every saved 2 FPS frame was included in the camera-only motion screen; all 170 low-threshold camera-A motion episodes across W001-W007 were visually audited and were illumination/exposure changes, with no person visible on camera A. Chronological triage showed person activity only on outside camera B. No physical crossing.",
+      "crossings": []
+    },
+    {
+      "session_id": "20260908_171618_528f1aab",
+      "session_started_at": "2026-09-08T10:16:18.778+00:00",
+      "review_window_utc": "2026-09-08T10:16:18.778+00:00/2026-09-08T10:16:30.088+00:00",
+      "origin_units": [
+        "H005",
+        "W002"
+      ],
+      "target_fps": 15.0,
+      "segment_id": "R0012",
+      "reviewed": true,
+      "review_note": "Candidate-blind synchronized 4 Hz end-to-end review of the full saved 15 FPS interval. Visible people remained on outside camera B; camera A stayed empty with no cross-camera actor continuity. No physical crossing.",
+      "crossings": []
+    },
+    {
+      "session_id": "20260908_171630_7ac23a16",
+      "session_started_at": "2026-09-08T10:16:30.092+00:00",
+      "review_window_utc": "2026-09-08T10:16:30.092+00:00/2026-09-08T10:21:30.094+00:00",
+      "origin_units": [
+        "W002"
+      ],
+      "target_fps": 2.0,
+      "segment_id": "R0013",
+      "reviewed": true,
+      "review_note": "Candidate-blind chronological review. Every saved 2 FPS frame was included in the camera-only motion screen; all 170 low-threshold camera-A motion episodes across W001-W007 were visually audited and were illumination/exposure changes, with no person visible on camera A. Chronological triage showed person activity only on outside camera B. No physical crossing.",
+      "crossings": []
+    },
+    {
+      "session_id": "20260908_172130_b148a76f",
+      "session_started_at": "2026-09-08T10:21:30.099+00:00",
+      "review_window_utc": "2026-09-08T10:21:30.099+00:00/2026-09-08T10:26:30.091+00:00",
+      "origin_units": [
+        "W002"
+      ],
+      "target_fps": 2.0,
+      "segment_id": "R0014",
+      "reviewed": true,
+      "review_note": "Candidate-blind chronological review. Every saved 2 FPS frame was included in the camera-only motion screen; all 170 low-threshold camera-A motion episodes across W001-W007 were visually audited and were illumination/exposure changes, with no person visible on camera A. Chronological triage showed person activity only on outside camera B. No physical crossing.",
+      "crossings": []
+    },
+    {
+      "session_id": "20260908_172630_0ffae3bb",
+      "session_started_at": "2026-09-08T10:26:30.097+00:00",
+      "review_window_utc": "2026-09-08T10:26:30.097+00:00/2026-09-08T10:31:30.090+00:00",
+      "origin_units": [
+        "W002",
+        "W003"
+      ],
+      "target_fps": 2.0,
+      "segment_id": "R0015",
+      "reviewed": true,
+      "review_note": "Candidate-blind chronological review. Every saved 2 FPS frame was included in the camera-only motion screen; all 170 low-threshold camera-A motion episodes across W001-W007 were visually audited and were illumination/exposure changes, with no person visible on camera A. Chronological triage showed person activity only on outside camera B. No physical crossing.",
+      "crossings": []
+    },
+    {
+      "session_id": "20260908_173130_83641425",
+      "session_started_at": "2026-09-08T10:31:30.096+00:00",
+      "review_window_utc": "2026-09-08T10:31:30.096+00:00/2026-09-08T10:36:30.092+00:00",
+      "origin_units": [
+        "W003"
+      ],
+      "target_fps": 2.0,
+      "segment_id": "R0016",
+      "reviewed": true,
+      "review_note": "Candidate-blind chronological review. Every saved 2 FPS frame was included in the camera-only motion screen; all 170 low-threshold camera-A motion episodes across W001-W007 were visually audited and were illumination/exposure changes, with no person visible on camera A. Chronological triage showed person activity only on outside camera B. No physical crossing.",
+      "crossings": []
+    },
+    {
+      "session_id": "20260908_173630_558bdfeb",
+      "session_started_at": "2026-09-08T10:36:30.097+00:00",
+      "review_window_utc": "2026-09-08T10:36:30.097+00:00/2026-09-08T10:41:30.092+00:00",
+      "origin_units": [
+        "W003"
+      ],
+      "target_fps": 2.0,
+      "segment_id": "R0017",
+      "reviewed": true,
+      "review_note": "Candidate-blind chronological review. Every saved 2 FPS frame was included in the camera-only motion screen; all 170 low-threshold camera-A motion episodes across W001-W007 were visually audited and were illumination/exposure changes, with no person visible on camera A. Chronological triage showed person activity only on outside camera B. No physical crossing.",
+      "crossings": []
+    },
+    {
+      "session_id": "20260908_174130_78ef2e97",
+      "session_started_at": "2026-09-08T10:41:30.097+00:00",
+      "review_window_utc": "2026-09-08T10:41:30.097+00:00/2026-09-08T10:46:30.093+00:00",
+      "origin_units": [
+        "W003",
+        "W004"
+      ],
+      "target_fps": 2.0,
+      "segment_id": "R0018",
+      "reviewed": true,
+      "review_note": "Candidate-blind chronological review. Every saved 2 FPS frame was included in the camera-only motion screen; all 170 low-threshold camera-A motion episodes across W001-W007 were visually audited and were illumination/exposure changes, with no person visible on camera A. Chronological triage showed person activity only on outside camera B. No physical crossing.",
+      "crossings": []
+    },
+    {
+      "session_id": "20260908_174630_5b19081b",
+      "session_started_at": "2026-09-08T10:46:30.100+00:00",
+      "review_window_utc": "2026-09-08T10:46:30.100+00:00/2026-09-08T10:51:30.091+00:00",
+      "origin_units": [
+        "W004"
+      ],
+      "target_fps": 2.0,
+      "segment_id": "R0019",
+      "reviewed": true,
+      "review_note": "Candidate-blind chronological review. Every saved 2 FPS frame was included in the camera-only motion screen; all 170 low-threshold camera-A motion episodes across W001-W007 were visually audited and were illumination/exposure changes, with no person visible on camera A. Chronological triage showed person activity only on outside camera B. No physical crossing.",
+      "crossings": []
+    },
+    {
+      "session_id": "20260908_175130_10328706",
+      "session_started_at": "2026-09-08T10:51:30.095+00:00",
+      "review_window_utc": "2026-09-08T10:51:30.095+00:00/2026-09-08T10:56:30.094+00:00",
+      "origin_units": [
+        "W004"
+      ],
+      "target_fps": 2.0,
+      "segment_id": "R0020",
+      "reviewed": true,
+      "review_note": "Candidate-blind chronological review. Every saved 2 FPS frame was included in the camera-only motion screen; all 170 low-threshold camera-A motion episodes across W001-W007 were visually audited and were illumination/exposure changes, with no person visible on camera A. Chronological triage showed person activity only on outside camera B. No physical crossing.",
+      "crossings": []
+    },
+    {
+      "session_id": "20260908_175630_130ba096",
+      "session_started_at": "2026-09-08T10:56:30.099+00:00",
+      "review_window_utc": "2026-09-08T10:56:30.099+00:00/2026-09-08T11:01:30.091+00:00",
+      "origin_units": [
+        "W004",
+        "W005"
+      ],
+      "target_fps": 2.0,
+      "segment_id": "R0021",
+      "reviewed": true,
+      "review_note": "Candidate-blind chronological review. Every saved 2 FPS frame was included in the camera-only motion screen; all 170 low-threshold camera-A motion episodes across W001-W007 were visually audited and were illumination/exposure changes, with no person visible on camera A. Chronological triage showed person activity only on outside camera B. No physical crossing.",
+      "crossings": []
+    },
+    {
+      "session_id": "20260908_180130_7f3dd75a",
+      "session_started_at": "2026-09-08T11:01:30.099+00:00",
+      "review_window_utc": "2026-09-08T11:01:30.099+00:00/2026-09-08T11:06:16.375+00:00",
+      "origin_units": [
+        "W005"
+      ],
+      "target_fps": 2.0,
+      "segment_id": "R0022",
+      "reviewed": true,
+      "review_note": "Candidate-blind chronological review. Every saved 2 FPS frame was included in the camera-only motion screen; all 170 low-threshold camera-A motion episodes across W001-W007 were visually audited and were illumination/exposure changes, with no person visible on camera A. Chronological triage showed person activity only on outside camera B. No physical crossing.",
+      "crossings": []
+    },
+    {
+      "session_id": "20260908_180616_bb220d50",
+      "session_started_at": "2026-09-08T11:06:16.381+00:00",
+      "review_window_utc": "2026-09-08T11:06:16.381+00:00/2026-09-08T11:06:48.538+00:00",
+      "origin_units": [
+        "H006",
+        "W005"
+      ],
+      "target_fps": 15.0,
+      "segment_id": "R0023",
+      "reviewed": true,
+      "review_note": "Candidate-blind synchronized 4 Hz end-to-end review of the full saved 15 FPS interval. Visible people remained on outside camera B; camera A stayed empty with no cross-camera actor continuity. No physical crossing.",
+      "crossings": []
+    },
+    {
+      "session_id": "20260908_180648_03119fc8",
+      "session_started_at": "2026-09-08T11:06:48.544+00:00",
+      "review_window_utc": "2026-09-08T11:06:48.544+00:00/2026-09-08T11:11:48.535+00:00",
+      "origin_units": [
+        "W005"
+      ],
+      "target_fps": 2.0,
+      "segment_id": "R0024",
+      "reviewed": true,
+      "review_note": "Candidate-blind chronological review. Every saved 2 FPS frame was included in the camera-only motion screen; all 170 low-threshold camera-A motion episodes across W001-W007 were visually audited and were illumination/exposure changes, with no person visible on camera A. Chronological triage showed person activity only on outside camera B. No physical crossing.",
+      "crossings": []
+    },
+    {
+      "session_id": "20260908_181148_db16e0e2",
+      "session_started_at": "2026-09-08T11:11:48.541+00:00",
+      "review_window_utc": "2026-09-08T11:11:48.541+00:00/2026-09-08T11:16:48.537+00:00",
+      "origin_units": [
+        "W005",
+        "W006"
+      ],
+      "target_fps": 2.0,
+      "segment_id": "R0025",
+      "reviewed": true,
+      "review_note": "Candidate-blind chronological review. Every saved 2 FPS frame was included in the camera-only motion screen; all 170 low-threshold camera-A motion episodes across W001-W007 were visually audited and were illumination/exposure changes, with no person visible on camera A. Chronological triage showed person activity only on outside camera B. No physical crossing.",
+      "crossings": []
+    },
+    {
+      "session_id": "20260908_181648_ebbc5dfe",
+      "session_started_at": "2026-09-08T11:16:48.544+00:00",
+      "review_window_utc": "2026-09-08T11:16:48.544+00:00/2026-09-08T11:21:48.537+00:00",
+      "origin_units": [
+        "W006"
+      ],
+      "target_fps": 2.0,
+      "segment_id": "R0026",
+      "reviewed": true,
+      "review_note": "Candidate-blind chronological review. Every saved 2 FPS frame was included in the camera-only motion screen; all 170 low-threshold camera-A motion episodes across W001-W007 were visually audited and were illumination/exposure changes, with no person visible on camera A. Chronological triage showed person activity only on outside camera B. No physical crossing.",
+      "crossings": []
+    },
+    {
+      "session_id": "20260908_182148_431dd92c",
+      "session_started_at": "2026-09-08T11:21:48.542+00:00",
+      "review_window_utc": "2026-09-08T11:21:48.542+00:00/2026-09-08T11:26:48.539+00:00",
+      "origin_units": [
+        "W006"
+      ],
+      "target_fps": 2.0,
+      "segment_id": "R0027",
+      "reviewed": true,
+      "review_note": "Candidate-blind chronological review. Every saved 2 FPS frame was included in the camera-only motion screen; all 170 low-threshold camera-A motion episodes across W001-W007 were visually audited and were illumination/exposure changes, with no person visible on camera A. Chronological triage showed person activity only on outside camera B. No physical crossing.",
+      "crossings": []
+    },
+    {
+      "session_id": "20260908_182648_84ba3aae",
+      "session_started_at": "2026-09-08T11:26:48.542+00:00",
+      "review_window_utc": "2026-09-08T11:26:48.542+00:00/2026-09-08T11:31:48.539+00:00",
+      "origin_units": [
+        "W006",
+        "W007"
+      ],
+      "target_fps": 2.0,
+      "segment_id": "R0028",
+      "reviewed": true,
+      "review_note": "Candidate-blind chronological review. Every saved 2 FPS frame was included in the camera-only motion screen; all 170 low-threshold camera-A motion episodes across W001-W007 were visually audited and were illumination/exposure changes, with no person visible on camera A. Chronological triage showed person activity only on outside camera B. No physical crossing.",
+      "crossings": []
+    },
+    {
+      "session_id": "20260908_183148_86c63f99",
+      "session_started_at": "2026-09-08T11:31:48.544+00:00",
+      "review_window_utc": "2026-09-08T11:31:48.544+00:00/2026-09-08T11:36:48.539+00:00",
+      "origin_units": [
+        "W007"
+      ],
+      "target_fps": 2.0,
+      "segment_id": "R0029",
+      "reviewed": true,
+      "review_note": "Candidate-blind chronological review. Every saved 2 FPS frame was included in the camera-only motion screen; all 170 low-threshold camera-A motion episodes across W001-W007 were visually audited and were illumination/exposure changes, with no person visible on camera A. Chronological triage showed person activity only on outside camera B. No physical crossing.",
+      "crossings": []
+    },
+    {
+      "session_id": "20260908_183648_1bc4ea8e",
+      "session_started_at": "2026-09-08T11:36:48.544+00:00",
+      "review_window_utc": "2026-09-08T11:36:48.544+00:00/2026-09-08T11:41:48.540+00:00",
+      "origin_units": [
+        "W007"
+      ],
+      "target_fps": 2.0,
+      "segment_id": "R0030",
+      "reviewed": true,
+      "review_note": "Candidate-blind chronological review. Every saved 2 FPS frame was included in the camera-only motion screen; all 170 low-threshold camera-A motion episodes across W001-W007 were visually audited and were illumination/exposure changes, with no person visible on camera A. Chronological triage showed person activity only on outside camera B. No physical crossing.",
+      "crossings": []
+    },
+    {
+      "session_id": "20260908_184148_ee9e27f6",
+      "session_started_at": "2026-09-08T11:41:48.545+00:00",
+      "review_window_utc": "2026-09-08T11:41:48.545+00:00/2026-09-08T11:45:00.000+00:00",
+      "origin_units": [
+        "W007"
+      ],
+      "target_fps": 2.0,
+      "segment_id": "R0031",
+      "reviewed": true,
+      "review_note": "Candidate-blind chronological review. Every saved 2 FPS frame was included in the camera-only motion screen; all 170 low-threshold camera-A motion episodes across W001-W007 were visually audited and were illumination/exposure changes, with no person visible on camera A. Chronological triage showed person activity only on outside camera B. No physical crossing.",
+      "crossings": []
+    }
+  ],
+  "review_evidence": {
+    "selection_sha256": "ffa6d538bfd3ea5ffa13b5232eaeb1651b741a036bbdfdb2e3d9a2a37ff6be1f",
+    "motion_screen": {
+      "path": "output\\experiments\\passage_research\\pilot_20260908_evening_v1\\review\\motion_screen.json",
+      "sha256": "b2003f7e81e9e77120413fd59a6b0d87270746d80f10124da53ff2ec3a7a515b"
+    },
+    "inside_audit": {
+      "path": "output\\experiments\\passage_research\\pilot_20260908_evening_v1\\review\\inside_audit\\index.json",
+      "sha256": "5d1a3c8a2945b29736ea7b108afffb02559c8b2c18951024ef55b4f61178cae1",
+      "episode_count": 170
+    },
+    "triage": {
+      "path": "output\\experiments\\passage_research\\pilot_20260908_evening_v1\\review\\triage\\index.json",
+      "sha256": "b8669f34f74f982fde664f3d398fed09f1a4b56550614bb157ee4eb62b4054d9"
+    },
+    "high_rate_4hz": [
+      {
+        "segment_id": "R0002",
+        "path": "output\\experiments\\passage_research\\pilot_20260908_evening_v1\\review\\exhaustive_4hz\\R0002\\index.json",
+        "sha256": "79a22997095a4213705888470274f728f1d8a89f463a3d0ffc3714f73b170482",
+        "frames_rendered": 61
+      },
+      {
+        "segment_id": "R0004",
+        "path": "output\\experiments\\passage_research\\pilot_20260908_evening_v1\\review\\exhaustive_4hz\\R0004\\index.json",
+        "sha256": "c7202ff2a72faef902d57236af4b7c028d12290d40eae5a79248eefb139f7d51",
+        "frames_rendered": 121
+      },
+      {
+        "segment_id": "R0006",
+        "path": "output\\experiments\\passage_research\\pilot_20260908_evening_v1\\review\\exhaustive_4hz\\R0006\\index.json",
+        "sha256": "c105672248faf247861a2d8a8aaea72f574ab733d916bf11b7845d82b3bef053",
+        "frames_rendered": 106
+      },
+      {
+        "segment_id": "R0008",
+        "path": "output\\experiments\\passage_research\\pilot_20260908_evening_v1\\review\\exhaustive_4hz\\R0008\\index.json",
+        "sha256": "e67ba66d52e64254dec45be47ae7a7c9fc10b5ddb2d58a7b89afc405ed93142f",
+        "frames_rendered": 61
+      },
+      {
+        "segment_id": "R0012",
+        "path": "output\\experiments\\passage_research\\pilot_20260908_evening_v1\\review\\exhaustive_4hz\\R0012\\index.json",
+        "sha256": "5e1a109494f36fffae57f5507f03911ce8142ba935c79d700139f4f5626dc532",
+        "frames_rendered": 43
+      },
+      {
+        "segment_id": "R0023",
+        "path": "output\\experiments\\passage_research\\pilot_20260908_evening_v1\\review\\exhaustive_4hz\\R0023\\index.json",
+        "sha256": "45e40590028dbe4974ddbfc46e682d57c1e0a7900e03d7e63979c5df8c1dc986",
+        "frames_rendered": 121
+      }
+    ]
+  }
+}

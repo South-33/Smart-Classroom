@@ -1,0 +1,135 @@
+{
+  "schema_version": 1,
+  "score_id": "sep08_afternoon_highrate_remainder_live_v30_score_v1",
+  "evidence_class": "post-truth actual saved live V30 pilot score",
+  "selection": {
+    "path": "pipeline/validation/experiments/passage_research/frozen/sep08_afternoon_highrate_remainder_blind_v1.json",
+    "sha256": "8b26c6aecad6aff2ce88522375da83b14dd94884d734d28a44925ad2cffafb2d"
+  },
+  "truth": {
+    "path": "pipeline/validation/experiments/passage_research/frozen/sep08_afternoon_highrate_remainder_truth_v1.json",
+    "sha256": "85165e4c823ab92489507245713b768f41260bc3eea06b8c98fd317d6ca1b41a"
+  },
+  "source": "automatic recorder samples.jsonl tracks.passage.events",
+  "session_provenance": [
+    {
+      "session_id": "20260908_152651_89a7d1f7",
+      "sample_count": 258,
+      "candidate_ids": [
+        "passage_personvit_v30_ignore_preexisting_active_arrival_dev"
+      ],
+      "run_ids": [
+        "f895d44b2576497d8d846740be29020e"
+      ],
+      "clock_mapping_span_ms": 110.02826690673828,
+      "wall_minus_monotonic_seconds": 1788676718.4208987,
+      "confirmed_event_count": 0,
+      "writer_drops": 0,
+      "automatic_recording": true,
+      "retention_class": "event",
+      "trigger_reasons": [
+        "doorway_person",
+        "passage_expired",
+        "passage_pending"
+      ],
+      "event_group_id": "d55352fa0e0c4383ba6744db03784f1b",
+      "linked_event_count": 2
+    },
+    {
+      "session_id": "20260908_155118_34a7f9dd",
+      "sample_count": 900,
+      "candidate_ids": [
+        "passage_personvit_v30_ignore_preexisting_active_arrival_dev"
+      ],
+      "run_ids": [
+        "f895d44b2576497d8d846740be29020e"
+      ],
+      "clock_mapping_span_ms": 102.20861434936523,
+      "wall_minus_monotonic_seconds": 1788676718.4466515,
+      "confirmed_event_count": 0,
+      "writer_drops": 0,
+      "automatic_recording": true,
+      "retention_class": "event",
+      "trigger_reasons": [
+        "doorway_person",
+        "passage_expired",
+        "passage_pending"
+      ],
+      "event_group_id": "83b67c9bd6f34eeab59809e0eea23cf0",
+      "linked_event_count": 145
+    },
+    {
+      "session_id": "20260908_155218_6a3858e9",
+      "sample_count": 900,
+      "candidate_ids": [
+        "passage_personvit_v30_ignore_preexisting_active_arrival_dev"
+      ],
+      "run_ids": [
+        "f895d44b2576497d8d846740be29020e"
+      ],
+      "clock_mapping_span_ms": 100.06833076477051,
+      "wall_minus_monotonic_seconds": 1788676718.4542882,
+      "confirmed_event_count": 0,
+      "writer_drops": 0,
+      "automatic_recording": true,
+      "retention_class": "event",
+      "trigger_reasons": [
+        "doorway_person",
+        "passage_expired",
+        "passage_pending"
+      ],
+      "event_group_id": "83b67c9bd6f34eeab59809e0eea23cf0",
+      "linked_event_count": 173
+    },
+    {
+      "session_id": "20260908_161019_b577eb9e",
+      "sample_count": 245,
+      "candidate_ids": [
+        "passage_personvit_v30_ignore_preexisting_active_arrival_dev"
+      ],
+      "run_ids": [
+        "f895d44b2576497d8d846740be29020e"
+      ],
+      "clock_mapping_span_ms": 71.80643081665039,
+      "wall_minus_monotonic_seconds": 1788676718.4208145,
+      "confirmed_event_count": 0,
+      "writer_drops": 0,
+      "automatic_recording": true,
+      "retention_class": "event",
+      "trigger_reasons": [
+        "doorway_person",
+        "passage_expired",
+        "passage_pending"
+      ],
+      "event_group_id": "a36f5b573a634534bcf396fbda77059f",
+      "linked_event_count": 2
+    }
+  ],
+  "score": {
+    "truth_crossings": 0,
+    "true_positive": 0,
+    "false_positive": 0,
+    "false_negative": 0,
+    "emitted_events": 0,
+    "observed_emitted_events": 0,
+    "unclassified_event_count": 0,
+    "precision": null,
+    "recall": null,
+    "precision_wilson_lower95": null,
+    "recall_wilson_lower95": null,
+    "false_event_wilson_upper95": null,
+    "matches": [],
+    "misses": [],
+    "unmatched_events": [],
+    "unclassified_events": [],
+    "wrong_direction_events": [],
+    "duplicate_events": []
+  },
+  "claims": {
+    "formal_certification_supported": false,
+    "pilot_evidence_supported": true,
+    "all_reviewed_segments_exhaustive_for_physical_crossings": true,
+    "unclassified_live_events_present": false,
+    "population_claims_require_review_of_selection_and_trigger_provenance": true
+  }
+}

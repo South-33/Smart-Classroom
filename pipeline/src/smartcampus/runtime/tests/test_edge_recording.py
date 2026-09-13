@@ -1,4 +1,5 @@
 import json
+import gzip
 
 import numpy as np
 import pytest
@@ -76,7 +77,10 @@ def test_recorder_keeps_only_new_pairs_and_writes_manifest(tmp_path, monkeypatch
     assert manifest["review_summary"]["has_people"] is True
     assert manifest["review_summary"]["peak_people"] == 1
     assert manifest["review_summary"]["cameras"]["A"]["unique_tracks"] == 1
-    samples = (session_dir / "samples.jsonl").read_text(encoding="utf-8").splitlines()
+    assert manifest["samples_file"] == "samples.jsonl.gz"
+    assert not (session_dir / "samples.jsonl").exists()
+    with gzip.open(session_dir / manifest["samples_file"], "rt", encoding="utf-8") as handle:
+        samples = handle.read().splitlines()
     assert len(samples) == 2
     saved_track = json.loads(samples[0])["tracks"]["A"]["tracks"][0]
     assert saved_track["track_id"] == 7
@@ -206,3 +210,39 @@ def test_recorder_recovers_when_sequence_resets(tmp_path, monkeypatch):
     manifest = load_manifest(session_dir)
     assert manifest["state"] == "complete"
     assert manifest["paired_samples"] == 4
+
+
+def test_recorder_downscales_saved_video_but_keeps_source_geometry(tmp_path, monkeypatch):
+    recorder = DualPreviewRecorder(tmp_path, queue_size=4, output_size=(16, 12))
+    written_shapes: dict[str, list[tuple[int, ...]]] = {"A": [], "B": []}
+
+    class ShapeWriter:
+        def __init__(self, slot_id: str) -> None:
+            self.slot_id = slot_id
+
+        def write(self, frame: np.ndarray) -> None:
+            written_shapes[self.slot_id].append(frame.shape)
+
+        def release(self) -> None:
+            pass
+
+    def open_writer(item):
+        path = recorder.session_dir / f"camera_{item.slot_id.lower()}.mp4"
+        path.touch()
+        return ShapeWriter(item.slot_id), path
+
+    monkeypatch.setattr(recorder, "_open_writer", open_writer)
+    session_dir = recorder.start()
+    assert recorder.submit(_preview("A", 2, 1_000), _preview("B", 2, 1_100))
+    recorder.stop()
+
+    assert written_shapes == {"A": [(12, 16, 3)], "B": [(12, 16, 3)]}
+    manifest = load_manifest(session_dir)
+    assert manifest["saved_video_size"] == [16, 12]
+    assert manifest["source_frame_sizes"] == {"A": [32, 24], "B": [32, 24]}
+    assert manifest["sample_coordinate_space"] == "source_frame_pixels"
+
+
+def test_recorder_rejects_partial_or_nonpositive_output_size(tmp_path):
+    with pytest.raises(ValueError, match="output_size dimensions must be positive"):
+        DualPreviewRecorder(tmp_path, output_size=(16, 0))

@@ -1,0 +1,64 @@
+{
+  "schema_version": 1,
+  "purpose": "prospective candidate-blind population-evidence policy for 300-second independent validation audits",
+  "frozen_candidate": "V30",
+  "candidate_tuning_allowed": false,
+  "predecessor_evidence": {
+    "prior_prospective_policy": {
+      "path": "pipeline/validation/experiments/passage_research/frozen/sep09_60s_prospective_audit_cohort_policy_v1.json",
+      "sha256": "83b413e317596b622422628513ef0c136e4b9e175ccb28c498a3fc0507a811c3"
+    },
+    "final_pre_switch_preservation": {
+      "path": "pipeline/validation/experiments/passage_research/frozen/audit_preservation_20260910_024722_20260910_025801_v1.json",
+      "sha256": "a6671f7176f903feea33c4f7643b90f4a46cd5b27d516d4102fb7de211411aa0"
+    }
+  },
+  "prospective_boundary": {
+    "last_pre_policy_session_id": "20260910_025801_4634a7b6",
+    "inclusion_starts": "first independently scheduled validation audit after this session",
+    "boundary_reason": "freeze the 300-second chronological inclusion and capture contract before the live recorder duration is changed"
+  },
+  "capture_contract": {
+    "expected_duration_seconds": 300.0,
+    "completed_media_duration_tolerance_seconds": 2.0,
+    "accepted_duration_seconds": {
+      "minimum": 298.0,
+      "maximum": 302.0
+    },
+    "duration_measurement": "frozen candidate-blind session duration_seconds derived from saved timing",
+    "out_of_contract_disposition": "candidate_blind_acquisition_fault",
+    "materially_short_capture_is_reviewable_evidence": false
+  },
+  "collection_schedule": {
+    "audit_interval_seconds": 900.0,
+    "audit_jitter_seconds": 300.0,
+    "existing_randomized_deadline_inherited": true,
+    "reset_randomized_deadline_on_duration_switch": false
+  },
+  "inclusion_rule": {
+    "source": "independently scheduled validation audits only",
+    "order": "chronological",
+    "include_every_later_completed_audit": true,
+    "motion_or_activity_used_for_inclusion": false,
+    "candidate_output_used_for_inclusion": false,
+    "skip_boring_or_low_motion_audits": false,
+    "acquisition_faults_remain_in_cohort": true
+  },
+  "truth_rule": {
+    "candidate_output_closed_until_truth_frozen": true,
+    "crossing_absence_requires_every_saved_frame_review": true,
+    "crossing_absence_requires_15plus_fps_and_continuous_source_timing": true,
+    "positive_crossing_may_be_labeled_from_visible_media": true
+  },
+  "holdout_rule": {
+    "audits_9_through_13_remain_untouched": true,
+    "historical_20_second_preservations_are_not_retroactively_promoted_into_this_prospective_cohort": true,
+    "pre_boundary_60_second_audits_are_not_retroactively_promoted_into_this_300_second_cohort": true
+  },
+  "review_batching": {
+    "batching_may_group_adjacent_later_audits_for_operator_efficiency": true,
+    "batching_must_not_change_chronological_inclusion": true,
+    "out_of_contract_capture_stops_batch_before_later_reviewable_sessions": true
+  },
+  "stopping_rule": "No performance claim is triggered by motion score or a fixed convenient sample count. Continue natural collection until independent positive crossings are numerous enough for an informative recall estimate, while reporting the accumulated denominator honestly."
+}

@@ -5,12 +5,10 @@ from pathlib import Path
 
 import pytest
 
-from pipeline.validation.experiments.passage_research.archive_failure_family_eval import (
+from pipeline.validation.experiments.passage_research.research_candidate_profile import (
     _LEGACY_POLICY_FIELDS,
-    _base_policy_for_candidate,
-)
-from pipeline.validation.experiments.passage_research.candidate_v2_transfer_eval import (
-    _policy_from_candidate,
+    base_policy_for_candidate,
+    policy_from_candidate,
 )
 from pipeline.validation.experiments.passage_research.physical_harness import passage_policy
 
@@ -38,8 +36,8 @@ def test_complete_legacy_policy_preserves_previous_behavior() -> None:
         }
     )
 
-    previous = _policy_from_candidate(passage_policy(config), candidate)
-    current = _policy_from_candidate(_base_policy_for_candidate(config, candidate), candidate)
+    previous = policy_from_candidate(passage_policy(config), candidate)
+    current = policy_from_candidate(base_policy_for_candidate(config, candidate), candidate)
 
     assert current == previous
 
@@ -50,7 +48,7 @@ def test_current_config_derives_all_policy_fields_from_frozen_candidate() -> Non
     passage = config["passage"]
     assert not any(field in passage for field in _LEGACY_POLICY_FIELDS)
 
-    policy = _base_policy_for_candidate(config, candidate)
+    policy = base_policy_for_candidate(config, candidate)
     pairing = candidate["passage_pairing"]
 
     for field in _LEGACY_POLICY_FIELDS:
@@ -63,4 +61,4 @@ def test_partial_legacy_policy_fails_closed() -> None:
     config["passage"]["minimum_transition_ms"] = 250.0
 
     with pytest.raises(RuntimeError, match="legacy passage policy is partial"):
-        _base_policy_for_candidate(config, candidate)
+        base_policy_for_candidate(config, candidate)

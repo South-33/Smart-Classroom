@@ -1,0 +1,91 @@
+{
+  "schema_version": 1,
+  "truth_id": "sep09_independent_audit_batch_3_5_truth_v1",
+  "evidence_class": "pilot automatic-recorder installed-camera truth",
+  "selection": {
+    "path": "pipeline\\validation\\experiments\\passage_research\\frozen\\sep09_independent_audit_batch_3_5_blind_v1.json",
+    "sha256": "d4099ac8dfcfb681115ed469bcfd2751e1a9a26e7aa45dc02bb5654fdc725734"
+  },
+  "annotations": {
+    "path": "output\\experiments\\passage_research\\sep09_audit_batch_3_5_truth_annotations.json",
+    "sha256": "4470bd4bd1d218f982303ab9b24bafe40b7f4852c3021840b3d3c5dad80a1a50"
+  },
+  "truth_frozen_before_live_output_review": true,
+  "reviewed_segments": [
+    {
+      "session_id": "20260909_025046_fccebffc",
+      "session_started_at": "2026-09-08T19:50:46.000+00:00",
+      "origin_units": [
+        "H001"
+      ],
+      "target_fps": 15.0,
+      "coordinate_system": "clip_source_relative_v1",
+      "review_clock_window": "2026-09-08T19:50:46.000+00:00/2026-09-08T19:51:05.994+00:00",
+      "clip_window_seconds": [
+        0.0,
+        19.994
+      ],
+      "segment_id": "R0001",
+      "crossing_truth_ids": [],
+      "review_note": "Reviewed all 300 synchronized saved A/B frames; no visible physical crossing.",
+      "review_mode": "every_saved_frame",
+      "saved_media_supports_exhaustive_physical_truth": true,
+      "exhaustive_for_physical_crossings": true
+    },
+    {
+      "session_id": "20260909_030159_7ef3dc51",
+      "session_started_at": "2026-09-08T20:01:59.000+00:00",
+      "origin_units": [
+        "H002"
+      ],
+      "target_fps": 15.0,
+      "coordinate_system": "clip_source_relative_v1",
+      "review_clock_window": "2026-09-08T20:01:59.000+00:00/2026-09-08T20:02:18.995+00:00",
+      "clip_window_seconds": [
+        0.0,
+        19.995
+      ],
+      "segment_id": "R0002",
+      "crossing_truth_ids": [],
+      "review_note": "Reviewed all 300 synchronized saved A/B frames; no visible physical crossing.",
+      "review_mode": "every_saved_frame",
+      "saved_media_supports_exhaustive_physical_truth": true,
+      "exhaustive_for_physical_crossings": true
+    },
+    {
+      "session_id": "20260909_032119_3a62ed8c",
+      "session_started_at": "2026-09-08T20:21:19.000+00:00",
+      "origin_units": [
+        "H003"
+      ],
+      "target_fps": 15.0,
+      "coordinate_system": "clip_source_relative_v1",
+      "review_clock_window": "2026-09-08T20:21:19.000+00:00/2026-09-08T20:21:38.992+00:00",
+      "clip_window_seconds": [
+        0.0,
+        19.992
+      ],
+      "segment_id": "R0003",
+      "crossing_truth_ids": [],
+      "review_note": "Reviewed all 300 synchronized saved A/B frames; no visible physical crossing.",
+      "review_mode": "every_saved_frame",
+      "saved_media_supports_exhaustive_physical_truth": true,
+      "exhaustive_for_physical_crossings": true
+    }
+  ],
+  "crossings": [],
+  "summary": {
+    "reviewed_segments": 3,
+    "exhaustive_reviewed_segments": 3,
+    "nonexhaustive_reviewed_segments": 0,
+    "truth_crossings": 0,
+    "entries": 0,
+    "exits": 0
+  },
+  "claims": {
+    "formal_certification_supported": false,
+    "pilot_release_evidence_supported": true,
+    "all_reviewed_segments_exhaustive_for_physical_crossings": true,
+    "population_representativeness_requires_selection_review": true
+  }
+}

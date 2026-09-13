@@ -4,7 +4,7 @@ from copy import deepcopy
 from pathlib import Path
 
 from jetson.services import check_runtime_environment as runtime_environment
-from jetson.services.check_production_runtime import evaluate_runtime
+from jetson.services.check_production_runtime import _success_summary, evaluate_runtime
 from jetson.services.check_runtime_environment import compare_environment
 
 
@@ -17,6 +17,22 @@ def _healthy_status() -> dict:
         "frame_index": 100,
         "capture_health": {"capture": {"current_2s": 30.0}},
         "processed": {"current_2s": 29.8},
+    }
+    inside_stream = deepcopy(stream)
+    inside_stream["detector_signal"] = {
+        "enabled": True,
+        "usable": True,
+        "luma": 80.0,
+        "contrast": 30.0,
+    }
+    inside_stream["exposure"] = {
+        "adaptive_exposure_decision": "hold",
+        "adaptive_exposure_control_name": "gain",
+        "adaptive_exposure_exposure": 10,
+        "adaptive_exposure_max_exposure": 100,
+        "adaptive_exposure_shutter_exposure": 70,
+        "adaptive_exposure_measured_luma": 110.0,
+        "adaptive_exposure_target_luma": 115.0,
     }
     return {
         "state": "running",
@@ -32,7 +48,7 @@ def _healthy_status() -> dict:
             "cpu_temp_c": 60.0,
             "gpu_temp_c": 59.0,
         },
-        "streams": {"A": deepcopy(stream), "B": deepcopy(stream)},
+        "streams": {"A": inside_stream, "B": deepcopy(stream)},
     }
 
 
@@ -54,6 +70,60 @@ def test_production_runtime_accepts_only_complete_accelerated_stack() -> None:
 
     assert report["status"] == "ok"
     assert report["failures"] == []
+    assert report["passage_task_availability"]["state"] == "available"
+
+
+def test_production_runtime_reports_dark_inside_camera_separately_from_runtime_health() -> None:
+    status = _healthy_status()
+    status["streams"]["A"]["detector_signal"].update(
+        {"usable": False, "luma": 18.0, "contrast": 8.0}
+    )
+    status["streams"]["A"]["exposure"].update(
+        {
+            "adaptive_exposure_decision": "endpoint",
+            "adaptive_exposure_exposure": 100,
+            "adaptive_exposure_max_exposure": 100,
+            "adaptive_exposure_shutter_exposure": 200,
+            "adaptive_exposure_measured_luma": 18.0,
+            "adaptive_exposure_target_luma": 115.0,
+        }
+    )
+
+    report = evaluate_runtime(status, _healthy_recorder())
+
+    assert report["status"] == "ok"
+    assert report["failures"] == []
+    assert report["passage_task_availability"]["state"] == "unavailable"
+    summary = _success_summary(report)
+    assert "passage input UNAVAILABLE" in summary
+    assert "gain 100/100, shutter 200, luma 18.0/115.0" in summary
+
+
+def test_production_runtime_reports_exhausted_low_light_headroom_as_degraded() -> None:
+    status = _healthy_status()
+    status["streams"]["A"]["detector_signal"].update(
+        {"usable": True, "luma": 24.9, "contrast": 10.4}
+    )
+    status["streams"]["A"]["exposure"].update(
+        {
+            "adaptive_exposure_decision": "endpoint",
+            "adaptive_exposure_exposure": 100,
+            "adaptive_exposure_max_exposure": 100,
+            "adaptive_exposure_shutter_exposure": 200,
+            "adaptive_exposure_measured_luma": 22.8,
+            "adaptive_exposure_target_luma": 115.0,
+        }
+    )
+
+    report = evaluate_runtime(status, _healthy_recorder())
+
+    assert report["status"] == "ok"
+    assert report["passage_task_availability"]["state"] == "degraded"
+    availability = report["passage_task_availability"]
+    assert availability["inside_exposure_control_value"] == 100
+    assert availability["inside_exposure_control_max"] == 100
+    assert availability["inside_exposure_shutter"] == 200
+    assert "gain 100/100, shutter 200, luma 22.8/115.0" in _success_summary(report)
 
 
 def test_production_runtime_rejects_fallback_and_stale_clients() -> None:

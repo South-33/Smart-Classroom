@@ -3,6 +3,7 @@ from __future__ import annotations
 import math
 
 from pipeline.validation.experiments.passage_research.physical_harness import (
+    Camera,
     Scene,
     actor_state,
     articulated_body_points,
@@ -56,6 +57,62 @@ def test_mesh_derived_camera_axes_face_opposite_sides_and_calibrate() -> None:
         assert zone.minimum_box_height > 0.0
         assert calibration.doorway_line_fit_rmse[role] < 0.35
     assert calibration.doorway_lines["inside"] != calibration.doorway_lines["outside"]
+
+
+def test_horizontal_camera_basis_preserves_existing_projection_convention() -> None:
+    camera = Camera(
+        slot_id="test",
+        role="outside",
+        origin=(0.0, 0.0, 1.5),
+        forward=(0.0, -1.0, 0.0),
+        hfov_deg=90.0,
+        hfov_source="unit test",
+        width=1000,
+        height=500,
+    )
+
+    assert camera.right == (-1.0, 0.0, 0.0)
+    assert camera.up == (0.0, 0.0, 1.0)
+    assert camera.project((0.0, -2.0, 1.5)) == (500.0, 250.0, 2.0)
+
+
+def test_pitched_and_vertical_research_cameras_have_valid_projection_bases() -> None:
+    pitched_forward = (0.0, 1.0, -2.0)
+    pitched_norm = math.sqrt(sum(value * value for value in pitched_forward))
+    pitched = Camera(
+        slot_id="threshold",
+        role="inside",
+        origin=(2.35, -0.5, 3.0),
+        forward=tuple(value / pitched_norm for value in pitched_forward),
+        hfov_deg=100.0,
+        hfov_source="unit test",
+        width=1000,
+        height=1000,
+    )
+    target = tuple(
+        pitched.origin[index] + pitched.forward[index] * 2.0
+        for index in range(3)
+    )
+    projected = pitched.project(target)
+    assert projected is not None
+    assert projected[0] == 500.0
+    assert projected[1] == 500.0
+    assert math.isclose(projected[2], 2.0)
+    assert abs(sum(a * b for a, b in zip(pitched.right, pitched.forward))) < 1e-12
+    assert abs(sum(a * b for a, b in zip(pitched.up, pitched.forward))) < 1e-12
+
+    vertical = Camera(
+        slot_id="down",
+        role="inside",
+        origin=(2.35, 0.0, 3.0),
+        forward=(0.0, 0.0, -1.0),
+        hfov_deg=100.0,
+        hfov_source="unit test",
+        width=1000,
+        height=1000,
+    )
+    projected_down = vertical.project((2.35, 0.0, 1.0))
+    assert projected_down == (500.0, 500.0, 2.0)
 
 
 def test_crossing_state_changes_partition_side() -> None:

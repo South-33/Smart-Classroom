@@ -31,6 +31,7 @@ param(
     [switch]$All,
     [string[]]$Exclude = @(),
     [string[]]$Only = @(),
+    [switch]$IncludeUntracked,
     [int]$LargeThresholdMB = 1024,
     [switch]$ForceLarge,
     [switch]$PlanOnly,
@@ -44,6 +45,9 @@ $Only = @(
         ForEach-Object { $_.Trim() } |
         Where-Object { $_ }
 )
+if ($IncludeUntracked -and (-not $Only -or $Only.Count -eq 0)) {
+    throw "-IncludeUntracked is only allowed with an explicit -Only selection."
+}
 
 . $PSScriptRoot\jetson_env.ps1
 $HostName = if ($HostName) { $HostName } else { $JetsonDefaults.HostName }
@@ -91,6 +95,14 @@ function Test-SyncSourceAllowed {
     param([string]$RelativePath)
     $path = Convert-ToSyncPath $RelativePath
     if ($trackedPaths.Contains($path)) { return $true }
+    if (
+        $IncludeUntracked -and
+        $Only -and
+        $Only.Count -gt 0 -and
+        (Test-SyncIncluded -RelativePath $path -IsDirectory:$false)
+    ) {
+        return $true
+    }
     if ($WithGit -and ($path -eq ".git" -or $path.StartsWith(".git/"))) { return $true }
     if ($WithModels) {
         if ($path.StartsWith("pipeline/src/smartcampus/person/models/")) { return $true }
@@ -262,6 +274,26 @@ function Get-SyncPlan {
     }
 }
 
+function Get-UnmatchedOnlySelections {
+    param([object[]]$Files)
+    if (-not $Only -or $Only.Count -eq 0) { return @() }
+    $planned = @($Files | ForEach-Object { (Convert-ToSyncPath $_.Path).TrimEnd("/") })
+    $missing = @()
+    foreach ($rawOnly in $Only) {
+        $selected = (Convert-ToSyncPath $rawOnly).TrimEnd("/")
+        if (-not $selected) { continue }
+        $matched = $false
+        foreach ($path in $planned) {
+            if ($path -eq $selected -or $path.StartsWith($selected + "/")) {
+                $matched = $true
+                break
+            }
+        }
+        if (-not $matched) { $missing += $selected }
+    }
+    return $missing
+}
+
 function Quote-ForRemoteShell {
     param([string]$Value)
     return "'" + $Value.Replace("'", "'\''") + "'"
@@ -274,6 +306,9 @@ try {
     Write-Host ("Payload estimate   : {0} across {1} files" -f (Format-Bytes $plan.TotalBytes), $plan.Files.Count)
     if ($Only -and $Only.Count -gt 0) {
         Write-Host ("Selective sync    : {0}" -f (($Only | ForEach-Object { Convert-ToSyncPath $_ }) -join ", "))
+        if ($IncludeUntracked) {
+            Write-Host "Untracked policy  : explicitly selected untracked files allowed"
+        }
     }
     $largest = $plan.Files | Sort-Object Length -Descending | Select-Object -First $TopFiles
     if ($largest) {
@@ -285,8 +320,15 @@ try {
     if ($plan.TotalBytes -ge 1GB) {
         Write-Warning "Payload is over 1 GB. Check the largest files above before syncing."
     }
-    if ($Only -and $Only.Count -gt 0 -and $plan.Files.Count -eq 0) {
-        throw "Selective sync matched no tracked or explicitly included files. Check -Only and the asset switches."
+    $unmatchedOnly = @(Get-UnmatchedOnlySelections -Files $plan.Files)
+    if ($unmatchedOnly.Count -gt 0) {
+        $hint = if ($IncludeUntracked) {
+            "Check -Only, exclusions, and whether the paths exist."
+        }
+        else {
+            "Check -Only/exclusions. If these are intentional untracked work files, re-run with -IncludeUntracked."
+        }
+        throw ("Selective sync omitted requested path(s): {0}. {1}" -f ($unmatchedOnly -join ", "), $hint)
     }
     $thresholdBytes = [int64]$LargeThresholdMB * 1MB
     if ($plan.TotalBytes -gt $thresholdBytes -and -not $ForceLarge -and -not $PlanOnly) {

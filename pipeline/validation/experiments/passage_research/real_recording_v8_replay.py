@@ -258,6 +258,7 @@ def _replay_unit_v8(
     config: Mapping[str, Any],
     embedding_cache: Mapping[str, np.ndarray],
     enforce_clock_span: bool = True,
+    capture_observations: bool = False,
 ) -> dict[str, Any]:
     cycles = _window_cycles(group_sessions, start=unit.window_start, end=unit.window_end)
     mapping = _clock_mapping(cycles)
@@ -377,6 +378,28 @@ def _replay_unit_v8(
         minimum_exit_transition_ms=float(
             pairing.get("minimum_exit_transition_ms", 0.0)
         ),
+        entry_lineage_source_dedup_ms=(
+            0.0
+            if physical_entry_gate is None
+            else float(physical_entry_gate.get("lineage_source_dedup_ms", 0.0))
+        ),
+        exit_lineage_source_dedup_ms=(
+            0.0
+            if physical_exit_gate is None
+            else float(physical_exit_gate.get("lineage_source_dedup_ms", 0.0))
+        ),
+        entry_lineage_source_dedup_similarity_threshold=(
+            None
+            if physical_entry_gate is None
+            or physical_entry_gate.get("lineage_source_dedup_similarity_threshold") is None
+            else float(physical_entry_gate["lineage_source_dedup_similarity_threshold"])
+        ),
+        exit_lineage_source_dedup_similarity_threshold=(
+            None
+            if physical_exit_gate is None
+            or physical_exit_gate.get("lineage_source_dedup_similarity_threshold") is None
+            else float(physical_exit_gate["lineage_source_dedup_similarity_threshold"])
+        ),
         entry_lineage_pair_dedup_ms=(
             0.0
             if physical_entry_gate is None
@@ -405,6 +428,12 @@ def _replay_unit_v8(
             or physical_entry_gate.get("appearance_threshold") is None
             else float(physical_entry_gate["appearance_threshold"])
         ),
+        physical_entry_gate_appearance_override_threshold=(
+            None
+            if physical_entry_gate is None
+            or physical_entry_gate.get("appearance_override_physical_threshold") is None
+            else float(physical_entry_gate["appearance_override_physical_threshold"])
+        ),
         physical_exit_gate_model=(
             None if physical_exit_gate is None else physical_exit_gate["model"]
         ),
@@ -416,6 +445,11 @@ def _replay_unit_v8(
             if physical_exit_gate is None
             or physical_exit_gate.get("lineage_overlap_dedup_source_similarity_threshold") is None
             else float(physical_exit_gate["lineage_overlap_dedup_source_similarity_threshold"])
+        ),
+        exit_lineage_pair_dedup_ms=(
+            0.0
+            if physical_exit_gate is None
+            else float(physical_exit_gate.get("lineage_pair_dedup_ms", 0.0))
         ),
         capture_pair_diagnostics=True,
         observation_payloads=observation_payloads,
@@ -620,17 +654,24 @@ def _replay_unit_v8(
                         doorway_position=None,
                     )
                 )
-                observation_payloads.append(
-                    {
-                        "slot_id": slot,
-                        "camera_role": role,
-                        "track_id": stable_id,
-                        "raw_track_id": raw_track_id,
-                        "timestamp_ms": timestamp_ms,
-                        "bbox": [float(value) for value in track["bbox"]],
-                        "frame_size": [int(value) for value in source_size],
-                    }
-                )
+                if capture_observations:
+                    observation_payloads.append(
+                        {
+                            "session_id": cycle.session_id,
+                            "sample_index": int(cycle.sample_index),
+                            "slot_id": slot,
+                            "camera_role": role,
+                            "track_id": stable_id,
+                            "stable_generation": stable_generation[generation_key],
+                            "raw_track_id": raw_track_id,
+                            "timestamp_ms": timestamp_ms,
+                            "bbox": [float(value) for value in track["bbox"]],
+                            "frame_size": [int(value) for value in source_size],
+                            "appearance_embedding": np.ascontiguousarray(
+                                np.asarray(embedding, dtype=np.float32)
+                            ),
+                        }
+                    )
                 stable_raw_at_timestamp[
                     (slot, stable_id, round(timestamp_ms, 3))
                 ] = raw_track_id
@@ -1017,6 +1058,7 @@ def _replay_unit_v8(
             if (str(item["slot_id"]), int(item["stable_track_id"])) in evidence_track_ids
         ],
         "pair_diagnostics": reconciler.pair_diagnostics,
+        "research_observations": observation_payloads if capture_observations else None,
     }
 
 

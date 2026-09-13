@@ -1,4 +1,4 @@
-"""Measure the production inference path on recorded dual-camera clips.
+﻿"""Measure the production inference path on recorded dual-camera clips.
 
 The live camera and enrollment services remain stopped while this runs. The
 test uses the production ``UltralyticsBatchedByteTracker``,
@@ -41,7 +41,6 @@ from smartcampus.runtime_env import configure_inference_process_environment  # n
 configure_inference_process_environment()
 
 import cv2  # noqa: E402
-
 from smartcampus.runtime.backends import create_face_embedder, create_person_tracker  # noqa: E402
 from smartcampus.face.anti_spoof import MiniFasRunner  # noqa: E402
 from smartcampus.face.pose_face_crop import (  # noqa: E402
@@ -58,14 +57,13 @@ from smartcampus.config import (  # noqa: E402
     load_config,
     preferred_runtime_artifact,
 )
-from smartcampus.passage.logic import (  # noqa: E402
-    HandoffTransitionDetector,
-    HandoffZone,
-    PassagePolicy as RuntimePassagePolicy,
-    PassageReconciler,
-    TrackObservation,
-    doorway_position_from_image,
+from smartcampus.passage.logic import HandoffZone  # noqa: E402
+from smartcampus.passage.personvit_tensorrt import TensorRTPersonViT  # noqa: E402
+from smartcampus.passage.runtime_cycle import (  # noqa: E402
+    PassageCycleStream,
+    service_passage_cycle,
 )
+from smartcampus.passage.v30_runtime import V30PassageRuntime  # noqa: E402
 from smartcampus.runtime.inference_batch import (  # noqa: E402
     DEFERRED_ANTI_SPOOF_BATCH_SIZE,
     DEFERRED_RECOGNITION_BATCH_SIZE,
@@ -1757,33 +1755,36 @@ def _resolve_face_path(
 
 
 def _new_passage_replay(production_config: Any) -> tuple[Any | None, Any | None]:
+    """Construct the same production V32 runtime used by the live engine."""
+
     policy = production_config.passage
     if not policy.enabled:
         return None, None
-    detector = HandoffTransitionDetector(
-        {
+    runtime = V30PassageRuntime(
+        zones={
             role: HandoffZone(*values)
             for role, values in policy.handoff_zones.items()
         },
-        missing_after_ms=220.0,
-        minimum_observations=3,
+        shadow_only=policy.shadow_only,
+        run_id="production-replay",
     )
-    reconciler = PassageReconciler(
-        RuntimePassagePolicy(
-            enabled=True,
-            shadow_only=policy.shadow_only,
-            minimum_transition_ms=policy.minimum_transition_ms,
-            maximum_transition_ms=policy.maximum_transition_ms,
-            maximum_lateral_delta=policy.maximum_lateral_delta,
-            minimum_confidence=policy.minimum_confidence,
-            pending_ttl_ms=policy.pending_ttl_ms,
-        )
+    return runtime, runtime.reconciler
+
+
+def _new_passage_personvit(production_config: Any) -> Any | None:
+    policy = production_config.passage
+    if not policy.enabled:
+        return None
+    if not policy.personvit_engine_path or not policy.personvit_model_path:
+        raise RuntimeError("enabled production passage is missing PersonViT artifacts")
+    return TensorRTPersonViT(
+        policy.personvit_engine_path,
+        policy.personvit_model_path,
     )
-    return detector, reconciler
 
 
 def _resolve_replay_passage_identity(
-    passage: Any | None,
+    runtime: Any | None,
     *,
     stream_index: int,
     track_id: int,
@@ -1791,10 +1792,15 @@ def _resolve_replay_passage_identity(
     timestamp_ms: float,
     confidence: float | None,
 ) -> None:
-    if passage is None:
+    if runtime is None:
         return
     slot_id = "A" if stream_index == 0 else "B"
-    passage.resolve_identity(slot_id, track_id, label, timestamp_ms=timestamp_ms)
+    passage_track_id = track_id
+    stable_id = runtime.stable_id_for_raw(slot_id, track_id)
+    if stable_id is not None:
+        passage_track_id = stable_id
+    runtime.resolve_identity(slot_id, track_id, label, timestamp_ms=timestamp_ms)
+    passage = runtime.reconciler
     bounded_confidence = 0.0 if confidence is None else float(confidence)
     if stream_index == 0:
         passage.ensure_inside_identity(
@@ -1802,62 +1808,38 @@ def _resolve_replay_passage_identity(
             timestamp_ms=timestamp_ms,
             confidence=bounded_confidence,
             arrival_slot_id=slot_id,
-            arrival_track_id=track_id,
+            arrival_track_id=passage_track_id,
         )
     else:
         passage.ensure_outside_identity(label)
 
 
 def _service_replay_passage(
-    transition_detector: Any | None,
-    passage: Any | None,
+    runtime: Any | None,
+    personvit: Any | None,
     *,
     snapshots_by_stream: list[list[Any]],
     frames: list[Any],
     batch_timestamps_ms: list[float],
-    production_config: Any,
-) -> tuple[list[dict[str, object]], list[dict[str, object]]]:
-    if transition_detector is None or passage is None:
-        return [], []
-    observations: list[TrackObservation] = []
-    for stream_index, snapshots in enumerate(snapshots_by_stream):
-        slot_id = "A" if stream_index == 0 else "B"
-        camera_role = "inside" if stream_index == 0 else "outside"
-        height, width = frames[stream_index].shape[:2]
-        for snapshot in snapshots:
-            identity_label = (
-                snapshot.decision_label
-                if snapshot.is_known and snapshot.decision_status == "accepted"
-                else None
-            )
-            observations.append(
-                TrackObservation(
-                    slot_id=slot_id,
-                    camera_role=camera_role,
-                    track_id=int(snapshot.track_id),
-                    timestamp_ms=float(snapshot.timestamp_ms),
-                    frame_index=int(snapshot.frame_index),
-                    bbox=tuple(int(value) for value in snapshot.bbox),
-                    frame_size=(width, height),
-                    pose_keypoints=snapshot.pose_keypoints,
-                    pose_direction=snapshot.pose_direction,
-                    identity_label=identity_label,
-                    identity_confident=identity_label is not None,
-                    doorway_position=doorway_position_from_image(
-                        snapshot.bbox,
-                        (width, height),
-                        production_config.passage.doorway_lines.get(camera_role),
-                    ),
-                )
-            )
-    timestamp_ms = max(batch_timestamps_ms, default=0.0)
-    emitted = list(passage.advance(timestamp_ms))
-    evidences = list(
-        transition_detector.observe(observations, timestamp_ms=timestamp_ms)
-    )
-    # Production associates all passage evidence from one service cycle as one
-    # bounded global assignment. Replay must preserve that ordering contract.
-    emitted.extend(passage.observe_many(evidences))
+) -> tuple[list[dict[str, object]], list[dict[str, object]], dict[str, float | int]]:
+    if runtime is None or personvit is None:
+        return [], [], {
+            "elapsed_ms": 0.0,
+            "personvit_ms": 0.0,
+            "personvit_batch_size": 0,
+            "personvit_eligible_count": 0,
+        }
+    streams = [
+        PassageCycleStream(
+            slot_id="A" if stream_index == 0 else "B",
+            camera_role="inside" if stream_index == 0 else "outside",
+            frame=frames[stream_index],
+            snapshots=tuple(snapshots),
+            captured_at=float(batch_timestamps_ms[stream_index]) / 1000.0,
+        )
+        for stream_index, snapshots in enumerate(snapshots_by_stream)
+    ]
+    result = service_passage_cycle(runtime, personvit, streams)
     for stream_index, snapshots in enumerate(snapshots_by_stream):
         for snapshot in snapshots:
             if (
@@ -1866,7 +1848,7 @@ def _service_replay_passage(
                 and snapshot.decision_label
             ):
                 _resolve_replay_passage_identity(
-                    passage,
+                    runtime,
                     stream_index=stream_index,
                     track_id=int(snapshot.track_id),
                     label=str(snapshot.decision_label),
@@ -1878,18 +1860,14 @@ def _service_replay_passage(
                     ),
                 )
     return (
-        [
-            {
-                "slot_id": evidence.slot_id,
-                "camera_role": evidence.camera_role,
-                "track_id": int(evidence.track_id),
-                "timestamp_ms": round(float(evidence.timestamp_ms), 3),
-                "state": evidence.state,
-                "identity_label": evidence.identity_label if evidence.identity_confident else None,
-            }
-            for evidence in evidences
-        ],
-        [event.payload() for event in emitted],
+        [],
+        [event.payload() for event in result.emitted],
+        {
+            "elapsed_ms": float(result.elapsed_ms),
+            "personvit_ms": float(result.personvit_ms),
+            "personvit_batch_size": int(result.personvit_batch_size),
+            "personvit_eligible_count": int(result.personvit_eligible_count),
+        },
     )
 
 
@@ -2137,7 +2115,8 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
         if args.max_face_attempts_per_batch > 0
         else None
     )
-    transition_detector, passage = _new_passage_replay(production_config)
+    passage_runtime, passage = _new_passage_replay(production_config)
+    passage_personvit = _new_passage_personvit(production_config)
     passage_ground_truth = (
         None
         if args.passage_ground_truth is None
@@ -2154,6 +2133,10 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
 
     cycle_times = samples()
     core_cycle_times = samples()
+    production_passage_times = samples()
+    production_passage_personvit_times = samples()
+    production_passage_personvit_batch_sizes = samples()
+    baseline_mandatory_cycle_times = samples()
     deferred_embed_times = samples()
     deferred_match_times = samples()
     synchronous_embed_times = samples()
@@ -2288,7 +2271,7 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
 
     def reset_policies() -> None:
         nonlocal pipelines, deferred_recognition_start_index, deferred_anti_spoof_start_index
-        nonlocal transition_detector, passage
+        nonlocal passage_runtime, passage
         tracker.reset()
         if recognition_scheduler is not None:
             recognition_scheduler.reset()
@@ -2306,7 +2289,7 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
         ]
         deferred_recognition_start_index = 0
         deferred_anti_spoof_start_index = 0
-        transition_detector, passage = _new_passage_replay(production_config)
+        passage_runtime, passage = _new_passage_replay(production_config)
 
     def service_deferred_anti_spoof(*, allow: bool = True) -> dict[str, object]:
         nonlocal deferred_anti_spoof_start_index
@@ -2441,7 +2424,7 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
             state = candidate.evidence
             if state.locked_label is not None:
                 _resolve_replay_passage_identity(
-                    passage,
+                    passage_runtime,
                     stream_index=pipeline_index,
                     track_id=int(candidate.track.track_id),
                     label=str(state.locked_label),
@@ -2628,7 +2611,6 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
             )
             mark_pair("pipeline_end")
             core_cycle_ms = (time.perf_counter() - cycle_started) * 1000.0
-            cadence_budget_ms = 1000.0 / max(1.0, effective_sample_fps)
             tracked = processed.tracked
             prepared = processed.prepared
             snapshots_by_stream = processed.snapshots
@@ -2636,21 +2618,23 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
             prepare_ms = processed.prepare_ms
             embed_ms = processed.adaface_ms
             resolve_match_ms = processed.matching_ms
-            passage_evidence, passage_emitted = _service_replay_passage(
-                transition_detector,
-                passage,
+            passage_evidence, passage_emitted, passage_cycle = _service_replay_passage(
+                passage_runtime,
+                passage_personvit,
                 snapshots_by_stream=snapshots_by_stream,
                 frames=frames,
                 batch_timestamps_ms=batch_timestamps_ms,
-                production_config=production_config,
             )
+            mark_pair("production_passage_end")
+            baseline_mandatory_cycle_ms = (time.perf_counter() - cycle_started) * 1000.0
+            cadence_budget_ms = 1000.0 / max(1.0, effective_sample_fps)
             anti_spoof = service_deferred_anti_spoof(
-                allow=core_cycle_ms < cadence_budget_ms
+                allow=baseline_mandatory_cycle_ms < cadence_budget_ms
             )
             mark_pair("deferred_anti_spoof_end")
             deferred = service_deferred_recognition(
                 allow=(
-                    core_cycle_ms < cadence_budget_ms
+                    baseline_mandatory_cycle_ms < cadence_budget_ms
                     and int(anti_spoof["batch_size"]) == 0
                 ),
                 skipped_for_anti_spoof=int(anti_spoof["batch_size"]) > 0,
@@ -2658,6 +2642,7 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
             mark_pair("deferred_recognition_end")
             production_cycle_ms = (time.perf_counter() - cycle_started) * 1000.0
             cadence_overrun_ms = max(0.0, production_cycle_ms - cadence_budget_ms)
+
             full_pair_ms = (time.perf_counter() - pair_started) * 1000.0
 
             if pair_index <= max(0, args.warmup_pairs):
@@ -2703,6 +2688,10 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
             )
             cycle_times.append(production_cycle_ms)
             core_cycle_times.append(core_cycle_ms)
+            production_passage_times.append(float(passage_cycle["elapsed_ms"]))
+            production_passage_personvit_times.append(float(passage_cycle["personvit_ms"]))
+            production_passage_personvit_batch_sizes.append(float(passage_cycle["personvit_batch_size"]))
+            baseline_mandatory_cycle_times.append(baseline_mandatory_cycle_ms)
             deferred_embed_times.append(float(deferred["adaface_ms"]))
             deferred_match_times.append(float(deferred["matching_ms"]))
             deferred_batch_sizes.append(float(deferred["batch_size"]))
@@ -2856,6 +2845,10 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
                 "capture_positions": capture_positions,
                 "read_ms_by_stream": [round(value, 3) for value in read_ms],
                 "pipeline_ms": round(pipeline_ms, 3),
+                "production_passage_ms": round(float(passage_cycle["elapsed_ms"]), 3),
+                "production_passage_personvit_ms": round(float(passage_cycle["personvit_ms"]), 3),
+                "production_passage_personvit_batch_size": int(passage_cycle["personvit_batch_size"]),
+                "baseline_mandatory_cycle_ms": round(baseline_mandatory_cycle_ms, 3),
                 "production_cycle_ms": round(production_cycle_ms, 3),
                 "cadence_budget_ms": round(cadence_budget_ms, 3),
                 "cadence_overrun_ms": round(cadence_overrun_ms, 3),
@@ -3139,37 +3132,6 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
     journal_report = _journal_evidence(started_wall_time, ended_wall_time)
     runtime_metadata["ended_at_utc"] = datetime.now(timezone.utc).isoformat()
 
-    if transition_detector is not None and passage is not None:
-        duration_ms = (
-            float(input_video_metadata[0].get("duration_seconds") or 0.0) * 1000.0
-            if args.pair_alignment == "duration-normalized"
-            else max(
-                (
-                    float(item.get("duration_seconds") or 0.0) * 1000.0
-                    for item in input_video_metadata
-                ),
-                default=0.0,
-            )
-        )
-        for evidence in transition_detector.flush(duration_ms + 1_000.0):
-            passage_evidence_timeline.append(
-                {
-                    "pair_index": pair_index,
-                    "slot_id": evidence.slot_id,
-                    "camera_role": evidence.camera_role,
-                    "track_id": int(evidence.track_id),
-                    "timestamp_ms": round(float(evidence.timestamp_ms), 3),
-                    "state": evidence.state,
-                    "identity_label": (
-                        evidence.identity_label if evidence.identity_confident else None
-                    ),
-                    "flush": True,
-                }
-            )
-            for event in passage.observe(evidence):
-                passage_emitted_timeline.append(
-                    {"pair_index": pair_index, "flush": True, **event.payload()}
-                )
     confirmed_passage_events = (
         []
         if passage is None
@@ -3291,6 +3253,10 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
         "timing_sample_counts": {
             "cycle": len(cycle_times),
             "core_cycle": len(core_cycle_times),
+            "production_passage": len(production_passage_times),
+            "production_passage_personvit": len(production_passage_personvit_times),
+            "production_passage_personvit_batch_size": len(production_passage_personvit_batch_sizes),
+            "baseline_mandatory_cycle": len(baseline_mandatory_cycle_times),
             "deferred_adaface": len(deferred_embed_times),
             "deferred_matching": len(deferred_match_times),
             "deferred_batch_size": len(deferred_batch_sizes),
@@ -3312,6 +3278,16 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
         },
         "cycle_ms": _summary(cycle_times),
         "core_cycle_ms": _summary(core_cycle_times),
+        "production_passage": {
+            "runtime_mode": None if passage_runtime is None else passage_runtime.mode,
+            "runtime_profile_sha256": (
+                None if passage_runtime is None else passage_runtime.profile_sha256
+            ),
+            "cycle_ms": _summary(production_passage_times),
+            "personvit_ms": _summary(production_passage_personvit_times),
+            "personvit_batch_size": _summary(production_passage_personvit_batch_sizes),
+        },
+        "baseline_mandatory_cycle_ms": _summary(baseline_mandatory_cycle_times),
         "deferred_recognition": {
             "configured_batch_size": args.deferred_recognition_batch_size,
             "active_pair_count": deferred_recognition_pairs,
@@ -3339,12 +3315,16 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
         "scrfd_ms": _summary(scrfd_times),
         "timing_semantics": {
             "cycle_ms": (
-                "Production-order compute cycle: shared camera model batch plus at most one "
-                "ancillary service opportunity. PAD has priority over deferred AdaFace when "
-                "enabled; the replay never chains PAD and AdaFace inside one cadence gap. "
-                "Compare this with cadence.budget_ms."
+                "Production-order compute cycle: shared camera model batch plus production V32 passage, "
+                "then at most one ancillary service opportunity. MiniFAS PAD has priority over "
+                "deferred AdaFace; compare this with cadence.budget_ms."
             ),
-            "core_cycle_ms": "Shared tracker/pose/recognition-preparation cycle before deferred AdaFace.",
+            "core_cycle_ms": "A/B tracker, pose, and recognition-preparation cycle before production V32 passage work.",
+            "baseline_mandatory_cycle_ms": (
+                "Current production mandatory work: A/B core plus the production V32 passage cycle, "
+                "including scheduled PersonViT when due."
+            ),
+            "cadence_overrun_ms": "Production compute cycle minus the source cadence budget.",
             "adaface_embed_ms": "Total synchronous plus deferred AdaFace time for the cycle.",
             "scrfd_ms": (
                 "SCRFD detection time for the production path; for pose and hybrid "
@@ -3399,16 +3379,16 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
                 confirmed_passage_events,
                 passage_ground_truth,
             ),
-            "final_snapshot": None if passage is None else passage.snapshot(),
+            "final_snapshot": None if passage_runtime is None else passage_runtime.snapshot(),
             "occupancy_timeline": occupancy_timeline,
             "evidence_timeline": passage_evidence_timeline,
             "emitted_timeline": passage_emitted_timeline,
             "fragmentation_evidence_candidates": fragmentation_candidates,
             "fragmentation_evidence_candidate_count": len(fragmentation_candidates),
             "keying_note": (
-                "HandoffTransitionDetector and PassageReconciler key local state by "
-                "(slot_id, track_id). A new fragment can therefore emit fresh local "
-                "handoff evidence; false confirmed events are the safety-relevant result."
+                "Replay uses the same production V32/V30PassageRuntime and shared PersonViT cycle "
+                "mechanics as the live engine. Internal motion evidence is intentionally not re-created "
+                "by a second legacy adapter."
             ),
         },
         "profile": {

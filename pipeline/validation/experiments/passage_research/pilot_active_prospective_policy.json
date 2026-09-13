@@ -1,0 +1,6 @@
+﻿{
+    "schema_version":  1,
+    "purpose":  "mutable control-plane pointer to the currently active frozen prospective passage-audit policy",
+    "policy_path":  "pipeline/validation/experiments/passage_research/frozen/sep11_v32_class_hours_300s_301s_480x270_input_qualified_prospective_policy_v3.json",
+    "sha256":  "185b12894d742688f3e8416b2b338e5ee4a9d93ce2d1a8421e8918a823288e0e"
+}

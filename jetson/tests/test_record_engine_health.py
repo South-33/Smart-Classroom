@@ -27,6 +27,17 @@ def _status(*, published_at_ns: int) -> dict[str, object]:
                 "yolo_ms": {"p50_30s": 0.0, "p95_30s": 16.0},
                 "batch_total_ms": {"p50_30s": 26.0, "p95_30s": 36.0},
                 "batch_wait_ms": {"p50_30s": 8.0},
+                "passage_ms": {
+                    "current_2s": 1.2,
+                    "p50_30s": 1.1,
+                    "p95_30s": 7.4,
+                },
+                "passage_personvit_ms": {
+                    "current_2s": 6.2,
+                    "p50_30s": 6.0,
+                    "p95_30s": 8.5,
+                },
+                "passage_personvit_batch_size": {"p50_30s": 2.0, "p95_30s": 3.0},
             },
             "memory_available_bytes": 1_500_000_000,
             "memory_pressure": "normal",
@@ -48,6 +59,12 @@ def _status(*, published_at_ns: int) -> dict[str, object]:
         "streams": {
             "A": {
                 "processed": {"current_2s": 28.5, "current_30s": 28.4},
+                "detector_signal": {
+                    "enabled": True,
+                    "usable": False,
+                    "luma": 19.5,
+                    "contrast": 10.2,
+                },
                 "capture_health": {
                     "capture": {"current_2s": 29.9, "current_30s": 29.8},
                     "capture_freshness": {
@@ -66,6 +83,10 @@ def _status(*, published_at_ns: int) -> dict[str, object]:
             },
             "B": {
                 "processed": {"current_2s": 28.5, "current_30s": 28.4},
+                "detector_signal": {
+                    "enabled": False,
+                    "usable": True,
+                },
                 "capture_health": {
                     "capture": {"current_2s": 30.0, "current_30s": 30.0},
                     "capture_freshness": {
@@ -108,10 +129,21 @@ def test_health_record_is_useful_and_excludes_identity_data() -> None:
     assert record["pipeline"]["combined_processed_fps_2s"] == 57.0
     assert record["pipeline"]["detector_p50_ms_30s"] == 14.5
     assert record["pipeline"]["detector_p95_ms_30s"] == 18.0
+    assert record["pipeline"]["passage_current_ms_2s"] == 1.2
+    assert record["pipeline"]["passage_p50_ms_30s"] == 1.1
+    assert record["pipeline"]["passage_p95_ms_30s"] == 7.4
+    assert record["pipeline"]["passage_personvit_p50_ms_30s"] == 6.0
+    assert record["pipeline"]["passage_personvit_batch_p95_30s"] == 3.0
     assert record["resources"]["oc3_count"] == 18
     assert record["resources"]["board_power_w"] == 11.25
     assert record["resources"]["performance_oc3_fallback_mhz"] == 816
     assert record["streams"]["A"]["ring_no_free_slots"] == 0
+    assert record["streams"]["A"]["detector_signal_enabled"] is True
+    assert record["streams"]["A"]["detector_signal_usable"] is False
+    assert record["streams"]["A"]["detector_signal_luma"] == 19.5
+    assert record["streams"]["A"]["detector_signal_contrast"] == 10.2
+    assert record["streams"]["B"]["detector_signal_enabled"] is False
+    assert record["streams"]["B"]["detector_signal_usable"] is True
     assert set(record) == {
         "schema_version",
         "record_type",

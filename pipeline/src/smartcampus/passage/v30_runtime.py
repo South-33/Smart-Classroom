@@ -7,9 +7,9 @@ replay semantics while adding rolling pruning required by a long-lived service.
 from __future__ import annotations
 
 import heapq
-from collections import defaultdict, deque
+from collections import Counter, defaultdict, deque
 from dataclasses import dataclass, replace
-from typing import Iterable, Sequence
+from typing import Any, Iterable, Mapping, Sequence
 
 import numpy as np
 
@@ -20,10 +20,17 @@ from .v30 import (
     EndpointEnvelopeTransitionDetector,
     release_delayed_emergence_evidence,
 )
-from .v30_profile import V30_CANDIDATE_ID, V30_PROFILE
+from .production_profile import (
+    PRODUCTION_PASSAGE_CANDIDATE_ID,
+    PRODUCTION_PASSAGE_MODE,
+    PRODUCTION_PASSAGE_PROFILE,
+    PRODUCTION_PASSAGE_PROFILE_SHA256,
+)
+from .v30_profile import V30_CANDIDATE_ID
 
 V30_EMBED_INTERVAL_MS = 100.0
 V30_MAX_EMBED_BATCH = 8
+V30_PERSONVIT_SCHEDULE_ID = "endpoint_demand_v1"
 
 
 @dataclass(frozen=True, slots=True)
@@ -40,6 +47,19 @@ class V30Track:
     identity_confident: bool = False
 
 
+@dataclass(frozen=True, slots=True)
+class V30EmbeddingScheduleDecision:
+    """One PersonViT scheduling decision for a due raw track."""
+
+    tier: float
+    age_ms: float
+    reason: str
+
+    @property
+    def priority(self) -> tuple[float, float]:
+        return (self.tier, -self.age_ms)
+
+
 class V30PassageRuntime:
     """One long-lived V30 state machine for the installed two-camera doorway."""
 
@@ -49,8 +69,16 @@ class V30PassageRuntime:
         zones: dict[str, HandoffZone],
         shadow_only: bool,
         run_id: str | None = None,
+        research_profile: Mapping[str, Any] | None = None,
+        research_candidate_id: str | None = None,
     ) -> None:
-        profile = V30_PROFILE
+        if (research_profile is None) != (research_candidate_id is None):
+            raise ValueError(
+                "research_profile and research_candidate_id must be supplied together"
+            )
+        profile: Mapping[str, Any] = (
+            PRODUCTION_PASSAGE_PROFILE if research_profile is None else research_profile
+        )
         local = profile["local_appearance"]
         endpoint = profile["endpoint_detector"]
         pairing = profile["passage_pairing"]
@@ -61,7 +89,25 @@ class V30PassageRuntime:
         exit_gate = profile["physical_exit_gate"]
 
         self.profile = profile
-        self.candidate_id = V30_CANDIDATE_ID
+        self.candidate_id = (
+            PRODUCTION_PASSAGE_CANDIDATE_ID
+            if research_candidate_id is None
+            else str(research_candidate_id)
+        )
+        self.profile_sha256 = (
+            PRODUCTION_PASSAGE_PROFILE_SHA256
+            if research_candidate_id is None
+            else None
+        )
+        self.mode = (
+            PRODUCTION_PASSAGE_MODE
+            if research_candidate_id is None
+            else (
+                "v30_personvit"
+                if self.candidate_id == V30_CANDIDATE_ID
+                else "research_personvit"
+            )
+        )
         self.source_history_ms = float(appearance["source_history_ms"])
         self.novelty_similarity = float(appearance["novelty_similarity"])
         self.decision_delay_ms = float(pairing["decision_delay_ms"])
@@ -136,13 +182,39 @@ class V30PassageRuntime:
             ignore_preexisting_active_arrival_for_entry=bool(pairing["ignore_preexisting_active_arrival_for_entry"]),
             minimum_entry_transition_ms=float(entry_gate["minimum_transition_ms"]),
             maximum_entry_transition_ms=float(entry_gate["maximum_transition_ms"]),
+            entry_lineage_source_dedup_ms=float(
+                entry_gate.get("lineage_source_dedup_ms", 0.0)
+            ),
+            exit_lineage_source_dedup_ms=float(
+                exit_gate.get("lineage_source_dedup_ms", 0.0)
+            ),
+            entry_lineage_source_dedup_similarity_threshold=(
+                None
+                if entry_gate.get("lineage_source_dedup_similarity_threshold") is None
+                else float(entry_gate["lineage_source_dedup_similarity_threshold"])
+            ),
+            exit_lineage_source_dedup_similarity_threshold=(
+                None
+                if exit_gate.get("lineage_source_dedup_similarity_threshold") is None
+                else float(exit_gate["lineage_source_dedup_similarity_threshold"])
+            ),
             entry_lineage_pair_dedup_ms=float(entry_gate["lineage_pair_dedup_ms"]),
             entry_lineage_source_repeat_ms=float(entry_gate["lineage_source_repeat_ms"]),
-            entry_lineage_source_similarity_threshold=float(entry_gate["lineage_source_similarity_threshold"]),
+            entry_lineage_source_similarity_threshold=(
+                None
+                if entry_gate.get("lineage_source_similarity_threshold") is None
+                else float(entry_gate["lineage_source_similarity_threshold"])
+            ),
+            exit_lineage_pair_dedup_ms=float(exit_gate.get("lineage_pair_dedup_ms", 0.0)),
             exit_lineage_overlap_dedup_source_similarity_threshold=float(exit_gate["lineage_overlap_dedup_source_similarity_threshold"]),
             physical_entry_gate_model=entry_gate["model"],
             physical_entry_gate_threshold=float(entry_gate["threshold"]),
             physical_entry_gate_appearance_threshold=float(entry_gate["appearance_threshold"]),
+            physical_entry_gate_appearance_override_threshold=(
+                None
+                if entry_gate.get("appearance_override_physical_threshold") is None
+                else float(entry_gate["appearance_override_physical_threshold"])
+            ),
             physical_exit_gate_model=exit_gate["model"],
             physical_exit_gate_threshold=float(exit_gate["threshold"]),
             observation_payloads=self.observation_payloads,
@@ -163,6 +235,8 @@ class V30PassageRuntime:
         self.generation_at_timestamp: dict[tuple[str, int, float], int] = {}
         self.raw_to_stable: dict[tuple[str, int], int] = {}
         self.last_embedding_ms: dict[tuple[str, int], float] = {}
+        self.embedding_hot_until_ms: dict[tuple[str, int], float] = {}
+        self.embedding_schedule_counts: Counter[str] = Counter()
         self._stable_raw_expirations: list[tuple[float, tuple[str, int, float]]] = []
         self._raw_stable_expirations: list[tuple[float, tuple[str, int, float]]] = []
         self._generation_expirations: list[tuple[float, tuple[str, int, float]]] = []
@@ -183,6 +257,154 @@ class V30PassageRuntime:
     def embedding_age_ms(self, slot_id: str, raw_track_id: int, timestamp_ms: float) -> float:
         last = self.last_embedding_ms.get((slot_id, int(raw_track_id)))
         return float("inf") if last is None else max(0.0, float(timestamp_ms) - last)
+
+    def appearance_relevant(
+        self,
+        camera_role: str,
+        bbox: tuple[int, int, int, int],
+        frame_size: tuple[int, int],
+    ) -> bool:
+        """Return whether this observation can feed any frozen V30 endpoint path.
+
+        This is deliberately a superset.  It includes the state-specific
+        endpoint envelopes and the installed geometry fallback, while omitting
+        later history/aspect checks that can only reject an endpoint.  The
+        scheduler can therefore avoid cold PersonViT refreshes without using
+        pose, identity, candidate output, or a newly tuned threshold.
+        """
+
+        width, height = frame_size
+        if width <= 0 or height <= 0:
+            return False
+        role = str(camera_role).strip().lower()
+        if role not in {"inside", "outside"}:
+            return False
+
+        x1, y1, x2, y2 = (float(value) for value in bbox)
+        center_x = (x1 + x2) * 0.5 / width
+        foot_y = y2 / height
+        box_height = max(0.0, y2 - y1) / height
+        endpoint = self.profile["endpoint_detector"]
+
+        emerge = endpoint["emerge_any_role"]
+        if (
+            box_height >= float(emerge["minimum_max_box_height"])
+            and foot_y >= float(emerge["minimum_max_foot_y"])
+        ):
+            return True
+
+        approach = endpoint[f"{role}_approach"]
+        if (
+            box_height >= float(approach["minimum_max_box_height"])
+            and foot_y >= float(approach["minimum_max_foot_y"])
+            and (
+                role != "outside"
+                or center_x >= float(approach["minimum_max_center_x"])
+            )
+        ):
+            return True
+
+        fallback_zones = self.transition.fallback_zones
+        if fallback_zones is None:
+            return False
+        observation = TrackObservation(
+            slot_id="schedule",
+            camera_role=role,  # type: ignore[arg-type]
+            track_id=0,
+            timestamp_ms=0.0,
+            frame_index=0,
+            bbox=bbox,
+            frame_size=frame_size,
+        )
+        return fallback_zones[role].contains(observation)
+
+    def embedding_schedule_decision(
+        self,
+        slot_id: str,
+        raw_track_id: int,
+        timestamp_ms: float,
+        *,
+        camera_role: str,
+        bbox: tuple[int, int, int, int],
+        frame_size: tuple[int, int],
+    ) -> V30EmbeddingScheduleDecision | None:
+        """Schedule PersonViT only when frozen V30 appearance can matter.
+
+        New raw tracks still receive one immediate embedding so this remains a
+        compute-only change rather than a new stable-lineage detector.  After
+        bootstrap, endpoint-relevant tracks keep the frozen 100 ms cadence and
+        remain hot through the existing 400 ms decision hold.  Other tracks
+        refresh only at the existing 10 s appearance-history lifetime.
+
+        Relevance is latched on every observation before the cadence check, so
+        a short endpoint visit between two embedding ticks still receives the
+        post-endpoint hold.
+        """
+
+        key = (str(slot_id), int(raw_track_id))
+        timestamp = float(timestamp_ms)
+        if self.appearance_relevant(camera_role, bbox, frame_size):
+            self.embedding_hot_until_ms[key] = max(
+                self.embedding_hot_until_ms.get(key, float("-inf")),
+                timestamp + self.decision_delay_ms,
+            )
+
+        if not self.embedding_due(slot_id, raw_track_id, timestamp):
+            return None
+
+        self.embedding_schedule_counts["due"] += 1
+        age_ms = self.embedding_age_ms(slot_id, raw_track_id, timestamp)
+        bootstrap = self.stable_id_for_raw(slot_id, raw_track_id) is None
+        hot = timestamp <= self.embedding_hot_until_ms.get(key, float("-inf"))
+        if hot:
+            self.embedding_schedule_counts["hot_due"] += 1
+        cold_due = age_ms >= self.source_history_ms - 1e-9
+
+        if not bootstrap and not hot and not cold_due:
+            self.embedding_schedule_counts["cold_skipped"] += 1
+            return None
+
+        if bootstrap:
+            reason = "bootstrap"
+            tier = 0.0
+        elif hot:
+            reason = "hot"
+            tier = 1.0
+        else:
+            reason = "cold"
+            tier = 2.0
+        self.embedding_schedule_counts[f"{reason}_eligible"] += 1
+        return V30EmbeddingScheduleDecision(tier=tier, age_ms=age_ms, reason=reason)
+
+    def record_embedding_batch(
+        self,
+        decisions: Sequence[V30EmbeddingScheduleDecision],
+        *,
+        eligible_count: int,
+    ) -> None:
+        """Record selected PersonViT work after the shared batch cap is applied."""
+
+        if eligible_count > self.max_embed_batch:
+            self.embedding_schedule_counts["saturated_cycles"] += 1
+        if not decisions:
+            return
+        self.embedding_schedule_counts["batch_calls"] += 1
+        self.embedding_schedule_counts["selected"] += len(decisions)
+        self.embedding_schedule_counts[f"batch_size_{len(decisions)}"] += 1
+        for decision in decisions:
+            self.embedding_schedule_counts[f"{decision.reason}_selected"] += 1
+
+    def embedding_schedule_snapshot(self) -> dict[str, object]:
+        """Return cumulative scheduler work so Jetson cost can be measured directly."""
+
+        return {
+            "schedule_id": V30_PERSONVIT_SCHEDULE_ID,
+            "hot_refresh_ms": self.embed_interval_ms,
+            "hot_hold_ms": self.decision_delay_ms,
+            "cold_refresh_ms": self.source_history_ms,
+            "maximum_batch": self.max_embed_batch,
+            "counts": dict(self.embedding_schedule_counts),
+        }
 
     def resolve_identity(
         self,
@@ -310,6 +532,7 @@ class V30PassageRuntime:
             if last < history_cutoff:
                 self.last_embedding_ms.pop(key, None)
                 self.raw_to_stable.pop(key, None)
+                self.embedding_hot_until_ms.pop(key, None)
         for stabilizer in self.stabilizers.values():
             live_ids = {
                 identity for identity, state in stabilizer.states.items()
@@ -611,8 +834,10 @@ class V30PassageRuntime:
     def snapshot(self) -> dict[str, object]:
         payload = self.reconciler.snapshot()
         payload.update({
-            "mode": "v30_personvit",
+            "mode": self.mode,
             "candidate_id": self.candidate_id,
+            "profile_sha256": self.profile_sha256,
+            "personvit_schedule": self.embedding_schedule_snapshot(),
             "active_stable_tracks": len(self.reconciler.active_track_keys),
             "delayed_arrivals": len(self.delayed),
             "appearance_galleries": len(self.galleries),

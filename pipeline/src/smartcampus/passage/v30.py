@@ -209,14 +209,20 @@ class AppearancePassageReconciler(PassageReconciler):
         minimum_entry_transition_ms: float = 0.0,
         maximum_entry_transition_ms: float | None = None,
         minimum_exit_transition_ms: float = 0.0,
+        entry_lineage_source_dedup_ms: float = 0.0,
+        exit_lineage_source_dedup_ms: float = 0.0,
+        entry_lineage_source_dedup_similarity_threshold: float | None = None,
+        exit_lineage_source_dedup_similarity_threshold: float | None = None,
         entry_lineage_pair_dedup_ms: float = 0.0,
         entry_lineage_source_repeat_ms: float = 0.0,
         entry_lineage_source_similarity_threshold: float | None = None,
+        exit_lineage_pair_dedup_ms: float = 0.0,
         exit_lineage_overlap_dedup_source_similarity_threshold: float | None = None,
         capture_pair_diagnostics: bool = False,
         physical_entry_gate_model: dict[str, Any] | None = None,
         physical_entry_gate_threshold: float | None = None,
         physical_entry_gate_appearance_threshold: float | None = None,
+        physical_entry_gate_appearance_override_threshold: float | None = None,
         physical_exit_gate_model: dict[str, Any] | None = None,
         physical_exit_gate_threshold: float | None = None,
         observation_payloads: list[dict[str, Any]] | None = None,
@@ -246,6 +252,18 @@ class AppearancePassageReconciler(PassageReconciler):
             dataclasses.replace(policy, maximum_transition_ms=self.maximum_entry_transition_ms)
         )
         self.minimum_exit_transition_ms = float(minimum_exit_transition_ms)
+        self.entry_lineage_source_dedup_ms = float(entry_lineage_source_dedup_ms)
+        self.exit_lineage_source_dedup_ms = float(exit_lineage_source_dedup_ms)
+        self.entry_lineage_source_dedup_similarity_threshold = (
+            None
+            if entry_lineage_source_dedup_similarity_threshold is None
+            else float(entry_lineage_source_dedup_similarity_threshold)
+        )
+        self.exit_lineage_source_dedup_similarity_threshold = (
+            None
+            if exit_lineage_source_dedup_similarity_threshold is None
+            else float(exit_lineage_source_dedup_similarity_threshold)
+        )
         self.entry_lineage_pair_dedup_ms = float(entry_lineage_pair_dedup_ms)
         self.entry_lineage_source_repeat_ms = float(entry_lineage_source_repeat_ms)
         self.entry_lineage_source_similarity_threshold = (
@@ -253,6 +271,7 @@ class AppearancePassageReconciler(PassageReconciler):
             if entry_lineage_source_similarity_threshold is None
             else float(entry_lineage_source_similarity_threshold)
         )
+        self.exit_lineage_pair_dedup_ms = float(exit_lineage_pair_dedup_ms)
         self.exit_lineage_overlap_dedup_source_similarity_threshold = (
             None
             if exit_lineage_overlap_dedup_source_similarity_threshold is None
@@ -263,6 +282,9 @@ class AppearancePassageReconciler(PassageReconciler):
         self.active_track_keys: set[tuple[str, int]] = set()
         self.track_lineages: dict[tuple[str, int], int] = {}
         self.lineage_first_seen_ms: dict[tuple[str, int], float] = {}
+        self.consumed_source_lineages: dict[
+            tuple[str, str, int], tuple[float, tuple[np.ndarray, ...]]
+        ] = {}
         self.consumed_entry_lineage_pairs: dict[
             tuple[str, int, str, int], tuple[float, float, tuple[np.ndarray, ...]]
         ] = {}
@@ -270,6 +292,9 @@ class AppearancePassageReconciler(PassageReconciler):
             tuple[str, int, str, int],
             list[tuple[float, float, tuple[np.ndarray, ...]]],
         ] = defaultdict(list)
+        self.consumed_exit_lineage_pair_timestamps: dict[
+            tuple[str, int, str, int], float
+        ] = {}
         self.physical_entry_gate_model = physical_entry_gate_model
         self.physical_entry_gate_threshold = (
             None if physical_entry_gate_threshold is None else float(physical_entry_gate_threshold)
@@ -279,6 +304,11 @@ class AppearancePassageReconciler(PassageReconciler):
             if physical_entry_gate_appearance_threshold is None
             else float(physical_entry_gate_appearance_threshold)
         )
+        self.physical_entry_gate_appearance_override_threshold = (
+            None
+            if physical_entry_gate_appearance_override_threshold is None
+            else float(physical_entry_gate_appearance_override_threshold)
+        )
         self.physical_exit_gate_model = physical_exit_gate_model
         self.physical_exit_gate_threshold = (
             None if physical_exit_gate_threshold is None else float(physical_exit_gate_threshold)
@@ -286,14 +316,51 @@ class AppearancePassageReconciler(PassageReconciler):
         self.observation_payloads = observation_payloads if observation_payloads is not None else []
         if self.physical_entry_gate_model is not None and self.physical_entry_gate_threshold is None:
             raise ValueError("physical entry gate model requires a threshold")
+        if (
+            self.physical_entry_gate_appearance_override_threshold is not None
+            and self.physical_entry_gate_appearance_threshold is None
+        ):
+            raise ValueError("physical entry appearance override requires an appearance threshold")
         if self.physical_exit_gate_model is not None and self.physical_exit_gate_threshold is None:
             raise ValueError("physical exit gate model requires a threshold")
+
+    def _prune_source_lineage_dedup(self, reference_ms: float) -> None:
+        """Drop consumed raw source IDs once no configured guard can use them."""
+
+        maximum_window_ms = max(
+            self.entry_lineage_source_dedup_ms,
+            self.exit_lineage_source_dedup_ms,
+        )
+        if maximum_window_ms <= 0.0:
+            self.consumed_source_lineages.clear()
+            return
+        self.consumed_source_lineages = {
+            key: consumed
+            for key, consumed in self.consumed_source_lineages.items()
+            if float(reference_ms) - float(consumed[0]) < maximum_window_ms - 1e-9
+        }
 
     def _record_event(self, event: PassageEvent) -> None:
         super()._record_event(event)
         if event.status != "confirmed" or event.arrival is None:
             return
-        source_lineage = self.track_lineages.get((event.source.slot_id, int(event.source.track_id)))
+        self._prune_source_lineage_dedup(float(event.source.timestamp_ms))
+        source_key = (event.source.slot_id, int(event.source.track_id))
+        source_lineage = self.track_lineages.get(source_key)
+        source_gallery = tuple(
+            np.ascontiguousarray(item.copy())
+            for item in self.galleries.get(source_key, ())
+        )
+        if source_lineage is not None:
+            source_dedup_ms = (
+                self.entry_lineage_source_dedup_ms
+                if event.direction == "entry"
+                else self.exit_lineage_source_dedup_ms
+            )
+            if source_dedup_ms > 0.0:
+                self.consumed_source_lineages[
+                    (event.direction, event.source.slot_id, int(source_lineage))
+                ] = (float(event.source.timestamp_ms), source_gallery)
         arrival_lineage = self.track_lineages.get((event.arrival.slot_id, int(event.arrival.track_id)))
         if source_lineage is None or arrival_lineage is None:
             return
@@ -303,16 +370,17 @@ class AppearancePassageReconciler(PassageReconciler):
             event.arrival.slot_id,
             int(arrival_lineage),
         )
-        source_gallery = tuple(
-            np.ascontiguousarray(item.copy())
-            for item in self.galleries.get((event.source.slot_id, int(event.source.track_id)), ())
-        )
         if event.direction == "entry" and self.entry_lineage_pair_dedup_ms > 0.0:
             self.consumed_entry_lineage_pairs[lineage_pair] = (
                 float(event.timestamp_ms),
                 float(event.source.timestamp_ms),
                 source_gallery,
             )
+        if (
+            event.direction == "exit"
+            and self.exit_lineage_pair_dedup_ms > 0.0
+        ):
+            self.consumed_exit_lineage_pair_timestamps[lineage_pair] = float(event.timestamp_ms)
         if (
             event.direction == "exit"
             and self.exit_lineage_overlap_dedup_source_similarity_threshold is not None
@@ -559,6 +627,7 @@ class AppearancePassageReconciler(PassageReconciler):
         physical_entry_gate: dict[str, Any] | None = None
         physical_exit_gate: dict[str, Any] | None = None
         entry_dedup_source_similarity: float | None = None
+        source_dedup_similarity: float | None = None
         reason = "accepted"
 
         def finish(value: float | None, rejection_reason: str | None = None) -> float | None:
@@ -596,6 +665,7 @@ class AppearancePassageReconciler(PassageReconciler):
                         "emerge_lineage": self.track_lineages.get(emerge_key),
                         "competitors": competitors,
                         "entry_dedup_source_similarity": entry_dedup_source_similarity,
+                        "source_dedup_similarity": source_dedup_similarity,
                         "physical_entry_gate": physical_entry_gate,
                         "physical_exit_gate": physical_exit_gate,
                     }
@@ -604,6 +674,39 @@ class AppearancePassageReconciler(PassageReconciler):
 
         if self.reject_active_source and approach_key in self.active_track_keys:
             return finish(None, "active_source")
+        source_dedup_ms = (
+            self.entry_lineage_source_dedup_ms
+            if direction == "entry"
+            else self.exit_lineage_source_dedup_ms
+        )
+        source_dedup_similarity_threshold = (
+            self.entry_lineage_source_dedup_similarity_threshold
+            if direction == "entry"
+            else self.exit_lineage_source_dedup_similarity_threshold
+        )
+        if source_dedup_ms > 0.0:
+            source_lineage = self.track_lineages.get(approach_key)
+            if source_lineage is not None:
+                consumed_source = self.consumed_source_lineages.get(
+                    (direction, approach.slot_id, int(source_lineage))
+                )
+                if (
+                    consumed_source is not None
+                    and abs(float(approach.timestamp_ms) - consumed_source[0])
+                    < source_dedup_ms - 1e-9
+                ):
+                    if source_dedup_similarity_threshold is None:
+                        return finish(None, f"{direction}_consumed_source_lineage")
+                    source_dedup_similarity = self._score(
+                        consumed_source[1],
+                        self.galleries.get(approach_key, ()),
+                        top_k=self.top_k,
+                    )
+                    if (
+                        source_dedup_similarity is not None
+                        and source_dedup_similarity >= source_dedup_similarity_threshold
+                    ):
+                        return finish(None, f"{direction}_consumed_source_lineage")
         if (
             direction == "entry"
             and emerge.timestamp_ms - approach.timestamp_ms
@@ -641,6 +744,23 @@ class AppearancePassageReconciler(PassageReconciler):
                         )
                     ):
                         return finish(None, "entry_consumed_lineage_pair")
+        if direction == "exit" and self.exit_lineage_pair_dedup_ms > 0.0:
+            source_lineage = self.track_lineages.get(approach_key)
+            arrival_lineage = self.track_lineages.get(emerge_key)
+            if source_lineage is not None and arrival_lineage is not None:
+                lineage_pair = (
+                    approach.slot_id,
+                    int(source_lineage),
+                    emerge.slot_id,
+                    int(arrival_lineage),
+                )
+                consumed_ms = self.consumed_exit_lineage_pair_timestamps.get(lineage_pair)
+                if (
+                    consumed_ms is not None
+                    and emerge.timestamp_ms - consumed_ms
+                    < self.exit_lineage_pair_dedup_ms - 1e-9
+                ):
+                    return finish(None, "exit_consumed_lineage_pair")
         if (
             direction == "exit"
             and self.exit_lineage_overlap_dedup_source_similarity_threshold is not None
@@ -710,7 +830,15 @@ class AppearancePassageReconciler(PassageReconciler):
             if physical_score < float(self.physical_entry_gate_threshold):
                 return finish(None, "physical_entry_below_threshold")
             if self.physical_entry_gate_appearance_threshold is not None:
-                if appearance_score < self.physical_entry_gate_appearance_threshold:
+                appearance_override = (
+                    self.physical_entry_gate_appearance_override_threshold is not None
+                    and physical_score
+                    >= self.physical_entry_gate_appearance_override_threshold
+                )
+                if (
+                    appearance_score < self.physical_entry_gate_appearance_threshold
+                    and not appearance_override
+                ):
                     return finish(None, "physical_entry_appearance_below_threshold")
                 physical_override = True
         if direction == "exit" and self.physical_exit_gate_model is not None:

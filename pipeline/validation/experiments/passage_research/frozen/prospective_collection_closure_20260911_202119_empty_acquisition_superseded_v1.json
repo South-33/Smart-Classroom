@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "evidence_class": "prospective validation-audit collection closure",
+  "purpose": "candidate-blind upper bound for an intentionally paused prospective audit cohort",
+  "prospective_policy": {
+    "path": "D:\\Project\\SmartCampus2\\pipeline\\validation\\experiments\\passage_research\\frozen\\sep11_v32_class_hours_300s_301s_480x270_input_qualified_prospective_policy_v2.json",
+    "sha256": "d51b088a4dbac4297631ba0cff63c71725dcbb4570bbba808fa7a72bb422ca16"
+  },
+  "final_preservation": null,
+  "cohort_boundary": {
+    "last_pre_policy_session_id": "20260911_202119_155bd282",
+    "last_included_session_id": null,
+    "effective_upper_boundary_session_id": "20260911_202119_155bd282",
+    "last_included_started_at": "2026-09-11T13:21:19.000+00:00",
+    "empty_cohort": true
+  },
+  "collection_after_boundary": {
+    "validation_audits_enabled": false,
+    "resume_requires_new_prospective_policy": true,
+    "future_sessions_belong_to_this_cohort": false
+  },
+  "candidate_output_opened_for_closure": false,
+  "candidate_performance_used_for_closure": false,
+  "reason": "acquisition_policy_superseded_before_truth_target"
+}
