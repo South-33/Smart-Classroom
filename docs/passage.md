@@ -258,6 +258,8 @@ The missing standard Market training split was then restored locally as research
 
 The two boundary caches were then encoded separately with the existing PersonViT model, without computing pair similarities or relation scores. The train cache is `(297, 2, 4, 384)` and the holdout cache is `(99, 2, 4, 384)`. `market1501_train_fresh4_boundary_v1_cache_receipt.json` binds the plan, census, source archive, PersonViT model, cache manifests, and NPZ hashes. Keep the 99-identity holdout out of training and architecture iteration; it is reserved for the preregistered safety screen of the next materially different relation formulation.
 
+The preregistered `tracklet_pair_monotonic_relation_component_v1` then tested a materially different 3,353-parameter scorer that preserved the ordered 4x4 cross-view cosine grid and 3x3 adjacent-embedding-change grid instead of learning raw 384-D projections and pooling all cross-frame relations. It accepted **297/297** train positives and **99/99** fresh holdout positives, but still produced **3 / 4,851** different-person false pairs on the fresh 99-identity holdout. The hard zero-false-pair gate therefore failed and the component is rejected. The holdout is now spent for this formulation; do not raise the decision threshold around the observed maximum negative margin or modify/retrain this model and rescore the same 99 identities. Frozen rejection: `tracklet_pair_monotonic_relation_component_v1_rejection.json`.
+
 ### Independent archive negative evidence
 
 The candidate-blind archive benchmark is frozen at:
