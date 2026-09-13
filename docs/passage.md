@@ -252,6 +252,8 @@ The obvious richer appearance follow-up was tested separately before any passage
 
 The next association experiment must not be a threshold rescue of either rejected PersonViT pair model. An appearance-only successor needs a materially different learning formulation and a newly preregistered unused-identity transfer population; the local Market source still contains identities outside every cache used above, and the cache builder can freeze those before scoring. Alternatively add a genuinely independent cross-camera signal. Keep the causal passage grammar as the sole event owner, keep actor IDs scorer-only, and do not spend Jetson optimization effort until a formulation demonstrates a broad zero-wrong-person region while beating the explicit baseline on a fresh passage transfer set.
 
+The Sep-13 unused-identity census closes an important loophole in that plan. After hash-verifying and excluding all five prior Market cache manifests, `bounding_box_test` has 34 never-used identities left, but all 34 are eligible only at one frame per camera: **zero** have two camera views with at least two frames each. The frozen plan/census are `market1501_unused_sequence_boundary_v1_plan.json` and `market1501_unused_sequence_boundary_v1_census.json`. Do not weaken the sequence contract to one frame or recycle spent identities to manufacture a fresh split. The next relation formulation is blocked on a genuinely fresh multi-frame identity source, such as a restored disjoint Market split or another independently frozen two-camera ReID population.
+
 ### Independent archive negative evidence
 
 The candidate-blind archive benchmark is frozen at:

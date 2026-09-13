@@ -13,8 +13,6 @@ from typing import Any, Sequence
 import cv2
 import numpy as np
 
-from smartcampus.person.archive.personvit_encoder import PersonViTEncoder
-
 
 _MARKET_NAME = re.compile(r"^(?P<pid>-?\d+)_c(?P<camera>\d+)")
 
@@ -38,6 +36,97 @@ def _excluded_person_ids(plan: dict[str, Any]) -> set[int]:
     return excluded
 
 
+def _identity_camera_paths(root: Path) -> dict[int, dict[int, list[Path]]]:
+    by_identity: dict[int, dict[int, list[Path]]] = defaultdict(lambda: defaultdict(list))
+    for path in sorted(root.glob("*.jpg")):
+        match = _MARKET_NAME.match(path.name)
+        if match is None:
+            continue
+        person_id = int(match.group("pid"))
+        if person_id <= 0:
+            continue
+        camera_id = int(match.group("camera"))
+        by_identity[person_id][camera_id].append(path)
+    return by_identity
+
+
+def census(plan: dict[str, Any]) -> dict[str, Any]:
+    """Count unused two-camera identities without embedding or scoring anything."""
+
+    root = Path(plan["dataset_root"])
+    rule = plan["selection_rule"]
+    frames_per_camera = int(rule["require_frames_per_camera"])
+    excluded = _excluded_person_ids(plan)
+    by_identity = _identity_camera_paths(root)
+    unused = sorted(person_id for person_id in by_identity if person_id not in excluded)
+
+    thresholds = sorted(
+        {
+            1,
+            frames_per_camera,
+            *(int(value) for value in plan.get("census_frames_per_camera", ())),
+        }
+    )
+    eligibility: dict[str, dict[str, Any]] = {}
+    for threshold in thresholds:
+        eligible = [
+            person_id
+            for person_id in unused
+            if sum(
+                len(paths) >= threshold
+                for paths in by_identity[person_id].values()
+            )
+            >= 2
+        ]
+        eligibility[str(threshold)] = {
+            "identity_count": len(eligible),
+            "person_ids": eligible,
+        }
+
+    eligible_person_ids = eligibility[str(frames_per_camera)]["person_ids"]
+    boundary_rule = dict(plan.get("boundary_rule") or {})
+    boundary: dict[str, Any] | None = None
+    if boundary_rule:
+        minimum = int(boundary_rule["minimum_eligible_identities_to_continue"])
+        numerator = int(boundary_rule["train_fraction_numerator"])
+        denominator = int(boundary_rule["train_fraction_denominator"])
+        minimum_holdout = int(boundary_rule["minimum_holdout_identities"])
+        if numerator <= 0 or denominator <= 0 or numerator >= denominator:
+            raise ValueError("boundary train fraction must be between zero and one")
+        capacity_passed = len(eligible_person_ids) >= minimum
+        train_count = (len(eligible_person_ids) * numerator) // denominator
+        holdout_count = len(eligible_person_ids) - train_count
+        if holdout_count < minimum_holdout:
+            capacity_passed = False
+        boundary = {
+            "capacity_passed": capacity_passed,
+            "minimum_eligible_identities_to_continue": minimum,
+            "minimum_holdout_identities": minimum_holdout,
+            "train_identity_count": train_count if capacity_passed else 0,
+            "holdout_identity_count": holdout_count if capacity_passed else 0,
+            "train_person_ids": eligible_person_ids[:train_count] if capacity_passed else [],
+            "holdout_person_ids": eligible_person_ids[train_count:] if capacity_passed else [],
+            "blocked_reason": None
+            if capacity_passed
+            else str(boundary_rule.get("if_capacity_fails") or "capacity gate failed"),
+        }
+
+    report = {
+        "dataset_root": str(root),
+        "positive_identity_count": len(by_identity),
+        "excluded_identity_count": len(excluded),
+        "unused_identity_count": len(unused),
+        "unused_person_ids": unused,
+        "require_frames_per_camera": frames_per_camera,
+        "eligible_identity_count": len(eligible_person_ids),
+        "eligible_person_ids": eligible_person_ids,
+        "eligibility_by_frames_per_camera": eligibility,
+    }
+    if boundary is not None:
+        report["boundary"] = boundary
+    return report
+
+
 def _select(plan: dict[str, Any]) -> list[dict[str, Any]]:
     root = Path(plan["dataset_root"])
     rule = plan["selection_rule"]
@@ -45,19 +134,12 @@ def _select(plan: dict[str, Any]) -> list[dict[str, Any]]:
     count = int(rule["take_first_n_eligible_after_exclusion"])
     excluded = _excluded_person_ids(plan)
 
-    by_identity: dict[int, dict[int, list[Path]]] = defaultdict(lambda: defaultdict(list))
-    for path in sorted(root.glob("*.jpg")):
-        match = _MARKET_NAME.match(path.name)
-        if match is None:
-            continue
-        person_id = int(match.group("pid"))
-        if person_id <= 0 or person_id in excluded:
-            continue
-        camera_id = int(match.group("camera"))
-        by_identity[person_id][camera_id].append(path)
+    by_identity = _identity_camera_paths(root)
 
     selected: list[dict[str, Any]] = []
     for person_id, camera_map in sorted(by_identity.items()):
+        if person_id in excluded:
+            continue
         cameras = [
             camera_id
             for camera_id, paths in sorted(camera_map.items())
@@ -120,6 +202,8 @@ def build(
     output_manifest: Path,
     batch_size: int,
 ) -> dict[str, Any]:
+    from smartcampus.person.archive.personvit_encoder import PersonViTEncoder
+
     plan = json.loads(plan_path.read_text(encoding="utf-8"))
     selected = _select(plan)
     root = Path(plan["dataset_root"])
@@ -163,11 +247,32 @@ def build(
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--plan", type=Path, required=True)
-    parser.add_argument("--model", type=Path, required=True)
-    parser.add_argument("--output-npz", type=Path, required=True)
-    parser.add_argument("--output-manifest", type=Path, required=True)
+    parser.add_argument("--model", type=Path)
+    parser.add_argument("--output-npz", type=Path)
+    parser.add_argument("--output-manifest", type=Path)
+    parser.add_argument("--census-only", action="store_true")
+    parser.add_argument("--census-output", type=Path)
     parser.add_argument("--batch-size", type=int, default=32)
     args = parser.parse_args()
+    plan = json.loads(args.plan.read_text(encoding="utf-8"))
+    if args.census_only:
+        report = census(plan)
+        report = {
+            "schema_version": 1,
+            "selection_plan": str(args.plan),
+            "selection_plan_sha256": _sha256(args.plan),
+            **report,
+        }
+        if args.census_output is not None:
+            args.census_output.parent.mkdir(parents=True, exist_ok=True)
+            args.census_output.write_text(
+                json.dumps(report, indent=2) + "\n",
+                encoding="utf-8",
+            )
+        print(json.dumps(report, indent=2))
+        return
+    if args.model is None or args.output_npz is None or args.output_manifest is None:
+        parser.error("--model, --output-npz, and --output-manifest are required unless --census-only")
     report = build(
         plan_path=args.plan,
         model_path=args.model,
