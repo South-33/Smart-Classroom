@@ -2492,7 +2492,7 @@ def run_crowded_world(
                         "frame_index": frame_index,
                         "bbox": list(bbox),
                         "frame_size": [camera.width, camera.height],
-                        "detection_confidence": float(row[4]),
+                        "detection_confidence": float(row[5]),
                         "support_only": False,
                         "association": association_at_timestamp[
                             (camera.slot_id, track_id, round(timestamp_ms, 3))

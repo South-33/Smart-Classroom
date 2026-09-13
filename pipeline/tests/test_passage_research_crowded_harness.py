@@ -1,10 +1,12 @@
 from __future__ import annotations
 
 from dataclasses import replace
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
 
+import pipeline.validation.experiments.passage_research.crowded_harness as crowded_harness_module
 from pipeline.validation.experiments.passage_research.crowded_harness import (
     _AppearancePassageReconciler,
     _AppearanceTrackletStabilizer,
@@ -24,6 +26,7 @@ from pipeline.validation.experiments.passage_research.crowded_harness import (
     generate_crowded_worlds,
     generate_slow_passage_worlds,
     generate_reverse_edge_linger_worlds,
+    run_crowded_world,
     truth_for_crowded_world,
 )
 from pipeline.validation.experiments.passage_research.physical_harness import (
@@ -330,6 +333,71 @@ def test_crowded_detection_stress_is_deterministic_and_changes_observations() ->
     assert first["digest_sha256"] == second["digest_sha256"]
     assert first["digest_sha256"] != ideal["digest_sha256"]
     assert sum(first["stress_drops"].values()) > 0
+
+
+def test_crowded_world_serializes_sfsort_confidence_column_not_track_id(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class FakeSFSORTTracker:
+        def __init__(self, *, args: object, frame_rate: int) -> None:
+            del args, frame_rate
+            self.tracked_stracks: list[SimpleNamespace] = []
+
+        def update(self, detections: np.ndarray) -> np.ndarray:
+            tracked = np.empty((len(detections), 8), dtype=np.float32)
+            if not len(detections):
+                self.tracked_stracks = []
+                return tracked
+            tracked[:, :4] = detections[:, :4]
+            tracked[:, 4] = np.arange(17, 17 + len(detections), dtype=np.float32)
+            tracked[:, 5] = 0.37
+            tracked[:, 6] = detections[:, 5]
+            tracked[:, 7] = np.arange(len(detections), dtype=np.float32)
+            self.tracked_stracks = [
+                SimpleNamespace(
+                    track_id=int(row[4]),
+                    association_stage="regression",
+                    association_cost=0.0,
+                    association_margin=1.0,
+                    association_reciprocal=True,
+                )
+                for row in tracked
+            ]
+            return tracked
+
+    monkeypatch.setattr(crowded_harness_module, "SFSORTTracker", FakeSFSORTTracker)
+    cameras = installed_research_cameras()
+    world = generate_crowded_worlds(1, split="confidence_schema_test")[0]
+    stream = generate_crowded_detection_stream(world, cameras=cameras, scene=Scene())
+    zones = {
+        role: HandoffZone(
+            minimum_x=0.0,
+            maximum_x=1.0,
+            minimum_foot_y=0.0,
+            maximum_foot_y=1.05,
+            minimum_box_height=0.0,
+        )
+        for role in cameras
+    }
+
+    result = run_crowded_world(
+        world,
+        cameras=cameras,
+        zones=zones,
+        doorway_lines=None,
+        policy=PassagePolicy(),
+        tracker_args=SimpleNamespace(),
+        detection_stream=stream,
+    )
+
+    observations = [item for item in result["observations"] if not item["support_only"]]
+    assert observations
+    assert all(0.0 <= float(item["detection_confidence"]) <= 1.0 for item in observations)
+    assert all(float(item["detection_confidence"]) == pytest.approx(0.37) for item in observations)
+    assert all(
+        float(item["detection_confidence"]) != float(item["raw_track_id"])
+        for item in observations
+    )
 
 
 def test_actor_assignment_updates_only_on_clear_reciprocal_match() -> None:
