@@ -65,6 +65,49 @@ def _identity_camera_paths(root: Path) -> dict[int, dict[int, list[Path]]]:
     return by_identity
 
 
+def _select_person_ids(
+    plan: dict[str, Any],
+    person_ids: Sequence[int],
+) -> list[dict[str, Any]]:
+    """Resolve a fixed identity list to deterministic cameras and image names."""
+
+    _verify_source_archive(plan)
+    root = Path(plan["dataset_root"])
+    frames_per_camera = int(plan["selection_rule"]["require_frames_per_camera"])
+    excluded = _excluded_person_ids(plan)
+    by_identity = _identity_camera_paths(root)
+
+    selected: list[dict[str, Any]] = []
+    for raw_person_id in person_ids:
+        person_id = int(raw_person_id)
+        if person_id in excluded:
+            raise RuntimeError(f"boundary identity is present in an exclusion manifest: {person_id}")
+        camera_map = by_identity.get(person_id)
+        if camera_map is None:
+            raise RuntimeError(f"boundary identity is missing from dataset: {person_id}")
+        cameras = [
+            camera_id
+            for camera_id, paths in sorted(camera_map.items())
+            if len(paths) >= frames_per_camera
+        ]
+        if len(cameras) < 2:
+            raise RuntimeError(
+                f"boundary identity no longer meets the two-camera frame requirement: {person_id}"
+            )
+        chosen = cameras[:2]
+        selected.append(
+            {
+                "person_id": person_id,
+                "camera_ids": chosen,
+                "images": [
+                    [path.name for path in sorted(camera_map[camera_id])[:frames_per_camera]]
+                    for camera_id in chosen
+                ],
+            }
+        )
+    return selected
+
+
 def census(plan: dict[str, Any]) -> dict[str, Any]:
     """Count unused two-camera identities without embedding or scoring anything."""
 
@@ -183,6 +226,43 @@ def _select(plan: dict[str, Any]) -> list[dict[str, Any]]:
     return selected
 
 
+def boundary_selection(
+    *,
+    plan_path: Path,
+    census_path: Path,
+    split: str,
+) -> tuple[dict[str, Any], list[dict[str, Any]], dict[str, Any]]:
+    """Load a frozen census split and revalidate it against the hash-bound source."""
+
+    if split not in {"train", "holdout"}:
+        raise ValueError("split must be 'train' or 'holdout'")
+    plan = json.loads(plan_path.read_text(encoding="utf-8"))
+    frozen = json.loads(census_path.read_text(encoding="utf-8"))
+    plan_sha = _sha256(plan_path)
+    if str(frozen.get("selection_plan_sha256") or "").lower() != plan_sha:
+        raise RuntimeError("boundary census does not match selection plan hash")
+    boundary = frozen.get("boundary") or {}
+    if not bool(boundary.get("capacity_passed")):
+        raise RuntimeError("boundary census did not pass its capacity gate")
+
+    current = census(plan)
+    if current["eligible_person_ids"] != frozen.get("eligible_person_ids"):
+        raise RuntimeError("eligible identity population changed after the frozen census")
+    current_boundary = current.get("boundary") or {}
+    for key in ("train_person_ids", "holdout_person_ids"):
+        if current_boundary.get(key) != boundary.get(key):
+            raise RuntimeError("train/holdout boundary changed after the frozen census")
+
+    person_ids = [int(value) for value in boundary[f"{split}_person_ids"]]
+    selected = _select_person_ids(plan, person_ids)
+    expected_count = int(boundary[f"{split}_identity_count"])
+    if len(selected) != expected_count:
+        raise RuntimeError(
+            f"frozen {split} split requires {expected_count} identities, found {len(selected)}"
+        )
+    return plan, selected, frozen
+
+
 def _preprocess(path: Path) -> np.ndarray:
     frame = cv2.imread(str(path), cv2.IMREAD_COLOR)
     if frame is None or frame.size == 0:
@@ -262,6 +342,71 @@ def build(
     return manifest
 
 
+def build_boundary_cache(
+    *,
+    plan_path: Path,
+    census_path: Path,
+    split: str,
+    model_path: Path,
+    output_npz: Path,
+    output_manifest: Path,
+    batch_size: int,
+) -> dict[str, Any]:
+    """Embed one frozen boundary split without evaluating relation quality."""
+
+    from smartcampus.person.archive.personvit_encoder import PersonViTEncoder
+
+    plan, selected, _ = boundary_selection(
+        plan_path=plan_path,
+        census_path=census_path,
+        split=split,
+    )
+    root = Path(plan["dataset_root"])
+    frames_per_camera = int(plan["selection_rule"]["require_frames_per_camera"])
+    ordered_paths = [
+        root / image_name
+        for item in selected
+        for images in item["images"]
+        for image_name in images
+    ]
+    encoder = PersonViTEncoder(model_path)
+    flat = _embed_paths(encoder, ordered_paths, batch_size=batch_size)
+    embeddings = flat.reshape(len(selected), 2, frames_per_camera, 384)
+    image_names = np.asarray(
+        [item["images"] for item in selected],
+        dtype=np.str_,
+    )
+
+    output_npz.parent.mkdir(parents=True, exist_ok=True)
+    np.savez_compressed(
+        output_npz,
+        embeddings=embeddings,
+        person_ids=np.asarray([item["person_id"] for item in selected], dtype=np.int32),
+        camera_ids=np.asarray([item["camera_ids"] for item in selected], dtype=np.int16),
+        image_names=image_names,
+    )
+    manifest = {
+        "schema_version": 1,
+        "selection_plan": str(plan_path),
+        "selection_plan_sha256": _sha256(plan_path),
+        "boundary_census": str(census_path),
+        "boundary_census_sha256": _sha256(census_path),
+        "split": split,
+        "dataset": f"Market-1501 {root.name}",
+        "dataset_root": str(root),
+        "identity_count": len(selected),
+        "frames_per_camera": frames_per_camera,
+        "embedding_shape": list(embeddings.shape),
+        "model": encoder.metadata,
+        "model_sha256": _sha256(model_path),
+        "npz_sha256": _sha256(output_npz),
+        "identities": selected,
+        "batch_size": batch_size,
+    }
+    output_manifest.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    return manifest
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--plan", type=Path, required=True)
@@ -270,6 +415,8 @@ def main() -> None:
     parser.add_argument("--output-manifest", type=Path)
     parser.add_argument("--census-only", action="store_true")
     parser.add_argument("--census-output", type=Path)
+    parser.add_argument("--boundary-census", type=Path)
+    parser.add_argument("--boundary-split", choices=("train", "holdout"))
     parser.add_argument("--batch-size", type=int, default=32)
     args = parser.parse_args()
     plan = json.loads(args.plan.read_text(encoding="utf-8"))
@@ -288,6 +435,32 @@ def main() -> None:
                 encoding="utf-8",
             )
         print(json.dumps(report, indent=2))
+        return
+    if args.boundary_census is not None or args.boundary_split is not None:
+        if args.boundary_census is None or args.boundary_split is None:
+            parser.error("--boundary-census and --boundary-split must be provided together")
+        if args.model is None or args.output_npz is None or args.output_manifest is None:
+            parser.error("boundary cache build requires --model, --output-npz, and --output-manifest")
+        report = build_boundary_cache(
+            plan_path=args.plan,
+            census_path=args.boundary_census,
+            split=args.boundary_split,
+            model_path=args.model,
+            output_npz=args.output_npz,
+            output_manifest=args.output_manifest,
+            batch_size=args.batch_size,
+        )
+        print(
+            json.dumps(
+                {
+                    "split": report["split"],
+                    "identity_count": report["identity_count"],
+                    "embedding_shape": report["embedding_shape"],
+                    "npz_sha256": report["npz_sha256"],
+                },
+                indent=2,
+            )
+        )
         return
     if args.model is None or args.output_npz is None or args.output_manifest is None:
         parser.error("--model, --output-npz, and --output-manifest are required unless --census-only")

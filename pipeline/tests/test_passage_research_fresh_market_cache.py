@@ -6,7 +6,10 @@ from pathlib import Path
 
 import pytest
 
-from pipeline.validation.experiments.passage_research.fresh_market_cache import census
+from pipeline.validation.experiments.passage_research.fresh_market_cache import (
+    boundary_selection,
+    census,
+)
 
 
 def _touch_market(root: Path, person_id: int, camera_id: int, count: int) -> None:
@@ -124,4 +127,82 @@ def test_census_rejects_changed_source_archive(tmp_path: Path) -> None:
                 "exclude_manifests": [],
                 "selection_rule": {"require_frames_per_camera": 2},
             }
+        )
+
+
+def test_boundary_selection_replays_frozen_identity_split_and_image_choice(
+    tmp_path: Path,
+) -> None:
+    for person_id in (2, 3, 4, 5):
+        _touch_market(tmp_path, person_id, 1, 3)
+        _touch_market(tmp_path, person_id, 2, 3)
+    plan_path = tmp_path / "plan.json"
+    plan = {
+        "dataset_root": str(tmp_path),
+        "exclude_manifests": [],
+        "selection_rule": {"require_frames_per_camera": 2},
+        "boundary_rule": {
+            "minimum_eligible_identities_to_continue": 4,
+            "train_fraction_numerator": 3,
+            "train_fraction_denominator": 4,
+            "minimum_holdout_identities": 1,
+            "if_capacity_fails": "blocked",
+        },
+    }
+    plan_path.write_text(json.dumps(plan, indent=2) + "\n", encoding="utf-8")
+    frozen = census(plan)
+    frozen = {
+        "schema_version": 1,
+        "selection_plan": str(plan_path),
+        "selection_plan_sha256": hashlib.sha256(plan_path.read_bytes()).hexdigest(),
+        **frozen,
+    }
+    census_path = tmp_path / "census.json"
+    census_path.write_text(json.dumps(frozen, indent=2) + "\n", encoding="utf-8")
+
+    _, train, _ = boundary_selection(
+        plan_path=plan_path,
+        census_path=census_path,
+        split="train",
+    )
+    _, holdout, _ = boundary_selection(
+        plan_path=plan_path,
+        census_path=census_path,
+        split="holdout",
+    )
+
+    assert [item["person_id"] for item in train] == [2, 3, 4]
+    assert [item["person_id"] for item in holdout] == [5]
+    assert train[0]["camera_ids"] == [1, 2]
+    assert train[0]["images"] == [
+        ["0002_c1s1_000000_00.jpg", "0002_c1s1_000001_00.jpg"],
+        ["0002_c2s1_000000_00.jpg", "0002_c2s1_000001_00.jpg"],
+    ]
+
+
+def test_boundary_selection_rejects_census_from_another_plan(tmp_path: Path) -> None:
+    plan_path = tmp_path / "plan.json"
+    plan_path.write_text(
+        json.dumps(
+            {
+                "dataset_root": str(tmp_path),
+                "exclude_manifests": [],
+                "selection_rule": {"require_frames_per_camera": 2},
+            }
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    census_path = tmp_path / "census.json"
+    census_path.write_text(
+        json.dumps({"selection_plan_sha256": "0" * 64, "boundary": {"capacity_passed": True}})
+        + "\n",
+        encoding="utf-8",
+    )
+
+    with pytest.raises(RuntimeError, match="does not match selection plan hash"):
+        boundary_selection(
+            plan_path=plan_path,
+            census_path=census_path,
+            split="train",
         )
