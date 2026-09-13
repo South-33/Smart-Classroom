@@ -12,6 +12,8 @@ The active research goal is to learn that decision from a large, increasingly re
 
 The desired development loop is simple: make synthetic data more like reality -> train a stronger two-camera entry/exit/no-event model -> test on synthetic holdouts and untouched real two-camera footage -> use failures to improve the simulator/training data -> repeat. Prefer large improvements from better coverage and scale over narrow threshold patches.
 
+The active synthetic training boundary is pipeline/validation/experiments/passage_research/synthetic_training_cache.py. It runs curriculum detections through production SFSORT, writes runtime camera/tracker observations and synthetic labels to separate deterministic files, and fails closed if actor/truth fields enter the runtime payload. The first cache intentionally excludes synthetic appearance embeddings; add appearance later only when the same camera-derived feature has a production-equivalent runtime path.
+
 The installed-camera pilot currently runs the **V32 appearance-conditioned candidate** under a prospective acceptance gate. V30 remains the last frozen baseline; historical candidates and research artifacts are evidence only and are not selectable production modes.
 
 ## Current status

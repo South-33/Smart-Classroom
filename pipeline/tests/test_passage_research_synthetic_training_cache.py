@@ -1,0 +1,93 @@
+from __future__ import annotations
+
+import gzip
+import json
+from pathlib import Path
+
+from pipeline.validation.experiments.passage_research.physical_harness import _tracker_args
+from pipeline.validation.experiments.passage_research.synthetic_curriculum import (
+    CurriculumCounts,
+    build_curriculum,
+)
+from pipeline.validation.experiments.passage_research.synthetic_training_cache import (
+    DEFAULT_TRACKER,
+    FORBIDDEN_RUNTIME_KEYS,
+    RUNTIME_OBSERVATION_KEYS,
+    _stress_profile,
+    assert_runtime_feature_boundary,
+    iter_cache_records,
+    write_training_cache,
+)
+
+
+def _tiny_counts() -> CurriculumCounts:
+    return CurriculumCounts(
+        ordinary=2,
+        crowded=1,
+        mirrored_crowded=1,
+        reverse_edge_negative=1,
+        slow_out_and_back=1,
+        archive_failure_per_pattern=1,
+    )
+
+
+def _read_jsonl_gzip(path: Path) -> list[dict]:
+    with gzip.open(path, "rt", encoding="utf-8") as handle:
+        return [json.loads(line) for line in handle]
+
+
+def test_runtime_cache_boundary_strips_all_synthetic_identity_and_truth() -> None:
+    items = build_curriculum(split="cache-boundary-unit", counts=_tiny_counts(), base_seed=405)
+    records = list(
+        iter_cache_records(
+            items,
+            tracker_args=_tracker_args(DEFAULT_TRACKER),
+            stress_profile=_stress_profile("calibrated_v2"),
+        )
+    )
+
+    assert len(records) == len(items)
+    assert any(labels["labels"]["events"] for _runtime, labels in records)
+    assert any(not labels["labels"]["events"] for _runtime, labels in records)
+    for runtime, labels in records:
+        assert_runtime_feature_boundary(runtime)
+        runtime_text = json.dumps(runtime, sort_keys=True)
+        for forbidden in FORBIDDEN_RUNTIME_KEYS:
+            assert f'"{forbidden}"' not in runtime_text
+        observations = runtime["runtime"]["observations"]
+        for observation in observations:
+            assert frozenset(observation) == RUNTIME_OBSERVATION_KEYS
+            assert 0.0 <= observation["detection_confidence"] <= 1.0
+        for event in labels["labels"]["events"]:
+            assert set(event) == {"actor_id", "occurrence", "direction", "timestamp_ms"}
+            assert event["direction"] in {"entry", "exit"}
+
+
+def test_training_cache_writes_runtime_and_labels_as_separate_deterministic_files(
+    tmp_path: Path,
+) -> None:
+    first = tmp_path / "first"
+    second = tmp_path / "second"
+    kwargs = {
+        "split": "cache-write-unit",
+        "counts": _tiny_counts(),
+        "base_seed": 406,
+        "tracker_path": DEFAULT_TRACKER,
+        "stress_profile_name": "calibrated_v2",
+    }
+    first_manifest = write_training_cache(output_dir=first, **kwargs)
+    second_manifest = write_training_cache(output_dir=second, **kwargs)
+
+    assert first_manifest["files"]["runtime"]["content_sha256"] == second_manifest["files"]["runtime"]["content_sha256"]
+    assert first_manifest["files"]["labels"]["content_sha256"] == second_manifest["files"]["labels"]["content_sha256"]
+    assert (first / "runtime.jsonl.gz").read_bytes() == (second / "runtime.jsonl.gz").read_bytes()
+    assert (first / "labels.jsonl.gz").read_bytes() == (second / "labels.jsonl.gz").read_bytes()
+
+    runtime_records = _read_jsonl_gzip(first / "runtime.jsonl.gz")
+    label_records = _read_jsonl_gzip(first / "labels.jsonl.gz")
+    assert [row["sample_id"] for row in runtime_records] == [
+        row["sample_id"] for row in label_records
+    ]
+    assert first_manifest["worlds"] == len(runtime_records)
+    assert first_manifest["runtime_boundary"]["appearance_embeddings"] is False
+    assert first_manifest["runtime_boundary"]["synthetic_ids_or_truth"] is False
