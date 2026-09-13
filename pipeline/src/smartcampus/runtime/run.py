@@ -12,7 +12,6 @@ from smartcampus.runtime_env import configure_inference_process_environment
 
 configure_inference_process_environment()
 
-from smartcampus.runtime.engine import ProductionEngine  # noqa: E402
 from smartcampus.logging_config import configure_application_logging  # noqa: E402
 from smartcampus.runtime.preview_ipc import default_ipc_dir  # noqa: E402
 
@@ -33,6 +32,10 @@ def parse_args() -> argparse.Namespace:
 
 
 def main() -> None:
+    # Camera readers reimport this entry point under multiprocessing spawn.
+    # Keep model dependencies in the engine process, out of capture children.
+    from smartcampus.runtime.engine import ProductionEngine
+
     args = parse_args()
     configure_application_logging()
     engine = ProductionEngine(

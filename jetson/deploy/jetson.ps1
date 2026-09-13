@@ -236,6 +236,8 @@ systemctl --user is-active --quiet smartcampus-remote.service
             "pipeline/src/smartcampus/passage/v32_profile.py",
             "pipeline/src/smartcampus/passage/production_profile.py",
             "pipeline/src/smartcampus/runtime/engine.py",
+            "pipeline/src/smartcampus/runtime/run.py",
+            "pipeline/src/smartcampus/person/ultralytics_tracker.py",
             "pipeline/src/smartcampus/runtime/backends.py",
             "pipeline/src/smartcampus/face/adaface_embedder.py"
         )
