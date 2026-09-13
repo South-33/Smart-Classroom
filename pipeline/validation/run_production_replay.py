@@ -1523,7 +1523,7 @@ def _arguments() -> argparse.Namespace:
     parser.add_argument(
         "--cpu-max-khz",
         type=int,
-        default=1_728_000,
+        default=1_497_600,
         help="Benchmark CPU maximum-frequency ceiling while the reversible lease is active.",
     )
     parser.add_argument(

@@ -178,6 +178,14 @@ def run_soak(
     target_pair_rates: list[float] = []
     rss_samples: list[tuple[float, float]] = []
     detector_p50_samples: list[tuple[float, float]] = []
+    preparation_samples: dict[str, dict[str, list[float]]] = {
+        slot_id: {key: [] for key in ("p50_30s", "p95_30s")}
+        for slot_id in ("A", "B")
+    }
+    batch_wall_samples: dict[str, list[float]] = {
+        key: [] for key in ("p50_30s", "p95_30s")
+    }
+    inference_input_samples = {slot_id: {"usable": 0, "suppressed": 0} for slot_id in ("A", "B")}
     temperatures: list[float] = []
     board_power_w: list[float] = []
     oc3_samples: list[int] = []
@@ -255,6 +263,17 @@ def run_soak(
                     (stream.get("capture_health") or {}).get("ring_no_free_slots") or 0
                 )
                 ring_no_free_slot_samples[slot_id].append(ring_no_free_slots)
+                preparation = ((stream.get("capture_health") or {}).get("capture_stages") or {}).get(
+                    "detector_prepare_ms", {}
+                )
+                if not within_startup_grace:
+                    signal = stream.get("detector_signal") or {}
+                    usable = not signal.get("enabled", False) or signal.get("usable", True)
+                    inference_input_samples[slot_id]["usable" if usable else "suppressed"] += 1
+                    for key, values in preparation_samples[slot_id].items():
+                        value = preparation.get(key)
+                        if isinstance(value, (int, float)):
+                            values.append(float(value))
             health = status.get("health") or {}
             batching_ratio = health.get("batching_ratio")
             if isinstance(batching_ratio, (int, float)):
@@ -284,6 +303,11 @@ def run_soak(
             if isinstance(rss, (int, float)):
                 rss_samples.append((elapsed, float(rss)))
             stages = health.get("global_stages") or {}
+            if not within_startup_grace:
+                for key, values in batch_wall_samples.items():
+                    value = (stages.get("batch_total_ms") or {}).get(key)
+                    if isinstance(value, (int, float)):
+                        values.append(float(value))
             detector_call = (stages.get("yolo_call_ms") or {}).get("p50_30s")
             detector = (
                 detector_call
@@ -492,6 +516,15 @@ def run_soak(
         "fps": {slot_id: _summary(values) for slot_id, values in fps_by_slot.items()},
         "combined_fps": _summary([value for _elapsed, value in combined_samples]),
         "pair_rate": _summary(pair_rate_values),
+        "timing_windows_after_grace": {
+            "note": "Summaries of rolling 30-second percentiles, not pooled frame percentiles.",
+            "inference_input_samples": inference_input_samples,
+            "camera_prepare_ms": {
+                slot_id: {key: _summary(values) for key, values in metrics.items()}
+                for slot_id, metrics in preparation_samples.items()
+            },
+            "batch_total_ms": {key: _summary(values) for key, values in batch_wall_samples.items()},
+        },
         "target_pair_fps": None
         if not target_pair_rates
         else round(statistics.median(target_pair_rates), 3),

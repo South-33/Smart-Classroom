@@ -67,6 +67,58 @@ def test_hard_limit_scenario_preset_matches_rare_overload(monkeypatch) -> None:
     assert args.anti_spoof_faces == 0
     assert args.anti_spoof_batch_sizes == "1,2,3,4"
     assert args.gpu_profile == "turbo"
+    assert args.cpu_max_khz == 1_497_600
+
+
+def test_camera_preparation_benchmark_rejects_changed_pixels(monkeypatch) -> None:
+    frame = np.random.default_rng(3).integers(0, 256, (65, 97, 3), dtype=np.uint8)
+    points = pipeline_capacity._benchmark_camera_prepare([frame, frame], 64, 0, 2)
+    assert len(points) == 6
+    assert all(point["pixel_parity"] for point in points)
+    assert all(point["metrics"]["wall_ms"]["count"] == 2 for point in points)
+    monkeypatch.setattr(pipeline_capacity, "prepare_detector_frame", lambda *_: np.zeros((1, 1, 3)))
+    with pytest.raises(RuntimeError, match="differs from reference pixels"):
+        pipeline_capacity._benchmark_camera_prepare([frame], 64, 0, 1)
+
+
+def test_stress_pose_reuses_detector_storage_after_synthetic_tracking(monkeypatch) -> None:
+    tensor = np.ones((2, 3, 32, 32), dtype=np.float32)
+
+    class Base:
+        last_prepared_model_input = None
+
+        def __init__(self, **_kwargs):
+            pass
+
+        def predict_prepared_frames(self, _frames):
+            self.last_prepared_model_input = tensor
+
+        def track_frames(self, *_args, **_kwargs):
+            self.last_prepared_model_input = None
+
+        def reset(self):
+            self.last_prepared_model_input = None
+
+    class Pose:
+        backend_name = "yolo_pose_frame"
+
+        def infer_frames(self, _frames, *, model_input):
+            assert model_input is not None
+            assert np.shares_memory(model_input, tensor)
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(pipeline_capacity, "UltralyticsBatchedByteTracker", Base)
+    monkeypatch.setattr(pipeline_capacity, "_build_pose_runner", lambda _config: Pose())
+    monkeypatch.setattr(sys, "argv", [
+        "capacity", "scenario", "--people", "2", "--pose-counts", "2",
+        "--face-candidates", "0", "--adaface-faces", "0", "--iterations", "2", "--warmup", "1",
+    ])
+    result = pipeline_capacity._scenario(pipeline_capacity._arguments())
+    counts = result["points"][0]["pose_input_calls"]
+    assert counts["shared_detector_tensor"] > 0
+    assert counts["fallback"] == 0
 
 
 def test_anti_spoof_benchmark_uses_requested_supported_batch_sizes() -> None:

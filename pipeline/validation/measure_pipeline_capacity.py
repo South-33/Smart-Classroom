@@ -93,7 +93,7 @@ from smartcampus.types import PersonTrack  # noqa: E402
 DEFAULT_COUNTS = (0, 1, 2, 3, 4, 5, 6, 7, 8, 12, 16, 24, 32, 36)
 DEFAULT_IDENTITY_COUNTS = (1, 8, 32, 64, 128, 256)
 DEFAULT_STAGES = ("detector", "tracker", "pose", "face", "adaface", "match")
-SUPPORTED_STAGES = DEFAULT_STAGES + ("anti_spoof",)
+SUPPORTED_STAGES = DEFAULT_STAGES + ("anti_spoof", "camera_prepare")
 STAGE_ALIASES = {
     "yolo": "detector",
     "fasttrack": "tracker",
@@ -450,6 +450,79 @@ def _detector_engine_batch_range(
     except Exception:
         return None
     return None
+
+
+def _benchmark_camera_prepare(
+    frames: list[np.ndarray],
+    max_side: int,
+    warmup: int,
+    iterations: int,
+) -> list[dict[str, object]]:
+    """Measure capture-side letterboxing, including simultaneous A/B workers.
+
+    The reference retains the original resize-then-border implementation so
+    production changes must preserve exact pixels before their cost is reported.
+    No process-global OpenCV settings are changed.
+    """
+    import cv2
+    import threading
+    from smartcampus.person.ultralytics_tracker import detector_imgsz_for_shape
+
+    def reference(frame: np.ndarray) -> np.ndarray:
+        target = detector_imgsz_for_shape(frame.shape, max_side)
+        if target is None or tuple(frame.shape[:2]) == tuple(target):
+            return frame
+        height, width = target
+        gain = min(height / frame.shape[0], width / frame.shape[1])
+        resized_width = round(frame.shape[1] * gain)
+        resized_height = round(frame.shape[0] * gain)
+        resized = cv2.resize(frame, (resized_width, resized_height), interpolation=cv2.INTER_LINEAR)
+        pad_x, pad_y = (width - resized_width) / 2, (height - resized_height) / 2
+        return cv2.copyMakeBorder(
+            resized, round(pad_y - 0.1), round(pad_y + 0.1),
+            round(pad_x - 0.1), round(pad_x + 0.1),
+            cv2.BORDER_CONSTANT, value=(114, 114, 114),
+        )
+
+    prepare_lock = threading.Lock()
+
+    def serialized_reference(frame: np.ndarray) -> np.ndarray:
+        with prepare_lock:
+            return reference(frame)
+
+    variants = {
+        "reference": reference,
+        "production": lambda frame: prepare_detector_frame(frame, max_side),
+        "serialized_reference": serialized_reference,
+    }
+    for frame in frames:
+        if not np.array_equal(reference(frame), variants["production"](frame)):
+            raise RuntimeError("camera preparation differs from reference pixels")
+    points = []
+    for workers in sorted({1, len(frames)}):
+        timings = {name: [] for name in variants}
+        cpu_timings = {name: [] for name in variants}
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            for iteration in range(warmup + iterations):
+                # Alternate order to reduce temperature/clock drift bias.
+                order = list(variants) if iteration % 2 == 0 else list(reversed(variants))
+                for name in order:
+                    cpu_started = time.process_time()
+                    started = time.perf_counter()
+                    results = list(pool.map(variants[name], frames))
+                    elapsed = (time.perf_counter() - started) * 1000.0
+                    cpu_elapsed = (time.process_time() - cpu_started) * 1000.0
+                    if iteration >= warmup:
+                        timings[name].append(elapsed)
+                        cpu_timings[name].append(cpu_elapsed)
+                    del results
+        for name in variants:
+            points.append({
+                "workers": workers, "runtime": name, "streams": len(frames),
+                "opencv_threads": cv2.getNumThreads(), "pixel_parity": True,
+                "metrics": {"wall_ms": _summary(timings[name]), "cpu_ms": _summary(cpu_timings[name])},
+            })
+    return points
 
 
 def _benchmark_detector(
@@ -1339,8 +1412,18 @@ def _scenario(args: argparse.Namespace) -> dict[str, object]:
         ]
         anti_spoof_crop = _synthetic_texture(80, 80)
 
+        detector_input = None
+
         def detector_once() -> None:
+            nonlocal detector_input
             base.predict_prepared_frames(detector_frames)
+            # The synthetic saved-detection tracker hook clears the adapter's
+            # last input. Keep the real detector tensor for pose, as the live
+            # combined detector/tracker call does, including overlap trials.
+            if detector_input is None:
+                # The scenario has one fixed batch shape and persistent input
+                # storage. Capture it before tracker overlap can clear metadata.
+                detector_input = getattr(base, "last_prepared_model_input", None)
 
         def tracker_once() -> None:
             base.track_frames(
@@ -1351,6 +1434,8 @@ def _scenario(args: argparse.Namespace) -> dict[str, object]:
 
         points: list[dict[str, object]] = []
         for pose_count in pose_counts:
+            pose_shared_input_calls = 0
+            pose_fallback_input_calls = 0
             pose_samples = [(frame, box) for box in _grid_boxes(pose_count, width, height)]
             frame_pose = callable(getattr(pose_runner, "infer_frames", None))
             pose_stream_count = min(streams, max(1, min(2, pose_count))) if pose_count else 0
@@ -1365,8 +1450,13 @@ def _scenario(args: argparse.Namespace) -> dict[str, object]:
             anti_spoof_faces = min(requested_anti_spoof_faces, active_faces)
 
             def pose_once() -> None:
+                nonlocal pose_shared_input_calls, pose_fallback_input_calls
                 if frame_pose and pose_frames:
-                    shared_input = getattr(base, "last_prepared_model_input", None)
+                    shared_input = detector_input
+                    if shared_input is None:
+                        pose_fallback_input_calls += 1
+                    else:
+                        pose_shared_input_calls += 1
                     pose_runner.infer_frames(
                         pose_frames,
                         model_input=(
@@ -1655,6 +1745,10 @@ def _scenario(args: argparse.Namespace) -> dict[str, object]:
                     "serial_core": serial_core_metrics,
                     "serial_core_with_face_harvest": serial_core_harvest_metrics,
                     "overlap_core": overlap_core_metrics,
+                    "pose_input_calls": {
+                        "shared_detector_tensor": pose_shared_input_calls,
+                        "fallback": pose_fallback_input_calls,
+                    },
                     "overlap_core_with_background_face_prep": overlap_background_face_metrics,
                     "overlap_core_with_background_face_harvest": overlap_background_harvest_metrics,
                     "overlap_core_with_anti_spoof": anti_spoof_batch_results,
@@ -1848,6 +1942,10 @@ def _benchmark(args: argparse.Namespace) -> dict[str, object]:
             torch.cuda.synchronize()
             torch.cuda.reset_peak_memory_stats()
 
+        if "camera_prepare" in stages:
+            output["camera_prepare"] = _benchmark_camera_prepare(
+                textured_frames, config.model.detector_max_side, args.warmup, args.iterations,
+            )
         if "detector" in stages:
             assert base is not None
             output["detector"] = _benchmark_detector(
@@ -2136,6 +2234,7 @@ def _benchmark_parser(subparsers: Any) -> None:
     )
     default_config = Path("config.json")
     parser.add_argument("--config", type=Path, default=default_config)
+    parser.add_argument("--cpu-max-khz", type=int, default=1_497_600)
     parser.add_argument(
         "--output",
         type=Path,
@@ -2209,6 +2308,7 @@ def _scenario_parser(subparsers: Any) -> None:
     )
     default_config = Path("config.json")
     parser.add_argument("--config", type=Path, default=default_config)
+    parser.add_argument("--cpu-max-khz", type=int, default=1_497_600)
     parser.add_argument(
         "--output",
         type=Path,
@@ -2348,6 +2448,7 @@ def _print_benchmark_summary(result: dict[str, object]) -> None:
     if not isinstance(stages, dict):
         return
     definitions = (
+        ("camera_prepare", "workers", "workers"),
         ("detector", "batch_size", "B"),
         ("tracker", "people", "people"),
         ("pose", "people", "people"),
@@ -2457,6 +2558,7 @@ def _run_benchmark_command(args: argparse.Namespace) -> int:
     lease = JetsonPerformanceLease(
         enabled=bool(args.performance_profile),
         initial_gpu_profile=str(args.gpu_profile),
+        cpu_max_khz=args.cpu_max_khz,
     )
     acquired = False
     guard = _EngineGuard(manage_engine=bool(args.manage_engine)) if is_jetson() else nullcontext()
@@ -2472,6 +2574,7 @@ def _run_benchmark_command(args: argparse.Namespace) -> int:
                 "acquired": acquired,
                 "boosted": bool(lease.boosted),
                 "gpu_profile": str(args.gpu_profile),
+                "cpu_max_khz": args.cpu_max_khz,
             }
             args.output.parent.mkdir(parents=True, exist_ok=True)
             args.output.write_text(json.dumps(result, indent=2), encoding="utf-8")

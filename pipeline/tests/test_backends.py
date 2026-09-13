@@ -425,15 +425,25 @@ def test_common_detector_imgsz_uses_smallest_mixed_aspect_canvas() -> None:
     assert common_detector_imgsz([(608, 800), None]) is None
 
 
-def test_prepared_detector_frame_matches_ultralytics_letterbox() -> None:
+@pytest.mark.parametrize("shape,max_side", [
+    ((1080, 1920, 3), 608), ((1080, 1920, 3), 640),
+    ((1920, 1080, 3), 640), ((721, 1281, 3), 640),
+    ((1001, 1001, 3), 640), ((480, 640, 3), 640),
+])
+def test_prepared_detector_frame_matches_ultralytics_letterbox(shape, max_side) -> None:
     from ultralytics.data.augment import LetterBox
 
-    frame = np.arange(1080 * 1920 * 3, dtype=np.uint8).reshape(1080, 1920, 3)
-    prepared = prepare_detector_frame(frame, 608)
-    expected = LetterBox(new_shape=(352, 608), auto=False, stride=32)(image=frame)
+    frame = np.random.default_rng(71).integers(0, 256, shape, dtype=np.uint8)
+    prepared = prepare_detector_frame(frame, max_side)
+    target = detector_imgsz_for_shape(shape, max_side)
+    expected = LetterBox(new_shape=target, auto=False, stride=32)(image=frame)
 
-    assert prepared.shape == (352, 608, 3)
+    assert prepared.shape == (*target, 3)
+    assert prepared.flags.c_contiguous
     assert np.array_equal(prepared, expected)
+    retained = prepared.copy()
+    prepare_detector_frame(np.zeros_like(frame), max_side)
+    assert np.array_equal(prepared, retained)
 
 
 def test_detector_coordinate_restore_undoes_centered_letterbox() -> None:
