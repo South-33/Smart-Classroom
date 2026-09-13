@@ -313,9 +313,11 @@ def _canonical_line(payload: Mapping[str, Any]) -> bytes:
 class _DeterministicJsonlGzip:
     def __init__(self, path: Path) -> None:
         self.path = path
+        self.temporary_path = path.with_name(f"{path.name}.tmp")
         self.digest = hashlib.sha256()
         self.records = 0
-        self._raw = path.open("wb")
+        self.temporary_path.unlink(missing_ok=True)
+        self._raw = self.temporary_path.open("wb")
         self._gzip = gzip.GzipFile(filename="", mode="wb", fileobj=self._raw, mtime=0)
 
     def write(self, payload: Mapping[str, Any]) -> None:
@@ -327,6 +329,7 @@ class _DeterministicJsonlGzip:
     def close(self) -> dict[str, Any]:
         self._gzip.close()
         self._raw.close()
+        self.temporary_path.replace(self.path)
         return {
             "path": self.path.name,
             "records": self.records,
@@ -334,14 +337,21 @@ class _DeterministicJsonlGzip:
             "compressed_bytes": self.path.stat().st_size,
         }
 
-    def __enter__(self) -> "_DeterministicJsonlGzip":
-        return self
-
-    def __exit__(self, exc_type: Any, exc: Any, traceback: Any) -> None:
+    def abort(self) -> None:
         if not self._gzip.closed:
             self._gzip.close()
         if not self._raw.closed:
             self._raw.close()
+        self.temporary_path.unlink(missing_ok=True)
+
+    def __enter__(self) -> "_DeterministicJsonlGzip":
+        return self
+
+    def __exit__(self, exc_type: Any, exc: Any, traceback: Any) -> None:
+        if exc_type is None:
+            self.close()
+        else:
+            self.abort()
 
 
 def write_training_cache(
@@ -353,6 +363,7 @@ def write_training_cache(
     tracker_path: Path = DEFAULT_TRACKER,
     stress_profile_name: str = DEFAULT_STRESS_PROFILE,
     workers: int = 1,
+    progress_every: int = 0,
 ) -> dict[str, Any]:
     """Build one split and persist runtime features and labels separately."""
 
@@ -360,6 +371,8 @@ def write_training_cache(
         raise FileNotFoundError(tracker_path)
     if workers <= 0:
         raise ValueError("workers must be positive")
+    if progress_every < 0:
+        raise ValueError("progress_every must be non-negative")
     output_dir.mkdir(parents=True, exist_ok=True)
     items = build_curriculum(split=split, counts=counts, base_seed=base_seed)
     tracker_args = _tracker_args(tracker_path)
@@ -385,14 +398,20 @@ def write_training_cache(
                 initargs=(str(tracker_path), stress_profile_name),
             )
             records = executor.map(_cache_record_worker, items, chunksize=1)
-        for runtime, labels in records:
+        for index, (runtime, labels) in enumerate(records, start=1):
             runtime_writer.write(runtime)
             labels_writer.write(labels)
             observation_count += len(runtime["runtime"]["observations"])
             truth_event_count += len(labels["labels"]["events"])
+            if progress_every and (index % progress_every == 0 or index == len(items)):
+                print(
+                    f"synthetic cache: {index}/{len(items)} worlds",
+                    file=sys.stderr,
+                    flush=True,
+                )
     except BaseException:
-        runtime_writer.__exit__(None, None, None)
-        labels_writer.__exit__(None, None, None)
+        runtime_writer.abort()
+        labels_writer.abort()
         raise
     finally:
         if "executor" in locals() and executor is not None:
@@ -439,10 +458,12 @@ def write_training_cache(
         ],
     }
     manifest_path = output_dir / "manifest.json"
-    manifest_path.write_text(
+    manifest_temporary_path = output_dir / "manifest.json.tmp"
+    manifest_temporary_path.write_text(
         json.dumps(manifest, indent=2, sort_keys=True) + "\n",
         encoding="utf-8",
     )
+    manifest_temporary_path.replace(manifest_path)
     return manifest
 
 
@@ -471,6 +492,7 @@ def main() -> None:
     )
     parser.add_argument("--tracker", type=Path, default=DEFAULT_TRACKER)
     parser.add_argument("--workers", type=int, default=DEFAULT_WORKERS)
+    parser.add_argument("--progress-every", type=int, default=100)
     parser.add_argument("--ordinary", type=int)
     parser.add_argument("--crowded", type=int)
     parser.add_argument("--mirrored-crowded", dest="mirrored_crowded", type=int)
@@ -490,6 +512,7 @@ def main() -> None:
         tracker_path=args.tracker,
         stress_profile_name=args.stress_profile,
         workers=args.workers,
+        progress_every=args.progress_every,
     )
     print(json.dumps(manifest, indent=2, sort_keys=True))
 

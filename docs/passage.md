@@ -14,6 +14,8 @@ The desired development loop is simple: make synthetic data more like reality ->
 
 The active synthetic training boundary is pipeline/validation/experiments/passage_research/synthetic_training_cache.py. It runs curriculum detections through production SFSORT, writes runtime camera/tracker observations and synthetic labels to separate deterministic files, and fails closed if actor/truth fields enter the runtime payload. The first cache intentionally excludes synthetic appearance embeddings; add appearance later only when the same camera-derived feature has a production-equivalent runtime path.
 
+The first active learned baseline is scene-level occurrence and direction, not a classifier attached to one local track. `synthetic_scene_event_model.py` summarizes both cameras into causal permutation-invariant tracker grids and learns `no_event / entry / exit`; it deliberately does not choose a person. This keeps tracker fragmentation from defining which physical crossings are learnable and keeps identity attribution as a separate fail-closed downstream decision.
+
 The installed-camera pilot currently runs the **V32 appearance-conditioned candidate** under a prospective acceptance gate. V30 remains the last frozen baseline; historical candidates and research artifacts are evidence only and are not selectable production modes.
 
 ## Current status
