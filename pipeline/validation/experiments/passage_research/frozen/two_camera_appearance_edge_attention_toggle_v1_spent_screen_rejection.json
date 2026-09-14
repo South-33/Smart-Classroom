@@ -1,0 +1,96 @@
+{
+  "schema_version": 1,
+  "rejection_id": "two_camera_appearance_edge_attention_toggle_v1_spent_screen_rejection",
+  "recorded_at": "2026-09-14",
+  "status": "rejected_spent_development_screen",
+  "decision": "reject",
+  "source_commit": "3301a6c",
+  "reason": "The per-edge attention formulation failed every preregistered requirement. It recovered only 309 / 378 crossings (81.75% recall), emitted three unsafe events, and still emitted seven events across seven hash-ordered unrelated-camera worlds. Preserving pair-specific appearance, motion, timing, and tracker quality on one anonymous edge did not resolve the scene-state camera-coherence tradeoff. Do not tune seed, width, loss weights, attention dimensions, thresholds, cooldowns, dwell, NMS, or deduplication around this result.",
+  "metrics": {
+    "truth_events": 378,
+    "correct_events": 309,
+    "missed_events": 69,
+    "predicted_events": 312,
+    "recall": 0.8174603174603174,
+    "precision": 0.9903846153846154,
+    "wrong_direction_events": 2,
+    "duplicate_events": 0,
+    "invented_events": 1,
+    "unsafe_event_count": 3
+  },
+  "camera_contract": {
+    "inside_missing_events": 0,
+    "outside_missing_events": 0,
+    "mismatched_camera_pair_events": 7,
+    "mismatched_camera_pair_worlds": 7,
+    "passes": false
+  },
+  "family_scores": {
+    "archive_failure": {
+      "truth": 60,
+      "correct": 55,
+      "wrong_direction": 1
+    },
+    "crowded": {
+      "truth": 105,
+      "correct": 73
+    },
+    "mirrored_crowded": {
+      "truth": 105,
+      "correct": 82
+    },
+    "ordinary": {
+      "truth": 48,
+      "correct": 42
+    },
+    "reverse_edge_negative": {
+      "truth": 0,
+      "predicted": 0
+    },
+    "slow_out_and_back": {
+      "truth": 60,
+      "correct": 57,
+      "wrong_direction": 1,
+      "invented": 1
+    }
+  },
+  "model": {
+    "architecture": "stateful_scene_edge_attention_toggle_gru_v1",
+    "path": "output/experiments/passage_research/_appearance_edge_attention_toggle_v1_spent_screen.pt",
+    "sha256": "d54924f1e3f705869b2a7d2ce76ffb45a6e96bef09cd8ffe1c2152b59885889e",
+    "metadata_path": "output/experiments/passage_research/_appearance_edge_attention_toggle_v1_spent_screen.pt.json",
+    "metadata_sha256": "93aecfc7b09fdef1b943456d6f5b2b1bb79b7ad9735e98ee86c42cb0f2b965f4",
+    "parameter_count": 39241
+  },
+  "plan": {
+    "path": "pipeline/validation/experiments/passage_research/frozen/two_camera_appearance_edge_attention_toggle_v1_spent_screen_plan.json",
+    "sha256": "8a9ff627e70e51854af53e91408317158ba5828e18ed0dc668171f131eb46de2"
+  },
+  "score": {
+    "path": "output/experiments/passage_research/_appearance_edge_attention_toggle_v1_spent_screen_score.json",
+    "sha256": "7cb082b1591f3abf501c0a95b0cafc48688d8cfd25021de7f3cd9cfe576bd140"
+  },
+  "runtime_data": {
+    "split": "schema3-contract-probe",
+    "worlds": 420,
+    "runtime_content_sha256": "9912c824396a3b8927c95dbf025cc7279b61020db264e470639354ef4512e526",
+    "labels_content_sha256": "1fa22efc63688827bf2d6234d9be958b127c002485c0eee327b6ee8ded3ecb18",
+    "appearance_sidecar_sha256": "a47f1deae5aa11710eb19c0a502c8a61ccf310395d9ed8c92f470b2e716633a0"
+  },
+  "screen": {
+    "minimum_recall": 0.9,
+    "maximum_wrong_direction_events": 0,
+    "maximum_duplicate_events": 0,
+    "maximum_invented_events": 0,
+    "maximum_mismatched_camera_pair_events": 0
+  },
+  "fresh_identity_holdout": {
+    "identities": 78,
+    "opened": false,
+    "materialized": false,
+    "rule": "Keep the fresh2 78-identity Market holdout sealed. This formulation failed its spent synthetic screen and is closed."
+  },
+  "prospective_data_used": false,
+  "installed_v32_prospective_cohort_touched": false,
+  "next_step": "Stop iterating neural fusion variants on the same randomized-camera schema-3 task. Reassess the physical benchmark and production baseline. In particular, add geometry-derived synthetic handoff calibration so the unchanged fixed-camera V32 state machine can be benchmarked fairly on randomized synthetic cameras, then compare failure mechanisms before proposing another learned successor."
+}
