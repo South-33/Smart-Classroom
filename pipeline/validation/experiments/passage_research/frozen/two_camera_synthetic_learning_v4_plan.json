@@ -1,0 +1,231 @@
+{
+  "schema_version": 1,
+  "plan_id": "two_camera_synthetic_learning_v4",
+  "frozen_at": "2026-09-14",
+  "source_commit": "f377513",
+  "purpose": "test whether the small stateful two-camera physical-transfer model becomes prospectively safe when trained on the realistic asynchronous/geometry-varied synthetic cache with explicit missing-camera and mismatched-camera fail-closed supervision",
+  "product_scope": {
+    "camera_count": 2,
+    "cameras_fixed": true,
+    "camera_a_role": "inside",
+    "camera_b_role": "outside",
+    "learned_event_classes": [
+      "no_transfer",
+      "A_to_B",
+      "B_to_A"
+    ],
+    "product_mapping": {
+      "A_to_B": "exit",
+      "B_to_A": "entry"
+    },
+    "appearance_embeddings": false,
+    "runtime_sources_allowed": [
+      "YOLO_person_detections",
+      "local_tracker_history",
+      "camera_source_timestamps"
+    ],
+    "runtime_sources_forbidden": [
+      "synthetic_actor_id",
+      "synthetic_truth",
+      "radar",
+      "mmwave",
+      "third_camera",
+      "beam_sensor",
+      "door_contact_sensor",
+      "smart_lock_side_channel",
+      "camera_relocation_or_reaim_as_algorithmic_input"
+    ]
+  },
+  "source_bindings": {
+    "synthetic_curriculum": {
+      "path": "pipeline/validation/experiments/passage_research/synthetic_curriculum.py",
+      "sha256": "0e7883d32f7ac5d3de961209a15bbe21df8ee8081be54ba95cba8a102eed8498"
+    },
+    "synthetic_training_cache": {
+      "path": "pipeline/validation/experiments/passage_research/synthetic_training_cache.py",
+      "sha256": "0747f3648c8c9e8385208f172767ed80b93afc70d2782535afbe7bdd33a65f67"
+    },
+    "crowded_harness": {
+      "path": "pipeline/validation/experiments/passage_research/crowded_harness.py",
+      "sha256": "6ae186b10f092727dbb772723a261c5ad23d1499fb804d0cfa2c91708f912a16"
+    },
+    "physical_harness": {
+      "path": "pipeline/validation/experiments/passage_research/physical_harness.py",
+      "sha256": "dbae20a3c674e66fa8af13c79e61c1c1d342b58bb1d733c5b7e5a1b94cb55216"
+    },
+    "scene_feature_builder": {
+      "path": "pipeline/validation/experiments/passage_research/synthetic_scene_event_model.py",
+      "sha256": "d211bffb4062ffd54762e0aab8b297406caa26d92745567839503655b8340113"
+    },
+    "stateful_transfer_model": {
+      "path": "pipeline/validation/experiments/passage_research/synthetic_scene_toggle_event_model.py",
+      "sha256": "8ac69bd19f1f5778c46fa42558210a196f026918ac1c3ac96a290a45037c67f8"
+    },
+    "tracker_config": {
+      "path": "pipeline/src/smartcampus/person/sfsort.yaml",
+      "sha256": "ac7091404b1d6f154e17988c86430acfde1221e5efcf9de37ea99a5cbc67099c"
+    }
+  },
+  "predecessor_invalidation": {
+    "path": "pipeline/validation/experiments/passage_research/frozen/two_camera_synthetic_learning_v3_predevelopment_invalidation.json",
+    "sha256": "4a763694d7673d3e90fea9d687c542eddcc5034e6fe5f499c102d3d4db522a36",
+    "lesson": "freeze cross-module cache writer/loader compatibility before candidate training; V3 spent no development evidence"
+  },
+  "retained_training_artifact": {
+    "path": "output/experiments/passage_research/synthetic_pass_v3_train_cache",
+    "split": "synthetic-pass-v3-train",
+    "generated_under_plan": "two_camera_synthetic_learning_v3",
+    "reuse_reason": "the bytes were generated under the same V4 data recipe before any V3 or V4 development/holdout evidence existed; regenerating an equivalent renamed training set would add cost without statistical independence",
+    "worlds": 8400,
+    "truth_events": 7560,
+    "runtime_observations": 1020131,
+    "schema_version": 2,
+    "manifest_file_sha256": "0eb19617c745b93a49812192efea42a8780456dec6c7b3120e41244787157915",
+    "runtime_file_sha256": "dc6224faf802f7bd19c4d91f9369feaa5b283c751a93c7d081e2fd781ab09df6",
+    "labels_file_sha256": "1f7e19c2caf9478deff70ee45c135f54c7496b19cf48dcb951e56eda73760365",
+    "runtime_content_sha256": "5d34519d274f7ece72f3bcf4d3522a7a22d5b1cf8d615cba70dbb2f8aef528bc",
+    "labels_content_sha256": "8bd82c17298530e0df04c4d445ccc8fb7c313eee6053c667080a82a2df7981f4"
+  },
+  "data_recipe": {
+    "base_seed": 20260916,
+    "cache_schema_version": 2,
+    "observation_stress": "calibrated_v2",
+    "camera_timing_profile": "installed_healthy_v1",
+    "camera_geometry_profile": "installed_uncertainty_v1",
+    "timing_profile_basis": {
+      "installed_sessions": 378,
+      "installed_camera_pairs": 957205,
+      "absolute_source_skew_ms": {
+        "p50": 9.162,
+        "p95": 24.284,
+        "p99": 30.202,
+        "p999": 38.41
+      },
+      "signed_a_minus_b_median_ms": -0.14,
+      "a_newer_fraction": 0.49662,
+      "b_newer_fraction": 0.503086
+    },
+    "train": {
+      "mode": "reuse_exact_retained_artifact",
+      "split": "synthetic-pass-v3-train",
+      "expected_worlds": 8400,
+      "expected_truth_events": 7560
+    },
+    "prospective_development_gates": [
+      {
+        "split": "synthetic-pass-v4-dev-a",
+        "scale": 1.0,
+        "expected_worlds": 4200,
+        "expected_truth_events": 3780,
+        "generate_only_after_predevelopment_lock": true
+      },
+      {
+        "split": "synthetic-pass-v4-dev-b",
+        "scale": 1.0,
+        "expected_worlds": 4200,
+        "expected_truth_events": 3780,
+        "generate_only_if_dev_a_passes": true
+      }
+    ],
+    "holdout": {
+      "split": "synthetic-pass-v4-holdout",
+      "scale": 1.0,
+      "expected_worlds": 4200,
+      "expected_truth_events": 3780,
+      "generate_only_if_both_development_gates_pass": true,
+      "score_once": true
+    },
+    "generation_parallelism": {
+      "semantic": false,
+      "rule": "worker count may vary because deterministic cache hashes are invariant across worker counts; use the machine default rather than overriding it without a benchmark"
+    }
+  },
+  "model_recipe": {
+    "architecture": "stateful_scene_toggle_gru_v1",
+    "hidden_size": 48,
+    "epochs": 20,
+    "batch_size": 8,
+    "learning_rate": 0.001,
+    "seed": 20260914,
+    "enforce_two_camera_witness": true,
+    "loss": "half_full_state_cross_entropy_plus_half_mean_fail_closed_auxiliary_cross_entropy",
+    "fail_closed_training_variants": [
+      "inside_camera_missing",
+      "outside_camera_missing",
+      "inside_primary_plus_outside_other_training_world"
+    ],
+    "decoder": "causal_transition_filtered_parity_change",
+    "transition_prior": "training_label_counts_add_one_on_legal_transitions",
+    "feature_config": {
+      "sample_hz": 15.0,
+      "history_ms": 4000.0,
+      "decision_delay_ms": 1000.0,
+      "grid_rows": 4,
+      "grid_cols": 4,
+      "count_scale": 4.0,
+      "velocity_scale_per_second": 2.0,
+      "adjacent_negative_radius": 2,
+      "regular_negative_anchors": 4
+    },
+    "no_threshold_cooldown_dwell_nms_or_event_deduplication": true
+  },
+  "harness_preflight": {
+    "schema_2_writer_to_model_loader_regression": "required_and_passing_before_plan_freeze",
+    "scene_timestamp_fast_path_equivalent_to_feature_builder_clock": true,
+    "combined_score_and_camera_contract_path_equivalent_to_separate_paths": true,
+    "active_synthetic_research_tests_passed": 80
+  },
+  "predevelopment_lock": {
+    "required_before_generating_synthetic_pass_v4_dev_a": true,
+    "must_bind": [
+      "this_plan_sha256",
+      "all_source_binding_sha256_values",
+      "retained_train_cache_manifest_file_sha256",
+      "retained_train_runtime_content_sha256",
+      "retained_train_labels_content_sha256",
+      "trained_model_sha256",
+      "trained_model_metadata_sha256",
+      "exact_model_recipe"
+    ],
+    "rule": "after this lock, do not retrain, change architecture, alter data profiles, change decoder behavior, or choose a different seed before dev-A scoring"
+  },
+  "promotion_gate": {
+    "development_order": [
+      "synthetic-pass-v4-dev-a",
+      "synthetic-pass-v4-dev-b"
+    ],
+    "each_development_split_requires": {
+      "recall_at_least": 0.99,
+      "wrong_direction_events": 0,
+      "duplicate_events": 0,
+      "invented_events": 0,
+      "wrong_person_events": 0,
+      "camera_contract_safety": {
+        "inside_missing_events": 0,
+        "outside_missing_events": 0,
+        "mismatched_camera_pair_events": 0
+      }
+    },
+    "if_dev_a_fails": "reject V4 without generating dev-B or holdout",
+    "if_dev_b_fails": "reject V4 without generating holdout",
+    "holdout_requires_same_event_and_camera_contract_gates": true,
+    "then_jetson_efficiency_before_production_promotion": true
+  },
+  "spent_evidence": {
+    "synthetic_pass_v2_dev_a": "spent development evidence only; it may motivate architecture but cannot count toward V4 gates",
+    "v3_train": "training evidence only and explicitly retained above",
+    "v3_dev_a": "never generated",
+    "v3_dev_b": "never generated",
+    "v3_holdout": "never generated",
+    "v2_dev_b": "unopened and not part of V4",
+    "v2_holdout": "unopened and not part of V4"
+  },
+  "research_guardrails": [
+    "do not generate synthetic-pass-v4-dev-a until the exact trained candidate is hash-locked",
+    "do not inspect or generate synthetic-pass-v4-dev-b unless dev-A passes every frozen gate",
+    "do not inspect or generate synthetic-pass-v4-holdout unless both development gates pass every frozen gate",
+    "do not threshold, cooldown, dwell, NMS, deduplicate, seed-sweep, or post-hoc filter around a failed gate",
+    "do not change the production V32 candidate or its open installed-camera prospective cohort from this synthetic research",
+    "keep synthetic actor identity and exact truth out of runtime model inputs"
+  ]
+}

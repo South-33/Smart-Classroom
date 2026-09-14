@@ -22,6 +22,8 @@ That recurrent formulation is much better but is not yet safe enough. V1 passed 
 
 The first realistic-cache V3 preregistration is invalidated **before candidate training or any development split was generated**. Its schema-2 cache writer and schema-1-only shared model loader were frozen together even though they could not interoperate, so repairing that source-bound loader in place would violate the plan. The append-only invalidation is `frozen/two_camera_synthetic_learning_v3_predevelopment_invalidation.json`. Its completed 8,400-world training cache remains valid reusable training data because no prospective evidence existed when it was generated; the successor must bind those exact bytes, the corrected loader, and fresh development split names before evaluation.
 
+V4 is the corrected preregistered successor at `frozen/two_camera_synthetic_learning_v4_plan.json`, SHA256 `f4c5a756f9f9968c0120552baaa80faac124aedee1b389bca045dca135ce569e`. It reuses the exact hash-bound 8,400-world V3 training cache, keeps the same 48-unit recurrent recipe and balanced two-camera witness objective, and reserves fresh `synthetic-pass-v4-dev-a`, `synthetic-pass-v4-dev-b`, and `synthetic-pass-v4-holdout` splits. Dev-A may not be generated until the exact trained model bytes and metadata are frozen in a predevelopment lock; later gates remain conditional on zero unsafe events, at least 0.99 recall, and zero missing/mismatched-camera contract events.
+
 The installed-camera pilot currently runs the **V32 appearance-conditioned candidate** under a prospective acceptance gate. V30 remains the last frozen baseline; historical candidates and research artifacts are evidence only and are not selectable production modes.
 
 ## Current status
