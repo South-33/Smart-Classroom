@@ -1,0 +1,175 @@
+{
+  "appearance_evidence": {
+    "measured_train_bank": {
+      "identities": 233,
+      "manifest_path": "output/experiments/passage_research/personvit_market_remaining_fresh2_train233_manifest.json",
+      "manifest_sha256": "68beea534668b14240432bc887293ffa1b5662020c60a745c04a64bb2b1c75f7",
+      "path": "output/experiments/passage_research/personvit_market_remaining_fresh2_train233_embeddings.npz",
+      "personvit_model_sha256": "2349528f4c97d519a80f99ff4d8950993de7f2e37801d4c3bc8a445448b37d23",
+      "sha256": "604b731e68aa6c165ca3bada638ca7cc7e0c8fa29a92c0766196c477e4bf45ed"
+    },
+    "score_sidecar": {
+      "appearance_updates": 10804,
+      "manifest_path": "output/experiments/passage_research/_appearance_witness_train233_schema3_probe_manifest.json",
+      "manifest_sha256": "7989e85cff729456efd951e102576edd5f70447064589844db1331d69c9b5e07",
+      "path": "output/experiments/passage_research/_appearance_witness_train233_schema3_probe.npz",
+      "runtime_observations": 50045,
+      "sha256": "a47f1deae5aa11710eb19c0a502c8a61ccf310395d9ed8c92f470b2e716633a0"
+    },
+    "train_sidecar": {
+      "appearance_updates": 20730,
+      "manifest_path": "output/experiments/passage_research/_appearance_witness_train233_schema3_train_manifest.json",
+      "manifest_sha256": "67c90187353c6ce63f05cf7657690a4fb9c3c5993d65ea9eca5ed3b30edd078d",
+      "path": "output/experiments/passage_research/_appearance_witness_train233_schema3_train.npz",
+      "runtime_observations": 101041,
+      "sha256": "1e773eb699a6fedbaee8c70450abea5a16b1f1b4a1dec916d3b8c6500bd475aa"
+    }
+  },
+  "feature_contract": {
+    "appearance_edge_feature_names": [
+      "appearance_available",
+      "gallery_cosine",
+      "inside_exemplar_fraction",
+      "outside_exemplar_fraction",
+      "inside_freshness",
+      "outside_freshness",
+      "inside_self_consistency",
+      "outside_self_consistency",
+      "appearance_last_seen_delta_fraction"
+    ],
+    "appearance_edge_features": 9,
+    "appearance_history_ms": 10000.0,
+    "appearance_is_mandatory": false,
+    "edge_aggregation": "single_scalar_masked_softmax_attention_over_whole_encoded_edges",
+    "edge_candidate_truncation": "none",
+    "edge_feature_count": 53,
+    "global_feature_count": 5,
+    "global_feature_names": [
+      "inside_track_count",
+      "outside_track_count",
+      "cross_camera_edge_count",
+      "appearance_edge_count",
+      "appearance_edge_fraction"
+    ],
+    "identity_attribution": "none",
+    "motion_pair_features": 44,
+    "raw_personvit_coordinates_are_model_inputs": false,
+    "scene_features": 264
+  },
+  "fresh_identity_boundary": {
+    "census_path": "pipeline/validation/experiments/passage_research/frozen/market1501_train_remaining_fresh2_boundary_v1_census.json",
+    "census_sha256": "94f33d082dd3b292f26243d66aca0c71bee17d36244c70dc4c1d2247419e137e",
+    "eligible_identities": 311,
+    "holdout_embeddings_materialized": false,
+    "holdout_identities": 78,
+    "plan_path": "pipeline/validation/experiments/passage_research/frozen/market1501_train_remaining_fresh2_boundary_v1_plan.json",
+    "plan_sha256": "7146939cc28c6bf0a0e27e4959f873df409486f164db9661521fd30231a54242",
+    "rule": "the 78-identity holdout remains unopened until this exact formulation passes this spent screen and a separate fresh-identity evaluation plan is frozen",
+    "train_identities": 233
+  },
+  "frozen_at": "2026-09-14",
+  "hypothesis": [
+    "The prior pooled appearance witness failed because it detached appearance scores from the motion/timing edge that generated them, while the prior relation model pooled motion edges without appearance.",
+    "Binding motion, timing, tracker quality, and pair-specific appearance before a permutation-invariant whole-edge attention pool should preserve crowded multi-person ambiguity rather than constructing a synthetic best-of-each-dimension relation.",
+    "The 264-D anonymous scene path remains necessary because causal same-actor appearance is absent for many valid passages and appearance must never become an occurrence veto.",
+    "Exact measured-identity reuse in unrelated-camera hard negatives must remain rejectable through the edge's motion/timing context, demonstrating that appearance similarity alone does not prove passage."
+  ],
+  "model_recipe": {
+    "architecture": "stateful_scene_edge_attention_toggle_gru_v1",
+    "batch_size": 8,
+    "decoder": "causal_transition_filtered_parity_change",
+    "edge_context_dim": 24,
+    "edge_hidden_dim": 32,
+    "epochs": 10,
+    "fusion_dim": 64,
+    "hidden_size": 48,
+    "learning_rate": 0.001,
+    "mismatch_pairing": "inside_primary_plus_outside_hash_order_next_world_v1",
+    "objective": "half_full_state_cross_entropy_plus_half_unrelated_camera_initial_cross_entropy",
+    "seed": 20260920,
+    "transition_prior": "training_label_counts_add_one_on_legal_transitions"
+  },
+  "plan_id": "two_camera_appearance_edge_attention_toggle_v1_spent_screen",
+  "preflight": {
+    "model_parameter_count": 39241,
+    "probe": {
+      "maximum_edges_per_tick_including_hash_mismatch": 6,
+      "maximum_appearance_edges_per_tick_including_hash_mismatch": 6,
+      "ticks": 45096,
+      "worlds": 420
+    },
+    "tests": "22 related appearance/relation tests passed before freeze",
+    "train": {
+      "maximum_edges_per_tick_including_hash_mismatch": 4,
+      "maximum_appearance_edges_per_tick_including_hash_mismatch": 4,
+      "ticks": 89322,
+      "worlds": 840
+    }
+  },
+  "prior_diagnosis": {
+    "path": "pipeline/validation/experiments/passage_research/frozen/two_camera_appearance_edge_structure_diagnosis_v1.json",
+    "sha256": "1bd2ae820d11a147c72179e7ade4bd0f8d15a199b966ac7c56dc8a7f30fe0f5f",
+    "same_actor_edge_observable_truth": 216,
+    "same_actor_edge_rank_1": 211,
+    "truth_events": 378
+  },
+  "purpose": "Test whether preserving every anonymous cross-camera fragment edge and fusing pair-specific appearance with its own motion/timing evidence can improve camera coherence without making appearance mandatory or selecting a person.",
+  "rules": [
+    "This is spent development evidence only and cannot authorize production or installed-camera acceptance.",
+    "Train exactly one model with the frozen recipe and score the frozen 420-world spent probe once.",
+    "Do not rescue a failure with another seed, width, attention size, fusion size, epoch count, loss weight, score threshold, cooldown, dwell, NMS, deduplication, or edge cutoff.",
+    "Preserve every observed edge. Do not introduce top-K candidate selection after seeing the result.",
+    "If the spent screen fails, reject this formulation and keep the 78-identity appearance holdout unopened.",
+    "If the spent screen passes, freeze the exact trained model bytes and a separate fresh-identity evaluation plan before materializing the 78-identity holdout.",
+    "Do not touch the installed V32 prospective cohort."
+  ],
+  "runtime_data": {
+    "score": {
+      "labels_content_sha256": "1fa22efc63688827bf2d6234d9be958b127c002485c0eee327b6ee8ded3ecb18",
+      "manifest_sha256": "749028e530c2322967efed04425c57724ce69d9370ce3accba4509194941642b",
+      "path": "output/experiments/passage_research/_schema3_contract_probe_tracklabels_cache",
+      "runtime_content_sha256": "9912c824396a3b8927c95dbf025cc7279b61020db264e470639354ef4512e526",
+      "runtime_gzip_sha256": "d2b06c4a25cc12e2b2bac39afca40aed7caae169c7227e3eeba12c15798e92dc",
+      "split": "schema3-contract-probe",
+      "truth_events": 378,
+      "worlds": 420
+    },
+    "train": {
+      "labels_content_sha256": "4254ac354e9f7299eab9627a5e3b3127f95283d32d4a4939af8a5fd0017329f8",
+      "manifest_sha256": "11c39a8204ca1137b0cdaf1c66e7afae5df03fe15a4cc38a7085beebf3a1a688",
+      "path": "output/experiments/passage_research/_schema3_mismatch_train_v1_tracklabels_cache",
+      "runtime_content_sha256": "519940889e642f4c14036458e8ac41cc7d42678b70ba18eacc25e18432c58c13",
+      "runtime_gzip_sha256": "088a5d8f239df1b3bd4050430ed1a1850d1e2cbb0fa748b46e6ca7a9426e429d",
+      "split": "schema3-mismatch-train-v1",
+      "truth_events": 756,
+      "worlds": 840
+    }
+  },
+  "runtime_boundary": [
+    "exactly the two fixed production cameras",
+    "synthetic actor IDs, crossing labels, and measured Market identity indices are never runtime inputs",
+    "raw 384-D PersonViT coordinates are not passage-model inputs",
+    "camera-local numeric track IDs are grouping keys only and are tested invariant to renaming",
+    "appearance contributes only pair-specific causal gallery summaries and may be absent",
+    "all current cross-camera motion edges are retained without a candidate score threshold or top-K cutoff",
+    "schema-3 camera absence fails structurally before inference"
+  ],
+  "schema_version": 1,
+  "source_bindings": {
+    "synthetic_appearance_edge_attention_toggle_model.py": "e029fa52ff28ada08e2fcb3e884125f640d931b85f7eb76a0faa78c97faeaaeb",
+    "synthetic_appearance_sidecar.py": "7db4d20ec2628bbe289af1c7db655001d827ccedde36b788e3576cdc2368d28e",
+    "synthetic_appearance_witness.py": "8a2fac2b3b8e4e71010d2dfe83951abafc18d2cee90fd4aed9422cb9a817697e",
+    "synthetic_scene_event_model.py": "8e6736b1ec7ea9af8a92e4b72249e6e54cffccee8af53c8d3c59fba78d0feca6",
+    "synthetic_scene_toggle_event_model.py": "eb90892aaf205163b6cf8d6a5ca715a80a89233002911add168d4a241bbe7968",
+    "test_passage_research_synthetic_appearance_edge_attention_toggle_model.py": "06550647cecd53ea3309655f45914f8da1870645ead311224d2cec81354f71a6"
+  },
+  "spent_screen_gate": {
+    "duplicate_events_maximum": 0,
+    "invented_events_maximum": 0,
+    "mismatched_camera_pair_events_maximum": 0,
+    "recall_minimum": 0.9,
+    "wrong_direction_events_maximum": 0,
+    "wrong_person_events_maximum": 0
+  },
+  "status": "frozen_spent_development_screen"
+}
