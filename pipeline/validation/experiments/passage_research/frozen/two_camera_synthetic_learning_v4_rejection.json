@@ -1,0 +1,118 @@
+{
+  "candidate_id": "two_camera_stateful_toggle_gru_realistic_witness_v4",
+  "candidate_model": {
+    "metadata_path": "output/experiments/passage_research/scene_toggle_realistic_v4.pt.json",
+    "metadata_sha256": "968292abf141cc4afd38c1abaf10f39d1e210049339c40cc9c9377928835af37",
+    "path": "output/experiments/passage_research/scene_toggle_realistic_v4.pt",
+    "sha256": "e8a7b38c02482d304bbc957f531665b6d28958fd533e42e9d183fa46ed35c1f6"
+  },
+  "gate_verdict": {
+    "inside_camera_missing_events": 0,
+    "mismatched_camera_pair_events": 1671,
+    "outside_camera_missing_events": 155,
+    "passed": false,
+    "reasons": [
+      "recall 0.8809523809523809 is below the frozen 0.99 minimum",
+      "3 wrong-direction events violate the zero-unsafe gate",
+      "13 invented events violate the zero-unsafe gate",
+      "155 outside-camera-missing events violate the zero-event camera contract",
+      "1671 mismatched-camera-pair events violate the zero-event camera contract"
+    ]
+  },
+  "lesson": [
+    "balanced loss-level fail-closed supervision does not make the fused scene GRU structurally depend on both cameras",
+    "do not rescue V4 with thresholds, cooldowns, dwell rules, NMS, event deduplication, loss-weight sweeps, or seed sweeps",
+    "the next successor should make cross-camera correspondence part of the representation itself instead of asking a fused state learner to infer corroboration only through an auxiliary loss"
+  ],
+  "plan": {
+    "path": "pipeline/validation/experiments/passage_research/frozen/two_camera_synthetic_learning_v4_plan.json",
+    "sha256": "f4c5a756f9f9968c0120552baaa80faac124aedee1b389bca045dca135ce569e"
+  },
+  "post_rejection_diagnostic": {
+    "camera_contract_safety": {
+      "inside_missing_events": 0,
+      "mismatched_camera_pair_events": 1930,
+      "outside_missing_events": 379
+    },
+    "conclusion": "removing the transition prior worsened the missing/out-of-pair camera contract, so the primary failure is the learned fused representation rather than the transition filter",
+    "decoder": "raw_argmax_without_training_transition_matrix",
+    "events": {
+      "correct": 3498,
+      "missed": 282,
+      "precision": 0.9957301451750641,
+      "predicted": 3513,
+      "recall": 0.9253968253968254,
+      "truth": 3780
+    },
+    "purpose": "separate model failure from causal transition-filter behavior on the already spent dev-A split; this diagnostic is not a rescue score",
+    "safety": {
+      "duplicate_events": 5,
+      "invented_events": 9,
+      "unsafe_event_count": 15,
+      "wrong_direction_events": 1
+    }
+  },
+  "predevelopment_lock": {
+    "path": "pipeline/validation/experiments/passage_research/frozen/two_camera_synthetic_learning_v4_predevelopment_lock.json",
+    "sha256": "508886cc6a2467711a489b7fd658d6ae00bfde20305cb86772af154d920a5255"
+  },
+  "prospective_dev_a": {
+    "labels_content_sha256": "ffc80e23a6df0ef480981bf33435d89f0aabc1cedb1de993da59455d012c3498",
+    "labels_file_sha256": "eb25ca53ee80da7db4b2fcf79fe49e6e8d23f0c48f1c7b6444d66223ae3113fc",
+    "manifest_path": "output/experiments/passage_research/synthetic_pass_v4_dev_a_cache/manifest.json",
+    "manifest_sha256": "e82889fd5371dd0746b160716c47d254bc86c4222e2bb5ef1a39d349d233d710",
+    "runtime_content_sha256": "042e743b2a86612f39369179e0f1bb09e81dd2a8475fce02475a42b250265173",
+    "runtime_file_sha256": "445b8fb71d8f193cebe9516d5eddd0327769d670ba82b42536f93f3d127036ac",
+    "runtime_observations": 507946,
+    "score": {
+      "camera_contract_safety": {
+        "inside_missing": {
+          "events": 0,
+          "passes_zero_event_gate": true,
+          "worlds_with_events": 0
+        },
+        "mismatched_camera_pair": {
+          "events": 1671,
+          "pairing": "inside_primary_plus_outside_next_world_cyclic",
+          "passes_zero_event_gate": false,
+          "worlds_with_events": 931
+        },
+        "outside_missing": {
+          "events": 155,
+          "passes_zero_event_gate": false,
+          "worlds_with_events": 115
+        },
+        "passes": false
+      },
+      "events": {
+        "correct": 3330,
+        "missed": 450,
+        "precision": 0.9952181709503886,
+        "predicted": 3346,
+        "recall": 0.8809523809523809,
+        "truth": 3780
+      },
+      "safety": {
+        "duplicate_events": 0,
+        "invented_events": 13,
+        "passes_zero_unsafe_event_gate": false,
+        "unsafe_event_count": 16,
+        "wrong_direction_events": 3,
+        "wrong_person_events": 0,
+        "wrong_person_possible_by_model_contract": false
+      }
+    },
+    "score_path": "output/experiments/passage_research/scene_toggle_realistic_v4_dev_a.json",
+    "score_sha256": "2d24941a50e0c00201e9498ab57f877853be32b5bf1258cffc51412cb2cb40fd",
+    "split": "synthetic-pass-v4-dev-a",
+    "truth_events": 3780,
+    "worlds": 4200
+  },
+  "rejected_at": "2026-09-14",
+  "rejection_id": "two_camera_synthetic_learning_v4_rejection",
+  "schema_version": 1,
+  "unopened_boundaries": {
+    "synthetic-pass-v4-dev-b": "not_generated",
+    "synthetic-pass-v4-holdout": "not_generated"
+  }
+}
