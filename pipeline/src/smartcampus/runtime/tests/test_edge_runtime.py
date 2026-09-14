@@ -515,7 +515,7 @@ def test_production_config_rejects_retired_passage_settings(
     path = tmp_path / "production.json"
     path.write_text(json.dumps(payload), encoding="utf-8")
 
-    with pytest.raises(ValueError, match="one V30 PersonViT path"):
+    with pytest.raises(ValueError, match="frozen V32 runtime surface"):
         load_production_config(path)
 
 

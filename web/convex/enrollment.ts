@@ -57,12 +57,6 @@ export const createSession = mutation({
   args: {
     studentId: v.string(),
     sessionToken: v.string(),
-    // Optional rollout compatibility for browsers with the previous gate
-    // still cached. These fields no longer authorize or alter enrollment.
-    pilotAccessToken: v.optional(v.string()),
-    noticeVersion: v.optional(v.string()),
-    noticeAcknowledgedAt: v.optional(v.number()),
-    authorizationReference: v.optional(v.string()),
     sourceName: v.optional(v.string()),
     deviceLabel: v.optional(v.string()),
     targetCount: v.optional(v.number()),

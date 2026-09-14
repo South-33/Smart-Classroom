@@ -8,10 +8,13 @@ import json
 import re
 from collections import defaultdict
 from pathlib import Path
-from typing import Any, Sequence
+from typing import TYPE_CHECKING, Any, Sequence
 
 import cv2
 import numpy as np
+
+if TYPE_CHECKING:
+    from smartcampus.person.archive.personvit_encoder import PersonViTEncoder
 
 
 _MARKET_NAME = re.compile(r"^(?P<pid>-?\d+)_c(?P<camera>\d+)")

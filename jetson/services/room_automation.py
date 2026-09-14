@@ -110,8 +110,6 @@ class RoomAutomation:
             return {
                 "policy": asdict(self.policy),
                 "state": self._state,
-                # Keep the old field as a compatibility alias for light clients.
-                "empty_seconds_remaining": light_remaining,
                 "light_empty_seconds_remaining": light_remaining,
                 "ac_empty_seconds_remaining": ac_remaining,
                 "last_action": self._last_action,

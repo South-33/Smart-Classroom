@@ -33,19 +33,14 @@ from pipeline.validation.experiments.passage_research.archive.rejected_learning.
     _predict as _predict_explicit,
 )
 from pipeline.validation.experiments.passage_research.archive.rejected_learning.scene_temporal_passage import (
-    _appearance_gallery_score,
     build_world_snapshots,
-    explicit_tracklet_transfers,
     score_world_predictions,
     summarize_world_scores,
     truth_observability,
 )
 from pipeline.validation.experiments.passage_research.archive.rejected_learning.tracklet_pair_matcher import (
-    APPEARANCE_TOP_K,
-    ScoredTrackletPair,
     TrackletPairExample,
     TrackletPairScorer,
-    causal_tracklet_pair_candidates,
     collate_pair_examples,
     first_observable_pair_supervision,
     move_pair_batch,

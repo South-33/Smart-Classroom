@@ -1,4 +1,4 @@
-"""Production passage V30 primitives.
+"""Frozen V30 passage primitives inherited by the current V32 runtime.
 
 These classes are the single implementation used by live passage detection and
 validation.  They contain no actor truth and consume only causal track geometry,
@@ -25,7 +25,7 @@ class AppearanceTrackletState:
 
 
 class AppearanceTrackletStabilizer:
-    """Camera-local PersonViT identity stabilization used by production passage V30.
+    """Camera-local PersonViT stabilization inherited by production V32.
 
     Raw tracker IDs are treated as continuity hints, not authoritative person
     identities. A raw ID may keep its local identity across short gaps when

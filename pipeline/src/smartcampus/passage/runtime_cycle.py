@@ -1,4 +1,4 @@
-﻿"""Shared production passage-cycle execution.
+"""Shared production passage-cycle execution.
 
 This module owns the bounded per-camera-cycle mechanics that sit between raw
 recognition snapshots and :class:`V30PassageRuntime`: PersonViT scheduling,
@@ -41,7 +41,7 @@ def service_passage_cycle(
     personvit: Any,
     streams: Sequence[PassageCycleStream],
 ) -> PassageCycleResult:
-    """Execute one bounded production V30/V32 passage cycle."""
+    """Execute one bounded production V32 cycle over the frozen V30 base runtime."""
 
     started = time.perf_counter()
     observed_slots = frozenset(stream.slot_id for stream in streams)

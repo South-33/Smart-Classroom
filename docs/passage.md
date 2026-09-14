@@ -101,18 +101,24 @@ slack / deadline-aware work
 
 PassageNet consumes the newest valid body-continuity evidence that exists; it must not wait for a fresh ReID embedding or face result. Capture stays independent, both-camera inference remains latest-only, and nothing waits across camera ticks to fill a larger batch.
 
+The successor has a **hard latency contract**, not just an accuracy target. On the installed Jetson, the accepted hard workload should keep PassageNet model inference at or below **1 ms p95** and the entire passage-owned critical section (feature packing/history update + model + event-state update, excluding detector/tracker/pose work that already exists) at or below **2 ms p95**. If that budget is missed, shrink/change the model or move work off the critical path before considering promotion. Do not hide ReID, pose, face, image resize/copy, or synchronization time outside the passage metric to make the number look smaller.
+
+PassageNet must add **no new pixel pipeline**: no passage-only image decode, resize, crop model, CUDA upload, detector, pose network, or body-ReID call. It consumes bounded numeric features already produced by shared perception. Missing optional ReID/pose evidence is represented by masks/staleness, not by synchronously generating the missing feature.
+
 Default compute placement for the successor is:
 
 - **GPU/TensorRT:** YOLO, pose, PersonViT (or the eventually qualified replacement), PAD/AdaFace, and initially PassageNet.
 - **CPU:** SFSORT, feature/history bookkeeping, geometry normalization, identity/event resolution, IPC/recording orchestration.
 
-PassageNet should be small enough that GPU inference is negligible relative to detector/pose. Still benchmark a CPU runtime once if the model is tiny: promote whichever placement improves **whole-system** Jetson p95/throughput/power, not whichever has the prettiest isolated model latency. Do not add concurrent CUDA streams for critical models unless a Jetson validation run proves a full-system win; current shared GPU contexts are intentionally serialized.
+PassageNet should be small enough that GPU inference is negligible relative to detector/pose. Still benchmark a CPU runtime once if the model is tiny: promote whichever placement improves **whole-system** Jetson p95/throughput/power, not whichever has the prettiest isolated model latency. Do not add concurrent CUDA streams for critical models unless a Jetson validation run proves a full-system win; current shared GPU contexts are intentionally serialized. The promotion report must include model size, runtime memory, isolated B1 latency, passage-owned p50/p95, camera-cycle p50/p95, sustained pair FPS, board power, and thermals.
 
 For body ReID, start from the already-qualified sparse policy rather than running every person every frame. Current V32 uses endpoint-demand 100 ms hot refresh, a 400 ms hold, 10 s cold/history refresh, and max batch 8. Those are the current production baseline, not an invitation to tune cadence as a passage rescue. A future shared ReID scheduler may change them only through whole-runtime qualification.
 
 ## Production today
 
 The architecture above is the **successor target**, not a claim that it is already deployed. Production still runs frozen V32, derived from V30, with passage-private PersonViT stabilization plus the existing hand-built endpoint/pairing/physical logic. Recognition also still has its conservative CPU appearance-provisional recovery. Do not add another appearance mechanism while this migration is pending.
+
+The current V32 timing is explicitly **not** the successor budget. A Sep-14 live 30 s snapshot showed `passage_ms` around 0.76 ms p50 but 10.25 ms p95; the sparse synchronous PersonViT calls were 3.87 ms p50 / 6.62 ms p95 for the calls that ran. That is acceptable as evidence about the current frozen implementation, not as a design target. The successor should remove that ReID wait from the passage critical path rather than trying to make the temporal classifier fit inside the remaining tail.
 
 Root `config.json` remains the only production policy. `production_profile.py` selects the live passage profile. Historical/research candidates are not selectable live modes.
 

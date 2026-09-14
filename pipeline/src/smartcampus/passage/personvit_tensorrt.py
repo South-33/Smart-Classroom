@@ -1,4 +1,4 @@
-"""Bounded TensorRT PersonViT runner for production passage matching."""
+"""Bounded TensorRT PersonViT runner used by the current V32 passage runtime."""
 
 from __future__ import annotations
 
@@ -50,7 +50,7 @@ def validate_engine_manifest(
             raise RuntimeError(f"PersonViT TensorRT manifest has invalid {name}")
     model_sha = _sha256(Path(model_path))
     if model_sha != PERSONVIT_MODEL_SHA256:
-        raise RuntimeError("Active PersonViT ONNX is not the frozen V30 model")
+        raise RuntimeError("Active PersonViT ONNX is not the frozen production model")
     if manifest.get("model_sha256") != model_sha:
         raise RuntimeError("PersonViT TensorRT engine does not match the ONNX model")
     engine = Path(engine_path)

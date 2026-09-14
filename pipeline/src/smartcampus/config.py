@@ -741,8 +741,7 @@ def _validate_exposure(config: AdaptiveExposureConfig) -> None:
 
 
 # Production policy lives here with the shared camera/model schema so there is
-# one configuration implementation.  ``edge.config`` is only a compatibility
-# import for older tools that have not been retired yet.
+# one configuration implementation.
 PRODUCTION_CONFIG_VERSION = 1
 PRODUCTION_SECTIONS = frozenset(
     {
@@ -976,7 +975,7 @@ def load_production_config(path: str | Path) -> ProductionConfig:
         raise ValueError(
             "Unsupported production passage setting(s): "
             + ", ".join(unsupported_passage_keys)
-            + "; production passage has one V30 PersonViT path"
+            + "; production passage accepts only the frozen V32 runtime surface"
         )
 
     recognition_policy = RecognitionPolicy(

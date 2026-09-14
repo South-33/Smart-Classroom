@@ -34,16 +34,15 @@ def test_telemetry_service_is_bounded_and_precedes_engine() -> None:
     assert 'if [[ "$restart_clients" -eq 1 ]]' in installer
 
 
-def test_ui_service_rename_migrates_terminal_settings_and_retires_legacy_units() -> None:
+def test_installer_uses_only_current_terminal_service_names() -> None:
     installer = (ROOT / "jetson/deploy/install_services.sh").read_text(encoding="utf-8")
 
-    assert '"$settings_dir/kiosk.env" >"$settings_dir/terminal.env"' in installer
-    assert "SMARTCAMPUS_KIOSK_" in installer
     assert "SMARTCAMPUS_TERMINAL_" in installer
     assert "smartcampus-terminal.service" in installer
-    assert "smartcampus-kiosk.service" in installer
-    assert "smartcampus-operator-display.service" in installer
-    assert "smartcampus-operator.service" in installer
+    assert "SMARTCAMPUS_KIOSK_" not in installer
+    assert "smartcampus-kiosk.service" not in installer
+    assert "smartcampus-operator-display.service" not in installer
+    assert "smartcampus-operator.service" not in installer
 
 
 def test_vnc_desktop_units_are_fully_retired() -> None:
@@ -56,23 +55,12 @@ def test_vnc_desktop_units_are_fully_retired() -> None:
     assert "xfwm4" not in installer
     assert 'cat >"$unit_dir/smartcampus-desktop-display.service"' not in installer
     assert 'cat >"$unit_dir/smartcampus-desktop-ui.service"' not in installer
-    assert (
-        "systemctl --user disable --now \\\n"
-        "  smartcampus-kiosk.service \\\n"
-        "  smartcampus-operator-display.service \\\n"
-        "  smartcampus-operator.service \\\n"
-        "  smartcampus-desktop.service \\\n"
-        "  smartcampus-desktop-ui.service \\\n"
-        "  smartcampus-desktop-display.service 2>/dev/null || true"
-    ) in installer
-    assert '"$unit_dir/smartcampus-desktop-display.service"' in installer
-    assert '"$unit_dir/smartcampus-desktop-ui.service"' in installer
-    assert "jetson-screen-vnc.service" in installer
-    assert "jetson-screen-novnc.service" in installer
-    assert "jetson-clipboard.service" in installer
-    assert "/usr/local/bin/start-jetson-screen-novnc" in installer
-    assert "/usr/local/bin/start-jetson-clipboard" in installer
-    assert '"$HOME/bin/start-monitor-vnc"' in installer
+    assert "smartcampus-desktop.service" not in installer
+    assert "smartcampus-desktop-ui.service" not in installer
+    assert "smartcampus-desktop-display.service" not in installer
+    assert "jetson-screen-vnc.service" not in installer
+    assert "jetson-screen-novnc.service" not in installer
+    assert "jetson-clipboard.service" not in installer
 
 
 def test_dedicated_terminal_session_avoids_unused_desktop_background_work() -> None:

@@ -137,7 +137,7 @@ class VideoEnrollmentSample:
     source_object_key: str | None = None
     source_sha256: str | None = None
     source_media_manifest_hash: str | None = None
-    # Transient frontal crop used for the kiosk avatar; never serialized or
+    # Transient frontal crop used for the profile avatar; never serialized or
     # copied into the persisted embedding registry.
     face_crop: np.ndarray | None = field(default=None, repr=False)
 

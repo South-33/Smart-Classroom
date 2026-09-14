@@ -573,7 +573,7 @@ class OccupancyLedger:
         """Keep a recognized person on the roster when entry evidence was missed.
 
         This is deliberately a presence fallback, not an implicit passage
-        event.  It makes a known person visible on the kiosk as soon as the
+        event.  It makes a known person visible on the terminal as soon as the
         inside camera recognizes them, while cross-camera endpoint evidence
         remains responsible for count changes and exits.
         """

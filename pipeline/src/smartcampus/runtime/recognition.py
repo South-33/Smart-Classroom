@@ -353,8 +353,8 @@ class RecognitionPipeline:
 
     def _association_is_ambiguous(self, track: PersonTrack) -> bool:
         # New tracks have no previous physical identity to carry, and trackers
-        # without this optional SFSORT evidence keep the conservative legacy
-        # behaviour of making no association claim here.
+        # without this optional SFSORT evidence keep the conservative behaviour
+        # of making no association claim here.
         if track.association_stage in {None, "new"}:
             return False
         if track.association_reciprocal is False:

@@ -1,7 +1,7 @@
-"""Live bounded coordinator for the production V30 passage detector.
+"""Bounded coordinator for the V30 base runtime inherited by production V32.
 
-This module contains only causal runtime state.  It mirrors the frozen V30
-replay semantics while adding rolling pruning required by a long-lived service.
+This module contains only causal runtime state. It preserves the frozen V30
+semantics that V32 extends while adding rolling pruning for a long-lived service.
 """
 
 from __future__ import annotations

@@ -13,7 +13,7 @@ SmartCampus developer entry point for Windows.
 #>
 param(
     [Parameter(Position = 0)]
-    [ValidateSet("help", "doctor", "check", "validate", "desktop", "client", "test", "verify", "web-build", "clean", "link", "jetson")]
+    [ValidateSet("help", "doctor", "check", "validate", "desktop", "test", "verify", "web-build", "clean", "link", "jetson")]
     [string]$Action = "help",
 
     [Parameter(Position = 1, ValueFromRemainingArguments = $true)]
@@ -232,17 +232,17 @@ function Remove-DisposableCaches {
             throw "Refusing to remove a path outside the repository: $resolved"
         }
         Write-Host "Removing $resolved"
-        Remove-Item -LiteralPath $resolved -Recurse -Force
-    }
-
-    $legacyTools = Join-Path $repoRoot "tools"
-    if (Test-Path -LiteralPath $legacyTools -PathType Container) {
-        $remainingFiles = @(Get-ChildItem -LiteralPath $legacyTools -Recurse -File -Force -ErrorAction SilentlyContinue)
-        if (-not $remainingFiles.Count) {
-            Write-Host "Removing empty legacy tools directory"
-            Remove-Item -LiteralPath $legacyTools -Recurse -Force
+        try {
+            Remove-Item -LiteralPath $resolved -Recurse -Force -ErrorAction Stop
+        }
+        catch [System.UnauthorizedAccessException] {
+            Write-Warning "Could not fully remove generated path because a file is in use: $resolved"
+        }
+        catch [System.IO.IOException] {
+            Write-Warning "Could not fully remove generated path because a file is in use: $resolved"
         }
     }
+
 }
 
 function Test-IsAdministrator {
@@ -729,12 +729,6 @@ try {
             Invoke-NativeChecked $venvPython (@($validationScript) + $validationArgs) "Validation command failed"
         }
         "desktop" {
-            $desktopLauncher = Join-Path $repoRoot "ui\desktop\launch.ps1"
-            & $desktopLauncher @ActionArgs
-            if ($LASTEXITCODE -ne 0) { throw "Desktop UI failed with exit code $LASTEXITCODE" }
-        }
-        "client" {
-            # Compatibility alias for older local scripts; `desktop` is canonical.
             $desktopLauncher = Join-Path $repoRoot "ui\desktop\launch.ps1"
             & $desktopLauncher @ActionArgs
             if ($LASTEXITCODE -ne 0) { throw "Desktop UI failed with exit code $LASTEXITCODE" }

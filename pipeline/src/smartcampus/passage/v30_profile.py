@@ -1,4 +1,4 @@
-"""Frozen production parameters for passage detector V30.
+"""Frozen V30 base parameters inherited by the production V32 profile.
 
 Generated from the frozen Sep-6 V30 candidate before production promotion.
 Keep operational paths/config outside this profile; these are detector semantics.

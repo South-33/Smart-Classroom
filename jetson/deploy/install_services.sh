@@ -39,25 +39,6 @@ if sudo -n true >/dev/null 2>&1; then
     avahi-daemon.service avahi-daemon.socket \
     power-profiles-daemon.service >/dev/null 2>&1 || true
   sudo -n systemctl mask --now packagekit.service fwupd.service >/dev/null 2>&1 || true
-  # Retire the root-owned physical-desktop VNC bridge that predated the
-  # bounded Tailscale remote client. These exact units and launchers are not
-  # part of the production appliance and otherwise survive user-unit cleanup.
-  sudo -n systemctl disable --now \
-    jetson-screen-vnc.service \
-    jetson-screen-novnc.service \
-    jetson-clipboard.service >/dev/null 2>&1 || true
-  sudo -n rm -f \
-    /etc/systemd/system/jetson-screen-vnc.service \
-    /etc/systemd/system/jetson-screen-novnc.service \
-    /etc/systemd/system/jetson-clipboard.service \
-    /usr/local/bin/start-jetson-screen-novnc \
-    /usr/local/bin/start-jetson-clipboard
-  rm -f "$HOME/bin/start-monitor-vnc"
-  sudo -n systemctl daemon-reload
-  sudo -n systemctl reset-failed \
-    jetson-screen-vnc.service \
-    jetson-screen-novnc.service \
-    jetson-clipboard.service >/dev/null 2>&1 || true
   # Keep the root-owned clock/power helper in lockstep with the synced source.
   # This also refreshes its narrow sudoers rule, which is required by recorded
   # power-mode experiments without granting the engine arbitrary root access.
@@ -192,12 +173,6 @@ fi
 sed -i \
   -e 's/^SMARTCAMPUS_REMOTE_PREVIEW_FPS=18$/SMARTCAMPUS_REMOTE_PREVIEW_FPS=30/' \
   "$settings_dir/remote.env"
-
-if [[ ! -f "$settings_dir/terminal.env" && -f "$settings_dir/kiosk.env" ]]; then
-  sed 's/^SMARTCAMPUS_KIOSK_/SMARTCAMPUS_TERMINAL_/' \
-    "$settings_dir/kiosk.env" >"$settings_dir/terminal.env"
-fi
-rm -f "$settings_dir/kiosk.env"
 
 if [[ ! -f "$settings_dir/terminal.env" ]]; then
   cat >"$settings_dir/terminal.env" <<'EOF'
@@ -353,29 +328,6 @@ Environment=PYTHONUNBUFFERED=1
 WantedBy=graphical-session.target
 EOF
 
-# Retire pre-reorganization UI unit/binary names after the new files are in place.
-# The TigerVNC-era desktop display/UI units retired with it: live video and
-# status now stream over Tailscale to the desktop app on a real computer.
-systemctl --user disable --now \
-  smartcampus-kiosk.service \
-  smartcampus-operator-display.service \
-  smartcampus-operator.service \
-  smartcampus-desktop.service \
-  smartcampus-desktop-ui.service \
-  smartcampus-desktop-display.service 2>/dev/null || true
-rm -f \
-  "$unit_dir/smartcampus-kiosk.service" \
-  "$unit_dir/smartcampus-operator-display.service" \
-  "$unit_dir/smartcampus-operator.service" \
-  "$unit_dir/smartcampus-desktop.service" \
-  "$unit_dir/smartcampus-desktop-ui.service" \
-  "$unit_dir/smartcampus-desktop-display.service" \
-  "$bin_dir/smartcampus-kiosk" \
-  "$bin_dir/smartcampus-operator-display" \
-  "$bin_dir/smartcampus-operator" \
-  "$bin_dir/smartcampus-desktop" \
-  "$bin_dir/smartcampus-desktop-ui" \
-  "$bin_dir/smartcampus-desktop-display"
 systemctl --user daemon-reload
 systemctl --user enable \
   smartcampus-telemetry.service \

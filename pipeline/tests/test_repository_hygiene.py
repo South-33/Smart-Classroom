@@ -70,6 +70,29 @@ def test_ui_tree_uses_desktop_terminal_and_remote_names() -> None:
     assert (PROJECT_ROOT / "ui" / "remote" / "client.py").is_file()
 
 
+def test_retired_ui_product_names_do_not_return_to_active_front_doors() -> None:
+    dev = (PROJECT_ROOT / "dev.ps1").read_text(encoding="utf-8-sig")
+    installer = (PROJECT_ROOT / "jetson" / "deploy" / "install_services.sh").read_text(
+        encoding="utf-8"
+    )
+
+    assert '"client" {' not in dev
+    assert '"client",' not in dev
+    for retired in (
+        "SMARTCAMPUS_KIOSK_",
+        "smartcampus-kiosk.service",
+        "smartcampus-operator.service",
+        "smartcampus-operator-display.service",
+        "smartcampus-desktop.service",
+        "smartcampus-desktop-ui.service",
+        "smartcampus-desktop-display.service",
+        "jetson-screen-vnc.service",
+        "jetson-screen-novnc.service",
+        "jetson-clipboard.service",
+    ):
+        assert retired not in installer
+
+
 def test_desktop_and_terminal_ui_do_not_import_the_ai_runtime() -> None:
     ui_files = (
         PROJECT_ROOT / "ui" / "terminal" / "app.py",

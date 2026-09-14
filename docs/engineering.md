@@ -54,6 +54,8 @@ PersonViT-S/16 is the current quality baseline because it is already integrated 
 
 Logical order does not force synchronous execution. Body ReID logically follows tracking, but a future shared service should be sparse, cache-backed, and deadline-aware. Critical camera work must not wait for a fresh embedding when a latest-valid one can be consumed on the next decision tick. Body ReID never enters SFSORT association, never grants access, and never becomes hard attendance identity. Face verification remains the only path to an enrolled name. Keep the current production behavior until that shared replacement is qualified; then remove the duplicate CPU cue instead of preserving both indefinitely.
 
+Current V32 still pays PersonViT synchronously inside passage when an embedding batch is due. A Sep-14 live 30 s snapshot measured PersonViT calls at 3.87 ms p50 / 6.62 ms p95 and the enclosing passage stage at 0.76 ms p50 / 10.25 ms p95. This explains the passage tail and is the reason the shared successor must publish cached continuity evidence instead of making passage wait. Do not optimize that tail by adding another ReID model or by weakening the identity gate; remove the duplicated/synchronous ownership when the shared service is qualified.
+
 ### Pose reuses the detector camera tensor
 
 Both cameras are already prepared as 384x640 detector frames. YOLO-pose consumes that same normalized CUDA tensor after the detector instead of rebuilding person crops, resizing tiles, packing a grid, uploading it again, and carrying tile transforms back to source coordinates. The detector/tracker still owns person existence and track identity; YOLO-pose can only attach landmarks to an existing track.
