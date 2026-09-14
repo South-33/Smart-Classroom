@@ -391,16 +391,20 @@ def runtime_camera_source_timestamps_from_stream(
     return result
 
 
-def runtime_observations_from_stream(
+def _runtime_observations_and_optional_actor_labels_from_stream(
     detection_stream: Mapping[str, Any],
     *,
     cameras: Mapping[str, Any],
     tracker_args: SimpleNamespace,
-) -> list[dict[str, Any]]:
-    """Run one synthetic detection stream through production SFSORT.
+    include_actor_labels: bool,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Run one synthetic detection stream through production SFSORT once.
 
-    Only production-available observation fields are constructed here. The
-    synthetic stream's actor arrays are deliberately never read.
+    Runtime observations are always constructed only from production-available
+    detector/tracker state. When requested, a parallel labels-only array uses
+    synthetic detector actor IDs to annotate confident SFSORT observations for
+    supervised cross-camera correspondence research. Those labels never enter
+    the runtime observation dictionaries.
     """
 
     fps = float(detection_stream["fps"])
@@ -410,14 +414,21 @@ def runtime_observations_from_stream(
         for role in cameras
     }
     observations: list[dict[str, Any]] = []
+    actor_labels: list[dict[str, Any]] = []
     for frame_index, frame_payload in enumerate(detection_stream["frames"]):
         nominal_timestamp_ms = frame_index * frame_period_ms
         for role, camera in cameras.items():
+            role_name = str(role)
             timestamp_ms = float(
                 frame_payload[role].get("source_timestamp_ms", nominal_timestamp_ms)
             )
             detections = np.asarray(frame_payload[role]["rows"], dtype=np.float32)
             tracked = trackers[role].update(detections)
+            detection_actors: list[str] = []
+            if include_actor_labels:
+                detection_actors = [str(value) for value in frame_payload[role]["actors"]]
+                if len(detection_actors) != len(detections):
+                    raise RuntimeError("synthetic detector actor labels do not match detector rows")
             tracker_state_by_id = {
                 int(state.track_id): state for state in trackers[role].tracked_stracks
             }
@@ -430,7 +441,7 @@ def runtime_observations_from_stream(
                     )
                 observation = {
                     "slot_id": str(camera.slot_id),
-                    "camera_role": str(role),
+                    "camera_role": role_name,
                     "local_track_id": local_track_id,
                     "timestamp_ms": float(timestamp_ms),
                     "frame_index": int(frame_index),
@@ -444,7 +455,56 @@ def runtime_observations_from_stream(
                 if frozenset(observation) != RUNTIME_OBSERVATION_KEYS:
                     raise RuntimeError("runtime observation schema changed unexpectedly")
                 observations.append(observation)
+                if include_actor_labels:
+                    detection_index = int(row[7])
+                    if not 0 <= detection_index < len(detection_actors):
+                        raise RuntimeError(
+                            "SFSORT output detector index cannot be resolved to a synthetic actor label"
+                        )
+                    actor_labels.append(
+                        {
+                            "slot_id": str(camera.slot_id),
+                            "camera_role": role_name,
+                            "local_track_id": local_track_id,
+                            "timestamp_ms": float(timestamp_ms),
+                            "frame_index": int(frame_index),
+                            "actor_id": detection_actors[detection_index],
+                        }
+                    )
+    return observations, actor_labels
+
+
+def runtime_observations_from_stream(
+    detection_stream: Mapping[str, Any],
+    *,
+    cameras: Mapping[str, Any],
+    tracker_args: SimpleNamespace,
+) -> list[dict[str, Any]]:
+    """Return production-safe SFSORT observations without reading actor labels."""
+
+    observations, _actor_labels = _runtime_observations_and_optional_actor_labels_from_stream(
+        detection_stream,
+        cameras=cameras,
+        tracker_args=tracker_args,
+        include_actor_labels=False,
+    )
     return observations
+
+
+def runtime_observations_and_actor_labels_from_stream(
+    detection_stream: Mapping[str, Any],
+    *,
+    cameras: Mapping[str, Any],
+    tracker_args: SimpleNamespace,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Return runtime observations plus labels-only synthetic track assignments."""
+
+    return _runtime_observations_and_optional_actor_labels_from_stream(
+        detection_stream,
+        cameras=cameras,
+        tracker_args=tracker_args,
+        include_actor_labels=True,
+    )
 
 
 def _runtime_record(
@@ -479,7 +539,7 @@ def _runtime_record(
         stress_profile=stress_profile,
         pair_source_skew_ms=pair_source_skew,
     )
-    observations = runtime_observations_from_stream(
+    observations, track_observation_labels = runtime_observations_and_actor_labels_from_stream(
         stream,
         cameras=cameras,
         tracker_args=tracker_args,
@@ -501,6 +561,7 @@ def _runtime_record(
     labels = {
         "sample_id": world.world_id,
         "labels": {
+            "track_observations": track_observation_labels,
             "events": [
                 {
                     "actor_id": str(event.actor_id),
@@ -785,6 +846,12 @@ def write_training_cache(
             "synthetic_ids_or_truth": False,
             "forbidden_keys": sorted(FORBIDDEN_RUNTIME_KEYS),
         },
+        "label_boundary": {
+            "event_truth": True,
+            "track_observation_actor_labels": True,
+            "track_assignment_method": "production_sfsort_adapter_matched_detector_row_index",
+            "synthetic_actor_ids_are_labels_only": True,
+        },
         "observation_stress": (
             {"name": "ideal"}
             if profile is None
@@ -817,6 +884,7 @@ def write_training_cache(
             "camera source timing, camera geometry, and world pre-roll phase are generated from independent salted world seeds",
             "camera source timestamps are preserved on empty frames and do not imply a person detection",
             "runtime records are hash-ordered by sample_id before cross-world camera-contract pairing",
+            "synthetic actor-to-local-track assignments are written only to labels.track_observations",
         ],
     }
     manifest_path = output_dir / "manifest.json"

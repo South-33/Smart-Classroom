@@ -1,0 +1,94 @@
+{
+  "base_commit": "a9ddc03",
+  "conclusions": [
+    "The labels-only extension leaves runtime bytes exactly unchanged, so synthetic actor identity remains outside the runtime feature boundary.",
+    "Raw SFSORT local IDs are not physical-person identities: 133 of 926 local tracks contain more than one synthetic actor and 15.36% of actor-camera traces fragment across multiple local IDs.",
+    "Even an oracle that knows the synthetic actor can bracket only 342 of 378 truth crossings with tracked observations on both cameras, a 90.48% ceiling for any formulation that requires two-sided same-person track evidence.",
+    "Therefore a cross-camera tracklet matcher must not own passage occurrence. A successor may use tracklet relation evidence to corroborate an anonymous scene-level transfer, while identity attribution remains optional and may abstain."
+  ],
+  "installed_v32_prospective_cohort_touched": false,
+  "metrics": {
+    "actor_observed_on_both_cameras": 342,
+    "actor_observed_on_both_fraction": 0.9047619047619048,
+    "actor_switch_transitions": 191,
+    "by_family": {
+      "archive_failure": {
+        "actor_observed_on_both_cameras": 56,
+        "source_before_and_destination_after_truth": 56,
+        "truth": 60
+      },
+      "crowded": {
+        "actor_observed_on_both_cameras": 91,
+        "source_before_and_destination_after_truth": 91,
+        "truth": 105
+      },
+      "mirrored_crowded": {
+        "actor_observed_on_both_cameras": 95,
+        "source_before_and_destination_after_truth": 95,
+        "truth": 105
+      },
+      "ordinary": {
+        "actor_observed_on_both_cameras": 42,
+        "source_before_and_destination_after_truth": 42,
+        "truth": 48
+      },
+      "slow_out_and_back": {
+        "actor_observed_on_both_cameras": 58,
+        "source_before_and_destination_after_truth": 58,
+        "truth": 60
+      }
+    },
+    "fragmented_actor_camera_fraction": 0.15359477124183007,
+    "impure_local_tracks": 133,
+    "local_tracks": 926,
+    "observation_label_coverage": 1.0,
+    "perfect_local_track_purity_fraction": 0.8563714902807775,
+    "source_before_destination_after_fraction": 0.9047619047619048,
+    "source_before_destination_after_truth": 342
+  },
+  "probe": {
+    "diagnostic_file_sha256": "336912398b6fc8a740b37f9d31a28bb978c23ff41e59db796c2a6567f61e6120",
+    "labels_content_sha256": "1fa22efc63688827bf2d6234d9be958b127c002485c0eee327b6ee8ded3ecb18",
+    "labels_file_sha256": "50e2c63167498df8d933648b33dea0eecf7f0b2ed24f6e162458eaa0c6c604b4",
+    "manifest_file_sha256": "749028e530c2322967efed04425c57724ce69d9370ce3accba4509194941642b",
+    "path": "output/experiments/passage_research/_schema3_tracklabel_probe_cache_v2",
+    "runtime_content_sha256": "9912c824396a3b8927c95dbf025cc7279b61020db264e470639354ef4512e526",
+    "runtime_file_sha256": "d2b06c4a25cc12e2b2bac39afca40aed7caae169c7227e3eeba12c15798e92dc",
+    "runtime_observations": 50045,
+    "split": "schema3-contract-probe",
+    "truth_events": 378,
+    "worlds": 420
+  },
+  "prospective_data_used": false,
+  "purpose": "bind the labels-only SFSORT-to-synthetic-actor supervision boundary and quantify the oracle ceiling of correspondence-only passage formulations before building another matcher",
+  "receipt_id": "two_camera_schema3_track_supervision_observability_v1",
+  "recorded_at": "2026-09-14",
+  "runtime_boundary": {
+    "assignment_method": "production_sfsort_adapter_matched_detector_row_index",
+    "prior_unlabeled_probe_runtime_gzip_sha256": "d2b06c4a25cc12e2b2bac39afca40aed7caae169c7227e3eeba12c15798e92dc",
+    "runtime_bytes_unchanged_by_label_extension": true,
+    "runtime_gzip_sha256": "d2b06c4a25cc12e2b2bac39afca40aed7caae169c7227e3eeba12c15798e92dc",
+    "synthetic_actor_ids_are_runtime_inputs": false,
+    "track_actor_assignments_live_only_in_labels": true
+  },
+  "schema_version": 1,
+  "source_bindings": {
+    "correspondence_diagnostic": {
+      "path": "pipeline/validation/experiments/passage_research/synthetic_correspondence_diagnostics.py",
+      "sha256": "040c3f9f01ba5259be8bb05767f1a70065d37e0866ec370dec4d77f059a0989c"
+    },
+    "diagnostic_tests": {
+      "path": "pipeline/tests/test_passage_research_synthetic_correspondence_diagnostics.py",
+      "sha256": "f0f4c7f594556d716a2250782e9157314c7d6020a36b976c5f502fdaf4670636"
+    },
+    "synthetic_training_cache": {
+      "path": "pipeline/validation/experiments/passage_research/synthetic_training_cache.py",
+      "sha256": "83c5349f6eff5e565a1ec9b9d918d651e761b61aa2378b35ec5b83786ddc2a41"
+    },
+    "training_cache_tests": {
+      "path": "pipeline/tests/test_passage_research_synthetic_training_cache.py",
+      "sha256": "5e488fdb93bce66ce55bb4e853e87de290928a1eeeef890ee9604690f61b9789"
+    }
+  },
+  "status": "development_data_diagnostic"
+}

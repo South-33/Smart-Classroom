@@ -71,9 +71,32 @@ def test_runtime_cache_boundary_strips_all_synthetic_identity_and_truth() -> Non
             assert len(source_timestamps[role]) == runtime["runtime"]["frame_count"]
             assert all(isinstance(value, float) for value in source_timestamps[role])
         observations = runtime["runtime"]["observations"]
+        observation_keys = {
+            (
+                observation["camera_role"],
+                observation["local_track_id"],
+                observation["frame_index"],
+            )
+            for observation in observations
+        }
         for observation in observations:
             assert frozenset(observation) == RUNTIME_OBSERVATION_KEYS
             assert 0.0 <= observation["detection_confidence"] <= 1.0
+        for track_label in labels["labels"]["track_observations"]:
+            assert set(track_label) == {
+                "slot_id",
+                "camera_role",
+                "local_track_id",
+                "timestamp_ms",
+                "frame_index",
+                "actor_id",
+            }
+            assert (
+                track_label["camera_role"],
+                track_label["local_track_id"],
+                track_label["frame_index"],
+            ) in observation_keys
+            assert track_label["actor_id"]
         for event in labels["labels"]["events"]:
             assert set(event) == {
                 "actor_id",
@@ -187,6 +210,8 @@ def test_training_cache_writes_runtime_and_labels_as_separate_deterministic_file
     assert first_manifest["temporal_phase"]["name"] == DEFAULT_TEMPORAL_PHASE_PROFILE
     assert first_manifest["cache_order"]["name"] == DEFAULT_CACHE_ORDER_PROFILE
     assert first_manifest["runtime_boundary"]["camera_source_timestamps_per_frame"] is True
+    assert first_manifest["label_boundary"]["track_observation_actor_labels"] is True
+    assert first_manifest["label_boundary"]["synthetic_actor_ids_are_labels_only"] is True
     assert first_manifest["learned_event_contract"]["product_mapping"] == {
         "A_to_B": "exit",
         "B_to_A": "entry",
