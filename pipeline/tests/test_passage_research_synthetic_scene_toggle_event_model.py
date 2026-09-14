@@ -8,6 +8,7 @@ from pipeline.validation.experiments.passage_research.synthetic_scene_event_mode
 from pipeline.validation.experiments.passage_research.synthetic_scene_toggle_event_model import (
     STATE_TO_INDEX,
     ToggleSceneGRU,
+    _initial_state_targets_like,
     _mismatch_scene_feature_arrays,
     ablate_camera_features,
     build_toggle_targets,
@@ -18,6 +19,20 @@ from pipeline.validation.experiments.passage_research.synthetic_scene_toggle_eve
     evaluate_model_and_camera_contract,
     mismatch_outside_camera_features,
 )
+
+
+def test_fail_closed_auxiliary_targets_preserve_padding_ignore_index() -> None:
+    targets = torch.tensor(
+        [
+            [STATE_TO_INDEX["initial"], STATE_TO_INDEX["odd_entry"], -100],
+            [STATE_TO_INDEX["odd_exit"], -100, -100],
+        ],
+        dtype=torch.int64,
+    )
+    assert _initial_state_targets_like(targets).tolist() == [
+        [STATE_TO_INDEX["initial"], STATE_TO_INDEX["initial"], -100],
+        [STATE_TO_INDEX["initial"], -100, -100],
+    ]
 
 
 def test_toggle_targets_keep_repeated_same_direction_events_distinct() -> None:

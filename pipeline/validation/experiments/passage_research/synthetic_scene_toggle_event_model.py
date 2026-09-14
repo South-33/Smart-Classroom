@@ -320,6 +320,13 @@ def decode_toggle_events(
     return events
 
 
+def _initial_state_targets_like(targets: torch.Tensor) -> torch.Tensor:
+    """Build fail-closed auxiliary targets without turning padding into data."""
+
+    initial = torch.full_like(targets, STATE_TO_INDEX["initial"])
+    return torch.where(targets == -100, targets, initial)
+
+
 def train_model(
     cache: CacheData,
     *,
@@ -358,7 +365,7 @@ def train_model(
         for features, targets, lengths in loader:
             optimizer.zero_grad(set_to_none=True)
             if enforce_two_camera_witness:
-                initial_targets = torch.full_like(targets, STATE_TO_INDEX["initial"])
+                initial_targets = _initial_state_targets_like(targets)
                 feature_variants = [
                     features,
                     ablate_camera_features(features, camera_role="inside"),
