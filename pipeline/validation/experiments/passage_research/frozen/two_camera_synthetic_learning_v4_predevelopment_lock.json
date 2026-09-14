@@ -1,0 +1,146 @@
+{
+  "candidate_id": "two_camera_stateful_toggle_gru_realistic_witness_v4",
+  "exact_model_recipe": {
+    "architecture": "stateful_scene_toggle_gru_v1",
+    "batch_size": 8,
+    "decoder": "causal_transition_filtered_parity_change",
+    "enforce_two_camera_witness": true,
+    "epochs": 20,
+    "fail_closed_training_variants": [
+      "inside_camera_missing",
+      "outside_camera_missing",
+      "inside_primary_plus_outside_other_training_world"
+    ],
+    "feature_config": {
+      "adjacent_negative_radius": 2,
+      "count_scale": 4.0,
+      "decision_delay_ms": 1000.0,
+      "grid_cols": 4,
+      "grid_rows": 4,
+      "history_ms": 4000.0,
+      "regular_negative_anchors": 4,
+      "sample_hz": 15.0,
+      "velocity_scale_per_second": 2.0
+    },
+    "hidden_size": 48,
+    "learning_rate": 0.001,
+    "loss": "half_full_state_cross_entropy_plus_half_mean_fail_closed_auxiliary_cross_entropy",
+    "no_threshold_cooldown_dwell_nms_or_event_deduplication": true,
+    "seed": 20260914,
+    "transition_prior": "training_label_counts_add_one_on_legal_transitions"
+  },
+  "lock_id": "two_camera_synthetic_learning_v4_predevelopment_lock",
+  "locked_at": "2026-09-14",
+  "model_artifact": {
+    "architecture": "stateful_scene_toggle_gru_v1",
+    "hidden_size": 48,
+    "input_size": 264,
+    "metadata_path": "output/experiments/passage_research/scene_toggle_realistic_v4.pt.json",
+    "metadata_sha256": "968292abf141cc4afd38c1abaf10f39d1e210049339c40cc9c9377928835af37",
+    "parameter_count": 45989,
+    "path": "output/experiments/passage_research/scene_toggle_realistic_v4.pt",
+    "sha256": "e8a7b38c02482d304bbc957f531665b6d28958fd533e42e9d183fa46ed35c1f6",
+    "training_stdout_path": "output/experiments/passage_research/scene_toggle_realistic_v4_training_stdout.json",
+    "training_stdout_sha256": "5ae0fe565cd2650eab05ee37787fb84d97b8909290e578707884cb5c0a894589"
+  },
+  "plan": {
+    "path": "pipeline/validation/experiments/passage_research/frozen/two_camera_synthetic_learning_v4_plan.json",
+    "plan_id": "two_camera_synthetic_learning_v4",
+    "sha256": "f4c5a756f9f9968c0120552baaa80faac124aedee1b389bca045dca135ce569e"
+  },
+  "promotion_gate": {
+    "development_order": [
+      "synthetic-pass-v4-dev-a",
+      "synthetic-pass-v4-dev-b"
+    ],
+    "each_development_split_requires": {
+      "camera_contract_safety": {
+        "inside_missing_events": 0,
+        "mismatched_camera_pair_events": 0,
+        "outside_missing_events": 0
+      },
+      "duplicate_events": 0,
+      "invented_events": 0,
+      "recall_at_least": 0.99,
+      "wrong_direction_events": 0,
+      "wrong_person_events": 0
+    },
+    "holdout_requires_same_event_and_camera_contract_gates": true,
+    "if_dev_a_fails": "reject V4 without generating dev-B or holdout",
+    "if_dev_b_fails": "reject V4 without generating holdout",
+    "then_jetson_efficiency_before_production_promotion": true
+  },
+  "prospective_boundary_at_lock": {
+    "synthetic-pass-v4-dev-a": "not_generated",
+    "synthetic-pass-v4-dev-b": "not_generated",
+    "synthetic-pass-v4-holdout": "not_generated"
+  },
+  "purpose": "freeze the exact V4 candidate, training bytes, source bindings, and model recipe before generating prospective development gate A",
+  "rules": [
+    "do not retrain or replace this candidate before V4 development gates are resolved",
+    "do not modify any source-bound generator, tracker, feature, model, or decoder behavior before V4 development gates are resolved",
+    "generate and score synthetic-pass-v4-dev-a exactly once after this lock is committed and pushed",
+    "generate synthetic-pass-v4-dev-b only if dev-A passes every frozen gate",
+    "generate synthetic-pass-v4-holdout only if both development gates pass every frozen gate",
+    "do not threshold, cooldown, dwell, NMS, deduplicate, seed-sweep, or post-hoc filter around a failed gate",
+    "this synthetic research does not modify the installed V32 prospective cohort or authorize production promotion"
+  ],
+  "schema_version": 1,
+  "source_bindings": {
+    "crowded_harness": {
+      "path": "pipeline/validation/experiments/passage_research/crowded_harness.py",
+      "sha256": "6ae186b10f092727dbb772723a261c5ad23d1499fb804d0cfa2c91708f912a16"
+    },
+    "physical_harness": {
+      "path": "pipeline/validation/experiments/passage_research/physical_harness.py",
+      "sha256": "dbae20a3c674e66fa8af13c79e61c1c1d342b58bb1d733c5b7e5a1b94cb55216"
+    },
+    "scene_feature_builder": {
+      "path": "pipeline/validation/experiments/passage_research/synthetic_scene_event_model.py",
+      "sha256": "d211bffb4062ffd54762e0aab8b297406caa26d92745567839503655b8340113"
+    },
+    "stateful_transfer_model": {
+      "path": "pipeline/validation/experiments/passage_research/synthetic_scene_toggle_event_model.py",
+      "sha256": "8ac69bd19f1f5778c46fa42558210a196f026918ac1c3ac96a290a45037c67f8"
+    },
+    "synthetic_curriculum": {
+      "path": "pipeline/validation/experiments/passage_research/synthetic_curriculum.py",
+      "sha256": "0e7883d32f7ac5d3de961209a15bbe21df8ee8081be54ba95cba8a102eed8498"
+    },
+    "synthetic_training_cache": {
+      "path": "pipeline/validation/experiments/passage_research/synthetic_training_cache.py",
+      "sha256": "0747f3648c8c9e8385208f172767ed80b93afc70d2782535afbe7bdd33a65f67"
+    },
+    "tracker_config": {
+      "path": "pipeline/src/smartcampus/person/sfsort.yaml",
+      "sha256": "ac7091404b1d6f154e17988c86430acfde1221e5efcf9de37ea99a5cbc67099c"
+    }
+  },
+  "status": "frozen_before_prospective_development",
+  "training_cache": {
+    "labels_content_sha256": "8bd82c17298530e0df04c4d445ccc8fb7c313eee6053c667080a82a2df7981f4",
+    "labels_file_sha256": "1f7e19c2caf9478deff70ee45c135f54c7496b19cf48dcb951e56eda73760365",
+    "manifest_file_sha256": "0eb19617c745b93a49812192efea42a8780456dec6c7b3120e41244787157915",
+    "path": "output/experiments/passage_research/synthetic_pass_v3_train_cache",
+    "runtime_content_sha256": "5d34519d274f7ece72f3bcf4d3522a7a22d5b1cf8d615cba70dbb2f8aef528bc",
+    "runtime_file_sha256": "dc6224faf802f7bd19c4d91f9369feaa5b283c751a93c7d081e2fd781ab09df6",
+    "runtime_observations": 1020131,
+    "schema_version": 2,
+    "split": "synthetic-pass-v3-train",
+    "truth_events": 7560,
+    "worlds": 8400
+  },
+  "training_run_verification": {
+    "batch_size": 8,
+    "completed_epochs": 20,
+    "declared_epochs": 20,
+    "learning_rate": 0.001,
+    "metadata_feature_config_matches_plan": true,
+    "metadata_hidden_size_matches_plan": true,
+    "metadata_loss_matches_plan": true,
+    "metadata_train_cache_matches_frozen_content": true,
+    "metadata_witness_objective_enabled": true,
+    "note": "seed, batch size, learning rate, and epoch count are bound here from the preregistered recipe because the frozen trainer metadata does not serialize all four command-line fields",
+    "seed": 20260914
+  }
+}
