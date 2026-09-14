@@ -162,6 +162,7 @@ def run_terminal(
                     view.set_camera_message(message)
                 else:
                     view.set_camera_message("WAITING FOR CAMERA FRAMES")
+            view.set_status(status)
 
         if engine_running:
             for slot_id, reader in readers.items():
@@ -174,8 +175,6 @@ def run_terminal(
                     continue
                 latest_sequences[slot_id] = payload.sequence
                 view.set_camera_frame(slot_id, payload.frame)
-
-        view.set_status(status)
 
     timer = QTimer(window)
     timer.timeout.connect(refresh)

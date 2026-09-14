@@ -1,0 +1,124 @@
+"""Bounded CUDA graphs for the fixed camera geometry of Jetson YOLO models."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any
+
+import numpy as np
+import torch
+
+from .jetson_performance import is_jetson
+
+
+def _camera_shapes(engine: Any) -> tuple[tuple[int, ...], ...]:
+    declared = tuple(engine.get_tensor_shape("images"))
+    minimum, optimum, maximum = (
+        engine.get_tensor_profile_shape("images", 0)
+        if -1 in declared else (declared, declared, declared)
+    )
+    spatial = (3, 384, 640)
+    if len(optimum) != 4 or any(
+        not low <= size <= high
+        for low, size, high in zip(minimum[1:], spatial, maximum[1:], strict=True)
+    ):
+        return ()
+    return tuple((batch, *spatial) for batch in (1, 2) if minimum[0] <= batch <= maximum[0])
+
+
+@dataclass
+class _CapturedBatch:
+    context: Any
+    graph: Any
+    model_input: torch.Tensor
+    outputs: list[torch.Tensor]
+
+
+class YoloCudaGraphs:
+    """One owner, one stream, at most B1/B2; each graph has its own context.
+
+    Graph addresses and context shapes never change. Contexts share activation
+    memory because forwards complete serially before returning. The backend's
+    original context remains available for unsupported shapes and diagnostics.
+    """
+
+    @classmethod
+    def for_backend(cls, auto_backend: Any) -> YoloCudaGraphs | None:
+        if not is_jetson() or not bool(getattr(auto_backend, "end2end", False)):
+            return None
+        backend = getattr(auto_backend, "backend", auto_backend)
+        engine = getattr(backend, "model", None)
+        if not callable(getattr(engine, "create_execution_context_without_device_memory", None)):
+            return None
+        if not _camera_shapes(engine):
+            return None
+        return cls(engine)
+
+    def __init__(self, engine: Any) -> None:
+        import tensorrt as trt
+
+        self._engine = engine
+        self._stream = torch.cuda.Stream()
+        self._batches: dict[tuple[int, ...], _CapturedBatch] = {}
+        names = [engine.get_tensor_name(i) for i in range(engine.num_io_tensors)]
+        inputs = [name for name in names if engine.get_tensor_mode(name) == trt.TensorIOMode.INPUT]
+        if inputs != ["images"]:
+            raise ValueError("YOLO CUDA graphs require one images input")
+        # The detector engine also permits square validation inputs. Capture
+        # only the installed cameras' production canvas; other shapes fall back.
+        shapes = _camera_shapes(engine)
+        # CUDA allocations are aligned for TensorRT activation memory. Sharing
+        # this allocation avoids a second full workspace for the B1/B2 switch.
+        self._workspace = torch.empty(engine.device_memory_size_v2, dtype=torch.uint8, device="cuda")
+        for shape in shapes:
+            context = engine.create_execution_context_without_device_memory()
+            if context is None or not context.set_input_shape("images", shape):
+                raise RuntimeError(f"TensorRT rejected graph shape {shape}")
+            context.device_memory = self._workspace.data_ptr()
+            buffers = {
+                name: torch.zeros(
+                    tuple(context.get_tensor_shape(name)), device="cuda",
+                    dtype=torch.from_numpy(np.empty((), dtype=trt.nptype(engine.get_tensor_dtype(name)))).dtype,
+                )
+                for name in names
+            }
+            for name, tensor in buffers.items():
+                if not context.set_tensor_address(name, tensor.data_ptr()):
+                    raise RuntimeError(f"TensorRT rejected graph buffer {name}")
+            torch.cuda.synchronize()
+            with torch.cuda.stream(self._stream):
+                # Flush dynamic-shape work before capture, as TensorRT requires.
+                for _ in range(3):
+                    if not context.execute_async_v3(self._stream.cuda_stream):
+                        raise RuntimeError("TensorRT graph warmup failed")
+            self._stream.synchronize()
+            graph = torch.cuda.CUDAGraph()
+            with torch.cuda.graph(graph, stream=self._stream):
+                if not context.execute_async_v3(self._stream.cuda_stream):
+                    raise RuntimeError("TensorRT graph capture failed")
+            self._batches[shape] = _CapturedBatch(
+                context, graph, buffers["images"],
+                [buffers[name] for name in sorted(names) if name != "images"],
+            )
+        if not self._batches:
+            raise ValueError("YOLO engine supports neither B1 nor B2")
+
+    def forward(self, model_input: torch.Tensor) -> list[torch.Tensor] | None:
+        captured = self._batches.get(tuple(model_input.shape))
+        if captured is None or model_input.dtype != captured.model_input.dtype:
+            return None
+        self._stream.wait_stream(torch.cuda.current_stream(model_input.device))
+        with torch.cuda.stream(self._stream):
+            # Accept detector storage or its B1 slice without binding the graph
+            # to an address that the detector can replace when its batch changes.
+            captured.model_input.copy_(model_input, non_blocking=True)
+            captured.graph.replay()
+        self._stream.synchronize()
+        return captured.outputs
+
+    def close(self) -> None:
+        self._stream.synchronize()
+        for captured in self._batches.values():
+            captured.graph.reset()
+        self._batches.clear()
+        self._workspace = None

@@ -67,7 +67,6 @@ class TerminalView(QWidget):
 
     def set_camera_frame(self, slot_id: str, frame: np.ndarray) -> None:
         label = self.camera_labels[slot_id]
-        label.setText("")
         label.setPixmap(
             self._pixmap(frame).scaled(
                 self.display_width,

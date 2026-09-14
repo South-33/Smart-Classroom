@@ -275,7 +275,10 @@ class RecordingStreamReader:
                 after = self._decode_header(stream.read(HEADER_SIZE))
                 if after != before:
                     continue
-                frame = np.frombuffer(frame_payload, dtype=np.uint8).reshape(height, width, channels).copy()
+                # read() already owns an immutable snapshot. NumPy retains its
+                # bytes owner across later publications, so a second full-frame
+                # copy adds traffic without improving writer/reader isolation.
+                frame = np.frombuffer(frame_payload, dtype=np.uint8).reshape(height, width, channels)
                 metadata = json.loads(metadata_payload.decode("utf-8")) if metadata_payload else {}
                 return RecordingFrame(
                     slot_id=self.slot_id,

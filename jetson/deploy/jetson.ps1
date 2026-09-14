@@ -238,6 +238,9 @@ systemctl --user is-active --quiet smartcampus-remote.service
             "pipeline/src/smartcampus/runtime/engine.py",
             "pipeline/src/smartcampus/runtime/run.py",
             "pipeline/src/smartcampus/person/ultralytics_tracker.py",
+            "pipeline/src/smartcampus/person/ultralytics_batched.py",
+            "pipeline/src/smartcampus/person/yolo_pose_frame.py",
+            "pipeline/src/smartcampus/tensorrt_graph.py",
             "pipeline/src/smartcampus/runtime/backends.py",
             "pipeline/src/smartcampus/face/adaface_embedder.py"
         )
@@ -357,6 +360,7 @@ echo "recorder_pid=$recorder_pid_after recorder_restarts=$recorder_restarts_afte
         $allowedRecorderFiles = @(
             "pipeline/src/smartcampus/runtime/automatic_recording.py",
             "pipeline/src/smartcampus/runtime/recording_sessions.py",
+            "pipeline/src/smartcampus/runtime/recording_ipc.py",
             "pipeline/src/smartcampus/runtime/recording_timing.py",
             "pipeline/src/smartcampus/runtime/recorder_status.py"
         )

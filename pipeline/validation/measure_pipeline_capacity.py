@@ -93,7 +93,7 @@ from smartcampus.types import PersonTrack  # noqa: E402
 DEFAULT_COUNTS = (0, 1, 2, 3, 4, 5, 6, 7, 8, 12, 16, 24, 32, 36)
 DEFAULT_IDENTITY_COUNTS = (1, 8, 32, 64, 128, 256)
 DEFAULT_STAGES = ("detector", "tracker", "pose", "face", "adaface", "match")
-SUPPORTED_STAGES = DEFAULT_STAGES + ("anti_spoof", "camera_prepare")
+SUPPORTED_STAGES = DEFAULT_STAGES + ("anti_spoof", "camera_prepare", "recording_ipc")
 STAGE_ALIASES = {
     "yolo": "detector",
     "fasttrack": "tracker",
@@ -523,6 +523,163 @@ def _benchmark_camera_prepare(
                 "metrics": {"wall_ms": _summary(timings[name]), "cpu_ms": _summary(cpu_timings[name])},
             })
     return points
+
+
+def _benchmark_recording_ipc(warmup: int, iterations: int) -> list[dict[str, object]]:
+    """Compare snapshot ownership without cameras or a second engine owner."""
+    import tempfile
+    from smartcampus.runtime.recording_ipc import RecordingStreamReader, RecordingStreamWriter
+
+    with tempfile.TemporaryDirectory(prefix="smartcampus-ipc-") as directory:
+        root = Path(directory)
+        frame = _synthetic_texture(960, 540)
+        writers = [RecordingStreamWriter(slot, ipc_dir=root, max_width=960, max_height=540) for slot in ("A", "B")]
+        readers = [RecordingStreamReader(slot, ipc_dir=root) for slot in ("A", "B")]
+        try:
+            for writer in writers:
+                writer.publish(frame, frame_index=1, captured_at_ns=1, metadata={"source_frame_size": [1920, 1080]})
+            snapshots = [reader.read() for reader in readers]
+            if any(item is None or not np.array_equal(item.frame, frame) for item in snapshots):
+                raise RuntimeError("recording IPC pixel parity failed")
+            for writer in writers:
+                for index in range(2, 5):
+                    writer.publish(np.zeros_like(frame), frame_index=index, captured_at_ns=index, metadata={})
+            if any(not np.array_equal(item.frame, frame) for item in snapshots):
+                raise RuntimeError("recording IPC snapshots changed after slot reuse")
+            values = {"owned_snapshot": [], "snapshot_plus_copy": []}
+            for iteration in range(warmup + iterations):
+                order = list(values) if iteration % 2 == 0 else list(reversed(values))
+                for name in order:
+                    started = time.perf_counter()
+                    items = [reader.read() for reader in readers]
+                    if name == "snapshot_plus_copy":
+                        tuple(item.frame.copy() for item in items)
+                    elapsed = (time.perf_counter() - started) * 1000.0
+                    if iteration >= warmup:
+                        values[name].append(elapsed)
+            return [{"runtime": name, "streams": 2, "pixel_parity": True, "snapshot_survives_slot_reuse": True, "metrics": {"wall_ms": _summary(samples)}} for name, samples in values.items()]
+        finally:
+            for reader in readers:
+                reader.close()
+            for writer in writers:
+                writer.close()
+
+
+def _check_graph_batch_switching(auto_backend: Any, graphs: Any) -> dict[str, object]:
+    """Exercise new input addresses, B1 slices, and repeated B1/B2 switches."""
+    backend = getattr(auto_backend, "backend", auto_backend)
+    dtype = torch.float16 if backend.fp16 else torch.float32
+    checks = []
+    for seed, batch, offset in ((5, 2, 0), (6, 1, 1), (7, 2, 0), (8, 1, 0), (9, 1, 1), (10, 2, 0)):
+        source = torch.from_numpy(np.random.default_rng(seed).random((2, 3, 384, 640)).astype(np.float32)).to(device=backend.device, dtype=dtype)
+        tensor = source[offset:offset + batch]
+        torch.cuda.synchronize()
+        expected = [value.detach().cpu().clone() for value in backend.forward(tensor)]
+        actual = graphs.forward(tensor)
+        equal = actual is not None and all(torch.equal(a, b.cpu()) for a, b in zip(expected, actual, strict=True))
+        checks.append({"batch": batch, "offset": offset, "exact_output_parity": equal})
+        if not equal:
+            raise RuntimeError(f"Graph batch-switch output mismatch: B{batch}, offset {offset}")
+    return {"checks": checks, "workspace_mib": graphs._workspace.numel() / 1024**2}
+
+
+def _benchmark_gpu_launch(
+    auto_backend: Any,
+    shape: tuple[int, ...],
+    warmup: int,
+    iterations: int,
+    production_graphs: Any | None = None,
+) -> dict[str, object]:
+    """Compare identical TensorRT work with synchronous, async, and graph launch.
+
+    Own one fixed-shape context and stable buffers for the graph. Never capture
+    or mutate the production backend context, which may switch B1/B2 shapes.
+    Timings include completion and the same compact CPU output transfer.
+    """
+    import tensorrt as trt
+
+    backend = getattr(auto_backend, "backend", auto_backend)
+    engine = backend.model
+    context = engine.create_execution_context()
+    stream = torch.cuda.Stream()
+    names = [engine.get_tensor_name(i) for i in range(engine.num_io_tensors)]
+    inputs = [name for name in names if engine.get_tensor_mode(name) == trt.TensorIOMode.INPUT]
+    if len(inputs) != 1 or not context.set_input_shape(inputs[0], shape):
+        raise RuntimeError("GPU launch probe requires one supported fixed input shape")
+    buffers = {
+        name: torch.empty(
+            tuple(context.get_tensor_shape(name)),
+            device="cuda",
+            dtype=torch.from_numpy(np.empty((), dtype=trt.nptype(engine.get_tensor_dtype(name)))).dtype,
+        )
+        for name in names
+    }
+    for name, tensor in buffers.items():
+        if not context.set_tensor_address(name, tensor.data_ptr()):
+            raise RuntimeError(f"TensorRT rejected launch-probe address for {name}")
+    model_input = buffers[inputs[0]]
+    output_names = [name for name in names if name not in inputs]
+    addresses = [buffers[name].data_ptr() for name in names]
+
+    def sync_launch() -> None:
+        if not context.execute_v2(addresses):
+            raise RuntimeError("TensorRT synchronous launch failed")
+
+    def async_launch() -> None:
+        if not context.execute_async_v3(stream.cuda_stream):
+            raise RuntimeError("TensorRT asynchronous launch failed")
+
+    model_input.zero_()
+    torch.cuda.synchronize()
+    with torch.cuda.stream(stream):
+        for _ in range(max(3, warmup)):
+            async_launch()
+    stream.synchronize()
+    graph = torch.cuda.CUDAGraph()
+    with torch.cuda.graph(graph, stream=stream):
+        async_launch()
+    variants = {"synchronous": sync_launch, "async_stream": async_launch, "cuda_graph": graph.replay}
+    if production_graphs is not None:
+        variants["production_graph"] = lambda: production_graphs.forward(model_input)
+
+    def run(operation: Callable[[], None]) -> list[np.ndarray]:
+        with torch.cuda.stream(stream):
+            outputs = operation()
+            result = [value.cpu().numpy() for value in outputs] if isinstance(outputs, list) else [buffers[name].cpu().numpy() for name in output_names]
+        stream.synchronize()
+        return result
+
+    parity = []
+    for seed in (31, 97, 0):
+        pixels = np.random.default_rng(seed).random(shape).astype(np.float32) if seed else np.zeros(shape, np.float32)
+        model_input.copy_(torch.from_numpy(pixels))
+        torch.cuda.synchronize()
+        expected = run(sync_launch)
+        for name, operation in variants.items():
+            actual = run(operation)
+            equal = all(np.array_equal(a, b) for a, b in zip(expected, actual, strict=True))
+            parity.append({"seed": seed, "runtime": name, "exact_output_parity": equal})
+            if not equal:
+                raise RuntimeError(f"GPU launch output changed for {name}, seed {seed}")
+
+    wall = {name: [] for name in variants}
+    cpu = {name: [] for name in variants}
+    for iteration in range(warmup + iterations):
+        order = list(variants) if iteration % 2 == 0 else list(reversed(variants))
+        for name in order:
+            cpu_started = time.process_time()
+            started = time.perf_counter()
+            run(variants[name])
+            elapsed = (time.perf_counter() - started) * 1000.0
+            cpu_elapsed = (time.process_time() - cpu_started) * 1000.0
+            if iteration >= warmup:
+                wall[name].append(elapsed)
+                cpu[name].append(cpu_elapsed)
+    return {
+        "shape": list(shape), "parity": parity,
+        "metrics": {name: {"wall_ms": _summary(wall[name]), "cpu_ms": _summary(cpu[name])} for name in variants},
+        "scope": "Fixed-input TensorRT launch, completion, and CPU output transfer; excludes input preparation and other pipeline work.",
+    }
 
 
 def _benchmark_detector(
@@ -1942,6 +2099,24 @@ def _benchmark(args: argparse.Namespace) -> dict[str, object]:
             torch.cuda.synchronize()
             torch.cuda.reset_peak_memory_stats()
 
+        if "recording_ipc" in stages:
+            output["recording_ipc"] = _benchmark_recording_ipc(args.warmup, args.iterations)
+        if args.gpu_launch_probe:
+            output["gpu_launch"] = {}
+            if base is not None:
+                prepared = [prepare_detector_frame(frame, config.model.detector_max_side) for frame in textured_frames]
+                base.predict_prepared_frames(prepared)
+                output["gpu_launch"]["detector"] = _benchmark_gpu_launch(
+                    base.model.predictor.model, (streams, 3, *prepared[0].shape[:2]), args.warmup, args.iterations, base._cuda_graphs,
+                )
+                output["gpu_launch"]["detector_switching"] = _check_graph_batch_switching(base.model.predictor.model, base._cuda_graphs)
+            if pose_runner is not None and getattr(pose_runner, "model", None) is not None:
+                output["gpu_launch"]["pose_switching"] = _check_graph_batch_switching(pose_runner.model.predictor.model, pose_runner._cuda_graphs)
+                for batch in (1, 2):
+                    output["gpu_launch"][f"pose_b{batch}"] = _benchmark_gpu_launch(
+                        pose_runner.model.predictor.model,
+                        (batch, 3, pose_runner.input_size[1], pose_runner.input_size[0]), args.warmup, args.iterations, pose_runner._cuda_graphs,
+                    )
         if "camera_prepare" in stages:
             output["camera_prepare"] = _benchmark_camera_prepare(
                 textured_frames, config.model.detector_max_side, args.warmup, args.iterations,
@@ -2247,6 +2422,7 @@ def _benchmark_parser(subparsers: Any) -> None:
         default=",".join(str(value) for value in DEFAULT_IDENTITY_COUNTS),
     )
     parser.add_argument("--detector-batches", default="1,2,3,4,6,8")
+    parser.add_argument("--gpu-launch-probe", action="store_true", help="Compare synchronous/async/CUDA-graph GPU launches with exact output parity on separate fixed-shape contexts.")
     parser.add_argument(
         "--detector-runtime-paths",
         action="store_true",
@@ -2449,6 +2625,7 @@ def _print_benchmark_summary(result: dict[str, object]) -> None:
         return
     definitions = (
         ("camera_prepare", "workers", "workers"),
+        ("recording_ipc", "streams", "streams"),
         ("detector", "batch_size", "B"),
         ("tracker", "people", "people"),
         ("pose", "people", "people"),

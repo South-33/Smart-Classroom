@@ -42,6 +42,12 @@ def test_recording_ipc_keeps_frame_and_metadata_atomic(tmp_path):
         assert updated.frame_index == 102
         assert updated.metadata["tracks"][0]["track_id"] == 8
         assert np.array_equal(updated.frame, second)
+        # The shared slots may be reused while the recorder still owns a frame.
+        writer.publish(second + 1, frame_index=103, captured_at_ns=3_000, metadata={})
+        writer.publish(second + 2, frame_index=104, captured_at_ns=4_000, metadata={})
+        assert np.array_equal(item.frame, first)
+        assert np.array_equal(updated.frame, second)
+        assert not item.frame.flags.writeable
     finally:
         reader.close()
         writer.close()

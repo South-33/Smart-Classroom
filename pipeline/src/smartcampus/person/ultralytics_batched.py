@@ -198,6 +198,11 @@ class UltralyticsBatchedByteTracker:
         # tick. It is valid only until the next detector call and must never be
         # retained by pose/recognition code.
         self.last_prepared_model_input: torch.Tensor | None = None
+        from ..tensorrt_graph import YoloCudaGraphs
+
+        self._cuda_graphs = YoloCudaGraphs.for_backend(
+            getattr(getattr(self.model, "predictor", None), "model", None)
+        )
 
     def set_forensic_trace(self, enabled: bool) -> None:
         self.forensic_trace_enabled = bool(enabled)
@@ -353,7 +358,10 @@ class UltralyticsBatchedByteTracker:
         preprocess_end_ns = timeline["preprocess_end"]["wall_ns"]
 
         inference_started_ns = preprocess_end_ns
-        prediction = predictor.inference(image_tensor)
+        graphs = getattr(self, "_cuda_graphs", None)
+        prediction = graphs.forward(image_tensor) if graphs is not None else None
+        if prediction is None:
+            prediction = predictor.inference(image_tensor)
         mark("inference_end")
         inference_end_ns = timeline["inference_end"]["wall_ns"]
         if isinstance(prediction, (list, tuple)):

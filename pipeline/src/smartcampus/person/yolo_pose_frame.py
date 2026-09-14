@@ -175,6 +175,9 @@ class YoloPoseFrameRunner:
             max_det=POSE_MAX_DETECTIONS,
             verbose=False,
         )
+        from ..tensorrt_graph import YoloCudaGraphs
+
+        self._cuda_graphs = YoloCudaGraphs.for_backend(self.model.predictor.model)
 
     @property
     def runtime_artifact(self) -> str:
@@ -185,6 +188,10 @@ class YoloPoseFrameRunner:
         return "tensorrt" if Path(self.model_path).suffix.lower() == ".engine" else "pytorch"
 
     def close(self) -> None:
+        graphs = getattr(self, "_cuda_graphs", None)
+        if graphs is not None:
+            graphs.close()
+            self._cuda_graphs = None
         self.model = None
 
     def _predict_shared_tensor(self, model_input: Any) -> Any | None:
@@ -203,7 +210,10 @@ class YoloPoseFrameRunner:
         expected_dtype = torch.float16 if bool(getattr(backend, "fp16", False)) else torch.float32
         if model_input.dtype != expected_dtype:
             return None
-        prediction = predictor.inference(model_input)
+        graphs = getattr(self, "_cuda_graphs", None)
+        prediction = graphs.forward(model_input) if graphs is not None else None
+        if prediction is None:
+            prediction = predictor.inference(model_input)
         if isinstance(prediction, (list, tuple)):
             if len(prediction) != 1:
                 return None
