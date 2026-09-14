@@ -35,6 +35,8 @@ pipeline/src/smartcampus/person/models/yolo26n-pose.pt
 pipeline/src/smartcampus/face/models/*
 *.onnx
 *.engine
+*.engine.json
+/*.pt
 
 Arducam Noise/
 ardu_noise_capture_*/
