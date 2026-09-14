@@ -12,6 +12,7 @@ from pipeline.validation.experiments.passage_research.synthetic_scene_event_mode
     _match_world_events,
     build_dense_targets,
     build_scene_features,
+    scene_timestamps,
 )
 
 
@@ -55,6 +56,15 @@ def test_scene_features_use_runtime_only_and_not_numeric_track_identity() -> Non
     np.testing.assert_allclose(first, second)
     np.testing.assert_allclose(first_times, second_times)
     assert first.shape[1] == config.feature_count
+
+
+def test_scene_timestamps_matches_feature_builder_clock() -> None:
+    config = FeatureConfig(sample_hz=15.0)
+    record = _runtime_record()
+
+    _features, feature_times = build_scene_features(record, config=config)
+
+    np.testing.assert_array_equal(scene_timestamps(record, config=config), feature_times)
 
 
 def test_dense_targets_keep_close_events_distinct() -> None:

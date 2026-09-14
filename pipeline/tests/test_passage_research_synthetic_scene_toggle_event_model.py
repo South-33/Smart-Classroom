@@ -3,15 +3,19 @@ from __future__ import annotations
 import numpy as np
 import torch
 
+import pipeline.validation.experiments.passage_research.synthetic_scene_toggle_event_model as toggle_model_module
 from pipeline.validation.experiments.passage_research.synthetic_scene_event_model import CacheData, FeatureConfig
 from pipeline.validation.experiments.passage_research.synthetic_scene_toggle_event_model import (
     STATE_TO_INDEX,
     ToggleSceneGRU,
+    _mismatch_scene_feature_arrays,
     ablate_camera_features,
     build_toggle_targets,
     decode_toggle_events,
     evaluate_camera_ablation_safety,
     evaluate_camera_contract_safety,
+    evaluate_model,
+    evaluate_model_and_camera_contract,
     mismatch_outside_camera_features,
 )
 
@@ -184,6 +188,80 @@ def test_camera_contract_safety_includes_cross_world_mismatch_gate() -> None:
         "pairing": "inside_primary_plus_outside_next_world_cyclic",
     }
     assert result["passes"] is True
+
+
+def test_camera_contract_safety_builds_each_world_features_once(monkeypatch) -> None:
+    config = FeatureConfig(sample_hz=15.0)
+    model = ToggleSceneGRU(input_size=config.feature_count, hidden_size=5).eval()
+    with torch.no_grad():
+        for parameter in model.parameters():
+            parameter.zero_()
+    records = [
+        {
+            "sample_id": f"world-{index}",
+            "runtime": {"fps": 30.0, "frame_count": 61 + 30 * index, "observations": []},
+        }
+        for index in range(3)
+    ]
+    cache = CacheData(manifest={}, runtime_records=records, label_records=[])
+    original = toggle_model_module.build_scene_features
+    calls: list[str] = []
+
+    def counted(record, *, config):
+        calls.append(str(record["sample_id"]))
+        return original(record, config=config)
+
+    monkeypatch.setattr(toggle_model_module, "build_scene_features", counted)
+
+    evaluate_camera_contract_safety(model, cache, config=config)
+
+    assert calls == ["world-0", "world-1", "world-2"]
+
+
+def test_combined_evaluator_matches_separate_score_and_contract_paths() -> None:
+    config = FeatureConfig(sample_hz=15.0)
+    model = ToggleSceneGRU(input_size=config.feature_count, hidden_size=5).eval()
+    with torch.no_grad():
+        for parameter in model.parameters():
+            parameter.zero_()
+    runtime_records = [
+        {
+            "sample_id": f"world-{index}",
+            "runtime": {"fps": 30.0, "frame_count": 61 + index * 30, "observations": []},
+        }
+        for index in range(3)
+    ]
+    label_records = [
+        {
+            "sample_id": f"world-{index}",
+            "labels": {"events": []},
+            "diagnostics": {"family": "unit"},
+        }
+        for index in range(3)
+    ]
+    cache = CacheData(manifest={}, runtime_records=runtime_records, label_records=label_records)
+
+    separate_score = evaluate_model(model, cache, config=config)
+    separate_contract = evaluate_camera_contract_safety(model, cache, config=config)
+    combined_score, combined_contract = evaluate_model_and_camera_contract(
+        model,
+        cache,
+        config=config,
+    )
+
+    assert combined_score == separate_score
+    assert combined_contract == separate_contract
+
+
+def test_mismatched_scene_arrays_keep_primary_inside_and_bound_donor_duration() -> None:
+    primary = np.arange(5 * 8, dtype=np.float32).reshape(5, 8)
+    donor = (1000.0 + np.arange(3 * 8, dtype=np.float32)).reshape(3, 8)
+
+    mismatched = _mismatch_scene_feature_arrays(primary, donor)
+
+    np.testing.assert_array_equal(mismatched[:, :4], primary[:, :4])
+    np.testing.assert_array_equal(mismatched[:3, 4:], donor[:, 4:])
+    np.testing.assert_array_equal(mismatched[3:, 4:], np.zeros((2, 4), dtype=np.float32))
 
 
 def test_camera_mismatch_keeps_inside_and_rotates_outside_between_worlds() -> None:

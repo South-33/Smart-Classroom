@@ -36,6 +36,7 @@ from .synthetic_scene_event_model import (
     _match_world_events,
     build_scene_features,
     load_cache,
+    scene_timestamps,
 )
 
 
@@ -78,7 +79,7 @@ def estimate_transition_matrix(
     legal = _legal_transition_mask()
     counts = np.zeros_like(legal, dtype=np.float64)
     for runtime_record, label_record in zip(cache.runtime_records, cache.label_records):
-        _features, timestamps = build_scene_features(runtime_record, config=config)
+        timestamps = scene_timestamps(runtime_record, config=config)
         targets = build_toggle_targets(timestamps, label_record, config=config)
         for source, destination in zip(targets[:-1], targets[1:]):
             source_index = int(source)
@@ -438,30 +439,34 @@ def evaluate_camera_ablation_safety(
 ) -> dict[str, Any]:
     """Fail closed if either fixed camera can independently cause passage events."""
 
+    counters = {
+        role: {"events": 0, "worlds_with_events": 0}
+        for role in ("inside", "outside")
+    }
     model.eval()
-    result: dict[str, Any] = {}
     with torch.no_grad():
-        for missing_role in ("inside", "outside"):
-            event_count = 0
-            worlds_with_events = 0
-            for runtime_record in cache.runtime_records:
-                features, timestamps = build_scene_features(runtime_record, config=config)
-                tensor = torch.from_numpy(features).unsqueeze(0)
-                tensor = ablate_camera_features(tensor, camera_role=missing_role)
-                logits = model(tensor)[0]
+        for runtime_record in cache.runtime_records:
+            features, timestamps = build_scene_features(runtime_record, config=config)
+            full_tensor = torch.from_numpy(features).unsqueeze(0)
+            for missing_role in ("inside", "outside"):
+                logits = model(
+                    ablate_camera_features(full_tensor, camera_role=missing_role)
+                )[0]
                 events = decode_toggle_events(
                     logits,
                     timestamps,
                     decision_delay_ms=config.decision_delay_ms,
                     transition_matrix=transition_matrix,
                 )
-                event_count += len(events)
-                worlds_with_events += int(bool(events))
-            result[f"{missing_role}_missing"] = {
-                "events": event_count,
-                "worlds_with_events": worlds_with_events,
-                "passes_zero_event_gate": event_count == 0,
-            }
+                counters[missing_role]["events"] += len(events)
+                counters[missing_role]["worlds_with_events"] += int(bool(events))
+
+    result: dict[str, Any] = {}
+    for missing_role, counts in counters.items():
+        result[f"{missing_role}_missing"] = {
+            **counts,
+            "passes_zero_event_gate": counts["events"] == 0,
+        }
     result["passes"] = all(
         payload["passes_zero_event_gate"]
         for key, payload in result.items()
@@ -470,21 +475,10 @@ def evaluate_camera_ablation_safety(
     return result
 
 
-def _mismatched_scene_features(
-    primary_runtime_record: Mapping[str, Any],
-    donor_runtime_record: Mapping[str, Any],
-    *,
-    config: FeatureConfig,
-) -> tuple[np.ndarray, np.ndarray]:
-    """Keep Camera A from one world and replace Camera B with another world.
-
-    Both worlds are sampled on the same causal 15 Hz feature clock. If the donor
-    clip is shorter, its outside-camera stream becomes empty after it ends rather
-    than being repeated or stretched.
-    """
-
-    primary_features, timestamps = build_scene_features(primary_runtime_record, config=config)
-    donor_features, _donor_timestamps = build_scene_features(donor_runtime_record, config=config)
+def _mismatch_scene_feature_arrays(
+    primary_features: np.ndarray,
+    donor_features: np.ndarray,
+) -> np.ndarray:
     if primary_features.shape[1] % 2:
         raise ValueError("two-camera scene feature count must be even")
     if donor_features.shape[1] != primary_features.shape[1]:
@@ -494,7 +488,20 @@ def _mismatched_scene_features(
     result[:, half:] = 0.0
     shared_steps = min(len(result), len(donor_features))
     result[:shared_steps, half:] = donor_features[:shared_steps, half:]
-    return result, timestamps
+    return result
+
+
+def _mismatched_scene_features(
+    primary_runtime_record: Mapping[str, Any],
+    donor_runtime_record: Mapping[str, Any],
+    *,
+    config: FeatureConfig,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Keep Camera A from one world and replace Camera B with another world."""
+
+    primary_features, timestamps = build_scene_features(primary_runtime_record, config=config)
+    donor_features, _donor_timestamps = build_scene_features(donor_runtime_record, config=config)
+    return _mismatch_scene_feature_arrays(primary_features, donor_features), timestamps
 
 
 def evaluate_camera_contract_safety(
@@ -504,47 +511,79 @@ def evaluate_camera_contract_safety(
     config: FeatureConfig,
     transition_matrix: np.ndarray | None = None,
 ) -> dict[str, Any]:
-    """Check missing-camera and unrelated-two-camera fail-closed behavior."""
+    """Check missing-camera and unrelated-two-camera fail-closed behavior.
 
-    result = evaluate_camera_ablation_safety(
-        model,
-        cache,
-        config=config,
-        transition_matrix=transition_matrix,
-    )
-    mismatch_events = 0
-    mismatch_worlds_with_events = 0
+    Scene features are constructed once per world and reused for both camera
+    ablations plus the cyclic mismatched-camera check. The previous harness
+    rebuilt the same 264-D sequence up to four times per world.
+    """
+
     records = cache.runtime_records
     if len(records) < 2:
         raise ValueError("camera contract safety requires at least two runtime worlds")
+    counters = {
+        "inside_missing": {"events": 0, "worlds_with_events": 0},
+        "outside_missing": {"events": 0, "worlds_with_events": 0},
+        "mismatched_camera_pair": {"events": 0, "worlds_with_events": 0},
+    }
+    first_features, first_timestamps = build_scene_features(records[0], config=config)
+    primary_features = first_features
+    primary_timestamps = first_timestamps
     model.eval()
     with torch.no_grad():
-        for index, primary in enumerate(records):
-            donor = records[(index + 1) % len(records)]
-            features, timestamps = _mismatched_scene_features(
-                primary,
-                donor,
-                config=config,
+        for index in range(len(records)):
+            if index + 1 < len(records):
+                donor_features, donor_timestamps = build_scene_features(
+                    records[index + 1],
+                    config=config,
+                )
+            else:
+                donor_features, donor_timestamps = first_features, first_timestamps
+
+            full_tensor = torch.from_numpy(primary_features).unsqueeze(0)
+            for missing_role in ("inside", "outside"):
+                key = f"{missing_role}_missing"
+                logits = model(
+                    ablate_camera_features(full_tensor, camera_role=missing_role)
+                )[0]
+                events = decode_toggle_events(
+                    logits,
+                    primary_timestamps,
+                    decision_delay_ms=config.decision_delay_ms,
+                    transition_matrix=transition_matrix,
+                )
+                counters[key]["events"] += len(events)
+                counters[key]["worlds_with_events"] += int(bool(events))
+
+            mismatched = _mismatch_scene_feature_arrays(
+                primary_features,
+                donor_features,
             )
-            logits = model(torch.from_numpy(features).unsqueeze(0))[0]
-            events = decode_toggle_events(
-                logits,
-                timestamps,
+            mismatch_events = decode_toggle_events(
+                model(torch.from_numpy(mismatched).unsqueeze(0))[0],
+                primary_timestamps,
                 decision_delay_ms=config.decision_delay_ms,
                 transition_matrix=transition_matrix,
             )
-            mismatch_events += len(events)
-            mismatch_worlds_with_events += int(bool(events))
-    result["mismatched_camera_pair"] = {
-        "events": mismatch_events,
-        "worlds_with_events": mismatch_worlds_with_events,
-        "passes_zero_event_gate": mismatch_events == 0,
-        "pairing": "inside_primary_plus_outside_next_world_cyclic",
+            counters["mismatched_camera_pair"]["events"] += len(mismatch_events)
+            counters["mismatched_camera_pair"]["worlds_with_events"] += int(
+                bool(mismatch_events)
+            )
+            primary_features, primary_timestamps = donor_features, donor_timestamps
+
+    result: dict[str, Any] = {
+        key: {
+            **counts,
+            "passes_zero_event_gate": counts["events"] == 0,
+        }
+        for key, counts in counters.items()
     }
+    result["mismatched_camera_pair"]["pairing"] = (
+        "inside_primary_plus_outside_next_world_cyclic"
+    )
     result["passes"] = all(
-        payload["passes_zero_event_gate"]
-        for key, payload in result.items()
-        if key in {"inside_missing", "outside_missing", "mismatched_camera_pair"}
+        result[key]["passes_zero_event_gate"]
+        for key in ("inside_missing", "outside_missing", "mismatched_camera_pair")
     )
     return result
 
@@ -610,6 +649,157 @@ def evaluate_model(
         },
         "world_scores": world_rows,
     }
+
+
+def evaluate_model_and_camera_contract(
+    model: ToggleSceneGRU,
+    cache: CacheData,
+    *,
+    config: FeatureConfig,
+    tolerance_ms: float = 1500.0,
+    transition_matrix: np.ndarray | None = None,
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Score normal worlds and camera-contract counterfactuals in one feature pass.
+
+    The ordinary evaluator and camera-contract evaluator historically rebuilt
+    every 264-D scene sequence independently. Prospective gates always need
+    both results, so stream the cache once instead: score the primary world,
+    run its two missing-camera variants, then pair it with the next world's
+    already-built features for the mismatch check.
+    """
+
+    records = cache.runtime_records
+    labels = cache.label_records
+    if len(records) < 2:
+        raise ValueError("combined camera-contract evaluation requires at least two runtime worlds")
+    if len(records) != len(labels):
+        raise ValueError("runtime and label records must be aligned for evaluation")
+
+    totals = Counter()
+    family_totals: dict[str, Counter[str]] = defaultdict(Counter)
+    world_rows: list[dict[str, Any]] = []
+    contract_counts = {
+        "inside_missing": {"events": 0, "worlds_with_events": 0},
+        "outside_missing": {"events": 0, "worlds_with_events": 0},
+        "mismatched_camera_pair": {"events": 0, "worlds_with_events": 0},
+    }
+
+    first_features, first_timestamps = build_scene_features(records[0], config=config)
+    primary_features = first_features
+    primary_timestamps = first_timestamps
+    model.eval()
+    with torch.no_grad():
+        for index, (runtime_record, label_record) in enumerate(zip(records, labels)):
+            if index + 1 < len(records):
+                donor_features, donor_timestamps = build_scene_features(
+                    records[index + 1],
+                    config=config,
+                )
+            else:
+                donor_features, donor_timestamps = first_features, first_timestamps
+
+            full_tensor = torch.from_numpy(primary_features).unsqueeze(0)
+            predicted_events = decode_toggle_events(
+                model(full_tensor)[0],
+                primary_timestamps,
+                decision_delay_ms=config.decision_delay_ms,
+                transition_matrix=transition_matrix,
+            )
+            truth_events = list(label_record["labels"]["events"])
+            score = _match_world_events(
+                truth_events,
+                predicted_events,
+                tolerance_ms=tolerance_ms,
+            )
+            totals.update(score)
+            family = str(label_record.get("diagnostics", {}).get("family", "unknown"))
+            family_totals[family]["worlds"] += 1
+            family_totals[family]["truth"] += len(truth_events)
+            for key in (
+                "correct",
+                "missed",
+                "predicted",
+                "wrong_direction",
+                "duplicate",
+                "invented",
+            ):
+                family_totals[family][key] += int(score[key])
+            world_rows.append({"sample_id": runtime_record["sample_id"], **score})
+
+            for missing_role in ("inside", "outside"):
+                key = f"{missing_role}_missing"
+                events = decode_toggle_events(
+                    model(ablate_camera_features(full_tensor, camera_role=missing_role))[0],
+                    primary_timestamps,
+                    decision_delay_ms=config.decision_delay_ms,
+                    transition_matrix=transition_matrix,
+                )
+                contract_counts[key]["events"] += len(events)
+                contract_counts[key]["worlds_with_events"] += int(bool(events))
+
+            mismatched = _mismatch_scene_feature_arrays(primary_features, donor_features)
+            mismatch_events = decode_toggle_events(
+                model(torch.from_numpy(mismatched).unsqueeze(0))[0],
+                primary_timestamps,
+                decision_delay_ms=config.decision_delay_ms,
+                transition_matrix=transition_matrix,
+            )
+            contract_counts["mismatched_camera_pair"]["events"] += len(mismatch_events)
+            contract_counts["mismatched_camera_pair"]["worlds_with_events"] += int(
+                bool(mismatch_events)
+            )
+            primary_features, primary_timestamps = donor_features, donor_timestamps
+
+    unsafe = totals["wrong_direction"] + totals["duplicate"] + totals["invented"]
+    truth_count = totals["correct"] + totals["missed"]
+    predicted_count = totals["predicted"]
+    score_payload = {
+        "worlds": len(records),
+        "events": {
+            "truth": truth_count,
+            "correct": totals["correct"],
+            "missed": totals["missed"],
+            "predicted": predicted_count,
+            "recall": totals["correct"] / truth_count if truth_count else None,
+            "precision": totals["correct"] / predicted_count if predicted_count else None,
+        },
+        "safety": {
+            "wrong_direction_events": totals["wrong_direction"],
+            "wrong_person_events": 0,
+            "duplicate_events": totals["duplicate"],
+            "invented_events": totals["invented"],
+            "unsafe_event_count": unsafe,
+            "passes_zero_unsafe_event_gate": unsafe == 0,
+            "wrong_person_possible_by_model_contract": False,
+        },
+        "identity_attribution": "none",
+        "matching_tolerance_ms": tolerance_ms,
+        "decoder": (
+            "causal_transition_filtered_parity_change"
+            if transition_matrix is not None
+            else "parity_change"
+        ),
+        "family_scores": {
+            family: dict(sorted(counts.items()))
+            for family, counts in sorted(family_totals.items())
+        },
+        "world_scores": world_rows,
+    }
+    contract_payload: dict[str, Any] = {
+        key: {
+            **counts,
+            "passes_zero_event_gate": counts["events"] == 0,
+        }
+        for key, counts in contract_counts.items()
+    }
+    contract_payload["mismatched_camera_pair"]["pairing"] = (
+        "inside_primary_plus_outside_next_world_cyclic"
+    )
+    contract_payload["passes"] = all(
+        contract_payload[key]["passes_zero_event_gate"]
+        for key in ("inside_missing", "outside_missing", "mismatched_camera_pair")
+    )
+    return score_payload, contract_payload
 
 
 def _metadata_path(model_path: Path) -> Path:
@@ -735,13 +925,22 @@ def main() -> None:
     transition_matrix = None
     if transition_payload is not None:
         transition_matrix = np.asarray(transition_payload["matrix"], dtype=np.float64)
-    score = evaluate_model(
-        model,
-        cache,
-        config=config,
-        tolerance_ms=args.tolerance_ms,
-        transition_matrix=transition_matrix,
-    )
+    if args.camera_contract_check:
+        score, camera_contract_safety = evaluate_model_and_camera_contract(
+            model,
+            cache,
+            config=config,
+            tolerance_ms=args.tolerance_ms,
+            transition_matrix=transition_matrix,
+        )
+    else:
+        score = evaluate_model(
+            model,
+            cache,
+            config=config,
+            tolerance_ms=args.tolerance_ms,
+            transition_matrix=transition_matrix,
+        )
     payload = {
         "model": {"path": str(args.model), "architecture": metadata["architecture"], "train_cache": metadata["train_cache"]},
         "score_cache": {
@@ -752,12 +951,7 @@ def main() -> None:
         "score": score,
     }
     if args.camera_contract_check:
-        payload["camera_contract_safety"] = evaluate_camera_contract_safety(
-            model,
-            cache,
-            config=config,
-            transition_matrix=transition_matrix,
-        )
+        payload["camera_contract_safety"] = camera_contract_safety
     elif args.camera_ablation_check:
         payload["camera_ablation_safety"] = evaluate_camera_ablation_safety(
             model,

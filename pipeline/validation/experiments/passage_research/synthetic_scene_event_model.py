@@ -132,7 +132,7 @@ def _read_jsonl_gzip(path: Path, expected_sha256: str) -> list[Mapping[str, Any]
 
 def load_cache(cache_dir: Path) -> CacheData:
     manifest = json.loads((cache_dir / "manifest.json").read_text(encoding="utf-8"))
-    if manifest.get("schema_version") != 1:
+    if manifest.get("schema_version") not in {1, 2}:
         raise RuntimeError(f"unsupported cache schema: {manifest.get('schema_version')!r}")
     boundary = manifest.get("runtime_boundary", {})
     if boundary.get("synthetic_ids_or_truth") is not False:
@@ -161,6 +161,26 @@ def _sampled_frame_indices(frame_count: int, fps: float, sample_hz: float) -> li
     sample_count = int(math.floor(duration_seconds * sample_hz)) + 1
     indices = [min(frame_count - 1, int(math.floor(index * fps / sample_hz))) for index in range(sample_count)]
     return list(dict.fromkeys(indices))
+
+
+def scene_timestamps(
+    runtime_record: Mapping[str, Any],
+    *,
+    config: FeatureConfig,
+) -> np.ndarray:
+    """Return the model decision clock without constructing scene features."""
+
+    runtime = runtime_record["runtime"]
+    fps = float(runtime["fps"])
+    frame_indices = _sampled_frame_indices(
+        int(runtime["frame_count"]),
+        fps,
+        config.sample_hz,
+    )
+    return np.asarray(
+        [frame_index * 1000.0 / fps for frame_index in frame_indices],
+        dtype=np.float32,
+    )
 
 
 def _observation_vectors(runtime: Mapping[str, Any], config: FeatureConfig) -> dict[tuple[str, int], list[tuple[int, list[float]]]]:
@@ -258,7 +278,7 @@ def build_scene_features(
     frame_count = int(runtime["frame_count"])
     by_frame_role = _observation_vectors(runtime, config)
     frame_indices = _sampled_frame_indices(frame_count, fps, config.sample_hz)
-    timestamps = np.asarray([frame_index * 1000.0 / fps for frame_index in frame_indices], dtype=np.float32)
+    timestamps = scene_timestamps(runtime_record, config=config)
     features = np.zeros((len(frame_indices), config.feature_count), dtype=np.float32)
     previous_tracks = {"inside": set(), "outside": set()}
     for sample_index, frame_index in enumerate(frame_indices):

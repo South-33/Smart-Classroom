@@ -9,6 +9,7 @@ from pipeline.validation.experiments.passage_research.synthetic_curriculum impor
     CurriculumCounts,
     build_curriculum,
 )
+from pipeline.validation.experiments.passage_research.synthetic_scene_event_model import load_cache
 from pipeline.validation.experiments.passage_research.synthetic_training_cache import (
     DEFAULT_CAMERA_GEOMETRY_PROFILE,
     DEFAULT_CAMERA_TIMING_PROFILE,
@@ -142,3 +143,8 @@ def test_training_cache_writes_runtime_and_labels_as_separate_deterministic_file
         "A_to_B": "exit",
         "B_to_A": "entry",
     }
+
+    loaded = load_cache(first)
+    assert loaded.manifest["schema_version"] == 2
+    assert len(loaded.runtime_records) == first_manifest["worlds"]
+    assert len(loaded.label_records) == first_manifest["worlds"]
