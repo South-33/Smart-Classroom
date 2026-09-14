@@ -1,0 +1,96 @@
+{
+  "decision": "reject",
+  "fresh_identity_holdout": {
+    "identities": 78,
+    "materialized": false,
+    "opened": false,
+    "rule": "Keep the fresh2 78-identity Market holdout sealed. This formulation failed its spent synthetic screen and is closed."
+  },
+  "installed_v32_prospective_cohort_touched": false,
+  "metrics": {
+    "correct_events": 318,
+    "duplicate_events": 1,
+    "invented_events": 3,
+    "missed_events": 60,
+    "precision": 0.9814814814814815,
+    "predicted_events": 324,
+    "recall": 0.8412698412698413,
+    "truth_events": 378,
+    "unsafe_event_count": 6,
+    "wrong_direction_events": 2
+  },
+  "camera_contract": {
+    "inside_missing_events": 0,
+    "mismatched_camera_pair_events": 11,
+    "mismatched_camera_pair_worlds": 7,
+    "outside_missing_events": 0,
+    "passes": false
+  },
+  "family_scores": {
+    "archive_failure": {
+      "correct": 55,
+      "truth": 60,
+      "wrong_direction": 1
+    },
+    "crowded": {
+      "correct": 92,
+      "truth": 105
+    },
+    "mirrored_crowded": {
+      "correct": 71,
+      "truth": 105,
+      "wrong_direction": 1
+    },
+    "ordinary": {
+      "correct": 44,
+      "duplicate": 1,
+      "truth": 48
+    },
+    "reverse_edge_negative": {
+      "predicted": 0,
+      "truth": 0
+    },
+    "slow_out_and_back": {
+      "correct": 56,
+      "invented": 3,
+      "truth": 60
+    }
+  },
+  "model": {
+    "architecture": "stateful_scene_appearance_witness_toggle_gru_v1",
+    "metadata_path": "output/experiments/passage_research/_appearance_witness_toggle_v1_spent_screen.pt.json",
+    "metadata_sha256": "133e95dcc899c988a60da34be6a26a8f5f0ea5388e29e36bed280c44da36a44c",
+    "parameter_count": 47887,
+    "path": "output/experiments/passage_research/_appearance_witness_toggle_v1_spent_screen.pt",
+    "sha256": "2bc03b1a149ba74d8f28d09ddc0bb33de4f4d85ce25db9c35f0a5024fc187ceb"
+  },
+  "next_step": "Do not pool all cross-camera appearance into one global best/runner-up witness. Diagnose the spent failures and test whether a small permutation-invariant set of anonymous top-K camera-local correspondence edges, or an equivalently small bipartite fragment graph, can preserve multi-person ambiguity while leaving occurrence possible when appearance is one-sided or absent.",
+  "plan": {
+    "path": "pipeline/validation/experiments/passage_research/frozen/two_camera_appearance_witness_toggle_v1_spent_screen_plan.json",
+    "sha256": "9e7abfc555dd834864b245b814e751a05744d6a418f85c0bacced70c10559da2"
+  },
+  "prospective_data_used": false,
+  "reason": "The compact global appearance witness failed every preregistered requirement: recall was 84.13% instead of at least 90%, six unsafe events remained, and hash-ordered unrelated camera pairs still emitted 11 events across seven worlds. Appearance reduced the training mismatch loss but the pooled witness did not provide enough causal correspondence structure. Do not tune seed, width, loss weights, thresholds, cooldowns, dwell, NMS, or deduplication around this result.",
+  "recorded_at": "2026-09-14",
+  "rejection_id": "two_camera_appearance_witness_toggle_v1_spent_screen_rejection",
+  "runtime_data": {
+    "labels_content_sha256": "1fa22efc63688827bf2d6234d9be958b127c002485c0eee327b6ee8ded3ecb18",
+    "runtime_content_sha256": "9912c824396a3b8927c95dbf025cc7279b61020db264e470639354ef4512e526",
+    "split": "schema3-contract-probe",
+    "worlds": 420
+  },
+  "schema_version": 1,
+  "score": {
+    "path": "output/experiments/passage_research/_appearance_witness_toggle_v1_spent_screen_score.json",
+    "sha256": "a658dfbe11f46dee127cb940cd03178e3a446e1988587280c99f55f22a0117a5"
+  },
+  "screen": {
+    "maximum_duplicate_events": 0,
+    "maximum_invented_events": 0,
+    "maximum_mismatched_camera_pair_events": 0,
+    "maximum_wrong_direction_events": 0,
+    "minimum_recall": 0.9
+  },
+  "source_commit": "16813a0",
+  "status": "rejected_spent_development_screen"
+}
