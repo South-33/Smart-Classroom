@@ -1047,6 +1047,149 @@ def test_new_tracker_id_can_show_soft_appearance_identity_without_hard_lock() ->
     assert snapshot.appearance_identity_status == "provisional"
 
 
+def test_strong_face_match_replaces_wrong_soft_identity_before_hard_lock() -> None:
+    source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
+    config = default_app_config()
+    config.model.yolo_task = "detect"
+    config.face.appearance_soft_recovery_enabled = True
+    pipeline = RecognitionPipeline(config, EnrollmentStore(), source)
+    pipeline.quality_gate = SimpleNamespace(
+        evaluate=lambda **_kwargs: FaceQualityResult(True, True, 0.9, [])
+    )
+    frame = np.zeros((720, 1280, 3), dtype=np.uint8)
+    frame[150:650, 190:450] = (20, 160, 220)
+    for y in range(160, 640, 24):
+        frame[y : y + 5, 190:450] = (45, 185, 245)
+
+    pipeline.prepare(frame, [_track()], frame_index=1, timestamp_ms=33.0, face_attempt_budget=0)
+    pipeline.states[7].locked_label = "Wrong"
+    pipeline.states[7].locked_score = 0.9
+    pipeline.prepare(frame, [_track()], frame_index=2, timestamp_ms=66.0, face_attempt_budget=0)
+    pipeline.prepare(frame, [], frame_index=3, timestamp_ms=99.0, face_attempt_budget=0)
+
+    replacement = replace(_track(), track_id=8)
+    pipeline.prepare(frame, [replacement], frame_index=4, timestamp_ms=132.0, face_attempt_budget=0)
+    assert pipeline.appearance_identity.link(8, timestamp_ms=132.0) is not None
+
+    pipeline._matcher = SimpleNamespace(
+        match=lambda *_args: MatchResult(
+            best_label="Right",
+            best_score=0.85,
+            second_label="Wrong",
+            second_score=0.1,
+            score_margin=0.75,
+            accepted_label="Right",
+            is_known=True,
+            status="accepted",
+        )
+    )
+    prepared = pipeline.prepare(frame, [replacement], frame_index=5, timestamp_ms=165.0)
+    assert len(prepared.candidates) == 1
+    snapshot = pipeline.resolve(prepared, [_observation()])[0]
+
+    assert pipeline.states[8].locked_label is None
+    assert pipeline.states[8].decision_label == "Right"
+    assert snapshot.appearance_identity_label is None
+
+
+def test_weak_face_match_revokes_soft_identity_but_ambiguous_match_does_not() -> None:
+    source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
+    config = default_app_config()
+    config.model.yolo_task = "detect"
+    config.face.appearance_soft_recovery_enabled = True
+    config.face.face_check_interval = 1
+    pipeline = RecognitionPipeline(config, EnrollmentStore(), source)
+    pipeline.quality_gate = SimpleNamespace(
+        evaluate=lambda **_kwargs: FaceQualityResult(True, True, 0.9, [])
+    )
+    frame = np.zeros((720, 1280, 3), dtype=np.uint8)
+    frame[150:650, 190:450] = (20, 160, 220)
+    for y in range(160, 640, 24):
+        frame[y : y + 5, 190:450] = (45, 185, 245)
+
+    pipeline.prepare(frame, [_track()], frame_index=1, timestamp_ms=33.0, face_attempt_budget=0)
+    pipeline.states[7].locked_label = "Known"
+    pipeline.states[7].locked_score = 0.9
+    pipeline.prepare(frame, [_track()], frame_index=2, timestamp_ms=66.0, face_attempt_budget=0)
+    pipeline.prepare(frame, [], frame_index=3, timestamp_ms=99.0, face_attempt_budget=0)
+    replacement = replace(_track(), track_id=8)
+    pipeline.prepare(frame, [replacement], frame_index=4, timestamp_ms=132.0, face_attempt_budget=0)
+
+    pipeline._matcher = SimpleNamespace(
+        match=lambda *_args: MatchResult(
+            best_label="Other",
+            best_score=0.46,
+            second_label="Known",
+            second_score=0.43,
+            score_margin=0.03,
+            accepted_label=None,
+            is_known=False,
+            status="ambiguous",
+        )
+    )
+    ambiguous = pipeline.prepare(frame, [replacement], frame_index=5, timestamp_ms=165.0)
+    pipeline.resolve(ambiguous, [_observation()])
+    assert pipeline.appearance_identity.link(8, timestamp_ms=165.0) is not None
+
+    pipeline._matcher = SimpleNamespace(
+        match=lambda *_args: MatchResult(
+            best_label="Other",
+            best_score=0.2,
+            second_label="Known",
+            second_score=0.19,
+            score_margin=0.01,
+            accepted_label=None,
+            is_known=False,
+            status="unknown",
+        )
+    )
+    weak = pipeline.prepare(frame, [replacement], frame_index=6, timestamp_ms=198.0)
+    pipeline.resolve(weak, [_observation()])
+    assert pipeline.appearance_identity.link(8, timestamp_ms=198.0) is None
+
+
+def test_one_enrolled_identity_cannot_hard_lock_two_clear_tracks() -> None:
+    source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
+    config = default_app_config()
+    config.model.yolo_task = "detect"
+    config.face.min_track_face_hits = 1
+    pipeline = RecognitionPipeline(config, EnrollmentStore(), source)
+    pipeline.quality_gate = SimpleNamespace(
+        evaluate=lambda **_kwargs: FaceQualityResult(True, True, 0.9, [])
+    )
+    frame = np.zeros((720, 1280, 3), dtype=np.uint8)
+    first = replace(_track(), track_id=7, bbox=(100, 100, 300, 650))
+    second = replace(_track(), track_id=8, bbox=(500, 100, 700, 650))
+
+    pipeline.prepare(frame, [first, second], frame_index=1, timestamp_ms=33.0, face_attempt_budget=0)
+    owner = pipeline.states[7]
+    owner.locked_label = "Known"
+    owner.locked_score = 0.9
+    owner.decision_status = "accepted"
+    owner.decision_label = "Known"
+    owner.last_check_sequence = pipeline._sequence
+
+    pipeline._matcher = SimpleNamespace(
+        match=lambda *_args: MatchResult(
+            best_label="Known",
+            best_score=0.9,
+            second_label=None,
+            second_score=None,
+            score_margin=None,
+            accepted_label="Known",
+            is_known=True,
+            status="accepted",
+        )
+    )
+    prepared = pipeline.prepare(frame, [first, second], frame_index=2, timestamp_ms=66.0)
+    assert [candidate.track.track_id for candidate in prepared.candidates] == [8]
+    pipeline.resolve(prepared, [_observation()])
+
+    assert pipeline.states[7].locked_label == "Known"
+    assert pipeline.states[8].locked_label is None
+    assert "already localized" in pipeline.states[8].decision_reason
+
+
 def test_face_attempt_budget_rotates_fairly_across_unlocked_tracks() -> None:
     source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
     config = default_app_config()

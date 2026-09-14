@@ -1161,7 +1161,27 @@ class RecognitionPipeline:
             state.force_scrfd_next_check = True
         elif candidate.selected_path == "pose" and strong_identity_match:
             state.force_scrfd_next_check = False
-        self._apply_match(state, match)
+        # Body appearance is only provisional continuity evidence. A useful
+        # face observation is allowed to disprove it before enough face hits
+        # have accumulated to create a new hard identity.
+        appearance_link = self.appearance_identity.link(
+            candidate.track.track_id,
+            timestamp_ms=(
+                0.0 if candidate.timestamp_ms is None else float(candidate.timestamp_ms)
+            ),
+        )
+        if appearance_link is not None and match.best_score is not None:
+            face_rejects_soft_label = bool(
+                match.best_score < self.config.face.hold_threshold
+                or (
+                    strong_identity_match
+                    and match.best_label is not None
+                    and match.best_label != appearance_link.label
+                )
+            )
+            if face_rejects_soft_label:
+                self.appearance_identity.clear_link(candidate.track.track_id)
+        self._apply_match(candidate.track.track_id, state, match)
 
     def resolve(
         self,
@@ -1182,7 +1202,7 @@ class RecognitionPipeline:
             for track in prepared.tracks
         ]
 
-    def _apply_match(self, state: IdentityEvidence, match: Any) -> bool:
+    def _apply_match(self, track_id: int, state: IdentityEvidence, match: Any) -> bool:
         if state.locked_label is not None:
             return self._apply_locked_match(state, match)
         if match.best_label is None or match.best_score is None:
@@ -1221,6 +1241,24 @@ class RecognitionPipeline:
             state.decision_status = "hold"
             state.decision_reason = f"Need {required - len(scores)} more strong sample(s)"
             return True
+        existing_owner = next(
+            (
+                other_track_id
+                for other_track_id, other_state in self.states.items()
+                if other_track_id != track_id
+                and other_state.locked_label == match.best_label
+                and not other_state.association_ambiguous
+            ),
+            None,
+        )
+        if existing_owner is not None:
+            state.decision_status = "hold"
+            state.decision_label = match.best_label
+            state.decision_score = match.best_score
+            state.decision_reason = (
+                f"Identity already localized on track {existing_owner}; waiting for clear evidence"
+            )
+            return False
         state.locked_label = match.best_label
         state.locked_score = sum(scores) / len(scores)
         state.decision_status = "accepted"
