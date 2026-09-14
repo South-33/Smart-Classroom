@@ -12,6 +12,7 @@ import argparse
 from collections import deque
 from dataclasses import replace
 from datetime import datetime, timezone
+import gc
 import hashlib
 import importlib.metadata
 import json
@@ -608,6 +609,20 @@ class _HostTelemetrySampler:
         return list(self.samples)
 
 
+class _GcPauseTrace:
+    """Attribute GC pauses without changing collection policy or retaining objects."""
+
+    def __init__(self) -> None:
+        self.elapsed_ns = 0
+        self._started_ns = 0
+
+    def callback(self, phase: str, _info: dict[str, object]) -> None:
+        if phase == "start":
+            self._started_ns = time.perf_counter_ns()
+        elif phase == "stop":
+            self.elapsed_ns += time.perf_counter_ns() - self._started_ns
+
+
 def _timeline_trace(
     markers: dict[str, dict[str, object]] | None,
     *,
@@ -696,6 +711,10 @@ def _timeline_trace(
                 "involuntary_context_switches": counter_delta("involuntary_context_switches"),
                 "minor_faults": counter_delta("minor_faults"),
                 "major_faults": counter_delta("major_faults"),
+                "gc_pause_ms": (
+                    None if counter_delta("gc_elapsed_ns") is None
+                    else round(counter_delta("gc_elapsed_ns") / 1_000_000.0, 6)
+                ),
             }
         )
     return {
@@ -2465,6 +2484,9 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
             f"{args.deferred_recognition_batch_size} > {max_embedding_batch_size}"
         )
 
+    gc_trace = _GcPauseTrace()
+    if pair_log_handle is not None:
+        gc.callbacks.append(gc_trace.callback)
     try:
         while pair_index < max(1, args.max_pairs):
             frames = []
@@ -2474,6 +2496,8 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
 
             def mark_pair(name: str) -> None:
                 pair_timeline[name] = stage_marker(scheduler_detail=True)
+                if pair_log_handle is not None:
+                    pair_timeline[name]["gc_elapsed_ns"] = gc_trace.elapsed_ns
 
             mark_pair("pair_start")
             pair_started = pair_timeline["pair_start"]["wall_ns"] / 1_000_000_000.0
@@ -3075,6 +3099,8 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
         run_error = f"{type(exc).__name__}: {exc}"
         raise
     finally:
+        if gc_trace.callback in gc.callbacks:
+            gc.callbacks.remove(gc_trace.callback)
         gpu_profile_state = getattr(args, "gpu_profile_state", {})
         if (
             isinstance(gpu_profile_state, dict)

@@ -1,11 +1,16 @@
 from __future__ import annotations
 
 import argparse
+from contextlib import contextmanager
+from dataclasses import replace
 import json
+import os
 from pathlib import Path
 import statistics
 import subprocess
 import sys
+import tempfile
+import threading
 import time
 from typing import Any
 
@@ -24,6 +29,91 @@ SERVICES = {
     "remote": "smartcampus-remote.service",
     "terminal": "smartcampus-terminal.service",
 }
+
+
+def _process_cpu_snapshot() -> dict[int, tuple[str, int, int]]:
+    """Read process CPU ticks and start time; no command lines or user data."""
+    result = {}
+    for path in Path("/proc").glob("[0-9]*/stat"):
+        try:
+            value = path.read_text()
+            end = value.rindex(")")
+            fields = value[end + 2:].split()
+            result[int(path.parent.name)] = (
+                value[value.index("(") + 1:end],
+                int(fields[11]) + int(fields[12]),
+                int(fields[19]),
+            )
+        except (OSError, ValueError, IndexError):
+            continue
+    return result
+
+
+def _process_cpu_delta(before, after, elapsed_seconds: float) -> list[dict[str, object]]:
+    ticks = os.sysconf("SC_CLK_TCK")
+    rows = []
+    for pid, (name, cpu_ticks, start_ticks) in after.items():
+        previous = before.get(pid)
+        if previous is None or previous[2] != start_ticks:
+            continue
+        percent = 100.0 * (cpu_ticks - previous[1]) / ticks / max(0.001, elapsed_seconds)
+        rows.append({"pid": pid, "process": name, "cpu_percent_one_core": round(percent, 2)})
+    return sorted(rows, key=lambda row: row["cpu_percent_one_core"], reverse=True)[:20]
+
+
+@contextmanager
+def _recording_stress(ipc_dir: Path, fps: float):
+    """Add a bounded IPC recording client; temporary videos are removed on exit."""
+    if fps <= 0:
+        yield None
+        return
+    from smartcampus.runtime.recording_ipc import RecordingStreamReader
+    from smartcampus.runtime.recording_sessions import DualPreviewRecorder
+
+    stop = threading.Event()
+    report = {"target_fps": fps, "submitted_pairs": 0, "source_misses": 0, "error": None}
+
+    def record(root: Path) -> None:
+        os.setpriority(os.PRIO_PROCESS, threading.get_native_id(), 19)
+        recorder = DualPreviewRecorder(root=root, fps=fps, queue_size=2, source="soak-stress")
+        readers = [RecordingStreamReader(slot, ipc_dir=ipc_dir) for slot in ("A", "B")]
+        try:
+            recorder.start()
+            next_pair = time.monotonic()
+            while not stop.is_set():
+                items = [reader.read() for reader in readers]
+                if all(item is not None and item.age_seconds < 1.0 for item in items):
+                    # Keep this temporary compute test out of identity/event evidence.
+                    if recorder.submit(*(replace(item, metadata={}) for item in items)):
+                        report["submitted_pairs"] += 1
+                else:
+                    report["source_misses"] += 1
+                next_pair += 1.0 / fps
+                stop.wait(max(0.0, next_pair - time.monotonic()))
+                next_pair = max(next_pair, time.monotonic())
+        except Exception as exc:
+            report["error"] = f"{type(exc).__name__}: {exc}"
+        finally:
+            try:
+                recorder.stop()
+            except Exception as exc:
+                report["error"] = f"{type(exc).__name__}: {exc}"
+            report["written_pairs"] = recorder.written_pairs
+            report["dropped_pairs"] = recorder.dropped_pairs
+            report["error"] = report["error"] or recorder.error
+            for reader in readers:
+                reader.close()
+
+    with tempfile.TemporaryDirectory(prefix="smartcampus-soak-recording-") as directory:
+        worker = threading.Thread(target=record, args=(Path(directory),), name="soak-recording-client")
+        worker.start()
+        try:
+            yield report
+        finally:
+            stop.set()
+            worker.join(timeout=10.0)
+            if worker.is_alive():
+                raise RuntimeError("Soak recording client did not stop")
 
 
 def _service_snapshot(unit: str) -> tuple[int, int | None, int | None]:
@@ -167,6 +257,7 @@ def run_soak(
 ) -> dict[str, Any]:
     started = time.monotonic()
     started_wall_time = time.time()
+    process_cpu_before = _process_cpu_snapshot()
     deadline = started + duration_seconds
     service_pids: dict[str, list[int]] = {name: [] for name in SERVICES}
     service_restarts: dict[str, list[int]] = {name: [] for name in SERVICES}
@@ -516,6 +607,11 @@ def run_soak(
         "fps": {slot_id: _summary(values) for slot_id, values in fps_by_slot.items()},
         "combined_fps": _summary([value for _elapsed, value in combined_samples]),
         "pair_rate": _summary(pair_rate_values),
+        "process_cpu_over_soak": {
+            "note": "Interval CPU use, 100% equals one core. Processes must exist at both endpoints; capture children are separate rows.",
+            "top_processes": _process_cpu_delta(process_cpu_before, _process_cpu_snapshot(), time.monotonic() - started),
+            "service_pids": {name: values[-1] if values else None for name, values in service_pids.items()},
+        },
         "timing_windows_after_grace": {
             "note": "Summaries of rolling 30-second percentiles, not pooled frame percentiles.",
             "inference_input_samples": inference_input_samples,
@@ -582,6 +678,7 @@ def main() -> None:
     )
     parser.add_argument("--ipc-dir", type=Path, default=default_ipc_dir())
     parser.add_argument("--output", type=Path)
+    parser.add_argument("--recording-stress-fps", type=float, default=0.0, help="Add a low-priority temporary IPC recording client, up to 15 FPS, while normal recording remains active.")
     args = parser.parse_args()
     duration_seconds = (
         120.0
@@ -596,12 +693,23 @@ def main() -> None:
         raise SystemExit(
             "Duration and interval must be positive; startup grace cannot be negative"
         )
-    result = run_soak(
-        duration_seconds=duration_seconds,
-        interval_seconds=args.interval,
-        ipc_dir=args.ipc_dir,
-        startup_grace_seconds=args.startup_grace_seconds,
-    )
+    if not 0 <= args.recording_stress_fps <= 15:
+        raise SystemExit("Recording stress must be between 0 and 15 FPS")
+    with _recording_stress(args.ipc_dir, args.recording_stress_fps) as recording:
+        result = run_soak(
+            duration_seconds=duration_seconds,
+            interval_seconds=args.interval,
+            ipc_dir=args.ipc_dir,
+            startup_grace_seconds=args.startup_grace_seconds,
+        )
+    if recording is not None:
+        result["extra_recording_stress"] = recording
+        result["gates"]["extra_recording_healthy"] = bool(
+            not recording["error"] and recording.get("written_pairs", 0) > 0
+            and recording.get("dropped_pairs", 0) == 0
+            and recording.get("written_pairs", 0) >= duration_seconds * args.recording_stress_fps * 0.90
+        )
+        result["passed"] = all(result["gates"].values())
     document = json.dumps(result, indent=2)
     print(document)
     if args.output is not None:

@@ -34,6 +34,7 @@ function Show-Help {
     Write-Host "  .\dev.ps1 validate replay ...     Replay recorded video through production inference"
     Write-Host "  .\dev.ps1 validate profile ...    Run the named workload regression profile"
     Write-Host "  .\dev.ps1 validate capacity ...   Measure synthetic pipeline capacity"
+    Write-Host "  .\dev.ps1 validate remote ...     Exercise both remote previews during a Jetson soak"
     Write-Host "  .\dev.ps1 validate enrollment ... Compare enrollment template strategies"
     Write-Host "  .\dev.ps1 validate record ...     Record synchronized doorway cameras"
     Write-Host "  .\dev.ps1 validate passage ...    Replay raw video through passage logic"
@@ -717,12 +718,13 @@ try {
                 "replay" { "pipeline/validation/run_production_replay.py" }
                 "profile" { "pipeline/validation/run_workload_profile.py" }
                 "capacity" { "pipeline/validation/measure_pipeline_capacity.py" }
+                "remote" { "ui/remote/client.py" }
                 "enrollment" { "pipeline/src/smartcampus/face/validation/evaluate_enrollment_templates.py" }
                 "record" { "pipeline/src/smartcampus/cameras/validation/record_dual_camera_dataset.py" }
                 "passage" { "pipeline/src/smartcampus/passage/validation/replay_passage_dataset.py" }
                 "inspect" { "pipeline/validation/inspect_production_replay.py" }
                 "video" { "pipeline/validation/video_agent_harness.py" }
-                default { throw "Usage: .\dev.ps1 validate replay|profile|capacity|enrollment|record|passage|pilot-passage|inspect|video [args]" }
+                default { throw "Usage: .\dev.ps1 validate replay|profile|capacity|remote|enrollment|record|passage|pilot-passage|inspect|video [args]" }
             }
             Invoke-NativeChecked $venvPython (@($validationScript) + $validationArgs) "Validation command failed"
         }

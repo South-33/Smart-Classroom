@@ -266,6 +266,8 @@ A production soak should fail on engine restart, model fallback, new OC3, unboun
 
 Generated reports belong in `output/`, not in this manual.
 
+To check client contention, start `.\dev.ps1 validate remote --url <jetson-address> --duration 240 --output output/validation/remote.json` on the laptop, then run `.\dev.ps1 jetson soak --duration 180 --interval 2 --startup-grace-seconds 20 --recording-stress-fps 15 --output output/validation/whole-device.json` in a second terminal. The extra recorder uses existing IPC and a bounded writer queue, strips metadata, removes its temporary videos on exit, and leaves the normal recorder and its schedule active. The soak reports interval CPU use (100% is one core), service PID mapping, and extra-recorder drops. The remote report measures received frames, not network latency. Use longer soaks separately for sustained qualification.
+
 ## Recovery
 
 Camera readers recover independently. Restart the engine only for an engine, GPU, or model fault:

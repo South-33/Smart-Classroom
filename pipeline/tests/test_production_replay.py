@@ -26,6 +26,20 @@ def test_replay_applies_production_thread_limits_before_model_imports() -> None:
         assert os.environ[variable] == "1"
 
 
+def test_gc_trace_attributes_collection_time_without_changing_policy(monkeypatch) -> None:
+    ticks = iter((10, 2_000_010))
+    monkeypatch.setattr(REPLAY.time, "perf_counter_ns", lambda: next(ticks))
+    trace = REPLAY._GcPauseTrace()
+    trace.callback("start", {"generation": 2})
+    trace.callback("stop", {"generation": 2})
+    assert trace.elapsed_ns == 2_000_000
+    markers = {
+        "start": {"wall_ns": 0, "process_cpu_ns": 0, "thread_cpu_ns": 0, "gc_elapsed_ns": 0},
+        "end": {"wall_ns": 3_000_000, "process_cpu_ns": 3_000_000, "thread_cpu_ns": 3_000_000, "gc_elapsed_ns": trace.elapsed_ns},
+    }
+    assert REPLAY._timeline_trace(markers)["segments"][0]["gc_pause_ms"] == 2.0
+
+
 def test_replay_exposes_guarded_918_mhz_turbo_profile() -> None:
     assert REPLAY._GPU_PROFILE_CLOCK_MHZ["balanced"] == 612
     assert REPLAY._GPU_PROFILE_CLOCK_MHZ["boosted"] == 816
@@ -230,6 +244,7 @@ def test_timeline_trace_exposes_wall_and_cpu_share_per_stage() -> None:
             "involuntary_context_switches": 1,
             "minor_faults": 3,
             "major_faults": 0,
+            "gc_pause_ms": None,
         }
     ]
 

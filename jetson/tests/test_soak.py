@@ -1,0 +1,43 @@
+import importlib.util
+from pathlib import Path
+import time
+
+import numpy as np
+
+
+def test_cpu_interval_excludes_restarted_and_new_processes(monkeypatch):
+    path = Path(__file__).resolve().parents[1] / "services" / "soak.py"
+    spec = importlib.util.spec_from_file_location("jetson_soak", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    monkeypatch.setattr(module.os, "sysconf", lambda _: 100, raising=False)
+    before = {10: ("engine", 1000, 1), 11: ("reused_pid", 900, 2)}
+    after = {10: ("engine", 1150, 1), 11: ("replacement", 1000, 3), 12: ("new", 500, 4)}
+    assert module._process_cpu_delta(before, after, 2) == [
+        {"pid": 10, "process": "engine", "cpu_percent_one_core": 75.0}
+    ]
+
+
+def test_stress_recorder_encodes_owned_readonly_ipc_snapshots(tmp_path, monkeypatch):
+    from smartcampus.runtime.recording_ipc import RecordingStreamWriter
+
+    path = Path(__file__).resolve().parents[1] / "services" / "soak.py"
+    spec = importlib.util.spec_from_file_location("jetson_soak_recording", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    monkeypatch.setattr(module.os, "setpriority", lambda *_: None, raising=False)
+    monkeypatch.setattr(module.os, "PRIO_PROCESS", 0, raising=False)
+    writers = [RecordingStreamWriter(slot, ipc_dir=tmp_path, max_width=64, max_height=48) for slot in ("A", "B")]
+    try:
+        for writer in writers:
+            writer.publish(np.full((48, 64, 3), 127, np.uint8), frame_index=1, captured_at_ns=time.monotonic_ns(), metadata={})
+        with module._recording_stress(tmp_path, 15) as report:
+            deadline = time.monotonic() + 2
+            while report["submitted_pairs"] == 0 and report["error"] is None and time.monotonic() < deadline:
+                time.sleep(0.01)
+        assert report["written_pairs"] == 1
+        assert report["dropped_pairs"] == 0
+        assert report["error"] is None
+    finally:
+        for writer in writers:
+            writer.close()

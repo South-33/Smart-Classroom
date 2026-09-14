@@ -288,3 +288,51 @@ def _connection(parsed: Any, *, timeout: float) -> http.client.HTTPConnection:
 def _error_message(payload: dict[str, Any], fallback: str) -> str:
     value = str(payload.get("error") or "").strip()
     return value or fallback
+
+
+def main() -> None:
+    """Exercise the ordinary remote preview client without persisting images."""
+    import argparse
+    from pathlib import Path
+
+    parser = argparse.ArgumentParser(description="Measure both remote previews while a Jetson soak checks device contention")
+    parser.add_argument("--url", required=True)
+    parser.add_argument("--duration", type=float, default=120.0)
+    parser.add_argument("--output", type=Path)
+    args = parser.parse_args()
+    if not 0 < args.duration <= 600:
+        parser.error("duration must be between 0 and 600 seconds")
+    client = RemoteClient(args.url)
+    readers = {slot: client.preview_reader(slot) for slot in ("A", "B")}
+    counts = {slot: 0 for slot in readers}
+    sequences = {slot: None for slot in readers}
+    started = time.monotonic()
+    try:
+        while time.monotonic() - started < args.duration:
+            for slot, reader in readers.items():
+                item = reader.read(after_sequence=sequences[slot])
+                if item is not None:
+                    sequences[slot] = item.sequence
+                    counts[slot] += 1
+            time.sleep(0.003)
+        elapsed = time.monotonic() - started
+    finally:
+        for reader in readers.values():
+            reader.close()
+    result = {
+        "duration_seconds": round(elapsed, 3),
+        "received_frames": counts,
+        "received_fps": {slot: round(count / elapsed, 3) for slot, count in counts.items()},
+        "scope": "Normal remote client receiving both previews; no saved pixels. Pair with a Jetson soak for device CPU/thermal evidence.",
+    }
+    text = json.dumps(result, indent=2)
+    print(text)
+    if args.output is not None:
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        args.output.write_text(text + "\n", encoding="utf-8")
+    if not all(counts.values()):
+        raise SystemExit("One or both remote previews produced no frames")
+
+
+if __name__ == "__main__":
+    main()
