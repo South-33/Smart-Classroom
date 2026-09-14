@@ -28,6 +28,7 @@ from .crowded_harness import (
     installed_research_cameras,
     run_crowded_world,
     score_crowded_results,
+    score_crowded_results_anonymous_physical_interval,
     score_crowded_results_physical_interval,
 )
 from .physical_harness import (
@@ -51,6 +52,24 @@ def _sha256(path: Path) -> str:
         for chunk in iter(lambda: handle.read(1024 * 1024), b""):
             digest.update(chunk)
     return digest.hexdigest()
+
+
+def _world_camera_context(
+    *,
+    installed_cameras: dict[str, Any],
+    scene: Scene,
+    camera_uncertainty: str,
+    world_seed: int,
+) -> tuple[dict[str, Any], Any]:
+    """Resolve one world's cameras and calibrate the doorway in that image geometry."""
+
+    if camera_uncertainty == "none":
+        world_cameras = installed_cameras
+    elif camera_uncertainty == "sensitivity_v1":
+        world_cameras = sensitivity_research_cameras(world_seed)
+    else:
+        raise ValueError(f"unsupported camera uncertainty mode: {camera_uncertainty}")
+    return world_cameras, geometry_calibration(world_cameras, scene)
 
 
 def _load_appearance_caches(paths: Sequence[Path]) -> tuple[np.ndarray, list[dict[str, Any]]]:
@@ -425,9 +444,16 @@ def evaluate(
     passage_decision_delay_ms_override: float | None = None,
     passage_settle_all_evidence: bool = False,
     passage_source_departure_probation: bool = False,
+    passage_suppress_recent_local_turnover: bool = False,
+    passage_turnover_requires_resurrection: bool = False,
+    anonymous_occurrence_only: bool = False,
+    physical_arrival_raw_lineage: bool = False,
+    physical_arrival_record_discontinuity: bool = False,
+    physical_relabel_local_competition: bool = False,
     raw_source_suppress_stable_while_active_even_if_contested: bool | None = None,
     raw_source_release_stable_on_dissimilar_turnover: bool = False,
     include_runtime_results: bool = False,
+    diagnostic_world_ids: Sequence[str] = (),
     generator: str = "generate_crowded_worlds",
     camera_uncertainty: str = "none",
     reuse_appearance_identities: bool = False,
@@ -447,6 +473,27 @@ def evaluate(
         if passage_reject_source_return_after_arrival is None
         else bool(passage_reject_source_return_after_arrival)
     )
+    if physical_arrival_raw_lineage and not anonymous_occurrence_only:
+        raise ValueError(
+            "raw-lineage physical arrival ownership requires anonymous occurrence mode"
+        )
+    structural_arrival_modes = sum(
+        bool(value)
+        for value in (
+            physical_arrival_raw_lineage,
+            physical_arrival_record_discontinuity,
+            physical_relabel_local_competition,
+        )
+    )
+    if (
+        physical_arrival_record_discontinuity or physical_relabel_local_competition
+    ) and not anonymous_occurrence_only:
+        raise ValueError("structural relabel handling requires anonymous occurrence mode")
+    if structural_arrival_modes > 1:
+        raise ValueError(
+            "raw-lineage ownership, record-discontinuity suppression, and local relabel "
+            "competition are mutually exclusive"
+        )
     embeddings, appearance_provenance = _load_appearance_caches(appearance_paths)
     if appearance_sequence_timing not in {"global_actor", "camera_local_visibility"}:
         raise ValueError(
@@ -456,7 +503,6 @@ def evaluate(
     config = json.loads(config_path.read_text(encoding="utf-8"))
     cameras = installed_research_cameras()
     scene = Scene()
-    calibration = geometry_calibration(cameras, scene)
     policy = policy_from_candidate(base_policy_for_candidate(config, candidate), candidate)
     tracker_args = _tracker_args(tracker_path)
     if generator == "generate_crowded_worlds":
@@ -481,6 +527,16 @@ def evaluate(
         )
     else:
         raise ValueError(f"unsupported world generator: {generator}")
+    requested_world_ids = tuple(dict.fromkeys(str(value) for value in diagnostic_world_ids))
+    selected_world_ids = set(requested_world_ids)
+    if selected_world_ids:
+        available_world_ids = {str(world.world_id) for world in worlds}
+        missing_world_ids = sorted(selected_world_ids - available_world_ids)
+        if missing_world_ids:
+            raise ValueError(
+                "diagnostic world ids are not present in the generated population: "
+                + ", ".join(missing_world_ids)
+            )
     required_identities = sum(len(world.actors) for world in worlds)
     if not reuse_appearance_identities and len(embeddings) < required_identities:
         raise RuntimeError(
@@ -502,12 +558,17 @@ def evaluate(
     stream_manifest: list[dict[str, Any]] = []
     identity_cursor = 0
     for world in worlds:
-        if camera_uncertainty == "none":
-            world_cameras = cameras
-        elif camera_uncertainty == "sensitivity_v1":
-            world_cameras = sensitivity_research_cameras(world.seed)
-        else:
-            raise ValueError(f"unsupported camera uncertainty mode: {camera_uncertainty}")
+        # The doorway is fixed in world coordinates but its image-space handoff
+        # zones move with the sampled camera pose.  Calibrating once from the
+        # installed cameras and then reusing those zones after perturbing a
+        # camera silently turns a camera-uncertainty test into a calibration-
+        # error test.  Reproject the same synthetic doorway for every world.
+        world_cameras, world_calibration = _world_camera_context(
+            installed_cameras=cameras,
+            scene=scene,
+            camera_uncertainty=camera_uncertainty,
+            world_seed=world.seed,
+        )
         bank: dict[str, dict[str, np.ndarray]] = {}
         appearance_indices: list[int] = []
         for actor in world.actors:
@@ -522,6 +583,12 @@ def evaluate(
                 "outside": embeddings[appearance_index, 0],
                 "inside": embeddings[appearance_index, 1],
             }
+        # Diagnostic filtering deliberately happens after appearance assignment.
+        # This preserves the exact identity indices a world receives in the full
+        # generated population while avoiding detector/tracker/runtime work for
+        # unrelated worlds.
+        if selected_world_ids and str(world.world_id) not in selected_world_ids:
+            continue
         stream = generate_crowded_detection_stream(
             world,
             cameras=world_cameras,
@@ -547,11 +614,21 @@ def evaluate(
                     }
                     for role, camera in world_cameras.items()
                 },
+                "handoff_zones": {
+                    role: {
+                        "minimum_x": float(zone.minimum_x),
+                        "maximum_x": float(zone.maximum_x),
+                        "minimum_foot_y": float(zone.minimum_foot_y),
+                        "maximum_foot_y": float(zone.maximum_foot_y),
+                        "minimum_box_height": float(zone.minimum_box_height),
+                    }
+                    for role, zone in world_calibration.zones.items()
+                },
             }
         )
         runtime_kwargs = crowded_runtime_kwargs(
             candidate,
-            fallback_zones=calibration.zones,
+            fallback_zones=world_calibration.zones,
             capture_pair_diagnostics=capture_pair_diagnostics,
         )
         if passage_decision_delay_ms_override is not None:
@@ -564,11 +641,28 @@ def evaluate(
             runtime_kwargs["raw_source_suppress_stable_while_active_even_if_contested"] = bool(
                 raw_source_suppress_stable_while_active_even_if_contested
             )
+        if passage_suppress_recent_local_turnover:
+            runtime_kwargs["passage_suppress_recent_local_turnover"] = True
+        if passage_turnover_requires_resurrection:
+            runtime_kwargs["passage_turnover_requires_resurrection"] = True
+        if anonymous_occurrence_only:
+            # Structural research mode: camera-local appearance stabilization
+            # remains active, but cross-camera PersonViT is not allowed to veto
+            # or assert passage occurrence. The frozen physical motion gates
+            # remain active. Identity can be evaluated later as a separate
+            # attachment problem.
+            runtime_kwargs["passage_physical_occurrence_only"] = True
+        if physical_arrival_raw_lineage:
+            runtime_kwargs["passage_physical_arrival_raw_lineage"] = True
+        if physical_arrival_record_discontinuity:
+            runtime_kwargs["passage_physical_arrival_record_discontinuity"] = True
+        if physical_relabel_local_competition:
+            runtime_kwargs["passage_physical_relabel_local_competition"] = True
         results.append(
             run_crowded_world(
                 world,
                 cameras=world_cameras,
-                zones=calibration.zones,
+                zones=world_calibration.zones,
                 doorway_lines=None,
                 policy=policy,
                 tracker_args=tracker_args,
@@ -601,8 +695,12 @@ def evaluate(
 
     score = score_crowded_results(results)
     physical_interval_score = score_crowded_results_physical_interval(results)
+    anonymous_physical_interval_score = score_crowded_results_anonymous_physical_interval(results)
     compact_score = _compact_score(score)
     compact_physical_interval_score = _compact_score(physical_interval_score)
+    compact_anonymous_physical_interval_score = _compact_score(
+        anonymous_physical_interval_score
+    )
     appearance_occlusion_stress = None
     if (
         appearance_occlusion_mix_strength > 0.0
@@ -650,7 +748,15 @@ def evaluate(
             passage_decision_delay_ms_override is not None,
             passage_settle_all_evidence,
             passage_source_departure_probation,
+            passage_suppress_recent_local_turnover,
+            passage_turnover_requires_resurrection,
+            anonymous_occurrence_only,
+            physical_arrival_raw_lineage,
+            physical_arrival_record_discontinuity,
+            physical_relabel_local_competition,
             raw_source_suppress_stable_while_active_even_if_contested is not None,
+            raw_source_release_stable_on_dissimilar_turnover,
+            bool(selected_world_ids),
             appearance_occlusion_mix_strength > 0.0,
             appearance_crowd_overlap_drop_threshold is not None,
         )
@@ -672,14 +778,17 @@ def evaluate(
             "name": split,
             "generator": generator,
             "requested_count": count,
-            "world_count": len(worlds),
+            "generated_world_count": len(worlds),
+            "world_count": len(results),
             "base_seed": base_seed,
             "appearance_identity_count": required_identities,
+            "diagnostic_world_ids": list(requested_world_ids),
         },
         "appearance_caches": appearance_provenance,
         "appearance_sequence_timing": appearance_sequence_timing,
         "observation_stress": observation_stress,
         "camera_uncertainty": camera_uncertainty,
+        "geometry_calibration": "per_world_camera_projection",
         "reuse_appearance_identities": reuse_appearance_identities,
         "local_tracking_mode": (
             "oracle_tracker"
@@ -739,6 +848,14 @@ def evaluate(
             "passage_decision_delay_ms": passage_decision_delay_ms_override,
             "settle_all_evidence": passage_settle_all_evidence,
             "source_departure_probation": passage_source_departure_probation,
+            "suppress_recent_local_turnover": passage_suppress_recent_local_turnover,
+            "turnover_requires_resurrection": passage_turnover_requires_resurrection,
+            "anonymous_occurrence_only": anonymous_occurrence_only,
+            "physical_arrival_raw_lineage": physical_arrival_raw_lineage,
+            "physical_arrival_record_discontinuity": (
+                physical_arrival_record_discontinuity
+            ),
+            "physical_relabel_local_competition": physical_relabel_local_competition,
             "raw_source_suppress_stable_while_active_even_if_contested": (
                 raw_source_suppress_stable_while_active_even_if_contested
             ),
@@ -753,12 +870,71 @@ def evaluate(
             "disable_physical_entry_appearance_override": (
                 disable_physical_entry_appearance_override
             ),
+            "diagnostic_world_ids": list(requested_world_ids),
+        },
+        "execution_contract": {
+            "candidate_path": str(candidate_path),
+            "appearance_paths": [str(path) for path in appearance_paths],
+            "split": split,
+            "count": int(count),
+            "base_seed": int(base_seed),
+            "observation_stress": observation_stress,
+            "appearance_sequence_timing": appearance_sequence_timing,
+            "appearance_occlusion_mix_strength": float(appearance_occlusion_mix_strength),
+            "appearance_crowd_overlap_drop_threshold": appearance_crowd_overlap_drop_threshold,
+            "use_detection_appearance_tracker": bool(use_detection_appearance_tracker),
+            "support_untracked_detections": support_untracked_detections,
+            "use_oracle_tracker": bool(use_oracle_tracker),
+            "use_oracle_local_identity": bool(use_oracle_local_identity),
+            "passage_reject_source_return_after_arrival": passage_reject_source_return_after_arrival,
+            "passage_latch_identity_rejection": bool(passage_latch_identity_rejection),
+            "passage_retry_pending_pair_on_gallery_growth": bool(
+                passage_retry_pending_pair_on_gallery_growth
+            ),
+            "disable_physical_entry_appearance_override": bool(
+                disable_physical_entry_appearance_override
+            ),
+            "passage_decision_delay_ms_override": passage_decision_delay_ms_override,
+            "passage_settle_all_evidence": bool(passage_settle_all_evidence),
+            "passage_source_departure_probation": bool(passage_source_departure_probation),
+            "passage_suppress_recent_local_turnover": bool(
+                passage_suppress_recent_local_turnover
+            ),
+            "passage_turnover_requires_resurrection": bool(
+                passage_turnover_requires_resurrection
+            ),
+            "anonymous_occurrence_only": bool(anonymous_occurrence_only),
+            "physical_arrival_raw_lineage": bool(physical_arrival_raw_lineage),
+            "physical_arrival_record_discontinuity": bool(
+                physical_arrival_record_discontinuity
+            ),
+            "physical_relabel_local_competition": bool(
+                physical_relabel_local_competition
+            ),
+            "raw_source_suppress_stable_while_active_even_if_contested": (
+                raw_source_suppress_stable_while_active_even_if_contested
+            ),
+            "raw_source_release_stable_on_dissimilar_turnover": bool(
+                raw_source_release_stable_on_dissimilar_turnover
+            ),
+            "diagnostic_world_ids": list(requested_world_ids),
+            "generator": generator,
+            "camera_uncertainty": camera_uncertainty,
+            "reuse_appearance_identities": bool(reuse_appearance_identities),
         },
         "candidate_system_extensions": candidate_extensions,
         "effective_system_extensions": {
             "support_untracked_detections": effective_support_untracked_detections,
             "reject_source_return_after_arrival": (
                 effective_reject_source_return_after_arrival
+            ),
+            "anonymous_occurrence_only": bool(anonymous_occurrence_only),
+            "physical_arrival_raw_lineage": bool(physical_arrival_raw_lineage),
+            "physical_arrival_record_discontinuity": bool(
+                physical_arrival_record_discontinuity
+            ),
+            "physical_relabel_local_competition": bool(
+                physical_relabel_local_competition
             ),
         },
         **(
@@ -769,11 +945,16 @@ def evaluate(
         "diagnostic_coverage": _diagnostic_coverage(results),
         "score": compact_score,
         "physical_interval_score": compact_physical_interval_score,
+        "anonymous_physical_interval_score": compact_anonymous_physical_interval_score,
         "score_semantics": {
             "score": "legacy synthetic scorer: event arrival timestamp within +/-1500 ms of point truth",
             "physical_interval_score": (
                 "capture-interval scorer: same-actor, same-direction source-to-arrival interval "
                 "overlaps the legacy +/-1500 ms synthetic truth tolerance window"
+            ),
+            "anonymous_physical_interval_score": (
+                "occurrence-only capture-interval scorer: one-to-one direction/cardinality and "
+                "source-to-arrival overlap are required; actor identity is diagnostic only"
             ),
         },
         "by_direction": {
@@ -784,9 +965,16 @@ def evaluate(
             "entry": _direction_slice(physical_interval_score, "entry"),
             "exit": _direction_slice(physical_interval_score, "exit"),
         },
+        "anonymous_physical_interval_by_direction": {
+            "entry": _direction_slice(anonymous_physical_interval_score, "entry"),
+            "exit": _direction_slice(anonymous_physical_interval_score, "exit"),
+        },
         "streams": stream_manifest,
         "world_scores": score["world_scores"],
         "physical_interval_world_scores": physical_interval_score["world_scores"],
+        "anonymous_physical_interval_world_scores": (
+            anonymous_physical_interval_score["world_scores"]
+        ),
         **({"runtime_results": results} if include_runtime_results else {}),
         "fidelity_limits": [
             "External re-identification appearance identities are transfer data, not installed-camera certification footage.",
@@ -992,9 +1180,85 @@ def main() -> None:
     )
     parser.add_argument("--base-seed", type=int, default=20260906)
     parser.add_argument("--capture-pair-diagnostics", action="store_true")
+    parser.add_argument("--passage-decision-delay-ms", type=float)
+    parser.add_argument("--passage-settle-all-evidence", action="store_true")
+    parser.add_argument(
+        "--passage-reject-source-return-after-arrival",
+        action="store_true",
+        default=None,
+    )
+    parser.add_argument(
+        "--passage-suppress-recent-local-turnover",
+        action="store_true",
+    )
+    parser.add_argument(
+        "--passage-turnover-requires-resurrection",
+        action="store_true",
+    )
+    parser.add_argument(
+        "--anonymous-occurrence-only",
+        action="store_true",
+        help=(
+            "development-only structural screen: use camera-local stabilization but disable "
+            "cross-camera appearance pairing for passage occurrence"
+        ),
+    )
+    parser.add_argument(
+        "--physical-arrival-raw-lineage",
+        action="store_true",
+        help=(
+            "development-only structural screen: let raw SFSORT lineage own physical "
+            "emergence while stable PersonViT IDs remain identity attachments"
+        ),
+    )
+    parser.add_argument(
+        "--physical-arrival-record-discontinuity",
+        action="store_true",
+        help=(
+            "development-only structural screen: suppress a stable-ID relabel arrival only "
+            "when the continuing raw lineage does not set a new worst reciprocal high-stage "
+            "SFSORT association cost"
+        ),
+    )
+    parser.add_argument(
+        "--physical-relabel-local-competition",
+        action="store_true",
+        help=(
+            "development-only structural screen: for same-raw stable-ID relabel arrivals, "
+            "let a physically valid source compete against local continuation using relative "
+            "PersonViT gallery similarity; missing appearance fails open"
+        ),
+    )
+    parser.add_argument(
+        "--support-untracked-detections",
+        action="store_true",
+        default=None,
+    )
+    parser.add_argument(
+        "--camera-uncertainty",
+        choices=("none", "sensitivity_v1"),
+        default="none",
+    )
+    parser.add_argument("--reuse-appearance-identities", action="store_true")
+    parser.add_argument(
+        "--world-id",
+        dest="diagnostic_world_ids",
+        action="append",
+        default=[],
+        help=(
+            "development-only diagnostic filter; generate the full deterministic population "
+            "and preserve appearance assignment, but execute only this world id (repeatable)"
+        ),
+    )
+    parser.add_argument("--include-runtime-results", action="store_true")
     parser.add_argument(
         "--generator",
-        choices=("generate_crowded_worlds", "generate_archive_failure_family_worlds"),
+        choices=(
+            "generate_crowded_worlds",
+            "generate_archive_failure_family_worlds",
+            "generate_reverse_edge_linger_worlds",
+            "generate_slow_passage_worlds",
+        ),
         default="generate_crowded_worlds",
     )
     parser.add_argument("--output", type=Path, required=True)
@@ -1006,8 +1270,25 @@ def main() -> None:
             args.split,
             args.count,
             args.appearance_sequence_timing,
+            args.passage_decision_delay_ms,
+            args.passage_reject_source_return_after_arrival,
+            args.support_untracked_detections,
+            args.diagnostic_world_ids or None,
         ]
-        if any(value is not None for value in forbidden):
+        if any(value is not None for value in forbidden) or any(
+            (
+                args.passage_settle_all_evidence,
+                args.passage_suppress_recent_local_turnover,
+                args.passage_turnover_requires_resurrection,
+                args.anonymous_occurrence_only,
+                args.physical_arrival_raw_lineage,
+                args.physical_arrival_record_discontinuity,
+                args.physical_relabel_local_competition,
+                args.camera_uncertainty != "none",
+                args.reuse_appearance_identities,
+                args.include_runtime_results,
+            )
+        ):
             raise SystemExit("--plan cannot be combined with candidate/split/cache/count overrides")
         report = evaluate_frozen_plan(plan_path=args.plan)
     else:
@@ -1029,7 +1310,31 @@ def main() -> None:
             appearance_sequence_timing=(
                 args.appearance_sequence_timing or "global_actor"
             ),
+            support_untracked_detections=args.support_untracked_detections,
+            passage_reject_source_return_after_arrival=(
+                args.passage_reject_source_return_after_arrival
+            ),
+            passage_decision_delay_ms_override=args.passage_decision_delay_ms,
+            passage_settle_all_evidence=args.passage_settle_all_evidence,
+            passage_suppress_recent_local_turnover=(
+                args.passage_suppress_recent_local_turnover
+            ),
+            passage_turnover_requires_resurrection=(
+                args.passage_turnover_requires_resurrection
+            ),
+            anonymous_occurrence_only=args.anonymous_occurrence_only,
+            physical_arrival_raw_lineage=args.physical_arrival_raw_lineage,
+            physical_arrival_record_discontinuity=(
+                args.physical_arrival_record_discontinuity
+            ),
+            physical_relabel_local_competition=(
+                args.physical_relabel_local_competition
+            ),
+            diagnostic_world_ids=args.diagnostic_world_ids,
+            include_runtime_results=args.include_runtime_results,
             generator=args.generator,
+            camera_uncertainty=args.camera_uncertainty,
+            reuse_appearance_identities=args.reuse_appearance_identities,
         )
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")

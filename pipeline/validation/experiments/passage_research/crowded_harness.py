@@ -164,80 +164,132 @@ class _DelayedDisappearanceTransitionDetector(HandoffTransitionDetector):
         return emitted
 
 
-class _FailClosedAppearancePassageReconciler(_AppearancePassageReconciler):
-    """Research-only causal vetoes for ambiguous source hypotheses.
+def _raw_lineage_owned_arrival_evidence(
+    stable_evidence: Sequence[MotionEvidence],
+    shadow_evidence: Sequence[MotionEvidence],
+    *,
+    enabled: bool,
+    stable_raw_at_timestamp: Mapping[tuple[str, int, float], int] | None = None,
+    suppressed: list[dict[str, Any]] | None = None,
+) -> tuple[tuple[MotionEvidence, ...], tuple[MotionEvidence, ...]]:
+    """Let raw SFSORT lineage own physical emergence without owning identity.
 
-    The base V32 reconciler intentionally keeps a source pending after an
-    identity rejection and does not see delayed same-camera emergence evidence
-    until its normal decision hold expires. These switches test two stricter
-    semantics without changing any numeric threshold:
+    When enabled, an appearance-stabilized local ID is not allowed to create a
+    new physical arrival on its own. Raw-shadow emergence is already remapped
+    to the current stable ID before this helper runs, so downstream physical
+    gates and optional identity attachment still see the stable ID. Only the
+    existence/timing of the emergence comes from the camera-local raw tracker.
 
-    * a source cannot cross if the same stable local identity re-emerges on the
-      source camera after the proposed opposite-camera arrival but before the
-      decision is committed;
-    * once a source survives a cycle only by failing an appearance gate, later
-      fragments cannot resurrect that source through a geometry-only override.
+    This is endpoint ownership, not event deduplication: stable-ID emergence is
+    removed before passage reconciliation and before any event exists.
+    """
+
+    stable = tuple(stable_evidence)
+    shadow = tuple(shadow_evidence)
+    if not enabled:
+        return stable, shadow
+
+    retained: list[MotionEvidence] = []
+    for item in stable:
+        if item.state != "emerge_handoff":
+            retained.append(item)
+            continue
+        if suppressed is not None:
+            timestamp_key = round(float(item.timestamp_ms), 3)
+            raw_track_id = None
+            if stable_raw_at_timestamp is not None:
+                raw_track_id = stable_raw_at_timestamp.get(
+                    (item.slot_id, int(item.track_id), timestamp_key)
+                )
+            suppressed.append(
+                {
+                    "slot_id": item.slot_id,
+                    "camera_role": item.camera_role,
+                    "stable_track_id": int(item.track_id),
+                    "raw_track_id": raw_track_id,
+                    "timestamp_ms": float(item.timestamp_ms),
+                    "reason": "raw_lineage_owns_physical_arrival",
+                }
+            )
+    return tuple(retained), shadow
+
+
+def _suppress_nonrecord_raw_relabel_arrivals(
+    stable_evidence: Sequence[MotionEvidence],
+    *,
+    enabled: bool,
+    relabel_is_record_discontinuity: Mapping[tuple[str, int], bool],
+    stable_raw_at_timestamp: Mapping[tuple[str, int, float], int] | None = None,
+    suppressed: list[dict[str, Any]] | None = None,
+) -> tuple[MotionEvidence, ...]:
+    """Reject only stable-ID relabel arrivals with demonstrated raw continuity.
+
+    A PersonViT stable-ID change is not itself physical evidence. SFSORT can keep
+    one raw ID across either a true same-person relabel or a crowded handoff to a
+    different person. The latter is allowed only when the relabel frame sets a
+    new worst high-stage reciprocal association cost for that raw lineage. This
+    is an ordinal, lineage-local geometry test with no passage threshold. Missing
+    or incomparable association evidence fails open and preserves the arrival.
+    """
+
+    stable = tuple(stable_evidence)
+    if not enabled:
+        return stable
+
+    retained: list[MotionEvidence] = []
+    for item in stable:
+        if item.state != "emerge_handoff":
+            retained.append(item)
+            continue
+        record_discontinuity = relabel_is_record_discontinuity.get(
+            (item.slot_id, int(item.track_id))
+        )
+        if record_discontinuity is not False:
+            retained.append(item)
+            continue
+        timestamp_key = round(float(item.timestamp_ms), 3)
+        raw_track_id = None
+        if stable_raw_at_timestamp is not None:
+            raw_track_id = stable_raw_at_timestamp.get(
+                (item.slot_id, int(item.track_id), timestamp_key)
+            )
+        if suppressed is not None:
+            suppressed.append(
+                {
+                    "slot_id": item.slot_id,
+                    "camera_role": item.camera_role,
+                    "stable_track_id": int(item.track_id),
+                    "raw_track_id": raw_track_id,
+                    "timestamp_ms": float(item.timestamp_ms),
+                    "reason": "stable_relabel_without_record_raw_discontinuity",
+                }
+            )
+    return tuple(retained)
+
+
+class _LocalSourceContinuityMixin:
+    """Camera-local causal contradiction shared by named and anonymous pairing.
+
+    This guard answers only a physical question: can the proposed source have
+    crossed to the other camera if that exact stable local track is observed
+    again on its source camera after the proposed arrival?  It intentionally
+    knows nothing about cross-camera PersonViT similarity or synthetic actor
+    truth, so occurrence-only experiments can retain V34's frozen causal
+    safety semantic without inheriting its identity gate.
     """
 
     def __init__(
         self,
         *args: Any,
         reject_source_return_after_arrival: bool = False,
-        latch_identity_rejection: bool = False,
-        retry_pending_pair_on_gallery_growth: bool = False,
         **kwargs: Any,
     ) -> None:
         super().__init__(*args, **kwargs)
         self.reject_source_return_after_arrival = bool(reject_source_return_after_arrival)
-        self.latch_identity_rejection = bool(latch_identity_rejection)
-        self.retry_pending_pair_on_gallery_growth = bool(retry_pending_pair_on_gallery_growth)
         self.local_emergence_timestamps: dict[tuple[str, int], list[float]] = defaultdict(list)
         self.local_observation_timestamps: dict[tuple[str, int], list[float]] = defaultdict(list)
-        self.identity_rejected_sources: set[tuple[str, int]] = set()
-        self._cycle_identity_rejections: set[tuple[str, int]] = set()
         self.source_contradictions: list[dict[str, Any]] = []
-        self.identity_rejection_latches: list[dict[str, Any]] = []
         self.fail_closed_pair_checks: list[dict[str, Any]] = []
-        self._weak_pending_entry_pairs: dict[
-            tuple[str, int, float, str, int, float], tuple[int, int]
-        ] = {}
-        self.pending_pair_refresh_attempts: list[dict[str, Any]] = []
-        self.pending_pair_refresh_confirmations: list[dict[str, Any]] = []
-
-    @staticmethod
-    def _pending_entry_pair_key(
-        approach: MotionEvidence,
-        emerge: MotionEvidence,
-    ) -> tuple[str, int, float, str, int, float]:
-        return (
-            approach.slot_id,
-            int(approach.track_id),
-            round(float(approach.timestamp_ms), 3),
-            emerge.slot_id,
-            int(emerge.track_id),
-            round(float(emerge.timestamp_ms), 3),
-        )
-
-    def _gallery_signature(
-        self,
-        approach: MotionEvidence,
-        emerge: MotionEvidence,
-    ) -> tuple[int, int]:
-        return (
-            len(self.galleries.get((approach.slot_id, int(approach.track_id)), ())),
-            len(self.galleries.get((emerge.slot_id, int(emerge.track_id)), ())),
-        )
-
-    def _appearance_score_for_pair(
-        self,
-        approach: MotionEvidence,
-        emerge: MotionEvidence,
-    ) -> float | None:
-        return self._score(
-            self.galleries.get((approach.slot_id, int(approach.track_id)), ()),
-            self.galleries.get((emerge.slot_id, int(emerge.track_id)), ()),
-            top_k=self.top_k,
-        )
 
     def note_local_evidence(self, evidences: Sequence[MotionEvidence]) -> None:
         for item in evidences:
@@ -247,19 +299,8 @@ class _FailClosedAppearancePassageReconciler(_AppearancePassageReconciler):
             self.local_emergence_timestamps[key].append(float(item.timestamp_ms))
 
     def note_local_observations(self, observations: Sequence[TrackObservation]) -> None:
-        """Record causal camera-local sightings for exact-track contradiction checks.
+        """Record bounded exact-track sightings for source-side contradiction checks."""
 
-        A source endpoint cannot have produced an opposite-camera arrival at
-        time ``t`` if the exact same stable local track was still observed on
-        the source camera after ``t``.  This deliberately uses only tracker
-        identity and capture time.  It does not use synthetic actor truth or a
-        cross-camera appearance match.
-
-        The history is bounded because only timestamps newer than the passage
-        pending horizon can affect a future pair.
-        """
-
-        cutoff_ms = None
         if observations:
             cutoff_ms = max(float(item.timestamp_ms) for item in observations) - float(
                 self.policy.pending_ttl_ms
@@ -311,6 +352,351 @@ class _FailClosedAppearancePassageReconciler(_AppearancePassageReconciler):
             }
         )
 
+    def _record_source_pair_check(
+        self,
+        *,
+        direction: str,
+        approach: MotionEvidence,
+        emerge: MotionEvidence,
+    ) -> None:
+        source_key = (approach.slot_id, int(approach.track_id))
+        self.fail_closed_pair_checks.append(
+            {
+                "direction": direction,
+                "slot_id": approach.slot_id,
+                "track_id": int(approach.track_id),
+                "source_timestamp_ms": float(approach.timestamp_ms),
+                "arrival_timestamp_ms": float(emerge.timestamp_ms),
+                "known_source_emergence_timestamps_ms": list(
+                    self.local_emergence_timestamps.get(source_key, ())
+                ),
+                "known_source_observation_timestamps_ms": list(
+                    self.local_observation_timestamps.get(source_key, ())
+                ),
+            }
+        )
+
+    def _reject_source_return_pair(
+        self,
+        *,
+        direction: str,
+        approach: MotionEvidence,
+        emerge: MotionEvidence,
+    ) -> bool:
+        if (
+            not self.reject_source_return_after_arrival
+            or float(emerge.timestamp_ms) <= float(approach.timestamp_ms) + 1e-9
+        ):
+            return False
+        source_key = (approach.slot_id, int(approach.track_id))
+        source_observations_after_arrival = [
+            timestamp_ms
+            for timestamp_ms in self.local_observation_timestamps.get(source_key, ())
+            if timestamp_ms > float(emerge.timestamp_ms) + 1e-9
+        ]
+        if source_observations_after_arrival:
+            return_ms = min(source_observations_after_arrival)
+            self.source_contradictions.append(
+                {
+                    "direction": direction,
+                    "slot_id": approach.slot_id,
+                    "track_id": int(approach.track_id),
+                    "source_timestamp_ms": float(approach.timestamp_ms),
+                    "arrival_timestamp_ms": float(emerge.timestamp_ms),
+                    "source_return_timestamp_ms": return_ms,
+                    "contradiction_kind": "same_stable_track_observed_after_arrival",
+                }
+            )
+            self._diagnostic_rejection(
+                direction=direction,
+                approach=approach,
+                emerge=emerge,
+                reason="source_observed_after_arrival",
+                extra={"source_return_timestamp_ms": return_ms},
+            )
+            return True
+        returns = [
+            timestamp_ms
+            for timestamp_ms in self.local_emergence_timestamps.get(source_key, ())
+            if timestamp_ms > float(emerge.timestamp_ms) + 1e-9
+        ]
+        if not returns:
+            return False
+        return_ms = min(returns)
+        self.source_contradictions.append(
+            {
+                "direction": direction,
+                "slot_id": approach.slot_id,
+                "track_id": int(approach.track_id),
+                "source_timestamp_ms": float(approach.timestamp_ms),
+                "arrival_timestamp_ms": float(emerge.timestamp_ms),
+                "source_return_timestamp_ms": return_ms,
+                "contradiction_kind": "same_stable_track_emerged_after_arrival",
+            }
+        )
+        self._diagnostic_rejection(
+            direction=direction,
+            approach=approach,
+            emerge=emerge,
+            reason="source_return_after_arrival",
+            extra={"source_return_timestamp_ms": return_ms},
+        )
+        return True
+
+
+class _PhysicalOccurrencePassageReconciler(
+    _LocalSourceContinuityMixin,
+    _AppearancePassageReconciler,
+):
+    """Research-only occurrence reconciler with no general cross-camera appearance gate.
+
+    This deliberately reuses the frozen V30/V34 motion feature models and
+    thresholds while separating the physical question "did somebody cross?"
+    from the identity question "were these two endpoints the same person?".
+    Camera-local appearance may still stabilize a track before endpoint
+    creation. Cross-camera appearance is not a general occurrence requirement.
+
+    Lineage deduplication and appearance-based active-arrival competition are
+    intentionally not consulted here. One opt-in structural diagnostic may use
+    appearance only when the arrival itself is ambiguous: PersonViT created a
+    new stable ID while SFSORT kept the same raw lineage. In that case the
+    physically valid source hypothesis competes against same-camera continuation
+    of the predecessor fragment. Missing appearance fails open, and no numeric
+    appearance threshold is introduced.
+    """
+
+    def __init__(
+        self,
+        *args: Any,
+        relabel_predecessors: Mapping[tuple[str, int], int] | None = None,
+        local_continuation_competition: bool = False,
+        **kwargs: Any,
+    ) -> None:
+        self.relabel_predecessors = (
+            {} if relabel_predecessors is None else relabel_predecessors
+        )
+        self.local_continuation_competition = bool(local_continuation_competition)
+        self.local_continuation_relabel_rejections: list[dict[str, Any]] = []
+        super().__init__(*args, **kwargs)
+
+    def _pair_cost(
+        self,
+        direction: str,
+        first: MotionEvidence,
+        second: MotionEvidence,
+    ) -> float | None:
+        approach = first if first.state == "approach_handoff" else second
+        emerge = second if first.state == "approach_handoff" else first
+        approach_key = (approach.slot_id, approach.track_id)
+        emerge_key = (emerge.slot_id, emerge.track_id)
+        base: float | None = None
+        physical_entry_gate: dict[str, Any] | None = None
+        physical_exit_gate: dict[str, Any] | None = None
+
+        self._record_source_pair_check(
+            direction=direction,
+            approach=approach,
+            emerge=emerge,
+        )
+        if self._reject_source_return_pair(
+            direction=direction,
+            approach=approach,
+            emerge=emerge,
+        ):
+            return None
+
+        def finish(value: float | None, reason: str) -> float | None:
+            if self.capture_pair_diagnostics:
+                self.pair_diagnostics.append(
+                    {
+                        "direction": direction,
+                        "reason": reason,
+                        "cost": value,
+                        "base_cost": base,
+                        "appearance_score": None,
+                        "occurrence_mode": "physical_only",
+                        "gap_ms": float(emerge.timestamp_ms) - float(approach.timestamp_ms),
+                        "approach": {
+                            "slot_id": approach.slot_id,
+                            "camera_role": approach.camera_role,
+                            "track_id": approach.track_id,
+                            "timestamp_ms": float(approach.timestamp_ms),
+                            "confidence": float(approach.confidence),
+                        },
+                        "emerge": {
+                            "slot_id": emerge.slot_id,
+                            "camera_role": emerge.camera_role,
+                            "track_id": emerge.track_id,
+                            "timestamp_ms": float(emerge.timestamp_ms),
+                            "confidence": float(emerge.confidence),
+                        },
+                        "approach_gallery_size": len(self.galleries.get(approach_key, ())),
+                        "emerge_gallery_size": len(self.galleries.get(emerge_key, ())),
+                        "active_source": approach_key in self.active_track_keys,
+                        "approach_lineage": self.track_lineages.get(approach_key),
+                        "emerge_lineage": self.track_lineages.get(emerge_key),
+                        "competitors": [],
+                        "entry_dedup_source_similarity": None,
+                        "source_dedup_similarity": None,
+                        "physical_entry_gate": physical_entry_gate,
+                        "physical_exit_gate": physical_exit_gate,
+                    }
+                )
+            return value
+
+        if self.reject_active_source and approach_key in self.active_track_keys:
+            return finish(None, "active_source")
+        gap_ms = float(emerge.timestamp_ms) - float(approach.timestamp_ms)
+        if direction == "entry" and gap_ms < self.minimum_entry_transition_ms - 1e-9:
+            return finish(None, "entry_minimum_transition")
+        if direction == "exit" and gap_ms < self.minimum_exit_transition_ms - 1e-9:
+            return finish(None, "exit_minimum_transition")
+        if self.reject_preexisting_arrival_lineage:
+            emerge_lineage = self.track_lineages.get(emerge_key)
+            if emerge_lineage is not None:
+                first_seen_ms = self.lineage_first_seen_ms.get((emerge.slot_id, emerge_lineage))
+                if first_seen_ms is not None and first_seen_ms < approach.timestamp_ms - 1e-9:
+                    return finish(None, "preexisting_arrival_lineage")
+
+        base = (
+            self.entry_base_reconciler._pair_cost(direction, first, second)  # type: ignore[arg-type]
+            if direction == "entry"
+            else PassageReconciler._pair_cost(self, direction, first, second)  # type: ignore[arg-type]
+        )
+        if base is None:
+            return finish(None, "base_gate")
+
+        if direction == "entry":
+            if self.physical_entry_gate_model is None:
+                return finish(None, "missing_physical_entry_gate")
+            physical_score, physical_entry_gate = self._physical_entry_score(
+                approach, emerge, base
+            )
+            if physical_score < float(self.physical_entry_gate_threshold):
+                return finish(None, "physical_entry_below_threshold")
+        else:
+            if self.physical_exit_gate_model is None:
+                return finish(None, "missing_physical_exit_gate")
+            physical_score, physical_exit_gate = self._physical_exit_score(
+                approach, emerge, base
+            )
+            if physical_score < float(self.physical_exit_gate_threshold):
+                return finish(None, "physical_exit_below_threshold")
+
+        if self.local_continuation_competition:
+            predecessor_id = self.relabel_predecessors.get(emerge_key)
+            if predecessor_id is not None:
+                predecessor_key = (emerge.slot_id, int(predecessor_id))
+                local_score = self._score(
+                    self.galleries.get(predecessor_key, ()),
+                    self.galleries.get(emerge_key, ()),
+                    top_k=self.top_k,
+                )
+                source_score = self._score(
+                    self.galleries.get(approach_key, ()),
+                    self.galleries.get(emerge_key, ()),
+                    top_k=self.top_k,
+                )
+                if (
+                    local_score is not None
+                    and source_score is not None
+                    and local_score >= source_score
+                ):
+                    self.local_continuation_relabel_rejections.append(
+                        {
+                            "direction": direction,
+                            "source_slot_id": approach.slot_id,
+                            "source_track_id": int(approach.track_id),
+                            "arrival_slot_id": emerge.slot_id,
+                            "arrival_track_id": int(emerge.track_id),
+                            "predecessor_track_id": int(predecessor_id),
+                            "source_score": float(source_score),
+                            "local_predecessor_score": float(local_score),
+                            "arrival_timestamp_ms": float(emerge.timestamp_ms),
+                            "reason": "local_continuation_dominates_relabel",
+                        }
+                    )
+                    return finish(None, "local_continuation_dominates_relabel")
+        return finish(base, "accepted_physical_occurrence")
+
+
+class _FailClosedAppearancePassageReconciler(
+    _LocalSourceContinuityMixin,
+    _AppearancePassageReconciler,
+):
+    """Research-only causal vetoes for ambiguous source hypotheses.
+
+    The base V32 reconciler intentionally keeps a source pending after an
+    identity rejection and does not see delayed same-camera emergence evidence
+    until its normal decision hold expires. These switches test two stricter
+    semantics without changing any numeric threshold:
+
+    * a source cannot cross if the same stable local identity re-emerges on the
+      source camera after the proposed opposite-camera arrival but before the
+      decision is committed;
+    * once a source survives a cycle only by failing an appearance gate, later
+      fragments cannot resurrect that source through a geometry-only override.
+    """
+
+    def __init__(
+        self,
+        *args: Any,
+        reject_source_return_after_arrival: bool = False,
+        latch_identity_rejection: bool = False,
+        retry_pending_pair_on_gallery_growth: bool = False,
+        **kwargs: Any,
+    ) -> None:
+        super().__init__(
+            *args,
+            reject_source_return_after_arrival=reject_source_return_after_arrival,
+            **kwargs,
+        )
+        self.latch_identity_rejection = bool(latch_identity_rejection)
+        self.retry_pending_pair_on_gallery_growth = bool(retry_pending_pair_on_gallery_growth)
+        self.identity_rejected_sources: set[tuple[str, int]] = set()
+        self._cycle_identity_rejections: set[tuple[str, int]] = set()
+        self.identity_rejection_latches: list[dict[str, Any]] = []
+        self._weak_pending_entry_pairs: dict[
+            tuple[str, int, float, str, int, float], tuple[int, int]
+        ] = {}
+        self.pending_pair_refresh_attempts: list[dict[str, Any]] = []
+        self.pending_pair_refresh_confirmations: list[dict[str, Any]] = []
+
+    @staticmethod
+    def _pending_entry_pair_key(
+        approach: MotionEvidence,
+        emerge: MotionEvidence,
+    ) -> tuple[str, int, float, str, int, float]:
+        return (
+            approach.slot_id,
+            int(approach.track_id),
+            round(float(approach.timestamp_ms), 3),
+            emerge.slot_id,
+            int(emerge.track_id),
+            round(float(emerge.timestamp_ms), 3),
+        )
+
+    def _gallery_signature(
+        self,
+        approach: MotionEvidence,
+        emerge: MotionEvidence,
+    ) -> tuple[int, int]:
+        return (
+            len(self.galleries.get((approach.slot_id, int(approach.track_id)), ())),
+            len(self.galleries.get((emerge.slot_id, int(emerge.track_id)), ())),
+        )
+
+    def _appearance_score_for_pair(
+        self,
+        approach: MotionEvidence,
+        emerge: MotionEvidence,
+    ) -> float | None:
+        return self._score(
+            self.galleries.get((approach.slot_id, int(approach.track_id)), ()),
+            self.galleries.get((emerge.slot_id, int(emerge.track_id)), ()),
+            top_k=self.top_k,
+        )
+
     def _pair_cost(
         self,
         direction: str,
@@ -320,18 +706,10 @@ class _FailClosedAppearancePassageReconciler(_AppearancePassageReconciler):
         approach = first if first.state == "approach_handoff" else second
         emerge = second if first.state == "approach_handoff" else first
         source_key = (approach.slot_id, int(approach.track_id))
-        known_returns = list(self.local_emergence_timestamps.get(source_key, ()))
-        known_observations = list(self.local_observation_timestamps.get(source_key, ()))
-        self.fail_closed_pair_checks.append(
-            {
-                "direction": direction,
-                "slot_id": approach.slot_id,
-                "track_id": int(approach.track_id),
-                "source_timestamp_ms": float(approach.timestamp_ms),
-                "arrival_timestamp_ms": float(emerge.timestamp_ms),
-                "known_source_emergence_timestamps_ms": known_returns,
-                "known_source_observation_timestamps_ms": known_observations,
-            }
+        self._record_source_pair_check(
+            direction=direction,
+            approach=approach,
+            emerge=emerge,
         )
         if self.latch_identity_rejection and source_key in self.identity_rejected_sources:
             self._diagnostic_rejection(
@@ -341,66 +719,12 @@ class _FailClosedAppearancePassageReconciler(_AppearancePassageReconciler):
                 reason="source_identity_rejection_latched",
             )
             return None
-        # A source-side observation can contradict a proposed crossing only
-        # when the proposed arrival is actually later than the source endpoint.
-        # The base reconciler will reject reverse-time pairs anyway; excluding
-        # them here keeps contradiction diagnostics about plausible candidate
-        # passages instead of counting pairs that were already impossible.
-        if (
-            self.reject_source_return_after_arrival
-            and float(emerge.timestamp_ms) > float(approach.timestamp_ms) + 1e-9
+        if self._reject_source_return_pair(
+            direction=direction,
+            approach=approach,
+            emerge=emerge,
         ):
-            source_observations_after_arrival = [
-                timestamp_ms
-                for timestamp_ms in self.local_observation_timestamps.get(source_key, ())
-                if timestamp_ms > float(emerge.timestamp_ms) + 1e-9
-            ]
-            if source_observations_after_arrival:
-                return_ms = min(source_observations_after_arrival)
-                self.source_contradictions.append(
-                    {
-                        "direction": direction,
-                        "slot_id": approach.slot_id,
-                        "track_id": int(approach.track_id),
-                        "source_timestamp_ms": float(approach.timestamp_ms),
-                        "arrival_timestamp_ms": float(emerge.timestamp_ms),
-                        "source_return_timestamp_ms": return_ms,
-                        "contradiction_kind": "same_stable_track_observed_after_arrival",
-                    }
-                )
-                self._diagnostic_rejection(
-                    direction=direction,
-                    approach=approach,
-                    emerge=emerge,
-                    reason="source_observed_after_arrival",
-                    extra={"source_return_timestamp_ms": return_ms},
-                )
-                return None
-            returns = [
-                timestamp_ms
-                for timestamp_ms in self.local_emergence_timestamps.get(source_key, ())
-                if timestamp_ms > float(emerge.timestamp_ms) + 1e-9
-            ]
-            if returns:
-                return_ms = min(returns)
-                self.source_contradictions.append(
-                    {
-                        "direction": direction,
-                        "slot_id": approach.slot_id,
-                        "track_id": int(approach.track_id),
-                        "source_timestamp_ms": float(approach.timestamp_ms),
-                        "arrival_timestamp_ms": float(emerge.timestamp_ms),
-                        "source_return_timestamp_ms": return_ms,
-                    }
-                )
-                self._diagnostic_rejection(
-                    direction=direction,
-                    approach=approach,
-                    emerge=emerge,
-                    reason="source_return_after_arrival",
-                    extra={"source_return_timestamp_ms": return_ms},
-                )
-                return None
+            return None
 
         diagnostic_start = len(self.pair_diagnostics)
         cost = super()._pair_cost(direction, first, second)
@@ -1630,6 +1954,10 @@ def run_crowded_world(
     passage_physical_entry_gate_appearance_override_threshold: float | None = None,
     passage_physical_exit_gate_model: dict[str, Any] | None = None,
     passage_physical_exit_gate_threshold: float | None = None,
+    passage_physical_occurrence_only: bool = False,
+    passage_physical_arrival_raw_lineage: bool = False,
+    passage_physical_arrival_record_discontinuity: bool = False,
+    passage_physical_relabel_local_competition: bool = False,
     passage_suppress_recent_local_turnover: bool = False,
     passage_turnover_requires_resurrection: bool = False,
     raw_source_transition_detector: Any | None = None,
@@ -1679,6 +2007,7 @@ def run_crowded_world(
     if passage_appearance_gallery_size <= 0:
         raise ValueError("passage_appearance_gallery_size must be positive")
     appearance_galleries: dict[tuple[str, int], list[np.ndarray]] = defaultdict(list)
+    stable_relabel_predecessors: dict[tuple[str, int], int] = {}
     observation_payloads: list[dict[str, Any]] = []
     # Appearance traces stay in memory rather than in the serialized
     # observation stream so existing frozen stream digests and result sizes
@@ -1693,7 +2022,47 @@ def run_crowded_world(
     if passage_appearance_match_threshold is not None and synthetic_appearance_bank is None:
         raise ValueError("passage appearance matching requires synthetic_appearance_bank")
     reconciler: PassageReconciler
-    if passage_appearance_match_threshold is None:
+    if passage_physical_occurrence_only:
+        if passage_physical_entry_gate_model is None or passage_physical_exit_gate_model is None:
+            raise ValueError("physical occurrence mode requires both frozen physical gate models")
+        reconciler = _PhysicalOccurrencePassageReconciler(
+            policy,
+            galleries=appearance_galleries,
+            match_threshold=float(passage_appearance_match_threshold or 0.0),
+            top_k=passage_appearance_top_k,
+            appearance_weight=0.0,
+            reject_active_source=passage_reject_active_source,
+            defer_better_active_arrival=False,
+            ignore_same_lineage_active_arrival=passage_ignore_same_lineage_active_arrival,
+            ignore_preexisting_active_arrival_for_entry=(
+                passage_ignore_preexisting_active_arrival_for_entry
+            ),
+            reject_preexisting_arrival_lineage=passage_reject_preexisting_arrival_lineage,
+            minimum_entry_transition_ms=passage_minimum_entry_transition_ms,
+            maximum_entry_transition_ms=passage_maximum_entry_transition_ms,
+            minimum_exit_transition_ms=passage_minimum_exit_transition_ms,
+            # Deliberately disable every lineage dedup path in this structural
+            # screen. Any safety gain must come from the frozen physical gates,
+            # not post-hoc duplicate suppression.
+            entry_lineage_source_dedup_ms=0.0,
+            exit_lineage_source_dedup_ms=0.0,
+            entry_lineage_pair_dedup_ms=0.0,
+            entry_lineage_source_repeat_ms=0.0,
+            exit_lineage_pair_dedup_ms=0.0,
+            exit_lineage_overlap_dedup_source_similarity_threshold=None,
+            capture_pair_diagnostics=capture_pair_diagnostics,
+            physical_entry_gate_model=passage_physical_entry_gate_model,
+            physical_entry_gate_threshold=passage_physical_entry_gate_threshold,
+            physical_entry_gate_appearance_threshold=None,
+            physical_entry_gate_appearance_override_threshold=None,
+            physical_exit_gate_model=passage_physical_exit_gate_model,
+            physical_exit_gate_threshold=passage_physical_exit_gate_threshold,
+            observation_payloads=observation_payloads,
+            reject_source_return_after_arrival=passage_reject_source_return_after_arrival,
+            relabel_predecessors=stable_relabel_predecessors,
+            local_continuation_competition=passage_physical_relabel_local_competition,
+        )
+    elif passage_appearance_match_threshold is None:
         reconciler = PassageReconciler(policy)
     else:
         reconciler_class = (
@@ -1916,6 +2285,11 @@ def run_crowded_world(
     stable_evidence_history: list[MotionEvidence] = []
     stable_raw_at_timestamp: dict[tuple[str, int, float], int] = {}
     raw_stable_at_timestamp: dict[tuple[str, int, float], int] = {}
+    raw_last_stable_id: dict[tuple[str, int], int] = {}
+    raw_stable_ids_seen: dict[tuple[str, int], set[int]] = defaultdict(set)
+    raw_worst_reciprocal_high_cost: dict[tuple[str, int], float] = {}
+    stable_relabel_record_discontinuity: dict[tuple[str, int], bool] = {}
+    stable_relabel_discontinuity_diagnostics: list[dict[str, Any]] = []
     raw_source_contested: set[tuple[str, int]] = set()
     raw_source_history_contested: set[tuple[str, int]] = set()
     raw_last_seen_by_slot_id: dict[tuple[str, int], float] = {}
@@ -1945,7 +2319,39 @@ def run_crowded_world(
     suppressed_source_reappearances: list[dict[str, Any]] = []
     suppressed_local_turnover: list[dict[str, Any]] = []
     suppressed_stable_source_fragments: list[dict[str, Any]] = []
+    suppressed_stable_arrivals: list[dict[str, Any]] = []
     released_stable_source_turnovers: list[dict[str, Any]] = []
+    structural_arrival_modes = sum(
+        bool(value)
+        for value in (
+            passage_physical_arrival_raw_lineage,
+            passage_physical_arrival_record_discontinuity,
+            passage_physical_relabel_local_competition,
+        )
+    )
+    if structural_arrival_modes > 1:
+        raise ValueError(
+            "raw-lineage ownership, record-discontinuity suppression, and local relabel "
+            "competition are mutually exclusive"
+        )
+    if (
+        passage_physical_arrival_record_discontinuity
+        or passage_physical_relabel_local_competition
+    ) and not passage_physical_occurrence_only:
+        raise ValueError("structural relabel handling requires physical occurrence mode")
+    if passage_physical_arrival_raw_lineage:
+        if not passage_physical_occurrence_only:
+            raise ValueError(
+                "raw-lineage physical arrival ownership requires physical occurrence mode"
+            )
+        if raw_source_transition is None:
+            raise ValueError(
+                "raw-lineage physical arrival ownership requires a raw transition detector"
+            )
+        if not raw_shadow_emit_emergence or not raw_shadow_emergence_use_stable_id:
+            raise ValueError(
+                "raw-lineage physical arrival ownership requires remapped raw emergence"
+            )
     release_emergence_evidence = (
         _release_delayed_all_evidence
         if passage_settle_all_evidence
@@ -2316,9 +2722,8 @@ def run_crowded_world(
                     track_id = raw_track_generation[role][raw_track_id]
                     raw_track_last_seen_ms[role][raw_track_id] = timestamp_ms
                 tracker_state = tracker_state_by_id.get(raw_track_id)
-                association_at_timestamp[
-                    (camera.slot_id, track_id, round(timestamp_ms, 3))
-                ] = {
+                association_key = (camera.slot_id, track_id, round(timestamp_ms, 3))
+                association_payload = {
                     "stage": (
                         None
                         if tracker_state is None
@@ -2343,6 +2748,44 @@ def run_crowded_world(
                         else bool(tracker_state.association_reciprocal)
                     ),
                 }
+                association_at_timestamp[association_key] = association_payload
+                raw_lineage_key = (camera.slot_id, raw_track_id)
+                seen_stable_ids = raw_stable_ids_seen[raw_lineage_key]
+                if track_id not in seen_stable_ids:
+                    prior_worst_cost = raw_worst_reciprocal_high_cost.get(raw_lineage_key)
+                    current_cost = association_payload["cost"]
+                    comparable = (
+                        bool(seen_stable_ids)
+                        and association_payload["stage"] == "high"
+                        and association_payload["reciprocal"] is True
+                        and current_cost is not None
+                        and prior_worst_cost is not None
+                    )
+                    if comparable:
+                        is_record = float(current_cost) > float(prior_worst_cost)
+                        stable_relabel_record_discontinuity[(camera.slot_id, track_id)] = is_record
+                        stable_relabel_discontinuity_diagnostics.append(
+                            {
+                                "slot_id": camera.slot_id,
+                                "camera_role": role,
+                                "raw_track_id": raw_track_id,
+                                "stable_track_id": track_id,
+                                "timestamp_ms": float(timestamp_ms),
+                                "association_cost": float(current_cost),
+                                "prior_worst_reciprocal_high_cost": float(prior_worst_cost),
+                                "is_record_discontinuity": bool(is_record),
+                            }
+                        )
+                    seen_stable_ids.add(track_id)
+                if (
+                    association_payload["stage"] == "high"
+                    and association_payload["reciprocal"] is True
+                    and association_payload["cost"] is not None
+                ):
+                    current_cost = float(association_payload["cost"])
+                    prior_worst_cost = raw_worst_reciprocal_high_cost.get(raw_lineage_key)
+                    if prior_worst_cost is None or current_cost > prior_worst_cost:
+                        raw_worst_reciprocal_high_cost[raw_lineage_key] = current_cost
                 if actor_id is not None:
                     previous_actor[role][track_id] = actor_id
                     track_actor_history[(camera.slot_id, track_id)].add(actor_id)
@@ -2449,6 +2892,14 @@ def run_crowded_world(
                 stable_raw_at_timestamp[
                     (camera.slot_id, track_id, round(timestamp_ms, 3))
                 ] = raw_track_id
+                raw_key = (camera.slot_id, raw_track_id)
+                previous_stable_id = raw_last_stable_id.get(raw_key)
+                if previous_stable_id is not None and previous_stable_id != int(track_id):
+                    stable_relabel_predecessors.setdefault(
+                        (camera.slot_id, int(track_id)),
+                        int(previous_stable_id),
+                    )
+                raw_last_stable_id[raw_key] = int(track_id)
                 last_raw_by_stable[(camera.slot_id, track_id)] = raw_track_id
                 if isinstance(reconciler, _AppearancePassageReconciler):
                     reconciler.track_lineages[(camera.slot_id, track_id)] = raw_track_id
@@ -2647,7 +3098,7 @@ def run_crowded_world(
                 (observation.slot_id, observation.track_id)
                 for observation in observations
             }
-        if isinstance(reconciler, _FailClosedAppearancePassageReconciler):
+        if isinstance(reconciler, _LocalSourceContinuityMixin):
             reconciler.note_local_observations(observations)
         stable_evidence = transition.observe(
             observations,
@@ -2688,7 +3139,25 @@ def run_crowded_world(
                         (item.slot_id, stable_id, round(float(item.timestamp_ms), 3))
                     )
                 shadow_evidence = tuple(remapped)
-        if raw_timing_drop_if_stable_same_endpoint and shadow_evidence:
+        stable_evidence = _suppress_nonrecord_raw_relabel_arrivals(
+            stable_evidence,
+            enabled=passage_physical_arrival_record_discontinuity,
+            relabel_is_record_discontinuity=stable_relabel_record_discontinuity,
+            stable_raw_at_timestamp=stable_raw_at_timestamp,
+            suppressed=suppressed_stable_arrivals,
+        )
+        stable_evidence, shadow_evidence = _raw_lineage_owned_arrival_evidence(
+            stable_evidence,
+            shadow_evidence,
+            enabled=passage_physical_arrival_raw_lineage,
+            stable_raw_at_timestamp=stable_raw_at_timestamp,
+            suppressed=suppressed_stable_arrivals,
+        )
+        if (
+            raw_timing_drop_if_stable_same_endpoint
+            and not passage_physical_arrival_raw_lineage
+            and shadow_evidence
+        ):
             stable_emergence_keys = {
                 (item.slot_id, int(item.track_id), round(float(item.timestamp_ms), 3))
                 for item in stable_evidence
@@ -2855,7 +3324,7 @@ def run_crowded_world(
                 }
             )
         evidence = tuple(effective_stable) + shadow_evidence
-        if isinstance(reconciler, _FailClosedAppearancePassageReconciler):
+        if isinstance(reconciler, _LocalSourceContinuityMixin):
             # The production V32 path can emit semantically stable endpoint
             # evidence from either the stable transition detector or the
             # raw-shadow detector after it has been remapped back onto a stable
@@ -2874,7 +3343,10 @@ def run_crowded_world(
             delay_ms=passage_decision_delay_ms,
             pending=delayed_emergence_evidence,
         )
-        if raw_timing_require_same_lineage_turnover_at_release:
+        if (
+            raw_timing_require_same_lineage_turnover_at_release
+            and not passage_physical_arrival_raw_lineage
+        ):
             filtered_ready: list[MotionEvidence] = []
             for item in ready_evidence:
                 if (
@@ -2961,6 +3433,20 @@ def run_crowded_world(
                     (item.slot_id, stable_id, round(float(item.timestamp_ms), 3))
                 )
             shadow_flushed = tuple(remapped_flushed)
+        stable_flushed = _suppress_nonrecord_raw_relabel_arrivals(
+            stable_flushed,
+            enabled=passage_physical_arrival_record_discontinuity,
+            relabel_is_record_discontinuity=stable_relabel_record_discontinuity,
+            stable_raw_at_timestamp=stable_raw_at_timestamp,
+            suppressed=suppressed_stable_arrivals,
+        )
+        stable_flushed, shadow_flushed = _raw_lineage_owned_arrival_evidence(
+            stable_flushed,
+            shadow_flushed,
+            enabled=passage_physical_arrival_raw_lineage,
+            stable_raw_at_timestamp=stable_raw_at_timestamp,
+            suppressed=suppressed_stable_arrivals,
+        )
         if raw_source_require_single_active_lifetime:
             shadow_flushed = tuple(
                 item
@@ -3035,7 +3521,7 @@ def run_crowded_world(
             }
         )
     flushed = tuple(effective_stable_flushed) + shadow_flushed
-    if isinstance(reconciler, _FailClosedAppearancePassageReconciler):
+    if isinstance(reconciler, _LocalSourceContinuityMixin):
         reconciler.note_local_evidence(flushed)
     all_evidence.extend(flushed)
     if isinstance(reconciler, _AppearancePassageReconciler):
@@ -3050,7 +3536,10 @@ def run_crowded_world(
         delay_ms=passage_decision_delay_ms,
         pending=delayed_emergence_evidence,
     )
-    if raw_timing_require_same_lineage_turnover_at_release:
+    if (
+        raw_timing_require_same_lineage_turnover_at_release
+        and not passage_physical_arrival_raw_lineage
+    ):
         ready_flushed = [
             item
             for item in ready_flushed
@@ -3388,6 +3877,22 @@ def run_crowded_world(
         ),
         "passage_decision_delay_ms": passage_decision_delay_ms,
         "passage_settle_all_evidence": passage_settle_all_evidence,
+        "passage_physical_occurrence_only": passage_physical_occurrence_only,
+        "passage_physical_arrival_raw_lineage": passage_physical_arrival_raw_lineage,
+        "passage_physical_arrival_record_discontinuity": (
+            passage_physical_arrival_record_discontinuity
+        ),
+        "passage_physical_relabel_local_competition": (
+            passage_physical_relabel_local_competition
+        ),
+        "local_continuation_relabel_rejections": (
+            reconciler.local_continuation_relabel_rejections
+            if isinstance(reconciler, _PhysicalOccurrencePassageReconciler)
+            else []
+        ),
+        "stable_relabel_discontinuity_diagnostics": (
+            stable_relabel_discontinuity_diagnostics
+        ),
         "passage_source_departure_probation": passage_source_departure_probation,
         "suppressed_source_reappearances": suppressed_source_reappearances,
         "passage_batch_arrivals": passage_batch_arrivals,
@@ -3411,7 +3916,7 @@ def run_crowded_world(
         ),
         "source_contradictions": (
             reconciler.source_contradictions
-            if isinstance(reconciler, _FailClosedAppearancePassageReconciler)
+            if isinstance(reconciler, _LocalSourceContinuityMixin)
             else []
         ),
         "identity_rejection_latches": (
@@ -3424,18 +3929,19 @@ def run_crowded_world(
                 f"{slot_id}:{track_id}": list(timestamps)
                 for (slot_id, track_id), timestamps in reconciler.local_emergence_timestamps.items()
             }
-            if isinstance(reconciler, _FailClosedAppearancePassageReconciler)
+            if isinstance(reconciler, _LocalSourceContinuityMixin)
             else {}
         ),
         "fail_closed_pair_checks": (
             reconciler.fail_closed_pair_checks
-            if isinstance(reconciler, _FailClosedAppearancePassageReconciler)
+            if isinstance(reconciler, _LocalSourceContinuityMixin)
             else []
         ),
         "passage_suppress_recent_local_turnover": passage_suppress_recent_local_turnover,
         "passage_turnover_requires_resurrection": passage_turnover_requires_resurrection,
         "suppressed_local_turnover": suppressed_local_turnover,
         "suppressed_stable_source_fragments": suppressed_stable_source_fragments,
+        "suppressed_stable_arrivals": suppressed_stable_arrivals,
         "released_stable_source_turnovers": released_stable_source_turnovers,
         "raw_source_release_stable_on_dissimilar_turnover": (
             raw_source_release_stable_on_dissimilar_turnover
@@ -3598,6 +4104,60 @@ def _match_world_physical_interval(
     return {"matches": matches, "misses": misses, "false_events": false_events}
 
 
+def _match_world_anonymous_physical_interval(
+    result: dict[str, Any],
+    tolerance_ms: float = 1500.0,
+) -> dict[str, Any]:
+    """Match physical passage occurrences without claiming cross-camera identity.
+
+    This scorer is intentionally narrower than the ordinary passage score.  It
+    asks only whether the system emitted the right number and direction of
+    physical transfers at compatible source-to-arrival intervals.  Synthetic
+    actor ids are *not* used to decide whether an occurrence matched.  They stay
+    on the event payload as a separate diagnostic so an anonymous occurrence
+    experiment cannot silently turn a wrong-person pair into a named passage.
+
+    Maximum-cardinality global matching avoids truth-order artifacts when two
+    same-direction crossings overlap in a crowded doorway.  Midpoint distance
+    is used only as the tie-break cost among already-compatible intervals.
+    """
+
+    truths = list(result["truth"])
+    events = list(result["events"])
+    costs: list[list[float | None]] = []
+    for truth in truths:
+        truth_ms = float(truth["timestamp_ms"])
+        truth_start_ms = truth_ms - float(tolerance_ms)
+        truth_end_ms = truth_ms + float(tolerance_ms)
+        row: list[float | None] = []
+        for event in events:
+            if event["direction"] != truth["direction"]:
+                row.append(None)
+                continue
+            start_ms, end_ms = _event_capture_interval_ms(event)
+            if start_ms > truth_end_ms + 1e-9 or end_ms < truth_start_ms - 1e-9:
+                row.append(None)
+                continue
+            midpoint_ms = (start_ms + end_ms) * 0.5
+            row.append(abs(midpoint_ms - truth_ms))
+        costs.append(row)
+
+    matches: list[dict[str, Any]] = []
+    matched_truth_indices: set[int] = set()
+    matched_event_indices: set[int] = set()
+    for truth_index, event_index in _minimum_cost_maximum_matching(costs):
+        matched_truth_indices.add(truth_index)
+        matched_event_indices.add(event_index)
+        matches.append({"truth": truths[truth_index], "event": events[event_index]})
+    misses = [
+        truth for index, truth in enumerate(truths) if index not in matched_truth_indices
+    ]
+    false_events = [
+        event for index, event in enumerate(events) if index not in matched_event_indices
+    ]
+    return {"matches": matches, "misses": misses, "false_events": false_events}
+
+
 def _score_crowded_results(
     results: Sequence[dict[str, Any]],
     *,
@@ -3666,6 +4226,14 @@ def score_crowded_results_physical_interval(
     """Score capture intervals using the legacy synthetic timing tolerance."""
 
     return _score_crowded_results(results, matcher=_match_world_physical_interval)
+
+
+def score_crowded_results_anonymous_physical_interval(
+    results: Sequence[dict[str, Any]],
+) -> dict[str, Any]:
+    """Score anonymous passage occurrence while retaining identity diagnostics."""
+
+    return _score_crowded_results(results, matcher=_match_world_anonymous_physical_interval)
 
 
 def oracle_fragment_filter(

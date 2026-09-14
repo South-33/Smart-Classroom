@@ -16,7 +16,11 @@ from pipeline.validation.experiments.passage_research.crowded_harness import (
     _appearance_dissimilar_stable_turnover,
     _appearance_sequence_index,
     _camera_local_visibility_windows,
+    _PhysicalOccurrencePassageReconciler,
+    _raw_lineage_owned_arrival_evidence,
+    _suppress_nonrecord_raw_relabel_arrivals,
     _match_world,
+    _match_world_anonymous_physical_interval,
     _match_world_physical_interval,
     _release_delayed_emergence_evidence,
     _assign_track_actors,
@@ -28,6 +32,7 @@ from pipeline.validation.experiments.passage_research.crowded_harness import (
     generate_slow_passage_worlds,
     generate_reverse_edge_linger_worlds,
     run_crowded_world,
+    score_crowded_results_anonymous_physical_interval,
     truth_for_crowded_world,
 )
 from pipeline.validation.experiments.passage_research.physical_harness import (
@@ -214,6 +219,45 @@ def test_physical_interval_score_does_not_rescue_wrong_actor() -> None:
     assert interval["matches"] == []
     assert len(interval["misses"]) == 1
     assert len(interval["false_events"]) == 1
+
+
+def test_anonymous_physical_interval_scores_occurrence_without_claiming_identity() -> None:
+    result = _scoring_result(event_actor="actor-b")
+    result["events"][0]["scorer_wrong_actor_pair"] = True  # type: ignore[index]
+
+    occurrence = _match_world_anonymous_physical_interval(result)  # type: ignore[arg-type]
+    aggregate = score_crowded_results_anonymous_physical_interval([result])  # type: ignore[list-item]
+
+    assert len(occurrence["matches"]) == 1
+    assert occurrence["misses"] == []
+    assert occurrence["false_events"] == []
+    assert aggregate["matched_events"] == 1
+    assert aggregate["false_events"] == 0
+    assert aggregate["wrong_actor_pair_events"] == 1
+
+
+def test_anonymous_physical_interval_still_requires_direction_and_one_to_one_cardinality() -> None:
+    result = _scoring_result(event_actor="actor-b")
+    result["truth"].append(  # type: ignore[union-attr]
+        {
+            "world_id": "score-test",
+            "actor_id": "actor-b",
+            "occurrence": 0,
+            "direction": "entry",
+            "timestamp_ms": 2100.0,
+        }
+    )
+
+    occurrence = _match_world_anonymous_physical_interval(result)  # type: ignore[arg-type]
+    assert len(occurrence["matches"]) == 1
+    assert len(occurrence["misses"]) == 1
+    assert occurrence["false_events"] == []
+
+    result["events"][0]["direction"] = "exit"  # type: ignore[index]
+    occurrence = _match_world_anonymous_physical_interval(result)  # type: ignore[arg-type]
+    assert occurrence["matches"] == []
+    assert len(occurrence["misses"]) == 2
+    assert len(occurrence["false_events"]) == 1
 
 
 def test_physical_interval_score_requires_overlap_with_truth_tolerance_window() -> None:
@@ -1127,6 +1171,391 @@ def test_physical_entry_gate_can_relax_but_not_remove_entry_appearance_floor() -
     )
     assert strong_physical_override._pair_cost("entry", source, arrival) is not None
     assert strong_physical_override.pair_diagnostics[-1]["physical_entry_gate"]["score"] > 0.99
+
+
+def test_physical_occurrence_reconciler_keeps_frozen_motion_gate_but_ignores_reid() -> None:
+    feature_names = [
+        "base_cost",
+        "gap_s",
+        "source_selected_toward_edge_widths",
+        "source_selected_toward_step_fraction",
+        "source_selected_motion_is_stable",
+        "source_stable_span_s",
+        "source_raw_span_s",
+        "source_endpoint_aspect",
+        "source_confidence",
+        "arrival_confidence",
+    ]
+    always_accept = {
+        "feature_names": feature_names,
+        "weights": [10.0] + [0.0] * len(feature_names),
+        "mean": [0.0] * len(feature_names),
+        "scale": [1.0] * len(feature_names),
+    }
+    source = MotionEvidence(
+        slot_id="B",
+        camera_role="outside",
+        track_id=7,
+        timestamp_ms=1000.0,
+        state="approach_handoff",
+        confidence=0.9,
+    )
+    arrival = MotionEvidence(
+        slot_id="A",
+        camera_role="inside",
+        track_id=9,
+        timestamp_ms=1600.0,
+        state="emerge_handoff",
+        confidence=0.9,
+    )
+    source_vector = np.asarray([1.0, 0.0], dtype=np.float32)
+    orthogonal_arrival = np.asarray([0.0, 1.0], dtype=np.float32)
+    reconciler = _PhysicalOccurrencePassageReconciler(
+        PassagePolicy(),
+        galleries={("B", 7): [source_vector], ("A", 9): [orthogonal_arrival]},
+        match_threshold=0.99,
+        top_k=1,
+        appearance_weight=1.0,
+        physical_entry_gate_model=always_accept,
+        physical_entry_gate_threshold=0.2,
+        capture_pair_diagnostics=True,
+    )
+
+    assert reconciler._pair_cost("entry", source, arrival) is not None
+    diagnostic = reconciler.pair_diagnostics[-1]
+    assert diagnostic["reason"] == "accepted_physical_occurrence"
+    assert diagnostic["appearance_score"] is None
+    assert diagnostic["physical_entry_gate"]["score"] > 0.99
+
+
+
+def test_physical_relabel_competition_rejects_local_continuation_explanation() -> None:
+    feature_names = [
+        "base_cost",
+        "gap_s",
+        "source_selected_toward_edge_widths",
+        "source_selected_toward_step_fraction",
+        "source_selected_motion_is_stable",
+        "source_stable_span_s",
+        "source_raw_span_s",
+        "source_endpoint_aspect",
+        "source_confidence",
+        "arrival_confidence",
+    ]
+    always_accept = {
+        "feature_names": feature_names,
+        "weights": [10.0] + [0.0] * len(feature_names),
+        "mean": [0.0] * len(feature_names),
+        "scale": [1.0] * len(feature_names),
+    }
+    source = MotionEvidence(
+        slot_id="B",
+        camera_role="outside",
+        track_id=7,
+        timestamp_ms=1000.0,
+        state="approach_handoff",
+        confidence=0.9,
+    )
+    arrival = MotionEvidence(
+        slot_id="A",
+        camera_role="inside",
+        track_id=9,
+        timestamp_ms=1600.0,
+        state="emerge_handoff",
+        confidence=0.9,
+    )
+    local_vector = np.asarray([1.0, 0.0], dtype=np.float32)
+    source_vector = np.asarray([0.0, 1.0], dtype=np.float32)
+    reconciler = _PhysicalOccurrencePassageReconciler(
+        PassagePolicy(),
+        galleries={
+            ("B", 7): [source_vector],
+            ("A", 8): [local_vector],
+            ("A", 9): [local_vector],
+        },
+        match_threshold=0.99,
+        top_k=1,
+        appearance_weight=0.0,
+        physical_entry_gate_model=always_accept,
+        physical_entry_gate_threshold=0.2,
+        relabel_predecessors={("A", 9): 8},
+        local_continuation_competition=True,
+        capture_pair_diagnostics=True,
+    )
+
+    assert reconciler._pair_cost("entry", source, arrival) is None
+    assert reconciler.pair_diagnostics[-1]["reason"] == "local_continuation_dominates_relabel"
+    assert reconciler.local_continuation_relabel_rejections[-1]["predecessor_track_id"] == 8
+
+
+def test_physical_relabel_competition_keeps_better_cross_camera_explanation_and_fails_open() -> None:
+    feature_names = [
+        "base_cost",
+        "gap_s",
+        "source_selected_toward_edge_widths",
+        "source_selected_toward_step_fraction",
+        "source_selected_motion_is_stable",
+        "source_stable_span_s",
+        "source_raw_span_s",
+        "source_endpoint_aspect",
+        "source_confidence",
+        "arrival_confidence",
+    ]
+    always_accept = {
+        "feature_names": feature_names,
+        "weights": [10.0] + [0.0] * len(feature_names),
+        "mean": [0.0] * len(feature_names),
+        "scale": [1.0] * len(feature_names),
+    }
+    source = MotionEvidence(
+        slot_id="B",
+        camera_role="outside",
+        track_id=7,
+        timestamp_ms=1000.0,
+        state="approach_handoff",
+        confidence=0.9,
+    )
+    arrival = MotionEvidence(
+        slot_id="A",
+        camera_role="inside",
+        track_id=9,
+        timestamp_ms=1600.0,
+        state="emerge_handoff",
+        confidence=0.9,
+    )
+    source_vector = np.asarray([1.0, 0.0], dtype=np.float32)
+    predecessor_vector = np.asarray([0.0, 1.0], dtype=np.float32)
+    galleries = {
+        ("B", 7): [source_vector],
+        ("A", 8): [predecessor_vector],
+        ("A", 9): [source_vector],
+    }
+    reconciler = _PhysicalOccurrencePassageReconciler(
+        PassagePolicy(),
+        galleries=galleries,
+        match_threshold=0.99,
+        top_k=1,
+        appearance_weight=0.0,
+        physical_entry_gate_model=always_accept,
+        physical_entry_gate_threshold=0.2,
+        relabel_predecessors={("A", 9): 8},
+        local_continuation_competition=True,
+    )
+    assert reconciler._pair_cost("entry", source, arrival) is not None
+
+    galleries.pop(("B", 7))
+    assert reconciler._pair_cost("entry", source, arrival) is not None
+
+def test_physical_occurrence_reconciler_keeps_v34_local_source_contradiction() -> None:
+    feature_names = [
+        "base_cost",
+        "gap_s",
+        "source_selected_toward_edge_widths",
+        "source_selected_toward_step_fraction",
+        "source_selected_motion_is_stable",
+        "source_stable_span_s",
+        "source_raw_span_s",
+        "source_endpoint_aspect",
+        "source_confidence",
+        "arrival_confidence",
+    ]
+    always_accept = {
+        "feature_names": feature_names,
+        "weights": [10.0] + [0.0] * len(feature_names),
+        "mean": [0.0] * len(feature_names),
+        "scale": [1.0] * len(feature_names),
+    }
+    source = MotionEvidence(
+        slot_id="B",
+        camera_role="outside",
+        track_id=7,
+        timestamp_ms=1000.0,
+        state="approach_handoff",
+        confidence=0.9,
+    )
+    arrival = MotionEvidence(
+        slot_id="A",
+        camera_role="inside",
+        track_id=9,
+        timestamp_ms=1600.0,
+        state="emerge_handoff",
+        confidence=0.9,
+    )
+    source_vector = np.asarray([1.0, 0.0], dtype=np.float32)
+    unrelated_arrival = np.asarray([0.0, 1.0], dtype=np.float32)
+    reconciler = _PhysicalOccurrencePassageReconciler(
+        PassagePolicy(),
+        galleries={("B", 7): [source_vector], ("A", 9): [unrelated_arrival]},
+        match_threshold=0.99,
+        top_k=1,
+        appearance_weight=1.0,
+        physical_entry_gate_model=always_accept,
+        physical_entry_gate_threshold=0.2,
+        reject_source_return_after_arrival=True,
+        capture_pair_diagnostics=True,
+    )
+    reconciler.note_local_observations(
+        [
+            TrackObservation(
+                slot_id="B",
+                camera_role="outside",
+                track_id=7,
+                timestamp_ms=1700.0,
+                frame_index=51,
+                bbox=(100, 100, 160, 220),
+                frame_size=(640, 480),
+                doorway_position=0.5,
+            )
+        ]
+    )
+
+    assert reconciler._pair_cost("entry", source, arrival) is None
+    assert reconciler.pair_diagnostics[-1]["reason"] == "source_observed_after_arrival"
+    assert reconciler.source_contradictions[-1]["track_id"] == 7
+
+
+def test_physical_occurrence_reconciler_still_fails_closed_on_physical_gate() -> None:
+    feature_names = [
+        "base_cost",
+        "gap_s",
+        "source_selected_toward_edge_widths",
+        "source_selected_toward_step_fraction",
+        "source_selected_motion_is_stable",
+        "source_stable_span_s",
+        "source_raw_span_s",
+        "source_endpoint_aspect",
+        "source_confidence",
+        "arrival_confidence",
+    ]
+    always_reject = {
+        "feature_names": feature_names,
+        "weights": [-10.0] + [0.0] * len(feature_names),
+        "mean": [0.0] * len(feature_names),
+        "scale": [1.0] * len(feature_names),
+    }
+    source = MotionEvidence(
+        slot_id="B",
+        camera_role="outside",
+        track_id=7,
+        timestamp_ms=1000.0,
+        state="approach_handoff",
+        confidence=0.9,
+    )
+    arrival = MotionEvidence(
+        slot_id="A",
+        camera_role="inside",
+        track_id=9,
+        timestamp_ms=1600.0,
+        state="emerge_handoff",
+        confidence=0.9,
+    )
+    reconciler = _PhysicalOccurrencePassageReconciler(
+        PassagePolicy(),
+        galleries={},
+        match_threshold=0.99,
+        top_k=1,
+        appearance_weight=1.0,
+        physical_entry_gate_model=always_reject,
+        physical_entry_gate_threshold=0.2,
+        capture_pair_diagnostics=True,
+    )
+
+    assert reconciler._pair_cost("entry", source, arrival) is None
+    assert reconciler.pair_diagnostics[-1]["reason"] == "physical_entry_below_threshold"
+
+
+def test_raw_lineage_arrival_ownership_prevents_stable_id_split_from_creating_arrival() -> None:
+    first_stable = MotionEvidence(
+        slot_id="A",
+        camera_role="inside",
+        track_id=2_000_000,
+        timestamp_ms=1000.0,
+        state="emerge_handoff",
+        confidence=0.9,
+    )
+    first_raw = MotionEvidence(
+        slot_id="A",
+        camera_role="inside",
+        track_id=2_000_000,
+        timestamp_ms=1000.0,
+        state="emerge_handoff",
+        confidence=0.9,
+    )
+    split_stable = MotionEvidence(
+        slot_id="A",
+        camera_role="inside",
+        track_id=2_000_001,
+        timestamp_ms=1800.0,
+        state="emerge_handoff",
+        confidence=0.9,
+    )
+    suppressed: list[dict[str, object]] = []
+    raw_map = {
+        ("A", 2_000_000, 1000.0): 42,
+        ("A", 2_000_001, 1800.0): 42,
+    }
+
+    stable, raw = _raw_lineage_owned_arrival_evidence(
+        [first_stable],
+        [first_raw],
+        enabled=True,
+        stable_raw_at_timestamp=raw_map,
+        suppressed=suppressed,
+    )
+    split_stable_only, split_raw = _raw_lineage_owned_arrival_evidence(
+        [split_stable],
+        [],
+        enabled=True,
+        stable_raw_at_timestamp=raw_map,
+        suppressed=suppressed,
+    )
+
+    assert stable == ()
+    assert raw == (first_raw,)
+    assert split_stable_only == ()
+    assert split_raw == ()
+    assert [item["raw_track_id"] for item in suppressed] == [42, 42]
+    assert all(
+        item["reason"] == "raw_lineage_owns_physical_arrival" for item in suppressed
+    )
+
+
+def test_nonrecord_raw_relabel_suppression_preserves_record_discontinuity() -> None:
+    smooth_relabel = MotionEvidence(
+        slot_id="A",
+        camera_role="inside",
+        track_id=2_100_001,
+        timestamp_ms=1800.0,
+        state="emerge_handoff",
+        confidence=0.9,
+    )
+    discontinuous_relabel = replace(smooth_relabel, track_id=2_100_002, timestamp_ms=1900.0)
+    suppressed: list[dict[str, object]] = []
+    kept = _suppress_nonrecord_raw_relabel_arrivals(
+        [smooth_relabel, discontinuous_relabel],
+        enabled=True,
+        relabel_is_record_discontinuity={
+            ("A", 2_100_001): False,
+            ("A", 2_100_002): True,
+        },
+        stable_raw_at_timestamp={
+            ("A", 2_100_001, 1800.0): 42,
+            ("A", 2_100_002, 1900.0): 42,
+        },
+        suppressed=suppressed,
+    )
+
+    assert kept == (discontinuous_relabel,)
+    assert suppressed == [
+        {
+            "slot_id": "A",
+            "camera_role": "inside",
+            "stable_track_id": 2_100_001,
+            "raw_track_id": 42,
+            "timestamp_ms": 1800.0,
+            "reason": "stable_relabel_without_record_raw_discontinuity",
+        }
+    ]
 
 
 def test_physical_entry_gate_rejection_is_fail_closed_and_diagnostic() -> None:

@@ -15,7 +15,9 @@ from pipeline.validation.experiments.passage_research.candidate_transfer_eval im
     _diagnostic_coverage,
     _generated_appearance_cache_path,
     _load_appearance_caches,
+    _world_camera_context,
 )
+from pipeline.validation.experiments.passage_research import candidate_transfer_eval
 
 
 def test_transfer_cache_accepts_preregistered_three_frame_gallery(tmp_path: Path) -> None:
@@ -197,3 +199,34 @@ def test_paired_baseline_gate_requires_real_gain_without_safety_regression() -> 
 
     candidate["false_events"] = 1
     assert _baseline_comparison(candidate, baseline, criteria)["decision"] == "fail"
+
+
+def test_camera_uncertainty_recalibrates_handoff_geometry_from_sampled_cameras(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    installed = {"inside": "installed-a", "outside": "installed-b"}
+    sampled = {"inside": "sampled-a", "outside": "sampled-b"}
+    calls: list[dict[str, str]] = []
+
+    monkeypatch.setattr(
+        candidate_transfer_eval,
+        "sensitivity_research_cameras",
+        lambda _seed: sampled,
+    )
+
+    def fake_calibration(cameras: dict[str, str], _scene: object) -> dict[str, object]:
+        calls.append(cameras)
+        return {"calibrated_from": cameras}
+
+    monkeypatch.setattr(candidate_transfer_eval, "geometry_calibration", fake_calibration)
+
+    world_cameras, calibration = _world_camera_context(
+        installed_cameras=installed,
+        scene=object(),
+        camera_uncertainty="sensitivity_v1",
+        world_seed=123,
+    )
+
+    assert world_cameras is sampled
+    assert calls == [sampled]
+    assert calibration == {"calibrated_from": sampled}

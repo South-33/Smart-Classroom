@@ -1,0 +1,83 @@
+{
+  "schema_version": 1,
+  "rejection_id": "settled_v32_entry_override_spent_rejection_v1",
+  "recorded_at": "2026-09-14",
+  "status": "rejected_spent_development_composition",
+  "decision": "reject",
+  "source_commit": "f60c5dd14bf805a7650ddba50eb3db29233f85b0",
+  "reason": "Restoring V32's appearance-conditioned geometry override after delaying all passage evidence by the already-derived 620 ms settlement window does not make that override safe or strong enough. On the already-spent PRID transfer worlds, the legacy point scorer produced 99 / 118 matches with two false events. The physical source-to-arrival interval scorer removes those timing artifacts but still reaches only 101 / 118 = 85.59% recall, below the 90% research bar. Do not tune the settlement lag or any appearance/physical threshold around this result and do not restore the V32 override in a successor.",
+  "composition": {
+    "base_candidate": "pipeline/validation/experiments/passage_research/frozen/candidate_v32_appearance_conditioned_occurrence_v1.json",
+    "base_candidate_sha256": "0ff17c166847a8c795c634ad4a37f1c9ed44d2985c9fe35f50306762886bb7bb",
+    "support_untracked_detections": true,
+    "reject_source_return_after_arrival": true,
+    "settle_all_evidence": true,
+    "settled_commit_ms": 620.0,
+    "settled_commit_derivation": "existing 400 ms V32 appearance hold + existing 220 ms endpoint disappearance grace",
+    "physical_entry_appearance_override_restored": true,
+    "new_numeric_thresholds": false
+  },
+  "spent_suite": {
+    "split": "v34_prid2011_fresh_paired_v1_100",
+    "worlds": 100,
+    "truth_events": 118,
+    "base_seed": 2026091307,
+    "observation_stress": "calibrated_v2",
+    "appearance_sequence_timing": "global_actor",
+    "appearance_cache": "output/experiments/passage_research/personvit_prid2011_v34_200x5_embeddings.npz",
+    "appearance_cache_sha256": "1b4d17498c080d684dc5f16a9316b5bf1cc4936a6349c0b60df4e79dee84f0fe"
+  },
+  "legacy_point_score": {
+    "matched_events": 99,
+    "false_events": 2,
+    "precision": 0.9801980198019802,
+    "recall": 0.8389830508474576,
+    "entry_truth": 84,
+    "entry_matched": 65,
+    "entry_false_events": 2,
+    "entry_recall": 0.7738095238095238,
+    "exit_truth": 34,
+    "exit_matched": 34
+  },
+  "physical_interval_score": {
+    "matched_events": 101,
+    "false_events": 0,
+    "precision": 1.0,
+    "recall": 0.8559322033898306,
+    "wrong_actor_pair_events": 0,
+    "contaminated_endpoint_events": 0
+  },
+  "comparison_context": {
+    "frozen_v34_fresh_prid_physical": {
+      "result": "output/experiments/passage_research/v34_prid2011_200x5_paired_transfer_v1_result.json",
+      "result_sha256": "40b657ce275a51ffc589b4b7c40e5ea57c071de2da04184450eb422df70f7abb",
+      "matched_events": 100,
+      "truth_events": 118,
+      "recall": 0.847457627118644,
+      "false_events": 0
+    },
+    "later_spent_v34_settled_diagnostic": {
+      "result": "output/experiments/passage_research/prid_camera_local_v34_settle_all_spent.json",
+      "result_sha256": "df236d274434ba2ee8d248dcfd59beb0b07d24e8ec122586c8726341468af960",
+      "matched_events": 104,
+      "truth_events": 118,
+      "recall": 0.8813559322033898,
+      "false_events": 0,
+      "note": "This is spent diagnostic context, not the frozen fresh-transfer result."
+    }
+  },
+  "result": {
+    "path": "output/experiments/passage_research/_settled_v32_prid_spent_dev_v1.json",
+    "sha256": "ab84a8a942c4621738c605293775f49667c43f73cd7a064cf928b83a0a813dfe"
+  },
+  "rules_after_rejection": [
+    "Do not tune the 620 ms settlement delay from this spent result.",
+    "Do not lower or sweep PersonViT or physical-entry thresholds to rescue this composition.",
+    "Do not restore the V32 geometry-only appearance override in V34 or a successor based on this evidence.",
+    "Keep the fresh 78-identity Market appearance holdout sealed.",
+    "Do not alter or reinterpret the installed V32 prospective cohort."
+  ],
+  "prospective_data_used": false,
+  "installed_v32_prospective_cohort_touched": false,
+  "next_step": "Separate anonymous physical passage occurrence from cross-camera identity attachment. First test the existing motion/geometry reconciler on spent worlds with an occurrence-only scorer that ignores actor identity for occurrence while retaining wrong-person endpoint pairing as a separate diagnostic."
+}
