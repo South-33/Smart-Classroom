@@ -67,7 +67,7 @@ def _recording_stress(ipc_dir: Path, fps: float):
     if fps <= 0:
         yield None
         return
-    from smartcampus.runtime.recording_ipc import RecordingStreamReader
+    from smartcampus.runtime.recording_ipc import RecordingStreamReader, request_recording_pair
     from smartcampus.runtime.recording_sessions import DualPreviewRecorder
 
     stop = threading.Event()
@@ -81,6 +81,7 @@ def _recording_stress(ipc_dir: Path, fps: float):
             recorder.start()
             next_pair = time.monotonic()
             while not stop.is_set():
+                request_recording_pair(ipc_dir)
                 items = [reader.read() for reader in readers]
                 if all(item is not None and item.age_seconds < 1.0 for item in items):
                     # Keep this temporary compute test out of identity/event evidence.

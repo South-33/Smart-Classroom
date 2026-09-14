@@ -253,6 +253,10 @@ Run the rare overload case with:
 
 `hard-limit` means 30 tracked people, 12 pose jobs, and 6 face jobs. It exists to expose throttling and OC3 behavior. It is not the normal 30 FPS acceptance workload.
 
+`jetson capacity benchmark --stages recording_encode --recording-videos <cam_A.mp4> <cam_B.mp4>` compares the production codec at 540p and 1080p using paired full-HD footage sampled at 15 FPS. It decodes inputs outside timing, verifies saved frame counts, and deletes temporary videos. `--stages body_appearance` compares existing CPU signatures, installed PersonViT, and a pixel-checked resize-before-color candidate without changing production. These are isolated cost probes, not identity-quality gates. The Sep-14 body probe found B2 p50 6.14 -> 5.37 ms for that candidate; its production integration is left to the passage owner.
+
+Read recorder status before disruptive benchmarks or restarts. Independent audit capture can be nearly continuous during collection windows; an engine outage may invalidate a capture or skip the next persisted opportunity. Prefer live read-only/load checks during an active audit and deploy at a planned collection boundary. Sep-14 optimization work overlapped missed opportunities, so its load-test pass must not be described as uninterrupted validation acquisition.
+
 For long qualification:
 
 ```powershell

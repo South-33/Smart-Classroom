@@ -19,7 +19,7 @@ from uuid import uuid4
 import cv2
 
 from .preview_ipc import default_ipc_dir, read_status
-from .recording_ipc import RecordingFrame, RecordingStreamReader
+from .recording_ipc import RecordingFrame, RecordingStreamReader, request_recording_pair
 from .recorder_status import default_recorder_status_path
 from .recording_sessions import (
     DualPreviewRecorder,
@@ -780,6 +780,8 @@ class AutomaticRecorder:
         self.latest_previews: dict[str, RecordingFrame] = {}
         self.sequences: dict[str, int | None] = {"A": None, "B": None}
         self.next_sample_at = 0.0
+        self._source_request_token: int | None = None
+        self._next_source_request_at = 0.0
         self.next_status_poll_at = 0.0
         self.next_retention_at = 0.0
         self.next_state_publish_at = 0.0
@@ -1742,6 +1744,8 @@ class AutomaticRecorder:
             )
         self.session_started_at = now
         self.next_sample_at = 0.0
+        self._source_request_token = None
+        self._next_source_request_at = 0.0
         print(f"automatic recorder mode={retention_class} session={self.current_session.name}", flush=True)
 
     def _close_session(self) -> Path | None:
@@ -1805,12 +1809,23 @@ class AutomaticRecorder:
         if recorder is None or self._effective_fps <= 0.0 or now < self.next_sample_at:
             return
         interval = 1.0 / self._effective_fps
+        if now >= self._next_source_request_at:
+            token = request_recording_pair(self.ipc_dir)
+            if self._source_request_token is None:
+                self._source_request_token = token
+            self._next_source_request_at = now + 1.0 / 30.0
         for slot_id, reader in self.readers.items():
             item = reader.read(after_sequence=self.sequences[slot_id])
             if item is None:
                 continue
             self.latest_previews[slot_id] = item
         if not all(slot_id in self.latest_previews for slot_id in ("A", "B")):
+            return
+        if any(
+            int(item.metadata.get("request_token", 0))
+            < (self._source_request_token or 0)
+            for item in self.latest_previews.values()
+        ):
             return
         # Do not burn a cadence slot merely because A and B published a few
         # milliseconds apart.  Both streams must have advanced since the last
@@ -1857,6 +1872,8 @@ class AutomaticRecorder:
         # A queue-full rejection is a real missed recorder slot, so advance
         # the phase in either submit outcome. Source-phase misses above do not.
         self.next_sample_at = _next_periodic_deadline(self.next_sample_at, now, interval)
+        self._source_request_token = None
+        self._next_source_request_at = 0.0
         if not accepted and recorder.error:
             self._last_error = recorder.error
 

@@ -35,6 +35,7 @@ from smartcampus.runtime.preview_publish import (
     prepared_detector_content,
 )
 from smartcampus.runtime.recording_publish import RecordingPublishItem, RecordingPublisher
+from smartcampus.runtime.recording_ipc import request_recording_pair
 from smartcampus.runtime.scheduler import FramePacket, LatestFrameScheduler
 from smartcampus.person.body_pose import estimate_pose_direction
 from smartcampus.cameras.frame_lease import FrameLease
@@ -848,8 +849,60 @@ def test_preview_recovers_after_publish_error(tmp_path: Path) -> None:
         publisher.close()
 
 
+def test_recording_demand_skips_unused_work_and_keeps_exact_pair(tmp_path: Path) -> None:
+    from smartcampus.runtime.recording_ipc import RecordingStreamReader, request_recording_pair
+
+    preparations = []
+    publisher = RecordingPublisher(
+        ("A", "B"), ipc_dir=tmp_path, max_width=6, max_height=4,
+        prepare_timing_callback=preparations.append,
+    )
+    readers = {slot: RecordingStreamReader(slot, ipc_dir=tmp_path) for slot in ("A", "B")}
+    source = np.arange(8 * 12 * 3, dtype=np.uint8).reshape(8, 12, 3)
+    payload_calls = []
+    snapshot = SimpleNamespace(payload=lambda: payload_calls.append(1) or {"track_id": 7})
+
+    def submit(index):
+        released = [threading.Event(), threading.Event()]
+        publisher.submit_batch([
+            RecordingPublishItem(
+                slot, index, float(index), source, (12, 8), (snapshot,),
+                engine_run_id="test-run", dispatch_id=f"test-run:{index}",
+                lease=FrameLease(source, event.set),
+            )
+            for slot, event in zip(("A", "B"), released, strict=True)
+        ])
+        assert all(event.wait(1.0) for event in released)
+
+    publisher.start()
+    try:
+        submit(1)
+        assert preparations == payload_calls == []
+        assert all(reader.read() is None for reader in readers.values())
+        request_recording_pair(tmp_path)
+        submit(2)
+        saved = {slot: reader.read() for slot, reader in readers.items()}
+        assert len(preparations) == len(payload_calls) == 2
+        for item in saved.values():
+            assert item.frame_index == 2
+            assert item.metadata["dispatch_id"] == "test-run:2"
+            assert item.metadata["tracks"] == [{"track_id": 7}]
+            np.testing.assert_array_equal(item.frame, cv2.resize(source, (6, 4), interpolation=cv2.INTER_AREA))
+        submit(3)
+        assert len(preparations) == len(payload_calls) == 2
+        request_recording_pair(tmp_path)
+        submit(4)
+        assert len(preparations) == len(payload_calls) == 4
+        assert all(reader.read().frame_index == 4 for reader in readers.values())
+    finally:
+        publisher.close()
+        for reader in readers.values():
+            reader.close()
+
+
 def test_recording_metadata_is_built_on_publisher_thread(tmp_path: Path) -> None:
     publisher = RecordingPublisher(("A",), ipc_dir=tmp_path)
+    token = request_recording_pair(tmp_path)
     published: list[dict[str, object]] = []
     caller_thread = threading.get_ident()
     payload_threads: list[int] = []
@@ -884,6 +937,7 @@ def test_recording_metadata_is_built_on_publisher_thread(tmp_path: Path) -> None
             {
                 "source_frame_size": [1920, 1080],
                 "tracks": [{"track_id": 7}],
+                "request_token": token,
             }
         ]
         assert payload_threads and payload_threads[0] != caller_thread
@@ -900,6 +954,7 @@ def test_recording_resize_runs_off_caller_thread_and_releases_frame_lease(tmp_pa
         max_height=4,
         prepare_timing_callback=lambda _value: prepared_threads.append(threading.get_ident()),
     )
+    request_recording_pair(tmp_path)
     caller_thread = threading.get_ident()
     source = np.arange(8 * 12 * 3, dtype=np.uint8).reshape(8, 12, 3)
     released = threading.Event()

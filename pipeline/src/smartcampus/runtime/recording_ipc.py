@@ -22,6 +22,21 @@ DEFAULT_MAX_HEIGHT = 540
 DEFAULT_CHANNELS = 3
 DEFAULT_MAX_METADATA_BYTES = 256 * 1024
 STREAM_FILENAME = "recording_{slot_id}.shm"
+REQUEST_FILENAME = "recording.request"
+
+
+def request_recording_pair(ipc_dir: Path) -> int:
+    """Coalesce client demand into one notification; never queue camera frames."""
+    # The timestamp is an opaque change token, not a camera clock. Concurrent
+    # clients may coalesce requests because the same fresh pair serves them.
+    path = Path(ipc_dir) / REQUEST_FILENAME
+    try:
+        path.touch()
+    except FileNotFoundError:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.touch()
+    return path.stat().st_mtime_ns
+
 
 # magic, version, header size, sequence, active slot, width, height, channels,
 # row bytes, frame index, captured ns, published ns, frame bytes, metadata bytes

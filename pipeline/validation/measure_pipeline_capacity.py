@@ -46,7 +46,7 @@ from pathlib import Path
 import statistics
 import sys
 import time
-from typing import Any, Callable, Iterable
+from typing import Any, Callable, Iterable, Sequence
 
 try:
     import resource
@@ -93,7 +93,7 @@ from smartcampus.types import PersonTrack  # noqa: E402
 DEFAULT_COUNTS = (0, 1, 2, 3, 4, 5, 6, 7, 8, 12, 16, 24, 32, 36)
 DEFAULT_IDENTITY_COUNTS = (1, 8, 32, 64, 128, 256)
 DEFAULT_STAGES = ("detector", "tracker", "pose", "face", "adaface", "match")
-SUPPORTED_STAGES = DEFAULT_STAGES + ("anti_spoof", "camera_prepare", "recording_ipc")
+SUPPORTED_STAGES = DEFAULT_STAGES + ("anti_spoof", "camera_prepare", "recording_ipc", "recording_encode", "body_appearance")
 STAGE_ALIASES = {
     "yolo": "detector",
     "fasttrack": "tracker",
@@ -523,6 +523,148 @@ def _benchmark_camera_prepare(
                 "metrics": {"wall_ms": _summary(timings[name]), "cpu_ms": _summary(cpu_timings[name])},
             })
     return points
+
+
+def _benchmark_body_appearance(config_path: Path, warmup: int, iterations: int) -> list[dict[str, object]]:
+    """Measure existing body cues and a pixel-identical crop reordering."""
+    import cv2
+    from smartcampus.passage.personvit_tensorrt import TensorRTPersonViT
+    from smartcampus.runtime.appearance_identity import extract_body_appearance
+
+    config = json.loads(Path(config_path).read_text(encoding="utf-8"))["passage"]
+    frame = _synthetic_texture(1920, 1080)
+    boxes = [(120, 50, 500, 1000), (650, 200, 850, 750)]
+
+    def resize_first(box):
+        x1, y1, x2, y2 = box
+        return cv2.cvtColor(cv2.resize(frame[y1:y2, x1:x2], (128, 256), interpolation=cv2.INTER_LINEAR), cv2.COLOR_BGR2RGB)
+
+    parity = all(np.array_equal(TensorRTPersonViT.crop(frame, box), resize_first(box)) for box in boxes)
+    if not parity:
+        raise RuntimeError("PersonViT crop reordering changed pixels")
+    runner = TensorRTPersonViT(config["personvit_engine_path"], config["personvit_model_path"])
+    try:
+        variants = {
+            "cheap_signatures_b2": lambda: [extract_body_appearance(frame, box) for box in boxes],
+            "personvit_crop_b2": lambda: [runner.crop(frame, box) for box in boxes],
+            "personvit_resize_first_crop_b2": lambda: [resize_first(box) for box in boxes],
+            "personvit_full_b1": lambda: runner.embed(frame, boxes[:1]),
+            "personvit_full_b2": lambda: runner.embed(frame, boxes),
+            "personvit_resize_first_full_b2": lambda: runner.embed_crops([resize_first(box) for box in boxes]),
+        }
+        walls = {name: [] for name in variants}
+        cpus = {name: [] for name in variants}
+        for iteration in range(warmup + iterations):
+            names = list(variants) if iteration % 2 else list(reversed(variants))
+            for name in names:
+                started_cpu = time.process_time()
+                started = time.perf_counter()
+                variants[name]()
+                elapsed = (time.perf_counter() - started) * 1000
+                cpu = (time.process_time() - started_cpu) * 1000
+                if iteration >= warmup:
+                    walls[name].append(elapsed)
+                    cpus[name].append(cpu)
+        return [{
+            "runtime": name, "crop_pixel_parity": parity,
+            "metrics": {"wall_ms": _summary(walls[name]), "cpu_ms": _summary(cpus[name])},
+            "scope": "Fixed synthetic body crops; cheap CPU signatures versus installed PersonViT. Does not establish identity accuracy.",
+        } for name in variants]
+    finally:
+        runner.close()
+
+
+def _benchmark_recording_encode(warmup: int, iterations: int, videos: Sequence[Path] | None = None) -> list[dict[str, object]]:
+    """Compare full-HD encoding against the production resize/encoder seam."""
+    import cv2
+    import tempfile
+
+    from smartcampus.runtime.recording_ipc import RecordingFrame
+    from smartcampus.runtime.recording_sessions import DualPreviewRecorder
+
+    texture = _synthetic_texture(1920, 1080)
+    sources = [np.roll(texture, shift, axis=1) for shift in (0, 7, 15, 24)]
+    small = [cv2.resize(frame, (960, 540), interpolation=cv2.INTER_AREA) for frame in sources]
+    results = []
+    with tempfile.TemporaryDirectory(prefix="smartcampus-encode-benchmark-") as directory:
+        for name, size, frames in (
+            ("existing_540p_encode", None, small),
+            ("1080p_resize_then_540p_encode", (960, 540), sources),
+            ("1080p_direct_encode", None, sources),
+        ):
+            root = Path(directory) / name
+            root.mkdir()
+            recorder = DualPreviewRecorder(root=root, fps=15.0)
+            # Exercise the production writer factory and resize directly so
+            # a bounded queue cannot hide encoder saturation in this cost curve.
+            recorder._session_dir = root
+            writers = []
+            paths = []
+            captures = [cv2.VideoCapture(str(path)) for path in videos] if videos else []
+            wall, cpu = [], []
+            try:
+                for slot in ("A", "B"):
+                    initial = cv2.resize(frames[0], size, interpolation=cv2.INTER_AREA) if size else frames[0]
+                    item = RecordingFrame(slot, 2, 1, 1, 1, initial, {})
+                    writer, path = recorder._open_writer(item)
+                    writers.append(writer)
+                    paths.append(path)
+                for iteration in range(warmup + iterations):
+                    iteration_frames = [frames[(iteration + index) % len(frames)] for index in range(2)]
+                    if captures:
+                        iteration_frames = []
+                        for capture in captures:
+                            ok, frame = capture.read()
+                            if not ok or frame.shape[:2] != (1080, 1920):
+                                raise RuntimeError("Recording benchmark requires enough paired 1920x1080 video frames")
+                            for _ in range(max(1, round(capture.get(cv2.CAP_PROP_FPS) / 15.0)) - 1):
+                                capture.grab()
+                            if name == "existing_540p_encode":
+                                frame = cv2.resize(frame, (960, 540), interpolation=cv2.INTER_AREA)
+                            iteration_frames.append(frame)
+                    cpu_started = time.process_time()
+                    started = time.perf_counter()
+                    for index, writer in enumerate(writers):
+                        frame = iteration_frames[index]
+                        saved = cv2.resize(frame, size, interpolation=cv2.INTER_AREA) if size else frame
+                        writer.write(saved)
+                    elapsed = (time.perf_counter() - started) * 1000.0
+                    cpu_elapsed = (time.process_time() - cpu_started) * 1000.0
+                    if iteration >= warmup:
+                        wall.append(elapsed)
+                        cpu.append(cpu_elapsed)
+            finally:
+                for writer in writers:
+                    writer.release()
+                for capture in captures:
+                    capture.release()
+            decoded_counts = []
+            dimensions = []
+            for path in paths:
+                capture = cv2.VideoCapture(str(path))
+                count = 0
+                try:
+                    while True:
+                        ok, frame = capture.read()
+                        if not ok:
+                            break
+                        count += 1
+                        if count == 1:
+                            dimensions.append([frame.shape[1], frame.shape[0]])
+                finally:
+                    capture.release()
+                decoded_counts.append(count)
+            if decoded_counts != [warmup + iterations] * 2:
+                raise RuntimeError(f"Encoder lost frames: {name}: {decoded_counts}")
+            results.append({
+                "runtime": name, "streams": 2, "saved_dimensions": dimensions,
+                "decoded_frame_counts": decoded_counts,
+                "input": "paired recorded camera video at 15 samples/s" if videos else "moving synthetic texture",
+                "bytes_per_pair": sum(path.stat().st_size for path in paths) / (warmup + iterations),
+                "metrics": {"wall_ms": _summary(wall), "cpu_ms": _summary(cpu)},
+                "scope": "Production codec factory, paired resize/write only; excludes capture, IPC, metadata, fsync and decoder cost. Temporary videos removed.",
+            })
+    return results
 
 
 def _benchmark_recording_ipc(warmup: int, iterations: int) -> list[dict[str, object]]:
@@ -2101,6 +2243,10 @@ def _benchmark(args: argparse.Namespace) -> dict[str, object]:
 
         if "recording_ipc" in stages:
             output["recording_ipc"] = _benchmark_recording_ipc(args.warmup, args.iterations)
+        if "recording_encode" in stages:
+            output["recording_encode"] = _benchmark_recording_encode(args.warmup, args.iterations, getattr(args, "recording_videos", None))
+        if "body_appearance" in stages:
+            output["body_appearance"] = _benchmark_body_appearance(args.config, args.warmup, args.iterations)
         if args.gpu_launch_probe:
             output["gpu_launch"] = {}
             if base is not None:
@@ -2423,6 +2569,7 @@ def _benchmark_parser(subparsers: Any) -> None:
     )
     parser.add_argument("--detector-batches", default="1,2,3,4,6,8")
     parser.add_argument("--gpu-launch-probe", action="store_true", help="Compare synchronous/async/CUDA-graph GPU launches with exact output parity on separate fixed-shape contexts.")
+    parser.add_argument("--recording-videos", type=Path, nargs=2, help="Optional paired 1080p videos for recording_encode; decoding stays outside encoder timing.")
     parser.add_argument(
         "--detector-runtime-paths",
         action="store_true",

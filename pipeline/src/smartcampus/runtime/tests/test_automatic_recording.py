@@ -435,7 +435,8 @@ def test_event_metadata_keeps_final_linked_passage_facts(tmp_path):
     assert metadata["linked_events"][0]["identity_label"] == "Alice"
 
 
-def test_source_sequences_commit_only_after_pair_is_accepted(tmp_path):
+def test_source_sequences_commit_only_after_pair_is_accepted(tmp_path, monkeypatch):
+    monkeypatch.setattr("smartcampus.runtime.automatic_recording.request_recording_pair", lambda _path: 100)
     recorder = AutomaticRecorder(
         _policy(tmp_path / "recordings"),
         ipc_dir=tmp_path / "ipc",
@@ -450,7 +451,7 @@ def test_source_sequences_commit_only_after_pair_is_accepted(tmp_path):
             captured_at_ns=1_000,
             published_at_ns=time.monotonic_ns(),
             frame=np.zeros((24, 32, 3), dtype=np.uint8),
-            metadata={"source_frame_size": [32, 24], "tracks": []},
+            metadata={"source_frame_size": [32, 24], "tracks": [], "request_token": 100},
         )
 
     class Reader:
@@ -486,7 +487,9 @@ def test_source_sequences_commit_only_after_pair_is_accepted(tmp_path):
     assert recorder.sequences == {"A": 2, "B": 4}
 
 
-def test_recorder_waits_until_both_slots_share_one_engine_dispatch(tmp_path):
+@pytest.mark.parametrize("old_token", [None, 99])
+def test_recorder_waits_for_requested_pair_and_shared_engine_dispatch(tmp_path, monkeypatch, old_token):
+    monkeypatch.setattr("smartcampus.runtime.automatic_recording.request_recording_pair", lambda _path: 100)
     recorder = AutomaticRecorder(
         _policy(tmp_path / "recordings"),
         ipc_dir=tmp_path / "ipc",
@@ -503,6 +506,7 @@ def test_recorder_waits_until_both_slots_share_one_engine_dispatch(tmp_path):
             frame=np.zeros((24, 32, 3), dtype=np.uint8),
             metadata={
                 "engine_run_id": "run-a",
+                "request_token": 100,
                 "dispatch_id": dispatch_id,
                 "source_frame_size": [32, 24],
                 "tracks": [],
@@ -532,6 +536,13 @@ def test_recorder_waits_until_both_slots_share_one_engine_dispatch(tmp_path):
     recorder.recorder = writer  # type: ignore[assignment]
     recorder._effective_fps = 15.0
 
+    reader_a.item.metadata.pop("request_token")
+    if old_token is not None:
+        reader_a.item.metadata["request_token"] = old_token
+    recorder._sample_if_due(0.99)
+    assert writer.written_pairs == 0
+    assert recorder.next_sample_at == 0.0
+    reader_a.item.metadata["request_token"] = 100
     recorder._sample_if_due(1.0)
     assert writer.written_pairs == 0
     assert recorder.sequences == {"A": None, "B": None}

@@ -11,7 +11,7 @@ import numpy as np
 from ..cameras.frame_lease import FrameLease
 from .preview_publish import resize_preview
 from .recognition import RecognitionSnapshot
-from .recording_ipc import RecordingStreamWriter
+from .recording_ipc import RecordingStreamWriter, REQUEST_FILENAME
 
 
 @dataclass(frozen=True, slots=True)
@@ -35,7 +35,8 @@ class RecordingPublisher:
     """Latest-only publisher for clean, higher-detail recorder frames.
 
     The engine gives this worker a borrowed clean camera frame while the same
-    frame is already pinned for the active inference batch. The 960x540 resize,
+    frame is already pinned for the active inference batch. Unrequested frames
+    are released before resizing or serializing metadata. The 960x540 resize,
     shared-memory copy, and metadata serialization all happen here, so recorder
     quality stays unchanged without extending the normal inference hot path.
     """
@@ -53,6 +54,8 @@ class RecordingPublisher:
         self.slot_ids = slot_ids
         self.max_width = int(max_width)
         self.max_height = int(max_height)
+        self._request_path = Path(ipc_dir) / REQUEST_FILENAME
+        self._last_request_token = 0
         self.timing_callback = timing_callback
         self.prepare_timing_callback = prepare_timing_callback
         self.writers = {
@@ -128,7 +131,23 @@ class RecordingPublisher:
                     return
                 items = self._latest
                 self._latest = {}
+            request_token = 0
+            try:
+                request_token = self._request_path.stat().st_mtime_ns
+            except FileNotFoundError:
+                pass
+            except OSError as exc:
+                with self._error_lock:
+                    self._error = f"{type(exc).__name__}: {exc}"
+                for item in items.values():
+                    item.release()
+                continue
+            if request_token == self._last_request_token:
+                for item in items.values():
+                    item.release()
+                continue
             started = time.perf_counter()
+            published_slots = set()
             for item in items.values():
                 try:
                     prepare_started = time.perf_counter()
@@ -144,6 +163,7 @@ class RecordingPublisher:
                     metadata = {
                         "source_frame_size": list(item.source_frame_size),
                         "tracks": [snapshot.payload() for snapshot in item.snapshots],
+                        "request_token": request_token,
                     }
                     if item.engine_run_id:
                         metadata["engine_run_id"] = item.engine_run_id
@@ -165,5 +185,8 @@ class RecordingPublisher:
                 finally:
                     item.release()
                 self.last_frame_indices[item.slot_id] = item.frame_index
+                published_slots.add(item.slot_id)
+            if published_slots == set(self.slot_ids):
+                self._last_request_token = request_token
             if self.timing_callback is not None:
                 self.timing_callback((time.perf_counter() - started) * 1000.0)
