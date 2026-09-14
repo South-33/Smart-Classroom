@@ -1,4 +1,4 @@
-﻿"""Measure the production inference path on recorded dual-camera clips.
+"""Measure the production inference path on recorded dual-camera clips.
 
 The live camera and enrollment services remain stopped while this runs. The
 test uses the production ``UltralyticsBatchedByteTracker``,
@@ -1525,6 +1525,16 @@ def _arguments() -> argparse.Namespace:
         ),
     )
     parser.add_argument(
+        "--topdown-pose",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help=(
+            "Validation-only switch for the shared top-down pose stage. Use "
+            "--no-topdown-pose to measure a genuinely pose-free detector/tracker/face path "
+            "without changing production config.json."
+        ),
+    )
+    parser.add_argument(
         "--gpu-profile",
         choices=(
             "balanced", "boosted", "adaptive", "adaptive-wmark", "adaptive-ondemand", "turbo",
@@ -1715,6 +1725,8 @@ def _arguments() -> argparse.Namespace:
         parser.error("--deferred-recognition-batch-size cannot be negative")
     if args.topdown_pose_cache_frames is not None and args.topdown_pose_cache_frames < 0:
         parser.error("--topdown-pose-cache-frames cannot be negative")
+    if args.topdown_pose is False and args.topdown_pose_model is not None:
+        parser.error("--no-topdown-pose cannot be combined with --topdown-pose-model")
     if args.topdown_pose_model is not None and args.detector_task not in {None, "detect"}:
         parser.error("--topdown-pose-model requires --detector-task detect")
     if (
@@ -1979,7 +1991,9 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
         config.model.tracker = str(args.tracker_config.expanduser().resolve())
     if args.detector_task == "pose":
         config.model.topdown_pose_model = None
-    if args.topdown_pose_model is not None:
+    if args.topdown_pose is False:
+        config.model.topdown_pose_model = None
+    elif args.topdown_pose_model is not None:
         config.model.topdown_pose_model = str(args.topdown_pose_model.expanduser().resolve())
     if args.topdown_pose_input is not None:
         config.model.topdown_pose_input = tuple(int(value) for value in args.topdown_pose_input)
