@@ -328,6 +328,18 @@ def _initial_state_targets_like(targets: torch.Tensor) -> torch.Tensor:
     return torch.where(targets == -100, targets, initial)
 
 
+def _witness_training_variant_names(cache: CacheData) -> tuple[str, ...]:
+    """Return semantic fail-closed counterfactuals appropriate to the cache contract."""
+
+    if _uses_structural_camera_source_contract(cache):
+        return ("unrelated_outside_camera",)
+    return (
+        "inside_camera_missing",
+        "outside_camera_missing",
+        "unrelated_outside_camera",
+    )
+
+
 def train_model(
     cache: CacheData,
     *,
@@ -357,6 +369,11 @@ def train_model(
     losses: list[float] = []
     full_losses: list[float] = []
     auxiliary_losses: list[float] = []
+    witness_variants = (
+        _witness_training_variant_names(cache)
+        if enforce_two_camera_witness
+        else ()
+    )
     model.train()
     for epoch in range(epochs):
         total_loss = 0.0
@@ -367,17 +384,27 @@ def train_model(
             optimizer.zero_grad(set_to_none=True)
             if enforce_two_camera_witness:
                 initial_targets = _initial_state_targets_like(targets)
-                feature_variants = [
-                    features,
-                    ablate_camera_features(features, camera_role="inside"),
-                    ablate_camera_features(features, camera_role="outside"),
-                ]
-                target_variants = [targets, initial_targets, initial_targets]
-                length_variants = [lengths, lengths, lengths]
-                if len(features) >= 2:
-                    feature_variants.append(mismatch_outside_camera_features(features))
+                feature_variants = [features]
+                target_variants = [targets]
+                length_variants = [lengths]
+                applied_auxiliary_variants: list[str] = []
+                for variant_name in witness_variants:
+                    if variant_name == "inside_camera_missing":
+                        variant_features = ablate_camera_features(features, camera_role="inside")
+                    elif variant_name == "outside_camera_missing":
+                        variant_features = ablate_camera_features(features, camera_role="outside")
+                    elif variant_name == "unrelated_outside_camera":
+                        if len(features) < 2:
+                            continue
+                        variant_features = mismatch_outside_camera_features(features)
+                    else:
+                        raise RuntimeError(f"unknown witness training variant: {variant_name}")
+                    feature_variants.append(variant_features)
                     target_variants.append(initial_targets)
                     length_variants.append(lengths)
+                    applied_auxiliary_variants.append(variant_name)
+                if not applied_auxiliary_variants:
+                    raise RuntimeError("two-camera witness training requires at least one auxiliary variant")
                 combined_features = torch.cat(feature_variants, dim=0)
                 combined_lengths = torch.cat(length_variants, dim=0)
                 logits = model(combined_features, lengths=combined_lengths)
@@ -434,6 +461,7 @@ def train_model(
             else "state_cross_entropy"
         ),
         "enforce_two_camera_witness": enforce_two_camera_witness,
+        "witness_training_variants": list(witness_variants),
         "parameter_count": sum(parameter.numel() for parameter in model.parameters()),
     }
 
@@ -844,6 +872,16 @@ def _metadata_path(model_path: Path) -> Path:
     return model_path.with_suffix(f"{model_path.suffix}.json")
 
 
+def _training_contract_description(train_stats: Mapping[str, Any]) -> str:
+    variants = [str(value) for value in train_stats.get("witness_training_variants", ())]
+    if not variants:
+        return "training uses only the real two-camera state target"
+    return (
+        "training gives half the objective to the real two-camera state target and half to the mean "
+        f"of fail-closed auxiliary variants {variants}; all auxiliary worlds are supervised to remain initial"
+    )
+
+
 def save_model(
     model: ToggleSceneGRU,
     model_path: Path,
@@ -888,12 +926,11 @@ def save_model(
             "same-direction crossings remain representable because parity toggles on every event",
             "the learned event semantic is physical Camera A<->Camera B transfer; entry/exit is a fixed downstream mapping",
             "causal state persistence is estimated from training-label transition counts",
-            (
-                "training gives half the objective to the real two-camera state target and half to the mean of "
-                "inside-missing, outside-missing, and cross-world inside/outside mismatch fail-closed targets; "
-                "all auxiliary worlds are supervised to remain initial"
-                if bool(train_stats.get("enforce_two_camera_witness"))
-                else "training does not include explicit single-camera fail-closed supervision"
+            _training_contract_description(train_stats),
+            *(
+                ["runtime requires complete per-frame source timestamp streams from both fixed cameras before semantic inference"]
+                if _uses_structural_camera_source_contract(train_cache)
+                else []
             ),
             "no score threshold, cooldown, dwell threshold, or temporal NMS is used",
         ],

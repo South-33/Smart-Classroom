@@ -18,6 +18,8 @@ from pipeline.validation.experiments.passage_research.synthetic_scene_toggle_eve
     evaluate_model,
     evaluate_model_and_camera_contract,
     mismatch_outside_camera_features,
+    _training_contract_description,
+    _witness_training_variant_names,
 )
 
 
@@ -33,6 +35,39 @@ def test_fail_closed_auxiliary_targets_preserve_padding_ignore_index() -> None:
         [STATE_TO_INDEX["initial"], STATE_TO_INDEX["initial"], -100],
         [STATE_TO_INDEX["initial"], -100, -100],
     ]
+
+
+def test_training_contract_description_names_actual_auxiliary_variants() -> None:
+    assert _training_contract_description(
+        {"witness_training_variants": ["unrelated_outside_camera"]}
+    ) == (
+        "training gives half the objective to the real two-camera state target and half to the mean "
+        "of fail-closed auxiliary variants ['unrelated_outside_camera']; all auxiliary worlds are supervised to remain initial"
+    )
+    assert _training_contract_description({"witness_training_variants": []}) == (
+        "training uses only the real two-camera state target"
+    )
+
+
+def test_schema3_witness_training_uses_only_semantic_unrelated_camera_negative() -> None:
+    cache = CacheData(
+        manifest={
+            "schema_version": 3,
+            "runtime_boundary": {"camera_source_timestamps_per_frame": True},
+        },
+        runtime_records=[],
+        label_records=[],
+    )
+    assert _witness_training_variant_names(cache) == ("unrelated_outside_camera",)
+
+
+def test_legacy_witness_training_keeps_missing_camera_counterfactuals() -> None:
+    cache = CacheData(manifest={"schema_version": 2}, runtime_records=[], label_records=[])
+    assert _witness_training_variant_names(cache) == (
+        "inside_camera_missing",
+        "outside_camera_missing",
+        "unrelated_outside_camera",
+    )
 
 
 def test_toggle_targets_keep_repeated_same_direction_events_distinct() -> None:
