@@ -6,7 +6,7 @@ SmartCampus uses one camera inside a room and one outside. It tracks people acro
 
 ```text
 Inside camera  ---\
-                  +-> YOLO26n Detect -> SFSORT -> V30 passage + sparse PersonViT -> ENTRY / EXIT
+                  +-> YOLO26n Detect -> SFSORT -> V32 passage + sparse PersonViT -> ENTRY / EXIT
 Outside camera ---/                         \-> YOLO26n-pose -> MiniFAS PAD -> AdaFace
 ```
 
@@ -28,7 +28,7 @@ Outside camera ---/                         \-> YOLO26n-pose -> MiniFAS PAD -> A
 | --- | --- |
 | YOLO26n | Person detection |
 | SFSORT | Multi-person tracking from YOLO person boxes only |
-| PersonViT | Camera-local track stabilization and cross-camera passage appearance matching |
+| PersonViT | Sparse body-appearance continuity for the current V32 passage path; successor work targets one shared soft body-continuity service |
 | YOLO26n-pose | Body pose and live face alignment, reusing the detector-sized camera frame |
 | MiniFASNetV2 | Passive presentation-attack detection (PAD) |
 | AdaFace IR101 | Face recognition |
