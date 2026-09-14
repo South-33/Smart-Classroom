@@ -1,0 +1,102 @@
+{
+  "base_commit": "9db21878f3874dca1a0951703c93d0ff5c979bf3",
+  "conclusions": [
+    "The rejected 13-D global appearance witness discarded the camera-local edge that owned each cosine score. On the spent 420-world probe, at most four motion-active cross-camera edges exist at any tick, so no top-K truncation is needed.",
+    "A same-actor appearance edge is causally available for only 216 of 378 truth crossings (57.14%), so appearance still cannot gate passage occurrence. When that edge is available, however, it ranks first by gallery cosine in 211 of 216 cases (97.69%) and never ranks below second.",
+    "Crowded and mirrored-crowded worlds contain the informative ambiguity: among same-actor-edge-observable crossings, the truth edge ranks first in 50/53 crowded and 53/55 mirrored-crowded cases. Appearance is therefore useful as per-edge evidence, not as one pooled best/runner-up scene statistic.",
+    "Only three of 420 hash-ordered mismatch world pairs reuse an exact measured Market identity across primary-inside and donor-outside appearance streams. All three appear among the rejected model's seven mismatch-event worlds and account for five of the eleven mismatch events. These hard negatives must remain: appearance alone cannot establish causal passage.",
+    "Three additional mismatch events occur at ticks with no cross-camera appearance pair at all, and the remaining three occur with one modest pooled pair. The successor must therefore retain a scene/motion fallback rather than requiring appearance.",
+    "The six unsafe normal events show the same split. Two slow invented events have no appearance. The ordinary duplicate and one mirrored wrong-direction event occur with multiple high, nearly tied pooled candidates. A safe successor should bind motion, timing, and appearance on the same anonymous edge before any set aggregation."
+  ],
+  "edge_observability": {
+    "any_two_sided_appearance_edge_in_causal_window": 302,
+    "maximum_motion_active_cross_camera_edges_per_tick": 4,
+    "maximum_scored_appearance_edges_per_tick": 4,
+    "same_actor_appearance_edge_in_causal_window": 216,
+    "same_actor_appearance_edge_fraction": 0.5714285714285714,
+    "same_actor_edge_rank_1": 211,
+    "same_actor_edge_rank_1_fraction_of_observable": 0.9768518518518519,
+    "same_actor_edge_rank_at_most_2": 216,
+    "truth_events": 378
+  },
+  "failure_trace": {
+    "mismatch_events": 11,
+    "mismatch_events_from_exact_measured_identity_reuse_pairs": 5,
+    "mismatch_events_with_no_cross_camera_appearance_at_event_tick": 3,
+    "mismatch_events_with_one_nonreused_scored_pair_at_event_tick": 3,
+    "mismatch_worlds": 7,
+    "normal_unsafe_events": 6,
+    "normal_unsafe_events_with_no_cross_camera_appearance_at_event_tick": 2
+  },
+  "fresh_identity_holdout": {
+    "identities": 78,
+    "materialized": false,
+    "opened": false
+  },
+  "installed_v32_prospective_cohort_touched": false,
+  "mismatch_identity_reuse": {
+    "exact_reused_identity_count": 3,
+    "world_pairs": 420,
+    "world_pairs_with_exact_measured_identity_reuse": 3
+  },
+  "next_formulation_boundary": {
+    "appearance_is_mandatory": false,
+    "candidate_edge_truncation": "none; preserve every observed edge",
+    "per_edge_evidence": [
+      "camera-local motion and geometry",
+      "pair timing",
+      "detector/tracker association quality",
+      "pair-specific PersonViT gallery cosine and availability"
+    ],
+    "required_invariance": "permutation invariant to camera-local track ID renaming",
+    "scene_state_owns_occurrence": true,
+    "synthetic_identity_runtime_input": false
+  },
+  "outputs": {
+    "edge_diagnosis": {
+      "path": "output/experiments/passage_research/_appearance_edge_diagnosis_probe_v1.json",
+      "sha256": "9aa565254e38248cfc9e02ed86f4f22c0a53f4790e58e68e924ce69b931ac18d"
+    },
+    "failed_witness_trace": {
+      "path": "output/experiments/passage_research/_appearance_witness_toggle_v1_failure_diagnosis.json",
+      "sha256": "3bc39e6bca009ca7ca0beddd5a1051455862fd227376e7dea4d0772345c9ec4c"
+    }
+  },
+  "probe": {
+    "appearance_sidecar_sha256": "a47f1deae5aa11710eb19c0a502c8a61ccf310395d9ed8c92f470b2e716633a0",
+    "labels_content_sha256": "1fa22efc63688827bf2d6234d9be958b127c002485c0eee327b6ee8ded3ecb18",
+    "runtime_content_sha256": "9912c824396a3b8927c95dbf025cc7279b61020db264e470639354ef4512e526",
+    "split": "schema3-contract-probe",
+    "worlds": 420
+  },
+  "prospective_data_used": false,
+  "purpose": "freeze the spent-data structural diagnosis after rejection of the pooled appearance witness and before defining its successor",
+  "receipt_id": "two_camera_appearance_edge_structure_diagnosis_v1",
+  "recorded_at": "2026-09-14",
+  "runtime_boundary": {
+    "actor_labels_used_only_for_diagnostic_truth_edge_marking": true,
+    "measured_identity_indices_are_runtime_inputs": false,
+    "raw_personvit_coordinates_are_passage_model_inputs": false,
+    "synthetic_actor_ids_are_runtime_inputs": false
+  },
+  "schema_version": 1,
+  "source_bindings": {
+    "edge_diagnostic": {
+      "path": "pipeline/validation/experiments/passage_research/synthetic_appearance_edge_diagnostics.py",
+      "sha256": "f1e465572b1f88c7cadcaf85fde536fb9e425c208f4b4875e853b91c11cc1c37"
+    },
+    "edge_diagnostic_tests": {
+      "path": "pipeline/tests/test_passage_research_synthetic_appearance_edge_diagnostics.py",
+      "sha256": "8bdb1ac620b4be41e7e0b2af39e7a5bb4a93af6337cb3d22972b4e0db7fdab8f"
+    },
+    "failed_witness_diagnostic": {
+      "path": "pipeline/validation/experiments/passage_research/synthetic_appearance_witness_failure_diagnostics.py",
+      "sha256": "0daa2354fa922f29f8e84d75d52f8d54e1a9c72fe5d6d89e26d64529ee3cae3b"
+    },
+    "failed_witness_diagnostic_tests": {
+      "path": "pipeline/tests/test_passage_research_synthetic_appearance_witness_failure_diagnostics.py",
+      "sha256": "8791a36890c120298766fe9e731976c93f5a949eb294abacfef671e31dbaba48"
+    }
+  },
+  "status": "development_data_diagnostic"
+}
