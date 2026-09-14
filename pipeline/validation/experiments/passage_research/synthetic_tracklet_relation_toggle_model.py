@@ -1,0 +1,928 @@
+"""Anonymous passage-state learner with camera-local tracklet relation evidence.
+
+The existing schema-3 scene grid keeps broad occurrence evidence, including
+worlds where one side has no usable local track. A small permutation-invariant
+relation encoder preserves the individuality of recent inside/outside local
+tracklets and supplies corroboration to the same causal parity-state decoder.
+
+The model never selects a person and never receives synthetic actor identity.
+Training uses one semantic counterfactual: the primary world's inside stream is
+paired with the next hash-ordered world's outside stream and must remain in the
+initial state. Camera absence is handled structurally by the schema-3 source
+pair contract rather than learned from zeroed person features.
+"""
+
+from __future__ import annotations
+
+import argparse
+from bisect import bisect_left, bisect_right
+from collections import Counter, defaultdict
+from dataclasses import asdict, dataclass
+import json
+import math
+from pathlib import Path
+import random
+import sys
+from typing import Any, Mapping, Sequence
+
+import numpy as np
+import torch
+from torch import nn
+from torch.nn.utils.rnn import pack_padded_sequence, pad_packed_sequence
+from torch.utils.data import DataLoader, Dataset
+
+_REPO_ROOT = Path(__file__).resolve().parents[4]
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
+
+from .synthetic_scene_event_model import (
+    CacheData,
+    FeatureConfig,
+    _match_world_events,
+    build_scene_features,
+    load_cache,
+    runtime_camera_source_pair_complete,
+)
+from .synthetic_scene_toggle_event_model import (
+    STATE_NAMES,
+    STATE_TO_INDEX,
+    _camera_contract_pairing_name,
+    _mismatch_scene_feature_arrays,
+    build_toggle_targets,
+    decode_toggle_events,
+    estimate_transition_matrix,
+)
+
+
+ARCHITECTURE = "stateful_scene_tracklet_relation_toggle_gru_v1"
+TRACK_FEATURE_NAMES = (
+    "first_cx",
+    "first_cy",
+    "last_cx",
+    "last_cy",
+    "delta_cx",
+    "delta_cy",
+    "duration_fraction",
+    "recency_fraction",
+    "observation_density",
+    "mean_detection_confidence",
+    "last_detection_confidence",
+    "mean_association_margin",
+    "last_association_margin",
+    "association_reciprocal_fraction",
+    "last_association_reciprocal",
+    "last_bbox_area",
+    "last_bbox_height",
+    "mean_association_cost",
+    "last_association_cost",
+)
+PAIR_TEMPORAL_FEATURE_NAMES = (
+    "outside_minus_inside_first_time",
+    "outside_minus_inside_last_time",
+    "absolute_last_time_delta",
+    "outside_before_inside_gap",
+    "inside_before_outside_gap",
+    "temporal_overlap",
+)
+PAIR_FEATURE_DIM = len(TRACK_FEATURE_NAMES) * 2 + len(PAIR_TEMPORAL_FEATURE_NAMES)
+GLOBAL_FEATURE_DIM = 5
+
+
+@dataclass(frozen=True, slots=True)
+class _TrackSeries:
+    rows: tuple[Mapping[str, Any], ...]
+    timestamps_ms: tuple[float, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class _TrackWindow:
+    features: np.ndarray
+    first_ms: float
+    last_ms: float
+
+
+@dataclass(frozen=True, slots=True)
+class RelationSequence:
+    scene_features: np.ndarray
+    pair_features: np.ndarray
+    pair_mask: np.ndarray
+    global_features: np.ndarray
+    timestamps_ms: np.ndarray
+
+
+@dataclass(frozen=True, slots=True)
+class RelationWorldRow:
+    normal: RelationSequence
+    mismatch: RelationSequence
+    targets: np.ndarray
+
+
+def _clip(value: float, low: float = 0.0, high: float = 1.0) -> float:
+    return max(low, min(high, float(value)))
+
+
+def _normalized_box(row: Mapping[str, Any]) -> tuple[float, float, float, float]:
+    x1, y1, x2, y2 = (float(value) for value in row["bbox"])
+    width, height = (float(value) for value in row["frame_size"])
+    cx = _clip((x1 + x2) * 0.5 / width)
+    cy = _clip((y1 + y2) * 0.5 / height)
+    area = _clip((x2 - x1) * (y2 - y1) / (width * height))
+    box_height = _clip((y2 - y1) / height)
+    return cx, cy, area, box_height
+
+
+def _finite_association_value(row: Mapping[str, Any], key: str) -> float:
+    association = row.get("association", {})
+    value = association.get(key)
+    if value is None or not math.isfinite(float(value)):
+        return 0.0
+    return _clip(float(value))
+
+
+def _track_series(runtime_record: Mapping[str, Any], role: str) -> list[_TrackSeries]:
+    grouped: dict[int, list[Mapping[str, Any]]] = defaultdict(list)
+    for row in runtime_record["runtime"]["observations"]:
+        if str(row["camera_role"]) == role:
+            grouped[int(row["local_track_id"])].append(row)
+    result: list[_TrackSeries] = []
+    for track_id in sorted(grouped):
+        rows = tuple(
+            sorted(
+                grouped[track_id],
+                key=lambda row: (float(row["timestamp_ms"]), int(row["frame_index"])),
+            )
+        )
+        result.append(
+            _TrackSeries(
+                rows=rows,
+                timestamps_ms=tuple(float(row["timestamp_ms"]) for row in rows),
+            )
+        )
+    return result
+
+
+def _track_window(
+    series: _TrackSeries,
+    *,
+    tick_ms: float,
+    history_ms: float,
+    fps: float,
+) -> _TrackWindow | None:
+    start = bisect_left(series.timestamps_ms, tick_ms - history_ms)
+    stop = bisect_right(series.timestamps_ms, tick_ms)
+    if start >= stop:
+        return None
+    rows = series.rows[start:stop]
+    first = rows[0]
+    last = rows[-1]
+    first_ms = float(first["timestamp_ms"])
+    last_ms = float(last["timestamp_ms"])
+    first_cx, first_cy, _first_area, _first_height = _normalized_box(first)
+    last_cx, last_cy, last_area, last_height = _normalized_box(last)
+    confidences = [float(row["detection_confidence"]) for row in rows]
+    margins = [_finite_association_value(row, "margin") for row in rows]
+    costs = [_finite_association_value(row, "cost") for row in rows]
+    reciprocal = [1.0 if row.get("association", {}).get("reciprocal") is True else 0.0 for row in rows]
+    expected_rows = max(1.0, history_ms * fps / 1000.0)
+    features = np.asarray(
+        [
+            first_cx,
+            first_cy,
+            last_cx,
+            last_cy,
+            _clip(last_cx - first_cx, -1.0, 1.0),
+            _clip(last_cy - first_cy, -1.0, 1.0),
+            _clip((last_ms - first_ms) / history_ms),
+            _clip((tick_ms - last_ms) / history_ms),
+            _clip(len(rows) / expected_rows),
+            _clip(float(np.mean(confidences))),
+            _clip(confidences[-1]),
+            _clip(float(np.mean(margins))),
+            margins[-1],
+            _clip(float(np.mean(reciprocal))),
+            reciprocal[-1],
+            last_area,
+            last_height,
+            _clip(float(np.mean(costs))),
+            costs[-1],
+        ],
+        dtype=np.float32,
+    )
+    return _TrackWindow(features=features, first_ms=first_ms, last_ms=last_ms)
+
+
+def _pair_features(
+    inside: _TrackWindow,
+    outside: _TrackWindow,
+    *,
+    history_ms: float,
+) -> np.ndarray:
+    overlap_ms = max(
+        0.0,
+        min(inside.last_ms, outside.last_ms) - max(inside.first_ms, outside.first_ms),
+    )
+    temporal = np.asarray(
+        [
+            _clip((outside.first_ms - inside.first_ms) / history_ms, -1.0, 1.0),
+            _clip((outside.last_ms - inside.last_ms) / history_ms, -1.0, 1.0),
+            _clip(abs(outside.last_ms - inside.last_ms) / history_ms),
+            _clip(max(0.0, inside.first_ms - outside.last_ms) / history_ms),
+            _clip(max(0.0, outside.first_ms - inside.last_ms) / history_ms),
+            _clip(overlap_ms / history_ms),
+        ],
+        dtype=np.float32,
+    )
+    return np.concatenate((inside.features, outside.features, temporal)).astype(np.float32, copy=False)
+
+
+def _relation_arrays(
+    primary_record: Mapping[str, Any],
+    outside_record: Mapping[str, Any],
+    *,
+    timestamps_ms: np.ndarray,
+    config: FeatureConfig,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    inside_series = _track_series(primary_record, "inside")
+    outside_series = _track_series(outside_record, "outside")
+    fps = float(primary_record["runtime"]["fps"])
+    pairs_by_tick: list[list[np.ndarray]] = []
+    globals_by_tick: list[list[float]] = []
+    maximum_pairs = 1
+    for tick_ms in timestamps_ms.tolist():
+        inside = [
+            window
+            for series in inside_series
+            if (
+                window := _track_window(
+                    series,
+                    tick_ms=float(tick_ms),
+                    history_ms=config.history_ms,
+                    fps=fps,
+                )
+            )
+            is not None
+        ]
+        outside = [
+            window
+            for series in outside_series
+            if (
+                window := _track_window(
+                    series,
+                    tick_ms=float(tick_ms),
+                    history_ms=config.history_ms,
+                    fps=fps,
+                )
+            )
+            is not None
+        ]
+        pairs = [
+            _pair_features(inside_window, outside_window, history_ms=config.history_ms)
+            for inside_window in inside
+            for outside_window in outside
+        ]
+        pairs_by_tick.append(pairs)
+        maximum_pairs = max(maximum_pairs, len(pairs))
+        pair_count = len(pairs)
+        globals_by_tick.append(
+            [
+                _clip(len(inside) / 4.0),
+                _clip(len(outside) / 4.0),
+                _clip(pair_count / 16.0),
+                float(bool(inside)),
+                float(bool(outside)),
+            ]
+        )
+
+    pair_features = np.zeros(
+        (len(timestamps_ms), maximum_pairs, PAIR_FEATURE_DIM),
+        dtype=np.float32,
+    )
+    pair_mask = np.zeros((len(timestamps_ms), maximum_pairs), dtype=bool)
+    for tick_index, pairs in enumerate(pairs_by_tick):
+        if pairs:
+            pair_features[tick_index, : len(pairs)] = np.stack(pairs)
+            pair_mask[tick_index, : len(pairs)] = True
+    return pair_features, pair_mask, np.asarray(globals_by_tick, dtype=np.float32)
+
+
+def build_relation_sequence(
+    primary_record: Mapping[str, Any],
+    *,
+    config: FeatureConfig,
+    outside_record: Mapping[str, Any] | None = None,
+) -> RelationSequence:
+    """Build one causal runtime-only scene+relation sequence.
+
+    ``outside_record`` is used only for the semantic unrelated-camera
+    counterfactual. The primary world always supplies the decision clock and
+    inside stream.
+    """
+
+    donor = primary_record if outside_record is None else outside_record
+    primary_scene, timestamps_ms = build_scene_features(primary_record, config=config)
+    if outside_record is None:
+        scene_features = primary_scene
+    else:
+        donor_scene, _donor_timestamps = build_scene_features(donor, config=config)
+        scene_features = _mismatch_scene_feature_arrays(primary_scene, donor_scene)
+    pair_features, pair_mask, global_features = _relation_arrays(
+        primary_record,
+        donor,
+        timestamps_ms=timestamps_ms,
+        config=config,
+    )
+    return RelationSequence(
+        scene_features=scene_features,
+        pair_features=pair_features,
+        pair_mask=pair_mask,
+        global_features=global_features,
+        timestamps_ms=timestamps_ms,
+    )
+
+
+class RelationSceneToggleGRU(nn.Module):
+    def __init__(
+        self,
+        *,
+        scene_dim: int,
+        pair_dim: int = PAIR_FEATURE_DIM,
+        relation_dim: int = 24,
+        fusion_dim: int = 64,
+        hidden_size: int = 48,
+    ) -> None:
+        super().__init__()
+        self.scene_norm = nn.LayerNorm(scene_dim)
+        self.relation = nn.Sequential(
+            nn.Linear(pair_dim, 32),
+            nn.GELU(),
+            nn.Linear(32, relation_dim),
+            nn.GELU(),
+        )
+        fusion_input = scene_dim + relation_dim * 2 + GLOBAL_FEATURE_DIM
+        self.fusion = nn.Sequential(
+            nn.LayerNorm(fusion_input),
+            nn.Linear(fusion_input, fusion_dim),
+            nn.GELU(),
+        )
+        self.gru = nn.GRU(fusion_dim, hidden_size, batch_first=True)
+        self.head = nn.Linear(hidden_size, len(STATE_NAMES))
+
+    def forward(
+        self,
+        scene_features: torch.Tensor,
+        pair_features: torch.Tensor,
+        pair_mask: torch.Tensor,
+        global_features: torch.Tensor,
+        *,
+        lengths: torch.Tensor | None = None,
+    ) -> torch.Tensor:
+        encoded = self.relation(pair_features)
+        mask = pair_mask.unsqueeze(-1)
+        counts = mask.sum(dim=2).clamp_min(1)
+        mean_pool = (encoded * mask).sum(dim=2) / counts
+        max_source = encoded.masked_fill(~mask, -torch.inf)
+        max_pool = max_source.max(dim=2).values
+        has_pairs = pair_mask.any(dim=2, keepdim=True)
+        max_pool = torch.where(has_pairs, max_pool, torch.zeros_like(max_pool))
+        fused = torch.cat(
+            (self.scene_norm(scene_features), mean_pool, max_pool, global_features),
+            dim=-1,
+        )
+        values = self.fusion(fused)
+        if lengths is None:
+            recurrent, _hidden = self.gru(values)
+        else:
+            packed = pack_padded_sequence(
+                values,
+                lengths.cpu(),
+                batch_first=True,
+                enforce_sorted=False,
+            )
+            recurrent_packed, _hidden = self.gru(packed)
+            recurrent, _ = pad_packed_sequence(
+                recurrent_packed,
+                batch_first=True,
+                total_length=scene_features.shape[1],
+            )
+        return self.head(recurrent)
+
+
+class RelationToggleDataset(Dataset[RelationWorldRow]):
+    def __init__(self, cache: CacheData, *, config: FeatureConfig) -> None:
+        if int(cache.manifest.get("schema_version", 0)) != 3:
+            raise RuntimeError("tracklet-relation model requires a schema-3 cache")
+        if len(cache.runtime_records) < 2:
+            raise ValueError("tracklet-relation mismatch training requires at least two worlds")
+        self.rows: list[RelationWorldRow] = []
+        state_counts: Counter[str] = Counter()
+        maximum_pairs = 0
+        normal_sequences = [
+            build_relation_sequence(runtime_record, config=config)
+            for runtime_record in cache.runtime_records
+        ]
+        for index, (runtime_record, label_record) in enumerate(
+            zip(cache.runtime_records, cache.label_records, strict=True)
+        ):
+            donor_index = (index + 1) % len(cache.runtime_records)
+            donor = cache.runtime_records[donor_index]
+            normal = normal_sequences[index]
+            donor_normal = normal_sequences[donor_index]
+            pair_features, pair_mask, global_features = _relation_arrays(
+                runtime_record,
+                donor,
+                timestamps_ms=normal.timestamps_ms,
+                config=config,
+            )
+            mismatch = RelationSequence(
+                scene_features=_mismatch_scene_feature_arrays(
+                    normal.scene_features,
+                    donor_normal.scene_features,
+                ),
+                pair_features=pair_features,
+                pair_mask=pair_mask,
+                global_features=global_features,
+                timestamps_ms=normal.timestamps_ms,
+            )
+            targets = build_toggle_targets(normal.timestamps_ms, label_record, config=config)
+            self.rows.append(RelationWorldRow(normal=normal, mismatch=mismatch, targets=targets))
+            maximum_pairs = max(
+                maximum_pairs,
+                normal.pair_features.shape[1],
+                mismatch.pair_features.shape[1],
+            )
+            for state_index, count in enumerate(
+                np.bincount(targets, minlength=len(STATE_NAMES))
+            ):
+                state_counts[STATE_NAMES[state_index]] += int(count)
+        self.stats = {
+            "worlds": len(self.rows),
+            "ticks": int(sum(len(row.targets) for row in self.rows)),
+            "state_counts": dict(state_counts),
+            "maximum_relation_pairs_per_tick": int(maximum_pairs),
+            "mismatch_pairing": _camera_contract_pairing_name(cache),
+        }
+
+    def __len__(self) -> int:
+        return len(self.rows)
+
+    def __getitem__(self, index: int) -> RelationWorldRow:
+        return self.rows[index]
+
+
+def _pad_sequences(
+    sequences: Sequence[RelationSequence],
+) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
+    batch = len(sequences)
+    max_ticks = max(len(sequence.timestamps_ms) for sequence in sequences)
+    max_pairs = max(sequence.pair_features.shape[1] for sequence in sequences)
+    scene_dim = sequences[0].scene_features.shape[1]
+    scene = torch.zeros((batch, max_ticks, scene_dim), dtype=torch.float32)
+    pairs = torch.zeros((batch, max_ticks, max_pairs, PAIR_FEATURE_DIM), dtype=torch.float32)
+    mask = torch.zeros((batch, max_ticks, max_pairs), dtype=torch.bool)
+    globals_ = torch.zeros((batch, max_ticks, GLOBAL_FEATURE_DIM), dtype=torch.float32)
+    for index, sequence in enumerate(sequences):
+        ticks = len(sequence.timestamps_ms)
+        pair_count = sequence.pair_features.shape[1]
+        scene[index, :ticks] = torch.from_numpy(sequence.scene_features)
+        pairs[index, :ticks, :pair_count] = torch.from_numpy(sequence.pair_features)
+        mask[index, :ticks, :pair_count] = torch.from_numpy(sequence.pair_mask)
+        globals_[index, :ticks] = torch.from_numpy(sequence.global_features)
+    return scene, pairs, mask, globals_
+
+
+def _collate_rows(rows: Sequence[RelationWorldRow]) -> dict[str, torch.Tensor]:
+    lengths = torch.tensor([len(row.targets) for row in rows], dtype=torch.int64)
+    max_ticks = int(lengths.max())
+    targets = torch.full((len(rows), max_ticks), -100, dtype=torch.int64)
+    for index, row in enumerate(rows):
+        targets[index, : len(row.targets)] = torch.from_numpy(row.targets)
+    normal = _pad_sequences([row.normal for row in rows])
+    mismatch = _pad_sequences([row.mismatch for row in rows])
+    return {
+        "normal_scene": normal[0],
+        "normal_pairs": normal[1],
+        "normal_mask": normal[2],
+        "normal_globals": normal[3],
+        "mismatch_scene": mismatch[0],
+        "mismatch_pairs": mismatch[1],
+        "mismatch_mask": mismatch[2],
+        "mismatch_globals": mismatch[3],
+        "targets": targets,
+        "lengths": lengths,
+    }
+
+
+def _initial_targets_like(targets: torch.Tensor) -> torch.Tensor:
+    initial = torch.full_like(targets, STATE_TO_INDEX["initial"])
+    return torch.where(targets == -100, targets, initial)
+
+
+def _model_sequence(
+    model: RelationSceneToggleGRU,
+    sequence: RelationSequence,
+) -> torch.Tensor:
+    return model(
+        torch.from_numpy(sequence.scene_features).unsqueeze(0),
+        torch.from_numpy(sequence.pair_features).unsqueeze(0),
+        torch.from_numpy(sequence.pair_mask).unsqueeze(0),
+        torch.from_numpy(sequence.global_features).unsqueeze(0),
+    )[0]
+
+
+def train_model(
+    cache: CacheData,
+    *,
+    config: FeatureConfig,
+    epochs: int,
+    batch_size: int,
+    learning_rate: float,
+    seed: int,
+    hidden_size: int = 48,
+) -> tuple[RelationSceneToggleGRU, dict[str, Any]]:
+    random.seed(seed)
+    np.random.seed(seed)
+    torch.manual_seed(seed)
+    torch.set_num_threads(1)
+    dataset = RelationToggleDataset(cache, config=config)
+    loader = DataLoader(
+        dataset,
+        batch_size=batch_size,
+        shuffle=True,
+        generator=torch.Generator().manual_seed(seed),
+        collate_fn=_collate_rows,
+    )
+    model = RelationSceneToggleGRU(
+        scene_dim=config.feature_count,
+        hidden_size=hidden_size,
+    )
+    optimizer = torch.optim.AdamW(model.parameters(), lr=learning_rate, weight_decay=1e-4)
+    loss_function = nn.CrossEntropyLoss(ignore_index=-100)
+    history: list[dict[str, float]] = []
+    model.train()
+    for epoch in range(epochs):
+        total_loss = 0.0
+        total_full = 0.0
+        total_mismatch = 0.0
+        ticks = 0
+        for batch in loader:
+            optimizer.zero_grad(set_to_none=True)
+            normal_logits = model(
+                batch["normal_scene"],
+                batch["normal_pairs"],
+                batch["normal_mask"],
+                batch["normal_globals"],
+                lengths=batch["lengths"],
+            )
+            mismatch_logits = model(
+                batch["mismatch_scene"],
+                batch["mismatch_pairs"],
+                batch["mismatch_mask"],
+                batch["mismatch_globals"],
+                lengths=batch["lengths"],
+            )
+            full_loss = loss_function(
+                normal_logits.reshape(-1, len(STATE_NAMES)),
+                batch["targets"].reshape(-1),
+            )
+            mismatch_targets = _initial_targets_like(batch["targets"])
+            mismatch_loss = loss_function(
+                mismatch_logits.reshape(-1, len(STATE_NAMES)),
+                mismatch_targets.reshape(-1),
+            )
+            loss = 0.5 * full_loss + 0.5 * mismatch_loss
+            loss.backward()
+            optimizer.step()
+            valid_ticks = int(batch["lengths"].sum())
+            total_loss += float(loss.detach()) * valid_ticks
+            total_full += float(full_loss.detach()) * valid_ticks
+            total_mismatch += float(mismatch_loss.detach()) * valid_ticks
+            ticks += valid_ticks
+        row = {
+            "epoch": float(epoch + 1),
+            "loss": total_loss / max(1, ticks),
+            "full_loss": total_full / max(1, ticks),
+            "mismatch_loss": total_mismatch / max(1, ticks),
+        }
+        history.append(row)
+        print(
+            f"relation toggle epoch {epoch + 1}/{epochs}: loss={row['loss']:.8f} "
+            f"full={row['full_loss']:.8f} mismatch={row['mismatch_loss']:.8f}",
+            file=sys.stderr,
+            flush=True,
+        )
+    return model, {
+        "dataset": dataset.stats,
+        "history": history,
+        "loss": "half_full_state_cross_entropy_plus_half_unrelated_camera_initial_cross_entropy",
+        "parameter_count": sum(parameter.numel() for parameter in model.parameters()),
+    }
+
+
+def _score_payload(
+    cache: CacheData,
+    *,
+    predicted_by_world: Sequence[Sequence[Mapping[str, Any]]],
+    tolerance_ms: float,
+) -> dict[str, Any]:
+    totals = Counter()
+    family_totals: dict[str, Counter[str]] = defaultdict(Counter)
+    world_rows: list[dict[str, Any]] = []
+    for runtime_record, label_record, predicted_events in zip(
+        cache.runtime_records,
+        cache.label_records,
+        predicted_by_world,
+        strict=True,
+    ):
+        truth_events = list(label_record["labels"]["events"])
+        score = _match_world_events(truth_events, predicted_events, tolerance_ms=tolerance_ms)
+        totals.update(score)
+        family = str(label_record.get("diagnostics", {}).get("family", "unknown"))
+        family_totals[family]["worlds"] += 1
+        family_totals[family]["truth"] += len(truth_events)
+        for key in ("correct", "missed", "predicted", "wrong_direction", "duplicate", "invented"):
+            family_totals[family][key] += int(score[key])
+        world_rows.append({"sample_id": runtime_record["sample_id"], **score})
+    unsafe = totals["wrong_direction"] + totals["duplicate"] + totals["invented"]
+    truth_count = totals["correct"] + totals["missed"]
+    predicted_count = totals["predicted"]
+    return {
+        "worlds": len(cache.runtime_records),
+        "events": {
+            "truth": truth_count,
+            "correct": totals["correct"],
+            "missed": totals["missed"],
+            "predicted": predicted_count,
+            "recall": totals["correct"] / truth_count if truth_count else None,
+            "precision": totals["correct"] / predicted_count if predicted_count else None,
+        },
+        "safety": {
+            "wrong_direction_events": totals["wrong_direction"],
+            "wrong_person_events": 0,
+            "duplicate_events": totals["duplicate"],
+            "invented_events": totals["invented"],
+            "unsafe_event_count": unsafe,
+            "passes_zero_unsafe_event_gate": unsafe == 0,
+            "wrong_person_possible_by_model_contract": False,
+        },
+        "identity_attribution": "none",
+        "matching_tolerance_ms": tolerance_ms,
+        "decoder": "causal_transition_filtered_parity_change",
+        "family_scores": {
+            family: dict(sorted(counts.items()))
+            for family, counts in sorted(family_totals.items())
+        },
+        "world_scores": world_rows,
+    }
+
+
+def evaluate_model_and_camera_contract(
+    model: RelationSceneToggleGRU,
+    cache: CacheData,
+    *,
+    config: FeatureConfig,
+    transition_matrix: np.ndarray,
+    tolerance_ms: float = 1500.0,
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    if int(cache.manifest.get("schema_version", 0)) != 3:
+        raise RuntimeError("tracklet-relation evaluator requires a schema-3 cache")
+    if len(cache.runtime_records) < 2:
+        raise ValueError("camera-contract evaluation requires at least two worlds")
+    if not all(runtime_camera_source_pair_complete(row) for row in cache.runtime_records):
+        raise RuntimeError("schema-3 evaluation requires complete inside+outside source streams")
+    normal_sequences = [
+        build_relation_sequence(runtime_record, config=config)
+        for runtime_record in cache.runtime_records
+    ]
+    predicted_by_world: list[list[dict[str, Any]]] = []
+    mismatch_events = 0
+    mismatch_worlds = 0
+    model.eval()
+    with torch.no_grad():
+        for index, runtime_record in enumerate(cache.runtime_records):
+            donor_index = (index + 1) % len(cache.runtime_records)
+            donor = cache.runtime_records[donor_index]
+            normal = normal_sequences[index]
+            donor_normal = normal_sequences[donor_index]
+            pair_features, pair_mask, global_features = _relation_arrays(
+                runtime_record,
+                donor,
+                timestamps_ms=normal.timestamps_ms,
+                config=config,
+            )
+            mismatch = RelationSequence(
+                scene_features=_mismatch_scene_feature_arrays(
+                    normal.scene_features,
+                    donor_normal.scene_features,
+                ),
+                pair_features=pair_features,
+                pair_mask=pair_mask,
+                global_features=global_features,
+                timestamps_ms=normal.timestamps_ms,
+            )
+            normal_events = decode_toggle_events(
+                _model_sequence(model, normal),
+                normal.timestamps_ms,
+                decision_delay_ms=config.decision_delay_ms,
+                transition_matrix=transition_matrix,
+            )
+            predicted_by_world.append(normal_events)
+            mismatch_predicted = decode_toggle_events(
+                _model_sequence(model, mismatch),
+                mismatch.timestamps_ms,
+                decision_delay_ms=config.decision_delay_ms,
+                transition_matrix=transition_matrix,
+            )
+            mismatch_events += len(mismatch_predicted)
+            mismatch_worlds += int(bool(mismatch_predicted))
+    score = _score_payload(
+        cache,
+        predicted_by_world=predicted_by_world,
+        tolerance_ms=tolerance_ms,
+    )
+    contract = {
+        "inside_missing": {"events": 0, "worlds_with_events": 0, "passes_zero_event_gate": True},
+        "outside_missing": {"events": 0, "worlds_with_events": 0, "passes_zero_event_gate": True},
+        "mismatched_camera_pair": {
+            "events": mismatch_events,
+            "worlds_with_events": mismatch_worlds,
+            "passes_zero_event_gate": mismatch_events == 0,
+            "pairing": _camera_contract_pairing_name(cache),
+        },
+        "missing_camera_enforcement": "structural_complete_source_pair_required",
+        "passes": mismatch_events == 0,
+    }
+    return score, contract
+
+
+def _metadata_path(model_path: Path) -> Path:
+    return model_path.with_suffix(f"{model_path.suffix}.json")
+
+
+def save_model(
+    model: RelationSceneToggleGRU,
+    model_path: Path,
+    *,
+    config: FeatureConfig,
+    train_cache: CacheData,
+    train_stats: Mapping[str, Any],
+    epochs: int,
+    batch_size: int,
+    learning_rate: float,
+    seed: int,
+    hidden_size: int,
+) -> dict[str, Any]:
+    model_path.parent.mkdir(parents=True, exist_ok=True)
+    torch.save(model.state_dict(), model_path)
+    transition_matrix = estimate_transition_matrix(train_cache, config=config)
+    metadata = {
+        "schema_version": 1,
+        "architecture": ARCHITECTURE,
+        "feature_config": asdict(config),
+        "scene_feature_dim": config.feature_count,
+        "pair_feature_dim": PAIR_FEATURE_DIM,
+        "track_feature_names": list(TRACK_FEATURE_NAMES),
+        "pair_temporal_feature_names": list(PAIR_TEMPORAL_FEATURE_NAMES),
+        "global_feature_dim": GLOBAL_FEATURE_DIM,
+        "hidden_size": hidden_size,
+        "parameter_count": sum(parameter.numel() for parameter in model.parameters()),
+        "train_cache": {
+            "split": train_cache.manifest["split"],
+            "runtime_content_sha256": train_cache.manifest["files"]["runtime"]["content_sha256"],
+            "labels_content_sha256": train_cache.manifest["files"]["labels"]["content_sha256"],
+        },
+        "exact_recipe": {
+            "epochs": epochs,
+            "batch_size": batch_size,
+            "learning_rate": learning_rate,
+            "seed": seed,
+            "hidden_size": hidden_size,
+            "objective": train_stats["loss"],
+            "mismatch_pairing": _camera_contract_pairing_name(train_cache),
+        },
+        "train_stats": dict(train_stats),
+        "state_transition_model": {
+            "method": "training_label_counts_add_one_on_legal_transitions",
+            "matrix": transition_matrix.tolist(),
+        },
+        "runtime_contract": [
+            "exactly two fixed cameras",
+            "synthetic actor IDs are never model inputs",
+            "passage occurrence and direction are anonymous; the model does not select a person",
+            "camera-local raw track IDs are grouping keys only and their numeric values are not model features",
+            "scene grids preserve broad occurrence evidence while permutation-invariant cross-camera tracklet relations provide corroboration",
+            "schema-3 camera absence fails structurally before inference",
+            "unrelated hash-ordered camera pairs are supervised to remain initial",
+            "no score threshold, cooldown, dwell threshold, temporal NMS, or deduplication is used",
+        ],
+    }
+    _metadata_path(model_path).write_text(
+        json.dumps(metadata, indent=2, sort_keys=True) + "\n",
+        encoding="utf-8",
+    )
+    return metadata
+
+
+def load_model(
+    model_path: Path,
+) -> tuple[RelationSceneToggleGRU, Mapping[str, Any], FeatureConfig]:
+    metadata = json.loads(_metadata_path(model_path).read_text(encoding="utf-8"))
+    if metadata.get("architecture") != ARCHITECTURE:
+        raise RuntimeError(f"unexpected model architecture: {metadata.get('architecture')!r}")
+    config = FeatureConfig(**metadata["feature_config"])
+    model = RelationSceneToggleGRU(
+        scene_dim=int(metadata["scene_feature_dim"]),
+        pair_dim=int(metadata["pair_feature_dim"]),
+        hidden_size=int(metadata["hidden_size"]),
+    )
+    model.load_state_dict(torch.load(model_path, map_location="cpu", weights_only=True))
+    return model, metadata, config
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    subparsers = parser.add_subparsers(dest="command", required=True)
+    train = subparsers.add_parser("train")
+    train.add_argument("--cache", type=Path, required=True)
+    train.add_argument("--model", type=Path, required=True)
+    train.add_argument("--epochs", type=int, default=10)
+    train.add_argument("--batch-size", type=int, default=8)
+    train.add_argument("--learning-rate", type=float, default=1e-3)
+    train.add_argument("--seed", type=int, default=20260918)
+    train.add_argument("--hidden-size", type=int, default=48)
+    evaluate = subparsers.add_parser("evaluate")
+    evaluate.add_argument("--cache", type=Path, required=True)
+    evaluate.add_argument("--model", type=Path, required=True)
+    evaluate.add_argument("--output", type=Path)
+    evaluate.add_argument("--tolerance-ms", type=float, default=1500.0)
+    args = parser.parse_args()
+
+    if args.command == "train":
+        cache = load_cache(args.cache)
+        config = FeatureConfig()
+        model, train_stats = train_model(
+            cache,
+            config=config,
+            epochs=args.epochs,
+            batch_size=args.batch_size,
+            learning_rate=args.learning_rate,
+            seed=args.seed,
+            hidden_size=args.hidden_size,
+        )
+        metadata = save_model(
+            model,
+            args.model,
+            config=config,
+            train_cache=cache,
+            train_stats=train_stats,
+            epochs=args.epochs,
+            batch_size=args.batch_size,
+            learning_rate=args.learning_rate,
+            seed=args.seed,
+            hidden_size=args.hidden_size,
+        )
+        print(json.dumps({"model": metadata, "training": train_stats}, indent=2, sort_keys=True))
+        return
+
+    model, metadata, config = load_model(args.model)
+    cache = load_cache(args.cache)
+    transition_matrix = np.asarray(
+        metadata["state_transition_model"]["matrix"],
+        dtype=np.float64,
+    )
+    score, camera_contract = evaluate_model_and_camera_contract(
+        model,
+        cache,
+        config=config,
+        transition_matrix=transition_matrix,
+        tolerance_ms=args.tolerance_ms,
+    )
+    payload = {
+        "model": {
+            "path": str(args.model),
+            "architecture": metadata["architecture"],
+            "train_cache": metadata["train_cache"],
+            "exact_recipe": metadata["exact_recipe"],
+        },
+        "score_cache": {
+            "split": cache.manifest["split"],
+            "runtime_content_sha256": cache.manifest["files"]["runtime"]["content_sha256"],
+            "labels_content_sha256": cache.manifest["files"]["labels"]["content_sha256"],
+        },
+        "score": score,
+        "camera_contract_safety": camera_contract,
+    }
+    text = json.dumps(payload, indent=2, sort_keys=True) + "\n"
+    if args.output is not None:
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        args.output.write_text(text, encoding="utf-8")
+        stdout_payload = dict(payload)
+        stdout_payload["score"] = dict(score)
+        stdout_payload["score"].pop("world_scores", None)
+        stdout_payload["detailed_output"] = str(args.output)
+        print(json.dumps(stdout_payload, indent=2, sort_keys=True))
+    else:
+        print(text, end="")
+
+
+if __name__ == "__main__":
+    main()
