@@ -132,8 +132,9 @@ def _read_jsonl_gzip(path: Path, expected_sha256: str) -> list[Mapping[str, Any]
 
 def load_cache(cache_dir: Path) -> CacheData:
     manifest = json.loads((cache_dir / "manifest.json").read_text(encoding="utf-8"))
-    if manifest.get("schema_version") not in {1, 2}:
-        raise RuntimeError(f"unsupported cache schema: {manifest.get('schema_version')!r}")
+    schema_version = manifest.get("schema_version")
+    if schema_version not in {1, 2, 3}:
+        raise RuntimeError(f"unsupported cache schema: {schema_version!r}")
     boundary = manifest.get("runtime_boundary", {})
     if boundary.get("synthetic_ids_or_truth") is not False:
         raise RuntimeError("cache does not assert a truth-free runtime boundary")
@@ -145,9 +146,45 @@ def load_cache(cache_dir: Path) -> CacheData:
     label_records = _read_jsonl_gzip(
         cache_dir / label_info["path"], label_info["content_sha256"]
     )
+    if schema_version == 3:
+        for record in runtime_records:
+            runtime = record.get("runtime", {})
+            frame_count = int(runtime.get("frame_count", -1))
+            source_timestamps = runtime.get("camera_source_timestamps_ms")
+            if not isinstance(source_timestamps, Mapping) or set(source_timestamps) != {"inside", "outside"}:
+                raise RuntimeError("schema-3 cache must provide inside+outside camera source timestamps")
+            for role in ("inside", "outside"):
+                values = source_timestamps[role]
+                if not isinstance(values, list) or len(values) != frame_count:
+                    raise RuntimeError(
+                        f"schema-3 {role} source timestamps must match frame_count"
+                    )
+                if any(not math.isfinite(float(value)) for value in values):
+                    raise RuntimeError(f"schema-3 {role} source timestamps must be finite")
     if [row["sample_id"] for row in runtime_records] != [row["sample_id"] for row in label_records]:
         raise RuntimeError("runtime and label cache records are not aligned")
     return CacheData(manifest, runtime_records, label_records)
+
+
+def runtime_camera_source_pair_complete(runtime_record: Mapping[str, Any]) -> bool:
+    """Return whether both fixed cameras contributed one source tick per runtime frame."""
+
+    runtime = runtime_record.get("runtime", {})
+    frame_count = int(runtime.get("frame_count", -1))
+    source_timestamps = runtime.get("camera_source_timestamps_ms")
+    if frame_count <= 0 or not isinstance(source_timestamps, Mapping):
+        return False
+    if set(source_timestamps) != {"inside", "outside"}:
+        return False
+    for role in ("inside", "outside"):
+        values = source_timestamps[role]
+        if not isinstance(values, Sequence) or isinstance(values, (str, bytes)):
+            return False
+        if len(values) != frame_count:
+            return False
+        if any(not math.isfinite(float(value)) for value in values):
+            return False
+    return True
 
 
 def _clip(value: float, low: float, high: float) -> float:

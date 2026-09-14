@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import argparse
 from concurrent.futures import ProcessPoolExecutor
-from dataclasses import asdict
+from dataclasses import asdict, replace
 import gzip
 import hashlib
 import json
@@ -61,6 +61,8 @@ DEFAULT_TRACKER = Path("pipeline/src/smartcampus/person/sfsort.yaml")
 DEFAULT_STRESS_PROFILE = "calibrated_v2"
 DEFAULT_CAMERA_TIMING_PROFILE = "installed_healthy_v1"
 DEFAULT_CAMERA_GEOMETRY_PROFILE = "installed_uncertainty_v1"
+DEFAULT_TEMPORAL_PHASE_PROFILE = "random_preroll_v1"
+DEFAULT_CACHE_ORDER_PROFILE = "sample_id_sha256_v1"
 DEFAULT_WORKERS = min(16, max(1, (os.cpu_count() or 2) - 1))
 
 CAMERA_TIMING_PROFILES: dict[str, dict[str, Any]] = {
@@ -111,6 +113,41 @@ CAMERA_TIMING_PROFILES: dict[str, dict[str, Any]] = {
         ],
     },
 }
+
+CACHE_ORDER_PROFILES: dict[str, dict[str, Any]] = {
+    "legacy_family_blocks_v1": {
+        "name": "legacy_family_blocks_v1",
+        "description": "preserve historical family-blocked curriculum order",
+    },
+    "sample_id_sha256_v1": {
+        "name": "sample_id_sha256_v1",
+        "description": (
+            "sort worlds by SHA256(sample_id) so adjacent cross-world camera-contract donors are "
+            "deterministically mixed without reading labels or synthetic actor identity"
+        ),
+    },
+}
+
+
+TEMPORAL_PHASE_PROFILES: dict[str, dict[str, Any]] = {
+    "legacy_fixed_v1": {
+        "name": "legacy_fixed_v1",
+        "description": "preserve each historical generator's absolute actor start times",
+    },
+    "random_preroll_v1": {
+        "name": "random_preroll_v1",
+        "description": (
+            "deterministic per-world common pre-roll phase; all actors keep their relative timing "
+            "and trajectory durations while the earliest actor start varies across worlds"
+        ),
+        "earliest_actor_start_ms": [100.0, 1800.0],
+        "notes": [
+            "The phase shift is salted independently from camera timing and geometry.",
+            "It removes absolute-clock aliases between unrelated scripted worlds without changing within-world physics.",
+        ],
+    },
+}
+
 
 CAMERA_GEOMETRY_PROFILES: dict[str, dict[str, Any]] = {
     "nominal_v1": {
@@ -206,6 +243,56 @@ def _derived_seed(world_seed: int, namespace: str) -> int:
     return int.from_bytes(digest[:8], "big", signed=False)
 
 
+def order_curriculum_for_cache(
+    items: Sequence[CurriculumWorld],
+    *,
+    profile_name: str = DEFAULT_CACHE_ORDER_PROFILE,
+) -> tuple[CurriculumWorld, ...]:
+    if profile_name not in CACHE_ORDER_PROFILES:
+        raise ValueError(f"unknown cache order profile: {profile_name!r}")
+    if profile_name == "legacy_family_blocks_v1":
+        return tuple(items)
+    return tuple(
+        sorted(
+            items,
+            key=lambda item: hashlib.sha256(str(item.world.world_id).encode("utf-8")).digest(),
+        )
+    )
+
+
+def apply_temporal_phase(
+    item: CurriculumWorld,
+    *,
+    profile_name: str = DEFAULT_TEMPORAL_PHASE_PROFILE,
+) -> CurriculumWorld:
+    """Shift one world's actors together to remove absolute synthetic clock aliases."""
+
+    if profile_name not in TEMPORAL_PHASE_PROFILES:
+        raise ValueError(f"unknown temporal phase profile: {profile_name!r}")
+    if profile_name == "legacy_fixed_v1":
+        return item
+
+    world = item.world
+    actors = (world.actor,) if isinstance(world, World) else tuple(world.actors)
+    earliest_start_ms = min(float(actor.start_ms) for actor in actors)
+    rng = random.Random(_derived_seed(int(world.seed), f"temporal-phase:{profile_name}"))
+    target_start_ms = rng.uniform(100.0, 1800.0)
+    offset_ms = target_start_ms - earliest_start_ms
+    shifted_actors = tuple(
+        replace(
+            actor,
+            start_ms=float(actor.start_ms) + offset_ms,
+            end_ms=float(actor.end_ms) + offset_ms,
+        )
+        for actor in actors
+    )
+    if isinstance(world, World):
+        shifted_world: World | CrowdedWorld = replace(world, actor=shifted_actors[0])
+    else:
+        shifted_world = replace(world, actors=shifted_actors)
+    return CurriculumWorld(family=item.family, world=shifted_world)
+
+
 def camera_pair_source_skew_ms(
     *,
     world_seed: int,
@@ -285,6 +372,25 @@ def _association_payload(state: Any | None) -> dict[str, Any]:
     }
 
 
+def runtime_camera_source_timestamps_from_stream(
+    detection_stream: Mapping[str, Any],
+    *,
+    cameras: Mapping[str, Any],
+) -> dict[str, list[float]]:
+    """Preserve one production-available source timestamp for every camera frame."""
+
+    fps = float(detection_stream["fps"])
+    frame_period_ms = 1000.0 / fps
+    result = {str(role): [] for role in cameras}
+    for frame_index, frame_payload in enumerate(detection_stream["frames"]):
+        nominal_timestamp_ms = frame_index * frame_period_ms
+        for role in cameras:
+            result[str(role)].append(
+                float(frame_payload[role].get("source_timestamp_ms", nominal_timestamp_ms))
+            )
+    return result
+
+
 def runtime_observations_from_stream(
     detection_stream: Mapping[str, Any],
     *,
@@ -348,8 +454,10 @@ def _runtime_record(
     stress_profile: ObservationStressProfile | None,
     camera_timing_profile_name: str,
     camera_geometry_profile_name: str,
+    temporal_phase_profile_name: str,
 ) -> tuple[dict[str, Any], dict[str, Any]]:
-    world = _as_crowded_world(item)
+    prepared_item = apply_temporal_phase(item, profile_name=temporal_phase_profile_name)
+    world = _as_crowded_world(prepared_item)
     cameras = cameras_for_world(
         world_seed=world.seed,
         profile_name=camera_geometry_profile_name,
@@ -376,15 +484,20 @@ def _runtime_record(
         cameras=cameras,
         tracker_args=tracker_args,
     )
+    camera_source_timestamps_ms = runtime_camera_source_timestamps_from_stream(
+        stream,
+        cameras=cameras,
+    )
     runtime = {
         "sample_id": world.world_id,
         "runtime": {
             "fps": float(stream["fps"]),
             "frame_count": int(len(stream["frames"])),
+            "camera_source_timestamps_ms": camera_source_timestamps_ms,
             "observations": observations,
         },
     }
-    truth = _truth(item.world)
+    truth = _truth(prepared_item.world)
     labels = {
         "sample_id": world.world_id,
         "labels": {
@@ -435,6 +548,7 @@ def iter_cache_records(
     stress_profile: ObservationStressProfile | None,
     camera_timing_profile_name: str = DEFAULT_CAMERA_TIMING_PROFILE,
     camera_geometry_profile_name: str = DEFAULT_CAMERA_GEOMETRY_PROFILE,
+    temporal_phase_profile_name: str = DEFAULT_TEMPORAL_PHASE_PROFILE,
 ) -> Iterator[tuple[dict[str, Any], dict[str, Any]]]:
     for item in items:
         yield _runtime_record(
@@ -443,6 +557,7 @@ def iter_cache_records(
             stress_profile=stress_profile,
             camera_timing_profile_name=camera_timing_profile_name,
             camera_geometry_profile_name=camera_geometry_profile_name,
+            temporal_phase_profile_name=temporal_phase_profile_name,
         )
 
 
@@ -450,6 +565,7 @@ _WORKER_TRACKER_ARGS: SimpleNamespace | None = None
 _WORKER_STRESS_PROFILE: ObservationStressProfile | None = None
 _WORKER_CAMERA_TIMING_PROFILE_NAME: str | None = None
 _WORKER_CAMERA_GEOMETRY_PROFILE_NAME: str | None = None
+_WORKER_TEMPORAL_PHASE_PROFILE_NAME: str | None = None
 
 
 def _initialize_cache_worker(
@@ -457,13 +573,16 @@ def _initialize_cache_worker(
     stress_profile_name: str,
     camera_timing_profile_name: str,
     camera_geometry_profile_name: str,
+    temporal_phase_profile_name: str,
 ) -> None:
     global _WORKER_TRACKER_ARGS, _WORKER_STRESS_PROFILE
     global _WORKER_CAMERA_TIMING_PROFILE_NAME, _WORKER_CAMERA_GEOMETRY_PROFILE_NAME
+    global _WORKER_TEMPORAL_PHASE_PROFILE_NAME
     _WORKER_TRACKER_ARGS = _tracker_args(Path(tracker_path))
     _WORKER_STRESS_PROFILE = _stress_profile(stress_profile_name)
     _WORKER_CAMERA_TIMING_PROFILE_NAME = camera_timing_profile_name
     _WORKER_CAMERA_GEOMETRY_PROFILE_NAME = camera_geometry_profile_name
+    _WORKER_TEMPORAL_PHASE_PROFILE_NAME = temporal_phase_profile_name
 
 
 def _cache_record_worker(
@@ -473,6 +592,7 @@ def _cache_record_worker(
         _WORKER_TRACKER_ARGS is None
         or _WORKER_CAMERA_TIMING_PROFILE_NAME is None
         or _WORKER_CAMERA_GEOMETRY_PROFILE_NAME is None
+        or _WORKER_TEMPORAL_PHASE_PROFILE_NAME is None
     ):
         raise RuntimeError("synthetic cache worker was not initialized")
     runtime, labels = _runtime_record(
@@ -481,6 +601,7 @@ def _cache_record_worker(
         stress_profile=_WORKER_STRESS_PROFILE,
         camera_timing_profile_name=_WORKER_CAMERA_TIMING_PROFILE_NAME,
         camera_geometry_profile_name=_WORKER_CAMERA_GEOMETRY_PROFILE_NAME,
+        temporal_phase_profile_name=_WORKER_TEMPORAL_PHASE_PROFILE_NAME,
     )
     return (
         _canonical_line(runtime),
@@ -554,6 +675,8 @@ def write_training_cache(
     stress_profile_name: str = DEFAULT_STRESS_PROFILE,
     camera_timing_profile_name: str = DEFAULT_CAMERA_TIMING_PROFILE,
     camera_geometry_profile_name: str = DEFAULT_CAMERA_GEOMETRY_PROFILE,
+    temporal_phase_profile_name: str = DEFAULT_TEMPORAL_PHASE_PROFILE,
+    cache_order_profile_name: str = DEFAULT_CACHE_ORDER_PROFILE,
     workers: int = 1,
     progress_every: int = 0,
 ) -> dict[str, Any]:
@@ -569,8 +692,15 @@ def write_training_cache(
         raise ValueError(f"unknown camera timing profile: {camera_timing_profile_name!r}")
     if camera_geometry_profile_name not in CAMERA_GEOMETRY_PROFILES:
         raise ValueError(f"unknown camera geometry profile: {camera_geometry_profile_name!r}")
+    if temporal_phase_profile_name not in TEMPORAL_PHASE_PROFILES:
+        raise ValueError(f"unknown temporal phase profile: {temporal_phase_profile_name!r}")
+    if cache_order_profile_name not in CACHE_ORDER_PROFILES:
+        raise ValueError(f"unknown cache order profile: {cache_order_profile_name!r}")
     output_dir.mkdir(parents=True, exist_ok=True)
-    items = build_curriculum(split=split, counts=counts, base_seed=base_seed)
+    items = order_curriculum_for_cache(
+        build_curriculum(split=split, counts=counts, base_seed=base_seed),
+        profile_name=cache_order_profile_name,
+    )
     tracker_args = _tracker_args(tracker_path)
     profile = _stress_profile(stress_profile_name)
     runtime_path = output_dir / "runtime.jsonl.gz"
@@ -587,6 +717,7 @@ def write_training_cache(
                 stress_profile=profile,
                 camera_timing_profile_name=camera_timing_profile_name,
                 camera_geometry_profile_name=camera_geometry_profile_name,
+                temporal_phase_profile_name=temporal_phase_profile_name,
             )
             records: Iterator[tuple[bytes, bytes, int, int]] = (
                 (
@@ -607,6 +738,7 @@ def write_training_cache(
                     stress_profile_name,
                     camera_timing_profile_name,
                     camera_geometry_profile_name,
+                    temporal_phase_profile_name,
                 ),
             )
             records = executor.map(_cache_record_worker, items, chunksize=4)
@@ -635,7 +767,7 @@ def write_training_cache(
     labels_info = labels_writer.close()
 
     manifest = {
-        "schema_version": 2,
+        "schema_version": 3,
         "purpose": "two-camera synthetic passage training cache",
         "split": split,
         "base_seed": int(base_seed),
@@ -646,6 +778,8 @@ def write_training_cache(
         "generation_workers": int(workers),
         "runtime_boundary": {
             "camera_roles": ["inside", "outside"],
+            "runtime_keys": ["camera_source_timestamps_ms", "fps", "frame_count", "observations"],
+            "camera_source_timestamps_per_frame": True,
             "observation_keys": sorted(RUNTIME_OBSERVATION_KEYS),
             "appearance_embeddings": False,
             "synthetic_ids_or_truth": False,
@@ -658,6 +792,8 @@ def write_training_cache(
         ),
         "camera_timing": CAMERA_TIMING_PROFILES[camera_timing_profile_name],
         "camera_geometry": CAMERA_GEOMETRY_PROFILES[camera_geometry_profile_name],
+        "temporal_phase": TEMPORAL_PHASE_PROFILES[temporal_phase_profile_name],
+        "cache_order": CACHE_ORDER_PROFILES[cache_order_profile_name],
         "learned_event_contract": {
             "classes": ["no_transfer", "A_to_B", "B_to_A"],
             "fixed_slot_mapping": {"A": "inside", "B": "outside"},
@@ -678,7 +814,9 @@ def write_training_cache(
             "labels.jsonl.gz contains synthetic actor IDs and exact crossing truth",
             "sample_id is a dataset join key and is not a model feature",
             "model inputs must be constructed only from each runtime record's runtime object",
-            "camera source timing and camera geometry are generated from independent salted world seeds",
+            "camera source timing, camera geometry, and world pre-roll phase are generated from independent salted world seeds",
+            "camera source timestamps are preserved on empty frames and do not imply a person detection",
+            "runtime records are hash-ordered by sample_id before cross-world camera-contract pairing",
         ],
     }
     manifest_path = output_dir / "manifest.json"
@@ -724,6 +862,16 @@ def main() -> None:
         choices=tuple(CAMERA_GEOMETRY_PROFILES),
         default=DEFAULT_CAMERA_GEOMETRY_PROFILE,
     )
+    parser.add_argument(
+        "--temporal-phase-profile",
+        choices=tuple(TEMPORAL_PHASE_PROFILES),
+        default=DEFAULT_TEMPORAL_PHASE_PROFILE,
+    )
+    parser.add_argument(
+        "--cache-order-profile",
+        choices=tuple(CACHE_ORDER_PROFILES),
+        default=DEFAULT_CACHE_ORDER_PROFILE,
+    )
     parser.add_argument("--tracker", type=Path, default=DEFAULT_TRACKER)
     parser.add_argument("--workers", type=int, default=DEFAULT_WORKERS)
     parser.add_argument("--progress-every", type=int, default=100)
@@ -747,6 +895,8 @@ def main() -> None:
         stress_profile_name=args.stress_profile,
         camera_timing_profile_name=args.camera_timing_profile,
         camera_geometry_profile_name=args.camera_geometry_profile,
+        temporal_phase_profile_name=args.temporal_phase_profile,
+        cache_order_profile_name=args.cache_order_profile,
         workers=args.workers,
         progress_every=args.progress_every,
     )

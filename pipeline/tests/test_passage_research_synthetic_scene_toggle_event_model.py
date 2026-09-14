@@ -144,7 +144,7 @@ def test_camera_ablation_safety_reports_zero_events_for_initial_only_model() -> 
         for parameter in model.parameters():
             parameter.zero_()
     cache = CacheData(
-        manifest={},
+        manifest={"cache_order": {"name": "sample_id_sha256_v1"}},
         runtime_records=[
             {
                 "sample_id": "empty-world",
@@ -178,7 +178,7 @@ def test_camera_contract_safety_includes_cross_world_mismatch_gate() -> None:
         for parameter in model.parameters():
             parameter.zero_()
     cache = CacheData(
-        manifest={},
+        manifest={"cache_order": {"name": "sample_id_sha256_v1"}},
         runtime_records=[
             {
                 "sample_id": "world-a",
@@ -200,9 +200,53 @@ def test_camera_contract_safety_includes_cross_world_mismatch_gate() -> None:
         "events": 0,
         "worlds_with_events": 0,
         "passes_zero_event_gate": True,
-        "pairing": "inside_primary_plus_outside_next_world_cyclic",
+        "pairing": "inside_primary_plus_outside_hash_order_next_world_v1",
     }
     assert result["passes"] is True
+
+
+def test_schema3_camera_contract_rejects_missing_source_before_model_ablation(monkeypatch) -> None:
+    config = FeatureConfig(sample_hz=15.0)
+    model = ToggleSceneGRU(input_size=config.feature_count, hidden_size=5).eval()
+    with torch.no_grad():
+        for parameter in model.parameters():
+            parameter.zero_()
+    records = []
+    for index, frame_count in enumerate((61, 91)):
+        nominal = [frame * 1000.0 / 30.0 for frame in range(frame_count)]
+        records.append(
+            {
+                "sample_id": f"schema3-world-{index}",
+                "runtime": {
+                    "fps": 30.0,
+                    "frame_count": frame_count,
+                    "camera_source_timestamps_ms": {"inside": nominal, "outside": nominal},
+                    "observations": [],
+                },
+            }
+        )
+    cache = CacheData(
+        manifest={
+            "schema_version": 3,
+            "runtime_boundary": {"camera_source_timestamps_per_frame": True},
+            "cache_order": {"name": "sample_id_sha256_v1"},
+        },
+        runtime_records=records,
+        label_records=[],
+    )
+
+    def should_not_ablate(*args, **kwargs):
+        raise AssertionError("schema-3 missing-camera safety is enforced before semantic model ablation")
+
+    monkeypatch.setattr(toggle_model_module, "ablate_camera_features", should_not_ablate)
+    result = evaluate_camera_contract_safety(model, cache, config=config)
+
+    assert result["inside_missing"]["events"] == 0
+    assert result["outside_missing"]["events"] == 0
+    assert result["missing_camera_enforcement"] == "structural_complete_source_pair_required"
+    assert result["mismatched_camera_pair"]["pairing"] == (
+        "inside_primary_plus_outside_hash_order_next_world_v1"
+    )
 
 
 def test_camera_contract_safety_builds_each_world_features_once(monkeypatch) -> None:

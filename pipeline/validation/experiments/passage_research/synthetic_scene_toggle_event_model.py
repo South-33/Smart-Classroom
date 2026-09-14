@@ -36,6 +36,7 @@ from .synthetic_scene_event_model import (
     _match_world_events,
     build_scene_features,
     load_cache,
+    runtime_camera_source_pair_complete,
     scene_timestamps,
 )
 
@@ -511,6 +512,20 @@ def _mismatched_scene_features(
     return _mismatch_scene_feature_arrays(primary_features, donor_features), timestamps
 
 
+def _uses_structural_camera_source_contract(cache: CacheData) -> bool:
+    return (
+        int(cache.manifest.get("schema_version", 0)) >= 3
+        and cache.manifest.get("runtime_boundary", {}).get("camera_source_timestamps_per_frame") is True
+    )
+
+
+def _camera_contract_pairing_name(cache: CacheData) -> str:
+    order_name = cache.manifest.get("cache_order", {}).get("name")
+    if order_name == "sample_id_sha256_v1":
+        return "inside_primary_plus_outside_hash_order_next_world_v1"
+    return "inside_primary_plus_outside_next_world_cyclic"
+
+
 def evaluate_camera_contract_safety(
     model: ToggleSceneGRU,
     cache: CacheData,
@@ -521,7 +536,8 @@ def evaluate_camera_contract_safety(
     """Check missing-camera and unrelated-two-camera fail-closed behavior.
 
     Scene features are constructed once per world and reused for both camera
-    ablations plus the cyclic mismatched-camera check. The previous harness
+    ablations plus the adjacent mismatched-camera check. Schema-3 caches are hash-ordered, so
+    adjacent records form a deterministic sample-ID-based derangement. The previous harness
     rebuilt the same 264-D sequence up to four times per world.
     """
 
@@ -533,6 +549,9 @@ def evaluate_camera_contract_safety(
         "outside_missing": {"events": 0, "worlds_with_events": 0},
         "mismatched_camera_pair": {"events": 0, "worlds_with_events": 0},
     }
+    structural_source_contract = _uses_structural_camera_source_contract(cache)
+    if structural_source_contract and not all(runtime_camera_source_pair_complete(record) for record in records):
+        raise RuntimeError("schema-3 camera contract requires complete inside+outside source streams")
     first_features, first_timestamps = build_scene_features(records[0], config=config)
     primary_features = first_features
     primary_timestamps = first_timestamps
@@ -548,19 +567,20 @@ def evaluate_camera_contract_safety(
                 donor_features, donor_timestamps = first_features, first_timestamps
 
             full_tensor = torch.from_numpy(primary_features).unsqueeze(0)
-            for missing_role in ("inside", "outside"):
-                key = f"{missing_role}_missing"
-                logits = model(
-                    ablate_camera_features(full_tensor, camera_role=missing_role)
-                )[0]
-                events = decode_toggle_events(
-                    logits,
-                    primary_timestamps,
-                    decision_delay_ms=config.decision_delay_ms,
-                    transition_matrix=transition_matrix,
-                )
-                counters[key]["events"] += len(events)
-                counters[key]["worlds_with_events"] += int(bool(events))
+            if not structural_source_contract:
+                for missing_role in ("inside", "outside"):
+                    key = f"{missing_role}_missing"
+                    logits = model(
+                        ablate_camera_features(full_tensor, camera_role=missing_role)
+                    )[0]
+                    events = decode_toggle_events(
+                        logits,
+                        primary_timestamps,
+                        decision_delay_ms=config.decision_delay_ms,
+                        transition_matrix=transition_matrix,
+                    )
+                    counters[key]["events"] += len(events)
+                    counters[key]["worlds_with_events"] += int(bool(events))
 
             mismatched = _mismatch_scene_feature_arrays(
                 primary_features,
@@ -585,8 +605,11 @@ def evaluate_camera_contract_safety(
         }
         for key, counts in counters.items()
     }
-    result["mismatched_camera_pair"]["pairing"] = (
-        "inside_primary_plus_outside_next_world_cyclic"
+    result["mismatched_camera_pair"]["pairing"] = _camera_contract_pairing_name(cache)
+    result["missing_camera_enforcement"] = (
+        "structural_complete_source_pair_required"
+        if structural_source_contract
+        else "legacy_feature_ablation"
     )
     result["passes"] = all(
         result[key]["passes_zero_event_gate"]
@@ -672,7 +695,8 @@ def evaluate_model_and_camera_contract(
     every 264-D scene sequence independently. Prospective gates always need
     both results, so stream the cache once instead: score the primary world,
     run its two missing-camera variants, then pair it with the next world's
-    already-built features for the mismatch check.
+    already-built features for the mismatch check. Schema-3 caches are hash-ordered
+    before this pass, so the donor relation is not coupled to family blocks.
     """
 
     records = cache.runtime_records
@@ -690,6 +714,9 @@ def evaluate_model_and_camera_contract(
         "outside_missing": {"events": 0, "worlds_with_events": 0},
         "mismatched_camera_pair": {"events": 0, "worlds_with_events": 0},
     }
+    structural_source_contract = _uses_structural_camera_source_contract(cache)
+    if structural_source_contract and not all(runtime_camera_source_pair_complete(record) for record in records):
+        raise RuntimeError("schema-3 camera contract requires complete inside+outside source streams")
 
     first_features, first_timestamps = build_scene_features(records[0], config=config)
     primary_features = first_features
@@ -733,16 +760,17 @@ def evaluate_model_and_camera_contract(
                 family_totals[family][key] += int(score[key])
             world_rows.append({"sample_id": runtime_record["sample_id"], **score})
 
-            for missing_role in ("inside", "outside"):
-                key = f"{missing_role}_missing"
-                events = decode_toggle_events(
-                    model(ablate_camera_features(full_tensor, camera_role=missing_role))[0],
-                    primary_timestamps,
-                    decision_delay_ms=config.decision_delay_ms,
-                    transition_matrix=transition_matrix,
-                )
-                contract_counts[key]["events"] += len(events)
-                contract_counts[key]["worlds_with_events"] += int(bool(events))
+            if not structural_source_contract:
+                for missing_role in ("inside", "outside"):
+                    key = f"{missing_role}_missing"
+                    events = decode_toggle_events(
+                        model(ablate_camera_features(full_tensor, camera_role=missing_role))[0],
+                        primary_timestamps,
+                        decision_delay_ms=config.decision_delay_ms,
+                        transition_matrix=transition_matrix,
+                    )
+                    contract_counts[key]["events"] += len(events)
+                    contract_counts[key]["worlds_with_events"] += int(bool(events))
 
             mismatched = _mismatch_scene_feature_arrays(primary_features, donor_features)
             mismatch_events = decode_toggle_events(
@@ -799,8 +827,11 @@ def evaluate_model_and_camera_contract(
         }
         for key, counts in contract_counts.items()
     }
-    contract_payload["mismatched_camera_pair"]["pairing"] = (
-        "inside_primary_plus_outside_next_world_cyclic"
+    contract_payload["mismatched_camera_pair"]["pairing"] = _camera_contract_pairing_name(cache)
+    contract_payload["missing_camera_enforcement"] = (
+        "structural_complete_source_pair_required"
+        if structural_source_contract
+        else "legacy_feature_ablation"
     )
     contract_payload["passes"] = all(
         contract_payload[key]["passes_zero_event_gate"]

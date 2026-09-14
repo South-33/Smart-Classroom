@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import gzip
 import json
+
+import pytest
 from pathlib import Path
 
 from pipeline.validation.experiments.passage_research.physical_harness import _tracker_args
@@ -11,16 +13,20 @@ from pipeline.validation.experiments.passage_research.synthetic_curriculum impor
 )
 from pipeline.validation.experiments.passage_research.synthetic_scene_event_model import load_cache
 from pipeline.validation.experiments.passage_research.synthetic_training_cache import (
+    DEFAULT_CACHE_ORDER_PROFILE,
     DEFAULT_CAMERA_GEOMETRY_PROFILE,
     DEFAULT_CAMERA_TIMING_PROFILE,
+    DEFAULT_TEMPORAL_PHASE_PROFILE,
     DEFAULT_TRACKER,
     FORBIDDEN_RUNTIME_KEYS,
     RUNTIME_OBSERVATION_KEYS,
     _stress_profile,
+    apply_temporal_phase,
     assert_runtime_feature_boundary,
     camera_pair_source_skew_ms,
     cameras_for_world,
     iter_cache_records,
+    order_curriculum_for_cache,
     write_training_cache,
 )
 
@@ -59,6 +65,11 @@ def test_runtime_cache_boundary_strips_all_synthetic_identity_and_truth() -> Non
         runtime_text = json.dumps(runtime, sort_keys=True)
         for forbidden in FORBIDDEN_RUNTIME_KEYS:
             assert f'"{forbidden}"' not in runtime_text
+        source_timestamps = runtime["runtime"]["camera_source_timestamps_ms"]
+        assert set(source_timestamps) == {"inside", "outside"}
+        for role in ("inside", "outside"):
+            assert len(source_timestamps[role]) == runtime["runtime"]["frame_count"]
+            assert all(isinstance(value, float) for value in source_timestamps[role])
         observations = runtime["runtime"]["observations"]
         for observation in observations:
             assert frozenset(observation) == RUNTIME_OBSERVATION_KEYS
@@ -109,6 +120,40 @@ def test_camera_geometry_profile_is_seeded_per_world_and_keeps_fixed_slots() -> 
     assert first != other
 
 
+def test_temporal_phase_is_deterministic_and_preserves_relative_actor_timing() -> None:
+    items = build_curriculum(split="phase-unit", counts=_tiny_counts(), base_seed=512)
+    starts: list[float] = []
+    for item in items:
+        shifted = apply_temporal_phase(item)
+        repeated = apply_temporal_phase(item)
+        assert shifted == repeated
+        original_world = item.world
+        shifted_world = shifted.world
+        original_actors = (original_world.actor,) if hasattr(original_world, "actor") else original_world.actors
+        shifted_actors = (shifted_world.actor,) if hasattr(shifted_world, "actor") else shifted_world.actors
+        original_first = min(float(actor.start_ms) for actor in original_actors)
+        shifted_first = min(float(actor.start_ms) for actor in shifted_actors)
+        starts.append(shifted_first)
+        assert 100.0 <= shifted_first <= 1800.0
+        offsets = [float(actor.start_ms) - original_first for actor in original_actors]
+        shifted_offsets = [float(actor.start_ms) - shifted_first for actor in shifted_actors]
+        assert shifted_offsets == pytest.approx(offsets)
+        for before, after in zip(original_actors, shifted_actors):
+            assert float(after.end_ms) - float(after.start_ms) == pytest.approx(float(before.end_ms) - float(before.start_ms))
+    assert len({round(value, 6) for value in starts}) > 1
+
+
+def test_cache_order_is_sample_id_hash_order_not_family_blocks() -> None:
+    items = build_curriculum(split="order-unit", counts=_tiny_counts(), base_seed=513)
+    ordered = order_curriculum_for_cache(items)
+    expected = sorted(
+        items,
+        key=lambda item: __import__("hashlib").sha256(str(item.world.world_id).encode("utf-8")).digest(),
+    )
+    assert list(ordered) == expected
+    assert [item.world.world_id for item in ordered] != [item.world.world_id for item in items]
+
+
 def test_training_cache_writes_runtime_and_labels_as_separate_deterministic_files(
     tmp_path: Path,
 ) -> None:
@@ -139,12 +184,15 @@ def test_training_cache_writes_runtime_and_labels_as_separate_deterministic_file
     assert first_manifest["runtime_boundary"]["synthetic_ids_or_truth"] is False
     assert first_manifest["camera_timing"]["name"] == DEFAULT_CAMERA_TIMING_PROFILE
     assert first_manifest["camera_geometry"]["name"] == DEFAULT_CAMERA_GEOMETRY_PROFILE
+    assert first_manifest["temporal_phase"]["name"] == DEFAULT_TEMPORAL_PHASE_PROFILE
+    assert first_manifest["cache_order"]["name"] == DEFAULT_CACHE_ORDER_PROFILE
+    assert first_manifest["runtime_boundary"]["camera_source_timestamps_per_frame"] is True
     assert first_manifest["learned_event_contract"]["product_mapping"] == {
         "A_to_B": "exit",
         "B_to_A": "entry",
     }
 
     loaded = load_cache(first)
-    assert loaded.manifest["schema_version"] == 2
+    assert loaded.manifest["schema_version"] == 3
     assert len(loaded.runtime_records) == first_manifest["worlds"]
     assert len(loaded.label_records) == first_manifest["worlds"]

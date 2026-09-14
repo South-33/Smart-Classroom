@@ -12,6 +12,7 @@ from pipeline.validation.experiments.passage_research.synthetic_scene_event_mode
     _match_world_events,
     build_dense_targets,
     build_scene_features,
+    runtime_camera_source_pair_complete,
     scene_timestamps,
 )
 
@@ -65,6 +66,24 @@ def test_scene_timestamps_matches_feature_builder_clock() -> None:
     _features, feature_times = build_scene_features(record, config=config)
 
     np.testing.assert_array_equal(scene_timestamps(record, config=config), feature_times)
+
+
+def test_camera_source_pair_contract_distinguishes_healthy_empty_from_missing() -> None:
+    frame_count = 7
+    nominal = [frame * 1000.0 / 30.0 for frame in range(frame_count)]
+    record = {
+        "sample_id": "healthy-empty",
+        "runtime": {
+            "fps": 30.0,
+            "frame_count": frame_count,
+            "camera_source_timestamps_ms": {"inside": nominal, "outside": nominal},
+            "observations": [],
+        },
+    }
+    assert runtime_camera_source_pair_complete(record) is True
+    missing = copy.deepcopy(record)
+    missing["runtime"]["camera_source_timestamps_ms"]["outside"] = []
+    assert runtime_camera_source_pair_complete(missing) is False
 
 
 def test_dense_targets_keep_close_events_distinct() -> None:
