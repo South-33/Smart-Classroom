@@ -25,7 +25,11 @@ SRC = ROOT / "pipeline" / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from smartcampus.runtime.automatic_recording import CONTINUITY_RESCUE_TRIGGER_REASON
+from smartcampus.runtime.automatic_recording import (
+    CONTINUITY_RESCUE_TRIGGER_REASON,
+    RETENTION_CONTEXT,
+    RETENTION_EVENT,
+)
 from smartcampus.runtime.preview_ipc import STATUS_FILENAME, default_ipc_dir
 from smartcampus.runtime.recording_sidecars import open_jsonl_text
 
@@ -169,6 +173,14 @@ def current_engine_run_id(status_path: Path | None = None) -> str:
 def retained_recording_census(sessions: Iterable[SessionRef]) -> dict[str, Any]:
     sessions = list(sessions)
     closed = [session for session in sessions if session.state != "recording"]
+    activity = [
+        session
+        for session in closed
+        if session.retention_class in {RETENTION_CONTEXT, RETENTION_EVENT}
+    ]
+    candidate_tagged = sum(
+        TRIGGER_REASON in session.trigger_reasons for session in closed
+    )
     retention_counts: dict[str, int] = defaultdict(int)
     for session in closed:
         retention_counts[session.retention_class or "unknown"] += 1
@@ -181,10 +193,20 @@ def retained_recording_census(sessions: Iterable[SessionRef]) -> dict[str, Any]:
             sum(session.duration_seconds for session in closed),
             3,
         ),
+        "activity_linked_sessions": len(activity),
+        "activity_linked_coverage_seconds": round(
+            sum(session.duration_seconds for session in activity),
+            3,
+        ),
         "earliest_retained_started_at": started[0] if started else None,
         "latest_retained_finished_at": finished[-1] if finished else None,
-        "candidate_tagged_sessions": sum(
-            TRIGGER_REASON in session.trigger_reasons for session in closed
+        "candidate_tagged_sessions": candidate_tagged,
+        "candidate_observation_state": (
+            "candidate_tags_observed"
+            if candidate_tagged
+            else "activity_observed_without_candidate_tags"
+            if activity
+            else "no_retained_activity_sessions"
         ),
         "retention_classes": dict(sorted(retention_counts.items())),
         "scope_note": (
@@ -453,14 +475,19 @@ def harvest(
     recording_root: Path,
     *,
     since_session: str | None = None,
-    engine_run_id: str | None = None,
+    census_engine_run_id: str | None = None,
     freeze_root: Path | None = None,
 ) -> dict[str, Any]:
     recording_root = _path(recording_root)
-    scanned_sessions = scan_recording_sessions(
-        recording_root,
-        since_session=since_session,
-        engine_run_id=engine_run_id,
+    scanned_sessions = scan_recording_sessions(recording_root, since_session=since_session)
+    census_sessions = (
+        scanned_sessions
+        if census_engine_run_id is None
+        else [
+            session
+            for session in scanned_sessions
+            if session.engine_run_id == census_engine_run_id
+        ]
     )
     groups = _candidate_groups(scanned_sessions)
     raw_groups: list[dict[str, Any]] = []
@@ -489,9 +516,9 @@ def harvest(
         "qualification_eligible": False,
         "recording_root": _display(recording_root),
         "since_session": since_session,
-        "engine_run_id": engine_run_id,
+        "census_engine_run_id": census_engine_run_id,
         "trigger_reason": TRIGGER_REASON,
-        "retained_recording_census": retained_recording_census(scanned_sessions),
+        "retained_recording_census": retained_recording_census(census_sessions),
         "groups": sanitized,
         "summary": {
             "candidate_event_groups": len(sanitized),
@@ -516,7 +543,7 @@ def main() -> None:
     parser.add_argument("--recording-root", type=Path, default=DEFAULT_RECORDING_ROOT)
     parser.add_argument("--since-session")
     run_scope = parser.add_mutually_exclusive_group()
-    run_scope.add_argument("--engine-run-id")
+    run_scope.add_argument("--census-engine-run-id")
     run_scope.add_argument(
         "--current-engine-only",
         action="store_true",
@@ -525,11 +552,15 @@ def main() -> None:
     parser.add_argument("--freeze-root", type=Path)
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
     args = parser.parse_args()
-    engine_run_id = current_engine_run_id() if args.current_engine_only else args.engine_run_id
+    census_engine_run_id = (
+        current_engine_run_id()
+        if args.current_engine_only
+        else args.census_engine_run_id
+    )
     result = harvest(
         args.recording_root,
         since_session=args.since_session,
-        engine_run_id=engine_run_id,
+        census_engine_run_id=census_engine_run_id,
         freeze_root=args.freeze_root,
     )
     output = _path(args.output)

@@ -160,13 +160,16 @@ def test_harvest_reports_retained_recording_census_without_opening_samples(tmp_p
     assert census["closed_sessions_scanned"] == 2
     assert census["active_sessions_excluded"] == 1
     assert census["retained_recording_coverage_seconds"] == 30.0
+    assert census["activity_linked_sessions"] == 1
+    assert census["activity_linked_coverage_seconds"] == 20.0
     assert census["earliest_retained_started_at"] == "20260916_000000_background"
     assert census["latest_retained_finished_at"] == "2026-09-16T00:00:30+00:00"
     assert census["candidate_tagged_sessions"] == 0
+    assert census["candidate_observation_state"] == "activity_observed_without_candidate_tags"
     assert census["retention_classes"] == {"background": 1, "event": 1}
 
 
-def test_engine_run_scope_keeps_zero_candidate_denominator_on_current_runtime(tmp_path) -> None:
+def test_engine_run_scope_changes_census_without_hiding_older_tagged_evidence(tmp_path) -> None:
     old = _session(
         tmp_path,
         "20260915_230000_old",
@@ -188,14 +191,17 @@ def test_engine_run_scope_keeps_zero_candidate_denominator_on_current_runtime(tm
     )
     _set_timing(current, finished_at="2026-09-16T02:05:00+00:00", duration_seconds=300.0)
 
-    result = harvest.harvest(tmp_path, engine_run_id="run-current")
+    result = harvest.harvest(tmp_path, census_engine_run_id="run-current")
 
-    assert result["engine_run_id"] == "run-current"
-    assert result["groups"] == []
+    assert result["census_engine_run_id"] == "run-current"
+    assert [group["event_group_id"] for group in result["groups"]] == ["old-group"]
     census = result["retained_recording_census"]
     assert census["closed_sessions_scanned"] == 1
     assert census["retained_recording_coverage_seconds"] == 300.0
+    assert census["activity_linked_sessions"] == 0
+    assert census["activity_linked_coverage_seconds"] == 0.0
     assert census["candidate_tagged_sessions"] == 0
+    assert census["candidate_observation_state"] == "no_retained_activity_sessions"
 
 
 def test_current_engine_run_id_reads_live_status_contract(tmp_path) -> None:
