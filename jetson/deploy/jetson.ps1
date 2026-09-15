@@ -21,7 +21,7 @@ powershell -ExecutionPolicy Bypass -File jetson\deploy\jetson.ps1 plan
 #>
 param(
     [Parameter(Position = 0)]
-    [ValidateSet("deploy", "engine-deploy", "recorder-deploy", "recorder-audit-policy", "recorder-audit-from-policy", "continuity-harvest", "check", "doctor", "calibrate", "health", "diagnose", "soak", "profile", "capacity", "verify-restarts", "shell", "plan", "sync", "exec", "script", "run", "readiness", "help")]
+    [ValidateSet("deploy", "engine-deploy", "recorder-deploy", "recorder-audit-policy", "recorder-audit-from-policy", "continuity-harvest", "continuity-replay", "check", "doctor", "calibrate", "health", "diagnose", "soak", "profile", "capacity", "verify-restarts", "shell", "plan", "sync", "exec", "script", "run", "readiness", "help")]
     [string]$Action = "help",
 
     [Parameter(Position = 1, ValueFromRemainingArguments = $true)]
@@ -96,6 +96,7 @@ function Show-Help {
     Write-Host "  .\dev.ps1 jetson recorder-audit-policy <seconds|pause|drain-pause>  Change audit duration or pause independent audits"
     Write-Host "  .\dev.ps1 jetson recorder-audit-from-policy <policy.json>  Activate the exact frozen audit schedule/scope"
     Write-Host "  .\dev.ps1 jetson continuity-harvest ...  Freeze and summarize closed continuity-candidate event groups"
+    Write-Host "  .\dev.ps1 jetson continuity-replay ...   Replay a bounded recent doorway archive sample through today's tracker"
     Write-Host "  .\dev.ps1 jetson check        Full runtime/camera check; briefly restarts the engine"
     Write-Host "  .\dev.ps1 jetson doctor       Quick, read-only SSH and checkout setup check"
     Write-Host "  .\dev.ps1 jetson health       Read-only live production health summary"
@@ -793,6 +794,28 @@ rm -f "$backup" "$schedule_backup"
         Invoke-RemotePython "pipeline/validation/run_continuity_rescue_evidence.py" @(
             "--harvest", "output/validation/continuity_rescue_harvest.json",
             "--output", "output/validation/continuity_rescue_evidence.json"
+        )
+    }
+    "continuity-replay" {
+        $manifestPath = "output/validation/continuity_rescue_replay_manifest.json"
+        $outputDir = "output/validation/continuity_rescue_replay_runs"
+        $outputPath = "output/validation/continuity_rescue_replay.json"
+        Invoke-RemotePython "pipeline/validation/build_continuity_rescue_replay_manifest.py" (@(
+            "--output", $manifestPath
+        ) + $ForwardArgs)
+        Invoke-RemotePython "pipeline/validation/run_workload_profile.py" @(
+            "--manifest", $manifestPath,
+            "--output-dir", $outputDir,
+            "--output", $outputPath,
+            "--face-paths", "production",
+            "--gpu-profiles", "turbo",
+            "--runs-per-workload", "1",
+            "--sample-fps", "0",
+            "--warmup-pairs", "0",
+            "--max-pairs", "1200",
+            "--no-profile",
+            "--manage-engine",
+            "--no-enforce-gates"
         )
     }
     "soak" {

@@ -104,6 +104,9 @@ from smartcampus.system_resources import (  # noqa: E402
     jetson_thermal_snapshot,
     system_memory_snapshot,
 )
+from pipeline.validation.continuity_rescue_replay_evidence import (  # noqa: E402
+    ContinuityRescueReplayEvidence,
+)
 
 
 _JOURNAL_FAILURE_MARKERS = (
@@ -2574,6 +2577,7 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
     peak_pending_face_search = 0
     peak_pending_faces = 0
     identity_timeline: list[dict[str, object]] = []
+    continuity_rescue_evidence = ContinuityRescueReplayEvidence()
     passage_evidence_timeline: list[dict[str, object]] = []
     passage_emitted_timeline: list[dict[str, object]] = []
     passage_successor_timeline: list[dict[str, object]] = []
@@ -3408,6 +3412,7 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
                 continue
 
             timed_pairs += 1
+            continuity_rescue_evidence.observe(snapshots_by_stream)
             if passage_successor_event is not None:
                 passage_successor_timeline.append(
                     {
@@ -4041,6 +4046,7 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
         "target_label": args.target_label,
         "videos": [str(args.video_a), str(args.video_b)],
         "face_path": args.face_path,
+        "continuity_rescue_evidence": continuity_rescue_evidence.payload(),
         "body_reid": {
             "enabled": bool(production_config.body_reid.enabled and body_reid_model is not None),
             "model": production_config.body_reid.model,

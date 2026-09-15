@@ -19,6 +19,43 @@ def test_profiler_invokes_the_canonical_replay_adapter() -> None:
     assert PROFILE.BENCHMARK.is_file()
 
 
+def test_profiler_aggregates_label_redacted_continuity_replay_evidence() -> None:
+    records = [
+        {
+            "workload": "one",
+            "effective_face_path": "pose",
+            "gpu_profile_actual": "turbo",
+            "run_index": 1,
+            "report": {
+                "input_videos": [{"sha256": "a"}, {"sha256": "b"}],
+                "model_batch_contract": {"adapter": "offline-replay"},
+                "continuity_rescue_evidence": {
+                    "tracker_lineage": "current_production_tracker",
+                    "summary": {
+                        "candidate_events": 2,
+                        "later_face_proven_events": 1,
+                        "same_person": 1,
+                        "different_person": 0,
+                        "cpu_abstentions": 1,
+                        "cpu_wrong_links": 0,
+                        "promotion_eligible_residuals": 1,
+                        "hard_negatives": 0,
+                    },
+                    "events": [{"candidate_track_id": 7, "candidate_identity_token": "identity_001"}],
+                },
+            },
+        }
+    ]
+
+    result = PROFILE._continuity_rescue_evidence(records)
+
+    assert result["run_count"] == 1
+    assert result["missing_run_count"] == 0
+    assert result["summary"]["promotion_eligible_residuals"] == 1
+    assert result["runs"][0]["input_videos"][0]["sha256"] == "a"
+    assert "Alice" not in json.dumps(result)
+
+
 def test_scrfd_profile_uses_deferred_face_search_for_pad_contract(tmp_path: Path) -> None:
     class Args:
         config = tmp_path / "config.json"
