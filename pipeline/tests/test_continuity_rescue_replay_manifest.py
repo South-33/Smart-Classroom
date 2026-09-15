@@ -18,6 +18,8 @@ def _session(
     known_samples: int = 1,
     known_span_seconds: float = 0.0,
     peak_people: int = 1,
+    saved_video_size: list[int] | None = None,
+    source_frame_size: list[int] | None = None,
 ) -> Path:
     session = root / name
     session.mkdir(parents=True)
@@ -29,6 +31,12 @@ def _session(
                 "state": "complete",
                 "started_at": started_at,
                 "duration_seconds": duration,
+                "saved_video_size": saved_video_size,
+                "source_frame_sizes": (
+                    {}
+                    if source_frame_size is None
+                    else {"A": source_frame_size, "B": source_frame_size}
+                ),
                 "videos": {"A": "camera_a.mp4", "B": "camera_b.mp4"},
                 "review_summary": {
                     "known_count": known_count,
@@ -103,6 +111,17 @@ def test_manifest_prefers_strong_face_coverage_from_distinct_groups(tmp_path: Pa
         known_count=0,
         peak_people=5,
     )
+    _session(
+        tmp_path,
+        "lossy-strong",
+        group="g5",
+        started_at="2026-09-15T15:00:00+00:00",
+        duration=300,
+        known_samples=5000,
+        known_span_seconds=250.0,
+        saved_video_size=[480, 270],
+        source_frame_size=[960, 540],
+    )
 
     manifest = build_manifest(tmp_path, max_groups=2)
 
@@ -112,6 +131,10 @@ def test_manifest_prefers_strong_face_coverage_from_distinct_groups(tmp_path: Pa
     assert all(row["selection_historical_known_count"] > 0 for row in manifest["workloads"])
     assert manifest["workloads"][0]["selection_historical_known_samples"] == 30
     assert manifest["workloads"][0]["selection_historical_known_max_span_seconds"] == 3.0
-    assert manifest["selection"]["strategy"] == "strongest_face_confirmed_distinct_event_groups"
+    assert manifest["selection"]["strategy"] == "strongest_native_face_confirmed_distinct_event_groups"
+    assert "lossy-strong" not in {
+        row["source_session"] for row in manifest["workloads"]
+    }
+    assert "Lossy resized recorder clips are excluded" in manifest["selection"]["selection_only_note"]
     assert "saved track IDs are not replay evidence" in manifest["selection"]["selection_only_note"]
 

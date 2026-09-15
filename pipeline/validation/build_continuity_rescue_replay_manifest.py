@@ -51,6 +51,32 @@ def _historical_face_presence(review_summary: Mapping[str, Any]) -> tuple[int, f
     return samples, max_span_seconds
 
 
+def _saved_video_is_native_resolution(manifest: Mapping[str, Any]) -> bool:
+    saved = manifest.get("saved_video_size")
+    if saved is None:
+        return True
+    if not isinstance(saved, (list, tuple)) or len(saved) != 2:
+        return False
+    try:
+        saved_size = [int(saved[0]), int(saved[1])]
+    except (TypeError, ValueError):
+        return False
+    source_sizes = manifest.get("source_frame_sizes")
+    source_sizes = source_sizes if isinstance(source_sizes, Mapping) else {}
+    if not source_sizes:
+        return False
+    for slot in ("A", "B"):
+        source = source_sizes.get(slot)
+        if not isinstance(source, (list, tuple)) or len(source) != 2:
+            return False
+        try:
+            if [int(source[0]), int(source[1])] != saved_size:
+                return False
+        except (TypeError, ValueError):
+            return False
+    return True
+
+
 def select_workloads(recording_root: Path, *, max_groups: int) -> list[dict[str, Any]]:
     if max_groups <= 0:
         raise ValueError("max_groups must be positive")
@@ -80,6 +106,11 @@ def select_workloads(recording_root: Path, *, max_groups: int) -> list[dict[str,
             # and saved track IDs never become replay truth; requiring a prior
             # accepted face simply avoids spending current-tracker replay on
             # idle tails and old detector-only false positives.
+            continue
+        if not _saved_video_is_native_resolution(manifest):
+            # Do not synthesize production-equivalent pixels by upscaling old
+            # recorder output. Current face truth is part of the qualification
+            # boundary, so lossy resized archive media is coverage-ineligible.
             continue
         historical_known_samples, historical_known_max_span_seconds = (
             _historical_face_presence(review_summary)
@@ -172,13 +203,14 @@ def build_manifest(recording_root: Path, *, max_groups: int) -> dict[str, Any]:
         "mode": "current_tracker_continuity_rescue_archive_replay",
         "qualification_eligible": False,
         "selection": {
-            "strategy": "strongest_face_confirmed_distinct_event_groups",
+            "strategy": "strongest_native_face_confirmed_distinct_event_groups",
             "max_groups": max_groups,
             "recording_root": _display(recording_root),
             "selection_only_note": (
                 "Historical face presence is used only to choose likely-real-person clips; "
                 "more face-confirmed samples and longer confirmed spans rank first. "
-                "Historical identities and saved track IDs are not replay evidence."
+                "Lossy resized recorder clips are excluded rather than upscaled. Historical "
+                "identities and saved track IDs are not replay evidence."
             ),
         },
         "workloads": workloads,
