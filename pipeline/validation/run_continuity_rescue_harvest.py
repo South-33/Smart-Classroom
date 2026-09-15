@@ -26,6 +26,7 @@ if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
 from smartcampus.runtime.automatic_recording import CONTINUITY_RESCUE_TRIGGER_REASON
+from smartcampus.runtime.preview_ipc import STATUS_FILENAME, default_ipc_dir
 from smartcampus.runtime.recording_sidecars import open_jsonl_text
 
 TRIGGER_REASON = CONTINUITY_RESCUE_TRIGGER_REASON
@@ -109,6 +110,7 @@ def scan_recording_sessions(
     recording_root: Path,
     *,
     since_session: str | None = None,
+    engine_run_id: str | None = None,
 ) -> list[SessionRef]:
     sessions: list[SessionRef] = []
     for manifest_path in recording_root.glob("*/manifest.json"):
@@ -116,8 +118,11 @@ def scan_recording_sessions(
         if since_session and session_name < since_session:
             continue
         session = _load_session(manifest_path.parent)
-        if session is not None:
-            sessions.append(session)
+        if session is None:
+            continue
+        if engine_run_id and session.engine_run_id != engine_run_id:
+            continue
+        sessions.append(session)
     return sorted(sessions, key=lambda item: (item.started_at, item.name))
 
 
@@ -138,8 +143,27 @@ def discover_candidate_groups(
     recording_root: Path,
     *,
     since_session: str | None = None,
+    engine_run_id: str | None = None,
 ) -> dict[tuple[str, str], list[SessionRef]]:
-    return _candidate_groups(scan_recording_sessions(recording_root, since_session=since_session))
+    return _candidate_groups(
+        scan_recording_sessions(
+            recording_root,
+            since_session=since_session,
+            engine_run_id=engine_run_id,
+        )
+    )
+
+
+def current_engine_run_id(status_path: Path | None = None) -> str:
+    path = default_ipc_dir() / STATUS_FILENAME if status_path is None else Path(status_path)
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, TypeError, ValueError) as exc:
+        raise RuntimeError(f"could not read current engine status: {path}") from exc
+    run_id = str(payload.get("engine_run_id") or "").strip()
+    if not run_id:
+        raise RuntimeError(f"current engine status has no engine_run_id: {path}")
+    return run_id
 
 
 def retained_recording_census(sessions: Iterable[SessionRef]) -> dict[str, Any]:
@@ -429,10 +453,15 @@ def harvest(
     recording_root: Path,
     *,
     since_session: str | None = None,
+    engine_run_id: str | None = None,
     freeze_root: Path | None = None,
 ) -> dict[str, Any]:
     recording_root = _path(recording_root)
-    scanned_sessions = scan_recording_sessions(recording_root, since_session=since_session)
+    scanned_sessions = scan_recording_sessions(
+        recording_root,
+        since_session=since_session,
+        engine_run_id=engine_run_id,
+    )
     groups = _candidate_groups(scanned_sessions)
     raw_groups: list[dict[str, Any]] = []
     for (engine_run_id, event_group_id), sessions in sorted(groups.items()):
@@ -460,6 +489,7 @@ def harvest(
         "qualification_eligible": False,
         "recording_root": _display(recording_root),
         "since_session": since_session,
+        "engine_run_id": engine_run_id,
         "trigger_reason": TRIGGER_REASON,
         "retained_recording_census": retained_recording_census(scanned_sessions),
         "groups": sanitized,
@@ -485,12 +515,21 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--recording-root", type=Path, default=DEFAULT_RECORDING_ROOT)
     parser.add_argument("--since-session")
+    run_scope = parser.add_mutually_exclusive_group()
+    run_scope.add_argument("--engine-run-id")
+    run_scope.add_argument(
+        "--current-engine-only",
+        action="store_true",
+        help="Scope evidence and coverage to the engine run in the live IPC status document.",
+    )
     parser.add_argument("--freeze-root", type=Path)
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
     args = parser.parse_args()
+    engine_run_id = current_engine_run_id() if args.current_engine_only else args.engine_run_id
     result = harvest(
         args.recording_root,
         since_session=args.since_session,
+        engine_run_id=engine_run_id,
         freeze_root=args.freeze_root,
     )
     output = _path(args.output)

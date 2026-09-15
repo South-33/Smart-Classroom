@@ -15,6 +15,7 @@ def _session(
     reasons: list[str],
     rows: list[dict],
     state: str = "complete",
+    engine_run_id: str = "run-current",
 ) -> Path:
     session = root / name
     session.mkdir(parents=True)
@@ -23,7 +24,7 @@ def _session(
         "started_at": name,
         "samples_file": "samples.jsonl",
         "metadata": {
-            "engine_run_id": "run-current",
+            "engine_run_id": engine_run_id,
             "event_group_id": group,
             "retention_class": retention,
             "trigger_reasons": reasons,
@@ -163,6 +164,44 @@ def test_harvest_reports_retained_recording_census_without_opening_samples(tmp_p
     assert census["latest_retained_finished_at"] == "2026-09-16T00:00:30+00:00"
     assert census["candidate_tagged_sessions"] == 0
     assert census["retention_classes"] == {"background": 1, "event": 1}
+
+
+def test_engine_run_scope_keeps_zero_candidate_denominator_on_current_runtime(tmp_path) -> None:
+    old = _session(
+        tmp_path,
+        "20260915_230000_old",
+        retention="event",
+        group="old-group",
+        reasons=[harvest.TRIGGER_REASON],
+        rows=[_row(_candidate(8, 150.0, [7]))],
+        engine_run_id="run-old",
+    )
+    _set_timing(old, finished_at="2026-09-15T23:10:00+00:00", duration_seconds=600.0)
+    current = _session(
+        tmp_path,
+        "20260916_020000_current",
+        retention="background",
+        group="",
+        reasons=[],
+        rows=[],
+        engine_run_id="run-current",
+    )
+    _set_timing(current, finished_at="2026-09-16T02:05:00+00:00", duration_seconds=300.0)
+
+    result = harvest.harvest(tmp_path, engine_run_id="run-current")
+
+    assert result["engine_run_id"] == "run-current"
+    assert result["groups"] == []
+    census = result["retained_recording_census"]
+    assert census["closed_sessions_scanned"] == 1
+    assert census["retained_recording_coverage_seconds"] == 300.0
+    assert census["candidate_tagged_sessions"] == 0
+
+
+def test_current_engine_run_id_reads_live_status_contract(tmp_path) -> None:
+    status = tmp_path / "status.json"
+    status.write_text(json.dumps({"engine_run_id": "run-live"}), encoding="utf-8")
+    assert harvest.current_engine_run_id(status) == "run-live"
 
 
 def test_different_person_link_is_wrong_link_and_same_cycle_face_is_not_later(tmp_path) -> None:
