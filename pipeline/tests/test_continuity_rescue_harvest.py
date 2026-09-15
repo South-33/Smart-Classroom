@@ -1,0 +1,230 @@
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pipeline.validation.run_continuity_rescue_harvest as harvest
+
+
+def _session(
+    root: Path,
+    name: str,
+    *,
+    retention: str,
+    group: str,
+    reasons: list[str],
+    rows: list[dict],
+) -> Path:
+    session = root / name
+    session.mkdir(parents=True)
+    manifest = {
+        "started_at": name,
+        "samples_file": "samples.jsonl",
+        "metadata": {
+            "engine_run_id": "run-current",
+            "event_group_id": group,
+            "retention_class": retention,
+            "trigger_reasons": reasons,
+        },
+    }
+    (session / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    (session / "samples.jsonl").write_text(
+        "\n".join(json.dumps(row) for row in rows) + "\n",
+        encoding="utf-8",
+    )
+    (session / "camera_a.mp4").write_bytes(name.encode())
+    return session
+
+
+def _row(*tracks: dict) -> dict:
+    return {"tracks": {"A": {"tracks": list(tracks)}, "B": {"tracks": []}}}
+
+
+def _accepted(track_id: int, timestamp_ms: float, label: str) -> dict:
+    return {
+        "track_id": track_id,
+        "timestamp_ms": timestamp_ms,
+        "bbox": [10, 10, 100, 200],
+        "decision_status": "accepted",
+        "decision_label": label,
+        "is_known": True,
+    }
+
+
+def _candidate(track_id: int, timestamp_ms: float, sources: list[int], *, appearance=None) -> dict:
+    return {
+        "track_id": track_id,
+        "timestamp_ms": timestamp_ms,
+        "bbox": [12, 12, 102, 202],
+        "decision_status": "unknown",
+        "decision_label": None,
+        "is_known": False,
+        "appearance_recovery_candidate": {"source_track_ids": sources},
+        "appearance_identity": appearance,
+    }
+
+
+def test_harvest_uses_only_tagged_groups_and_requires_later_face_truth(tmp_path) -> None:
+    _session(
+        tmp_path,
+        "20260916_010000_context",
+        retention="context",
+        group="group-1",
+        reasons=[harvest.TRIGGER_REASON],
+        rows=[_row(_accepted(7, 100.0, "Alice"))],
+    )
+    _session(
+        tmp_path,
+        "20260916_010001_event",
+        retention="event",
+        group="group-1",
+        reasons=[harvest.TRIGGER_REASON],
+        rows=[
+            _row(_candidate(8, 150.0, [7])),
+            _row(_accepted(8, 300.0, "Alice")),
+        ],
+    )
+    _session(
+        tmp_path,
+        "20260916_020000_unrelated",
+        retention="event",
+        group="group-2",
+        reasons=["doorway_person"],
+        rows=[_row(_accepted(20, 100.0, "Bob"))],
+    )
+
+    result = harvest.harvest(tmp_path)
+
+    assert result["summary"] == {
+        "candidate_event_groups": 1,
+        "candidate_events": 1,
+        "later_face_proven_events": 1,
+        "same_person": 1,
+        "different_person": 0,
+        "cpu_abstentions": 1,
+        "cpu_wrong_links": 0,
+        "promotion_eligible_residuals": 1,
+        "hard_negatives": 0,
+    }
+    event = result["groups"][0]["events"][0]
+    assert event["truth_source"] == "independent_later_face"
+    assert event["truth_class"] == "same_person"
+    assert event["candidate_identity_token"] == event["source_identity_tokens"]["7"]
+    assert "Alice" not in json.dumps(result)
+    assert "Bob" not in json.dumps(result)
+
+
+def test_different_person_link_is_wrong_link_and_same_cycle_face_is_not_later(tmp_path) -> None:
+    _session(
+        tmp_path,
+        "20260916_030000_event",
+        retention="event",
+        group="group-negative",
+        reasons=[harvest.TRIGGER_REASON],
+        rows=[
+            _row(_accepted(7, 100.0, "Alice")),
+            _row(
+                _candidate(
+                    8,
+                    150.0,
+                    [7],
+                    appearance={"label": "Alice", "source_track_id": 7, "status": "provisional"},
+                )
+            ),
+            _row(_accepted(8, 250.0, "Bob")),
+        ],
+    )
+    _session(
+        tmp_path,
+        "20260916_040000_event",
+        retention="event",
+        group="group-same-cycle",
+        reasons=[harvest.TRIGGER_REASON],
+        rows=[
+            _row(_accepted(17, 100.0, "Carol")),
+            _row({**_candidate(18, 150.0, [17]), **_accepted(18, 150.0, "Carol"), "appearance_recovery_candidate": {"source_track_ids": [17]}}),
+        ],
+    )
+
+    result = harvest.harvest(tmp_path)
+    by_group = {group["event_group_id"]: group for group in result["groups"]}
+    negative = by_group["group-negative"]["events"][0]
+    assert negative["truth_source"] == "independent_later_face"
+    assert negative["truth_class"] == "different_person"
+    assert negative["cpu_appearance_outcome"] == "wrong_link"
+    same_cycle = by_group["group-same-cycle"]["events"][0]
+    assert same_cycle["truth_source"] == "same_cycle_face"
+    assert result["summary"]["later_face_proven_events"] == 1
+    assert result["summary"]["hard_negatives"] == 1
+
+
+def test_freeze_copies_whole_candidate_group_and_hashes_files(tmp_path) -> None:
+    recording_root = tmp_path / "recordings"
+    freeze_root = tmp_path / "frozen"
+    source = _session(
+        recording_root,
+        "20260916_050000_event",
+        retention="event",
+        group="group-freeze",
+        reasons=[harvest.TRIGGER_REASON],
+        rows=[_row(_candidate(8, 150.0, [7]))],
+    )
+
+    result = harvest.harvest(recording_root, freeze_root=freeze_root)
+
+    frozen = result["groups"][0]["frozen_media"][0]
+    copied = freeze_root / "group-freeze" / source.name / "camera_a.mp4"
+    assert copied.read_bytes() == source.name.encode()
+    file_rows = {row["path"]: row for row in frozen["files"]}
+    key = f"{source.name}/camera_a.mp4"
+    assert file_rows[key]["sha256"] == harvest._sha256(copied)
+
+
+def test_freeze_is_immutable_across_reruns(tmp_path) -> None:
+    recording_root = tmp_path / "recordings"
+    freeze_root = tmp_path / "frozen"
+    source = _session(
+        recording_root,
+        "20260916_053000_event",
+        retention="event",
+        group="group-immutable",
+        reasons=[harvest.TRIGGER_REASON],
+        rows=[_row(_candidate(8, 150.0, [7]))],
+    )
+
+    first = harvest.harvest(recording_root, freeze_root=freeze_root)
+    frozen = freeze_root / "group-immutable" / source.name / "camera_a.mp4"
+    first_bytes = frozen.read_bytes()
+    frozen_rows = first["groups"][0]["frozen_media"][0]["files"]
+    camera_path = f"{source.name}/camera_a.mp4"
+    first_hash = next(row["sha256"] for row in frozen_rows if row["path"] == camera_path)
+
+    (source / "camera_a.mp4").write_bytes(b"mutated-after-freeze")
+    second = harvest.harvest(recording_root, freeze_root=freeze_root)
+
+    assert frozen.read_bytes() == first_bytes
+    second_rows = second["groups"][0]["frozen_media"][0]["files"]
+    second_hash = next(row["sha256"] for row in second_rows if row["path"] == camera_path)
+    assert second_hash == first_hash
+
+
+def test_since_session_avoids_opening_old_groups(tmp_path) -> None:
+    _session(
+        tmp_path,
+        "20260915_000000_old",
+        retention="event",
+        group="old",
+        reasons=[harvest.TRIGGER_REASON],
+        rows=[_row(_candidate(8, 150.0, [7]))],
+    )
+    _session(
+        tmp_path,
+        "20260916_000000_new",
+        retention="event",
+        group="new",
+        reasons=[harvest.TRIGGER_REASON],
+        rows=[_row(_candidate(18, 150.0, [17]))],
+    )
+
+    result = harvest.harvest(tmp_path, since_session="20260916")
+    assert [group["event_group_id"] for group in result["groups"]] == ["new"]

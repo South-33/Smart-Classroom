@@ -1382,6 +1382,10 @@ def test_new_tracker_id_can_show_soft_appearance_identity_without_hard_lock() ->
     assert snapshot.label.startswith("Unknown-")
     assert snapshot.appearance_identity_label == "Known"
     assert snapshot.appearance_identity_status == "provisional"
+    assert snapshot.appearance_recovery_source_track_ids == (7,)
+    assert snapshot.payload()["appearance_recovery_candidate"] == {
+        "source_track_ids": [7]
+    }
 
 
 def test_strong_face_match_replaces_wrong_soft_identity_before_hard_lock() -> None:

@@ -20,5 +20,15 @@
     "learned_schedule": "event_triggered_slack_only",
     "whole_jetson_qualification_required_after_quality_gate": true
   },
-  "reason": "The historical Aug-29 fragmentation set predates tracker fixes and is not a current-tracker residual set. The current duplicate-spawn regression and overlap guard must stay green before a learned fallback is even considered."
+  "reason": "The historical Aug-29 fragmentation set predates tracker fixes and is not a current-tracker residual set. The current duplicate-spawn regression and overlap guard must stay green before a learned fallback is even considered.",
+  "evidence_collection": {
+    "pre_gate_signal": "appearance_recovery_candidate",
+    "recorder_trigger_reason": "continuity_rescue_candidate",
+    "candidate_identity_authority": "none",
+    "hard_truth": "subsequent accepted face decision on the candidate track",
+    "required_truth_source": "independent_later_face",
+    "freeze_before_learned_scoring": true,
+    "frozen_payload": "whole tagged event group including promoted pre-event context, manifests, sidecars, timing, and camera media with SHA-256 hashes",
+    "durable_report_identity_policy": "anonymized identity tokens only"
+  }
 }

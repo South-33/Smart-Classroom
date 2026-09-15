@@ -39,6 +39,7 @@ function Show-Help {
     Write-Host "  .\dev.ps1 validate record ...     Record synchronized doorway cameras"
     Write-Host "  .\dev.ps1 validate body-reid ...  Run historical spent Body ReID evidence"
     Write-Host "  .\dev.ps1 validate continuity-rescue ...  Gate event-triggered learned continuity rescue on current-tracker residuals"
+    Write-Host "  .\dev.ps1 validate continuity-harvest ... Harvest/freeze tagged current-tracker rescue evidence"
     Write-Host "  .\dev.ps1 validate passage ...    Deferred final-stage passage replay"
     Write-Host "  .\dev.ps1 validate pilot-passage ...  Deferred passage evidence tooling"
     Write-Host "      status                         Show one read-only bird's-eye pilot/evidence/compute status"
@@ -780,10 +781,11 @@ try {
                 "record" { "pipeline/src/smartcampus/cameras/validation/record_dual_camera_dataset.py" }
                 "body-reid" { "pipeline/validation/run_body_reid_evidence.py" }
                 "continuity-rescue" { "pipeline/validation/run_continuity_rescue_evidence.py" }
+                "continuity-harvest" { "pipeline/validation/run_continuity_rescue_harvest.py" }
                 "passage" { "pipeline/src/smartcampus/passage/validation/replay_passage_dataset.py" }
                 "inspect" { "pipeline/validation/inspect_production_replay.py" }
                 "video" { "pipeline/validation/video_agent_harness.py" }
-                default { throw "Usage: .\dev.ps1 validate replay|profile|capacity|remote|enrollment|record|body-reid|continuity-rescue|passage|pilot-passage|inspect|video [args]" }
+                default { throw "Usage: .\dev.ps1 validate replay|profile|capacity|remote|enrollment|record|body-reid|continuity-rescue|continuity-harvest|passage|pilot-passage|inspect|video [args]" }
             }
             Invoke-NativeChecked $venvPython (@($validationScript) + $validationArgs) "Validation command failed"
         }

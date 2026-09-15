@@ -187,6 +187,22 @@ def test_activity_consumes_the_recent_event_ring_not_only_last_event():
     assert event_ids == ("passage:run-a:1", "passage:run-a:2")
 
 
+def test_activity_promotes_continuity_rescue_candidate_for_evidence_capture():
+    status = _status()
+    status["streams"]["B"]["tracks"] = [
+        {
+            "track_id": 12,
+            "appearance_recovery_candidate": {"source_track_ids": [7]},
+        }
+    ]
+
+    active, reasons, event_ids = activity_from_status(status)
+
+    assert active
+    assert reasons == ("continuity_rescue_candidate",)
+    assert event_ids == ()
+
+
 def test_engine_run_change_does_not_reschedule_independent_validation_audit(tmp_path, monkeypatch):
     recorder = AutomaticRecorder(
         _policy(tmp_path / "recordings"),
@@ -835,7 +851,7 @@ def test_event_promotes_recent_context_without_attaching_later_passages_to_old_f
     recorder._rotate_background(62.0)
     third = recorder.current_session
 
-    recorder.event_reasons.add("doorway_person")
+    recorder.event_reasons.add("continuity_rescue_candidate")
     recorder._enter_event(70.0)
     event = recorder.current_session
     assert first is not None and second is not None and third is not None and event is not None
@@ -850,8 +866,10 @@ def test_event_promotes_recent_context_without_attaching_later_passages_to_old_f
     context_metadata = load_json(third)["metadata"]
     assert context_metadata["linked_event_ids"] == []
     assert context_metadata["event_group_id"] == load_json(event)["metadata"]["event_group_id"]
+    assert context_metadata["trigger_reasons"] == ["continuity_rescue_candidate"]
     event_metadata = load_json(event)["metadata"]
     assert event_metadata["linked_event_ids"] == ["passage-9"]
+    assert "continuity_rescue_candidate" in event_metadata["trigger_reasons"]
     assert "passage_confirmed" in event_metadata["trigger_reasons"]
     recorder._close_session()
 

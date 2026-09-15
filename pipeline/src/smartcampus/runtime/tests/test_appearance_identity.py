@@ -95,6 +95,45 @@ def test_rejects_different_body_appearance() -> None:
         )
         is None
     )
+    candidate = recovery.recovery_candidate(8, timestamp_ms=180.0)
+    assert candidate is not None
+    assert candidate.source_track_ids == (7,)
+
+
+def test_geometry_candidate_evidence_expires_without_becoming_identity() -> None:
+    recovery = AppearanceIdentityRecovery(enabled=True)
+    _retire(recovery, track_id=7, label="Alice", frame=_frame(ALICE))
+    recovery.note_active_tracks({8}, timestamp_ms=180.0)
+
+    assert (
+        recovery.recover(
+            _track(8),
+            _frame(BOB),
+            timestamp_ms=180.0,
+            blocked_labels=set(),
+        )
+        is None
+    )
+    assert recovery.recovery_candidate(8, timestamp_ms=1_300.0) is not None
+    assert recovery.recovery_candidate(8, timestamp_ms=1_381.0) is None
+    assert recovery.link(8, timestamp_ms=1_381.0) is None
+
+
+def test_no_geometry_candidate_is_recorded_when_verified_label_is_unavailable() -> None:
+    recovery = AppearanceIdentityRecovery(enabled=True)
+    _retire(recovery, track_id=7, label="Alice", frame=_frame(ALICE))
+    recovery.note_active_tracks({8}, timestamp_ms=180.0)
+
+    assert (
+        recovery.recover(
+            _track(8),
+            _frame(ALICE),
+            timestamp_ms=180.0,
+            blocked_labels={"Alice"},
+        )
+        is None
+    )
+    assert recovery.recovery_candidate(8, timestamp_ms=180.0) is None
 
 
 def test_does_not_reuse_label_that_is_still_verified_on_an_active_track() -> None:

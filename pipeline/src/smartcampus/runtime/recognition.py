@@ -108,6 +108,7 @@ class RecognitionSnapshot:
     appearance_identity_status: str | None = None
     appearance_identity_confidence: float | None = None
     appearance_identity_source_track_id: int | None = None
+    appearance_recovery_source_track_ids: tuple[int, ...] = ()
     association_stage: str | None = None
     association_cost: float | None = None
     association_margin: float | None = None
@@ -169,6 +170,13 @@ class RecognitionSnapshot:
                     "status": self.appearance_identity_status,
                     "confidence": self.appearance_identity_confidence,
                     "source_track_id": self.appearance_identity_source_track_id,
+                }
+            ),
+            "appearance_recovery_candidate": (
+                None
+                if not self.appearance_recovery_source_track_ids
+                else {
+                    "source_track_ids": list(self.appearance_recovery_source_track_ids),
                 }
             ),
             "track_association": {
@@ -1703,6 +1711,10 @@ class RecognitionPipeline:
                 timestamp_ms=prepared.timestamp_ms,
             )
         )
+        recovery_candidate = self.appearance_identity.recovery_candidate(
+            track.track_id,
+            timestamp_ms=prepared.timestamp_ms,
+        )
         face_age = prepared.frame_index - state.last_face_frame_index
         metering_face = (
             state.last_face_bbox
@@ -1758,6 +1770,9 @@ class RecognitionPipeline:
             ),
             appearance_identity_source_track_id=(
                 None if appearance_link is None else appearance_link.source_track_id
+            ),
+            appearance_recovery_source_track_ids=(
+                () if recovery_candidate is None else recovery_candidate.source_track_ids
             ),
             association_stage=track.association_stage,
             association_cost=track.association_cost,

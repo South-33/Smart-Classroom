@@ -26,6 +26,7 @@ NEW_TRACK_RECOVERY_WINDOW_MS = 1_000.0
 SOFT_IDENTITY_TTL_MS = 2_500.0
 RECOVERY_RETRY_MS = 140.0
 SIGNATURE_REFRESH_MIN_MS = 250.0
+RECOVERY_CANDIDATE_EVIDENCE_TTL_MS = 1_200.0
 
 # Conservative gates. They are kept here rather than spread through runtime
 # config because this is one small recovery policy with one production switch.
@@ -61,6 +62,20 @@ class AppearanceIdentityLink:
     source_track_id: int
     linked_at_ms: float
     expires_at_ms: float
+
+
+@dataclass(frozen=True, slots=True)
+class AppearanceRecoveryCandidate:
+    """Short-lived evidence that the cheap continuity pre-gate fired.
+
+    This does not carry an identity claim.  It only records that one or more
+    recently face-verified retired tracks were geometrically plausible for the
+    current physical track.  The recorder can use it to preserve the rare
+    decision window so a later independent face result can establish truth.
+    """
+
+    source_track_ids: tuple[int, ...]
+    observed_at_ms: float
 
 
 def _body_crop(
@@ -203,6 +218,7 @@ class AppearanceIdentityRecovery:
         self._first_seen_ms: dict[int, float] = {}
         self._last_attempt_ms: dict[int, float] = {}
         self._signature_updated_ms: dict[int, float] = {}
+        self._recovery_candidates: dict[int, AppearanceRecoveryCandidate] = {}
 
     def note_active_tracks(self, track_ids: set[int], *, timestamp_ms: float) -> None:
         for track_id in track_ids:
@@ -211,6 +227,7 @@ class AppearanceIdentityRecovery:
             if track_id not in track_ids:
                 self._first_seen_ms.pop(track_id, None)
                 self._last_attempt_ms.pop(track_id, None)
+                self._recovery_candidates.pop(track_id, None)
         for track_id in list(self._links):
             link = self._links[track_id]
             if track_id not in track_ids or timestamp_ms > link.expires_at_ms:
@@ -287,6 +304,7 @@ class AppearanceIdentityRecovery:
             timestamp_ms - first_seen > NEW_TRACK_RECOVERY_WINDOW_MS
             and not same_track_retired
         ):
+            self._recovery_candidates.pop(track.track_id, None)
             return None
 
         # Geometry and label availability are essentially free. Do those first
@@ -315,7 +333,16 @@ class AppearanceIdentityRecovery:
                 continue
             eligible.append((retired, geometry))
         if not eligible:
+            self._recovery_candidates.pop(track.track_id, None)
             return None
+
+        # Preserve only physical lineage, never the enrolled label.  Face is
+        # still the sole authority that can later prove whether this candidate
+        # represented a real same-person tracker break or a hard negative.
+        self._recovery_candidates[track.track_id] = AppearanceRecoveryCandidate(
+            source_track_ids=tuple(sorted({item.track_id for item, _geometry in eligible})),
+            observed_at_ms=timestamp_ms,
+        )
 
         last_attempt = self._last_attempt_ms.get(track.track_id)
         if last_attempt is not None and timestamp_ms - last_attempt < RECOVERY_RETRY_MS:
@@ -365,6 +392,20 @@ class AppearanceIdentityRecovery:
         self._links[track.track_id] = link
         return link
 
+    def recovery_candidate(
+        self,
+        track_id: int,
+        *,
+        timestamp_ms: float,
+    ) -> AppearanceRecoveryCandidate | None:
+        candidate = self._recovery_candidates.get(track_id)
+        if candidate is None:
+            return None
+        if timestamp_ms - candidate.observed_at_ms > RECOVERY_CANDIDATE_EVIDENCE_TTL_MS:
+            self._recovery_candidates.pop(track_id, None)
+            return None
+        return candidate
+
     def link(self, track_id: int, *, timestamp_ms: float) -> AppearanceIdentityLink | None:
         link = self._links.get(track_id)
         if link is not None and timestamp_ms > link.expires_at_ms:
@@ -379,3 +420,4 @@ class AppearanceIdentityRecovery:
         self._first_seen_ms.clear()
         self._last_attempt_ms.clear()
         self._signature_updated_ms.clear()
+        self._recovery_candidates.clear()

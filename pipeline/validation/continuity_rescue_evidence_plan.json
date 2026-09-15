@@ -38,5 +38,11 @@
     "cpu_wrong_links": 0,
     "promotion_eligible": false,
     "note": "These Aug-29/Aug-31 counts were derived from saved historical tracker outputs before the duplicate/nested-spawn fixes. Their source pixels/pair manifest were not durably preserved and they must not be treated as residual failures of the current tracker."
+  },
+  "evidence_collection": {
+    "trigger_reason": "continuity_rescue_candidate",
+    "harvester": "pipeline/validation/run_continuity_rescue_harvest.py",
+    "collection_scope": "current production tracker only",
+    "note": "The recorder promotes a short geometry-plausible face-backed lineage window to existing event capture. The diagnostic carries source track IDs only; later face acceptance establishes truth. Tagged event groups are frozen before any learned challenger is scored."
   }
 }

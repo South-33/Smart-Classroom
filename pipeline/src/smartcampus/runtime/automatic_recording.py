@@ -488,6 +488,7 @@ def activity_from_status(
     event_ids: list[str] = []
     streams = status.get("streams") if isinstance(status.get("streams"), Mapping) else {}
     doorway_person = False
+    continuity_rescue_candidate = False
     for slot_id, stream in streams.items():
         if not isinstance(stream, Mapping):
             continue
@@ -495,18 +496,23 @@ def activity_from_status(
         camera = camera if isinstance(camera, Mapping) else {}
         role = str(camera.get("role") or "").strip().casefold()
         tracks = [track for track in (stream.get("tracks") or ()) if isinstance(track, Mapping)]
+        if any(
+            isinstance(track.get("appearance_recovery_candidate"), Mapping)
+            for track in tracks
+        ):
+            continuity_rescue_candidate = True
         if any(bool(track.get("doorway_recording_relevant")) for track in tracks):
             doorway_person = True
-            break
         # Compatibility for status produced by an older engine during rolling
         # deployment: inside pose was already doorway-gated.  Never infer an
         # outside trigger from pose alone because outside pose is intentionally broad.
         is_inside = role in {"inside", "inside_cam"} or (not role and str(slot_id).upper() == "A")
         if is_inside and any(bool(track.get("pose_keypoints")) for track in tracks):
             doorway_person = True
-            break
     if doorway_person:
         reasons.append("doorway_person")
+    if continuity_rescue_candidate:
+        reasons.append("continuity_rescue_candidate")
 
     passage = status.get("passage") if isinstance(status.get("passage"), Mapping) else {}
     if int(passage.get("pending") or 0) > 0:
