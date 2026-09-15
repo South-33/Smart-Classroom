@@ -240,6 +240,8 @@ systemctl --user is-active --quiet smartcampus-remote.service
             "pipeline/src/smartcampus/passage/v32_profile.py",
             "pipeline/src/smartcampus/passage/production_profile.py",
             "pipeline/src/smartcampus/passage/features.py",
+            "pipeline/src/smartcampus/runtime/attendance.py",
+            "pipeline/src/smartcampus/runtime/doorway.py",
             "pipeline/src/smartcampus/runtime/engine.py",
             "pipeline/src/smartcampus/runtime/run.py",
             "pipeline/src/smartcampus/runtime/recording_publish.py",

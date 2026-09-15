@@ -8,13 +8,12 @@ import os
 from pathlib import Path
 import threading
 import time
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
 from .cameras import CameraDevice, discover_linux_cameras, select_two_cameras
 from ..continuity import ContinuityOwner, ContinuityStream, ContinuityUpdate
-from ..person.body_reid import BodyReidQueue
-from ..passage.features import SceneFeatureStream, scene_frame_from_continuity
+from .doorway import recording_doorway_relevant
 from .inference_batch import (
     DEFERRED_ANTI_SPOOF_BATCH_SIZE,
     DEFERRED_RECOGNITION_BATCH_SIZE,
@@ -36,13 +35,6 @@ from .gpu_queue import LowPriorityGpuQueue
 from .frame_signal import FrameSignalGate
 from .attendance import AttendanceStore
 from .runtime_metrics import MetricSet, RollingMetric, RollingRate
-from ..passage.logic import (
-    HandoffZone,
-    PassageReconciler,
-    recording_doorway_relevant,
-)
-from ..passage.v30_runtime import V30PassageRuntime
-from ..passage.runtime_cycle import PassageCycleStream, service_passage_cycle
 from .preview_publish import PreviewItem, PreviewPublisher, prepared_detector_content
 from .recording_publish import RecordingPublishItem, RecordingPublisher
 from .recognition import PreparedRecognition, RecognitionPipeline, RecognitionSnapshot
@@ -67,6 +59,12 @@ from ..system_resources import (
     system_memory_snapshot,
     system_uptime_seconds,
 )
+
+if TYPE_CHECKING:
+    from ..passage.features import SceneFeatureStream
+    from ..passage.logic import PassageReconciler
+    from ..passage.v30_runtime import V30PassageRuntime
+    from ..person.body_reid import BodyReidQueue
 
 
 logger = logging.getLogger(__name__)
@@ -626,6 +624,10 @@ class ProductionEngine:
                 recent_pose_halo_ms=self.production_config.engine.recent_pose_halo_ms,
             )
         if passage_policy.enabled:
+            from ..passage.features import SceneFeatureStream
+            from ..passage.logic import HandoffZone
+            from ..passage.v30_runtime import V30PassageRuntime
+
             self.passage_feature_stream = SceneFeatureStream()
             zones = {
                 role: HandoffZone(*values)
@@ -701,6 +703,7 @@ class ProductionEngine:
         )
         self.face_embedder = create_face_embedder(self.config)
         if body_reid_policy.enabled:
+            from ..person.body_reid import BodyReidQueue
             from ..person.personvit_tensorrt import TensorRTPersonViT
 
             assert body_reid_policy.model_path is not None
@@ -1019,6 +1022,8 @@ class ProductionEngine:
                         (time.perf_counter() - reid_prepare_started) * 1000.0,
                     )
                 if self.passage_feature_stream is not None:
+                    from ..passage.features import scene_frame_from_continuity
+
                     passage_feature_started = time.perf_counter()
                     sample = self.passage_feature_stream.observe(
                         scene_frame_from_continuity(
@@ -1543,6 +1548,8 @@ class ProductionEngine:
         runtime = self.passage_v30
         if runtime is None or self.body_reid_model is None:
             return 0.0
+        from ..passage.runtime_cycle import PassageCycleStream, service_passage_cycle
+
         streams: list[PassageCycleStream] = []
         for packet, _item in prepared:
             stream = self.streams[packet.slot_id]

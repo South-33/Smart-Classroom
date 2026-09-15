@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "decision": "keep_learned_continuity_rescue_disabled",
+  "production_policy": {
+    "hard_enrolled_identity_authority": "face_only",
+    "soft_continuity_floor": "same_camera_cpu_appearance_recovery",
+    "learned_body_reid_periodic": false,
+    "learned_body_reid_event_triggered": false,
+    "cross_camera_identity_authority": false,
+    "passage_enabled": false
+  },
+  "reopen_gate": {
+    "requires_current_tracker_residual": true,
+    "residual_must_be_geometry_eligible": true,
+    "residual_must_be_cpu_appearance_abstention_or_error": true,
+    "residual_truth_must_be_independent_later_face": true,
+    "requires_frozen_hard_negative_manifest": true,
+    "selection_rule": "zero_observed_wrong_links_before_recall",
+    "learned_candidate_limit": 1,
+    "learned_schedule": "event_triggered_slack_only",
+    "whole_jetson_qualification_required_after_quality_gate": true
+  },
+  "reason": "The historical Aug-29 fragmentation set predates tracker fixes and is not a current-tracker residual set. The current duplicate-spawn regression and overlap guard must stay green before a learned fallback is even considered."
+}

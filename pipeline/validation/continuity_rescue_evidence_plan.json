@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "purpose": "Gate any event-triggered learned continuity rescue behind failures of the current production tracker, not saved historical track IDs.",
+  "qualification_eligible": false,
+  "tracker_config": "pipeline/src/smartcampus/person/sfsort.yaml",
+  "tracker_source": "pipeline/src/smartcampus/person/vendor/sfsort.py",
+  "current_tracker_replays": [
+    {
+      "name": "session4_duplicate_spawn_regression",
+      "detections": "pipeline/validation/fixtures/continuity_rescue/session4_camA_yolo26n_conf005.detections.json",
+      "detections_sha256": "809a58cfc47424ee7cdf822cdc0051cd6041c3b001e3af6e7e8419a40d3afb02",
+      "frame_start": 390,
+      "frame_end_exclusive": 420,
+      "expected_active_tracks_per_frame": 1,
+      "expected_unique_track_ids": 1,
+      "role": "historical_failure_mechanism_after_current_tracker_fixes"
+    },
+    {
+      "name": "session4_two_person_overlap_guard",
+      "detections": "pipeline/validation/fixtures/continuity_rescue/session4_camA_yolo26n_conf005.detections.json",
+      "detections_sha256": "809a58cfc47424ee7cdf822cdc0051cd6041c3b001e3af6e7e8419a40d3afb02",
+      "frame_start": 208,
+      "frame_end_exclusive": 220,
+      "expected_active_tracks_per_frame": 2,
+      "expected_unique_track_ids": 2,
+      "role": "wrong_merge_safety_guard"
+    }
+  ],
+  "current_tracker_residuals": [],
+  "hard_negative_manifests": [],
+  "historical_context": {
+    "saved_track_lineage_only": true,
+    "same_person_breaks": 13,
+    "cpu_soft_links": 9,
+    "cpu_abstentions": 4,
+    "geometry_plausible_different_person_pairs": 82,
+    "cpu_wrong_links": 0,
+    "promotion_eligible": false,
+    "note": "These Aug-29/Aug-31 counts were derived from saved historical tracker outputs before the duplicate/nested-spawn fixes. Their source pixels/pair manifest were not durably preserved and they must not be treated as residual failures of the current tracker."
+  }
+}

@@ -8,9 +8,10 @@ from pathlib import Path
 import sqlite3
 import threading
 import time
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from ..passage.logic import PassageEvent
+if TYPE_CHECKING:
+    from ..passage.logic import PassageEvent
 
 
 ATTENDANCE_SCHEMA_VERSION = 2
