@@ -24,6 +24,12 @@ Machine-specific connection settings belong in ignored `.codex/jetson.env`. Star
 6. runs the runtime-contract, acceleration, and physical-camera checks;
 7. requires TensorRT models, fresh full-rate cameras, and a healthy recorder before reloading the terminal UI and remote bridge. Successful checks stay concise; complete step output is preserved under `output/jetson_bringup/`.
 
+The deploy keeps `smartcampus-engine.service` stopped across model preparation,
+service refresh, and camera/runtime checks, then starts the GPU-heavy engine once.
+Do not reintroduce intermediate engine restarts: rapid stop/start churn on the
+8 GiB Jetson has produced transient AdaFace TensorRT allocation failures even
+though the eventual steady-state runtime had enough memory.
+
 Normal deploys reuse existing model artifacts. A blank device or intentional model refresh can transfer models with `-WithModels -ForceLarge`.
 The default payload omits the hosted `web/` app, laptop Tauri desktop, test suite,
 and reference documents. Use `-WithTests` only when debugging tests on the Jetson.

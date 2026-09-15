@@ -200,23 +200,49 @@ switch ($Action) {
         # the normal deploy small; pass -WithModels explicitly when a new
         # Jetson needs the large checkpoint payload.
         Invoke-TimedStep "Source sync" { Invoke-Helper "jetson_sync.ps1" $ForwardArgs }
-        $checkScript = Get-CheckScript
         $remoteDeploy = @"
+service=smartcampus-engine.service
+echo 'Holding the GPU-heavy engine stopped across preparation and hardware verification'
+systemctl --user stop "`$service" >/dev/null 2>&1 || true
+restore_engine() {
+  if ! systemctl --user is-active --quiet "`$service" 2>/dev/null; then
+    echo "Restoring `$service after interrupted deployment"
+    systemctl --user start "`$service" || true
+  fi
+}
+trap restore_engine EXIT
 echo '[3/$phaseCount] Refreshing qualified project metadata'
 .venv/bin/python -m pip uninstall --disable-pip-version-check --quiet --yes smartcampus-doorway >/dev/null 2>&1 || true
 .venv/bin/python -m pip install --disable-pip-version-check --quiet --only-binary=:all: convex==0.7.0
 .venv/bin/python -m pip install --disable-pip-version-check --quiet --no-build-isolation --no-deps --editable .
 echo '[4/$phaseCount] Preparing device-local runtime artifacts from config.json'
 # Prepare the canonical detector, top-down pose, and face runtime artifacts.
+# The outer deploy owns the engine stop/start, so prepare_models does not bounce
+# the service between CUDA-heavy deployment phases.
 bash jetson/deploy/prepare_models.sh
 echo '[5/$phaseCount] Refreshing systemd service launchers'
-bash jetson/deploy/install_services.sh --engine-only
+bash jetson/deploy/install_services.sh --engine-only --defer-restarts
+# Telemetry is CPU-only and should be current before the production engine is
+# restarted. Recorder/remote/terminal wait until the engine is proven healthy.
+systemctl --user restart smartcampus-telemetry.service
 echo '[6/$phaseCount] Verifying runtime contract, acceleration, and attached cameras'
-$checkScript
+python jetson/services/check_bringup.py --concise
+restart_before=`$(systemctl --user show "`$service" -p NRestarts --value 2>/dev/null || echo 0)
+systemctl --user start "`$service"
+python jetson/services/check_production_runtime.py --wait-seconds 120 --summary
+restart_after=`$(systemctl --user show "`$service" -p NRestarts --value 2>/dev/null || echo 0)
+if [[ "`$restart_before" =~ ^[0-9]+$ && "`$restart_after" =~ ^[0-9]+$ ]] && (( restart_after > restart_before )); then
+  echo "Engine auto-restarted after deployment start (`$restart_before -> `$restart_after)" >&2
+  exit 1
+fi
 echo '[7/$phaseCount] Reloading terminal and Tailscale UI bridge'
-systemctl --user restart smartcampus-terminal.service smartcampus-remote.service
+systemctl --user restart smartcampus-recorder.service smartcampus-remote.service smartcampus-terminal.service
+systemctl --user is-active --quiet smartcampus-telemetry.service
+systemctl --user is-active --quiet smartcampus-engine.service
+systemctl --user is-active --quiet smartcampus-recorder.service
 systemctl --user is-active --quiet smartcampus-terminal.service
 systemctl --user is-active --quiet smartcampus-remote.service
+trap - EXIT
 "@
         Invoke-TimedStep "Remote deployment" {
             Invoke-HelperDirect "jetson_exec.ps1" @{

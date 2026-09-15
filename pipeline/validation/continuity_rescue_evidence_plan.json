@@ -2,6 +2,7 @@
   "schema_version": 1,
   "purpose": "Gate any event-triggered learned continuity rescue behind failures of the current production tracker, not saved historical track IDs.",
   "qualification_eligible": false,
+  "fixture_note": "The checked-in detector fixture is tracker input only. It contains no enrolled identity labels and is not passage qualification evidence. Its SHA-256 is bound below so the current SFSORT can replay the historical duplicate-spawn mechanism and nearby two-person safety guard deterministically.",
   "tracker_config": "pipeline/src/smartcampus/person/sfsort.yaml",
   "tracker_source": "pipeline/src/smartcampus/person/vendor/sfsort.py",
   "current_tracker_replays": [

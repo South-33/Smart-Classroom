@@ -2,11 +2,15 @@
 set -euo pipefail
 
 restart_clients=1
-case "${1:-}" in
-  "") ;;
-  --engine-only) restart_clients=0 ;;
-  *) echo "Usage: $0 [--engine-only]" >&2; exit 2 ;;
-esac
+restart_services=1
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --engine-only) restart_clients=0 ;;
+    --defer-restarts) restart_services=0 ;;
+    *) echo "Usage: $0 [--engine-only] [--defer-restarts]" >&2; exit 2 ;;
+  esac
+  shift
+done
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 python="$repo_root/.venv/bin/python"
@@ -335,12 +339,16 @@ systemctl --user enable \
   smartcampus-recorder.service \
   smartcampus-remote.service \
   smartcampus-terminal.service
-systemctl --user restart smartcampus-telemetry.service
-systemctl --user restart smartcampus-engine.service
-systemctl --user restart smartcampus-recorder.service
-systemctl --user restart smartcampus-remote.service
-if [[ "$restart_clients" -eq 1 ]]; then
-  systemctl --user restart smartcampus-terminal.service
+if [[ "$restart_services" -eq 1 ]]; then
+  systemctl --user restart smartcampus-telemetry.service
+  systemctl --user restart smartcampus-engine.service
+  systemctl --user restart smartcampus-recorder.service
+  systemctl --user restart smartcampus-remote.service
+  if [[ "$restart_clients" -eq 1 ]]; then
+    systemctl --user restart smartcampus-terminal.service
+  fi
+else
+  echo "Installed service launchers; service restarts deferred by caller."
 fi
 
 echo "Installed the detached SmartCampus stack."

@@ -29,8 +29,10 @@ def test_telemetry_service_is_bounded_and_precedes_engine() -> None:
     assert "Environment=SMARTCAMPUS_JETSON_PERFORMANCE=1" in installer
     assert "SMARTCAMPUS_JETSON_PERFORMANCE_HOLD" not in installer
     assert "--engine-only" in installer
+    assert "--defer-restarts" in installer
     assert "Environment=SMARTCAMPUS_JETSON_GPU_PROFILE=turbo" in installer
     assert "Environment=SMARTCAMPUS_JETSON_CPU_MAX_KHZ=1497600" in installer
+    assert 'if [[ "$restart_services" -eq 1 ]]' in installer
     assert 'if [[ "$restart_clients" -eq 1 ]]' in installer
 
 
@@ -255,7 +257,7 @@ def test_deploy_uses_only_canonical_layout_and_refreshes_services_before_hardwar
     service_refresh = deploy.index("Refreshing systemd service launchers")
     hardware = deploy.index("Verifying runtime contract, acceleration, and attached cameras")
     assert sync < service_refresh < hardware
-    assert "install_services.sh --engine-only" in deploy
+    assert "install_services.sh --engine-only --defer-restarts" in deploy
     assert "prepare_models.sh" in deploy
     assert "RemotePath)/pipeline/src" in deploy
     assert '[string[]]$ForwardArgs = @()' in deploy
@@ -267,6 +269,9 @@ def test_deploy_uses_only_canonical_layout_and_refreshes_services_before_hardwar
     assert "pip install --disable-pip-version-check --quiet --no-build-isolation --no-deps --editable ." in deploy
     assert "check_production_runtime.py --wait-seconds 120" in deploy
     assert "check_bringup.py --concise" in deploy
+    assert "Holding the GPU-heavy engine stopped across preparation and hardware verification" in deploy
+    assert 'systemctl --user start "`$service"' in deploy
+    assert "systemctl --user restart smartcampus-recorder.service smartcampus-remote.service smartcampus-terminal.service" in deploy
     assert 'Invoke-TimedStep "Remote deployment"' in deploy
     assert "$remoteDeploy" in deploy
     assert "Migrating any legacy device-local model drawer" not in deploy
