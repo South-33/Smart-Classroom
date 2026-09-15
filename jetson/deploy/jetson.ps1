@@ -228,20 +228,20 @@ systemctl --user restart smartcampus-telemetry.service
 echo '[6/$phaseCount] Verifying runtime contract, acceleration, and attached cameras'
 python jetson/services/check_bringup.py --concise
 restart_before=`$(systemctl --user show "`$service" -p NRestarts --value 2>/dev/null || echo 0)
+echo '[7/$phaseCount] Starting and verifying the final production service set'
 systemctl --user start "`$service"
-python jetson/services/check_production_runtime.py --wait-seconds 120 --summary
-restart_after=`$(systemctl --user show "`$service" -p NRestarts --value 2>/dev/null || echo 0)
-if [[ "`$restart_before" =~ ^[0-9]+$ && "`$restart_after" =~ ^[0-9]+$ ]] && (( restart_after > restart_before )); then
-  echo "Engine auto-restarted after deployment start (`$restart_before -> `$restart_after)" >&2
-  exit 1
-fi
-echo '[7/$phaseCount] Reloading terminal and Tailscale UI bridge'
 systemctl --user restart smartcampus-recorder.service smartcampus-remote.service smartcampus-terminal.service
 systemctl --user is-active --quiet smartcampus-telemetry.service
 systemctl --user is-active --quiet smartcampus-engine.service
 systemctl --user is-active --quiet smartcampus-recorder.service
 systemctl --user is-active --quiet smartcampus-terminal.service
 systemctl --user is-active --quiet smartcampus-remote.service
+python jetson/services/check_production_runtime.py --wait-seconds 120 --summary
+restart_after=`$(systemctl --user show "`$service" -p NRestarts --value 2>/dev/null || echo 0)
+if [[ "`$restart_before" =~ ^[0-9]+$ && "`$restart_after" =~ ^[0-9]+$ ]] && (( restart_after > restart_before )); then
+  echo "Engine auto-restarted after deployment start (`$restart_before -> `$restart_after)" >&2
+  exit 1
+fi
 trap - EXIT
 "@
         Invoke-TimedStep "Remote deployment" {

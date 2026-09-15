@@ -272,6 +272,9 @@ def test_deploy_uses_only_canonical_layout_and_refreshes_services_before_hardwar
     assert "Holding the GPU-heavy engine stopped across preparation and hardware verification" in deploy
     assert 'systemctl --user start "`$service"' in deploy
     assert "systemctl --user restart smartcampus-recorder.service smartcampus-remote.service smartcampus-terminal.service" in deploy
+    final_services = deploy.index("Starting and verifying the final production service set")
+    final_runtime = deploy.rindex("check_production_runtime.py --wait-seconds 120 --summary")
+    assert final_services < final_runtime
     assert 'Invoke-TimedStep "Remote deployment"' in deploy
     assert "$remoteDeploy" in deploy
     assert "Migrating any legacy device-local model drawer" not in deploy

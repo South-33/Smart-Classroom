@@ -30,6 +30,11 @@ Do not reintroduce intermediate engine restarts: rapid stop/start churn on the
 8 GiB Jetson has produced transient AdaFace TensorRT allocation failures even
 though the eventual steady-state runtime had enough memory.
 
+The final deploy gate runs after the recorder, remote bridge, and terminal have
+also been restarted. A successful deploy therefore means the final recorder
+instance has left its startup state and is consuming fresh engine frames, not
+merely that all systemd units have reached `active`.
+
 Normal deploys reuse existing model artifacts. A blank device or intentional model refresh can transfer models with `-WithModels -ForceLarge`.
 The default payload omits the hosted `web/` app, laptop Tauri desktop, test suite,
 and reference documents. Use `-WithTests` only when debugging tests on the Jetson.
