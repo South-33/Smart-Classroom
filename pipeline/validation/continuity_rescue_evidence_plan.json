@@ -43,6 +43,6 @@
     "trigger_reason": "continuity_rescue_candidate",
     "harvester": "pipeline/validation/run_continuity_rescue_harvest.py",
     "collection_scope": "current production tracker only",
-    "note": "The recorder promotes a short geometry-plausible face-backed lineage window to existing event capture. The diagnostic carries source track IDs only; later face acceptance establishes truth. Tagged event groups are frozen before any learned challenger is scored."
+    "note": "The recorder promotes a short geometry-plausible face-backed lineage window to existing event capture. The diagnostic carries source track IDs only; later face acceptance establishes truth. Tagged groups receive seven days of normal-budget retention, but low-disk safety still wins. Only closed groups are frozen before any learned challenger is scored."
   }
 }

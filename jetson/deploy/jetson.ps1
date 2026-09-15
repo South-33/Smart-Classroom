@@ -21,7 +21,7 @@ powershell -ExecutionPolicy Bypass -File jetson\deploy\jetson.ps1 plan
 #>
 param(
     [Parameter(Position = 0)]
-    [ValidateSet("deploy", "engine-deploy", "recorder-deploy", "recorder-audit-policy", "recorder-audit-from-policy", "check", "doctor", "calibrate", "health", "diagnose", "soak", "profile", "capacity", "verify-restarts", "shell", "plan", "sync", "exec", "script", "run", "readiness", "help")]
+    [ValidateSet("deploy", "engine-deploy", "recorder-deploy", "recorder-audit-policy", "recorder-audit-from-policy", "continuity-harvest", "check", "doctor", "calibrate", "health", "diagnose", "soak", "profile", "capacity", "verify-restarts", "shell", "plan", "sync", "exec", "script", "run", "readiness", "help")]
     [string]$Action = "help",
 
     [Parameter(Position = 1, ValueFromRemainingArguments = $true)]
@@ -95,6 +95,7 @@ function Show-Help {
     Write-Host "  .\dev.ps1 jetson recorder-deploy <paths...>  Sync recorder Python only and restart only the recorder"
     Write-Host "  .\dev.ps1 jetson recorder-audit-policy <seconds|pause|drain-pause>  Change audit duration or pause independent audits"
     Write-Host "  .\dev.ps1 jetson recorder-audit-from-policy <policy.json>  Activate the exact frozen audit schedule/scope"
+    Write-Host "  .\dev.ps1 jetson continuity-harvest ...  Freeze and summarize closed continuity-candidate event groups"
     Write-Host "  .\dev.ps1 jetson check        Full runtime/camera check; briefly restarts the engine"
     Write-Host "  .\dev.ps1 jetson doctor       Quick, read-only SSH and checkout setup check"
     Write-Host "  .\dev.ps1 jetson health       Read-only live production health summary"
@@ -781,6 +782,13 @@ rm -f "$backup" "$schedule_backup"
     }
     "diagnose" {
         Invoke-HelperDirect "jetson_exec.ps1" @{ Command = "bash jetson/services/diagnose_resources.sh" }
+    }
+    "continuity-harvest" {
+        $harvestArgs = @(
+            "--freeze-root", "output/validation/continuity_rescue_frozen",
+            "--output", "output/validation/continuity_rescue_harvest.json"
+        ) + $ForwardArgs
+        Invoke-RemotePython "pipeline/validation/run_continuity_rescue_harvest.py" $harvestArgs
     }
     "soak" {
         Invoke-RemotePython "jetson/services/soak.py" $ForwardArgs

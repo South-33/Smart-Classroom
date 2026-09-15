@@ -27,6 +27,9 @@
     "candidate_identity_authority": "none",
     "hard_truth": "subsequent accepted face decision on the candidate track",
     "required_truth_source": "independent_later_face",
+    "harvest_only_closed_event_groups": true,
+    "normal_budget_min_retention_seconds": 604800,
+    "low_disk_emergency_may_delete_unfrozen_evidence": true,
     "freeze_before_learned_scoring": true,
     "frozen_payload": "whole tagged event group including promoted pre-event context, manifests, sidecars, timing, and camera media with SHA-256 hashes",
     "durable_report_identity_policy": "anonymized identity tokens only"

@@ -25,9 +25,10 @@ SRC = ROOT / "pipeline" / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
+from smartcampus.runtime.automatic_recording import CONTINUITY_RESCUE_TRIGGER_REASON
 from smartcampus.runtime.recording_sidecars import open_jsonl_text
 
-TRIGGER_REASON = "continuity_rescue_candidate"
+TRIGGER_REASON = CONTINUITY_RESCUE_TRIGGER_REASON
 DEFAULT_RECORDING_ROOT = Path("output/automatic_recordings")
 DEFAULT_OUTPUT = Path("output/validation/continuity_rescue_harvest.json")
 
@@ -36,6 +37,7 @@ DEFAULT_OUTPUT = Path("output/validation/continuity_rescue_harvest.json")
 class SessionRef:
     path: Path
     name: str
+    state: str
     started_at: str
     engine_run_id: str
     event_group_id: str
@@ -79,6 +81,7 @@ def _load_session(path: Path) -> SessionRef | None:
     return SessionRef(
         path=path,
         name=path.name,
+        state=str(payload.get("state") or ""),
         started_at=str(payload.get("started_at") or ""),
         engine_run_id=engine_run_id,
         event_group_id=event_group_id,
@@ -104,6 +107,7 @@ def discover_candidate_groups(
         key: sorted(rows, key=lambda item: (item.started_at, item.name))
         for key, rows in groups.items()
         if any(TRIGGER_REASON in row.trigger_reasons for row in rows)
+        and all(row.state != "recording" for row in rows)
     }
 
 

@@ -95,6 +95,7 @@ function Show-Help {
     Write-Host "  .\dev.ps1 jetson doctor       Diagnose SSH and remote checkout setup"
     Write-Host "  .\dev.ps1 jetson health       Check services, acceleration, cameras, IPC, and telemetry"
     Write-Host "  .\dev.ps1 jetson diagnose     Capture a deep read-only resource/stack snapshot"
+    Write-Host "  .\dev.ps1 jetson continuity-harvest ...  Freeze and summarize closed continuity-candidate evidence"
     Write-Host "  .\dev.ps1 jetson soak ...     Qualify live throughput and long-run stability"
     Write-Host "  .\dev.ps1 jetson profile      Run canonical replay regression gates on the Jetson (args optional)"
     Write-Host "  .\dev.ps1 jetson capacity ... Run synthetic pipeline capacity checks"

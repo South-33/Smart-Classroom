@@ -41,6 +41,7 @@ RETENTION_BACKGROUND = "background"
 RETENTION_CONTEXT = "context"
 RETENTION_EVENT = "event"
 RETENTION_CLASSES = (RETENTION_BACKGROUND, RETENTION_CONTEXT, RETENTION_EVENT)
+CONTINUITY_RESCUE_TRIGGER_REASON = "continuity_rescue_candidate"
 VALIDATION_AUDIT_SCHEDULE_VERSION = 1
 VALIDATION_AUDIT_START_LATE_TOLERANCE_SECONDS = 2.0
 
@@ -244,6 +245,7 @@ class AutomaticRecordingPolicy:
     background_chunk_seconds: float = 300.0
     event_chunk_seconds: float = 60.0
     event_post_roll_seconds: float = 10.0
+    continuity_rescue_min_retention_seconds: float = 7 * 24 * 60 * 60
     validation_audit_interval_seconds: float = 900.0
     validation_audit_duration_seconds: float = 60.0
     validation_audit_jitter_seconds: float = 300.0
@@ -316,6 +318,13 @@ class AutomaticRecordingPolicy:
             event_post_roll_seconds=max(
                 0.0,
                 _float_env("SMARTCAMPUS_RECORDING_POST_ROLL_SECONDS", 10.0),
+            ),
+            continuity_rescue_min_retention_seconds=max(
+                0.0,
+                _float_env(
+                    "SMARTCAMPUS_RECORDING_CONTINUITY_RESCUE_MIN_RETENTION_SECONDS",
+                    7 * 24 * 60 * 60,
+                ),
             ),
             validation_audit_interval_seconds=audit_interval,
             validation_audit_duration_seconds=audit_duration,
@@ -512,7 +521,7 @@ def activity_from_status(
     if doorway_person:
         reasons.append("doorway_person")
     if continuity_rescue_candidate:
-        reasons.append("continuity_rescue_candidate")
+        reasons.append(CONTINUITY_RESCUE_TRIGGER_REASON)
 
     passage = status.get("passage") if isinstance(status.get("passage"), Mapping) else {}
     if int(passage.get("pending") or 0) > 0:
@@ -620,6 +629,11 @@ class RecordingRetention:
                     ),
                     "active": manifest.get("state") == "recording",
                     "validation_audit": (session_dir / VALIDATION_AUDIT_MARKER).is_file(),
+                    "continuity_rescue_candidate": CONTINUITY_RESCUE_TRIGGER_REASON
+                    in {
+                        str(reason)
+                        for reason in _recording_metadata(manifest).get("trigger_reasons") or ()
+                    },
                 }
             )
         sessions = [item for item in all_sessions if not item["active"]]
@@ -627,11 +641,9 @@ class RecordingRetention:
 
         deleted: list[str] = []
         audit_budget_protected: list[str] = []
+        continuity_budget_protected: list[str] = []
 
-        def budget_protects_validation_audit(item: Mapping[str, Any]) -> bool:
-            if not item.get("validation_audit"):
-                return False
-            minimum_age = float(self.policy.validation_audit_min_retention_seconds)
+        def younger_than(item: Mapping[str, Any], minimum_age: float) -> bool:
             if minimum_age <= 0.0:
                 return False
             raw_started_at = str(item.get("started_at") or "").strip()
@@ -643,6 +655,16 @@ class RecordingRetention:
                 return False
             age_seconds = max(0.0, (current_time - started_at).total_seconds())
             return age_seconds < minimum_age
+
+        def budget_protects_validation_audit(item: Mapping[str, Any]) -> bool:
+            if not item.get("validation_audit"):
+                return False
+            return younger_than(item, float(self.policy.validation_audit_min_retention_seconds))
+
+        def budget_protects_continuity_rescue(item: Mapping[str, Any]) -> bool:
+            if not item.get("continuity_rescue_candidate"):
+                return False
+            return younger_than(item, float(self.policy.continuity_rescue_min_retention_seconds))
 
         budgets = {
             RETENTION_BACKGROUND: self.policy.background_budget_bytes,
@@ -660,6 +682,9 @@ class RecordingRetention:
                     continue
                 if budget_protects_validation_audit(victim):
                     audit_budget_protected.append(Path(victim["path"]).name)
+                    continue
+                if budget_protects_continuity_rescue(victim):
+                    continuity_budget_protected.append(Path(victim["path"]).name)
                     continue
                 shutil.rmtree(victim["path"], ignore_errors=False)
                 deleted.append(Path(victim["path"]).name)
@@ -713,6 +738,7 @@ class RecordingRetention:
             "disk_total_bytes": total_bytes,
             "deleted": deleted,
             "audit_budget_protected": audit_budget_protected,
+            "continuity_budget_protected": continuity_budget_protected,
         }
 
 

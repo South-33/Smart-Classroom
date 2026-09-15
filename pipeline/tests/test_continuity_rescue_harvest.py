@@ -14,10 +14,12 @@ def _session(
     group: str,
     reasons: list[str],
     rows: list[dict],
+    state: str = "complete",
 ) -> Path:
     session = root / name
     session.mkdir(parents=True)
     manifest = {
+        "state": state,
         "started_at": name,
         "samples_file": "samples.jsonl",
         "metadata": {
@@ -228,3 +230,32 @@ def test_since_session_avoids_opening_old_groups(tmp_path) -> None:
 
     result = harvest.harvest(tmp_path, since_session="20260916")
     assert [group["event_group_id"] for group in result["groups"]] == ["new"]
+
+
+def test_harvest_skips_candidate_group_until_all_sessions_are_closed(tmp_path) -> None:
+    _session(
+        tmp_path,
+        "20260916_060000_context",
+        retention="context",
+        group="group-active",
+        reasons=[harvest.TRIGGER_REASON],
+        rows=[_row(_accepted(7, 100.0, "Alice"))],
+    )
+    active = _session(
+        tmp_path,
+        "20260916_060001_event",
+        retention="event",
+        group="group-active",
+        reasons=[harvest.TRIGGER_REASON],
+        rows=[_row(_candidate(8, 150.0, [7]))],
+        state="recording",
+    )
+
+    assert harvest.harvest(tmp_path)["summary"]["candidate_event_groups"] == 0
+
+    manifest_path = active / "manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["state"] = "complete"
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    assert harvest.harvest(tmp_path)["summary"]["candidate_event_groups"] == 1

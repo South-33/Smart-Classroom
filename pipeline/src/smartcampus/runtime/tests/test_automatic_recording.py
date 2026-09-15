@@ -13,6 +13,7 @@ import numpy as np
 from smartcampus.runtime.automatic_recording import (
     AutomaticRecorder,
     AutomaticRecordingPolicy,
+    CONTINUITY_RESCUE_TRIGGER_REASON,
     RecorderHealthDecision,
     RecorderHealthGate,
     RecordingRetention,
@@ -109,6 +110,7 @@ def _session(
     *,
     state="complete",
     validation_audit: bool = False,
+    trigger_reasons: list[str] | None = None,
 ):
     session = root / name
     session.mkdir(parents=True)
@@ -121,6 +123,7 @@ def _session(
                 "metadata": {
                     "automatic": True,
                     "retention_class": retention_class,
+                    "trigger_reasons": list(trigger_reasons or ()),
                 },
             }
         ),
@@ -142,6 +145,7 @@ def test_default_validation_audit_duration_is_one_minute(tmp_path):
 
     assert policy.validation_audit_duration_seconds == 60.0
     assert policy.validation_audit_require_passage_input_usable is False
+    assert policy.continuity_rescue_min_retention_seconds == 7 * 24 * 60 * 60
 
 
 def test_recorder_waits_for_real_deadlines_instead_of_polling_at_50hz(tmp_path, monkeypatch):
@@ -720,6 +724,87 @@ def test_retention_allows_old_validation_audit_to_age_out_of_budget(tmp_path):
     retention.enforce(now=datetime(2026, 9, 9, 0, 0, tzinfo=timezone.utc))
 
     assert not audit.exists()
+
+
+def test_retention_keeps_young_continuity_rescue_group_despite_event_budget(tmp_path):
+    candidate = _session(
+        tmp_path,
+        "continuity-candidate",
+        RETENTION_EVENT,
+        "2026-09-08T23:00:00+00:00",
+        8_000,
+        trigger_reasons=[CONTINUITY_RESCUE_TRIGGER_REASON],
+    )
+    ordinary = _session(
+        tmp_path,
+        "ordinary-event",
+        RETENTION_EVENT,
+        "2026-09-08T23:30:00+00:00",
+        8_000,
+    )
+    retention = RecordingRetention(
+        _policy(
+            tmp_path,
+            event_budget_bytes=8_000,
+            continuity_rescue_min_retention_seconds=7 * 24 * 60 * 60,
+        )
+    )
+
+    result = retention.enforce(now=datetime(2026, 9, 9, 0, 0, tzinfo=timezone.utc))
+
+    assert candidate.exists()
+    assert not ordinary.exists()
+    assert result["continuity_budget_protected"] == ["continuity-candidate"]
+
+
+def test_retention_allows_old_continuity_rescue_group_to_age_out_of_budget(tmp_path):
+    candidate = _session(
+        tmp_path,
+        "old-continuity-candidate",
+        RETENTION_EVENT,
+        "2026-09-01T00:00:00+00:00",
+        8_000,
+        trigger_reasons=[CONTINUITY_RESCUE_TRIGGER_REASON],
+    )
+    retention = RecordingRetention(
+        _policy(
+            tmp_path,
+            event_budget_bytes=1,
+            continuity_rescue_min_retention_seconds=7 * 24 * 60 * 60,
+        )
+    )
+
+    retention.enforce(now=datetime(2026, 9, 9, 0, 0, tzinfo=timezone.utc))
+
+    assert not candidate.exists()
+
+
+def test_low_disk_emergency_can_delete_young_continuity_rescue_group(tmp_path, monkeypatch):
+    candidate = _session(
+        tmp_path,
+        "continuity-candidate",
+        RETENTION_EVENT,
+        "2026-09-08T23:00:00+00:00",
+        8_000,
+        trigger_reasons=[CONTINUITY_RESCUE_TRIGGER_REASON],
+    )
+    retention = RecordingRetention(
+        _policy(
+            tmp_path,
+            event_budget_bytes=1,
+            minimum_free_bytes=1,
+            continuity_rescue_min_retention_seconds=7 * 24 * 60 * 60,
+        )
+    )
+
+    class Disk:
+        free = 0
+        total = 100_000
+
+    monkeypatch.setattr("smartcampus.runtime.automatic_recording.shutil.disk_usage", lambda _path: Disk())
+    retention.enforce(now=datetime(2026, 9, 9, 0, 0, tzinfo=timezone.utc))
+
+    assert not candidate.exists()
 
 
 def test_low_disk_emergency_can_delete_young_validation_audit(tmp_path, monkeypatch):
