@@ -153,6 +153,30 @@ def test_frozen_harvest_can_open_only_the_challenger_evaluation_gate(tmp_path) -
     assert result["next_required_evidence"] == []
 
 
+def test_empty_frozen_harvest_keeps_gate_closed(tmp_path) -> None:
+    harvest_path = tmp_path / "harvest.json"
+    harvest_path.write_text(
+        json.dumps(
+            {
+                "schema_version": 1,
+                "mode": evidence.HARVEST_MODE,
+                "qualification_eligible": False,
+                "groups": [],
+                "summary": {},
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    result = evidence.run_evidence(evidence.DEFAULT_PLAN, harvest_path=harvest_path)
+    summary = result["summary"]
+    assert summary["evidence_source"] == "frozen_harvest"
+    assert summary["promotion_eligible_current_tracker_residuals"] == 0
+    assert summary["hard_negative_manifests"] == 0
+    assert summary["promotion_gate_ready"] is False
+    assert summary["decision"] == "keep_learned_continuity_rescue_disabled"
+
+
 def test_frozen_harvest_fails_closed_if_bound_media_changes(tmp_path) -> None:
     harvest_path = _frozen_harvest(
         tmp_path,

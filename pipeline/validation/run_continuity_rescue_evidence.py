@@ -91,7 +91,9 @@ def verify_frozen_harvest(path: Path) -> Mapping[str, Any]:
     hard_negatives = 0
     verified_groups = 0
     verified_files = 0
-    groups = payload.get("groups") or ()
+    groups = payload.get("groups")
+    if groups is None:
+        groups = []
     if not isinstance(groups, list):
         raise ValueError("continuity-rescue harvest groups must be a list")
 
