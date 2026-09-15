@@ -38,6 +38,14 @@ def _session(
     return session
 
 
+def _set_timing(session: Path, *, finished_at: str, duration_seconds: float) -> None:
+    manifest_path = session / "manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["finished_at"] = finished_at
+    manifest["duration_seconds"] = duration_seconds
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+
 def _row(*tracks: dict) -> dict:
     return {"tracks": {"A": {"tracks": list(tracks)}, "B": {"tracks": []}}}
 
@@ -114,6 +122,47 @@ def test_harvest_uses_only_tagged_groups_and_requires_later_face_truth(tmp_path)
     assert event["candidate_identity_token"] == event["source_identity_tokens"]["7"]
     assert "Alice" not in json.dumps(result)
     assert "Bob" not in json.dumps(result)
+
+
+def test_harvest_reports_retained_recording_census_without_opening_samples(tmp_path) -> None:
+    background = _session(
+        tmp_path,
+        "20260916_000000_background",
+        retention="background",
+        group="",
+        reasons=[],
+        rows=[],
+    )
+    _set_timing(background, finished_at="2026-09-16T00:00:10+00:00", duration_seconds=10.0)
+    event = _session(
+        tmp_path,
+        "20260916_000010_event",
+        retention="event",
+        group="group-exposure",
+        reasons=["doorway_person"],
+        rows=[],
+    )
+    _set_timing(event, finished_at="2026-09-16T00:00:30+00:00", duration_seconds=20.0)
+    active = _session(
+        tmp_path,
+        "20260916_000030_active",
+        retention="background",
+        group="",
+        reasons=[],
+        rows=[],
+        state="recording",
+    )
+    _set_timing(active, finished_at="", duration_seconds=99.0)
+
+    result = harvest.harvest(tmp_path)
+    census = result["retained_recording_census"]
+    assert census["closed_sessions_scanned"] == 2
+    assert census["active_sessions_excluded"] == 1
+    assert census["retained_recording_coverage_seconds"] == 30.0
+    assert census["earliest_retained_started_at"] == "20260916_000000_background"
+    assert census["latest_retained_finished_at"] == "2026-09-16T00:00:30+00:00"
+    assert census["candidate_tagged_sessions"] == 0
+    assert census["retention_classes"] == {"background": 1, "event": 1}
 
 
 def test_different_person_link_is_wrong_link_and_same_cycle_face_is_not_later(tmp_path) -> None:

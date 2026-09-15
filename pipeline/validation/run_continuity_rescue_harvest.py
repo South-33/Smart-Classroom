@@ -39,8 +39,11 @@ class SessionRef:
     name: str
     state: str
     started_at: str
+    finished_at: str
+    duration_seconds: float
     engine_run_id: str
     event_group_id: str
+    retention_class: str
     trigger_reasons: tuple[str, ...]
     samples_file: str
 
@@ -76,18 +79,59 @@ def _load_session(path: Path) -> SessionRef | None:
     event_group_id = str(metadata.get("event_group_id") or "").strip()
     reasons = tuple(sorted(str(item) for item in metadata.get("trigger_reasons") or () if item))
     samples_file = str(payload.get("samples_file") or "samples.jsonl").strip()
-    if not engine_run_id or not event_group_id or Path(samples_file).name != samples_file:
+    if not engine_run_id or Path(samples_file).name != samples_file:
         return None
+    timing = payload.get("timing")
+    timing = timing if isinstance(timing, Mapping) else {}
+    duration_value = timing.get("coverage_duration_seconds")
+    if duration_value is None:
+        duration_value = payload.get("duration_seconds")
+    try:
+        duration_seconds = max(0.0, float(duration_value or 0.0))
+    except (TypeError, ValueError):
+        duration_seconds = 0.0
     return SessionRef(
         path=path,
         name=path.name,
         state=str(payload.get("state") or ""),
         started_at=str(payload.get("started_at") or ""),
+        finished_at=str(payload.get("finished_at") or ""),
+        duration_seconds=duration_seconds,
         engine_run_id=engine_run_id,
         event_group_id=event_group_id,
+        retention_class=str(metadata.get("retention_class") or "").strip(),
         trigger_reasons=reasons,
         samples_file=samples_file,
     )
+
+
+def scan_recording_sessions(
+    recording_root: Path,
+    *,
+    since_session: str | None = None,
+) -> list[SessionRef]:
+    sessions: list[SessionRef] = []
+    for manifest_path in recording_root.glob("*/manifest.json"):
+        session_name = manifest_path.parent.name
+        if since_session and session_name < since_session:
+            continue
+        session = _load_session(manifest_path.parent)
+        if session is not None:
+            sessions.append(session)
+    return sorted(sessions, key=lambda item: (item.started_at, item.name))
+
+
+def _candidate_groups(sessions: Iterable[SessionRef]) -> dict[tuple[str, str], list[SessionRef]]:
+    groups: dict[tuple[str, str], list[SessionRef]] = defaultdict(list)
+    for session in sessions:
+        if session.event_group_id:
+            groups[(session.engine_run_id, session.event_group_id)].append(session)
+    return {
+        key: sorted(rows, key=lambda item: (item.started_at, item.name))
+        for key, rows in groups.items()
+        if any(TRIGGER_REASON in row.trigger_reasons for row in rows)
+        and all(row.state != "recording" for row in rows)
+    }
 
 
 def discover_candidate_groups(
@@ -95,19 +139,33 @@ def discover_candidate_groups(
     *,
     since_session: str | None = None,
 ) -> dict[tuple[str, str], list[SessionRef]]:
-    groups: dict[tuple[str, str], list[SessionRef]] = defaultdict(list)
-    for manifest_path in recording_root.glob("*/manifest.json"):
-        session_name = manifest_path.parent.name
-        if since_session and session_name < since_session:
-            continue
-        session = _load_session(manifest_path.parent)
-        if session is not None:
-            groups[(session.engine_run_id, session.event_group_id)].append(session)
+    return _candidate_groups(scan_recording_sessions(recording_root, since_session=since_session))
+
+
+def retained_recording_census(sessions: Iterable[SessionRef]) -> dict[str, Any]:
+    sessions = list(sessions)
+    closed = [session for session in sessions if session.state != "recording"]
+    retention_counts: dict[str, int] = defaultdict(int)
+    for session in closed:
+        retention_counts[session.retention_class or "unknown"] += 1
+    started = sorted(session.started_at for session in closed if session.started_at)
+    finished = sorted(session.finished_at for session in closed if session.finished_at)
     return {
-        key: sorted(rows, key=lambda item: (item.started_at, item.name))
-        for key, rows in groups.items()
-        if any(TRIGGER_REASON in row.trigger_reasons for row in rows)
-        and all(row.state != "recording" for row in rows)
+        "closed_sessions_scanned": len(closed),
+        "active_sessions_excluded": sum(session.state == "recording" for session in sessions),
+        "retained_recording_coverage_seconds": round(
+            sum(session.duration_seconds for session in closed),
+            3,
+        ),
+        "earliest_retained_started_at": started[0] if started else None,
+        "latest_retained_finished_at": finished[-1] if finished else None,
+        "candidate_tagged_sessions": sum(
+            TRIGGER_REASON in session.trigger_reasons for session in closed
+        ),
+        "retention_classes": dict(sorted(retention_counts.items())),
+        "scope_note": (
+            "This is retained recorder coverage, not total camera uptime; retention cleanup and real recording gaps can reduce it."
+        ),
     }
 
 
@@ -374,7 +432,8 @@ def harvest(
     freeze_root: Path | None = None,
 ) -> dict[str, Any]:
     recording_root = _path(recording_root)
-    groups = discover_candidate_groups(recording_root, since_session=since_session)
+    scanned_sessions = scan_recording_sessions(recording_root, since_session=since_session)
+    groups = _candidate_groups(scanned_sessions)
     raw_groups: list[dict[str, Any]] = []
     for (engine_run_id, event_group_id), sessions in sorted(groups.items()):
         if freeze_root is None:
@@ -402,6 +461,7 @@ def harvest(
         "recording_root": _display(recording_root),
         "since_session": since_session,
         "trigger_reason": TRIGGER_REASON,
+        "retained_recording_census": retained_recording_census(scanned_sessions),
         "groups": sanitized,
         "summary": {
             "candidate_event_groups": len(sanitized),
