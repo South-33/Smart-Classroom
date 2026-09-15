@@ -108,6 +108,8 @@ function Show-Help {
     Write-Host "  .\dev.ps1 jetson calibrate    Run the guided physical face-lighting sweep"
     Write-Host ""
     Write-Host "Advanced commands: plan, sync, shell, exec, script, and readiness"
+    Write-Host "  .\dev.ps1 jetson plan <paths...>  Preview a non-destructive selective sync"
+    Write-Host "  .\dev.ps1 jetson sync <paths...>  Sync only those tracked paths; explicit switches still pass through"
     Write-Host "Run plan before intentionally syncing large model assets."
     Write-Host "  connection settings live in ignored .codex\jetson.env; see jetson\env.example."
 }
@@ -770,10 +772,25 @@ rm -f "$backup" "$schedule_backup"
         Invoke-Helper "jetson_shell.ps1" $ForwardArgs
     }
     "sync" {
-        Invoke-Helper "jetson_sync.ps1" $ForwardArgs
+        $hasNamedArgs = @($ForwardArgs | Where-Object { ([string]$_).StartsWith("-") }).Count -gt 0
+        if ($ForwardArgs.Count -gt 0 -and -not $hasNamedArgs) {
+            Invoke-HelperDirect "jetson_sync.ps1" @{ Only = $ForwardArgs }
+        }
+        else {
+            Invoke-Helper "jetson_sync.ps1" $ForwardArgs
+        }
     }
     "plan" {
-        Invoke-Helper "jetson_sync.ps1" (@("-PlanOnly") + $ForwardArgs)
+        $hasNamedArgs = @($ForwardArgs | Where-Object { ([string]$_).StartsWith("-") }).Count -gt 0
+        if ($ForwardArgs.Count -gt 0 -and -not $hasNamedArgs) {
+            Invoke-HelperDirect "jetson_sync.ps1" @{
+                Only = $ForwardArgs
+                PlanOnly = $true
+            }
+        }
+        else {
+            Invoke-Helper "jetson_sync.ps1" (@("-PlanOnly") + $ForwardArgs)
+        }
     }
     "readiness" {
         Invoke-HelperDirect "jetson_exec.ps1" @{ Command = "python jetson/services/check_readiness.py" }

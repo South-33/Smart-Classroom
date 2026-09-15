@@ -223,6 +223,18 @@ def test_windows_selective_sync_is_non_destructive() -> None:
     assert "re-run with -IncludeUntracked" in sync_script
 
 
+def test_jetson_front_door_treats_bare_sync_arguments_as_only_paths() -> None:
+    front_door = (ROOT / "jetson/deploy/jetson.ps1").read_text(encoding="utf-8")
+
+    sync_block = front_door.split('    "sync" {', 1)[1].split('    "plan" {', 1)[0]
+    plan_block = front_door.split('    "plan" {', 1)[1].split('    "readiness" {', 1)[0]
+    assert 'Invoke-HelperDirect "jetson_sync.ps1" @{ Only = $ForwardArgs }' in sync_block
+    assert 'Only = $ForwardArgs' in plan_block
+    assert 'PlanOnly = $true' in plan_block
+    assert 'StartsWith("-")' in sync_block
+    assert 'StartsWith("-")' in plan_block
+
+
 def test_windows_sync_defaults_to_tracked_runtime_source() -> None:
     sync_script = (ROOT / "jetson/deploy/jetson_sync.ps1").read_text(encoding="utf-8")
 
