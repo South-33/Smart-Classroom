@@ -1582,6 +1582,36 @@ def _successor_rejection_inputs(tmp_path: Path) -> tuple[Path, Path, Path, Path,
         + "\n",
         encoding="utf-8",
     )
+    frozen_plan = (
+        repo_root
+        / "pipeline/validation/experiments/passage_research/frozen/"
+        "destination_border_clearance_v1_candidate_blind_plan.json"
+    )
+    frozen_correction = (
+        repo_root
+        / "pipeline/validation/experiments/passage_research/frozen/"
+        "destination_border_clearance_v1_candidate_blind_plan_correction_v1.json"
+    )
+    # These are unit tests for the rejection workflow, not a replay of the
+    # historical Windows line-ending provenance.  The checked-in plan is the
+    # Git-normalized LF form, while the immutable correction receipt records
+    # the pre-normalization local-file digest.  Copy both into the test sandbox
+    # and bind the temporary receipt to the exact temporary plan bytes so later
+    # gates in freeze_successor_production_rejection are actually exercised.
+    plan = tmp_path / "candidate_plan.json"
+    plan.write_bytes(frozen_plan.read_bytes())
+    correction_payload = json.loads(frozen_correction.read_text(encoding="utf-8-sig"))
+    correction_payload["original_plan"]["path"] = str(plan)
+    correction_payload["original_plan"]["sha256"] = harness._sha256_text(plan)
+    correction = tmp_path / "candidate_plan_correction.json"
+    correction.write_text(json.dumps(correction_payload) + "\n", encoding="utf-8")
+    return frozen, policy, plan, correction, config
+
+
+def test_repository_successor_correction_fails_closed_on_git_normalized_plan(
+    tmp_path: Path,
+) -> None:
+    repo_root = Path(__file__).resolve().parents[2]
     plan = (
         repo_root
         / "pipeline/validation/experiments/passage_research/frozen/"
@@ -1592,7 +1622,29 @@ def _successor_rejection_inputs(tmp_path: Path) -> tuple[Path, Path, Path, Path,
         / "pipeline/validation/experiments/passage_research/frozen/"
         "destination_border_clearance_v1_candidate_blind_plan_correction_v1.json"
     )
-    return frozen, policy, plan, correction, config
+    correction_payload = json.loads(correction.read_text(encoding="utf-8-sig"))
+
+    assert harness._sha256_text(plan) == "3975c7f180371cbacee066780fa2d9943dd7c8f470cae60e5655ee6251cce056"
+    assert correction_payload["original_plan"]["sha256"] == (
+        "4002e50a92560359715a7abe1d6d74a5bd5eaa1db72b2b4761ab86276cc23af4"
+    )
+    assert correction_payload["original_plan"]["sha256"] != harness._sha256_text(plan)
+
+    frozen = tmp_path / "frozen"
+    frozen.mkdir()
+    policy = tmp_path / "policy.json"
+    policy.write_text("{}\n", encoding="utf-8")
+    config = tmp_path / "config.json"
+    config.write_text("{}\n", encoding="utf-8")
+    with pytest.raises(RuntimeError, match="correction receipt does not bind"):
+        freeze_successor_production_rejection(
+            frozen,
+            policy,
+            plan,
+            correction,
+            config,
+            tmp_path / "rejection.json",
+        )
 
 
 def _retired_successor_status(*, score_count: int = 0) -> dict[str, object]:
