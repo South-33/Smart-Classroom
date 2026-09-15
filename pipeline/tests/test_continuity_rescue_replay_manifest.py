@@ -15,6 +15,8 @@ def _session(
     duration: float,
     reason: str = "doorway_person",
     known_count: int = 1,
+    known_samples: int = 1,
+    known_span_seconds: float = 0.0,
     peak_people: int = 1,
 ) -> Path:
     session = root / name
@@ -31,6 +33,17 @@ def _session(
                 "review_summary": {
                     "known_count": known_count,
                     "peak_people": peak_people,
+                    "known_presence": (
+                        []
+                        if known_count <= 0
+                        else [
+                            {
+                                "samples": known_samples,
+                                "first_at_seconds": 0.0,
+                                "last_at_seconds": known_span_seconds,
+                            }
+                        ]
+                    ),
                 },
                 "metadata": {
                     "retention_class": "event",
@@ -44,13 +57,15 @@ def _session(
     return session
 
 
-def test_manifest_selects_longest_chunk_from_latest_distinct_groups(tmp_path: Path) -> None:
+def test_manifest_prefers_strong_face_coverage_from_distinct_groups(tmp_path: Path) -> None:
     _session(
         tmp_path,
         "old-long",
         group="g1",
         started_at="2026-09-15T10:00:00+00:00",
         duration=60,
+        known_samples=30,
+        known_span_seconds=3.0,
         peak_people=3,
     )
     _session(
@@ -59,8 +74,18 @@ def test_manifest_selects_longest_chunk_from_latest_distinct_groups(tmp_path: Pa
         group="g1",
         started_at="2026-09-15T12:30:00+00:00",
         duration=10,
+        known_samples=5,
+        known_span_seconds=1.0,
     )
-    _session(tmp_path, "new", group="g2", started_at="2026-09-15T12:00:00+00:00", duration=20)
+    _session(
+        tmp_path,
+        "new",
+        group="g2",
+        started_at="2026-09-15T12:00:00+00:00",
+        duration=20,
+        known_samples=10,
+        known_span_seconds=2.0,
+    )
     _session(
         tmp_path,
         "ignored",
@@ -85,5 +110,8 @@ def test_manifest_selects_longest_chunk_from_latest_distinct_groups(tmp_path: Pa
     assert [row["source_session"] for row in manifest["workloads"]] == ["old-long", "new"]
     assert len({row["source_event_group_id"] for row in manifest["workloads"]}) == 2
     assert all(row["selection_historical_known_count"] > 0 for row in manifest["workloads"])
+    assert manifest["workloads"][0]["selection_historical_known_samples"] == 30
+    assert manifest["workloads"][0]["selection_historical_known_max_span_seconds"] == 3.0
+    assert manifest["selection"]["strategy"] == "strongest_face_confirmed_distinct_event_groups"
     assert "saved track IDs are not replay evidence" in manifest["selection"]["selection_only_note"]
 

@@ -30,6 +30,27 @@ def _duration(manifest: Mapping[str, Any]) -> float:
     return max(0.0, float(value)) if isinstance(value, (int, float)) else 0.0
 
 
+def _historical_face_presence(review_summary: Mapping[str, Any]) -> tuple[int, float]:
+    samples = 0
+    max_span_seconds = 0.0
+    for row in review_summary.get("known_presence") or ():
+        if not isinstance(row, Mapping):
+            continue
+        try:
+            row_samples = max(0, int(row.get("samples") or 0))
+        except (TypeError, ValueError):
+            row_samples = 0
+        try:
+            first = float(row.get("first_at_seconds"))
+            last = float(row.get("last_at_seconds"))
+            span = max(0.0, last - first)
+        except (TypeError, ValueError):
+            span = 0.0
+        samples += row_samples
+        max_span_seconds = max(max_span_seconds, span)
+    return samples, max_span_seconds
+
+
 def select_workloads(recording_root: Path, *, max_groups: int) -> list[dict[str, Any]]:
     if max_groups <= 0:
         raise ValueError("max_groups must be positive")
@@ -60,6 +81,9 @@ def select_workloads(recording_root: Path, *, max_groups: int) -> list[dict[str,
             # accepted face simply avoids spending current-tracker replay on
             # idle tails and old detector-only false positives.
             continue
+        historical_known_samples, historical_known_max_span_seconds = (
+            _historical_face_presence(review_summary)
+        )
         videos = manifest.get("videos")
         videos = videos if isinstance(videos, Mapping) else {}
         video_a = manifest_path.parent / str(videos.get("A") or "")
@@ -73,6 +97,8 @@ def select_workloads(recording_root: Path, *, max_groups: int) -> list[dict[str,
                 "started_at": str(manifest.get("started_at") or ""),
                 "duration_seconds": _duration(manifest),
                 "historical_known_count": historical_known_count,
+                "historical_known_samples": historical_known_samples,
+                "historical_known_max_span_seconds": historical_known_max_span_seconds,
                 "historical_peak_people": int(review_summary.get("peak_people") or 0),
                 "video_a": video_a,
                 "video_b": video_b,
@@ -84,6 +110,8 @@ def select_workloads(recording_root: Path, *, max_groups: int) -> list[dict[str,
         representative = max(
             rows,
             key=lambda row: (
+                int(row["historical_known_samples"]),
+                float(row["historical_known_max_span_seconds"]),
                 int(row["historical_known_count"]),
                 int(row["historical_peak_people"]),
                 float(row["duration_seconds"]),
@@ -97,7 +125,13 @@ def select_workloads(recording_root: Path, *, max_groups: int) -> list[dict[str,
         )
         representatives.append(representative)
     representatives.sort(
-        key=lambda row: (str(row["group_latest_started_at"]), str(row["session"])),
+        key=lambda row: (
+            int(row["historical_known_samples"]),
+            float(row["historical_known_max_span_seconds"]),
+            int(row["historical_known_count"]),
+            str(row["group_latest_started_at"]),
+            str(row["session"]),
+        ),
         reverse=True,
     )
 
@@ -119,6 +153,10 @@ def select_workloads(recording_root: Path, *, max_groups: int) -> list[dict[str,
                 "source_event_group_id": row["event_group_id"],
                 "source_duration_seconds": round(float(row["duration_seconds"]), 3),
                 "selection_historical_known_count": int(row["historical_known_count"]),
+                "selection_historical_known_samples": int(row["historical_known_samples"]),
+                "selection_historical_known_max_span_seconds": round(
+                    float(row["historical_known_max_span_seconds"]), 3
+                ),
                 "selection_historical_peak_people": int(row["historical_peak_people"]),
             }
         )
@@ -134,12 +172,13 @@ def build_manifest(recording_root: Path, *, max_groups: int) -> dict[str, Any]:
         "mode": "current_tracker_continuity_rescue_archive_replay",
         "qualification_eligible": False,
         "selection": {
-            "strategy": "latest_distinct_face_confirmed_event_groups_best_activity_chunk",
+            "strategy": "strongest_face_confirmed_distinct_event_groups",
             "max_groups": max_groups,
             "recording_root": _display(recording_root),
             "selection_only_note": (
                 "Historical face presence is used only to choose likely-real-person clips; "
-                "historical identities and saved track IDs are not replay evidence."
+                "more face-confirmed samples and longer confirmed spans rank first. "
+                "Historical identities and saved track IDs are not replay evidence."
             ),
         },
         "workloads": workloads,

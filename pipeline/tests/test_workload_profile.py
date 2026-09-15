@@ -31,6 +31,13 @@ def test_profiler_aggregates_label_redacted_continuity_replay_evidence() -> None
                 "model_batch_contract": {"adapter": "offline-replay"},
                 "continuity_rescue_evidence": {
                     "tracker_lineage": "current_production_tracker",
+                    "coverage": {
+                        "state": "later_face_proven_candidate_events",
+                        "track_observations": 12,
+                        "unique_track_count": 3,
+                        "accepted_face_truth_observations": 4,
+                        "accepted_face_truth_track_count": 2,
+                    },
                     "summary": {
                         "candidate_events": 2,
                         "later_face_proven_events": 1,
@@ -51,6 +58,10 @@ def test_profiler_aggregates_label_redacted_continuity_replay_evidence() -> None
 
     assert result["run_count"] == 1
     assert result["missing_run_count"] == 0
+    assert result["coverage"]["truth_covered_run_count"] == 1
+    assert result["coverage"]["insufficient_truth_run_count"] == 0
+    assert result["coverage"]["track_observations"] == 12
+    assert result["runs"][0]["coverage"]["state"] == "later_face_proven_candidate_events"
     assert result["summary"]["promotion_eligible_residuals"] == 1
     assert result["runs"][0]["input_videos"][0]["sha256"] == "a"
     assert "Alice" not in json.dumps(result)

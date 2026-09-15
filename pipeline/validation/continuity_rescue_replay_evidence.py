@@ -11,17 +11,26 @@ class ContinuityRescueReplayEvidence:
     def __init__(self) -> None:
         self._accepted: dict[tuple[int, int], list[tuple[float, str]]] = defaultdict(list)
         self._events: dict[tuple[int, int], dict[str, Any]] = {}
+        self._track_observations_by_stream: dict[int, int] = defaultdict(int)
+        self._track_ids_by_stream: dict[int, set[int]] = defaultdict(set)
+        self._accepted_observations_by_stream: dict[int, int] = defaultdict(int)
+        self._accepted_track_ids_by_stream: dict[int, set[int]] = defaultdict(set)
 
     def observe(self, snapshots_by_stream: Iterable[Iterable[Any]]) -> None:
         streams = [list(snapshots) for snapshots in snapshots_by_stream]
         for stream_index, snapshots in enumerate(streams):
             for snapshot in snapshots:
+                track_id = int(snapshot.track_id)
+                self._track_observations_by_stream[stream_index] += 1
+                self._track_ids_by_stream[stream_index].add(track_id)
                 if (
                     str(getattr(snapshot, "decision_status", "") or "").casefold()
                     == "accepted"
                     and str(getattr(snapshot, "decision_label", "") or "").strip()
                 ):
-                    self._accepted[(stream_index, int(snapshot.track_id))].append(
+                    self._accepted_observations_by_stream[stream_index] += 1
+                    self._accepted_track_ids_by_stream[stream_index].add(track_id)
+                    self._accepted[(stream_index, track_id)].append(
                         (
                             float(snapshot.timestamp_ms),
                             str(snapshot.decision_label).strip(),
@@ -108,11 +117,56 @@ class ContinuityRescueReplayEvidence:
         later = [
             event for event in raw_events if event["truth_source"] == "independent_later_face"
         ]
+        track_observations = sum(self._track_observations_by_stream.values())
+        unique_track_count = sum(len(values) for values in self._track_ids_by_stream.values())
+        accepted_face_truth_observations = sum(self._accepted_observations_by_stream.values())
+        accepted_face_truth_track_count = sum(
+            len(values) for values in self._accepted_track_ids_by_stream.values()
+        )
+        coverage_state = (
+            "no_current_tracks"
+            if track_observations == 0
+            else "current_tracks_without_face_truth"
+            if accepted_face_truth_observations == 0
+            else "face_truth_observed_without_candidate_events"
+            if not raw_events
+            else "later_face_proven_candidate_events"
+            if later
+            else "candidate_events_without_later_face_truth"
+        )
         return {
             "schema_version": 1,
             "mode": "current_tracker_continuity_rescue_replay_evidence",
             "qualification_eligible": False,
             "tracker_lineage": "current_production_tracker",
+            "coverage": {
+                "state": coverage_state,
+                "track_observations": track_observations,
+                "unique_track_count": unique_track_count,
+                "accepted_face_truth_observations": accepted_face_truth_observations,
+                "accepted_face_truth_track_count": accepted_face_truth_track_count,
+                "track_observations_by_stream": {
+                    str(stream): int(count)
+                    for stream, count in sorted(self._track_observations_by_stream.items())
+                },
+                "unique_track_count_by_stream": {
+                    str(stream): len(values)
+                    for stream, values in sorted(self._track_ids_by_stream.items())
+                },
+                "accepted_face_truth_observations_by_stream": {
+                    str(stream): int(count)
+                    for stream, count in sorted(self._accepted_observations_by_stream.items())
+                },
+                "accepted_face_truth_track_count_by_stream": {
+                    str(stream): len(values)
+                    for stream, values in sorted(self._accepted_track_ids_by_stream.items())
+                },
+                "interpretation": (
+                    "Zero candidate events are informative only when current replay produced "
+                    "accepted face truth. Runs without current face truth are retained as "
+                    "coverage diagnostics, not negative continuity evidence."
+                ),
+            },
             "events": sorted(
                 raw_events,
                 key=lambda event: (
