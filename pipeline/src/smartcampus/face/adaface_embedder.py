@@ -15,6 +15,7 @@ import numpy as np
 import torch
 
 from . import adaface_backend_id_for_model
+from .detection import FaceDetection
 from .adaface_net import build_model
 from .scrfd_batched import (
     BatchedScrfdDetector,
@@ -113,54 +114,54 @@ class AdaFaceEmbedder:
         engine_path: str | None = None,
         require_tensorrt: bool = False,
         shared_embedding_source: "AdaFaceEmbedder | None" = None,
+        detection_enabled: bool = True,
     ) -> None:
         self.face_config = face_config
         self.device = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")
         self.max_embedding_batch_size = _embedding_batch_limit(self.device)
         self.max_detection_batch_size = 1
+        self.detector = None
+        self._detector_lock = threading.RLock()
         self._owns_model = shared_embedding_source is None
         if shared_embedding_source is None:
-            batch_model = verified_scrfd_batch_model() if is_jetson() else None
-            if batch_model is not None:
-                self.max_detection_batch_size = configured_scrfd_batch_limit()
-                self.detector = BatchedScrfdDetector(
-                    batch_model,
-                    providers=providers,
-                    max_batch_size=self.max_detection_batch_size,
-                )
-                logger.info(
-                    "Using verified dynamic-batch SCRFD detector through B%d",
-                    self.max_detection_batch_size,
-                )
-            else:
-                try:
-                    from insightface.app import FaceAnalysis
-                except ImportError as exc:
-                    raise RuntimeError("InsightFace is required for SCRFD detection. Run: pip install -e .[prototype]") from exc
-
-                resolved_providers = resolve_face_providers(providers)
-                with concise_insightface_startup():
-                    self.detector = FaceAnalysis(
-                        name="buffalo_l",
-                        providers=resolved_providers,
-                        allowed_modules=["detection"],
+            if detection_enabled:
+                batch_model = verified_scrfd_batch_model() if is_jetson() else None
+                if batch_model is not None:
+                    self.max_detection_batch_size = configured_scrfd_batch_limit()
+                    self.detector = BatchedScrfdDetector(
+                        batch_model,
+                        providers=providers,
+                        max_batch_size=self.max_detection_batch_size,
                     )
-                    self.detector.prepare(ctx_id=0, det_size=det_size)
-            self._detector_lock = threading.RLock()
-            # SCRFD/TensorRT can defer its largest workspace allocation until
-            # the first real face arrives.  That makes a quiet production
-            # startup look healthy, then turns the first person after a long
-            # idle period into a late CUDA OOM.  Allocate the detector
-            # workspace while the engine is still initializing, before the
-            # live camera and preview buffers claim unified memory.
-            self._warm_up_face_detector(det_size)
-            try:
-                active_providers = self.detector.models["detection"].session.get_providers()
-                if "TensorrtExecutionProvider" in providers and "TensorrtExecutionProvider" not in active_providers:
-                    print("WARNING: TensorrtExecutionProvider was requested in config, but failed to load.")
-                    print(f"Active providers are: {active_providers}. SCRFD face detector will run with degraded performance.")
-            except Exception:
-                pass
+                    logger.info(
+                        "Using verified dynamic-batch SCRFD detector through B%d",
+                        self.max_detection_batch_size,
+                    )
+                else:
+                    try:
+                        from insightface.app import FaceAnalysis
+                    except ImportError as exc:
+                        raise RuntimeError("InsightFace is required for SCRFD detection. Run: pip install -e .[prototype]") from exc
+
+                    resolved_providers = resolve_face_providers(providers)
+                    with concise_insightface_startup():
+                        self.detector = FaceAnalysis(
+                            name="buffalo_l",
+                            providers=resolved_providers,
+                            allowed_modules=["detection"],
+                        )
+                        self.detector.prepare(ctx_id=0, det_size=det_size)
+                # SCRFD/TensorRT can defer its largest workspace allocation until
+                # the first real face arrives.  Allocate it during startup when
+                # SCRFD is actually part of this runtime.
+                self._warm_up_face_detector(det_size)
+                try:
+                    active_providers = self.detector.models["detection"].session.get_providers()
+                    if "TensorrtExecutionProvider" in providers and "TensorrtExecutionProvider" not in active_providers:
+                        print("WARNING: TensorrtExecutionProvider was requested in config, but failed to load.")
+                        print(f"Active providers are: {active_providers}. SCRFD face detector will run with degraded performance.")
+                except Exception:
+                    pass
             self.model_path = self._ensure_model_file(model_path)
             self.backend_id = adaface_backend_id_for_model(self.model_path)
             self._tensorrt_runner = None
@@ -215,13 +216,14 @@ class AdaFaceEmbedder:
             if self._model_executor is not None:
                 self._warm_up_cuda_model()
         else:
-            self.detector = shared_embedding_source.detector
-            self._detector_lock = shared_embedding_source._detector_lock
-            self.max_detection_batch_size = getattr(
-                shared_embedding_source,
-                "max_detection_batch_size",
-                1,
-            )
+            if detection_enabled:
+                self.detector = shared_embedding_source.detector
+                self._detector_lock = shared_embedding_source._detector_lock
+                self.max_detection_batch_size = getattr(
+                    shared_embedding_source,
+                    "max_detection_batch_size",
+                    1,
+                )
             self.model_path = shared_embedding_source.model_path
             self.backend_id = getattr(shared_embedding_source, "backend_id", None)
             if self.backend_id is None:
@@ -305,6 +307,11 @@ class AdaFaceEmbedder:
             self.max_detection_batch_size,
         )
 
+    def _require_detector(self) -> Any:
+        if self.detector is None:
+            raise RuntimeError("This AdaFace runtime was created without a face detector")
+        return self.detector
+
 
     def detect_best(
         self, frame: np.ndarray
@@ -318,8 +325,9 @@ class AdaFaceEmbedder:
 
         Returns (detection, None) on success or (None, rejection_reason) on failure.
         """
+        detector = self._require_detector()
         with self._detector_lock:
-            faces = self.detector.get(frame)
+            faces = detector.get(frame)
         return self._best_detection_from_faces(frame, faces)
 
     def detect_best_batch(
@@ -333,7 +341,8 @@ class AdaFaceEmbedder:
             raise ValueError(
                 f"SCRFD batch {len(frames)} exceeds maximum {self.max_detection_batch_size}"
             )
-        prepare = getattr(self.detector, "prepare_batch", None)
+        detector = self._require_detector()
+        prepare = getattr(detector, "prepare_batch", None)
         if not callable(prepare):
             return [self.detect_best(frame) for frame in frames]
         prepared = prepare(frames)
@@ -341,7 +350,8 @@ class AdaFaceEmbedder:
 
     def prepare_detection_batch(self, frames: list[np.ndarray]) -> PreparedScrfdBatch:
         """CPU-only SCRFD preparation, safe to execute outside the GPU queue."""
-        prepare = getattr(self.detector, "prepare_batch", None)
+        detector = self._require_detector()
+        prepare = getattr(detector, "prepare_batch", None)
         if not callable(prepare):
             raise RuntimeError("The active SCRFD detector does not support true batching")
         return prepare(frames)
@@ -358,7 +368,8 @@ class AdaFaceEmbedder:
         self,
         prepared: PreparedScrfdBatch,
     ) -> list[np.ndarray]:
-        detector_call = getattr(self.detector, "forward_prepared", None)
+        detector = self._require_detector()
+        detector_call = getattr(detector, "forward_prepared", None)
         if not callable(detector_call):
             raise RuntimeError("The active SCRFD detector does not support prepared batching")
         with self._detector_lock:
@@ -370,7 +381,8 @@ class AdaFaceEmbedder:
         prepared: PreparedScrfdBatch,
         outputs: list[np.ndarray],
     ) -> list[tuple[_FaceDetection | None, str | None]]:
-        decoder = getattr(self.detector, "decode_prepared_batch", None)
+        detector = self._require_detector()
+        decoder = getattr(detector, "decode_prepared_batch", None)
         if not callable(decoder):
             raise RuntimeError("The active SCRFD detector does not support prepared batching")
         with self._detector_lock:
@@ -451,6 +463,60 @@ class AdaFaceEmbedder:
             return None, "Face too blurry"
 
         return best, None
+
+    def materialize_detection(
+        self,
+        frame: np.ndarray,
+        detection: FaceDetection,
+    ) -> tuple[_FaceDetection | None, str | None]:
+        """Turn detector-only geometry into one AdaFace-ready candidate.
+
+        This is the detector-independent seam between face acquisition and
+        recognition. YuNet, SCRFD, or another detector may own geometry; the
+        AdaFace owner keeps crop quality, alignment, and embedding input rules.
+        """
+
+        frame_height, frame_width = frame.shape[:2]
+        x1, y1, x2, y2 = clamp_box(detection.bbox, frame_width, frame_height)
+        width = max(0, x2 - x1)
+        height = max(0, y2 - y1)
+        if width < self.face_config.min_face_size or height < self.face_config.min_face_size:
+            return None, "Face too small"
+        if detection.score < self.face_config.min_det_score:
+            if brightness_score(frame) < 55.0:
+                return None, "Track crop too dark for a usable face"
+            return None, "Face confidence below minimum"
+
+        crop = frame[y1:y2, x1:x2]
+        if crop.size == 0:
+            return None, "Face crop unavailable"
+        crop_blur = blur_score(crop)
+        if crop_blur < self.face_config.min_blur_score:
+            return None, "Face too blurry"
+        crop_brightness = brightness_score(crop)
+        landmarks = np.asarray(detection.landmarks, dtype=np.float32).reshape(5, 2)
+        aligned = self._align_face(frame, landmarks)
+        if aligned is None:
+            return None, "Face landmarks could not be aligned"
+        pose = estimate_face_pose(
+            landmarks,
+            frame.shape[:2],
+            min(width, height),
+            self.face_config.enrollment_pose,
+        )
+        return (
+            _FaceDetection(
+                bbox=(x1, y1, x2, y2),
+                confidence=float(detection.score),
+                blur_score=float(crop_blur),
+                brightness_score=float(crop_brightness),
+                crop=crop,
+                aligned=aligned,
+                pose=pose,
+                landmarks=landmarks,
+            ),
+            None,
+        )
 
     def embed_detection(self, det: _FaceDetection) -> FaceObservation:
         """Compute an AdaFace embedding from an existing SCRFD detection."""

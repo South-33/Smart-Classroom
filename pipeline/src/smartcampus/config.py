@@ -752,6 +752,7 @@ PRODUCTION_SECTIONS = frozenset(
         "camera",
         "recognition",
         "anti_spoof",
+        "body_reid",
         "engine",
         "preview",
         "enrollment",
@@ -765,6 +766,7 @@ PRODUCTION_SECTIONS = frozenset(
 class EnginePolicy:
     pair_rate_fraction: float = 1.0
     camera_stale_seconds: float = 0.25
+    recent_pose_halo_ms: float = 200.0
     inside_detector_reject_luma: float = 20.0
     inside_detector_resume_luma: float = 24.0
     inside_detector_reject_contrast: float = 12.0
@@ -858,11 +860,35 @@ class EnrollmentPolicy:
 
 
 @dataclass(frozen=True, slots=True)
+class BodyReidPolicy:
+    enabled: bool = False
+    model: str = "personvit_s16"
+    model_path: str | None = None
+    engine_path: str | None = None
+    refresh_ms: float = 500.0
+    max_request_age_ms: float = 250.0
+    max_batch_size: int = 2
+    max_pending: int = 16
+
+    def __post_init__(self) -> None:
+        if self.model != "personvit_s16":
+            raise ValueError("body_reid.model must be 'personvit_s16'")
+        if self.enabled and (not self.model_path or not self.engine_path):
+            raise ValueError("enabled body ReID requires model_path and engine_path")
+        if self.refresh_ms <= 0.0:
+            raise ValueError("body_reid.refresh_ms must be positive")
+        if self.max_request_age_ms <= 0.0:
+            raise ValueError("body_reid.max_request_age_ms must be positive")
+        if not 1 <= self.max_batch_size <= 8:
+            raise ValueError("body_reid.max_batch_size must be between 1 and 8")
+        if self.max_pending < self.max_batch_size:
+            raise ValueError("body_reid.max_pending must be >= max_batch_size")
+
+
+@dataclass(frozen=True, slots=True)
 class PassagePolicy:
     enabled: bool = False
     shadow_only: bool = True
-    personvit_model_path: str | None = None
-    personvit_engine_path: str | None = None
     handoff_zones: dict[str, tuple[float, float, float, float, float]] = field(
         default_factory=lambda: {
             "inside": (0.0, 0.45, 0.80, 1.05, 0.55),
@@ -871,10 +897,6 @@ class PassagePolicy:
     )
 
     def __post_init__(self) -> None:
-        if self.enabled and (not self.personvit_model_path or not self.personvit_engine_path):
-            raise ValueError(
-                "enabled production passage requires personvit_model_path and personvit_engine_path"
-            )
         if self.enabled and set(self.handoff_zones) != {"inside", "outside"}:
             raise ValueError(
                 "enabled passage requires handoff_zones for inside and outside"
@@ -893,6 +915,7 @@ class ProductionConfig:
     raw: dict[str, Any]
     recognition: RecognitionPolicy
     anti_spoof: AntiSpoofPolicy
+    body_reid: BodyReidPolicy
     engine: EnginePolicy
     preview: PreviewPolicy
     enrollment: EnrollmentPolicy
@@ -958,6 +981,7 @@ def load_production_config(path: str | Path) -> ProductionConfig:
     engine = _production_section(payload, "engine")
     recognition = _production_section(payload, "recognition")
     anti_spoof = _production_section(payload, "anti_spoof")
+    body_reid = _production_section(payload, "body_reid")
     preview = _production_section(payload, "preview")
     enrollment = _production_section(payload, "enrollment")
     passage = _production_section(payload, "passage")
@@ -966,8 +990,6 @@ def load_production_config(path: str | Path) -> ProductionConfig:
     supported_passage_keys = {
         "enabled",
         "shadow_only",
-        "personvit_model_path",
-        "personvit_engine_path",
         "handoff_zones",
     }
     unsupported_passage_keys = sorted(set(passage) - supported_passage_keys)
@@ -1065,6 +1087,31 @@ def load_production_config(path: str | Path) -> ProductionConfig:
             maximum=5_000.0,
         ),
     )
+    body_reid_policy = BodyReidPolicy(
+        enabled=bool(body_reid.get("enabled", False)),
+        model=str(body_reid.get("model", "personvit_s16")).strip().lower(),
+        model_path=_optional_config_path(config_path, body_reid.get("model_path")),
+        engine_path=_optional_config_path(config_path, body_reid.get("engine_path")),
+        refresh_ms=_bounded_float(
+            body_reid, "refresh_ms", 500.0, minimum=50.0, maximum=10_000.0
+        ),
+        max_request_age_ms=_bounded_float(
+            body_reid,
+            "max_request_age_ms",
+            250.0,
+            minimum=33.0,
+            maximum=2_000.0,
+        ),
+        max_batch_size=_bounded_int(
+            body_reid, "max_batch_size", 2, minimum=1, maximum=8
+        ),
+        max_pending=_bounded_int(
+            body_reid, "max_pending", 16, minimum=1, maximum=128
+        ),
+    )
+    passage_enabled = bool(passage.get("enabled", False))
+    if passage_enabled and not body_reid_policy.enabled:
+        raise ValueError("enabled passage requires the shared body_reid service")
 
     inside_detector_reject_luma = _bounded_float(
         engine, "inside_detector_reject_luma", 20.0, minimum=0.0, maximum=254.0
@@ -1094,12 +1141,16 @@ def load_production_config(path: str | Path) -> ProductionConfig:
         raw=payload,
         recognition=recognition_policy,
         anti_spoof=anti_spoof_policy,
+        body_reid=body_reid_policy,
         engine=EnginePolicy(
             pair_rate_fraction=_bounded_float(
                 engine, "pair_rate_fraction", 1.0, minimum=0.5, maximum=1.0
             ),
             camera_stale_seconds=_bounded_float(
                 engine, "camera_stale_seconds", 0.25, minimum=0.1, maximum=5.0
+            ),
+            recent_pose_halo_ms=_bounded_float(
+                engine, "recent_pose_halo_ms", 200.0, minimum=1.0, maximum=2_000.0
             ),
             inside_detector_reject_luma=inside_detector_reject_luma,
             inside_detector_resume_luma=inside_detector_resume_luma,
@@ -1129,14 +1180,8 @@ def load_production_config(path: str | Path) -> ProductionConfig:
             ),
         ),
         passage=PassagePolicy(
-            enabled=bool(passage.get("enabled", False)),
+            enabled=passage_enabled,
             shadow_only=bool(passage.get("shadow_only", True)),
-            personvit_model_path=_optional_config_path(
-                config_path, passage.get("personvit_model_path")
-            ),
-            personvit_engine_path=_optional_config_path(
-                config_path, passage.get("personvit_engine_path")
-            ),
             handoff_zones=_passage_handoff_zones(passage.get("handoff_zones")),
         ),
         resources=ResourcePolicy(

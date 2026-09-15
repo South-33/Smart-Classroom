@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "evidence_class": "candidate-blind audit acquisition qualification",
+  "qualification": "unscorable_acquisition_fault",
+  "qualification_basis": "source_timing_discontinuity",
+  "selection": {
+    "path": "D:\\Project\\SmartCampus2\\pipeline\\validation\\experiments\\passage_research\\frozen\\prospective_audit_review_20260914_155256_20260914_155256_v1.json",
+    "sha256": "6661d8bbdbcd0766c5717f3587960159881bf213420ee7aa94174bbc9996cb78"
+  },
+  "positive_search": {
+    "path": "D:\\Project\\SmartCampus2\\output\\passage_validation\\prospective_audit_review_20260914_155256_20260914_155256_positive_salvage_search_v1\\index.json",
+    "sha256": "0b834b5403570be731fd407edd421134c7d4b8b1e40321db954f0c9137ebe9ba",
+    "review_complete": true,
+    "visible_crossing_found": true,
+    "authoritative_for_crossing_absence": false
+  },
+  "visible_positive_truth": {
+    "path": "D:\\Project\\SmartCampus2\\pipeline\\validation\\experiments\\passage_research\\frozen\\prospective_audit_review_20260914_155256_20260914_155256_positive_salvage_truth_v1.json",
+    "sha256": "0e54f1b9e4c5484ebbf3ffc31a9dafa596f640d81475054f961703e12d43f491",
+    "truth_crossings": 1,
+    "truth_ids": [
+      "20260914_155256_688f4a3e_entry_000171000_000175400"
+    ],
+    "all_visible_crossings_frozen_confirmed": true
+  },
+  "review": null,
+  "candidate_output_opened": false,
+  "candidate_performance_denominator": false,
+  "session_ids": [
+    "20260914_155256_688f4a3e"
+  ],
+  "reason": "candidate-blind positive discovery found visible crossing truth and the reviewer confirmed all visible crossings were frozen; the acquisition fault remains negative-incapable and contributes positive truth only",
+  "segments": [
+    {
+      "session_id": "20260914_155256_688f4a3e",
+      "target_fps": 15.0,
+      "source_timing_continuous": false,
+      "max_source_gap_ms": 152.462,
+      "source_gap_limit_ms": 150.0
+    }
+  ],
+  "summary": {
+    "selected_session_count": 1,
+    "acquisition_fault_session_count": 1,
+    "scorable_session_count": 0,
+    "visible_positive_crossing_count": 1
+  }
+}

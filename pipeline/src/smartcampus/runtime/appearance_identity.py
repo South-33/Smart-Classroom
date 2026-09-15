@@ -291,10 +291,21 @@ class AppearanceIdentityRecovery:
 
         # Geometry and label availability are essentially free. Do those first
         # so ordinary unknown tracks do not pay for image processing when there
-        # is no plausible recently retired verified identity nearby.
+        # is no plausible recently retired verified identity nearby. A soft
+        # lineage is one-to-one too: even though it is provisional, the same
+        # face-backed label must not appear on two active bodies at once.
+        reserved_labels: set[str] = set()
+        for linked_track_id, link in list(self._links.items()):
+            if timestamp_ms > link.expires_at_ms:
+                self._links.pop(linked_track_id, None)
+                continue
+            if linked_track_id != track.track_id:
+                reserved_labels.add(link.label)
+        unavailable_labels = set(blocked_labels) | reserved_labels
+
         eligible: list[tuple[RetiredAppearance, tuple[float, float]]] = []
         for retired in self._retired:
-            if retired.label in blocked_labels:
+            if retired.label in unavailable_labels:
                 continue
             age_ms = timestamp_ms - retired.retired_at_ms
             if age_ms < -NEW_TRACK_RECOVERY_WINDOW_MS or age_ms > RETIRED_APPEARANCE_TTL_MS:

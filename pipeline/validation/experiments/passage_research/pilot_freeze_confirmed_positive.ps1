@@ -1,4 +1,4 @@
-﻿<#
+<#
 .SYNOPSIS
 Freeze one candidate-blind confirmed prospective crossing and stop collection at the fixed truth target.
 
@@ -49,6 +49,7 @@ $python = Join-Path $repoRoot ".venv\Scripts\python.exe"
 $policyHelper = Join-Path $PSScriptRoot "pilot_policy.ps1"
 $closeScript = Join-Path $PSScriptRoot "pilot_close_at_truth_target.ps1"
 $reviewScript = Join-Path $PSScriptRoot "pilot_prospective_audit_review.ps1"
+$salvageScript = Join-Path $PSScriptRoot "pilot_freeze_positive_salvage.ps1"
 $harnessModule = "pipeline.validation.experiments.passage_research.pilot_auto_passage_harness"
 
 function Resolve-RepoPath {
@@ -82,13 +83,20 @@ function Get-SessionStamp {
 if (-not $ConfirmVisibleCrossing) {
     throw "Refusing positive truth without -ConfirmVisibleCrossing."
 }
+$Crossing = @(
+    foreach ($value in $Crossing) {
+        foreach ($token in ([string]$value -split '\s+')) {
+            if ($token) { $token }
+        }
+    }
+)
 if (-not $Crossing.Count) {
     throw "At least one -Crossing direction:start_seconds:end_seconds value is required."
 }
 if (-not (Test-Path -LiteralPath $python -PathType Leaf)) {
     throw "Python virtual environment is missing: $python"
 }
-foreach ($required in @($policyHelper, $closeScript, $reviewScript)) {
+foreach ($required in @($policyHelper, $closeScript, $reviewScript, $salvageScript)) {
     if (-not (Test-Path -LiteralPath $required -PathType Leaf)) {
         throw "Required prospective truth helper is missing: $required"
     }
@@ -154,6 +162,33 @@ if ($matching.Count -eq 0) {
             @($_.session_ids | ForEach-Object { [string]$_ }) -contains $SessionId
         }
     )
+}
+$salvageCandidates = @(
+    $prospective.positive_salvage_candidates | Where-Object {
+        [string]$_.session_id -eq $SessionId
+    }
+)
+if ($salvageCandidates.Count -eq 1) {
+    $salvage = Invoke-JsonNative -Command "powershell" -Arguments @(
+        "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $salvageScript,
+        "-SessionId", $SessionId,
+        "-Media", $mediaRoot,
+        "-FrozenDir", $frozenRoot,
+        "-Policy", $policyPath,
+        "-ReviewRoot", $reviewRootPath
+    ) -FailureMessage "Automatic positive-salvage review preparation failed"
+    [pscustomobject]@{
+        schema_version = 1
+        mode = "pilot-passage-freeze-confirmed-positive-routed-to-salvage"
+        changed = [bool]$salvage.selection.preparation
+        session_id = $SessionId
+        reason = "saved camera timing or acquisition fault makes this session negative-incapable; visible positives remain salvageable"
+        requested_crossings_not_frozen = @($Crossing)
+        auto_preparation = $autoPreparation
+        salvage_review = $salvage
+        next_action = [string]$salvage.next_action
+    } | ConvertTo-Json -Depth 16
+    exit 0
 }
 if ($matching.Count -ne 1) {
     throw "Confirmed positive session must resolve to exactly one frozen prospective review selection: $SessionId"

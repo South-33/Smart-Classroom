@@ -270,6 +270,23 @@ def run_soak(
     target_pair_rates: list[float] = []
     rss_samples: list[tuple[float, float]] = []
     detector_p50_samples: list[tuple[float, float]] = []
+    body_reid_timing_samples: dict[str, list[float]] = {
+        key: []
+        for key in (
+            "prepare_p50_30s",
+            "prepare_p95_30s",
+            "inference_p50_30s",
+            "inference_p95_30s",
+            "batch_p50_30s",
+            "batch_p95_30s",
+        )
+    }
+    body_reid_enabled_samples: list[bool] = []
+    body_reid_runtimes: list[str] = []
+    body_reid_pending_samples: list[int] = []
+    body_reid_max_pending_samples: list[int] = []
+    body_reid_stale_drop_samples: list[int] = []
+    body_reid_capacity_drop_samples: list[int] = []
     preparation_samples: dict[str, dict[str, list[float]]] = {
         slot_id: {key: [] for key in ("p50_30s", "p95_30s")}
         for slot_id in ("A", "B")
@@ -389,6 +406,21 @@ def run_soak(
             memory_pressure = health.get("memory_pressure")
             if isinstance(memory_pressure, str):
                 memory_pressure_states.append(memory_pressure)
+            body_reid = health.get("body_reid") or {}
+            body_reid_enabled = body_reid.get("enabled") is True
+            body_reid_enabled_samples.append(body_reid_enabled)
+            body_reid_runtime = body_reid.get("runtime")
+            if body_reid_enabled and isinstance(body_reid_runtime, str):
+                body_reid_runtimes.append(body_reid_runtime)
+            for field, target in (
+                ("pending", body_reid_pending_samples),
+                ("max_pending", body_reid_max_pending_samples),
+                ("dropped_stale", body_reid_stale_drop_samples),
+                ("dropped_capacity", body_reid_capacity_drop_samples),
+            ):
+                value = body_reid.get(field)
+                if body_reid_enabled and isinstance(value, int):
+                    target.append(value)
             if len(current_fps) == 2:
                 combined_samples.append((elapsed, sum(current_fps.values())))
             rss = health.get("process_rss_bytes")
@@ -400,6 +432,18 @@ def run_soak(
                     value = (stages.get("batch_total_ms") or {}).get(key)
                     if isinstance(value, (int, float)):
                         values.append(float(value))
+                for stage_name, prefix in (
+                    ("body_reid_prepare_ms", "prepare"),
+                    ("body_reid_ms", "inference"),
+                    ("body_reid_batch_size", "batch"),
+                ):
+                    stage = stages.get(stage_name) or {}
+                    for percentile in ("p50_30s", "p95_30s"):
+                        value = stage.get(percentile)
+                        if isinstance(value, (int, float)):
+                            body_reid_timing_samples[f"{prefix}_{percentile}"].append(
+                                float(value)
+                            )
             detector_call = (stages.get("yolo_call_ms") or {}).get("p50_30s")
             detector = (
                 detector_call
@@ -501,6 +545,25 @@ def run_soak(
         slot_id: _counter_summary(values)
         for slot_id, values in ring_no_free_slot_samples.items()
     }
+    body_reid_stale_drops = _counter_summary(body_reid_stale_drop_samples)
+    body_reid_capacity_drops = _counter_summary(body_reid_capacity_drop_samples)
+    body_reid_queue_within_bound = (
+        not body_reid_enabled_samples
+        or not any(body_reid_enabled_samples)
+        or (
+            bool(body_reid_pending_samples)
+            and bool(body_reid_max_pending_samples)
+            and max(body_reid_pending_samples) <= max(body_reid_max_pending_samples)
+        )
+    )
+    body_reid_runtime_ok = (
+        not body_reid_enabled_samples
+        or not any(body_reid_enabled_samples)
+        or (
+            bool(body_reid_runtimes)
+            and all(value.startswith("tensorrt-fp16/") for value in body_reid_runtimes)
+        )
+    )
     allowed_missing_status = max(1, round(sample_count * 0.01))
     initial_and_final_fps_available = bool(initial_fps and final_fps)
     initial_and_final_detector_available = bool(initial_detector and final_detector)
@@ -583,6 +646,8 @@ def run_soak(
         and all(value.startswith("tensorrt-fp16/") for value in adaface_runtimes),
         "yolo_tensorrt_active": bool(yolo_runtimes)
         and set(yolo_runtimes) == {"tensorrt"},
+        "body_reid_runtime_accelerated_when_enabled": body_reid_runtime_ok,
+        "body_reid_queue_within_bound": body_reid_queue_within_bound,
     }
     return {
         "duration_seconds": round(time.monotonic() - started, 3),
@@ -605,6 +670,20 @@ def run_soak(
             for slot_id, values in camera_connection_states.items()
         },
         "ring_no_free_slot_counters": ring_counters,
+        "body_reid": {
+            "enabled_observed": any(body_reid_enabled_samples),
+            "runtimes": sorted(set(body_reid_runtimes)),
+            "pending": _summary([float(value) for value in body_reid_pending_samples]),
+            "max_pending": None
+            if not body_reid_max_pending_samples
+            else max(body_reid_max_pending_samples),
+            "stale_drop_counter": body_reid_stale_drops,
+            "capacity_drop_counter": body_reid_capacity_drops,
+            "timing_windows_after_grace": {
+                key: _summary(values)
+                for key, values in body_reid_timing_samples.items()
+            },
+        },
         "fps": {slot_id: _summary(values) for slot_id, values in fps_by_slot.items()},
         "combined_fps": _summary([value for _elapsed, value in combined_samples]),
         "pair_rate": _summary(pair_rate_values),

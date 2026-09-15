@@ -81,6 +81,13 @@ function Get-SessionStamp {
 if ($ConfirmNoVisibleCrossing -and $ConfirmAllVisibleCrossingsFrozen) {
     throw "Choose at most one terminal salvage outcome: -ConfirmNoVisibleCrossing or -ConfirmAllVisibleCrossingsFrozen."
 }
+$Crossing = @(
+    foreach ($value in $Crossing) {
+        foreach ($token in ([string]$value -split '\s+')) {
+            if ($token) { $token }
+        }
+    }
+)
 $finalizing = [bool]($ConfirmNoVisibleCrossing -or $ConfirmAllVisibleCrossingsFrozen)
 if (-not $finalizing -and $Crossing.Count) {
     throw "-Crossing is only valid when finalizing with -ConfirmAllVisibleCrossingsFrozen."

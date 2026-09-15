@@ -551,9 +551,12 @@ class AdaptiveExposureController:
         raw_ratio = target_luma / max(8.0, measured_luma)
         if face_safety and direction < 0:
             # A close-face brake is allowed to react faster than room control.
-            # Use the full proportional correction, still capped to a 35%
-            # shutter move so one noisy pose frame cannot black out the image.
-            ratio = max(0.65, min(1.0, raw_ratio))
+            # Keep that reaction bounded to 25%.  More importantly, the
+            # face-safety branch below moves only one actuator per write.  The
+            # old path could zero gain and shorten shutter at the same time,
+            # which produced a visible dark step and then made the slower room
+            # loop climb all the way back up.
+            ratio = max(0.75, min(1.0, raw_ratio))
         else:
             # Normal room control deliberately moves only half the error and
             # remains capped at 12% per decision.
@@ -611,15 +614,22 @@ class AdaptiveExposureController:
                     return ((self._shutter_control_name, target),), gain, "brighten_emergency_shutter"
         else:
             if face_safety:
-                commands: list[tuple[str, int]] = []
+                # Follow the same reverse ladder as ordinary darkening, but
+                # with the faster close-face ratio.  One fresh measurement
+                # must land between actuator changes so a transient hot face
+                # cannot compound a gain drop with a shutter drop.
+                if shutter > self._extended_shutter_exposure:
+                    target = max(self._extended_shutter_exposure, shutter_target())
+                    if target != shutter:
+                        return ((self._shutter_control_name, target),), gain, "darken_face"
                 if gain > self._min_exposure:
-                    commands.append((self.config.control_name, self._min_exposure))
+                    target = gain_target()
+                    if target != gain:
+                        return ((self.config.control_name, target),), target, "darken_face"
                 if shutter > self._min_shutter_exposure:
                     target = shutter_target()
                     if target != shutter:
-                        commands.append((self._shutter_control_name, target))
-                if commands:
-                    return tuple(commands), self._min_exposure, "darken_face"
+                        return ((self._shutter_control_name, target),), gain, "darken_face"
             # Reverse the normal brightening ladder so emergency shutter is
             # removed first, then gain, then normal shutter.
             if shutter > self._extended_shutter_exposure:

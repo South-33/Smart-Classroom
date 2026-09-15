@@ -3,6 +3,7 @@ from __future__ import annotations
 import numpy as np
 
 from smartcampus.person.rtmpose_topdown import RTMPoseCudaRunner, TopDownPoseTracker
+from smartcampus.types import PersonTrack
 
 
 def test_cached_pose_remaps_with_track_bbox() -> None:
@@ -31,6 +32,36 @@ def test_cached_pose_preserves_confidence() -> None:
         (10.0, 20.0, 30.0, 40.0),
     )
     assert remapped[0][2] == 0.456
+
+
+def test_pose_enrichment_preserves_tracker_association_evidence() -> None:
+    base_track = PersonTrack(
+        track_id=17,
+        bbox=(100, 120, 300, 620),
+        confidence=0.91,
+        class_id=0,
+        class_name="person",
+        association_stage="high",
+        association_cost=0.12,
+        association_margin=0.03,
+        association_reciprocal=False,
+    )
+
+    enriched = TopDownPoseTracker._with_pose(
+        base_track,
+        track_id=17,
+        bbox=(102, 122, 302, 622),
+        confidence=0.89,
+        keypoints=None,
+    )
+
+    assert enriched.track_id == 17
+    assert enriched.bbox == (102, 122, 302, 622)
+    assert enriched.confidence == 0.89
+    assert enriched.association_stage == "high"
+    assert enriched.association_cost == 0.12
+    assert enriched.association_margin == 0.03
+    assert enriched.association_reciprocal is False
 
 
 def test_pose_gate_keeps_bottom_edge_and_direct_top_quarter_neighbor_only() -> None:

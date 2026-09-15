@@ -1,0 +1,86 @@
+{
+  "schema_version": 1,
+  "mode": "shared_body_residual_adapter_loso_screen",
+  "qualification_eligible": false,
+  "frozen_on": "2026-09-15",
+  "purpose": "Test whether the already-shared anonymous body-relation vector adds causal information that transfers across spent real sessions without retraining the 686D scene model or creating a passage-private ReID path.",
+  "evidence_boundary": {
+    "body_relation_gate_receipt": "output/experiments/passage_research/_current_tracker_shared_body_relation_gate_v1.json",
+    "body_relation_gate_sha256": "485d89bd36ae059fbcb92657efc262b2020030ca789ef1db81b3ed77734b133a",
+    "feature_only_failure_receipt": "output/experiments/passage_research/_current_tracker_near_jamb_featurev2_spent_v1.json",
+    "feature_only_failure_receipt_sha256": "d3cf9984963d3a80125b73d10e1e71d0d422a716bb5f09e94c76a235826e5733",
+    "config_path": "config.json",
+    "config_sha256": "88720f33af94aa2c78e747da1a656346dfb48ed439cf25f1cf2ebe1ada45ae27",
+    "prospective_evidence_allowed": false
+  },
+  "base_model": {
+    "path": "output/experiments/passage_research/_schema3_nominal_fullonly_gru_featurev2_dev.pt",
+    "sha256": "f2b4fa86ce51f73f630907c51243cf8fa8e6e178a57b91c1af6934102f89c4c4",
+    "metadata_sha256": "523e710546760c037f5c67e02455f7e58701845bcd981cbe139bb996b584f90a",
+    "freeze": "all parameters, input normalization, 48D GRU, five-state head, and transition matrix"
+  },
+  "input_contract": {
+    "scene_feature_bytes": "exact existing feature-v2 686D input to the frozen base only",
+    "body_relation_schema_version": 1,
+    "body_relation_width": 33,
+    "max_relations": 64,
+    "relation_source": "SceneFeatureSample.body_relation_values/body_relation_mask produced from ContinuityOwner",
+    "raw_body_embeddings": false,
+    "tracker_ids_as_numeric_features": false,
+    "similarity_ranking_or_top_k": false,
+    "same_person_threshold": false
+  },
+  "adapter": {
+    "architecture": "frozen_base_relation_set_residual_gru_v1",
+    "relation_row_encoder": [
+      "Linear(33,16)",
+      "SiLU",
+      "Linear(16,8)",
+      "SiLU"
+    ],
+    "set_pool": "masked mean concatenated with masked max, permutation invariant",
+    "temporal_input": "16D pooled relation set + 5D detached frozen-base logits + 1D relation-presence bit",
+    "temporal_model": "GRU(input_size=22, hidden_size=16, batch_first=True)",
+    "residual_head": "Linear(16,5), zero initialized",
+    "output": "frozen_base_logits + relation_presence * residual_logits",
+    "missing_relation_behavior": "exact frozen-base logits, by construction",
+    "trainable_parameter_limit": 4096
+  },
+  "training": {
+    "split": "six-fold leave-one-session-out over the exact six spent current-tracker sessions",
+    "held_session_never_used_for_training": true,
+    "target": "existing five-state parity target at reviewed interval midpoint plus frozen 1000 ms decision delay",
+    "loss": "unweighted five-state cross entropy on final residual logits",
+    "optimizer": "AdamW",
+    "learning_rate": 0.001,
+    "weight_decay": 0.0001,
+    "epochs": 20,
+    "gradient_clip_norm": 1.0,
+    "seed": 20260915,
+    "hyperparameter_sweeps": false,
+    "early_stopping": false,
+    "threshold_tuning": false
+  },
+  "evaluation": {
+    "occurrence_tolerance_ms": 1500.0,
+    "decoder": "unchanged frozen five-state transition filter and parity-change event decoder",
+    "baseline": "replay the exact frozen base on the same held-session v2 trace used by each fold",
+    "aggregate_acceptance": {
+      "minimum_matched_truth_events": 3,
+      "maximum_false_events": 2,
+      "minimum_f1": 0.5,
+      "must_strictly_improve_f1_over_same_trace_base": true,
+      "both_zero_truth_sessions_must_emit_zero_events": true
+    }
+  },
+  "if_screen_passes": [
+    "Train exactly one final spent-only adapter with the same frozen recipe and all six spent sessions.",
+    "Freeze its bytes and evaluation plan before opening any untouched candidate-blind evidence.",
+    "Add relation-bearing synthetic or other fresh non-prospective evidence before claiming broad transfer, because a no-relation synthetic pass only proves frozen-base fallback parity.",
+    "Run whole-Jetson qualification using the one shared PersonViT owner before any production promotion."
+  ],
+  "if_screen_fails": [
+    "Reject this residual-adapter family without width, seed, loss, epoch, learning-rate, pooling, or threshold rescue.",
+    "Retain the shared body owner as optional evidence for other consumers and keep V32 production passage unchanged."
+  ]
+}

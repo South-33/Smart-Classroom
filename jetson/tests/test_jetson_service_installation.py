@@ -304,7 +304,7 @@ def test_recorder_deploy_is_narrow_and_preserves_engine_and_audit_schedule() -> 
     assert "Persisted validation-audit schedule changed across recorder restart" in recorder_block
 
 
-def test_engine_deploy_is_narrow_and_verifies_exact_passage_profile() -> None:
+def test_engine_deploy_is_narrow_and_verifies_shared_reid_and_optional_passage() -> None:
     front_door = (ROOT / "jetson/deploy/jetson.ps1").read_text(encoding="utf-8")
     engine_block = front_door.split('    "engine-deploy" {', 1)[1].split(
         '    "recorder-deploy" {', 1
@@ -313,11 +313,24 @@ def test_engine_deploy_is_narrow_and_verifies_exact_passage_profile() -> None:
     assert '"engine-deploy"' in front_door
     assert "IncludeUntracked = $true" in engine_block
     assert 'Only = $requested' in engine_block
+    assert '"config.json"' in engine_block
+    assert '"pipeline/src/smartcampus/config.py"' in engine_block
+    assert '"pipeline/src/smartcampus/continuity.py"' in engine_block
+    assert '"pipeline/src/smartcampus/types.py"' in engine_block
+    assert '"pipeline/src/smartcampus/passage/features.py"' in engine_block
+    assert '"pipeline/src/smartcampus/person/body_reid.py"' in engine_block
+    assert '"pipeline/src/smartcampus/person/personvit_tensorrt.py"' in engine_block
+    assert '"pipeline/src/smartcampus/cameras/adaptive_exposure.py"' in engine_block
+    assert '"pipeline/src/smartcampus/person/rtmpose_topdown.py"' in engine_block
+    assert '"pipeline/src/smartcampus/runtime/recognition.py"' in engine_block
     assert "Get-FileHash" in engine_block
     assert "sha256sum -c -" in engine_block
     assert "Refusing engine deploy while a validation audit is active" in engine_block
     assert "systemctl --user restart smartcampus-engine.service" in engine_block
     assert "systemctl --user restart smartcampus-recorder.service" not in engine_block
+    assert "Body ReID enable mismatch" in engine_block
+    assert "Body ReID live batch policy does not match config" in engine_block
+    assert "Passage enable mismatch" in engine_block
     assert "PRODUCTION_PASSAGE_CANDIDATE_ID" in engine_block
     assert "PRODUCTION_PASSAGE_PROFILE_SHA256" in engine_block
     assert "profile_sha256" in engine_block

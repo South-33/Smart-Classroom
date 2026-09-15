@@ -1,0 +1,82 @@
+{
+  "schema_version": 1,
+  "decision": "tracker_first_soft_continuity_without_learned_reid",
+  "production_policy": {
+    "hard_identity_authority": "face_only",
+    "tracker": "sfsort",
+    "tracker_owns_normal_short_continuity": true,
+    "association_ambiguity_behavior": "unlocalize_hard_identity",
+    "soft_recovery": "same_camera_cpu_face_backed_appearance",
+    "soft_recovery_label_cardinality": "one_active_track_per_provisional_label",
+    "learned_body_reid_enabled": false,
+    "passage_enabled": false
+  },
+  "contract_tests": [
+    "test_sfsort_recovers_same_raw_id_after_short_detector_gap",
+    "test_sfsort_crossing_warns_before_any_raw_id_swap",
+    "test_two_person_crossing_rebinds_only_provisional_labels_by_appearance",
+    "test_soft_label_is_unique_across_active_tracks"
+  ],
+  "focused_test_result": {
+    "passed": 53,
+    "failed": 0
+  },
+  "jetson_workload_qualification": {
+    "status": "qualified",
+    "report_location": "jetson:output/validation/workload_profiles/physical_continuity_baseline_20260915/comparison.json",
+    "report_sha256": "224dbdfc98d9579c04bf611990e04c83c3f8bb6ba520513c3d2b845ab1d060b4",
+    "learned_body_reid_active_pairs": 0,
+    "easy_pairs_per_second": 86.071,
+    "easy_cycle_p95_ms": 15.152,
+    "hard_pairs_per_second_range": [
+      81.369,
+      86.101
+    ],
+    "hard_cycle_p95_ms_range": [
+      15.793,
+      17.941
+    ],
+    "process_pss_mib_range": [
+      2239.949,
+      2311.924
+    ],
+    "max_gpu_temp_c": 55.5,
+    "max_board_power_w": 9.706
+  },
+  "learned_reid_reopen_gate": [
+    "new independently face-confirmed residual crossing or fragmentation failures exist, especially real SFSORT ambiguity episodes or replacement-ID cases where the CPU cue abstains or is wrong",
+    "the current cheap cue is shown insufficient on those frozen cases",
+    "at most one learned fallback wins the same safety evidence and is triggered only by unresolved ambiguity/fragmentation rather than periodic refresh over every visible person",
+    "the fallback remains provisional only and never changes SFSORT association or grants hard identity",
+    "the fallback passes whole-Jetson workload and live-soak qualification"
+  ],
+  "learned_reid_candidate_note": "If the stage is reopened, compare at most one small event-triggered challenger such as OSNet x0.25 against the existing PersonViT reference and the CPU floor. No learned candidate is production-selected today.",
+  "passage_note": "Upstream physical continuity, pose/face workload replay, and live soak are qualified. Passage remains disabled in root config and is now the final remaining architecture phase.",
+  "jetson_live_soak": {
+    "status": "passed",
+    "report_location": "jetson:output/validation/soak/physical_continuity_upstream_20260915.json",
+    "report_sha256": "daefc625accb6093c4f9fa4bda765a8c1d797ad44ce0db84e184bbdd0c191fbd",
+    "duration_seconds": 120.009,
+    "combined_fps_median": 60.0,
+    "final_pair_rate_median": 29.967,
+    "stabilized_engine_rss_growth_mib": 0.059,
+    "max_temperature_c": 56.7,
+    "max_board_power_w": 10.062,
+    "service_restart_increments": 0,
+    "camera_restart_increments": 0,
+    "camera_reconnect_increments": 0,
+    "ring_exhaustion_increments": 0,
+    "oc3_increment": 0
+  },
+  "learned_reid_evidence_gap": {
+    "path": "output/validation/body_reid_ambiguity_audit.json",
+    "sha256": "4ffad38e4b1f855b2e611d138230112f5a8b07d0b1eaaffae68b0a6667244364",
+    "qualification_eligible": false,
+    "learned_model_evaluated": false,
+    "track_rows": 2886,
+    "association_metadata_rows": 618,
+    "ambiguous_track_rows": 0,
+    "ambiguity_episodes": 0,
+    "face_reconfirmed_ambiguity_truth": 0
+  }
+}

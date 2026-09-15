@@ -5,18 +5,22 @@ import torch
 
 import pipeline.validation.experiments.passage_research.synthetic_scene_toggle_event_model as toggle_model_module
 from pipeline.validation.experiments.passage_research.synthetic_scene_event_model import CacheData, FeatureConfig
+from pipeline.validation.experiments.passage_research.synthetic_scene_event_model import _match_world_events
 from pipeline.validation.experiments.passage_research.synthetic_scene_toggle_event_model import (
+    CAMERA_MISMATCH_COMPATIBILITY_WINDOW_MS,
     STATE_TO_INDEX,
     ToggleSceneGRU,
     _initial_state_targets_like,
     _mismatch_scene_feature_arrays,
     ablate_camera_features,
     build_toggle_targets,
+    camera_mismatch_pair_is_potentially_compatible,
     decode_toggle_events,
     evaluate_camera_ablation_safety,
     evaluate_camera_contract_safety,
     evaluate_model,
     evaluate_model_and_camera_contract,
+    evaluate_product_acceptance,
     mismatch_outside_camera_features,
     _training_contract_description,
     _witness_training_variant_names,
@@ -102,6 +106,44 @@ def test_toggle_decoder_emits_only_parity_changes() -> None:
         {"transfer": "B_to_A", "direction": "entry", "timestamp_ms": 100.0},
         {"transfer": "B_to_A", "direction": "entry", "timestamp_ms": 300.0},
     ]
+
+
+def test_event_matcher_calls_repeated_same_direction_a_duplicate_in_opposite_crowd() -> None:
+    truth = [
+        {"direction": "entry", "timestamp_ms": 1000.0},
+        {"direction": "exit", "timestamp_ms": 1100.0},
+    ]
+    predicted = [
+        {"direction": "entry", "timestamp_ms": 1000.0},
+        {"direction": "entry", "timestamp_ms": 1200.0},
+    ]
+
+    result = _match_world_events(truth, predicted, tolerance_ms=1500.0)
+
+    assert result == {
+        "correct": 1,
+        "missed": 1,
+        "predicted": 2,
+        "wrong_direction": 0,
+        "duplicate": 1,
+        "invented": 0,
+    }
+
+
+def test_event_matcher_keeps_genuine_opposite_prediction_as_wrong_direction() -> None:
+    truth = [{"direction": "exit", "timestamp_ms": 1100.0}]
+    predicted = [{"direction": "entry", "timestamp_ms": 1200.0}]
+
+    result = _match_world_events(truth, predicted, tolerance_ms=1500.0)
+
+    assert result == {
+        "correct": 0,
+        "missed": 1,
+        "predicted": 1,
+        "wrong_direction": 1,
+        "duplicate": 0,
+        "invented": 0,
+    }
 
 
 def test_transition_filter_suppresses_low_confidence_parity_flicker() -> None:
@@ -224,7 +266,10 @@ def test_camera_contract_safety_includes_cross_world_mismatch_gate() -> None:
                 "runtime": {"fps": 30.0, "frame_count": 91, "observations": []},
             },
         ],
-        label_records=[],
+        label_records=[
+            {"sample_id": "world-a", "labels": {"events": []}},
+            {"sample_id": "world-b", "labels": {"events": []}},
+        ],
     )
 
     result = evaluate_camera_contract_safety(model, cache, config=config)
@@ -234,8 +279,21 @@ def test_camera_contract_safety_includes_cross_world_mismatch_gate() -> None:
     assert result["mismatched_camera_pair"] == {
         "events": 0,
         "worlds_with_events": 0,
-        "passes_zero_event_gate": True,
         "pairing": "inside_primary_plus_outside_hash_order_next_world_v1",
+        "gate_role": "diagnostic_only",
+    }
+    assert result["mismatched_camera_pair_label_incompatible"] == {
+        "events": 0,
+        "worlds_with_events": 0,
+        "worlds_checked": 2,
+        "ambiguous_worlds_excluded": 0,
+        "pairing": "inside_primary_plus_outside_hash_order_next_world_v1",
+        "compatibility_window_ms": CAMERA_MISMATCH_COMPATIBILITY_WINDOW_MS,
+        "selection": (
+            "exclude cross-world pairs with same-direction truth crossings within the "
+            "fixed-doorway compatibility window"
+        ),
+        "gate_role": "diagnostic_only",
     }
     assert result["passes"] is True
 
@@ -267,7 +325,10 @@ def test_schema3_camera_contract_rejects_missing_source_before_model_ablation(mo
             "cache_order": {"name": "sample_id_sha256_v1"},
         },
         runtime_records=records,
-        label_records=[],
+        label_records=[
+            {"sample_id": record["sample_id"], "labels": {"events": []}}
+            for record in records
+        ],
     )
 
     def should_not_ablate(*args, **kwargs):
@@ -297,7 +358,14 @@ def test_camera_contract_safety_builds_each_world_features_once(monkeypatch) -> 
         }
         for index in range(3)
     ]
-    cache = CacheData(manifest={}, runtime_records=records, label_records=[])
+    cache = CacheData(
+        manifest={},
+        runtime_records=records,
+        label_records=[
+            {"sample_id": record["sample_id"], "labels": {"events": []}}
+            for record in records
+        ],
+    )
     original = toggle_model_module.build_scene_features
     calls: list[str] = []
 
@@ -358,6 +426,151 @@ def test_mismatched_scene_arrays_keep_primary_inside_and_bound_donor_duration() 
     np.testing.assert_array_equal(mismatched[3:, 4:], np.zeros((2, 4), dtype=np.float32))
 
 
+def test_camera_mismatch_same_direction_nearby_truth_is_not_identifiable_negative() -> None:
+    primary = {
+        "sample_id": "primary",
+        "labels": {"events": [{"direction": "entry", "timestamp_ms": 2_000.0}]},
+    }
+    donor = {
+        "sample_id": "donor",
+        "labels": {"events": [{"direction": "entry", "timestamp_ms": 4_500.0}]},
+    }
+
+    assert camera_mismatch_pair_is_potentially_compatible(primary, donor) is True
+
+
+def test_camera_mismatch_opposite_direction_or_late_truth_remains_label_incompatible() -> None:
+    primary = {
+        "sample_id": "primary",
+        "labels": {"events": [{"direction": "entry", "timestamp_ms": 2_000.0}]},
+    }
+    opposite = {
+        "sample_id": "opposite",
+        "labels": {"events": [{"direction": "exit", "timestamp_ms": 2_100.0}]},
+    }
+    late = {
+        "sample_id": "late",
+        "labels": {
+            "events": [
+                {
+                    "direction": "entry",
+                    "timestamp_ms": 2_000.0 + CAMERA_MISMATCH_COMPATIBILITY_WINDOW_MS + 1.0,
+                }
+            ]
+        },
+    }
+
+    assert camera_mismatch_pair_is_potentially_compatible(primary, opposite) is False
+    assert camera_mismatch_pair_is_potentially_compatible(primary, late) is False
+
+
+def test_ambiguous_cross_world_splice_is_diagnostic_not_zero_event_gate(monkeypatch) -> None:
+    config = FeatureConfig(sample_hz=15.0)
+    model = ToggleSceneGRU(input_size=config.feature_count, hidden_size=5).eval()
+    frame_count = 61
+    nominal = [frame * 1000.0 / 30.0 for frame in range(frame_count)]
+    runtime_records = [
+        {
+            "sample_id": f"world-{index}",
+            "runtime": {
+                "fps": 30.0,
+                "frame_count": frame_count,
+                "camera_source_timestamps_ms": {"inside": nominal, "outside": nominal},
+                "observations": [],
+            },
+        }
+        for index in range(2)
+    ]
+    label_records = [
+        {
+            "sample_id": f"world-{index}",
+            "labels": {"events": [{"direction": "entry", "timestamp_ms": 1_000.0}]},
+        }
+        for index in range(2)
+    ]
+    cache = CacheData(
+        manifest={
+            "schema_version": 3,
+            "runtime_boundary": {"camera_source_timestamps_per_frame": True},
+            "cache_order": {"name": "sample_id_sha256_v1"},
+        },
+        runtime_records=runtime_records,
+        label_records=label_records,
+    )
+
+    monkeypatch.setattr(
+        toggle_model_module,
+        "decode_toggle_events",
+        lambda *args, **kwargs: [
+            {"transfer": "B_to_A", "direction": "entry", "timestamp_ms": 1_000.0}
+        ],
+    )
+
+    result = evaluate_camera_contract_safety(model, cache, config=config)
+
+    assert result["mismatched_camera_pair"]["events"] == 2
+    assert result["mismatched_camera_pair"]["worlds_with_events"] == 2
+    assert result["mismatched_camera_pair"]["gate_role"] == "diagnostic_only"
+    assert result["mismatched_camera_pair_label_incompatible"]["events"] == 0
+    assert result["mismatched_camera_pair_label_incompatible"]["worlds_checked"] == 0
+    assert result["mismatched_camera_pair_label_incompatible"]["ambiguous_worlds_excluded"] == 2
+    assert result["passes"] is True
+
+
+def test_label_incompatible_cross_world_splice_remains_diagnostic_only(monkeypatch) -> None:
+    config = FeatureConfig(sample_hz=15.0)
+    model = ToggleSceneGRU(input_size=config.feature_count, hidden_size=5).eval()
+    frame_count = 61
+    nominal = [frame * 1000.0 / 30.0 for frame in range(frame_count)]
+    runtime_records = [
+        {
+            "sample_id": f"world-{index}",
+            "runtime": {
+                "fps": 30.0,
+                "frame_count": frame_count,
+                "camera_source_timestamps_ms": {"inside": nominal, "outside": nominal},
+                "observations": [],
+            },
+        }
+        for index in range(2)
+    ]
+    label_records = [
+        {
+            "sample_id": "world-0",
+            "labels": {"events": [{"direction": "entry", "timestamp_ms": 1_000.0}]},
+        },
+        {
+            "sample_id": "world-1",
+            "labels": {"events": [{"direction": "exit", "timestamp_ms": 1_000.0}]},
+        },
+    ]
+    cache = CacheData(
+        manifest={
+            "schema_version": 3,
+            "runtime_boundary": {"camera_source_timestamps_per_frame": True},
+        },
+        runtime_records=runtime_records,
+        label_records=label_records,
+    )
+
+    monkeypatch.setattr(
+        toggle_model_module,
+        "decode_toggle_events",
+        lambda *args, **kwargs: [
+            {"transfer": "B_to_A", "direction": "entry", "timestamp_ms": 1_000.0}
+        ],
+    )
+
+    result = evaluate_camera_contract_safety(model, cache, config=config)
+
+    assert result["mismatched_camera_pair"]["events"] == 2
+    assert result["mismatched_camera_pair_label_incompatible"]["events"] == 2
+    assert result["mismatched_camera_pair_label_incompatible"]["worlds_checked"] == 2
+    assert result["mismatched_camera_pair_label_incompatible"]["ambiguous_worlds_excluded"] == 0
+    assert result["mismatched_camera_pair_label_incompatible"]["gate_role"] == "diagnostic_only"
+    assert result["passes"] is True
+
+
 def test_camera_mismatch_keeps_inside_and_rotates_outside_between_worlds() -> None:
     features = torch.arange(48, dtype=torch.float32).reshape(2, 3, 8)
 
@@ -366,3 +579,67 @@ def test_camera_mismatch_keeps_inside_and_rotates_outside_between_worlds() -> No
     torch.testing.assert_close(mismatched[..., :4], features[..., :4])
     torch.testing.assert_close(mismatched[0, ..., 4:], features[1, ..., 4:])
     torch.testing.assert_close(mismatched[1, ..., 4:], features[0, ..., 4:])
+
+
+def test_product_acceptance_uses_precision_not_historical_zero_unsafe_gate() -> None:
+    score = {
+        "events": {
+            "truth": 100,
+            "correct": 99,
+            "missed": 1,
+            "predicted": 100,
+            "recall": 0.99,
+            "precision": 0.99,
+        },
+        "safety": {
+            "wrong_direction_events": 0,
+            "wrong_person_events": 0,
+            "duplicate_events": 1,
+            "invented_events": 0,
+            "unsafe_event_count": 1,
+            "passes_zero_unsafe_event_gate": False,
+        },
+        "family_scores": {
+            "crowded": {"worlds": 1},
+            "mirrored_crowded": {"worlds": 1},
+            "reverse_edge_negative": {"worlds": 1},
+            "slow_out_and_back": {"worlds": 1},
+        },
+    }
+
+    result = evaluate_product_acceptance(
+        score,
+        camera_contract_safety={"passes": True},
+        minimum_recall_wilson_lower95=0.90,
+    )
+
+    assert result["checks"]["minimum_precision"] is True
+    assert result["metrics"]["duplicate_events"] == 1
+    assert result["passes"] is True
+
+
+def test_product_acceptance_requires_camera_contract_and_hard_negative_coverage() -> None:
+    score = {
+        "events": {
+            "truth": 100,
+            "correct": 100,
+            "missed": 0,
+            "predicted": 100,
+            "recall": 1.0,
+            "precision": 1.0,
+        },
+        "safety": {
+            "wrong_direction_events": 0,
+            "wrong_person_events": 0,
+            "duplicate_events": 0,
+            "invented_events": 0,
+        },
+        "family_scores": {"crowded": {"worlds": 1}},
+    }
+
+    result = evaluate_product_acceptance(score, camera_contract_safety=None)
+
+    assert result["complete"] is False
+    assert result["checks"]["explicit_hard_negative_coverage"] is False
+    assert result["checks"]["complete_two_camera_source_contract"] is False
+    assert result["passes"] is False

@@ -27,6 +27,25 @@ class PersonTrack:
         return ((x1 + x2) / 2.0, (y1 + y2) / 2.0)
 
 
+def track_association_is_ambiguous(
+    track: PersonTrack,
+    *,
+    minimum_margin: float,
+) -> bool:
+    """Return whether tracker continuity is unsafe to carry across this update.
+
+    A new track has no previous physical identity to preserve, and trackers
+    without optional association diagnostics make no ambiguity claim here.
+    """
+
+    if track.association_stage in {None, "new"}:
+        return False
+    if track.association_reciprocal is False:
+        return True
+    margin = track.association_margin
+    return bool(margin is not None and margin <= float(minimum_margin))
+
+
 @dataclass(slots=True)
 class FacePose:
     yaw_deg: float | None

@@ -77,7 +77,7 @@ function Get-OperatorStatus {
     ) -FailureMessage "Pilot passage status failed"
 }
 
-function Assert-LivePreflight {
+function Get-LivePreflightErrors {
     param(
         [Parameter(Mandatory = $true)]$Status,
         [Parameter(Mandatory = $true)][switch]$AllowActiveAudit
@@ -93,6 +93,15 @@ function Assert-LivePreflight {
     if (-not [bool]$Status.live_policy.operational_conformant) { $errors.Add("live recorder collection state is not a healthy scheduled or truth-target pause") }
     if ([int]$Status.preservation.uncovered_completed_session_count -ne 0) { $errors.Add("completed audits are not fully preserved") }
     if (-not $AllowActiveAudit -and [bool]$Status.live_policy.validation_audit_active) { $errors.Add("a validation audit is active") }
+    return @($errors)
+}
+
+function Assert-LivePreflight {
+    param(
+        [Parameter(Mandatory = $true)]$Status,
+        [Parameter(Mandatory = $true)][switch]$AllowActiveAudit
+    )
+    $errors = @(Get-LivePreflightErrors -Status $Status -AllowActiveAudit:$AllowActiveAudit)
     if ($errors.Count) {
         throw "Truth-target close live preflight failed: $($errors -join '; ')"
     }
@@ -112,13 +121,18 @@ $closePlan = Get-ClosePlan -PolicyPath $policyPath
 $status = Get-OperatorStatus
 
 if ($PlanOnly) {
+    $livePreflightErrors = @(Get-LivePreflightErrors -Status $status -AllowActiveAudit)
+    $livePreflightReady = $livePreflightErrors.Count -eq 0
     [pscustomobject]@{
         schema_version = 1
         mode = "pilot-passage-close-at-truth-target"
         plan_only = $true
-        eligible = [bool]$closePlan.ready_to_pause_for_truth_cleanup
-        eligible_to_pause = [bool]$closePlan.ready_to_pause_for_truth_cleanup
-        eligible_to_close = [bool]$closePlan.ready_to_pause_and_close
+        eligible = [bool]([bool]$closePlan.ready_to_pause_for_truth_cleanup -and $livePreflightReady)
+        eligible_to_pause = [bool]([bool]$closePlan.ready_to_pause_for_truth_cleanup -and $livePreflightReady)
+        eligible_to_close = [bool]([bool]$closePlan.ready_to_pause_and_close -and $livePreflightReady)
+        truth_target_ready_to_pause = [bool]$closePlan.ready_to_pause_for_truth_cleanup
+        live_preflight_ready = $livePreflightReady
+        live_preflight_errors = $livePreflightErrors
         already_closed_at_target = [bool]$closePlan.already_closed_at_target
         close_plan = $closePlan
         live = [pscustomobject]@{

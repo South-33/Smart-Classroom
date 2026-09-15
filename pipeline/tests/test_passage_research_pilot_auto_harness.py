@@ -40,6 +40,7 @@ from pipeline.validation.experiments.passage_research.pilot_auto_passage_harness
     freeze_confirmed_positive_truth,
     freeze_prospective_linkage_review,
     freeze_positive_salvage_selection,
+    freeze_successor_production_rejection,
     freeze_successor_prospective_policy,
     freeze_reviewed_truth,
     freeze_truth,
@@ -49,6 +50,7 @@ from pipeline.validation.experiments.passage_research.pilot_auto_passage_harness
     prospective_audit_status,
     prospective_close_plan,
     prospective_idle_cleanup_plan,
+    prospective_runtime_retirement_plan,
     prospective_score_plan,
     prospective_supersession_plan,
     recall_evidence_target,
@@ -642,6 +644,150 @@ def test_review_pair_tile_has_explicit_camera_seam_and_labels() -> None:
     # shared header, so a person touching the seam cannot be assigned by guess.
     assert int(tile[28:47, 5:96].sum()) > 0
     assert int(tile[28:47, 325:416].sum()) > 0
+
+
+def test_positive_mine_review_sheet_clamps_navigation_past_clip_end(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    session_id = "20260914_094643_838290eb"
+    media = tmp_path / "media" / session_id
+    media.mkdir(parents=True)
+    output = tmp_path / "review.jpg"
+
+    class FakeCapture:
+        def __init__(self, path: str) -> None:
+            self.frames = [
+                np.full((32, 32, 3), index, dtype=np.uint8)
+                for index in range(4)
+            ]
+            self.position = 0
+
+        def isOpened(self) -> bool:
+            return True
+
+        def get(self, prop: int) -> float:
+            if prop == harness.cv2.CAP_PROP_FPS:
+                return 2.0
+            if prop == harness.cv2.CAP_PROP_FRAME_COUNT:
+                return float(len(self.frames))
+            return 0.0
+
+        def set(self, prop: int, value: float) -> bool:
+            assert prop == harness.cv2.CAP_PROP_POS_FRAMES
+            self.position = int(value)
+            return True
+
+        def read(self):
+            if self.position >= len(self.frames):
+                return False, None
+            frame = self.frames[self.position]
+            self.position += 1
+            return True, frame.copy()
+
+        def release(self) -> None:
+            return None
+
+    monkeypatch.setattr(harness.cv2, "VideoCapture", FakeCapture)
+
+    harness._render_positive_mine_sheet(
+        tmp_path / "media",
+        session_id,
+        {
+            "candidate_id": "C001",
+            "window_seconds": [1.0, 3.0],
+            "direction_hint": "entry",
+        },
+        output,
+        sample_count=3,
+        columns=3,
+    )
+
+    assert output.is_file()
+    rendered = harness.cv2.imread(str(output))
+    assert rendered is not None
+    assert rendered.shape == (204, 1920, 3)
+
+
+def test_positive_mine_recovers_only_harness_marked_incomplete_cache(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    frozen = tmp_path / "frozen"
+    frozen.mkdir()
+    media = tmp_path / "media"
+    session_id = "20260911_170000_deadbeef"
+    (media / session_id).mkdir(parents=True)
+    preservation = frozen / "preservation.json"
+    preservation.write_text(
+        json.dumps(
+            {
+                "selection_policy": {
+                    "validation_audit_only": True,
+                    "queue_role": "preservation_only",
+                    "preservation_only": True,
+                },
+                "selected_media": [{"session_id": session_id, "files": {}}],
+            }
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(
+        harness,
+        "audit_status",
+        lambda frozen_dir: {"review_backlog_sessions": [{"session_id": session_id}]},
+    )
+    monkeypatch.setattr(
+        harness,
+        "verify_truth_media",
+        lambda selection, media_root: {"passed": True, "mismatches": []},
+    )
+
+    class FakeCapture:
+        def __init__(self, path: str) -> None:
+            self.frames = [np.zeros((32, 32, 3), dtype=np.uint8) for _ in range(4)]
+            self.position = 0
+
+        def isOpened(self) -> bool:
+            return True
+
+        def get(self, prop: int) -> float:
+            if prop == harness.cv2.CAP_PROP_FPS:
+                return 15.0
+            if prop == harness.cv2.CAP_PROP_FRAME_COUNT:
+                return float(len(self.frames))
+            return 0.0
+
+        def read(self):
+            if self.position >= len(self.frames):
+                return False, None
+            frame = self.frames[self.position]
+            self.position += 1
+            return True, frame.copy()
+
+        def release(self) -> None:
+            return None
+
+    monkeypatch.setattr(harness.cv2, "VideoCapture", FakeCapture)
+
+    output_dir = tmp_path / "scout"
+    output_dir.mkdir()
+    (output_dir / ".positive_mine_incomplete").write_text("interrupted\n", encoding="utf-8")
+    stale = output_dir / session_id / "C001.jpg"
+    stale.parent.mkdir()
+    stale.write_bytes(b"partial")
+
+    result = harness.build_positive_mine(
+        preservation,
+        media,
+        output_dir,
+        session_ids=[session_id],
+        allow_preservation_scout=True,
+    )
+
+    assert result["reused"] is False
+    assert result["summary"] == {"session_count": 1, "candidate_window_count": 0}
+    assert (output_dir / "index.json").is_file()
+    assert not (output_dir / ".positive_mine_incomplete").exists()
+    assert not stale.exists()
 
 
 def test_playback_companion_requires_every_frame_review(tmp_path: Path) -> None:
@@ -1255,6 +1401,302 @@ def test_empty_prospective_collection_closure_binds_policy_boundary(tmp_path: Pa
     assert payload["cohort_boundary"]["empty_cohort"] is True
     assert payload["cohort_boundary"]["last_included_session_id"] is None
     assert payload["cohort_boundary"]["effective_upper_boundary_session_id"] == boundary
+
+
+def test_runtime_retirement_plan_uses_latest_completed_fully_covered_audit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    boundary = "20260911_080000_base"
+    first = "20260911_081000_aaaa"
+    latest = "20260911_082000_bbbb"
+    policy = tmp_path / "policy.json"
+    policy.write_text(
+        json.dumps({"prospective_boundary": {"last_pre_policy_session_id": boundary}}),
+        encoding="utf-8",
+    )
+    prospective = {
+        "summary": {
+            "chain_error_count": 0,
+            "stopping_contract_error_count": 0,
+            "candidate_score_artifact_count": 0,
+            "truth_target_reached": True,
+            "frozen_truth_crossings": 16,
+            "truth_crossing_target": 16,
+        },
+        "collection_closure": None,
+        "stopping_contract_errors": [],
+    }
+    preservation = {
+        "path": str(tmp_path / "preservation.json"),
+        "sha256": "a" * 64,
+        "session_ids": [latest],
+    }
+    monkeypatch.setattr(harness, "prospective_audit_status", lambda *_args, **_kwargs: prospective)
+    monkeypatch.setattr(
+        harness,
+        "audit_status",
+        lambda *_args, **_kwargs: {
+            "audits": [{"session_ids": [first]}],
+            "preservations": [preservation],
+        },
+    )
+    inbox = {
+        "mode": "inbox",
+        "sessions": [
+            {"session_id": first, "completed_for_disposition": True},
+            {"session_id": latest, "completed_for_disposition": True},
+        ],
+    }
+
+    plan = prospective_runtime_retirement_plan(tmp_path, policy, inbox)
+
+    assert plan["ready_to_pause_and_retire"] is True
+    assert plan["remote_complete_after_boundary_count"] == 2
+    assert plan["uncovered_remote_session_ids"] == []
+    assert plan["last_included_session_id"] == latest
+    assert plan["final_preservation"]["path"] == preservation["path"]
+
+
+def test_runtime_retirement_plan_fails_closed_on_uncovered_remote_audit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    boundary = "20260911_080000_base"
+    missing = "20260911_081000_aaaa"
+    policy = tmp_path / "policy.json"
+    policy.write_text(
+        json.dumps({"prospective_boundary": {"last_pre_policy_session_id": boundary}}),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(
+        harness,
+        "prospective_audit_status",
+        lambda *_args, **_kwargs: {
+            "summary": {
+                "chain_error_count": 0,
+                "stopping_contract_error_count": 0,
+                "candidate_score_artifact_count": 0,
+                "truth_target_reached": True,
+                "frozen_truth_crossings": 16,
+                "truth_crossing_target": 16,
+            },
+            "collection_closure": None,
+            "stopping_contract_errors": [],
+        },
+    )
+    monkeypatch.setattr(harness, "audit_status", lambda *_args, **_kwargs: {"audits": [], "preservations": []})
+
+    plan = prospective_runtime_retirement_plan(
+        tmp_path,
+        policy,
+        {"mode": "inbox", "sessions": [{"session_id": missing, "completed_for_disposition": True}]},
+    )
+
+    assert plan["ready_to_pause_and_retire"] is False
+    assert plan["uncovered_remote_session_ids"] == [missing]
+    assert any("not frozen locally" in error for error in plan["errors"])
+
+
+def test_qualification_ineligible_collection_closure_is_explicit_and_fail_closed(
+    tmp_path: Path,
+) -> None:
+    frozen = tmp_path / "frozen"
+    frozen.mkdir()
+    boundary = "20260911_080000_base"
+    session_id = "20260911_081000_aaaa"
+    policy = frozen / "policy.json"
+    policy.write_text(
+        json.dumps(
+            {
+                "prospective_boundary": {"last_pre_policy_session_id": boundary},
+                "inclusion_rule": {
+                    "include_every_later_completed_audit": True,
+                    "motion_or_activity_used_for_inclusion": False,
+                    "candidate_output_used_for_inclusion": False,
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    preservation = frozen / "preservation.json"
+    preservation.write_text(
+        json.dumps(
+            {
+                "selection_policy": {
+                    "validation_audit_only": True,
+                    "queue_role": "preservation_only",
+                },
+                "selected_media": [{"session_id": session_id, "files": {}}],
+            }
+        ),
+        encoding="utf-8",
+    )
+    closure = frozen / "retired.json"
+
+    result = harness.freeze_prospective_collection_closure(
+        policy,
+        preservation,
+        session_id,
+        closure,
+        reason="runtime_contract_superseded",
+        qualification_eligible=False,
+        qualification_ineligibility_reason="production passage was intentionally disabled",
+    )
+
+    assert result["qualification_eligible"] is False
+    derived = harness._prospective_collection_closure(frozen, policy)
+    assert derived is not None
+    assert derived["qualification_eligible"] is False
+    assert derived["qualification_ineligibility_reason"] == "production passage was intentionally disabled"
+
+    with pytest.raises(RuntimeError, match="requires an explicit ineligibility reason"):
+        harness.freeze_prospective_collection_closure(
+            policy,
+            preservation,
+            session_id,
+            frozen / "invalid-retired.json",
+            qualification_eligible=False,
+        )
+
+
+def _successor_rejection_inputs(tmp_path: Path) -> tuple[Path, Path, Path, Path, Path]:
+    repo_root = Path(__file__).resolve().parents[2]
+    frozen = tmp_path / "frozen"
+    frozen.mkdir()
+    policy = tmp_path / "policy.json"
+    policy.write_text('{"policy_id":"retired-test"}\n', encoding="utf-8")
+    config = tmp_path / "config.json"
+    config.write_text(
+        json.dumps(
+            {
+                "passage": {
+                    "enabled": False,
+                    "shadow_only": True,
+                    "handoff_zones": {
+                        "inside": [0.0, 0.45, 0.8, 1.05, 0.55],
+                        "outside": [0.62, 1.0, 0.8, 1.05, 0.5],
+                    },
+                },
+                "body_reid": {"enabled": False},
+            }
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    plan = (
+        repo_root
+        / "pipeline/validation/experiments/passage_research/frozen/"
+        "destination_border_clearance_v1_candidate_blind_plan.json"
+    )
+    correction = (
+        repo_root
+        / "pipeline/validation/experiments/passage_research/frozen/"
+        "destination_border_clearance_v1_candidate_blind_plan_correction_v1.json"
+    )
+    return frozen, policy, plan, correction, config
+
+
+def _retired_successor_status(*, score_count: int = 0) -> dict[str, object]:
+    return {
+        "summary": {
+            "chain_error_count": 0,
+            "candidate_score_artifact_count": score_count,
+            "candidate_blind_truth_ready_for_scoring": False,
+            "truth_target_reached": True,
+            "frozen_truth_crossings": 16,
+            "missing_exhaustive_truth_session_ids": ["20260914_140735_6d8f4c9b"],
+        },
+        "collection_closure": {
+            "path": "frozen/retired.json",
+            "sha256": "retired-sha",
+            "qualification_eligible": False,
+            "qualification_ineligibility_reason": "runtime_contract_superseded_before_valid_truth_target_close",
+        },
+    }
+
+
+def test_successor_production_rejection_freezes_narrow_contract_without_scoring(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    frozen, policy, plan, correction, config = _successor_rejection_inputs(tmp_path)
+    monkeypatch.setattr(
+        harness,
+        "prospective_audit_status",
+        lambda *_args, **_kwargs: _retired_successor_status(),
+    )
+    output = tmp_path / "rejection.json"
+
+    result = freeze_successor_production_rejection(
+        frozen,
+        policy,
+        plan,
+        correction,
+        config,
+        output,
+    )
+
+    assert result["decision"] == "rejected_for_production_qualification_without_scoring"
+    assert result["performance_failure_claimed"] is False
+    assert result["candidate_output_generated_or_opened"] is False
+    contract = result["narrow_successor_runtime_contract"]
+    assert contract["whole_root_config_hash_bound"] is False
+    assert contract["production_profile_bound"] is False
+    assert contract["learned_model_required"] is False
+    assert contract["tracker_input"]["missing_frame_size_fails_closed"] is True
+    assert contract["endpoint_detector"] == {"missing_after_ms": 220.0}
+    assert contract["passage_pairing"] == {
+        "minimum_transition_ms": 0.0,
+        "maximum_transition_ms": 2600.0,
+        "maximum_lateral_delta": 0.35,
+        "minimum_confidence": 0.7,
+        "pending_ttl_ms": 4000.0,
+    }
+    assert "config_sha256" not in json.dumps(result)
+    assert output.is_file()
+
+
+def test_successor_production_rejection_refuses_opened_candidate_score(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    frozen, policy, plan, correction, config = _successor_rejection_inputs(tmp_path)
+    monkeypatch.setattr(
+        harness,
+        "prospective_audit_status",
+        lambda *_args, **_kwargs: _retired_successor_status(score_count=1),
+    )
+
+    with pytest.raises(RuntimeError, match="candidate score output was already opened"):
+        freeze_successor_production_rejection(
+            frozen,
+            policy,
+            plan,
+            correction,
+            config,
+            tmp_path / "rejection.json",
+        )
+
+
+def test_successor_production_rejection_requires_passage_and_body_reid_off(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    frozen, policy, plan, correction, config = _successor_rejection_inputs(tmp_path)
+    monkeypatch.setattr(
+        harness,
+        "prospective_audit_status",
+        lambda *_args, **_kwargs: _retired_successor_status(),
+    )
+    payload = json.loads(config.read_text(encoding="utf-8"))
+    payload["passage"]["enabled"] = True
+    config.write_text(json.dumps(payload) + "\n", encoding="utf-8")
+
+    with pytest.raises(RuntimeError, match="production passage must remain disabled"):
+        freeze_successor_production_rejection(
+            frozen,
+            policy,
+            plan,
+            correction,
+            config,
+            tmp_path / "rejection.json",
+        )
 
 
 def test_freeze_successor_policy_binds_paused_collector_schedule_and_saved_geometry(

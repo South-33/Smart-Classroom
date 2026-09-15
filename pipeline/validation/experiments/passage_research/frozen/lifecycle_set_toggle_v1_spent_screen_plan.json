@@ -1,0 +1,111 @@
+{
+  "schema_version": 1,
+  "plan_id": "lifecycle_set_toggle_v1_spent_screen",
+  "status": "frozen_before_training",
+  "frozen_at": "2026-09-15",
+  "source_commit": "5310e4bd95f0b74f7091ee8493ab73a0b6f6a8cf",
+  "purpose": "Test one geometry-light passage representation that preserves anonymous camera-local track lifecycle changes without dense grid averaging, cross-camera pair enumeration, raw ReID embeddings, or passage-private perception.",
+  "evidence_basis": {
+    "current_trace_gate": {
+      "path": "output/experiments/passage_research/_current_tracker_shared_body_relation_gate_v2.json",
+      "sha256": "0cd3e59a6fb1df445f813f7f22d4493109f82c59ccc1feaf4f5afd078eaefdb3",
+      "v32_expected_events": 5,
+      "v32_matched_events": 4,
+      "v32_false_events": 2,
+      "v32_f1": 0.7272727272727272,
+      "feature_v2_expected_events": 5,
+      "feature_v2_matched_events": 2,
+      "feature_v2_false_events": 3,
+      "feature_v2_f1": 0.4
+    },
+    "lifecycle_domain_audit": {
+      "path": "output/experiments/passage_research/_feature_domain_current_tracker_lifecycle_v3.json",
+      "sha256": "fae7674a896ebcd8bdef91ef21e318c14944796a89c438fea535bbeebe317590",
+      "interpretation": "Lifecycle transition frequency is close between spent real crossing context and synthetic training, while absolute installed-camera image geometry remains materially shifted."
+    }
+  },
+  "candidate": {
+    "architecture": "lifecycle_set_toggle_gru_v1",
+    "model_path": "output/experiments/passage_research/_lifecycle_set_toggle_v1_spent_dev.pt",
+    "implementation_path": "pipeline/validation/experiments/passage_research/synthetic_lifecycle_toggle_model.py",
+    "identity_attribution": "none",
+    "body_reid_input": "none",
+    "pair_edges": "none",
+    "absolute_geometry_input": "none",
+    "thresholds_cooldowns_nms": "none",
+    "event_input_features": [
+      "kind.appeared",
+      "kind.disappeared",
+      "kind.reappeared",
+      "role.inside",
+      "role.outside",
+      "velocity_x",
+      "velocity_y",
+      "scale_change",
+      "track_age",
+      "missing_age",
+      "tracker_confidence",
+      "association_reciprocal",
+      "association_cost",
+      "association_margin"
+    ],
+    "ignored_shared_lifecycle_features": [
+      "kind.bootstrap",
+      "center_x",
+      "center_y",
+      "area",
+      "box_height",
+      "foot_y"
+    ],
+    "bootstrap_policy": "Bootstrap rows are explicit in the shared lifecycle contract but are not crossing evidence and are masked out before the trainable event encoder.",
+    "event_encoder": "shared Linear(14,16) -> ReLU -> Linear(16,16) -> ReLU",
+    "set_pool": "sum over valid non-bootstrap lifecycle events per model tick",
+    "temporal_model": "single-layer GRU input 16 hidden 32",
+    "head": "Linear(32,5) over the existing five persistent parity states",
+    "decoder": "existing parity-change decoder plus training-label transition matrix",
+    "decision_delay_ms": 1000.0,
+    "sample_hz": 15.0
+  },
+  "training": {
+    "cache_path": "output/experiments/passage_research/_schema3_nominal_train_spent_dev_cache",
+    "cache_manifest_sha256": "5df3eea712ce13c29d9f28c4390e0c4748039a5d5e87bc58f5ff552b65617870",
+    "epochs": 10,
+    "batch_size": 8,
+    "optimizer": "AdamW",
+    "learning_rate": 0.001,
+    "weight_decay": 0.0001,
+    "seed": 20260914,
+    "loss": "state_cross_entropy",
+    "class_weights": "none",
+    "auxiliary_losses": "none",
+    "early_stopping": false,
+    "hyperparameter_sweeps": false,
+    "cross_world_camera_mismatch_training": false
+  },
+  "spent_real_screen": {
+    "case_source": "exact six current-tracker traces bound by _current_tracker_shared_body_relation_gate_v2.json",
+    "occurrence_tolerance_ms": 1500.0,
+    "pass_only_if": {
+      "expected_events": 5,
+      "matched_events_minimum": 4,
+      "false_events_maximum": 1,
+      "f1_minimum": 0.8,
+      "negative_cases": 2,
+      "negative_cases_with_zero_events": 2
+    },
+    "interpretation": "This is a development screen, not qualification. The candidate must materially improve on the 686D control and improve the false-event tradeoff of V32 before earning any fresh synthetic generation."
+  },
+  "source_bindings": {
+    "passage_features.py": "54754a2313e02c366c96ee6b7102e97824ce8a8b1214eb1521aa29dcc8c5ebf0",
+    "continuity.py": "98201d5099ec6246172caf35fb7dd880c7ad4c6839929a40f3afe016206ea3ca",
+    "synthetic_scene_event_model.py": "2cd63f31295301578190fd7be4911fb5d43022f3b2722b85a99f8cd4e44e47e7",
+    "spent_trace_passage_replay.py": "da64e739d7e0da7d719aec6971bfe7d6d8aaa721bc58996d31341a33557300fd"
+  },
+  "rules": [
+    "Do not change the listed input features, event encoder width, GRU width, training seed, optimizer, learning rate, epoch count, batch size, loss, decoder, or spent-real pass rule after training starts.",
+    "Do not add absolute box geometry, PersonViT similarity, raw embeddings, pair scorers, pose, face identity, thresholds, cooldowns, NMS, or deduplication to rescue a miss.",
+    "Do not use the installed V32 prospective cohort or any untouched candidate-blind real evidence for this development screen.",
+    "If the spent-real screen fails, reject this lifecycle-only family without a hyperparameter rescue.",
+    "If the spent-real screen passes, freeze the exact model bytes and create a new coherent synthetic screen before any real promotion evidence is opened."
+  ]
+}

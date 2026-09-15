@@ -1,9 +1,10 @@
-"""Shared production passage-cycle execution.
+"""Frozen V32 passage-cycle execution over shared perception resources.
 
 This module owns the bounded per-camera-cycle mechanics that sit between raw
-recognition snapshots and :class:`V30PassageRuntime`: PersonViT scheduling,
-crop/embedding execution, V30 track construction, runtime observation, and
-identity-link retention. Policy stays inside ``V30PassageRuntime``.
+recognition snapshots and :class:`V30PassageRuntime`. V32 still owns the sparse
+PersonViT scheduling policy during migration, but the model implementation is
+shared and every produced embedding can also be published into the anonymous
+continuity cache for successor consumers. No second body-ReID call is made.
 """
 
 from __future__ import annotations
@@ -12,6 +13,7 @@ from dataclasses import dataclass
 import time
 from typing import Any, Sequence
 
+from ..continuity import ContinuityOwner
 from .v30_runtime import V30PassageRuntime, V30Track
 
 
@@ -34,12 +36,15 @@ class PassageCycleResult:
     emitted: tuple[Any, ...]
     snapshots_by_track: dict[tuple[str, int], Any]
     observed_slots: frozenset[str]
+    shared_body_embeddings_published: int
 
 
 def service_passage_cycle(
     runtime: V30PassageRuntime,
     personvit: Any,
     streams: Sequence[PassageCycleStream],
+    *,
+    continuity: ContinuityOwner | None = None,
 ) -> PassageCycleResult:
     """Execute one bounded production V32 cycle over the frozen V30 base runtime."""
 
@@ -76,6 +81,7 @@ def service_passage_cycle(
     )
 
     embeddings: dict[tuple[str, int], Any] = {}
+    shared_body_embeddings_published = 0
     personvit_ms = 0.0
     if selected:
         crops = [
@@ -87,6 +93,17 @@ def service_passage_cycle(
             selected, vectors, strict=True
         ):
             embeddings[(slot_id, int(snapshot.track_id))] = vector
+            if continuity is not None:
+                continuity_id = continuity.continuity_id_for_raw(
+                    slot_id,
+                    int(snapshot.track_id),
+                )
+                if continuity_id is not None and continuity.record_body_embedding(
+                    continuity_id,
+                    timestamp_ms=float(snapshot.timestamp_ms),
+                    embedding=vector,
+                ):
+                    shared_body_embeddings_published += 1
         personvit_ms = float(personvit.last_inference_ms)
 
     tracks: list[V30Track] = []
@@ -142,4 +159,5 @@ def service_passage_cycle(
         emitted=emitted,
         snapshots_by_track=snapshots_by_track,
         observed_slots=observed_slots,
+        shared_body_embeddings_published=shared_body_embeddings_published,
     )

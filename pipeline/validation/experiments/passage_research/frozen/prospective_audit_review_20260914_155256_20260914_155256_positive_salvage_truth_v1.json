@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "truth_id": "prospective_audit_review_20260914_155256_20260914_155256_positive_salvage_truth_v1",
+  "evidence_class": "pilot automatic-recorder installed-camera truth",
+  "selection": {
+    "path": "D:\\Project\\SmartCampus2\\pipeline\\validation\\experiments\\passage_research\\frozen\\prospective_audit_review_20260914_155256_20260914_155256_v1.json",
+    "sha256": "6661d8bbdbcd0766c5717f3587960159881bf213420ee7aa94174bbc9996cb78"
+  },
+  "annotations": {
+    "path": "D:\\Project\\SmartCampus2\\output\\passage_validation\\prospective_audit_review_20260914_155256_20260914_155256_positive_salvage_v1\\annotations.json",
+    "sha256": "eaf64bab81c140bcb998792b85c2d926d06905a15323fea030371e6189a8053d"
+  },
+  "truth_frozen_before_live_output_review": true,
+  "reviewed_segments": [
+    {
+      "session_id": "20260914_155256_688f4a3e",
+      "session_started_at": "2026-09-14T08:52:56.000+00:00",
+      "origin_units": [
+        "H001"
+      ],
+      "target_fps": 15.0,
+      "coordinate_system": "clip_source_relative_v1",
+      "review_clock_window": "2026-09-14T08:52:56.000+00:00/2026-09-14T08:57:56.035+00:00",
+      "clip_window_seconds": [
+        0.0,
+        300.035
+      ],
+      "segment_id": "R0001",
+      "truth_scope": "positive_discovery_only",
+      "pre_truth_provenance": "independent_validation_audit",
+      "source_timing_continuous": false,
+      "crossing_truth_ids": [
+        "20260914_155256_688f4a3e_entry_000171000_000175400"
+      ],
+      "review_note": "full candidate-blind positive-search playback reviewed; visible crossing frozen",
+      "review_mode": "sampled",
+      "visual_observability_for_absence": null,
+      "saved_media_supports_exhaustive_physical_truth": false,
+      "exhaustive_for_physical_crossings": false
+    }
+  ],
+  "crossings": [
+    {
+      "truth_id": "20260914_155256_688f4a3e_entry_000171000_000175400",
+      "segment_id": "R0001",
+      "session_id": "20260914_155256_688f4a3e",
+      "coordinate_system": "clip_source_relative_v1",
+      "direction": "entry",
+      "clip_window_seconds": [
+        171.0,
+        175.4
+      ],
+      "actor": null,
+      "appearance": null,
+      "review_note": "full candidate-blind positive-search playback reviewed; visible crossing frozen"
+    }
+  ],
+  "summary": {
+    "reviewed_segments": 1,
+    "exhaustive_reviewed_segments": 0,
+    "nonexhaustive_reviewed_segments": 1,
+    "truth_crossings": 1,
+    "entries": 1,
+    "exits": 0
+  },
+  "claims": {
+    "formal_certification_supported": false,
+    "pilot_release_evidence_supported": true,
+    "all_reviewed_segments_exhaustive_for_physical_crossings": false,
+    "population_representativeness_requires_selection_review": true
+  }
+}

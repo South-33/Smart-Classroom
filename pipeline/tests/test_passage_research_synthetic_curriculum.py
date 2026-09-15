@@ -43,6 +43,31 @@ def test_curriculum_contains_entry_exit_and_hard_no_event_worlds():
     }
 
 
+def test_near_jamb_family_is_opt_in_and_balanced() -> None:
+    counts = _small_counts()
+    with_near_jamb = CurriculumCounts(
+        ordinary=counts.ordinary,
+        crowded=counts.crowded,
+        mirrored_crowded=counts.mirrored_crowded,
+        reverse_edge_negative=counts.reverse_edge_negative,
+        slow_out_and_back=counts.slow_out_and_back,
+        archive_failure_per_pattern=counts.archive_failure_per_pattern,
+        near_jamb_transfer=8,
+    )
+    baseline = summarize_curriculum(
+        build_curriculum(split="unit-near-jamb-off", counts=counts, base_seed=89)
+    )
+    enabled = summarize_curriculum(
+        build_curriculum(split="unit-near-jamb-on", counts=with_near_jamb, base_seed=89)
+    )
+
+    assert "near_jamb_transfer" not in baseline["families"]
+    assert enabled["families"]["near_jamb_transfer"] == 8
+    assert enabled["actor_scenarios"]["near_jamb_entry"] == 4
+    assert enabled["actor_scenarios"]["near_jamb_exit"] == 4
+    assert enabled["truth_directions"]["entry"] == enabled["truth_directions"]["exit"]
+
+
 def test_manifest_locks_two_camera_runtime_scope_and_label_boundary():
     manifest = build_manifest(split="unit-manifest", counts=_small_counts(), base_seed=99)
     scope = manifest["summary"]["scope"]

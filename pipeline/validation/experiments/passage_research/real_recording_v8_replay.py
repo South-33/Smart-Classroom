@@ -181,6 +181,135 @@ def build_embedding_cache_for_units(
     }
 
 
+def build_embedding_cache_for_trace(
+    *,
+    trace_path: Path,
+    session_path: Path,
+    session_id: str,
+    model_path: Path,
+    cache_path: Path,
+    batch_size: int = 64,
+) -> dict[str, Any]:
+    """Build a PersonViT cache directly from one tracker-boundary trace.
+
+    The archived cache builder above enumerates observations through replay
+    units backed by the archive's original ``samples.jsonl``.  Current
+    perception diagnostics can produce a different tracker boundary over the
+    same already-spent videos, so their observation identity keys no longer
+    match that archive cache.  This helper preserves the exact same cache/key
+    format while taking the tracker trace itself as the observation source.
+
+    Cache construction stays candidate-independent: every track observation
+    in the trace is encoded once. Sparse scheduling remains a replay/runtime
+    concern and decides later which cached vectors are consumed.
+    """
+
+    if batch_size <= 0:
+        raise ValueError("batch_size must be positive")
+    if not trace_path.is_file():
+        raise FileNotFoundError(trace_path)
+    if not session_path.is_dir():
+        raise FileNotFoundError(session_path)
+    if not session_id:
+        raise ValueError("session_id must not be empty")
+
+    encoder = PersonViTEncoder(model_path)
+    video = _VideoReader()
+    keys: list[str] = []
+    vectors: list[np.ndarray] = []
+    pending_keys: list[str] = []
+    pending_tensors: list[np.ndarray] = []
+    inference_calls = 0
+    trace_rows = 0
+
+    def flush() -> None:
+        nonlocal inference_calls
+        if not pending_tensors:
+            return
+        batch = np.asarray(pending_tensors, dtype=np.float32)
+        output = np.asarray(
+            encoder.session.run(["embeddings"], {"images": batch})[0],
+            dtype=np.float32,
+        )
+        norms = np.linalg.norm(output, axis=1, keepdims=True)
+        output = output / np.maximum(norms, 1e-12)
+        keys.extend(pending_keys)
+        vectors.extend(np.ascontiguousarray(row) for row in output)
+        pending_keys.clear()
+        pending_tensors.clear()
+        inference_calls += 1
+
+    try:
+        with trace_path.open("r", encoding="utf-8") as handle:
+            for order, raw in enumerate(handle):
+                raw = raw.strip()
+                if not raw:
+                    continue
+                trace_rows += 1
+                row = json.loads(raw)
+                sample_index = int(row.get("sample_index", order))
+                tracks_by_slot = row.get("tracks") or {}
+                for slot in ("A", "B"):
+                    payload = tracks_by_slot.get(slot) or row.get(slot) or {}
+                    tracks = list(payload.get("tracks") or ())
+                    if not tracks:
+                        continue
+                    fallback_slot = row.get(slot) or {}
+                    frame_index = int(
+                        payload.get(
+                            "frame_index",
+                            fallback_slot.get("frame_index", sample_index),
+                        )
+                    )
+                    frame = video.frame(session_path, slot, frame_index)
+                    source_size = payload.get("frame_size") or [1920, 1080]
+                    detections = _scaled_detections(
+                        tracks,
+                        source_size=source_size,
+                        frame_shape=frame.shape,
+                    )
+                    for track, detection in zip(tracks, detections, strict=True):
+                        timestamp_ms = float(
+                            track.get("timestamp_ms", payload.get("timestamp_ms", 0.0))
+                        )
+                        key = _embedding_key(
+                            session_id,
+                            sample_index,
+                            slot,
+                            int(track["track_id"]),
+                            timestamp_ms,
+                        )
+                        pending_keys.append(key)
+                        pending_tensors.append(_preprocess_crop(frame, detection))
+                        if len(pending_tensors) >= batch_size:
+                            flush()
+        flush()
+    finally:
+        video.close()
+
+    if len(keys) != len(set(keys)):
+        raise RuntimeError("embedding cache keys are not unique")
+    embeddings = np.asarray(vectors, dtype=np.float32).reshape((-1, 384))
+    cache_path.parent.mkdir(parents=True, exist_ok=True)
+    np.savez_compressed(
+        cache_path,
+        keys=np.asarray(keys),
+        embeddings=embeddings,
+        model_sha256=np.asarray([_sha256(model_path)]),
+    )
+    return {
+        "path": str(cache_path),
+        "keys": len(keys),
+        "trace_rows": trace_rows,
+        "trace_sha256": _sha256(trace_path),
+        "session_id": session_id,
+        "inference_calls": inference_calls,
+        "batch_size": batch_size,
+        "model_sha256": _sha256(model_path),
+        "bytes": cache_path.stat().st_size,
+    }
+
+
 def build_embedding_cache(
     *,
     media_root: Path,

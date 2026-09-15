@@ -26,7 +26,12 @@ from .crowded_harness import (
     generate_slow_passage_worlds,
     truth_for_crowded_world,
 )
-from .physical_harness import World, generate_worlds, truth_for_world
+from .physical_harness import (
+    World,
+    generate_near_jamb_worlds,
+    generate_worlds,
+    truth_for_world,
+)
 
 
 WorldLike = World | CrowdedWorld
@@ -42,6 +47,7 @@ class CurriculumCounts:
     reverse_edge_negative: int = 300
     slow_out_and_back: int = 300
     archive_failure_per_pattern: int = 300
+    near_jamb_transfer: int = 0
 
     def scaled(self, factor: float) -> "CurriculumCounts":
         if factor <= 0.0:
@@ -57,6 +63,7 @@ class CurriculumCounts:
             reverse_edge_negative=scale(self.reverse_edge_negative),
             slow_out_and_back=scale(self.slow_out_and_back),
             archive_failure_per_pattern=scale(self.archive_failure_per_pattern),
+            near_jamb_transfer=(0 if self.near_jamb_transfer == 0 else scale(self.near_jamb_transfer)),
         )
 
 
@@ -86,8 +93,12 @@ def build_curriculum(
     if not split.strip():
         raise ValueError("split must not be empty")
     for field in fields(counts):
-        value = getattr(counts, field.name)
-        if int(value) <= 0:
+        value = int(getattr(counts, field.name))
+        if field.name == "near_jamb_transfer":
+            if value < 0:
+                raise ValueError("near_jamb_transfer must be non-negative")
+            continue
+        if value <= 0:
             raise ValueError(f"{field.name} must be positive")
 
     items: list[CurriculumWorld] = []
@@ -143,6 +154,15 @@ def build_curriculum(
             base_seed=base_seed + 53,
         ),
     )
+    if counts.near_jamb_transfer:
+        add(
+            "near_jamb_transfer",
+            generate_near_jamb_worlds(
+                counts.near_jamb_transfer,
+                split=_family_split(split, "near-jamb-transfer"),
+                base_seed=base_seed + 61,
+            ),
+        )
 
     world_ids = [item.world.world_id for item in items]
     seeds = [(item.family, int(item.world.seed)) for item in items]
@@ -253,11 +273,15 @@ def _counts_from_args(args: argparse.Namespace) -> CurriculumCounts:
         "reverse_edge_negative": args.reverse_edge_negative,
         "slow_out_and_back": args.slow_out_and_back,
         "archive_failure_per_pattern": args.archive_failure_per_pattern,
+        "near_jamb_transfer": args.near_jamb_transfer,
     }
     values = asdict(counts)
     for key, value in overrides.items():
         if value is not None:
-            if value <= 0:
+            if key == "near_jamb_transfer":
+                if value < 0:
+                    raise SystemExit("--near-jamb-transfer must be non-negative")
+            elif value <= 0:
                 raise SystemExit(f"--{key.replace('_', '-')} must be positive")
             values[key] = int(value)
     return CurriculumCounts(**values)
@@ -273,6 +297,7 @@ def main() -> None:
     parser.add_argument("--mirrored-crowded", type=int)
     parser.add_argument("--reverse-edge-negative", type=int)
     parser.add_argument("--slow-out-and-back", type=int)
+    parser.add_argument("--near-jamb-transfer", type=int)
     parser.add_argument("--archive-failure-per-pattern", type=int)
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()

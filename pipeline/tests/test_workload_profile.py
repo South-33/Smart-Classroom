@@ -4,6 +4,8 @@ import importlib.util
 import json
 from pathlib import Path
 
+import pytest
+
 
 MODULE_PATH = Path(__file__).parents[1] / "validation" / "run_workload_profile.py"
 SPEC = importlib.util.spec_from_file_location("workload_profile", MODULE_PATH)
@@ -15,6 +17,87 @@ SPEC.loader.exec_module(PROFILE)
 def test_profiler_invokes_the_canonical_replay_adapter() -> None:
     assert PROFILE.BENCHMARK == MODULE_PATH.with_name("run_production_replay.py")
     assert PROFILE.BENCHMARK.is_file()
+
+
+def test_scrfd_profile_uses_deferred_face_search_for_pad_contract(tmp_path: Path) -> None:
+    class Args:
+        config = tmp_path / "config.json"
+        registry = tmp_path / "registry.json"
+        sample_fps = 0.0
+        warmup_pairs = 15
+        max_pairs = 600
+        cpu_max_khz = 1_497_600
+        deferred_recognition_batch_size = 2
+        face_scan_hz = 10.0
+        face_scan_max_edge = 224
+        profile = False
+        telemetry_interval = 0.05
+        tegrastats = False
+        gpu_profiles = ["turbo"]
+        performance_lease = True
+        target_label = None
+        tracker_config = None
+        calibration_json = None
+        pose_max_nose_offset_ratio = None
+        pose_max_calibration_disagreement_ratio = None
+        topdown_pose = None
+
+    command = PROFILE._replay_command(
+        args=Args(),
+        workload={
+            "video_a": tmp_path / "a.mp4",
+            "video_b": tmp_path / "b.mp4",
+            "name": "hard",
+            "scene_class": "hard",
+        },
+        gpu_profile="turbo",
+        face_path="scrfd",
+        report_path=tmp_path / "report.json",
+        pair_log_path=tmp_path / "pairs.jsonl",
+    )
+
+    assert "--deferred-face-search" in command
+
+
+def test_profile_can_measure_pose_free_architecture(tmp_path: Path) -> None:
+    class Args:
+        config = tmp_path / "config.json"
+        registry = tmp_path / "registry.json"
+        sample_fps = 0.0
+        warmup_pairs = 15
+        max_pairs = 600
+        cpu_max_khz = 1_497_600
+        deferred_recognition_batch_size = 2
+        face_scan_hz = 10.0
+        face_scan_max_edge = 224
+        profile = False
+        telemetry_interval = 0.05
+        tegrastats = False
+        gpu_profiles = ["turbo"]
+        performance_lease = True
+        target_label = None
+        tracker_config = None
+        calibration_json = None
+        pose_max_nose_offset_ratio = None
+        pose_max_calibration_disagreement_ratio = None
+        topdown_pose = False
+
+    command = PROFILE._replay_command(
+        args=Args(),
+        workload={
+            "video_a": tmp_path / "a.mp4",
+            "video_b": tmp_path / "b.mp4",
+            "name": "hard",
+            "scene_class": "hard",
+        },
+        gpu_profile="turbo",
+        face_path="scrfd",
+        report_path=tmp_path / "report.json",
+        pair_log_path=tmp_path / "pairs.jsonl",
+    )
+
+    assert "--deferred-face-search" in command
+    assert "--no-topdown-pose" in command
 
 
 def test_nvpmodel_guard_temporarily_selects_maxn_super_and_restores(
@@ -60,8 +143,10 @@ def test_nvpmodel_guard_temporarily_selects_maxn_super_and_restores(
 def test_manifest_resolves_repo_relative_inputs(tmp_path: Path) -> None:
     video_a = tmp_path / "a.mp4"
     video_b = tmp_path / "b.mp4"
+    passage_truth = tmp_path / "passage_truth.json"
     video_a.write_bytes(b"a")
     video_b.write_bytes(b"b")
+    passage_truth.write_text("{}", encoding="utf-8")
     manifest = tmp_path / "manifest.json"
     manifest.write_text(
         json.dumps(
@@ -72,6 +157,7 @@ def test_manifest_resolves_repo_relative_inputs(tmp_path: Path) -> None:
                         "scene_class": "easy",
                         "video_a": str(video_a),
                         "video_b": str(video_b),
+                        "passage_ground_truth": str(passage_truth),
                         "requirements": {
                             "min_peak_tracks_per_stream": 2,
                             "min_pipeline_pairs_per_second": 29.4,
@@ -87,10 +173,83 @@ def test_manifest_resolves_repo_relative_inputs(tmp_path: Path) -> None:
 
     assert workloads[0]["name"] == "easy"
     assert workloads[0]["video_a"] == video_a.resolve()
+    assert workloads[0]["passage_ground_truth"] == passage_truth.resolve()
     assert workloads[0]["requirements"] == {
         "min_peak_tracks_per_stream": 2.0,
         "min_pipeline_pairs_per_second": 29.4,
     }
+
+
+def test_manifest_accepts_utf8_bom_from_windows_tools(tmp_path: Path) -> None:
+    video = tmp_path / "clip.mp4"
+    video.write_bytes(b"video")
+    manifest = tmp_path / "manifest.json"
+    manifest.write_text(
+        json.dumps(
+            {
+                "workloads": [
+                    {
+                        "name": "portable",
+                        "scene_class": "unlabelled",
+                        "video_a": str(video),
+                        "video_b": str(video),
+                        "requirements": {},
+                    }
+                ]
+            }
+        ),
+        encoding="utf-8-sig",
+    )
+
+    workloads = PROFILE.load_manifest(manifest)
+
+    assert workloads[0]["name"] == "portable"
+
+
+def test_replay_command_forwards_passage_shadow_and_workload_truth(tmp_path: Path) -> None:
+    model = tmp_path / "successor.pt"
+    truth = tmp_path / "truth.json"
+
+    class Args:
+        config = tmp_path / "config.json"
+        registry = tmp_path / "registry.json"
+        sample_fps = 0.0
+        warmup_pairs = 0
+        max_pairs = 600
+        cpu_max_khz = 1_497_600
+        deferred_recognition_batch_size = 0
+        face_scan_hz = 10.0
+        face_scan_max_edge = 224
+        profile = False
+        telemetry_interval = 0.05
+        tegrastats = False
+        gpu_profiles = ["turbo"]
+        performance_lease = True
+        target_label = None
+        tracker_config = None
+        calibration_json = None
+        pose_max_nose_offset_ratio = None
+        pose_max_calibration_disagreement_ratio = None
+        topdown_pose = None
+        passage_successor_model = model
+
+    command = PROFILE._replay_command(
+        args=Args(),
+        workload={
+            "video_a": tmp_path / "a.mp4",
+            "video_b": tmp_path / "b.mp4",
+            "name": "spent",
+            "scene_class": "hard",
+            "passage_ground_truth": truth,
+        },
+        gpu_profile="turbo",
+        face_path="production",
+        report_path=tmp_path / "report.json",
+        pair_log_path=tmp_path / "pairs.jsonl",
+    )
+
+    assert command[command.index("--passage-successor-model") + 1] == str(model)
+    assert command[command.index("--passage-ground-truth") + 1] == str(truth)
 
 
 def test_manifest_rejects_unknown_requirement(tmp_path: Path) -> None:
@@ -156,6 +315,7 @@ def test_comparison_groups_runs_without_a_fixed_fps_threshold() -> None:
                         "adapter_name": "offline-replay",
                         "stream_order": ["A", "B"],
                     },
+                    "body_reid": {"enabled": False},
                     "pipeline_pairs_per_second": 10.0,
                     "replay_pairs_per_second_including_read": 9.0,
                     "cycle_ms": {"p95_ms": 100.0},
@@ -314,6 +474,55 @@ def test_trace_summary_measures_crowd_and_overlap_coverage(tmp_path: Path) -> No
     assert summary["coverage"]["maximum_person_box_iou"] == 0.666667
 
 
+def test_pose_flicker_summary_counts_only_bounded_visible_eligible_gaps() -> None:
+    def pair(index: int, time_ms: float, pose: bool | None, *, y2: int = 540):
+        tracks = []
+        if pose is not None:
+            tracks.append(
+                {
+                    "track_id": 7,
+                    "bbox": [100, 20, 400, y2],
+                    "pose_keypoints": [[10.0, 10.0, 0.9]] if pose else None,
+                }
+            )
+        return {
+            "record_type": "pair",
+            "phase": "timed",
+            "pair_index": index,
+            "capture_positions": [{"time_ms": time_ms}],
+            "model_batch_input": {"frame_specs": [{"shape": [540, 960, 3]}]},
+            "streams": [{"tracks": tracks}],
+        }
+
+    records = [
+        pair(1, 0.0, True),
+        pair(2, 66.667, False),
+        pair(3, 133.333, False),
+        pair(4, 200.0, True),
+        pair(5, 266.667, None),  # tracker absence breaks the halo/flicker run
+        pair(6, 333.333, False),
+        pair(7, 400.0, True),
+        pair(8, 466.667, False, y2=400),  # outside direct close-person gate
+        pair(9, 533.333, True),
+    ]
+
+    summary = PROFILE._pose_flicker_summary(records)
+
+    assert summary["bounded_gap_count"] == 1
+    assert summary["max_gap_ms"] == 200.0
+    assert summary["max_missing_pair_count"] == 2
+    assert summary["largest_gaps"] == [
+        {
+            "stream_index": 0,
+            "track_id": 7,
+            "missing_pair_count": 2,
+            "gap_ms": 200.0,
+            "before_pair_index": 1,
+            "after_pair_index": 4,
+        }
+    ]
+
+
 def test_trace_summary_preserves_tail_attribution_fields(tmp_path: Path) -> None:
     trace_path = tmp_path / "tail.pairs.jsonl"
     trace_path.write_text(
@@ -439,6 +648,7 @@ def test_successful_execution_without_requirements_is_unqualified() -> None:
                 "adapter_name": "offline-replay",
                 "stream_order": ["A", "B"],
             },
+            "body_reid": {"enabled": False},
         },
         trace={},
     )
@@ -810,6 +1020,58 @@ def test_gpu_clock_sensitivity_aggregate_exposes_invalid_pair() -> None:
     assert any("sampling timed_pairs" in item for item in result["pairs"][1]["evidence"]["mismatches"])
 
 
+def test_execution_contract_accepts_shared_slack_body_reid_owner() -> None:
+    report = {
+        "pipeline_execution_contract": PROFILE.PRODUCTION_BATCH_EXECUTION_CONTRACT,
+        "model_batch_contract": {
+            "contract_ok": True,
+            "adapter_name": "offline-replay",
+            "stream_order": ["A", "B"],
+        },
+        "body_reid": {
+            "enabled": True,
+            "runtime_name": "tensorrt-fp16/test",
+            "execution_owner": "shared_slack_queue",
+            "refresh_ms": 500.0,
+            "max_request_age_ms": 250.0,
+            "max_pending": 16,
+            "queue": {
+                "refresh_ms": 500.0,
+                "max_request_age_ms": 250.0,
+                "max_pending": 16,
+            },
+        },
+    }
+
+    assert PROFILE._execution_contract_ok(report) is True
+
+
+def test_execution_contract_accepts_v32_as_temporary_body_reid_owner_without_second_queue() -> None:
+    report = {
+        "pipeline_execution_contract": PROFILE.PRODUCTION_BATCH_EXECUTION_CONTRACT,
+        "model_batch_contract": {
+            "contract_ok": True,
+            "adapter_name": "offline-replay",
+            "stream_order": ["A", "B"],
+        },
+        "body_reid": {
+            "enabled": True,
+            "runtime_name": "tensorrt-fp16/test",
+            "execution_owner": "v32_passage",
+            "queue": None,
+        },
+        "passage": {"enabled": True},
+        "production_passage": {
+            "runtime_mode": PROFILE.PRODUCTION_PASSAGE_MODE,
+            "runtime_profile_sha256": PROFILE.PRODUCTION_PASSAGE_PROFILE_SHA256,
+        },
+    }
+
+    assert PROFILE._execution_contract_ok(report) is True
+    report["body_reid"]["queue"] = {"pending": 0}
+    assert PROFILE._execution_contract_ok(report) is False
+
+
 def test_execution_contract_fails_closed_on_wrong_production_passage_profile() -> None:
     report = {
         "pipeline_execution_contract": PROFILE.PRODUCTION_BATCH_EXECUTION_CONTRACT,
@@ -817,6 +1079,12 @@ def test_execution_contract_fails_closed_on_wrong_production_passage_profile() -
             "contract_ok": True,
             "adapter_name": "offline-replay",
             "stream_order": ["A", "B"],
+        },
+        "body_reid": {
+            "enabled": True,
+            "runtime_name": "tensorrt-fp16/test",
+            "execution_owner": "v32_passage",
+            "queue": None,
         },
         "passage": {"enabled": True},
         "production_passage": {
@@ -829,3 +1097,52 @@ def test_execution_contract_fails_closed_on_wrong_production_passage_profile() -
         PROFILE.PRODUCTION_PASSAGE_PROFILE_SHA256
     )
     assert PROFILE._execution_contract_ok(report) is True
+
+
+def test_execution_contract_fails_closed_when_enabled_body_reid_is_not_live_parity() -> None:
+    report = {
+        "pipeline_execution_contract": PROFILE.PRODUCTION_BATCH_EXECUTION_CONTRACT,
+        "model_batch_contract": {
+            "contract_ok": True,
+            "adapter_name": "offline-replay",
+            "stream_order": ["A", "B"],
+        },
+        "body_reid": {
+            "enabled": True,
+            "runtime_name": None,
+            "execution_owner": "shared_slack_queue",
+            "refresh_ms": 500.0,
+            "max_request_age_ms": 250.0,
+            "max_pending": 16,
+            "queue": {
+                "refresh_ms": 500.0,
+                "max_request_age_ms": 250.0,
+                "max_pending": 16,
+            },
+        },
+        "passage": {"enabled": False},
+    }
+
+    assert PROFILE._execution_contract_ok(report) is False
+    report["body_reid"]["runtime_name"] = "tensorrt-fp16/test"
+    assert PROFILE._execution_contract_ok(report) is True
+
+
+def test_offline_profile_refuses_active_validation_audit() -> None:
+    with pytest.raises(RuntimeError, match="validation audit is active"):
+        PROFILE._assert_recorder_allows_engine_outage(
+            {"validation_audit_active": True, "validation_audit_current_time_in_scope": True}
+        )
+
+
+def test_offline_profile_refuses_audit_collection_window_even_between_captures() -> None:
+    with pytest.raises(RuntimeError, match="collection window"):
+        PROFILE._assert_recorder_allows_engine_outage(
+            {"validation_audit_active": False, "validation_audit_current_time_in_scope": True}
+        )
+
+
+def test_offline_profile_allows_engine_outage_outside_audit_window() -> None:
+    PROFILE._assert_recorder_allows_engine_outage(
+        {"validation_audit_active": False, "validation_audit_current_time_in_scope": False}
+    )

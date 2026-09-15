@@ -13,7 +13,9 @@ This command never fetches media, opens candidate output, freezes evidence, or
 changes recorder/runtime state. It is the operator-facing source for dynamic
 cohort counts that should not be copied into the runbook.
 #>
-param()
+param(
+    [switch]$Compact
+)
 
 $ErrorActionPreference = "Stop"
 
@@ -25,6 +27,7 @@ $frozenDir = Join-Path $PSScriptRoot "frozen"
 $harnessModule = "pipeline.validation.experiments.passage_research.pilot_auto_passage_harness"
 $schedulerQualificationPath = Join-Path $frozenDir "v30_endpoint_demand_personvit_schedule_jetson_qualification_v1.json"
 $candidateTransferPath = Join-Path $frozenDir "candidate_v32_transfer_verdict_v1.json"
+$successorRejectionPath = Join-Path $frozenDir "destination_border_clearance_v1_production_rejection_without_scoring_v1.json"
 
 function Invoke-JsonNative {
     param(
@@ -62,6 +65,25 @@ if (-not (Test-Path -LiteralPath $policyHelper -PathType Leaf)) {
 $activePolicy = Get-PilotActiveProspectivePolicy -RepoRoot $repoRoot
 $policyPath = [string]$activePolicy.path
 $policyJson = Get-Content -LiteralPath $policyPath -Raw -Encoding UTF8 | ConvertFrom-Json
+$productionConfigPath = Join-Path $repoRoot "config.json"
+if (-not (Test-Path -LiteralPath $productionConfigPath -PathType Leaf)) {
+    throw "Production config is missing: $productionConfigPath"
+}
+$productionConfig = Get-Content -LiteralPath $productionConfigPath -Raw -Encoding UTF8 | ConvertFrom-Json
+$productionPassageEnabled = [bool]$productionConfig.passage.enabled
+$successorRejection = $null
+if (Test-Path -LiteralPath $successorRejectionPath -PathType Leaf) {
+    $successorRejection = Get-Content -LiteralPath $successorRejectionPath -Raw -Encoding UTF8 | ConvertFrom-Json
+    if (
+        [string]$successorRejection.mode -ne "successor_production_rejection_without_scoring" -or
+        [string]$successorRejection.decision -ne "rejected_for_production_qualification_without_scoring" -or
+        [bool]$successorRejection.candidate_output_generated_or_opened -or
+        [bool]$successorRejection.candidate_output_consulted
+    ) {
+        throw "Frozen successor rejection receipt is malformed or does not preserve the blind boundary: $successorRejectionPath"
+    }
+}
+$successorRejectedWithoutScoring = $null -ne $successorRejection
 
 $livePolicy = Invoke-JsonNative -Command "powershell" -Arguments @(
     "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $transferScript,
@@ -143,23 +165,51 @@ try {
         "--recent-storage-limit", "12"
     ) -FailureMessage "Pilot passage audit capacity projection failed"
 
-    $scheduleProjectionArgs = @(
-        "-m", $harnessModule,
-        "audit-schedule-projection",
-        "--observed-at-utc", ([string]$livePolicy.live.observed_at_utc),
-        "--next-deadline-seconds", ([string]$livePolicy.live.next_validation_audit_seconds),
-        "--interval-seconds", ([string]$livePolicy.live.interval_seconds),
-        "--duration-seconds", ([string]$livePolicy.live.duration_seconds),
-        "--jitter-seconds", ([string]$livePolicy.live.jitter_seconds),
-        "--local-utc-offset-minutes", ([string]$livePolicy.live.local_utc_offset_minutes)
-    )
-    foreach ($weekday in @($livePolicy.live.iso_weekdays)) {
-        $scheduleProjectionArgs += @("--iso-weekday", ([string]$weekday))
+    $scheduleIntervalSeconds = [double]$livePolicy.live.interval_seconds
+    $nextAuditDeadline = $livePolicy.live.next_validation_audit_seconds
+    if ($scheduleIntervalSeconds -eq 0.0 -or $null -eq $nextAuditDeadline) {
+        $scheduleProjection = [pscustomobject]@{
+            schema_version = 1
+            purpose = "read-only projection of the next predeclared in-scope validation-audit deadline"
+            state = if ($scheduleIntervalSeconds -eq 0.0) { "paused" } else { "unavailable_missing_deadline" }
+            exact_under_current_phase = $false
+            candidate_output_consulted = $false
+            changes_frozen_schedule = $false
+            observed_at_utc = [string]$livePolicy.live.observed_at_utc
+            next_raw_deadline_seconds_from_observation = $null
+            projected_start_utc = $null
+            projected_end_utc = $null
+            projected_start_local = $null
+            projected_end_local = $null
+            seconds_from_observation_to_start = $null
+            seconds_until_start_at_snapshot = $null
+            phase_assumption = if ($scheduleIntervalSeconds -eq 0.0) {
+                "validation-audit scheduling is durably paused; a new prospective policy must explicitly resume collection"
+            }
+            else {
+                "recorder reported no next validation-audit deadline; next-window readiness fails closed until the schedule is repaired"
+            }
+        }
     }
-    foreach ($window in @($livePolicy.live.local_time_windows)) {
-        $scheduleProjectionArgs += @("--local-time-window", ([string]$window))
+    else {
+        $scheduleProjectionArgs = @(
+            "-m", $harnessModule,
+            "audit-schedule-projection",
+            "--observed-at-utc", ([string]$livePolicy.live.observed_at_utc),
+            "--next-deadline-seconds", ([string]$nextAuditDeadline),
+            "--interval-seconds", ([string]$scheduleIntervalSeconds),
+            "--duration-seconds", ([string]$livePolicy.live.duration_seconds),
+            "--jitter-seconds", ([string]$livePolicy.live.jitter_seconds),
+            "--local-utc-offset-minutes", ([string]$livePolicy.live.local_utc_offset_minutes)
+        )
+        foreach ($weekday in @($livePolicy.live.iso_weekdays)) {
+            $scheduleProjectionArgs += @("--iso-weekday", ([string]$weekday))
+        }
+        foreach ($window in @($livePolicy.live.local_time_windows)) {
+            $scheduleProjectionArgs += @("--local-time-window", ([string]$window))
+        }
+        $scheduleProjection = Invoke-JsonNative -Command $python -Arguments $scheduleProjectionArgs -FailureMessage "Pilot passage next-window schedule projection failed"
     }
-    $scheduleProjection = Invoke-JsonNative -Command $python -Arguments $scheduleProjectionArgs -FailureMessage "Pilot passage next-window schedule projection failed"
 }
 finally {
     Remove-Item -LiteralPath $tempRoot -Recurse -Force -ErrorAction SilentlyContinue
@@ -224,6 +274,24 @@ $closureLastSessionId = if ($null -ne $collectionClosure) {
 else {
     ""
 }
+$closureQualificationEligible = if (
+    $null -ne $collectionClosure -and
+    $null -ne $collectionClosure.PSObject.Properties["qualification_eligible"]
+) {
+    [bool]$collectionClosure.qualification_eligible
+}
+else {
+    $true
+}
+$closureQualificationIneligibilityReason = if (
+    $null -ne $collectionClosure -and
+    $null -ne $collectionClosure.PSObject.Properties["qualification_ineligibility_reason"]
+) {
+    [string]$collectionClosure.qualification_ineligibility_reason
+}
+else {
+    ""
+}
 $liveCollectionPaused = (
     [double]$livePolicy.live.interval_seconds -eq 0.0 -and
     -not [bool]$livePolicy.live.validation_audit_active -and
@@ -269,6 +337,15 @@ else {
 $closedCohortPauseHealthy = (
     $liveCollectionPaused -and
     $closureMatchesDeclaredBoundary -and
+    $closureQualificationEligible -and
+    [bool]$collectionClosure.resume_requires_new_prospective_policy -and
+    $chainHealthy -and
+    $remoteClosedCovered
+)
+$retiredCohortPauseHealthy = (
+    $liveCollectionPaused -and
+    $closureMatchesLatestCompleted -and
+    -not $closureQualificationEligible -and
     [bool]$collectionClosure.resume_requires_new_prospective_policy -and
     $chainHealthy -and
     $remoteClosedCovered
@@ -276,9 +353,13 @@ $closedCohortPauseHealthy = (
 $collectionStateHealthy = (
     [bool]$livePolicy.conformant -or
     $truthTargetPauseHealthy -or
-    $closedCohortPauseHealthy
+    $closedCohortPauseHealthy -or
+    $retiredCohortPauseHealthy
 )
-$collectionState = if ($closedCohortPauseHealthy) {
+$collectionState = if ($retiredCohortPauseHealthy) {
+    "paused_retired_cohort"
+}
+elseif ($closedCohortPauseHealthy) {
     "paused_closed_cohort"
 }
 elseif ($truthTargetPauseHealthy) {
@@ -394,6 +475,29 @@ $detectorAcceptanceComplete = (
     [bool]$acceptanceStatus.acceptance_complete -and
     [bool]$acceptanceStatus.pass
 )
+$liveOriginalPolicyClosePreflightReady = (
+    $chainHealthy -and
+    $remoteClosedCovered -and
+    [bool]$livePolicy.conformant -and
+    $runtimeBindingMatchesProduction -and
+    $inferenceScheduleMatchesPolicy -and
+    $runtimeCandidateTransferAuthorized -and
+    $inputQualifiedCollectorSupported -and
+    [bool]$opportunityStatus.valid -and
+    [int]$opportunityStatus.summary.ledger_gap_count -eq 0
+)
+$runtimeContractRetirementRecommended = (
+    -not $productionPassageEnabled -and
+    $null -eq $collectionClosure -and
+    $candidateScoreArtifactCountForCollection -eq 0 -and
+    $chainHealthy -and
+    $remoteClosedCovered -and
+    (
+        -not $runtimeBindingMatchesProduction -or
+        -not $inferenceScheduleMatchesPolicy -or
+        -not $runtimeCandidateTransferAuthorized
+    )
+)
 
 $nextAction = "wait_for_next_natural_audit"
 $nextCommand = ".\dev.ps1 validate pilot-passage status"
@@ -405,9 +509,23 @@ elseif ([int]$preservationSummary.new_session_count -gt 0) {
     $nextAction = "preserve_closed_audits"
     $nextCommand = ".\dev.ps1 validate pilot-passage preserve-new-audits"
 }
+elseif ($retiredCohortPauseHealthy) {
+    $nextAction = if ($successorRejectedWithoutScoring) { "production_safe_passage_disabled" } else { "prepare_successor_evaluation_contract" }
+    $nextCommand = ".\dev.ps1 validate pilot-passage status"
+}
+elseif ($truthTargetReached -and $null -eq $collectionClosure -and $runtimeContractRetirementRecommended) {
+    $nextAction = "retire_superseded_runtime_contract"
+    $nextCommand = ".\dev.ps1 validate pilot-passage retire-runtime-contract"
+}
 elseif ($truthTargetReached -and $null -eq $collectionClosure) {
-    $nextAction = "close_at_candidate_blind_truth_target"
-    $nextCommand = ".\dev.ps1 validate pilot-passage close-at-truth-target"
+    if ($liveOriginalPolicyClosePreflightReady) {
+        $nextAction = "close_at_candidate_blind_truth_target"
+        $nextCommand = ".\dev.ps1 validate pilot-passage close-at-truth-target"
+    }
+    else {
+        $nextAction = "inspect_truth_target_close_preflight"
+        $nextCommand = ".\dev.ps1 validate pilot-passage close-at-truth-target -PlanOnly"
+    }
 }
 elseif (-not $collectionStateHealthy) {
     $nextAction = "restore_live_audit_policy_before_review"
@@ -460,7 +578,7 @@ $cleanRuntimeChangeBoundaryReady = (
     $collectionStateHealthy
 )
 
-[pscustomobject]@{
+$status = [pscustomobject]@{
     schema_version = 1
     mode = "pilot-passage-status"
     read_only = $true
@@ -568,8 +686,26 @@ $cleanRuntimeChangeBoundaryReady = (
             matches_latest_completed_remote_session = $closureMatchesLatestCompleted
             truth_target_boundary_expected = $truthTargetClosureExpected
             matches_declared_cohort_boundary = $closureMatchesDeclaredBoundary
+            qualification_eligible = $closureQualificationEligible
+            qualification_ineligibility_reason = $closureQualificationIneligibilityReason
             reason = [string]$collectionClosure.reason
             resume_requires_new_prospective_policy = [bool]$collectionClosure.resume_requires_new_prospective_policy
+        }
+    }
+    else {
+        $null
+    }
+    successor_evaluation = if ($successorRejectedWithoutScoring) {
+        [pscustomobject]@{
+            path = $successorRejectionPath
+            sha256 = (Get-FileHash -LiteralPath $successorRejectionPath -Algorithm SHA256).Hash.ToLowerInvariant()
+            candidate = [string]$successorRejection.candidate
+            decision = [string]$successorRejection.decision
+            performance_failure_claimed = [bool]$successorRejection.performance_failure_claimed
+            candidate_output_generated_or_opened = [bool]$successorRejection.candidate_output_generated_or_opened
+            candidate_output_consulted = [bool]$successorRejection.candidate_output_consulted
+            narrow_runtime_contract_id = [string]$successorRejection.narrow_successor_runtime_contract.contract_id
+            production_safe_state_at_freeze = $successorRejection.production_safe_state_at_freeze
         }
     }
     else {
@@ -688,6 +824,7 @@ $cleanRuntimeChangeBoundaryReady = (
         live_policy_conformant = [bool]$livePolicy.conformant
         truth_target_pause_healthy = $truthTargetPauseHealthy
         closed_cohort_pause_healthy = $closedCohortPauseHealthy
+        retired_cohort_pause_healthy = $retiredCohortPauseHealthy
         collection_state_healthy = $collectionStateHealthy
         clean_runtime_change_boundary_ready = $cleanRuntimeChangeBoundaryReady
         live_runtime_matches_production_binding = $runtimeBindingMatchesProduction
@@ -695,10 +832,61 @@ $cleanRuntimeChangeBoundaryReady = (
         live_candidate_transfer_authorized = $runtimeCandidateTransferAuthorized
         input_qualified_collector_supported = $inputQualifiedCollectorSupported
         opportunity_ledger_valid = [bool]$opportunityStatus.valid
+        original_policy_close_preflight_ready = $liveOriginalPolicyClosePreflightReady
+        runtime_contract_retirement_recommended = $runtimeContractRetirementRecommended
+        production_passage_enabled = $productionPassageEnabled
         prospective_truth_target_reached = $truthTargetReached
         candidate_blind_truth_ready_for_scoring = $candidateBlindTruthReadyForScoring
         detector_acceptance_complete = $detectorAcceptanceComplete
     }
     next_action = $nextAction
     next_command = $nextCommand
-} | ConvertTo-Json -Depth 9
+}
+
+if ($Compact) {
+    [pscustomobject]@{
+        schema_version = 1
+        mode = "pilot-passage-status-compact"
+        read_only = $true
+        collection_state = $collectionState
+        audit_active = [bool]$livePolicy.live.validation_audit_active
+        audit_interval_seconds = [double]$livePolicy.live.interval_seconds
+        production = [pscustomobject]@{
+            engine_state = [string]$runtime.engine.state
+            passage_enabled = [bool]$runtime.passage.enabled
+            learned_body_reid_enabled = [bool]$productionConfig.body_reid.enabled
+        }
+        evidence = [pscustomobject]@{
+            completed_audits = [int]$inboxSummary.complete_session_count
+            covered_completed_audits = [int]$preservationSummary.covered_complete_session_count
+            uncovered_completed_audits = [int]$preservationSummary.new_session_count
+            fetch_backlog = [int]$preservationSummary.new_fetch_session_count
+            acquisition_fault_backlog = [int]$preservationSummary.new_acquisition_fault_session_count
+            frozen_chain_healthy = $chainHealthy
+        }
+        retirement = [pscustomobject]@{
+            closure_present = $null -ne $collectionClosure
+            closure_qualification_eligible = $closureQualificationEligible
+            last_included_session_id = $closureLastSessionId
+            resume_requires_new_prospective_policy = if ($null -eq $collectionClosure) { $false } else { [bool]$collectionClosure.resume_requires_new_prospective_policy }
+            retired_cohort_pause_healthy = $retiredCohortPauseHealthy
+        }
+        successor = if ($successorRejectedWithoutScoring) {
+            [pscustomobject]@{
+                candidate = [string]$successorRejection.candidate
+                decision = [string]$successorRejection.decision
+                candidate_output_generated_or_opened = [bool]$successorRejection.candidate_output_generated_or_opened
+                candidate_output_consulted = [bool]$successorRejection.candidate_output_consulted
+            }
+        }
+        else {
+            $null
+        }
+        state_healthy = $collectionStateHealthy
+        next_action = $nextAction
+        next_command = $nextCommand
+    } | ConvertTo-Json -Depth 6
+}
+else {
+    $status | ConvertTo-Json -Depth 9
+}

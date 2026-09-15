@@ -98,6 +98,22 @@ def test_create_face_embedder_selects_adaface(monkeypatch) -> None:
     assert captured["model_path"] == "pipeline/src/smartcampus/face/models/adaface_ir101_ms1mv2.pt"
     assert captured["engine_path"] is None
     assert captured["require_tensorrt"] is False
+    assert captured["detection_enabled"] is True
+
+
+def test_create_face_embedder_can_skip_resident_face_detector(monkeypatch) -> None:
+    captured: dict[str, object] = {}
+
+    class DummyAdaFace:
+        def __init__(self, **kwargs) -> None:
+            captured.update(kwargs)
+
+    monkeypatch.setattr(factory, "AdaFaceEmbedder", DummyAdaFace)
+    monkeypatch.setattr(factory, "is_jetson", lambda: False)
+
+    factory.create_face_embedder(make_config("adaface"), with_detector=False)
+
+    assert captured["detection_enabled"] is False
 
 
 def test_create_face_embedder_requires_existing_tensorrt_engine_on_jetson(

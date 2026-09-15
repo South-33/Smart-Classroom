@@ -462,6 +462,99 @@ def test_pose_mode_harvests_only_tracks_with_pose_and_defers_adaface() -> None:
     assert source.detect_calls == 0
 
 
+def test_deferred_scrfd_copies_only_track_roi_and_skips_detector_in_hot_path() -> None:
+    source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
+    config = default_app_config()
+    config.face.face_check_interval = 1
+    pipeline = RecognitionPipeline(
+        config,
+        EnrollmentStore(),
+        source,
+        defer_face_search=True,
+    )
+    frame = np.full((720, 1280, 3), 77, dtype=np.uint8)
+
+    prepared = pipeline.prepare(frame, [_track()], frame_index=1, timestamp_ms=33.0)
+
+    assert prepared.candidates == []
+    assert source.detect_calls == 0
+    assert pipeline.pending_face_search_count() == 1
+    request = pipeline.pop_pending_face_search_request()
+    assert request is not None
+    assert request.offset == (190, 150)
+    assert request.crop.shape[:2] == (360, 260)
+    frame[150:510, 190:450] = 0
+    assert int(request.crop[0, 0, 0]) == 77
+
+
+def test_deferred_scrfd_result_flows_to_adaface_queue_with_full_frame_face_box() -> None:
+    detection = _detection(bbox=(20, 20, 120, 120))
+    source = _SourceEmbedder(detection)
+    config = default_app_config()
+    config.face.face_check_interval = 1
+    pipeline = RecognitionPipeline(
+        config,
+        EnrollmentStore(),
+        source,
+        defer_face_search=True,
+    )
+    pipeline.quality_gate = SimpleNamespace(
+        evaluate=lambda **_kwargs: FaceQualityResult(True, True, 0.9, [])
+    )
+    frame = np.full((720, 1280, 3), 128, dtype=np.uint8)
+
+    pipeline.prepare(frame, [_track()], frame_index=1, timestamp_ms=33.0)
+    request = pipeline.pop_pending_face_search_request()
+    assert request is not None
+    assert pipeline.resolve_face_search(request, detection, None) is True
+
+    candidate = pipeline.pop_pending_candidate()
+    assert candidate is not None
+    assert candidate.selected_path == "scrfd"
+    assert candidate.detection is detection
+    assert candidate.evidence.last_face_bbox == (210, 170, 310, 270)
+
+
+def test_deferred_scrfd_result_uses_existing_pad_queue() -> None:
+    detection = _detection(bbox=(20, 20, 120, 120))
+    source = _SourceEmbedder(detection)
+    config = default_app_config()
+    config.face.face_check_interval = 1
+    pipeline = RecognitionPipeline(
+        config,
+        EnrollmentStore(),
+        source,
+        anti_spoof_policy=AntiSpoofPolicy(
+            enabled=True,
+            mode="enforce",
+            runtime="cpu",
+            model_path="unused-in-policy-test.onnx",
+        ),
+        defer_face_search=True,
+    )
+    pipeline.quality_gate = SimpleNamespace(
+        evaluate=lambda **_kwargs: FaceQualityResult(True, True, 0.9, [])
+    )
+    frame = np.full((720, 1280, 3), 128, dtype=np.uint8)
+
+    pipeline.prepare(frame, [_track()], frame_index=1, timestamp_ms=33.0)
+    request = pipeline.pop_pending_face_search_request()
+    assert request is not None
+    assert pipeline.resolve_face_search(request, detection, None) is True
+
+    pad = pipeline.pop_pending_anti_spoof_candidate()
+    assert pad is not None
+    assert pad.pending.selected_path == "scrfd"
+    assert pad.crop.shape[:2] == pipeline.anti_spoof_policy.input_size[::-1]
+    assert pipeline.resolve_anti_spoof(
+        pad,
+        AntiSpoofResult(live_score=0.99, spoof_score=0.005, predicted_class=1),
+    ) == "live"
+    candidate = pipeline.pop_pending_candidate()
+    assert candidate is not None
+    assert candidate.selected_path == "scrfd"
+
+
 def _anti_spoof_pipeline(*, mode: str) -> RecognitionPipeline:
     source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
     embedder = PoseKeypointFaceEmbedder(source, mode="pose")
@@ -744,6 +837,10 @@ def test_genuine_ambiguous_crossing_fails_soft_and_does_not_restore_old_hard_nam
     assert pipeline.states[32].locked_label is None
     assert pipeline.states[31].association_ambiguous is True
     assert pipeline.states[32].association_ambiguous is True
+    alice = pipeline.hard_identity("Alice")
+    bob = pipeline.hard_identity("Bob")
+    assert alice is not None and alice.current_track_id is None
+    assert bob is not None and bob.current_track_id is None
 
     first_clear = replace(
         first_cross,
@@ -771,7 +868,247 @@ def test_genuine_ambiguous_crossing_fails_soft_and_does_not_restore_old_hard_nam
     assert pipeline.states[32].locked_label is None
     assert pipeline.states[31].association_ambiguous is False
     assert pipeline.states[32].association_ambiguous is False
+    assert pipeline.hard_identity("Alice").current_track_id is None
+    assert pipeline.hard_identity("Bob").current_track_id is None
     assert "fresh face evidence after tracker ambiguity" in pipeline.states[31].decision_reason
+
+
+
+def test_two_person_crossing_rebinds_only_provisional_labels_by_appearance() -> None:
+    source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
+    config = default_app_config()
+    config.model.yolo_task = "detect"
+    config.face.appearance_soft_recovery_enabled = True
+    pipeline = RecognitionPipeline(config, EnrollmentStore(), source)
+
+    alice_box = (240, 120, 480, 650)
+    bob_box = (560, 120, 800, 650)
+
+    def body_frame(
+        bodies: tuple[
+            tuple[tuple[int, int, int, int], tuple[tuple[int, int, int], ...]], ...
+        ],
+    ) -> np.ndarray:
+        frame = np.zeros((720, 1080, 3), dtype=np.uint8)
+        for bbox, colors in bodies:
+            x1, y1, x2, y2 = bbox
+            height = y2 - y1
+            for index, color in enumerate(colors):
+                band_top = y1 + index * height // len(colors)
+                band_bottom = y1 + (index + 1) * height // len(colors)
+                frame[band_top:band_bottom, x1:x2] = color
+            for y in range(y1, y2, 16):
+                stripe = frame[y : y + 3, x1:x2].astype(np.int16) + 25
+                frame[y : y + 3, x1:x2] = np.clip(stripe, 0, 255).astype(np.uint8)
+        return frame
+
+    alice_appearance = ((20, 30, 220), (30, 180, 30), (180, 40, 40))
+    bob_appearance = ((180, 180, 20), (180, 20, 180), (20, 180, 180))
+    clear_frame = body_frame(
+        ((alice_box, alice_appearance), (bob_box, bob_appearance))
+    )
+    alice_track = replace(
+        _track(),
+        track_id=31,
+        bbox=alice_box,
+        association_stage="high",
+        association_cost=0.04,
+        association_margin=0.45,
+        association_reciprocal=True,
+    )
+    bob_track = replace(
+        _track(),
+        track_id=32,
+        bbox=bob_box,
+        association_stage="high",
+        association_cost=0.04,
+        association_margin=0.45,
+        association_reciprocal=True,
+    )
+
+    pipeline.prepare(
+        clear_frame,
+        [alice_track, bob_track],
+        frame_index=1,
+        timestamp_ms=0.0,
+        face_attempt_budget=0,
+    )
+    for track_id, label in ((31, "Alice"), (32, "Bob")):
+        state = pipeline.states[track_id]
+        state.locked_label = label
+        state.locked_score = 0.92
+        state.decision_status = "accepted"
+        state.decision_label = label
+    # Capture one clean face-backed body signature for each person before the
+    # overlap. Body appearance is not allowed to create these source labels.
+    pipeline.prepare(
+        clear_frame,
+        [alice_track, bob_track],
+        frame_index=2,
+        timestamp_ms=500.0,
+        face_attempt_budget=0,
+    )
+
+    ambiguous_alice = replace(
+        alice_track,
+        bbox=(360, 120, 600, 650),
+        association_cost=0.24,
+        association_margin=0.03,
+    )
+    ambiguous_bob = replace(
+        bob_track,
+        bbox=(440, 120, 680, 650),
+        association_cost=0.25,
+        association_margin=0.02,
+    )
+    overlap_frame = body_frame(
+        (
+            (ambiguous_alice.bbox, alice_appearance),
+            (ambiguous_bob.bbox, bob_appearance),
+        )
+    )
+    ambiguous = pipeline.prepare(
+        overlap_frame,
+        [ambiguous_alice, ambiguous_bob],
+        frame_index=3,
+        timestamp_ms=1_000.0,
+        face_attempt_budget=0,
+    )
+    assert all(label not in {"Alice", "Bob"} for label in ambiguous.labels.values())
+    assert pipeline.states[31].locked_label is None
+    assert pipeline.states[32].locked_label is None
+    assert pipeline.hard_identity("Alice").current_track_id is None
+    assert pipeline.hard_identity("Bob").current_track_id is None
+
+    # After the crossing, raw SFSORT IDs follow the opposite physical bodies.
+    # The cheap body cue may re-bind a soft label, but hard identity must stay
+    # unlocalized until a fresh face observation confirms it.
+    raw_31_box = (260, 120, 500, 650)
+    raw_32_box = (540, 120, 780, 650)
+    swapped_frame = body_frame(
+        ((raw_31_box, bob_appearance), (raw_32_box, alice_appearance))
+    )
+    raw_31 = replace(
+        ambiguous_alice,
+        bbox=raw_31_box,
+        association_cost=0.04,
+        association_margin=0.45,
+    )
+    raw_32 = replace(
+        ambiguous_bob,
+        bbox=raw_32_box,
+        association_cost=0.04,
+        association_margin=0.45,
+    )
+    prepared = pipeline.prepare(
+        swapped_frame,
+        [raw_31, raw_32],
+        frame_index=4,
+        timestamp_ms=1_200.0,
+        face_attempt_budget=0,
+    )
+    snapshots = {item.track_id: item for item in pipeline.resolve(prepared, [])}
+
+    assert snapshots[31].is_known is False
+    assert snapshots[32].is_known is False
+    assert snapshots[31].appearance_identity_label == "Bob"
+    assert snapshots[31].appearance_identity_status == "provisional"
+    assert snapshots[31].appearance_identity_source_track_id == 32
+    assert snapshots[32].appearance_identity_label == "Alice"
+    assert snapshots[32].appearance_identity_status == "provisional"
+    assert snapshots[32].appearance_identity_source_track_id == 31
+    assert pipeline.hard_identity("Alice").current_track_id is None
+    assert pipeline.hard_identity("Bob").current_track_id is None
+
+
+def test_hard_identity_survives_occlusion_unlocalized_and_face_relocalizes_it() -> None:
+    source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
+    config = default_app_config()
+    config.model.yolo_task = "detect"
+    config.face.face_check_interval = 1
+    config.face.min_track_face_hits = 1
+    pipeline = RecognitionPipeline(config, EnrollmentStore(), source)
+    pipeline.quality_gate = SimpleNamespace(
+        evaluate=lambda **_kwargs: FaceQualityResult(True, True, 0.9, [])
+    )
+    frame = np.zeros((720, 1280, 3), dtype=np.uint8)
+    moving = replace(
+        _track(),
+        track_id=7,
+        bbox=(150, 100, 380, 680),
+        association_stage="high",
+        association_cost=0.04,
+        association_margin=0.40,
+        association_reciprocal=True,
+    )
+    stationary = replace(
+        _track(),
+        track_id=8,
+        bbox=(430, 120, 680, 690),
+        association_stage="high",
+        association_cost=0.03,
+        association_margin=0.45,
+        association_reciprocal=True,
+    )
+    pipeline.prepare(
+        frame, [moving, stationary], frame_index=1, timestamp_ms=33.0, face_attempt_budget=0
+    )
+    state = pipeline.states[7]
+    state.locked_label = "Alice"
+    state.locked_score = 0.91
+    state.decision_status = "accepted"
+    state.decision_label = "Alice"
+
+    ambiguous_moving = replace(
+        moving,
+        bbox=(330, 100, 560, 680),
+        association_cost=0.22,
+        association_margin=0.02,
+    )
+    overlapped = pipeline.prepare(
+        frame,
+        [ambiguous_moving, stationary],
+        frame_index=2,
+        timestamp_ms=66.0,
+        face_attempt_budget=0,
+    )
+
+    assert all(label != "Alice" for label in overlapped.labels.values())
+    assert pipeline.states[7].locked_label is None
+    assert pipeline.states[8].locked_label is None
+    lineage = pipeline.hard_identity("Alice")
+    assert lineage is not None
+    assert lineage.score == 0.91
+    assert lineage.current_track_id is None
+
+    clear_again = replace(
+        ambiguous_moving,
+        bbox=(560, 100, 790, 680),
+        association_cost=0.04,
+        association_margin=0.42,
+    )
+    pipeline._matcher = SimpleNamespace(
+        match=lambda *_args: MatchResult(
+            best_label="Alice",
+            best_score=0.92,
+            second_label=None,
+            second_score=None,
+            score_margin=None,
+            accepted_label="Alice",
+            is_known=True,
+            status="accepted",
+        )
+    )
+    prepared = pipeline.prepare(
+        frame, [clear_again, stationary], frame_index=3, timestamp_ms=99.0
+    )
+    candidates = [candidate for candidate in prepared.candidates if candidate.track.track_id == 7]
+    assert len(candidates) == 1
+    pipeline.resolve_candidate(candidates[0], _observation())
+
+    assert pipeline.states[7].locked_label == "Alice"
+    assert pipeline.hard_identity("Alice").current_track_id == 7
+    assert pipeline.states[8].locked_label is None
 
 
 def test_same_track_stationary_person_can_recover_soft_identity_after_occlusion() -> None:

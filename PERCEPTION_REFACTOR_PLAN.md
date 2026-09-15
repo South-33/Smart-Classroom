@@ -1,633 +1,265 @@
-# SmartCampus perception/runtime simplification plan
+# SmartCampus perception/runtime plan
 
-This is a **goal and execution plan**, not a frozen implementation spec.
+This is the working execution plan. It is not a frozen implementation spec.
 
-The point is to work through the system one piece at a time, measure each change on the evidence we actually care about, and keep checking that the whole Jetson still works better as a system. Model names, thresholds, batch sizes, refresh intervals, and exact class boundaries in this document are starting hypotheses unless they are already hard product contracts.
+The goal is the best **whole-system sweet spot** on the installed two-camera Jetson. Simpler is preferred because it is easier to reason about, faster to maintain, and usually cheaper to run, but simplicity is not allowed to reduce safety, useful recall, or real end-to-end performance. When two designs are equally good in practice, keep the simpler one. When the more complex design produces a material measured win, keep the complexity that earned its place.
 
-The desired end state is boring in a good way: one camera path, one person detector, one tracker, one shared physical-continuity owner, one face path, one body-ReID owner if it earns its keep, one passage feature stream, one passage model, one GPU scheduling policy, and as little glue/legacy code as possible.
+## Current phase lock
 
-## 1. Product goal
+The perception/runtime refactor is **qualified in its production-safe form**: learned Body ReID is off, passage is off, and the old V32 validation cohort is retired. This is a terminal architecture decision for this refactor, not a temporary pause waiting for another passage model.
 
-Optimize for the installed two-camera doorway, not for generic computer-vision leaderboards.
+- Root `config.json` keeps passage **disabled** and learned `body_reid` **disabled**.
+- The active physical-continuity policy is SFSORT for normal short association plus the existing same-camera CPU appearance cue for temporary face-backed provisional recovery after ambiguity.
+- Frozen V32 is historical/reference code only. It is preserved for replaying old evidence and explicit regression fixtures, not as a production fallback to restore.
+- The production engine and deployment preflight fail closed if passage or periodic learned Body ReID is enabled. Historical/research configs may still be parsed so old evidence remains reproducible.
+- The old installed-camera V32 prospective cohort is sealed and qualification-ineligible. Audit collection remains durably paused. Do not resume or repair that cohort.
+- `destination_border_clearance_v1` is the strongest spent-screen passage candidate, but it is rejected for production qualification without scoring because the retired cohort never became candidate-blind truth-ready. Candidate output was never opened.
+- A future passage attempt is a new project boundary: freeze a new prospective contract first, gather fresh candidate-blind evidence, then earn whole-Jetson qualification before deliberately reopening the live-engine gate.
 
-The system should:
+## 1. End goal
 
-- keep both cameras fresh at the normal 30 FPS cadence;
-- preserve the physical track of people who are close to and moving through the doorway, especially through ordinary overlap/occlusion;
-- prefer an anonymous or temporarily lost identity over a wrong identity;
-- identify unknown/soft people aggressively when a useful face is available;
-- stop wasting face compute on already-secure identities unless spare compute or new ambiguity justifies a refresh;
-- keep passage occurrence separate from identity;
-- make every expensive visual feature once and share it;
-- never create a second passage-only vision stack;
-- remove the body-pose model if the face/passage replacements prove it is no longer useful;
-- delete stale production branches, old compatibility paths, duplicate models, dead experiments, and redundant tests after their replacement is qualified;
-- keep only documentation and tests that describe/protect the current system.
-
-The optimization priority is **wrong-person safety first, useful recall second, compute third**. We still want high recall, but a temporary unknown is cheaper than attaching Alice to Bob and then using that error for attendance, passage identity, or access decisions.
-
-## 2. High-level target flow
-
-The working target is:
+Build one clean perception pipeline and tune it one stage at a time:
 
 ```text
 Camera A + Camera B
         |
         v
-latest-only camera preparation
+latest-only preparation
         |
         v
-YOLO person detector (fresh A+B first)
+YOLO person detection
         |
         v
 camera-local tracker
         |
+        +--> shared physical continuity
+        |        |
+        |        +--> cheap soft appearance recovery when needed
+        |        +--> optional event-triggered learned fallback only if qualified
+        |        +--> UNKNOWN or SOFT provisional continuity
+        |
         v
-shared physical-continuity state
-   |          |            |
-   |          |            +--> short numeric history --> PassageNet
-   |          |
-   |          +--> sparse body-ReID / appearance evidence
-   |
-   +--> face-needed scheduler
-             |
-             v
-        face detector + landmarks
-             |
-             v
-        quality / PAD
-             |
-             v
-        face embedding / match
-             |
-             v
-        identity state update
+shared pose when the normal close-person gate says it is useful
+        |
+        +--> pose-present / recent-pose halo
+        |
+        +--> face opportunity -> quality/PAD -> AdaFace -> HARD identity
+        |
+        v
+small passage decision over existing numeric features
+        |
+        +--> no_transfer
+        +--> A_to_B  (exit)
+        +--> B_to_A  (entry)
 
-preview / recording / status remain asynchronous side outputs
+preview / recording / status stay asynchronous side outputs
 ```
 
-The body-pose branch is intentionally absent from this target diagram. It stays only until a pose-free face path is proven on our footage and Jetson. Passage must not be used as a reason to keep pose.
+There is one owner for each expensive thing. No passage-private YOLO, tracker, pose, ReID, face model, camera path, or duplicate pixel pipeline.
 
-## 3. Core mental model: observation, continuity, identity, passage are different things
+## 2. Identity contract
 
-Do not let one integer `track_id` carry four different meanings.
-
-The system should conceptually distinguish:
-
-1. **Observation** — a person box YOLO sees now.
-2. **Tracker track** — the camera-local short-term association of observations.
-3. **Physical continuity lineage** — our best conservative belief that observations/tracker fragments are the same physical person over a short useful interval.
-4. **Enrolled identity** — a claim that the physical person is a known human. Face is the only hard authority.
-5. **Passage event** — a physical A-to-B or B-to-A transfer, valid even when identity is unknown.
-
-This separation is the main defense against the failure already seen in the room: an identified moving person disappears behind someone, and the stationary person inherits the moving person's name.
-
-The safer behavior is:
-
-```text
-Alice lineage is face-verified
-        |
-        v
-Alice becomes occluded / association becomes ambiguous
-        |
-        v
-keep Alice lineage alive but temporarily UNLOCALIZED
-        |
-        +--> do not place Alice on a questionable visible box
-        |
-        v
-relink only when motion/body/face evidence is strong enough
-```
-
-Identity can remain known while **current localization becomes uncertain**. We do not need to erase who Alice is just because the tracker loses her, and we do not need to give Alice's identity to another person just to keep a continuous box on screen.
-
-## 4. Identity states and correction behavior
-
-Keep the user-facing identity model simple:
+Keep identity simple and conservative:
 
 ```text
 UNKNOWN
-SOFT "Alice ?"
-HARD "Alice"
+SOFT  "Alice ?"
+HARD  "Alice"
 ```
 
-The internal evidence may have richer provenance, but it should serve these three product states rather than becoming another giant state machine.
+- **UNKNOWN** means we do not have enough evidence to attach an enrolled identity.
+- **SOFT** is allowed only from conservative continuity/body-ReID evidence tied to a previously face-verified lineage. It is temporary and revocable.
+- **HARD** comes from accepted face evidence only.
+- A body embedding may say "probably the same physical person". It must never become hard enrolled identity by itself.
+- When association is ambiguous, prefer unknown/unlocalized over giving the wrong person a name.
 
-### Unknown
+This is the intended "two-type ID" behavior: body ReID either abstains or provides a provisional/half identity; face is the final authority.
 
-- No enrolled identity is currently trusted.
-- When close enough for useful face evidence, this is the highest-priority face workload.
-- Body continuity may connect this physical person to a previous lineage, but that does not create hard identity.
+## 3. Stage-by-stage sweet-spot rule
 
-### Soft identity
+For every stage, change one thing at a time and measure both correctness and Jetson cost on the same representative recordings.
 
-- A provisional label inherited from conservative physical/body continuity to a previously face-verified lineage.
-- Short-lived, explicitly revocable, and lower authority than face evidence.
-- A label should not be soft-attached to multiple simultaneous visible people.
-- Soft identity should decay/expire rather than become truth merely because time passed.
+A stage is settled when:
 
-### Hard identity
+1. the important real failure cases are covered;
+2. a reasonable cheaper/simpler challenger no longer gives a material whole-system win;
+3. the chosen implementation works in the real end-to-end Jetson runtime, not just an isolated benchmark;
+4. hard scenes degrade gracefully instead of creating camera backlog;
+5. the losing production branches can be deleted.
 
-- Created by accepted face evidence only.
-- Belongs to the physical-continuity lineage, not blindly to the latest raw tracker ID.
-- Does not require constant face re-identification while tracking is clean.
-- May be opportunistically reverified when compute is idle or when association becomes risky.
+Do not keep tuning because another threshold or model exists. Reopen a settled stage only when downstream evidence exposes a real problem.
 
-### Contradictory face evidence
+## 4. YOLO
 
-Keep the rules conservative and simple:
+YOLO owns person observations. It should stay broad enough that the tracker sees overlap/occlusion context.
 
-- bad/weak face evidence changes nothing;
-- a good face that confirms the soft label promotes it to hard;
-- a good face that strongly matches a different enrolled identity replaces the provisional soft claim with the face-verified identity;
-- a good face that clearly rules out the soft label but matches nobody removes the soft label and returns the person to unknown;
-- a hard Alice lineage receiving strong Bob face evidence is treated first as a likely continuity/tracker split, not as a casual rename of Alice's entire history to Bob.
+Current direction is already strongly qualified:
 
-The exact definition of "good", "clearly rules out", margins, and retry cadence must be measured on our recordings. A generic AdaFace non-match is not automatically negative evidence; blur, profile, glare, and bad crop can also produce a non-match.
+- shared YOLO26n person detector;
+- detector side 640;
+- high/new-track tier 0.30;
+- low recovery tier 0.05 for existing tracks only;
+- no synthetic visible box when YOLO sees nothing;
+- fresh A+B work always wins over optional work.
 
-## 5. Tracking and continuity goal
+**Status: provisionally settled.** Do not retune detector size/confidence unless a later real recording shows detector evidence itself is the limiting failure.
 
-We are not trying to build the most persistent tracker in every part of the classroom. We care disproportionately about people who are close enough to matter for the doorway.
+## 5. Tracker
 
-### Desired behavior
+The tracker owns short camera-local association. ReID, pose, face, and passage do not alter SFSORT matching.
 
-- Track broadly from YOLO so background people still provide occlusion context.
-- Preserve close/front/doorway-relevant tracks through ordinary overlap, line formation, side-by-side walking, and short occlusion.
-- Be conservative when two possible identities cross or merge.
-- Prefer leaving a lineage temporarily unmatched over transferring it to a plausible-but-ambiguous person.
-- Spend extra appearance/face compute near the doorway rather than on far background tracks.
-- Do not let a far stationary person steal the identity of a close moving person when they overlap.
+Current SFSORT behavior already has substantial real and Jetson qualification, including low-score recovery and duplicate/nested spawn protection.
 
-### Research direction
+**Status: provisionally settled.** Keep SFSORT unless a labelled doorway failure proves the tracker itself is the problem. Do not swap trackers just for a generic MOT score.
 
-Do not swap trackers because one has a better MOT17 leaderboard score. Use the literature to generate a small set of hypotheses, then replay exactly the failures we care about.
+## 6. Physical continuity and optional body appearance
 
-Useful lessons from established work:
+The production decision is settled for the upstream architecture: do not run periodic learned Body ReID over every visible person. The actual product need is narrow, camera-local continuity through short detector gaps and ambiguous person-person crossings. SFSORT already owns normal short association and retains lost state for up to 45 frames. Recognition consumes SFSORT association certainty and immediately unlocalizes any hard face identity when that association becomes unsafe. The existing tiny CPU body signature may then restore only a short-lived provisional label tied to a previously face-verified lineage. Face remains the only route back to hard identity. A learned model remains an optional future second-stage fallback only for residual ambiguity/fragmentation after the cheap evidence abstains.
 
-- **ByteTrack** shows that low-confidence detections often contain the occluded person and can reduce fragmentation if associated carefully instead of discarded.
-- **OC-SORT** shows that blindly trusting motion extrapolation through occlusion accumulates error; post-occlusion observations should correct the trajectory.
-- **BoT-SORT** shows motion and appearance can complement each other for association.
-- **Deep OC-SORT** is especially relevant because it integrates appearance adaptively rather than giving ReID equal authority on every frame.
-- Recent occlusion-aware SORT work reinforces that explicit occlusion state can reduce association confusion.
+The active policy is therefore:
 
-The design lesson is not "replace current SFSORT/FastTrack with tracker X." The design lesson is: **keep the fast motion tracker simple, detect ambiguity/occlusion explicitly, and spend stronger appearance evidence only where it can safely resolve that ambiguity.**
+- SFSORT handles ordinary short detector gaps and track association;
+- non-reciprocal or low-margin association fails hard identity closed before a raw-ID swap can donate a name to the wrong body;
+- the last clean face-backed body signature may restore a temporary same-camera provisional label after the bodies separate;
+- provisional labels are one-to-one across active tracks, expire quickly, and never become hard identity by themselves;
+- no cross-camera body identity search is required by the current product path;
+- learned Body ReID remains disabled and consumes no production GPU memory or time.
 
-### Tracker/continuity evaluation must be product-weighted
+Synthetic contract tests now cover a 10-frame detector disappearance that reuses the same SFSORT raw ID, a symmetric two-person crossing in which association certainty warns before the raw IDs swap physical trajectories, and an end-to-end recognition crossing in which hard Alice/Bob lineages are unlocalized while the cheap cue rebinds only provisional Bob/Alice labels to the swapped raw tracks. The appearance owner also rejects duplicate active claims for the same provisional label. These tests define the intended soft-lock behavior without teaching the tracker identity or letting body appearance become a hard name.
 
-Generic MOTA/HOTA/IDF1 remain useful diagnostics, but promotion should be driven by our own weighted errors:
+The spent-only learned-ReID evidence remains useful as a reopening gate, not as an active architecture requirement. PersonViT is stable on short same-track pairs but its broader positive/negative score ranges overlap, and the first-class harness contains zero independently later-face-labelled tracker breaks. The new ambiguity census is even more specific: 2,886 spent track rows include 618 rows with association telemetry but zero ambiguous rows, zero ambiguity episodes, and therefore zero face-reconfirmed ambiguity truth. No PersonViT threshold was selected. Generic pair separation cannot answer the actual crossing-fallback question. If real labelled residual failures later prove the cheap cue insufficient, compare the current floor against at most one event-triggered learned challenger such as OSNet x0.25, using PersonViT only as the existing reference. Do not enable the current periodic `BodyReidQueue` as a proxy for that policy. The hash-bound learned-ReID decision is `pipeline/validation/body_reid_evidence_decision.json`.
 
-- wrong-person identity transfer near the doorway — worst failure;
-- wrong continuity link across an overlap — severe;
-- crossing person lost before passage endpoint — severe;
-- close/front track fragmentation — important;
-- harmless far/background fragmentation — relatively low cost;
-- extra anonymous fragment that never affects passage/identity — low cost.
+## 7. Pose and face opportunity
 
-Create/reuse real replay clips that contain:
+Pose has already re-earned its place. The current shared pose path beat the detector-only face challengers on useful identity yield and whole-system behavior, including very close people.
 
-- moving identified person passing behind a seated/stationary person;
-- two people side by side;
-- people queueing one behind another;
-- opposite-direction overlap;
-- partial boxes at the camera edge/doorway;
-- close person crossing in front of multiple background boxes;
-- short detector confidence dips;
-- same/similar clothing.
+Keep one pose implementation. Pose does not create people and does not own identity. It attaches geometry to existing tracked people.
 
-Tune the sweet spot on these cases rather than trying to maximize one generic tracker metric.
+### Pose halo / TTL
 
-## 6. Shared body continuity / ReID
+Pose can flicker when a close person is clipped or temporarily hard to estimate. Downstream logic should not treat one missing pose frame as "the person is no longer close".
 
-There must be exactly one production owner of body appearance/continuity.
+Add one bounded **recent-pose halo** per continuity lineage/track:
 
-The current cheap CPU appearance signature is useful as a baseline because it is cheap and conservative, but it should not coexist forever with a passage-private PersonViT and another future ReID system.
+- current valid pose turns the halo on;
+- short pose gaps keep the halo alive;
+- it expires by capture time, not frame count;
+- it never creates a person or extends a missing tracker observation;
+- the exact TTL is measured from real close-person flicker and hard-scene timing, not guessed.
 
-### What body evidence is allowed to do
+This halo is shared state. Face scheduling and the future passage activation gate may read it. They do not each implement their own timer.
 
-- bridge a short tracker break;
-- help choose between plausible reappearances;
-- provide a soft/provisional connection to a previously face-verified lineage;
-- provide cross-camera continuity evidence to passage/identity attachment when useful;
-- increase/decrease confidence in physical continuity.
+**Status: pose model/path settled. The shared continuity owner now carries a 200 ms capture-time recent-pose halo measured from the six current-tracker installed-camera replay traces. In those traces, bounded pose-availability dropouts for continuously visible pose-eligible tracks were one or two frames, with the longest valid-pose-to-valid-pose gap at 200 ms. A missing tracker observation clears the halo immediately. Fresh whole-Jetson workload verification remains part of the balancing step below.**
 
-### What body evidence must not do
+## 8. Face identity
 
-- create a hard enrolled identity by itself;
-- authorize a door/access decision;
-- overwrite contradictory high-quality face evidence;
-- maintain a permanent independent name gallery that competes with the face identity system;
-- run separately for passage and recognition.
+Pose supplies the face opportunity. The face path then owns quality, PAD, embedding, and enrolled identity.
 
-### Candidate evaluation
-
-Start from the cheapest current CPU signature and a limited learned-ReID challenger set. PersonViT is a quality baseline because it already exists in the project; a smaller OSNet-class model is an efficiency challenger. Do not assume either wins.
-
-Measure:
-
-- same-person recovery after fragmentation;
-- false merge / lookalike rate;
-- wrong-person relink around overlap;
-- cross-camera usefulness;
-- B1/B2/... batching cost;
-- CPU/GPU wall time;
-- memory;
-- effect on pair FPS and cycle p95;
-- power and thermals.
-
-If the learned model cannot materially beat the cheap signature on the failures that matter, do not carry the learned model just because it is more sophisticated.
-
-## 7. Face acquisition: replace pose with a face-native path
-
-Pose currently has to re-earn its place. Passage does not justify it, and the main remaining value is face acquisition/exposure geometry.
-
-The replacement hypothesis is a small face detector that emits five facial landmarks.
-
-### SCRFD family to benchmark
-
-Benchmark, at minimum:
-
-- SCRFD-500M-KPS — efficiency floor;
-- SCRFD-2.5G-KPS — likely sweet-spot candidate;
-- current SCRFD-10G-KPS — quality/control baseline.
-
-The doorway does not require great tiny-face performance across the whole room. The meaningful metric is:
-
-> Of faces that are close/large/clear enough that our recognizer could actually identify the person, how often does the detector return a usable crop/landmarks, and what does that cost the whole Jetson?
-
-Do not choose from WIDER-Face scores or nominal GFLOPs alone.
-
-### Compare two scheduling shapes
-
-1. **Per-person/head ROI microbatch**
-   - more pixels per useful face;
-   - compute grows with eligible people;
-   - easy to prioritize unknown/soft people.
-
-2. **Doorway/scene face detection per camera**
-   - one detector invocation can find several faces;
-   - compute grows closer to number of cameras than number of people;
-   - may be the better crowd-scaling answer if useful faces survive the chosen input size.
-
-The winner can be hybrid if the rule stays simple (for example, scene mode under crowd and ROI mode for one high-value close target), but do not introduce multiple permanent face pipelines without measured need.
-
-### Batch policy
-
-Benchmark the model's technical max batch, but optimize production for **short GPU quanta**, not maximum isolated faces/sec.
-
-Start with B1/B2 as the likely live scheduling unit. Larger batches are allowed only if the whole pipeline proves that the longer non-preemptible GPU call does not hurt fresh A+B work.
-
-### Face recognizer after crop is stable
-
-Do not change crop detector and recognizer simultaneously without controls.
-
-Compare:
-
-- SCRFD + current IR101 AdaFace/WebFace12M;
-- SCRFD + ViT-Base KP-RPE AdaFace/WebFace12M (primary recognizer challenger).
-
-KP-RPE is interesting because the face detector already gives the five landmarks it wants and published gains are concentrated in harder/misaligned faces. It also has a different runtime/memory profile, so promote it only if accepted identity quality improves enough on the Orin to justify the cost.
-
-Changing embedding backbone is an identity-backend migration. Existing enrollment embeddings cannot be assumed compatible; regenerate from preserved source enrollment images or require explicit re-enrollment according to the final migration decision.
-
-### Delete pose only after replacement qualification
-
-Before deleting body pose, verify every current consumer:
-
-- live face opportunity/crop;
-- exposure/metering face geometry;
-- preview/debug skeletons;
-- recording metadata/triggers;
-- any passage feature contract;
-- tests/config/model loading.
-
-If SCRFD/cached face geometry replaces the useful consumers and whole-system results win, remove the body-pose model, backends, config options, imports, model artifacts/build plumbing, overlays, and stale documentation rather than leaving a disabled legacy branch.
-
-## 8. Face-work scheduling by identity state
-
-Face compute should be demand-driven.
-
-Default priority hypothesis:
+Working rule:
 
 ```text
-unknown + close/useful       highest
-soft identity + close        highest / urgent verification
-hard identity + ambiguity    high refresh priority
-hard identity + stable       normally no face work
-hard identity + idle GPU     opportunistic low-priority refresh
-far/unusable face            none
+unknown + useful close face     highest priority
+soft ID + useful close face     urgent verification
+hard ID + ambiguity             refresh
+hard ID + stable                normally skip
+hard ID + idle headroom         optional refresh
 ```
 
-The exact spatial gate should come from the fixed doorway geometry and observed face sizes, not a generic distance estimate.
+Keep face work bounded and latest-valid. Do not let an old queue of crops build up.
 
-Each continuity lineage should keep bounded face state such as latest usable landmarks/crop provenance, last accepted face verification time, last attempt/result, and whether a refresh is needed. Do not queue an unbounded sequence of old face crops. Latest useful evidence wins.
+Current IR101 AdaFace stays fixed unless, after the upstream architecture is settled, a recognizer challenger gives a meaningful identity-quality win without hurting the Jetson.
 
-## 9. GPU/CPU scheduling and whole-system balance
+**Status: main face path is already qualified enough to continue. Recognizer replacement is optional, not a prerequisite.**
 
-The main scheduling rule is **fresh camera perception first, optional identity work in bounded pieces**.
+## 9. Runtime workload balancing
 
-Working priority:
+Logical order does not mean every model must run synchronously.
+
+The scheduler must find the real sweet spot in hard scenes:
 
 ```text
-P0  fresh A+B YOLO batch
-P1  CPU tracker / continuity update and tiny passage state update
-P2  due face detection B1/B2
-P3  due PAD
-P4  due face embedding B1/B2
-P5  due body-ReID batch
-P6  enrollment / maintenance work
+P0  fresh A+B camera preparation + YOLO
+P1  tracker / continuity bookkeeping
+P2  due shared pose for useful close tracks
+P3  due PAD / face embedding
+P4  enrollment / maintenance
+
+currently disabled: periodic learned body-ReID refresh
+future only if evidence demands it: event-triggered learned ambiguity fallback
+final-stage only: tiny passage feature/state update
 ```
 
-This ordering is a hypothesis to benchmark, not a promise that every stage must remain on the listed device.
+Do not benchmark disabled optional work as if it were a production requirement. If learned ReID or passage is later promoted, reinsert it in bounded slack and requalify the whole scheduler. The invariants are more important than the literal list:
 
-Important invariants:
+- latest-only cameras;
+- no FIFO camera backlog;
+- never wait across ticks just to fill a larger optional batch;
+- optional work runs in bounded quanta;
+- stale optional work is replaced/dropped;
+- use cached optional appearance/pose evidence when fresh enough instead of blocking the camera tick;
+- any future learned ReID request is ambiguity-triggered and may be dropped rather than delaying the camera tick;
+- measure real end-to-end pair FPS, frame age, p95/p99, identity latency, memory, power, and thermals.
 
-- camera capture remains independent and latest-only;
-- never wait across camera ticks merely to fill a bigger optional batch;
-- optional work is bounded so the scheduler regains control frequently;
-- stale queued work is dropped/replaced rather than processed late;
-- asynchronous preview, recording, status, remote UI, and enrollment must not become model/camera owners;
-- optimize end-to-end pair FPS, p95/p99 cycle, identity latency, and correctness together.
+**Status: qualified.** After the final fail-closed production gate was deployed, the exact passage-off / learned-ReID-off engine passed all three canonical Jetson workloads again. The easy scene ran at 85.762 pairs/s with 15.073 ms cycle p95; the hard scenes ran at 81.125 to 86.068 pairs/s with 15.809 to 17.955 ms cycle p95. Learned Body ReID performed zero work. The final workload report is `output/validation/workload_profiles/final_passage_off_20260915/comparison.json`, SHA-256 `83a819d8db7259390ed8adb39ffb43c1b8e0f7dc286844824cc311c4104d2aea`. The following 120-second live soak passed every gate at 60 combined FPS median and 29.967 final-window pair/s, with 3.289 MiB stabilized engine RSS growth, no service/camera restart or reconnect, no ring exhaustion/runtime failure/new OC3, 57.5 C peak temperature, and 12.004 W peak sampled board input. Its report is `output/validation/soak/final_passage_off_20260915_120s.json`, SHA-256 `2492fdb03afe3d84c1c9a45e3cb2d0f5f6b688f9eb3414ce845c441bb7b66787`. The deployed engine SHA-256 matches the local source at `a5ff45439d63528af86b1589edb16949d2ac4fa72ad401c7227059ec91626ebb`. Do not churn the already healthy upstream scheduler for benchmark points.
 
-Do not make "zero skipped identity opportunities" a higher priority than fresh person observation. Under a hard crowd, it is acceptable for identity confirmation latency to rise if physical tracking/passages remain fresh. However, do not assume identity must always be deferred: after pose is removed and the new face detector is measured, reevaluate whether some face work safely fits inline. Use the actual budget, not ideology.
+## 10. Passage is optional and currently off
 
-## 10. Passage successor boundary
+The passage phase reached a valid negative production decision. We do not have evidence strong enough to ship a passage implementation, and forcing one into production would make the system less trustworthy. V32 is retired historical code, not a fallback. Production therefore has no active passage decision today.
 
-The passage model will need retraining later. This refactor should prepare the correct boundary without pretending the new model exists today.
+If passage is reopened later, the new system should still be intentionally narrow:
 
-Target passage input:
+```text
+input: existing YOLO + tracker history
+       + current/recent pose proximity signal
+       + optional shared continuity/ReID summaries if they prove useful
 
-- fixed camera role/health/timestamp;
-- bbox center/size/foot position and detector confidence;
-- short trajectory/velocity/scale history;
-- visible/missing/track-age state;
-- tracker association ambiguity/quality;
-- shared continuity token/confidence/provenance;
-- optional cached body-ReID relationship evidence;
-- masks/staleness for missing optional features.
+output: no_transfer / A_to_B / B_to_A
+```
 
-Initial successor should **not require pose**. If a later ablation proves a cheap already-available orientation feature meaningfully improves physical transfer classification, it can be reconsidered, but passage must never trigger an extra pose model call.
+Passage does **not** need enrolled identity to decide that a body crossed. Identity attaches separately afterward.
 
-Passage receives numeric features only. No full frame, crop callback, GPU/model handle, face identity name, or private ReID gallery.
+### Passage activation
 
-Physical crossing fires independently of identity. Exact identity may attach later to the saved continuity/track endpoint. A wrong/uncertain identity must never invalidate an otherwise correct physical crossing.
+The passage decision should be active only around people who are physically close enough to matter. Shared pose is the main proximity witness, with the recent-pose halo covering short flicker. YOLO/tracker motion remains the main physical evidence inside that active window.
 
-### Migration rule
+This does not mean passage may request extra pose work. It consumes pose/halo that the shared pipeline already produced.
 
-Do not delete the currently required frozen V32 production passage path until the replacement PassageNet is trained and qualified. During the perception refactor:
+### Model versus code
 
-- introduce/finish the clean shared feature boundary;
-- remove passage dependencies that can be safely eliminated without losing current production passage behavior;
-- stop adding new features to V32;
-- keep frozen acceptance evidence intact;
-- defer final V32 deletion to the PassageNet promotion step.
+After the final input contract is frozen, compare the simplest viable fixed rule against one small temporal model using exactly the same inputs and evidence. Pick the one that wins the real acceptance gates. Do not prefer code merely because it is simpler, and do not prefer a neural model merely because it is learned.
 
-When the successor is ready, delete the old live implementation instead of keeping two selectable production passage stacks.
+If a learned model wins, keep it small and causal. It only needs to recognize physical transfer and direction. It must not relearn person detection, body identity, or face identity.
 
-## 11. Camera preparation / the current ~4 ms metric
+Training/validation must include real and reality-like hard negatives: approach-and-retreat, doorway loitering, pass-by, fragmented tracks, pose flicker, partial edge visibility, multiple people, opposite-direction overlap, and same-side disappear/reappear.
 
-The desktop's current Camera A/B "prep" number is `detector_prepare_ms`, not USB capture latency. It is CPU resize + centered letterbox from the native frame to the detector-sized frame, performed in each camera worker so it can overlap other work.
+The feature-only GRU family and the frozen shared-body residual adapter both failed spent-real transfer screens. `destination_border_clearance_v1` improved the spent/historical screens, but the predecessor installed-camera cohort was retired before its candidate-blind exhaustive truth gate became score-ready. It was therefore rejected for production qualification **without scoring**, not rejected for measured accuracy. The frozen disposition is `pipeline/validation/experiments/passage_research/frozen/destination_border_clearance_v1_production_rejection_without_scoring_v1.json`, SHA-256 `ad9dee91b5ad92b7ecd6e479e1609e3b07c8934807a4b55cc25cbf542d4695c6`. Candidate output was never opened.
 
-Therefore ~4 ms per camera is not automatically a problem and is not simply `4 + 4 ms` added serially to the GPU critical path.
+**Status: closed for this refactor.** Passage stays disabled. Any future attempt must start from a newly frozen candidate/prospective contract and fresh candidate-blind truth, not from repairing, scoring, or resuming the retired V32 cohort. Learned ReID remains optional rather than a prerequisite.
 
-After the larger architecture is simplified:
+## 11. Execution order
 
-1. measure CPU occupancy and actual overlap of camera prep with GPU/wait time;
-2. verify it is not causing camera replacements, stale frames, or contention with tracker/face preparation;
-3. only then compare alternatives such as different OpenCV paths, reuse of buffers, GPU/NV hardware resize, or a different capture format;
-4. keep the current boring path if the alternatives make ownership/synchronization more complicated for little whole-system gain.
+- [x] Baseline, health, replay, and experiment harness are usable.
+- [x] YOLO sweet spot is provisionally settled.
+- [x] SFSORT tracker sweet spot is provisionally settled.
+- [x] Identity semantics fail soft under ambiguity.
+- [x] One shared continuity owner/boundary exists.
+- [x] Freeze the current production Body-ReID policy: CPU provisional recovery stays live; periodic PersonViT stays disabled. Reopen at most one event-triggered learned fallback only after face-confirmed residual ambiguity/fragmentation evidence exists.
+- [x] Keep the shared pose path as the face-opportunity winner.
+- [x] Add and tune one shared 200 ms recent-pose halo/TTL from current-tracker installed-camera evidence; whole-Jetson verification remains in the workload step.
+- [x] Keep current face/PAD/AdaFace path unless new evidence justifies reopening it.
+- [x] Rebalance the exact passage-off / learned-ReID-off workload on the canonical real Jetson replays; all three workload gates pass with large cadence headroom.
+- [x] Complete the live Jetson soak for the final upstream physical-continuity + pose/face policy.
+- [x] Freeze and test the narrow passage successor boundary. Feature-only and shared-body learned successors failed spent-real transfer; the strongest simple border-clearance candidate was frozen separately.
+- [x] Close the passage evidence program safely when fresh candidate-blind qualification evidence proved unavailable. Retire the V32 cohort, keep candidate output closed, and reject the successor for production qualification without scoring.
+- [x] Retire V32 as a live fallback while preserving it byte-for-byte where frozen evidence requires historical replay.
+- [x] Consolidate tests/docs/config/deployment gates around the final production architecture: passage off, periodic learned Body ReID off, historical replay still reproducible.
+- [x] Run final canonical Jetson replay/workload, live soak, recorder/preview coexistence, restart, memory, power, and thermal qualification on the hardened production engine.
+- [x] Deploy the final system and leave the Jetson healthy/running.
 
-Optimize this only if it is on the real critical path.
+## 12. What "done" means
 
-## 12. Execution order
+The refactor is done when there is one detector, one tracker, one shared physical-continuity owner, at most one learned body-ReID owner if learned ReID is enabled, one pose path, one face-ID path, and one bounded scheduling policy; hard identity is never donated through ambiguous tracking; pose flicker does not randomly shut down close-person logic; optional identity work cannot make camera perception stale; and any optional passage capability is either represented by one qualified implementation over already-produced features or explicitly disabled behind a fail-closed production contract. Real Jetson runs must show the selected production system is safe, fast enough, stable, and simpler to maintain.
 
-Work in small checkpoints. After every major phase, rerun representative correctness and Jetson workload measurements before moving on.
+For this refactor, the qualified answer is the explicit-disabled branch: passage is off, periodic learned Body ReID is off, historical V32 evidence remains reproducible, deployment refuses accidental re-enablement, and the final deployed Jetson passed the canonical workload and live-soak gates. A future passage feature is a separate qualification effort rather than unfinished work in this plan.
 
-### Phase 0 — Freeze the baseline and success metrics
-
-- Record current clean commit, service health, pair FPS, cycle/model timings, power/thermal/memory.
-- Record current results on real overlap/identity/passage footage.
-- Define the product-weighted tracker/identity error ledger before tuning anything.
-- Keep a small fixed set of representative real clips plus existing sealed/frozen validation evidence.
-- Do not start by changing models.
-
-Exit: we can tell whether a future change improved the real failure modes or merely moved benchmark numbers.
-
-### Phase 1 — Simplify identity semantics first
-
-- Implement/clarify one shared continuity/identity state owner.
-- Separate hard identity certainty from current-box association certainty.
-- Ensure ambiguity can make a verified lineage temporarily unlocalized instead of donating its identity to another box.
-- Make soft identity explicitly short-lived and face-correctable.
-- Add one-to-one/exclusivity safeguards where needed.
-- Keep face as the sole hard identity authority.
-
-Use the existing tracker/model stack initially so we isolate semantic correctness from model changes.
-
-Exit: the known "moving person disappears, seated person steals ID" class of failure is prevented by design and verified on replay.
-
-### Phase 2 — Tracker + shared continuity study
-
-- Re-evaluate current SFSORT/FastTrack on the weighted doorway cases.
-- Compare only a small number of serious challenger association strategies informed by ByteTrack/OC-SORT/BoT-SORT/Deep-OC-SORT ideas.
-- Prefer modifications that preserve the existing cheap detector/tracker structure: explicit ambiguity/occlusion state, low-score recovery, conservative relink, selective appearance.
-- Evaluate the current cheap CPU appearance cue versus one learned body-ReID replacement candidate at a time.
-- Choose one production continuity owner; remove the losers after qualification.
-
-Exit: best measured close-door continuity with zero/near-zero wrong-person transfer at acceptable compute.
-
-### Phase 3 — Build and benchmark the pose-free face path
-
-- Benchmark SCRFD 500M/2.5G/10G KPS on actual useful doorway faces.
-- Benchmark scene-level vs person/head-ROI execution.
-- Measure B1/B2 first, then larger batches only to understand the curve.
-- Use current IR101 AdaFace as the first recognition control.
-- Validate exposure behavior without body pose.
-- Compare current pose face-acquisition path against the winning SCRFD candidate on identity yield, first-ID latency, false crops, and whole Jetson timing.
-
-Exit: pose-free face acquisition is equal/better for useful identity with lower or better-balanced whole-system cost.
-
-### Phase 4 — Remove body pose if it lost
-
-- Remove pose runtime/model/config/import/build paths and legacy backend choices.
-- Replace exposure/preview/recording dependencies with the chosen face geometry or simple box logic.
-- Remove pose-derived passage fields from the future feature contract unless explicitly retained by a measured ablation.
-- Delete pose-specific tests/docs that no longer protect production behavior.
-
-Exit: production starts/runs with no body-pose model loaded and no hidden pose dependency.
-
-### Phase 5 — Face recognizer challenger
-
-- With acquisition held fixed, compare IR101 AdaFace against ViT-Base KP-RPE AdaFace/WebFace12M.
-- Validate SCRFD landmark coordinate/alignment compatibility rather than assuming it.
-- Measure identity acceptance, impostor/wrong-match safety, hard conditions, batch latency, memory, and scheduling impact.
-- If KP-RPE wins, perform an explicit enrollment-embedding migration plan and remove the IR101 production backend afterward.
-
-Exit: one face recognizer, one embedding space, one enrollment/runtime contract.
-
-### Phase 6 — Integrate deadline-aware optional GPU work
-
-- Centralize the policy for face detector, PAD, face embedding, body ReID, and enrollment work.
-- Keep optional batches short and latest-valid.
-- Make unknown/soft/ambiguous-close people outrank stable hard identities.
-- Add opportunistic hard-ID refresh only when measured headroom exists.
-- Measure crowd behavior rather than choosing batch size from isolated throughput.
-
-Exit: representative crowd workload keeps camera freshness while identity latency degrades gracefully rather than causing backlog.
-
-### Phase 7 — Passage feature seam and retraining preparation
-
-- Finish the feature-only shared passage input.
-- Remove full-frame/private crop/model access from the future passage interface.
-- Remove duplicate passage identity fields/owners as shared continuity replaces them.
-- Update the training cache/schema/synthetic curriculum for the final feature contract.
-- Do **not** retrain/promote PassageNet in this refactor unless intentionally started as a separate research phase.
-
-Exit: future PassageNet can be trained without changing production perception ownership again.
-
-### Phase 8 — Profile remaining plumbing
-
-- Re-measure detector preparation (~4 ms camera prep), capture CPU, tracker CPU, copies/resizes, scheduler wait, IPC handoffs, memory, and power.
-- Optimize only measured bottlenecks.
-- Prefer buffer reuse/removal of copies over complicated concurrency.
-- Do not add CUDA streams/processes/threads merely because they look parallel on paper.
-
-Exit: no unexplained material hot-path cost and no new ownership complexity.
-
-### Phase 9 — Test-suite consolidation
-
-Do this **after** the architecture settles; do not spend context/time inventorying all tests before the refactor.
-
-Goals:
-
-- delete tests for removed production branches and legacy compatibility;
-- merge repetitive unit cases into focused parameterized/contract tests;
-- keep tests that protect safety, ownership, IPC contracts, tracker/identity correction, passage occurrence/identity separation, latest-only scheduling, and reproducible validation;
-- prefer a small number of realistic integration/replay tests over dozens of low-value implementation-detail assertions;
-- retain deterministic unit tests where a subtle algorithm genuinely benefits from them;
-- remove tests that merely mirror trivial code or freeze internals we explicitly want freedom to refactor.
-
-The target is not an arbitrary test count. The target is a smaller suite with higher signal, faster maintenance, and clear ownership. If the current ~1,200 tests shrink substantially while coverage of important behavior improves, that is a win.
-
-Exit: tests describe the current architecture, run at a useful cadence, and no longer force preservation of dead code.
-
-### Phase 10 — Repository/document cleanup
-
-- Update `docs/engineering.md`, `docs/passage.md`, `docs/cameras.md`, `jetson/jetson.md`, root README, config comments, and runtime contract to the final promoted design.
-- Condense duplicated explanations; each durable fact gets one canonical home.
-- Remove stale archived implementation code, old benchmark scripts that no longer reproduce a supported decision, unused imports/dependencies, model artifacts, config flags, feature fields, and dead UI metrics.
-- Do not keep "legacy" production branches just in case.
-- Preserve only frozen evidence/receipts that are still required to prove past/current acceptance or to keep sealed evaluation provenance; archive directories must not become permanent junk drawers.
-- Ensure the root plan is either updated to "completed" with the final architecture summary or removed once its useful decisions have been absorbed into canonical docs.
-
-Exit: a new engineer can read the canonical docs and production code without having to understand old architectures.
-
-### Phase 11 — Final qualification
-
-- full local checks;
-- production replay on representative quiet, normal, overlap/crowd, face, and passage footage;
-- Jetson health;
-- live pair-FPS and p50/p95/p99 timing;
-- identity correctness and first-ID latency;
-- explicit wrong-person-transfer checks;
-- passage occurrence checks;
-- recorder/preview/remote coexistence;
-- memory leak/startup/restart checks;
-- sustained power/thermal soak;
-- confirm no camera ring exhaustion/backlog;
-- leave the Jetson production pipeline running normally afterward.
-
-Promote only if the whole system is better or clearly simpler at equal safety/performance.
-
-## 13. Whole-system scorecard
-
-Every model/architecture decision should eventually appear in one comparison table with at least:
-
-### Correctness
-
-- close/front track retention;
-- wrong-person association count;
-- identity switch count on doorway-critical tracks;
-- soft-ID correction/revocation correctness;
-- hard-ID wrong attachment count;
-- useful-face detector yield;
-- accepted identity yield;
-- impostor/wrong identity count;
-- passage precision/recall/direction and wrong-person attachments.
-
-### Latency/throughput
-
-- A+B pair FPS;
-- full cycle p50/p95/p99;
-- YOLO B2;
-- tracker/continuity CPU;
-- face detector B1/B2 and any larger benchmark points;
-- PAD;
-- face recognizer B1/B2;
-- body-ReID batch cost;
-- first hard-ID latency distribution;
-- optional-work queue age/drop/replacement counts.
-
-### Resource cost
-
-- engine RSS/PSS;
-- CUDA allocation/reservation;
-- CPU load by major owner;
-- GPU utilization/clock where useful;
-- board power;
-- temperature;
-- startup/model-build cost.
-
-### Complexity
-
-- resident models;
-- duplicate pixel paths;
-- production configuration switches;
-- imports/dependencies;
-- lines/modules removed vs added;
-- test count/runtime only as maintenance signals, not vanity metrics.
-
-A component that wins its isolated benchmark but makes this table worse overall does not win.
-
-## 14. Literature/research guardrails
-
-Use papers and public implementations to generate candidate mechanisms, not to outsource the product decision.
-
-Relevant starting references:
-
-- ByteTrack — low-score detection association for fragmented/occluded tracks.
-- OC-SORT — observation-centric correction after occlusion/non-linear motion.
-- BoT-SORT — motion + appearance association.
-- Deep OC-SORT — adaptive ReID integration rather than uniform appearance weighting.
-- recent occlusion-aware SORT work — explicit occlusion reasoning to reduce association cost confusion.
-- SCRFD / InsightFace — efficient face detection with 5-point landmarks.
-- AdaFace / CVLFace KP-RPE — face embedding robustness candidates.
-
-For every paper-inspired change ask:
-
-1. Which exact SmartCampus failure does this mechanism address?
-2. Can we test it on our real recordings without changing three other variables?
-3. Does it reduce wrong-person errors, not just fragmentation?
-4. What is the whole-Jetson cost?
-5. Can we implement the useful idea more simply than importing the entire research stack?
-
-## 15. Definition of done
-
-The refactor is done when:
-
-- both cameras remain fresh and latest-only at the required rate;
-- doorway-critical tracks survive normal overlaps better without trading them onto the wrong person;
-- ambiguous occlusion can leave a verified person temporarily unlocalized instead of misidentified;
-- unknown/soft/hard identity behavior is clear, conservative, and face-correctable;
-- one shared body-continuity implementation exists;
-- one face detector/crop path exists;
-- one face embedding backend exists;
-- the body-pose model is gone unless it independently proves enough value to stay;
-- passage consumes shared numeric features only and is ready for later retraining;
-- optional compute is deadline-aware and bounded rather than creating camera backlog;
-- camera/preprocessing costs are measured and only optimized where material;
-- stale production code, duplicate models, compatibility paths, unused dependencies, and disposable archives are removed;
-- the test suite is smaller/more meaningful and contains no requirements for deleted architecture;
-- canonical docs describe only the system that actually exists;
-- final real-footage and Jetson qualification show the integrated system is safer, simpler, and at least as fast where it matters.
-
-The guiding rule throughout is: **simplify first, measure the real failure, change one ownership boundary at a time, then re-check the whole machine.**
+The rule is: **find the simplest design that actually wins the whole system, not the simplest design on paper.**

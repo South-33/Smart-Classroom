@@ -72,6 +72,79 @@ def test_production_replay_uses_the_exact_deployed_face_path() -> None:
     assert REPLAY._resolve_face_path("hybrid", production_config) == "hybrid"
 
 
+def test_replay_passage_defaults_to_production_config_and_fails_closed() -> None:
+    disabled = SimpleNamespace(passage=SimpleNamespace(enabled=False))
+    enabled = SimpleNamespace(passage=SimpleNamespace(enabled=True))
+
+    assert REPLAY._resolve_passage_enabled(None, disabled) is False
+    assert REPLAY._resolve_passage_enabled(None, enabled) is True
+    assert REPLAY._resolve_passage_enabled(False, enabled) is False
+
+    import pytest
+
+    with pytest.raises(RuntimeError, match="passage.enabled=false"):
+        REPLAY._resolve_passage_enabled(True, disabled)
+    assert REPLAY._resolve_passage_enabled(True, enabled) is True
+
+
+def test_disabled_optional_perception_stacks_do_not_import_their_modules(monkeypatch) -> None:
+    import builtins
+
+    original_import = builtins.__import__
+
+    def guarded_import(name, *args, **kwargs):
+        if name in {
+            "smartcampus.passage.model",
+            "smartcampus.passage.features",
+            "smartcampus.person.personvit_tensorrt",
+            "smartcampus.person.body_reid",
+        }:
+            raise AssertionError(f"disabled path imported {name}")
+        return original_import(name, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "__import__", guarded_import)
+    config = SimpleNamespace(
+        passage=SimpleNamespace(enabled=False),
+        body_reid=SimpleNamespace(enabled=False),
+    )
+
+    assert REPLAY._resolve_passage_enabled(None, config) is False
+    assert REPLAY._new_body_reid_model(config) is None
+    assert REPLAY._new_body_reid_queue(config, passage_enabled=False) is None
+    assert REPLAY._new_passage_feature_stream(
+        passage_enabled=False, successor_loaded=None
+    ) is None
+    assert REPLAY._load_passage_successor(None) is None
+
+
+def test_pair_log_tracker_rows_preserve_sfsort_association_evidence() -> None:
+    track = SimpleNamespace(
+        track_id=17,
+        bbox=(10, 20, 110, 220),
+        confidence=0.876543,
+        pose_direction="front",
+        pose_keypoints=((1.0, 2.0, 0.9),),
+        association_stage="high",
+        association_cost=0.12,
+        association_margin=0.31,
+        association_reciprocal=True,
+    )
+
+    serialized = REPLAY._serialize_tracker_track(track)
+
+    assert serialized == {
+        "track_id": 17,
+        "bbox": [10, 20, 110, 220],
+        "confidence": 0.87654,
+        "pose_direction": "front",
+        "pose_keypoints": ((1.0, 2.0, 0.9),),
+        "association_stage": "high",
+        "association_cost": 0.12,
+        "association_margin": 0.31,
+        "association_reciprocal": True,
+    }
+
+
 def test_replay_passage_uses_shared_production_cycle(monkeypatch) -> None:
     received = {}
 
@@ -86,15 +159,17 @@ def test_replay_passage_uses_shared_production_cycle(monkeypatch) -> None:
         personvit_eligible_count = 3
         emitted = (FakeEvent(),)
 
-    def fake_service(runtime, personvit, streams):
+    def fake_service(runtime, personvit, streams, *, continuity=None):
         received["runtime"] = runtime
         received["personvit"] = personvit
         received["streams"] = streams
+        received["continuity"] = continuity
         return FakeResult()
 
-    monkeypatch.setattr(REPLAY, "service_passage_cycle", fake_service)
+    monkeypatch.setattr(REPLAY, "_run_passage_cycle", fake_service)
     runtime = SimpleNamespace(reconciler=SimpleNamespace())
     personvit = object()
+    continuity = object()
     frames = [SimpleNamespace(shape=(1080, 1920, 3)), SimpleNamespace(shape=(720, 1280, 3))]
 
     evidence, emitted, timing = REPLAY._service_replay_passage(
@@ -103,6 +178,7 @@ def test_replay_passage_uses_shared_production_cycle(monkeypatch) -> None:
         snapshots_by_stream=[[], []],
         frames=frames,
         batch_timestamps_ms=[1000.0, 1100.0],
+        continuity=continuity,
     )
 
     assert evidence == []
@@ -115,6 +191,7 @@ def test_replay_passage_uses_shared_production_cycle(monkeypatch) -> None:
     }
     assert received["runtime"] is runtime
     assert received["personvit"] is personvit
+    assert received["continuity"] is continuity
     streams = received["streams"]
     assert [(stream.slot_id, stream.camera_role) for stream in streams] == [
         ("A", "inside"),
@@ -122,6 +199,97 @@ def test_replay_passage_uses_shared_production_cycle(monkeypatch) -> None:
     ]
     assert [stream.frame for stream in streams] == frames
     assert [stream.captured_at for stream in streams] == [1.0, 1.1]
+
+
+def test_replay_body_reid_queue_is_disabled_while_frozen_v32_owns_personvit() -> None:
+    policy = SimpleNamespace(
+        enabled=True,
+        refresh_ms=500.0,
+        max_request_age_ms=250.0,
+        max_pending=16,
+    )
+    config = SimpleNamespace(body_reid=policy)
+
+    assert REPLAY._new_body_reid_queue(config, passage_enabled=True) is None
+    queue = REPLAY._new_body_reid_queue(config, passage_enabled=False)
+    assert queue is not None
+    assert queue.refresh_ms == 500.0
+    assert queue.max_request_age_ms == 250.0
+    assert queue.max_pending == 16
+
+
+def test_replay_body_reid_service_publishes_and_marks_completed() -> None:
+    request = SimpleNamespace(
+        continuity_id="run:A:1",
+        timestamp_ms=1234.0,
+        crop=object(),
+    )
+
+    class FakeQueue:
+        pending_count = 1
+
+        def __init__(self) -> None:
+            self.completed = []
+
+        def pop_batch(self, *, now_ms, max_batch_size):
+            assert now_ms == 1300.0
+            assert max_batch_size == 2
+            self.pending_count = 0
+            return (request,)
+
+        def mark_completed(self, value):
+            self.completed.append(value)
+
+    class FakeModel:
+        def embed_crops(self, crops):
+            assert crops == [request.crop]
+            return [[0.1, 0.2]]
+
+    class FakeContinuity:
+        def __init__(self) -> None:
+            self.recorded = []
+
+        def record_body_embedding(self, continuity_id, *, timestamp_ms, embedding):
+            self.recorded.append((continuity_id, timestamp_ms, embedding))
+            return True
+
+    queue = FakeQueue()
+    continuity = FakeContinuity()
+    result = REPLAY._service_replay_body_reid(
+        queue,
+        FakeModel(),
+        continuity,
+        now_ms=1300.0,
+        max_batch_size=2,
+    )
+
+    assert result["batch_size"] == 1
+    assert result["published"] == 1
+    assert result["pending_before"] == 1
+    assert result["pending_after"] == 0
+    assert continuity.recorded == [("run:A:1", 1234.0, [0.1, 0.2])]
+    assert queue.completed == [request]
+
+
+def test_replay_body_reid_service_respects_higher_priority_work() -> None:
+    queue = SimpleNamespace(pending_count=2)
+    result = REPLAY._service_replay_body_reid(
+        queue,
+        object(),
+        object(),
+        now_ms=1300.0,
+        max_batch_size=2,
+        allow=False,
+    )
+
+    assert result == {
+        "batch_size": 0,
+        "elapsed_ms": 0.0,
+        "pending_before": 2,
+        "pending_after": 2,
+        "published": 0,
+        "skipped_for_higher_priority_work": True,
+    }
 
 
 def test_timing_reservoir_is_bounded_and_reproducible() -> None:

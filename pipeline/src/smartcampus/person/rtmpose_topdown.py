@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 import time
 from typing import Any
@@ -547,6 +547,34 @@ class TopDownPoseTracker:
             return None
         return self._remap_keypoints(entry.keypoints, entry.bbox, bbox)
 
+    @staticmethod
+    def _with_pose(
+        base_track: PersonTrack | None,
+        *,
+        track_id: int,
+        bbox: tuple[int, int, int, int],
+        confidence: float,
+        keypoints: PoseKeypoints | None,
+    ) -> PersonTrack:
+        direction = None if keypoints is None else estimate_pose_direction(keypoints, bbox)
+        if base_track is not None:
+            return replace(
+                base_track,
+                bbox=bbox,
+                confidence=confidence,
+                pose_keypoints=keypoints,
+                pose_direction=direction,
+            )
+        return PersonTrack(
+            track_id=track_id,
+            bbox=bbox,
+            confidence=confidence,
+            class_id=0,
+            class_name="person",
+            pose_keypoints=keypoints,
+            pose_direction=direction,
+        )
+
     def _sync_metrics(self) -> None:
         self.last_predict_ms = float(getattr(self.base, "last_predict_ms", 0.0))
         self.last_predict_breakdown_ms = dict(
@@ -740,6 +768,9 @@ class TopDownPoseTracker:
         ):
             person_tracks: list[PersonTrack] = []
             eligible = eligible_by_output[output_index]
+            base_tracks_by_id = {
+                int(track.track_id): track for track in base_result.person_tracks
+            }
             for track_id, (bbox_float, score) in rois_by_output[output_index].items():
                 key = (int(stream_index), int(track_id))
                 keypoints = fresh_poses.get(key) if track_id in eligible else None
@@ -750,24 +781,19 @@ class TopDownPoseTracker:
                     cached_count += int(keypoints is not None)
                 bbox = tuple(int(round(value)) for value in bbox_float)
                 person_tracks.append(
-                    PersonTrack(
+                    self._with_pose(
+                        base_tracks_by_id.get(int(track_id)),
                         track_id=int(track_id),
                         bbox=bbox,
                         confidence=float(score),
-                        class_id=0,
-                        class_name="person",
-                        pose_keypoints=keypoints,
-                        pose_direction=(
-                            None
-                            if keypoints is None
-                            else estimate_pose_direction(keypoints, bbox)
-                        ),
+                        keypoints=keypoints,
                     )
                 )
             outputs.append(
                 BatchedTrackResult(
                     person_tracks=person_tracks,
                     detector_imgsz=base_result.detector_imgsz,
+                    auxiliary_detections=base_result.auxiliary_detections,
                 )
             )
 

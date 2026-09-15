@@ -46,7 +46,6 @@ testpaths = [
   "ui/tests",
   "jetson/tests",
 ]
-addopts = "--basetemp=tmp"
 pythonpath = [".", "pipeline", "pipeline/src"]
 filterwarnings = [
   "ignore:Setting the shape on a NumPy array has been deprecated.*:DeprecationWarning:joblib.numpy_pickle",

@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "evidence_class": "candidate-blind audit acquisition qualification",
+  "qualification": "unscorable_acquisition_fault",
+  "qualification_basis": "source_timing_discontinuity",
+  "selection": {
+    "path": "D:\\Project\\SmartCampus2\\pipeline\\validation\\experiments\\passage_research\\frozen\\prospective_audit_review_20260915_080109_20260915_080109_v1.json",
+    "sha256": "d9e767776f6248da388506dc28bf68a1375bf49f1df98471f9603071a4e89bc6"
+  },
+  "review": null,
+  "candidate_output_opened": false,
+  "candidate_performance_denominator": false,
+  "session_ids": [
+    "20260915_080109_d85b1b2c"
+  ],
+  "reason": "saved source timing exceeded the frozen continuity limit, so absence and recall denominator claims are not valid for this audit",
+  "segments": [
+    {
+      "session_id": "20260915_080109_d85b1b2c",
+      "target_fps": 15.0,
+      "source_timing_continuous": false,
+      "max_source_gap_ms": 235.603,
+      "source_gap_limit_ms": 150.0
+    }
+  ],
+  "summary": {
+    "selected_session_count": 1,
+    "acquisition_fault_session_count": 1,
+    "scorable_session_count": 0
+  }
+}

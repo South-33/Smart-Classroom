@@ -70,7 +70,7 @@ def test_production_runtime_accepts_only_complete_accelerated_stack() -> None:
 
     assert report["status"] == "ok"
     assert report["failures"] == []
-    assert report["passage_task_availability"]["state"] == "available"
+    assert report["inside_perception_availability"]["state"] == "available"
 
 
 def test_production_runtime_reports_dark_inside_camera_separately_from_runtime_health() -> None:
@@ -93,9 +93,9 @@ def test_production_runtime_reports_dark_inside_camera_separately_from_runtime_h
 
     assert report["status"] == "ok"
     assert report["failures"] == []
-    assert report["passage_task_availability"]["state"] == "unavailable"
+    assert report["inside_perception_availability"]["state"] == "unavailable"
     summary = _success_summary(report)
-    assert "passage input UNAVAILABLE" in summary
+    assert "inside vision UNAVAILABLE" in summary
     assert "gain 100/100, shutter 200, luma 18.0/115.0" in summary
 
 
@@ -118,8 +118,8 @@ def test_production_runtime_reports_exhausted_low_light_headroom_as_degraded() -
     report = evaluate_runtime(status, _healthy_recorder())
 
     assert report["status"] == "ok"
-    assert report["passage_task_availability"]["state"] == "degraded"
-    availability = report["passage_task_availability"]
+    assert report["inside_perception_availability"]["state"] == "degraded"
+    availability = report["inside_perception_availability"]
     assert availability["inside_exposure_control_value"] == 100
     assert availability["inside_exposure_control_max"] == 100
     assert availability["inside_exposure_shutter"] == 200

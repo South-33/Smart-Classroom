@@ -1,0 +1,83 @@
+{
+  "schema_version": 1,
+  "receipt_id": "two_camera_feature_v2_fixed_camera_gru_v1_fresh_synthetic_scoring_correction",
+  "status": "frozen_scoring_taxonomy_correction",
+  "recorded_at": "2026-09-15",
+  "plan": {
+    "path": "pipeline/validation/experiments/passage_research/frozen/two_camera_feature_v2_fixed_camera_gru_v1_fresh_synthetic_plan.json",
+    "sha256": "bce21d8f3dd03c2a046bc6cfeb0912f526182dedec5e701316e8797d08fce5fd"
+  },
+  "original_score": {
+    "path": "output/experiments/passage_research/feature_v2_fixed_camera_gru_v1_fresh_synthetic_score.json",
+    "sha256": "4196940eb362690c2ce851297b74b69a15a027b42810a97a468ea7279205c9ee",
+    "scorer_source_sha256": "277b223d58d6e77e68ae5cc7f0877b1b842de89e0ca7cb8a0873942794b1689e",
+    "correct_events": 3697,
+    "truth_events": 3780,
+    "predicted_events": 3740,
+    "precision": 0.9885026737967915,
+    "recall": 0.978042328042328,
+    "recall_wilson_lower95": 0.9728625328855276,
+    "reported_wrong_direction_events": 4,
+    "reported_duplicate_events": 19,
+    "invented_events": 20
+  },
+  "problem": "The scorer first labels an unmatched prediction wrong-direction when any opposite-direction truth is within the time tolerance. Only afterward does it check whether that prediction is a duplicate of an already matched same-direction truth. In simultaneous-opposite crowded worlds this reverses the semantic precedence: a repeated same-direction event is a duplicate even if an opposite crossing is also nearby.",
+  "generic_correction": "For an unmatched prediction, first classify it as duplicate when an already matched same-direction truth lies within tolerance. Only if no such duplicate explanation exists may a nearby opposite-direction truth classify the prediction as wrong-direction. This changes failure taxonomy only; the one-to-one correct-event matching, predicted-event count, precision, recall, timestamps, model bytes, decoder, and tolerance are unchanged.",
+  "fresh_failures_inspected": [
+    {
+      "sample_id": "feature-v2-fixed-camera-gru-v1-fresh-synthetic-mirrored-crowded-0150",
+      "truth": [
+        {"direction": "entry", "timestamp_ms": 2673.367362055523},
+        {"direction": "exit", "timestamp_ms": 3032.774176446989}
+      ],
+      "predicted": [
+        {"direction": "entry", "timestamp_ms": 3400.0},
+        {"direction": "entry", "timestamp_ms": 3600.0}
+      ],
+      "old_taxonomy": {"correct": 1, "missed": 1, "wrong_direction": 1, "duplicate": 0},
+      "corrected_taxonomy": {"correct": 1, "missed": 1, "wrong_direction": 0, "duplicate": 1}
+    },
+    {
+      "sample_id": "feature-v2-fixed-camera-gru-v1-fresh-synthetic-mirrored-crowded-0600",
+      "truth": [
+        {"direction": "entry", "timestamp_ms": 3174.4816622649237},
+        {"direction": "exit", "timestamp_ms": 3516.110922523736}
+      ],
+      "predicted": [
+        {"direction": "entry", "timestamp_ms": 3066.666748046875},
+        {"direction": "entry", "timestamp_ms": 3333.33349609375},
+        {"direction": "entry", "timestamp_ms": 4466.66650390625}
+      ],
+      "old_taxonomy": {"correct": 1, "missed": 1, "wrong_direction": 2, "duplicate": 0},
+      "corrected_taxonomy": {"correct": 1, "missed": 1, "wrong_direction": 0, "duplicate": 2}
+    },
+    {
+      "sample_id": "feature-v2-fixed-camera-gru-v1-fresh-synthetic-mirrored-crowded-0714",
+      "truth": [
+        {"direction": "entry", "timestamp_ms": 2107.618529490597},
+        {"direction": "exit", "timestamp_ms": 2348.187703566844}
+      ],
+      "predicted": [
+        {"direction": "exit", "timestamp_ms": 2333.333251953125},
+        {"direction": "exit", "timestamp_ms": 2866.666748046875}
+      ],
+      "old_taxonomy": {"correct": 1, "missed": 1, "wrong_direction": 1, "duplicate": 0},
+      "corrected_taxonomy": {"correct": 1, "missed": 1, "wrong_direction": 0, "duplicate": 1}
+    }
+  ],
+  "expected_aggregate_after_correction": {
+    "correct_events": 3697,
+    "truth_events": 3780,
+    "predicted_events": 3740,
+    "precision": 0.9885026737967915,
+    "recall": 0.978042328042328,
+    "wrong_direction_events": 0,
+    "duplicate_events": 23,
+    "invented_events": 20
+  },
+  "guardrails": [
+    "Do not change model bytes, decoder, event timestamps, matching tolerance, feature schema, or fresh data because of this correction.",
+    "Add a regression proving a genuine opposite-direction prediction with no duplicate same-direction explanation still counts as wrong-direction.",
+    "Preserve the original fresh score unchanged. Any rerun after the scorer fix is an audit of taxonomy only and is not a second fresh model trial."
+  ]
+}

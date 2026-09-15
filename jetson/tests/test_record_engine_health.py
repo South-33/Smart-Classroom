@@ -27,6 +27,9 @@ def _status(*, published_at_ns: int) -> dict[str, object]:
                 "yolo_ms": {"p50_30s": 0.0, "p95_30s": 16.0},
                 "batch_total_ms": {"p50_30s": 26.0, "p95_30s": 36.0},
                 "batch_wait_ms": {"p50_30s": 8.0},
+                "body_reid_prepare_ms": {"p50_30s": 0.4, "p95_30s": 0.8},
+                "body_reid_ms": {"p50_30s": 5.2, "p95_30s": 6.1},
+                "body_reid_batch_size": {"p50_30s": 2.0, "p95_30s": 2.0},
                 "passage_ms": {
                     "current_2s": 1.2,
                     "p50_30s": 1.1,
@@ -38,6 +41,13 @@ def _status(*, published_at_ns: int) -> dict[str, object]:
                     "p95_30s": 8.5,
                 },
                 "passage_personvit_batch_size": {"p50_30s": 2.0, "p95_30s": 3.0},
+            },
+            "body_reid": {
+                "enabled": True,
+                "runtime": "tensorrt-fp16/10.3.0",
+                "pending": 3,
+                "dropped_stale": 4,
+                "dropped_capacity": 1,
             },
             "memory_available_bytes": 1_500_000_000,
             "memory_pressure": "normal",
@@ -129,6 +139,12 @@ def test_health_record_is_useful_and_excludes_identity_data() -> None:
     assert record["pipeline"]["combined_processed_fps_2s"] == 57.0
     assert record["pipeline"]["detector_p50_ms_30s"] == 14.5
     assert record["pipeline"]["detector_p95_ms_30s"] == 18.0
+    assert record["pipeline"]["body_reid_prepare_p95_ms_30s"] == 0.8
+    assert record["pipeline"]["body_reid_p50_ms_30s"] == 5.2
+    assert record["pipeline"]["body_reid_batch_p95_30s"] == 2.0
+    assert record["pipeline"]["body_reid_pending"] == 3
+    assert record["pipeline"]["body_reid_dropped_stale"] == 4
+    assert record["pipeline"]["body_reid_dropped_capacity"] == 1
     assert record["pipeline"]["passage_current_ms_2s"] == 1.2
     assert record["pipeline"]["passage_p50_ms_30s"] == 1.1
     assert record["pipeline"]["passage_p95_ms_30s"] == 7.4

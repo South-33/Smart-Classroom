@@ -138,6 +138,14 @@ def build_health_record(
     batch_total = batch_total if isinstance(batch_total, dict) else {}
     batch_wait = stages.get("batch_wait_ms")
     batch_wait = batch_wait if isinstance(batch_wait, dict) else {}
+    body_reid_prepare = stages.get("body_reid_prepare_ms")
+    body_reid_prepare = body_reid_prepare if isinstance(body_reid_prepare, dict) else {}
+    body_reid = stages.get("body_reid_ms")
+    body_reid = body_reid if isinstance(body_reid, dict) else {}
+    body_reid_batch = stages.get("body_reid_batch_size")
+    body_reid_batch = body_reid_batch if isinstance(body_reid_batch, dict) else {}
+    body_reid_state = health.get("body_reid")
+    body_reid_state = body_reid_state if isinstance(body_reid_state, dict) else {}
     passage = stages.get("passage_ms")
     passage = passage if isinstance(passage, dict) else {}
     passage_personvit = stages.get("passage_personvit_ms")
@@ -190,6 +198,15 @@ def build_health_record(
                 "batch_total_p50_ms_30s": batch_total.get("p50_30s"),
                 "batch_total_p95_ms_30s": batch_total.get("p95_30s"),
                 "batch_wait_p50_ms_30s": batch_wait.get("p50_30s"),
+                "body_reid_prepare_p50_ms_30s": body_reid_prepare.get("p50_30s"),
+                "body_reid_prepare_p95_ms_30s": body_reid_prepare.get("p95_30s"),
+                "body_reid_p50_ms_30s": body_reid.get("p50_30s"),
+                "body_reid_p95_ms_30s": body_reid.get("p95_30s"),
+                "body_reid_batch_p50_30s": body_reid_batch.get("p50_30s"),
+                "body_reid_batch_p95_30s": body_reid_batch.get("p95_30s"),
+                "body_reid_pending": body_reid_state.get("pending"),
+                "body_reid_dropped_stale": body_reid_state.get("dropped_stale"),
+                "body_reid_dropped_capacity": body_reid_state.get("dropped_capacity"),
                 # Passage timing is deliberately copied without any passage
                 # events, track IDs, identities, occupancy, or candidate
                 # decisions. This lets performance work use the long-lived

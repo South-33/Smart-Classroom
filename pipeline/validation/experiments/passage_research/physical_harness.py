@@ -9,10 +9,17 @@ import random
 from collections import Counter, defaultdict
 from dataclasses import dataclass
 from pathlib import Path
+import sys
 from types import SimpleNamespace
 from typing import Any, Iterable, Literal, Sequence
 
 import numpy as np
+
+_REPO_ROOT = Path(__file__).resolve().parents[4]
+_PIPELINE_SRC = _REPO_ROOT / "pipeline" / "src"
+for _import_root in (_REPO_ROOT, _PIPELINE_SRC):
+    if str(_import_root) not in sys.path:
+        sys.path.insert(0, str(_import_root))
 
 from smartcampus.passage.logic import (
     HandoffTransitionDetector,
@@ -29,6 +36,8 @@ from smartcampus.person.sfsort_adapter import SFSORTTracker
 Scenario = Literal[
     "entry",
     "exit",
+    "near_jamb_entry",
+    "near_jamb_exit",
     "hall_passby",
     "hall_retreat",
     "inside_passby",
@@ -128,6 +137,7 @@ class TruthEvent:
 class ProjectedBody:
     bbox: tuple[float, float, float, float]
     visible_fraction: float
+    image_occupancy_fraction: float
     clipped_height_fraction: float
     in_frame_points: int
 
@@ -421,6 +431,51 @@ def generate_worlds(count: int, *, split: str, base_seed: int = 20260906) -> lis
     return worlds
 
 
+def generate_near_jamb_worlds(
+    count: int,
+    *,
+    split: str,
+    base_seed: int = 20260918,
+) -> list[World]:
+    """Generate balanced crossings through the installed camera-side jamb.
+
+    Fresh tracker-domain audits show that real crossings spend substantial
+    time in camera B's near field. The ordinary synthetic path samples the
+    full doorway and is fastest at the partition, so that regime is almost
+    absent there. This family changes only physical path geometry: it keeps
+    the same body model, cameras, detector stress, and production tracker.
+
+    The lateral range deliberately stops before the projection singularity
+    next to camera B. It was selected from the installed geometry so close
+    crossings can occupy roughly one third to one half of the image without
+    creating synthetic full-frame boxes.
+    """
+
+    if count < 0:
+        raise ValueError("count must be non-negative")
+    worlds: list[World] = []
+    for index in range(count):
+        seed = _world_seed(base_seed, split, index)
+        rng = random.Random(seed)
+        scenario: Scenario = "near_jamb_entry" if index % 2 == 0 else "near_jamb_exit"
+        x = rng.uniform(2.80, 2.86)
+        height = rng.uniform(1.55, 1.94)
+        worlds.append(
+            World(
+                world_id=f"{split}-{index:04d}",
+                split=split,
+                seed=seed,
+                actor=Actor(
+                    actor_id=f"actor-{index:04d}",
+                    scenario=scenario,
+                    x=x,
+                    height=height,
+                ),
+            )
+        )
+    return worlds
+
+
 def _smoothstep(value: float) -> float:
     value = min(1.0, max(0.0, value))
     return value * value * (3.0 - 2.0 * value)
@@ -440,6 +495,26 @@ def actor_state(actor: Actor, timestamp_ms: float) -> tuple[tuple[float, float, 
         y = 1.60 - 3.05 * s
         x = actor.x - 0.05 * math.sin(progress * math.pi)
         heading = (0.0, -1.0)
+    elif scenario in {"near_jamb_entry", "near_jamb_exit"}:
+        # Ordinary smoothstep motion is fastest at the partition. Installed
+        # camera-B traces show the opposite practical observation regime: a
+        # crossing person remains close to the camera/doorway for a meaningful
+        # part of the transfer. A quadratic half-trajectory preserves a single
+        # monotonic crossing while slowing only the near-partition segment.
+        if progress <= 0.5:
+            normalized = 1.0 - 2.0 * progress
+            entry_y = -1.45 * normalized * normalized
+        else:
+            normalized = 2.0 * progress - 1.0
+            entry_y = 1.60 * normalized * normalized
+        if scenario == "near_jamb_entry":
+            y = entry_y
+            heading = (0.0, 1.0)
+            x = actor.x + 0.012 * math.sin(progress * math.pi)
+        else:
+            y = -entry_y
+            heading = (0.0, -1.0)
+            x = actor.x - 0.012 * math.sin(progress * math.pi)
     elif scenario == "hall_passby":
         x = 1.05 + 2.85 * s
         y = -0.78
@@ -494,9 +569,15 @@ def actor_state(actor: Actor, timestamp_ms: float) -> tuple[tuple[float, float, 
 
 
 def truth_for_world(world: World) -> list[TruthEvent]:
-    if world.actor.scenario not in {"entry", "exit"}:
+    direction_by_scenario: dict[Scenario, Literal["entry", "exit"]] = {
+        "entry": "entry",
+        "exit": "exit",
+        "near_jamb_entry": "entry",
+        "near_jamb_exit": "exit",
+    }
+    if world.actor.scenario not in direction_by_scenario:
         return []
-    direction: Literal["entry", "exit"] = world.actor.scenario
+    direction = direction_by_scenario[world.actor.scenario]
     # Solve the deterministic trajectory crossing numerically at camera cadence
     # resolution. Truth is derived from world motion only, never from images.
     previous: tuple[float, float] | None = None
@@ -684,26 +765,38 @@ def project_body(camera: Camera, points: Iterable[Sequence[float]], scene: Scene
     y1 = min(float(camera.height), max(0.0, raw_y1))
     x2 = min(float(camera.width), max(0.0, raw_x2))
     y2 = min(float(camera.height), max(0.0, raw_y2))
-    if x2 - x1 < 8.0 or y2 - y1 < 12.0 or in_frame < 4:
+    clipped_width = x2 - x1
+    clipped_height = y2 - y1
+    if clipped_width < 8.0 or clipped_height < 12.0:
         return None
     raw_height = max(1.0, raw_y2 - raw_y1)
+    image_occupancy_fraction = (clipped_width * clipped_height) / (
+        float(camera.width) * float(camera.height)
+    )
     return ProjectedBody(
         bbox=(x1, y1, x2, y2),
         visible_fraction=in_frame / max(1, len(points)),
+        image_occupancy_fraction=image_occupancy_fraction,
         clipped_height_fraction=(y2 - y1) / raw_height,
         in_frame_points=in_frame,
     )
 
 
 def ideal_detection(projected: ProjectedBody | None, camera: Camera) -> np.ndarray:
-    if projected is None or projected.visible_fraction < 0.035:
+    if projected is None:
+        return np.empty((0, 6), dtype=np.float32)
+    effective_visibility = max(
+        projected.visible_fraction,
+        projected.image_occupancy_fraction,
+    )
+    if effective_visibility < 0.035:
         return np.empty((0, 6), dtype=np.float32)
     x1, y1, x2, y2 = projected.bbox
     height_fraction = (y2 - y1) / camera.height
     confidence = min(
         0.98,
         0.58
-        + 0.34 * min(1.0, projected.visible_fraction / 0.45)
+        + 0.34 * min(1.0, effective_visibility / 0.45)
         + 0.12 * min(1.0, height_fraction / 0.35),
     )
     return np.asarray([[x1, y1, x2, y2, confidence, 0.0]], dtype=np.float32)
@@ -739,7 +832,11 @@ def stressed_detection(
     row = detection[0].copy()
     x1, y1, x2, y2 = (float(value) for value in row[:4])
     height_fraction = (y2 - y1) / camera.height
-    visibility_risk = _risk_below(projected.visible_fraction, worst=0.035, good=0.22)
+    effective_visibility = max(
+        projected.visible_fraction,
+        projected.image_occupancy_fraction,
+    )
+    visibility_risk = _risk_below(effective_visibility, worst=0.035, good=0.22)
     scale_risk = _risk_below(height_fraction, worst=0.06, good=0.28)
     clipping_risk = _risk_below(projected.clipped_height_fraction, worst=0.45, good=0.95)
 

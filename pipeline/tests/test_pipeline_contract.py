@@ -91,6 +91,22 @@ def test_repo_portable_config_matches_canonical_pipeline() -> None:
     assert result["issues"] == []
 
 
+def test_contract_rejects_retired_optional_perception_enablement() -> None:
+    root = Path(__file__).resolve().parents[2]
+
+    passage_payload = json.loads((root / "config.json").read_text(encoding="utf-8"))
+    passage_payload["passage"]["enabled"] = True
+    passage_result = check_config_payload(passage_payload)
+    assert passage_result["canonical"] is False
+    assert any("passage.enabled" in issue for issue in passage_result["issues"])
+
+    body_reid_payload = json.loads((root / "config.json").read_text(encoding="utf-8"))
+    body_reid_payload["body_reid"]["enabled"] = True
+    body_reid_result = check_config_payload(body_reid_payload)
+    assert body_reid_result["canonical"] is False
+    assert any("body_reid.enabled" in issue for issue in body_reid_result["issues"])
+
+
 def test_sfsort_production_settings_are_locked() -> None:
     root = Path(__file__).resolve().parents[2]
     payload = yaml.safe_load((root / CANONICAL_TRACKER_CONFIG).read_text(encoding="utf-8"))

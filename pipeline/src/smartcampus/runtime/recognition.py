@@ -11,7 +11,7 @@ from ..face.anti_spoof import AntiSpoofResult, expanded_face_crop
 from ..face.face_quality import FaceQualityGate
 from ..face.identity import EnrollmentStore
 from ..person.body_pose import PoseKeypoints
-from ..types import FaceObservation, PersonTrack
+from ..types import FaceObservation, PersonTrack, track_association_is_ambiguous
 from ..utils import clamp_box
 from .appearance_identity import AppearanceIdentityRecovery
 
@@ -54,6 +54,15 @@ class IdentityEvidence:
     # but AdaFace itself could not produce a strong identity match.
     force_scrfd_next_check: bool = False
     association_ambiguous: bool = False
+
+
+@dataclass(slots=True)
+class HardIdentityLineage:
+    """Face-verified identity whose current tracker localization is optional."""
+
+    label: str
+    score: float | None
+    current_track_id: int | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -186,11 +195,36 @@ class FaceCandidate:
 class PendingFace:
     track: PersonTrack
     evidence: IdentityEvidence
-    opportunity: Any
+    opportunity: Any | None
+    detection: Any | None
+    face_bbox: tuple[int, int, int, int]
+    score: float
+    selected_path: str
     frame_index: int
     timestamp_ms: float
     anti_spoof_crop: np.ndarray | None = None
     anti_spoof_priority: float = 0.0
+
+
+@dataclass(slots=True)
+class FaceSearchRequest:
+    """Small copied face-search scene that can survive the camera-ring lease.
+
+    Detector work is deliberately deferred from the mandatory A+B batch. The
+    request owns only the crop needed by the face detector; it never keeps a
+    full camera frame alive.
+    """
+
+    track: PersonTrack
+    evidence: IdentityEvidence
+    crop: np.ndarray
+    offset: tuple[int, int]
+    frame_shape: tuple[int, int, int]
+    frame_index: int
+    timestamp_ms: float
+    auxiliary_detections: tuple[Any, ...] = ()
+    score: float = 0.0
+    selected_path: str = "scrfd"
 
 
 @dataclass(slots=True)
@@ -281,13 +315,19 @@ class RecognitionPipeline:
         enrollment_store: EnrollmentStore,
         face_embedder: Any,
         anti_spoof_policy: AntiSpoofPolicy | None = None,
+        *,
+        defer_face_search: bool = False,
+        face_acquisition_enabled: bool = True,
     ) -> None:
         self.config = config
         self.enrollment_store = enrollment_store
         self.face_embedder = face_embedder
+        self.defer_face_search = bool(defer_face_search)
+        self.face_acquisition_enabled = bool(face_acquisition_enabled)
         self.anti_spoof_policy = anti_spoof_policy or AntiSpoofPolicy()
         self.quality_gate = FaceQualityGate(config.face_quality)
         self.states: dict[int, IdentityEvidence] = {}
+        self.hard_identities: dict[str, HardIdentityLineage] = {}
         self.last_boxes: dict[int, tuple[int, int, int, int]] = {}
         self._retired: list[tuple[int, tuple[int, int, int, int], IdentityEvidence]] = []
         self._sequence = -1
@@ -296,6 +336,8 @@ class RecognitionPipeline:
         self._store_revision = self._matcher.revision
         self._last_attempted_track_id: int | None = None
         self._last_pad_track_id: int | None = None
+        self._last_face_search_track_id: int | None = None
+        self._pending_face_searches: dict[int, FaceSearchRequest] = {}
         self._pending_faces: dict[int, PendingFace] = {}
         self._approved_faces: dict[int, PendingFace] = {}
         self.appearance_identity = AppearanceIdentityRecovery(
@@ -317,6 +359,65 @@ class RecognitionPipeline:
         state = self._new_state()
         self.states[track.track_id] = state
         return state
+
+    def hard_identity(self, label: str) -> HardIdentityLineage | None:
+        return self.hard_identities.get(label)
+
+    def needs_face_acquisition(self, track_id: int) -> bool:
+        """Whether fresh detector geometry would be useful for this track now."""
+
+        state = self.states.get(track_id)
+        if state is None or state.association_ambiguous:
+            return False
+        shadow_pad_needs_sample = bool(
+            self.anti_spoof_policy.enabled
+            and self.anti_spoof_policy.mode == "shadow"
+            and state.pad_status not in {"live", "spoof"}
+        )
+        return shadow_pad_needs_sample or self._should_check(state)
+
+    def _localize_hard_identity(
+        self,
+        *,
+        label: str,
+        track_id: int,
+        score: float | None,
+    ) -> bool:
+        lineage = self.hard_identities.get(label)
+        if lineage is not None and lineage.current_track_id not in {None, track_id}:
+            return False
+        if lineage is None:
+            lineage = HardIdentityLineage(
+                label=label,
+                score=score,
+                current_track_id=track_id,
+            )
+            self.hard_identities[label] = lineage
+        else:
+            lineage.current_track_id = track_id
+            if score is not None:
+                lineage.score = score
+        return True
+
+    def _unlocalize_hard_identity(
+        self,
+        *,
+        label: str,
+        track_id: int,
+        score: float | None,
+    ) -> None:
+        lineage = self.hard_identities.get(label)
+        if lineage is None:
+            self.hard_identities[label] = HardIdentityLineage(
+                label=label,
+                score=score,
+                current_track_id=None,
+            )
+            return
+        if lineage.current_track_id in {None, track_id}:
+            lineage.current_track_id = None
+            if score is not None:
+                lineage.score = score
 
     @classmethod
     def _duplicate_person_boxes(
@@ -352,22 +453,20 @@ class RecognitionPipeline:
         return overlapping
 
     def _association_is_ambiguous(self, track: PersonTrack) -> bool:
-        # New tracks have no previous physical identity to carry, and trackers
-        # without this optional SFSORT evidence keep the conservative behaviour
-        # of making no association claim here.
-        if track.association_stage in {None, "new"}:
-            return False
-        if track.association_reciprocal is False:
-            return True
-        margin = track.association_margin
-        return bool(
-            margin is not None
-            and margin <= float(self.config.face.identity_association_min_margin)
+        return track_association_is_ambiguous(
+            track,
+            minimum_margin=self.config.face.identity_association_min_margin,
         )
 
     def _withhold_ambiguous_identity(self, track_id: int) -> IdentityEvidence:
         state = self.states[track_id]
         if not state.association_ambiguous:
+            if state.locked_label is not None:
+                self._unlocalize_hard_identity(
+                    label=state.locked_label,
+                    track_id=track_id,
+                    score=state.locked_score,
+                )
             state = IdentityEvidence(
                 unknown_label=state.unknown_label,
                 decision_reason="Identity withheld after ambiguous tracker association",
@@ -376,6 +475,7 @@ class RecognitionPipeline:
             self.states[track_id] = state
         self._pending_faces.pop(track_id, None)
         self._approved_faces.pop(track_id, None)
+        self._pending_face_searches.pop(track_id, None)
         return state
 
     def _sync_store_revision(self) -> None:
@@ -386,6 +486,8 @@ class RecognitionPipeline:
             for track_id, state in self.states.items()
         }
         self._retired.clear()
+        self.hard_identities.clear()
+        self._pending_face_searches.clear()
         self._pending_faces.clear()
         self._approved_faces.clear()
         self.appearance_identity.clear()
@@ -402,6 +504,12 @@ class RecognitionPipeline:
         for track_id in set(self.states) - active_ids:
             state = self.states.pop(track_id)
             old_box = self.last_boxes.pop(track_id, None)
+            if state.locked_label is not None:
+                self._unlocalize_hard_identity(
+                    label=state.locked_label,
+                    track_id=track_id,
+                    score=state.locked_score,
+                )
             self.appearance_identity.retire_verified(
                 track_id=track_id,
                 label=state.locked_label,
@@ -476,6 +584,48 @@ class RecognitionPipeline:
             return None, (x1, y1), "Track crop unavailable"
         detection, rejection = self.face_embedder.detect_best(crop)
         return detection, (x1, y1), rejection
+
+    def _queue_face_search(
+        self,
+        frame: np.ndarray,
+        track: PersonTrack,
+        state: IdentityEvidence,
+        *,
+        frame_index: int,
+        timestamp_ms: float,
+        auxiliary_detections: Any,
+    ) -> bool:
+        """Copy one bounded upper-person ROI for later SCRFD work."""
+        frame_height, frame_width = frame.shape[:2]
+        x1, y1, x2, y2 = clamp_box(track.bbox, frame_width, frame_height)
+        head_height = max(
+            self.config.face.min_face_size,
+            min(y2 - y1, round((y2 - y1) * 0.72)),
+        )
+        crop = frame[y1 : y1 + head_height, x1:x2]
+        if (
+            crop.size == 0
+            or crop.shape[0] < self.config.face.min_face_size
+            or crop.shape[1] < self.config.face.min_face_size
+        ):
+            state.last_face_rejection = "Track crop unavailable"
+            return False
+        request = FaceSearchRequest(
+            track=track,
+            evidence=state,
+            crop=crop.copy(),
+            offset=(x1, y1),
+            frame_shape=tuple(int(value) for value in frame.shape),
+            frame_index=int(frame_index),
+            timestamp_ms=float(timestamp_ms),
+                auxiliary_detections=tuple(auxiliary_detections or ()),
+                score=float(track.confidence) * float(max(1, crop.shape[0] * crop.shape[1])),
+                selected_path="scrfd",
+            )
+        self._pending_face_searches[track.track_id] = request
+        state.last_check_sequence = self._sequence
+        state.last_face_rejection = None
+        return True
 
     def prepare(
         self,
@@ -640,6 +790,20 @@ class RecognitionPipeline:
                     timestamp_ms=timestamp_ms,
                 )
 
+        if not self.face_acquisition_enabled:
+            return PreparedRecognition(
+                frame_index=frame_index,
+                timestamp_ms=timestamp_ms,
+                tracks=tracks,
+                labels=labels,
+                candidates=[],
+                started_at=started_at,
+                scrfd_ms=0.0,
+                quality_ms=0.0,
+                face_path_metrics=face_path_metrics,
+                face_attempts=0,
+            )
+
         harvest_for_track = getattr(self.face_embedder, "harvest_for_track", None)
         if getattr(self.face_embedder, "mode", None) == "pose" and harvest_for_track is not None:
             for track in tracks:
@@ -700,7 +864,7 @@ class RecognitionPipeline:
                         and (
                             existing_pad is None
                             or state.pad_status == "suspicious"
-                            or opportunity.score > existing_pad.opportunity.score
+                            or opportunity.score > existing_pad.score
                             or anti_spoof_priority > existing_pad.anti_spoof_priority
                         )
                     )
@@ -723,6 +887,10 @@ class RecognitionPipeline:
                         track=track,
                         evidence=state,
                         opportunity=opportunity,
+                        detection=None,
+                        face_bbox=opportunity.bbox,
+                        score=float(opportunity.score),
+                        selected_path="pose",
                         frame_index=frame_index,
                         timestamp_ms=timestamp_ms,
                         anti_spoof_crop=anti_spoof_crop,
@@ -740,6 +908,56 @@ class RecognitionPipeline:
                 quality_ms=0.0,
                 face_path_metrics=face_path_metrics,
                 face_attempts=0,
+            )
+
+        if self.defer_face_search:
+            ordered_tracks = list(tracks)
+            if self._last_face_search_track_id is not None:
+                for index, track in enumerate(ordered_tracks):
+                    if track.track_id == self._last_face_search_track_id:
+                        ordered_tracks = ordered_tracks[index + 1 :] + ordered_tracks[: index + 1]
+                        break
+            face_attempts = 0
+            for track in ordered_tracks:
+                state = self.states[track.track_id]
+                shadow_pad_needs_sample = bool(
+                    self.anti_spoof_policy.enabled
+                    and self.anti_spoof_policy.mode == "shadow"
+                    and state.pad_status not in {"live", "spoof"}
+                )
+                if state.association_ambiguous:
+                    continue
+                if (
+                    state.locked_label is not None
+                    and track.track_id in overlapping_track_ids
+                    and not shadow_pad_needs_sample
+                ):
+                    continue
+                if not self._should_check(state) and not shadow_pad_needs_sample:
+                    continue
+                if face_attempt_budget is not None and face_attempts >= face_attempt_budget:
+                    break
+                if self._queue_face_search(
+                    frame,
+                    track,
+                    state,
+                    frame_index=frame_index,
+                    timestamp_ms=timestamp_ms,
+                    auxiliary_detections=auxiliary_detections,
+                ):
+                    face_attempts += 1
+                    self._last_face_search_track_id = track.track_id
+            return PreparedRecognition(
+                frame_index=frame_index,
+                timestamp_ms=timestamp_ms,
+                tracks=tracks,
+                labels=labels,
+                candidates=[],
+                started_at=started_at,
+                scrfd_ms=0.0,
+                quality_ms=0.0,
+                face_path_metrics=face_path_metrics,
+                face_attempts=face_attempts,
             )
 
         ordered_tracks = list(tracks)
@@ -899,15 +1117,15 @@ class RecognitionPipeline:
     ) -> None:
         existing = target.get(track_id)
         if existing is not None:
-            if pending.opportunity.score > existing.opportunity.score:
+            if pending.score > existing.score:
                 target[track_id] = pending
             return
         if len(target) >= MAX_PENDING_FACES_PER_STREAM:
             worst_track_id, worst = min(
                 target.items(),
-                key=lambda item: item[1].opportunity.score,
+                key=lambda item: item[1].score,
             )
-            if pending.opportunity.score <= worst.opportunity.score:
+            if pending.score <= worst.score:
                 return
             target.pop(worst_track_id, None)
         target[track_id] = pending
@@ -942,6 +1160,112 @@ class RecognitionPipeline:
 
     def pending_face_count(self) -> int:
         return len(self._pending_faces) + len(self._approved_faces)
+
+    def pending_face_search_count(self) -> int:
+        return len(self._pending_face_searches)
+
+    def pop_pending_face_search_request(self) -> FaceSearchRequest | None:
+        if not self._pending_face_searches:
+            return None
+        track_ids = list(self._pending_face_searches)
+        if self._last_face_search_track_id in track_ids:
+            start = track_ids.index(self._last_face_search_track_id) + 1
+            track_ids = track_ids[start:] + track_ids[:start]
+        for track_id in track_ids:
+            request = self._pending_face_searches.pop(track_id, None)
+            if request is None:
+                continue
+            self._last_face_search_track_id = track_id
+            return request
+        return None
+
+    def resolve_face_search(
+        self,
+        request: FaceSearchRequest,
+        detection: Any | None,
+        rejection: str | None,
+    ) -> bool:
+        """Turn one deferred face-detector result into PAD/AdaFace-ready evidence."""
+        state = request.evidence
+        state.face_checks += 1
+        state.last_face_rejection = rejection
+        if detection is None:
+            return False
+
+        ox, oy = request.offset
+        face_bbox = tuple(
+            int(value)
+            for value in (
+                ox + detection.bbox[0],
+                oy + detection.bbox[1],
+                ox + detection.bbox[2],
+                oy + detection.bbox[3],
+            )
+        )
+        landmarks = np.asarray(detection.landmarks, dtype=np.float32) + np.float32([ox, oy])
+        quality = self.quality_gate.evaluate(
+            frame=request.crop,
+            face_bbox=face_bbox,
+            face_crop=detection.crop,
+            landmarks=landmarks,
+            source_frame_shape=request.frame_shape,
+        )
+        state.last_face_quality = quality.quality_score
+        state.last_face_confidence = detection.confidence
+        state.last_face_blur = detection.blur_score
+        state.last_face_brightness = detection.brightness_score
+        state.last_face_bbox = face_bbox
+        state.last_face_track_bbox = request.track.bbox
+        state.last_face_frame_index = request.frame_index
+        if not quality.usable_for_face_id:
+            state.face_checks -= 1
+            state.last_face_rejection = (
+                "Face quality deferred: " + (", ".join(quality.reasons) or "low quality")
+            )
+            return False
+
+        anti_spoof_priority = 0.0
+        for auxiliary in request.auxiliary_detections:
+            auxiliary_bbox = getattr(auxiliary, "bbox", None)
+            if auxiliary_bbox is None:
+                continue
+            overlap = _intersection_over_smaller(
+                face_bbox,
+                tuple(int(value) for value in auxiliary_bbox),
+            )
+            if overlap <= anti_spoof_priority:
+                continue
+            anti_spoof_priority = overlap
+            if overlap > state.pad_device_overlap:
+                state.pad_device_overlap = overlap
+                state.pad_device_class = str(getattr(auxiliary, "class_name", "display"))
+
+        anti_spoof_crop = None
+        if self.anti_spoof_policy.enabled:
+            anti_spoof_crop = expanded_face_crop(
+                request.crop,
+                tuple(int(value) for value in detection.bbox),
+                scale=self.anti_spoof_policy.crop_scale,
+                output_size=self.anti_spoof_policy.input_size,
+            )
+        state.last_face_rejection = None
+        self._store_pending_face(
+            request.track.track_id,
+            PendingFace(
+                track=request.track,
+                evidence=state,
+                opportunity=None,
+                detection=detection,
+                face_bbox=face_bbox,
+                score=float(quality.quality_score) * float(detection.confidence),
+                selected_path=request.selected_path,
+                frame_index=request.frame_index,
+                timestamp_ms=request.timestamp_ms,
+                anti_spoof_crop=anti_spoof_crop,
+                anti_spoof_priority=anti_spoof_priority,
+            ),
+        )
+        return True
 
     def pending_anti_spoof_count(self) -> int:
         return len(self._pending_faces) if self.anti_spoof_policy.enabled else 0
@@ -1070,34 +1394,45 @@ class RecognitionPipeline:
         if self._last_attempted_track_id in track_ids:
             start = track_ids.index(self._last_attempted_track_id) + 1
             track_ids = track_ids[start:] + track_ids[:start]
-        materialize = getattr(self.face_embedder, "materialize_opportunity", None)
-        if materialize is None:
-            return None
         for track_id in track_ids:
             pending = pending_faces.get(track_id)
             if pending is None:
                 continue
             state = pending.evidence
-            if not self._should_check(state):
+            if pending.detection is None and not self._should_check(state):
                 if state.locked_label is not None:
                     pending_faces.pop(track_id, None)
                 continue
             self._last_attempted_track_id = track_id
             pending_faces.pop(track_id, None)
-            detection = materialize(pending.opportunity)
+            if pending.detection is not None:
+                state.last_face_rejection = None
+                return FaceCandidate(
+                    track=pending.track,
+                    evidence=state,
+                    detection=pending.detection,
+                    selected_path=pending.selected_path,
+                    frame_index=pending.frame_index,
+                    timestamp_ms=pending.timestamp_ms,
+                )
+            opportunity = pending.opportunity
+            materialize = getattr(self.face_embedder, "materialize_opportunity", None)
+            if opportunity is None or materialize is None:
+                continue
+            detection = materialize(opportunity)
             quality = self.quality_gate.evaluate(
-                frame=pending.opportunity.crop,
-                face_bbox=pending.opportunity.bbox,
+                frame=opportunity.crop,
+                face_bbox=opportunity.bbox,
                 face_crop=detection.crop,
-                landmarks=pending.opportunity.landmarks,
+                landmarks=opportunity.landmarks,
                 geometry_already_validated=True,
-                source_frame_shape=pending.opportunity.frame_shape,
+                source_frame_shape=opportunity.frame_shape,
             )
             state.last_face_quality = quality.quality_score
             state.last_face_confidence = detection.confidence
             state.last_face_blur = detection.blur_score
             state.last_face_brightness = detection.brightness_score
-            state.last_face_bbox = pending.opportunity.bbox
+            state.last_face_bbox = pending.face_bbox
             state.last_face_track_bbox = pending.track.bbox
             state.last_face_frame_index = pending.frame_index
             if not quality.usable_for_face_id:
@@ -1113,7 +1448,7 @@ class RecognitionPipeline:
                 track=pending.track,
                 evidence=state,
                 detection=detection,
-                selected_path="pose",
+                selected_path=pending.selected_path,
                 frame_index=pending.frame_index,
                 timestamp_ms=pending.timestamp_ms,
             )
@@ -1204,7 +1539,7 @@ class RecognitionPipeline:
 
     def _apply_match(self, track_id: int, state: IdentityEvidence, match: Any) -> bool:
         if state.locked_label is not None:
-            return self._apply_locked_match(state, match)
+            return self._apply_locked_match(track_id, state, match)
         if match.best_label is None or match.best_score is None:
             state.decision_status = "unknown"
             state.decision_label = None
@@ -1241,16 +1576,23 @@ class RecognitionPipeline:
             state.decision_status = "hold"
             state.decision_reason = f"Need {required - len(scores)} more strong sample(s)"
             return True
-        existing_owner = next(
-            (
-                other_track_id
-                for other_track_id, other_state in self.states.items()
-                if other_track_id != track_id
-                and other_state.locked_label == match.best_label
-                and not other_state.association_ambiguous
-            ),
-            None,
+        lineage = self.hard_identities.get(match.best_label)
+        existing_owner = (
+            None
+            if lineage is None or lineage.current_track_id in {None, track_id}
+            else lineage.current_track_id
         )
+        if existing_owner is None:
+            existing_owner = next(
+                (
+                    other_track_id
+                    for other_track_id, other_state in self.states.items()
+                    if other_track_id != track_id
+                    and other_state.locked_label == match.best_label
+                    and not other_state.association_ambiguous
+                ),
+                None,
+            )
         if existing_owner is not None:
             state.decision_status = "hold"
             state.decision_label = match.best_label
@@ -1261,13 +1603,28 @@ class RecognitionPipeline:
             return False
         state.locked_label = match.best_label
         state.locked_score = sum(scores) / len(scores)
+        if not self._localize_hard_identity(
+            label=state.locked_label,
+            track_id=track_id,
+            score=state.locked_score,
+        ):
+            state.locked_label = None
+            state.locked_score = None
+            state.decision_status = "hold"
+            state.decision_reason = "Identity became localized elsewhere; waiting for clear evidence"
+            return False
         state.decision_status = "accepted"
         state.decision_label = state.locked_label
         state.decision_score = state.locked_score
         state.decision_reason = "Accepted after repeated strong face matches"
         return True
 
-    def _apply_locked_match(self, state: IdentityEvidence, match: Any) -> bool:
+    def _apply_locked_match(
+        self,
+        track_id: int,
+        state: IdentityEvidence,
+        match: Any,
+    ) -> bool:
         """Verify an existing lock without letting one sample relabel a track."""
         locked_label = state.locked_label
         if locked_label is None:
@@ -1289,6 +1646,11 @@ class RecognitionPipeline:
             if len(scores) > 8:
                 del scores[:-8]
             state.locked_score = sum(scores) / len(scores)
+            self._localize_hard_identity(
+                label=locked_label,
+                track_id=track_id,
+                score=state.locked_score,
+            )
             state.decision_status = "accepted"
             state.decision_label = locked_label
             state.decision_score = state.locked_score
@@ -1297,6 +1659,11 @@ class RecognitionPipeline:
 
         if strong_match and match.best_label != locked_label:
             contradicted_by = str(match.best_label)
+            self._unlocalize_hard_identity(
+                label=locked_label,
+                track_id=track_id,
+                score=state.locked_score,
+            )
             state.locked_label = None
             state.locked_score = None
             state.scores_by_label.clear()
@@ -1402,6 +1769,8 @@ class RecognitionPipeline:
     def close(self) -> None:
         self.states.clear()
         self._retired.clear()
+        self.hard_identities.clear()
         self.appearance_identity.clear()
+        self._pending_face_searches.clear()
         self._pending_faces.clear()
         self._approved_faces.clear()

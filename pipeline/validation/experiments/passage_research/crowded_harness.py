@@ -9,10 +9,17 @@ import random
 from collections import Counter, defaultdict
 from dataclasses import dataclass
 from pathlib import Path
+import sys
 from types import SimpleNamespace
 from typing import Any, Callable, Literal, Mapping, Sequence
 
 import numpy as np
+
+_REPO_ROOT = Path(__file__).resolve().parents[4]
+_PIPELINE_SRC = _REPO_ROOT / "pipeline" / "src"
+for _import_root in (_REPO_ROOT, _PIPELINE_SRC):
+    if str(_import_root) not in sys.path:
+        sys.path.insert(0, str(_import_root))
 
 from smartcampus.passage.logic import (
     HandoffTransitionDetector,

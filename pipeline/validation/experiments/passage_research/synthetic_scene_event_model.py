@@ -36,8 +36,21 @@ from torch.nn import functional as F
 from torch.utils.data import DataLoader, Dataset
 
 _REPO_ROOT = Path(__file__).resolve().parents[4]
-if str(_REPO_ROOT) not in sys.path:
-    sys.path.insert(0, str(_REPO_ROOT))
+_PIPELINE_SRC = _REPO_ROOT / "pipeline" / "src"
+for _import_root in (_REPO_ROOT, _PIPELINE_SRC):
+    if str(_import_root) not in sys.path:
+        sys.path.insert(0, str(_import_root))
+
+from smartcampus.continuity import ContinuityOwner, ContinuityStream
+from smartcampus.passage.features import (
+    SCENE_FEATURE_SCHEMA_VERSION,
+    SceneFeatureConfig,
+    SceneFrame,
+    SceneFeatureSample,
+    SceneFeatureStream,
+    scene_frame_from_continuity,
+)
+from smartcampus.types import PersonTrack
 
 
 CLASS_NAMES = ("no_event", "entry", "exit")
@@ -53,6 +66,11 @@ class FeatureConfig:
     grid_cols: int = 4
     count_scale: float = 4.0
     velocity_scale_per_second: float = 2.0
+    scale_change_scale_per_second: float = 2.0
+    track_age_scale_ms: float = 4_000.0
+    missing_age_scale_ms: float = 2_000.0
+    source_age_scale_ms: float = 100.0
+    include_track_memory: bool = True
     adjacent_negative_radius: int = 2
     regular_negative_anchors: int = 4
 
@@ -62,12 +80,25 @@ class FeatureConfig:
 
     @property
     def cell_count(self) -> int:
-        return self.grid_rows * self.grid_cols
+        return self.scene_feature_config.cell_count
+
+    @property
+    def scene_feature_config(self) -> SceneFeatureConfig:
+        return SceneFeatureConfig(
+            grid_rows=self.grid_rows,
+            grid_cols=self.grid_cols,
+            count_scale=self.count_scale,
+            velocity_scale_per_second=self.velocity_scale_per_second,
+            scale_change_scale_per_second=self.scale_change_scale_per_second,
+            track_age_scale_ms=self.track_age_scale_ms,
+            missing_age_scale_ms=self.missing_age_scale_ms,
+            source_age_scale_ms=self.source_age_scale_ms,
+            include_track_memory=self.include_track_memory,
+        )
 
     @property
     def feature_count(self) -> int:
-        # Per camera: 8 channels per spatial cell plus 4 global channels.
-        return 2 * (self.cell_count * 8 + 4)
+        return self.scene_feature_config.feature_count
 
 
 @dataclass(frozen=True, slots=True)
@@ -220,87 +251,116 @@ def scene_timestamps(
     )
 
 
-def _observation_vectors(runtime: Mapping[str, Any], config: FeatureConfig) -> dict[tuple[str, int], list[tuple[int, list[float]]]]:
-    last_by_track: dict[tuple[str, int], tuple[float, float, float]] = {}
-    by_frame_role: dict[tuple[str, int], list[tuple[int, list[float]]]] = defaultdict(list)
-    observations = sorted(
-        runtime["observations"],
-        key=lambda row: (float(row["timestamp_ms"]), str(row["camera_role"]), int(row["local_track_id"])),
-    )
-    for observation in observations:
+def _runtime_tracks_by_frame(
+    runtime: Mapping[str, Any],
+) -> dict[tuple[str, int], tuple[tuple[int, int], tuple[PersonTrack, ...]]]:
+    """Rehydrate only the production tracker contract from cached observations."""
+
+    grouped: dict[tuple[str, int], list[PersonTrack]] = defaultdict(list)
+    frame_sizes: dict[tuple[str, int], tuple[int, int]] = {}
+    for observation in runtime["observations"]:
         role = str(observation["camera_role"])
-        track_id = int(observation["local_track_id"])
-        timestamp_ms = float(observation["timestamp_ms"])
-        x1, y1, x2, y2 = (float(value) for value in observation["bbox"])
-        width, height = (float(value) for value in observation["frame_size"])
-        cx = _clip((x1 + x2) * 0.5 / width, 0.0, 1.0)
-        cy = _clip((y1 + y2) * 0.5 / height, 0.0, 1.0)
-        box_height = _clip((y2 - y1) / height, 0.0, 1.0)
-        area = _clip((x2 - x1) * (y2 - y1) / (width * height), 0.0, 1.0)
-        previous = last_by_track.get((role, track_id))
-        velocity_x = 0.0
-        velocity_y = 0.0
-        if previous is not None and timestamp_ms > previous[0]:
-            delta_seconds = (timestamp_ms - previous[0]) / 1000.0
-            velocity_x = (cx - previous[1]) / delta_seconds
-            velocity_y = (cy - previous[2]) / delta_seconds
-        last_by_track[(role, track_id)] = (timestamp_ms, cx, cy)
+        frame_index = int(observation["frame_index"])
+        key = (role, frame_index)
+        width, height = (int(value) for value in observation["frame_size"])
+        if width <= 0 or height <= 0:
+            raise RuntimeError("synthetic runtime observation has invalid frame size")
+        frame_size = (width, height)
+        previous_size = frame_sizes.setdefault(key, frame_size)
+        if previous_size != frame_size:
+            raise RuntimeError("synthetic runtime frame contains inconsistent frame sizes")
+
         association = observation.get("association", {})
+        cost = association.get("cost")
         margin = association.get("margin")
         reciprocal = association.get("reciprocal")
-        vector = [
-            cx,
-            cy,
-            _clip(float(observation["detection_confidence"]), 0.0, 1.0),
-            area,
-            box_height,
-            _clip(velocity_x / config.velocity_scale_per_second, -1.0, 1.0),
-            _clip(velocity_y / config.velocity_scale_per_second, -1.0, 1.0),
-            1.0 if reciprocal is True else 0.0,
-            0.0 if margin is None or not math.isfinite(float(margin)) else _clip(float(margin), 0.0, 1.0),
-        ]
-        by_frame_role[(role, int(observation["frame_index"]))].append((track_id, vector))
-    return dict(by_frame_role)
-
-
-def _camera_frame_features(
-    items: Sequence[tuple[int, list[float]]],
-    previous_track_ids: set[int],
-    config: FeatureConfig,
-) -> tuple[list[float], set[int]]:
-    cell_values: list[list[list[float]]] = [[] for _ in range(config.cell_count)]
-    current_track_ids: set[int] = set()
-    confidence_sum = 0.0
-    for track_id, vector in items:
-        current_track_ids.add(track_id)
-        cx, cy, confidence, area, box_height, velocity_x, velocity_y, reciprocal, margin = vector
-        row = min(config.grid_rows - 1, int(cy * config.grid_rows))
-        col = min(config.grid_cols - 1, int(cx * config.grid_cols))
-        cell_values[row * config.grid_cols + col].append(
-            [confidence, area, box_height, velocity_x, velocity_y, reciprocal, margin]
+        grouped[key].append(
+            PersonTrack(
+                track_id=int(observation["local_track_id"]),
+                bbox=tuple(int(value) for value in observation["bbox"]),  # type: ignore[arg-type]
+                confidence=_clip(float(observation["detection_confidence"]), 0.0, 1.0),
+                association_stage=(
+                    None if association.get("stage") is None else str(association["stage"])
+                ),
+                association_cost=(
+                    None if cost is None or not math.isfinite(float(cost)) else float(cost)
+                ),
+                association_margin=(
+                    None if margin is None or not math.isfinite(float(margin)) else float(margin)
+                ),
+                association_reciprocal=(
+                    reciprocal if isinstance(reciprocal, bool) else None
+                ),
+            )
         )
-        confidence_sum += confidence
+    return {
+        key: (frame_sizes[key], tuple(tracks))
+        for key, tracks in grouped.items()
+    }
 
-    features: list[float] = []
-    for values in cell_values:
-        if not values:
-            features.extend([0.0] * 8)
-            continue
-        matrix = np.asarray(values, dtype=np.float32)
-        features.append(_clip(len(values) / config.count_scale, 0.0, 1.0))
-        features.extend(float(value) for value in matrix.mean(axis=0))
 
-    births = current_track_ids - previous_track_ids
-    losses = previous_track_ids - current_track_ids
-    features.extend(
-        [
-            _clip(len(current_track_ids) / config.count_scale, 0.0, 1.0),
-            _clip(len(births) / config.count_scale, 0.0, 1.0),
-            _clip(len(losses) / config.count_scale, 0.0, 1.0),
-            confidence_sum / max(1, len(items)),
-        ]
+def build_scene_frames(
+    runtime_record: Mapping[str, Any],
+) -> tuple[SceneFrame, ...]:
+    """Build shared anonymous causal scene frames from cached synthetic tracker rows."""
+
+    runtime = runtime_record["runtime"]
+    fps = float(runtime["fps"])
+    frame_count = int(runtime["frame_count"])
+    if frame_count <= 0 or fps <= 0.0:
+        raise ValueError("synthetic runtime frame_count and fps must be positive")
+    by_frame_role = _runtime_tracks_by_frame(runtime)
+    source_timestamps = runtime.get("camera_source_timestamps_ms")
+    continuity = ContinuityOwner(run_id=f"synthetic:{runtime_record['sample_id']}")
+    frames: list[SceneFrame] = []
+    role_slots = {"inside": "A", "outside": "B"}
+    for frame_index in range(frame_count):
+        decision_timestamp_ms = frame_index * 1_000.0 / fps
+        streams: list[ContinuityStream] = []
+        for role in ("inside", "outside"):
+            source_timestamp_ms = decision_timestamp_ms
+            if isinstance(source_timestamps, Mapping):
+                role_timestamps = source_timestamps.get(role)
+                if isinstance(role_timestamps, Sequence) and not isinstance(
+                    role_timestamps, (str, bytes)
+                ):
+                    source_timestamp_ms = float(role_timestamps[frame_index])
+            frame_size, tracks = by_frame_role.get((role, frame_index), ((1, 1), ()))
+            streams.append(
+                ContinuityStream(
+                    slot_id=role_slots[role],
+                    camera_role=role,  # type: ignore[arg-type]
+                    frame_index=frame_index,
+                    timestamp_ms=source_timestamp_ms,
+                    frame_size=frame_size,
+                    tracks=tracks,
+                )
+            )
+        update = continuity.observe(streams)
+        frames.append(
+            scene_frame_from_continuity(update, timestamp_ms=decision_timestamp_ms)
+        )
+    return tuple(frames)
+
+
+def build_scene_feature_samples(
+    runtime_record: Mapping[str, Any],
+    *,
+    config: FeatureConfig,
+) -> tuple[SceneFeatureSample, ...]:
+    """Build the shared causal feature samples from cached synthetic tracker rows."""
+
+    feature_stream = SceneFeatureStream(
+        sample_hz=config.sample_hz,
+        history_ms=config.history_ms,
+        config=config.scene_feature_config,
     )
-    return features, current_track_ids
+    samples: list[SceneFeatureSample] = []
+    for frame in build_scene_frames(runtime_record):
+        sample = feature_stream.observe(frame)
+        if sample is not None:
+            samples.append(sample)
+    return tuple(samples)
 
 
 def build_scene_features(
@@ -308,28 +368,15 @@ def build_scene_features(
     *,
     config: FeatureConfig,
 ) -> tuple[np.ndarray, np.ndarray]:
-    """Build a causal, identity-free scene sequence from runtime observations."""
+    """Build exact feature-v2 bytes and clock from shared synthetic samples."""
 
-    runtime = runtime_record["runtime"]
-    fps = float(runtime["fps"])
-    frame_count = int(runtime["frame_count"])
-    by_frame_role = _observation_vectors(runtime, config)
-    frame_indices = _sampled_frame_indices(frame_count, fps, config.sample_hz)
-    timestamps = scene_timestamps(runtime_record, config=config)
-    features = np.zeros((len(frame_indices), config.feature_count), dtype=np.float32)
-    previous_tracks = {"inside": set(), "outside": set()}
-    for sample_index, frame_index in enumerate(frame_indices):
-        cursor = 0
-        for role in ("inside", "outside"):
-            camera_features, current_tracks = _camera_frame_features(
-                by_frame_role.get((role, frame_index), ()),
-                previous_tracks[role],
-                config,
-            )
-            features[sample_index, cursor : cursor + len(camera_features)] = camera_features
-            cursor += len(camera_features)
-            previous_tracks[role] = current_tracks
-    return features, timestamps
+    samples = build_scene_feature_samples(runtime_record, config=config)
+    return (
+        np.asarray([sample.values for sample in samples], dtype=np.float32).reshape(
+            (-1, config.feature_count)
+        ),
+        np.asarray([sample.timestamp_ms for sample in samples], dtype=np.float32),
+    )
 
 
 def build_dense_targets(
@@ -579,13 +626,19 @@ def _match_world_events(
             for truth_index, truth in enumerate(truth_events)
             if abs(float(prediction["timestamp_ms"]) - float(truth["timestamp_ms"])) <= tolerance_ms
         ]
-        if any(truth["direction"] != prediction["direction"] for _index, truth in nearby):
-            wrong_direction += 1
-        elif any(
+        # In a simultaneous-opposite crowd, one repeated prediction can be
+        # close to both the already matched same-direction truth and the other
+        # person's opposite-direction truth.  It is still a duplicate of the
+        # same-direction event, not evidence that the model reversed direction.
+        # Give that concrete explanation precedence before the weaker
+        # "opposite truth happened nearby" classification.
+        if any(
             truth_index in matched_truth_indices and truth["direction"] == prediction["direction"]
             for truth_index, truth in nearby
         ):
             duplicate += 1
+        elif any(truth["direction"] != prediction["direction"] for _index, truth in nearby):
+            wrong_direction += 1
         else:
             invented += 1
     return {
@@ -702,11 +755,20 @@ def save_model(
 ) -> dict[str, Any]:
     model_path.parent.mkdir(parents=True, exist_ok=True)
     torch.save(model.state_dict(), model_path)
+    feature_names = config.scene_feature_config.feature_names
+    feature_names_sha256 = hashlib.sha256(
+        "\n".join(feature_names).encode("utf-8")
+    ).hexdigest()
     metadata = {
-        "schema_version": 1,
-        "architecture": "causal_scene_grid_tcn_v1",
+        "schema_version": 2,
+        "architecture": "causal_scene_grid_tcn_v2",
         "feature_config": asdict(config),
         "input_size": config.feature_count,
+        "feature_schema": {
+            "version": SCENE_FEATURE_SCHEMA_VERSION,
+            "feature_count": config.feature_count,
+            "feature_names_sha256": feature_names_sha256,
+        },
         "parameter_count": sum(parameter.numel() for parameter in model.parameters()),
         "train_cache": {
             "split": train_cache.manifest["split"],
@@ -716,7 +778,7 @@ def save_model(
         "train_stats": train_stats,
         "runtime_contract": [
             "exactly two fixed cameras",
-            "local track IDs are used only to derive causal motion/birth/loss features, never as numeric model inputs",
+            "local continuity IDs are used only to derive causal visible/missing/birth/loss state, never as numeric model inputs",
             "synthetic actor IDs are not model inputs",
             "model emits occurrence+direction only; identity attribution is separate and fail-closed",
             "dense argmax emission uses no tuned probability threshold or NMS",
@@ -732,6 +794,18 @@ def save_model(
 def load_model(model_path: Path) -> tuple[SceneEventTCN, Mapping[str, Any], FeatureConfig]:
     metadata = json.loads(_model_metadata_path(model_path).read_text(encoding="utf-8"))
     config = FeatureConfig(**metadata["feature_config"])
+    schema = metadata.get("feature_schema") or {}
+    expected_names_sha256 = hashlib.sha256(
+        "\n".join(config.scene_feature_config.feature_names).encode("utf-8")
+    ).hexdigest()
+    if (
+        int(schema.get("version", -1)) != SCENE_FEATURE_SCHEMA_VERSION
+        or int(schema.get("feature_count", -1)) != config.feature_count
+        or str(schema.get("feature_names_sha256", "")) != expected_names_sha256
+    ):
+        raise RuntimeError(
+            "scene model feature schema does not match the current production feature contract"
+        )
     model = SceneEventTCN(input_size=int(metadata["input_size"]))
     state = torch.load(model_path, map_location="cpu", weights_only=True)
     model.load_state_dict(state)

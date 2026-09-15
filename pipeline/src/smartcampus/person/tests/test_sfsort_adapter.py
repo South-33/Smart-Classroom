@@ -268,3 +268,65 @@ def test_sfsort_nested_person_candidate_does_not_replace_full_body_track() -> No
     assert recovered.shape == (1, 8)
     assert int(recovered[0, 4]) == track_id
     assert len(tracker.tracked_stracks) == 1
+
+def test_sfsort_recovers_same_raw_id_after_short_detector_gap() -> None:
+    tracker = SFSORTTracker(args=_args())
+    started = tracker.update(
+        np.asarray([[100.0, 100.0, 220.0, 420.0, 0.90, 0.0]], dtype=np.float32)
+    )
+    track_id = int(started[0, 4])
+
+    for _ in range(10):
+        assert tracker.update(np.empty((0, 6), dtype=np.float32)).shape == (0, 8)
+
+    recovered = tracker.update(
+        np.asarray([[112.0, 100.0, 232.0, 420.0, 0.90, 0.0]], dtype=np.float32)
+    )
+
+    assert recovered.shape == (1, 8)
+    assert int(recovered[0, 4]) == track_id
+    assert tracker.lost_stracks == []
+
+
+def test_sfsort_crossing_warns_before_any_raw_id_swap() -> None:
+    tracker = SFSORTTracker(args=_args())
+    identity_safety_margin = 0.175
+    warning_seen = False
+    swap_seen = False
+
+    for step in range(9):
+        first_x = 100.0 + 45.0 * step
+        second_x = 500.0 - 45.0 * step
+        detections = np.asarray(
+            [
+                [first_x, 100.0, first_x + 100.0, 400.0, 0.90, 0.0],
+                [second_x, 100.0, second_x + 100.0, 400.0, 0.90, 0.0],
+            ],
+            dtype=np.float32,
+        )
+        tracked = tracker.update(detections)
+        assert tracked.shape == (2, 8)
+        assert {int(row[4]) for row in tracked} == {0, 1}
+
+        margins = [
+            state.association_margin
+            for state in tracker.tracked_stracks
+            if state.association_margin is not None
+        ]
+        if margins and min(margins) <= identity_safety_margin:
+            warning_seen = True
+
+        row_for_first_raw_id = next(row for row in tracked if int(row[4]) == 0)
+        if int(row_for_first_raw_id[7]) != 0:
+            swap_seen = True
+            assert warning_seen, (
+                "SFSORT raw identity changed physical trajectories before its association "
+                "diagnostics gave recognition a chance to fail closed"
+            )
+            break
+
+    # This symmetric geometry currently causes a raw-ID swap. If a future
+    # tracker improvement avoids it entirely, that is also safe and this test
+    # should keep passing without forcing the old failure mode to remain.
+    if swap_seen:
+        assert warning_seen

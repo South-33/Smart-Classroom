@@ -295,9 +295,20 @@ def test_replay_unit_requires_cache_only_when_embedding_is_due(tmp_path: Path) -
     assert report["embedding_schedule"]["cache_hits"] == 2
 
 
-def test_production_v30_binding_comes_from_root_config() -> None:
-    runtime_config = production_v30_runtime_config(Path("config.json"))
+def test_frozen_v30_binding_requires_explicit_passage_enabled_config(tmp_path: Path) -> None:
+    with pytest.raises(RuntimeError, match="production passage is disabled"):
+        production_v30_runtime_config(Path("config.json"))
 
+    payload = json.loads(Path("config.json").read_text(encoding="utf-8"))
+    payload["passage"]["enabled"] = True
+    payload["passage"]["shadow_only"] = False
+    # Frozen V30/V32 explicitly owns PersonViT when replayed. Root production
+    # keeps learned ReID off, so historical passage tests must opt into both.
+    payload["body_reid"]["enabled"] = True
+    fallback_config = tmp_path / "v30-fallback-config.json"
+    fallback_config.write_text(json.dumps(payload), encoding="utf-8")
+
+    runtime_config = production_v30_runtime_config(fallback_config)
     assert runtime_config["candidate_id"] == V30_CANDIDATE_ID
     assert runtime_config["model_sha256"] == V30_MODEL_SHA256
     assert set(runtime_config["zones"]) == {"inside", "outside"}

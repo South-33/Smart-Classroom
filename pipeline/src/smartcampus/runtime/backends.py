@@ -90,7 +90,12 @@ def create_person_tracker(
     )
 
 
-def create_face_embedder(config: AppConfig, *, shared_embedding_source=None):
+def create_face_embedder(
+    config: AppConfig,
+    *,
+    shared_embedding_source=None,
+    with_detector: bool = True,
+):
     if config.model.face_backend != "adaface":
         raise ValueError("The production face backend must be 'adaface'")
     require_tensorrt = is_jetson()
@@ -113,4 +118,5 @@ def create_face_embedder(config: AppConfig, *, shared_embedding_source=None):
         require_tensorrt=require_tensorrt,
         face_config=config.face,
         shared_embedding_source=shared_embedding_source,
+        detection_enabled=with_detector,
     )

@@ -44,8 +44,8 @@ def _rate(stream: Mapping[str, Any], source: str) -> float | None:
     return float(value) if isinstance(value, (int, float)) else None
 
 
-def _passage_task_availability(streams: Mapping[str, Any]) -> dict[str, Any]:
-    """Describe current inside-camera task availability without failing runtime health.
+def _inside_perception_availability(streams: Mapping[str, Any]) -> dict[str, Any]:
+    """Describe current inside-camera vision availability without failing runtime health.
 
     Runtime readiness answers whether the appliance, models, cameras, and recorder
     are operating correctly. Passage availability is a separate question: the
@@ -105,7 +105,7 @@ def evaluate_runtime(
     status = _mapping(status)
     health = _mapping(status.get("health"))
     streams = _mapping(status.get("streams"))
-    task_availability = _passage_task_availability(streams)
+    task_availability = _inside_perception_availability(streams)
 
     if not status:
         failures.append("engine status is unavailable or stale")
@@ -135,6 +135,23 @@ def evaluate_runtime(
         if not str(anti_spoof.get("runtime") or "").startswith("tensorrt-fp16/"):
             failures.append(
                 f"anti-spoof runtime is {anti_spoof.get('runtime')!r}, not TensorRT FP16"
+            )
+
+    body_reid = _mapping(health.get("body_reid"))
+    if body_reid.get("enabled"):
+        runtime = body_reid.get("runtime")
+        runtimes["body ReID"] = runtime
+        if not str(runtime or "").startswith("tensorrt-fp16/"):
+            failures.append(f"body ReID runtime is {runtime!r}, not TensorRT FP16")
+        max_pending = body_reid.get("max_pending")
+        pending = body_reid.get("pending")
+        if (
+            isinstance(max_pending, int)
+            and isinstance(pending, int)
+            and pending > max_pending
+        ):
+            failures.append(
+                f"body ReID pending queue {pending} exceeds configured bound {max_pending}"
             )
 
     target_rate = health.get("target_pair_fps")
@@ -226,7 +243,7 @@ def evaluate_runtime(
             "effective_fps": recorder.get("effective_fps"),
             "writer_drops": recorder.get("writer_drops"),
         },
-        "passage_task_availability": task_availability,
+        "inside_perception_availability": task_availability,
     }
 
 
@@ -254,7 +271,7 @@ def _success_summary(report: Mapping[str, Any]) -> str:
     engine = _mapping(report.get("engine"))
     streams = _mapping(engine.get("streams"))
     recorder = _mapping(report.get("recorder"))
-    task_availability = _mapping(report.get("passage_task_availability"))
+    task_availability = _mapping(report.get("inside_perception_availability"))
     rates: list[str] = []
     for slot in REQUIRED_SLOTS:
         rate = _mapping(streams.get(slot)).get("processed_fps")
@@ -282,7 +299,7 @@ def _success_summary(report: Mapping[str, Any]) -> str:
         else "? FPS"
     )
     task_state = str(task_availability.get("state") or "unknown").upper()
-    task_detail = f"passage input {task_state}"
+    task_detail = f"inside vision {task_state}"
     if task_state in {"DEGRADED", "UNAVAILABLE"} and task_availability.get(
         "inside_exposure_endpoint"
     ):

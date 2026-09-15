@@ -12,6 +12,9 @@ from typing import Any
 from uuid import uuid4
 
 from .cameras import CameraDevice, discover_linux_cameras, select_two_cameras
+from ..continuity import ContinuityOwner, ContinuityStream, ContinuityUpdate
+from ..person.body_reid import BodyReidQueue
+from ..passage.features import SceneFeatureStream, scene_frame_from_continuity
 from .inference_batch import (
     DEFERRED_ANTI_SPOOF_BATCH_SIZE,
     DEFERRED_RECOGNITION_BATCH_SIZE,
@@ -73,6 +76,25 @@ HEALTH_LOG_INTERVAL_SECONDS = 10.0
 RECORDING_SOURCE_FPS = 30.0
 RECORDING_MAX_WIDTH = 960
 RECORDING_MAX_HEIGHT = 540
+
+
+def _assert_live_optional_perception_disabled(
+    *,
+    passage_enabled: bool,
+    body_reid_enabled: bool,
+) -> None:
+    """Keep retired/unqualified optional perception out of the live engine."""
+
+    if passage_enabled:
+        raise RuntimeError(
+            "production passage is retired and no successor is qualified; "
+            "passage.enabled must remain false"
+        )
+    if body_reid_enabled:
+        raise RuntimeError(
+            "learned Body ReID is not qualified for current production; "
+            "body_reid.enabled must remain false"
+        )
 
 
 @dataclass(slots=True)
@@ -498,6 +520,11 @@ class ProductionEngine:
                 "recognition_prepare_ms",
                 "inline_adaface_ms",
                 "recognition_resolve_ms",
+                "continuity_ms",
+                "body_reid_prepare_ms",
+                "body_reid_ms",
+                "body_reid_batch_size",
+                "passage_feature_ms",
                 "anti_spoof_ms",
                 "anti_spoof_batch_size",
                 "deferred_adaface_ms",
@@ -548,7 +575,12 @@ class ProductionEngine:
         self.enrollment: EdgeEnrollmentService | None = None
         self.passage: PassageReconciler | None = None
         self.passage_v30: V30PassageRuntime | None = None
-        self.personvit: Any | None = None
+        self.body_reid_model: Any | None = None
+        self.body_reid_queue: BodyReidQueue | None = None
+        self.continuity: ContinuityOwner | None = None
+        self.latest_continuity = ContinuityUpdate(sources=(), tracks=())
+        self.passage_feature_stream: SceneFeatureStream | None = None
+        self.latest_passage_features: tuple[float, ...] = ()
         self.attendance: AttendanceStore | None = None
         self._inflight_packets: list[FramePacket] = []
         self.model_batch_contract: dict[str, object] = {}
@@ -583,7 +615,18 @@ class ProductionEngine:
         if self.config.model.face_backend != "adaface":
             raise ValueError("The production engine requires the AdaFace/SCRFD backend")
         passage_policy = self.production_config.passage
+        body_reid_policy = self.production_config.body_reid
+        _assert_live_optional_perception_disabled(
+            passage_enabled=bool(passage_policy.enabled),
+            body_reid_enabled=bool(body_reid_policy.enabled),
+        )
+        if body_reid_policy.enabled or passage_policy.enabled:
+            self.continuity = ContinuityOwner(
+                run_id=self.run_id,
+                recent_pose_halo_ms=self.production_config.engine.recent_pose_halo_ms,
+            )
         if passage_policy.enabled:
+            self.passage_feature_stream = SceneFeatureStream()
             zones = {
                 role: HandoffZone(*values)
                 for role, values in passage_policy.handoff_zones.items()
@@ -594,14 +637,14 @@ class ProductionEngine:
                 run_id=self.run_id,
             )
             self.passage = self.passage_v30.reconciler
-            try:
-                self.attendance = AttendanceStore(run_id=self.run_id)
-            except Exception:
-                # Attendance is an application journal, not a prerequisite for
-                # camera inference. A broken/unwritable history path must not
-                # take the classroom engine offline.
-                logger.exception("Could not initialize attendance history")
-                self.attendance = None
+        try:
+            self.attendance = AttendanceStore(run_id=self.run_id)
+        except Exception:
+            # Attendance is an application journal, not a prerequisite for
+            # camera inference. A broken/unwritable history path must not take
+            # the classroom engine offline, and it must not depend on passage.
+            logger.exception("Could not initialize attendance history")
+            self.attendance = None
         devices = discover_linux_cameras(self.config.camera)
         selected = select_two_cameras(devices)
         nominal_fps = {
@@ -657,15 +700,26 @@ class ProductionEngine:
             inside_stream_indices=inside_stream_indices,
         )
         self.face_embedder = create_face_embedder(self.config)
-        if passage_policy.enabled:
-            from ..passage.personvit_tensorrt import TensorRTPersonViT
+        if body_reid_policy.enabled:
+            from ..person.personvit_tensorrt import TensorRTPersonViT
 
-            assert passage_policy.personvit_model_path is not None
-            assert passage_policy.personvit_engine_path is not None
-            self.personvit = TensorRTPersonViT(
-                passage_policy.personvit_engine_path,
-                passage_policy.personvit_model_path,
+            assert body_reid_policy.model_path is not None
+            assert body_reid_policy.engine_path is not None
+            self.body_reid_model = TensorRTPersonViT(
+                body_reid_policy.engine_path,
+                body_reid_policy.model_path,
             )
+            # While frozen V32 is still the live passage implementation it owns
+            # the sparse PersonViT schedule and publishes those exact embeddings
+            # into the shared continuity owner. Running the generic slack queue
+            # at the same time would execute PersonViT twice for the same camera
+            # observations. Keep only one model owner during this migration.
+            if not passage_policy.enabled:
+                self.body_reid_queue = BodyReidQueue(
+                    refresh_ms=body_reid_policy.refresh_ms,
+                    max_request_age_ms=body_reid_policy.max_request_age_ms,
+                    max_pending=body_reid_policy.max_pending,
+                )
         anti_spoof_policy = self.production_config.anti_spoof
         if anti_spoof_policy.enabled:
             from ..face.anti_spoof import MiniFasRunner
@@ -919,6 +973,68 @@ class ProductionEngine:
                 inference_enabled=inference_enabled,
             )
             model_ms = (time.perf_counter() - model_started) * 1000.0
+            continuity_ms = 0.0
+            passage_feature_ms = 0.0
+            if self.continuity is not None:
+                continuity_started = time.perf_counter()
+                continuity_streams: list[ContinuityStream] = []
+                for packet, tracked_result, enabled in zip(
+                    packets,
+                    processed.tracked,
+                    inference_enabled,
+                    strict=True,
+                ):
+                    if not enabled:
+                        continue
+                    role = _passage_camera_role(self.streams[packet.slot_id].device.role)
+                    if role is None:
+                        continue
+                    continuity_streams.append(
+                        ContinuityStream(
+                            slot_id=packet.slot_id,
+                            camera_role=role,
+                            frame_index=packet.frame_index,
+                            timestamp_ms=packet.captured_at * 1_000.0,
+                            frame_size=(packet.frame.shape[1], packet.frame.shape[0]),
+                            tracks=tuple(tracked_result.person_tracks),
+                        )
+                    )
+                self.latest_continuity = self.continuity.observe(continuity_streams)
+                continuity_ms = (time.perf_counter() - continuity_started) * 1000.0
+                self.global_metrics.add("continuity_ms", continuity_ms)
+                if self.body_reid_queue is not None and self.body_reid_model is not None:
+                    reid_prepare_started = time.perf_counter()
+                    self.body_reid_queue.observe(
+                        self.latest_continuity,
+                        frames_by_slot={
+                            packet.slot_id: packet.frame
+                            for packet, enabled in zip(packets, inference_enabled, strict=True)
+                            if enabled
+                        },
+                        cropper=self.body_reid_model.crop,
+                        max_new_requests=self.production_config.body_reid.max_batch_size,
+                    )
+                    self.global_metrics.add(
+                        "body_reid_prepare_ms",
+                        (time.perf_counter() - reid_prepare_started) * 1000.0,
+                    )
+                if self.passage_feature_stream is not None:
+                    passage_feature_started = time.perf_counter()
+                    sample = self.passage_feature_stream.observe(
+                        scene_frame_from_continuity(
+                            self.latest_continuity,
+                            timestamp_ms=max(
+                                (packet.captured_at * 1_000.0 for packet in packets),
+                                default=0.0,
+                            ),
+                        )
+                    )
+                    if sample is not None:
+                        self.latest_passage_features = sample.values
+                    passage_feature_ms = (
+                        time.perf_counter() - passage_feature_started
+                    ) * 1000.0
+                    self.global_metrics.add("passage_feature_ms", passage_feature_ms)
             # YOLO must describe model prediction only. track_frames also
             # performs pose transfer and tracking; timing that entire call
             # here double-counted tracking in the desktop diagnostics.
@@ -1152,6 +1268,8 @@ class ProductionEngine:
             batch_accounted_ms = (
                 manifest_ms
                 + model_ms
+                + continuity_ms
+                + passage_feature_ms
                 + batch_exposure_ms
                 + batch_preview_submit_ms
                 + batch_recording_hotpath_ms
@@ -1219,7 +1337,46 @@ class ProductionEngine:
             return True
         if self.scheduler.has_ready_batch():
             return False
+        if self._service_body_reid():
+            return True
+        if self.scheduler.has_ready_batch():
+            return False
         return self._service_enrollment_gpu()
+
+    def _service_body_reid(self) -> bool:
+        """Run one bounded latest-only body-ReID batch in camera slack."""
+        if (
+            self.body_reid_model is None
+            or self.body_reid_queue is None
+            or self.continuity is None
+            or self.production_config is None
+        ):
+            return False
+        latest_ms = max(
+            (source.timestamp_ms for source in self.latest_continuity.sources),
+            default=time.monotonic() * 1_000.0,
+        )
+        requests = self.body_reid_queue.pop_batch(
+            now_ms=latest_ms,
+            max_batch_size=self.production_config.body_reid.max_batch_size,
+        )
+        if not requests:
+            return False
+        started = time.perf_counter()
+        vectors = self.body_reid_model.embed_crops([request.crop for request in requests])
+        elapsed_ms = (time.perf_counter() - started) * 1000.0
+        if len(vectors) != len(requests):
+            raise RuntimeError("PersonViT did not return one embedding per body ReID request")
+        self.global_metrics.add("body_reid_ms", elapsed_ms)
+        self.global_metrics.add("body_reid_batch_size", len(requests))
+        for request, vector in zip(requests, vectors, strict=True):
+            self.continuity.record_body_embedding(
+                request.continuity_id,
+                timestamp_ms=request.timestamp_ms,
+                embedding=vector,
+            )
+            self.body_reid_queue.mark_completed(request)
+        return True
 
     def _service_anti_spoof(self) -> bool:
         """Use one observation-slack slot for at most one no-wait MiniFAS B6 batch."""
@@ -1297,7 +1454,7 @@ class ProductionEngine:
             stream.stage_metrics.add("adaface_ms", share_ms)
             state = candidate.evidence
             if state.locked_label is not None:
-                self._resolve_passage_identity(
+                self._record_identity_observation(
                     slot_id=slot_id,
                     track_id=candidate.track.track_id,
                     label=state.locked_label,
@@ -1311,7 +1468,7 @@ class ProductionEngine:
         self.global_metrics.add("deferred_matching_ms", deferred_matching_ms)
         return True
 
-    def _resolve_passage_identity(
+    def _record_identity_observation(
         self,
         *,
         slot_id: str,
@@ -1320,6 +1477,18 @@ class ProductionEngine:
         timestamp_ms: float,
         confidence: float | None,
     ) -> None:
+        camera_role = _passage_camera_role(self.streams[slot_id].device.role)
+        if self.attendance is not None and camera_role is not None:
+            self.attendance.record_presence(
+                label=label,
+                camera_role=camera_role,
+                track_id=track_id,
+                timestamp_ms=timestamp_ms,
+                confidence=confidence,
+            )
+        # Presence/attendance is a face-recognition side effect and must not
+        # depend on passage being enabled. Passage may additionally consume
+        # the hard identity when its deferred subsystem is active.
         if self.passage is None:
             return
         runtime = self.passage_v30
@@ -1335,15 +1504,6 @@ class ProductionEngine:
             label,
             timestamp_ms=timestamp_ms,
         )
-        camera_role = _passage_camera_role(self.streams[slot_id].device.role)
-        if self.attendance is not None and camera_role is not None:
-            self.attendance.record_presence(
-                label=label,
-                camera_role=camera_role,
-                track_id=track_id,
-                timestamp_ms=timestamp_ms,
-                confidence=confidence,
-            )
         if camera_role == "inside":
             self.passage.ensure_inside_identity(
                 label,
@@ -1381,7 +1541,7 @@ class ProductionEngine:
         prepared: list[tuple[FramePacket, PreparedRecognition]],
     ) -> float:
         runtime = self.passage_v30
-        if runtime is None or self.personvit is None:
+        if runtime is None or self.body_reid_model is None:
             return 0.0
         streams: list[PassageCycleStream] = []
         for packet, _item in prepared:
@@ -1398,7 +1558,12 @@ class ProductionEngine:
                     captured_at=float(packet.captured_at),
                 )
             )
-        result = service_passage_cycle(runtime, self.personvit, streams)
+        result = service_passage_cycle(
+            runtime,
+            self.body_reid_model,
+            streams,
+            continuity=self.continuity,
+        )
         if result.personvit_batch_size:
             self.global_metrics.add("passage_personvit_ms", result.personvit_ms)
             self.global_metrics.add("passage_personvit_batch_size", result.personvit_batch_size)
@@ -1407,7 +1572,7 @@ class ProductionEngine:
                 self.attendance.record_passage(event)
         for (slot_id, track_id), snapshot in result.snapshots_by_track.items():
             if snapshot.is_known and snapshot.decision_status == "accepted" and snapshot.decision_label:
-                self._resolve_passage_identity(
+                self._record_identity_observation(
                     slot_id=slot_id,
                     track_id=track_id,
                     label=snapshot.decision_label,
@@ -1720,6 +1885,44 @@ class ProductionEngine:
                             for snapshot in stream.latest_snapshots
                         ),
                         default=0.0,
+                    ),
+                }
+            ),
+            "body_reid": (
+                {"enabled": False, "runtime": None, "pending": 0}
+                if self.production_config is None
+                or not self.production_config.body_reid.enabled
+                else {
+                    "enabled": True,
+                    "model": self.production_config.body_reid.model,
+                    "runtime": (
+                        None
+                        if self.body_reid_model is None
+                        else getattr(self.body_reid_model, "runtime_name", None)
+                    ),
+                    "max_batch_size": self.production_config.body_reid.max_batch_size,
+                    "execution_owner": (
+                        "v32_passage"
+                        if self.passage_v30 is not None
+                        else "shared_slack_queue"
+                        if self.body_reid_queue is not None
+                        else None
+                    ),
+                    **(
+                        {
+                            "pending": 0,
+                            "refresh_ms": self.production_config.body_reid.refresh_ms,
+                            "max_request_age_ms": (
+                                self.production_config.body_reid.max_request_age_ms
+                            ),
+                            "max_pending": self.production_config.body_reid.max_pending,
+                            "sampled_lineages": 0,
+                            "dropped_stale": 0,
+                            "dropped_capacity": 0,
+                            "replaced_stale": 0,
+                        }
+                        if self.body_reid_queue is None
+                        else self.body_reid_queue.snapshot()
                     ),
                 }
             ),
@@ -2082,9 +2285,12 @@ class ProductionEngine:
         if self.anti_spoof is not None:
             self.anti_spoof.close()
             self.anti_spoof = None
-        if self.personvit is not None:
-            self.personvit.close()
-            self.personvit = None
+        if self.body_reid_model is not None:
+            self.body_reid_model.close()
+            self.body_reid_model = None
+        if self.body_reid_queue is not None:
+            self.body_reid_queue.clear()
+            self.body_reid_queue = None
         self.performance.release()
         if self.streams:
             try:

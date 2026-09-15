@@ -227,17 +227,28 @@ systemctl --user is-active --quiet smartcampus-remote.service
     }
     "engine-deploy" {
         if (-not $ForwardArgs -or $ForwardArgs.Count -eq 0) {
-            throw "Usage: .\dev.ps1 jetson engine-deploy pipeline/src/smartcampus/passage/v30.py [other engine-owned .py paths]"
+            throw "Usage: .\dev.ps1 jetson engine-deploy config.json pipeline/src/smartcampus/runtime/engine.py [other engine-owned paths]"
         }
         $allowedEngineFiles = @(
+            "config.json",
+            "pipeline/src/smartcampus/config.py",
+            "pipeline/src/smartcampus/continuity.py",
+            "pipeline/src/smartcampus/types.py",
             "pipeline/src/smartcampus/passage/v30.py",
             "pipeline/src/smartcampus/passage/v30_runtime.py",
             "pipeline/src/smartcampus/passage/v30_profile.py",
             "pipeline/src/smartcampus/passage/v32_profile.py",
             "pipeline/src/smartcampus/passage/production_profile.py",
+            "pipeline/src/smartcampus/passage/features.py",
             "pipeline/src/smartcampus/runtime/engine.py",
             "pipeline/src/smartcampus/runtime/run.py",
             "pipeline/src/smartcampus/runtime/recording_publish.py",
+            "pipeline/src/smartcampus/runtime/recognition.py",
+            "pipeline/src/smartcampus/runtime/appearance_identity.py",
+            "pipeline/src/smartcampus/cameras/adaptive_exposure.py",
+            "pipeline/src/smartcampus/person/body_reid.py",
+            "pipeline/src/smartcampus/person/personvit_tensorrt.py",
+            "pipeline/src/smartcampus/person/rtmpose_topdown.py",
             "pipeline/src/smartcampus/person/ultralytics_tracker.py",
             "pipeline/src/smartcampus/person/ultralytics_batched.py",
             "pipeline/src/smartcampus/person/yolo_pose_frame.py",
@@ -264,7 +275,14 @@ systemctl --user is-active --quiet smartcampus-remote.service
             }
         }
 
-        $quotedCompilePaths = @($requested | ForEach-Object { Quote-BashArgument $_ }) -join " "
+        $pythonPaths = @($requested | Where-Object { $_.EndsWith(".py") })
+        $quotedCompilePaths = @($pythonPaths | ForEach-Object { Quote-BashArgument $_ }) -join " "
+        $remoteCompileCommand = if ($pythonPaths.Count -gt 0) {
+            ".venv/bin/python -m py_compile $quotedCompilePaths"
+        }
+        else {
+            "echo 'No Python source selected; compile check skipped'"
+        }
         $remoteHashChecks = @(
             $requested | ForEach-Object {
                 $relative = $_
@@ -282,7 +300,7 @@ schedule="$HOME/.local/state/smartcampus/recorder/validation_audit_schedule.json
 
 echo '[2/4] Checking source and recorder boundary'
 __SOURCE_HASH_CHECKS__
-.venv/bin/python -m py_compile __COMPILE_PATHS__
+__COMPILE_COMMAND__
 .venv/bin/python - <<'PY'
 from smartcampus.runtime.recorder_status import read_recorder_status
 
@@ -307,8 +325,9 @@ echo '[3/4] Restarting only smartcampus-engine.service'
 systemctl --user restart smartcampus-engine.service
 python jetson/services/check_production_runtime.py --wait-seconds 120 --summary
 
-echo '[4/4] Verifying exact passage profile and recorder isolation'
+echo '[4/4] Verifying engine feature ownership and recorder isolation'
 .venv/bin/python - <<'PY'
+from smartcampus.config import load_production_config
 from smartcampus.passage.production_profile import (
     PRODUCTION_PASSAGE_CANDIDATE_ID,
     PRODUCTION_PASSAGE_PROFILE_SHA256,
@@ -318,20 +337,47 @@ from smartcampus.runtime.preview_ipc import read_status
 status = read_status(max_age_seconds=5.0)
 if not status:
     raise SystemExit('Engine status is unavailable or stale after restart')
+config = load_production_config('config.json')
+health = status.get('health') or {}
+body = health.get('body_reid') or {}
+if bool(body.get('enabled')) != bool(config.body_reid.enabled):
+    raise SystemExit(
+        f'Body ReID enable mismatch: live={body.get("enabled")!r} '
+        f'expected={config.body_reid.enabled!r}'
+    )
+if config.body_reid.enabled:
+    if not body.get('runtime'):
+        raise SystemExit('Body ReID is enabled but the live TensorRT runtime is unavailable')
+    if body.get('model') != config.body_reid.model:
+        raise SystemExit(
+            f'Body ReID model mismatch: live={body.get("model")!r} '
+            f'expected={config.body_reid.model!r}'
+        )
+    if int(body.get('max_batch_size') or 0) != int(config.body_reid.max_batch_size):
+        raise SystemExit('Body ReID live batch policy does not match config')
 passage = status.get('passage') or {}
+if bool(passage.get('enabled')) != bool(config.passage.enabled):
+    raise SystemExit(
+        f'Passage enable mismatch: live={passage.get("enabled")!r} '
+        f'expected={config.passage.enabled!r}'
+    )
 actual_candidate = passage.get('candidate_id')
 actual_sha = passage.get('profile_sha256')
-if actual_candidate != PRODUCTION_PASSAGE_CANDIDATE_ID:
-    raise SystemExit(
-        f'Passage candidate mismatch: live={actual_candidate!r} '
-        f'expected={PRODUCTION_PASSAGE_CANDIDATE_ID!r}'
-    )
-if actual_sha != PRODUCTION_PASSAGE_PROFILE_SHA256:
-    raise SystemExit(
-        f'Passage profile mismatch: live={actual_sha!r} '
-        f'expected={PRODUCTION_PASSAGE_PROFILE_SHA256!r}'
-    )
-print(f'passage_candidate={actual_candidate} profile_sha256={actual_sha}')
+if config.passage.enabled:
+    if actual_candidate != PRODUCTION_PASSAGE_CANDIDATE_ID:
+        raise SystemExit(
+            f'Passage candidate mismatch: live={actual_candidate!r} '
+            f'expected={PRODUCTION_PASSAGE_CANDIDATE_ID!r}'
+        )
+    if actual_sha != PRODUCTION_PASSAGE_PROFILE_SHA256:
+        raise SystemExit(
+            f'Passage profile mismatch: live={actual_sha!r} '
+            f'expected={PRODUCTION_PASSAGE_PROFILE_SHA256!r}'
+        )
+print(
+    f'body_reid={body.get("enabled")} runtime={body.get("runtime")} '
+    f'passage={passage.get("enabled")} candidate={actual_candidate}'
+)
 PY
 
 recorder_pid_after=$(systemctl --user show smartcampus-recorder.service -p MainPID --value)
@@ -347,7 +393,7 @@ if [ "$schedule_sha_after" != "$schedule_sha_before" ]; then
 fi
 echo "recorder_pid=$recorder_pid_after recorder_restarts=$recorder_restarts_after schedule_sha256=$schedule_sha_after"
 '@
-        $remoteDeploy = $remoteDeploy.Replace("__COMPILE_PATHS__", $quotedCompilePaths)
+        $remoteDeploy = $remoteDeploy.Replace("__COMPILE_COMMAND__", $remoteCompileCommand)
         $remoteDeploy = $remoteDeploy.Replace("__SOURCE_HASH_CHECKS__", $remoteHashChecks)
         Invoke-TimedStep "Engine restart" {
             Invoke-HelperDirect "jetson_exec.ps1" @{ Command = $remoteDeploy }

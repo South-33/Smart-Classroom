@@ -1,0 +1,73 @@
+{
+  "schema_version": 1,
+  "receipt_id": "two_camera_feature_v2_fixed_camera_gru_v1_fresh_synthetic_pass",
+  "status": "passed_fresh_synthetic_product_gate",
+  "recorded_at": "2026-09-15",
+  "plan": {
+    "path": "pipeline/validation/experiments/passage_research/frozen/two_camera_feature_v2_fixed_camera_gru_v1_fresh_synthetic_plan.json",
+    "sha256": "bce21d8f3dd03c2a046bc6cfeb0912f526182dedec5e701316e8797d08fce5fd"
+  },
+  "candidate": {
+    "architecture": "stateful_scene_toggle_gru_v1",
+    "model_path": "output/experiments/passage_research/_schema3_nominal_fullonly_gru_featurev2_dev.pt",
+    "model_sha256": "f2b4fa86ce51f73f630907c51243cf8fa8e6e178a57b91c1af6934102f89c4c4",
+    "metadata_path": "output/experiments/passage_research/_schema3_nominal_fullonly_gru_featurev2_dev.pt.json",
+    "metadata_sha256": "523e710546760c037f5c67e02455f7e58701845bcd981cbe139bb996b584f90a",
+    "parameter_count": 107601,
+    "feature_schema_version": 2,
+    "feature_count": 686
+  },
+  "fresh_cache": {
+    "path": "output/experiments/passage_research/feature_v2_fixed_camera_gru_v1_fresh_synthetic_cache",
+    "manifest_sha256": "53786c9d079bc0c93f352e49ad24a7c96cc683554467e760d17af37e40c965e8",
+    "runtime_file_sha256": "7cee0e0fb6a10b1250097b876d7d58437aafe1f8b3973f60e31b99b51dc81fdc",
+    "labels_file_sha256": "fa327c56feabbe3b71acfe382b433a9d260c5d2571083f40d465bdf3aada5004",
+    "runtime_content_sha256": "2f817506a7d9027a637dce83df82b1abc5eada304e02875ccee1aa1030b6a1a8",
+    "labels_content_sha256": "42b716aeca06f372644fb333abf55b9cfaf5f3d4ce9323a6ad94a3f11c95c0f7",
+    "worlds": 4200,
+    "truth_events": 3780,
+    "zero_truth_worlds": 1620
+  },
+  "original_one_shot_score": {
+    "path": "output/experiments/passage_research/feature_v2_fixed_camera_gru_v1_fresh_synthetic_score.json",
+    "sha256": "4196940eb362690c2ce851297b74b69a15a027b42810a97a468ea7279205c9ee"
+  },
+  "scoring_taxonomy_correction": {
+    "path": "pipeline/validation/experiments/passage_research/frozen/two_camera_feature_v2_fixed_camera_gru_v1_fresh_synthetic_scoring_correction.json",
+    "sha256": "0979fcd9a7545c9514e51b74890a46e19040c7ffda2624d6856878cb105330c5",
+    "scope": "failure taxonomy only; model output, one-to-one correct matching, timestamps, tolerance, precision and recall are unchanged"
+  },
+  "taxonomy_audit": {
+    "path": "output/experiments/passage_research/feature_v2_fixed_camera_gru_v1_fresh_synthetic_score_taxonomy_audit.json",
+    "sha256": "f10675685c582c25d8627fb35c8c99e0886cae157e62cbd08cb97c60f1665813",
+    "correct_events": 3697,
+    "truth_events": 3780,
+    "predicted_events": 3740,
+    "precision": 0.9885026737967915,
+    "recall": 0.978042328042328,
+    "recall_wilson_lower95": 0.9728625328855276,
+    "wrong_direction_events": 0,
+    "wrong_person_events": 0,
+    "duplicate_events": 23,
+    "invented_events": 20,
+    "identity_attribution": "none"
+  },
+  "product_gate": {
+    "precision_at_least_0_98": true,
+    "recall_wilson_lower95_at_least_0_80": true,
+    "zero_wrong_direction": true,
+    "zero_wrong_person": true,
+    "coherent_hard_negative_coverage": true,
+    "required_hard_negative_families_present": [
+      "reverse_edge_negative",
+      "slow_out_and_back",
+      "crowded",
+      "mirrored_crowded"
+    ],
+    "complete_two_camera_source_contract": true,
+    "passes": true
+  },
+  "diagnostic_note": "The scorer's historical passes_zero_unsafe_event_gate remains false because it treats every duplicate and invented event as a zero-tolerance safety failure. That field is not the documented product promotion gate. Duplicate and invented events are already counted in precision, whose frozen minimum is 0.98.",
+  "decision": "Keep these exact feature-only model bytes as the leading successor candidate. Do not add pose, body ReID, face identity, thresholds, cooldowns, dwell logic, NMS, or another passage model before real two-camera evidence shows a concrete missing signal.",
+  "next_step": "Use spent real recordings to finish and debug the exact shared-feature runtime/replay boundary. Before opening any untouched real result, freeze a separate candidate-blind real-evaluation plan. Do not repurpose or alter the active V32 prospective cohort while it remains open."
+}

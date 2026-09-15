@@ -229,6 +229,11 @@ def contract_payload() -> dict[str, Any]:
             "retry_ms": CANONICAL_ANTI_SPOOF_RETRY_MS,
             "note": "PAD is enforced before identity: confirmed two-hit spoofs are blocked, while ambiguous or unavailable evidence fails open. Scores and decisions remain visible in diagnostics.",
         },
+        "optional_perception": {
+            "passage_enabled": False,
+            "learned_body_reid_enabled": False,
+            "note": "Retired passage and periodic learned Body ReID stay off until a new whole-Jetson qualification deliberately reopens the live-engine gate.",
+        },
     }
 
 
@@ -243,6 +248,8 @@ def check_config_payload(payload: Mapping[str, Any]) -> dict[str, Any]:
     model = payload.get("model") if isinstance(payload.get("model"), Mapping) else {}
     recognition = payload.get("recognition") if isinstance(payload.get("recognition"), Mapping) else {}
     anti_spoof = payload.get("anti_spoof") if isinstance(payload.get("anti_spoof"), Mapping) else {}
+    body_reid = payload.get("body_reid") if isinstance(payload.get("body_reid"), Mapping) else {}
+    passage = payload.get("passage") if isinstance(payload.get("passage"), Mapping) else {}
     face_path_mode = recognition.get("face_path_mode", CANONICAL_FACE_PATH_MODE)
     issues = canonical_pipeline_issues(
         yolo_model=model.get("yolo_model"),
@@ -262,6 +269,10 @@ def check_config_payload(payload: Mapping[str, Any]) -> dict[str, Any]:
         face_path_mode=face_path_mode,
     )
     issues.extend(canonical_anti_spoof_issues(anti_spoof))
+    if bool(passage.get("enabled", False)):
+        issues.append("passage.enabled must remain false until a new production passage is qualified")
+    if bool(body_reid.get("enabled", False)):
+        issues.append("body_reid.enabled must remain false until learned Body ReID is re-qualified")
     return {
         "canonical": not issues,
         "issues": issues,
@@ -282,6 +293,8 @@ def check_config_payload(payload: Mapping[str, Any]) -> dict[str, Any]:
             "face_det_size": model.get("face_det_size"),
             "face_path_mode": face_path_mode,
             "anti_spoof": dict(anti_spoof),
+            "passage_enabled": bool(passage.get("enabled", False)),
+            "learned_body_reid_enabled": bool(body_reid.get("enabled", False)),
         },
         "expected": contract_payload(),
     }

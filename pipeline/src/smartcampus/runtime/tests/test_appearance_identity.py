@@ -131,6 +131,40 @@ def test_rejects_appearance_match_when_two_labels_are_equally_plausible() -> Non
     )
 
 
+def test_soft_label_is_unique_across_active_tracks() -> None:
+    recovery = AppearanceIdentityRecovery(enabled=True)
+    appearance = _frame(ALICE)
+    _retire(recovery, track_id=7, label="Alice", frame=appearance)
+    recovery.note_active_tracks({8, 9}, timestamp_ms=180.0)
+
+    first = recovery.recover(
+        _track(8),
+        appearance,
+        timestamp_ms=180.0,
+        blocked_labels=set(),
+    )
+    second = recovery.recover(
+        _track(9),
+        appearance,
+        timestamp_ms=180.0,
+        blocked_labels=set(),
+    )
+
+    assert first is not None and first.label == "Alice"
+    assert second is None
+
+    # Once the first physical track disappears, its provisional reservation is
+    # released and another plausible track may claim it.
+    recovery.note_active_tracks({9}, timestamp_ms=320.0)
+    transferred = recovery.recover(
+        _track(9),
+        appearance,
+        timestamp_ms=320.0,
+        blocked_labels=set(),
+    )
+    assert transferred is not None and transferred.label == "Alice"
+
+
 def test_soft_link_expires_and_never_becomes_a_hard_identity_inside_recovery() -> None:
     recovery = AppearanceIdentityRecovery(enabled=True)
     _retire(recovery, track_id=7, label="Alice", frame=_frame(ALICE))

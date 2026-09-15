@@ -1,0 +1,373 @@
+{
+  "schema_version": 3,
+  "purpose": "pilot candidate-output-blind validation-audit media preservation",
+  "selection_policy": {
+    "queue_role": "preservation_only",
+    "preservation_only": true,
+    "acquisition_qualification_only": false,
+    "positive_discovery_allowed": false,
+    "selection_unit": "complete recorder session",
+    "selection_basis": "explicit candidate-blind completed audit session IDs + paired MP4 cadence + structural timing diagnostics; source continuity is recorded but not required",
+    "validation_audit_only": true,
+    "truth_coordinate_system": "clip_source_relative_v1",
+    "truth_coordinate_rule": "clip time zero is the first saved paired source timestamp; absolute wall time is not needed before truth freeze",
+    "directory_timestamp_used_as_exact_review_clock": false,
+    "activity_used_for_selection": false,
+    "candidate_or_production_passage_output_used_for_selection": false,
+    "manifest_opened_for_selection": false,
+    "samples_opened_for_selection": false,
+    "seed": "audit-preservation-20260915_093127-20260915_095132-v1",
+    "minimum_fps": 15.0,
+    "session_count_limit": 5,
+    "requested_session_ids": [
+      "20260915_093127_eb9d1e65",
+      "20260915_093628_ebf7ffb7",
+      "20260915_094129_a126f40d",
+      "20260915_094631_5c0951ea",
+      "20260915_095132_7648d21e"
+    ],
+    "truth_rule": "This artifact only preserves candidate-blind bytes and is not itself a review/scoring queue selection. Create a later explicit review selection from these hash-bound bytes before freezing truth."
+  },
+  "pilot_policy": {
+    "manual_staged_capture_required": false,
+    "ordinary_automatic_recorder_only": true,
+    "label_before_live_output_score": true
+  },
+  "source": {
+    "recording_root": "D:\\Project\\SmartCampus2\\output\\automatic_recordings",
+    "census_summary": {
+      "session_count": 5,
+      "complete_session_count": 5,
+      "high_cadence_session_count": 5,
+      "validation_audit_session_count": 5,
+      "validation_audit_completed_session_count": 5,
+      "complete_session_fps_distribution": {
+        "15.0": 5
+      }
+    },
+    "start": null,
+    "finish": null,
+    "eligible_high_cadence_session_count": 5,
+    "strict_timing_ready_session_count": 5,
+    "continuity_required_for_this_artifact": false,
+    "validation_audit_only": true,
+    "requested_session_ids": [
+      "20260915_093127_eb9d1e65",
+      "20260915_093628_ebf7ffb7",
+      "20260915_094129_a126f40d",
+      "20260915_094631_5c0951ea",
+      "20260915_095132_7648d21e"
+    ],
+    "strict_timing_rejections": []
+  },
+  "summary": {
+    "chronological_window_count": 0,
+    "chronological_wall_clock_hours": 0.0,
+    "selected_session_count": 5,
+    "high_cadence_session_count": 5,
+    "negative_capable_session_count": 0,
+    "positive_discovery_only_session_count": 5,
+    "actual_15plus_fps_session_count": 5,
+    "all_selected_sessions_negative_capable": false,
+    "high_cadence_selection_exhaustive": true,
+    "high_cadence_media_hours": 0.417,
+    "selected_media_hours": 0.417,
+    "unique_session_count": 5,
+    "selected_session_fps_distribution": {
+      "15.0": 5
+    }
+  },
+  "shards": {
+    "chronological_coverage": {
+      "role": "empty for strict media-only high-cadence holdout selection",
+      "windows": []
+    },
+    "high_cadence_enrichment": {
+      "role": "candidate-blind high-cadence sessions selected without manifest or model-derived metadata",
+      "sessions": [
+        {
+          "session_sample_id": "H001",
+          "date_band": "media_only_holdout",
+          "daypart": "unstratified",
+          "cadence_band": "15plus_fps",
+          "session_id": "20260915_093127_eb9d1e65",
+          "coordinate_system": "clip_source_relative_v1",
+          "clip_window_seconds": [
+            0.0,
+            299.95819
+          ],
+          "frame_window": [
+            0,
+            4427
+          ],
+          "source_origin_ms": 4.607,
+          "started_at": "2026-09-15T02:31:27.000+00:00",
+          "finished_at": "2026-09-15T02:36:26.958+00:00",
+          "directory_started_at": "2026-09-15T02:31:27.000+00:00",
+          "directory_local_started_at": "2026-09-15T09:31:27+07:00",
+          "duration_seconds": 299.95819,
+          "target_fps": 15.0,
+          "paired_samples": 4427,
+          "media_bytes": 19753481,
+          "source_timing_continuous": false,
+          "max_source_gap_ms": 266.781,
+          "source_gap_limit_ms": 150.0,
+          "clock_source": "timing.jsonl.pair_source_offset_ms normalized to the first saved pair",
+          "truth_scope": "positive_discovery_only",
+          "pre_truth_provenance": "independent_validation_audit"
+        },
+        {
+          "session_sample_id": "H002",
+          "date_band": "media_only_holdout",
+          "daypart": "unstratified",
+          "cadence_band": "15plus_fps",
+          "session_id": "20260915_093628_ebf7ffb7",
+          "coordinate_system": "clip_source_relative_v1",
+          "clip_window_seconds": [
+            0.0,
+            299.963918
+          ],
+          "frame_window": [
+            0,
+            4421
+          ],
+          "source_origin_ms": -30.367,
+          "started_at": "2026-09-15T02:36:28.000+00:00",
+          "finished_at": "2026-09-15T02:41:27.963+00:00",
+          "directory_started_at": "2026-09-15T02:36:28.000+00:00",
+          "directory_local_started_at": "2026-09-15T09:36:28+07:00",
+          "duration_seconds": 299.963918,
+          "target_fps": 15.0,
+          "paired_samples": 4421,
+          "media_bytes": 23293915,
+          "source_timing_continuous": false,
+          "max_source_gap_ms": 269.662,
+          "source_gap_limit_ms": 150.0,
+          "clock_source": "timing.jsonl.pair_source_offset_ms normalized to the first saved pair",
+          "truth_scope": "positive_discovery_only",
+          "pre_truth_provenance": "independent_validation_audit"
+        },
+        {
+          "session_sample_id": "H003",
+          "date_band": "media_only_holdout",
+          "daypart": "unstratified",
+          "cadence_band": "15plus_fps",
+          "session_id": "20260915_094129_a126f40d",
+          "coordinate_system": "clip_source_relative_v1",
+          "clip_window_seconds": [
+            0.0,
+            299.968496
+          ],
+          "frame_window": [
+            0,
+            4452
+          ],
+          "source_origin_ms": -6.338,
+          "started_at": "2026-09-15T02:41:29.000+00:00",
+          "finished_at": "2026-09-15T02:46:28.968+00:00",
+          "directory_started_at": "2026-09-15T02:41:29.000+00:00",
+          "directory_local_started_at": "2026-09-15T09:41:29+07:00",
+          "duration_seconds": 299.968496,
+          "target_fps": 15.0,
+          "paired_samples": 4452,
+          "media_bytes": 20484918,
+          "source_timing_continuous": false,
+          "max_source_gap_ms": 213.532,
+          "source_gap_limit_ms": 150.0,
+          "clock_source": "timing.jsonl.pair_source_offset_ms normalized to the first saved pair",
+          "truth_scope": "positive_discovery_only",
+          "pre_truth_provenance": "independent_validation_audit"
+        },
+        {
+          "session_sample_id": "H004",
+          "date_band": "media_only_holdout",
+          "daypart": "unstratified",
+          "cadence_band": "15plus_fps",
+          "session_id": "20260915_094631_5c0951ea",
+          "coordinate_system": "clip_source_relative_v1",
+          "clip_window_seconds": [
+            0.0,
+            300.063851
+          ],
+          "frame_window": [
+            0,
+            4449
+          ],
+          "source_origin_ms": -68.354,
+          "started_at": "2026-09-15T02:46:31.000+00:00",
+          "finished_at": "2026-09-15T02:51:31.063+00:00",
+          "directory_started_at": "2026-09-15T02:46:31.000+00:00",
+          "directory_local_started_at": "2026-09-15T09:46:31+07:00",
+          "duration_seconds": 300.063851,
+          "target_fps": 15.0,
+          "paired_samples": 4449,
+          "media_bytes": 22631176,
+          "source_timing_continuous": false,
+          "max_source_gap_ms": 267.045,
+          "source_gap_limit_ms": 150.0,
+          "clock_source": "timing.jsonl.pair_source_offset_ms normalized to the first saved pair",
+          "truth_scope": "positive_discovery_only",
+          "pre_truth_provenance": "independent_validation_audit"
+        },
+        {
+          "session_sample_id": "H005",
+          "date_band": "media_only_holdout",
+          "daypart": "unstratified",
+          "cadence_band": "15plus_fps",
+          "session_id": "20260915_095132_7648d21e",
+          "coordinate_system": "clip_source_relative_v1",
+          "clip_window_seconds": [
+            0.0,
+            299.92323
+          ],
+          "frame_window": [
+            0,
+            4443
+          ],
+          "source_origin_ms": 8.901,
+          "started_at": "2026-09-15T02:51:32.000+00:00",
+          "finished_at": "2026-09-15T02:56:31.923+00:00",
+          "directory_started_at": "2026-09-15T02:51:32.000+00:00",
+          "directory_local_started_at": "2026-09-15T09:51:32+07:00",
+          "duration_seconds": 299.92323,
+          "target_fps": 15.0,
+          "paired_samples": 4443,
+          "media_bytes": 22214430,
+          "source_timing_continuous": false,
+          "max_source_gap_ms": 233.554,
+          "source_gap_limit_ms": 150.0,
+          "clock_source": "timing.jsonl.pair_source_offset_ms normalized to the first saved pair",
+          "truth_scope": "positive_discovery_only",
+          "pre_truth_provenance": "independent_validation_audit"
+        }
+      ]
+    }
+  },
+  "selected_media": [
+    {
+      "session_id": "20260915_093127_eb9d1e65",
+      "files": {
+        "camera_a.mp4": {
+          "bytes": 12604375,
+          "sha256": "833480eef2f3b48182c93c51c21acaff8f1e9de4e267eee821b0ffff5ffabe7f"
+        },
+        "camera_b.mp4": {
+          "bytes": 7149106,
+          "sha256": "acda0eaecec21b7735588827a842ad3ebf1e1a30fe22016ddb3c69120ac8f111"
+        },
+        "timing.jsonl": {
+          "bytes": 2813007,
+          "sha256": "4a490a1d4622331616aa1f25872e507e20d23de73d7fa1a97d34574e4cbd8bf5"
+        },
+        "validation_audit.marker": {
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "validation_audit.complete": {
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      }
+    },
+    {
+      "session_id": "20260915_093628_ebf7ffb7",
+      "files": {
+        "camera_a.mp4": {
+          "bytes": 13252031,
+          "sha256": "30030a15fdc9d4d8b31147b3cb8c08a0b7ca4f97af8741d98ba65928482cb72a"
+        },
+        "camera_b.mp4": {
+          "bytes": 10041884,
+          "sha256": "6a1dc65ae8f8bb7300d927c6b37421f96ba1d0a409a890add6516b73cd53fc67"
+        },
+        "timing.jsonl": {
+          "bytes": 2809414,
+          "sha256": "a6a16ed0edd4cf4f785fdffd220b912946c62f04c7e399df5457c5ead7b78004"
+        },
+        "validation_audit.marker": {
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "validation_audit.complete": {
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      }
+    },
+    {
+      "session_id": "20260915_094129_a126f40d",
+      "files": {
+        "camera_a.mp4": {
+          "bytes": 12328224,
+          "sha256": "2832df3c245bcaa74ae145fa61063e693ffb48ea193e2760fdbf6c1abfe74d37"
+        },
+        "camera_b.mp4": {
+          "bytes": 8156694,
+          "sha256": "c46507972e5343984c830088d0f5da8f3c619379ed09809d9eb644b3234000a6"
+        },
+        "timing.jsonl": {
+          "bytes": 2828901,
+          "sha256": "5ec6225fde8ddb43642e0fbfcb44745071d821da6e25d0bf4575ff8d474df6f4"
+        },
+        "validation_audit.marker": {
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "validation_audit.complete": {
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      }
+    },
+    {
+      "session_id": "20260915_094631_5c0951ea",
+      "files": {
+        "camera_a.mp4": {
+          "bytes": 12393396,
+          "sha256": "e28629a6c4eef681fed6f3d3dd699d440984de949eb7473c0c14e3be8a16e9f6"
+        },
+        "camera_b.mp4": {
+          "bytes": 10237780,
+          "sha256": "087d427376174f3f06dd03c98b053d61ccaad0ac6b7e06c1e52a045c5d819369"
+        },
+        "timing.jsonl": {
+          "bytes": 2826983,
+          "sha256": "3f86e8046ce827cf4fe71fe9226285fe20b378d344dbc9115e4d54dc9aff2da9"
+        },
+        "validation_audit.marker": {
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "validation_audit.complete": {
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      }
+    },
+    {
+      "session_id": "20260915_095132_7648d21e",
+      "files": {
+        "camera_a.mp4": {
+          "bytes": 12569644,
+          "sha256": "0bd351b97a6c62a9c5c0a0c1229ca2d76bbe5ebe45b261e1053e25d7380456c7"
+        },
+        "camera_b.mp4": {
+          "bytes": 9644786,
+          "sha256": "e50381ab19cf8c61242e9c9c8bf78e217a3f79aeb70794fdaa71564fcb4dd3f5"
+        },
+        "timing.jsonl": {
+          "bytes": 2823191,
+          "sha256": "4b58fd11d32579918f04ca543bf2b5662274843994fb6f2649e1c1631d43b862"
+        },
+        "validation_audit.marker": {
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "validation_audit.complete": {
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      }
+    }
+  ]
+}

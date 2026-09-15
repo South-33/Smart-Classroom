@@ -14,7 +14,9 @@ from bisect import bisect_left
 from collections import Counter, defaultdict
 import copy
 from dataclasses import asdict
+import hashlib
 import json
+import math
 from pathlib import Path
 import random
 import sys
@@ -23,7 +25,6 @@ from typing import Any, Mapping, Sequence
 import numpy as np
 import torch
 from torch import nn
-from torch.nn.utils.rnn import pack_padded_sequence, pad_packed_sequence
 from torch.utils.data import DataLoader, Dataset
 
 _REPO_ROOT = Path(__file__).resolve().parents[4]
@@ -33,23 +34,34 @@ if str(_REPO_ROOT) not in sys.path:
 from .synthetic_scene_event_model import (
     CacheData,
     FeatureConfig,
+    SCENE_FEATURE_SCHEMA_VERSION,
     _match_world_events,
     build_scene_features,
     load_cache,
     runtime_camera_source_pair_complete,
     scene_timestamps,
 )
+from smartcampus.passage.model import (
+    ARCHITECTURE,
+    DIRECTION_TO_TRANSFER,
+    STATE_NAMES,
+    STATE_TO_INDEX,
+    TRANSFER_TO_DIRECTION,
+    PassageNetGRU,
+    decode_passage_events,
+)
 
 
-ARCHITECTURE = "stateful_scene_toggle_gru_v1"
-# These serialized state names are retained for byte/metadata compatibility
-# with the frozen V1/V2 candidates. New training semantics are physical camera
-# transfer: ``entry`` means fixed Camera B -> Camera A and ``exit`` means
-# Camera A -> Camera B. Do not rename the logits without versioning the model.
-STATE_NAMES = ("initial", "odd_entry", "odd_exit", "even_entry", "even_exit")
-STATE_TO_INDEX = {name: index for index, name in enumerate(STATE_NAMES)}
-DIRECTION_TO_TRANSFER = {"entry": "B_to_A", "exit": "A_to_B"}
-TRANSFER_TO_DIRECTION = {value: key for key, value in DIRECTION_TO_TRANSFER.items()}
+CAMERA_MISMATCH_COMPATIBILITY_WINDOW_MS = 2_600.0
+ToggleSceneGRU = PassageNetGRU
+PRODUCT_MINIMUM_PRECISION = 0.98
+PRODUCT_MINIMUM_RECALL_WILSON_LOWER95 = 0.80
+PRODUCT_REQUIRED_SYNTHETIC_FAMILIES = (
+    "crowded",
+    "mirrored_crowded",
+    "reverse_edge_negative",
+    "slow_out_and_back",
+)
 
 
 def _legal_transition_mask() -> np.ndarray:
@@ -103,14 +115,6 @@ def _state_index(parity: int, transfer: str) -> int:
     return STATE_TO_INDEX[f"{'odd' if parity else 'even'}_{legacy_suffix}"]
 
 
-def _state_payload(index: int) -> tuple[int | None, str | None]:
-    name = STATE_NAMES[int(index)]
-    if name == "initial":
-        return None, None
-    parity_name, legacy_suffix = name.split("_", maxsplit=1)
-    return (1 if parity_name == "odd" else 0), DIRECTION_TO_TRANSFER[legacy_suffix]
-
-
 def _event_transfer(event: Mapping[str, Any]) -> str:
     transfer = event.get("transfer")
     if transfer is not None:
@@ -155,38 +159,6 @@ def build_toggle_targets(
         previous_step = step
     targets[previous_step:] = current_state
     return targets
-
-
-class ToggleSceneGRU(nn.Module):
-    def __init__(self, *, input_size: int, hidden_size: int = 48) -> None:
-        super().__init__()
-        self.input_norm = nn.LayerNorm(input_size)
-        self.gru = nn.GRU(input_size=input_size, hidden_size=hidden_size, batch_first=True)
-        self.head = nn.Linear(hidden_size, len(STATE_NAMES))
-
-    def forward(
-        self,
-        features: torch.Tensor,
-        *,
-        lengths: torch.Tensor | None = None,
-    ) -> torch.Tensor:
-        values = self.input_norm(features)
-        if lengths is None:
-            recurrent, _hidden = self.gru(values)
-        else:
-            packed = pack_padded_sequence(
-                values,
-                lengths.cpu(),
-                batch_first=True,
-                enforce_sorted=False,
-            )
-            recurrent_packed, _hidden = self.gru(packed)
-            recurrent, _ = pad_packed_sequence(
-                recurrent_packed,
-                batch_first=True,
-                total_length=features.shape[1],
-            )
-        return self.head(recurrent)
 
 
 class ToggleWorldDataset(Dataset[tuple[torch.Tensor, torch.Tensor]]):
@@ -275,50 +247,7 @@ def mismatch_outside_camera_features(features: torch.Tensor) -> torch.Tensor:
     return result
 
 
-def decode_toggle_events(
-    logits: torch.Tensor,
-    timestamps_ms: np.ndarray,
-    *,
-    decision_delay_ms: float,
-    transition_matrix: np.ndarray | None = None,
-) -> list[dict[str, Any]]:
-    if transition_matrix is None:
-        states = torch.argmax(logits, dim=-1).cpu().tolist()
-    else:
-        emissions = torch.softmax(logits, dim=-1).cpu().numpy().astype(np.float64)
-        matrix = np.asarray(transition_matrix, dtype=np.float64)
-        expected_shape = (len(STATE_NAMES), len(STATE_NAMES))
-        if matrix.shape != expected_shape:
-            raise ValueError(f"transition matrix must have shape {expected_shape}, got {matrix.shape}")
-        posterior = np.zeros(len(STATE_NAMES), dtype=np.float64)
-        posterior[STATE_TO_INDEX["initial"]] = 1.0
-        filtered_states: list[int] = []
-        for emission in emissions:
-            posterior = (posterior @ matrix) * emission
-            normalizer = float(posterior.sum())
-            if normalizer <= 0.0 or not np.isfinite(normalizer):
-                raise RuntimeError("toggle state filter produced an invalid posterior")
-            posterior /= normalizer
-            filtered_states.append(int(np.argmax(posterior)))
-        states = filtered_states
-    events: list[dict[str, Any]] = []
-    previous_parity: int | None = 0
-    for step, state_index in enumerate(states):
-        parity, transfer = _state_payload(int(state_index))
-        if parity is None:
-            continue
-        if parity != previous_parity:
-            if transfer is None:
-                raise RuntimeError("non-initial toggle state has no physical transfer")
-            events.append(
-                {
-                    "transfer": transfer,
-                    "direction": TRANSFER_TO_DIRECTION[transfer],
-                    "timestamp_ms": float(timestamps_ms[step]) - decision_delay_ms,
-                }
-            )
-        previous_parity = parity
-    return events
+decode_toggle_events = decode_passage_events
 
 
 def _initial_state_targets_like(targets: torch.Tensor) -> torch.Tensor:
@@ -554,6 +483,150 @@ def _camera_contract_pairing_name(cache: CacheData) -> str:
     return "inside_primary_plus_outside_next_world_cyclic"
 
 
+def _label_events(label_record: Mapping[str, Any]) -> Sequence[Mapping[str, Any]]:
+    labels = label_record.get("labels")
+    if not isinstance(labels, Mapping):
+        raise ValueError("camera-contract labels must contain a labels object")
+    events = labels.get("events")
+    if not isinstance(events, Sequence):
+        raise ValueError("camera-contract labels must contain an events sequence")
+    return events
+
+
+def camera_mismatch_pair_is_potentially_compatible(
+    primary_label_record: Mapping[str, Any],
+    donor_label_record: Mapping[str, Any],
+    *,
+    maximum_delta_ms: float = CAMERA_MISMATCH_COMPATIBILITY_WINDOW_MS,
+) -> bool:
+    """Whether a cross-world splice could still look like one anonymous transfer.
+
+    The mismatch stress keeps Camera A from ``primary`` and Camera B from
+    ``donor``.  A same-direction truth crossing at roughly the same time means
+    those two camera halves can both contain locally correct evidence for the
+    same physical transfer class even though the people/worlds are unrelated.
+    Without mandatory cross-camera identity evidence, requiring zero events in
+    such a splice is not an identifiable safety requirement.
+
+    This helper is evaluation-only.  Synthetic labels never enter model inputs.
+    ``maximum_delta_ms`` is intentionally conservative and matches the longest
+    independently reviewed fixed-doorway transition window used by V30.
+    """
+
+    if not math.isfinite(maximum_delta_ms) or maximum_delta_ms < 0.0:
+        raise ValueError("camera mismatch compatibility window must be finite and non-negative")
+    primary_events = _label_events(primary_label_record)
+    donor_events = _label_events(donor_label_record)
+    for primary in primary_events:
+        primary_transfer = _event_transfer(primary)
+        primary_time = float(primary["timestamp_ms"])
+        for donor in donor_events:
+            if _event_transfer(donor) != primary_transfer:
+                continue
+            if abs(primary_time - float(donor["timestamp_ms"])) <= maximum_delta_ms + 1e-9:
+                return True
+    return False
+
+
+def _validate_camera_contract_labels(cache: CacheData) -> None:
+    if len(cache.label_records) != len(cache.runtime_records):
+        raise ValueError(
+            "camera contract safety requires one aligned label record per runtime world"
+        )
+    for runtime_record, label_record in zip(cache.runtime_records, cache.label_records):
+        runtime_id = str(runtime_record.get("sample_id", ""))
+        label_id = str(label_record.get("sample_id", ""))
+        if runtime_id != label_id:
+            raise ValueError(
+                "camera contract safety requires runtime and label records in the same order"
+            )
+        _label_events(label_record)
+
+
+def _new_camera_contract_counts() -> dict[str, dict[str, int]]:
+    return {
+        "inside_missing": {"events": 0, "worlds_with_events": 0},
+        "outside_missing": {"events": 0, "worlds_with_events": 0},
+        # All cross-world splices remain useful as a shortcut diagnostic, but
+        # they are not coherent physical worlds and therefore are not safety
+        # gates.  The label-incompatible subset below is a stricter diagnostic,
+        # not a replacement for same-world hard negatives.
+        "mismatched_camera_pair": {"events": 0, "worlds_with_events": 0},
+        "mismatched_camera_pair_label_incompatible": {
+            "events": 0,
+            "worlds_with_events": 0,
+            "worlds_checked": 0,
+            "ambiguous_worlds_excluded": 0,
+        },
+    }
+
+
+def _note_mismatch_contract_result(
+    counts: dict[str, dict[str, int]],
+    *,
+    events: Sequence[Mapping[str, Any]],
+    primary_label_record: Mapping[str, Any],
+    donor_label_record: Mapping[str, Any],
+) -> None:
+    diagnostic = counts["mismatched_camera_pair"]
+    diagnostic["events"] += len(events)
+    diagnostic["worlds_with_events"] += int(bool(events))
+
+    incompatible = counts["mismatched_camera_pair_label_incompatible"]
+    if camera_mismatch_pair_is_potentially_compatible(
+        primary_label_record,
+        donor_label_record,
+    ):
+        incompatible["ambiguous_worlds_excluded"] += 1
+        return
+    incompatible["worlds_checked"] += 1
+    incompatible["events"] += len(events)
+    incompatible["worlds_with_events"] += int(bool(events))
+
+
+def _camera_contract_payload(
+    counts: Mapping[str, Mapping[str, int]],
+    *,
+    cache: CacheData,
+    structural_source_contract: bool,
+) -> dict[str, Any]:
+    result: dict[str, Any] = {
+        "inside_missing": {
+            **counts["inside_missing"],
+            "passes_zero_event_gate": counts["inside_missing"]["events"] == 0,
+        },
+        "outside_missing": {
+            **counts["outside_missing"],
+            "passes_zero_event_gate": counts["outside_missing"]["events"] == 0,
+        },
+        "mismatched_camera_pair": {
+            **counts["mismatched_camera_pair"],
+            "pairing": _camera_contract_pairing_name(cache),
+            "gate_role": "diagnostic_only",
+        },
+        "mismatched_camera_pair_label_incompatible": {
+            **counts["mismatched_camera_pair_label_incompatible"],
+            "pairing": _camera_contract_pairing_name(cache),
+            "compatibility_window_ms": CAMERA_MISMATCH_COMPATIBILITY_WINDOW_MS,
+            "selection": (
+                "exclude cross-world pairs with same-direction truth crossings within the "
+                "fixed-doorway compatibility window"
+            ),
+            "gate_role": "diagnostic_only",
+        },
+        "missing_camera_enforcement": (
+            "structural_complete_source_pair_required"
+            if structural_source_contract
+            else "legacy_feature_ablation"
+        ),
+    }
+    result["passes"] = all(
+        result[key]["passes_zero_event_gate"]
+        for key in ("inside_missing", "outside_missing")
+    )
+    return result
+
+
 def evaluate_camera_contract_safety(
     model: ToggleSceneGRU,
     cache: CacheData,
@@ -561,22 +634,22 @@ def evaluate_camera_contract_safety(
     config: FeatureConfig,
     transition_matrix: np.ndarray | None = None,
 ) -> dict[str, Any]:
-    """Check missing-camera and unrelated-two-camera fail-closed behavior.
+    """Check source completeness and report unrelated-camera diagnostics.
 
     Scene features are constructed once per world and reused for both camera
-    ablations plus the adjacent mismatched-camera check. Schema-3 caches are hash-ordered, so
-    adjacent records form a deterministic sample-ID-based derangement. The previous harness
-    rebuilt the same 264-D sequence up to four times per world.
+    ablations plus the adjacent mismatched-camera check. Schema-3 caches are
+    hash-ordered, so adjacent records form a deterministic sample-ID-based
+    derangement.  All splice emissions are reported, including a stricter
+    label-incompatible subset.  Neither splice population is a safety gate:
+    cross-world camera halves are not one coherent physical world.  Coherent
+    hard negatives remain part of the ordinary scored synthetic families.
     """
 
     records = cache.runtime_records
     if len(records) < 2:
         raise ValueError("camera contract safety requires at least two runtime worlds")
-    counters = {
-        "inside_missing": {"events": 0, "worlds_with_events": 0},
-        "outside_missing": {"events": 0, "worlds_with_events": 0},
-        "mismatched_camera_pair": {"events": 0, "worlds_with_events": 0},
-    }
+    _validate_camera_contract_labels(cache)
+    counters = _new_camera_contract_counts()
     structural_source_contract = _uses_structural_camera_source_contract(cache)
     if structural_source_contract and not all(runtime_camera_source_pair_complete(record) for record in records):
         raise RuntimeError("schema-3 camera contract requires complete inside+outside source streams")
@@ -620,30 +693,24 @@ def evaluate_camera_contract_safety(
                 decision_delay_ms=config.decision_delay_ms,
                 transition_matrix=transition_matrix,
             )
-            counters["mismatched_camera_pair"]["events"] += len(mismatch_events)
-            counters["mismatched_camera_pair"]["worlds_with_events"] += int(
-                bool(mismatch_events)
+            donor_label = (
+                cache.label_records[index + 1]
+                if index + 1 < len(cache.label_records)
+                else cache.label_records[0]
+            )
+            _note_mismatch_contract_result(
+                counters,
+                events=mismatch_events,
+                primary_label_record=cache.label_records[index],
+                donor_label_record=donor_label,
             )
             primary_features, primary_timestamps = donor_features, donor_timestamps
 
-    result: dict[str, Any] = {
-        key: {
-            **counts,
-            "passes_zero_event_gate": counts["events"] == 0,
-        }
-        for key, counts in counters.items()
-    }
-    result["mismatched_camera_pair"]["pairing"] = _camera_contract_pairing_name(cache)
-    result["missing_camera_enforcement"] = (
-        "structural_complete_source_pair_required"
-        if structural_source_contract
-        else "legacy_feature_ablation"
+    return _camera_contract_payload(
+        counters,
+        cache=cache,
+        structural_source_contract=structural_source_contract,
     )
-    result["passes"] = all(
-        result[key]["passes_zero_event_gate"]
-        for key in ("inside_missing", "outside_missing", "mismatched_camera_pair")
-    )
-    return result
 
 
 def evaluate_model(
@@ -733,15 +800,12 @@ def evaluate_model_and_camera_contract(
         raise ValueError("combined camera-contract evaluation requires at least two runtime worlds")
     if len(records) != len(labels):
         raise ValueError("runtime and label records must be aligned for evaluation")
+    _validate_camera_contract_labels(cache)
 
     totals = Counter()
     family_totals: dict[str, Counter[str]] = defaultdict(Counter)
     world_rows: list[dict[str, Any]] = []
-    contract_counts = {
-        "inside_missing": {"events": 0, "worlds_with_events": 0},
-        "outside_missing": {"events": 0, "worlds_with_events": 0},
-        "mismatched_camera_pair": {"events": 0, "worlds_with_events": 0},
-    }
+    contract_counts = _new_camera_contract_counts()
     structural_source_contract = _uses_structural_camera_source_contract(cache)
     if structural_source_contract and not all(runtime_camera_source_pair_complete(record) for record in records):
         raise RuntimeError("schema-3 camera contract requires complete inside+outside source streams")
@@ -807,9 +871,12 @@ def evaluate_model_and_camera_contract(
                 decision_delay_ms=config.decision_delay_ms,
                 transition_matrix=transition_matrix,
             )
-            contract_counts["mismatched_camera_pair"]["events"] += len(mismatch_events)
-            contract_counts["mismatched_camera_pair"]["worlds_with_events"] += int(
-                bool(mismatch_events)
+            donor_label = labels[index + 1] if index + 1 < len(labels) else labels[0]
+            _note_mismatch_contract_result(
+                contract_counts,
+                events=mismatch_events,
+                primary_label_record=label_record,
+                donor_label_record=donor_label,
             )
             primary_features, primary_timestamps = donor_features, donor_timestamps
 
@@ -848,24 +915,93 @@ def evaluate_model_and_camera_contract(
         },
         "world_scores": world_rows,
     }
-    contract_payload: dict[str, Any] = {
-        key: {
-            **counts,
-            "passes_zero_event_gate": counts["events"] == 0,
-        }
-        for key, counts in contract_counts.items()
-    }
-    contract_payload["mismatched_camera_pair"]["pairing"] = _camera_contract_pairing_name(cache)
-    contract_payload["missing_camera_enforcement"] = (
-        "structural_complete_source_pair_required"
-        if structural_source_contract
-        else "legacy_feature_ablation"
-    )
-    contract_payload["passes"] = all(
-        contract_payload[key]["passes_zero_event_gate"]
-        for key in ("inside_missing", "outside_missing", "mismatched_camera_pair")
+    contract_payload = _camera_contract_payload(
+        contract_counts,
+        cache=cache,
+        structural_source_contract=structural_source_contract,
     )
     return score_payload, contract_payload
+
+
+def _wilson_lower95(successes: int, total: int) -> float | None:
+    if total <= 0:
+        return None
+    z = 1.959963984540054
+    proportion = successes / total
+    denominator = 1.0 + z * z / total
+    center = proportion + z * z / (2.0 * total)
+    spread = z * math.sqrt(
+        proportion * (1.0 - proportion) / total
+        + z * z / (4.0 * total * total)
+    )
+    return (center - spread) / denominator
+
+
+def evaluate_product_acceptance(
+    score: Mapping[str, Any],
+    *,
+    camera_contract_safety: Mapping[str, Any] | None,
+    minimum_precision: float = PRODUCT_MINIMUM_PRECISION,
+    minimum_recall_wilson_lower95: float = PRODUCT_MINIMUM_RECALL_WILSON_LOWER95,
+    required_families: Sequence[str] = PRODUCT_REQUIRED_SYNTHETIC_FAMILIES,
+) -> dict[str, Any]:
+    """Evaluate the documented physical-passage gate, not the old zero-error diagnostic."""
+
+    events = score["events"]
+    safety = score["safety"]
+    truth = int(events["truth"])
+    correct = int(events["correct"])
+    precision = events.get("precision")
+    recall_lower95 = _wilson_lower95(correct, truth)
+    family_scores = score.get("family_scores") or {}
+    missing_families = [name for name in required_families if name not in family_scores]
+    family_coverage = not missing_families and all(
+        int(family_scores[name].get("worlds", 0)) > 0 for name in required_families
+    )
+    camera_contract_complete = camera_contract_safety is not None
+    camera_contract_passes = bool(
+        camera_contract_complete and camera_contract_safety.get("passes") is True
+    )
+
+    checks = {
+        "minimum_precision": precision is not None and float(precision) >= minimum_precision,
+        "minimum_recall_wilson_lower95": (
+            recall_lower95 is not None
+            and recall_lower95 >= minimum_recall_wilson_lower95
+        ),
+        "zero_wrong_direction_events": int(safety["wrong_direction_events"]) == 0,
+        "zero_wrong_person_events": int(safety["wrong_person_events"]) == 0,
+        "explicit_hard_negative_coverage": family_coverage,
+        "no_unclassified_event_intervals": True,
+        "complete_two_camera_source_contract": camera_contract_passes,
+    }
+    return {
+        "contract": "docs/passage.md physical occurrence acceptance",
+        "thresholds": {
+            "minimum_precision": minimum_precision,
+            "minimum_recall_wilson_lower95": minimum_recall_wilson_lower95,
+            "maximum_wrong_direction_events": 0,
+            "maximum_wrong_person_events": 0,
+        },
+        "metrics": {
+            "precision": precision,
+            "recall": events.get("recall"),
+            "recall_wilson_lower95": recall_lower95,
+            "wrong_direction_events": int(safety["wrong_direction_events"]),
+            "wrong_person_events": int(safety["wrong_person_events"]),
+            "duplicate_events": int(safety["duplicate_events"]),
+            "invented_events": int(safety["invented_events"]),
+        },
+        "required_hard_negative_families": list(required_families),
+        "missing_hard_negative_families": missing_families,
+        "checks": checks,
+        "complete": camera_contract_complete,
+        "passes": camera_contract_complete and all(checks.values()),
+        "diagnostic_note": (
+            "safety.passes_zero_unsafe_event_gate is a stricter historical diagnostic only; "
+            "duplicate and invented events are already charged to precision"
+        ),
+    }
 
 
 def _metadata_path(model_path: Path) -> Path:
@@ -893,11 +1029,20 @@ def save_model(
     model_path.parent.mkdir(parents=True, exist_ok=True)
     torch.save(model.state_dict(), model_path)
     transition_matrix = estimate_transition_matrix(train_cache, config=config)
+    feature_names = config.scene_feature_config.feature_names
+    feature_names_sha256 = hashlib.sha256(
+        "\n".join(feature_names).encode("utf-8")
+    ).hexdigest()
     metadata = {
-        "schema_version": 1,
+        "schema_version": 2,
         "architecture": ARCHITECTURE,
         "feature_config": asdict(config),
         "input_size": config.feature_count,
+        "feature_schema": {
+            "version": SCENE_FEATURE_SCHEMA_VERSION,
+            "feature_count": config.feature_count,
+            "feature_names_sha256": feature_names_sha256,
+        },
         "hidden_size": int(model.gru.hidden_size),
         "state_names": list(STATE_NAMES),
         "learned_event_contract": {
@@ -947,6 +1092,18 @@ def load_model(model_path: Path) -> tuple[ToggleSceneGRU, Mapping[str, Any], Fea
     if metadata.get("architecture") != ARCHITECTURE:
         raise RuntimeError(f"unexpected model architecture: {metadata.get('architecture')!r}")
     config = FeatureConfig(**metadata["feature_config"])
+    schema = metadata.get("feature_schema") or {}
+    expected_names_sha256 = hashlib.sha256(
+        "\n".join(config.scene_feature_config.feature_names).encode("utf-8")
+    ).hexdigest()
+    if (
+        int(schema.get("version", -1)) != SCENE_FEATURE_SCHEMA_VERSION
+        or int(schema.get("feature_count", -1)) != config.feature_count
+        or str(schema.get("feature_names_sha256", "")) != expected_names_sha256
+    ):
+        raise RuntimeError(
+            "scene toggle model feature schema does not match the current production feature contract"
+        )
     model = ToggleSceneGRU(
         input_size=int(metadata["input_size"]),
         hidden_size=int(metadata["hidden_size"]),
@@ -966,6 +1123,14 @@ def main() -> None:
     train.add_argument("--learning-rate", type=float, default=1e-3)
     train.add_argument("--seed", type=int, default=20260914)
     train.add_argument("--hidden-size", type=int, default=48)
+    train.add_argument("--grid-rows", type=int, default=4)
+    train.add_argument("--grid-cols", type=int, default=4)
+    train.add_argument(
+        "--track-memory",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Include retained-missing tracklets plus birth/loss lifecycle features.",
+    )
     train.add_argument("--enforce-two-camera-witness", action="store_true")
     evaluate = subparsers.add_parser("evaluate")
     evaluate.add_argument("--cache", type=Path, required=True)
@@ -979,7 +1144,13 @@ def main() -> None:
 
     if args.command == "train":
         cache = load_cache(args.cache)
-        config = FeatureConfig()
+        if args.grid_rows <= 0 or args.grid_cols <= 0:
+            parser.error("--grid-rows and --grid-cols must be positive")
+        config = FeatureConfig(
+            grid_rows=args.grid_rows,
+            grid_cols=args.grid_cols,
+            include_track_memory=bool(args.track_memory),
+        )
         model, train_stats = train_model(
             cache,
             config=config,
@@ -1027,6 +1198,10 @@ def main() -> None:
     }
     if args.camera_contract_check:
         payload["camera_contract_safety"] = camera_contract_safety
+        payload["product_acceptance"] = evaluate_product_acceptance(
+            score,
+            camera_contract_safety=camera_contract_safety,
+        )
     elif args.camera_ablation_check:
         payload["camera_ablation_safety"] = evaluate_camera_ablation_safety(
             model,

@@ -8,10 +8,13 @@ from pipeline.validation.experiments.passage_research.physical_harness import (
     actor_state,
     articulated_body_points,
     generate_detection_stream,
+    generate_near_jamb_worlds,
     generate_worlds,
     geometry_calibration,
+    ideal_detection,
     installed_research_cameras,
     modest_observation_stress,
+    project_body,
     truth_for_world,
 )
 
@@ -122,6 +125,68 @@ def test_crossing_state_changes_partition_side() -> None:
     assert before is not None and after is not None
     assert before[0][1] < 0.0
     assert after[0][1] > 0.0
+
+
+def test_near_jamb_worlds_are_balanced_and_dwell_near_partition() -> None:
+    worlds = generate_near_jamb_worlds(8, split="near-jamb-unit", base_seed=731)
+
+    assert [world.actor.scenario for world in worlds] == [
+        "near_jamb_entry",
+        "near_jamb_exit",
+    ] * 4
+    assert all(2.80 <= world.actor.x <= 2.86 for world in worlds)
+    assert [truth_for_world(world)[0].direction for world in worlds] == [
+        "entry",
+        "exit",
+    ] * 4
+
+    actor = worlds[0].actor
+    duration_ms = actor.end_ms - actor.start_ms
+    before = actor_state(actor, actor.start_ms + duration_ms * 0.40)
+    after = actor_state(actor, actor.start_ms + duration_ms * 0.60)
+    assert before is not None and after is not None
+    assert -0.07 < before[0][1] < 0.0
+    assert 0.0 < after[0][1] < 0.07
+
+
+def test_near_jamb_family_reaches_camera_b_near_field_without_full_frame_width() -> None:
+    worlds = generate_near_jamb_worlds(20, split="near-jamb-scale-unit", base_seed=732)
+    cameras = installed_research_cameras()
+    scene = Scene()
+    maximum_width_fractions: list[float] = []
+    for world in worlds:
+        stream = generate_detection_stream(world, cameras=cameras, scene=scene)
+        widths = [
+            float(row[2] - row[0]) / cameras["outside"].width
+            for frame in stream["frames"]
+            for row in frame["outside"]
+        ]
+        if widths:
+            maximum_width_fractions.append(max(widths))
+
+    assert maximum_width_fractions
+    assert max(maximum_width_fractions) > 0.30
+    assert max(maximum_width_fractions) < 0.70
+
+
+def test_near_field_body_is_visible_when_envelope_intersects_frame() -> None:
+    camera = installed_research_cameras()["outside"]
+    scene = Scene()
+    body = articulated_body_points(
+        (3.0, -0.02, 0.0),
+        height=1.75,
+        heading=(0.0, -1.0),
+        gait_phase=0.0,
+    )
+
+    projected = project_body(camera, body, scene)
+
+    assert projected is not None
+    assert projected.in_frame_points < 4
+    assert projected.image_occupancy_fraction > 0.50
+    detection = ideal_detection(projected, camera)
+    assert detection.shape == (1, 6)
+    assert (detection[0, 2] - detection[0, 0]) / camera.width > 0.75
 
 
 def test_observation_stress_is_deterministic_and_actually_drops_rows() -> None:

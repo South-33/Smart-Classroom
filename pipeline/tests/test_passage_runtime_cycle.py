@@ -1,10 +1,12 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
 from types import SimpleNamespace
 
 import numpy as np
 
+from smartcampus.continuity import ContinuityOwner, ContinuityStream
 from smartcampus.passage.runtime_cycle import PassageCycleStream, service_passage_cycle
+from smartcampus.types import PersonTrack
 
 
 def _snapshot(track_id: int, *, accepted: bool) -> SimpleNamespace:
@@ -75,11 +77,58 @@ def test_shared_passage_cycle_bounds_personvit_and_builds_v30_tracks() -> None:
         ),
     ]
 
-    result = service_passage_cycle(runtime, FakePersonViT(), streams)
+    continuity = ContinuityOwner(run_id="cycle-test")
+    continuity.observe(
+        (
+            ContinuityStream(
+                slot_id="A",
+                camera_role="inside",
+                frame_index=1,
+                timestamp_ms=1001.0,
+                frame_size=(100, 100),
+                tracks=(
+                    PersonTrack(
+                        track_id=1,
+                        bbox=(10, 20, 30, 60),
+                        confidence=0.9,
+                    ),
+                ),
+            ),
+            ContinuityStream(
+                slot_id="B",
+                camera_role="outside",
+                frame_index=2,
+                timestamp_ms=1002.0,
+                frame_size=(100, 100),
+                tracks=(
+                    PersonTrack(
+                        track_id=2,
+                        bbox=(10, 20, 30, 60),
+                        confidence=0.9,
+                    ),
+                ),
+            ),
+        )
+    )
+    inside_id = continuity.continuity_id_for_raw("A", 1)
+    assert inside_id is not None
+    assert continuity.record_body_embedding(
+        inside_id,
+        timestamp_ms=1001.0,
+        embedding=np.array([1.0, 0.0], dtype=np.float32),
+    )
+
+    result = service_passage_cycle(
+        runtime,
+        FakePersonViT(),
+        streams,
+        continuity=continuity,
+    )
 
     assert result.personvit_batch_size == 1
     assert result.personvit_eligible_count == 2
     assert result.personvit_ms == 0.75
+    assert result.shared_body_embeddings_published == 1
     assert runtime.recorded is not None and runtime.recorded[1] == 2
     tracks, timestamp_ms, observed_slots = runtime.observed
     assert timestamp_ms == 1100.0
@@ -90,3 +139,6 @@ def test_shared_passage_cycle_bounds_personvit_and_builds_v30_tracks() -> None:
     assert tracks[1].identity_label is None
     assert tracks[1].embedding is not None
     assert runtime.retained[0] == {("A", 1), ("B", 2)}
+    shared_relations = continuity.body_relations(timestamp_ms=1100.0)
+    assert len(shared_relations) == 1
+    assert shared_relations[0].similarity == 1.0

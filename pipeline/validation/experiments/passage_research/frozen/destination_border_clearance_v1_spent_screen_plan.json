@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "mode": "destination_border_clearance_v1_spent_screen",
+  "qualification_eligible": false,
+  "frozen_on": "2026-09-15",
+  "purpose": "Test the smallest appearance-independent causal confirmation rule suggested by the current-tracker real replay: a paired destination endpoint must become a fully interior observation on its destination camera instead of remaining clipped to the doorway-side image border.",
+  "evidence_boundary": {
+    "current_tracker_raw_endpoint_baseline_receipt": "output/experiments/passage_research/_current_tracker_raw_endpoint_pairing_baseline_v1.json",
+    "current_tracker_raw_endpoint_baseline_sha256": "9e4b30a28e5ab73d2b4de8927f9b1bcbf33c4917eed864f9589a2994a8794cc7",
+    "frozen_v31_result": "output/experiments/passage_research/v31_head_to_head_crowd_calibrated_v2_96.json",
+    "frozen_v31_result_sha256": "ecc4919dda61c0b7d2f77173182b7053997704cfb555d31ca458389331dfb658",
+    "v31_rejection": "pipeline/validation/experiments/passage_research/frozen/candidate_v31_occurrence_first_v1_rejection.json",
+    "v31_rejection_sha256": "91961003ee1efffeb1a8b724fd4c9775a7820b4136da72af538b5ca862ef9a9e",
+    "historical_physical_harness_blob": "5d47b1116d3544631e15b5d869c2509d55813e55",
+    "prospective_evidence_allowed": false
+  },
+  "candidate": {
+    "base": "unchanged raw endpoint pairing baseline using the production tracker and existing endpoint detector/passage policy",
+    "appearance_or_reid_in_occurrence_decision": false,
+    "continuity_age_or_lineage_veto": false,
+    "learned_parameters": 0,
+    "new_numeric_time_constants": 0,
+    "confirmation_semantics": "After the ordinary raw endpoint reconciler forms an event, keep the physical occurrence pending until the same destination track is observed fully interior on the doorway side of its destination image. Confirm at the later of the ordinary event decision time and the first such interior observation. If the destination track retires or the existing pending TTL expires first, reject the occurrence.",
+    "destination_topology": {
+      "inside_A": "doorway is on the left image side; a box touching the left raster boundary is not yet interior",
+      "outside_B": "doorway is on the right image side; a box touching the right raster boundary is not yet interior"
+    },
+    "integer_raster_edge_convention": {
+      "inside_touches_doorway_side": "bbox.x1 <= 1",
+      "outside_touches_doorway_side": "bbox.x2 >= frame_width - 1",
+      "rationale": "Detector coordinates are clamped to the image bounds and then rounded into integer PersonTrack boxes. Treating both the exact clamp coordinate and the adjacent last raster coordinate as edge contact is a fixed one-pixel quantization convention, not a fitted spatial threshold."
+    },
+    "track_lifetime_semantics": "Only the contiguous destination raw-track lifetime containing the arrival endpoint may satisfy clearance. A gap greater than the existing endpoint detector missing_after_ms ends that lifetime, so later raw-ID reuse cannot rescue the event.",
+    "time_bound": "reuse PassagePolicy.pending_ttl_ms unchanged; no new confirmation-delay parameter"
+  },
+  "development_observation_already_seen_before_freeze": {
+    "current_tracker_six_spent_sessions": "All five reviewed true raw-endpoint arrivals eventually cleared the doorway-side image border; the one false exit in session 20260831_121407_8113152c remained right-edge clipped for its entire destination lifetime.",
+    "interpretation": "This six-session result motivated the rule and is therefore diagnostic development evidence only. It cannot qualify the candidate."
+  },
+  "frozen_safety_screen": {
+    "corpus": "the exact 96 frozen V31 detection streams, digest-verified and retracked with current SFSORT",
+    "requirements": [
+      "matched physical occurrences must not decrease versus the same-trace raw endpoint baseline",
+      "false physical occurrences must not increase versus the same-trace raw endpoint baseline",
+      "none of V31's five diagnosed close-follower failure worlds may lose a raw-baseline match"
+    ],
+    "no_threshold_sweep": true,
+    "no_pixel_margin_sweep": true,
+    "no_confirmation_delay_sweep": true
+  },
+  "if_screen_passes": [
+    "Keep the rule research-only and freeze an independent successor evaluation plan before opening any untouched candidate-blind evidence.",
+    "Add a synthetic or recorded development family that contains doorway-side border-only false observations or camera-overlap leakage before broad transfer claims.",
+    "Only after independent evidence passes should this replace the occurrence decision in production; PersonViT remains optional shared identity/context after occurrence rather than an occurrence gate."
+  ],
+  "if_screen_fails": [
+    "Reject destination border clearance as a hard occurrence confirmation without changing the one-pixel convention, adding a displacement threshold, or tuning a delay on the same evidence.",
+    "Keep V32 production passage unchanged."
+  ]
+}

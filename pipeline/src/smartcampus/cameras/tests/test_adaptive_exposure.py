@@ -1989,7 +1989,7 @@ def test_inside_controller_bounds_each_shutter_step_to_twelve_percent() -> None:
     assert darker == (("exposure_time_absolute", 88),)
 
 
-def test_inside_face_safety_drops_gain_and_shutter_together() -> None:
+def test_inside_face_safety_uses_one_bounded_actuator_step() -> None:
     profile = _inside_profile()
     profile.uvc_controls["gain"] = 20
     profile.uvc_controls["exposure_time_absolute"] = 150
@@ -2003,7 +2003,29 @@ def test_inside_face_safety_drops_gain_and_shutter_together() -> None:
     )
     controller.close()
 
-    assert commands == (("gain", 0), ("exposure_time_absolute", 118))
+    # The camera's calibrated gain response uses a +63 effective offset, so a
+    # 190/240 correction maps 20 -> 2.  The key invariant is that shutter does
+    # not move in the same write.
+    assert commands == (("gain", 2),)
+    assert requested == 2
+    assert decision == "darken_face"
+
+
+def test_inside_face_safety_shutter_drop_is_capped_at_twenty_five_percent() -> None:
+    profile = _inside_profile()
+    profile.uvc_controls["gain"] = 0
+    profile.uvc_controls["exposure_time_absolute"] = 100
+    controller = AdaptiveExposureController(0, profile, setter=lambda *_args: None)
+
+    commands, requested, decision = controller._inside_control_commands(
+        255.0,
+        90.0,
+        -1,
+        face_safety=True,
+    )
+    controller.close()
+
+    assert commands == (("exposure_time_absolute", 75),)
     assert requested == 0
     assert decision == "darken_face"
 

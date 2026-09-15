@@ -37,15 +37,18 @@ function Show-Help {
     Write-Host "  .\dev.ps1 validate remote ...     Exercise both remote previews during a Jetson soak"
     Write-Host "  .\dev.ps1 validate enrollment ... Compare enrollment template strategies"
     Write-Host "  .\dev.ps1 validate record ...     Record synchronized doorway cameras"
-    Write-Host "  .\dev.ps1 validate passage ...    Replay raw video through passage logic"
-    Write-Host "  .\dev.ps1 validate pilot-passage ...  Blind automatic-recorder passage validation"
+    Write-Host "  .\dev.ps1 validate body-reid ...  Run spent Body ReID evidence (active phase)"
+    Write-Host "  .\dev.ps1 validate passage ...    Deferred final-stage passage replay"
+    Write-Host "  .\dev.ps1 validate pilot-passage ...  Deferred passage evidence tooling"
     Write-Host "      status                         Show one read-only bird's-eye pilot/evidence/compute status"
     Write-Host "      audit-inbox ...               List remote completed audit occurrences using markers only"
     Write-Host "      policy-status ...              Verify live recorder audit policy against the frozen prospective contract"
     Write-Host "      opportunities                  Verify the all-clock audit opportunity ledger for the active policy"
     Write-Host "      activate-policy <policy.json>  Guardedly activate a frozen prospective policy on the Jetson"
     Write-Host "      close-at-truth-target ...      Pause at the raw truth target, then freeze the exact cutoff after chronology cleanup"
-    Write-Host "      supersede-acquisition ...      Guardedly close the old cohort and activate the 300s/301s 480x270 successor"
+    Write-Host "      retire-runtime-contract ...    Pause and seal a superseded cohort as explicitly ineligible for old-policy scoring"
+    Write-Host "      reject-successor               Freeze the current successor as production-rejected without opening candidate output"
+    Write-Host "      supersede-acquisition ...      Historical V32 acquisition migration; fails closed unless the old live contract is active"
     Write-Host "      recording-inbox ...           List completed automatic recordings using zero-byte markers only"
     Write-Host "      cycle                          Preserve new audits and scout camera-only positives without eager exhaustive rendering"
     Write-Host "      audit-cycle ...               Preserve new audits and run candidate-blind motion ranking"
@@ -76,6 +79,7 @@ function Show-Help {
     Write-Host "  smartcampus                    Launch the configured Jetson desktop UI globally (after ui/remote/install_command.ps1)"
     Write-Host "  .\dev.ps1 desktop --remote <tailscale-ip-or-name>  Repo-local remote desktop UI"
     Write-Host "  .\dev.ps1 test [pytest args]   Run tests in the repo virtual environment"
+    Write-Host "      Example: .\dev.ps1 test pipeline/tests/test_production_replay.py -q"
     Write-Host "  .\dev.ps1 verify              Check Python, web, desktop, and native Tauri code"
     Write-Host "  .\dev.ps1 web-build           Build the hosted enrollment web app"
     Write-Host "  .\dev.ps1 clean               Remove disposable caches and build output"
@@ -140,8 +144,34 @@ function Invoke-NativeJsonChecked {
 function Invoke-PythonTests {
     param([string[]]$PytestArgs = @())
     Require-VenvPython
+
+    # `pipeline` is itself a broad pytest target. Combining it with one test file
+    # looks targeted but still runs the whole pipeline tree, which is slow and can
+    # collide with another run. Fail closed on that easy mistake.
+    $hasBroadPipelineTarget = $PytestArgs -contains "pipeline"
+    $hasSpecificPipelineTest = @($PytestArgs | Where-Object {
+        $_ -match '^pipeline[\/].+\.py(?:::.*)?$'
+    }).Count -gt 0
+    if ($hasBroadPipelineTarget -and $hasSpecificPipelineTest) {
+        throw "Do not combine the broad 'pipeline' pytest target with a specific pipeline test. For one file use: .\dev.ps1 test pipeline/tests/<test_file>.py -q"
+    }
+
     Write-Host "Checking Python static analysis and tests..."
-    Invoke-NativeChecked $venvPython @("-m", "pyflakes", "pipeline", "jetson", "ui") "Python static checks failed"
+    $specificPythonTargets = @(
+        $PytestArgs |
+            Where-Object { $_ -match '\.py(?:::.*)?$' } |
+            ForEach-Object { ($_ -replace '::.*$', '') } |
+            Select-Object -Unique
+    )
+    if ($specificPythonTargets.Count -gt 0) {
+        # A targeted pytest run should stay targeted. Full repository pyflakes
+        # remains part of unscoped `test` and `verify`, while focused iterations
+        # check the files they named instead of paying the whole-repo scan cost.
+        Invoke-NativeChecked $venvPython (@("-m", "pyflakes") + $specificPythonTargets) "Targeted Python static checks failed"
+    }
+    else {
+        Invoke-NativeChecked $venvPython @("-m", "pyflakes", "pipeline", "jetson", "ui") "Python static checks failed"
+    }
     Invoke-NativeChecked $venvPython (@("-m", "pytest") + $PytestArgs) "Tests failed"
 }
 
@@ -351,7 +381,7 @@ try {
             if ($validationAction -eq "pilot-passage") {
                 $pilotSubcommand = if ($validationArgs.Count -gt 0) { [string]$validationArgs[0] } else { "" }
                 $activeProspectivePolicy = $null
-                if ($pilotSubcommand.ToLowerInvariant() -in @("cycle", "status", "policy-status", "prospective-status", "acceptance-status", "opportunities", "idle-cleanup-plan")) {
+                if ($pilotSubcommand.ToLowerInvariant() -in @("cycle", "status", "policy-status", "prospective-status", "acceptance-status", "opportunities", "idle-cleanup-plan", "reject-successor")) {
                     . (Join-Path $repoRoot "pipeline\validation\experiments\passage_research\pilot_policy.ps1")
                     $activeProspectivePolicy = Get-PilotActiveProspectivePolicy -RepoRoot $repoRoot
                 }
@@ -361,7 +391,7 @@ try {
                     }
                     $statusScript = Join-Path $repoRoot "pipeline\validation\experiments\passage_research\pilot_status.ps1"
                     Invoke-NativeChecked "powershell" @(
-                        "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $statusScript
+                        "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $statusScript, "-Compact"
                     ) "Pilot passage status failed"
                     break
                 }
@@ -598,6 +628,32 @@ try {
                     Invoke-NativeChecked "powershell" (@("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $closeScript) + $closeArgs) "Pilot passage truth-target close failed"
                     break
                 }
+                if ($pilotSubcommand.ToLowerInvariant() -eq "retire-runtime-contract") {
+                    $retireArgs = if ($validationArgs.Count -gt 1) { @($validationArgs[1..($validationArgs.Count - 1)]) } else { @() }
+                    $retireScript = Join-Path $repoRoot "pipeline\validation\experiments\passage_research\pilot_retire_runtime_contract.ps1"
+                    Invoke-NativeChecked "powershell" (@("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $retireScript) + $retireArgs) "Pilot passage runtime-contract retirement failed"
+                    break
+                }
+                if ($pilotSubcommand.ToLowerInvariant() -eq "reject-successor") {
+                    if ($validationArgs.Count -gt 1) {
+                        throw "pilot-passage reject-successor takes no arguments."
+                    }
+                    $frozenDir = Join-Path $repoRoot "pipeline\validation\experiments\passage_research\frozen"
+                    $candidatePlan = Join-Path $frozenDir "destination_border_clearance_v1_candidate_blind_plan.json"
+                    $correction = Join-Path $frozenDir "destination_border_clearance_v1_candidate_blind_plan_correction_v1.json"
+                    $output = Join-Path $frozenDir "destination_border_clearance_v1_production_rejection_without_scoring_v1.json"
+                    Invoke-NativeChecked $venvPython @(
+                        "-m", "pipeline.validation.experiments.passage_research.pilot_auto_passage_harness",
+                        "freeze-successor-production-rejection",
+                        "--frozen-dir", $frozenDir,
+                        "--policy", ([string]$activeProspectivePolicy.path),
+                        "--candidate-plan", $candidatePlan,
+                        "--correction", $correction,
+                        "--config", (Join-Path $repoRoot "config.json"),
+                        "--output", $output
+                    ) "Pilot passage successor rejection failed"
+                    break
+                }
                 if ($pilotSubcommand.ToLowerInvariant() -eq "supersede-acquisition") {
                     $supersedeArgs = if ($validationArgs.Count -gt 1) { @($validationArgs[1..($validationArgs.Count - 1)]) } else { @() }
                     $supersedeScript = Join-Path $repoRoot "pipeline\validation\experiments\passage_research\pilot_supersede_acquisition_policy.ps1"
@@ -721,10 +777,11 @@ try {
                 "remote" { "ui/remote/client.py" }
                 "enrollment" { "pipeline/src/smartcampus/face/validation/evaluate_enrollment_templates.py" }
                 "record" { "pipeline/src/smartcampus/cameras/validation/record_dual_camera_dataset.py" }
+                "body-reid" { "pipeline/validation/run_body_reid_evidence.py" }
                 "passage" { "pipeline/src/smartcampus/passage/validation/replay_passage_dataset.py" }
                 "inspect" { "pipeline/validation/inspect_production_replay.py" }
                 "video" { "pipeline/validation/video_agent_harness.py" }
-                default { throw "Usage: .\dev.ps1 validate replay|profile|capacity|remote|enrollment|record|passage|pilot-passage|inspect|video [args]" }
+                default { throw "Usage: .\dev.ps1 validate replay|profile|capacity|remote|enrollment|record|body-reid|passage|pilot-passage|inspect|video [args]" }
             }
             Invoke-NativeChecked $venvPython (@($validationScript) + $validationArgs) "Validation command failed"
         }
@@ -744,6 +801,13 @@ try {
         "clean" { Remove-DisposableCaches }
         "link" { Invoke-Link }
         "jetson" {
+            $jetsonAction = if ($ActionArgs.Count) { [string]$ActionArgs[0] } else { "help" }
+            if ($jetsonAction.ToLowerInvariant() -in @("deploy", "engine-deploy")) {
+                Require-VenvPython
+                Invoke-NativeChecked $venvPython @(
+                    "-m", "smartcampus.pipeline_contract", "--config", "config.json"
+                ) "Refusing Jetson deployment because the production pipeline contract is not canonical"
+            }
             $jetson = Join-Path $repoRoot "jetson\deploy\jetson.ps1"
             & $jetson @ActionArgs
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

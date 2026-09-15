@@ -47,6 +47,7 @@ import json
 import math
 from pathlib import Path
 import re
+import shutil
 from statistics import median
 import sys
 from typing import Any, Mapping, Sequence
@@ -4950,20 +4951,35 @@ def _render_positive_mine_sheet(
         fps = float(cap_a.get(cv2.CAP_PROP_FPS))
         if fps <= 0.0 or abs(fps - float(cap_b.get(cv2.CAP_PROP_FPS))) > 0.01:
             raise RuntimeError(f"unaligned positive-mine saved FPS for {session_id}")
+        frame_count = min(
+            int(cap_a.get(cv2.CAP_PROP_FRAME_COUNT)),
+            int(cap_b.get(cv2.CAP_PROP_FRAME_COUNT)),
+        )
+        if frame_count <= 0:
+            raise RuntimeError(f"positive-mine media has no synchronized frames for {session_id}")
+        last_frame_index = frame_count - 1
         sample_times = np.linspace(start, finish, sample_count)
         tiles = []
         for seconds in sample_times:
-            frame_index = max(0, int(round(float(seconds) * fps)))
+            requested_frame_index = max(0, int(round(float(seconds) * fps)))
+            frame_index = min(last_frame_index, requested_frame_index)
             cap_a.set(cv2.CAP_PROP_POS_FRAMES, frame_index)
             cap_b.set(cv2.CAP_PROP_POS_FRAMES, frame_index)
             ok_a, frame_a = cap_a.read(); ok_b, frame_b = cap_b.read()
             if not ok_a or not ok_b or frame_a is None or frame_b is None:
                 raise RuntimeError(f"could not decode positive-mine frame {frame_index} for {session_id}")
+            sampled_seconds = frame_index / fps
+            time_label = f"t={float(seconds):.2f}s"
+            if frame_index != requested_frame_index:
+                time_label += f" -> {sampled_seconds:.2f}s clip end"
             tiles.append(
                 _render_review_pair_tile(
                     frame_a,
                     frame_b,
-                    header_lines=[f"{candidate['candidate_id']}  t={float(seconds):.2f}s", f"hint={candidate['direction_hint']} (locator only)"],
+                    header_lines=[
+                        f"{candidate['candidate_id']}  {time_label}",
+                        f"hint={candidate['direction_hint']} (locator only)",
+                    ],
                     camera_width=320,
                     tile_height=204,
                 )
@@ -5070,6 +5086,7 @@ def build_positive_mine(
         "pose_fallback_model": pose_model_ref,
     }
     index_path = output_dir / "index.json"
+    incomplete_marker = output_dir / ".positive_mine_incomplete"
     if index_path.is_file():
         existing = _read_json(index_path)
         existing_sessions = [
@@ -5109,6 +5126,7 @@ def build_positive_mine(
                 if not reusable:
                     break
         if reusable:
+            incomplete_marker.unlink(missing_ok=True)
             candidate_window_count = sum(
                 len(session.get("candidates") or []) for session in selected_existing_sessions
             )
@@ -5126,10 +5144,21 @@ def build_positive_mine(
             f"positive-mine output contains stale or differently bound evidence: {output_dir}"
         )
     if output_dir.exists() and any(output_dir.iterdir()):
-        raise RuntimeError(
-            f"positive-mine output directory exists without a reusable index: {output_dir}"
-        )
+        if incomplete_marker.is_file():
+            # Review sheets are navigation-only and are not truth or candidate
+            # output. A previous interrupted build is therefore safe to discard
+            # only when our explicit incomplete marker proves this harness owns
+            # the directory. Unknown non-empty directories still fail closed.
+            shutil.rmtree(output_dir)
+        else:
+            raise RuntimeError(
+                f"positive-mine output directory exists without a reusable index: {output_dir}"
+            )
     output_dir.mkdir(parents=True, exist_ok=True)
+    incomplete_marker.write_text(
+        "positive-mine navigation cache build incomplete\n",
+        encoding="utf-8",
+    )
     if pose_fallback_model is not None:
         try:
             from ultralytics import YOLO
@@ -5298,6 +5327,7 @@ def build_positive_mine(
         "reused": False,
     }
     _write_json(index_path, payload)
+    incomplete_marker.unlink(missing_ok=True)
     return payload
 
 def review_progress(
@@ -6529,6 +6559,8 @@ def freeze_prospective_collection_closure(
     *,
     reason: str = "review_backlog_and_storage_capacity",
     empty_cohort: bool = False,
+    qualification_eligible: bool = True,
+    qualification_ineligibility_reason: str | None = None,
 ) -> dict[str, Any]:
     """Freeze the last session admitted before an intentional audit pause.
 
@@ -6539,6 +6571,15 @@ def freeze_prospective_collection_closure(
 
     if output_path.exists():
         raise RuntimeError(f"refusing to rewrite frozen prospective collection closure: {output_path}")
+    ineligibility_reason = str(qualification_ineligibility_reason or "").strip()
+    if qualification_eligible and ineligibility_reason:
+        raise RuntimeError(
+            "qualification-eligible closure cannot declare an ineligibility reason"
+        )
+    if not qualification_eligible and not ineligibility_reason:
+        raise RuntimeError(
+            "qualification-ineligible closure requires an explicit ineligibility reason"
+        )
     policy = _read_json(policy_path)
     if not isinstance(policy, Mapping):
         raise RuntimeError("prospective collection closure requires a policy JSON object")
@@ -6621,6 +6662,12 @@ def freeze_prospective_collection_closure(
         },
         "candidate_output_opened_for_closure": False,
         "candidate_performance_used_for_closure": False,
+        "qualification": {
+            "eligible_for_original_policy_scoring": bool(qualification_eligible),
+            "ineligibility_reason": (
+                None if qualification_eligible else ineligibility_reason
+            ),
+        },
         "reason": str(reason),
     }
     _write_json(output_path, payload)
@@ -6629,6 +6676,7 @@ def freeze_prospective_collection_closure(
         "sha256": _sha256_text(output_path),
         "last_included_session_id": str(last_session_id),
         "empty_cohort": bool(empty_cohort),
+        "qualification_eligible": bool(qualification_eligible),
     }
 
 
@@ -6684,6 +6732,25 @@ def _prospective_collection_closure(
         after = payload.get("collection_after_boundary") or {}
         if not isinstance(after, Mapping) or bool(after.get("validation_audits_enabled")):
             raise RuntimeError(f"prospective collection closure {path} does not describe a pause")
+        qualification = payload.get("qualification")
+        qualification_eligible = True
+        qualification_ineligibility_reason: str | None = None
+        if qualification is not None:
+            if not isinstance(qualification, Mapping):
+                raise RuntimeError(
+                    f"prospective collection closure {path} has invalid qualification metadata"
+                )
+            qualification_eligible = bool(
+                qualification.get("eligible_for_original_policy_scoring", True)
+            )
+            raw_reason = qualification.get("ineligibility_reason")
+            qualification_ineligibility_reason = (
+                str(raw_reason).strip() if raw_reason is not None else None
+            )
+            if not qualification_eligible and not qualification_ineligibility_reason:
+                raise RuntimeError(
+                    f"prospective collection closure {path} is qualification-ineligible without a reason"
+                )
         if not empty_cohort:
             preservation_ref = payload.get("final_preservation") or {}
             if not isinstance(preservation_ref, Mapping):
@@ -6722,6 +6789,8 @@ def _prospective_collection_closure(
                 "resume_requires_new_prospective_policy": bool(
                     after.get("resume_requires_new_prospective_policy")
                 ),
+                "qualification_eligible": qualification_eligible,
+                "qualification_ineligibility_reason": qualification_ineligibility_reason,
             }
         )
     if len(matches) > 1:
@@ -7275,6 +7344,14 @@ def prospective_audit_status(
         if (
             scores
             and collection_closure is not None
+            and not bool(collection_closure.get("qualification_eligible", True))
+        ):
+            frozen_truth_errors.append(
+                "candidate score artifacts exist after the cohort was retired as ineligible for original-policy scoring"
+            )
+        if (
+            scores
+            and collection_closure is not None
             and truth_cutoff_session_id is not None
             and str(collection_closure.get("last_included_session_id") or "")
             != truth_cutoff_session_id
@@ -7291,6 +7368,7 @@ def prospective_audit_status(
             truth_target_reached
             and truth_cutoff_chronology_complete
             and collection_closure is not None
+            and bool(collection_closure.get("qualification_eligible", True))
             and not later_preserved
             and not unspent_session_ids
             and not missing_exhaustive_truth_session_ids
@@ -8038,6 +8116,357 @@ def prospective_supersession_plan(
     }
     if output_path is not None:
         _write_json(output_path, payload)
+    return payload
+
+
+def prospective_runtime_retirement_plan(
+    frozen_dir: Path,
+    policy_path: Path,
+    inbox_payload: Mapping[str, Any],
+    output_path: Path | None = None,
+) -> dict[str, Any]:
+    """Plan a candidate-blind terminal close after the live runtime contract changed.
+
+    Retirement is intentionally different from qualification.  The plan proves
+    that every completed remote audit is already represented by immutable local
+    evidence, chooses the latest completed audit as the physical upper boundary,
+    and refuses to proceed after candidate score output has been opened.  The
+    resulting closure must be written with qualification_eligible=False.
+    """
+
+    if str(inbox_payload.get("mode") or "") != "inbox":
+        raise RuntimeError("runtime retirement requires candidate-blind audit-inbox JSON")
+    sessions = inbox_payload.get("sessions")
+    if not isinstance(sessions, list):
+        raise RuntimeError("runtime retirement audit-inbox JSON is missing sessions")
+
+    prospective = prospective_audit_status(frozen_dir, policy_path)
+    status = audit_status(frozen_dir)
+    summary = prospective.get("summary") or {}
+    errors: list[str] = []
+    if int(summary.get("chain_error_count") or 0):
+        errors.append("prospective frozen evidence chain is not healthy")
+    if int(summary.get("stopping_contract_error_count") or 0):
+        errors.extend(str(value) for value in prospective.get("stopping_contract_errors") or [])
+    if int(summary.get("candidate_score_artifact_count") or 0):
+        errors.append("candidate score output was opened before runtime-contract retirement")
+
+    policy = _read_json(policy_path)
+    boundary = str(
+        ((policy.get("prospective_boundary") or {}).get("last_pre_policy_session_id")) or ""
+    )
+    boundary_time = _session_started_at_from_id(boundary)
+    if boundary_time is None:
+        errors.append("prospective policy has no valid pre-policy session boundary")
+
+    complete_after_boundary: list[tuple[datetime, str]] = []
+    if boundary_time is not None:
+        for row in sessions:
+            if not isinstance(row, Mapping):
+                continue
+            session_id = str(row.get("session_id") or "")
+            started = _session_started_at_from_id(session_id)
+            complete = bool(
+                row.get("completed_for_disposition")
+                if "completed_for_disposition" in row
+                else row.get("complete_for_fetch")
+            )
+            if complete and started is not None and started > boundary_time:
+                complete_after_boundary.append((started, session_id))
+
+    covered: set[str] = set()
+    for key in ("audits", "preservations"):
+        for row in status.get(key) or []:
+            if isinstance(row, Mapping):
+                covered.update(str(value) for value in row.get("session_ids") or [] if value)
+    uncovered = sorted(
+        session_id for _, session_id in complete_after_boundary if session_id not in covered
+    )
+    if uncovered:
+        errors.append(
+            "completed remote audits are not frozen locally: " + ", ".join(uncovered)
+        )
+
+    empty_cohort = not complete_after_boundary
+    latest_session_id = boundary if empty_cohort else max(complete_after_boundary)[1]
+    final_preservation: Mapping[str, Any] | None = None
+    if not empty_cohort:
+        preservation_matches = [
+            row
+            for row in status.get("preservations") or []
+            if isinstance(row, Mapping)
+            and latest_session_id in {str(value) for value in row.get("session_ids") or []}
+        ]
+        if not preservation_matches:
+            errors.append(
+                f"latest completed audit {latest_session_id} is frozen but has no preservation artifact usable as a retirement boundary"
+            )
+        else:
+            final_preservation = min(
+                preservation_matches,
+                key=lambda row: (len(row.get("session_ids") or []), str(row.get("path") or "")),
+            )
+
+    existing_closure = prospective.get("collection_closure")
+    already_retired = False
+    if existing_closure is not None:
+        same_boundary = str(existing_closure.get("last_included_session_id") or "") == latest_session_id
+        if same_boundary and not bool(existing_closure.get("qualification_eligible", True)):
+            already_retired = True
+        else:
+            errors.append("prospective policy already has a non-retirement collection closure")
+
+    payload = {
+        "schema_version": 1,
+        "purpose": "candidate-blind preflight for retiring a prospective cohort after its live runtime contract changed",
+        "policy": {"path": str(policy_path), "sha256": _sha256_text(policy_path)},
+        "ready_to_pause_and_retire": bool(not errors and not already_retired),
+        "already_retired": bool(already_retired and not errors),
+        "errors": errors,
+        "truth": {
+            "frozen_crossings": int(summary.get("frozen_truth_crossings") or 0),
+            "target": int(summary.get("truth_crossing_target") or 0),
+            "target_reached": bool(summary.get("truth_target_reached")),
+            "candidate_output_opened": bool(int(summary.get("candidate_score_artifact_count") or 0)),
+        },
+        "remote_complete_after_boundary_count": len(complete_after_boundary),
+        "uncovered_remote_session_ids": uncovered,
+        "last_included_session_id": latest_session_id or None,
+        "empty_cohort": empty_cohort,
+        "final_preservation": (
+            {
+                "path": str(final_preservation.get("path") or ""),
+                "sha256": str(final_preservation.get("sha256") or ""),
+            }
+            if final_preservation is not None
+            else None
+        ),
+        "existing_closure": existing_closure,
+    }
+    if output_path is not None:
+        _write_json(output_path, payload)
+    return payload
+
+
+def freeze_successor_production_rejection(
+    frozen_dir: Path,
+    policy_path: Path,
+    candidate_plan_path: Path,
+    correction_path: Path,
+    config_path: Path,
+    output_path: Path,
+) -> dict[str, Any]:
+    """Freeze a fail-closed successor disposition without opening candidate output.
+
+    This is intentionally not an accuracy score.  It records that the frozen
+    predecessor cohort cannot lawfully qualify the successor because the cohort
+    was retired as qualification-ineligible and the camera-only truth gate is
+    incomplete.  The receipt also replaces the old plan's whole-root config and
+    stale production-profile bindings with the narrow passage contract that
+    would have governed a later evaluation.
+    """
+
+    if output_path.exists():
+        raise RuntimeError(f"refusing to rewrite frozen successor disposition: {output_path}")
+
+    plan = _read_json(candidate_plan_path)
+    correction = _read_json(correction_path)
+    config = _read_json(config_path)
+    candidate = plan.get("candidate") or {}
+    candidate_name = str(candidate.get("name") or "")
+    if candidate_name != "destination_border_clearance_v1":
+        raise RuntimeError("successor rejection requires destination_border_clearance_v1 plan")
+    if str(plan.get("mode") or "") != "destination_border_clearance_v1_candidate_blind_plan":
+        raise RuntimeError("successor rejection requires the frozen candidate-blind plan")
+
+    plan_sha = _sha256_text(candidate_plan_path)
+    correction_plan = correction.get("original_plan") or {}
+    if str(correction.get("mode") or "") != "frozen_plan_sha256_correction":
+        raise RuntimeError("successor rejection requires the frozen plan correction receipt")
+    if str(correction_plan.get("sha256") or "") != plan_sha:
+        raise RuntimeError("successor correction receipt does not bind the candidate plan")
+    invariants = correction.get("invariants") or {}
+    if bool(invariants.get("candidate_output_opened_before_correction")):
+        raise RuntimeError("candidate output was opened before the frozen correction receipt")
+    if bool(invariants.get("candidate_semantics_changed")):
+        raise RuntimeError("candidate semantics changed after the frozen plan")
+
+    frozen_implementation = plan.get("frozen_implementation") or {}
+    correction_row = correction.get("correction") or {}
+    implementation_checks: list[dict[str, Any]] = []
+    implementation_errors: list[str] = []
+    for key in ("trace_harness", "endpoint_detector", "reconciler", "trace_adapter_and_scorer"):
+        row = frozen_implementation.get(key) or {}
+        raw_path = Path(str(row.get("path") or ""))
+        source_path = raw_path if raw_path.is_absolute() else _REPO_ROOT / raw_path
+        if not source_path.is_file():
+            implementation_errors.append(f"missing frozen successor implementation file: {raw_path}")
+            continue
+        expected_sha = str(row.get("sha256") or "")
+        if key == "trace_harness":
+            if str(correction_row.get("path") or "") != str(row.get("path") or ""):
+                implementation_errors.append("trace-harness correction path does not match the candidate plan")
+            expected_sha = str(correction_row.get("corrected_sha256") or "")
+        actual_sha = _sha256_text(source_path)
+        matches = bool(expected_sha and actual_sha == expected_sha)
+        implementation_checks.append(
+            {
+                "key": key,
+                "path": str(row.get("path") or raw_path),
+                "expected_sha256": expected_sha,
+                "actual_sha256": actual_sha,
+                "matches": matches,
+            }
+        )
+        if not matches:
+            implementation_errors.append(f"frozen successor implementation hash changed: {key}")
+    if implementation_errors:
+        raise RuntimeError("; ".join(implementation_errors))
+
+    prospective = prospective_audit_status(frozen_dir, policy_path)
+    summary = prospective.get("summary") or {}
+    closure = prospective.get("collection_closure")
+    if not isinstance(closure, Mapping):
+        raise RuntimeError("successor rejection requires a frozen predecessor collection closure")
+    if bool(closure.get("qualification_eligible", True)):
+        raise RuntimeError("predecessor closure remains qualification-eligible; do not reject without scoring")
+    if int(summary.get("chain_error_count") or 0):
+        raise RuntimeError("prospective frozen evidence chain is not healthy")
+    if int(summary.get("candidate_score_artifact_count") or 0):
+        raise RuntimeError("candidate score output was already opened; blind rejection is no longer valid")
+    if bool(summary.get("candidate_blind_truth_ready_for_scoring")):
+        raise RuntimeError("camera-only truth is score-ready; do not reject this successor as truth-incomplete")
+
+    passage_config = config.get("passage") or {}
+    body_reid_config = config.get("body_reid") or {}
+    if bool(passage_config.get("enabled")):
+        raise RuntimeError("production passage must remain disabled for this fail-closed disposition")
+    if bool(body_reid_config.get("enabled")):
+        raise RuntimeError("learned body ReID must remain disabled for this successor disposition")
+    zones = passage_config.get("handoff_zones") or {}
+    if set(zones) != {"inside", "outside"}:
+        raise RuntimeError("narrow successor contract requires inside/outside handoff zones")
+
+    # Import the immutable base profile only after all candidate-output and
+    # production-state gates pass.  Do not import production_profile here: it
+    # still names the retired V32/PersonViT binding and is intentionally outside
+    # the successor contract.
+    from smartcampus.passage.v30_profile import V30_PROFILE
+
+    endpoint = V30_PROFILE["endpoint_detector"]
+    pairing = V30_PROFILE["passage_pairing"]
+    profile_path = _REPO_ROOT / "pipeline" / "src" / "smartcampus" / "passage" / "v30_profile.py"
+    narrow_contract = {
+        "contract_id": "destination_border_clearance_v1_narrow_passage_contract_v1",
+        "whole_root_config_hash_bound": False,
+        "production_profile_bound": False,
+        "learned_model_required": False,
+        "appearance_or_reid_in_occurrence_decision": False,
+        "topology": {
+            "camera_count": 2,
+            "roles": ["inside", "outside"],
+            "handoff_zones": {
+                "inside": list(zones["inside"]),
+                "outside": list(zones["outside"]),
+            },
+            "doorway_side_rule": {
+                "inside": "integer bbox.x1 > 1",
+                "outside": "integer bbox.x2 < frame_width - 1",
+            },
+        },
+        "tracker_input": {
+            "shared_production_tracker_only": True,
+            "detector_or_tracker_rerun_allowed": False,
+            "required_fields": [
+                "original_capture_timestamp_ms",
+                "camera_role",
+                "slot_id",
+                "raw_track_id",
+                "integer_clamped_bbox",
+                "explicit_frame_size",
+            ],
+            "missing_frame_size_fails_closed": True,
+        },
+        "endpoint_detector": {
+            "missing_after_ms": float(endpoint["missing_after_ms"]),
+        },
+        "passage_pairing": {
+            "minimum_transition_ms": float(pairing["minimum_transition_ms"]),
+            "maximum_transition_ms": float(pairing["maximum_transition_ms"]),
+            "maximum_lateral_delta": float(pairing["maximum_lateral_delta"]),
+            "minimum_confidence": float(pairing["minimum_confidence"]),
+            "pending_ttl_ms": float(pairing["pending_ttl_ms"]),
+        },
+        "source_artifacts": {
+            "v30_profile": {
+                "path": str(profile_path.relative_to(_REPO_ROOT)).replace("\\", "/"),
+                "sha256": _sha256_text(profile_path),
+                "note": "only the extracted non-appearance fields above are part of this runtime contract",
+            },
+            "candidate_implementation": implementation_checks,
+        },
+    }
+
+    missing_exhaustive = sorted(
+        str(value)
+        for value in summary.get("missing_exhaustive_truth_session_ids") or []
+        if value
+    )
+    payload = {
+        "schema_version": 1,
+        "mode": "successor_production_rejection_without_scoring",
+        "created_at_utc": datetime.now(timezone.utc).isoformat(),
+        "candidate": candidate_name,
+        "decision": "rejected_for_production_qualification_without_scoring",
+        "performance_failure_claimed": False,
+        "candidate_output_generated_or_opened": False,
+        "candidate_output_consulted": False,
+        "reason": (
+            "the predecessor installed-camera cohort was retired as qualification-ineligible and "
+            "its candidate-blind exhaustive truth gate is incomplete; preserving the blind boundary "
+            "takes precedence over obtaining a score"
+        ),
+        "evidence": {
+            "candidate_plan": {"path": str(candidate_plan_path), "sha256": plan_sha},
+            "candidate_plan_correction": {
+                "path": str(correction_path),
+                "sha256": _sha256_text(correction_path),
+            },
+            "predecessor_policy": {"path": str(policy_path), "sha256": _sha256_text(policy_path)},
+            "predecessor_closure": {
+                "path": str(closure.get("path") or ""),
+                "sha256": str(closure.get("sha256") or ""),
+                "qualification_eligible": False,
+                "qualification_ineligibility_reason": str(
+                    closure.get("qualification_ineligibility_reason") or ""
+                ),
+            },
+            "candidate_blind_truth": {
+                "truth_target_reached": bool(summary.get("truth_target_reached")),
+                "frozen_truth_crossings": int(summary.get("frozen_truth_crossings") or 0),
+                "candidate_blind_truth_ready_for_scoring": False,
+                "missing_exhaustive_truth_session_ids": missing_exhaustive,
+                "candidate_score_artifact_count": 0,
+            },
+        },
+        "narrow_successor_runtime_contract": narrow_contract,
+        "production_safe_state_at_freeze": {
+            "passage_enabled": False,
+            "passage_shadow_only": bool(passage_config.get("shadow_only")),
+            "learned_body_reid_enabled": False,
+            "audit_collection_must_remain_paused_until_new_prospective_policy": True,
+        },
+        "spent_evidence": {
+            "qualification_value": "development_only",
+            "note": "existing spent screens remain useful regression evidence but cannot qualify production",
+        },
+        "future_reopening_rule": (
+            "Any future passage candidate needs a fresh candidate-blind prospective contract. "
+            "Do not repair or score the retired V32 cohort, and do not add learned ReID unless real "
+            "face-confirmed ambiguity failures justify one separately qualified fallback."
+        ),
+    }
+    _write_json(output_path, payload)
     return payload
 
 
@@ -9040,6 +9469,11 @@ def prospective_score_plan(
     cutoff_session_id = str(summary.get("truth_cutoff_session_id") or "")
     if closure is None:
         errors.append("prospective collection is not closed at the truth target")
+    elif not bool(closure.get("qualification_eligible", True)):
+        errors.append(
+            "prospective collection was retired as ineligible for original-policy scoring: "
+            + str(closure.get("qualification_ineligibility_reason") or "unspecified")
+        )
     elif str(closure.get("last_included_session_id") or "") != cutoff_session_id:
         errors.append("prospective closure does not match the resolved truth cutoff")
     if not bool(summary.get("candidate_blind_truth_ready_for_scoring")):
@@ -10710,6 +11144,26 @@ def main() -> None:
     prospective_supersession_plan_parser.add_argument("--policy", type=Path, required=True)
     prospective_supersession_plan_parser.add_argument("--output", type=Path)
 
+    prospective_runtime_retirement_plan_parser = sub.add_parser(
+        "prospective-runtime-retirement-plan",
+        help="candidate-blind preflight for retiring a cohort after its live runtime contract changed",
+    )
+    prospective_runtime_retirement_plan_parser.add_argument("--frozen-dir", type=Path, required=True)
+    prospective_runtime_retirement_plan_parser.add_argument("--policy", type=Path, required=True)
+    prospective_runtime_retirement_plan_parser.add_argument("--inbox", type=Path, required=True)
+    prospective_runtime_retirement_plan_parser.add_argument("--output", type=Path)
+
+    successor_rejection_parser = sub.add_parser(
+        "freeze-successor-production-rejection",
+        help="freeze a fail-closed successor production rejection without opening candidate output",
+    )
+    successor_rejection_parser.add_argument("--frozen-dir", type=Path, required=True)
+    successor_rejection_parser.add_argument("--policy", type=Path, required=True)
+    successor_rejection_parser.add_argument("--candidate-plan", type=Path, required=True)
+    successor_rejection_parser.add_argument("--correction", type=Path, required=True)
+    successor_rejection_parser.add_argument("--config", type=Path, required=True)
+    successor_rejection_parser.add_argument("--output", type=Path, required=True)
+
     prospective_acceptance_parser = sub.add_parser(
         "prospective-acceptance-status",
         help="aggregate the frozen prospective pilot score and hash-bound wrong-person review gate",
@@ -10763,6 +11217,15 @@ def main() -> None:
     closure_parser.add_argument("--last-session-id", required=True)
     closure_parser.add_argument("--output", type=Path, required=True)
     closure_parser.add_argument("--empty-cohort", action="store_true")
+    closure_parser.add_argument(
+        "--qualification-ineligible",
+        action="store_true",
+        help="close the cohort as a terminal boundary that must not be scored under the original policy",
+    )
+    closure_parser.add_argument(
+        "--qualification-ineligibility-reason",
+        help="required explanation when --qualification-ineligible is used",
+    )
     closure_parser.add_argument(
         "--reason",
         default="review_backlog_and_storage_capacity",
@@ -11135,6 +11598,22 @@ def main() -> None:
             result = prospective_close_plan(args.frozen_dir, args.policy, args.output)
         elif args.command == "prospective-supersession-plan":
             result = prospective_supersession_plan(args.frozen_dir, args.policy, args.output)
+        elif args.command == "prospective-runtime-retirement-plan":
+            result = prospective_runtime_retirement_plan(
+                args.frozen_dir,
+                args.policy,
+                _read_json(args.inbox),
+                args.output,
+            )
+        elif args.command == "freeze-successor-production-rejection":
+            result = freeze_successor_production_rejection(
+                args.frozen_dir,
+                args.policy,
+                args.candidate_plan,
+                args.correction,
+                args.config,
+                args.output,
+            )
         elif args.command == "prospective-acceptance-status":
             result = prospective_acceptance_status(
                 args.frozen_dir,
@@ -11173,6 +11652,8 @@ def main() -> None:
                 args.output,
                 reason=args.reason,
                 empty_cohort=args.empty_cohort,
+                qualification_eligible=not args.qualification_ineligible,
+                qualification_ineligibility_reason=args.qualification_ineligibility_reason,
             )
         elif args.command == "freeze-successor-prospective-policy":
             result = freeze_successor_prospective_policy(

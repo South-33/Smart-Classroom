@@ -18,6 +18,7 @@ from smartcampus.runtime.control_ipc import ControlServer, send_control_request
 from smartcampus.runtime.engine import (
     CaptureWorker,
     ProductionEngine,
+    _assert_live_optional_perception_disabled,
     _passage_camera_role,
     _refresh_pose_metering_faces,
     _sync_exposure_if_capture_changed,
@@ -38,6 +39,7 @@ from smartcampus.runtime.recording_publish import RecordingPublishItem, Recordin
 from smartcampus.runtime.recording_ipc import request_recording_pair
 from smartcampus.runtime.scheduler import FramePacket, LatestFrameScheduler
 from smartcampus.person.body_pose import estimate_pose_direction
+from smartcampus.person.body_reid import BodyReidRequest
 from smartcampus.cameras.frame_lease import FrameLease
 from smartcampus.face.identity import EnrollmentRegistry, EnrollmentStore
 from jetson.services import soak as soak_jetson_stack
@@ -412,6 +414,7 @@ def test_production_config_projection_excludes_experiment_sections(tmp_path: Pat
     assert not hasattr(config.app, "guest_memory")
     assert not hasattr(config.app, "liveness")
     assert config.engine.pair_rate_fraction == 1.0
+    assert config.engine.recent_pose_halo_ms == 200.0
     assert config.engine.inside_detector_reject_luma == 20.0
     assert config.engine.inside_detector_resume_luma == 24.0
     assert config.engine.inside_detector_reject_contrast == 12.0
@@ -427,6 +430,10 @@ def test_production_config_projection_excludes_experiment_sections(tmp_path: Pat
     assert config.anti_spoof.runtime == "tensorrt"
     assert config.anti_spoof.max_batch_size == 6
     assert config.anti_spoof.confirm_spoof_hits == 2
+    assert config.body_reid.enabled is False
+    assert config.body_reid.model == "personvit_s16"
+    assert config.body_reid.max_batch_size == 2
+    assert config.passage.enabled is False
 
 
 def test_production_config_rejects_single_hit_spoof_policy(tmp_path: Path) -> None:
@@ -474,10 +481,106 @@ def test_slack_scheduler_runs_only_one_ancillary_unit() -> None:
     engine.scheduler = SimpleNamespace(has_ready_batch=lambda: False)
     engine._service_anti_spoof = lambda: calls.append("pad") or True
     engine._service_recognition_gpu = lambda: calls.append("adaface") or True
+    engine._service_body_reid = lambda: calls.append("body_reid") or True
     engine._service_enrollment_gpu = lambda: calls.append("enrollment") or True
 
     assert engine._service_one_slack_unit() is True
     assert calls == ["pad"]
+
+
+def test_slack_scheduler_runs_body_reid_after_face_work() -> None:
+    engine = ProductionEngine(
+        config_path=Path("config.json"),
+        registry_path=Path("registry.json"),
+    )
+    calls: list[str] = []
+    engine.scheduler = SimpleNamespace(has_ready_batch=lambda: False)
+    engine._service_anti_spoof = lambda: calls.append("pad") or False
+    engine._service_recognition_gpu = lambda: calls.append("adaface") or False
+    engine._service_body_reid = lambda: calls.append("body_reid") or True
+    engine._service_enrollment_gpu = lambda: calls.append("enrollment") or True
+
+    assert engine._service_one_slack_unit() is True
+    assert calls == ["pad", "adaface", "body_reid"]
+
+
+def test_body_reid_service_publishes_by_continuity_token_and_marks_completed() -> None:
+    engine = ProductionEngine(
+        config_path=Path("config.json"),
+        registry_path=Path("registry.json"),
+    )
+    requests = (
+        BodyReidRequest("c:1", "A", 1, 10, 100.0, np.zeros((256, 128, 3), np.uint8)),
+        BodyReidRequest("c:2", "B", 2, 11, 101.0, np.ones((256, 128, 3), np.uint8)),
+    )
+    completed: list[str] = []
+    recorded: list[tuple[str, float, tuple[float, ...]]] = []
+    engine.body_reid_queue = SimpleNamespace(
+        pop_batch=lambda **_kwargs: requests,
+        mark_completed=lambda request: completed.append(request.continuity_id),
+    )
+    engine.body_reid_model = SimpleNamespace(
+        embed_crops=lambda _crops: [
+            np.asarray([1.0, 0.0], dtype=np.float32),
+            np.asarray([0.0, 1.0], dtype=np.float32),
+        ]
+    )
+    engine.continuity = SimpleNamespace(
+        record_body_embedding=lambda continuity_id, *, timestamp_ms, embedding: (
+            recorded.append(
+                (
+                    continuity_id,
+                    timestamp_ms,
+                    tuple(float(value) for value in embedding),
+                )
+            )
+            or True
+        )
+    )
+    engine.production_config = SimpleNamespace(
+        body_reid=SimpleNamespace(max_batch_size=2)
+    )
+    engine.latest_continuity = SimpleNamespace(
+        sources=(SimpleNamespace(timestamp_ms=101.0),)
+    )
+
+    assert engine._service_body_reid() is True
+    assert [item[0] for item in recorded] == ["c:1", "c:2"]
+    assert completed == ["c:1", "c:2"]
+
+
+def test_face_presence_attendance_does_not_depend_on_passage() -> None:
+    engine = ProductionEngine(
+        config_path=Path("config.json"),
+        registry_path=Path("registry.json"),
+    )
+    recorded: list[dict[str, object]] = []
+    engine.streams = {
+        "A": SimpleNamespace(device=SimpleNamespace(role="inside_cam")),
+    }
+    engine.attendance = SimpleNamespace(
+        record_presence=lambda **payload: recorded.append(payload)
+    )
+    engine.passage = None
+    engine.passage_v30 = None
+
+    engine._record_identity_observation(
+        slot_id="A",
+        track_id=7,
+        label="Known",
+        timestamp_ms=123.0,
+        confidence=0.91,
+    )
+
+    assert recorded == [
+        {
+            "label": "Known",
+            "camera_role": "inside",
+            "track_id": 7,
+            "timestamp_ms": 123.0,
+            "confidence": 0.91,
+        }
+    ]
 
 
 def test_production_config_rejects_noncanonical_live_face_paths(tmp_path: Path) -> None:
@@ -519,18 +622,31 @@ def test_production_config_rejects_retired_passage_settings(
         load_production_config(path)
 
 
-def test_enabled_passage_requires_personvit_artifacts(tmp_path: Path) -> None:
+def test_enabled_body_reid_requires_personvit_artifacts(tmp_path: Path) -> None:
     payload = _production_payload()
-    payload["passage"].pop("personvit_engine_path")
+    payload["body_reid"]["enabled"] = True
+    payload["body_reid"].pop("engine_path")
     path = tmp_path / "production.json"
     path.write_text(json.dumps(payload), encoding="utf-8")
 
-    with pytest.raises(ValueError, match="requires personvit_model_path and personvit_engine_path"):
+    with pytest.raises(ValueError, match="enabled body ReID requires model_path and engine_path"):
+        load_production_config(path)
+
+
+def test_enabled_passage_requires_shared_body_reid(tmp_path: Path) -> None:
+    payload = _production_payload()
+    payload["passage"]["enabled"] = True
+    payload["body_reid"]["enabled"] = False
+    path = tmp_path / "production.json"
+    path.write_text(json.dumps(payload), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="shared body_reid"):
         load_production_config(path)
 
 
 def test_enabled_passage_requires_both_camera_handoff_zones(tmp_path: Path) -> None:
     payload = _production_payload()
+    payload["body_reid"]["enabled"] = True
     payload["passage"]["enabled"] = True
     payload["passage"]["handoff_zones"] = {
         "inside": [0.0, 0.45, 0.8, 1.05, 0.55],
@@ -540,6 +656,25 @@ def test_enabled_passage_requires_both_camera_handoff_zones(tmp_path: Path) -> N
 
     with pytest.raises(ValueError, match="handoff_zones"):
         load_production_config(path)
+
+
+def test_live_engine_rejects_retired_or_unqualified_optional_perception() -> None:
+    _assert_live_optional_perception_disabled(
+        passage_enabled=False,
+        body_reid_enabled=False,
+    )
+
+    with pytest.raises(RuntimeError, match="production passage is retired"):
+        _assert_live_optional_perception_disabled(
+            passage_enabled=True,
+            body_reid_enabled=False,
+        )
+
+    with pytest.raises(RuntimeError, match="Body ReID is not qualified"):
+        _assert_live_optional_perception_disabled(
+            passage_enabled=False,
+            body_reid_enabled=True,
+        )
 
 
 @pytest.mark.skipif(not hasattr(socket, "AF_UNIX"), reason="Unix sockets are unavailable")

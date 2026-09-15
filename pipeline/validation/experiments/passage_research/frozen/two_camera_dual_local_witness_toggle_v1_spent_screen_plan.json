@@ -1,0 +1,155 @@
+{
+  "schema_version": 1,
+  "plan_id": "two_camera_dual_local_witness_toggle_v1_spent_screen",
+  "frozen_at": "2026-09-15",
+  "status": "frozen_spent_development_screen",
+  "purpose": "Test one materially different feature-only passage formulation that prevents a single camera from owning the crossing decision by construction.",
+  "prior_evidence": {
+    "parity_target_collision_diagnostic": {
+      "train_worlds": 840,
+      "train_truth_events": 756,
+      "train_target_tick_collisions": 0,
+      "probe_worlds": 420,
+      "probe_truth_events": 378,
+      "probe_target_tick_collisions": 0,
+      "conclusion": "The persistent five-state parity target can represent every labelled event in the spent train and probe populations. Do not replace it for multiplicity reasons."
+    },
+    "best_fused_gru": {
+      "correct_events": 365,
+      "truth_events": 378,
+      "recall": 0.9656084656084656,
+      "precision": 0.9918478260869565,
+      "unsafe_events": 3,
+      "mismatched_camera_pair_events": 310,
+      "mismatched_camera_pair_worlds": 221
+    },
+    "fused_gru_counterfactual_necessity": {
+      "normal_predicted_events": 368,
+      "events_reproduced_with_outside_person_evidence_removed": 243,
+      "hard_two_camera_necessity_recall": 0.328042328042328,
+      "mismatched_camera_pair_events_after_gate": 84,
+      "conclusion": "The fused GRU is strongly inside-camera dominated and cannot be safely repaired by an inference-time two-camera necessity gate."
+    },
+    "closed_formulations": [
+      "deterministic count-only handoff tokens",
+      "fused scene parity GRU with or without fail-closed auxiliary variants",
+      "direct occurrence TCN",
+      "pooled appearance witness",
+      "per-edge appearance attention toggle model"
+    ]
+  },
+  "hypothesis": [
+    "Two separately parameterized camera-local witnesses, each directly supervised on the persistent transfer state, remove the fused model's ability to ignore one camera.",
+    "A non-trainable hard agreement decoder can keep useful state persistence while failing closed whenever the two cameras disagree.",
+    "If unrelated camera worlds still produce agreed crossings, reject this formulation rather than adding thresholds, cooldowns, NMS, learned fusion, or another seed."
+  ],
+  "feature_contract": {
+    "schema_version": 2,
+    "feature_count": 686,
+    "camera_feature_count": 343,
+    "sample_hz": 15.0,
+    "history_ms": 4000.0,
+    "decision_delay_ms": 1000.0,
+    "source": "shared production numeric continuity/trajectory feature stream",
+    "forbidden_inputs": [
+      "frames",
+      "crops",
+      "detector handles",
+      "pose handles",
+      "face evidence",
+      "PersonViT",
+      "appearance embeddings",
+      "enrolled identity",
+      "synthetic actor identity"
+    ]
+  },
+  "model_recipe": {
+    "architecture": "dual_camera_local_witness_toggle_gru_v1",
+    "inside_tower_input_features": 343,
+    "outside_tower_input_features": 343,
+    "hidden_size_per_tower": 48,
+    "state_names": [
+      "initial",
+      "odd_entry",
+      "odd_exit",
+      "even_entry",
+      "even_exit"
+    ],
+    "epochs": 10,
+    "batch_size": 8,
+    "learning_rate": 0.001,
+    "seed": 20260921,
+    "optimizer": "AdamW(weight_decay=1e-4)",
+    "objective": "half_inside_state_cross_entropy_plus_half_outside_state_cross_entropy",
+    "learned_fusion": false,
+    "mismatch_auxiliary_training": false,
+    "transition_prior": "training_label_counts_add_one_on_legal_transitions",
+    "decoder": "separate causal transition filters followed by exact legal state agreement; disagreement holds the joint state",
+    "postprocessing": "none"
+  },
+  "runtime_contract": [
+    "Exactly the two fixed production cameras are required before semantic inference.",
+    "The inside witness sees only the inside 343-D feature half and the outside witness sees only the outside 343-D feature half.",
+    "Each witness is independently parameterized and receives equal direct supervision.",
+    "The joint state changes only when both filtered witnesses agree on the same legal next state.",
+    "An event is emitted only when that agreed state changes parity.",
+    "Camera disagreement, an illegal state skip, or a missing camera emits nothing.",
+    "Passage never attaches or creates enrolled identity."
+  ],
+  "runtime_data": {
+    "train": {
+      "path": "output/experiments/passage_research/_schema3_nominal_train_spent_dev_cache",
+      "split": "schema3-mismatch-train-v1",
+      "worlds": 840,
+      "truth_events": 756,
+      "runtime_content_sha256": "77dbde3da61b59d4c0b74dac961d6aa86ffc603d2cff4ba824f97f8515a42e3f",
+      "labels_content_sha256": "9f9f24b6b36bac1ed4cb0d6067bb869b11dcef6055197ff1a3c4dea7b0b6a2ad",
+      "camera_geometry": "nominal_v1",
+      "camera_timing": "installed_healthy_v1"
+    },
+    "score": {
+      "path": "output/experiments/passage_research/_schema3_nominal_probe_spent_dev_cache",
+      "split": "schema3-contract-probe",
+      "worlds": 420,
+      "truth_events": 378,
+      "runtime_content_sha256": "7565fc37a3751aec27e5654ff83e30cae1c300e5b7885b0ae785ae409f0f9ffa",
+      "labels_content_sha256": "37e857d7616bca4e27ef2bd8723898871febb07f2b2a15cc3d4d18411cf4c053",
+      "camera_geometry": "nominal_v1",
+      "camera_timing": "installed_healthy_v1"
+    },
+    "mismatch_pairing": "inside_primary_plus_outside_hash_order_next_world_v1"
+  },
+  "spent_screen_gate": {
+    "recall_minimum": 0.9,
+    "precision_minimum": 0.98,
+    "wrong_direction_events_maximum": 0,
+    "wrong_person_events_maximum": 0,
+    "duplicate_events_maximum": 0,
+    "invented_events_maximum": 0,
+    "inside_missing_events_maximum": 0,
+    "outside_missing_events_maximum": 0,
+    "mismatched_camera_pair_events_maximum": 0
+  },
+  "rules": [
+    "This is spent development evidence only and cannot authorize production or installed-camera acceptance.",
+    "Train exactly one model with the frozen recipe and score the frozen 420-world spent probe once.",
+    "Do not rescue a failure with another seed, width, loss weight, training epoch count, threshold, cooldown, dwell, NMS, deduplication, agreement tolerance, or camera-specific exception.",
+    "If the spent screen fails, write a rejection receipt and close this formulation.",
+    "If the spent screen passes, freeze the exact model and score hashes before defining any fresh synthetic or real evaluation.",
+    "Do not open the 78-identity appearance holdout for this no-appearance formulation.",
+    "Do not touch or score the installed V32 prospective cohort."
+  ],
+  "source_bindings": {
+    "source_commit": "5310e4b",
+    "synthetic_dual_witness_toggle_model.py": "9d525e4fac430468e1983d8e0a1cdb13d8e3f18a35c8dbe4fc69d701a58258f5",
+    "synthetic_scene_event_model.py": "60192f993f40ad6b69952aedd976d0b78b94681c9540c227c4d207911a23baab",
+    "synthetic_scene_toggle_event_model.py": "ff0b1bd774bf4454e340c49c12db5184f31e4e2157a0fc90a353e4d2259a70cb",
+    "passage_features.py": "88efbacfb1e38cca3e5a818df5f48ba90435fb0466aa747e0ee02c4753b5fb4e",
+    "test_passage_research_synthetic_dual_witness_toggle_model.py": "673b1c1081cc5a8facc0828b65812be51ba55f0a3fc214f7b1a77579d2b0d111"
+  },
+  "preflight": {
+    "focused_tests": "7 passed",
+    "fresh_identity_holdout_opened": false,
+    "installed_v32_prospective_cohort_touched": false
+  }
+}

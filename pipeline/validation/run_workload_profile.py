@@ -36,6 +36,7 @@ from smartcampus.passage.production_profile import (  # noqa: E402
     PRODUCTION_PASSAGE_PROFILE_SHA256,
 )
 from smartcampus.runtime_provenance import compare_runtime_provenance  # noqa: E402
+from smartcampus.runtime.recorder_status import read_recorder_status  # noqa: E402
 from smartcampus.jetson_performance import DEFAULT_HELPER, HELPER_ENV  # noqa: E402
 
 # Keep workload profiling on the same recorded-video path used by direct replay.
@@ -59,11 +60,18 @@ _REQUIREMENT_KEYS = {
     "min_peak_face_batch_size",
     "min_face_candidate_pairs",
     "min_pipeline_pairs_per_second",
+    "min_body_reid_active_pairs",
+    "min_body_reid_embedded_images",
     "min_target_candidate_frames",
     "min_target_accepted_frames",
     "min_target_accepted_tracks",
     "max_cycle_p95_ms",
     "max_cadence_overrun_ratio",
+    "max_body_reid_prepare_p95_ms",
+    "max_body_reid_inference_p95_ms",
+    "max_body_reid_peak_pending",
+    "max_body_reid_dropped_stale",
+    "max_body_reid_dropped_capacity",
     "max_process_rss_mib",
     "max_process_pss_mib",
     "min_memory_available_mib",
@@ -82,6 +90,124 @@ def _sha256(path: Path) -> str | None:
     return digest.hexdigest()
 
 
+def _git_state(root: Path = ROOT) -> dict[str, object]:
+    """Describe source control without treating deploy drift as benchmark drift.
+
+    Git cleanliness and runtime-input equivalence are intentionally separate:
+    replay provenance hashes the code/config/artifacts actually executed, while
+    this records whether the checkout itself has local edits.
+    """
+
+    git_dir = root / ".git"
+    if not git_dir.exists():
+        return {"available": False, "reason": "not a Git checkout"}
+
+    def run_git(*args: str) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            ["git", "-C", str(root), *args],
+            capture_output=True,
+            check=False,
+            text=True,
+            timeout=5.0,
+        )
+
+    try:
+        head = run_git("rev-parse", "HEAD")
+        branch = run_git("branch", "--show-current")
+        status = run_git("status", "--porcelain=v1", "--untracked-files=all")
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return {"available": False, "reason": str(exc)}
+    if head.returncode != 0 or status.returncode != 0:
+        return {
+            "available": False,
+            "reason": (head.stderr or status.stderr or "git query failed").strip(),
+        }
+    status_lines = [line for line in status.stdout.splitlines() if line.strip()]
+    return {
+        "available": True,
+        "head": head.stdout.strip() or None,
+        "branch": (branch.stdout.strip() or None) if branch.returncode == 0 else None,
+        "dirty": bool(status_lines),
+        "status": status_lines,
+        "note": (
+            "Git dirty state is recorded independently from per-run runtime provenance; "
+            "runtime provenance decides whether compared variants executed equivalent inputs."
+        ),
+    }
+
+
+def _service_states() -> dict[str, str]:
+    services = (
+        "smartcampus-engine.service",
+        "smartcampus-recorder.service",
+        "smartcampus-telemetry.service",
+        "smartcampus-remote.service",
+        "smartcampus-terminal.service",
+    )
+    if not Path("/run/systemd/system").exists():
+        return {service: "unmanaged" for service in services}
+    states: dict[str, str] = {}
+    for service in services:
+        try:
+            completed = subprocess.run(
+                ["systemctl", "--user", "show", service, "-p", "ActiveState", "--value"],
+                capture_output=True,
+                check=False,
+                text=True,
+                timeout=3.0,
+            )
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            states[service] = f"error:{type(exc).__name__}"
+            continue
+        states[service] = (completed.stdout.strip() or "unknown") if completed.returncode == 0 else "error"
+    return states
+
+
+def _production_runtime_health(*, wait_seconds: float = 45.0) -> dict[str, object]:
+    if not Path("/run/systemd/system").exists():
+        return {"status": "unmanaged", "checked": False}
+    command = [
+        sys.executable,
+        str(ROOT / "jetson" / "services" / "check_production_runtime.py"),
+        "--wait-seconds",
+        str(float(wait_seconds)),
+        "--json",
+    ]
+    try:
+        completed = subprocess.run(
+            command,
+            capture_output=True,
+            check=False,
+            text=True,
+            timeout=max(10.0, float(wait_seconds) + 15.0),
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return {"status": "failed", "checked": True, "error": str(exc)}
+    try:
+        report = json.loads(completed.stdout)
+    except json.JSONDecodeError:
+        report = {
+            "status": "failed",
+            "error": (completed.stderr or completed.stdout or "invalid health JSON").strip(),
+        }
+    if not isinstance(report, dict):
+        report = {"status": "failed", "error": "health output was not an object"}
+    report = dict(report)
+    report["checked"] = True
+    report["exit_code"] = completed.returncode
+    return report
+
+
+def _input_hashes(args: argparse.Namespace) -> dict[str, object]:
+    tracker = None if args.tracker_config is None else Path(args.tracker_config)
+    return {
+        "manifest_sha256": _sha256(Path(args.manifest)),
+        "config_sha256": _sha256(Path(args.config)),
+        "registry_sha256": _sha256(Path(args.registry)),
+        "tracker_config_sha256": None if tracker is None else _sha256(tracker),
+    }
+
+
 def _resolve_path(value: str, *, manifest_path: Path) -> Path:
     raw = Path(value).expanduser()
     candidates = [
@@ -96,7 +222,10 @@ def _resolve_path(value: str, *, manifest_path: Path) -> Path:
 
 
 def load_manifest(path: Path) -> list[dict[str, object]]:
-    payload = json.loads(path.read_text(encoding="utf-8"))
+    # PowerShell/Windows tooling commonly emits a UTF-8 BOM.  Accept it at the
+    # validation boundary so a portable manifest does not fail only after the
+    # Jetson service has been stopped for an offline replay.
+    payload = json.loads(path.read_text(encoding="utf-8-sig"))
     entries = payload.get("workloads") if isinstance(payload, dict) else payload
     if not isinstance(entries, list) or not entries:
         raise ValueError("manifest must contain a non-empty 'workloads' list")
@@ -113,6 +242,11 @@ def load_manifest(path: Path) -> list[dict[str, object]]:
             raise ValueError(f"manifest workload {name} has invalid scene_class")
         video_a = _resolve_path(str(entry.get("video_a", "")), manifest_path=path)
         video_b = _resolve_path(str(entry.get("video_b", "")), manifest_path=path)
+        passage_ground_truth = (
+            None
+            if entry.get("passage_ground_truth") in {None, ""}
+            else _resolve_path(str(entry["passage_ground_truth"]), manifest_path=path)
+        )
         requirements = entry.get("requirements", {})
         if not isinstance(requirements, dict):
             raise ValueError(f"manifest workload {name} requirements must be an object")
@@ -142,6 +276,7 @@ def load_manifest(path: Path) -> list[dict[str, object]]:
                 "description": str(entry.get("description", "")),
                 "video_a": video_a,
                 "video_b": video_b,
+                "passage_ground_truth": passage_ground_truth,
                 "tags": [str(tag) for tag in entry.get("tags", [])]
                 if isinstance(entry.get("tags", []), list)
                 else [],
@@ -175,6 +310,27 @@ def _service_state() -> str:
     return result.stdout.strip() or "unknown"
 
 
+def _assert_recorder_allows_engine_outage(status: dict[str, object] | None) -> None:
+    """Refuse offline profiling while independent validation capture can be harmed."""
+    if not status:
+        raise RuntimeError("recorder status is unavailable or stale; refusing offline profiling")
+    nested = status.get("validation_audit")
+    audit = nested if isinstance(nested, dict) else {}
+    active = bool(audit.get("active", status.get("validation_audit_active", False)))
+    in_scope = bool(
+        audit.get(
+            "current_time_in_scope",
+            status.get("validation_audit_current_time_in_scope", False),
+        )
+    )
+    if active:
+        raise RuntimeError("refusing offline profiling while a validation audit is active")
+    if in_scope:
+        raise RuntimeError(
+            "refusing offline profiling during the validation-audit collection window"
+        )
+
+
 def _wait_for_jetson_cuda_reclaim() -> None:
     """Let Jetson unified-memory/CUDA teardown finish between fresh owners.
 
@@ -203,6 +359,7 @@ class _EngineGuard:
             raise RuntimeError(
                 "smartcampus-engine.service is active; use --manage-engine or stop it before profiling"
             )
+        _assert_recorder_allows_engine_outage(read_recorder_status(max_age_seconds=15.0))
         try:
             result = subprocess.run(
                 ["systemctl", "--user", "stop", "smartcampus-engine.service"],
@@ -426,6 +583,117 @@ def _aggregate(values: list[float]) -> dict[str, float | None]:
     }
 
 
+def _pose_flicker_summary(records: list[dict[str, object]]) -> dict[str, object]:
+    """Measure bounded pose-availability gaps on continuously visible eligible tracks.
+
+    Production replay fixes stream A as inside and B as outside. The inside
+    close-person gate is the direct bottom-edge gate used by the live pose
+    scheduler. This intentionally excludes indirect rear-neighbor eligibility,
+    so the metric stays conservative and reproducible from the pair log alone.
+    A tracker disappearance or a step outside the direct gate splits the run and
+    can never be counted as pose flicker.
+    """
+
+    inside_floor_ratio = 0.99
+    by_track: dict[tuple[int, int], list[tuple[int, float, bool]]] = {}
+    for record in records:
+        pair_index = record.get("pair_index")
+        if not isinstance(pair_index, int):
+            continue
+        streams = record.get("streams")
+        captures = record.get("capture_positions")
+        batch_input = record.get("model_batch_input")
+        if not isinstance(streams, list) or not isinstance(captures, list):
+            continue
+        frame_specs = (
+            batch_input.get("frame_specs")
+            if isinstance(batch_input, dict)
+            else None
+        )
+        for stream_index, stream in enumerate(streams):
+            if not isinstance(stream, dict) or stream_index >= len(captures):
+                continue
+            capture = captures[stream_index]
+            if not isinstance(capture, dict):
+                continue
+            time_ms = capture.get("time_ms")
+            if not isinstance(time_ms, (int, float)):
+                continue
+            frame_height: float | None = None
+            if isinstance(frame_specs, list) and stream_index < len(frame_specs):
+                spec = frame_specs[stream_index]
+                shape = spec.get("shape") if isinstance(spec, dict) else None
+                if isinstance(shape, list) and shape and isinstance(shape[0], (int, float)):
+                    frame_height = float(shape[0])
+            tracks = stream.get("tracks")
+            if not isinstance(tracks, list):
+                continue
+            for track in tracks:
+                if not isinstance(track, dict):
+                    continue
+                track_id = track.get("track_id")
+                bbox = track.get("bbox")
+                if not isinstance(track_id, int) or not (
+                    isinstance(bbox, list) and len(bbox) == 4
+                ):
+                    continue
+                eligible = stream_index != 0
+                if stream_index == 0 and frame_height is not None:
+                    eligible = float(bbox[3]) >= inside_floor_ratio * frame_height
+                if not eligible:
+                    continue
+                by_track.setdefault((stream_index, track_id), []).append(
+                    (pair_index, float(time_ms), track.get("pose_keypoints") is not None)
+                )
+
+    gaps: list[dict[str, object]] = []
+    for (stream_index, track_id), rows in by_track.items():
+        rows.sort(key=lambda row: row[0])
+        segment: list[tuple[int, float, bool]] = []
+        segments: list[list[tuple[int, float, bool]]] = []
+        for row in rows:
+            if segment and row[0] != segment[-1][0] + 1:
+                segments.append(segment)
+                segment = []
+            segment.append(row)
+        if segment:
+            segments.append(segment)
+        for segment in segments:
+            index = 0
+            while index < len(segment):
+                if segment[index][2]:
+                    index += 1
+                    continue
+                end = index
+                while end < len(segment) and not segment[end][2]:
+                    end += 1
+                if index > 0 and end < len(segment) and segment[index - 1][2] and segment[end][2]:
+                    before = segment[index - 1]
+                    after = segment[end]
+                    gaps.append(
+                        {
+                            "stream_index": stream_index,
+                            "track_id": track_id,
+                            "missing_pair_count": end - index,
+                            "gap_ms": round(after[1] - before[1], 3),
+                            "before_pair_index": before[0],
+                            "after_pair_index": after[0],
+                        }
+                    )
+                index = end
+
+    gaps.sort(key=lambda gap: float(gap["gap_ms"]), reverse=True)
+    return {
+        "bounded_gap_count": len(gaps),
+        "max_gap_ms": None if not gaps else max(float(gap["gap_ms"]) for gap in gaps),
+        "max_missing_pair_count": (
+            0 if not gaps else max(int(gap["missing_pair_count"]) for gap in gaps)
+        ),
+        "direct_inside_floor_ratio": inside_floor_ratio,
+        "largest_gaps": gaps[:10],
+    }
+
+
 def _trace_summary(path: Path | None) -> dict[str, object]:
     if path is None or not path.is_file():
         return {"available": False}
@@ -485,6 +753,10 @@ def _trace_summary(path: Path | None) -> dict[str, object]:
     total_track_counts: list[float] = []
     peak_tracks_per_stream = 0
     face_batch_sizes: list[float] = []
+    body_reid_batch_sizes: list[float] = []
+    body_reid_times: list[float] = []
+    body_reid_prepare_times: list[float] = []
+    body_reid_peak_pending = 0
     stage_cpu_samples: dict[str, dict[str, list[float]]] = {}
     stage_core_counts: dict[str, dict[int, int]] = {}
     stage_thread_counts: dict[str, dict[int, int]] = {}
@@ -553,6 +825,20 @@ def _trace_summary(path: Path | None) -> dict[str, object]:
         face_batch_sizes.append(
             float(face_batch) if isinstance(face_batch, (int, float)) else 0.0
         )
+        body_reid_batch = record.get("body_reid_batch_size")
+        body_reid_batch_sizes.append(
+            float(body_reid_batch) if isinstance(body_reid_batch, (int, float)) else 0.0
+        )
+        body_reid_ms = record.get("body_reid_ms")
+        if isinstance(body_reid_ms, (int, float)) and float(body_reid_ms) > 0.0:
+            body_reid_times.append(float(body_reid_ms))
+        body_reid_prepare_ms = record.get("body_reid_prepare_ms")
+        if isinstance(body_reid_prepare_ms, (int, float)):
+            body_reid_prepare_times.append(float(body_reid_prepare_ms))
+        for field in ("body_reid_pending_before", "body_reid_pending_after"):
+            pending = record.get(field)
+            if isinstance(pending, (int, float)):
+                body_reid_peak_pending = max(body_reid_peak_pending, int(pending))
         forensic = record.get("forensic_trace")
         if isinstance(forensic, dict):
             for trace_name in (
@@ -634,6 +920,12 @@ def _trace_summary(path: Path | None) -> dict[str, object]:
             "cadence_budget_ms": record.get("cadence_budget_ms"),
             "cadence_overrun_ms": record.get("cadence_overrun_ms"),
             "deferred_recognition": record.get("deferred_recognition"),
+            "body_reid_prepare_ms": record.get("body_reid_prepare_ms"),
+            "body_reid_added": record.get("body_reid_added"),
+            "body_reid_ms": record.get("body_reid_ms"),
+            "body_reid_batch_size": record.get("body_reid_batch_size"),
+            "body_reid_pending_before": record.get("body_reid_pending_before"),
+            "body_reid_pending_after": record.get("body_reid_pending_after"),
             "read_ms_by_stream": record.get("read_ms_by_stream"),
             "stage_sum_ms": record.get("stage_sum_ms"),
             "unattributed_pipeline_ms": record.get("unattributed_pipeline_ms"),
@@ -666,9 +958,17 @@ def _trace_summary(path: Path | None) -> dict[str, object]:
             "face_batch_size": _aggregate(face_batch_sizes),
             "peak_face_batch_size": int(max(face_batch_sizes, default=0.0)),
             "face_candidate_pair_count": sum(value > 0.0 for value in face_batch_sizes),
+            "body_reid_active_pair_count": sum(
+                value > 0.0 for value in body_reid_batch_sizes
+            ),
+            "body_reid_batch_size": _aggregate(body_reid_batch_sizes),
+            "body_reid_inference_ms": _aggregate(body_reid_times),
+            "body_reid_prepare_ms": _aggregate(body_reid_prepare_times),
+            "body_reid_peak_pending": body_reid_peak_pending,
             "maximum_person_box_iou": round(maximum_person_box_iou, 6),
             "overlap_pairs_iou_0_25": overlap_pairs_iou_0_25,
             "overlap_pairs_iou_0_50": overlap_pairs_iou_0_50,
+            "pose_flicker": _pose_flicker_summary(timed_records),
         },
         "stage_cpu": {
             name: {
@@ -742,6 +1042,33 @@ def _execution_contract_ok(report: object) -> bool:
     if not isinstance(report, dict):
         return False
     contract = report.get("model_batch_contract")
+    body_reid = report.get("body_reid")
+    body_reid_contract_ok = isinstance(body_reid, dict)
+    if body_reid_contract_ok and body_reid.get("enabled") is True:
+        queue = body_reid.get("queue")
+        owner = body_reid.get("execution_owner")
+        runtime_name = body_reid.get("runtime_name")
+        runtime_ok = isinstance(runtime_name, str) and bool(runtime_name.strip())
+        if owner == "v32_passage":
+            production_passage = report.get("production_passage")
+            body_reid_contract_ok = bool(
+                runtime_ok
+                and queue is None
+                and isinstance(production_passage, dict)
+                and production_passage.get("runtime_mode") == PRODUCTION_PASSAGE_MODE
+                and production_passage.get("runtime_profile_sha256")
+                == PRODUCTION_PASSAGE_PROFILE_SHA256
+            )
+        elif owner == "shared_slack_queue":
+            body_reid_contract_ok = bool(
+                runtime_ok
+                and isinstance(queue, dict)
+                and queue.get("refresh_ms") == body_reid.get("refresh_ms")
+                and queue.get("max_request_age_ms") == body_reid.get("max_request_age_ms")
+                and queue.get("max_pending") == body_reid.get("max_pending")
+            )
+        else:
+            body_reid_contract_ok = False
     passage = report.get("passage")
     passage_contract_ok = True
     if isinstance(passage, dict) and passage.get("enabled") is True:
@@ -759,6 +1086,7 @@ def _execution_contract_ok(report: object) -> bool:
         and contract.get("contract_ok") is True
         and contract.get("adapter_name") == "offline-replay"
         and list(contract.get("stream_order") or []) == ["A", "B"]
+        and body_reid_contract_ok
         and passage_contract_ok
     )
 
@@ -837,6 +1165,12 @@ def _qualification(
         "min_pipeline_pairs_per_second": _nested_number(
             report, "pipeline_pairs_per_second"
         ),
+        "min_body_reid_active_pairs": _nested_number(
+            report, "body_reid", "active_pair_count"
+        ),
+        "min_body_reid_embedded_images": _nested_number(
+            report, "body_reid", "embedded_images"
+        ),
         "min_target_candidate_frames": _nested_number_sum(
             report,
             "identity_outcomes",
@@ -855,6 +1189,21 @@ def _qualification(
         "max_cycle_p95_ms": _nested_number(report, "cycle_ms", "p95_ms"),
         "max_cadence_overrun_ratio": _nested_number(
             report, "cadence", "overrun_ratio"
+        ),
+        "max_body_reid_prepare_p95_ms": _nested_number(
+            report, "body_reid", "prepare_ms", "p95_ms"
+        ),
+        "max_body_reid_inference_p95_ms": _nested_number(
+            report, "body_reid", "inference_ms", "p95_ms"
+        ),
+        "max_body_reid_peak_pending": _nested_number(
+            report, "body_reid", "peak_pending"
+        ),
+        "max_body_reid_dropped_stale": _nested_number(
+            report, "body_reid", "queue", "dropped_stale"
+        ),
+        "max_body_reid_dropped_capacity": _nested_number(
+            report, "body_reid", "queue", "dropped_capacity"
         ),
         "max_process_rss_mib": _nested_number(
             report, "profile", "telemetry_summary", "process_rss_mib", "max"
@@ -978,6 +1327,46 @@ def _comparison(run_records: list[dict[str, object]]) -> dict[str, object]:
                     if value is not None
                 ]
             ),
+            "body_reid_active_pair_ratio": _aggregate(
+                [
+                    value
+                    for report in reports
+                    for value in [_metric(report, "body_reid", "active_pair_ratio")]
+                    if value is not None
+                ]
+            ),
+            "body_reid_prepare_p95_ms": _aggregate(
+                [
+                    value
+                    for report in reports
+                    for value in [_metric(report, "body_reid", "prepare_ms", "p95_ms")]
+                    if value is not None
+                ]
+            ),
+            "body_reid_inference_p95_ms": _aggregate(
+                [
+                    value
+                    for report in reports
+                    for value in [_metric(report, "body_reid", "inference_ms", "p95_ms")]
+                    if value is not None
+                ]
+            ),
+            "body_reid_peak_pending": _aggregate(
+                [
+                    value
+                    for report in reports
+                    for value in [_metric(report, "body_reid", "peak_pending")]
+                    if value is not None
+                ]
+            ),
+            "body_reid_embedded_images": _aggregate(
+                [
+                    value
+                    for report in reports
+                    for value in [_metric(report, "body_reid", "embedded_images")]
+                    if value is not None
+                ]
+            ),
             "max_gpu_temp_c": _aggregate(
                 [
                     value
@@ -1069,8 +1458,20 @@ def _arguments() -> argparse.Namespace:
     parser.add_argument(
         "--face-paths",
         nargs="+",
-        choices=("production", "scrfd", "three-point-scrfd", "pose", "hybrid"),
+        choices=("production", "scrfd", "three-point-scrfd", "pose", "hybrid", "scene"),
         default=["production"],
+    )
+    parser.add_argument(
+        "--face-scan-hz",
+        type=float,
+        default=10.0,
+        help="Scene-face detector cadence per camera when --face-paths includes scene.",
+    )
+    parser.add_argument(
+        "--face-scan-max-edge",
+        type=int,
+        default=320,
+        help="Maximum YuNet scene-crop input edge when --face-paths includes scene.",
     )
     parser.add_argument(
         "--gpu-profiles",
@@ -1110,6 +1511,14 @@ def _arguments() -> argparse.Namespace:
     parser.add_argument("--max-pairs", type=int, default=600)
     parser.add_argument("--target-label")
     parser.add_argument(
+        "--passage-successor-model",
+        type=Path,
+        help=(
+            "Optional feature-only passage checkpoint forwarded to every canonical replay "
+            "as a shadow. Per-workload passage_ground_truth may be supplied in the manifest."
+        ),
+    )
+    parser.add_argument(
         "--deferred-recognition-batch-size",
         type=int,
         default=DEFERRED_RECOGNITION_BATCH_SIZE,
@@ -1121,6 +1530,16 @@ def _arguments() -> argparse.Namespace:
     parser.add_argument("--calibration-json", type=Path)
     parser.add_argument("--pose-max-nose-offset-ratio", type=float)
     parser.add_argument("--pose-max-calibration-disagreement-ratio", type=float)
+    parser.add_argument(
+        "--topdown-pose",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help=(
+            "Override the shared top-down pose stage for architecture comparisons. "
+            "Leave unset to use production config; --no-topdown-pose measures a "
+            "genuinely pose-free detector/tracker/face path."
+        ),
+    )
     parser.add_argument(
         "--telemetry-interval",
         type=float,
@@ -1167,6 +1586,8 @@ def _arguments() -> argparse.Namespace:
         parser.error("--telemetry-interval cannot be negative")
     if args.deferred_recognition_batch_size < 0:
         parser.error("--deferred-recognition-batch-size cannot be negative")
+    if args.face_scan_hz <= 0.0 or args.face_scan_max_edge <= 0:
+        parser.error("scene face scan cadence and max edge must be positive")
     return args
 
 
@@ -1206,9 +1627,25 @@ def _replay_command(
         str(args.cpu_max_khz),
         "--deferred-recognition-batch-size",
         str(args.deferred_recognition_batch_size),
+        "--summary-only",
         "--output",
         str(report_path),
     ]
+    if face_path == "scene":
+        command.extend(
+            [
+                "--face-scan-hz",
+                str(args.face_scan_hz),
+                "--face-scan-max-edge",
+                str(args.face_scan_max_edge),
+            ]
+        )
+    elif face_path == "scrfd":
+        # Canonical PAD-enabled SCRFD comparison must keep detector work out of
+        # the mandatory A+B camera batch.  The replay rejects synchronous
+        # SCRFD+PAD, so make the production-valid scheduling mode implicit here
+        # instead of requiring a second easy-to-forget profiler flag.
+        command.append("--deferred-face-search")
     if args.profile:
         command.extend(
             [
@@ -1230,6 +1667,12 @@ def _replay_command(
     )
     if args.target_label:
         command.extend(["--target-label", args.target_label])
+    passage_successor_model = getattr(args, "passage_successor_model", None)
+    if passage_successor_model is not None:
+        command.extend(["--passage-successor-model", str(passage_successor_model)])
+    passage_ground_truth = workload.get("passage_ground_truth")
+    if passage_ground_truth is not None:
+        command.extend(["--passage-ground-truth", str(passage_ground_truth)])
     if args.tracker_config is not None:
         command.extend(["--tracker-config", str(args.tracker_config)])
     if args.calibration_json:
@@ -1248,6 +1691,8 @@ def _replay_command(
                 str(args.pose_max_calibration_disagreement_ratio),
             ]
         )
+    if args.topdown_pose is not None:
+        command.append("--topdown-pose" if args.topdown_pose else "--no-topdown-pose")
     return command
 
 
@@ -1661,6 +2106,8 @@ def run(args: argparse.Namespace) -> dict[str, object]:
     args.output_dir.mkdir(parents=True, exist_ok=True)
     run_records: list[dict[str, object]] = []
     started_at = datetime.now(timezone.utc).isoformat()
+    git_before = _git_state()
+    services_before = _service_states()
     with _EngineGuard(manage_engine=bool(args.manage_engine)) as engine_guard:
         with _NvpmodelGuard(profile=str(args.nvpmodel_profile)) as nvpmodel_guard:
             for workload in workloads:
@@ -1676,12 +2123,24 @@ def run(args: argparse.Namespace) -> dict[str, object]:
                                     run_index=run_index,
                                 )
                             )
-    qualification_passed = bool(run_records) and all(
+    post_health = (
+        _production_runtime_health()
+        if engine_guard.was_active
+        else {"status": "not_checked", "checked": False, "reason": "engine was not active before experiment"}
+    )
+    services_after = _service_states()
+    service_restored = bool(
+        engine_guard.restored
+        and (not engine_guard.was_active or post_health.get("status") == "ok")
+    )
+    qualification_passed = bool(run_records) and service_restored and all(
         bool((record.get("qualification") or {}).get("passed"))
         for record in run_records
     )
     qualification_status = (
-        "qualified"
+        "failed"
+        if not service_restored
+        else "qualified"
         if qualification_passed
         else "unqualified"
         if run_records
@@ -1714,6 +2173,12 @@ def run(args: argparse.Namespace) -> dict[str, object]:
         "manifest_sha256": _sha256(args.manifest),
         "config": str(args.config),
         "registry": str(args.registry),
+        "input_hashes": _input_hashes(args),
+        "workspace": {
+            "git_before": git_before,
+            "git_after": _git_state(),
+            "runtime_equivalence_source": "per-run runtime_provenance",
+        },
         "tracker_config": (
             None if args.tracker_config is None else str(args.tracker_config)
         ),
@@ -1727,6 +2192,7 @@ def run(args: argparse.Namespace) -> dict[str, object]:
         "qualification": {
             "status": qualification_status,
             "passed": qualification_passed,
+            "service_restoration_passed": service_restored,
             "failed_runs": [
                 {
                     "workload": record.get("workload"),
@@ -1740,7 +2206,10 @@ def run(args: argparse.Namespace) -> dict[str, object]:
         },
         "service": {
             "was_active": engine_guard.was_active,
-            "restored_and_verified": engine_guard.restored,
+            "restored_and_verified": service_restored,
+            "states_before": services_before,
+            "states_after": services_after,
+            "post_restore_health": post_health,
         },
         "runs": [
             {key: value for key, value in record.items() if key not in {"report"}}
