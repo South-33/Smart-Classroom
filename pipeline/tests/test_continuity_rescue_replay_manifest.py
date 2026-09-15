@@ -126,6 +126,9 @@ def test_manifest_prefers_strong_face_coverage_from_distinct_groups(tmp_path: Pa
     manifest = build_manifest(tmp_path, max_groups=2)
 
     assert manifest["qualification_eligible"] is False
+    assert manifest["decision_support"] == "coverage_diagnostic_only"
+    assert manifest["promotion_gate_source"] == "live_continuity_harvest"
+    assert manifest["mode"] == "current_tracker_continuity_rescue_archive_diagnostic"
     assert [row["source_session"] for row in manifest["workloads"]] == ["old-long", "new"]
     assert len({row["source_event_group_id"] for row in manifest["workloads"]}) == 2
     assert all(row["selection_historical_known_count"] > 0 for row in manifest["workloads"])

@@ -58,10 +58,13 @@ def test_profiler_aggregates_label_redacted_continuity_replay_evidence() -> None
 
     assert result["run_count"] == 1
     assert result["missing_run_count"] == 0
+    assert result["decision_support"] == "coverage_diagnostic_only"
+    assert result["promotion_gate_source"] == "live_continuity_harvest"
     assert result["coverage"]["truth_covered_run_count"] == 1
     assert result["coverage"]["insufficient_truth_run_count"] == 0
     assert result["coverage"]["track_observations"] == 12
     assert result["runs"][0]["coverage"]["state"] == "later_face_proven_candidate_events"
+    assert "Archive replay is diagnostic only" in result["coverage"]["interpretation"]
     assert result["summary"]["promotion_eligible_residuals"] == 1
     assert result["runs"][0]["input_videos"][0]["sha256"] == "a"
     assert "Alice" not in json.dumps(result)

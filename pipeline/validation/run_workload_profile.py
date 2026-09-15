@@ -2152,6 +2152,8 @@ def _continuity_rescue_evidence(run_records: list[dict[str, object]]) -> dict[st
         "schema_version": 1,
         "mode": "current_tracker_continuity_rescue_replay_suite",
         "qualification_eligible": False,
+        "decision_support": "coverage_diagnostic_only",
+        "promotion_gate_source": "live_continuity_harvest",
         "run_count": len(evidence_runs),
         "missing_run_count": len(missing_runs),
         "missing_runs": missing_runs,
@@ -2172,6 +2174,12 @@ def _continuity_rescue_evidence(run_records: list[dict[str, object]]) -> dict[st
                 count
                 for state, count in coverage_states.items()
                 if state in {"no_current_tracks", "current_tracks_without_face_truth"}
+            ),
+            "interpretation": (
+                "Archive replay is diagnostic only. A run without current accepted face truth "
+                "cannot support a negative continuity claim, and archive replay never opens the "
+                "learned-rescue promotion gate. Live tagged harvest with later independent face "
+                "truth is the promotion-evidence source."
             ),
         },
         "summary": totals,

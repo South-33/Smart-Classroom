@@ -96,7 +96,7 @@ function Show-Help {
     Write-Host "  .\dev.ps1 jetson recorder-audit-policy <seconds|pause|drain-pause>  Change audit duration or pause independent audits"
     Write-Host "  .\dev.ps1 jetson recorder-audit-from-policy <policy.json>  Activate the exact frozen audit schedule/scope"
     Write-Host "  .\dev.ps1 jetson continuity-harvest ...  Freeze and summarize closed continuity-candidate event groups"
-    Write-Host "  .\dev.ps1 jetson continuity-replay ...   Replay a bounded recent doorway archive sample through today's tracker"
+    Write-Host "  .\dev.ps1 jetson continuity-replay ...   Diagnostic one-clip archive replay; never promotion evidence"
     Write-Host "  .\dev.ps1 jetson check        Full runtime/camera check; briefly restarts the engine"
     Write-Host "  .\dev.ps1 jetson doctor       Quick, read-only SSH and checkout setup check"
     Write-Host "  .\dev.ps1 jetson health       Read-only live production health summary"

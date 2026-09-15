@@ -299,6 +299,7 @@ def test_jetson_front_door_owns_qualification_and_diagnostic_harnesses() -> None
     assert '"diagnose"' in front_door
     assert '"continuity-harvest"' in front_door
     assert '"continuity-replay"' in front_door
+    assert "Diagnostic one-clip archive replay; never promotion evidence" in front_door
     assert '"soak"' in front_door
     assert '"profile"' in front_door
     assert '"verify-restarts"' in front_door

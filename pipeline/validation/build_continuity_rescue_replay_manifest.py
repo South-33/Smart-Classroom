@@ -200,8 +200,10 @@ def build_manifest(recording_root: Path, *, max_groups: int) -> dict[str, Any]:
         raise RuntimeError("no closed doorway event recordings with both camera videos were found")
     return {
         "version": 1,
-        "mode": "current_tracker_continuity_rescue_archive_replay",
+        "mode": "current_tracker_continuity_rescue_archive_diagnostic",
         "qualification_eligible": False,
+        "decision_support": "coverage_diagnostic_only",
+        "promotion_gate_source": "live_continuity_harvest",
         "selection": {
             "strategy": "strongest_native_face_confirmed_distinct_event_groups",
             "max_groups": max_groups,
@@ -220,7 +222,15 @@ def build_manifest(recording_root: Path, *, max_groups: int) -> dict[str, Any]:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--recording-root", type=Path, default=DEFAULT_RECORDING_ROOT)
-    parser.add_argument("--max-groups", type=int, default=3)
+    parser.add_argument(
+        "--max-groups",
+        type=int,
+        default=1,
+        help=(
+            "Diagnostic archive groups to replay. One is the safe default because archive "
+            "replay cannot replace live later-face truth and temporarily stops the engine."
+        ),
+    )
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
     args = parser.parse_args()
     recording_root = args.recording_root
