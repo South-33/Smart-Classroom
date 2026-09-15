@@ -51,6 +51,15 @@ def select_workloads(recording_root: Path, *, max_groups: int) -> list[dict[str,
         reasons = {str(value) for value in metadata.get("trigger_reasons") or ()}
         if "doorway_person" not in reasons:
             continue
+        review_summary = manifest.get("review_summary")
+        review_summary = review_summary if isinstance(review_summary, Mapping) else {}
+        historical_known_count = int(review_summary.get("known_count") or 0)
+        if historical_known_count <= 0:
+            # This is only a clip-selection heuristic. Historical recognition
+            # and saved track IDs never become replay truth; requiring a prior
+            # accepted face simply avoids spending current-tracker replay on
+            # idle tails and old detector-only false positives.
+            continue
         videos = manifest.get("videos")
         videos = videos if isinstance(videos, Mapping) else {}
         video_a = manifest_path.parent / str(videos.get("A") or "")
@@ -63,6 +72,8 @@ def select_workloads(recording_root: Path, *, max_groups: int) -> list[dict[str,
                 "event_group_id": event_group_id,
                 "started_at": str(manifest.get("started_at") or ""),
                 "duration_seconds": _duration(manifest),
+                "historical_known_count": historical_known_count,
+                "historical_peak_people": int(review_summary.get("peak_people") or 0),
                 "video_a": video_a,
                 "video_b": video_b,
             }
@@ -73,6 +84,8 @@ def select_workloads(recording_root: Path, *, max_groups: int) -> list[dict[str,
         representative = max(
             rows,
             key=lambda row: (
+                int(row["historical_known_count"]),
+                int(row["historical_peak_people"]),
                 float(row["duration_seconds"]),
                 str(row["started_at"]),
                 str(row["session"]),
@@ -105,6 +118,8 @@ def select_workloads(recording_root: Path, *, max_groups: int) -> list[dict[str,
                 "source_session": row["session"],
                 "source_event_group_id": row["event_group_id"],
                 "source_duration_seconds": round(float(row["duration_seconds"]), 3),
+                "selection_historical_known_count": int(row["historical_known_count"]),
+                "selection_historical_peak_people": int(row["historical_peak_people"]),
             }
         )
     return workloads
@@ -119,9 +134,13 @@ def build_manifest(recording_root: Path, *, max_groups: int) -> dict[str, Any]:
         "mode": "current_tracker_continuity_rescue_archive_replay",
         "qualification_eligible": False,
         "selection": {
-            "strategy": "latest_distinct_event_groups_longest_chunk",
+            "strategy": "latest_distinct_face_confirmed_event_groups_best_activity_chunk",
             "max_groups": max_groups,
             "recording_root": _display(recording_root),
+            "selection_only_note": (
+                "Historical face presence is used only to choose likely-real-person clips; "
+                "historical identities and saved track IDs are not replay evidence."
+            ),
         },
         "workloads": workloads,
     }

@@ -14,6 +14,8 @@ def _session(
     started_at: str,
     duration: float,
     reason: str = "doorway_person",
+    known_count: int = 1,
+    peak_people: int = 1,
 ) -> Path:
     session = root / name
     session.mkdir(parents=True)
@@ -26,6 +28,10 @@ def _session(
                 "started_at": started_at,
                 "duration_seconds": duration,
                 "videos": {"A": "camera_a.mp4", "B": "camera_b.mp4"},
+                "review_summary": {
+                    "known_count": known_count,
+                    "peak_people": peak_people,
+                },
                 "metadata": {
                     "retention_class": "event",
                     "event_group_id": group,
@@ -39,8 +45,21 @@ def _session(
 
 
 def test_manifest_selects_longest_chunk_from_latest_distinct_groups(tmp_path: Path) -> None:
-    _session(tmp_path, "old-long", group="g1", started_at="2026-09-15T10:00:00+00:00", duration=60)
-    _session(tmp_path, "old-latest-short", group="g1", started_at="2026-09-15T12:30:00+00:00", duration=10)
+    _session(
+        tmp_path,
+        "old-long",
+        group="g1",
+        started_at="2026-09-15T10:00:00+00:00",
+        duration=60,
+        peak_people=3,
+    )
+    _session(
+        tmp_path,
+        "old-latest-short",
+        group="g1",
+        started_at="2026-09-15T12:30:00+00:00",
+        duration=10,
+    )
     _session(tmp_path, "new", group="g2", started_at="2026-09-15T12:00:00+00:00", duration=20)
     _session(
         tmp_path,
@@ -50,10 +69,21 @@ def test_manifest_selects_longest_chunk_from_latest_distinct_groups(tmp_path: Pa
         duration=90,
         reason="manual",
     )
+    _session(
+        tmp_path,
+        "detector-only",
+        group="g4",
+        started_at="2026-09-15T14:00:00+00:00",
+        duration=90,
+        known_count=0,
+        peak_people=5,
+    )
 
     manifest = build_manifest(tmp_path, max_groups=2)
 
     assert manifest["qualification_eligible"] is False
     assert [row["source_session"] for row in manifest["workloads"]] == ["old-long", "new"]
     assert len({row["source_event_group_id"] for row in manifest["workloads"]}) == 2
+    assert all(row["selection_historical_known_count"] > 0 for row in manifest["workloads"])
+    assert "saved track IDs are not replay evidence" in manifest["selection"]["selection_only_note"]
 
