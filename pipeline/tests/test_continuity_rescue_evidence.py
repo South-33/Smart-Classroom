@@ -1,8 +1,29 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
 import pipeline.validation.run_continuity_rescue_evidence as evidence
+
+
+def test_checked_in_fixture_hashes_match_plan() -> None:
+    plan_path = evidence.ROOT / evidence.DEFAULT_PLAN
+    plan = evidence.load_plan(plan_path)
+    fixture_dir = evidence.ROOT / "pipeline/validation/fixtures/continuity_rescue"
+
+    checked_in = {path.resolve() for path in fixture_dir.rglob("*") if path.is_file()}
+    bound: dict[Path, str] = {}
+    for replay in plan["current_tracker_replays"]:
+        path = (evidence.ROOT / str(replay["detections"])).resolve()
+        expected = str(replay["detections_sha256"]).lower()
+        if path in bound:
+            assert bound[path] == expected
+        else:
+            bound[path] = expected
+
+    assert set(bound) == checked_in
+    for path, expected in bound.items():
+        assert evidence.sha256(path) == expected
 
 
 def test_historical_saved_tracks_never_open_promotion_gate() -> None:

@@ -9,7 +9,7 @@
     {
       "name": "session4_duplicate_spawn_regression",
       "detections": "pipeline/validation/fixtures/continuity_rescue/session4_camA_yolo26n_conf005.detections.json",
-      "detections_sha256": "809a58cfc47424ee7cdf822cdc0051cd6041c3b001e3af6e7e8419a40d3afb02",
+      "detections_sha256": "e7040d3cfb41c03d2fe4feac864ab1cf5502d46addcf06388305b0bb70674b31",
       "frame_start": 390,
       "frame_end_exclusive": 420,
       "expected_active_tracks_per_frame": 1,
@@ -19,7 +19,7 @@
     {
       "name": "session4_two_person_overlap_guard",
       "detections": "pipeline/validation/fixtures/continuity_rescue/session4_camA_yolo26n_conf005.detections.json",
-      "detections_sha256": "809a58cfc47424ee7cdf822cdc0051cd6041c3b001e3af6e7e8419a40d3afb02",
+      "detections_sha256": "e7040d3cfb41c03d2fe4feac864ab1cf5502d46addcf06388305b0bb70674b31",
       "frame_start": 208,
       "frame_end_exclusive": 220,
       "expected_active_tracks_per_frame": 2,
