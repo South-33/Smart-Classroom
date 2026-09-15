@@ -210,6 +210,47 @@ def test_freeze_is_immutable_across_reruns(tmp_path) -> None:
     assert second_hash == first_hash
 
 
+def test_frozen_sidecars_own_truth_after_first_freeze(tmp_path) -> None:
+    recording_root = tmp_path / "recordings"
+    freeze_root = tmp_path / "frozen"
+    source = _session(
+        recording_root,
+        "20260916_054000_event",
+        retention="event",
+        group="group-frozen-truth",
+        reasons=[harvest.TRIGGER_REASON],
+        rows=[
+            _row(_accepted(7, 100.0, "Alice")),
+            _row(_candidate(8, 150.0, [7])),
+            _row(_accepted(8, 300.0, "Alice")),
+        ],
+    )
+
+    first = harvest.harvest(recording_root, freeze_root=freeze_root)
+    first_event = first["groups"][0]["events"][0]
+    assert first_event["truth_class"] == "same_person"
+
+    # Recorder storage is mutable by design until retention removes it. A later
+    # repair/backfill must not rewrite evidence that was already frozen.
+    (source / "samples.jsonl").write_text(
+        "\n".join(
+            json.dumps(row)
+            for row in [
+                _row(_accepted(7, 100.0, "Alice")),
+                _row(_candidate(8, 150.0, [7])),
+                _row(_accepted(8, 300.0, "Bob")),
+            ]
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+
+    second = harvest.harvest(recording_root, freeze_root=freeze_root)
+    second_event = second["groups"][0]["events"][0]
+    assert second_event == first_event
+    assert second["summary"] == first["summary"]
+
+
 def test_since_session_avoids_opening_old_groups(tmp_path) -> None:
     _session(
         tmp_path,

@@ -319,10 +319,22 @@ def _anonymize_groups(groups: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return result
 
 
-def freeze_group(sessions: list[SessionRef], freeze_root: Path) -> list[dict[str, Any]]:
+def freeze_group(
+    sessions: list[SessionRef],
+    freeze_root: Path,
+) -> tuple[list[SessionRef], list[dict[str, Any]]]:
+    """Freeze one candidate group and return refs backed by the frozen bytes.
+
+    Once a group is frozen, every later analysis must read the immutable copy,
+    not the recorder retention directory.  Otherwise a repaired/recovered
+    sidecar in the mutable source tree could silently change the reported truth
+    while the supposedly frozen media stayed unchanged.
+    """
+
     group_id = sessions[0].event_group_id
     target_group = freeze_root / group_id
     target_group.mkdir(parents=True, exist_ok=True)
+    frozen_sessions: list[SessionRef] = []
     frozen: list[dict[str, Any]] = []
     for session in sessions:
         target = target_group / session.name
@@ -334,13 +346,25 @@ def freeze_group(sessions: list[SessionRef], freeze_root: Path) -> list[dict[str
             finally:
                 if temporary.exists():
                     shutil.rmtree(temporary)
+        frozen_session = _load_session(target)
+        if frozen_session is None:
+            raise RuntimeError(f"frozen continuity session is unreadable: {target}")
+        if (
+            frozen_session.engine_run_id != session.engine_run_id
+            or frozen_session.event_group_id != session.event_group_id
+        ):
+            raise RuntimeError(
+                "frozen continuity session lineage does not match its source group: "
+                f"{target}"
+            )
+        frozen_sessions.append(frozen_session)
         files = [
             {"path": child.relative_to(target_group).as_posix(), "sha256": _sha256(child), "bytes": child.stat().st_size}
             for child in sorted(target.rglob("*"))
             if child.is_file()
         ]
         frozen.append({"session": session.name, "path": _display(target), "files": files})
-    return frozen
+    return frozen_sessions, frozen
 
 
 def harvest(
@@ -353,8 +377,12 @@ def harvest(
     groups = discover_candidate_groups(recording_root, since_session=since_session)
     raw_groups: list[dict[str, Any]] = []
     for (engine_run_id, event_group_id), sessions in sorted(groups.items()):
-        events = analyze_group(sessions)
-        frozen = [] if freeze_root is None else freeze_group(sessions, _path(freeze_root))
+        if freeze_root is None:
+            evidence_sessions = sessions
+            frozen: list[dict[str, Any]] = []
+        else:
+            evidence_sessions, frozen = freeze_group(sessions, _path(freeze_root))
+        events = analyze_group(evidence_sessions)
         raw_groups.append(
             {
                 "engine_run_id": engine_run_id,

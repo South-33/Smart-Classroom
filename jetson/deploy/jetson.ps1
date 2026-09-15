@@ -789,6 +789,10 @@ rm -f "$backup" "$schedule_backup"
             "--output", "output/validation/continuity_rescue_harvest.json"
         ) + $ForwardArgs
         Invoke-RemotePython "pipeline/validation/run_continuity_rescue_harvest.py" $harvestArgs
+        Invoke-RemotePython "pipeline/validation/run_continuity_rescue_evidence.py" @(
+            "--harvest", "output/validation/continuity_rescue_harvest.json",
+            "--output", "output/validation/continuity_rescue_evidence.json"
+        )
     }
     "soak" {
         Invoke-RemotePython "jetson/services/soak.py" $ForwardArgs

@@ -24,15 +24,19 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 SRC = ROOT / "pipeline" / "src"
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
+import pipeline.validation.run_continuity_rescue_harvest as continuity_harvest
 from smartcampus.person.vendor.sfsort import SFSORT
 
 
 DEFAULT_PLAN = Path("pipeline/validation/continuity_rescue_evidence_plan.json")
 DEFAULT_OUTPUT = Path("output/validation/continuity_rescue_evidence.json")
 FORBIDDEN_PROMOTION_LINEAGES = {"historical_saved_track_ids", "saved_historical_track_ids"}
+HARVEST_MODE = "current_tracker_continuity_rescue_harvest"
 
 
 def _input_path(path: str | Path) -> Path:
@@ -64,6 +68,104 @@ def load_plan(path: Path) -> Mapping[str, Any]:
     if bool(payload.get("qualification_eligible", False)):
         raise ValueError("continuity-rescue development evidence cannot be qualification evidence")
     return payload
+
+
+def verify_frozen_harvest(path: Path) -> Mapping[str, Any]:
+    """Validate one harvester report against the immutable files it binds.
+
+    The gate intentionally consumes only aggregate truth from the report.  It
+    still re-hashes every frozen file before counting a residual or negative so
+    a mutable recorder-side report cannot become promotion evidence by itself.
+    """
+
+    path = _input_path(path)
+    payload = json.loads(path.read_text(encoding="utf-8-sig"))
+    if not isinstance(payload, Mapping) or int(payload.get("schema_version", 0)) != 1:
+        raise ValueError("unsupported continuity-rescue harvest report")
+    if str(payload.get("mode") or "") != HARVEST_MODE:
+        raise ValueError("continuity-rescue gate requires a current-tracker harvest report")
+    if bool(payload.get("qualification_eligible", False)):
+        raise ValueError("continuity-rescue harvest report cannot be qualification evidence")
+
+    residuals = 0
+    hard_negatives = 0
+    verified_groups = 0
+    verified_files = 0
+    groups = payload.get("groups") or ()
+    if not isinstance(groups, list):
+        raise ValueError("continuity-rescue harvest groups must be a list")
+
+    for group in groups:
+        if not isinstance(group, Mapping):
+            raise ValueError("continuity-rescue harvest group must be an object")
+        sessions = {str(item) for item in group.get("sessions") or () if item}
+        frozen_media = group.get("frozen_media") or ()
+        if not isinstance(frozen_media, list) or not frozen_media:
+            raise ValueError("continuity-rescue harvest group is not frozen")
+        frozen_sessions: set[str] = set()
+        frozen_refs: list[continuity_harvest.SessionRef] = []
+        for frozen in frozen_media:
+            if not isinstance(frozen, Mapping):
+                raise ValueError("continuity-rescue frozen media entry must be an object")
+            session_name = str(frozen.get("session") or "").strip()
+            session_path = _input_path(str(frozen.get("path") or ""))
+            if not session_name or not session_path.is_dir():
+                raise ValueError(f"continuity-rescue frozen session is missing: {session_path}")
+            if session_path.name != session_name:
+                raise ValueError("continuity-rescue frozen session path/name mismatch")
+            frozen_sessions.add(session_name)
+            group_root = session_path.parent.resolve()
+            file_rows = frozen.get("files") or ()
+            if not isinstance(file_rows, list) or not file_rows:
+                raise ValueError("continuity-rescue frozen session has no bound files")
+            for row in file_rows:
+                if not isinstance(row, Mapping):
+                    raise ValueError("continuity-rescue frozen file entry must be an object")
+                relative = Path(str(row.get("path") or ""))
+                if relative.is_absolute() or ".." in relative.parts:
+                    raise ValueError("continuity-rescue frozen file path escapes its group")
+                file_path = (group_root / relative).resolve()
+                if not file_path.is_relative_to(group_root) or not file_path.is_file():
+                    raise ValueError(f"continuity-rescue frozen file is missing: {file_path}")
+                expected_bytes = int(row.get("bytes", -1))
+                expected_sha = str(row.get("sha256") or "").lower()
+                if file_path.stat().st_size != expected_bytes or sha256(file_path) != expected_sha:
+                    raise ValueError(f"continuity-rescue frozen file hash mismatch: {file_path}")
+                verified_files += 1
+            frozen_ref = continuity_harvest._load_session(session_path)
+            if frozen_ref is None:
+                raise ValueError(f"continuity-rescue frozen session is unreadable: {session_path}")
+            if (
+                frozen_ref.engine_run_id != str(group.get("engine_run_id") or "")
+                or frozen_ref.event_group_id != str(group.get("event_group_id") or "")
+            ):
+                raise ValueError("continuity-rescue frozen session lineage does not match report")
+            frozen_refs.append(frozen_ref)
+        if frozen_sessions != sessions:
+            raise ValueError("continuity-rescue frozen sessions do not match the harvested group")
+
+        # Promotion truth is recomputed from the frozen sidecars. The harvest
+        # JSON is only an index plus byte/hash manifest; editing its event rows
+        # cannot create evidence that is absent from the immutable copy.
+        for event in continuity_harvest.analyze_group(frozen_refs):
+            if str(event.get("truth_source") or "") != "independent_later_face":
+                continue
+            truth_class = str(event.get("truth_class") or "")
+            cpu_outcome = str(event.get("cpu_appearance_outcome") or "")
+            if truth_class == "same_person" and cpu_outcome in {"abstained", "wrong_link"}:
+                residuals += 1
+            elif truth_class == "different_person":
+                hard_negatives += 1
+        verified_groups += 1
+
+    return {
+        "path": _display_path(path),
+        "sha256": sha256(path),
+        "verified_frozen_groups": verified_groups,
+        "verified_frozen_files": verified_files,
+        "promotion_eligible_current_tracker_residuals": residuals,
+        "hard_negatives": hard_negatives,
+    }
 
 
 def _tracker_settings(path: Path) -> dict[str, Any]:
@@ -166,7 +268,11 @@ def promotion_eligible_residuals(items: Sequence[Mapping[str, Any]]) -> list[Map
     return eligible
 
 
-def run_evidence(plan_path: Path) -> Mapping[str, Any]:
+def run_evidence(
+    plan_path: Path,
+    *,
+    harvest_path: Path | None = None,
+) -> Mapping[str, Any]:
     plan_path = _input_path(plan_path)
     plan = load_plan(plan_path)
     tracker_config = _input_path(str(plan.get("tracker_config") or ""))
@@ -181,10 +287,31 @@ def run_evidence(plan_path: Path) -> Mapping[str, Any]:
         evaluate_replay(item, tracker_config=tracker_config, replay_cache=replay_cache)
         for item in plan.get("current_tracker_replays") or ()
     ]
+    harvest = None if harvest_path is None else verify_frozen_harvest(harvest_path)
     residuals = promotion_eligible_residuals(plan.get("current_tracker_residuals") or ())
     negatives = list(plan.get("hard_negative_manifests") or ())
+    residual_count = (
+        len(residuals)
+        if harvest is None
+        else int(harvest["promotion_eligible_current_tracker_residuals"])
+    )
+    negative_count = len(negatives) if harvest is None else int(harvest["hard_negatives"])
     tracker_regressions_pass = bool(replays) and all(bool(row["passed"]) for row in replays)
-    promotion_gate_ready = tracker_regressions_pass and bool(residuals) and bool(negatives)
+    promotion_gate_ready = tracker_regressions_pass and residual_count > 0 and negative_count > 0
+
+    next_required_evidence: list[str] = []
+    if not tracker_regressions_pass:
+        next_required_evidence.append(
+            "Restore the current-tracker duplicate-spawn and two-person safety regressions before evaluating any learned challenger."
+        )
+    if residual_count == 0:
+        next_required_evidence.append(
+            "Freeze at least one face-confirmed residual produced by the current production tracker, including source/candidate crops before recorder retention removes them."
+        )
+    if negative_count == 0:
+        next_required_evidence.append(
+            "Freeze a geometry-plausible different-person hard negative from the same current tracker era."
+        )
 
     return {
         "schema_version": 1,
@@ -196,11 +323,13 @@ def run_evidence(plan_path: Path) -> Mapping[str, Any]:
             "source": {"path": _display_path(tracker_source), "sha256": sha256(tracker_source)},
         },
         "current_tracker_replays": replays,
+        "harvest_evidence": harvest,
         "historical_context": plan.get("historical_context") or {},
         "summary": {
             "tracker_regressions_pass": tracker_regressions_pass,
-            "promotion_eligible_current_tracker_residuals": len(residuals),
-            "hard_negative_manifests": len(negatives),
+            "evidence_source": "plan_entries" if harvest is None else "frozen_harvest",
+            "promotion_eligible_current_tracker_residuals": residual_count,
+            "hard_negative_manifests": negative_count,
             "promotion_gate_ready": promotion_gate_ready,
             "learned_candidate_should_run": promotion_gate_ready,
             "decision": (
@@ -215,23 +344,21 @@ def run_evidence(plan_path: Path) -> Mapping[str, Any]:
             "A hard-negative manifest must be frozen before a learned candidate is scored so threshold selection cannot chase the evaluation set.",
             "Passing this development gate would only permit one event-triggered challenger test. It would not qualify production deployment.",
         ],
-        "next_required_evidence": (
-            []
-            if promotion_gate_ready
-            else [
-                "Freeze at least one face-confirmed residual produced by the current production tracker, including source/candidate crops before recorder retention removes them.",
-                "Freeze a geometry-plausible different-person hard-negative manifest from the same current tracker era.",
-            ]
-        ),
+        "next_required_evidence": next_required_evidence,
     }
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--plan", type=Path, default=DEFAULT_PLAN)
+    parser.add_argument(
+        "--harvest",
+        type=Path,
+        help="Optional frozen continuity harvest report to verify and use instead of manual plan entries.",
+    )
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
     args = parser.parse_args()
-    result = run_evidence(args.plan)
+    result = run_evidence(args.plan, harvest_path=args.harvest)
     output = args.output if args.output.is_absolute() else ROOT / args.output
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
