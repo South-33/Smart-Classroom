@@ -181,17 +181,59 @@ function Invoke-PythonTests {
 function Invoke-Verify {
     if ($ActionArgs.Count) { throw "Usage: .\dev.ps1 verify (use test for targeted pytest arguments)" }
     Require-VenvPython
-    foreach ($command in @("pnpm", "cargo")) {
-        if (-not (Test-ExternalCommand $command)) { throw "$command is required for full local verification." }
+
+    # Python, web, desktop, and Rust are independent verification domains. A
+    # failure in one should not hide the others and force another full slow run
+    # just to discover the next problem. Keep every gate fail-closed, but report
+    # all failures together at the end.
+    $failures = [System.Collections.Generic.List[string]]::new()
+    $runStep = {
+        param(
+            [string]$Name,
+            [scriptblock]$Operation
+        )
+        try {
+            & $Operation
+            Write-Host ("{0}: PASS" -f $Name)
+        }
+        catch {
+            $message = $_.Exception.Message
+            $failures.Add(("{0}: {1}" -f $Name, $message))
+            Write-Warning ("{0}: FAIL - {1}" -f $Name, $message)
+        }
     }
-    Invoke-PythonTests
-    foreach ($project in @("web", "ui/desktop")) {
-        Write-Host "Checking $project tests and build (including typechecks)..."
-        Invoke-NativeChecked "pnpm" @("--dir", $project, "test") "$project tests failed"
-        Invoke-NativeChecked "pnpm" @("--dir", $project, "build") "$project build failed"
+
+    & $runStep "Python" { Invoke-PythonTests }
+
+    $hasPnpm = Test-ExternalCommand "pnpm"
+    if (-not $hasPnpm) {
+        $failures.Add("JavaScript: pnpm is required for web and desktop verification")
     }
-    Write-Host "Checking native Tauri code..."
-    Invoke-NativeChecked "cargo" @("check", "--locked", "--manifest-path", "ui/desktop/src-tauri/Cargo.toml") "Native Tauri check failed"
+    else {
+        foreach ($project in @("web", "ui/desktop")) {
+            Write-Host "Checking $project tests and build (including typechecks)..."
+            & $runStep "$project tests" {
+                Invoke-NativeChecked "pnpm" @("--dir", $project, "test") "$project tests failed"
+            }
+            & $runStep "$project build" {
+                Invoke-NativeChecked "pnpm" @("--dir", $project, "build") "$project build failed"
+            }
+        }
+    }
+
+    if (-not (Test-ExternalCommand "cargo")) {
+        $failures.Add("Native Tauri: cargo is required for native verification")
+    }
+    else {
+        Write-Host "Checking native Tauri code..."
+        & $runStep "Native Tauri" {
+            Invoke-NativeChecked "cargo" @("check", "--locked", "--manifest-path", "ui/desktop/src-tauri/Cargo.toml") "Native Tauri check failed"
+        }
+    }
+
+    if ($failures.Count) {
+        throw ("Local verification failed:`n - " + ($failures -join "`n - "))
+    }
     Write-Host "All local verification checks passed."
 }
 
