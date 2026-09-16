@@ -39,12 +39,7 @@ from smartcampus.cameras.camera_controls import (  # noqa: E402
 )
 from smartcampus.cameras.linux_camera_capture import gstreamer_mjpeg_pipeline  # noqa: E402
 from smartcampus.config import load_config, load_production_config  # noqa: E402
-from smartcampus.passage.production_profile import (  # noqa: E402
-    PRODUCTION_PASSAGE_CANDIDATE_ID,
-    PRODUCTION_PASSAGE_PROFILE_SHA256,
-)
 from smartcampus.runtime.frame_signal import sparse_luma_signal  # noqa: E402
-from smartcampus.runtime.preview_ipc import read_status  # noqa: E402
 from smartcampus.runtime.recorder_status import read_recorder_status  # noqa: E402
 
 
@@ -296,45 +291,6 @@ def _check_production_runtime(*, wait_seconds: float) -> tuple[bool, str]:
     return result.returncode == 0, message
 
 
-def _verify_live_passage_profile() -> dict[str, str]:
-    """Require the restored engine to publish the exact production passage profile."""
-    status = read_status(max_age_seconds=5.0)
-    if not status:
-        raise RuntimeError("engine status is unavailable or stale after camera probe")
-    passage = status.get("passage")
-    passage = passage if isinstance(passage, Mapping) else {}
-    candidate = str(passage.get("candidate_id") or "")
-    profile_sha256 = str(passage.get("profile_sha256") or "")
-    mode = str(passage.get("mode") or "")
-    if candidate != PRODUCTION_PASSAGE_CANDIDATE_ID:
-        raise RuntimeError(
-            "restored passage candidate mismatch: "
-            f"live={candidate!r} expected={PRODUCTION_PASSAGE_CANDIDATE_ID!r}"
-        )
-    if profile_sha256 != PRODUCTION_PASSAGE_PROFILE_SHA256:
-        raise RuntimeError(
-            "restored passage profile mismatch: "
-            f"live={profile_sha256!r} expected={PRODUCTION_PASSAGE_PROFILE_SHA256!r}"
-        )
-    return {
-        "candidate_id": candidate,
-        "profile_sha256": profile_sha256,
-        "mode": mode,
-    }
-
-
-def _checked_restored_runtime(*, wait_seconds: float) -> tuple[bool, str, dict[str, str] | None]:
-    ok, message = _check_production_runtime(wait_seconds=wait_seconds)
-    if not ok:
-        return False, message, None
-    try:
-        profile = _verify_live_passage_profile()
-    except RuntimeError as exc:
-        detail = f"{message}; {exc}" if message else str(exc)
-        return False, detail, None
-    return True, message, profile
-
-
 def _restore_engine_health(*, wait_seconds: float) -> dict[str, Any]:
     """Restore the engine and require the normal production contract.
 
@@ -346,21 +302,16 @@ def _restore_engine_health(*, wait_seconds: float) -> dict[str, Any]:
 
     if not _service_active(ENGINE_SERVICE):
         _service_action("start", ENGINE_SERVICE)
-    first_ok, first_message, first_profile = _checked_restored_runtime(
-        wait_seconds=wait_seconds
-    )
+    first_ok, first_message = _check_production_runtime(wait_seconds=wait_seconds)
     if first_ok:
         return {
             "attempts": 1,
             "recovery_restart": False,
             "summary": first_message,
-            "passage_profile": first_profile,
         }
 
     _service_action("restart", ENGINE_SERVICE)
-    second_ok, second_message, second_profile = _checked_restored_runtime(
-        wait_seconds=wait_seconds
-    )
+    second_ok, second_message = _check_production_runtime(wait_seconds=wait_seconds)
     if not second_ok:
         raise RuntimeError(
             "production runtime did not recover after Camera A probe; "
@@ -371,7 +322,6 @@ def _restore_engine_health(*, wait_seconds: float) -> dict[str, Any]:
         "recovery_restart": True,
         "first_failure": first_message,
         "summary": second_message,
-        "passage_profile": second_profile,
     }
 
 

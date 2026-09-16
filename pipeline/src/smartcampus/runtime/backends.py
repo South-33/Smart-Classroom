@@ -20,12 +20,7 @@ def create_person_tracker(
     inside_stream_indices: Iterable[int] = (),
     appearance_encoder: Any | None = None,
 ):
-    """Build the detector/tracker/pose stack used by live and replay.
-
-    Experiments may mutate a copied ``AppConfig`` before calling this factory,
-    but production itself has no runtime model overrides: its input is the one
-    tracked config.json.
-    """
+    """Build the single qualified detector/tracker/pose stack used in production."""
     rates = [float(rate) if rate is not None else 30.0 for rate in frame_rates]
     base = UltralyticsBatchedByteTracker(
         model_name=preferred_runtime_artifact(
@@ -42,46 +37,30 @@ def create_person_tracker(
         appearance_encoder=appearance_encoder,
     )
     if config.model.topdown_pose_model is None:
-        return base
+        raise ValueError("The production pose model must be configured")
+    if config.model.topdown_pose_backend != "yolo_pose_frame":
+        raise ValueError("The production pose backend must be 'yolo_pose_frame'")
 
-    from ..person.rtmpose_topdown import (
+    from ..person.topdown_pose import (
         INSIDE_POSE_BOTTOM_EDGE_RATIO,
         TopDownPoseTracker,
     )
+    from ..person.yolo_pose_frame import YoloPoseFrameRunner
 
     pose_gate_floor_ratios = {
         int(index): INSIDE_POSE_BOTTOM_EDGE_RATIO for index in inside_stream_indices
     }
-    pose_runner = None
-    pose_model = config.model.topdown_pose_model
-    if config.model.topdown_pose_backend == "yolo_pose_grid":
-        from ..person.yolo_pose_grid import YoloPoseGridRunner
-
-        pose_runner = YoloPoseGridRunner(
-            preferred_runtime_artifact(
-                config.model.topdown_pose_model,
-                config.model.topdown_pose_engine_path,
-            ),
-            input_size=config.model.topdown_pose_input,
-        )
-        pose_model = None
-    elif config.model.topdown_pose_backend == "yolo_pose_frame":
-        from ..person.yolo_pose_frame import YoloPoseFrameRunner
-
-        pose_runner = YoloPoseFrameRunner(
-            preferred_runtime_artifact(
-                config.model.topdown_pose_model,
-                config.model.topdown_pose_engine_path,
-            ),
-            input_size=config.model.topdown_pose_input,
-        )
-        pose_model = None
+    pose_runner = YoloPoseFrameRunner(
+        preferred_runtime_artifact(
+            config.model.topdown_pose_model,
+            config.model.topdown_pose_engine_path,
+        ),
+        input_size=config.model.topdown_pose_input,
+    )
 
     return TopDownPoseTracker(
         base,
-        pose_model=pose_model,
         pose_runner=pose_runner,
-        pose_input=config.model.topdown_pose_input,
         detect_every=config.model.topdown_detect_every,
         pose_schedule=config.model.topdown_pose_schedule,
         pose_cache_frames=config.model.topdown_pose_cache_frames,

@@ -42,6 +42,7 @@ def _healthy_status() -> dict:
             "topdown_pose_runtime": "tensorrt",
             "adaface_runtime": "tensorrt-fp16/10.3.0",
             "anti_spoof": {"enabled": False, "mode": None, "runtime": None},
+            "body_reid": {"enabled": False},
             "target_pair_fps": 29.4,
             "recording_source_error": None,
             "board_power_w": 12.0,
@@ -49,6 +50,7 @@ def _healthy_status() -> dict:
             "gpu_temp_c": 59.0,
         },
         "streams": {"A": inside_stream, "B": deepcopy(stream)},
+        "passage": {"enabled": False, "mode": "disabled"},
     }
 
 
@@ -166,6 +168,29 @@ def test_production_runtime_requires_pad_enforcement_when_enabled() -> None:
     report = evaluate_runtime(status, _healthy_recorder())
 
     assert any("anti-spoof mode" in failure for failure in report["failures"])
+
+
+def test_production_runtime_rejects_retired_optional_features_when_enabled() -> None:
+    status = _healthy_status()
+    status["health"]["body_reid"] = {"enabled": True}
+    status["passage"] = {"enabled": True}
+
+    report = evaluate_runtime(status, _healthy_recorder())
+
+    assert report["status"] == "failed"
+    assert any("Body ReID must remain disabled" in failure for failure in report["failures"])
+    assert any("passage must remain disabled" in failure for failure in report["failures"])
+
+
+def test_production_runtime_requires_explicit_optional_feature_state() -> None:
+    status = _healthy_status()
+    del status["health"]["body_reid"]
+    del status["passage"]
+
+    report = evaluate_runtime(status, _healthy_recorder())
+
+    assert any("Body ReID must remain disabled" in failure for failure in report["failures"])
+    assert any("passage must remain disabled" in failure for failure in report["failures"])
 
 
 def test_runtime_environment_contract_compares_qualified_boundaries() -> None:

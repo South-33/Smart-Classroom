@@ -43,11 +43,7 @@ def _status(*, published_at_ns: int) -> dict[str, object]:
                 "passage_personvit_batch_size": {"p50_30s": 2.0, "p95_30s": 3.0},
             },
             "body_reid": {
-                "enabled": True,
-                "runtime": "tensorrt-fp16/10.3.0",
-                "pending": 3,
-                "dropped_stale": 4,
-                "dropped_capacity": 1,
+                "enabled": False,
             },
             "memory_available_bytes": 1_500_000_000,
             "memory_pressure": "normal",
@@ -114,7 +110,10 @@ def _status(*, published_at_ns: int) -> dict[str, object]:
             },
         },
         "enrollment": {"identities": ["Private Person"]},
-        "passage": {"occupancy": {"named": ["Private Person"]}},
+        "passage": {
+            "enabled": False,
+            "occupancy": {"named": ["Private Person"]},
+        },
     }
 
 
@@ -139,17 +138,10 @@ def test_health_record_is_useful_and_excludes_identity_data() -> None:
     assert record["pipeline"]["combined_processed_fps_2s"] == 57.0
     assert record["pipeline"]["detector_p50_ms_30s"] == 14.5
     assert record["pipeline"]["detector_p95_ms_30s"] == 18.0
-    assert record["pipeline"]["body_reid_prepare_p95_ms_30s"] == 0.8
-    assert record["pipeline"]["body_reid_p50_ms_30s"] == 5.2
-    assert record["pipeline"]["body_reid_batch_p95_30s"] == 2.0
-    assert record["pipeline"]["body_reid_pending"] == 3
-    assert record["pipeline"]["body_reid_dropped_stale"] == 4
-    assert record["pipeline"]["body_reid_dropped_capacity"] == 1
-    assert record["pipeline"]["passage_current_ms_2s"] == 1.2
-    assert record["pipeline"]["passage_p50_ms_30s"] == 1.1
-    assert record["pipeline"]["passage_p95_ms_30s"] == 7.4
-    assert record["pipeline"]["passage_personvit_p50_ms_30s"] == 6.0
-    assert record["pipeline"]["passage_personvit_batch_p95_30s"] == 3.0
+    assert record["pipeline"]["body_reid_enabled"] is False
+    assert record["pipeline"]["passage_enabled"] is False
+    assert not any("body_reid_" in key and key != "body_reid_enabled" for key in record["pipeline"])
+    assert not any("passage_" in key and key != "passage_enabled" for key in record["pipeline"])
     assert record["resources"]["oc3_count"] == 18
     assert record["resources"]["board_power_w"] == 11.25
     assert record["resources"]["performance_oc3_fallback_mhz"] == 816

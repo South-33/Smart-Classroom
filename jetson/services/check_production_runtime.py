@@ -138,21 +138,12 @@ def evaluate_runtime(
             )
 
     body_reid = _mapping(health.get("body_reid"))
-    if body_reid.get("enabled"):
-        runtime = body_reid.get("runtime")
-        runtimes["body ReID"] = runtime
-        if not str(runtime or "").startswith("tensorrt-fp16/"):
-            failures.append(f"body ReID runtime is {runtime!r}, not TensorRT FP16")
-        max_pending = body_reid.get("max_pending")
-        pending = body_reid.get("pending")
-        if (
-            isinstance(max_pending, int)
-            and isinstance(pending, int)
-            and pending > max_pending
-        ):
-            failures.append(
-                f"body ReID pending queue {pending} exceeds configured bound {max_pending}"
-            )
+    if body_reid.get("enabled") is not False:
+        failures.append("learned Body ReID must remain disabled in production")
+
+    passage = _mapping(status.get("passage"))
+    if passage.get("enabled") is not False:
+        failures.append("passage must remain disabled until a successor classifier is qualified")
 
     target_rate = health.get("target_pair_fps")
     minimum_rate = (
@@ -244,6 +235,10 @@ def evaluate_runtime(
             "writer_drops": recorder.get("writer_drops"),
         },
         "inside_perception_availability": task_availability,
+        "optional_features": {
+            "body_reid_enabled": body_reid.get("enabled"),
+            "passage_enabled": passage.get("enabled"),
+        },
     }
 
 

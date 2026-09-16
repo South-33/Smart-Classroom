@@ -31,10 +31,6 @@ from smartcampus.runtime.inference_batch import (  # noqa: E402
     DEFERRED_RECOGNITION_BATCH_SIZE,
     PRODUCTION_BATCH_EXECUTION_CONTRACT,
 )
-from smartcampus.passage.production_profile import (  # noqa: E402
-    PRODUCTION_PASSAGE_MODE,
-    PRODUCTION_PASSAGE_PROFILE_SHA256,
-)
 from smartcampus.runtime_provenance import compare_runtime_provenance  # noqa: E402
 from smartcampus.runtime.recorder_status import read_recorder_status  # noqa: E402
 from smartcampus.jetson_performance import DEFAULT_HELPER, HELPER_ENV  # noqa: E402
@@ -60,23 +56,25 @@ _REQUIREMENT_KEYS = {
     "min_peak_face_batch_size",
     "min_face_candidate_pairs",
     "min_pipeline_pairs_per_second",
-    "min_body_reid_active_pairs",
-    "min_body_reid_embedded_images",
     "min_target_candidate_frames",
     "min_target_accepted_frames",
     "min_target_accepted_tracks",
     "max_cycle_p95_ms",
     "max_cadence_overrun_ratio",
-    "max_body_reid_prepare_p95_ms",
-    "max_body_reid_inference_p95_ms",
-    "max_body_reid_peak_pending",
-    "max_body_reid_dropped_stale",
-    "max_body_reid_dropped_capacity",
     "max_process_rss_mib",
     "max_process_pss_mib",
     "min_memory_available_mib",
     "max_gpu_temp_c",
     "max_board_power_w",
+}
+_WORKLOAD_KEYS = {
+    "name",
+    "scene_class",
+    "description",
+    "tags",
+    "video_a",
+    "video_b",
+    "requirements",
 }
 
 
@@ -234,6 +232,12 @@ def load_manifest(path: Path) -> list[dict[str, object]]:
     for index, entry in enumerate(entries):
         if not isinstance(entry, dict):
             raise ValueError(f"manifest workload {index} must be an object")
+        unknown_fields = set(entry) - _WORKLOAD_KEYS
+        if unknown_fields:
+            raise ValueError(
+                f"manifest workload {index} has unsupported field(s): "
+                + ", ".join(sorted(unknown_fields))
+            )
         name = str(entry.get("name", "")).strip()
         scene_class = str(entry.get("scene_class", "")).strip().lower()
         if not name or name in seen:
@@ -242,11 +246,6 @@ def load_manifest(path: Path) -> list[dict[str, object]]:
             raise ValueError(f"manifest workload {name} has invalid scene_class")
         video_a = _resolve_path(str(entry.get("video_a", "")), manifest_path=path)
         video_b = _resolve_path(str(entry.get("video_b", "")), manifest_path=path)
-        passage_ground_truth = (
-            None
-            if entry.get("passage_ground_truth") in {None, ""}
-            else _resolve_path(str(entry["passage_ground_truth"]), manifest_path=path)
-        )
         requirements = entry.get("requirements", {})
         if not isinstance(requirements, dict):
             raise ValueError(f"manifest workload {name} requirements must be an object")
@@ -276,7 +275,6 @@ def load_manifest(path: Path) -> list[dict[str, object]]:
                 "description": str(entry.get("description", "")),
                 "video_a": video_a,
                 "video_b": video_b,
-                "passage_ground_truth": passage_ground_truth,
                 "tags": [str(tag) for tag in entry.get("tags", [])]
                 if isinstance(entry.get("tags", []), list)
                 else [],
@@ -753,10 +751,6 @@ def _trace_summary(path: Path | None) -> dict[str, object]:
     total_track_counts: list[float] = []
     peak_tracks_per_stream = 0
     face_batch_sizes: list[float] = []
-    body_reid_batch_sizes: list[float] = []
-    body_reid_times: list[float] = []
-    body_reid_prepare_times: list[float] = []
-    body_reid_peak_pending = 0
     stage_cpu_samples: dict[str, dict[str, list[float]]] = {}
     stage_core_counts: dict[str, dict[int, int]] = {}
     stage_thread_counts: dict[str, dict[int, int]] = {}
@@ -825,20 +819,6 @@ def _trace_summary(path: Path | None) -> dict[str, object]:
         face_batch_sizes.append(
             float(face_batch) if isinstance(face_batch, (int, float)) else 0.0
         )
-        body_reid_batch = record.get("body_reid_batch_size")
-        body_reid_batch_sizes.append(
-            float(body_reid_batch) if isinstance(body_reid_batch, (int, float)) else 0.0
-        )
-        body_reid_ms = record.get("body_reid_ms")
-        if isinstance(body_reid_ms, (int, float)) and float(body_reid_ms) > 0.0:
-            body_reid_times.append(float(body_reid_ms))
-        body_reid_prepare_ms = record.get("body_reid_prepare_ms")
-        if isinstance(body_reid_prepare_ms, (int, float)):
-            body_reid_prepare_times.append(float(body_reid_prepare_ms))
-        for field in ("body_reid_pending_before", "body_reid_pending_after"):
-            pending = record.get(field)
-            if isinstance(pending, (int, float)):
-                body_reid_peak_pending = max(body_reid_peak_pending, int(pending))
         forensic = record.get("forensic_trace")
         if isinstance(forensic, dict):
             for trace_name in (
@@ -920,12 +900,6 @@ def _trace_summary(path: Path | None) -> dict[str, object]:
             "cadence_budget_ms": record.get("cadence_budget_ms"),
             "cadence_overrun_ms": record.get("cadence_overrun_ms"),
             "deferred_recognition": record.get("deferred_recognition"),
-            "body_reid_prepare_ms": record.get("body_reid_prepare_ms"),
-            "body_reid_added": record.get("body_reid_added"),
-            "body_reid_ms": record.get("body_reid_ms"),
-            "body_reid_batch_size": record.get("body_reid_batch_size"),
-            "body_reid_pending_before": record.get("body_reid_pending_before"),
-            "body_reid_pending_after": record.get("body_reid_pending_after"),
             "read_ms_by_stream": record.get("read_ms_by_stream"),
             "stage_sum_ms": record.get("stage_sum_ms"),
             "unattributed_pipeline_ms": record.get("unattributed_pipeline_ms"),
@@ -958,13 +932,6 @@ def _trace_summary(path: Path | None) -> dict[str, object]:
             "face_batch_size": _aggregate(face_batch_sizes),
             "peak_face_batch_size": int(max(face_batch_sizes, default=0.0)),
             "face_candidate_pair_count": sum(value > 0.0 for value in face_batch_sizes),
-            "body_reid_active_pair_count": sum(
-                value > 0.0 for value in body_reid_batch_sizes
-            ),
-            "body_reid_batch_size": _aggregate(body_reid_batch_sizes),
-            "body_reid_inference_ms": _aggregate(body_reid_times),
-            "body_reid_prepare_ms": _aggregate(body_reid_prepare_times),
-            "body_reid_peak_pending": body_reid_peak_pending,
             "maximum_person_box_iou": round(maximum_person_box_iou, 6),
             "overlap_pairs_iou_0_25": overlap_pairs_iou_0_25,
             "overlap_pairs_iou_0_50": overlap_pairs_iou_0_50,
@@ -1043,42 +1010,9 @@ def _execution_contract_ok(report: object) -> bool:
         return False
     contract = report.get("model_batch_contract")
     body_reid = report.get("body_reid")
-    body_reid_contract_ok = isinstance(body_reid, dict)
-    if body_reid_contract_ok and body_reid.get("enabled") is True:
-        queue = body_reid.get("queue")
-        owner = body_reid.get("execution_owner")
-        runtime_name = body_reid.get("runtime_name")
-        runtime_ok = isinstance(runtime_name, str) and bool(runtime_name.strip())
-        if owner == "v32_passage":
-            production_passage = report.get("production_passage")
-            body_reid_contract_ok = bool(
-                runtime_ok
-                and queue is None
-                and isinstance(production_passage, dict)
-                and production_passage.get("runtime_mode") == PRODUCTION_PASSAGE_MODE
-                and production_passage.get("runtime_profile_sha256")
-                == PRODUCTION_PASSAGE_PROFILE_SHA256
-            )
-        elif owner == "shared_slack_queue":
-            body_reid_contract_ok = bool(
-                runtime_ok
-                and isinstance(queue, dict)
-                and queue.get("refresh_ms") == body_reid.get("refresh_ms")
-                and queue.get("max_request_age_ms") == body_reid.get("max_request_age_ms")
-                and queue.get("max_pending") == body_reid.get("max_pending")
-            )
-        else:
-            body_reid_contract_ok = False
+    body_reid_contract_ok = isinstance(body_reid, dict) and body_reid.get("enabled") is False
     passage = report.get("passage")
-    passage_contract_ok = True
-    if isinstance(passage, dict) and passage.get("enabled") is True:
-        production_passage = report.get("production_passage")
-        passage_contract_ok = bool(
-            isinstance(production_passage, dict)
-            and production_passage.get("runtime_mode") == PRODUCTION_PASSAGE_MODE
-            and production_passage.get("runtime_profile_sha256")
-            == PRODUCTION_PASSAGE_PROFILE_SHA256
-        )
+    passage_contract_ok = isinstance(passage, dict) and passage.get("enabled") is False
     return bool(
         report.get("pipeline_execution_contract")
         == PRODUCTION_BATCH_EXECUTION_CONTRACT
@@ -1165,12 +1099,6 @@ def _qualification(
         "min_pipeline_pairs_per_second": _nested_number(
             report, "pipeline_pairs_per_second"
         ),
-        "min_body_reid_active_pairs": _nested_number(
-            report, "body_reid", "active_pair_count"
-        ),
-        "min_body_reid_embedded_images": _nested_number(
-            report, "body_reid", "embedded_images"
-        ),
         "min_target_candidate_frames": _nested_number_sum(
             report,
             "identity_outcomes",
@@ -1189,21 +1117,6 @@ def _qualification(
         "max_cycle_p95_ms": _nested_number(report, "cycle_ms", "p95_ms"),
         "max_cadence_overrun_ratio": _nested_number(
             report, "cadence", "overrun_ratio"
-        ),
-        "max_body_reid_prepare_p95_ms": _nested_number(
-            report, "body_reid", "prepare_ms", "p95_ms"
-        ),
-        "max_body_reid_inference_p95_ms": _nested_number(
-            report, "body_reid", "inference_ms", "p95_ms"
-        ),
-        "max_body_reid_peak_pending": _nested_number(
-            report, "body_reid", "peak_pending"
-        ),
-        "max_body_reid_dropped_stale": _nested_number(
-            report, "body_reid", "queue", "dropped_stale"
-        ),
-        "max_body_reid_dropped_capacity": _nested_number(
-            report, "body_reid", "queue", "dropped_capacity"
         ),
         "max_process_rss_mib": _nested_number(
             report, "profile", "telemetry_summary", "process_rss_mib", "max"
@@ -1324,46 +1237,6 @@ def _comparison(run_records: list[dict[str, object]]) -> dict[str, object]:
                     value
                     for report in reports
                     for value in [_metric(report, "full_pair_ms_including_replay_read", "p95_ms")]
-                    if value is not None
-                ]
-            ),
-            "body_reid_active_pair_ratio": _aggregate(
-                [
-                    value
-                    for report in reports
-                    for value in [_metric(report, "body_reid", "active_pair_ratio")]
-                    if value is not None
-                ]
-            ),
-            "body_reid_prepare_p95_ms": _aggregate(
-                [
-                    value
-                    for report in reports
-                    for value in [_metric(report, "body_reid", "prepare_ms", "p95_ms")]
-                    if value is not None
-                ]
-            ),
-            "body_reid_inference_p95_ms": _aggregate(
-                [
-                    value
-                    for report in reports
-                    for value in [_metric(report, "body_reid", "inference_ms", "p95_ms")]
-                    if value is not None
-                ]
-            ),
-            "body_reid_peak_pending": _aggregate(
-                [
-                    value
-                    for report in reports
-                    for value in [_metric(report, "body_reid", "peak_pending")]
-                    if value is not None
-                ]
-            ),
-            "body_reid_embedded_images": _aggregate(
-                [
-                    value
-                    for report in reports
-                    for value in [_metric(report, "body_reid", "embedded_images")]
                     if value is not None
                 ]
             ),
@@ -1510,14 +1383,6 @@ def _arguments() -> argparse.Namespace:
     parser.add_argument("--warmup-pairs", type=int, default=15)
     parser.add_argument("--max-pairs", type=int, default=600)
     parser.add_argument("--target-label")
-    parser.add_argument(
-        "--passage-successor-model",
-        type=Path,
-        help=(
-            "Optional feature-only passage checkpoint forwarded to every canonical replay "
-            "as a shadow. Per-workload passage_ground_truth may be supplied in the manifest."
-        ),
-    )
     parser.add_argument(
         "--deferred-recognition-batch-size",
         type=int,
@@ -1667,12 +1532,6 @@ def _replay_command(
     )
     if args.target_label:
         command.extend(["--target-label", args.target_label])
-    passage_successor_model = getattr(args, "passage_successor_model", None)
-    if passage_successor_model is not None:
-        command.extend(["--passage-successor-model", str(passage_successor_model)])
-    passage_ground_truth = workload.get("passage_ground_truth")
-    if passage_ground_truth is not None:
-        command.extend(["--passage-ground-truth", str(passage_ground_truth)])
     if args.tracker_config is not None:
         command.extend(["--tracker-config", str(args.tracker_config)])
     if args.calibration_json:

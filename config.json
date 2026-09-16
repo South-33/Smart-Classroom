@@ -258,7 +258,6 @@
   "engine": {
     "pair_rate_fraction": 1.0,
     "camera_stale_seconds": 0.25,
-    "recent_pose_halo_ms": 200.0,
     "inside_detector_reject_luma": 20,
     "inside_detector_resume_luma": 24,
     "inside_detector_reject_contrast": 12,
@@ -275,34 +274,10 @@
     "max_pending_sessions": 1
   },
   "body_reid": {
-    "enabled": false,
-    "model": "personvit_s16",
-    "model_path": "output/soma_personvit/personvit_vits16_ain_unified_aug_n.onnx",
-    "engine_path": "output/soma_personvit/personvit_vits16_ain_unified_aug_n_fp16.engine",
-    "refresh_ms": 500.0,
-    "max_request_age_ms": 250.0,
-    "max_batch_size": 2,
-    "max_pending": 16
+    "enabled": false
   },
   "passage": {
-    "enabled": false,
-    "shadow_only": true,
-    "handoff_zones": {
-      "inside": [
-        0.0,
-        0.45,
-        0.8,
-        1.05,
-        0.55
-      ],
-      "outside": [
-        0.62,
-        1.0,
-        0.8,
-        1.05,
-        0.5
-      ]
-    }
+    "enabled": false
   },
   "resources": {
     "memory_warning_mib": 1024,

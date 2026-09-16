@@ -262,14 +262,8 @@ trap - EXIT
         $allowedEngineFiles = @(
             "config.json",
             "pipeline/src/smartcampus/config.py",
-            "pipeline/src/smartcampus/continuity.py",
+            "pipeline/src/smartcampus/pipeline_contract.py",
             "pipeline/src/smartcampus/types.py",
-            "pipeline/src/smartcampus/passage/v30.py",
-            "pipeline/src/smartcampus/passage/v30_runtime.py",
-            "pipeline/src/smartcampus/passage/v30_profile.py",
-            "pipeline/src/smartcampus/passage/v32_profile.py",
-            "pipeline/src/smartcampus/passage/production_profile.py",
-            "pipeline/src/smartcampus/passage/features.py",
             "pipeline/src/smartcampus/runtime/attendance.py",
             "pipeline/src/smartcampus/runtime/doorway.py",
             "pipeline/src/smartcampus/runtime/engine.py",
@@ -278,9 +272,7 @@ trap - EXIT
             "pipeline/src/smartcampus/runtime/recognition.py",
             "pipeline/src/smartcampus/runtime/appearance_identity.py",
             "pipeline/src/smartcampus/cameras/adaptive_exposure.py",
-            "pipeline/src/smartcampus/person/body_reid.py",
-            "pipeline/src/smartcampus/person/personvit_tensorrt.py",
-            "pipeline/src/smartcampus/person/rtmpose_topdown.py",
+            "pipeline/src/smartcampus/person/topdown_pose.py",
             "pipeline/src/smartcampus/person/ultralytics_tracker.py",
             "pipeline/src/smartcampus/person/ultralytics_batched.py",
             "pipeline/src/smartcampus/person/yolo_pose_frame.py",
@@ -360,10 +352,6 @@ python jetson/services/check_production_runtime.py --wait-seconds 120 --summary
 echo '[4/4] Verifying engine feature ownership and recorder isolation'
 .venv/bin/python - <<'PY'
 from smartcampus.config import load_production_config
-from smartcampus.passage.production_profile import (
-    PRODUCTION_PASSAGE_CANDIDATE_ID,
-    PRODUCTION_PASSAGE_PROFILE_SHA256,
-)
 from smartcampus.runtime.preview_ipc import read_status
 
 status = read_status(max_age_seconds=5.0)
@@ -372,44 +360,14 @@ if not status:
 config = load_production_config('config.json')
 health = status.get('health') or {}
 body = health.get('body_reid') or {}
-if bool(body.get('enabled')) != bool(config.body_reid.enabled):
-    raise SystemExit(
-        f'Body ReID enable mismatch: live={body.get("enabled")!r} '
-        f'expected={config.body_reid.enabled!r}'
-    )
-if config.body_reid.enabled:
-    if not body.get('runtime'):
-        raise SystemExit('Body ReID is enabled but the live TensorRT runtime is unavailable')
-    if body.get('model') != config.body_reid.model:
-        raise SystemExit(
-            f'Body ReID model mismatch: live={body.get("model")!r} '
-            f'expected={config.body_reid.model!r}'
-        )
-    if int(body.get('max_batch_size') or 0) != int(config.body_reid.max_batch_size):
-        raise SystemExit('Body ReID live batch policy does not match config')
 passage = status.get('passage') or {}
-if bool(passage.get('enabled')) != bool(config.passage.enabled):
-    raise SystemExit(
-        f'Passage enable mismatch: live={passage.get("enabled")!r} '
-        f'expected={config.passage.enabled!r}'
-    )
-actual_candidate = passage.get('candidate_id')
-actual_sha = passage.get('profile_sha256')
-if config.passage.enabled:
-    if actual_candidate != PRODUCTION_PASSAGE_CANDIDATE_ID:
-        raise SystemExit(
-            f'Passage candidate mismatch: live={actual_candidate!r} '
-            f'expected={PRODUCTION_PASSAGE_CANDIDATE_ID!r}'
-        )
-    if actual_sha != PRODUCTION_PASSAGE_PROFILE_SHA256:
-        raise SystemExit(
-            f'Passage profile mismatch: live={actual_sha!r} '
-            f'expected={PRODUCTION_PASSAGE_PROFILE_SHA256!r}'
-        )
-print(
-    f'body_reid={body.get("enabled")} runtime={body.get("runtime")} '
-    f'passage={passage.get("enabled")} candidate={actual_candidate}'
-)
+if config.body_reid.enabled or config.passage.enabled:
+    raise SystemExit('Tracked production config must keep passage and learned Body ReID disabled')
+if bool(body.get('enabled')):
+    raise SystemExit('Live engine unexpectedly reports learned Body ReID enabled')
+if bool(passage.get('enabled')):
+    raise SystemExit('Live engine unexpectedly reports passage enabled')
+print('body_reid=False passage=False')
 PY
 
 recorder_pid_after=$(systemctl --user show smartcampus-recorder.service -p MainPID --value)

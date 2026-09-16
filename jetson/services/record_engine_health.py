@@ -138,22 +138,10 @@ def build_health_record(
     batch_total = batch_total if isinstance(batch_total, dict) else {}
     batch_wait = stages.get("batch_wait_ms")
     batch_wait = batch_wait if isinstance(batch_wait, dict) else {}
-    body_reid_prepare = stages.get("body_reid_prepare_ms")
-    body_reid_prepare = body_reid_prepare if isinstance(body_reid_prepare, dict) else {}
-    body_reid = stages.get("body_reid_ms")
-    body_reid = body_reid if isinstance(body_reid, dict) else {}
-    body_reid_batch = stages.get("body_reid_batch_size")
-    body_reid_batch = body_reid_batch if isinstance(body_reid_batch, dict) else {}
     body_reid_state = health.get("body_reid")
     body_reid_state = body_reid_state if isinstance(body_reid_state, dict) else {}
-    passage = stages.get("passage_ms")
-    passage = passage if isinstance(passage, dict) else {}
-    passage_personvit = stages.get("passage_personvit_ms")
-    passage_personvit = passage_personvit if isinstance(passage_personvit, dict) else {}
-    passage_personvit_batch = stages.get("passage_personvit_batch_size")
-    passage_personvit_batch = (
-        passage_personvit_batch if isinstance(passage_personvit_batch, dict) else {}
-    )
+    passage_state = status.get("passage")
+    passage_state = passage_state if isinstance(passage_state, dict) else {}
     streams = status.get("streams")
     streams = streams if isinstance(streams, dict) else {}
     safe_streams = {
@@ -198,27 +186,8 @@ def build_health_record(
                 "batch_total_p50_ms_30s": batch_total.get("p50_30s"),
                 "batch_total_p95_ms_30s": batch_total.get("p95_30s"),
                 "batch_wait_p50_ms_30s": batch_wait.get("p50_30s"),
-                "body_reid_prepare_p50_ms_30s": body_reid_prepare.get("p50_30s"),
-                "body_reid_prepare_p95_ms_30s": body_reid_prepare.get("p95_30s"),
-                "body_reid_p50_ms_30s": body_reid.get("p50_30s"),
-                "body_reid_p95_ms_30s": body_reid.get("p95_30s"),
-                "body_reid_batch_p50_30s": body_reid_batch.get("p50_30s"),
-                "body_reid_batch_p95_30s": body_reid_batch.get("p95_30s"),
-                "body_reid_pending": body_reid_state.get("pending"),
-                "body_reid_dropped_stale": body_reid_state.get("dropped_stale"),
-                "body_reid_dropped_capacity": body_reid_state.get("dropped_capacity"),
-                # Passage timing is deliberately copied without any passage
-                # events, track IDs, identities, occupancy, or candidate
-                # decisions. This lets performance work use the long-lived
-                # health log without opening semantic passage output.
-                "passage_current_ms_2s": passage.get("current_2s"),
-                "passage_p50_ms_30s": passage.get("p50_30s"),
-                "passage_p95_ms_30s": passage.get("p95_30s"),
-                "passage_personvit_current_ms_2s": passage_personvit.get("current_2s"),
-                "passage_personvit_p50_ms_30s": passage_personvit.get("p50_30s"),
-                "passage_personvit_p95_ms_30s": passage_personvit.get("p95_30s"),
-                "passage_personvit_batch_p50_30s": passage_personvit_batch.get("p50_30s"),
-                "passage_personvit_batch_p95_30s": passage_personvit_batch.get("p95_30s"),
+                "body_reid_enabled": body_reid_state.get("enabled"),
+                "passage_enabled": passage_state.get("enabled"),
             },
             "resources": {
                 "memory_available_bytes": health.get("memory_available_bytes"),

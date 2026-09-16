@@ -19,7 +19,7 @@ from smartcampus.runtime.engine import (
     CaptureWorker,
     ProductionEngine,
     _assert_live_optional_perception_disabled,
-    _passage_camera_role,
+    _camera_role,
     _refresh_pose_metering_faces,
     _sync_exposure_if_capture_changed,
 )
@@ -39,7 +39,6 @@ from smartcampus.runtime.recording_publish import RecordingPublishItem, Recordin
 from smartcampus.runtime.recording_ipc import request_recording_pair
 from smartcampus.runtime.scheduler import FramePacket, LatestFrameScheduler
 from smartcampus.person.body_pose import estimate_pose_direction
-from smartcampus.person.body_reid import BodyReidRequest
 from smartcampus.cameras.frame_lease import FrameLease
 from smartcampus.face.identity import EnrollmentRegistry, EnrollmentStore
 from jetson.services import soak as soak_jetson_stack
@@ -414,7 +413,6 @@ def test_production_config_projection_excludes_experiment_sections(tmp_path: Pat
     assert not hasattr(config.app, "guest_memory")
     assert not hasattr(config.app, "liveness")
     assert config.engine.pair_rate_fraction == 1.0
-    assert config.engine.recent_pose_halo_ms == 200.0
     assert config.engine.inside_detector_reject_luma == 20.0
     assert config.engine.inside_detector_resume_luma == 24.0
     assert config.engine.inside_detector_reject_contrast == 12.0
@@ -431,8 +429,6 @@ def test_production_config_projection_excludes_experiment_sections(tmp_path: Pat
     assert config.anti_spoof.max_batch_size == 6
     assert config.anti_spoof.confirm_spoof_hits == 2
     assert config.body_reid.enabled is False
-    assert config.body_reid.model == "personvit_s16"
-    assert config.body_reid.max_batch_size == 2
     assert config.passage.enabled is False
 
 
@@ -481,14 +477,13 @@ def test_slack_scheduler_runs_only_one_ancillary_unit() -> None:
     engine.scheduler = SimpleNamespace(has_ready_batch=lambda: False)
     engine._service_anti_spoof = lambda: calls.append("pad") or True
     engine._service_recognition_gpu = lambda: calls.append("adaface") or True
-    engine._service_body_reid = lambda: calls.append("body_reid") or True
     engine._service_enrollment_gpu = lambda: calls.append("enrollment") or True
 
     assert engine._service_one_slack_unit() is True
     assert calls == ["pad"]
 
 
-def test_slack_scheduler_runs_body_reid_after_face_work() -> None:
+def test_slack_scheduler_runs_enrollment_after_face_work() -> None:
     engine = ProductionEngine(
         config_path=Path("config.json"),
         registry_path=Path("registry.json"),
@@ -497,59 +492,13 @@ def test_slack_scheduler_runs_body_reid_after_face_work() -> None:
     engine.scheduler = SimpleNamespace(has_ready_batch=lambda: False)
     engine._service_anti_spoof = lambda: calls.append("pad") or False
     engine._service_recognition_gpu = lambda: calls.append("adaface") or False
-    engine._service_body_reid = lambda: calls.append("body_reid") or True
     engine._service_enrollment_gpu = lambda: calls.append("enrollment") or True
 
     assert engine._service_one_slack_unit() is True
-    assert calls == ["pad", "adaface", "body_reid"]
+    assert calls == ["pad", "adaface", "enrollment"]
 
 
-def test_body_reid_service_publishes_by_continuity_token_and_marks_completed() -> None:
-    engine = ProductionEngine(
-        config_path=Path("config.json"),
-        registry_path=Path("registry.json"),
-    )
-    requests = (
-        BodyReidRequest("c:1", "A", 1, 10, 100.0, np.zeros((256, 128, 3), np.uint8)),
-        BodyReidRequest("c:2", "B", 2, 11, 101.0, np.ones((256, 128, 3), np.uint8)),
-    )
-    completed: list[str] = []
-    recorded: list[tuple[str, float, tuple[float, ...]]] = []
-    engine.body_reid_queue = SimpleNamespace(
-        pop_batch=lambda **_kwargs: requests,
-        mark_completed=lambda request: completed.append(request.continuity_id),
-    )
-    engine.body_reid_model = SimpleNamespace(
-        embed_crops=lambda _crops: [
-            np.asarray([1.0, 0.0], dtype=np.float32),
-            np.asarray([0.0, 1.0], dtype=np.float32),
-        ]
-    )
-    engine.continuity = SimpleNamespace(
-        record_body_embedding=lambda continuity_id, *, timestamp_ms, embedding: (
-            recorded.append(
-                (
-                    continuity_id,
-                    timestamp_ms,
-                    tuple(float(value) for value in embedding),
-                )
-            )
-            or True
-        )
-    )
-    engine.production_config = SimpleNamespace(
-        body_reid=SimpleNamespace(max_batch_size=2)
-    )
-    engine.latest_continuity = SimpleNamespace(
-        sources=(SimpleNamespace(timestamp_ms=101.0),)
-    )
-
-    assert engine._service_body_reid() is True
-    assert [item[0] for item in recorded] == ["c:1", "c:2"]
-    assert completed == ["c:1", "c:2"]
-
-
-def test_face_presence_attendance_does_not_depend_on_passage() -> None:
+def test_face_presence_records_attendance_directly() -> None:
     engine = ProductionEngine(
         config_path=Path("config.json"),
         registry_path=Path("registry.json"),
@@ -561,8 +510,6 @@ def test_face_presence_attendance_does_not_depend_on_passage() -> None:
     engine.attendance = SimpleNamespace(
         record_presence=lambda **payload: recorded.append(payload)
     )
-    engine.passage = None
-    engine.passage_v30 = None
 
     engine._record_identity_observation(
         slot_id="A",
@@ -618,43 +565,39 @@ def test_production_config_rejects_retired_passage_settings(
     path = tmp_path / "production.json"
     path.write_text(json.dumps(payload), encoding="utf-8")
 
-    with pytest.raises(ValueError, match="frozen V32 runtime surface"):
+    with pytest.raises(ValueError, match="retired V30/V32 runtime surface"):
         load_production_config(path)
 
 
-def test_enabled_body_reid_requires_personvit_artifacts(tmp_path: Path) -> None:
+def test_production_config_rejects_retired_body_reid_settings(tmp_path: Path) -> None:
+    payload = _production_payload()
+    payload["body_reid"]["model_path"] = "personvit.onnx"
+    path = tmp_path / "production.json"
+    path.write_text(json.dumps(payload), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="learned Body ReID is retired"):
+        load_production_config(path)
+
+
+def test_production_config_rejects_enabled_body_reid(tmp_path: Path) -> None:
     payload = _production_payload()
     payload["body_reid"]["enabled"] = True
-    payload["body_reid"].pop("engine_path")
     path = tmp_path / "production.json"
     path.write_text(json.dumps(payload), encoding="utf-8")
 
-    with pytest.raises(ValueError, match="enabled body ReID requires model_path and engine_path"):
+    with pytest.raises(ValueError, match="body_reid.enabled must remain false"):
         load_production_config(path)
 
 
-def test_enabled_passage_requires_shared_body_reid(tmp_path: Path) -> None:
+def test_production_config_rejects_enabled_passage_until_successor_exists(
+    tmp_path: Path,
+) -> None:
     payload = _production_payload()
     payload["passage"]["enabled"] = True
-    payload["body_reid"]["enabled"] = False
     path = tmp_path / "production.json"
     path.write_text(json.dumps(payload), encoding="utf-8")
 
-    with pytest.raises(ValueError, match="shared body_reid"):
-        load_production_config(path)
-
-
-def test_enabled_passage_requires_both_camera_handoff_zones(tmp_path: Path) -> None:
-    payload = _production_payload()
-    payload["body_reid"]["enabled"] = True
-    payload["passage"]["enabled"] = True
-    payload["passage"]["handoff_zones"] = {
-        "inside": [0.0, 0.45, 0.8, 1.05, 0.55],
-    }
-    path = tmp_path / "production.json"
-    path.write_text(json.dumps(payload), encoding="utf-8")
-
-    with pytest.raises(ValueError, match="handoff_zones"):
+    with pytest.raises(ValueError, match="new passage classifier"):
         load_production_config(path)
 
 
@@ -1413,10 +1356,10 @@ def test_engine_can_publish_starting_status_before_config_is_loaded(
     assert status["passage"]["enabled"] is False
 
 
-def test_passage_roles_are_derived_from_camera_viewpoint_not_slot_order() -> None:
-    assert _passage_camera_role("outside_cam") == "outside"
-    assert _passage_camera_role("Inside Camera") == "inside"
-    assert _passage_camera_role("standalone") is None
+def test_camera_roles_are_derived_from_viewpoint_not_slot_order() -> None:
+    assert _camera_role("outside_cam") == "outside"
+    assert _camera_role("Inside Camera") == "inside"
+    assert _camera_role("standalone") is None
 
 
 def test_pose_keypoints_follow_bytetrack_detection_index() -> None:

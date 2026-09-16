@@ -43,7 +43,6 @@ configure_inference_process_environment()
 
 import cv2  # noqa: E402
 import numpy as np  # noqa: E402
-from smartcampus.continuity import ContinuityOwner, ContinuityStream  # noqa: E402
 from smartcampus.runtime.backends import create_face_embedder, create_person_tracker  # noqa: E402
 from smartcampus.face.anti_spoof import MiniFasRunner  # noqa: E402
 from smartcampus.face.scene_scanner import (  # noqa: E402
@@ -60,7 +59,7 @@ from smartcampus.face.pose_face_crop import (  # noqa: E402
     PoseKeypointFaceEmbedder,
     ThreePointScrfdFaceEmbedder,
 )
-from smartcampus.person.rtmpose_topdown import (  # noqa: E402
+from smartcampus.person.topdown_pose import (  # noqa: E402
     INSIDE_POSE_BOTTOM_EDGE_RATIO,
 )
 from smartcampus.person.ultralytics_tracker import prepare_detector_frame  # noqa: E402
@@ -1476,37 +1475,10 @@ def _arguments() -> argparse.Namespace:
         ),
     )
     parser.add_argument(
-        "--passage-ground-truth",
-        type=Path,
-        help=(
-            "Optional labelled passage JSON. When supplied, replay also runs the "
-            "production passage/occupancy logic and scores confirmed events."
-        ),
-    )
-    parser.add_argument(
-        "--passage",
-        action=argparse.BooleanOptionalAction,
-        default=None,
-        help=(
-            "Override production passage execution. By default replay follows passage.enabled "
-            "from the supplied production config; --passage is accepted only when that config "
-            "also enables passage, while --no-passage always disables it."
-        ),
-    )
-    parser.add_argument(
-        "--passage-successor-model",
-        type=Path,
-        help=(
-            "Optional feature-only PassageNet checkpoint to run as a replay shadow. "
-            "It consumes the shared continuity/SceneFeatureStream path and never changes "
-            "the production V32 passage decision."
-        ),
-    )
-    parser.add_argument(
         "--topdown-pose-model",
         type=Path,
         help=(
-            "Optional RTMPose ONNX model layered on the canonical detect/tracker adapter. "
+            "Optional YOLO pose model override layered on the canonical detect/tracker adapter. "
             "When set, --detector-task must resolve to detect."
         ),
     )
@@ -1529,7 +1501,7 @@ def _arguments() -> argparse.Namespace:
         "--topdown-pose-schedule",
         choices=("all", "skip"),
         default=None,
-        help="Optional RTMPose schedule override; defaults to the loaded production config.",
+        help="Optional pose schedule override; defaults to the loaded production config.",
     )
     parser.add_argument(
         "--topdown-pose-cache-frames",
@@ -1824,8 +1796,6 @@ def _arguments() -> argparse.Namespace:
         parser.error("--topdown-pose-model requires --detector-task detect")
     if args.deferred_face_search and args.face_path != "scrfd":
         parser.error("--deferred-face-search requires --face-path scrfd")
-    if args.passage_successor_model is not None and not args.passage_successor_model.is_file():
-        parser.error(f"--passage-successor-model not found: {args.passage_successor_model}")
     if args.face_scan_hz <= 0.0:
         parser.error("--face-scan-hz must be positive")
     if args.face_scan_max_edge <= 0:
@@ -1886,381 +1856,11 @@ def _resolve_face_path(
     return str(production_config.recognition.face_path_mode)
 
 
-def _resolve_passage_enabled(
-    requested: bool | None,
-    production_config: Any,
-) -> bool:
-    """Resolve replay passage execution without silently overriding production config."""
-
-    configured = bool(production_config.passage.enabled)
-    if requested is None:
-        return configured
-    if requested is False:
-        return False
-    if not configured:
-        raise RuntimeError(
-            "--passage requested but the supplied production config has passage.enabled=false; "
-            "use an explicit passage-enabled test config for historical/final-stage passage work"
-        )
-    return True
-
-
-def _load_passage_successor(path: Path | None) -> Any | None:
-    if path is None:
-        return None
-    from smartcampus.passage.model import load_passage_model
-
-    return load_passage_model(path)
-
-
-def _new_passage_successor_runtime(loaded: Any | None) -> Any | None:
-    if loaded is None:
-        return None
-    from smartcampus.passage.model import PassageModelRuntime
-
-    return PassageModelRuntime(loaded)
-
-
-def _new_passage_feature_stream(
-    *,
-    passage_enabled: bool,
-    successor_loaded: Any | None,
-) -> Any | None:
-    if not passage_enabled and successor_loaded is None:
-        return None
-    from smartcampus.passage.features import SceneFeatureStream
-
-    if successor_loaded is None:
-        return SceneFeatureStream()
-    return SceneFeatureStream(
-        sample_hz=successor_loaded.config.sample_hz,
-        history_ms=successor_loaded.config.history_ms,
-        config=successor_loaded.config.scene_features,
-    )
-
-
-def _observe_passage_feature(
-    stream: Any | None,
-    continuity_update: Any,
-    *,
-    timestamp_ms: float,
-) -> Any | None:
-    if stream is None:
-        return None
-    from smartcampus.passage.features import scene_frame_from_continuity
-
-    return stream.observe(
-        scene_frame_from_continuity(continuity_update, timestamp_ms=float(timestamp_ms))
-    )
-
-
-def _new_passage_replay(production_config: Any) -> tuple[Any | None, Any | None]:
-    """Construct the frozen passage runtime only after passage is explicitly enabled."""
-
-    policy = production_config.passage
-    if not policy.enabled:
-        return None, None
-    from smartcampus.passage.logic import HandoffZone
-    from smartcampus.passage.v30_runtime import V30PassageRuntime
-
-    runtime = V30PassageRuntime(
-        zones={
-            role: HandoffZone(*values)
-            for role, values in policy.handoff_zones.items()
-        },
-        shadow_only=policy.shadow_only,
-        run_id="production-replay",
-    )
-    return runtime, runtime.reconciler
-
-
-def _new_body_reid_model(production_config: Any) -> Any | None:
-    """Construct the optional learned body-ReID model only when configured."""
-
-    policy = production_config.body_reid
-    if not policy.enabled:
-        return None
-    if not policy.engine_path or not policy.model_path:
-        raise RuntimeError("enabled production body ReID requires model and engine artifacts")
-    from smartcampus.person.personvit_tensorrt import TensorRTPersonViT
-
-    return TensorRTPersonViT(
-        policy.engine_path,
-        policy.model_path,
-    )
-
-
-def _new_body_reid_queue(
-    production_config: Any,
-    *,
-    passage_enabled: bool = False,
-) -> Any | None:
-    """Mirror the live bounded latest-only body-ReID scheduler.
-
-    Frozen V32 temporarily remains the sole PersonViT scheduler when passage is
-    enabled. It publishes the exact embeddings it already needs into the shared
-    continuity owner, so starting this queue as well would duplicate inference.
-    """
-
-    policy = production_config.body_reid
-    if not policy.enabled or passage_enabled:
-        return None
-    from smartcampus.person.body_reid import BodyReidQueue
-
-    return BodyReidQueue(
-        refresh_ms=policy.refresh_ms,
-        max_request_age_ms=policy.max_request_age_ms,
-        max_pending=policy.max_pending,
-    )
-
-
-def _service_replay_body_reid(
-    queue: Any | None,
-    model: Any | None,
-    continuity: ContinuityOwner | None,
-    *,
-    now_ms: float,
-    max_batch_size: int,
-    allow: bool = True,
-) -> dict[str, object]:
-    """Run one live-parity body-ReID slack unit without waiting to fill a batch."""
-
-    pending_before = 0 if queue is None else queue.pending_count
-    result: dict[str, object] = {
-        "batch_size": 0,
-        "elapsed_ms": 0.0,
-        "pending_before": pending_before,
-        "pending_after": pending_before,
-        "published": 0,
-        "skipped_for_higher_priority_work": bool(not allow and pending_before),
-    }
-    if not allow or queue is None or model is None or continuity is None:
-        return result
-    requests = queue.pop_batch(now_ms=float(now_ms), max_batch_size=int(max_batch_size))
-    if not requests:
-        result["pending_after"] = queue.pending_count
-        return result
-    started = time.perf_counter()
-    vectors = model.embed_crops([request.crop for request in requests])
-    elapsed_ms = (time.perf_counter() - started) * 1000.0
-    if len(vectors) != len(requests):
-        raise RuntimeError("PersonViT did not return one embedding per body ReID request")
-    published = 0
-    for request, vector in zip(requests, vectors, strict=True):
-        published += int(
-            continuity.record_body_embedding(
-                request.continuity_id,
-                timestamp_ms=request.timestamp_ms,
-                embedding=vector,
-            )
-        )
-        queue.mark_completed(request)
-    result.update(
-        {
-            "batch_size": len(requests),
-            "elapsed_ms": elapsed_ms,
-            "pending_after": queue.pending_count,
-            "published": published,
-        }
-    )
-    return result
-
-
-def _resolve_replay_passage_identity(
-    runtime: Any | None,
-    *,
-    stream_index: int,
-    track_id: int,
-    label: str,
-    timestamp_ms: float,
-    confidence: float | None,
-) -> None:
-    if runtime is None:
-        return
-    slot_id = "A" if stream_index == 0 else "B"
-    passage_track_id = track_id
-    stable_id = runtime.stable_id_for_raw(slot_id, track_id)
-    if stable_id is not None:
-        passage_track_id = stable_id
-    runtime.resolve_identity(slot_id, track_id, label, timestamp_ms=timestamp_ms)
-    passage = runtime.reconciler
-    bounded_confidence = 0.0 if confidence is None else float(confidence)
-    if stream_index == 0:
-        passage.ensure_inside_identity(
-            label,
-            timestamp_ms=timestamp_ms,
-            confidence=bounded_confidence,
-            arrival_slot_id=slot_id,
-            arrival_track_id=passage_track_id,
-        )
-    else:
-        passage.ensure_outside_identity(label)
-
-
-def _run_passage_cycle(
-    runtime: Any,
-    personvit: Any,
-    streams: list[Any],
-    *,
-    continuity: ContinuityOwner | None,
-) -> Any:
-    from smartcampus.passage.runtime_cycle import service_passage_cycle
-
-    return service_passage_cycle(runtime, personvit, streams, continuity=continuity)
-
-
-def _service_replay_passage(
-    runtime: Any | None,
-    personvit: Any | None,
-    *,
-    snapshots_by_stream: list[list[Any]],
-    frames: list[Any],
-    batch_timestamps_ms: list[float],
-    continuity: ContinuityOwner | None = None,
-) -> tuple[list[dict[str, object]], list[dict[str, object]], dict[str, float | int]]:
-    if runtime is None or personvit is None:
-        return [], [], {
-            "elapsed_ms": 0.0,
-            "personvit_ms": 0.0,
-            "personvit_batch_size": 0,
-            "personvit_eligible_count": 0,
-        }
-    from smartcampus.passage.runtime_cycle import PassageCycleStream
-
-    streams = [
-        PassageCycleStream(
-            slot_id="A" if stream_index == 0 else "B",
-            camera_role="inside" if stream_index == 0 else "outside",
-            frame=frames[stream_index],
-            snapshots=tuple(snapshots),
-            captured_at=float(batch_timestamps_ms[stream_index]) / 1000.0,
-        )
-        for stream_index, snapshots in enumerate(snapshots_by_stream)
-    ]
-    result = _run_passage_cycle(runtime, personvit, streams, continuity=continuity)
-    for stream_index, snapshots in enumerate(snapshots_by_stream):
-        for snapshot in snapshots:
-            if (
-                snapshot.is_known
-                and snapshot.decision_status == "accepted"
-                and snapshot.decision_label
-            ):
-                _resolve_replay_passage_identity(
-                    runtime,
-                    stream_index=stream_index,
-                    track_id=int(snapshot.track_id),
-                    label=str(snapshot.decision_label),
-                    timestamp_ms=float(snapshot.timestamp_ms),
-                    confidence=(
-                        snapshot.decision_score
-                        if snapshot.decision_score is not None
-                        else snapshot.confidence
-                    ),
-                )
-    return (
-        [],
-        [event.payload() for event in result.emitted],
-        {
-            "elapsed_ms": float(result.elapsed_ms),
-            "personvit_ms": float(result.personvit_ms),
-            "personvit_batch_size": int(result.personvit_batch_size),
-            "personvit_eligible_count": int(result.personvit_eligible_count),
-        },
-    )
-
-
-def _score_passage_events(
-    actual: list[dict[str, object]],
-    ground_truth: dict[str, Any] | None,
-) -> dict[str, object] | None:
-    if ground_truth is None:
-        return None
-    expected = list(ground_truth.get("events") or [])
-    unmatched_actual = set(range(len(actual)))
-    matches: list[dict[str, object]] = []
-    misses: list[dict[str, object]] = []
-    for event in expected:
-        start_ms = float(event["start_seconds"]) * 1000.0
-        end_ms = float(event["end_seconds"]) * 1000.0
-        candidates = [
-            index
-            for index in unmatched_actual
-            if actual[index].get("direction") == event.get("direction")
-            and start_ms <= float(actual[index]["timestamp_ms"]) <= end_ms
-        ]
-        if not candidates:
-            misses.append(event)
-            continue
-        midpoint = (start_ms + end_ms) * 0.5
-        selected = min(
-            candidates,
-            key=lambda index: abs(float(actual[index]["timestamp_ms"]) - midpoint),
-        )
-        unmatched_actual.remove(selected)
-        matches.append({"expected": event, "actual": actual[selected]})
-    false_events = [actual[index] for index in sorted(unmatched_actual)]
-    precision = len(matches) / max(1, len(matches) + len(false_events))
-    recall = len(matches) / max(1, len(expected))
-    return {
-        "expected_events": len(expected),
-        "matched_events": len(matches),
-        "missed_events": misses,
-        "false_events": false_events,
-        "precision": round(precision, 4),
-        "recall": round(recall, 4),
-        "f1": round(2 * precision * recall / max(1e-9, precision + recall), 4),
-        "matches": matches,
-    }
-
-
-def _fragmentation_evidence_candidates(
-    evidence_timeline: list[dict[str, object]],
-    *,
-    window_ms: float = 2_000.0,
-) -> list[dict[str, object]]:
-    """Find nearby same-state evidence produced by different local track IDs."""
-    candidates: list[dict[str, object]] = []
-    ordered = sorted(
-        evidence_timeline,
-        key=lambda item: float(item.get("timestamp_ms") or 0.0),
-    )
-    for index, current in enumerate(ordered):
-        current_time = float(current.get("timestamp_ms") or 0.0)
-        for previous in reversed(ordered[:index]):
-            delta_ms = current_time - float(previous.get("timestamp_ms") or 0.0)
-            if delta_ms > window_ms:
-                break
-            if (
-                previous.get("slot_id") == current.get("slot_id")
-                and previous.get("state") == current.get("state")
-                and previous.get("track_id") != current.get("track_id")
-            ):
-                candidates.append(
-                    {
-                        "delta_ms": round(delta_ms, 3),
-                        "previous": previous,
-                        "current": current,
-                    }
-                )
-    return candidates
-
-
 def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
     _assert_engine_stopped()
     started_wall_time = time.time()
     config = load_config(args.config)
     production_config = load_production_config(args.config)
-    passage_enabled = _resolve_passage_enabled(args.passage, production_config)
-    args.effective_passage_enabled = passage_enabled
-    if (
-        args.passage_ground_truth is not None
-        and not passage_enabled
-        and args.passage_successor_model is None
-    ):
-        raise ValueError(
-            "--passage-ground-truth requires an enabled production passage config "
-            "or --passage-successor-model"
-        )
     if args.detector_model is not None:
         config.model.yolo_model = str(args.detector_model.expanduser().resolve())
     if args.detector_task is not None:
@@ -2453,41 +2053,6 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
         if args.max_face_attempts_per_batch > 0
         else None
     )
-    passage_runtime, passage = (
-        _new_passage_replay(production_config)
-        if passage_enabled
-        else (None, None)
-    )
-    body_reid_model = _new_body_reid_model(production_config)
-    body_reid_queue = _new_body_reid_queue(
-        production_config,
-        passage_enabled=passage_enabled,
-    )
-    # Frozen V32 and the shared continuity service share one learned body model
-    # only when both features are explicitly enabled. Disabled upstream replay
-    # does not import or initialize either optional model stack.
-    passage_personvit = body_reid_model if passage_enabled else None
-    passage_successor_loaded = _load_passage_successor(args.passage_successor_model)
-    passage_successor_runtime = _new_passage_successor_runtime(passage_successor_loaded)
-    numeric_passage_enabled = passage_enabled or passage_successor_loaded is not None
-    continuity_enabled = body_reid_queue is not None or numeric_passage_enabled
-    continuity = (
-        ContinuityOwner(
-            run_id="production-replay",
-            recent_pose_halo_ms=production_config.engine.recent_pose_halo_ms,
-        )
-        if continuity_enabled
-        else None
-    )
-    passage_feature_stream = _new_passage_feature_stream(
-        passage_enabled=passage_enabled,
-        successor_loaded=passage_successor_loaded,
-    )
-    passage_ground_truth = (
-        None
-        if args.passage_ground_truth is None
-        else json.loads(args.passage_ground_truth.read_text(encoding="utf-8"))
-    )
 
     sample_capacity = max(1, args.max_retained_samples)
     metric_seed = 0
@@ -2499,15 +2064,6 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
 
     cycle_times = samples()
     core_cycle_times = samples()
-    production_passage_times = samples()
-    production_passage_personvit_times = samples()
-    production_passage_personvit_batch_sizes = samples()
-    body_reid_prepare_times = samples()
-    body_reid_times = samples()
-    body_reid_batch_sizes = samples()
-    continuity_times = samples()
-    passage_feature_times = samples()
-    passage_successor_times = samples()
     baseline_mandatory_cycle_times = samples()
     scene_face_publish_times = samples()
     scene_face_scan_times = samples()
@@ -2562,10 +2118,6 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
     deferred_face_search_pairs = 0
     deferred_recognition_pairs = 0
     anti_spoof_pairs = 0
-    body_reid_pairs = 0
-    body_reid_images = 0
-    body_reid_published = 0
-    peak_pending_body_reid = 0
     anti_spoof_checks_by_stream = [0, 0]
     anti_spoof_status_counts = {
         "live": 0,
@@ -2578,10 +2130,6 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
     peak_pending_faces = 0
     identity_timeline: list[dict[str, object]] = []
     continuity_rescue_evidence = ContinuityRescueReplayEvidence()
-    passage_evidence_timeline: list[dict[str, object]] = []
-    passage_emitted_timeline: list[dict[str, object]] = []
-    passage_successor_timeline: list[dict[str, object]] = []
-    occupancy_timeline: list[dict[str, object]] = []
     timed_pairs = 0
     warmup_pairs = 0
     pair_index = 0
@@ -2633,9 +2181,9 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
         reset_policy="fresh subprocess per run; one explicit reset after warmup",
         synchronization_policy=(
             "decoded A+B pair calls process_model_batch synchronously, then at most one "
-            "ancillary GPU batch is serviced inside remaining source cadence: face/PAD work "
-            "before shared body ReID; stale body requests are dropped and no optional batch "
-            "waits across ticks just to fill"
+            "ancillary GPU batch is serviced inside remaining source cadence: PAD/face work "
+            "before any lower-priority enrollment work; no optional batch waits across ticks "
+            "just to fill"
         ),
     )
     validate_model_batch_contract(
@@ -2669,8 +2217,6 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
         nonlocal pipelines, scene_face_scan_start_index, deferred_face_search_start_index
         nonlocal deferred_recognition_start_index, deferred_anti_spoof_start_index
         nonlocal scene_scanners
-        nonlocal passage_runtime, passage, continuity, passage_feature_stream
-        nonlocal passage_successor_runtime, body_reid_queue
         tracker.reset()
         if recognition_scheduler is not None:
             recognition_scheduler.reset()
@@ -2697,30 +2243,6 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
         deferred_face_search_start_index = 0
         deferred_recognition_start_index = 0
         deferred_anti_spoof_start_index = 0
-        passage_runtime, passage = (
-            _new_passage_replay(production_config)
-            if passage_enabled
-            else (None, None)
-        )
-        body_reid_queue = _new_body_reid_queue(
-            production_config,
-            passage_enabled=passage_enabled,
-        )
-        continuity = (
-            ContinuityOwner(
-                run_id="production-replay",
-                recent_pose_halo_ms=production_config.engine.recent_pose_halo_ms,
-            )
-            if continuity_enabled
-            else None
-        )
-        passage_successor_runtime = _new_passage_successor_runtime(
-            passage_successor_loaded
-        )
-        passage_feature_stream = _new_passage_feature_stream(
-            passage_enabled=passage_enabled,
-            successor_loaded=passage_successor_loaded,
-        )
 
     def publish_scene_face_requests(
         frames: list[np.ndarray],
@@ -3066,20 +2588,6 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
         matching_started = time.perf_counter()
         for (pipeline_index, candidate), observation in zip(popped, observations, strict=True):
             pipelines[pipeline_index].resolve_candidate(candidate, observation)
-            state = candidate.evidence
-            if state.locked_label is not None:
-                _resolve_replay_passage_identity(
-                    passage_runtime,
-                    stream_index=pipeline_index,
-                    track_id=int(candidate.track.track_id),
-                    label=str(state.locked_label),
-                    timestamp_ms=float(
-                        candidate.timestamp_ms
-                        if candidate.timestamp_ms is not None
-                        else 0.0
-                    ),
-                    confidence=state.locked_score or state.last_match_score,
-                )
         matching_ms = (time.perf_counter() - matching_started) * 1000.0
         timeline["matching_end"] = stage_marker(scheduler_detail=True)
         batch_count_by_stream = [0 for _pipeline in pipelines]
@@ -3259,68 +2767,6 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
                 recognition_scheduler=recognition_scheduler,
                 trace_timeline=pair_log_handle is not None,
             )
-            continuity_ms = 0.0
-            body_reid_prepare_ms = 0.0
-            body_reid_added = 0
-            passage_feature_ms = 0.0
-            passage_successor_ms = 0.0
-            passage_feature_count = 0
-            passage_feature_sampled = False
-            passage_successor_event = None
-            if continuity is not None:
-                continuity_started = time.perf_counter()
-                continuity_update = continuity.observe(
-                    (
-                        ContinuityStream(
-                            slot_id="A",
-                            camera_role="inside",
-                            frame_index=batch_frame_indices[0],
-                            timestamp_ms=batch_timestamps_ms[0],
-                            frame_size=(frames[0].shape[1], frames[0].shape[0]),
-                            tracks=tuple(processed.tracked[0].person_tracks),
-                        ),
-                        ContinuityStream(
-                            slot_id="B",
-                            camera_role="outside",
-                            frame_index=batch_frame_indices[1],
-                            timestamp_ms=batch_timestamps_ms[1],
-                            frame_size=(frames[1].shape[1], frames[1].shape[0]),
-                            tracks=tuple(processed.tracked[1].person_tracks),
-                        ),
-                    )
-                )
-                continuity_ms = (time.perf_counter() - continuity_started) * 1000.0
-                if body_reid_queue is not None and body_reid_model is not None:
-                    body_reid_prepare_started = time.perf_counter()
-                    body_reid_added = body_reid_queue.observe(
-                        continuity_update,
-                        frames_by_slot={"A": frames[0], "B": frames[1]},
-                        cropper=body_reid_model.crop,
-                        max_new_requests=production_config.body_reid.max_batch_size,
-                    )
-                    body_reid_prepare_ms = (
-                        time.perf_counter() - body_reid_prepare_started
-                    ) * 1000.0
-                if passage_feature_stream is not None:
-                    passage_feature_started = time.perf_counter()
-                    sample = _observe_passage_feature(
-                        passage_feature_stream,
-                        continuity_update,
-                        timestamp_ms=max(batch_timestamps_ms, default=0.0),
-                    )
-                    passage_feature_sampled = sample is not None
-                    passage_feature_count = (
-                        0 if sample is None else len(sample.values)
-                    )
-                    passage_feature_ms = (
-                        time.perf_counter() - passage_feature_started
-                    ) * 1000.0
-                    if sample is not None and passage_successor_runtime is not None:
-                        successor_started = time.perf_counter()
-                        passage_successor_event = passage_successor_runtime.observe(sample)
-                        passage_successor_ms = (
-                            time.perf_counter() - successor_started
-                        ) * 1000.0
             scene_publish = publish_scene_face_requests(
                 frames,
                 processed,
@@ -3336,16 +2782,7 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
             prepare_ms = processed.prepare_ms
             embed_ms = processed.adaface_ms
             resolve_match_ms = processed.matching_ms
-            passage_evidence, passage_emitted, passage_cycle = _service_replay_passage(
-                passage_runtime,
-                passage_personvit,
-                snapshots_by_stream=snapshots_by_stream,
-                frames=frames,
-                batch_timestamps_ms=batch_timestamps_ms,
-                continuity=continuity,
-            )
-            mark_pair("production_passage_end")
-            baseline_mandatory_cycle_ms = (time.perf_counter() - cycle_started) * 1000.0
+            baseline_mandatory_cycle_ms = core_cycle_ms
             cadence_budget_ms = 1000.0 / max(1.0, effective_sample_fps)
             ancillary_allowed = baseline_mandatory_cycle_ms < cadence_budget_ms
             if args.face_path == "scene":
@@ -3384,22 +2821,6 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
                     skipped_for_anti_spoof=int(anti_spoof["batch_size"]) > 0,
                 )
                 mark_pair("deferred_recognition_end")
-            body_reid_allowed = (
-                ancillary_allowed
-                and int(face_search["batch_size"]) == 0
-                and int(anti_spoof["batch_size"]) == 0
-                and int(deferred["batch_size"]) == 0
-                and not bool(scene_scan["active"])
-            )
-            body_reid_cycle = _service_replay_body_reid(
-                body_reid_queue,
-                body_reid_model,
-                continuity,
-                now_ms=max(batch_timestamps_ms, default=0.0),
-                max_batch_size=production_config.body_reid.max_batch_size,
-                allow=body_reid_allowed,
-            )
-            mark_pair("body_reid_end")
             production_cycle_ms = (time.perf_counter() - cycle_started) * 1000.0
             cadence_overrun_ms = max(0.0, production_cycle_ms - cadence_budget_ms)
 
@@ -3413,29 +2834,6 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
 
             timed_pairs += 1
             continuity_rescue_evidence.observe(snapshots_by_stream)
-            if passage_successor_event is not None:
-                passage_successor_timeline.append(
-                    {
-                        "pair_index": pair_index,
-                        "transfer": passage_successor_event.transfer,
-                        "direction": passage_successor_event.direction,
-                        "timestamp_ms": passage_successor_event.timestamp_ms,
-                    }
-                )
-            passage_evidence_timeline.extend(
-                {"pair_index": pair_index, **item} for item in passage_evidence
-            )
-            passage_emitted_timeline.extend(
-                {"pair_index": pair_index, **item} for item in passage_emitted
-            )
-            if passage is not None:
-                occupancy_timeline.append(
-                    {
-                        "pair_index": pair_index,
-                        "timestamp_ms": max(batch_timestamps_ms, default=0.0),
-                        "occupancy": passage.snapshot()["occupancy"],
-                    }
-                )
             if cadence_overrun_ms > 0.0:
                 cadence_overrun_count += 1
             if bool(scene_scan["active"]):
@@ -3451,15 +2849,6 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
                 deferred_recognition_pairs += 1
             if int(anti_spoof["batch_size"]) > 0:
                 anti_spoof_pairs += 1
-            if int(body_reid_cycle["batch_size"]) > 0:
-                body_reid_pairs += 1
-                body_reid_images += int(body_reid_cycle["batch_size"])
-                body_reid_published += int(body_reid_cycle["published"])
-            peak_pending_body_reid = max(
-                peak_pending_body_reid,
-                int(body_reid_cycle["pending_before"]),
-                int(body_reid_cycle["pending_after"]),
-            )
             for index, value in enumerate(anti_spoof["batch_count_by_stream"]):
                 anti_spoof_checks_by_stream[index] += int(value)
             for status in anti_spoof["statuses"]:
@@ -3480,18 +2869,6 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
             )
             cycle_times.append(production_cycle_ms)
             core_cycle_times.append(core_cycle_ms)
-            production_passage_times.append(float(passage_cycle["elapsed_ms"]))
-            production_passage_personvit_times.append(float(passage_cycle["personvit_ms"]))
-            production_passage_personvit_batch_sizes.append(float(passage_cycle["personvit_batch_size"]))
-            if body_reid_queue is not None:
-                body_reid_prepare_times.append(body_reid_prepare_ms)
-            if int(body_reid_cycle["batch_size"]) > 0:
-                body_reid_times.append(float(body_reid_cycle["elapsed_ms"]))
-                body_reid_batch_sizes.append(float(body_reid_cycle["batch_size"]))
-            continuity_times.append(continuity_ms)
-            passage_feature_times.append(passage_feature_ms)
-            if passage_successor_runtime is not None and passage_feature_sampled:
-                passage_successor_times.append(passage_successor_ms)
             baseline_mandatory_cycle_times.append(baseline_mandatory_cycle_ms)
             scene_face_publish_times.append(float(scene_publish["publish_ms"]))
             scene_face_scan_times.append(float(scene_scan["detector_ms"]))
@@ -3549,10 +2926,6 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
                                 "decision_score": snapshot.decision_score,
                                 "decision_reason": snapshot.decision_reason,
                                 "is_known": snapshot.is_known,
-                                "passage_identity_label": snapshot.passage_identity_label,
-                                "passage_identity_status": snapshot.passage_identity_status,
-                                "passage_identity_confidence": snapshot.passage_identity_confidence,
-                                "passage_identity_event_id": snapshot.passage_identity_event_id,
                                 "appearance_identity_label": snapshot.appearance_identity_label,
                                 "appearance_identity_status": snapshot.appearance_identity_status,
                                 "appearance_identity_confidence": snapshot.appearance_identity_confidence,
@@ -3655,30 +3028,6 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
                 "capture_positions": capture_positions,
                 "read_ms_by_stream": [round(value, 3) for value in read_ms],
                 "pipeline_ms": round(pipeline_ms, 3),
-                "production_passage_ms": round(float(passage_cycle["elapsed_ms"]), 3),
-                "production_passage_personvit_ms": round(float(passage_cycle["personvit_ms"]), 3),
-                "production_passage_personvit_batch_size": int(passage_cycle["personvit_batch_size"]),
-                "body_reid_prepare_ms": round(body_reid_prepare_ms, 3),
-                "body_reid_added": int(body_reid_added),
-                "body_reid_ms": round(float(body_reid_cycle["elapsed_ms"]), 3),
-                "body_reid_batch_size": int(body_reid_cycle["batch_size"]),
-                "body_reid_pending_before": int(body_reid_cycle["pending_before"]),
-                "body_reid_pending_after": int(body_reid_cycle["pending_after"]),
-                "body_reid_published": int(body_reid_cycle["published"]),
-                "continuity_ms": round(continuity_ms, 3),
-                "passage_feature_ms": round(passage_feature_ms, 3),
-                "passage_successor_ms": round(passage_successor_ms, 3),
-                "passage_feature_count": passage_feature_count,
-                "passage_feature_sampled": passage_feature_sampled,
-                "passage_successor_event": (
-                    None
-                    if passage_successor_event is None
-                    else {
-                        "transfer": passage_successor_event.transfer,
-                        "direction": passage_successor_event.direction,
-                        "timestamp_ms": round(passage_successor_event.timestamp_ms, 3),
-                    }
-                ),
                 "baseline_mandatory_cycle_ms": round(baseline_mandatory_cycle_ms, 3),
                 "production_cycle_ms": round(production_cycle_ms, 3),
                 "cadence_budget_ms": round(cadence_budget_ms, 3),
@@ -3706,10 +3055,7 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
                     tracker_ms
                     + prepare_ms
                     + embed_ms
-                    + resolve_match_ms
-                    + continuity_ms
-                    + passage_feature_ms
-                    + passage_successor_ms,
+                    + resolve_match_ms,
                     3,
                 ),
                 "unattributed_pipeline_ms": round(
@@ -3719,10 +3065,7 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
                         - tracker_ms
                         - prepare_ms
                         - embed_ms
-                        - resolve_match_ms
-                        - continuity_ms
-                        - passage_feature_ms
-                        - passage_successor_ms,
+                        - resolve_match_ms,
                     ),
                     3,
                 ),
@@ -3965,8 +3308,6 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
             capture.release()
         if anti_spoof_runner is not None:
             anti_spoof_runner.close()
-        if body_reid_model is not None:
-            body_reid_model.close()
         source_embedder.close()
         tracker.reset()
         tracker_close = getattr(tracker, "close", None)
@@ -4007,15 +3348,6 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
     journal_report = _journal_evidence(started_wall_time, ended_wall_time)
     runtime_metadata["ended_at_utc"] = datetime.now(timezone.utc).isoformat()
 
-    confirmed_passage_events = (
-        []
-        if passage is None
-        else [event.payload() for event in passage.events if event.status == "confirmed"]
-    )
-    fragmentation_candidates = _fragmentation_evidence_candidates(
-        passage_evidence_timeline
-    )
-
     result = {
         "config": str(args.config),
         "registry": str(args.registry),
@@ -4047,38 +3379,7 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
         "videos": [str(args.video_a), str(args.video_b)],
         "face_path": args.face_path,
         "continuity_rescue_evidence": continuity_rescue_evidence.payload(),
-        "body_reid": {
-            "enabled": bool(production_config.body_reid.enabled and body_reid_model is not None),
-            "model": production_config.body_reid.model,
-            "runtime_name": (
-                None
-                if body_reid_model is None
-                else getattr(body_reid_model, "runtime_name", None)
-            ),
-            "refresh_ms": production_config.body_reid.refresh_ms,
-            "max_request_age_ms": production_config.body_reid.max_request_age_ms,
-            "max_batch_size": production_config.body_reid.max_batch_size,
-            "max_pending": production_config.body_reid.max_pending,
-            "active_pair_count": body_reid_pairs,
-            "active_pair_ratio": body_reid_pairs / max(1, timed_pairs),
-            "embedded_images": body_reid_images,
-            "published_embeddings": body_reid_published,
-            "peak_pending": peak_pending_body_reid,
-            "execution_owner": (
-                "v32_passage"
-                if passage_runtime is not None and body_reid_model is passage_personvit
-                else "shared_slack_queue"
-                if body_reid_queue is not None
-                else None
-            ),
-            "queue": None if body_reid_queue is None else body_reid_queue.snapshot(),
-            "prepare_ms": _summary(body_reid_prepare_times),
-            "inference_ms": _summary(body_reid_times),
-            "batch_size": _summary(body_reid_batch_sizes),
-            "shared_model_with_production_passage": bool(
-                passage_runtime is not None and body_reid_model is passage_personvit
-            ),
-        },
+        "body_reid": {"enabled": False},
         "anti_spoof": {
             "enabled": bool(anti_spoof_policy.enabled),
             "mode": anti_spoof_policy.mode,
@@ -4161,15 +3462,6 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
         "timing_sample_counts": {
             "cycle": len(cycle_times),
             "core_cycle": len(core_cycle_times),
-            "production_passage": len(production_passage_times),
-            "production_passage_personvit": len(production_passage_personvit_times),
-            "production_passage_personvit_batch_size": len(production_passage_personvit_batch_sizes),
-            "body_reid_prepare": len(body_reid_prepare_times),
-            "body_reid": len(body_reid_times),
-            "body_reid_batch_size": len(body_reid_batch_sizes),
-            "continuity": len(continuity_times),
-            "passage_feature": len(passage_feature_times),
-            "passage_successor": len(passage_successor_times),
             "baseline_mandatory_cycle": len(baseline_mandatory_cycle_times),
             "scene_face_publish": len(scene_face_publish_times),
             "scene_face_scan": len(scene_face_scan_times),
@@ -4196,62 +3488,6 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
         },
         "cycle_ms": _summary(cycle_times),
         "core_cycle_ms": _summary(core_cycle_times),
-        "production_passage": {
-            "runtime_mode": None if passage_runtime is None else passage_runtime.mode,
-            "runtime_profile_sha256": (
-                None if passage_runtime is None else passage_runtime.profile_sha256
-            ),
-            "cycle_ms": _summary(production_passage_times),
-            "personvit_ms": _summary(production_passage_personvit_times),
-            "personvit_batch_size": _summary(production_passage_personvit_batch_sizes),
-        },
-        "continuity_ms": _summary(continuity_times),
-        "passage_feature_ms": _summary(passage_feature_times),
-        "passage_successor": {
-            "enabled": passage_successor_loaded is not None,
-            "shadow_only": True,
-            "model_path": (
-                None
-                if args.passage_successor_model is None
-                else str(args.passage_successor_model)
-            ),
-            "model_sha256": (
-                None
-                if args.passage_successor_model is None
-                else _file_sha256(args.passage_successor_model)
-            ),
-            "metadata_sha256": (
-                None
-                if args.passage_successor_model is None
-                else _file_sha256(Path(f"{args.passage_successor_model}.json"))
-            ),
-            "architecture": (
-                None
-                if passage_successor_loaded is None
-                else passage_successor_loaded.metadata.get("architecture")
-            ),
-            "feature_schema": (
-                None
-                if passage_successor_loaded is None
-                else passage_successor_loaded.metadata.get("feature_schema")
-            ),
-            "sample_hz": (
-                None
-                if passage_successor_loaded is None
-                else passage_successor_loaded.config.sample_hz
-            ),
-            "model_ms_on_sampled_ticks": _summary(passage_successor_times),
-            "events": passage_successor_timeline,
-            "ground_truth": (
-                None
-                if args.passage_ground_truth is None
-                else str(args.passage_ground_truth)
-            ),
-            "score": _score_passage_events(
-                passage_successor_timeline,
-                passage_ground_truth,
-            ),
-        },
         "baseline_mandatory_cycle_ms": _summary(baseline_mandatory_cycle_times),
         "scene_face_scan": {
             "enabled": args.face_path == "scene",
@@ -4307,18 +3543,18 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
         "scrfd_ms": _summary(scrfd_times),
         "timing_semantics": {
             "cycle_ms": (
-                "Production-order compute cycle: shared camera model batch plus production V32 passage, "
-                "then at most one ancillary service opportunity. Scene mode finishes pending PAD/AdaFace "
-                "before a new CPU face scan; the SCRFD control keeps its existing detector-first order. "
+                "Production-order compute cycle: shared camera model batch, then bounded ancillary "
+                "PAD/AdaFace work only when source cadence has slack. Scene mode finishes pending "
+                "PAD/AdaFace before a new CPU face scan; the SCRFD control keeps its detector-first order. "
                 "Compare this with cadence.budget_ms."
             ),
             "core_cycle_ms": (
                 "A/B tracker and recognition-preparation cycle plus any required latest scene-crop copy, "
-                "before production V32 passage work."
+                "before ancillary face/PAD work."
             ),
             "baseline_mandatory_cycle_ms": (
-                "A/B core plus the production V32 passage cycle, including scheduled PersonViT when due. "
-                "For scene mode this also includes the bounded crop copy needed before releasing source frames."
+                "Mandatory A/B detector, SFSORT, pose and recognition-preparation work before any "
+                "slack-only ancillary model work."
             ),
             "cadence_overrun_ms": "Production compute cycle minus the source cadence budget.",
             "adaface_embed_ms": "Total synchronous plus deferred AdaFace time for the cycle.",
@@ -4363,28 +3599,9 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
             "identity_timeline": identity_timeline,
         },
         "passage": {
-            "enabled": passage is not None,
-            "ground_truth": (
-                None
-                if args.passage_ground_truth is None
-                else str(args.passage_ground_truth)
-            ),
-            "confirmed_events": confirmed_passage_events,
-            "score": _score_passage_events(
-                confirmed_passage_events,
-                passage_ground_truth,
-            ),
-            "final_snapshot": None if passage_runtime is None else passage_runtime.snapshot(),
-            "occupancy_timeline": occupancy_timeline,
-            "evidence_timeline": passage_evidence_timeline,
-            "emitted_timeline": passage_emitted_timeline,
-            "fragmentation_evidence_candidates": fragmentation_candidates,
-            "fragmentation_evidence_candidate_count": len(fragmentation_candidates),
-            "keying_note": (
-                "Replay uses the same production V32/V30PassageRuntime and shared PersonViT cycle "
-                "mechanics as the live engine. Internal motion evidence is intentionally not re-created "
-                "by a second legacy adapter."
-            ),
+            "enabled": False,
+            "status": "awaiting_new_classifier",
+            "input_contract": "reuse_existing_detector_sfsort_pose_track_state",
         },
         "profile": {
             "enabled": bool(
@@ -4412,7 +3629,7 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
         },
         "limitations": [
             "Replay read timing is a file-decode signal, not physical camera DMA or capture-reader timing.",
-            "Offline replay has no live latest-frame queue, preview serialization, exposure controller, attendance persistence, or status publication; those remain live-soak measurements. Passage reconciliation and occupancy use the production logic in production order. Deferred AdaFace uses the live round-robin batch selection and reports cadence overruns, but it cannot reproduce exact camera-arrival jitter.",
+            "Offline replay has no live latest-frame queue, preview serialization, exposure controller, attendance persistence, or status publication; those remain live-soak measurements. Deferred AdaFace uses the live round-robin batch selection and reports cadence overruns, but it cannot reproduce exact camera-arrival jitter.",
             "Host telemetry is sampled asynchronously and is useful for correlation, not exact per-stage GPU utilization attribution.",
             "Target identity accounting assumes the requested label is the subject visible in the replay; it does not infer identity ground truth from the video.",
         ],

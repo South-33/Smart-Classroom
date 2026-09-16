@@ -145,37 +145,18 @@ def test_engine_restore_retries_once_after_degraded_restart(monkeypatch: pytest.
         "jetson.services.probe_inside_low_light._check_production_runtime",
         lambda *, wait_seconds: next(checks),
     )
-    monkeypatch.setattr(
-        "jetson.services.probe_inside_low_light._verify_live_passage_profile",
-        lambda: {
-            "candidate_id": "production",
-            "profile_sha256": "sha",
-            "mode": "v32_personvit",
-        },
-    )
 
     result = _restore_engine_health(wait_seconds=45.0)
 
     assert result["attempts"] == 2
     assert result["recovery_restart"] is True
-    assert result["passage_profile"]["mode"] == "v32_personvit"
     assert actions == [("restart", "smartcampus-engine.service")]
 
 
-def test_engine_restore_retries_when_runtime_is_healthy_but_passage_profile_is_wrong(
+def test_engine_restore_accepts_current_runtime_contract_without_legacy_passage_profile(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     actions: list[tuple[str, str]] = []
-    profiles = iter(
-        [
-            RuntimeError("restored passage candidate mismatch"),
-            {
-                "candidate_id": "production",
-                "profile_sha256": "sha",
-                "mode": "v32_personvit",
-            },
-        ]
-    )
     monkeypatch.setattr(
         "jetson.services.probe_inside_low_light._service_active", lambda _name: True
     )
@@ -188,18 +169,11 @@ def test_engine_restore_retries_when_runtime_is_healthy_but_passage_profile_is_w
         lambda *, wait_seconds: (True, "Production runtime: PASS"),
     )
 
-    def verify():
-        value = next(profiles)
-        if isinstance(value, Exception):
-            raise value
-        return value
-
-    monkeypatch.setattr(
-        "jetson.services.probe_inside_low_light._verify_live_passage_profile", verify
-    )
-
     result = _restore_engine_health(wait_seconds=45.0)
 
-    assert result["attempts"] == 2
-    assert "candidate mismatch" in result["first_failure"]
-    assert actions == [("restart", "smartcampus-engine.service")]
+    assert result == {
+        "attempts": 1,
+        "recovery_restart": False,
+        "summary": "Production runtime: PASS",
+    }
+    assert actions == []

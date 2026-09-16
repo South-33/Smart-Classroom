@@ -614,6 +614,10 @@ def _validate(config: AppConfig) -> None:
         raise ValueError("model.detector_iou must be in (0, 1]")
     if model.detector_max_side < 32:
         raise ValueError("model.detector_max_side must be >= 32")
+    # Generic config loading remains able to read historical/research pose
+    # backends. Production startup applies the stricter canonical contract
+    # before importing model code, so keeping these readers here does not make
+    # them production-capable.
     if model.topdown_pose_backend not in {"rtmpose", "yolo_pose_grid", "yolo_pose_frame"}:
         raise ValueError(
             "model.topdown_pose_backend must be 'rtmpose', 'yolo_pose_grid', or 'yolo_pose_frame'"
@@ -766,7 +770,6 @@ PRODUCTION_SECTIONS = frozenset(
 class EnginePolicy:
     pair_rate_fraction: float = 1.0
     camera_stale_seconds: float = 0.25
-    recent_pose_halo_ms: float = 200.0
     inside_detector_reject_luma: float = 20.0
     inside_detector_resume_luma: float = 24.0
     inside_detector_reject_contrast: float = 12.0
@@ -862,44 +865,24 @@ class EnrollmentPolicy:
 @dataclass(frozen=True, slots=True)
 class BodyReidPolicy:
     enabled: bool = False
-    model: str = "personvit_s16"
-    model_path: str | None = None
-    engine_path: str | None = None
-    refresh_ms: float = 500.0
-    max_request_age_ms: float = 250.0
-    max_batch_size: int = 2
-    max_pending: int = 16
 
     def __post_init__(self) -> None:
-        if self.model != "personvit_s16":
-            raise ValueError("body_reid.model must be 'personvit_s16'")
-        if self.enabled and (not self.model_path or not self.engine_path):
-            raise ValueError("enabled body ReID requires model_path and engine_path")
-        if self.refresh_ms <= 0.0:
-            raise ValueError("body_reid.refresh_ms must be positive")
-        if self.max_request_age_ms <= 0.0:
-            raise ValueError("body_reid.max_request_age_ms must be positive")
-        if not 1 <= self.max_batch_size <= 8:
-            raise ValueError("body_reid.max_batch_size must be between 1 and 8")
-        if self.max_pending < self.max_batch_size:
-            raise ValueError("body_reid.max_pending must be >= max_batch_size")
+        if self.enabled:
+            raise ValueError(
+                "body_reid.enabled must remain false until a current face-proven "
+                "continuity residual separately qualifies a learned fallback"
+            )
 
 
 @dataclass(frozen=True, slots=True)
 class PassagePolicy:
     enabled: bool = False
-    shadow_only: bool = True
-    handoff_zones: dict[str, tuple[float, float, float, float, float]] = field(
-        default_factory=lambda: {
-            "inside": (0.0, 0.45, 0.80, 1.05, 0.55),
-            "outside": (0.62, 1.0, 0.80, 1.05, 0.50),
-        }
-    )
 
     def __post_init__(self) -> None:
-        if self.enabled and set(self.handoff_zones) != {"inside", "outside"}:
+        if self.enabled:
             raise ValueError(
-                "enabled passage requires handoff_zones for inside and outside"
+                "passage.enabled must remain false until a new passage classifier "
+                "is separately implemented and qualified"
             )
 
 
@@ -987,17 +970,22 @@ def load_production_config(path: str | Path) -> ProductionConfig:
     passage = _production_section(payload, "passage")
     resources = _production_section(payload, "resources")
 
-    supported_passage_keys = {
-        "enabled",
-        "shadow_only",
-        "handoff_zones",
-    }
+    supported_body_reid_keys = {"enabled"}
+    unsupported_body_reid_keys = sorted(set(body_reid) - supported_body_reid_keys)
+    if unsupported_body_reid_keys:
+        raise ValueError(
+            "Unsupported production body_reid setting(s): "
+            + ", ".join(unsupported_body_reid_keys)
+            + "; learned Body ReID is retired from the production runtime"
+        )
+
+    supported_passage_keys = {"enabled"}
     unsupported_passage_keys = sorted(set(passage) - supported_passage_keys)
     if unsupported_passage_keys:
         raise ValueError(
             "Unsupported production passage setting(s): "
             + ", ".join(unsupported_passage_keys)
-            + "; production passage accepts only the frozen V32 runtime surface"
+            + "; the retired V30/V32 runtime surface is no longer production config"
         )
 
     recognition_policy = RecognitionPolicy(
@@ -1087,31 +1075,8 @@ def load_production_config(path: str | Path) -> ProductionConfig:
             maximum=5_000.0,
         ),
     )
-    body_reid_policy = BodyReidPolicy(
-        enabled=bool(body_reid.get("enabled", False)),
-        model=str(body_reid.get("model", "personvit_s16")).strip().lower(),
-        model_path=_optional_config_path(config_path, body_reid.get("model_path")),
-        engine_path=_optional_config_path(config_path, body_reid.get("engine_path")),
-        refresh_ms=_bounded_float(
-            body_reid, "refresh_ms", 500.0, minimum=50.0, maximum=10_000.0
-        ),
-        max_request_age_ms=_bounded_float(
-            body_reid,
-            "max_request_age_ms",
-            250.0,
-            minimum=33.0,
-            maximum=2_000.0,
-        ),
-        max_batch_size=_bounded_int(
-            body_reid, "max_batch_size", 2, minimum=1, maximum=8
-        ),
-        max_pending=_bounded_int(
-            body_reid, "max_pending", 16, minimum=1, maximum=128
-        ),
-    )
-    passage_enabled = bool(passage.get("enabled", False))
-    if passage_enabled and not body_reid_policy.enabled:
-        raise ValueError("enabled passage requires the shared body_reid service")
+    body_reid_policy = BodyReidPolicy(enabled=bool(body_reid.get("enabled", False)))
+    passage_policy = PassagePolicy(enabled=bool(passage.get("enabled", False)))
 
     inside_detector_reject_luma = _bounded_float(
         engine, "inside_detector_reject_luma", 20.0, minimum=0.0, maximum=254.0
@@ -1149,9 +1114,6 @@ def load_production_config(path: str | Path) -> ProductionConfig:
             camera_stale_seconds=_bounded_float(
                 engine, "camera_stale_seconds", 0.25, minimum=0.1, maximum=5.0
             ),
-            recent_pose_halo_ms=_bounded_float(
-                engine, "recent_pose_halo_ms", 200.0, minimum=1.0, maximum=2_000.0
-            ),
             inside_detector_reject_luma=inside_detector_reject_luma,
             inside_detector_resume_luma=inside_detector_resume_luma,
             inside_detector_reject_contrast=inside_detector_reject_contrast,
@@ -1179,11 +1141,7 @@ def load_production_config(path: str | Path) -> ProductionConfig:
                 enrollment, "max_pending_sessions", 1, minimum=1, maximum=1
             ),
         ),
-        passage=PassagePolicy(
-            enabled=passage_enabled,
-            shadow_only=bool(passage.get("shadow_only", True)),
-            handoff_zones=_passage_handoff_zones(passage.get("handoff_zones")),
-        ),
+        passage=passage_policy,
         resources=ResourcePolicy(
             memory_warning_mib=_bounded_int(
                 resources, "memory_warning_mib", 1024, minimum=256, maximum=4096
@@ -1198,48 +1156,3 @@ def load_production_config(path: str | Path) -> ProductionConfig:
 def _optional_config_path(config_path: Path, value: object) -> str | None:
     raw = "" if value is None else str(value).strip()
     return None if not raw else str((config_path.parent / raw).resolve())
-
-
-
-def _passage_handoff_zones(
-    value: object,
-) -> dict[str, tuple[float, float, float, float, float]]:
-    if value is None:
-        value = {
-            "inside": [0.0, 0.45, 0.80, 1.05, 0.55],
-            "outside": [0.62, 1.0, 0.80, 1.05, 0.50],
-        }
-    if not isinstance(value, Mapping):
-        raise ValueError("passage.handoff_zones must be an object")
-    zones: dict[str, tuple[float, float, float, float, float]] = {}
-    for role, values in value.items():
-        normalized_role = str(role).casefold()
-        if normalized_role not in {"inside", "outside"}:
-            raise ValueError("passage.handoff_zones supports inside and outside only")
-        if not isinstance(values, (list, tuple)) or len(values) != 5:
-            raise ValueError(
-                f"passage.handoff_zones.{role} must contain five values"
-            )
-        minimum_x, maximum_x, minimum_foot_y, maximum_foot_y, minimum_box_height = (
-            float(item) for item in values
-        )
-        if not 0.0 <= minimum_x < maximum_x <= 1.0:
-            raise ValueError(
-                f"passage.handoff_zones.{role} x range must be normalized and non-empty"
-            )
-        if not 0.0 <= minimum_foot_y < maximum_foot_y <= 1.05:
-            raise ValueError(
-                f"passage.handoff_zones.{role} foot range must be normalized and non-empty"
-            )
-        if not 0.0 < minimum_box_height <= 1.0:
-            raise ValueError(
-                f"passage.handoff_zones.{role} minimum_box_height must be 0..1"
-            )
-        zones[normalized_role] = (
-            minimum_x,
-            maximum_x,
-            minimum_foot_y,
-            maximum_foot_y,
-            minimum_box_height,
-        )
-    return zones

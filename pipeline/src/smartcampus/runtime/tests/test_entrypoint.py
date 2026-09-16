@@ -1,9 +1,17 @@
 """Camera spawn must not import the engine's model stack."""
 
+import json
 import os
 from pathlib import Path
 import subprocess
 import sys
+
+import pytest
+
+from smartcampus.runtime.run import assert_canonical_production_config
+
+
+ROOT = Path(__file__).resolve().parents[5]
 
 
 def test_spawn_entrypoint_keeps_model_dependencies_out_of_capture() -> None:
@@ -26,3 +34,17 @@ def test_spawn_entrypoint_keeps_model_dependencies_out_of_capture() -> None:
         timeout=30,
     )
     assert result.returncode == 0, result.stderr
+
+
+def test_live_entrypoint_rejects_off_contract_core_pipeline(tmp_path: Path) -> None:
+    payload = json.loads((ROOT / "config.json").read_text(encoding="utf-8"))
+    payload["model"]["topdown_pose_backend"] = "rtmpose"
+    path = tmp_path / "off-contract.json"
+    path.write_text(json.dumps(payload), encoding="utf-8")
+
+    with pytest.raises(RuntimeError, match="topdown_pose_backend"):
+        assert_canonical_production_config(path)
+
+
+def test_live_entrypoint_accepts_tracked_production_config() -> None:
+    assert_canonical_production_config(ROOT / "config.json")

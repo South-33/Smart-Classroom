@@ -12,12 +12,12 @@ is not hidden by falling back to an older research detector.
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 
 import numpy as np
 
-from smartcampus.config import load_production_config
 from smartcampus.passage.logic import HandoffZone, recording_doorway_relevant
 from smartcampus.passage.v30_profile import V30_CANDIDATE_ID, V30_MODEL_SHA256, V30_PROFILE
 from smartcampus.passage.v30_runtime import V30PassageRuntime, V30Track
@@ -33,21 +33,33 @@ from .real_recording_v8_replay import _embedding_key
 
 
 def production_v30_runtime_config(config_path: Path) -> dict[str, Any]:
-    """Load operational geometry plus the immutable historical V30 binding."""
+    """Load an explicit historical V30 replay config.
 
-    production = load_production_config(config_path)
-    passage = production.passage
-    if not passage.enabled:
+    This research adapter deliberately does not use ``load_production_config``.
+    Current production rejects the retired V30/V32 fields, while historical
+    replay still needs to read the geometry that was active when that evidence
+    was produced.
+    """
+
+    payload = json.loads(Path(config_path).read_text(encoding="utf-8"))
+    passage = payload.get("passage") if isinstance(payload, Mapping) else None
+    passage = passage if isinstance(passage, Mapping) else {}
+    if passage.get("enabled") is not True:
         raise RuntimeError("production passage is disabled")
+    raw_zones = passage.get("handoff_zones")
+    raw_zones = raw_zones if isinstance(raw_zones, Mapping) else {}
     zones = {
         role: HandoffZone(*values)
-        for role, values in passage.handoff_zones.items()
+        for role, values in raw_zones.items()
+        if isinstance(values, (list, tuple))
     }
     if set(zones) != {"inside", "outside"}:
-        raise RuntimeError("production V30 requires inside and outside handoff zones")
+        raise RuntimeError(
+            "historical V30 replay config requires inside and outside handoff zones"
+        )
     return {
         "zones": zones,
-        "shadow_only": bool(passage.shadow_only),
+        "shadow_only": bool(passage.get("shadow_only", False)),
         "candidate_id": V30_CANDIDATE_ID,
         "model_sha256": V30_MODEL_SHA256,
     }

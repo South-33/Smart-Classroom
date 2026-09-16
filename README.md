@@ -1,20 +1,20 @@
 # SmartCampus
 
-**Real-time doorway tracking and face recognition on a Jetson Orin Nano.**
+**Real-time two-camera tracking and face recognition on a Jetson Orin Nano.**
 
-SmartCampus uses one camera inside a room and one outside. It tracks people across both views, recognizes enrolled faces when a good frame is available, and confirms whether someone actually entered or exited.
+SmartCampus uses one camera inside a room and one outside. It tracks people in both views and recognizes enrolled faces when a good frame is available. Cross-camera passage inference is currently disabled until a new implementation earns production qualification from fresh evidence.
 
 ```text
 Inside camera  ---\
-                  +-> YOLO26n Detect -> SFSORT -> V32 passage + sparse PersonViT -> ENTRY / EXIT
-Outside camera ---/                         \-> YOLO26n-pose -> MiniFAS PAD -> AdaFace
+                  +-> YOLO26n Detect -> SFSORT -> shared-frame YOLO26n-pose -> MiniFAS PAD -> AdaFace
+Outside camera ---/
 ```
 
 ## What it does
 
 - Tracks multiple people across two 1080p cameras at about 30 paired frames per second.
-- Uses a causal cross-camera handoff with sparse PersonViT appearance matching to distinguish a real doorway crossing from nearby activity.
-- Carries a named crossing onto the exact opposite-camera track as a yellow `Name ?` hypothesis until face evidence verifies or rejects it.
+- Uses SFSORT for ordinary same-camera continuity and a conservative CPU appearance cue for short-lived provisional recovery after rare tracker fragmentation or ambiguity.
+- Keeps learned Body ReID and passage disabled in production. Historical PersonViT/V30/V32 code remains only for research and frozen-evidence replay.
 - Runs YOLO26n, SFSORT, YOLO26n-pose on the same detector-sized camera tensor, MiniFAS PAD, and AdaFace on the Jetson with TensorRT and CUDA.
 - Keeps face recognition off the critical path. AdaFace runs when there is GPU room instead of delaying fresh camera frames.
 - Runs passive presentation-attack detection (PAD) before identity acceptance; confirmed spoof evidence blocks recognition while ambiguous or unavailable PAD evidence fails open.
@@ -28,7 +28,6 @@ Outside camera ---/                         \-> YOLO26n-pose -> MiniFAS PAD -> A
 | --- | --- |
 | YOLO26n | Person detection |
 | SFSORT | Multi-person tracking from YOLO person boxes only |
-| PersonViT | Sparse body-appearance continuity for the current V32 passage path; successor work targets one shared soft body-continuity service |
 | YOLO26n-pose | Body pose and live face alignment, reusing the detector-sized camera frame |
 | MiniFASNetV2 | Passive presentation-attack detection (PAD) |
 | AdaFace IR101 | Face recognition |
@@ -36,6 +35,8 @@ Outside camera ---/                         \-> YOLO26n-pose -> MiniFAS PAD -> A
 | Jetson Orin Nano Super | Edge inference |
 | Tauri + React | Desktop monitor and control client |
 | React + Convex | Web enrollment |
+
+PersonViT and the old V30/V32 passage stack are historical research/replay tools, not production runtime components.
 
 ## Try it
 

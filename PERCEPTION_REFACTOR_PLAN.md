@@ -32,16 +32,15 @@ YOLO person detection
         v
 camera-local tracker
         |
-        +--> shared physical continuity
+        +--> cheap camera-local soft appearance recovery when needed
         |        |
-        |        +--> cheap soft appearance recovery when needed
         |        +--> optional event-triggered learned fallback only if qualified
         |        +--> UNKNOWN or SOFT provisional continuity
         |
         v
 shared pose when the normal close-person gate says it is useful
         |
-        +--> pose-present / recent-pose halo
+        +--> pose-present / bounded two-pair tracker pose cache
         |
         +--> face opportunity -> quality/PAD -> AdaFace -> HARD identity
         |
@@ -55,7 +54,7 @@ small passage decision over existing numeric features
 preview / recording / status stay asynchronous side outputs
 ```
 
-There is one owner for each expensive thing. No passage-private YOLO, tracker, pose, ReID, face model, camera path, or duplicate pixel pipeline.
+There is one owner for each expensive thing. No passage-private YOLO, tracker, pose, ReID, face model, camera path, or duplicate pixel pipeline. `ContinuityOwner` remains an optional anonymous downstream boundary for future passage/learned-continuity work; it is deliberately not instantiated in the current passage-off / learned-ReID-off production path.
 
 ## 2. Identity contract
 
@@ -135,21 +134,13 @@ Pose has already re-earned its place. The current shared pose path beat the dete
 
 Keep one pose implementation. Pose does not create people and does not own identity. It attaches geometry to existing tracked people.
 
-### Pose halo / TTL
+### Pose flicker tolerance
 
-Pose can flicker when a close person is clipped or temporarily hard to estimate. Downstream logic should not treat one missing pose frame as "the person is no longer close".
+Pose can flicker when a close person is clipped or temporarily hard to estimate. The active production face path handles this at the pose owner itself: `TopDownPoseTracker` keeps at most two prior pair ticks of pose for a still-visible eligible raw track. It does not create a person or extend a missing tracker observation.
 
-Add one bounded **recent-pose halo** per continuity lineage/track:
+The separately implemented 200 ms capture-time halo in `ContinuityOwner` was measured for optional downstream close-person consumers. It is dormant while both passage and learned Body ReID are disabled, and face scheduling does not depend on it. The root production config therefore does not expose a halo knob. If passage is revisited later, that project can decide whether the optional shared halo still earns its place rather than activating extra state now.
 
-- current valid pose turns the halo on;
-- short pose gaps keep the halo alive;
-- it expires by capture time, not frame count;
-- it never creates a person or extends a missing tracker observation;
-- the exact TTL is measured from real close-person flicker and hard-scene timing, not guessed.
-
-This halo is shared state. Face scheduling and the future passage activation gate may read it. They do not each implement their own timer.
-
-**Status: pose model/path settled. The shared continuity owner now carries a 200 ms capture-time recent-pose halo measured from the six current-tracker installed-camera replay traces. In those traces, bounded pose-availability dropouts for continuously visible pose-eligible tracks were one or two frames, with the longest valid-pose-to-valid-pose gap at 200 ms. A missing tracker observation clears the halo immediately. Fresh whole-Jetson workload verification remains part of the balancing step below.**
+**Status: pose model/path settled. Active face flicker tolerance is the qualified two-pair pose cache. The optional 200 ms `ContinuityOwner` halo remains tested research/future-consumer infrastructure, not active production plumbing.**
 
 ## 8. Face identity
 
@@ -242,10 +233,10 @@ The feature-only GRU family and the frozen shared-body residual adapter both fai
 - [x] YOLO sweet spot is provisionally settled.
 - [x] SFSORT tracker sweet spot is provisionally settled.
 - [x] Identity semantics fail soft under ambiguity.
-- [x] One shared continuity owner/boundary exists.
+- [x] Keep one optional anonymous continuity boundary for future downstream consumers without instantiating it in the current passage-off / learned-ReID-off runtime.
 - [x] Freeze the current production Body-ReID policy: CPU provisional recovery stays live; periodic PersonViT stays disabled. Reopen at most one event-triggered learned fallback only after face-confirmed residual ambiguity/fragmentation evidence exists.
 - [x] Keep the shared pose path as the face-opportunity winner.
-- [x] Add and tune one shared 200 ms recent-pose halo/TTL from current-tracker installed-camera evidence; whole-Jetson verification remains in the workload step.
+- [x] Measure the optional 200 ms recent-pose halo for future downstream consumers, while keeping the active face path on its already-qualified two-pair pose cache.
 - [x] Keep current face/PAD/AdaFace path unless new evidence justifies reopening it.
 - [x] Rebalance the exact passage-off / learned-ReID-off workload on the canonical real Jetson replays; all three workload gates pass with large cadence headroom.
 - [x] Complete the live Jetson soak for the final upstream physical-continuity + pose/face policy.

@@ -75,7 +75,6 @@ from smartcampus.face.pose_face_crop import (  # noqa: E402
     pose_face_detection,
     pose_face_geometry,
 )
-from smartcampus.person.rtmpose_topdown import RTMPoseCudaRunner  # noqa: E402
 from smartcampus.person.ultralytics_batched import UltralyticsBatchedByteTracker  # noqa: E402
 from smartcampus.person.ultralytics_tracker import prepare_detector_frame  # noqa: E402
 from smartcampus.config import (  # noqa: E402
@@ -96,8 +95,6 @@ DEFAULT_STAGES = ("detector", "tracker", "pose", "face", "adaface", "match")
 SUPPORTED_STAGES = DEFAULT_STAGES + ("anti_spoof", "camera_prepare", "recording_ipc", "recording_encode", "body_appearance")
 STAGE_ALIASES = {
     "yolo": "detector",
-    "fasttrack": "tracker",
-    "rtmpose": "pose",
     "face_crop": "face",
     "face-crop": "face",
     "quality": "face",
@@ -110,50 +107,25 @@ STAGE_ALIASES = {
 
 
 def _build_pose_runner(config: AppConfig):
-    """Build the configured production top-down pose backend.
+    """Build the one qualified shared-frame production pose backend."""
+    if config.model.topdown_pose_backend != "yolo_pose_frame":
+        raise ValueError("capacity profiling supports the production yolo_pose_frame backend only")
+    from smartcampus.person.yolo_pose_frame import YoloPoseFrameRunner
 
-    Capacity results must exercise the same pose implementation as the live
-    engine, so the backend choice comes from config instead of being hardcoded.
-    """
-    if config.model.topdown_pose_backend == "yolo_pose_grid":
-        from smartcampus.person.yolo_pose_grid import YoloPoseGridRunner
-
-        return YoloPoseGridRunner(
-            preferred_runtime_artifact(
-                config.model.topdown_pose_model,
-                config.model.topdown_pose_engine_path,
-            ),
-            input_size=config.model.topdown_pose_input,
-        )
-    if config.model.topdown_pose_backend == "yolo_pose_frame":
-        from smartcampus.person.yolo_pose_frame import YoloPoseFrameRunner
-
-        return YoloPoseFrameRunner(
-            preferred_runtime_artifact(
-                config.model.topdown_pose_model,
-                config.model.topdown_pose_engine_path,
-            ),
-            input_size=config.model.topdown_pose_input,
-        )
-    return RTMPoseCudaRunner(
-        config.model.topdown_pose_model,
+    return YoloPoseFrameRunner(
+        preferred_runtime_artifact(
+            config.model.topdown_pose_model,
+            config.model.topdown_pose_engine_path,
+        ),
         input_size=config.model.topdown_pose_input,
     )
 
 
 def _pose_batch_plan(pose_runner: Any, count: int) -> list[int]:
-    """Report how one pose workload is chunked into accelerator calls."""
-    if isinstance(pose_runner, RTMPoseCudaRunner):
-        return list(pose_runner._batch_plan(count))
-    if getattr(pose_runner, "backend_name", None) == "yolo_pose_frame":
-        return [] if count <= 0 else [min(2, int(count))]
-    from smartcampus.person.yolo_pose_grid import GRID_MAX_PEOPLE
-
-    full, remainder = divmod(max(0, int(count)), GRID_MAX_PEOPLE)
-    plan = [GRID_MAX_PEOPLE] * full
-    if remainder:
-        plan.append(remainder)
-    return plan
+    """Report the production B1/B2 shared-frame pose call shape."""
+    if getattr(pose_runner, "backend_name", None) != "yolo_pose_frame":
+        raise ValueError("unexpected non-production pose runner")
+    return [] if count <= 0 else [min(2, int(count))]
 
 
 def _percentile(values: list[float], percentile: float) -> float | None:
@@ -1339,7 +1311,7 @@ def _benchmark_tracker(
 
 
 def _benchmark_pose(
-    runner: RTMPoseCudaRunner,
+    runner: Any,
     frame: np.ndarray,
     counts: tuple[int, ...],
     warmup: int,
@@ -2337,7 +2309,7 @@ def _benchmark(args: argparse.Namespace) -> dict[str, object]:
             "models": {
                 "yolo": config.model.yolo_model,
                 "tracker": config.model.tracker,
-                "rtmpose": config.model.topdown_pose_model,
+                "pose": config.model.topdown_pose_model,
                 "adaface_model": config.model.adaface_model_path,
                 "adaface_engine": config.model.adaface_engine_path,
                 "anti_spoof_model": (
