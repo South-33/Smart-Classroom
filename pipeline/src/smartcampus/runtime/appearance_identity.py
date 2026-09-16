@@ -304,7 +304,6 @@ class AppearanceIdentityRecovery:
             timestamp_ms - first_seen > NEW_TRACK_RECOVERY_WINDOW_MS
             and not same_track_retired
         ):
-            self._recovery_candidates.pop(track.track_id, None)
             return None
 
         # Geometry and label availability are essentially free. Do those first
@@ -333,12 +332,17 @@ class AppearanceIdentityRecovery:
                 continue
             eligible.append((retired, geometry))
         if not eligible:
-            self._recovery_candidates.pop(track.track_id, None)
             return None
 
         # Preserve only physical lineage, never the enrolled label.  Face is
         # still the sole authority that can later prove whether this candidate
         # represented a real same-person tracker break or a hard negative.
+        # Once observed, keep the marker for its short evidence TTL even if a
+        # later frame is no longer geometry-eligible or the new-track search
+        # window closes. Status is intentionally lower-rate than recognition;
+        # clearing this marker on the next 30 FPS frame could make the recorder
+        # miss the rare event entirely. Track disappearance and TTL expiry still
+        # clear it, and the marker never affects identity decisions.
         self._recovery_candidates[track.track_id] = AppearanceRecoveryCandidate(
             source_track_ids=tuple(sorted({item.track_id for item, _geometry in eligible})),
             observed_at_ms=timestamp_ms,

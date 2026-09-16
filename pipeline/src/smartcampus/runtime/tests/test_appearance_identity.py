@@ -119,6 +119,74 @@ def test_geometry_candidate_evidence_expires_without_becoming_identity() -> None
     assert recovery.link(8, timestamp_ms=1_381.0) is None
 
 
+def test_geometry_candidate_evidence_latches_across_transient_gate_misses() -> None:
+    recovery = AppearanceIdentityRecovery(enabled=True)
+    _retire(recovery, track_id=7, label="Alice", frame=_frame(ALICE))
+    recovery.note_active_tracks({8}, timestamp_ms=180.0)
+
+    # First establish the evidence-only pre-gate on a plausible replacement.
+    assert (
+        recovery.recover(
+            _track(8),
+            _frame(BOB),
+            timestamp_ms=180.0,
+            blocked_labels=set(),
+        )
+        is None
+    )
+    candidate = recovery.recovery_candidate(8, timestamp_ms=180.0)
+    assert candidate is not None
+    assert candidate.observed_at_ms == 180.0
+
+    # A later frame can move outside the geometry gate before the 0.5 s engine
+    # status publisher samples it. That must not erase an event that genuinely
+    # occurred on the earlier frame.
+    far_box = (420, 50, 540, 350)
+    assert (
+        recovery.recover(
+            _track(8, far_box),
+            _frame(BOB, far_box),
+            timestamp_ms=220.0,
+            blocked_labels=set(),
+        )
+        is None
+    )
+    assert recovery.recovery_candidate(8, timestamp_ms=700.0) == candidate
+
+    # The identity search window can close too. Evidence still follows its own
+    # short TTL and remains non-authoritative throughout.
+    assert (
+        recovery.recover(
+            _track(8),
+            _frame(BOB),
+            timestamp_ms=1_250.0,
+            blocked_labels=set(),
+        )
+        is None
+    )
+    assert recovery.recovery_candidate(8, timestamp_ms=1_300.0) == candidate
+    assert recovery.recovery_candidate(8, timestamp_ms=1_381.0) is None
+
+
+def test_geometry_candidate_evidence_clears_when_track_disappears() -> None:
+    recovery = AppearanceIdentityRecovery(enabled=True)
+    _retire(recovery, track_id=7, label="Alice", frame=_frame(ALICE))
+    recovery.note_active_tracks({8}, timestamp_ms=180.0)
+    assert (
+        recovery.recover(
+            _track(8),
+            _frame(BOB),
+            timestamp_ms=180.0,
+            blocked_labels=set(),
+        )
+        is None
+    )
+    assert recovery.recovery_candidate(8, timestamp_ms=180.0) is not None
+
+    recovery.note_active_tracks(set(), timestamp_ms=220.0)
+    assert recovery.recovery_candidate(8, timestamp_ms=220.0) is None
+
+
 def test_no_geometry_candidate_is_recorded_when_verified_label_is_unavailable() -> None:
     recovery = AppearanceIdentityRecovery(enabled=True)
     _retire(recovery, track_id=7, label="Alice", frame=_frame(ALICE))

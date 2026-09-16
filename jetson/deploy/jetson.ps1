@@ -761,7 +761,9 @@ rm -f "$backup" "$schedule_backup"
     }
     "continuity-harvest" {
         $harvestArgs = @(
-            "--current-engine-only",
+            # The live run scopes the coverage census only. Closed tagged
+            # evidence from older retained engine runs remains harvestable.
+            "--current-engine-census",
             "--freeze-root", "output/validation/continuity_rescue_frozen",
             "--output", "output/validation/continuity_rescue_harvest.json"
         ) + $ForwardArgs

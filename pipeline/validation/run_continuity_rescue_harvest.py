@@ -388,6 +388,8 @@ def analyze_group(sessions: list[SessionRef]) -> list[dict[str, Any]]:
                 "face_proof_delay_ms": None if proof_ms is None else round(proof_ms - first_ms, 3),
                 "truth_source": truth_source,
                 "truth_class": truth_class,
+                "source_face_truth_available": bool(source_truth),
+                "candidate_face_truth_available": proof is not None,
                 "cpu_appearance_outcome": cpu_outcome,
                 "cpu_linked_source_track_id": linked_source_id,
             }
@@ -524,6 +526,16 @@ def harvest(
             "candidate_event_groups": len(sanitized),
             "candidate_events": len(events),
             "later_face_proven_events": len(later),
+            "same_cycle_face_events": sum(
+                event["truth_source"] == "same_cycle_face" for event in events
+            ),
+            "unproven_events": sum(event["truth_class"] == "unproven" for event in events),
+            "missing_source_face_truth": sum(
+                not bool(event["source_face_truth_available"]) for event in events
+            ),
+            "missing_candidate_face_truth": sum(
+                not bool(event["candidate_face_truth_available"]) for event in events
+            ),
             "same_person": sum(event["truth_class"] == "same_person" for event in later),
             "different_person": sum(event["truth_class"] == "different_person" for event in later),
             "cpu_abstentions": sum(event["cpu_appearance_outcome"] == "abstained" for event in later),
@@ -545,16 +557,21 @@ def main() -> None:
     run_scope = parser.add_mutually_exclusive_group()
     run_scope.add_argument("--census-engine-run-id")
     run_scope.add_argument(
+        "--current-engine-census",
         "--current-engine-only",
+        dest="current_engine_census",
         action="store_true",
-        help="Scope evidence and coverage to the engine run in the live IPC status document.",
+        help=(
+            "Scope only the retained-coverage census to the engine run in the live IPC status "
+            "document. Tagged candidate evidence is still harvested across retained engine runs."
+        ),
     )
     parser.add_argument("--freeze-root", type=Path)
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
     args = parser.parse_args()
     census_engine_run_id = (
         current_engine_run_id()
-        if args.current_engine_only
+        if args.current_engine_census
         else args.census_engine_run_id
     )
     result = harvest(

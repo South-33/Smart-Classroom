@@ -110,6 +110,10 @@ def test_harvest_uses_only_tagged_groups_and_requires_later_face_truth(tmp_path)
         "candidate_event_groups": 1,
         "candidate_events": 1,
         "later_face_proven_events": 1,
+        "same_cycle_face_events": 0,
+        "unproven_events": 0,
+        "missing_source_face_truth": 0,
+        "missing_candidate_face_truth": 0,
         "same_person": 1,
         "different_person": 0,
         "cpu_abstentions": 1,
@@ -251,7 +255,41 @@ def test_different_person_link_is_wrong_link_and_same_cycle_face_is_not_later(tm
     same_cycle = by_group["group-same-cycle"]["events"][0]
     assert same_cycle["truth_source"] == "same_cycle_face"
     assert result["summary"]["later_face_proven_events"] == 1
+    assert result["summary"]["same_cycle_face_events"] == 1
     assert result["summary"]["hard_negatives"] == 1
+
+
+def test_harvest_reports_why_candidate_truth_is_unproven(tmp_path) -> None:
+    _session(
+        tmp_path,
+        "20260916_050000_missing-source",
+        retention="event",
+        group="group-missing-source",
+        reasons=[harvest.TRIGGER_REASON],
+        rows=[
+            _row(_candidate(8, 150.0, [7])),
+            _row(_accepted(8, 300.0, "Alice")),
+        ],
+    )
+    _session(
+        tmp_path,
+        "20260916_060000_missing-candidate",
+        retention="event",
+        group="group-missing-candidate",
+        reasons=[harvest.TRIGGER_REASON],
+        rows=[
+            _row(_accepted(17, 100.0, "Bob")),
+            _row(_candidate(18, 150.0, [17])),
+        ],
+    )
+
+    result = harvest.harvest(tmp_path)
+
+    assert result["summary"]["candidate_events"] == 2
+    assert result["summary"]["unproven_events"] == 2
+    assert result["summary"]["missing_source_face_truth"] == 1
+    assert result["summary"]["missing_candidate_face_truth"] == 1
+    assert result["summary"]["promotion_eligible_residuals"] == 0
 
 
 def test_freeze_copies_whole_candidate_group_and_hashes_files(tmp_path) -> None:
