@@ -35,6 +35,7 @@ param(
     [int]$LargeThresholdMB = 1024,
     [switch]$ForceLarge,
     [switch]$PlanOnly,
+    [switch]$RecordDeploymentManifest,
     [int]$TopFiles = 12
 )
 
@@ -63,13 +64,35 @@ if ($All) {
     $WithModels = $true
     $WithTests = $true
 }
+if ($RecordDeploymentManifest -and ($Only -and $Only.Count -gt 0)) {
+    throw "-RecordDeploymentManifest is only valid for a full sync, not -Only selective sync."
+}
+if ($RecordDeploymentManifest -and $IncludeUntracked) {
+    throw "-RecordDeploymentManifest cannot include ad-hoc untracked source."
+}
+if ($RecordDeploymentManifest -and $WithGit) {
+    throw "-RecordDeploymentManifest records deployable source, not mutable .git metadata."
+}
 
 $repoRoot = Resolve-Path (Join-Path $PSScriptRoot "..\..")
 $archive = Join-Path ([System.IO.Path]::GetTempPath()) ("smartcampus-jetson-sync-{0}.tar.gz" -f ([System.Guid]::NewGuid().ToString("N")))
 $fileList = Join-Path ([System.IO.Path]::GetTempPath()) ("smartcampus-jetson-sync-files-{0}.txt" -f ([System.Guid]::NewGuid().ToString("N")))
+$deploymentManifest = Join-Path ([System.IO.Path]::GetTempPath()) ("smartcampus-deployment-manifest-{0}.json" -f ([System.Guid]::NewGuid().ToString("N")))
 $syncId = [System.Guid]::NewGuid().ToString("N")
 $remoteArchive = "/tmp/smartcampus-jetson-sync-$syncId.tar.gz"
 $remoteStage = "/tmp/smartcampus-jetson-sync-$syncId-stage"
+$remoteDeploymentManifest = "/tmp/smartcampus-deployment-manifest-$syncId.json"
+$utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+
+if ($RecordDeploymentManifest) {
+    $trackedChanges = @(& git -C $repoRoot status --porcelain --untracked-files=no)
+    if ($LASTEXITCODE -ne 0) {
+        throw "Could not verify the tracked working tree before production deployment."
+    }
+    if ($trackedChanges.Count -gt 0) {
+        throw "Refusing a full production deployment receipt from a dirty tracked working tree. Commit or revert tracked changes first."
+    }
+}
 
 function Convert-ToSyncPath {
     param([string]$Path)
@@ -274,6 +297,42 @@ function Get-SyncPlan {
     }
 }
 
+function Write-DeploymentManifest {
+    param([object]$Plan)
+    $sourceCommit = ((& git -C $repoRoot rev-parse HEAD) | Out-String).Trim()
+    if ($LASTEXITCODE -ne 0 -or -not $sourceCommit) {
+        throw "Could not resolve the source commit for the deployment manifest."
+    }
+    $rows = @(
+        $Plan.Files |
+            Sort-Object Path |
+            ForEach-Object {
+                $relative = [string]$_.Path
+                $fullPath = Join-Path $repoRoot $relative
+                $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $fullPath).Hash.ToLowerInvariant()
+                [ordered]@{
+                    path = $relative
+                    bytes = [int64]$_.Length
+                    sha256 = $hash
+                }
+            }
+    )
+    $payload = [ordered]@{
+        schema_version = 1
+        kind = "smartcampus_jetson_source_payload"
+        source_commit = $sourceCommit.ToLowerInvariant()
+        created_at_utc = [DateTime]::UtcNow.ToString("o")
+        file_count = $rows.Count
+        total_bytes = [int64]$Plan.TotalBytes
+        files = $rows
+    }
+    [System.IO.File]::WriteAllText(
+        $deploymentManifest,
+        (($payload | ConvertTo-Json -Depth 6) + "`n"),
+        $utf8NoBom
+    )
+}
+
 function Get-UnmatchedOnlySelections {
     param([object[]]$Files)
     if (-not $Only -or $Only.Count -eq 0) { return @() }
@@ -339,14 +398,21 @@ try {
         return
     }
 
+    if ($RecordDeploymentManifest) {
+        Write-DeploymentManifest -Plan $plan
+        Write-Host "Deployment receipt : exact synced payload will be hash-bound to the current commit"
+    }
+
     $fileListText = (($plan.Files | ForEach-Object { $_.Path }) -join "`n") + "`n"
-    $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
     [System.IO.File]::WriteAllText($fileList, $fileListText, $utf8NoBom)
     Invoke-JetsonNative "tar" @("-czf", $archive, "-T", $fileList) "Could not create the Jetson sync archive"
     $archiveSize = (Get-Item -LiteralPath $archive).Length
     Write-Host ("Archive size       : {0}" -f (Format-Bytes $archiveSize))
 
     Invoke-JetsonNative "scp" @("-i", $KeyPath, "-o", "ConnectTimeout=7", "-o", "StrictHostKeyChecking=accept-new", $archive, "$User@$HostName`:$remoteArchive") "Could not copy the sync archive to the Jetson"
+    if ($RecordDeploymentManifest) {
+        Invoke-JetsonNative "scp" @("-i", $KeyPath, "-o", "ConnectTimeout=7", "-o", "StrictHostKeyChecking=accept-new", $deploymentManifest, "$User@$HostName`:$remoteDeploymentManifest") "Could not copy the deployment manifest to the Jetson"
+    }
 
     $deleteProtect = @(
         ".env*",
@@ -394,7 +460,13 @@ try {
 
     $remoteRsyncExcludes = ($deleteProtect | ForEach-Object { "--exclude=" + (Quote-ForRemoteShell $_) }) -join " "
     $deleteFlag = if ($Only -and $Only.Count -gt 0) { "" } else { "--delete" }
-    $remoteCommand = "set -e; mkdir -p '$RemotePath'; rm -rf '$remoteStage'; mkdir -p '$remoteStage'; tar -xzf '$remoteArchive' -C '$remoteStage'; rsync -a $deleteFlag $remoteRsyncExcludes '$remoteStage'/ '$RemotePath'/; rm -rf '$remoteStage' '$remoteArchive'; find '$RemotePath' -maxdepth 1 -type f -name '*.ps1' -delete; echo synced '$RemotePath'"
+    $receiptCommand = if ($RecordDeploymentManifest) {
+        "mkdir -p '$RemotePath/output/deploy'; mv '$remoteDeploymentManifest' '$RemotePath/output/deploy/source_manifest.json';"
+    }
+    else {
+        "rm -f '$RemotePath/output/deploy/source_manifest.json' '$remoteDeploymentManifest';"
+    }
+    $remoteCommand = "set -e; mkdir -p '$RemotePath'; rm -rf '$remoteStage'; mkdir -p '$remoteStage'; tar -xzf '$remoteArchive' -C '$remoteStage'; rsync -a $deleteFlag $remoteRsyncExcludes '$remoteStage'/ '$RemotePath'/; rm -rf '$remoteStage' '$remoteArchive'; find '$RemotePath' -maxdepth 1 -type f -name '*.ps1' -delete; $receiptCommand echo synced '$RemotePath'"
     Invoke-JetsonNative "ssh" @("-i", $KeyPath, "-o", "ConnectTimeout=7", "-o", "StrictHostKeyChecking=accept-new", "$User@$HostName", $remoteCommand) "Jetson sync apply failed"
 }
 finally {
@@ -404,5 +476,8 @@ finally {
     }
     if (Test-Path $fileList) {
         Remove-Item -LiteralPath $fileList -Force
+    }
+    if (Test-Path $deploymentManifest) {
+        Remove-Item -LiteralPath $deploymentManifest -Force
     }
 }

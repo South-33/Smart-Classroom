@@ -90,6 +90,7 @@ function Show-Help {
     Write-Host "  .\dev.ps1 link usb            Set Jetson USB/RNDIS to 192.168.55.100/24"
     Write-Host "  .\dev.ps1 link dhcp           Restore the Ethernet adapter to DHCP"
     Write-Host "  .\dev.ps1 jetson deploy       Sync, verify hardware, and reload all SmartCampus services"
+    Write-Host "  .\dev.ps1 jetson alignment    Verify deployed source bytes match the current pushed commit"
     Write-Host "  .\dev.ps1 jetson engine-deploy <paths...>    Sync engine Python only and restart only the engine"
     Write-Host "  .\dev.ps1 jetson check        Verify the current Jetson and cameras"
     Write-Host "  .\dev.ps1 jetson doctor       Diagnose SSH and remote checkout setup"

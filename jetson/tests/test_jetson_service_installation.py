@@ -252,6 +252,31 @@ def test_windows_sync_defaults_to_tracked_runtime_source() -> None:
     assert '$path -like "*.ps1"' in sync_script
 
 
+def test_full_deploy_records_exact_payload_and_selective_sync_invalidates_receipt() -> None:
+    sync_script = (ROOT / "jetson/deploy/jetson_sync.ps1").read_text(encoding="utf-8")
+    front_door = (ROOT / "jetson/deploy/jetson.ps1").read_text(encoding="utf-8")
+
+    assert '[switch]$RecordDeploymentManifest' in sync_script
+    assert "Refusing a full production deployment receipt from a dirty tracked working tree" in sync_script
+    assert 'kind = "smartcampus_jetson_source_payload"' in sync_script
+    assert "Get-FileHash -Algorithm SHA256" in sync_script
+    assert "output/deploy/source_manifest.json" in sync_script
+    assert "rm -f '$RemotePath/output/deploy/source_manifest.json'" in sync_script
+    assert '@("-RecordDeploymentManifest") + $ForwardArgs' in front_door
+    assert "check_deployment_alignment.py --expected-commit $localCommit --summary" in front_door
+    assert "$phaseCount = 8" in front_door
+
+
+def test_front_door_has_published_commit_alignment_check() -> None:
+    front_door = (ROOT / "jetson/deploy/jetson.ps1").read_text(encoding="utf-8")
+
+    assert '"alignment"' in front_door
+    assert "function Invoke-DeploymentAlignment" in front_door
+    assert "git -C $repoRoot rev-parse origin/main" in front_door
+    assert "is not aligned with origin/main" in front_door
+    assert 'Invoke-RemotePython "jetson/services/check_deployment_alignment.py"' in front_door
+
+
 def test_windows_sync_never_copies_or_deletes_environment_files() -> None:
     sync_script = (ROOT / "jetson/deploy/jetson_sync.ps1").read_text(encoding="utf-8")
 
@@ -275,7 +300,7 @@ def test_deploy_uses_only_canonical_layout_and_refreshes_services_before_hardwar
     assert '[string[]]$ForwardArgs = @()' in deploy
     assert '[string[]]$Args' not in deploy
     assert "$RestartClients" not in deploy
-    assert "$phaseCount = 7" in deploy
+    assert "$phaseCount = 8" in deploy
     assert "pip uninstall --disable-pip-version-check --quiet --yes smartcampus-doorway" in deploy
     assert "pip install --disable-pip-version-check --quiet --only-binary=:all: convex==0.7.0" in deploy
     assert "pip install --disable-pip-version-check --quiet --no-build-isolation --no-deps --editable ." in deploy

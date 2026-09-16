@@ -21,7 +21,7 @@ powershell -ExecutionPolicy Bypass -File jetson\deploy\jetson.ps1 plan
 #>
 param(
     [Parameter(Position = 0)]
-    [ValidateSet("deploy", "engine-deploy", "recorder-deploy", "recorder-audit-policy", "recorder-audit-from-policy", "continuity-harvest", "continuity-replay", "check", "doctor", "calibrate", "health", "diagnose", "soak", "profile", "capacity", "verify-restarts", "shell", "plan", "sync", "exec", "script", "run", "readiness", "help")]
+    [ValidateSet("deploy", "alignment", "engine-deploy", "recorder-deploy", "recorder-audit-policy", "recorder-audit-from-policy", "continuity-harvest", "continuity-replay", "check", "doctor", "calibrate", "health", "diagnose", "soak", "profile", "capacity", "verify-restarts", "shell", "plan", "sync", "exec", "script", "run", "readiness", "help")]
     [string]$Action = "help",
 
     [Parameter(Position = 1, ValueFromRemainingArguments = $true)]
@@ -29,6 +29,7 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+$repoRoot = Resolve-Path (Join-Path $PSScriptRoot "..\..")
 
 function Invoke-Helper {
     param(
@@ -86,11 +87,38 @@ function Invoke-RemotePython {
     }
 }
 
+function Get-LocalCommit {
+    $value = ((& git -C $repoRoot rev-parse HEAD) | Out-String).Trim()
+    if ($LASTEXITCODE -ne 0 -or -not $value) {
+        throw "Could not resolve the local Git commit."
+    }
+    return $value.ToLowerInvariant()
+}
+
+function Invoke-DeploymentAlignment {
+    param([switch]$RequirePublishedMain)
+    $head = Get-LocalCommit
+    if ($RequirePublishedMain) {
+        $origin = ((& git -C $repoRoot rev-parse origin/main) | Out-String).Trim().ToLowerInvariant()
+        if ($LASTEXITCODE -ne 0 -or -not $origin) {
+            throw "Could not resolve origin/main for deployment alignment."
+        }
+        if ($head -ne $origin) {
+            throw "Local HEAD $head is not aligned with origin/main $origin. Push the intended production commit first."
+        }
+    }
+    Invoke-RemotePython "jetson/services/check_deployment_alignment.py" @(
+        "--expected-commit", $head,
+        "--summary"
+    )
+}
+
 function Show-Help {
     Write-Host "SmartCampus Jetson helper"
     Write-Host ""
     Write-Host "Everyday commands:"
     Write-Host "  .\dev.ps1 jetson deploy       Sync, verify hardware, and reload the full service stack"
+    Write-Host "  .\dev.ps1 jetson alignment    Verify the deployed payload matches the current pushed commit"
     Write-Host "  .\dev.ps1 jetson engine-deploy <paths...>    Sync engine-owned Python only and restart only the engine"
     Write-Host "  .\dev.ps1 jetson recorder-deploy <paths...>  Sync recorder Python only and restart only the recorder"
     Write-Host "  .\dev.ps1 jetson recorder-audit-policy <seconds|pause|drain-pause>  Change audit duration or pause independent audits"
@@ -196,14 +224,15 @@ export PYTHONPATH='$($JetsonDefaults.RemotePath)/pipeline/src:$($JetsonDefaults.
 
 switch ($Action) {
     "deploy" {
-        $phaseCount = 7
+        $phaseCount = 8
+        $localCommit = Get-LocalCommit
         Write-Host "[1/$phaseCount] Checking the Jetson connection"
         Invoke-TimedStep "Jetson connection" { Invoke-Doctor }
         Write-Host "[2/$phaseCount] Syncing the safe default code payload"
         # Model weights are device-local and protected by the sync script. Keep
         # the normal deploy small; pass -WithModels explicitly when a new
         # Jetson needs the large checkpoint payload.
-        Invoke-TimedStep "Source sync" { Invoke-Helper "jetson_sync.ps1" $ForwardArgs }
+        Invoke-TimedStep "Source sync" { Invoke-Helper "jetson_sync.ps1" (@("-RecordDeploymentManifest") + $ForwardArgs) }
         $remoteDeploy = @"
 service=smartcampus-engine.service
 echo 'Holding the GPU-heavy engine stopped across preparation and hardware verification'
@@ -246,6 +275,8 @@ if [[ "`$restart_before" =~ ^[0-9]+$ && "`$restart_after" =~ ^[0-9]+$ ]] && (( r
   echo "Engine auto-restarted after deployment start (`$restart_before -> `$restart_after)" >&2
   exit 1
 fi
+echo '[8/$phaseCount] Verifying exact deployed source payload'
+python jetson/services/check_deployment_alignment.py --expected-commit $localCommit --summary
 trap - EXIT
 "@
         Invoke-TimedStep "Remote deployment" {
@@ -254,6 +285,12 @@ trap - EXIT
             }
         }
         Write-Host "Jetson deploy passed."
+    }
+    "alignment" {
+        if ($ForwardArgs.Count -gt 0) {
+            throw "Usage: .\dev.ps1 jetson alignment"
+        }
+        Invoke-DeploymentAlignment -RequirePublishedMain
     }
     "engine-deploy" {
         if (-not $ForwardArgs -or $ForwardArgs.Count -eq 0) {
