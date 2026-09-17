@@ -40,42 +40,10 @@ function Show-Help {
     Write-Host "  .\dev.ps1 validate body-reid ...  Run historical spent Body ReID evidence"
     Write-Host "  .\dev.ps1 validate continuity-rescue ...  Gate event-triggered learned continuity rescue on current-tracker residuals"
     Write-Host "  .\dev.ps1 validate continuity-harvest ... Harvest/freeze tagged current-tracker rescue evidence"
-    Write-Host "  .\dev.ps1 validate passage-successor ...  Train/evaluate the current bbox+pose per-track successor"
-    Write-Host "  .\dev.ps1 validate passage ...    Historical retired passage replay only"
-    Write-Host "  .\dev.ps1 validate pilot-passage ...  Historical retired V32 evidence tooling only"
-    Write-Host "      status                         Show one read-only bird's-eye pilot/evidence/compute status"
-    Write-Host "      audit-inbox ...               List remote completed audit occurrences using markers only"
-    Write-Host "      policy-status ...              Verify live recorder audit policy against the frozen prospective contract"
-    Write-Host "      opportunities                  Verify the all-clock audit opportunity ledger for the active policy"
-    Write-Host "      activate-policy <policy.json>  Guardedly activate a frozen prospective policy on the Jetson"
-    Write-Host "      close-at-truth-target ...      Pause at the raw truth target, then freeze the exact cutoff after chronology cleanup"
-    Write-Host "      retire-runtime-contract ...    Pause and seal a superseded cohort as explicitly ineligible for old-policy scoring"
-    Write-Host "      reject-successor               Freeze the current successor as production-rejected without opening candidate output"
-    Write-Host "      supersede-acquisition ...      Historical V32 acquisition migration only; requires the retired live contract"
-    Write-Host "      recording-inbox ...           List completed automatic recordings using zero-byte markers only"
-    Write-Host "      cycle                          Preserve new audits and scout camera-only positives without eager exhaustive rendering"
-    Write-Host "      audit-cycle ...               Preserve new audits and run candidate-blind motion ranking"
-    Write-Host "      prospective-review ...        Prepare exhaustive review, or -PositiveOnly / -UpgradeSessionId fast paths"
-    Write-Host "      idle-cleanup-plan              Show the one earliest pre-target exhaustive review that cannot become wasted cutoff work"
-    Write-Host "      freeze-positive ...            Freeze visually confirmed sampled positive truth; auto-pause at the fixed target"
-    Write-Host "      freeze-salvage ...             Finalize a negative-incapable audit after full positive-search review"
-    Write-Host "      freeze-exhaustive ...          Finalize one every-frame audit by session ID; auto-advance cutoff cleanup"
-    Write-Host "      score-prospective ...          Historical sealed V32 scorer; not a production qualification route"
-    Write-Host "      prepare-linkage-review ...     Rebuild/reuse post-score synchronized A|B actor-linkage review sheets"
-    Write-Host "      freeze-linkage-review ...      Freeze explicit same-person/wrong-person review for every scored event"
-    Write-Host "      positive-scout ...            Scout preserved-unselected prospective audits without spending them as truth selections"
-    Write-Host "      positive-cycle ...            Preserve/screen completed ordinary recordings for visible positives"
-    Write-Host "      preserve-new-audits ...       Fetch and hash-bind every completed audit not yet frozen"
-    Write-Host "      fetch-blind-media ...         Copy completed ordinary A/B media without candidate output"
-    Write-Host "      fetch-audit ...               Copy only pre-truth-safe audit media from the Jetson"
-    Write-Host "      fetch-frozen-media ...        Restore or verify only media bound by a frozen selection"
-    Write-Host "      fetch-live ...                Copy live metadata only after frozen-truth binding checks"
-    Write-Host "      audit-status ...              Derive scored/unspent audit state from frozen artifacts"
-    Write-Host "      prospective-status ...        Show only evidence governed by the frozen prospective audit policy"
-    Write-Host "      acceptance-status ...         Aggregate the prospective score and hash-bound wrong-person review gate"
-    Write-Host "      audit-review-plan ...         List the next prospective preserved audits in chronological order"
-    Write-Host "      recall-evidence-target ...    Plan independent positives needed for a requested recall Wilson lower95"
-    Write-Host "      review-progress ...           Resume an exhaustive every-frame page review from a disposable checklist"
+    Write-Host "  .\dev.ps1 validate passage ...    Active Passage training; start with docs/passage.md"
+    Write-Host "      train --help                  Bounded bbox+pose training options"
+    Write-Host "  .\dev.ps1 validate passage-history ...  Retired passage replay only"
+    Write-Host "  .\dev.ps1 validate pilot-passage --help  Retired V32 evidence tools only"
     Write-Host "  .\dev.ps1 validate inspect ...    Build the synchronized replay viewer"
     Write-Host "  .\dev.ps1 validate video ...      Fast coarse-to-fine recording investigation for agents"
     Write-Host "  .\dev.ps1 desktop             Launch the Tauri desktop UI"
@@ -817,10 +785,10 @@ try {
                 Invoke-NativeChecked $venvPython (@("-m", "pipeline.validation.experiments.passage_research.pilot_auto_passage_harness") + $validationArgs) "Pilot passage validation command failed"
                 break
             }
-            if ($validationAction -eq "passage-successor") {
+            if ($validationAction -eq "passage") {
                 Invoke-NativeChecked $venvPython (@(
-                    "-m", "pipeline.validation.experiments.passage_research.synthetic_track_model"
-                ) + $validationArgs) "Passage successor validation command failed"
+                    "-m", "smartcampus.passage.training"
+                ) + $validationArgs) "Passage validation command failed"
                 break
             }
             $validationScript = switch ($validationAction) {
@@ -833,10 +801,10 @@ try {
                 "body-reid" { "pipeline/validation/run_body_reid_evidence.py" }
                 "continuity-rescue" { "pipeline/validation/run_continuity_rescue_evidence.py" }
                 "continuity-harvest" { "pipeline/validation/run_continuity_rescue_harvest.py" }
-                "passage" { "pipeline/src/smartcampus/passage/validation/replay_passage_dataset.py" }
+                "passage-history" { "pipeline/src/smartcampus/passage/validation/replay_passage_dataset.py" }
                 "inspect" { "pipeline/validation/inspect_production_replay.py" }
                 "video" { "pipeline/validation/video_agent_harness.py" }
-                default { throw "Usage: .\dev.ps1 validate replay|profile|capacity|remote|enrollment|record|body-reid|continuity-rescue|continuity-harvest|passage|passage-successor|pilot-passage|inspect|video [args]" }
+                default { throw "Usage: .\dev.ps1 validate replay|profile|capacity|remote|enrollment|record|body-reid|continuity-rescue|continuity-harvest|passage|passage-history|pilot-passage|inspect|video [args]" }
             }
             Invoke-NativeChecked $venvPython (@($validationScript) + $validationArgs) "Validation command failed"
         }

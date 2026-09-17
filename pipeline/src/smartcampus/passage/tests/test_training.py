@@ -4,7 +4,7 @@ import inspect
 
 import torch
 
-from pipeline.validation.experiments.passage_research.synthetic_track_model import (
+from smartcampus.passage.training.train import (
     DEFAULT_HISTORY_SECONDS,
     DEFAULT_MIN_SEQUENCE_STEPS,
     DEFAULT_SAMPLE_HZ,

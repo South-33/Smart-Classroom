@@ -1,7 +1,7 @@
-"""Synthetic bbox+pose observations for the simple per-track passage successor.
+"""Synthetic bbox+pose observations for Passage training.
 
 This module is intentionally separate from the frozen schema-3 training cache.
-Historical passage receipts bind those files by hash. The successor reuses the
+Historical passage receipts bind those files by hash. Training reuses the
 same deterministic world physics and production SFSORT adapter, but adds the
 pose evidence that the real runtime already produces.
 
@@ -23,8 +23,13 @@ import numpy as np
 
 from smartcampus.person.sfsort_adapter import SFSORTTracker
 
-from .crowded_harness import CrowdedWorld
-from .physical_harness import Actor, Camera, Scene, actor_state
+from pipeline.validation.experiments.passage_research.crowded_harness import CrowdedWorld
+from pipeline.validation.experiments.passage_research.physical_harness import (
+    Actor,
+    Camera,
+    Scene,
+    actor_state,
+)
 
 
 COCO_KEYPOINT_NAMES = (
@@ -63,9 +68,9 @@ RUNTIME_OBSERVATION_KEYS = frozenset(
 )
 
 # The installed cameras do not have a checked-in optical-axis pitch
-# calibration. Do not silently train the successor on the old level-camera
+# calibration. Do not silently train Passage on the old level-camera
 # assumption. These are broad sensitivity envelopes, not fitted distributions.
-SUCCESSOR_CAMERA_PITCH_ENVELOPE_DEG = {
+CAMERA_PITCH_ENVELOPE_DEG = {
     "inside": (-20.0, 20.0),
     "outside": (-15.0, 15.0),
 }
@@ -73,7 +78,7 @@ SUCCESSOR_CAMERA_PITCH_ENVELOPE_DEG = {
 
 @dataclass(frozen=True, slots=True)
 class SyntheticPoseProfile:
-    """Small explicit pose-noise envelope for successor development.
+    """Small explicit pose-noise envelope for Passage development.
 
     These defaults are deliberately conservative and are not claimed to be a
     fitted distribution of the installed cameras. Real recordings should
@@ -167,13 +172,13 @@ def _with_pitch(camera: Camera, pitch_deg: float) -> Camera:
             math.sin(radians),
         ),
         hfov_source=(
-            f"{camera.hfov_source}; successor pitch sensitivity {pitch_deg:+.2f} deg "
+            f"{camera.hfov_source}; Passage pitch sensitivity {pitch_deg:+.2f} deg "
             "because installed optical-axis pitch is uncalibrated"
         ),
     )
 
 
-def successor_camera_pitch_variants(
+def camera_pitch_variants(
     cameras: Mapping[str, Camera],
     *,
     world_seed: int,
@@ -182,7 +187,8 @@ def successor_camera_pitch_variants(
 
     output: dict[str, Camera] = {}
     for role, camera in cameras.items():
-        low, high = SUCCESSOR_CAMERA_PITCH_ENVELOPE_DEG[str(role)]
+        low, high = CAMERA_PITCH_ENVELOPE_DEG[str(role)]
+        # Preserve the seed namespace so reorganizing code cannot change worlds.
         rng = random.Random(_derived_seed(world_seed, f"successor-camera-pitch:{role}"))
         output[str(role)] = _with_pitch(camera, rng.uniform(low, high))
     return output
@@ -518,7 +524,7 @@ def runtime_track_observations(
                     "pose_keypoints": detector_poses[detection_index],
                 }
                 if frozenset(observation) != RUNTIME_OBSERVATION_KEYS:
-                    raise RuntimeError("successor runtime observation schema changed unexpectedly")
+                    raise RuntimeError("Passage runtime observation schema changed unexpectedly")
                 observations.append(observation)
                 labels.append(
                     {
@@ -543,7 +549,7 @@ def runtime_track_observations(
 
 
 def assert_runtime_boundary(observations: Sequence[Mapping[str, Any]]) -> None:
-    """Fail closed if synthetic identity/truth leaks into successor inputs."""
+    """Fail closed if synthetic identity/truth leaks into Passage inputs."""
 
     forbidden = {
         "actor_id",
@@ -561,7 +567,7 @@ def assert_runtime_boundary(observations: Sequence[Mapping[str, Any]]) -> None:
         if overlap:
             raise RuntimeError(f"synthetic label leaked into runtime observation: {sorted(overlap)}")
         if frozenset(observation) != RUNTIME_OBSERVATION_KEYS:
-            raise RuntimeError("unexpected successor runtime observation keys")
+            raise RuntimeError("unexpected Passage runtime observation keys")
         pose = observation["pose_keypoints"]
         if not isinstance(pose, list) or len(pose) != len(COCO_KEYPOINT_NAMES):
             raise RuntimeError("runtime pose must contain exactly 17 COCO keypoints")

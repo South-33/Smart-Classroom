@@ -1,6 +1,7 @@
-"""Research-only passage reconstruction and diagnostics.
+"""Historical Passage experiments and legacy simulation helpers.
 
-Nothing in this package is imported by the production runtime.  It exists to
-make passage experiments reproducible while production behavior stays frozen.
+Active training lives in ``smartcampus.passage.training``. Start with
+``docs/passage.md``; do not add new model experiments here. Existing paths are
+retained for historical imports and frozen evidence. Some physical-world helpers
+remain shared with active offline training; none belongs in the live engine.
 """
-

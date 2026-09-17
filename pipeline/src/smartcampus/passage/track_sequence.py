@@ -1,4 +1,4 @@
-"""Small bounded per-track sequence representation for the passage successor.
+"""Small bounded per-track sequence representation for Passage.
 
 This module deliberately knows nothing about cross-camera identity, names,
 attendance, pixels, ReID, or event reconciliation. A tracker ID is only an

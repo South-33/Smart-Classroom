@@ -13,14 +13,14 @@ from pipeline.validation.experiments.passage_research.physical_harness import (
     _tracker_args,
     installed_research_cameras,
 )
-from pipeline.validation.experiments.passage_research.synthetic_track_sequences import (
+from smartcampus.passage.training.synthetic import (
     COCO_KEYPOINT_NAMES,
-    SUCCESSOR_CAMERA_PITCH_ENVELOPE_DEG,
+    CAMERA_PITCH_ENVELOPE_DEG,
     SyntheticCadenceProfile,
     SyntheticPoseObserver,
     assert_runtime_boundary,
     runtime_track_observations,
-    successor_camera_pitch_variants,
+    camera_pitch_variants,
 )
 
 
@@ -75,21 +75,21 @@ def test_synthetic_pose_observer_is_deterministic_and_has_real_landmarks() -> No
     assert all(0.0 <= point[2] <= 1.0 for pose in first_sequence for point in pose)
 
 
-def test_successor_camera_pitch_uncertainty_is_deterministic_and_nonlevel() -> None:
+def test_passage_camera_pitch_uncertainty_is_deterministic_and_nonlevel() -> None:
     cameras = installed_research_cameras()
-    first = successor_camera_pitch_variants(cameras, world_seed=917)
-    second = successor_camera_pitch_variants(cameras, world_seed=917)
+    first = camera_pitch_variants(cameras, world_seed=917)
+    second = camera_pitch_variants(cameras, world_seed=917)
 
     assert first == second
     assert any(abs(camera.forward[2]) > 1e-6 for camera in first.values())
     for role, camera in first.items():
-        low, high = SUCCESSOR_CAMERA_PITCH_ENVELOPE_DEG[role]
+        low, high = CAMERA_PITCH_ENVELOPE_DEG[role]
         pitch = math.degrees(math.asin(camera.forward[2]))
         assert low <= pitch <= high
         assert "uncalibrated" in camera.hfov_source
 
 
-def test_successor_runtime_observations_keep_pose_but_strip_actor_identity() -> None:
+def test_passage_runtime_observations_keep_pose_but_strip_actor_identity() -> None:
     world = _world()
     cameras = installed_research_cameras()
     stream = generate_crowded_detection_stream(
@@ -140,7 +140,7 @@ def test_successor_runtime_observations_keep_pose_but_strip_actor_identity() -> 
     assert runtime_keys == label_keys
 
 
-def test_successor_cadence_stress_happens_before_sfsort_and_keeps_real_time() -> None:
+def test_passage_cadence_stress_happens_before_sfsort_and_keeps_real_time() -> None:
     world = _world()
     cameras = installed_research_cameras()
     stream = generate_crowded_detection_stream(

@@ -14,17 +14,10 @@ from dataclasses import dataclass
 import json
 from pathlib import Path
 import random
-import sys
 from typing import Any, Iterable, Sequence
 
 import torch
 from torch.nn.utils.rnn import pad_sequence
-
-_REPO_ROOT = Path(__file__).resolve().parents[4]
-_PIPELINE_SRC = _REPO_ROOT / "pipeline" / "src"
-for _import_root in (_REPO_ROOT, _PIPELINE_SRC):
-    if str(_import_root) not in sys.path:
-        sys.path.insert(0, str(_import_root))
 
 from smartcampus.passage.track_sequence import (
     PassageTrackGRU,
@@ -35,32 +28,32 @@ from smartcampus.passage.track_sequence import (
     parameter_count,
 )
 
-from .crowded_harness import (
+from pipeline.validation.experiments.passage_research.crowded_harness import (
     CrowdedWorld,
     crowded_detection_frame_count,
     generate_crowded_detection_stream,
 )
-from .physical_harness import (
+from pipeline.validation.experiments.passage_research.physical_harness import (
     Scene,
     World,
     _tracker_args,
     calibrated_observation_stress_v2,
 )
-from .synthetic_curriculum import (
+from pipeline.validation.experiments.passage_research.synthetic_curriculum import (
     DEFAULT_COUNTS,
     CurriculumCounts,
     CurriculumWorld,
     _truth,
     build_curriculum,
 )
-from .synthetic_track_sequences import (
+from .synthetic import (
     SyntheticCadenceProfile,
     SyntheticPoseProfile,
     assert_runtime_boundary,
     runtime_track_observations,
-    successor_camera_pitch_variants,
+    camera_pitch_variants,
 )
-from .synthetic_training_cache import (
+from pipeline.validation.experiments.passage_research.synthetic_training_cache import (
     DEFAULT_CAMERA_GEOMETRY_PROFILE,
     DEFAULT_CAMERA_TIMING_PROFILE,
     DEFAULT_TEMPORAL_PHASE_PROFILE,
@@ -356,7 +349,7 @@ def samples_for_world(
         profile_name=DEFAULT_CAMERA_GEOMETRY_PROFILE,
     )
     if camera_pitch_sensitivity:
-        cameras = successor_camera_pitch_variants(cameras, world_seed=world.seed)
+        cameras = camera_pitch_variants(cameras, world_seed=world.seed)
     fps = 30.0
     pair_skew = camera_pair_source_skew_ms(
         world_seed=world.seed,
@@ -912,8 +905,10 @@ def run_experiment(
     return model, report
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
+def main(argv: Sequence[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(
+        prog="dev.ps1 validate passage train", description=__doc__,
+    )
     parser.add_argument("--scale", type=float, default=0.02)
     parser.add_argument("--epochs", type=int, default=12)
     parser.add_argument("--batch-size", type=int, default=64)
@@ -927,7 +922,7 @@ def main() -> None:
     )
     parser.add_argument("--report", type=Path)
     parser.add_argument("--model", type=Path)
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
     model, report = run_experiment(
         scale=args.scale,
