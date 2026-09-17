@@ -100,10 +100,6 @@ class RecognitionSnapshot:
     pose_keypoints: PoseKeypoints | None
     pose_direction: str | None
     face_age_frames: int | None = None
-    passage_identity_label: str | None = None
-    passage_identity_status: str | None = None
-    passage_identity_confidence: float | None = None
-    passage_identity_event_id: str | None = None
     appearance_identity_label: str | None = None
     appearance_identity_status: str | None = None
     appearance_identity_confidence: float | None = None
@@ -152,16 +148,6 @@ class RecognitionSnapshot:
             "pose_keypoints": self.pose_keypoints,
             "pose_direction": self.pose_direction,
             "face_age_frames": self.face_age_frames,
-            "passage_identity": (
-                None
-                if self.passage_identity_label is None
-                else {
-                    "event_id": self.passage_identity_event_id,
-                    "label": self.passage_identity_label,
-                    "status": self.passage_identity_status,
-                    "confidence": self.passage_identity_confidence,
-                }
-            ),
             "appearance_identity": (
                 None
                 if self.appearance_identity_label is None

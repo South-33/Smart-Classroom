@@ -96,8 +96,8 @@ The desktop's Room tab saves its automation policy to
 desktop closes and pauses whenever the production inside-camera status is stale.
 The quick-test `0 min` timeout still requires three continuous seconds without
 permitted occupancy. Room power can be open, recognized-only, or a hosted-guest
-session. Known people use the durable passage roster, while unidentified people
-count only while an inside-camera track is currently visible. See
+session. Current occupancy comes only from the engine-owned `status.presence`
+snapshot; Passage is disabled and does not provide a durable room roster. See
 [`../classroom-automation/classroom-automation.md`](../classroom-automation/classroom-automation.md)
 for verified mappings, policy semantics, and gateway recovery.
 
@@ -131,25 +131,26 @@ The recorder reads the clean 960x540 recording IPC stream and exact same-frame m
 Current policy:
 
 - 2 FPS paired background context in 5-minute chunks;
-- 15 FPS paired event recording while doorway activity or passage state needs it;
+- 15 FPS paired event recording while shared doorway activity or continuity-rescue evidence needs it;
 - 10 seconds of event post-roll;
 - 60-second event chunks so an abrupt power loss cannot lose an arbitrarily long open MP4;
 - at most one preceding background chunk promoted as pre-event context;
 - warning-level memory pressure or 65 C thermals cap event recording at 5 FPS;
 - engine-down, camera-ring pressure, critical memory pressure, or 70 C thermals suspend recording for a cooldown;
 - low engine throughput is recorded by telemetry but does not itself throttle or suspend recording; the recorder is already bounded and low priority, and camera-ring pressure is the direct interference signal;
-- retention budgets are 16 GiB background, 16 GiB promoted context, and 48 GiB events;
-- cleanup keeps at least 48 GiB free on the recording filesystem.
+- retention budgets are 16 GiB background and 16 GiB promoted context;
+- event recordings are evidence and are never automatically deleted;
+- cleanup keeps at least 48 GiB free when disposable footage can provide it; if only protected event evidence remains below that reserve, recording suspends with `storage_pressure` instead of deleting events.
 
 The service is deliberately weak compared with inference. It has a 50% CPU quota, idle scheduling, low CPU and I/O weight, no swap, at most 32 tasks, and a 320 MiB memory limit.
 
 Keep `mp4v` unless a new Jetson test proves a cheaper reliable encoder. Two 960x540 event streams have sustained about 15 FPS with zero checked drops while the engine held 30 paired FPS. 1280x720 resize cost several milliseconds per camera. Fragmented MP4 and software H.264 used too much CPU. The current Jetson image does not expose a qualified low-cost hardware H.264 or H.265 encoder.
 
-Do not join recording frames against `status.json`. The recording IPC already carries exact metadata with each frame, including any passage-provisional identity and its event ID. Saved review renders that hypothesis as yellow `Name ?`; accepted face evidence remains the only confirmed identity.
+Do not join recording frames against `status.json`. The recording IPC already carries exact metadata with each frame. When the inside signal gate rejects a frame for low light, the engine does not retain those camera pixels for recording; the publisher substitutes a synchronized explanation frame and marks the sample unavailable with the exact signal values. This keeps A/B timing aligned while every ordinary video player can explain the missing inside footage.
 
-Saved `passage.last_event` may outlive the crossing that created it. Recording review only treats that copy as an entry/exit/unconfirmed passage when the recorder explicitly linked the event ID to the recording group; a later person-only group must not inherit the old passage. Later exact-track face evidence updates the same passage event, while a conflict clears its provisional name from review and attendance instead of leaving stale identity. Historical Attendance may recover confirmed named doorway crossings from a selected old day by reading recording manifests and passage metadata only. It does not decode video or run person models.
+New production recordings do not attach live Passage state. Historical recordings can still contain retired Passage fields; recording review and historical Attendance keep read-only compatibility for that saved evidence without rebuilding Passage in the live engine or recorder.
 
-An operator may manually identify a saved passage when automatic identity was unavailable or wrong, for example when a mask hid the face. This is an explicit review correction, not recognition evidence: `manual_identity_labels` is stored beside the original recording metadata, mirrored across every saved segment in the same event group, and shown as `Manual` in desktop review. The raw face/tracking metadata is never rewritten. Historical Attendance may use the corrected confirmed crossing, but a manual recording label must never mutate or recreate live room occupancy. Removing the manual label restores the original automatic/unknown passage identity.
+Historical Passage recordings may still be manually labelled during review. That correction is archival review metadata only: it never mutates live room occupancy, recognition state, or the current recorder.
 
 Recorder overrides live in `~/.config/smartcampus/recorder.env`. If `SMARTCAMPUS_RECORDING_ROOT` is unset, the service uses `/mnt/smartcampus-recordings/automatic` when that mount exists and is writable. Otherwise it uses `output/automatic_recordings` on the system disk.
 
@@ -205,7 +206,7 @@ The live path is:
 YOLO26n Detect -> SFSORT -> shared 384x640 YOLO26n-pose -> pose face crop -> AdaFace
 ```
 
-Tracking is detection-only. SFSORT consumes YOLO26n person boxes/confidence plus its own prior state; pose, face, identity, PAD, exposure metadata, and preview controls are downstream. The production SFSORT contract is `high=0.30`, `low=0.05`, `new=0.30`, `match_first=0.67`, `match_second=0.30`, `track_first_margin=0.005`: low-tier rows may recover an existing track but cannot create one, and the extra margin only locks a reciprocal nearest track/detection pair when it beats both alternatives before the normal LAP assignment. New IDs are created after recovery and are suppressed when the candidate duplicates an active person (IoU >= 0.50 or >=95% containment of the smaller box). SFSORT also exposes the assigned association cost, best-vs-alternative margin, reciprocal-match flag, and association stage to recognition. Hard identity is withheld when a matched track is non-reciprocal or its association margin is `<= 0.175`; this downstream identity cutoff does not change SFSORT matching. Ordinary box overlap no longer drops names by itself and is only used to avoid sampling mixed face/body pixels. Once a hard identity is withheld after ambiguous association it stays non-hard until fresh face evidence verifies it again; same-camera body appearance may restore only an orange provisional label, and the same retired track ID may retry that recovery within the 1.8 s appearance lifetime after an occlusion clears. Passage/entry/exit continues to use physical trajectory evidence even while identity is provisional or unknown. Do not loosen association or add synthetic one-frame track boxes to tracker state to make the preview look smoother; live rectangle smoothing is presentation-only and never feeds inference or passage logic. When evidence is ambiguous, unknown/lost is safer than a wrong carried identity. Detailed evidence lives in `docs/engineering.md`.
+Tracking is detection-only. SFSORT consumes YOLO26n person boxes/confidence plus its own prior state; pose, face, identity, PAD, exposure metadata, and preview controls are downstream. The production SFSORT contract is `high=0.30`, `low=0.05`, `new=0.30`, `match_first=0.67`, `match_second=0.30`, `track_first_margin=0.005`: low-tier rows may recover an existing track but cannot create one, and the extra margin only locks a reciprocal nearest track/detection pair when it beats both alternatives before the normal LAP assignment. New IDs are created after recovery and are suppressed when the candidate duplicates an active person (IoU >= 0.50 or >=95% containment of the smaller box). SFSORT also exposes the assigned association cost, best-vs-alternative margin, reciprocal-match flag, and association stage to recognition. Hard identity is withheld when a matched track is non-reciprocal or its association margin is `<= 0.175`; this downstream identity cutoff does not change SFSORT matching. Ordinary box overlap no longer drops names by itself and is only used to avoid sampling mixed face/body pixels. Once a hard identity is withheld after ambiguous association it stays non-hard until fresh face evidence verifies it again; same-camera body appearance may restore only an orange provisional label, and the same retired track ID may retry that recovery within the 1.8 s appearance lifetime after an occlusion clears. The future Passage successor must consume physical trajectory evidence independently of hard-name continuity; production Passage is currently disabled. Do not loosen association or add synthetic one-frame track boxes to tracker state to make the preview look smoother; live rectangle smoothing is presentation-only and never feeds inference or passage logic. When evidence is ambiguous, unknown/lost is safer than a wrong carried identity. Detailed evidence lives in `docs/engineering.md`.
 
 `jetson/deploy/prepare_models.sh` prepares the device-local model artifacts enabled by root `config.json`, including the dynamic B2 TensorRT `yolo26n-pose.engine`. Production uses that profile as B1 when one camera needs pose and B2 when both do, always at the detector's 384x640 geometry. Disabled MiniFAS artifacts are skipped during normal deploy; set `SMARTCAMPUS_PREPARE_ANTI_SPOOF=1` only when explicitly preparing PAD validation. The script must not create another production config.
 

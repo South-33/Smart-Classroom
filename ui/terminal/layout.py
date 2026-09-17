@@ -34,83 +34,47 @@ def portrait_attendance_height(height: int, width: int = TERMINAL_WIDTH) -> int:
 
 
 
-def _inside_tracks(status: dict[str, Any] | None) -> list[dict[str, Any]] | None:
-    """Return current inside-camera tracks, or None when that stream is absent."""
-    for stream in ((status or {}).get("streams") or {}).values():
-        if not isinstance(stream, Mapping):
-            continue
-        camera = stream.get("camera") or {}
-        if not isinstance(camera, Mapping):
-            continue
-        role = str(camera.get("role") or "").casefold()
-        profile_id = str(camera.get("profile_id") or "").casefold()
-        if "inside" not in role and "inside" not in profile_id:
-            continue
-        tracks = stream.get("tracks")
-        if isinstance(tracks, (list, tuple)):
-            return [track for track in tracks if isinstance(track, dict)]
-        return []
-    return None
-
-
-def _attendance_details(status: dict[str, Any] | None) -> list[dict[str, Any]]:
-    passage = (status or {}).get("passage") or {}
-    occupancy = passage.get("occupancy") or {}
-    raw_details = occupancy.get("named_details") or ()
-    details_by_label = {
-        str(item.get("label") or "").strip(): dict(item)
-        for item in raw_details
-        if isinstance(item, dict) and str(item.get("label") or "").strip()
-    }
-    for label in occupancy.get("named", ()):
-        normalized = str(label).strip()
-        if normalized:
-            details_by_label.setdefault(
-                normalized,
-                {"label": normalized, "confidence": None},
+def _presence_snapshot(
+    status: dict[str, Any] | None,
+) -> tuple[bool, int, tuple[str, ...], int]:
+    payload = status or {}
+    presence = payload.get("presence")
+    if isinstance(presence, Mapping) and presence:
+        labels = tuple(
+            sorted(
+                {
+                    str(label).strip()
+                    for label in (presence.get("named") or ())
+                    if str(label).strip()
+                },
+                key=str.casefold,
             )
-    for track in _inside_tracks(status) or ():
-        label = str(track.get("label") or "").strip()
-        if track.get("is_known") and label:
-            details_by_label[label] = {
-                "label": label,
-                "confidence": track.get("decision_score"),
-            }
-    return [details_by_label[label] for label in sorted(details_by_label, key=str.casefold)]
+        )
+        try:
+            total = max(0, int(presence.get("total") or 0))
+            anonymous = max(0, int(presence.get("anonymous") or 0))
+        except (TypeError, ValueError):
+            return (False, 0, (), 0)
+        return (presence.get("available") is True, total, labels, anonymous)
+
+    return (False, 0, (), 0)
 
 
 def attendance_labels(status: dict[str, Any] | None) -> tuple[str, ...]:
     """Return the ordered, de-duplicated labels shown by the roster."""
-    labels: list[str] = []
-    for detail in _attendance_details(status):
-        label = str(detail.get("label") or "").strip()
-        if label and label not in labels:
-            labels.append(label)
-    return tuple(labels)
+    return _presence_snapshot(status)[2]
 
 
 def inside_count(status: dict[str, Any] | None) -> int:
-    """Return trusted known occupancy plus anonymous people visible right now."""
-    payload = status or {}
-    labels = set(attendance_labels(payload))
-    tracks = _inside_tracks(payload) or ()
-    anonymous_live = sum(
-        1
-        for track in tracks
-        if not (
-            bool(track.get("is_known"))
-            and str(track.get("label") or "").strip() in labels
-        )
-    )
-    return len(labels) + anonymous_live
+    """Return the current live inside-track count when that source is usable."""
+    available, total, _labels, _anonymous = _presence_snapshot(status)
+    return total if available else 0
 
 
 def attendance_signature(status: dict[str, Any] | None) -> tuple[Any, ...]:
     """Return only fields that can change the visible terminal attendance panel."""
-    total = inside_count(status)
-    labels = attendance_labels(status)
-    anonymous = max(0, total - len(labels))
-    return (total, labels, anonymous)
+    available, total, labels, anonymous = _presence_snapshot(status)
+    return (total, labels, anonymous, available)
 
 
 def _short_label(label: str, limit: int = 22) -> str:
@@ -128,9 +92,7 @@ def attendance_canvas(
     cv2.rectangle(canvas, (0, 0), (width - 1, height - 1), (32, 32, 32), border)
     cv2.line(canvas, (0, 0), (width - 1, 0), (80, 80, 80), border + 1)
 
-    total = inside_count(status)
-    anonymous = attendance_signature(status)[2]
-    labels = attendance_labels(status)
+    total, labels, anonymous, available = attendance_signature(status)
     scale = max(0.85, min(2.0, width / 600.0, height / 348.0))
     padding = max(16, round(22 * scale))
 
@@ -156,7 +118,14 @@ def attendance_canvas(
     count_y = max(38, round(52 * scale))
     divider_y = min(height - 1, round(66 * scale))
     # Big, bold, bright pure white occupancy count
-    put(f"{total} INSIDE", padding, count_y, (255, 255, 255), 1.15 * scale, thick=2)
+    put(
+        f"{total} INSIDE" if available else "-- INSIDE",
+        padding,
+        count_y,
+        (255, 255, 255),
+        1.15 * scale,
+        thick=2,
+    )
     cv2.line(canvas, (padding, divider_y), (width - padding, divider_y), (64, 64, 64), 2)
 
     row_top = divider_y + max(10, round(10 * scale))
@@ -164,7 +133,9 @@ def attendance_canvas(
     row_height = max(60, round(78 * scale))
     visible = max(1, (footer_y - row_top - 4) // row_height)
     secondary = ""
-    if labels:
+    if not available:
+        put("Presence unavailable", padding, row_top + round(32 * scale), (220, 220, 220), 0.85 * scale, thick=2)
+    elif labels:
         for index, label in enumerate(labels[:visible]):
             row_y = row_top + index * row_height
             text = _short_label(label)

@@ -33,6 +33,7 @@ from .enrollment import EdgeEnrollmentService
 from .gpu_queue import LowPriorityGpuQueue
 from .frame_signal import FrameSignalGate
 from .attendance import AttendanceStore
+from .presence import live_room_presence
 from .runtime_metrics import MetricSet, RollingMetric, RollingRate
 from .preview_publish import PreviewItem, PreviewPublisher, prepared_detector_content
 from .recording_publish import RecordingPublishItem, RecordingPublisher
@@ -650,15 +651,9 @@ class ProductionEngine:
         from .backends import create_face_embedder, create_person_tracker
         from ..face.pose_face_crop import PoseFaceCalibration, PoseKeypointFaceEmbedder
 
-        inside_stream_indices = {
-            SLOT_IDS.index(slot_id)
-            for slot_id, device in selected.items()
-            if _camera_role(device.role) == "inside"
-        }
         self.tracker = create_person_tracker(
             self.config,
             frame_rates=[nominal_fps["A"], nominal_fps["B"]],
-            inside_stream_indices=inside_stream_indices,
         )
         self.face_embedder = create_face_embedder(self.config)
         anti_spoof_policy = self.production_config.anti_spoof
@@ -1018,10 +1013,11 @@ class ProductionEngine:
             total_candidate_count = sum(
                 len(item.candidates) for item in processed.prepared
             )
-            for packet, item, snapshots in zip(
+            for packet, item, snapshots, detector_signal_usable in zip(
                 packets,
                 processed.prepared,
                 processed.snapshots,
+                inference_enabled,
                 strict=True,
             ):
                 candidate_count = len(item.candidates)
@@ -1099,17 +1095,30 @@ class ProductionEngine:
                 # it can resize and publish in parallel with the model work.
                 assert self.recording_preview is not None
                 recording_hotpath_started = time.perf_counter()
-                recording_lease = packet.retain()
+                detector_signal = (
+                    None if stream.signal_gate is None else stream.signal_gate.payload()
+                )
+                recording_available = stream.signal_gate is None or detector_signal_usable
+                # A dark/flat inside frame is intentionally not evidence. Do
+                # not pin those full-resolution camera pixels merely to write
+                # them to disk; the recorder publisher emits a synchronized
+                # blank placeholder carrying this exact gate decision instead.
+                recording_lease = packet.retain() if recording_available else None
                 recording_items.append(
                     RecordingPublishItem(
                         slot_id=packet.slot_id,
                         frame_index=packet.frame_index,
                         captured_at=packet.captured_at,
-                        frame=packet.frame,
+                        frame=packet.frame if recording_available else None,
                         source_frame_size=(packet.frame.shape[1], packet.frame.shape[0]),
-                        snapshots=tuple(snapshots),
+                        snapshots=tuple(snapshots) if recording_available else (),
                         engine_run_id=self.run_id,
                         dispatch_id=recording_dispatch_id,
+                        recording_available=recording_available,
+                        recording_unavailable_reason=(
+                            None if recording_available else "low_light"
+                        ),
+                        detector_signal=detector_signal,
                         lease=recording_lease,
                     )
                 )
@@ -1341,7 +1350,6 @@ class ProductionEngine:
                     camera_role,
                     snapshot.bbox,
                     stream.latest_frame_size,
-                    has_pose=bool(snapshot.pose_keypoints),
                 )
             )
         return payload
@@ -1505,14 +1513,6 @@ class ProductionEngine:
                 if self.tracker is None or not hasattr(self.tracker, "pose")
                 else getattr(self.tracker.pose, "runtime", None)
             ),
-            "pose_gate_floor_ratio_by_slot": (
-                None
-                if self.tracker is None or not hasattr(self.tracker, "pose_gate_floor_ratios")
-                else {
-                    slot_id: getattr(self.tracker, "pose_gate_floor_ratios").get(index)
-                    for index, slot_id in enumerate(SLOT_IDS)
-                }
-            ),
             "effective_config_sha256": self.effective_config_sha256,
             "face_path_mode": (
                 CANONICAL_FACE_PATH_MODE
@@ -1674,19 +1674,10 @@ class ProductionEngine:
             streams=streams,
             health=health,
             enrollment=enrollment,
+            presence=live_room_presence(streams),
             passage={
                 "enabled": False,
                 "mode": "disabled",
-                "pending": 0,
-                "events": [],
-                "last_event": None,
-                "occupancy": {
-                    "total": 0,
-                    "named": [],
-                    "named_details": [],
-                    "anonymous": 0,
-                    "uncertain": [],
-                },
             },
             engine_run_id=self.run_id,
             error=error,

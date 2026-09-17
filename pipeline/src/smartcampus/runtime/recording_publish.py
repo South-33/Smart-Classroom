@@ -4,8 +4,9 @@ from dataclasses import dataclass
 from pathlib import Path
 import threading
 import time
-from typing import Callable
+from typing import Any, Callable, Mapping
 
+import cv2
 import numpy as np
 
 from ..cameras.frame_lease import FrameLease
@@ -19,11 +20,14 @@ class RecordingPublishItem:
     slot_id: str
     frame_index: int
     captured_at: float
-    frame: np.ndarray
+    frame: np.ndarray | None
     source_frame_size: tuple[int, int]
     snapshots: tuple[RecognitionSnapshot, ...]
     engine_run_id: str | None = None
     dispatch_id: str | None = None
+    recording_available: bool = True
+    recording_unavailable_reason: str | None = None
+    detector_signal: Mapping[str, Any] | None = None
     lease: FrameLease | None = None
 
     def release(self) -> None:
@@ -73,6 +77,7 @@ class RecordingPublisher:
         self._stop = False
         self._error: str | None = None
         self._error_lock = threading.Lock()
+        self._unavailable_frames: dict[tuple[int, int, str], np.ndarray] = {}
         self._thread = threading.Thread(
             target=self._run,
             name="recording-publisher",
@@ -120,6 +125,60 @@ class RecordingPublisher:
         for writer in self.writers.values():
             writer.close()
 
+    def _unavailable_frame(
+        self,
+        source_frame_size: tuple[int, int],
+        reason: str | None,
+    ) -> np.ndarray:
+        source_width, source_height = (int(value) for value in source_frame_size)
+        if source_width <= 0 or source_height <= 0:
+            raise ValueError("Recording source dimensions must be positive")
+        scale = min(
+            1.0,
+            self.max_width / source_width,
+            self.max_height / source_height,
+        )
+        width = max(1, round(source_width * scale))
+        height = max(1, round(source_height * scale))
+        reason_key = str(reason or "unavailable").strip().casefold()
+        key = (width, height, reason_key)
+        frame = self._unavailable_frames.get(key)
+        if frame is None:
+            frame = np.zeros((height, width, 3), dtype=np.uint8)
+            if reason_key == "low_light":
+                lines = ("INSIDE CAMERA NOT RECORDED", "LOW LIGHT")
+            else:
+                lines = (
+                    "CAMERA NOT RECORDED",
+                    reason_key.replace("_", " ").upper(),
+                )
+            font = cv2.FONT_HERSHEY_SIMPLEX
+            font_scale = max(0.35, min(1.0, width / 900.0))
+            thickness = max(1, round(font_scale * 2.0))
+            line_gap = max(10, round(height * 0.05))
+            sizes = [
+                cv2.getTextSize(line, font, font_scale, thickness)[0]
+                for line in lines
+            ]
+            block_height = sum(text_height for _, text_height in sizes) + line_gap
+            y = max(sizes[0][1], (height - block_height) // 2 + sizes[0][1])
+            for line, (text_width, text_height) in zip(lines, sizes, strict=True):
+                x = max(0, (width - text_width) // 2)
+                cv2.putText(
+                    frame,
+                    line,
+                    (x, y),
+                    font,
+                    font_scale,
+                    (230, 230, 230),
+                    thickness,
+                    cv2.LINE_AA,
+                )
+                y += text_height + line_gap
+            frame.setflags(write=False)
+            self._unavailable_frames[key] = frame
+        return frame
+
     def _run(self) -> None:
         while True:
             with self._condition:
@@ -151,20 +210,43 @@ class RecordingPublisher:
             for item in items.values():
                 try:
                     prepare_started = time.perf_counter()
-                    recording_frame, _scale = resize_preview(
-                        item.frame,
-                        max_width=self.max_width,
-                        max_height=self.max_height,
-                    )
+                    if item.recording_available:
+                        if item.frame is None:
+                            raise ValueError("Available recording item is missing its camera frame")
+                        recording_frame, _scale = resize_preview(
+                            item.frame,
+                            max_width=self.max_width,
+                            max_height=self.max_height,
+                        )
+                    else:
+                        # Keep A/B video indices aligned without storing dark
+                        # camera pixels. Burn the reason into the cached frame
+                        # so every existing playback client explains the gap
+                        # without a second cross-stack availability protocol.
+                        recording_frame = self._unavailable_frame(
+                            item.source_frame_size,
+                            item.recording_unavailable_reason,
+                        )
                     if self.prepare_timing_callback is not None:
                         self.prepare_timing_callback(
                             (time.perf_counter() - prepare_started) * 1000.0
                         )
                     metadata = {
                         "source_frame_size": list(item.source_frame_size),
-                        "tracks": [snapshot.payload() for snapshot in item.snapshots],
+                        "tracks": (
+                            [snapshot.payload() for snapshot in item.snapshots]
+                            if item.recording_available
+                            else []
+                        ),
                         "request_token": request_token,
+                        "recording_available": bool(item.recording_available),
                     }
+                    if item.recording_unavailable_reason:
+                        metadata["recording_unavailable_reason"] = (
+                            item.recording_unavailable_reason
+                        )
+                    if item.detector_signal is not None:
+                        metadata["detector_signal"] = dict(item.detector_signal)
                     if item.engine_run_id:
                         metadata["engine_run_id"] = item.engine_run_id
                         metadata["frame_key"] = (

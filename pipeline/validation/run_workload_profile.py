@@ -582,17 +582,12 @@ def _aggregate(values: list[float]) -> dict[str, float | None]:
 
 
 def _pose_flicker_summary(records: list[dict[str, object]]) -> dict[str, object]:
-    """Measure bounded pose-availability gaps on continuously visible eligible tracks.
+    """Measure bounded pose-availability gaps on continuously visible tracks.
 
-    Production replay fixes stream A as inside and B as outside. The inside
-    close-person gate is the direct bottom-edge gate used by the live pose
-    scheduler. This intentionally excludes indirect rear-neighbor eligibility,
-    so the metric stays conservative and reproducible from the pair log alone.
-    A tracker disappearance or a step outside the direct gate splits the run and
-    can never be counted as pose flicker.
+    Pose now runs from the shared full frame whenever a camera has tracked
+    people. A tracker disappearance splits the run; bbox position does not.
     """
 
-    inside_floor_ratio = 0.99
     by_track: dict[tuple[int, int], list[tuple[int, float, bool]]] = {}
     for record in records:
         pair_index = record.get("pair_index")
@@ -600,14 +595,8 @@ def _pose_flicker_summary(records: list[dict[str, object]]) -> dict[str, object]
             continue
         streams = record.get("streams")
         captures = record.get("capture_positions")
-        batch_input = record.get("model_batch_input")
         if not isinstance(streams, list) or not isinstance(captures, list):
             continue
-        frame_specs = (
-            batch_input.get("frame_specs")
-            if isinstance(batch_input, dict)
-            else None
-        )
         for stream_index, stream in enumerate(streams):
             if not isinstance(stream, dict) or stream_index >= len(captures):
                 continue
@@ -617,12 +606,6 @@ def _pose_flicker_summary(records: list[dict[str, object]]) -> dict[str, object]
             time_ms = capture.get("time_ms")
             if not isinstance(time_ms, (int, float)):
                 continue
-            frame_height: float | None = None
-            if isinstance(frame_specs, list) and stream_index < len(frame_specs):
-                spec = frame_specs[stream_index]
-                shape = spec.get("shape") if isinstance(spec, dict) else None
-                if isinstance(shape, list) and shape and isinstance(shape[0], (int, float)):
-                    frame_height = float(shape[0])
             tracks = stream.get("tracks")
             if not isinstance(tracks, list):
                 continue
@@ -630,15 +613,7 @@ def _pose_flicker_summary(records: list[dict[str, object]]) -> dict[str, object]
                 if not isinstance(track, dict):
                     continue
                 track_id = track.get("track_id")
-                bbox = track.get("bbox")
-                if not isinstance(track_id, int) or not (
-                    isinstance(bbox, list) and len(bbox) == 4
-                ):
-                    continue
-                eligible = stream_index != 0
-                if stream_index == 0 and frame_height is not None:
-                    eligible = float(bbox[3]) >= inside_floor_ratio * frame_height
-                if not eligible:
+                if not isinstance(track_id, int):
                     continue
                 by_track.setdefault((stream_index, track_id), []).append(
                     (pair_index, float(time_ms), track.get("pose_keypoints") is not None)
@@ -687,7 +662,6 @@ def _pose_flicker_summary(records: list[dict[str, object]]) -> dict[str, object]
         "max_missing_pair_count": (
             0 if not gaps else max(int(gap["missing_pair_count"]) for gap in gaps)
         ),
-        "direct_inside_floor_ratio": inside_floor_ratio,
         "largest_gaps": gaps[:10],
     }
 

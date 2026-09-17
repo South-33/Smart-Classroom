@@ -55,7 +55,7 @@ describe("attendance state", () => {
   it("keeps a saved inside record open when the runtime has no exit", () => {
     const events = [event("entered", 100), event("seen_inside", 120)];
     expect(attendanceRecordOpen(events)).toBe(true);
-    const subjects = deriveAttendanceSubjects(events, { enrollment: { identities: ["Alice"] }, passage: { occupancy: { named: [], uncertain: [] } } } as SmartCampusStatus);
+    const subjects = deriveAttendanceSubjects(events, { enrollment: { identities: ["Alice"] } } as SmartCampusStatus);
     expect(subjects[0].state).toBe("stale-open");
     expect(subjectStatus(subjects[0]).detail).toContain("no checkout time is invented");
     expect(currentVisit(subjects[0]).value).toBe("Open record");
@@ -70,27 +70,10 @@ describe("attendance state", () => {
     expect(attendanceRecordOpen([manuallyRecovered])).toBe(false);
   });
 
-  it("marks ambiguous named occupancy for review instead of choosing who left", () => {
-    const status = { enrollment: { identities: ["Alice"] }, passage: { occupancy: { named: [], uncertain: ["Alice"] } } } as SmartCampusStatus;
-    const subject = deriveAttendanceSubjects([], status)[0];
-    expect(subject.state).toBe("review");
-    expect(subject.active).toBe(true);
-  });
-
-  it("lets an accepted live inside identity override stale occupancy uncertainty", () => {
+  it("uses an accepted live inside identity as current presence", () => {
     const status = {
       enrollment: { identities: ["Alice"] },
-      passage: { occupancy: { named: [], uncertain: ["Alice"] } },
-      streams: {
-        A: {
-          camera: { role: "inside_cam" },
-          tracks: [{
-            is_known: true,
-            decision_status: "accepted",
-            decision_label: "Alice",
-          }],
-        },
-      },
+      presence: { available: true, total: 1, named: ["Alice"], anonymous: 0 },
     } as SmartCampusStatus;
 
     const subject = deriveAttendanceSubjects([], status)[0];
@@ -100,29 +83,10 @@ describe("attendance state", () => {
     expect(subject.review).toBe(false);
   });
 
-  it("does not present durable named occupancy as a fresh inside observation", () => {
-    const status = {
-      enrollment: { identities: ["Alice"] },
-      passage: { occupancy: { named: ["Alice"], uncertain: [] } },
-      streams: {},
-    } as SmartCampusStatus;
-
-    const subject = deriveAttendanceSubjects([], status)[0];
-    expect(subject.state).toBe("inside-hidden");
-    expect(subject.stateLabel).toBe("Last known inside");
-    expect(subjectStatus(subject).title).toBe("Last known inside");
-    expect(attendanceDayState(subject, [], true)).toMatchObject({
-      seen: false,
-      insideNow: false,
-      status: "last-known",
-      statusLabel: "Last known inside",
-    });
-  });
-
   it("uses observation labels instead of claiming absence without evidence", () => {
     const [subject] = deriveAttendanceSubjects(
       [],
-      { enrollment: { identities: ["Alice"] }, passage: { occupancy: { named: [], uncertain: [] } } } as SmartCampusStatus,
+      { enrollment: { identities: ["Alice"] } } as SmartCampusStatus,
     );
     expect(attendanceDayState(subject, [], false)).toMatchObject({
       seen: false,
@@ -136,10 +100,9 @@ describe("attendance state", () => {
     });
   });
 
-  it("lets an accepted live outside identity override stale occupancy state", () => {
+  it("uses an accepted live outside identity as current outside state", () => {
     const status = {
       enrollment: { identities: ["Alice"] },
-      passage: { occupancy: { named: ["Alice"], uncertain: ["Alice"] } },
       streams: {
         B: {
           camera: { role: "outside_cam" },

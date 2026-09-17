@@ -59,9 +59,6 @@ from smartcampus.face.pose_face_crop import (  # noqa: E402
     PoseKeypointFaceEmbedder,
     ThreePointScrfdFaceEmbedder,
 )
-from smartcampus.person.topdown_pose import (  # noqa: E402
-    INSIDE_POSE_BOTTOM_EDGE_RATIO,
-)
 from smartcampus.person.ultralytics_tracker import prepare_detector_frame  # noqa: E402
 from smartcampus.config import (  # noqa: E402
     available_runtime_artifact,
@@ -1964,9 +1961,6 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
     tracker = create_person_tracker(
         config,
         frame_rates=tracker_frame_rates,
-        # Canonical replay contract: video A is the inside camera and video B
-        # is outside, matching the live A/B assignment.
-        inside_stream_indices={0},
     )
     tracker.set_forensic_trace(args.pair_log is not None)
     source_embedder = create_face_embedder(
@@ -3367,10 +3361,6 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
                 "schedule": config.model.topdown_pose_schedule,
                 "cache_frames": config.model.topdown_pose_cache_frames,
                 "adaptive_confirm": config.model.topdown_adaptive_confirm,
-                "pose_gate_floor_ratio_by_stream": [
-                    INSIDE_POSE_BOTTOM_EDGE_RATIO,
-                    None,
-                ],
             }
         ),
         "pipeline_execution_contract": PRODUCTION_BATCH_EXECUTION_CONTRACT,

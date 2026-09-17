@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
 One front door for SmartCampus Jetson work from Windows.
 
@@ -299,11 +299,17 @@ trap - EXIT
         $allowedEngineFiles = @(
             "config.json",
             "pipeline/src/smartcampus/config.py",
+            "pipeline/src/smartcampus/continuity.py",
+            "pipeline/src/smartcampus/passage/features.py",
+            "pipeline/src/smartcampus/passage/model.py",
+            "pipeline/src/smartcampus/passage/shadow_runtime.py",
             "pipeline/src/smartcampus/pipeline_contract.py",
             "pipeline/src/smartcampus/types.py",
             "pipeline/src/smartcampus/runtime/attendance.py",
             "pipeline/src/smartcampus/runtime/doorway.py",
             "pipeline/src/smartcampus/runtime/engine.py",
+            "pipeline/src/smartcampus/runtime/inference_batch.py",
+            "pipeline/src/smartcampus/runtime/preview_publish.py",
             "pipeline/src/smartcampus/runtime/run.py",
             "pipeline/src/smartcampus/runtime/recording_publish.py",
             "pipeline/src/smartcampus/runtime/recognition.py",
@@ -398,13 +404,27 @@ config = load_production_config('config.json')
 health = status.get('health') or {}
 body = health.get('body_reid') or {}
 passage = status.get('passage') or {}
-if config.body_reid.enabled or config.passage.enabled:
-    raise SystemExit('Tracked production config must keep passage and learned Body ReID disabled')
+if config.body_reid.enabled:
+    raise SystemExit('Tracked production config must keep learned Body ReID disabled')
 if bool(body.get('enabled')):
     raise SystemExit('Live engine unexpectedly reports learned Body ReID enabled')
-if bool(passage.get('enabled')):
-    raise SystemExit('Live engine unexpectedly reports passage enabled')
-print('body_reid=False passage=False')
+if config.passage.enabled:
+    if not config.passage.shadow_only:
+        raise SystemExit('Passage authority is not qualified; only shadow mode may be deployed')
+    if not bool(passage.get('enabled')) or not bool(passage.get('shadow_only')):
+        raise SystemExit('Live engine did not report enabled shadow Passage')
+    if not config.passage.model_path:
+        raise SystemExit('Enabled shadow Passage has no configured model path')
+    import hashlib
+    from pathlib import Path
+    model_hash = hashlib.sha256(Path(config.passage.model_path).read_bytes()).hexdigest()
+    if passage.get('model_sha256') != model_hash:
+        raise SystemExit('Live Passage model hash does not match configured model')
+    print(f'body_reid=False passage=shadow model_sha256={model_hash}')
+elif bool(passage.get('enabled')):
+    raise SystemExit('Live engine unexpectedly reports Passage enabled while config disables it')
+else:
+    print('body_reid=False passage=False')
 PY
 
 recorder_pid_after=$(systemctl --user show smartcampus-recorder.service -p MainPID --value)

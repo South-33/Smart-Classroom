@@ -41,6 +41,7 @@ RETENTION_BACKGROUND = "background"
 RETENTION_CONTEXT = "context"
 RETENTION_EVENT = "event"
 RETENTION_CLASSES = (RETENTION_BACKGROUND, RETENTION_CONTEXT, RETENTION_EVENT)
+DISPOSABLE_RETENTION_CLASSES = (RETENTION_BACKGROUND, RETENTION_CONTEXT)
 CONTINUITY_RESCUE_TRIGGER_REASON = "continuity_rescue_candidate"
 VALIDATION_AUDIT_SCHEDULE_VERSION = 1
 VALIDATION_AUDIT_START_LATE_TOLERANCE_SECONDS = 2.0
@@ -245,7 +246,6 @@ class AutomaticRecordingPolicy:
     background_chunk_seconds: float = 300.0
     event_chunk_seconds: float = 60.0
     event_post_roll_seconds: float = 10.0
-    continuity_rescue_min_retention_seconds: float = 7 * 24 * 60 * 60
     validation_audit_interval_seconds: float = 900.0
     validation_audit_duration_seconds: float = 60.0
     validation_audit_jitter_seconds: float = 300.0
@@ -267,7 +267,6 @@ class AutomaticRecordingPolicy:
     temperature_suspend_c: float = 70.0
     background_budget_bytes: int = 16 * GIB
     context_budget_bytes: int = 16 * GIB
-    event_budget_bytes: int = 48 * GIB
     minimum_free_bytes: int = 48 * GIB
     enabled: bool = True
 
@@ -318,13 +317,6 @@ class AutomaticRecordingPolicy:
             event_post_roll_seconds=max(
                 0.0,
                 _float_env("SMARTCAMPUS_RECORDING_POST_ROLL_SECONDS", 10.0),
-            ),
-            continuity_rescue_min_retention_seconds=max(
-                0.0,
-                _float_env(
-                    "SMARTCAMPUS_RECORDING_CONTINUITY_RESCUE_MIN_RETENTION_SECONDS",
-                    7 * 24 * 60 * 60,
-                ),
             ),
             validation_audit_interval_seconds=audit_interval,
             validation_audit_duration_seconds=audit_duration,
@@ -380,10 +372,6 @@ class AutomaticRecordingPolicy:
             context_budget_bytes=max(
                 0,
                 _int_env("SMARTCAMPUS_RECORDING_CONTEXT_GIB", 16) * GIB,
-            ),
-            event_budget_bytes=max(
-                0,
-                _int_env("SMARTCAMPUS_RECORDING_EVENT_GIB", 48) * GIB,
             ),
             minimum_free_bytes=max(
                 0,
@@ -482,19 +470,9 @@ class RecorderHealthGate:
         return RecorderHealthDecision(True, self.policy.event_fps, ())
 
 
-def activity_from_status(
-    status: Mapping[str, Any],
-    *,
-    seen_event_ids: set[str] | None = None,
-) -> tuple[bool, tuple[str, ...], tuple[str, ...]]:
-    """Return current activity and newly observed passage IDs.
-
-    High-FPS recording is driven first by a candidate-independent doorway-near
-    signal published per track by the engine.  Passage pending/events only
-    extend coverage; they are not required to start source-history capture.
-    """
+def activity_from_status(status: Mapping[str, Any]) -> tuple[bool, tuple[str, ...]]:
+    """Return current high-rate recording activity from shared engine state."""
     reasons: list[str] = []
-    event_ids: list[str] = []
     streams = status.get("streams") if isinstance(status.get("streams"), Mapping) else {}
     doorway_person = False
     continuity_rescue_candidate = False
@@ -512,41 +490,11 @@ def activity_from_status(
             continuity_rescue_candidate = True
         if any(bool(track.get("doorway_recording_relevant")) for track in tracks):
             doorway_person = True
-        # Compatibility for status produced by an older engine during rolling
-        # deployment: inside pose was already doorway-gated.  Never infer an
-        # outside trigger from pose alone because outside pose is intentionally broad.
-        is_inside = role in {"inside", "inside_cam"} or (not role and str(slot_id).upper() == "A")
-        if is_inside and any(bool(track.get("pose_keypoints")) for track in tracks):
-            doorway_person = True
     if doorway_person:
         reasons.append("doorway_person")
     if continuity_rescue_candidate:
         reasons.append(CONTINUITY_RESCUE_TRIGGER_REASON)
-
-    passage = status.get("passage") if isinstance(status.get("passage"), Mapping) else {}
-    if int(passage.get("pending") or 0) > 0:
-        reasons.append("passage_pending")
-
-    raw_events = passage.get("events")
-    events = (
-        [event for event in raw_events if isinstance(event, Mapping)]
-        if isinstance(raw_events, list)
-        else []
-    )
-    last_event = passage.get("last_event")
-    if not events and isinstance(last_event, Mapping):
-        events = [last_event]
-    for event in events:
-        event_id = str(event.get("event_id") or "").strip()
-        event_status = str(event.get("status") or "").strip().lower()
-        already_seen = seen_event_ids is not None and event_id in seen_event_ids
-        if event_id and event_status in {"confirmed", "expired"} and not already_seen:
-            event_ids.append(event_id)
-            reason = f"passage_{event_status}"
-            if reason not in reasons:
-                reasons.append(reason)
-
-    return bool(reasons), tuple(reasons), tuple(event_ids)
+    return bool(reasons), tuple(reasons)
 
 
 def _recording_metadata(manifest: Mapping[str, Any]) -> dict[str, Any]:
@@ -597,6 +545,7 @@ class RecordingRetention:
             "counts": counts,
             "disk_free_bytes": free_bytes,
             "disk_total_bytes": total_bytes,
+            "storage_pressure": free_bytes < self.policy.minimum_free_bytes,
         }
 
     def enforce(
@@ -629,11 +578,6 @@ class RecordingRetention:
                     ),
                     "active": manifest.get("state") == "recording",
                     "validation_audit": (session_dir / VALIDATION_AUDIT_MARKER).is_file(),
-                    "continuity_rescue_candidate": CONTINUITY_RESCUE_TRIGGER_REASON
-                    in {
-                        str(reason)
-                        for reason in _recording_metadata(manifest).get("trigger_reasons") or ()
-                    },
                 }
             )
         sessions = [item for item in all_sessions if not item["active"]]
@@ -641,7 +585,6 @@ class RecordingRetention:
 
         deleted: list[str] = []
         audit_budget_protected: list[str] = []
-        continuity_budget_protected: list[str] = []
 
         def younger_than(item: Mapping[str, Any], minimum_age: float) -> bool:
             if minimum_age <= 0.0:
@@ -661,17 +604,11 @@ class RecordingRetention:
                 return False
             return younger_than(item, float(self.policy.validation_audit_min_retention_seconds))
 
-        def budget_protects_continuity_rescue(item: Mapping[str, Any]) -> bool:
-            if not item.get("continuity_rescue_candidate"):
-                return False
-            return younger_than(item, float(self.policy.continuity_rescue_min_retention_seconds))
-
         budgets = {
             RETENTION_BACKGROUND: self.policy.background_budget_bytes,
             RETENTION_CONTEXT: self.policy.context_budget_bytes,
-            RETENTION_EVENT: self.policy.event_budget_bytes,
         }
-        for retention_class in RETENTION_CLASSES:
+        for retention_class in DISPOSABLE_RETENTION_CLASSES:
             class_sessions = [item for item in sessions if item["class"] == retention_class]
             total = sum(int(item["bytes"]) for item in class_sessions)
             while class_sessions and total > budgets[retention_class]:
@@ -683,9 +620,6 @@ class RecordingRetention:
                 if budget_protects_validation_audit(victim):
                     audit_budget_protected.append(Path(victim["path"]).name)
                     continue
-                if budget_protects_continuity_rescue(victim):
-                    continuity_budget_protected.append(Path(victim["path"]).name)
-                    continue
                 shutil.rmtree(victim["path"], ignore_errors=False)
                 deleted.append(Path(victim["path"]).name)
                 total -= int(victim["bytes"])
@@ -695,7 +629,10 @@ class RecordingRetention:
             free_bytes = int(shutil.disk_usage(root).free)
         except OSError:
             free_bytes = 0
-        for retention_class in RETENTION_CLASSES:
+        # Free-space cleanup is allowed to discard cache-like footage only.
+        # Event clips are evidence: if deleting background/context still does
+        # not restore the reserve, stop recording instead of destroying them.
+        for retention_class in DISPOSABLE_RETENTION_CLASSES:
             if free_bytes >= self.policy.minimum_free_bytes:
                 break
             for victim in [item for item in remaining if item["class"] == retention_class]:
@@ -736,9 +673,9 @@ class RecordingRetention:
             "counts": counts,
             "disk_free_bytes": free_bytes,
             "disk_total_bytes": total_bytes,
+            "storage_pressure": free_bytes < self.policy.minimum_free_bytes,
             "deleted": deleted,
             "audit_budget_protected": audit_budget_protected,
-            "continuity_budget_protected": continuity_budget_protected,
         }
 
 
@@ -836,10 +773,6 @@ class AutomaticRecorder:
         self.validation_audit_until = 0.0
         self.event_until = 0.0
         self.event_reasons: set[str] = set()
-        self.event_ids: set[str] = set()
-        self.event_details: dict[str, dict[str, Any]] = {}
-        self.seen_event_ids: set[str] = set()
-        self._seen_event_order: deque[str] = deque(maxlen=100)
         self._background_history: deque[Path] = deque(maxlen=1)
         self._event_group_id: str | None = None
         self._session_validation_audit = False
@@ -1024,7 +957,11 @@ class AutomaticRecorder:
     def _poll_status(self, now: float) -> None:
         status = read_status(ipc_dir=self.ipc_dir, max_age_seconds=2.0)
         self.latest_status = status
-        self._last_health = self.health_gate.evaluate(status, now=now)
+        health = self.health_gate.evaluate(status, now=now)
+        if bool(self._last_retention.get("storage_pressure")):
+            reasons = tuple(dict.fromkeys((*health.reasons, "storage_pressure")))
+            health = RecorderHealthDecision(False, 0.0, reasons)
+        self._last_health = health
         if status is None:
             return
         incoming_run_id = str(status.get("engine_run_id") or "").strip() or None
@@ -1043,63 +980,20 @@ class AutomaticRecorder:
             self.sequences = {"A": None, "B": None}
             self.event_until = 0.0
             self.event_reasons.clear()
-            self.event_ids.clear()
-            self.event_details.clear()
             self._event_group_id = None
             # The independent audit clock belongs to the recorder, not an engine
             # run. Resetting it here would let an engine restart postpone the
             # samples intended to expose engine-correlated failures.
         self.engine_run_id = incoming_run_id
-        active, reasons, new_event_ids = activity_from_status(
-            status,
-            seen_event_ids=self.seen_event_ids,
-        )
-        passage = status.get("passage") if isinstance(status.get("passage"), Mapping) else {}
-        raw_events = passage.get("events")
-        events = (
-            [event for event in raw_events if isinstance(event, Mapping)]
-            if isinstance(raw_events, list)
-            else []
-        )
-        last_event = passage.get("last_event")
-        if not events and isinstance(last_event, Mapping):
-            events = [last_event]
-        can_attach_new_events = self._last_health.allowed
-        for event in events:
-            event_id = str(event.get("event_id") or "").strip()
-            if event_id and (
-                event_id in self.event_ids
-                or (can_attach_new_events and event_id in new_event_ids)
-            ):
-                previous = self.event_details.get(event_id)
-                previous_revision = int((previous or {}).get("revision") or 0)
-                revision = int(event.get("revision") or 1)
-                if previous is None or revision >= previous_revision:
-                    self.event_details[event_id] = dict(event)
-        for event_id in new_event_ids:
-            self._remember_event_id(event_id)
-        if not can_attach_new_events:
-            # Passage history can advance while recording is stopped for a
-            # genuine hard health fault. Consume those IDs so they cannot be
-            # attached to unrelated footage after recovery, but do not extend
-            # the old event group or label future video with unseen activity.
+        active, reasons = activity_from_status(status)
+        if not self._last_health.allowed:
             return
         if active:
             self.event_reasons.update(reasons)
-            self.event_ids.update(new_event_ids)
             self.event_until = max(
                 self.event_until,
                 now + self.policy.event_post_roll_seconds,
             )
-
-    def _remember_event_id(self, event_id: str) -> None:
-        if event_id in self.seen_event_ids:
-            return
-        if len(self._seen_event_order) == self._seen_event_order.maxlen:
-            oldest = self._seen_event_order.popleft()
-            self.seen_event_ids.discard(oldest)
-        self._seen_event_order.append(event_id)
-        self.seen_event_ids.add(event_id)
 
     def _persist_validation_audit_schedule(self) -> None:
         try:
@@ -1660,8 +1554,6 @@ class AutomaticRecorder:
     ) -> None:
         self._close_session()
         self.event_reasons.clear()
-        self.event_ids.clear()
-        self.event_details.clear()
         self._event_group_id = None
         self.mode = "background"
         self._start_session(
@@ -1739,12 +1631,6 @@ class AutomaticRecorder:
             "engine_run_id": self.engine_run_id,
             "pairing_policy": "same_engine_dispatch_when_available",
             "trigger_reasons": sorted(self.event_reasons) if retention_class == RETENTION_EVENT else [],
-            "linked_event_ids": sorted(self.event_ids) if retention_class == RETENTION_EVENT else [],
-            "linked_events": (
-                [self.event_details[event_id] for event_id in sorted(self.event_details)]
-                if retention_class == RETENTION_EVENT
-                else []
-            ),
             "event_group_id": self._event_group_id if retention_class == RETENTION_EVENT else None,
         }
         try:
@@ -1830,8 +1716,6 @@ class AutomaticRecorder:
     def _event_link_metadata(self, retention_class: str) -> dict[str, Any]:
         return {
             "retention_class": retention_class,
-            "linked_event_ids": sorted(self.event_ids),
-            "linked_events": [self.event_details[event_id] for event_id in sorted(self.event_details)],
             "trigger_reasons": sorted(self.event_reasons),
             "event_group_id": self._event_group_id,
         }
@@ -1937,24 +1821,23 @@ class AutomaticRecorder:
                 "frame_index": None if preview is None else preview.frame_index,
                 "frame_size": metadata.get("source_frame_size") if preview is not None else None,
                 "tracks": list(metadata.get("tracks") or []) if preview is not None else [],
+                "recording_available": (
+                    bool(metadata.get("recording_available", True))
+                    if preview is not None
+                    else False
+                ),
+                "recording_unavailable_reason": (
+                    metadata.get("recording_unavailable_reason")
+                    if preview is not None
+                    else "source_unavailable"
+                ),
+                "detector_signal": (
+                    metadata.get("detector_signal") if preview is not None else None
+                ),
             }
         passage = status.get("passage")
         if isinstance(passage, Mapping):
-            raw_events = passage.get("events")
-            events = (
-                [dict(event) for event in raw_events if isinstance(event, Mapping)]
-                if isinstance(raw_events, list)
-                else []
-            )
-            payload["passage"] = {
-                "pending": int(passage.get("pending") or 0),
-                "run_id": passage.get("run_id"),
-                "mode": passage.get("mode"),
-                "candidate_id": passage.get("candidate_id"),
-                "event_history_total": passage.get("event_history_total"),
-                "events": events,
-                "last_event": passage.get("last_event"),
-            }
+            payload["passage"] = dict(passage)
         return payload
 
     def _publish_state(self, *, force: bool = False, mode: str | None = None) -> None:

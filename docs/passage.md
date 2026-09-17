@@ -1,229 +1,157 @@
 # Passage detection
 
-This is the canonical engineering guide for SmartCampus doorway passage detection. Keep it short and current. Detailed experiment receipts belong in `pipeline/validation/experiments/passage_research/frozen/` and Git history, not in this file.
+This file records only the passage decisions that are easy to violate and costly to
+rediscover. Read the active code for schemas, feature names, CLI arguments, and
+implementation details. Historical V30/V32 material is reproducibility evidence, not
+architecture guidance.
 
-## Product contract
+## Goal and hard boundary
 
-Passage uses **exactly two fixed installed cameras on the Jetson**: Camera A is inside and Camera B is outside. It reuses the normal perception pipeline and outputs one physical result: `no_transfer`, `A_to_B`, or `B_to_A`. Product mapping is fixed: `A_to_B -> exit`, `B_to_A -> entry`.
-
-A physical crossing and a person's identity are separate claims. Passage occurrence must remain valid when face recognition is unavailable and when body ReID is uncertain. Identity may be attached later when there is exact, unambiguous evidence; otherwise the event stays anonymous. Never make uncertain identity evidence veto a valid physical crossing.
-
-The successor must not create a second vision stack. No passage-private detector, pose model, face model, camera owner, or second full-body ReID runner. No mmWave/radar, third camera, beam/contact/door sensor, smart-lock side channel, or camera relocation/re-aim as the passage solution. Synthetic actor IDs and exact crossing truth are labels/scoring data only and must never enter runtime features.
-
-## Target architecture
-
-The intended system is one shared perception path plus one small temporal passage model:
+Passage learns one camera-local question:
 
 ```text
-Camera A + Camera B
-        |
-        v
-YOLO26n person detection
-        |
-        v
-camera-local SFSORT tracks
-        |
-        +----> shared physical-continuity state
-        |      (tracker/motion first; optional soft appearance evidence)
-        |
-        +----> pose/keypoints + shared recent-pose halo
-        |      (only when already justified by the normal pipeline)
-        |
-        +----> face opportunity -> PAD -> AdaFace
-        |
-        v
-short causal two-camera feature history
-        |
-        v
-PassageNet
-  no_transfer / A_to_B / B_to_A
-        |
-        v
-optional exact identity attachment
+crossing | not_crossing
 ```
 
-Responsibilities stay narrow:
+Reuse the existing two-camera perception path: YOLO person detection -> SFSORT ->
+shared full-frame pose. Passage may consume bbox motion, detector confidence, actual
+pose keypoints/confidences/masks, camera role, and elapsed time already produced by
+that path.
 
-- **YOLO** establishes current person observations.
-- **SFSORT** owns short-term camera-local tracking. It remains YOLO-only; ReID, pose, face, and passage never alter SFSORT association.
-- **Body ReID** is soft continuity evidence for track fragmentation, reappearance, and cross-camera ambiguity. It may create a provisional anonymous continuity token, but never a hard enrolled identity.
-- **Pose** supplies close-person geometry and face opportunity. One shared capture-time TTL/halo may preserve "recently posed" through short estimator flicker; it does not create people, coast missing tracker observations, or own identity.
-- **AdaFace + PAD** own hard enrolled identity. Face evidence may verify or replace provisional continuity after the fact.
-- **PassageNet** owns the physical transfer decision. It does not own identity.
-- **Identity attachment** is downstream and fail-closed. Wrong person is worse than anonymous.
+Do not give PassageNet names, face/body embeddings, tracker or continuity IDs as
+semantic inputs, pixels/crops, cross-camera identity, occupancy state, another
+detector/tracker/pose model, extra cameras, or another hardware signal. Synthetic
+actor identity is label/diagnostic truth only.
 
-### One physical-continuity owner
+The first model stays deliberately small: one bounded variable-length numeric
+sequence into the fixed small GRU in `passage/track_sequence.py`. A weak result is a
+reason to inspect evidence and data first, not to start architecture search.
 
-Do not make learned ReID a prerequisite for passage. Current production continuity is SFSORT plus a conservative same-camera CPU appearance cue that can restore only short-lived face-backed provisional identity after a tracker break or ambiguity. `body_reid.enabled=false` disables the learned PersonViT runner, not this soft continuity path. Passage consumes shared tracker/continuity state and must remain valid when body appearance is absent or uncertain.
+## Ownership and lifetime
 
-The retired `BodyReidQueue` periodically refreshed visible tracks, which is broader than the actual identity-recovery need. It is no longer reachable from production. If future face-confirmed ambiguity/fragmentation evidence proves the CPU floor insufficient, evaluate at most one learned model as a bounded **event-triggered** second-stage fallback after cheaper evidence abstains. PersonViT is the historical reference; a small model such as OSNet x0.25 may be a challenger. Neither is selected for production today, and neither may become hard identity.
+One owner produces each kind of truth:
 
-The spent evidence does not answer that residual question yet: the first-class ambiguity census covers 2,886 track rows, with 618 rows carrying association telemetry, but contains zero ambiguous tracker rows or episodes and therefore zero later-face-confirmed ambiguity outcomes. Generic ReID pair similarity is not a substitute. For the passage successor, start without learned ReID and add an optional continuity feature only if a frozen experiment shows material occurrence benefit without wrong-person coupling or whole-system cost regression.
+- SFSORT owns ordinary camera-local association and dropout recovery.
+- Recognition owns enrolled identity. Passage must also work when identity is absent.
+- Passage owns only its short numeric sequence and pending crossing evidence.
+- The engine-owned `status.presence` is the current live room snapshot while Passage
+  is disabled. Attendance is history, not a second live occupancy cache.
+- Recording owns exact-frame evidence. Do not reconstruct recording facts from the
+  slower status snapshot.
 
-## PassageNet recommendation
+Do not build a second tracker inside Passage. A future very short same-camera
+fragment repair is allowed only if the shared continuity/identity owner can prove the
+alias from evidence it already owns. General unknown-to-unknown stitching and all
+cross-camera identity stitching are out of scope. The first training baseline does
+not require fragment stitching.
 
-Use a **small causal temporal scene model** if a successor is eventually justified. The compact five-state parity GRU over the fixed-camera feature-v2 stream is the frozen feature-only control, not a promotion candidate. Its exact bytes passed the old fresh coherent synthetic gate but failed corrected spent-real transfer, and smaller aggregate variants, startup suppression, corrected-real fine-tuning, and a final near-jamb synthetic rescue did not generalize. The rescue still scored 2/5 matched with 3 false events (F1 0.40) on the six current-tracker spent sessions. The synthetic camera model is also materially mismatched to installed observations: its nominal FOV was not truly calibrated and it has no camera pitch. Treat old synthetic passes as curriculum evidence, not installed-camera qualification. A direct-occurrence causal TCN was already tested on the same spent task and lost badly on recall/safety, so do not train another architecture merely because it looks simpler on paper.
+All temporary state must be bounded by time/size. Current development bounds are
+about 10 Hz sampling and 5 seconds of recent history. There is no semantic minimum
+duration; two real observations are merely the smallest sequence that contains
+motion. A person visible for minutes must cost the same passage memory as one visible
+for a few seconds.
 
-The first feature contract should use only information that already exists or can be produced once and shared:
+## Pose and timing
 
-- per-camera source timestamp/health and fixed camera role;
-- tracked bbox center/size/foot position and detector confidence;
-- short motion history such as velocity, direction, track age, visible/missing state;
-- SFSORT association quality/ambiguity metadata;
-- current-pose presence/confidence plus recent-pose age/halo state, with landmarks/orientation only when already available and useful;
-- optional anonymous continuity relationships or appearance summaries when already available;
-- masks for missing tracks/features.
+There is no doorway-distance gate for pose. Pose is a shared full-frame model when a
+camera has tracked people. Never reintroduce a bottom-edge/doorway pose gate as a
+Passage optimization.
 
-Do **not** feed enrolled names, student IDs, synthetic actor IDs, truth labels, or attendance state. Do not make raw face identity a passage feature. Prefer compact ReID relationship features over asking PassageNet to relearn identity from raw 384-D body embeddings unless a frozen experiment proves the raw embeddings materially improve the full task without lookalike failures.
+Missing frames are missing evidence, not fake rows. Preserve real timestamps so the
+next observation carries the real elapsed time. The synthetic successor introduces
+bounded camera-update gaps **before pose and SFSORT**. That one stressor therefore
+tests tracker continuity and gives Passage realistic irregular `delta_seconds`
+without inventing teleports or another timing subsystem.
 
-PassageNet consumes shared features; it does not demand extra pose, PAD, or face calls just to fill its tensor. A future successor may activate only for a current or recently posed tracked person, because pose is the shared close-camera witness. Historical current-tracker replay measured a 200 ms capture-time valid-pose gap for the optional `ContinuityOwner` halo. That owner and halo are not active production state today. If reused later, the halo must clear immediately when the tracker observation disappears so retained missing-track memory cannot become a visible close person. Any future decision to activate or change that state, or increase pose/ReID work for passage, needs separate whole-Jetson qualification.
+SFSORT aging is frame based, so effective camera/inference cadence still matters to
+its wall-clock recovery behavior. Measure that on installed-camera data rather than
+assuming nominal FPS.
 
-The successor boundary is simpler. `ContinuityOwner` can publish bounded anonymous tracker/motion state and an optional recent-pose halo without requiring learned embedding history, but production does not instantiate it while passage and learned Body ReID are disabled. `SceneFeatureStream` may carry optional continuity relations in research when they already exist, but a future passage decision must not synchronously request them. Frozen V32 retains its historical sparse PersonViT schedule only inside archived/research replay. It is not a live fallback or regression mode.
+## Runtime policy
 
-The current-trace relation audit rebuilt PersonViT caches from the exact tracker traces used by the final spent feature control and the already-spent videos. All six sessions had complete V32-selected cache coverage with zero selected-key misses. Relation evidence appeared in all five corrected truth windows, all three feature-GRU false-decision windows, and ordinary negative-session activity. Similarity distributions overlapped substantially, so there is still no defensible same-person or passage threshold. Some endpoint freshness, geometry, and motion fields were causally different at failure points, which justified one pre-frozen small residual test.
+Start lifecycle-first rather than continuously evaluating every frame:
 
-That residual test is now closed. A 2,685-parameter permutation-invariant relation-set adapter kept the 686-D GRU and transition model completely frozen, returned the exact base logits when relations were absent, and was evaluated by six-fold leave-one-session-out on the spent sessions. It produced the same aggregate result as the frozen base on those exact traces: 2/5 matched, 3 false, F1 0.40; both zero-truth sessions stayed quiet. Its frozen plan forbids width/seed/loss/epoch/pooling/threshold rescue, so do not continue that family. Shared body continuity remains useful infrastructure and optional evidence, not a qualified PassageNet input.
+- one early/start decision after a short observation horizon (currently about 1 s);
+- one end decision when the tracker episode genuinely expires, using the final
+  bounded history and the last real observation.
 
-The best spent-screen occurrence candidate was `destination_border_clearance_v1`, which withholds destination `emerge_handoff` evidence until the same raw destination track clears the doorway-side raster edge. It preserved all 5/5 truth matches and removed the one false event on the six spent current-tracker sessions, with no score change across the 96-world V31 historical safety screen. Those remain development results only. The installed-camera predecessor cohort was retired before its candidate-blind exhaustive truth gate became score-ready, so this candidate has now been **rejected for production qualification without scoring**. That is not an accuracy failure. Candidate output was never opened. Any future passage candidate starts from a new candidate-blind prospective contract rather than repairing or scoring the retired V32 cohort. Learned ReID is not a prerequisite.
+A short episode ending before the start horizon is still eligible if it has enough
+real observations. Add rolling inference only after installed-camera evidence shows
+real crossings that routinely happen inside long-lived tracks and cannot be observed
+at either lifecycle boundary.
 
-Train the temporal model to own event state, not to emit a pulse that later needs a pile of cooldown/dwell/NMS rules. The target remains one decision: `no_transfer`, `A_to_B`, `B_to_A`. If repeated-event suppression or timing semantics are required, they should be part of the model/state formulation or one fixed event interface, not a growing post-hoc heuristic stack.
+The model does not learn entry vs exit. Direction comes from camera role plus whether
+the evidence is from the start or end boundary. The two cameras may produce evidence
+for the same physical crossing; settle that evidence with a bounded one-to-one
+matcher, not a global cooldown. Two people crossing together must remain two events.
 
-## Runtime and workload contract
+Small delay is acceptable. Prefer a correct event after bounded settlement over an
+instant guess plus a growing state machine of corrections.
 
-Logical dependency and physical scheduling are different. Passage follows shared tracker/pose state and does not wait for identity work. If a learned body fallback is ever qualified later, it may run only when an unresolved ambiguity requests it and must never stall the camera tick.
+Camera/pipeline restart, source-clock discontinuity, or unavailable camera resets
+temporary passage state. Sensor disappearance is not a person exit, and people
+already visible after restart are not automatic entries.
 
-Recommended target scheduling:
+## Data and training contract
+
+Training must cross the same important boundaries as production:
 
 ```text
-critical latest-only camera tick
-  -> detector GPU
-  -> SFSORT CPU
-  -> pose GPU when eligible
-  -> update bounded pose-halo / feature histories
-  -> tiny PassageNet decision only for current/recent-pose activity
-
-slack / deadline-aware work
-  -> PAD / AdaFace
-  -> optional ambiguity-triggered body embedding only if a future policy qualifies it
-  -> enrollment/background ancillary work
+physical synthetic world
+  -> detector-like observations/noise
+  -> production SFSORT
+  -> articulated/noisy pose
+  -> runtime-shaped bounded sequence
+  -> fixed small PassageNet
 ```
 
-PassageNet consumes tracker/motion/pose state first and may consume optional continuity evidence that already exists; it must not wait for a fresh ReID embedding or face result. Capture stays independent, both-camera inference remains latest-only, and nothing waits across camera ticks to fill a larger batch.
+Keep the simulator ugly enough to expose production failure modes: misses and weak
+detections, irregular cadence, clipping, pose loss/noisy joints, late acquisition,
+early disappearance, slow/fast crossings, retreat/pass-by/linger/out-and-back hard
+negatives, crowds, tracker fragmentation, duplicate tracks, ID switches, and mixed
+tracks. Do not clean tracker corruption out of the training/evaluation stream.
 
-The successor has a **hard latency contract**, not just an accuracy target. On the installed Jetson, the accepted hard workload should keep PassageNet model inference at or below **1 ms p95** and the entire passage-owned critical section (feature packing/history update + model + event-state update, excluding detector/tracker/pose work that already exists) at or below **2 ms p95**. If that budget is missed, shrink/change the model or move work off the critical path before considering promotion. Do not hide ReID, pose, face, image resize/copy, or synchronization time outside the passage metric to make the number look smaller.
+Do not use actor truth to repair tracker IDs before training. That would give the
+model a continuity oracle production does not have. Likewise, do not add arbitrary
+box teleports; skipped real observations already produce physically consistent
+larger spatial steps with the correct elapsed time.
 
-PassageNet must add **no new pixel pipeline**: no passage-only image decode, resize, crop model, CUDA upload, detector, pose network, or body-ReID call. It consumes bounded numeric features already produced by shared perception. Missing optional ReID/pose evidence is represented by masks/staleness, not by synchronously generating the missing feature.
+Derive at most one start and one end sample per local tracker episode rather than
+every rolling prefix. Split worlds/sessions before deriving samples so related
+windows cannot leak between train and evaluation.
 
-Default compute placement for the successor is:
+The development loop is intentionally narrow:
 
-- **GPU/TensorRT:** YOLO, pose, PAD/AdaFace, and initially PassageNet. A body embedding model belongs here only if one ambiguity-triggered fallback is separately qualified later.
-- **CPU:** SFSORT, feature/history bookkeeping, geometry normalization, identity/event resolution, IPC/recording orchestration.
+```text
+generate -> train fixed model -> inspect exact failures
+         -> improve data/simulation/representation -> retrain
+         -> replay installed-camera recordings
+```
 
-PassageNet should be small enough that GPU inference is negligible relative to detector/pose. Still benchmark a CPU runtime once if the model is tiny: promote whichever placement improves **whole-system** Jetson p95/throughput/power, not whichever has the prettiest isolated model latency. Do not add concurrent CUDA streams for critical models unless a Jetson validation run proves a full-system win; current shared GPU contexts are intentionally serialized. The promotion report must include model size, runtime memory, isolated B1 latency, passage-owned p50/p95, camera-cycle p50/p95, sustained pair FPS, board power, and thermals.
+Classify real failures before changing the model: detector/visibility, tracker,
+episode construction, model classification, or event settlement. Information that
+never reached Passage remains an upstream/unobservable failure; do not make the GRU
+guess through camera outages or observationally inseparable people.
 
-Do not inherit the old periodic Body ReID schedule as a future default. Frozen V32 used endpoint-demand 100 ms hot refresh, a 400 ms hold, 10 s cold/history refresh, and max batch 8; those values are historical cost/reference evidence only. Any future learned fallback starts from the event-triggered residual use case and must earn its own whole-runtime qualification.
+## Qualification and historical boundary
 
-## Production today
-
-The architecture above is the **successor target**, not a claim that it is already deployed. Root `config.json` currently keeps passage disabled. Frozen V32, derived from V30, is preserved only as a historical/reference implementation for replaying old evidence. It is not the production fallback to restore. Recognition retains its conservative CPU appearance-provisional recovery. The feature-only successor branch and the first frozen shared-body residual adapter failed their spent-real screens. `destination_border_clearance_v1` looked better on spent/historical screens but was explicitly rejected for production qualification without scoring because the retired installed-camera cohort never became candidate-blind truth-ready. The production-safe result is therefore passage off, learned Body ReID off, and the old audit schedule paused. A future passage attempt requires a new frozen prospective contract and fresh evidence.
-
-Historical V32 timing is explicitly **not** the successor budget. A Sep-14 live 30 s snapshot showed `passage_ms` around 0.76 ms p50 but 10.25 ms p95; the sparse synchronous PersonViT calls were 3.87 ms p50 / 6.62 ms p95 for the calls that ran. That is evidence about the retired frozen implementation, not a design target. A successor should remove that ReID wait from the passage critical path rather than trying to make a temporal classifier fit inside the remaining tail.
-
-Root `config.json` remains the only production policy. The production engine now refuses to start if `passage.enabled=true` because no passage implementation is production-qualified. Historical/research tools may still parse explicitly enabled old configs so frozen V30/V32 evidence remains reproducible, but those configs cannot start the live engine. Do not bind a future passage evaluation to the whole mutable root config. Freeze the candidate implementation plus the narrow passage inputs, geometry, timing fields, and any model/profile artifacts that the candidate actually consumes. Reopen the live-engine gate only after that successor is qualified.
-
-The installed-camera V32 prospective cohort is retired and sealed. Validation-audit scheduling is durably paused, resuming collection requires a new prospective policy, and the retirement closure is explicitly ineligible for original-policy scoring. Do not resume the old audit schedule, repair the old V32 runtime binding, or open its candidate output. Use:
+The current front door is:
 
 ```powershell
-.\dev.ps1 validate pilot-passage status
+.\dev.ps1 validate passage-successor ...
 ```
 
-for the live cohort state. Do not copy changing cohort counts into this document.
+Synthetic success is development evidence only. Production promotion needs reviewed
+installed-camera truth and then whole-Jetson latency, throughput, memory, power, and
+thermal qualification. Keep physical-event precision/recall separate from upstream
+observability. The historical >=98% precision bar remains a useful minimum, not proof
+that a synthetic run is production-ready.
 
-## Training and research contract
+Production Passage remains disabled until the successor qualifies. While disabled,
+`status.passage` advertises disabled state only; it is not an occupancy source.
 
-The development loop is intentionally simple:
-
-```text
-reality-like two-camera data
-  -> production-like feature stream
-  -> train one passage model
-  -> spent development screens
-  -> fresh synthetic transfer
-  -> untouched real two-camera validation
-  -> Jetson whole-system qualification
-  -> promote or reject
-```
-
-The shared synthetic front door is `pipeline/validation/experiments/passage_research/synthetic_curriculum.py`. Its current 1x curriculum has 4,200 deterministic worlds, 3,780 crossings balanced 1,890/1,890 entry/exit, and 1,620 zero-truth worlds. Extend randomized families/parameter ranges there instead of creating a new one-off generator for every miss.
-
-Training data must contain coherent two-camera hard negatives: pass-by, retreat, stand-at-door, same-side disappearance/reappearance, two people close together, simultaneous opposite directions, tracker fragmentation/ID switches, occlusion, detector gaps, slow/fast crossings, and partial single-camera visibility. Installed source-time skew and the fixed installed camera geometry belong in the simulator because they are runtime facts, not threshold tuning.
-
-Arbitrary cross-world camera splices are **diagnostics, not zero-event truth**. If Camera A from one world and Camera B from another each contain a locally plausible same-direction crossing, an anonymous feature-only model has no observation that proves the two halves came from different people/worlds. Even label-incompatible splices are not guaranteed observable negatives because one camera can contain a locally crossing-like retreat/disappearance. Keep splice tests to expose one-camera shortcuts and representation dependence, but score production safety on coherent same-world negatives and fresh synchronized real footage. Do not train arbitrary cross-world splices to `no_transfer` as a generic fail-closed auxiliary target.
-
-Use production SFSORT and production-like timestamps/features when generating training caches. Synthetic actor IDs may construct labels and diagnostics only. Keep camera health/source-tick presence distinct from "no person visible" so missing-camera and healthy-empty states cannot collapse to the same input.
-
-Do not rescue a failed formulation by sweeping confidence thresholds, cooldowns, dwell times, dedup/NMS windows, random seeds, or narrow geometry constants. Change data or model structure for a reason, freeze the new recipe, then test it once. The normal output rule should be the model's fixed discrete decision, not a hand-tuned probability threshold found on a holdout.
-
-Keep untouched evidence untouched. The fresh 78-identity Market appearance holdout remains sealed for appearance work. The materially new destination-border-clearance candidate and its independent installed-camera evaluation plan were frozen on 2026-09-15 before the prospective cohort status was queried. The original Windows-local plan digest recorded by its correction receipt is `4002e50a92560359715a7abe1d6d74a5bd5eaa1db72b2b4761ab86276cc23af4`; Git-normalized LF bytes in the repository hash to `3975c7f180371cbacee066780fa2d9943dd7c8f470cae60e5655ee6251cce056`, so the historical receipt intentionally fails closed against a fresh checkout and must not be silently rewritten. Unit tests use a temporary re-bound copy when testing later rejection gates. Its candidate output was never opened. Because the predecessor cohort was retired as qualification-ineligible with one required performance session still lacking exhaustive camera-only truth, the candidate was rejected for production qualification without scoring. The immutable disposition is `pipeline/validation/experiments/passage_research/frozen/destination_border_clearance_v1_production_rejection_without_scoring_v1.json`, SHA-256 `ad9dee91b5ad92b7ecd6e479e1609e3b07c8934807a4b55cc25cbf542d4695c6`. Spent datasets remain useful for development and regression only.
-
-## Scoring and acceptance
-
-Score **physical occurrence** and **identity attachment** separately.
-
-Physical occurrence uses one-to-one direction/time matching of anonymous events. It answers only whether an entry/exit happened. A physically correct anonymous crossing is not a miss because PersonViT or face identity was uncertain.
-
-Identity scoring is a second ledger for events on which the system claims a person. Wrong-person attachment is a hard failure; abstention is allowed. Face verification remains the only route to hard enrolled identity. A provisional body-ReID link never becomes access authorization or hard attendance identity by itself.
-
-Do not weaken the existing safety bar when the successor is evaluated: precision at least 98%, two-sided Wilson recall lower-95 at least 80%, zero wrong-direction events, zero wrong-person identity attachments, explicit hard-negative coverage, and no unclassified event interval in the scored denominator. A successor also needs representative Jetson throughput, p95 latency, memory, power, thermal, and recording checks before production promotion.
-
-The old V32 prospective flow is terminated. Its final guarded state is:
-
-```text
-status
-  -> paused_retired_cohort
-  -> qualification-ineligible retirement closure
-  -> destination_border_clearance_v1 rejected without scoring
-  -> production passage remains disabled
-```
-
-Do **not** run `score-prospective` on that retired cohort. Candidate output stays closed. Quiet scouting was never negative truth, and retirement does not turn unresolved media into negative labels. Only continuous >=15 FPS independently sampled audit media reviewed at every saved frame can establish crossing absence for a formal denominator; 2 FPS background remains positive-discovery/context evidence only. A future candidate must establish that truth under a newly frozen prospective contract before any candidate output is opened.
-
-## Downstream semantics
-
-Physical room presence, identity, attendance, and door access remain different concerns.
-
-- Current inside-camera tracks are the physical-presence signal for room automation. A durable name cannot keep an otherwise empty room occupied.
-- Attendance is known-person only. Anonymous passage events may support physical occurrence/diagnostics but do not create a named attendance row.
-- A later exact-track face result may attach identity to an existing passage event. Conflicting face evidence removes/rejects the provisional identity rather than rewriting the physical event.
-- Door access uses current authorized face/role evidence and never trusts body ReID or durable passage occupancy as authorization.
-- Camera outage/stale input fails closed or pauses downstream automation; it does not invent an entry/exit.
-
-## Decisions we do not want to repeat
-
-| Idea | Decision |
-| --- | --- |
-| Extra sensors, camera changes, or a second passage vision stack | Out of scope. Improve the two-camera data/model/features instead. |
-| Passage-private learned ReID or a second learned ReID runner | Do not add this. Passage starts from shared tracker/continuity state and does not require learned appearance. |
-| Always-on OSNet alongside PersonViT | Do not run both. Periodic learned ReID is currently disabled; if real ambiguity evidence reopens the stage, test at most one event-triggered learned fallback against the CPU floor and PersonViT reference. |
-| Body appearance as hard identity | Rejected. Body ReID is provisional continuity only; face owns enrolled identity. |
-| Identity confidence as a prerequisite for physical crossing | Rejected. Occurrence and identity are separate outputs. |
-| Single-local-track crossing classifier | Too brittle to tracker fragmentation. The successor is a two-camera scene/tracklet temporal model. |
-| Large joint event/identity decoder or appearance-owned cross-camera identity | Rejected by wrong-person failures. Keep the physical event objective anonymous and attach identity afterward. |
-| Motion/meta pair scorer plus PersonViT similarity summaries; full-sequence/monotonic PersonViT relation scorers | Rejected on spent/fresh safety screens. Do not threshold-rescue them. Frozen receipts remain under `pipeline/validation/experiments/passage_research/frozen/`. |
-| Arbitrary cross-world A/B splice as a zero-event safety gate | Rejected. The composite is not one coherent physical world and may be observationally indistinguishable from a real anonymous transfer. Retain splice emissions as a shortcut diagnostic only. |
-| Feature-only fixed-camera feature-v2 parity GRU | Keep as the frozen control only. Exact bytes passed fresh coherent synthetic but failed corrected spent-real transfer; smaller aggregates, startup suppression, and corrected-real fine-tuning did not generalize. Do not threshold/cooldown/NMS/seed rescue it. The next development path may use the shared bounded body-relation channel, while prior private appearance-relation models remain rejected. |
-| Settled V32 appearance-conditioned entry override | Rejected on spent PRID: 101/118 physical matches and legacy false events. Do not tune lag/appearance/physical thresholds around it. |
-| Fixed installed handoff zones on randomized synthetic cameras | Invalid benchmark. Synthetic camera geometry must derive its own validation calibration. |
-| 2 FPS footage as negative/recall evidence | Rejected. It may preserve visible positives/context but cannot establish absence. |
-| Manual V9 controlled capture as the normal iteration loop | Not the default. Keep it only for a future explicit formal-certification need. |
-| Durable known roster as physical occupancy | Rejected. Current inside tracks own physical presence. |
-
-## Promotion and cleanup rules
-
-- Root `config.json` is the only live policy. Do not add another passage config, mode selector, or compatibility switch for a research candidate.
-- Production has one detector, one tracker, one pose path, and one face-ID path. Optional shared continuity and passage owners stay absent until fresh evidence qualifies them. At most one learned body-ReID model may exist if future evidence qualifies an event-triggered fallback; model execution must not be duplicated.
-- A threshold belongs to exactly one layer. Do not copy detector/tracker/ReID/identity thresholds into PassageNet or vice versa.
-- Keep histories bounded and latest-only. No FIFO camera backlog, no wait-to-fill batching, no ghost background inference.
-- Preserve frozen evidence and reproducible research code, but delete disposable probes and dead production compatibility once a successor is promoted.
-- If a future PassageNet is qualified, keep V32 historical-only and expose only the new qualified live path. Do not keep dual live implementations "just in case."
-- Update this file to describe the promoted architecture, not every experiment that led to it. Detailed receipts stay frozen elsewhere.
+`pipeline/src/smartcampus/passage/production_profile.py` and hash-bound historical
+passage files/receipts must remain byte-for-byte reproducible. `dev.ps1 validate
+passage` and `pilot-passage` are historical tools, not alternate current designs.
+Do not create a separate passage handoff/resume document; update this contract when a
+non-obvious design decision actually changes.

@@ -8,10 +8,7 @@ from pathlib import Path
 import sqlite3
 import threading
 import time
-from typing import TYPE_CHECKING, Any
-
-if TYPE_CHECKING:
-    from ..passage.logic import PassageEvent
+from typing import Any
 
 
 ATTENDANCE_SCHEMA_VERSION = 2
@@ -32,7 +29,7 @@ class AttendanceStore:
 
     Inference-facing methods only update small in-memory structures. SQLite I/O
     happens in :meth:`flush`, which the engine calls from its status publisher
-    thread. This keeps identity/passage history persistent without putting disk
+    thread. This keeps identity history persistent without putting disk
     work on the camera/model hot path.
     """
 
@@ -93,62 +90,6 @@ class AttendanceStore:
             }
             self._queue_locked(payload)
         return True
-
-    def record_passage(self, event: PassageEvent) -> bool:
-        storage_id = (
-            event.event_id
-            if str(event.event_id).startswith("passage:")
-            else f"passage:{self.run_id}:{event.event_id}"
-        )
-        label = str(event.identity_label or "").strip() or None
-        # Attendance is an identity timeline, not an anonymous occupancy log.
-        # An unnamed passage may later gain an accepted identity; the engine
-        # then replays that enriched event and it is saved normally.
-        if label is None:
-            with self._lock:
-                existed = storage_id in self._event_cache or storage_id in self._pending
-                self._event_cache.pop(storage_id, None)
-                self._pending.pop(storage_id, None)
-                if existed:
-                    self._pending_deletes.add(storage_id)
-                return existed
-        status = str(event.status)
-        confirmed = status == "confirmed"
-        kind = (
-            "entered"
-            if event.direction == "entry" and confirmed
-            else "exited"
-            if event.direction == "exit" and confirmed
-            else "entry_unconfirmed"
-            if event.direction == "entry"
-            else "exit_unconfirmed"
-        )
-
-        with self._lock:
-            subject_id = f"known:{label}"
-            track = event.arrival if event.arrival is not None else event.source
-            payload = {
-                "event_id": storage_id,
-                "occurred_at": self._epoch_seconds(float(event.timestamp_ms)),
-                "monotonic_ms": float(event.timestamp_ms),
-                "kind": kind,
-                "subject_id": subject_id,
-                "identity_label": label,
-                "camera_role": (
-                    event.arrival.camera_role
-                    if event.arrival is not None
-                    else event.source.camera_role
-                ),
-                "track_id": int(track.track_id),
-                "confidence": float(event.confidence),
-                "certainty": "confirmed" if confirmed else status,
-                "passage_event_id": event.event_id,
-                "detail": str(event.reason or ""),
-            }
-            changed = self._event_cache.get(storage_id) != payload
-            if changed:
-                self._queue_locked(payload)
-            return changed
 
     def flush(self) -> int:
         wall_clock_offset = time.time() - time.monotonic()

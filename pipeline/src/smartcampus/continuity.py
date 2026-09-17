@@ -60,6 +60,8 @@ class ContinuityTrack:
     pose_present: bool = False
     recent_pose: bool = False
     pose_age_ms: float | None = None
+    visibility_age_ms: float = 0.0
+    visibility_observations: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -179,11 +181,18 @@ class _Tracklet:
     pose_present: bool
     last_pose_timestamp_ms: float | None
     observations: int = 1
+    visible: bool = True
+    visibility_started_ms: float = 0.0
+    visibility_observations: int = 1
     velocity_x_per_s: float = 0.0
     velocity_y_per_s: float = 0.0
     scale_change_per_s: float = 0.0
 
     def update(self, stream: ContinuityStream, track: PersonTrack) -> None:
+        if not self.visible:
+            self.visibility_started_ms = float(stream.timestamp_ms)
+            self.visibility_observations = 0
+        self.visible = True
         old_center_x, old_center_y, _old_width, old_height, _old_foot = _geometry(
             self.bbox,
             self.frame_size,
@@ -210,6 +219,7 @@ class _Tracklet:
         if self.pose_present:
             self.last_pose_timestamp_ms = float(stream.timestamp_ms)
         self.observations += 1
+        self.visibility_observations += 1
 
 
 @dataclass(slots=True)
@@ -294,6 +304,7 @@ class ContinuityOwner:
             # tracklet itself remains retained for physical continuity.
             tracklet.pose_present = False
             tracklet.last_pose_timestamp_ms = None
+            tracklet.visible = False
             missing_ms = max(0.0, now_by_slot[key[0]] - tracklet.last_timestamp_ms)
             if missing_ms > self.missing_retention_ms:
                 self._tracklets.pop(key, None)
@@ -517,6 +528,9 @@ class ContinuityOwner:
             last_pose_timestamp_ms=(
                 float(stream.timestamp_ms) if track.pose_keypoints is not None else None
             ),
+            visible=True,
+            visibility_started_ms=float(stream.timestamp_ms),
+            visibility_observations=1,
         )
 
     def _snapshot(
@@ -563,6 +577,12 @@ class ContinuityOwner:
             scale_change_per_s=tracklet.scale_change_per_s,
             age_ms=max(0.0, tracklet.last_timestamp_ms - tracklet.first_timestamp_ms),
             observations=tracklet.observations,
+            visibility_age_ms=(
+                max(0.0, tracklet.last_timestamp_ms - tracklet.visibility_started_ms)
+                if visible
+                else 0.0
+            ),
+            visibility_observations=(tracklet.visibility_observations if visible else 0),
             tracker_confidence=tracklet.tracker_confidence,
             association_stage=tracklet.association_stage,
             association_cost=tracklet.association_cost,

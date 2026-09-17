@@ -34,9 +34,16 @@ def track(
     }
 
 
-def status(*, inside=(), outside=(), identities=()):
+def status(*, inside=(), outside=(), identities=(), presence_available=True):
     return {
         "state": "running",
+        "presence": {
+            "available": presence_available,
+            "source": "inside_tracks",
+            "total": len(inside) if presence_available else 0,
+            "named": [],
+            "anonymous": len(inside) if presence_available else 0,
+        },
         "streams": {
             "A": {"camera": {"role": "inside_cam"}, "tracks": list(inside)},
             "B": {"camera": {"role": "outside_cam"}, "tracks": list(outside)},
@@ -64,14 +71,23 @@ def controller(tmp_path, current, **policy):
     return door, actuator
 
 
-def test_any_inside_pose_unlocks_without_identity(tmp_path) -> None:
+def test_current_inside_presence_unlocks_without_identity(tmp_path) -> None:
     current = {"value": status(inside=[track()])}
     door, actuator = controller(tmp_path, current)
 
     door.tick(now=0)
 
     assert actuator.unlocked is True
-    assert door.snapshot(now=0)["reason"] == "inside pose"
+    assert door.snapshot(now=0)["reason"] == "inside presence"
+
+
+def test_inside_pose_does_not_replace_unavailable_presence(tmp_path) -> None:
+    current = {"value": status(inside=[track()], presence_available=False)}
+    door, actuator = controller(tmp_path, current)
+
+    door.tick(now=0)
+
+    assert actuator.unlocked is False
 
 
 def test_allowed_outside_identity_must_be_frontmost(tmp_path) -> None:

@@ -33,8 +33,6 @@ def status(
     *,
     live_total: int = 0,
     live_known: tuple[str, ...] = (),
-    ledger_total: int = 0,
-    ledger_named: tuple[str, ...] = (),
     detector_usable: bool = True,
 ):
     tracks = [
@@ -45,8 +43,16 @@ def status(
         }
         for index in range(live_total)
     ]
+    presence = {
+        "available": bool(detector_usable),
+        "source": "inside_tracks",
+        "total": live_total if detector_usable else 0,
+        "named": list(live_known) if detector_usable else [],
+        "anonymous": max(0, live_total - len(live_known)) if detector_usable else 0,
+    }
     return {
         "state": "running",
+        "presence": presence,
         "streams": {
             "A": {
                 "camera": {"role": "inside_cam"},
@@ -55,16 +61,19 @@ def status(
                 "detector_signal": {"enabled": True, "usable": detector_usable},
             }
         },
-        "passage": {
-            "enabled": True,
-            "shadow_only": False,
-            "events": [],
-            "occupancy": {
-                "total": ledger_total,
-                "named": list(ledger_named),
-            },
-        },
     }
+
+
+def test_room_automation_pauses_when_shared_presence_projection_is_missing(tmp_path) -> None:
+    current = {"value": status(live_total=1, live_known=("Alice",))}
+    current["value"].pop("presence")
+    controller = FakeController()
+    room = automation(tmp_path, controller, current, empty_minutes=1)
+
+    room.tick(now=0)
+
+    assert room.snapshot()["inside"] is None
+    assert room.snapshot()["state"] == "presence unavailable - automation paused"
 
 
 def automation(tmp_path, controller, current, **policy):
@@ -119,7 +128,7 @@ def test_dark_inside_camera_pauses_instead_of_starting_empty_countdown(tmp_path)
     room.tick(now=10)
 
     assert controller.actions == []
-    assert room.snapshot()["state"] == "camera unavailable — automation paused"
+    assert room.snapshot()["state"] == "presence unavailable - automation paused"
 
 
 def test_lights_and_ac_use_separate_empty_room_deadlines(tmp_path) -> None:
@@ -277,14 +286,9 @@ def test_arrival_can_apply_a_fixed_setup(tmp_path) -> None:
     assert room.snapshot()["last_action"] == "arrival setup applied"
 
 
-def test_stale_known_roster_cannot_keep_a_physically_empty_room_active(tmp_path) -> None:
+def test_live_known_presence_cannot_keep_a_physically_empty_room_active(tmp_path) -> None:
     current = {
-        "value": status(
-            live_total=1,
-            live_known=("Alice",),
-            ledger_total=1,
-            ledger_named=("Alice",),
-        )
+        "value": status(live_total=1, live_known=("Alice",))
     }
     controller = FakeController()
     room = automation(
@@ -296,7 +300,7 @@ def test_stale_known_roster_cannot_keep_a_physically_empty_room_active(tmp_path)
     )
     room.tick(now=0)
 
-    current["value"] = status(ledger_total=1, ledger_named=("Alice",))
+    current["value"] = status()
     room.tick(now=1)
     room.tick(now=4)
 
@@ -306,25 +310,7 @@ def test_stale_known_roster_cannot_keep_a_physically_empty_room_active(tmp_path)
     assert room.snapshot()["inside"] == {"total": 0, "named": [], "anonymous": 0}
 
 
-def test_stale_anonymous_ledger_does_not_keep_room_active(tmp_path) -> None:
-    current = {"value": status(ledger_total=1)}
-    controller = FakeController()
-    room = automation(
-        tmp_path,
-        controller,
-        current,
-        empty_minutes=0,
-        access_mode="open",
-    )
-
-    room.tick(now=0)
-    room.tick(now=3)
-
-    assert controller.actions == shutdown_actions()
-    assert room.snapshot()["inside"] == {"total": 0, "named": [], "anonymous": 0}
-
-
-def test_recognized_only_uses_current_presence_to_bridge_known_track_loss(tmp_path) -> None:
+def test_recognized_only_requires_a_current_recognized_track(tmp_path) -> None:
     current = {"value": status(live_total=1)}
     controller = FakeController()
     room = automation(
@@ -339,42 +325,30 @@ def test_recognized_only_uses_current_presence_to_bridge_known_track_loss(tmp_pa
     assert controller.actions == shutdown_actions()
     controller.actions.clear()
 
-    current["value"] = status(
-        live_total=2,
-        live_known=("Alice",),
-        ledger_total=2,
-        ledger_named=("Alice",),
-    )
+    current["value"] = status(live_total=2, live_known=("Alice",))
     room.tick(now=4)
     assert controller.actions == restore_actions()
     controller.actions.clear()
 
-    # Alice is no longer a current camera label, but one person is still
-    # physically visible. Her durable roster entry can conservatively explain
-    # that unknown track, so temporary identity loss does not shut the room down.
-    current["value"] = status(live_total=1, ledger_total=2, ledger_named=("Alice",))
+    # Once the accepted identity disappears, an anonymous track cannot keep
+    # recognized-only access active.
+    current["value"] = status(live_total=1)
     room.tick(now=100)
     assert controller.actions == []
-    assert room.snapshot()["eligible"] is True
+    assert room.snapshot()["eligible"] is False
     assert room.snapshot()["inside"] == {"total": 1, "named": [], "anonymous": 1}
-
-    # If the camera sees nobody, stale durable identity cannot keep the room on.
-    current["value"] = status(ledger_total=2, ledger_named=("Alice",))
-    room.tick(now=101)
-    room.tick(now=104)
+    room.tick(now=103)
     assert controller.actions == shutdown_actions()
 
-    # Once Alice is cleared, an unknown person alone cannot reactivate strict
-    # recognized access either.
+    # An unknown person alone cannot reactivate strict recognized access.
     controller.actions.clear()
-    current["value"] = status(live_total=1, ledger_total=1)
-    room.tick(now=105)
+    room.tick(now=104)
     assert controller.actions == []
     assert room.snapshot()["eligible"] is False
 
 
 def test_hosted_guests_remain_allowed_until_the_occupied_session_ends(tmp_path) -> None:
-    current = {"value": status(live_total=1, ledger_total=1)}
+    current = {"value": status(live_total=1)}
     controller = FakeController()
     room = automation(
         tmp_path,
@@ -389,18 +363,13 @@ def test_hosted_guests_remain_allowed_until_the_occupied_session_ends(tmp_path) 
     controller.actions.clear()
 
     # A recognized host starts the session and restores the saved room setup.
-    current["value"] = status(
-        live_total=2,
-        live_known=("Alice",),
-        ledger_total=2,
-        ledger_named=("Alice",),
-    )
+    current["value"] = status(live_total=2, live_known=("Alice",))
     room.tick(now=4)
     assert controller.actions == restore_actions()
     controller.actions.clear()
 
     # Alice leaves, but her guest remains entitled for this occupied session.
-    current["value"] = status(live_total=1, ledger_total=1)
+    current["value"] = status(live_total=1)
     room.tick(now=20)
     assert controller.actions == []
     assert room.snapshot()["hosted_session_active"] is True
@@ -414,7 +383,7 @@ def test_hosted_guests_remain_allowed_until_the_occupied_session_ends(tmp_path) 
     controller.actions.clear()
 
     # A later unknown entrant does not inherit the previous hosted session.
-    current["value"] = status(live_total=1, ledger_total=1)
+    current["value"] = status(live_total=1)
     room.tick(now=25)
     assert controller.actions == []
     assert room.snapshot()["eligible"] is False
@@ -422,12 +391,7 @@ def test_hosted_guests_remain_allowed_until_the_occupied_session_ends(tmp_path) 
 
 def test_hosted_guest_session_survives_remote_service_restart(tmp_path) -> None:
     current = {
-        "value": status(
-            live_total=2,
-            live_known=("Alice",),
-            ledger_total=2,
-            ledger_named=("Alice",),
-        )
+        "value": status(live_total=2, live_known=("Alice",))
     }
     controller = FakeController()
     room = automation(
@@ -438,7 +402,7 @@ def test_hosted_guest_session_survives_remote_service_restart(tmp_path) -> None:
         access_mode="hosted_guests",
     )
     room.tick(now=0)
-    current["value"] = status(live_total=1, ledger_total=1)
+    current["value"] = status(live_total=1)
     room.tick(now=1)
     assert room.snapshot()["hosted_session_active"] is True
 

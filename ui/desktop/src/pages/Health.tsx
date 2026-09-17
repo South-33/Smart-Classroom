@@ -1,5 +1,6 @@
 import { captureMetric, duration, fmt, fmtMetric, metric, number, record, text } from "../lib/data";
 import type { MetricWindow, SmartCampusStatus } from "../types";
+import { liveRoomPresence } from "../lib/presence";
 
 type Detail = { label: string; value: string };
 
@@ -100,12 +101,9 @@ function Resource({
 
 export function HealthPage({ status }: { status: SmartCampusStatus | null }) {
   const health = record(status?.health);
-  const streams = record(status?.streams);
   const resources = record(status?.host_resources);
   const cpu = record(resources.cpu);
   const gpu = record(resources.gpu);
-  const passage = record(status?.passage);
-  const occupancy = record(passage.occupancy);
   const enrollment = record(status?.enrollment);
   const pad = record(health.anti_spoof);
 
@@ -137,7 +135,6 @@ export function HealthPage({ status }: { status: SmartCampusStatus | null }) {
   const inlineAda = metric(status, "inline_adaface_ms");
   const deferredAda = metric(status, "deferred_adaface_ms");
   const deferredMatch = metric(status, "deferred_matching_ms");
-  const passageMs = metric(status, "passage_ms");
 
   const prepA = captureMetric(status, "A", "detector_prepare_ms");
   const prepB = captureMetric(status, "B", "detector_prepare_ms");
@@ -170,7 +167,6 @@ export function HealthPage({ status }: { status: SmartCampusStatus | null }) {
   const terminalCpuPct = typeof terminalSvc.cpu_percent === "number" ? terminalSvc.cpu_percent / coreCount : null;
   const recorderCpuPct = typeof recorderSvc.cpu_percent === "number" ? recorderSvc.cpu_percent / coreCount : null;
   const remoteCpuPct = typeof remoteSvc.cpu_percent === "number" ? remoteSvc.cpu_percent / coreCount : null;
-  const review = Array.isArray(occupancy.uncertain) ? occupancy.uncertain.length : 0;
   const savedIdentities = number(enrollment.identity_count);
   const activeIdentities = number(enrollment.enabled_identity_count, savedIdentities);
   const padStates = record(pad.track_states);
@@ -180,23 +176,10 @@ export function HealthPage({ status }: { status: SmartCampusStatus | null }) {
   const frameAgeA = typeof captureA.latest_frame_age_ms === "number" ? captureA.latest_frame_age_ms : null;
   const frameAgeB = typeof captureB.latest_frame_age_ms === "number" ? captureB.latest_frame_age_ms : null;
 
-  const insideStream = Object.values(streams)
-    .map((value) => record(value))
-    .find((stream) => {
-      const camera = record(stream.camera);
-      return `${text(camera.role)} ${text(camera.profile_id)}`.toLowerCase().includes("inside");
-    });
-  const insideTracks = Array.isArray(insideStream?.tracks) ? insideStream.tracks.map(record) : [];
-  const liveLabels = insideTracks
-    .filter((track) => track.is_known === true && text(track.label).trim())
-    .map((track) => text(track.label).trim())
-    .filter(Boolean);
-  const ledgerLabels = (Array.isArray(occupancy.named) ? occupancy.named : [])
-    .map((label) => text(label).trim())
-    .filter(Boolean);
-  const peopleInside = [...new Set([...ledgerLabels, ...liveLabels])].sort((a, b) => a.localeCompare(b));
-  const anonymous = insideTracks.filter((track) => !(track.is_known === true && text(track.label).trim())).length;
-  const inside = peopleInside.length + anonymous;
+  const roomPresence = liveRoomPresence(status);
+  const peopleInside = roomPresence.labels;
+  const anonymous = roomPresence.anonymous;
+  const inside = roomPresence.total;
 
   return (
     <div className="page health-page compact-page">
@@ -237,7 +220,6 @@ export function HealthPage({ status }: { status: SmartCampusStatus | null }) {
               { label: "Model wall", value: fmtMetric(modelWall) },
               { label: "Exposure", value: fmtMetric(exposure) },
               { label: "Recording handoff", value: fmtMetric(recording) },
-              { label: "Passage", value: fmtMetric(passageMs) },
               { label: "Residual", value: fmtMetric(residual) },
             ]}
           />
@@ -274,7 +256,6 @@ export function HealthPage({ status }: { status: SmartCampusStatus | null }) {
               { label: "Deferred match", value: fmtMetric(deferredMatch) },
             ]}
           />
-          <PipelineMetric label="Passage" value={passageMs} />
         </div>
       </section>
 
@@ -369,13 +350,20 @@ export function HealthPage({ status }: { status: SmartCampusStatus | null }) {
         <div className="section-head-with-stats">
           <div className="compact-section-title">Room Occupancy</div>
           <div className="room-summary-chips">
-            <span><strong>{inside}</strong> inside</span>
-            <span><strong>{anonymous}</strong> unknown</span>
-            <span className={review ? "warn-text" : ""}><strong>{review}</strong> uncertain</span>
+            <span><strong>{roomPresence.available ? inside : "--"}</strong> inside</span>
+            <span><strong>{roomPresence.available ? anonymous : "--"}</strong> unknown</span>
           </div>
         </div>
 
-        {inside === 0 && peopleInside.length === 0 ? (
+        {!roomPresence.available ? (
+          <div className="occupancy-empty-card">
+            <span className="empty-dot" />
+            <div>
+              <strong>Presence unavailable</strong>
+              <small>Inside camera state is not currently trustworthy</small>
+            </div>
+          </div>
+        ) : inside === 0 && peopleInside.length === 0 ? (
           <div className="occupancy-empty-card">
             <span className="empty-dot" />
             <div>
@@ -400,15 +388,6 @@ export function HealthPage({ status }: { status: SmartCampusStatus | null }) {
                 <div>
                   <strong className="occupant-name">{anonymous} Unidentified</strong>
                   <small className="occupant-role">Anonymous visitor</small>
-                </div>
-              </div>
-            )}
-            {review > 0 && (
-              <div className="occupant-card review">
-                <span className="occupant-dot warn" />
-                <div>
-                  <strong className="occupant-name">{review} Uncertain</strong>
-                  <small className="occupant-role">Identity not inferred</small>
                 </div>
               </div>
             )}

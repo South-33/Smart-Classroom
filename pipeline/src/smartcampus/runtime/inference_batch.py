@@ -33,7 +33,7 @@ MODEL_BATCH_CONTRACT_LIVE_ONLY_EDGES = (
     "camera_capture_and_latest_frame_scheduling",
     "exposure_control_and_camera_writes",
     "preview_encoding_and_ipc_publication",
-    "passage_reconciliation_and_status_publication",
+    "status_and_ipc_publication",
 )
 
 

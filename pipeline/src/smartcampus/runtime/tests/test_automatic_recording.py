@@ -13,7 +13,6 @@ import numpy as np
 from smartcampus.runtime.automatic_recording import (
     AutomaticRecorder,
     AutomaticRecordingPolicy,
-    CONTINUITY_RESCUE_TRIGGER_REASON,
     RecorderHealthDecision,
     RecorderHealthGate,
     RecordingRetention,
@@ -24,6 +23,7 @@ from smartcampus.runtime.automatic_recording import (
     activity_from_status,
     recover_interrupted_sessions,
 )
+from smartcampus.runtime.doorway import recording_doorway_relevant
 from smartcampus.runtime.recording_ipc import RecordingFrame
 from smartcampus.runtime.recording_sessions import (
     RECORDING_COMPLETE_MARKER,
@@ -38,7 +38,6 @@ def _policy(tmp_path: Path, **overrides):
         "root": tmp_path,
         "background_budget_bytes": 10_000,
         "context_budget_bytes": 10_000,
-        "event_budget_bytes": 10_000,
         "minimum_free_bytes": 0,
         "health_suspend_seconds": 5.0,
     }
@@ -61,7 +60,13 @@ def _status(*, tracks=False, pending=0, event=None, events=None, memory="healthy
                 "processed": {"current_2s": rate},
                 "capture_health": {"ring_no_free_slots": ring},
                 "tracks": (
-                    [{"track_id": 1, "pose_keypoints": [[1.0, 1.0, 0.9]]}]
+                    [
+                        {
+                            "track_id": 1,
+                            "pose_keypoints": [[1.0, 1.0, 0.9]],
+                            "doorway_recording_relevant": True,
+                        }
+                    ]
                     if tracks and slot == "A"
                     else []
                 ),
@@ -145,7 +150,6 @@ def test_default_validation_audit_duration_is_one_minute(tmp_path):
 
     assert policy.validation_audit_duration_seconds == 60.0
     assert policy.validation_audit_require_passage_input_usable is False
-    assert policy.continuity_rescue_min_retention_seconds == 7 * 24 * 60 * 60
 
 
 def test_recorder_waits_for_real_deadlines_instead_of_polling_at_50hz(tmp_path, monkeypatch):
@@ -172,23 +176,10 @@ def test_recorder_waits_for_real_deadlines_instead_of_polling_at_50hz(tmp_path, 
     assert recorder._seconds_until_next_work() == pytest.approx(0.01)
 
 
-def test_activity_promotes_doorway_people_pending_and_new_passage_events():
-    active, reasons, event_ids = activity_from_status(_status(tracks=True))
+def test_activity_promotes_doorway_people():
+    active, reasons = activity_from_status(_status(tracks=True))
     assert active
     assert reasons == ("doorway_person",)
-    assert event_ids == ()
-
-
-def test_activity_consumes_the_recent_event_ring_not_only_last_event():
-    first = {"event_id": "passage:run-a:1", "revision": 1, "status": "confirmed"}
-    second = {"event_id": "passage:run-a:2", "revision": 1, "status": "expired"}
-    status = _status(event=second, events=[first, second])
-
-    active, reasons, event_ids = activity_from_status(status, seen_event_ids=set())
-
-    assert active
-    assert reasons == ("passage_confirmed", "passage_expired")
-    assert event_ids == ("passage:run-a:1", "passage:run-a:2")
 
 
 def test_activity_promotes_continuity_rescue_candidate_for_evidence_capture():
@@ -200,11 +191,10 @@ def test_activity_promotes_continuity_rescue_candidate_for_evidence_capture():
         }
     ]
 
-    active, reasons, event_ids = activity_from_status(status)
+    active, reasons = activity_from_status(status)
 
     assert active
     assert reasons == ("continuity_rescue_candidate",)
-    assert event_ids == ()
 
 
 def test_engine_run_change_does_not_reschedule_independent_validation_audit(tmp_path, monkeypatch):
@@ -230,121 +220,37 @@ def test_engine_run_change_does_not_reschedule_independent_validation_audit(tmp_
     assert recorder.validation_audit_until == 20.0
 
 
-def test_status_poll_updates_a_seen_event_when_revision_advances(tmp_path, monkeypatch):
-    recorder = AutomaticRecorder(
-        _policy(tmp_path / "recordings"),
-        ipc_dir=tmp_path / "ipc",
-        status_path=tmp_path / "status.json",
-    )
-    event_id = "passage:run-a:3"
-    recorder.engine_run_id = "run-a"
-    recorder.event_ids.add(event_id)
-    recorder.seen_event_ids.add(event_id)
-    recorder.event_details[event_id] = {
-        "event_id": event_id,
-        "revision": 1,
-        "status": "confirmed",
-        "identity_label": None,
-    }
-    revised = {
-        "event_id": event_id,
-        "revision": 2,
-        "status": "confirmed",
-        "identity_label": "Alice",
-    }
-    status = _status(event=revised, events=[revised])
-    status["engine_run_id"] = "run-a"
-    monkeypatch.setattr(
-        "smartcampus.runtime.automatic_recording.read_status",
-        lambda **_kwargs: status,
-    )
-
-    recorder._poll_status(10.0)
-
-    assert recorder.event_details[event_id]["revision"] == 2
-    assert recorder.event_details[event_id]["identity_label"] == "Alice"
-
+def test_activity_uses_shared_doorway_signal_not_pose_alone():
     far = _status()
-    far["streams"]["A"]["tracks"] = [{"track_id": 1, "pose_keypoints": None}]
-    assert activity_from_status(far) == (False, (), ())
+    far["streams"]["A"]["tracks"] = [
+        {"track_id": 1, "pose_keypoints": [[1.0, 1.0, 0.9]]}
+    ]
+    assert activity_from_status(far) == (False, ())
 
     outside_walk_by = _status()
     outside_walk_by["streams"]["B"]["tracks"] = [
         {"track_id": 2, "pose_keypoints": [[1.0, 1.0, 0.9]]}
     ]
-    assert activity_from_status(outside_walk_by) == (False, (), ())
+    assert activity_from_status(outside_walk_by) == (False, ())
 
     outside_near_door = _status()
     outside_near_door["streams"]["B"]["tracks"] = [
         {"track_id": 2, "doorway_recording_relevant": True}
     ]
-    assert activity_from_status(outside_near_door) == (True, ("doorway_person",), ())
+    assert activity_from_status(outside_near_door) == (True, ("doorway_person",))
 
-    active, reasons, event_ids = activity_from_status(_status(pending=1))
-    assert active
-    assert reasons == ("passage_pending",)
-    assert event_ids == ()
 
-    confirmed = {"event_id": "passage-6", "status": "confirmed", "identity_label": None}
-    active, reasons, event_ids = activity_from_status(_status(event=confirmed), seen_event_ids=set())
-    assert active
-    assert reasons == ("passage_confirmed",)
-    assert event_ids == ("passage-6",)
-
-    event = {"event_id": "passage-7", "status": "expired"}
-    active, reasons, event_ids = activity_from_status(_status(event=event), seen_event_ids=set())
-    assert active
-    assert reasons == ("passage_expired",)
-    assert event_ids == ("passage-7",)
-
-    active, reasons, event_ids = activity_from_status(
-        _status(event=event), seen_event_ids={"passage-7"}
+def test_doorway_recording_relevance_does_not_treat_inside_pose_as_geometry():
+    assert not recording_doorway_relevant(
+        "inside",
+        (700, 100, 900, 500),
+        (1920, 1080),
     )
-    assert not active
-    assert reasons == ()
-    assert event_ids == ()
-
-
-def test_status_poll_does_not_attach_new_passage_seen_during_health_gap(tmp_path, monkeypatch):
-    recorder = AutomaticRecorder(
-        _policy(tmp_path / "recordings"),
-        ipc_dir=tmp_path / "ipc",
-        status_path=tmp_path / "status.json",
+    assert recording_doorway_relevant(
+        "inside",
+        (600, 300, 1300, 1070),
+        (1920, 1080),
     )
-    recorder.engine_run_id = "run-a"
-    event = {
-        "event_id": "passage:run-a:gap",
-        "revision": 1,
-        "status": "confirmed",
-        "direction": "exit",
-    }
-    unhealthy = _status(event=event, events=[event], memory="critical")
-    unhealthy["engine_run_id"] = "run-a"
-    monkeypatch.setattr(
-        "smartcampus.runtime.automatic_recording.read_status",
-        lambda **_kwargs: unhealthy,
-    )
-
-    recorder._poll_status(10.0)
-
-    assert "passage:run-a:gap" in recorder.seen_event_ids
-    assert recorder.event_ids == set()
-    assert recorder.event_details == {}
-    assert recorder.event_reasons == set()
-    assert recorder.event_until == 0.0
-
-    healthy = _status(event=event, events=[event])
-    healthy["engine_run_id"] = "run-a"
-    monkeypatch.setattr(
-        "smartcampus.runtime.automatic_recording.read_status",
-        lambda **_kwargs: healthy,
-    )
-    recorder._poll_status(20.0)
-
-    assert recorder.event_ids == set()
-    assert recorder.event_details == {}
-    assert recorder.event_reasons == set()
-    assert recorder.event_until == 0.0
 
 
 def test_health_gate_degrades_before_it_suspends(tmp_path):
@@ -375,6 +281,29 @@ def test_health_gate_does_not_hide_evidence_for_engine_throughput_dips(tmp_path)
         assert decision.reasons == ()
 
 
+def test_storage_pressure_uses_existing_recorder_suspension_path(tmp_path, monkeypatch):
+    recorder = AutomaticRecorder(
+        _policy(tmp_path / "recordings"),
+        ipc_dir=tmp_path / "ipc",
+        status_path=tmp_path / "status.json",
+    )
+    status = _status()
+    status["engine_run_id"] = "run-a"
+    recorder._last_retention = {"storage_pressure": True}
+    monkeypatch.setattr(
+        "smartcampus.runtime.automatic_recording.read_status",
+        lambda **_kwargs: status,
+    )
+
+    recorder._poll_status(10.0)
+    recorder._service_mode(10.0)
+
+    assert recorder._last_health.allowed is False
+    assert recorder._last_health.reasons == ("storage_pressure",)
+    assert recorder.mode == "suspended"
+    assert recorder.current_session is None
+
+
 def test_track_metadata_comes_from_the_exact_recording_frame(tmp_path):
     recorder = AutomaticRecorder(
         _policy(tmp_path / "recordings"),
@@ -391,7 +320,14 @@ def test_track_metadata_comes_from_the_exact_recording_frame(tmp_path):
             frame=np.zeros((24, 32, 3), dtype=np.uint8),
             metadata={
                 "source_frame_size": [1920, 1080],
-                "tracks": [{"track_id": 7 if slot == "A" else 8}],
+                "tracks": [] if slot == "A" else [{"track_id": 8}],
+                "recording_available": slot != "A",
+                "recording_unavailable_reason": "low_light" if slot == "A" else None,
+                "detector_signal": {
+                    "enabled": slot == "A",
+                    "usable": slot != "A",
+                    "luma": 8.5 if slot == "A" else None,
+                },
             },
         )
         for slot in ("A", "B")
@@ -401,58 +337,37 @@ def test_track_metadata_comes_from_the_exact_recording_frame(tmp_path):
     status = _status()
     status["streams"]["A"]["frame_index"] = 3
     status["streams"]["B"]["frame_index"] = 4
-    status["passage"].update(
-        {
-            "run_id": "run-a",
-            "mode": "v30_personvit",
-            "candidate_id": "candidate-v30",
-            "event_history_total": 7,
-            "events": [
-                {"event_id": "passage:run-a:6", "revision": 1, "status": "confirmed"}
-            ],
-        }
-    )
 
     payload = recorder._track_metadata(status)
 
     assert payload["A"]["matched"] is True
     assert payload["B"]["matched"] is True
     assert payload["A"]["frame_index"] == 123
-    assert payload["A"]["tracks"][0]["track_id"] == 7
+    assert payload["A"]["tracks"] == []
+    assert payload["A"]["recording_available"] is False
+    assert payload["A"]["recording_unavailable_reason"] == "low_light"
+    assert payload["A"]["detector_signal"]["luma"] == 8.5
+    assert payload["B"]["recording_available"] is True
     assert payload["B"]["tracks"][0]["track_id"] == 8
-    assert payload["passage"] == {
-        "pending": 0,
-        "run_id": "run-a",
-        "mode": "v30_personvit",
-        "candidate_id": "candidate-v30",
-        "event_history_total": 7,
-        "events": [
-            {"event_id": "passage:run-a:6", "revision": 1, "status": "confirmed"}
-        ],
-        "last_event": None,
-    }
+    assert payload["passage"] == status["passage"]
 
 
-def test_event_metadata_keeps_final_linked_passage_facts(tmp_path):
+def test_event_metadata_contains_only_current_trigger_state(tmp_path):
     recorder = AutomaticRecorder(
         _policy(tmp_path / "recordings"),
         ipc_dir=tmp_path / "ipc",
         status_path=tmp_path / "status.json",
     )
-    recorder.event_ids = {"passage-7"}
-    recorder.event_details = {
-        "passage-7": {
-            "event_id": "passage-7",
-            "direction": "entry",
-            "status": "confirmed",
-            "identity_label": "Alice",
-        }
-    }
+    recorder.event_reasons.add("doorway_person")
+    recorder._event_group_id = "group-a"
 
     metadata = recorder._event_link_metadata(RETENTION_EVENT)
 
-    assert metadata["linked_event_ids"] == ["passage-7"]
-    assert metadata["linked_events"][0]["identity_label"] == "Alice"
+    assert metadata == {
+        "retention_class": RETENTION_EVENT,
+        "trigger_reasons": ["doorway_person"],
+        "event_group_id": "group-a",
+    }
 
 
 def test_source_sequences_commit_only_after_pair_is_accepted(tmp_path, monkeypatch):
@@ -669,7 +584,6 @@ def test_retention_deletes_old_background_before_protected_classes(tmp_path):
             tmp_path,
             background_budget_bytes=9_000,
             context_budget_bytes=9_000,
-            event_budget_bytes=9_000,
         )
     )
     result = retention.enforce()
@@ -726,74 +640,18 @@ def test_retention_allows_old_validation_audit_to_age_out_of_budget(tmp_path):
     assert not audit.exists()
 
 
-def test_retention_keeps_young_continuity_rescue_group_despite_event_budget(tmp_path):
-    candidate = _session(
+def test_retention_never_auto_deletes_event_evidence(tmp_path, monkeypatch):
+    event = _session(
         tmp_path,
-        "continuity-candidate",
+        "event-evidence",
         RETENTION_EVENT,
-        "2026-09-08T23:00:00+00:00",
-        8_000,
-        trigger_reasons=[CONTINUITY_RESCUE_TRIGGER_REASON],
-    )
-    ordinary = _session(
-        tmp_path,
-        "ordinary-event",
-        RETENTION_EVENT,
-        "2026-09-08T23:30:00+00:00",
+        "2026-01-01T00:00:00+00:00",
         8_000,
     )
     retention = RecordingRetention(
         _policy(
             tmp_path,
-            event_budget_bytes=8_000,
-            continuity_rescue_min_retention_seconds=7 * 24 * 60 * 60,
-        )
-    )
-
-    result = retention.enforce(now=datetime(2026, 9, 9, 0, 0, tzinfo=timezone.utc))
-
-    assert candidate.exists()
-    assert not ordinary.exists()
-    assert result["continuity_budget_protected"] == ["continuity-candidate"]
-
-
-def test_retention_allows_old_continuity_rescue_group_to_age_out_of_budget(tmp_path):
-    candidate = _session(
-        tmp_path,
-        "old-continuity-candidate",
-        RETENTION_EVENT,
-        "2026-09-01T00:00:00+00:00",
-        8_000,
-        trigger_reasons=[CONTINUITY_RESCUE_TRIGGER_REASON],
-    )
-    retention = RecordingRetention(
-        _policy(
-            tmp_path,
-            event_budget_bytes=1,
-            continuity_rescue_min_retention_seconds=7 * 24 * 60 * 60,
-        )
-    )
-
-    retention.enforce(now=datetime(2026, 9, 9, 0, 0, tzinfo=timezone.utc))
-
-    assert not candidate.exists()
-
-
-def test_low_disk_emergency_can_delete_young_continuity_rescue_group(tmp_path, monkeypatch):
-    candidate = _session(
-        tmp_path,
-        "continuity-candidate",
-        RETENTION_EVENT,
-        "2026-09-08T23:00:00+00:00",
-        8_000,
-        trigger_reasons=[CONTINUITY_RESCUE_TRIGGER_REASON],
-    )
-    retention = RecordingRetention(
-        _policy(
-            tmp_path,
-            event_budget_bytes=1,
             minimum_free_bytes=1,
-            continuity_rescue_min_retention_seconds=7 * 24 * 60 * 60,
         )
     )
 
@@ -802,9 +660,11 @@ def test_low_disk_emergency_can_delete_young_continuity_rescue_group(tmp_path, m
         total = 100_000
 
     monkeypatch.setattr("smartcampus.runtime.automatic_recording.shutil.disk_usage", lambda _path: Disk())
-    retention.enforce(now=datetime(2026, 9, 9, 0, 0, tzinfo=timezone.utc))
+    result = retention.enforce(now=datetime(2026, 9, 9, 0, 0, tzinfo=timezone.utc))
 
-    assert not candidate.exists()
+    assert event.exists()
+    assert result["storage_pressure"] is True
+    assert result["deleted"] == []
 
 
 def test_low_disk_emergency_can_delete_young_validation_audit(tmp_path, monkeypatch):
@@ -944,18 +804,15 @@ def test_event_promotes_recent_context_without_attaching_later_passages_to_old_f
     assert load_json(second)["metadata"]["retention_class"] == RETENTION_BACKGROUND
     assert load_json(third)["metadata"]["retention_class"] == RETENTION_CONTEXT
 
-    recorder.event_ids.add("passage-9")
-    recorder.event_reasons.add("passage_confirmed")
     recorder._enter_background(85.0)
 
     context_metadata = load_json(third)["metadata"]
-    assert context_metadata["linked_event_ids"] == []
     assert context_metadata["event_group_id"] == load_json(event)["metadata"]["event_group_id"]
     assert context_metadata["trigger_reasons"] == ["continuity_rescue_candidate"]
     event_metadata = load_json(event)["metadata"]
-    assert event_metadata["linked_event_ids"] == ["passage-9"]
     assert "continuity_rescue_candidate" in event_metadata["trigger_reasons"]
-    assert "passage_confirmed" in event_metadata["trigger_reasons"]
+    assert "linked_event_ids" not in event_metadata
+    assert "linked_events" not in event_metadata
     recorder._close_session()
 
 
@@ -1984,8 +1841,6 @@ def test_event_rotation_keeps_one_group_without_backfilling_late_passage_ids(tmp
 
     recorder._rotate_event(70.0)
     second_event = recorder.current_session
-    recorder.event_ids.add("passage-9")
-    recorder.event_reasons.add("passage_confirmed")
     recorder._enter_background(80.0)
 
     assert first_event is not None and second_event is not None and group_id is not None
@@ -1993,46 +1848,10 @@ def test_event_rotation_keeps_one_group_without_backfilling_late_passage_ids(tmp
     second_metadata = load_json(second_event)["metadata"]
     assert first_metadata["event_group_id"] == group_id
     assert second_metadata["event_group_id"] == group_id
-    assert first_metadata["linked_event_ids"] == []
-    assert second_metadata["linked_event_ids"] == ["passage-9"]
-    assert "passage_confirmed" in second_metadata["trigger_reasons"]
-    recorder._close_session()
-
-
-def test_passage_seen_during_health_gap_does_not_relabel_old_event_video(tmp_path):
-    recorder = AutomaticRecorder(
-        _policy(tmp_path / "recordings"),
-        ipc_dir=tmp_path / "ipc",
-        status_path=tmp_path / "status.json",
-    )
-    recorder.latest_status = _status()
-    recorder.mode = "event"
-    recorder.event_until = 20.0
-    recorder._event_group_id = "event-group"
-    recorder._start_session(0.0, RETENTION_EVENT, fps=15.0)
-    old_video = recorder.current_session
-    assert old_video is not None
-
-    recorder._last_health = RecorderHealthDecision(False, 0.0, ("camera_ring_backpressure",))
-    recorder._service_mode(2.0)
-    assert recorder.current_session is None
-
-    # A passage can arrive while recording is suspended. It belongs in the
-    # attendance journal, but there is no video for it and it must not be
-    # retroactively attached to the clip that ended before the passage.
-    recorder.event_ids.add("passage-gap")
-    recorder.event_details["passage-gap"] = {
-        "event_id": "passage-gap",
-        "direction": "entry",
-        "status": "confirmed",
-    }
-    recorder.event_reasons.add("passage_confirmed")
-    recorder._last_health = RecorderHealthDecision(True, 15.0, ())
-    recorder.event_until = 0.0
-    recorder._service_mode(40.0)
-
-    metadata = load_json(old_video)["metadata"]
-    assert metadata["linked_event_ids"] == []
+    assert first_metadata["trigger_reasons"] == ["doorway_person"]
+    assert second_metadata["trigger_reasons"] == ["doorway_person"]
+    assert "linked_event_ids" not in first_metadata
+    assert "linked_event_ids" not in second_metadata
     recorder._close_session()
 
 

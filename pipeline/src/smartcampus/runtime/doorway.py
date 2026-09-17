@@ -5,8 +5,6 @@ def recording_doorway_relevant(
     camera_role: str,
     bbox: tuple[int, int, int, int],
     frame_size: tuple[int, int],
-    *,
-    has_pose: bool = False,
 ) -> bool:
     """Return whether a current camera-local track merits high-FPS recording.
 
@@ -24,7 +22,9 @@ def recording_doorway_relevant(
     box_height = max(0, y2 - y1) / height
     role = str(camera_role).strip().lower()
     if role == "inside":
-        return bool(has_pose) or (box_height >= 0.60 and foot_y >= 0.95)
+        # Pose now runs broadly on the shared full frame, so pose presence is
+        # not doorway evidence. Keep the recording trigger geometric.
+        return box_height >= 0.60 and foot_y >= 0.95
     if role == "outside":
         return box_height >= 0.40 and foot_y >= 0.95 and center_x >= 0.50
     return False

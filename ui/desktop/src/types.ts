@@ -28,6 +28,7 @@ export interface SmartCampusStatus extends UnknownRecord {
     system_uptime_seconds?: number;
   };
   enrollment?: UnknownRecord;
+  presence?: UnknownRecord;
   passage?: UnknownRecord;
   host_resources?: UnknownRecord;
   recorder?: UnknownRecord;

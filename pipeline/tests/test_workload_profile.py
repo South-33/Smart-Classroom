@@ -504,14 +504,13 @@ def test_trace_summary_measures_crowd_and_overlap_coverage(tmp_path: Path) -> No
     assert summary["coverage"]["maximum_person_box_iou"] == 0.666667
 
 
-def test_pose_flicker_summary_counts_only_bounded_visible_eligible_gaps() -> None:
-    def pair(index: int, time_ms: float, pose: bool | None, *, y2: int = 540):
+def test_pose_flicker_summary_counts_bounded_gaps_on_any_visible_track() -> None:
+    def pair(index: int, time_ms: float, pose: bool | None):
         tracks = []
         if pose is not None:
             tracks.append(
                 {
                     "track_id": 7,
-                    "bbox": [100, 20, 400, y2],
                     "pose_keypoints": [[10.0, 10.0, 0.9]] if pose else None,
                 }
             )
@@ -532,13 +531,13 @@ def test_pose_flicker_summary_counts_only_bounded_visible_eligible_gaps() -> Non
         pair(5, 266.667, None),  # tracker absence breaks the halo/flicker run
         pair(6, 333.333, False),
         pair(7, 400.0, True),
-        pair(8, 466.667, False, y2=400),  # outside direct close-person gate
+        pair(8, 466.667, False),
         pair(9, 533.333, True),
     ]
 
     summary = PROFILE._pose_flicker_summary(records)
 
-    assert summary["bounded_gap_count"] == 1
+    assert summary["bounded_gap_count"] == 2
     assert summary["max_gap_ms"] == 200.0
     assert summary["max_missing_pair_count"] == 2
     assert summary["largest_gaps"] == [
@@ -549,7 +548,15 @@ def test_pose_flicker_summary_counts_only_bounded_visible_eligible_gaps() -> Non
             "gap_ms": 200.0,
             "before_pair_index": 1,
             "after_pair_index": 4,
-        }
+        },
+        {
+            "stream_index": 0,
+            "track_id": 7,
+            "missing_pair_count": 1,
+            "gap_ms": 133.333,
+            "before_pair_index": 7,
+            "after_pair_index": 9,
+        },
     ]
 
 

@@ -40,8 +40,9 @@ function Show-Help {
     Write-Host "  .\dev.ps1 validate body-reid ...  Run historical spent Body ReID evidence"
     Write-Host "  .\dev.ps1 validate continuity-rescue ...  Gate event-triggered learned continuity rescue on current-tracker residuals"
     Write-Host "  .\dev.ps1 validate continuity-harvest ... Harvest/freeze tagged current-tracker rescue evidence"
-    Write-Host "  .\dev.ps1 validate passage ...    Deferred final-stage passage replay"
-    Write-Host "  .\dev.ps1 validate pilot-passage ...  Deferred passage evidence tooling"
+    Write-Host "  .\dev.ps1 validate passage-successor ...  Train/evaluate the current bbox+pose per-track successor"
+    Write-Host "  .\dev.ps1 validate passage ...    Historical retired passage replay only"
+    Write-Host "  .\dev.ps1 validate pilot-passage ...  Historical retired V32 evidence tooling only"
     Write-Host "      status                         Show one read-only bird's-eye pilot/evidence/compute status"
     Write-Host "      audit-inbox ...               List remote completed audit occurrences using markers only"
     Write-Host "      policy-status ...              Verify live recorder audit policy against the frozen prospective contract"
@@ -816,6 +817,12 @@ try {
                 Invoke-NativeChecked $venvPython (@("-m", "pipeline.validation.experiments.passage_research.pilot_auto_passage_harness") + $validationArgs) "Pilot passage validation command failed"
                 break
             }
+            if ($validationAction -eq "passage-successor") {
+                Invoke-NativeChecked $venvPython (@(
+                    "-m", "pipeline.validation.experiments.passage_research.synthetic_track_model"
+                ) + $validationArgs) "Passage successor validation command failed"
+                break
+            }
             $validationScript = switch ($validationAction) {
                 "replay" { "pipeline/validation/run_production_replay.py" }
                 "profile" { "pipeline/validation/run_workload_profile.py" }
@@ -829,7 +836,7 @@ try {
                 "passage" { "pipeline/src/smartcampus/passage/validation/replay_passage_dataset.py" }
                 "inspect" { "pipeline/validation/inspect_production_replay.py" }
                 "video" { "pipeline/validation/video_agent_harness.py" }
-                default { throw "Usage: .\dev.ps1 validate replay|profile|capacity|remote|enrollment|record|body-reid|continuity-rescue|continuity-harvest|passage|pilot-passage|inspect|video [args]" }
+                default { throw "Usage: .\dev.ps1 validate replay|profile|capacity|remote|enrollment|record|body-reid|continuity-rescue|continuity-harvest|passage|passage-successor|pilot-passage|inspect|video [args]" }
             }
             Invoke-NativeChecked $venvPython (@($validationScript) + $validationArgs) "Validation command failed"
         }

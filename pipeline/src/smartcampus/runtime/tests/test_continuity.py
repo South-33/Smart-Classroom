@@ -163,7 +163,7 @@ def test_recent_pose_halo_rejects_non_positive_ttl() -> None:
         ContinuityOwner(recent_pose_halo_ms=0.0)
 
 
-def test_observed_disappearance_is_retained_as_missing_then_reuses_same_tracklet() -> None:
+def test_observed_disappearance_is_retained_but_reappearance_starts_new_visible_run() -> None:
     owner = ContinuityOwner(missing_retention_ms=500.0)
     first = owner.observe(
         (_stream("B", "outside", 1, 0.0, _track(3, (500, 200, 800, 900))),)
@@ -181,6 +181,24 @@ def test_observed_disappearance_is_retained_as_missing_then_reuses_same_tracklet
     assert returned.tracks[0].visible
     assert returned.tracks[0].missing_ms == 0.0
     assert returned.tracks[0].continuity_id == continuity_id
+    assert returned.tracks[0].visibility_age_ms == 0.0
+    assert returned.tracks[0].visibility_observations == 1
+    assert returned.tracks[0].observations == 2
+
+
+def test_uninterrupted_raw_track_keeps_same_continuity_tracklet() -> None:
+    owner = ContinuityOwner(missing_retention_ms=500.0)
+    first = owner.observe(
+        (_stream("B", "outside", 1, 0.0, _track(3, (500, 200, 800, 900))),)
+    )
+    continuity_id = first.tracks[0].continuity_id
+
+    next_update = owner.observe(
+        (_stream("B", "outside", 2, 33.0, _track(3, (510, 200, 810, 900))),)
+    )
+    assert next_update.tracks[0].continuity_id == continuity_id
+    assert next_update.tracks[0].visibility_observations == 2
+    assert next_update.tracks[0].observations == 2
 
 
 def test_unobserved_camera_is_not_converted_into_missing_evidence() -> None:

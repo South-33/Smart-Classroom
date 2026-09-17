@@ -192,6 +192,13 @@ def _qualification_reason(
 ) -> str | None:
     if not isinstance(status, dict):
         return None
+    presence = status.get("presence")
+    if isinstance(presence, dict) and presence.get("available") is True:
+        try:
+            if int(presence.get("total") or 0) > 0:
+                return "inside presence"
+        except (TypeError, ValueError):
+            return None
     streams = status.get("streams")
     if not isinstance(streams, dict):
         return None
@@ -205,8 +212,6 @@ def _qualification_reason(
         camera_role = str(camera.get("role") or "").strip().lower()
         tracks = stream.get("tracks") if isinstance(stream.get("tracks"), list) else []
         posed = [track for track in tracks if _has_pose(track)]
-        if camera_role in {"inside", "inside_cam"} and posed:
-            return "inside pose"
         if camera_role in {"outside", "outside_cam"}:
             outside.extend(posed)
 

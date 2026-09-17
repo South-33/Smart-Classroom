@@ -25,14 +25,7 @@ def test_portrait_geometry_preserves_full_16_by_9_camera_frames() -> None:
 def test_attendance_signature_ignores_unrelated_status_fields() -> None:
     status = {
         "health": {"uptime_seconds": 1},
-        "passage": {
-            "occupancy": {
-                "total": 1,
-                "named_details": [{"label": "Alice", "confidence": 0.91}],
-                "anonymous": 0,
-            },
-            "last_event": {"direction": "in", "identity_label": "Alice"},
-        },
+        "presence": {"available": True, "total": 1, "named": ["Alice"], "anonymous": 0},
     }
     changed = {**status, "health": {"uptime_seconds": 2}}
 
@@ -41,27 +34,20 @@ def test_attendance_signature_ignores_unrelated_status_fields() -> None:
 
 def test_attendance_signature_does_not_redraw_for_hidden_confidence_changes() -> None:
     status = {
-        "passage": {
-            "occupancy": {
-                "total": 1,
-                "named_details": [{"label": "Alice", "confidence": 0.91}],
-            }
-        }
+        "presence": {"available": True, "total": 1, "named": ["Alice"], "anonymous": 0},
+        "streams": {"A": {"tracks": [{"label": "Alice", "decision_score": 0.91}]}}
     }
     changed = {
-        "passage": {
-            "occupancy": {
-                "total": 1,
-                "named_details": [{"label": "Alice", "confidence": 0.63}],
-            }
-        }
+        "presence": {"available": True, "total": 1, "named": ["Alice"], "anonymous": 0},
+        "streams": {"A": {"tracks": [{"label": "Alice", "decision_score": 0.63}]}}
     }
 
     assert attendance_signature(status) == attendance_signature(changed)
 
 
-def test_inside_count_uses_visible_inside_tracks_as_immediate_lower_bound() -> None:
+def test_inside_count_uses_shared_presence_snapshot() -> None:
     status = {
+        "presence": {"available": True, "total": 3, "named": [], "anonymous": 3},
         "streams": {
             "A": {
                 "camera": {"role": "inside_cam", "profile_id": "inside"},
@@ -72,21 +58,15 @@ def test_inside_count_uses_visible_inside_tracks_as_immediate_lower_bound() -> N
                 "tracks": [{"track_id": 9}],
             },
         },
-        "passage": {"occupancy": {"total": 0}},
     }
 
     assert inside_count(status) == 3
     assert attendance_signature(status)[0] == 3
 
 
-def test_inside_count_preserves_passage_occupants_when_tracks_are_lost() -> None:
+def test_live_presence_does_not_merge_retired_passage_occupancy() -> None:
     status = {
-        "streams": {
-                "A": {
-                    "camera": {"role": "Inside Camera"},
-                    "tracks": [{"track_id": 1, "is_known": True, "label": "Alice"}],
-                }
-            },
+        "presence": {"available": True, "total": 1, "named": ["Alice"], "anonymous": 0},
         "passage": {
             "occupancy": {
                 "total": 4,
@@ -95,10 +75,11 @@ def test_inside_count_preserves_passage_occupants_when_tracks_are_lost() -> None
         },
     }
 
-    assert inside_count(status) == 4
+    assert inside_count(status) == 1
+    assert attendance_signature(status) == (1, ("Alice",), 0, True)
 
 
-def test_inside_count_falls_back_to_passage_when_inside_stream_is_absent() -> None:
+def test_missing_live_presence_is_unavailable_not_retired_passage_fallback() -> None:
     status = {
         "passage": {
             "occupancy": {
@@ -108,57 +89,35 @@ def test_inside_count_falls_back_to_passage_when_inside_stream_is_absent() -> No
         }
     }
 
-    assert inside_count(status) == 4
+    assert inside_count(status) == 0
+    assert attendance_signature(status) == (0, (), 0, False)
 
 
-def test_attendance_ignores_stale_anonymous_ledger_and_uses_live_unknowns() -> None:
+def test_attendance_uses_shared_live_presence_snapshot() -> None:
     status = {
-        "streams": {
-            "A": {
-                "camera": {"role": "inside_cam"},
-                "tracks": [
-                    {"track_id": 1, "label": "Alice", "is_known": True},
-                    {"track_id": 2, "label": "Unknown-2", "is_known": False},
-                ],
-            }
-        },
-        "passage": {
-            "occupancy": {
-                "total": 5,
-                "named": ["Alice", "Stale name"],
-                "anonymous": 3,
-            }
-        },
+        "presence": {"available": True, "total": 2, "named": ["Alice"], "anonymous": 1},
     }
 
-    assert attendance_signature(status) == (3, ("Alice", "Stale name"), 1)
+    assert attendance_signature(status) == (2, ("Alice",), 1, True)
 
 
 def test_stale_anonymous_ledger_does_not_keep_empty_room_occupied() -> None:
     status = {
-        "streams": {
-            "A": {
-                "camera": {"role": "inside_cam"},
-                "tracks": [],
-            }
-        },
+        "presence": {"available": True, "total": 0, "named": [], "anonymous": 0},
         "passage": {"occupancy": {"total": 1, "anonymous": 1, "named": []}},
     }
 
     assert inside_count(status) == 0
-    assert attendance_signature(status) == (0, (), 0)
+    assert attendance_signature(status) == (0, (), 0, True)
 
 
 def test_attendance_canvas_renders_names_without_profile_images() -> None:
     status = {
-        "passage": {
-            "occupancy": {
-                "total": 2,
-                "named_details": [
-                    {"label": "Alice Example", "confidence": 0.91},
-                    {"label": "Bob", "confidence": 0.89},
-                ],
-            }
+        "presence": {
+            "available": True,
+            "total": 2,
+            "named": ["Alice Example", "Bob"],
+            "anonymous": 0,
         }
     }
     canvas = attendance_canvas(
@@ -174,6 +133,10 @@ def test_attendance_canvas_renders_names_without_profile_images() -> None:
 
 def test_attendance_canvas_uses_neutral_black_panel() -> None:
     height = portrait_attendance_height(1024)
-    canvas = attendance_canvas(600, height, {"passage": {"occupancy": {"total": 0}}})
+    canvas = attendance_canvas(
+        600,
+        height,
+        {"presence": {"available": True, "total": 0, "named": [], "anonymous": 0}},
+    )
 
     assert tuple(int(value) for value in canvas[height - 20, 300]) == (0, 0, 0)

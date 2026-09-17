@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Sequence
 from typing import Any
 
 from ..face.adaface_embedder import AdaFaceEmbedder
@@ -17,7 +17,6 @@ def create_person_tracker(
     config: AppConfig,
     *,
     frame_rates: Sequence[float | int | None],
-    inside_stream_indices: Iterable[int] = (),
     appearance_encoder: Any | None = None,
 ):
     """Build the single qualified detector/tracker/pose stack used in production."""
@@ -41,15 +40,9 @@ def create_person_tracker(
     if config.model.topdown_pose_backend != "yolo_pose_frame":
         raise ValueError("The production pose backend must be 'yolo_pose_frame'")
 
-    from ..person.topdown_pose import (
-        INSIDE_POSE_BOTTOM_EDGE_RATIO,
-        TopDownPoseTracker,
-    )
+    from ..person.topdown_pose import TopDownPoseTracker
     from ..person.yolo_pose_frame import YoloPoseFrameRunner
 
-    pose_gate_floor_ratios = {
-        int(index): INSIDE_POSE_BOTTOM_EDGE_RATIO for index in inside_stream_indices
-    }
     pose_runner = YoloPoseFrameRunner(
         preferred_runtime_artifact(
             config.model.topdown_pose_model,
@@ -65,7 +58,6 @@ def create_person_tracker(
         pose_schedule=config.model.topdown_pose_schedule,
         pose_cache_frames=config.model.topdown_pose_cache_frames,
         adaptive_confirm=config.model.topdown_adaptive_confirm,
-        pose_gate_floor_ratios=pose_gate_floor_ratios,
     )
 
 

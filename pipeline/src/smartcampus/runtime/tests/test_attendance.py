@@ -1,32 +1,9 @@
 from __future__ import annotations
 
-from dataclasses import replace
 import sqlite3
 import time
 
-from smartcampus.passage.logic import MotionEvidence, PassageEvent
 from smartcampus.runtime.attendance import AttendanceStore, read_attendance_events
-
-
-def _evidence(
-    role: str,
-    state: str,
-    timestamp_ms: float,
-    *,
-    track_id: int,
-    label: str | None = None,
-) -> MotionEvidence:
-    return MotionEvidence(
-        slot_id="A" if role == "inside" else "B",
-        camera_role=role,  # type: ignore[arg-type]
-        track_id=track_id,
-        timestamp_ms=timestamp_ms,
-        state=state,  # type: ignore[arg-type]
-        confidence=0.92,
-        doorway_position=0.5,
-        identity_label=label,
-        identity_confident=label is not None,
-    )
 
 
 def test_attendance_presence_is_throttled_but_side_changes_are_kept(tmp_path) -> None:
@@ -87,110 +64,6 @@ def test_attendance_rebases_current_run_after_wall_clock_correction(tmp_path, mo
     wall[0] += 1_800.0
     assert store.flush() == 0
     assert read_attendance_events(path=path)["events"][0]["occurred_at"] == 101_800.0
-
-
-def test_late_identity_relabels_anonymous_passage_in_place(tmp_path) -> None:
-    path = tmp_path / "attendance.sqlite3"
-    store = AttendanceStore(path, run_id="test-run")
-    now_ms = time.monotonic() * 1000.0
-    source = _evidence("outside", "approach_handoff", now_ms, track_id=3)
-    arrival = _evidence("inside", "emerge_handoff", now_ms + 600, track_id=4)
-    event = PassageEvent(
-        event_id="passage-0",
-        direction="entry",
-        status="confirmed",
-        timestamp_ms=now_ms + 600,
-        identity_label=None,
-        confidence=0.9,
-        reason="matched timestamped handoff evidence",
-        source=source,
-        arrival=arrival,
-    )
-
-    assert not store.record_passage(event)
-    named_arrival = replace(arrival, identity_label="Alice", identity_confident=True)
-    assert store.record_passage(
-        replace(event, identity_label="Alice", arrival=named_arrival)
-    )
-    assert store.flush() == 1
-
-    events = read_attendance_events(path=path)["events"]
-    assert len(events) == 1
-    assert events[0]["kind"] == "entered"
-    assert events[0]["subject_id"] == "known:Alice"
-    assert events[0]["identity_label"] == "Alice"
-
-
-def test_conflicting_face_evidence_removes_provisional_named_passage(tmp_path) -> None:
-    path = tmp_path / "attendance.sqlite3"
-    store = AttendanceStore(path, run_id="test-run")
-    now_ms = time.monotonic() * 1000.0
-    source = _evidence(
-        "outside",
-        "approach_handoff",
-        now_ms,
-        track_id=3,
-        label="Alice",
-    )
-    arrival = _evidence("inside", "emerge_handoff", now_ms + 600, track_id=4)
-    named = PassageEvent(
-        event_id="passage-0",
-        direction="entry",
-        status="confirmed",
-        timestamp_ms=now_ms + 600,
-        identity_label="Alice",
-        confidence=0.9,
-        reason="matched timestamped handoff evidence",
-        source=source,
-        arrival=arrival,
-    )
-
-    assert store.record_passage(named)
-    assert store.flush() == 1
-
-    conflicting_arrival = replace(
-        arrival,
-        identity_label="Bob",
-        identity_confident=True,
-    )
-    assert store.record_passage(
-        replace(named, identity_label=None, arrival=conflicting_arrival)
-    )
-    assert store.flush() == 1
-    assert read_attendance_events(path=path)["events"] == []
-
-
-def test_anonymous_passages_never_enter_attendance(tmp_path) -> None:
-    path = tmp_path / "attendance.sqlite3"
-    store = AttendanceStore(path, run_id="test-run")
-    now_ms = time.monotonic() * 1000.0
-    entry = PassageEvent(
-        event_id="passage-0",
-        direction="entry",
-        status="confirmed",
-        timestamp_ms=now_ms,
-        identity_label=None,
-        confidence=0.9,
-        reason="matched timestamped handoff evidence",
-        source=_evidence("outside", "approach_handoff", now_ms - 500, track_id=1),
-        arrival=_evidence("inside", "emerge_handoff", now_ms, track_id=2),
-    )
-    exit_event = PassageEvent(
-        event_id="passage-1",
-        direction="exit",
-        status="confirmed",
-        timestamp_ms=now_ms + 5_000,
-        identity_label=None,
-        confidence=0.88,
-        reason="matched timestamped handoff evidence",
-        source=_evidence("inside", "approach_handoff", now_ms + 4_500, track_id=8),
-        arrival=_evidence("outside", "emerge_handoff", now_ms + 5_000, track_id=9),
-    )
-
-    assert not store.record_passage(entry)
-    assert not store.record_passage(exit_event)
-    assert store.flush() == 0
-    assert read_attendance_events(path=path)["events"] == []
 
 
 def test_legacy_anonymous_attendance_rows_are_removed_on_open(tmp_path) -> None:

@@ -561,10 +561,9 @@ class DualPreviewRecorder:
                             writers[item.slot_id] = writer
                             video_paths[item.slot_id] = path
                             if self._manifest is not None:
-                                self._manifest["source_frame_sizes"][item.slot_id] = [
-                                    int(item.frame.shape[1]),
-                                    int(item.frame.shape[0]),
-                                ]
+                                self._manifest["source_frame_sizes"][item.slot_id] = list(
+                                    self._source_frame_size(item)
+                                )
                     sample_index = self.written_pairs
                     captured_at_ns = max(camera_a.captured_at_ns, camera_b.captured_at_ns)
                     recorded_at_monotonic_ns = time.monotonic_ns()
@@ -654,13 +653,60 @@ class DualPreviewRecorder:
         return cv2.resize(frame, (width, height), interpolation=cv2.INTER_AREA)
 
     @staticmethod
-    def _frame_metadata(item: RecordableFrame) -> dict[str, int]:
-        return {
+    def _source_frame_size(item: RecordableFrame) -> tuple[int, int]:
+        metadata = getattr(item, "metadata", None)
+        if isinstance(metadata, Mapping):
+            source_size = metadata.get("source_frame_size")
+            if isinstance(source_size, (list, tuple)) and len(source_size) == 2:
+                try:
+                    width, height = (int(value) for value in source_size)
+                except (TypeError, ValueError):
+                    pass
+                else:
+                    if width > 0 and height > 0:
+                        return width, height
+        return int(item.frame.shape[1]), int(item.frame.shape[0])
+
+    @staticmethod
+    def _frame_metadata(item: RecordableFrame) -> dict[str, Any]:
+        payload: dict[str, Any] = {
             "sequence": item.sequence,
             "frame_index": item.frame_index,
             "captured_at_ns": item.captured_at_ns,
             "published_at_ns": item.published_at_ns,
         }
+        metadata = getattr(item, "metadata", None)
+        if not isinstance(metadata, Mapping):
+            return payload
+
+        source_size = metadata.get("source_frame_size")
+        if isinstance(source_size, (list, tuple)) and len(source_size) == 2:
+            try:
+                width, height = (int(value) for value in source_size)
+            except (TypeError, ValueError):
+                pass
+            else:
+                if width > 0 and height > 0:
+                    payload["source_frame_size"] = [width, height]
+
+        # Keep only compact frame-identity and availability facts here. Tracks
+        # are already stored once in the sample's top-level ``tracks`` payload;
+        # copying the whole IPC metadata object would duplicate the largest
+        # per-frame data and couple the recording file format to IPC details.
+        for key in ("engine_run_id", "frame_key", "dispatch_id"):
+            value = metadata.get(key)
+            if value not in (None, ""):
+                payload[key] = str(value)
+
+        if "recording_available" in metadata:
+            payload["recording_available"] = bool(metadata["recording_available"])
+        reason = metadata.get("recording_unavailable_reason")
+        if reason not in (None, ""):
+            payload["recording_unavailable_reason"] = str(reason)
+        detector_signal = metadata.get("detector_signal")
+        if isinstance(detector_signal, Mapping):
+            payload["detector_signal"] = dict(detector_signal)
+        return payload
 
     def _finish_manifest(self) -> None:
         if self._manifest is None or self._session_dir is None:

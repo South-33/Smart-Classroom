@@ -56,14 +56,18 @@ than about half a second. Light changes are batched into one panel request. AC
 and lights are treated as independent paths, and AC commands are sent first so
 an offline GW006 cannot delay an AC shutdown.
 
-The inside state is shared with the LCD. Current `inside_cam` tracks cover a
-missed crossing while visible; the non-shadow passage ledger preserves a
-confirmed entrant after they go off-screen or lose their tracker ID. These are
-overlapping observations, so the displayed total is their maximum, not their
-sum. A recognized person leaves only through a confirmed exit or recognition
-of that exact identity outside. An anonymous confirmed exit removes an
-anonymous occupant. Stale/missing engine or inside-camera status pauses
-automation and never means empty.
+Current room presence has one live source: the engine publishes
+`status.presence`, a stateless projection of usable current `inside_cam` tracks.
+The LCD, desktop, and room automation consume that same projection instead of
+building separate occupancy ledgers. If the engine/inside camera is stale,
+uninitialized, dark-gated, or otherwise unavailable, presence is unavailable
+and automation pauses; unavailable never means empty. Passage is currently
+disabled and is not a room-automation occupancy source. If a future qualified
+Passage owner takes responsibility for off-screen occupancy, change this status
+contract deliberately rather than silently merging two room-state managers.
+Door egress uses that same live presence snapshot; outside authorization still
+uses current outside-track pose geometry plus accepted identity because it must
+resolve the frontmost person requesting access.
 
 The Desktop exposes three room power modes:
 
@@ -73,16 +77,12 @@ The Desktop exposes three room power modes:
 | Recognized people only | At least one enabled enrolled identity remains inside; unknown people alone do not qualify |
 | Recognized host + guests | A recognized person has started the current occupied session; their unknown guests stay permitted until everyone in that session leaves |
 
-“Recognized” currently means any enabled enrolled identity. The finished lock
+"Recognized" currently means any enabled enrolled identity. The finished lock
 integration should replace that predicate with a room-specific allowlist. Open
 mode can admit anyone; the other two modes unlock only for an allowed identity.
 Hosted-guest mode differs after the host exits: current guests keep power until
 the room fully empties, but a later unknown arrival cannot inherit that ended
 session.
-
-Only a matched cross-camera handoff becomes a confirmed entry or exit. Pending
-evidence that cannot be paired expires and changes no state. Identity can be
-attached from either endpoint or backfilled later from the exact arrival track.
 
 An empty timeout of `0 min` is quick-test mode and requires three continuous
 seconds without permitted occupancy. Lights and AC have separate vacancy

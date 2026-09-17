@@ -148,17 +148,11 @@ def _preview_color(snapshot: RecognitionSnapshot) -> tuple[int, int, int]:
 
 
 def _provisional_identity_label(snapshot: RecognitionSnapshot) -> str | None:
-    """Return one non-conflicting soft identity from passage/appearance cues."""
-    labels: set[str] = set()
-    if str(getattr(snapshot, "passage_identity_status", "")).casefold() == "provisional":
-        label = str(getattr(snapshot, "passage_identity_label", "") or "").strip()
-        if label:
-            labels.add(label)
+    """Return the shared camera-local provisional appearance identity."""
     if str(getattr(snapshot, "appearance_identity_status", "")).casefold() == "provisional":
         label = str(getattr(snapshot, "appearance_identity_label", "") or "").strip()
-        if label:
-            labels.add(label)
-    return next(iter(labels)) if len(labels) == 1 else None
+        return label or None
+    return None
 
 
 def _preview_label(snapshot: RecognitionSnapshot) -> str | None:

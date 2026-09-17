@@ -249,7 +249,7 @@ class RoomAutomation:
 
             observation = _inside_observation(status)
             if observation is None:
-                self._state = "camera unavailable — automation paused"
+                self._state = "presence unavailable - automation paused"
                 return
             self._last_observation = observation
 
@@ -522,59 +522,33 @@ def _inside_observation(
 ) -> InsideObservation | None:
     if not status or status.get("state") not in {"starting", "running"}:
         return None
-    inside = next(
-        (
-            stream
-            for stream in (status.get("streams") or {}).values()
-            if (stream.get("camera") or {}).get("role") == "inside_cam"
-        ),
-        None,
-    )
-    if inside is None or inside.get("frame_index") is None:
-        return None
-    detector_signal = inside.get("detector_signal")
-    if (
-        isinstance(detector_signal, dict)
-        and detector_signal.get("enabled") is True
-        and detector_signal.get("usable") is False
-    ):
-        return None
-    tracks = inside.get("tracks") or []
-    live_named = {
-        str(track.get("label") or "").strip()
-        for track in tracks
-        if bool(track.get("is_known")) and str(track.get("label") or "").strip()
-    }
-
-    passage = status.get("passage") or {}
-    occupancy = passage.get("occupancy") or {}
-    ledger_named = {
-        str(label).strip()
-        for label in (occupancy.get("named") or [])
-        if str(label).strip()
-    }
-
-    # The inside camera owns the physical empty/non-empty decision. A durable
-    # passage name may explain a currently visible anonymous person after a
-    # tracker/identity loss, but it must never manufacture a person when the
-    # camera currently sees nobody.
-    named = tuple(sorted(live_named))
-    live_anonymous = sum(
-        1
-        for track in tracks
-        if not (
-            bool(track.get("is_known"))
-            and str(track.get("label") or "").strip() in live_named
+    presence = status.get("presence")
+    if isinstance(presence, dict) and presence:
+        if presence.get("available") is not True:
+            return None
+        named = tuple(
+            sorted(
+                {
+                    str(label).strip()
+                    for label in (presence.get("named") or [])
+                    if str(label).strip()
+                }
+            )
         )
-    )
-    total = len(tracks)
-    return InsideObservation(
-        occupied=total > 0,
-        known_inside=total > 0 and bool(live_named | ledger_named),
-        total=total,
-        named=named,
-        anonymous=live_anonymous,
-    )
+        try:
+            total = max(0, int(presence.get("total") or 0))
+            anonymous = max(0, int(presence.get("anonymous") or 0))
+        except (TypeError, ValueError):
+            return None
+        return InsideObservation(
+            occupied=total > 0,
+            known_inside=bool(named),
+            total=total,
+            named=named,
+            anonymous=anonymous,
+        )
+
+    return None
 
 
 def _inactive_state(observation: InsideObservation) -> str:

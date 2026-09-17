@@ -1016,6 +1016,7 @@ def test_recording_metadata_is_built_on_publisher_thread(tmp_path: Path) -> None
                 "source_frame_size": [1920, 1080],
                 "tracks": [{"track_id": 7}],
                 "request_token": token,
+                "recording_available": True,
             }
         ]
         assert payload_threads and payload_threads[0] != caller_thread
@@ -1065,6 +1066,66 @@ def test_recording_resize_runs_off_caller_thread_and_releases_frame_lease(tmp_pa
         assert len(published_frames) == 1
         np.testing.assert_array_equal(published_frames[0], expected)
         assert prepared_threads and prepared_threads[0] != caller_thread
+    finally:
+        publisher.close()
+
+
+def test_recording_unavailable_frame_keeps_sync_without_storing_camera_pixels(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    publisher = RecordingPublisher(
+        ("A",),
+        ipc_dir=tmp_path,
+        max_width=320,
+        max_height=180,
+    )
+    request_recording_pair(tmp_path)
+    published: list[tuple[np.ndarray, dict[str, object]]] = []
+    snapshot = SimpleNamespace(payload=lambda: pytest.fail("dark-frame tracks were serialized"))
+
+    def unexpected_resize(*_args, **_kwargs):
+        pytest.fail("dark camera pixels were resized")
+
+    def publish(frame, *, frame_index, captured_at_ns, metadata):
+        published.append((frame.copy(), metadata))
+
+    monkeypatch.setattr("smartcampus.runtime.recording_publish.resize_preview", unexpected_resize)
+    publisher.writers["A"].publish = publish  # type: ignore[method-assign]
+    publisher.start()
+    try:
+        publisher.submit(
+            RecordingPublishItem(
+                slot_id="A",
+                frame_index=7,
+                captured_at=1.25,
+                frame=None,
+                source_frame_size=(640, 360),
+                snapshots=(snapshot,),
+                recording_available=False,
+                recording_unavailable_reason="low_light",
+                detector_signal={"enabled": True, "usable": False, "luma": 8.5},
+            )
+        )
+        deadline = time.monotonic() + 1.0
+        while not published and time.monotonic() < deadline:
+            time.sleep(0.01)
+
+        assert len(published) == 1
+        frame, metadata = published[0]
+        assert frame.shape == (180, 320, 3)
+        # This is a generated explanation frame, not dark camera pixels. The
+        # non-black text means old playback clients can explain the interval
+        # without learning a new transport/UI protocol.
+        assert np.count_nonzero(frame) > 0
+        assert metadata["tracks"] == []
+        assert metadata["recording_available"] is False
+        assert metadata["recording_unavailable_reason"] == "low_light"
+        assert metadata["detector_signal"] == {
+            "enabled": True,
+            "usable": False,
+            "luma": 8.5,
+        }
     finally:
         publisher.close()
 
@@ -1125,19 +1186,6 @@ def test_preview_label_shows_only_identity_name() -> None:
     assert _preview_label(unknown) is None
 
 
-def test_preview_marks_passage_identity_as_yellow_and_uncertain() -> None:
-    provisional = SimpleNamespace(
-        is_known=False,
-        label="Unknown-97",
-        passage_identity_label="Alice",
-        passage_identity_status="provisional",
-        pad_status="live",
-    )
-
-    assert _preview_color(provisional) == (0, 255, 255)
-    assert _preview_label(provisional) == "Alice ?"
-
-
 def test_preview_marks_appearance_identity_as_yellow_and_uncertain() -> None:
     provisional = SimpleNamespace(
         is_known=False,
@@ -1149,21 +1197,6 @@ def test_preview_marks_appearance_identity_as_yellow_and_uncertain() -> None:
 
     assert _preview_color(provisional) == (0, 255, 255)
     assert _preview_label(provisional) == "Alice ?"
-
-
-def test_preview_hides_conflicting_soft_identity_labels() -> None:
-    conflicting = SimpleNamespace(
-        is_known=False,
-        label="Unknown-97",
-        passage_identity_label="Alice",
-        passage_identity_status="provisional",
-        appearance_identity_label="Bob",
-        appearance_identity_status="provisional",
-        pad_status="live",
-    )
-
-    assert _preview_color(conflicting) == (0, 190, 255)
-    assert _preview_label(conflicting) is None
 
 
 def test_preview_marks_confirmed_spoof_as_red_fake() -> None:

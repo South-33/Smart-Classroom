@@ -14,6 +14,7 @@ import {
   localDayKey,
   mergeAttendanceEvents,
 } from "../lib/attendance";
+import { liveRoomPresence } from "../lib/presence";
 import { clock, number, record } from "../lib/data";
 import { useRemoteQuery } from "../lib/useRemoteQuery";
 import type {
@@ -37,7 +38,7 @@ interface AttendanceRosterRow {
   likelySeconds: number;
   entries: number;
   exits: number;
-  status: "inside" | "last-known" | "seen" | "not-seen" | "review" | "unavailable";
+  status: "inside" | "seen" | "not-seen" | "review" | "unavailable";
   statusLabel: string;
 }
 
@@ -214,9 +215,9 @@ export function AttendancePage({
     setExpandedTimelineMoment(null);
   }, [selectedDay, selectedId]);
 
-  const passage = record(status?.passage);
+  const passageEnabled = record(status?.passage).enabled === true;
   const today = localDayKey(Date.now() / 1000);
-  const livePresenceAvailable = String(status?.state ?? "").toLowerCase() === "running";
+  const livePresenceAvailable = liveRoomPresence(status).available;
   const dayLoading = evidence.loading || journal.loading;
   const calendarLoading = calendar.loading;
   const dayEvidenceAvailable = !(historySupported === false && recordingEvidenceAvailable === false);
@@ -310,11 +311,9 @@ export function AttendancePage({
 
   const quality = !status
     ? "Engine is offline. Saved attendance history is still available."
-    : !passage.enabled
-      ? "Passage tracking is disabled. Saved history remains available, but new visits are not being closed."
-      : passage.shadow_only
-        ? "Passage tracking is in shadow mode. Crossings are logged, but occupancy is not authoritative."
-        : null;
+    : !passageEnabled
+      ? "Passage is disabled. Live camera sightings and saved history remain available, but new entry/exit events are not generated."
+      : null;
   const historyNotice = attendanceEvidenceNotice(historySupported, recordingEvidenceAvailable);
   const dataError = journal.error || evidence.error || calendar.error;
   const noObservationAvailable = dayEvidenceAvailable;

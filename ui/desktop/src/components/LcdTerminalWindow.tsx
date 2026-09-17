@@ -1,32 +1,8 @@
 import { useEffect, useState } from "react";
 import { apiGet, getLaunchConfig, setConnection } from "../api";
 import { CameraPreview } from "./CameraPreview";
-import { record, text } from "../lib/data";
+import { liveRoomPresence } from "../lib/presence";
 import type { SmartCampusStatus } from "../types";
-
-function getTerminalPresence(status: SmartCampusStatus | null) {
-  const passage = record(status?.passage);
-  const occupancy = record(passage.occupancy);
-  const streams = record(status?.streams);
-  const insideStream = Object.values(streams)
-    .map((value) => record(value))
-    .find((stream) => {
-      const camera = record(stream.camera);
-      return `${text(camera.role)} ${text(camera.profile_id)}`.toLowerCase().includes("inside");
-    });
-  const tracks = Array.isArray(insideStream?.tracks) ? insideStream.tracks.map(record) : [];
-  const liveLabels = tracks
-    .filter((track) => track.is_known === true && text(track.label).trim())
-    .map((track) => text(track.label).trim())
-    .filter(Boolean);
-  const ledgerLabels = (Array.isArray(occupancy.named) ? occupancy.named : [])
-    .map((label) => text(label).trim())
-    .filter(Boolean);
-  const labels = [...new Set([...ledgerLabels, ...liveLabels])].sort((a, b) => a.localeCompare(b));
-  const anonymous = tracks.filter((track) => !(track.is_known === true && text(track.label).trim())).length;
-  const total = labels.length + anonymous;
-  return { total, labels, anonymous };
-}
 
 export function LcdTerminalWindow() {
   const [status, setStatus] = useState<SmartCampusStatus | null>(null);
@@ -71,7 +47,7 @@ export function LcdTerminalWindow() {
     };
   }, [ready]);
 
-  const presence = getTerminalPresence(status);
+  const presence = liveRoomPresence(status);
 
   return (
     <div className="terminal-display-root">
@@ -81,10 +57,10 @@ export function LcdTerminalWindow() {
       <div className="terminal-camera-pane terminal-camera-bottom">
         <CameraPreview slot="A" active={ready} role="Inside" showCaption={false} className="terminal-camera" />
       </div>
-      <div className="terminal-attendance-pane">
-        <div className="terminal-attendance-header">
-          <span className="terminal-inside-count">{presence.total} INSIDE</span>
-        </div>
+        <div className="terminal-attendance-pane">
+          <div className="terminal-attendance-header">
+          <span className="terminal-inside-count">{presence.available ? presence.total : "--"} INSIDE</span>
+          </div>
         <div className="terminal-roster">
           {presence.labels.length > 0 ? (
             presence.labels.slice(0, 3).map((label) => (
@@ -94,7 +70,7 @@ export function LcdTerminalWindow() {
             ))
           ) : (
             <div className="terminal-empty-text">
-              {presence.total === 0 ? "Room is empty" : "No identified names"}
+              {!presence.available ? "Presence unavailable" : presence.total === 0 ? "Room is empty" : "No identified names"}
             </div>
           )}
           {presence.labels.length > 3 && (

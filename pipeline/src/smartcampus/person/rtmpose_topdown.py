@@ -317,17 +317,13 @@ class RTMPoseCudaRunner:
         self.last_timeline = timeline
         return keypoints, preprocess_ms, inference_ms, postprocess_ms
 
-INSIDE_POSE_BOTTOM_EDGE_RATIO = 0.99
-POSE_GATE_NEIGHBOR_MARGIN_RATIO = 0.15
-POSE_GATE_FRONT_TOP_BAND_RATIO = 0.25
-
 
 class TopDownPoseTracker:
-    """Detector/tracker adapter plus a gated top-down pose runner.
+    """Detector/tracker adapter plus the shared full-frame pose runner.
 
     Detection cadence and pose cadence remain configurable for experiments.
-    Production runs both every pair. Only doorway-relevant ROIs are posed on
-    gated streams; fresh poses are cached briefly for transient occlusion.
+    Production runs both every pair. Any camera with tracked people is posed;
+    fresh poses are cached briefly for transient estimator flicker.
     """
 
     def __init__(
@@ -341,7 +337,6 @@ class TopDownPoseTracker:
         pose_schedule: str = "skip",
         pose_cache_frames: int = 2,
         adaptive_confirm: bool = True,
-        pose_gate_floor_ratios: dict[int, float | None] | None = None,
     ) -> None:
         if getattr(base_tracker, "task", None) != "detect":
             raise ValueError("TopDownPoseTracker requires a detect-task base tracker")
@@ -364,15 +359,6 @@ class TopDownPoseTracker:
         self.pose_schedule = pose_schedule
         self.pose_cache_frames = int(pose_cache_frames)
         self.adaptive_confirm = bool(adaptive_confirm)
-        self.pose_gate_floor_ratios = {
-            int(stream_index): None if ratio is None else float(ratio)
-            for stream_index, ratio in (pose_gate_floor_ratios or {}).items()
-        }
-        if any(
-            ratio is not None and not 0.0 < ratio <= 1.0
-            for ratio in self.pose_gate_floor_ratios.values()
-        ):
-            raise ValueError("pose gate floor ratios must be within (0, 1]")
         self._pair_index = 0
         self._last_detect_pair: int | None = None
         self._force_detect = False
@@ -466,53 +452,6 @@ class TopDownPoseTracker:
                     float(getattr(track, "score", 0.0)),
                 )
         return output
-
-    def _pose_eligible_track_ids(
-        self,
-        stream_index: int,
-        frame: np.ndarray,
-        rois: dict[int, tuple[tuple[float, float, float, float], float]],
-    ) -> set[int]:
-        """Pose bottom-edge tracks plus direct rear people touching their top quarter."""
-        ratio = self.pose_gate_floor_ratios.get(int(stream_index))
-        if ratio is None:
-            return set(rois)
-        if not rois:
-            return set()
-
-        height = float(frame.shape[0])
-        floor_y = height * ratio
-        direct = {
-            track_id
-            for track_id, (bbox, _score) in rois.items()
-            if bbox[3] >= floor_y
-        }
-        selected = set(direct)
-
-        # A rear person can be partly hidden by a front person whose box reaches
-        # the bottom edge. Include only that *direct* rear neighbor when its box
-        # intersects the front person's top 25%; never expand transitively.
-        for track_id, (bbox, _score) in rois.items():
-            if track_id in selected:
-                continue
-            x1, y1, x2, y2 = bbox
-            candidate_width = max(1.0, x2 - x1)
-            for direct_id in direct:
-                sx1, sy1, sx2, sy2 = rois[direct_id][0]
-                direct_width = max(1.0, sx2 - sx1)
-                neighbor_margin = POSE_GATE_NEIGHBOR_MARGIN_RATIO * min(
-                    candidate_width, direct_width
-                )
-                top_band_bottom = sy1 + (sy2 - sy1) * POSE_GATE_FRONT_TOP_BAND_RATIO
-                horizontal_contact = (
-                    min(x2 + neighbor_margin, sx2 + neighbor_margin)
-                    > max(x1 - neighbor_margin, sx1 - neighbor_margin)
-                )
-                top_band_contact = min(y2, top_band_bottom) > max(y1, sy1)
-                if horizontal_contact and top_band_contact:
-                    selected.add(track_id)
-                    break
-        return selected
 
     @staticmethod
     def _remap_keypoints(
@@ -671,25 +610,25 @@ class TopDownPoseTracker:
         pose_work: list[
             tuple[int, int, tuple[float, float, float, float], np.ndarray]
         ] = []
-        eligible_by_output: list[set[int]] = []
+        tracked_ids_by_output: list[set[int]] = []
         for output_index, (stream_index, frame) in enumerate(
             zip(stream_indices, frames, strict=True)
         ):
             stream_rois = rois_by_output[output_index]
-            eligible = self._pose_eligible_track_ids(int(stream_index), frame, stream_rois)
-            eligible_by_output.append(eligible)
+            tracked_ids = set(stream_rois)
+            tracked_ids_by_output.append(tracked_ids)
             if run_pose and not frame_pose:
                 pose_work.extend(
                     (int(stream_index), int(track_id), bbox, frame)
                     for track_id, (bbox, _score) in stream_rois.items()
-                    if track_id in eligible
+                    if track_id in tracked_ids
                 )
 
         if run_pose and frame_pose:
             pose_output_indices = [
                 output_index
-                for output_index, eligible in enumerate(eligible_by_output)
-                if eligible
+                for output_index, tracked_ids in enumerate(tracked_ids_by_output)
+                if tracked_ids
             ]
             if pose_output_indices:
                 from .ultralytics_tracker import prepare_detector_frame
@@ -721,14 +660,14 @@ class TopDownPoseTracker:
                 )
                 for local_index, output_index in enumerate(pose_output_indices):
                     stream_index = int(stream_indices[output_index])
-                    eligible = eligible_by_output[output_index]
+                    tracked_ids = tracked_ids_by_output[output_index]
                     stream_rois = rois_by_output[output_index]
                     matches = match_pose_to_tracks(
                         pose_detections[local_index],
                         {
                             int(track_id): bbox
                             for track_id, (bbox, _score) in stream_rois.items()
-                            if track_id in eligible
+                            if track_id in tracked_ids
                         },
                         detector_shape=tuple(int(value) for value in pose_frames[local_index].shape[:2]),
                         original_shape=tuple(int(value) for value in frames[output_index].shape[:2]),
@@ -767,16 +706,16 @@ class TopDownPoseTracker:
             zip(stream_indices, base_results, strict=True)
         ):
             person_tracks: list[PersonTrack] = []
-            eligible = eligible_by_output[output_index]
+            tracked_ids = tracked_ids_by_output[output_index]
             base_tracks_by_id = {
                 int(track.track_id): track for track in base_result.person_tracks
             }
             for track_id, (bbox_float, score) in rois_by_output[output_index].items():
                 key = (int(stream_index), int(track_id))
-                keypoints = fresh_poses.get(key) if track_id in eligible else None
+                keypoints = fresh_poses.get(key) if track_id in tracked_ids else None
                 if keypoints is not None:
                     fresh_count += 1
-                elif track_id in eligible:
+                elif track_id in tracked_ids:
                     keypoints = self._cached_pose(int(stream_index), int(track_id), bbox_float)
                     cached_count += int(keypoints is not None)
                 bbox = tuple(int(round(value)) for value in bbox_float)

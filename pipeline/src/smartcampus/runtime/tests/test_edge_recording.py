@@ -10,6 +10,7 @@ from smartcampus.runtime.recording_sessions import (
     load_manifest,
 )
 from smartcampus.runtime.preview_ipc import PreviewFrame
+from smartcampus.runtime.recording_ipc import RecordingFrame
 
 
 class _FakeWriter:
@@ -32,6 +33,86 @@ def _preview(slot: str, sequence: int, captured_at_ns: int) -> PreviewFrame:
         published_at_ns=captured_at_ns + 1,
         frame=np.full((24, 32, 3), sequence, dtype=np.uint8),
     )
+
+
+def _recording_frame(
+    slot: str,
+    sequence: int,
+    captured_at_ns: int,
+    *,
+    available: bool,
+) -> RecordingFrame:
+    frame_index = sequence // 2
+    run_id = "run-123"
+    return RecordingFrame(
+        slot_id=slot,
+        sequence=sequence,
+        frame_index=frame_index,
+        captured_at_ns=captured_at_ns,
+        published_at_ns=captured_at_ns + 1,
+        frame=np.full((18, 32, 3), sequence, dtype=np.uint8),
+        metadata={
+            "source_frame_size": [1920, 1080],
+            "tracks": [{"track_id": 99}],
+            "request_token": 77,
+            "recording_available": available,
+            "recording_unavailable_reason": None if available else "low_light",
+            "detector_signal": {
+                "enabled": True,
+                "usable": available,
+                "luma": 24.0 if available else 8.5,
+                "contrast": 14.0 if available else 3.0,
+            },
+            "engine_run_id": run_id,
+            "frame_key": f"{run_id}:{slot}:{frame_index}",
+            "dispatch_id": f"{run_id}:42",
+        },
+    )
+
+
+def test_recorder_persists_frame_identity_and_availability_metadata(tmp_path, monkeypatch):
+    recorder = DualPreviewRecorder(tmp_path, queue_size=2)
+
+    def open_writer(item):
+        path = recorder.session_dir / f"camera_{item.slot_id.lower()}.mp4"
+        path.touch()
+        return _FakeWriter(), path
+
+    monkeypatch.setattr(recorder, "_open_writer", open_writer)
+    session_dir = recorder.start()
+    assert recorder.submit(
+        _recording_frame("A", 10, 1_000, available=False),
+        _recording_frame("B", 12, 1_100, available=True),
+        tracks={"A": {"frame_size": [1920, 1080], "tracks": []}, "B": {}},
+    )
+    recorder.stop()
+
+    manifest = load_manifest(session_dir)
+    assert manifest["source_frame_sizes"] == {"A": [1920, 1080], "B": [1920, 1080]}
+    with gzip.open(session_dir / manifest["samples_file"], "rt", encoding="utf-8") as handle:
+        sample = json.loads(handle.readline())
+
+    assert sample["A"] == {
+        "sequence": 10,
+        "frame_index": 5,
+        "captured_at_ns": 1_000,
+        "published_at_ns": 1_001,
+        "source_frame_size": [1920, 1080],
+        "engine_run_id": "run-123",
+        "frame_key": "run-123:A:5",
+        "dispatch_id": "run-123:42",
+        "recording_available": False,
+        "recording_unavailable_reason": "low_light",
+        "detector_signal": {
+            "enabled": True,
+            "usable": False,
+            "luma": 8.5,
+            "contrast": 3.0,
+        },
+    }
+    assert sample["B"]["recording_available"] is True
+    assert "tracks" not in sample["A"]
+    assert "request_token" not in sample["A"]
 
 
 def test_recorder_keeps_only_new_pairs_and_writes_manifest(tmp_path, monkeypatch):
