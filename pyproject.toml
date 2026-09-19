@@ -14,8 +14,11 @@ dependencies = [
 
 [project.optional-dependencies]
 prototype = [
+  "filelock>=3.16",
   "numpy>=1.26",
   "opencv-python>=4.10",
+  "torch==2.14.0; sys_platform == 'win32'",
+  "torchvision==0.29.0; sys_platform == 'win32'",
   "ultralytics==8.4.87",
   "lap>=0.5.12",
   "insightface==1.0.1",

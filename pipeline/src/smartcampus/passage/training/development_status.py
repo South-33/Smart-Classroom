@@ -97,6 +97,8 @@ def build_status() -> dict[str, object]:
             "curriculum_manifest": "dev.ps1 validate passage curriculum --help",
             "motion": "pipeline/src/smartcampus/passage/training/motion.py",
             "trainer": "pipeline/src/smartcampus/passage/training/train.py",
+            "synthetic_evaluation": "dev.ps1 validate passage evaluate-synthetic --help",
+            "current_evidence": "docs/passage.md#current-evidence-and-next-experiment",
             "real_replay": "dev.ps1 validate passage replay-installed --help",
             "real_evaluation": "dev.ps1 validate passage evaluate-installed --help",
             "real_video_inspection": "dev.ps1 validate video inspect --help",

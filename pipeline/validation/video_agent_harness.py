@@ -175,13 +175,18 @@ def _session_videos(session: Path, camera: str = "both") -> list[tuple[str, Path
     if camera not in {"both", "inside", "outside"}:
         raise ValueError("camera must be inside, outside, or both")
     videos: list[tuple[str, Path]] = []
-    aliases = (("A / INSIDE", "camera_a.mp4"), ("B / OUTSIDE", "camera_b.mp4"))
-    for label, name in aliases:
+    aliases = (
+        ("A / INSIDE", ("camera_a.mp4", "cam_A.mp4")),
+        ("B / OUTSIDE", ("camera_b.mp4", "cam_B.mp4")),
+    )
+    for label, names in aliases:
         if camera != "both" and camera.upper() not in label:
             continue
-        path = session / name
-        if path.is_file():
-            videos.append((label, path))
+        for name in names:
+            path = session / name
+            if path.is_file():
+                videos.append((label, path))
+                break
     if not videos and camera == "both":
         for path in sorted(session.glob("*.mp4")):
             videos.append((path.stem, path))

@@ -4,14 +4,17 @@ import math
 from pathlib import Path
 
 import numpy as np
+import pytest
 
 from smartcampus.passage.training.worlds import (
     Actor,
     CrowdedWorld,
     Scene,
     _tracker_args,
+    actor_state,
     generate_crowded_detection_stream,
     installed_research_cameras,
+    truth_for_crowded_world,
 )
 from smartcampus.passage.training.motion import (
     MOTION_STRESS_STYLES,
@@ -54,6 +57,92 @@ def _world() -> CrowdedWorld:
 def _runtime_observations(*args, **kwargs):
     tape, labels = runtime_track_replay(*args, **kwargs)
     return list(tape.observations), labels
+
+
+def test_inside_edge_exit_is_active_symmetric_crossing_primitive() -> None:
+    actor = Actor(
+        actor_id="edge-exit",
+        scenario="inside_edge_exit_left",  # type: ignore[arg-type]
+        x=2.35,
+        height=1.74,
+        start_ms=200.0,
+        end_ms=4_200.0,
+    )
+    duration = actor.end_ms - actor.start_ms
+    start = actor_state(actor, actor.start_ms)
+    near = actor_state(actor, actor.start_ms + duration * 0.34)
+    peak = actor_state(actor, actor.start_ms + duration * 0.47)
+    return_edge = actor_state(actor, actor.start_ms + duration * 0.61)
+    crossing = actor_state(actor, actor.start_ms + duration * 0.78)
+    end = actor_state(actor, actor.end_ms)
+    assert all(row is not None for row in (start, near, peak, return_edge, crossing, end))
+    assert near[0][0] == pytest.approx(actor.x + actor.near_offset_x_m)
+    assert near[0][1] == pytest.approx(actor.near_y_m)
+    assert peak[0][0] == pytest.approx(actor.x + actor.near_offset_x_m + actor.sweep_width_m)
+    assert peak[0][1] == pytest.approx(actor.near_y_m + actor.sweep_depth_m)
+    assert return_edge[0][0] == pytest.approx(actor.x + actor.near_offset_x_m + 0.04)
+    assert return_edge[0][1] > 0.0
+    assert crossing[0][0] == pytest.approx(actor.x)
+    assert crossing[0][1] == pytest.approx(0.0)
+    assert end[0][1] == pytest.approx(-1.10)
+
+    world = CrowdedWorld(
+        world_id="edge-exit-world",
+        split="unit",
+        seed=919,
+        pattern="reconstruction",  # type: ignore[arg-type]
+        actors=(actor,),
+    )
+    truth = truth_for_crowded_world(world)
+    assert len(truth) == 1
+    assert truth[0].actor_id == actor.actor_id
+    assert truth[0].direction == "exit"
+
+
+def test_active_reconstruction_hard_negatives_never_cross_partition() -> None:
+    inside = Actor(
+        actor_id="inside-negative",
+        scenario="inside_camera_sweep_retreat_left",
+        x=2.95,
+        height=1.74,
+        start_ms=200.0,
+        end_ms=5_000.0,
+        near_y_m=0.35,
+        sweep_width_m=0.35,
+        retreat_x_m=1.70,
+        retreat_y_m=1.20,
+    )
+    outside = Actor(
+        actor_id="outside-negative",
+        scenario="outside_wide_passby",
+        x=2.35,
+        height=1.74,
+        start_ms=200.0,
+        end_ms=5_000.0,
+        near_y_m=-0.75,
+        sweep_width_m=3.50,
+        sweep_depth_m=0.20,
+    )
+    for actor, side in ((inside, "inside"), (outside, "outside")):
+        states = [
+            actor_state(actor, actor.start_ms + (actor.end_ms - actor.start_ms) * index / 100)
+            for index in range(101)
+        ]
+        assert all(state is not None for state in states)
+        ys = [state[0][1] for state in states]
+        if side == "inside":
+            assert min(ys) > 0.0
+        else:
+            assert max(ys) < 0.0
+
+    world = CrowdedWorld(
+        world_id="hard-negative-world",
+        split="unit",
+        seed=920,
+        pattern="reconstruction",  # type: ignore[arg-type]
+        actors=(inside, outside),
+    )
+    assert truth_for_crowded_world(world) == []
 
 
 def _two_actor_world() -> CrowdedWorld:
@@ -436,13 +525,17 @@ def test_ordinary_defaults_do_not_invent_unmeasured_failure_rates() -> None:
     detector = SyntheticDetectorArtifactProfile()
     cadence = SyntheticCadenceProfile()
 
-    assert pose.name == "rtmpose_presence_semantics_v2"
+    assert pose.name == "rtmpose_presence_semantics_v3"
     assert pose.base_joint_dropout_probability == 0.0
     assert pose.small_person_dropout_weight == 0.0
     assert pose.overlap_dropout_weight == 0.0
     assert pose.face_dropout_multiplier == 1.0
     assert pose.unprojectable_joint_confidence == 0.001
     assert pose.coordinate_jitter_bbox_fraction == 0.0
+    assert pose.confidence_base == 0.19
+    assert pose.confidence_size_gain == 0.25
+    assert pose.track_confidence_jitter == 0.13
+    assert pose.confidence_jitter == 0.10
     assert pose.candidate_box_jitter_fraction == 0.0
     assert pose.left_right_swap_probability == 0.0
     assert pose.confidently_wrong_joint_probability == 0.0

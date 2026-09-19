@@ -7,7 +7,7 @@ import json
 import pytest
 
 from smartcampus.passage.training.failure_reconstruction import (
-    build_failure_spec, generate_family, spec_from_review,
+    build_failure_spec, generate_family, load_family_specs, spec_from_review,
 )
 
 
@@ -108,6 +108,36 @@ def test_generated_family_runs_through_production_tracker_and_pose_matching():
     assert all(sample.family == "reconstruction:fast-exit" for sample in result.runtime_samples)
 
 
+def test_reconstruction_family_can_vary_near_camera_path_and_effective_camera_domain():
+    from smartcampus.passage.training.train import samples_for_world
+
+    spec = _spec()
+    actor = spec["synthetic_family"]["generator"]["actors"][0]
+    actor.update(
+        scenario="inside_edge_exit_left",
+        x=[2.3, 2.4],
+        near_offset_x_m=[0.5, 0.6],
+        near_y_m=[0.32, 0.4],
+        sweep_width_m=[0.22, 0.32],
+        sweep_depth_m=[0.03, 0.08],
+        motion_style="backward",
+    )
+    spec["synthetic_family"]["generator"]["camera"] = {
+        "inside_yaw_offset_deg": [-12.0, -8.0],
+        "inside_pitch_deg": [8.0, 12.0],
+        "inside_hfov_deg": [102.0, 108.0],
+    }
+    item = next(generate_family(spec, count=1, split="near-camera", base_seed=23))
+    generated = item.world.actors[0]
+    assert 0.5 <= generated.near_offset_x_m <= 0.6
+    assert 0.32 <= generated.near_y_m <= 0.4
+    assert 0.22 <= generated.sweep_width_m <= 0.32
+    assert set(item.observation_options["camera"]) == {
+        "inside_yaw_offset_deg", "inside_pitch_deg", "inside_hfov_deg"
+    }
+    assert samples_for_world(item).runtime_samples
+
+
 def test_review_import_requires_a_reviewed_finding(tmp_path):
     path = tmp_path / "review.json"
     finding = {"case_id": "fast-exit", "status": "unreviewed", "truth": "crossing",
@@ -142,3 +172,22 @@ def test_family_folder_loads_stably_and_profile_frame_counts_remain_integers(tmp
     assert isinstance(item.observation_options["pose"]["full_dropout_burst_min_frames"], int)
     with pytest.raises(ValueError, match="unique"):
         load_family_specs([tmp_path, tmp_path / "family.json"])
+
+
+def test_rejected_family_is_excluded_from_folder_and_rejected_when_explicit(tmp_path):
+    good = _spec()
+    rejected = deepcopy(good)
+    rejected["case_id"] = "bad-geometry"
+    rejected["synthetic_family"]["status"] = "rejected"
+    (tmp_path / "good.json").write_text(json.dumps(good))
+    bad_path = tmp_path / "bad.json"
+    bad_path.write_text(json.dumps(rejected))
+    with pytest.warns(UserWarning, match="Skipped rejected"):
+        assert load_family_specs([tmp_path]) == [good]
+    with pytest.raises(ValueError, match="rejected.*bad-geometry"):
+        load_family_specs([bad_path])
+    with pytest.raises(ValueError, match="rejected.*bad-geometry"):
+        list(generate_family(rejected, count=1, split="train", base_seed=0))
+    (tmp_path / "good.json").unlink()
+    with pytest.warns(UserWarning, match="Skipped rejected"), pytest.raises(ValueError, match="no usable"):
+        load_family_specs([tmp_path])

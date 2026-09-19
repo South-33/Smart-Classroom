@@ -98,6 +98,40 @@ def recording_constrained_cameras() -> dict[str, Camera]:
     return cameras
 
 
+def camera_geometry_variant(
+    camera: Camera,
+    *,
+    yaw_offset_deg: float = 0.0,
+    pitch_deg: float | None = None,
+    hfov_deg: float | None = None,
+) -> Camera:
+    """Apply bounded synthetic camera-domain uncertainty to one effective view.
+
+    Yaw is an offset from the current effective axis. Pitch and HFOV are
+    absolute values when supplied. This is a synthetic-domain transform, not a
+    claim that the installed camera has been physically calibrated.
+    """
+
+    current_pitch = math.degrees(math.asin(max(-1.0, min(1.0, float(camera.forward[2])))))
+    target_pitch = current_pitch if pitch_deg is None else float(pitch_deg)
+    target_hfov = float(camera.hfov_deg) if hfov_deg is None else float(hfov_deg)
+    if not 40.0 <= target_hfov <= 170.0:
+        raise ValueError("synthetic camera HFOV must stay within 40..170 degrees")
+    if not -60.0 <= target_pitch <= 60.0:
+        raise ValueError("synthetic camera pitch must stay within -60..60 degrees")
+    if not -45.0 <= float(yaw_offset_deg) <= 45.0:
+        raise ValueError("synthetic camera yaw offset must stay within -45..45 degrees")
+    return dataclasses.replace(
+        camera,
+        forward=_rotate_horizontal(camera.forward, float(yaw_offset_deg), target_pitch),
+        hfov_deg=target_hfov,
+        hfov_source=(
+            f"{camera.hfov_source}; synthetic domain variant yaw {float(yaw_offset_deg):+.2f} deg, "
+            f"pitch {target_pitch:+.2f} deg, HFOV {target_hfov:.2f} deg"
+        ),
+    )
+
+
 def point_visible_to_camera(camera: Camera, point: Sequence[float], scene: Scene) -> bool:
     """Return whether the partition/doorway leaves one 3D point visible."""
 

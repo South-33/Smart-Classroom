@@ -34,7 +34,7 @@ from .worlds import (
     ideal_detection,
     stressed_detection,
 )
-from .geometry import project_visible_body
+from .geometry import camera_geometry_variant, project_visible_body
 from .motion import (
     COCO_KEYPOINT_NAMES,
     MotionStyle,
@@ -76,7 +76,7 @@ class SyntheticPoseProfile:
     remains available only as an explicit stress profile.
     """
 
-    name: str = "rtmpose_presence_semantics_v2"
+    name: str = "rtmpose_presence_semantics_v3"
     full_dropout_probability: float = 0.012
     full_dropout_burst_min_frames: int = 1
     full_dropout_burst_max_frames: int = 3
@@ -89,7 +89,16 @@ class SyntheticPoseProfile:
     # ground truth, so ordinary replay must not invent coordinate-error rates.
     # Non-zero coordinate/candidate-box jitter belongs in explicit stress tests.
     coordinate_jitter_bbox_fraction: float = 0.0
-    confidence_jitter: float = 0.08
+    # Reviewed installed sidecars show that matched RTMPose candidates usually
+    # keep all 17 keypoints but their confidences are far lower and more
+    # variable than the old synthetic 0.9+ regime. Keep bbox scale as a weak
+    # quality cue, then add one persistent camera-local track quality bias so
+    # averaging 17 joints does not collapse every synthetic window to nearly
+    # the same confidence.
+    confidence_base: float = 0.19
+    confidence_size_gain: float = 0.25
+    track_confidence_jitter: float = 0.13
+    confidence_jitter: float = 0.10
     overlap_confidence_penalty: float = 0.45
     candidate_box_jitter_fraction: float = 0.0
     # Semantic corruption rates are likewise not identifiable from post-SFSORT
@@ -116,6 +125,14 @@ class SyntheticPoseProfile:
             raise ValueError("full pose dropout burst maximum must be >= minimum")
         if self.coordinate_jitter_bbox_fraction < 0.0:
             raise ValueError("pose coordinate jitter must be non-negative")
+        if not 0.0 <= self.confidence_base <= 1.0:
+            raise ValueError("pose confidence base must be within [0, 1]")
+        if not 0.0 <= self.confidence_size_gain <= 1.0:
+            raise ValueError("pose confidence size gain must be within [0, 1]")
+        if self.track_confidence_jitter < 0.0:
+            raise ValueError("track pose confidence jitter must be non-negative")
+        if self.confidence_jitter < 0.0:
+            raise ValueError("pose confidence jitter must be non-negative")
         if self.candidate_box_jitter_fraction < 0.0:
             raise ValueError("pose candidate box jitter must be non-negative")
         if not 0.0 < self.unprojectable_joint_confidence <= 1.0:
@@ -171,6 +188,7 @@ class SyntheticDetectorArtifactProfile:
 class _PoseState:
     rng: random.Random
     full_dropout_remaining: int = 0
+    confidence_bias: float = 0.0
 
 
 def _derived_seed(base_seed: int, salt: str) -> int:
@@ -303,6 +321,31 @@ def camera_pitch_variants(
     return output
 
 
+def camera_domain_variants(
+    cameras: Mapping[str, Camera],
+    values: Mapping[str, float],
+) -> dict[str, Camera]:
+    """Apply one already-sampled reconstruction camera-domain variant."""
+
+    output = dict(cameras)
+    for role in ("inside", "outside"):
+        prefix = role + "_"
+        role_values = {
+            key[len(prefix):]: float(value)
+            for key, value in values.items()
+            if key.startswith(prefix)
+        }
+        if not role_values:
+            continue
+        output[role] = camera_geometry_variant(
+            output[role],
+            yaw_offset_deg=role_values.get("yaw_offset_deg", 0.0),
+            pitch_deg=role_values.get("pitch_deg"),
+            hfov_deg=role_values.get("hfov_deg"),
+        )
+    return output
+
+
 
 def _motion_styles_for_world(
     world: CrowdedWorld,
@@ -358,10 +401,18 @@ class SyntheticPoseObserver:
         key = (str(role), str(actor_id))
         state = self._states.get(key)
         if state is None:
+            rng = random.Random(
+                _derived_seed(self.world.seed, f"pose:{role}:{actor_id}")
+            )
             state = _PoseState(
-                rng=random.Random(
-                    _derived_seed(self.world.seed, f"pose:{role}:{actor_id}")
-                )
+                rng=rng,
+                confidence_bias=max(
+                    -0.35,
+                    min(
+                        0.35,
+                        rng.gauss(0.0, self.profile.track_confidence_jitter),
+                    ),
+                ),
             )
             self._states[key] = state
         return state
@@ -405,7 +456,11 @@ class SyntheticPoseObserver:
         bbox_height = max(1.0, y2 - y1)
         size_score = max(0.0, min(1.0, bbox_height / (camera.height * 0.40)))
         overlap = max(0.0, min(1.0, float(overlap_fraction)))
-        base_confidence = 0.46 + 0.50 * math.sqrt(size_score)
+        base_confidence = (
+            self.profile.confidence_base
+            + self.profile.confidence_size_gain * math.sqrt(size_score)
+            + state.confidence_bias
+        )
         base_confidence -= overlap * self.profile.overlap_confidence_penalty
         base_dropout = (
             self.profile.base_joint_dropout_probability

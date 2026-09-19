@@ -31,6 +31,11 @@ Use what the production person stack already produces:
 Do not add a new perception model, sensor, ReID system, tracker, crop model, or hidden
 identity dependency to solve Passage. Names and face embeddings are not crossing inputs.
 Synthetic truth/scenario IDs are labels and diagnostics only, never runtime inputs.
+Detector/pose gaps and track fragmentation are observation failures to expose and
+simulate, not permission to repair tracks with actor truth. Face identity can arrive
+late or be absent without changing an anonymous crossing decision; identity attachment
+belongs to the existing recognition/history owner. If neither camera observes enough
+evidence, report that observation limit separately from classifier errors.
 
 Everything in the active model-development surface is mutable: model architecture, model
 size, sequence policy, synthetic distributions, curriculum, training recipe, confidence
@@ -145,6 +150,7 @@ Each range produces its own labeled pages in the same packet and shares one revi
 
 ```powershell
 .\dev.ps1 validate passage reconstruct --review output/passage/review-detail/review.json --finding <case-id> --scenario exit --output output/passage/families/<case-id>.json
+.\dev.ps1 validate passage evaluate-synthetic --model output/passage/model.pt --scale 0 --family-spec output/passage/families/<case-id>.json --family-count 100 --report output/passage/reconstruction-check.json
 .\dev.ps1 validate passage curriculum --split regression --scale 0.001 --family-spec output/passage/families --family-count 100 --output output/passage/curriculum.json
 .\dev.ps1 validate passage train --family-spec output/passage/families --family-count 100 --report output/passage/run.json --model output/passage/model.pt
 ```
@@ -156,12 +162,22 @@ ranges; motion styles accept a choice list. Add actors for crowding. `fps` varie
 cadence; `cadence`, `pose`, `detector`, and `detector_artifacts` accept their existing
 profile fields, including numeric ranges. Gaps model irregular cadence within a world.
 Unsupported fields fail rather than silently doing nothing. Truth is recomputed from the
-generated world. Real evidence stays provenance only. Repeat `--family-spec` to retain
-all useful families, or point it at the family folder; training and evaluation generate
-separate populations automatically. The trainer automatically reuses datasets under
-`output/passage/datasets/` when source, generation settings and split bindings match.
-Changing only model training does not force regeneration. Explicit cache paths remain
-available; incompatible caches are rejected, never silently reused.
+generated world. Real evidence stays provenance only. Use `evaluate-synthetic --scale 0`
+to prove the current checkpoint fails on the reconstructed family before training on it.
+Repeat `--family-spec` to retain all useful families, or point it at the family folder;
+folder loading reports and skips `synthetic_family.status: rejected`. Explicitly naming
+a rejected family fails, including when a dataset cache exists. Revisit its mechanism
+before changing that status. Other statuses are work notes, not proof of fidelity.
+Training and evaluation generate separate populations automatically. The trainer
+automatically reuses datasets under `output/passage/datasets/` when source, generation
+settings and split bindings match. Base curriculum observations and reconstructed-family
+deltas are cached separately, so adding a new failure family does not normally regenerate
+unchanged base worlds. Changing only model training does not force regeneration. Explicit
+cache paths remain available; incompatible caches are rejected, never silently reused.
+For a multi-session real regression, use `benchmark-installed --manifest <file>` rather
+than inventing a new evaluation script. Keep reviewed development sessions separate from
+untouched real checks, and keep legacy time-alignment diagnostics separate from valid
+capture-time event metrics.
 
 ## Synthetic harness
 
@@ -224,6 +240,7 @@ Useful commands:
 .\dev.ps1 validate passage reconstruct --help
 .\dev.ps1 validate passage curriculum --help
 .\dev.ps1 validate passage train --help
+.\dev.ps1 validate passage evaluate-synthetic --help
 .\dev.ps1 validate passage evidence --help
 .\dev.ps1 test pipeline/src/smartcampus/passage/tests -q
 ```
@@ -236,6 +253,40 @@ synthetic/real metrics plus failure rows.
 Do not sweep dozens of architectures or thresholds without diagnosis. It is fine to run
 large experiments, but every expensive experiment should answer a concrete question from a
 failure or coverage gap.
+
+## Current evidence and next experiment
+
+The loop is usable; no current synthetic-only candidate is ready for production.
+Local artifacts are under `output/passage/iteration/`; family specs are under
+`output/passage/families/`. They are ignored generated work, not files a fresh clone
+can assume exist. Do not infer a successful experiment from a handoff alone.
+`iteration/review_summary.json` contains the paired comparison and checkpoint hashes;
+`output/passage/development_suite.json` runs those five real sessions together with
+`benchmark-installed --manifest ... --model ... --report ...`.
+
+| Evidence | Working decision |
+| --- | --- |
+| Offline scoring previously shared a settlement clock across independent worlds. | Settle per stream before matching truth; earlier aggregate synthetic scores need rescoring. Live settlement was not changed. |
+| Cache locking, family-worker propagation and phase timings are covered by tests. | Reuse caches for model-only changes; fix measured generation/scoring bottlenecks before throwing more GPU at them. |
+| Backward near-camera exit and inside near-camera retreat families reproduce useful failure mechanisms. | Keep both in the regression suite. Improving one at the expense of another is not candidate promotion. |
+| `session4-outside-wide-passby` failed to reproduce the reviewed right-edge birth; fitting required about 45 degrees of yaw. | Keep it rejected. Reinspect geometry/timing instead of treating an extreme camera fit as ordinary variation. |
+| `balanced_posneg_seed20261030/31` reduced synthetic hard-negative errors to 8/800 and 5/800, but both missed the Sep-17 `112605` crossing. | Synthetic progress did not transfer reliably to real data. Keep the real regression visible. |
+| Matched-seed `review_baseprior_seed20261030/31` used identical cached populations and synthetic-only weights. Both still missed `112605`; Session-4 legacy diagnostics were respectively TP/FP/FN = 4/3/0 and 2/1/2. | `base_prior` is a tested diagnostic option, not a demonstrated fix or the default. A shifted class prior alone has not explained the failure. |
+
+Next, inspect the missed `112605` start/end windows against synthetic positive and
+hard-negative neighborhoods. Determine whether pose/scale/timing, geometry, missingness,
+or lifecycle labeling makes them different or contradictory. Reconstruct the supported
+mechanism and verify that the current model fails on it before scaling its variations.
+Use paired seeds and the same regression populations to isolate a change. Report family
+label counts and loss composition: adding worlds also changes the training prior.
+Do not select seeds or fit thresholds from real results. Current `112605`/Sep-17 negative
+sessions and Session-4 are reviewed development regressions, not untouched acceptance data.
+
+Keep the camera-local baseline as a comparison. If a reviewed failure needs evidence
+from the opposite camera, testing bounded synchronized context inside the one Passage
+model is allowed. No separate Stage-A lock prevents a necessary simulator/label fix.
+Commit tested experiment checkpoints even when a hypothesis fails; record the result
+and return to the next experiment instead of leaving an indefinitely dirty tree.
 
 ## Confidence
 

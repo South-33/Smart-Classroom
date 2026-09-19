@@ -421,3 +421,30 @@ def test_single_camera_inspect_does_not_decode_other_camera(tmp_path: Path, monk
     result = packet(session, tmp_path / "review", camera="inside", mode="blind",
                     start_seconds=0.1, end_seconds=1.0)
     assert len(result["focus_windows"][0]["storyboard"]["videos"]) == 1
+
+
+def test_single_camera_inspect_accepts_canonical_replay_names(tmp_path: Path):
+    session = tmp_path / "session"
+    session.mkdir()
+    _write_video(session / "cam_A.mp4")
+    _write_video(session / "cam_B.mp4", offset=20)
+
+    inside = packet(
+        session,
+        tmp_path / "inside-review",
+        camera="inside",
+        mode="blind",
+        start_seconds=0.1,
+        end_seconds=1.0,
+    )
+    outside = packet(
+        session,
+        tmp_path / "outside-review",
+        camera="outside",
+        mode="blind",
+        start_seconds=0.1,
+        end_seconds=1.0,
+    )
+
+    assert inside["focus_windows"][0]["storyboard"]["videos"][0]["label"] == "A / INSIDE"
+    assert outside["focus_windows"][0]["storyboard"]["videos"][0]["label"] == "B / OUTSIDE"

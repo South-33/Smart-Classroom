@@ -9,6 +9,9 @@ When one of these primitives needs substantive work, migrate that primitive into
 ``smartcampus.passage.training`` instead of adding another experiment module.
 """
 
+from dataclasses import dataclass
+import math
+
 from pipeline.validation.experiments.passage_research.crowded_harness import (
     CrowdedWorld,
     crowded_detection_frame_count,
@@ -18,10 +21,9 @@ from pipeline.validation.experiments.passage_research.crowded_harness import (
     generate_mirrored_crowded_worlds,
     generate_reverse_edge_linger_worlds,
     generate_slow_passage_worlds,
-    truth_for_crowded_world,
 )
 from pipeline.validation.experiments.passage_research.physical_harness import (
-    Actor,
+    Actor as _LegacyActor,
     Camera,
     ObservationStressProfile,
     ProjectedBody,
@@ -31,7 +33,7 @@ from pipeline.validation.experiments.passage_research.physical_harness import (
     World,
     _StressState,
     _tracker_args,
-    actor_state,
+    actor_state as _legacy_actor_state,
     calibrated_observation_stress_v1,
     calibrated_observation_stress_v2,
     generate_inside_edge_entry_worlds,
@@ -42,8 +44,203 @@ from pipeline.validation.experiments.passage_research.physical_harness import (
     modest_observation_stress,
     sensitivity_research_cameras,
     stressed_detection,
-    truth_for_world,
 )
+
+
+@dataclass(frozen=True, slots=True)
+class Actor:
+    """Active actor contract with optional reconstruction trajectory controls.
+
+    Historical generators still return their frozen actor rows. Active code only
+    depends on this shared attribute surface, so reconstruction-specific controls
+    can grow here without changing archived experiment behavior.
+    """
+
+    actor_id: str
+    scenario: str
+    x: float
+    height: float
+    start_ms: float = 300.0
+    end_ms: float = 4200.0
+    near_offset_x_m: float = 0.55
+    near_y_m: float = 0.36
+    sweep_width_m: float = 0.28
+    sweep_depth_m: float = 0.06
+    retreat_x_m: float = 1.65
+    retreat_y_m: float = 1.20
+
+
+_INSIDE_EDGE_EXIT_SCENARIOS = {
+    "inside_edge_exit_left",
+    "inside_edge_exit_right",
+}
+_NO_CROSS_RECONSTRUCTION_SCENARIOS = {
+    "inside_camera_sweep_retreat_left",
+    "outside_wide_passby",
+}
+_CROSSING_SCENARIOS = {
+    "entry",
+    "exit",
+    "near_jamb_entry",
+    "near_jamb_exit",
+    "inside_edge_entry_left",
+    "inside_edge_entry_right",
+    "inside_edge_exit_left",
+    "inside_edge_exit_right",
+    "exit_return_entry",
+}
+
+
+def _smoothstep(value: float) -> float:
+    value = min(1.0, max(0.0, float(value)))
+    return value * value * (3.0 - 2.0 * value)
+
+
+def actor_state(
+    actor: Actor | _LegacyActor,
+    timestamp_ms: float,
+) -> tuple[tuple[float, float, float], tuple[float, float]] | None:
+    """Return active world motion while preserving historical scenarios exactly.
+
+    The edge-exit path reconstructs a near-camera inside sweep before the actor
+    physically crosses behind Camera A. This lets the final visible endpoint be
+    edge -> middle -> edge with growing scale even though the actual doorway
+    crossing happens shortly afterward while Camera A can no longer see them.
+    Existing scenarios continue to delegate byte-for-byte to the historical
+    primitive.
+    """
+
+    scenario = str(actor.scenario)
+    if scenario not in _INSIDE_EDGE_EXIT_SCENARIOS | _NO_CROSS_RECONSTRUCTION_SCENARIOS:
+        return _legacy_actor_state(actor, timestamp_ms)
+    if timestamp_ms < actor.start_ms or timestamp_ms > actor.end_ms:
+        return None
+    progress = (float(timestamp_ms) - actor.start_ms) / max(
+        1.0, float(actor.end_ms - actor.start_ms)
+    )
+    if scenario == "inside_camera_sweep_retreat_left":
+        near_y = max(0.12, float(getattr(actor, "near_y_m", 0.36)))
+        sweep_width = max(0.05, float(getattr(actor, "sweep_width_m", 0.28)))
+        retreat_x = max(0.25, float(getattr(actor, "retreat_x_m", 1.65)))
+        retreat_y = max(0.35, float(getattr(actor, "retreat_y_m", 1.20)))
+        base_x = float(actor.x)
+        points = (
+            (base_x + sweep_width * 0.80, max(0.12, near_y - 0.16)),
+            (base_x + sweep_width, near_y + 0.10),
+            (base_x + 0.05, near_y),
+            (base_x - 0.05, near_y + 0.02),
+            (base_x - retreat_x, retreat_y),
+        )
+        knots = (0.0, 0.18, 0.42, 0.62, 1.0)
+        segment = next(
+            (index for index in range(len(knots) - 1) if progress <= knots[index + 1]),
+            len(knots) - 2,
+        )
+        span = max(1e-9, knots[segment + 1] - knots[segment])
+        local = _smoothstep((progress - knots[segment]) / span)
+        start = points[segment]
+        end = points[segment + 1]
+        x = start[0] + (end[0] - start[0]) * local
+        y = start[1] + (end[1] - start[1]) * local
+        return ((x, y, 0.0), (end[0] - start[0], end[1] - start[1]))
+    if scenario == "outside_wide_passby":
+        width = max(0.50, float(getattr(actor, "sweep_width_m", 3.40)))
+        center_y = min(-0.20, float(getattr(actor, "near_y_m", -0.75)))
+        depth = max(0.0, float(getattr(actor, "sweep_depth_m", 0.18)))
+        smooth = _smoothstep(progress)
+        x = float(actor.x) - width * 0.5 + width * smooth
+        y = center_y - depth * math.sin(progress * math.pi)
+        return ((x, y, 0.0), (1.0, -depth * math.cos(progress * math.pi)))
+
+    side = 1.0 if scenario.endswith("_left") else -1.0
+    near_x = float(actor.x) + side * float(getattr(actor, "near_offset_x_m", 0.55))
+    near_y = float(getattr(actor, "near_y_m", 0.36))
+    sweep_width = max(0.02, float(getattr(actor, "sweep_width_m", 0.28)))
+    sweep_depth = float(getattr(actor, "sweep_depth_m", 0.06))
+
+    # Waypoints deliberately separate visible near-camera motion from physical
+    # crossing. Camera A sits just inside the partition and looks into the room,
+    # so after the final near-field point the actor naturally moves behind it.
+    points = (
+        (float(actor.x) + side * 0.18, 1.20),
+        (near_x, near_y),
+        (near_x + side * sweep_width, near_y + sweep_depth),
+        (near_x + side * 0.04, max(0.24, near_y - 0.02)),
+        (float(actor.x), 0.0),
+        (float(actor.x) - side * 0.05, -1.10),
+    )
+    knots = (0.0, 0.34, 0.47, 0.61, 0.78, 1.0)
+    segment = next(
+        (index for index in range(len(knots) - 1) if progress <= knots[index + 1]),
+        len(knots) - 2,
+    )
+    span = max(1e-9, knots[segment + 1] - knots[segment])
+    local = _smoothstep((progress - knots[segment]) / span)
+    start = points[segment]
+    end = points[segment + 1]
+    x = start[0] + (end[0] - start[0]) * local
+    y = start[1] + (end[1] - start[1]) * local
+    heading = (end[0] - start[0], end[1] - start[1])
+    return ((x, y, 0.0), heading)
+
+
+def _truth_for_actor(world_id: str, actor: Actor | _LegacyActor) -> list[TruthEvent]:
+    scenario = str(actor.scenario)
+    if scenario not in _CROSSING_SCENARIOS:
+        return []
+    crossings: list[tuple[str, float]] = []
+    previous: tuple[float, float] | None = None
+    duration = float(actor.end_ms - actor.start_ms)
+    for index in range(4001):
+        timestamp_ms = float(actor.start_ms) + duration * index / 4000.0
+        state = actor_state(actor, timestamp_ms)
+        if state is None:
+            continue
+        y = float(state[0][1])
+        if previous is not None and (
+            (previous[1] <= 0.0 < y) or (previous[1] >= 0.0 > y)
+        ):
+            t0, y0 = previous
+            delta_y = y - y0
+            if abs(delta_y) > 1e-12:
+                fraction = -y0 / delta_y
+                crossing_ms = t0 + (timestamp_ms - t0) * fraction
+                direction = "entry" if y > y0 else "exit"
+                if not crossings or abs(crossing_ms - crossings[-1][1]) > 1e-6:
+                    crossings.append((direction, crossing_ms))
+        previous = (timestamp_ms, y)
+
+    if scenario == "exit_return_entry":
+        if [direction for direction, _ in crossings] != ["exit", "entry"]:
+            raise RuntimeError(
+                f"out-and-back actor {actor.actor_id} expected exit+entry, got {crossings}"
+            )
+    elif len(crossings) != 1:
+        raise RuntimeError(
+            f"crossing actor {actor.actor_id} expected one crossing, got {crossings}"
+        )
+    return [
+        TruthEvent(
+            world_id=world_id,
+            actor_id=actor.actor_id,
+            occurrence=occurrence,
+            direction=direction,  # type: ignore[arg-type]
+            timestamp_ms=crossing_ms,
+        )
+        for occurrence, (direction, crossing_ms) in enumerate(crossings)
+    ]
+
+
+def truth_for_world(world: World) -> list[TruthEvent]:
+    return _truth_for_actor(world.world_id, world.actor)
+
+
+def truth_for_crowded_world(world: CrowdedWorld) -> list[TruthEvent]:
+    return [
+        truth
+        for actor in world.actors
+        for truth in _truth_for_actor(world.world_id, actor)
+    ]
 
 __all__ = [
     "Actor",

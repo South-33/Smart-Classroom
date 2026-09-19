@@ -1,18 +1,26 @@
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 import inspect
+import json
 from pathlib import Path
+import threading
+import time
+from dataclasses import replace
 
 import pytest
 import torch
 
 import smartcampus.passage.training.train as train_module
-from smartcampus.passage.training.curriculum import CurriculumCounts
+from smartcampus.passage.training.curriculum import CurriculumCounts, build_curriculum
+from smartcampus.passage.training.failure_reconstruction import load_family_specs
 
 from smartcampus.passage.training.runtime_tape import (
+    BoundaryPrediction,
     RuntimeTape,
     TrackBoundary,
     lifecycle_windows,
+    settle_boundary_predictions,
 )
 from smartcampus.passage.training.train import (
     DEFAULT_HISTORY_SECONDS,
@@ -26,12 +34,17 @@ from smartcampus.passage.training.train import (
     _batches,
     _boundary_event,
     _build_or_load_dataset,
+    _build_or_load_population,
+    _class_weight_values,
+    _class_weight_report,
     _dataset_cache_binding,
     _deduplicate_event_endpoint_labels,
     _event_metrics,
     _labelled_window_oracle_event_metrics,
     _label_lifecycle_windows,
+    _zero_curriculum_counts,
     _predicted_direction,
+    _settle_predictions_by_stream,
     samples_for_world,
 )
 
@@ -56,6 +69,20 @@ def _empty_dataset_build() -> DatasetBuild:
         unobservable_truth_preview=[],
         sequence_omitted_truth_preview=[],
     )
+
+
+def test_active_curriculum_allows_zero_builtin_counts_for_family_only_runs() -> None:
+    counts = CurriculumCounts(
+        ordinary=0,
+        crowded=0,
+        mirrored_crowded=0,
+        reverse_edge_negative=0,
+        slow_out_and_back=0,
+        archive_failure_per_pattern=0,
+        near_jamb_transfer=0,
+        inside_edge_entry_transfer=0,
+    )
+    assert build_curriculum(split="family-only", counts=counts) == ()
 
 
 def test_dataset_cache_reuses_only_exact_bound_dataset_contract(
@@ -151,6 +178,118 @@ def test_automatic_dataset_cache_reuses_generated_observations(tmp_path, monkeyp
     _, second = _build_or_load_dataset(**kwargs)
     assert not first["loaded"] and second["loaded"]
     assert first["path"] == second["path"]
+
+
+def test_dataset_cache_serializes_concurrent_builders(tmp_path, monkeypatch):
+    cache_path = tmp_path / "shared.pt"
+    calls = 0
+    calls_lock = threading.Lock()
+
+    monkeypatch.setattr(train_module, "_dataset_cache_binding", lambda **kwargs: {"same": True})
+
+    def fake_build_dataset(**_kwargs: object) -> DatasetBuild:
+        nonlocal calls
+        with calls_lock:
+            calls += 1
+        time.sleep(0.15)
+        return _empty_dataset_build()
+
+    monkeypatch.setattr(train_module, "build_dataset", fake_build_dataset)
+
+    def build_once(_index: int) -> tuple[DatasetBuild, dict[str, object]]:
+        return _build_or_load_dataset(
+            cache_path=cache_path,
+            split="concurrent-cache-unit",
+            counts=CurriculumCounts().scaled(0.001),
+            base_seed=11,
+        )
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        results = list(executor.map(build_once, range(2)))
+
+    assert calls == 1
+    assert sorted(result[1]["loaded"] for result in results) == [False, True]
+    assert cache_path.is_file()
+    assert list(tmp_path.glob("shared.pt.*.tmp")) == []
+
+
+def test_parallel_dataset_generation_matches_serial() -> None:
+    counts = CurriculumCounts(
+        ordinary=2,
+        crowded=0,
+        mirrored_crowded=0,
+        reverse_edge_negative=0,
+        slow_out_and_back=0,
+        archive_failure_per_pattern=0,
+        near_jamb_transfer=0,
+        inside_edge_entry_transfer=0,
+    )
+    kwargs = dict(split="parallel-parity", counts=counts, base_seed=20260928)
+    serial = train_module.build_dataset(**kwargs, dataset_workers=1)
+    parallel = train_module.build_dataset(**kwargs, dataset_workers=2)
+
+    assert serial.worlds == parallel.worlds
+    assert serial.truth_event_rows == parallel.truth_event_rows
+    assert serial.observable_event_keys == parallel.observable_event_keys
+    assert serial.sequence_omitted_truth_events == parallel.sequence_omitted_truth_events
+    assert serial.mixed_actor_tracks == parallel.mixed_actor_tracks
+    assert serial.insufficient_observation_tracks == parallel.insufficient_observation_tracks
+    assert len(serial.samples) == len(parallel.samples)
+    assert len(serial.runtime_samples) == len(parallel.runtime_samples)
+    for left, right in zip(serial.samples, parallel.samples, strict=True):
+        assert left.sample_id == right.sample_id
+        assert left.label == right.label
+        assert torch.equal(left.features, right.features)
+    for left, right in zip(serial.runtime_samples, parallel.runtime_samples, strict=True):
+        assert left.sample_id == right.sample_id
+        assert torch.equal(left.features, right.features)
+
+
+def test_reconstructed_family_population_reuses_base_cache(monkeypatch: pytest.MonkeyPatch) -> None:
+    base = _empty_dataset_build()
+    family = _empty_dataset_build()
+    calls: list[dict[str, object]] = []
+
+    def fake_build_or_load_dataset(**kwargs: object):
+        calls.append(kwargs)
+        is_family = bool(kwargs.get("family_specs"))
+        return (family if is_family else base), {"loaded": not is_family}
+
+    monkeypatch.setattr(train_module, "_build_or_load_dataset", fake_build_or_load_dataset)
+    merged, receipt = _build_or_load_population(
+        cache_path=None,
+        split="train",
+        counts=CurriculumCounts().scaled(0.001),
+        base_seed=1,
+        camera_pitch_sensitivity=False,
+        family_specs=({"case_id": "edge", "synthetic_family": {"generator": {}}},),
+        family_count=25,
+        dataset_workers=7,
+    )
+    assert merged.worlds == 0
+    assert len(calls) == 2
+    assert calls[0].get("family_specs") is None
+    assert calls[1]["counts"] == _zero_curriculum_counts()
+    assert calls[0]["dataset_workers"] == 7
+    assert calls[1]["dataset_workers"] == 7
+    assert receipt["mode"] == "composed_base_plus_family_delta"
+
+
+def test_family_specs_accept_windows_utf8_bom(tmp_path: Path) -> None:
+    spec = {"schema_version": 2, "mode": "passage-real-failure-reconstruction",
+            "case_id": "edge-bom", "synthetic_family": {"status": "testing"}}
+    path = tmp_path / "family.json"
+    path.write_text(json.dumps(spec), encoding="utf-8-sig")
+    assert load_family_specs([path]) == [spec]
+
+
+def test_rejected_family_cannot_reuse_cached_population(tmp_path, monkeypatch):
+    monkeypatch.setattr(train_module, "_dataset_cache_binding", lambda **kwargs: pytest.fail("cache considered before exclusion"))
+    spec = {"schema_version": 2, "mode": "passage-real-failure-reconstruction",
+            "case_id": "bad-geometry", "synthetic_family": {"status": "rejected"}}
+    with pytest.raises(ValueError, match="rejected.*bad-geometry"):
+        _build_or_load_dataset(cache_path=tmp_path / "existing.pt", split="train",
+                               counts=_zero_curriculum_counts(), base_seed=7, family_specs=[spec])
 
 
 def _row(
@@ -307,6 +446,60 @@ def _sample(
     )
 
 
+def _loss_population(base_negative=6, base_positive=2, extra_negative=0, extra_positive=0):
+    template = _sample(boundary="end", camera_role="inside", timestamp_ms=1000,
+                       label=0, event_ms=None, direction=None)
+    return [
+        replace(template, label=label, family=family, sample_id=f"{family}:{label}:{index}")
+        for family, negative, positive in (
+            ("ordinary", base_negative, base_positive),
+            ("reconstruction:case", extra_negative, extra_positive),
+        )
+        for label, count in ((0, negative), (1, positive))
+        for index in range(count)
+    ]
+
+
+def test_class_weighting_preserves_existing_modes():
+    samples = _loss_population()
+    assert _class_weight_values(samples, class_weighting="none") is None
+    assert _class_weight_values(samples, class_weighting="inverse_frequency") == pytest.approx((2 / 3, 2))
+    assert _class_weight_values(samples, class_weighting="base_prior") == pytest.approx((1, 1))
+
+
+@pytest.mark.parametrize("negative,positive", [(0, 20), (30, 0), (10, 10), (300, 7)])
+def test_base_prior_keeps_population_mass_ratio_and_mean_weight(negative, positive):
+    samples = _loss_population(extra_negative=negative, extra_positive=positive)
+    weights = _class_weight_values(samples, class_weighting="base_prior")
+    mass = [sum(weights[s.label] for s in samples if s.label == label) for label in (0, 1)]
+    assert mass[0] / mass[1] == pytest.approx(3)
+    assert sum(mass) / len(samples) == pytest.approx(1)
+    report = _class_weight_report(samples, class_weighting="base_prior")
+    assert report["class_weights"] == list(weights)
+    assert report["base_label_counts"] == {0: 6, 1: 2}
+    assert report["family_label_counts"]["reconstruction:case"] == {0: negative, 1: positive}
+    assert report["weighted_positive_fraction"] == pytest.approx(0.25)
+
+
+@pytest.mark.parametrize("negative,positive", [(0, 2), (6, 0), (0, 0)])
+def test_base_prior_requires_two_classes_in_base_curriculum(negative, positive):
+    samples = _loss_population(negative, positive, extra_negative=2, extra_positive=2)
+    with pytest.raises(RuntimeError, match="base curriculum"):
+        _class_weight_values(samples, class_weighting="base_prior")
+
+
+@pytest.mark.parametrize("arguments", [
+    ["--scale", "0"], ["--scale", "nan"], ["--scale", "-1"],
+    ["--batch-size", "0"], ["--dataset-workers", "0"],
+])
+def test_checkpoint_evaluation_rejects_empty_or_invalid_requests(arguments):
+    from smartcampus.passage.training.synthetic_evaluation import main
+
+    with pytest.raises(SystemExit) as error:
+        main(["--model", "never-loaded.pt", *arguments])
+    assert error.value.code == 2
+
+
 def test_seeded_batches_are_invariant_to_input_order() -> None:
     samples = [
         _sample(
@@ -368,6 +561,29 @@ def test_event_metrics_settle_complementary_boundaries_without_actor_truth() -> 
     assert metrics["settlement_counts"] == {"paired": 1}
     assert metrics["latency_ms"]["early_predictions"] == 0
     assert metrics["latency_ms"]["min"] == 200.0
+
+
+def test_offline_settlement_is_invariant_to_unrelated_synthetic_worlds() -> None:
+    world_a = [
+        BoundaryPrediction("world-a", "a-source-1", "inside", 2, "end", 950.0, 950.0),
+        BoundaryPrediction("world-a", "a-source-2", "inside", 4, "end", 1_000.0, 1_000.0),
+        BoundaryPrediction("world-a", "a-dest", "outside", 5, "start", 1_050.0, 1_050.0),
+    ]
+    mixed = [
+        BoundaryPrediction("world-b", "b-source", "outside", 1, "end", 900.0, 900.0),
+        *world_a,
+        BoundaryPrediction("world-b", "b-dest", "inside", 3, "start", 1_100.0, 1_100.0),
+        BoundaryPrediction("world-c", "c-single", "inside", 6, "start", 4_000.0, 4_000.0),
+    ]
+
+    expected = settle_boundary_predictions(world_a, settle_ms=500.0)
+    actual = tuple(
+        event
+        for event in _settle_predictions_by_stream(mixed, settle_ms=500.0)
+        if event.stream_id == "world-a"
+    )
+
+    assert actual == expected
 
 
 def test_event_metrics_count_unlinked_positive_as_false_event_after_settlement() -> None:

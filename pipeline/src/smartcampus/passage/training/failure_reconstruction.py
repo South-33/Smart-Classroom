@@ -8,6 +8,7 @@ import hashlib
 import math
 import random
 import re
+import warnings
 from dataclasses import replace
 from pathlib import Path
 from typing import Any, Mapping, Sequence
@@ -29,7 +30,10 @@ TRUTH_VALUES = ("crossing", "no_crossing")
 CAMERA_ROLES = ("both", "inside", "outside")
 SCENARIOS = (
     "entry", "exit", "inside_edge_entry_left", "inside_edge_entry_right",
-    "near_jamb_entry", "near_jamb_exit", "hall_passby", "hall_retreat",
+    "near_jamb_entry", "near_jamb_exit",
+    "inside_edge_exit_left", "inside_edge_exit_right",
+    "inside_camera_sweep_retreat_left", "outside_wide_passby",
+    "hall_passby", "hall_retreat",
     "inside_passby", "inside_retreat", "inside_edge_linger", "outside_edge_linger",
     "exit_return_entry",
 )
@@ -99,6 +103,7 @@ def build_failure_spec(
                 }],
                 "pose": {},
                 "cadence": {},
+                "camera": {},
                 "detector_artifacts": {},
                 "detector": {},
                 "fps": [10.0, 30.0],
@@ -178,17 +183,34 @@ def actor_at_speed(actor: Actor, speed_m_s: float) -> Actor:
     return replace(actor, end_ms=actor.start_ms + duration)
 
 
+def validate_family_specs(specs: Sequence[Mapping[str, Any]]) -> None:
+    """Apply exclusions before generation or reuse of a previously built cache."""
+    for spec in specs:
+        if spec.get("schema_version") != 2 or spec.get("mode") != "passage-real-failure-reconstruction":
+            raise ValueError("family spec must use reconstruction schema_version 2")
+        if spec["synthetic_family"].get("status") == "rejected":
+            raise ValueError(f"rejected reconstruction family cannot be used: {spec['case_id']}")
+
+
 def load_family_specs(paths: Sequence[Path]) -> list[dict[str, Any]]:
-    files = []
+    specs: list[dict[str, Any]] = []
+    skipped: list[str] = []
     for path in paths:
-        if path.is_dir():
-            members = sorted(path.glob("*.json"))
-            if not members:
-                raise ValueError(f"family directory contains no JSON specs: {path}")
-            files.extend(members)
-        else:
-            files.append(path)
-    specs = [json.loads(path.read_text(encoding="utf-8")) for path in files]
+        is_directory = path.is_dir()
+        members = sorted(path.glob("*.json")) if is_directory else [path]
+        if not members:
+            raise ValueError(f"family directory contains no JSON specs: {path}")
+        for member in members:
+            spec = json.loads(member.read_text(encoding="utf-8-sig"))
+            if is_directory and spec.get("synthetic_family", {}).get("status") == "rejected":
+                skipped.append(str(member))
+                continue
+            validate_family_specs([spec])
+            specs.append(spec)
+    if skipped:
+        warnings.warn("Skipped rejected reconstruction families: " + ", ".join(skipped), stacklevel=2)
+    if paths and not specs:
+        raise ValueError("no usable reconstruction families in the requested paths")
     ids = [spec["case_id"] for spec in specs]
     if len(set(ids)) != len(ids):
         raise ValueError("family case_ids must be unique")
@@ -202,13 +224,12 @@ def generate_family(spec: Mapping[str, Any], *, count: int, split: str, base_see
     from .synthetic import SyntheticCadenceProfile, SyntheticDetectorArtifactProfile, SyntheticPoseProfile
     from .worlds import calibrated_observation_stress_v2
 
-    if spec.get("schema_version") != 2 or spec.get("mode") != "passage-real-failure-reconstruction":
-        raise ValueError("family spec must use reconstruction schema_version 2")
+    validate_family_specs([spec])
     case_id = str(spec["case_id"])
     if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.-]*", case_id) or not split.strip() or count < 1:
         raise ValueError("valid case_id, split and positive family count are required")
     generator = spec["synthetic_family"]["generator"]
-    if set(generator) - {"actors", "pose", "cadence", "detector_artifacts", "detector", "fps"}:
+    if set(generator) - {"actors", "pose", "cadence", "camera", "detector_artifacts", "detector", "fps"}:
         raise ValueError("unknown generator fields; use synthetic parameters, never recorded observations")
     actor_specs = generator["actors"]
     if not isinstance(actor_specs, list) or not 1 <= len(actor_specs) <= 30:
@@ -219,7 +240,11 @@ def generate_family(spec: Mapping[str, Any], *, count: int, split: str, base_see
         rng = random.Random(seed)
         actors, motion = [], {}
         for actor_index, params in enumerate(actor_specs):
-            if set(params) - {"scenario", "x", "height_m", "start_ms", "speed_m_s", "motion_style"}:
+            if set(params) - {
+                "scenario", "x", "height_m", "start_ms", "speed_m_s", "motion_style",
+                "near_offset_x_m", "near_y_m", "sweep_width_m", "sweep_depth_m",
+                "retreat_x_m", "retreat_y_m",
+            }:
                 raise ValueError("unknown actor fields; recorded boxes/poses are not synthetic parameters")
             scenario = params.get("scenario")
             if scenario not in SCENARIOS:
@@ -228,17 +253,40 @@ def generate_family(spec: Mapping[str, Any], *, count: int, split: str, base_see
             start = _numeric(params.get("start_ms", 300.0), rng)
             if not 0.5 <= height <= 2.5 or not 0 <= start <= 30_000:
                 raise ValueError("height_m must be 0.5..2.5 and start_ms 0..30000")
-            actor = Actor(actor_id=f"actor-{actor_index}", scenario=scenario,
-                          x=_numeric(params.get("x", 2.35), rng), height=height,
-                          start_ms=start, end_ms=start + 4000.0)
+            actor = Actor(
+                actor_id=f"actor-{actor_index}",
+                scenario=scenario,
+                x=_numeric(params.get("x", 2.35), rng),
+                height=height,
+                start_ms=start,
+                end_ms=start + 4000.0,
+                near_offset_x_m=_numeric(params.get("near_offset_x_m", 0.55), rng),
+                near_y_m=_numeric(params.get("near_y_m", 0.36), rng),
+                sweep_width_m=_numeric(params.get("sweep_width_m", 0.28), rng),
+                sweep_depth_m=_numeric(params.get("sweep_depth_m", 0.06), rng),
+                retreat_x_m=_numeric(params.get("retreat_x_m", 1.65), rng),
+                retreat_y_m=_numeric(params.get("retreat_y_m", 1.20), rng),
+            )
+            if actor.sweep_width_m <= 0.0:
+                raise ValueError("synthetic sweep_width_m must be positive")
+            if scenario in {
+                "inside_edge_exit_left",
+                "inside_edge_exit_right",
+                "inside_camera_sweep_retreat_left",
+            } and actor.near_y_m <= 0.0:
+                raise ValueError("inside near-camera sweeps require positive near_y_m")
+            if scenario == "outside_wide_passby" and actor.near_y_m >= 0.0:
+                raise ValueError("outside_wide_passby requires negative near_y_m")
             actors.append(actor_at_speed(actor, _numeric(params.get("speed_m_s", 1.2), rng)))
             style = params.get("motion_style", "normal")
             style = rng.choice(style) if isinstance(style, list) and style else style
             if not isinstance(style, str) or style not in styles:
                 raise ValueError(f"unknown motion style: {style!r}")
             motion[actor.actor_id] = style
-        options = {name: _profile(generator.get(name, {}), rng)
-                   for name in ("pose", "cadence", "detector_artifacts", "detector")}
+        options = {
+            name: _profile(generator.get(name, {}), rng)
+            for name in ("pose", "cadence", "camera", "detector_artifacts", "detector")
+        }
         # Construct profiles now so typos/invalid values fail before expensive generation.
         for name, cls in (("pose", SyntheticPoseProfile), ("cadence", SyntheticCadenceProfile),
                           ("detector_artifacts", SyntheticDetectorArtifactProfile)):
@@ -247,6 +295,13 @@ def generate_family(spec: Mapping[str, Any], *, count: int, split: str, base_see
         for key, value in options["detector"].items():
             if isinstance(value, (float, int)) and (value < 0 or ("probability" in key and value > 1)):
                 raise ValueError(f"invalid detector stress parameter: {key}")
+        camera_keys = {
+            "inside_yaw_offset_deg", "inside_pitch_deg", "inside_hfov_deg",
+            "outside_yaw_offset_deg", "outside_pitch_deg", "outside_hfov_deg",
+        }
+        unknown_camera = set(options["camera"]) - camera_keys
+        if unknown_camera:
+            raise ValueError(f"unknown camera-domain fields: {sorted(unknown_camera)!r}")
         options["motion_styles"] = motion
         options["fps"] = _numeric(generator.get("fps", 30.0), rng)
         if not 1.0 <= options["fps"] <= 60.0:

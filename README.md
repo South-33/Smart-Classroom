@@ -41,13 +41,18 @@ PersonViT and the old V30/V32 passage stack are historical research/replay tools
 ## Try it
 
 ```powershell
-python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -e ".[prototype,desktop,test]"
+.\dev.ps1 setup
 pnpm --dir web install
 pnpm --dir ui/desktop install
 .\dev.ps1 doctor
 .\dev.ps1 test
 ```
+
+`dev.ps1 setup` automatically installs the tested CUDA PyTorch build when an
+NVIDIA GPU is available. Use `setup cpu` only when you intentionally want a
+CPU-only local environment. `doctor` warns when CPU PyTorch is used despite an
+available NVIDIA GPU, and reports unusable CUDA installations as errors. These
+Windows wheel pins do not replace the Jetson's platform-specific PyTorch build.
 
 Run `.\dev.ps1 desktop --remote <jetson-host>` for the desktop client. Run
 `.\dev.ps1 help` for validation, web builds, and Jetson commands.

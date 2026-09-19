@@ -104,66 +104,68 @@ def build_curriculum(
         raise ValueError("split must not be empty")
     for field in fields(counts):
         value = int(getattr(counts, field.name))
-        if field.name in {"near_jamb_transfer", "inside_edge_entry_transfer"}:
-            if value < 0:
-                raise ValueError(f"{field.name} must be non-negative")
-            continue
-        if value <= 0:
-            raise ValueError(f"{field.name} must be positive")
+        if value < 0:
+            raise ValueError(f"{field.name} must be non-negative")
 
     items: list[CurriculumWorld] = []
 
     def add(family: str, worlds: Sequence[WorldLike]) -> None:
         items.extend(CurriculumWorld(family=family, world=world) for world in worlds)
 
-    add(
-        "ordinary",
-        generate_worlds(
-            counts.ordinary,
-            split=_family_split(split, "ordinary"),
-            base_seed=base_seed + 11,
-        ),
-    )
-    add(
-        "crowded",
-        generate_crowded_worlds(
-            counts.crowded,
-            split=_family_split(split, "crowded"),
-            base_seed=base_seed + 23,
-        ),
-    )
-    add(
-        "mirrored_crowded",
-        generate_mirrored_crowded_worlds(
-            counts.mirrored_crowded,
-            split=_family_split(split, "mirrored-crowded"),
-            base_seed=base_seed + 29,
-        ),
-    )
-    add(
-        "reverse_edge_negative",
-        generate_reverse_edge_linger_worlds(
-            counts.reverse_edge_negative,
-            split=_family_split(split, "reverse-edge-negative"),
-            base_seed=base_seed + 37,
-        ),
-    )
-    add(
-        "slow_out_and_back",
-        generate_slow_passage_worlds(
-            counts.slow_out_and_back,
-            split=_family_split(split, "slow-out-and-back"),
-            base_seed=base_seed + 41,
-        ),
-    )
-    add(
-        "archive_failure",
-        generate_archive_failure_family_worlds(
-            counts.archive_failure_per_pattern,
-            split=_family_split(split, "archive-failure"),
-            base_seed=base_seed + 53,
-        ),
-    )
+    if counts.ordinary:
+        add(
+            "ordinary",
+            generate_worlds(
+                counts.ordinary,
+                split=_family_split(split, "ordinary"),
+                base_seed=base_seed + 11,
+            ),
+        )
+    if counts.crowded:
+        add(
+            "crowded",
+            generate_crowded_worlds(
+                counts.crowded,
+                split=_family_split(split, "crowded"),
+                base_seed=base_seed + 23,
+            ),
+        )
+    if counts.mirrored_crowded:
+        add(
+            "mirrored_crowded",
+            generate_mirrored_crowded_worlds(
+                counts.mirrored_crowded,
+                split=_family_split(split, "mirrored-crowded"),
+                base_seed=base_seed + 29,
+            ),
+        )
+    if counts.reverse_edge_negative:
+        add(
+            "reverse_edge_negative",
+            generate_reverse_edge_linger_worlds(
+                counts.reverse_edge_negative,
+                split=_family_split(split, "reverse-edge-negative"),
+                base_seed=base_seed + 37,
+            ),
+        )
+    if counts.slow_out_and_back:
+        add(
+            "slow_out_and_back",
+            generate_slow_passage_worlds(
+                counts.slow_out_and_back,
+                split=_family_split(split, "slow-out-and-back"),
+                base_seed=base_seed + 41,
+            ),
+        )
+    if counts.archive_failure_per_pattern:
+        add(
+            "archive_failure",
+            generate_archive_failure_family_worlds(
+                counts.archive_failure_per_pattern,
+                split=_family_split(split, "archive-failure"),
+                base_seed=base_seed + 53,
+            ),
+        )
     if counts.near_jamb_transfer:
         add(
             "near_jamb_transfer",

@@ -224,10 +224,18 @@ def main(argv: Sequence[str] | None = None) -> None:
         max_sessions=args.max_sessions,
     )
     rendered = json.dumps(result, indent=2, sort_keys=True)
-    print(rendered)
     if args.report is not None:
         args.report.parent.mkdir(parents=True, exist_ok=True)
         args.report.write_text(rendered + "\n", encoding="utf-8")
+        print(json.dumps({
+            "report": str(args.report.resolve()),
+            "session_count": result["session_count"],
+            "labelled_windows": result["overall"],
+            "failure_count": len(result["failures"]),
+            "next": "Read per-session event metrics and exact failures in the report; legacy timing diagnostics are separate.",
+        }, indent=2))
+    else:
+        print(rendered)
 
 
 if __name__ == "__main__":

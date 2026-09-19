@@ -29,6 +29,10 @@ def main(argv: Sequence[str] | None = None) -> None:
         help="Train/evaluate the current bbox+pose Passage model",
     )
     actions.add_parser(
+        "evaluate-synthetic", add_help=False,
+        help="Score an existing checkpoint on independent synthetic worlds/families",
+    )
+    actions.add_parser(
         "evidence", add_help=False,
         help="Summarize bounded installed-camera recording evidence",
     )
@@ -61,6 +65,10 @@ def main(argv: Sequence[str] | None = None) -> None:
         from .train import main as train
 
         train(remaining)
+    elif args.action == "evaluate-synthetic":
+        from .synthetic_evaluation import main as evaluate_synthetic
+
+        evaluate_synthetic(remaining)
     elif args.action == "evidence":
         from .recording_evidence import main as evidence
 

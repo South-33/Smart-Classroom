@@ -13,7 +13,7 @@ SmartCampus developer entry point for Windows.
 #>
 param(
     [Parameter(Position = 0)]
-    [ValidateSet("help", "doctor", "check", "validate", "desktop", "test", "verify", "web-build", "clean", "link", "jetson")]
+    [ValidateSet("help", "setup", "doctor", "check", "validate", "desktop", "test", "verify", "web-build", "clean", "link", "jetson")]
     [string]$Action = "help",
 
     [Parameter(Position = 1, ValueFromRemainingArguments = $true)]
@@ -29,6 +29,7 @@ $env:PYTHONPATH = if ($env:PYTHONPATH) { "$src;$($env:PYTHONPATH)" } else { $src
 function Show-Help {
     Write-Host "SmartCampus developer helper"
     Write-Host ""
+    Write-Host "  .\dev.ps1 setup [auto|gpu|cpu] Install/update the local Python environment; auto uses NVIDIA CUDA when available"
     Write-Host "  .\dev.ps1 doctor              Check the local development environment"
     Write-Host "  .\dev.ps1 check               Validate the canonical production pipeline"
     Write-Host "  .\dev.ps1 validate replay ...     Replay recorded video through production inference"
@@ -45,6 +46,7 @@ function Show-Help {
     Write-Host "      reconstruct --help             Turn one reviewed real failure into a synthetic-family work item"
     Write-Host "      curriculum --help              Inspect/generate synthetic world coverage without training"
     Write-Host "      train --help                   Train/evaluate bbox+pose Passage models"
+    Write-Host "      evaluate-synthetic --help      Score a checkpoint on independent synthetic worlds/families"
     Write-Host "      replay-installed --help        Replay reviewed real recordings through the production observation path"
     Write-Host "      evaluate-installed --help      Score model probabilities on reviewed real lifecycle windows"
     Write-Host "      benchmark-installed --help     Compare one explicit installed-camera suite"
@@ -89,6 +91,73 @@ function Require-VenvPython {
 function Test-ExternalCommand {
     param([string]$Name)
     return $null -ne (Get-Command $Name -ErrorAction SilentlyContinue)
+}
+
+function Test-NvidiaGpu {
+    if (-not (Test-ExternalCommand "nvidia-smi")) { return $false }
+    & nvidia-smi --query-gpu=name --format=csv,noheader 1>$null 2>$null
+    return $LASTEXITCODE -eq 0
+}
+
+function Invoke-LocalSetup {
+    $mode = if ($ActionArgs.Count) { [string]$ActionArgs[0] } else { "auto" }
+    if ($ActionArgs.Count -gt 1 -or $mode.ToLowerInvariant() -notin @("auto", "gpu", "cpu")) {
+        throw "Usage: .\dev.ps1 setup [auto|gpu|cpu]"
+    }
+
+    if (-not (Test-Path -LiteralPath $venvPython -PathType Leaf)) {
+        if (-not (Test-ExternalCommand "python")) { throw "python is not available on PATH." }
+        Write-Host "Creating .venv..."
+        Invoke-NativeChecked "python" @("-m", "venv", ".venv") "Could not create the repo virtual environment"
+    }
+
+    $hasNvidia = Test-NvidiaGpu
+    $useGpu = switch ($mode.ToLowerInvariant()) {
+        "gpu" { $true }
+        "cpu" { $false }
+        default { $hasNvidia }
+    }
+    if ($useGpu -and -not $hasNvidia) {
+        throw "GPU setup was requested, but nvidia-smi did not find a usable NVIDIA GPU. Use '.\dev.ps1 setup cpu' for a CPU-only environment."
+    }
+
+    Invoke-NativeChecked $venvPython @("-m", "pip", "install", "--disable-pip-version-check", "--upgrade", "pip") "pip upgrade failed"
+
+    $targetTag = if ($useGpu) { "+cu130" } else { "+cpu" }
+    $torchTag = @(& $venvPython -c "import torch, torchvision; print(torch.__version__); print(torchvision.__version__)" 2>$null)
+    $torchReady = (
+        $LASTEXITCODE -eq 0 -and
+        $torchTag.Count -eq 2 -and
+        [string]$torchTag[0] -like "2.14.0$targetTag*" -and
+        [string]$torchTag[1] -like "0.29.0$targetTag*"
+    )
+    if (-not $torchReady) {
+        $indexUrl = if ($useGpu) { "https://download.pytorch.org/whl/cu130" } else { "https://download.pytorch.org/whl/cpu" }
+        $backendName = if ($useGpu) { "CUDA 13.0" } else { "CPU" }
+        Write-Host "Installing PyTorch 2.14 $backendName wheels..."
+        # Swap only the backend-specific wheels. The normal project install
+        # below owns shared Python dependencies and avoids needless churn.
+        Invoke-NativeChecked $venvPython @(
+            "-m", "pip", "install", "--disable-pip-version-check", "--force-reinstall", "--no-deps",
+            "torch==2.14.0", "torchvision==0.29.0", "--index-url", $indexUrl
+        ) "$backendName PyTorch install failed"
+    }
+    else {
+        Write-Host ("PyTorch backend already correct: {0}, {1}" -f $torchTag[0], $torchTag[1])
+    }
+
+    Write-Host "Installing SmartCampus local dependencies..."
+    Invoke-NativeChecked $venvPython @("-m", "pip", "install", "--disable-pip-version-check", "-e", ".[prototype,desktop,test]") "SmartCampus dependency install failed"
+    Invoke-NativeChecked $venvPython @("-m", "pip", "check", "--disable-pip-version-check") "Python dependency consistency check failed"
+
+    Invoke-NativeChecked $venvPython @(
+        "-c",
+        "import torch; print('PyTorch    : ' + torch.__version__); print('Device     : ' + (torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'CPU'))"
+    ) "PyTorch verification failed"
+    if ($useGpu) {
+        Invoke-NativeChecked $venvPython @("-c", "import torch; assert torch.cuda.is_available(), 'CUDA wheels are installed but CUDA is unavailable; check the NVIDIA driver'") "CUDA verification failed"
+    }
+    Write-Host "Local Python environment is ready. Run '.\dev.ps1 doctor' for the full check."
 }
 
 function Invoke-NativeChecked {
@@ -150,7 +219,25 @@ function Invoke-PythonTests {
         Invoke-NativeChecked $venvPython (@("-m", "pyflakes") + $specificPythonTargets) "Targeted Python static checks failed"
     }
     else {
-        Invoke-NativeChecked $venvPython @("-m", "pyflakes", "pipeline", "jetson", "ui") "Python static checks failed"
+        # Walking all of ui also walks node_modules/build trees. Check owned
+        # Python files, including new untracked source, without Windows argv limits.
+        $staticCheck = @'
+import os
+from pathlib import Path
+import subprocess
+import sys
+from pyflakes.api import checkPath
+
+paths = subprocess.check_output([
+    "git", "ls-files", "-z", "--cached", "--others", "--exclude-standard",
+    "--", "pipeline", "jetson", "ui",
+]).split(b"\0")
+sources = sorted({os.fsdecode(path) for path in paths if path.endswith(b".py")})
+sources = [path for path in sources if Path(path).is_file()]
+print(f"Static check: {len(sources)} repository Python files", flush=True)
+sys.exit(1 if sum(checkPath(path) for path in sources) else 0)
+'@
+        Invoke-NativeChecked $venvPython @("-c", $staticCheck) "Python static checks failed"
     }
     Invoke-NativeChecked $venvPython (@("-m", "pytest") + $PytestArgs) "Tests failed"
 }
@@ -224,6 +311,24 @@ function Invoke-Doctor {
         Write-Host ("Python     : OK - {0}" -f $version)
         & $venvPython -c "import smartcampus; print('Package    : OK - ' + smartcampus.__file__)"
         if ($LASTEXITCODE -ne 0) { $failures.Add("smartcampus is not importable from .venv") }
+        $torchStatus = @(& $venvPython -c "import json, torch; print(json.dumps({'version':torch.__version__,'cuda_available':torch.cuda.is_available(),'cuda_build':torch.version.cuda,'device':torch.cuda.get_device_name(0) if torch.cuda.is_available() else None}))" 2>$null)
+        if ($LASTEXITCODE -eq 0 -and $torchStatus.Count) {
+            $torch = (($torchStatus -join "`n") | ConvertFrom-Json)
+            $torchDevice = if ($torch.cuda_available) { $torch.device } else { "CPU only" }
+            $torchCuda = if ($torch.cuda_build) { $torch.cuda_build } else { "none" }
+            Write-Host ("PyTorch    : {0}; {1}; CUDA build {2}" -f $torch.version, $torchDevice, $torchCuda)
+            if ((Test-NvidiaGpu) -and -not $torch.cuda_available) {
+                if ($torch.cuda_build) {
+                    $failures.Add("CUDA PyTorch is installed but cannot use the NVIDIA GPU; check the driver or run '.\dev.ps1 setup gpu'")
+                }
+                else {
+                    Write-Warning "Using CPU PyTorch despite an available NVIDIA GPU. If CPU mode was not intentional, run '.\dev.ps1 setup gpu'."
+                }
+            }
+        }
+        else {
+            $failures.Add("PyTorch is not importable from .venv")
+        }
     }
     else {
         Write-Host "Python     : MISSING - .venv\Scripts\python.exe"
@@ -386,6 +491,7 @@ Push-Location $repoRoot
 try {
     switch ($Action) {
         "help" { Show-Help }
+        "setup" { Invoke-LocalSetup }
         "doctor" { Invoke-Doctor }
         "check" {
             Require-VenvPython
