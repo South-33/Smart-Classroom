@@ -58,11 +58,17 @@ def test_safe_snapshot_exposes_only_candidate_blind_opportunity_fields() -> None
         + "\n"
     ).encode()
 
-    snapshot = safe_snapshot(status, schedule, ledger)
+    snapshot = safe_snapshot(
+        status,
+        schedule,
+        ledger,
+        collector_source_sha256="d" * 64,
+    )
     serialized = json.dumps(snapshot)
 
     assert snapshot["collector"]["pid"] == 42
     assert snapshot["collector"]["implementation_sha256"] == "c" * 64
+    assert snapshot["collector"]["source_file_sha256"] == "d" * 64
     assert snapshot["ledger"]["row_count"] == 1
     assert snapshot["ledger"]["rows"][0]["session_id"] == "20260911_060000_abcd"
     assert "must-not-leak" not in serialized

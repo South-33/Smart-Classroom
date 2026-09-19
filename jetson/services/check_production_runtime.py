@@ -142,8 +142,14 @@ def evaluate_runtime(
         failures.append("learned Body ReID must remain disabled in production")
 
     passage = _mapping(status.get("passage"))
-    if passage.get("enabled") is not False:
-        failures.append("passage must remain disabled until a successor classifier is qualified")
+    if passage.get("enabled") is not True:
+        failures.append("Passage pilot must be enabled in production")
+    if passage.get("mode") != "pilot":
+        failures.append(f"Passage mode is {passage.get('mode')!r}, not 'pilot'")
+    if not str(passage.get("candidate_id") or "").strip():
+        failures.append("Passage pilot candidate_id is missing")
+    if not str(passage.get("model_sha256") or "").strip():
+        failures.append("Passage pilot model_sha256 is missing")
 
     target_rate = health.get("target_pair_fps")
     minimum_rate = (
@@ -238,6 +244,8 @@ def evaluate_runtime(
         "optional_features": {
             "body_reid_enabled": body_reid.get("enabled"),
             "passage_enabled": passage.get("enabled"),
+            "passage_mode": passage.get("mode"),
+            "passage_candidate_id": passage.get("candidate_id"),
         },
     }
 

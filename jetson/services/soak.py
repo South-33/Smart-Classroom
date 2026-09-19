@@ -175,6 +175,18 @@ def _summary(values: list[float]) -> dict[str, float] | None:
     }
 
 
+def _boolean_expectation_gate(samples: list[bool], expectation: str) -> bool:
+    if expectation == "ignore":
+        return True
+    if not samples:
+        return False
+    if expectation == "enabled":
+        return all(samples)
+    if expectation == "disabled":
+        return not any(samples)
+    raise ValueError(f"unsupported boolean expectation: {expectation}")
+
+
 def _window_values(
     samples: list[tuple[float, float]],
     *,
@@ -255,7 +267,10 @@ def run_soak(
     interval_seconds: float,
     ipc_dir: Path,
     startup_grace_seconds: float = 20.0,
+    expect_passage: str = "disabled",
 ) -> dict[str, Any]:
+    if expect_passage not in {"disabled", "enabled", "ignore"}:
+        raise ValueError("expect_passage must be one of: disabled, enabled, ignore")
     started = time.monotonic()
     started_wall_time = time.time()
     process_cpu_before = _process_cpu_snapshot()
@@ -272,6 +287,9 @@ def run_soak(
     detector_p50_samples: list[tuple[float, float]] = []
     body_reid_enabled_samples: list[bool] = []
     passage_enabled_samples: list[bool] = []
+    passage_wall_samples: dict[str, list[float]] = {
+        key: [] for key in ("p50_30s", "p95_30s")
+    }
     preparation_samples: dict[str, dict[str, list[float]]] = {
         slot_id: {key: [] for key in ("p50_30s", "p95_30s")}
         for slot_id in ("A", "B")
@@ -391,10 +409,11 @@ def run_soak(
             memory_pressure = health.get("memory_pressure")
             if isinstance(memory_pressure, str):
                 memory_pressure_states.append(memory_pressure)
-            body_reid = health.get("body_reid") or {}
-            body_reid_enabled_samples.append(body_reid.get("enabled") is True)
-            passage = status.get("passage") or {}
-            passage_enabled_samples.append(passage.get("enabled") is True)
+            if not within_startup_grace:
+                body_reid = health.get("body_reid") or {}
+                body_reid_enabled_samples.append(body_reid.get("enabled") is True)
+                passage = status.get("passage") or {}
+                passage_enabled_samples.append(passage.get("enabled") is True)
             if len(current_fps) == 2:
                 combined_samples.append((elapsed, sum(current_fps.values())))
             rss = health.get("process_rss_bytes")
@@ -404,6 +423,10 @@ def run_soak(
             if not within_startup_grace:
                 for key, values in batch_wall_samples.items():
                     value = (stages.get("batch_total_ms") or {}).get(key)
+                    if isinstance(value, (int, float)):
+                        values.append(float(value))
+                for key, values in passage_wall_samples.items():
+                    value = (stages.get("passage_ms") or {}).get(key)
                     if isinstance(value, (int, float)):
                         values.append(float(value))
             detector_call = (stages.get("yolo_call_ms") or {}).get("p50_30s")
@@ -591,8 +614,14 @@ def run_soak(
         and set(yolo_runtimes) == {"tensorrt"},
         "learned_body_reid_remained_disabled": bool(body_reid_enabled_samples)
         and not any(body_reid_enabled_samples),
-        "passage_remained_disabled": bool(passage_enabled_samples)
-        and not any(passage_enabled_samples),
+        "passage_state_matches_expectation": _boolean_expectation_gate(
+            passage_enabled_samples,
+            expect_passage,
+        ),
+        "passage_timing_observed_when_required": (
+            expect_passage != "enabled"
+            or all(passage_wall_samples[key] for key in ("p50_30s", "p95_30s"))
+        ),
     }
     return {
         "duration_seconds": round(time.monotonic() - started, 3),
@@ -618,6 +647,7 @@ def run_soak(
         "optional_features": {
             "body_reid_enabled_observed": any(body_reid_enabled_samples),
             "passage_enabled_observed": any(passage_enabled_samples),
+            "passage_expectation": expect_passage,
         },
         "fps": {slot_id: _summary(values) for slot_id, values in fps_by_slot.items()},
         "combined_fps": _summary([value for _elapsed, value in combined_samples]),
@@ -635,6 +665,7 @@ def run_soak(
                 for slot_id, metrics in preparation_samples.items()
             },
             "batch_total_ms": {key: _summary(values) for key, values in batch_wall_samples.items()},
+            "passage_ms": {key: _summary(values) for key, values in passage_wall_samples.items()},
         },
         "target_pair_fps": None
         if not target_pair_rates
@@ -693,6 +724,15 @@ def main() -> None:
     )
     parser.add_argument("--ipc-dir", type=Path, default=default_ipc_dir())
     parser.add_argument("--output", type=Path)
+    parser.add_argument(
+        "--expect-passage",
+        choices=("disabled", "enabled", "ignore"),
+        default="disabled",
+        help=(
+            "Expected live Passage state after startup grace. Use 'enabled' only for "
+            "post-accuracy Passage runtime qualification; the historical default remains disabled."
+        ),
+    )
     parser.add_argument("--recording-stress-fps", type=float, default=0.0, help="Add a low-priority temporary IPC recording client, up to 15 FPS, while normal recording remains active.")
     args = parser.parse_args()
     duration_seconds = (
@@ -716,6 +756,7 @@ def main() -> None:
             interval_seconds=args.interval,
             ipc_dir=args.ipc_dir,
             startup_grace_seconds=args.startup_grace_seconds,
+            expect_passage=args.expect_passage,
         )
     if recording is not None:
         result["extra_recording_stress"] = recording

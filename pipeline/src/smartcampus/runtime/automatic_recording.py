@@ -476,12 +476,9 @@ def activity_from_status(status: Mapping[str, Any]) -> tuple[bool, tuple[str, ..
     streams = status.get("streams") if isinstance(status.get("streams"), Mapping) else {}
     doorway_person = False
     continuity_rescue_candidate = False
-    for slot_id, stream in streams.items():
+    for stream in streams.values():
         if not isinstance(stream, Mapping):
             continue
-        camera = stream.get("camera")
-        camera = camera if isinstance(camera, Mapping) else {}
-        role = str(camera.get("role") or "").strip().casefold()
         tracks = [track for track in (stream.get("tracks") or ()) if isinstance(track, Mapping)]
         if any(
             isinstance(track.get("appearance_recovery_candidate"), Mapping)

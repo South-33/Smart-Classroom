@@ -1,9 +1,9 @@
-"""Synthetic bbox+pose observations for Passage training.
+"""Synthetic bbox+pose observations for active Passage model development.
 
-This module is intentionally separate from the frozen schema-3 training cache.
-Historical passage receipts bind those files by hash. Training reuses the
-same deterministic world physics and production SFSORT adapter, but adds the
-pose evidence that the real runtime already produces.
+The generator is mutable. Historical experiment artifacts remain reproducible at
+their old paths, but they do not constrain improvements here. Boxes and pose are
+derived from one articulated world and then passed through the production-shaped
+tracking/matching path.
 
 Synthetic actor IDs are used only inside generation and in the returned label
 rows. They are never copied into runtime observations.
@@ -11,6 +11,7 @@ rows. They are never copied into runtime observations.
 
 from __future__ import annotations
 
+from collections import Counter
 from dataclasses import dataclass
 import dataclasses
 import hashlib
@@ -22,49 +23,36 @@ from typing import Any, Mapping, Sequence
 import numpy as np
 
 from smartcampus.person.sfsort_adapter import SFSORTTracker
+from smartcampus.person.yolo_pose_frame import PoseFrameDetections, match_pose_to_tracks
 
-from pipeline.validation.experiments.passage_research.crowded_harness import CrowdedWorld
-from pipeline.validation.experiments.passage_research.physical_harness import (
-    Actor,
+from .worlds import (
     Camera,
+    CrowdedWorld,
+    ObservationStressProfile,
     Scene,
-    actor_state,
+    _StressState,
+    ideal_detection,
+    stressed_detection,
 )
-
-
-COCO_KEYPOINT_NAMES = (
-    "nose",
-    "left_eye",
-    "right_eye",
-    "left_ear",
-    "right_ear",
-    "left_shoulder",
-    "right_shoulder",
-    "left_elbow",
-    "right_elbow",
-    "left_wrist",
-    "right_wrist",
-    "left_hip",
-    "right_hip",
-    "left_knee",
-    "right_knee",
-    "left_ankle",
-    "right_ankle",
+from .geometry import project_visible_body
+from .motion import (
+    COCO_KEYPOINT_NAMES,
+    MotionStyle,
+    articulated_actor_frame,
+    style_for_actor,
 )
+from .runtime_tape import RUNTIME_OBSERVATION_KEYS, RuntimeTape, TrackBoundary
 
-RUNTIME_OBSERVATION_KEYS = frozenset(
-    {
-        "slot_id",
-        "camera_role",
-        "local_track_id",
-        "timestamp_ms",
-        "frame_index",
-        "bbox",
-        "frame_size",
-        "detection_confidence",
-        "association",
-        "pose_keypoints",
-    }
+
+COCO_LEFT_RIGHT_PAIRS = (
+    (1, 2),
+    (3, 4),
+    (5, 6),
+    (7, 8),
+    (9, 10),
+    (11, 12),
+    (13, 14),
+    (15, 16),
 )
 
 # The installed cameras do not have a checked-in optical-axis pitch
@@ -78,24 +66,37 @@ CAMERA_PITCH_ENVELOPE_DEG = {
 
 @dataclass(frozen=True, slots=True)
 class SyntheticPoseProfile:
-    """Small explicit pose-noise envelope for Passage development.
+    """Installed-like pose-output envelope for Passage development.
 
-    These defaults are deliberately conservative and are not claimed to be a
-    fitted distribution of the installed cameras. Real recordings should
-    replace these values once enough pose telemetry is available.
+    Installed RTMPose sidecars show a clear output contract: when a pose
+    candidate decorates a track, nearly every row contains all 17 keypoints,
+    often with very low confidence for weak/occluded joints. Missing pose is
+    primarily a candidate/matching event, not independent physical visibility
+    dropout per joint. Ordinary replay follows that contract. Per-joint dropout
+    remains available only as an explicit stress profile.
     """
 
-    name: str = "articulated_coco_pose_v1"
+    name: str = "rtmpose_presence_semantics_v2"
     full_dropout_probability: float = 0.012
     full_dropout_burst_min_frames: int = 1
     full_dropout_burst_max_frames: int = 3
-    base_joint_dropout_probability: float = 0.025
-    small_person_dropout_weight: float = 0.12
-    overlap_dropout_weight: float = 0.35
-    face_dropout_multiplier: float = 1.35
-    coordinate_jitter_bbox_fraction: float = 0.007
+    base_joint_dropout_probability: float = 0.0
+    small_person_dropout_weight: float = 0.0
+    overlap_dropout_weight: float = 0.0
+    face_dropout_multiplier: float = 1.0
+    unprojectable_joint_confidence: float = 0.001
+    # Sidecars show pose availability/confidence but provide no external joint
+    # ground truth, so ordinary replay must not invent coordinate-error rates.
+    # Non-zero coordinate/candidate-box jitter belongs in explicit stress tests.
+    coordinate_jitter_bbox_fraction: float = 0.0
     confidence_jitter: float = 0.08
     overlap_confidence_penalty: float = 0.45
+    candidate_box_jitter_fraction: float = 0.0
+    # Semantic corruption rates are likewise not identifiable from post-SFSORT
+    # sidecars. Keep them disabled ordinarily and force them in named stresses.
+    left_right_swap_probability: float = 0.0
+    confidently_wrong_joint_probability: float = 0.0
+    candidate_keypoint_permutation_probability: float = 0.0
 
     def __post_init__(self) -> None:
         probabilities = (
@@ -103,6 +104,9 @@ class SyntheticPoseProfile:
             self.base_joint_dropout_probability,
             self.small_person_dropout_weight,
             self.overlap_dropout_weight,
+            self.left_right_swap_probability,
+            self.confidently_wrong_joint_probability,
+            self.candidate_keypoint_permutation_probability,
         )
         if any(not 0.0 <= value <= 1.0 for value in probabilities):
             raise ValueError("synthetic pose probabilities must be within [0, 1]")
@@ -112,6 +116,10 @@ class SyntheticPoseProfile:
             raise ValueError("full pose dropout burst maximum must be >= minimum")
         if self.coordinate_jitter_bbox_fraction < 0.0:
             raise ValueError("pose coordinate jitter must be non-negative")
+        if self.candidate_box_jitter_fraction < 0.0:
+            raise ValueError("pose candidate box jitter must be non-negative")
+        if not 0.0 < self.unprojectable_joint_confidence <= 1.0:
+            raise ValueError("unprojectable joint confidence must be within (0, 1]")
 
 
 @dataclass(frozen=True, slots=True)
@@ -124,10 +132,10 @@ class SyntheticCadenceProfile:
     The envelope is a robustness stress, not a fitted camera law.
     """
 
-    name: str = "irregular_inference_cadence_v1"
-    gap_start_probability: float = 0.025
-    gap_min_ms: float = 120.0
-    gap_max_ms: float = 700.0
+    name: str = "recorded_base_cadence_v1"
+    gap_start_probability: float = 0.0
+    gap_min_ms: float = 0.0
+    gap_max_ms: float = 0.0
 
     def __post_init__(self) -> None:
         if not 0.0 <= self.gap_start_probability <= 1.0:
@@ -136,6 +144,27 @@ class SyntheticCadenceProfile:
             raise ValueError("cadence gap minimum must be non-negative")
         if self.gap_max_ms < self.gap_min_ms:
             raise ValueError("cadence gap maximum must be >= minimum")
+
+
+@dataclass(frozen=True, slots=True)
+class SyntheticDetectorArtifactProfile:
+    """Small detector-output artifacts applied before production SFSORT."""
+
+    name: str = "forced_detector_artifacts_v1"
+    duplicate_probability: float = 0.0
+    merge_probability: float = 0.0
+    duplicate_jitter_fraction: float = 0.012
+    merge_min_iou: float = 0.08
+
+    def __post_init__(self) -> None:
+        if not 0.0 <= self.duplicate_probability <= 1.0:
+            raise ValueError("duplicate probability must be within [0, 1]")
+        if not 0.0 <= self.merge_probability <= 1.0:
+            raise ValueError("merge probability must be within [0, 1]")
+        if self.duplicate_jitter_fraction < 0.0:
+            raise ValueError("duplicate jitter must be non-negative")
+        if not 0.0 <= self.merge_min_iou <= 1.0:
+            raise ValueError("merge minimum IoU must be within [0, 1]")
 
 
 @dataclass(slots=True)
@@ -155,6 +184,86 @@ def _normalize_xy(vector: Sequence[float]) -> tuple[float, float]:
     if norm <= 1e-9:
         return (0.0, 1.0)
     return (x / norm, y / norm)
+
+
+def _box_iou(left: Sequence[float], right: Sequence[float]) -> float:
+    x1 = max(float(left[0]), float(right[0]))
+    y1 = max(float(left[1]), float(right[1]))
+    x2 = min(float(left[2]), float(right[2]))
+    y2 = min(float(left[3]), float(right[3]))
+    intersection = max(0.0, x2 - x1) * max(0.0, y2 - y1)
+    left_area = max(0.0, float(left[2]) - float(left[0])) * max(0.0, float(left[3]) - float(left[1]))
+    right_area = max(0.0, float(right[2]) - float(right[0])) * max(0.0, float(right[3]) - float(right[1]))
+    union = left_area + right_area - intersection
+    return intersection / union if union > 0.0 else 0.0
+
+
+def _detector_artifacts(
+    detections: np.ndarray,
+    actor_ids: Sequence[str],
+    overlaps: Sequence[Mapping[str, Any]],
+    *,
+    world_seed: int,
+    role: str,
+    frame_index: int,
+    camera: Camera,
+    profile: SyntheticDetectorArtifactProfile,
+) -> tuple[np.ndarray, list[str], list[dict[str, Any]], list[tuple[str, ...]]]:
+    rows = [np.asarray(row, dtype=np.float32).copy() for row in detections]
+    actors = [str(value) for value in actor_ids]
+    overlap_rows = [dict(value) for value in overlaps]
+    sources: list[tuple[str, ...]] = [(actor_id,) for actor_id in actors]
+    rng = random.Random(_derived_seed(world_seed, f"detector-artifacts:{role}:{frame_index}"))
+
+    if len(rows) >= 2 and profile.merge_probability > 0.0:
+        candidate_pairs = [
+            (i, j)
+            for i in range(len(rows))
+            for j in range(i + 1, len(rows))
+            if _box_iou(rows[i][:4], rows[j][:4]) >= profile.merge_min_iou
+        ]
+        if candidate_pairs and rng.random() < profile.merge_probability:
+            left, right = rng.choice(candidate_pairs)
+            first, second = rows[left], rows[right]
+            left_actor = actors[left]
+            right_actor = actors[right]
+            merged_sources = tuple(dict.fromkeys((left_actor, right_actor)))
+            merged = first.copy()
+            merged[0] = min(float(first[0]), float(second[0]))
+            merged[1] = min(float(first[1]), float(second[1]))
+            merged[2] = max(float(first[2]), float(second[2]))
+            merged[3] = max(float(first[3]), float(second[3]))
+            merged[4] = max(0.05, min(float(first[4]), float(second[4])) * 0.92)
+            keep = [index for index in range(len(rows)) if index not in {left, right}]
+            rows = [rows[index] for index in keep] + [merged]
+            actors = [actors[index] for index in keep] + [left_actor]
+            overlap_rows = [overlap_rows[index] for index in keep] + [
+                {"occluder_actor_id": None, "fraction": 1.0}
+            ]
+            sources = [sources[index] for index in keep] + [merged_sources]
+
+    for index in list(range(len(rows))):
+        if profile.duplicate_probability <= 0.0 or rng.random() >= profile.duplicate_probability:
+            continue
+        row = rows[index].copy()
+        width = max(1.0, float(row[2]) - float(row[0]))
+        height = max(1.0, float(row[3]) - float(row[1]))
+        dx = rng.gauss(0.0, profile.duplicate_jitter_fraction * width)
+        dy = rng.gauss(0.0, profile.duplicate_jitter_fraction * height)
+        row[0] = max(0.0, float(row[0]) + dx)
+        row[1] = max(0.0, float(row[1]) + dy)
+        row[2] = min(float(camera.width), float(row[2]) + dx)
+        row[3] = min(float(camera.height), float(row[3]) + dy)
+        row[4] = max(0.05, float(row[4]) * 0.88)
+        rows.append(row)
+        actors.append(actors[index])
+        overlap_rows.append(dict(overlap_rows[index]))
+        sources.append(tuple(sources[index]))
+
+    array = np.asarray(rows, dtype=np.float32)
+    if array.size == 0:
+        array = np.empty((0, 6), dtype=np.float32)
+    return array.reshape(-1, 6), actors, overlap_rows, sources
 
 
 def _with_pitch(camera: Camera, pitch_deg: float) -> Camera:
@@ -183,7 +292,7 @@ def camera_pitch_variants(
     *,
     world_seed: int,
 ) -> dict[str, Camera]:
-    """Add deterministic pitch uncertainty without changing frozen camera helpers."""
+    """Draw deterministic absolute pitch sensitivity without changing camera yaw."""
 
     output: dict[str, Camera] = {}
     for role, camera in cameras.items():
@@ -194,112 +303,35 @@ def camera_pitch_variants(
     return output
 
 
-def _actor_keypoints_world(
-    actor: Actor,
-    *,
-    timestamp_ms: float,
-) -> tuple[tuple[float, float, float], ...] | None:
-    state = actor_state(actor, timestamp_ms)
-    if state is None:
-        return None
-    center, heading = state
-    forward = _normalize_xy(heading)
-    lateral = (-forward[1], forward[0])
-    cx, cy = float(center[0]), float(center[1])
-    height = float(actor.height)
-    gait = math.sin(timestamp_ms / 430.0 * math.tau) * 0.16
 
-    def offset(
-        *,
-        lateral_m: float = 0.0,
-        forward_m: float = 0.0,
-        z_fraction: float,
-    ) -> tuple[float, float, float]:
-        return (
-            cx + lateral[0] * lateral_m + forward[0] * forward_m,
-            cy + lateral[1] * lateral_m + forward[1] * forward_m,
-            height * z_fraction,
-        )
-
-    # COCO ordering. Left/right are actor-relative, not image-relative.
-    nose = offset(forward_m=0.075, z_fraction=0.935)
-    left_eye = offset(lateral_m=0.034, forward_m=0.045, z_fraction=0.955)
-    right_eye = offset(lateral_m=-0.034, forward_m=0.045, z_fraction=0.955)
-    left_ear = offset(lateral_m=0.078, z_fraction=0.935)
-    right_ear = offset(lateral_m=-0.078, z_fraction=0.935)
-
-    joints: list[tuple[float, float, float]] = [
-        nose,
-        left_eye,
-        right_eye,
-        left_ear,
-        right_ear,
-    ]
-    for side in (1.0, -1.0):
-        shoulder = offset(lateral_m=0.205 * side, z_fraction=0.80)
-        elbow = (
-            shoulder[0] - forward[0] * gait * 0.75 * side,
-            shoulder[1] - forward[1] * gait * 0.75 * side,
-            height * 0.63,
-        )
-        wrist = (
-            shoulder[0] - forward[0] * gait * 1.10 * side,
-            shoulder[1] - forward[1] * gait * 1.10 * side,
-            height * 0.49,
-        )
-        hip = offset(lateral_m=0.105 * side, z_fraction=0.51)
-        knee = (
-            hip[0] + forward[0] * gait * side,
-            hip[1] + forward[1] * gait * side,
-            height * 0.285,
-        )
-        ankle = (
-            hip[0] + forward[0] * gait * 1.35 * side,
-            hip[1] + forward[1] * gait * 1.35 * side,
-            height * 0.045,
-        )
-        joints.extend((shoulder, elbow, wrist, hip, knee, ankle))
-
-    # The loop creates left shoulder/elbow/wrist/hip/knee/ankle followed by the
-    # right side. Reorder to standard COCO interleaving.
-    left = joints[5:11]
-    right = joints[11:17]
-    return tuple(
-        joints[:5]
-        + [
-            left[0],
-            right[0],
-            left[1],
-            right[1],
-            left[2],
-            right[2],
-            left[3],
-            right[3],
-            left[4],
-            right[4],
-            left[5],
-            right[5],
-        ]
-    )
+def _motion_styles_for_world(
+    world: CrowdedWorld,
+    overrides: Mapping[str, MotionStyle] | None = None,
+) -> dict[str, MotionStyle]:
+    styles = {
+        actor.actor_id: style_for_actor(world_seed=world.seed, actor_id=actor.actor_id)
+        for actor in world.actors
+    }
+    if overrides is not None:
+        unknown = set(overrides) - set(styles)
+        if unknown:
+            raise ValueError(f"motion style override references unknown actors: {sorted(unknown)!r}")
+        styles.update({str(actor_id): style for actor_id, style in overrides.items()})
+    return styles
 
 
-def _blocked_by_partition(camera: Camera, point: Sequence[float], scene: Scene) -> bool:
-    camera_y = float(camera.origin[1])
-    point_y = float(point[1])
-    if (camera_y - scene.partition_y) * (point_y - scene.partition_y) >= 0.0:
-        return False
-    denominator = point_y - camera_y
-    if abs(denominator) <= 1e-12:
-        return False
-    fraction = (scene.partition_y - camera_y) / denominator
-    if not 0.0 < fraction < 1.0:
-        return False
-    x = camera.origin[0] + (float(point[0]) - camera.origin[0]) * fraction
-    z = camera.origin[2] + (float(point[2]) - camera.origin[2]) * fraction
-    return not (
-        scene.doorway_min_x <= x <= scene.doorway_max_x
-        and 0.0 <= z <= scene.doorway_height
-    )
+def _motion_styles_from_stream(
+    world: CrowdedWorld, detection_stream: Mapping[str, Any]
+) -> dict[str, MotionStyle]:
+    raw = detection_stream.get("motion_styles")
+    if not isinstance(raw, Mapping):
+        return _motion_styles_for_world(world)
+    overrides: dict[str, MotionStyle] = {}
+    for actor_id, payload in raw.items():
+        if not isinstance(payload, Mapping):
+            continue
+        overrides[str(actor_id)] = MotionStyle(**dict(payload))
+    return _motion_styles_for_world(world, overrides)
 
 
 class SyntheticPoseObserver:
@@ -312,12 +344,14 @@ class SyntheticPoseObserver:
         cameras: Mapping[str, Camera],
         scene: Scene | None = None,
         profile: SyntheticPoseProfile | None = None,
+        motion_styles: Mapping[str, MotionStyle] | None = None,
     ) -> None:
         self.world = world
         self.cameras = cameras
         self.scene = Scene() if scene is None else scene
         self.profile = SyntheticPoseProfile() if profile is None else profile
         self.actors = {actor.actor_id: actor for actor in world.actors}
+        self.styles = _motion_styles_for_world(world, motion_styles)
         self._states: dict[tuple[str, str], _PoseState] = {}
 
     def _state(self, role: str, actor_id: str) -> _PoseState:
@@ -345,9 +379,14 @@ class SyntheticPoseObserver:
         actor = self.actors.get(str(actor_id))
         if actor is None:
             raise KeyError(f"unknown synthetic actor: {actor_id}")
-        world_points = _actor_keypoints_world(actor, timestamp_ms=float(timestamp_ms))
-        if world_points is None:
+        frame = articulated_actor_frame(
+            actor,
+            timestamp_ms=float(timestamp_ms),
+            style=self.styles[actor.actor_id],
+        )
+        if frame is None:
             return [[0.0, 0.0, 0.0] for _ in COCO_KEYPOINT_NAMES]
+        world_points = frame.keypoints
 
         state = self._state(str(role), str(actor_id))
         if state.full_dropout_remaining > 0:
@@ -378,17 +417,22 @@ class SyntheticPoseObserver:
 
         output: list[list[float]] = []
         for index, point in enumerate(world_points):
-            if _blocked_by_partition(camera, point, self.scene):
-                output.append([0.0, 0.0, 0.0])
-                continue
             projected = camera.project(point)
             if projected is None:
-                output.append([0.0, 0.0, 0.0])
+                # RTMPose emits a full 17-keypoint tensor once a candidate is
+                # matched. The coarse synthetic camera can make an articulated
+                # point mathematically unprojectable even though the detector
+                # box is valid; represent that uncertainty as a very-low-
+                # confidence guess instead of changing the runtime presence bit.
+                output.append(
+                    [
+                        float((x1 + x2) * 0.5),
+                        float((y1 + y2) * 0.5),
+                        float(self.profile.unprojectable_joint_confidence),
+                    ]
+                )
                 continue
             u, v, _depth = projected
-            if not (0.0 <= u < camera.width and 0.0 <= v < camera.height):
-                output.append([0.0, 0.0, 0.0])
-                continue
 
             dropout = base_dropout
             if index <= 4:
@@ -406,7 +450,80 @@ class SyntheticPoseObserver:
                     float(confidence),
                 ]
             )
+
+        if state.rng.random() < self.profile.left_right_swap_probability:
+            for left_index, right_index in COCO_LEFT_RIGHT_PAIRS:
+                output[left_index], output[right_index] = output[right_index], output[left_index]
+
+        if state.rng.random() < self.profile.confidently_wrong_joint_probability:
+            visible = [index for index, point in enumerate(output) if point[2] > 0.0]
+            if visible:
+                index = state.rng.choice(visible)
+                output[index] = [
+                    state.rng.uniform(x1, x2),
+                    state.rng.uniform(y1, y2),
+                    state.rng.uniform(0.72, 0.98),
+                ]
         return output
+
+    def candidate(
+        self,
+        *,
+        role: str,
+        actor_id: str,
+        timestamp_ms: float,
+        overlap_fraction: float = 0.0,
+    ) -> tuple[list[float], float, list[list[float]]] | None:
+        """Generate one pose-model candidate independently of detector rows.
+
+        The candidate box comes from the physical actor/body projection, not
+        from the person detector observation.  The production matcher later
+        decides whether it decorates any tracker-owned person.
+        """
+
+        camera = self.cameras[str(role)]
+        actor = self.actors.get(str(actor_id))
+        if actor is None:
+            raise KeyError(f"unknown synthetic actor: {actor_id}")
+        frame = articulated_actor_frame(
+            actor,
+            timestamp_ms=float(timestamp_ms),
+            style=self.styles[actor.actor_id],
+        )
+        if frame is None:
+            return None
+        projected = project_visible_body(camera, frame.surface_points, self.scene)
+        if projected is None:
+            return None
+        bbox = [float(value) for value in projected.bbox]
+        pose = self.observe(
+            role=str(role),
+            actor_id=str(actor_id),
+            timestamp_ms=float(timestamp_ms),
+            bbox=bbox,
+            overlap_fraction=overlap_fraction,
+        )
+        state = self._state(str(role), str(actor_id))
+        width = max(1.0, bbox[2] - bbox[0])
+        height = max(1.0, bbox[3] - bbox[1])
+        jitter = self.profile.candidate_box_jitter_fraction
+        dx = state.rng.gauss(0.0, jitter * width)
+        dy = state.rng.gauss(0.0, jitter * height)
+        ds = state.rng.gauss(0.0, jitter * 0.5)
+        cx = (bbox[0] + bbox[2]) * 0.5 + dx
+        cy = (bbox[1] + bbox[3]) * 0.5 + dy
+        scale = max(0.88, min(1.12, 1.0 + ds))
+        half_width = width * 0.5 * scale
+        half_height = height * 0.5 * scale
+        candidate_box = [
+            max(0.0, cx - half_width),
+            max(0.0, cy - half_height),
+            min(float(camera.width), cx + half_width),
+            min(float(camera.height), cy + half_height),
+        ]
+        confidences = [float(point[2]) for point in pose if float(point[2]) > 0.0]
+        confidence = max(0.05, min(0.99, sum(confidences) / len(confidences))) if confidences else 0.05
+        return candidate_box, confidence, pose
 
 
 def _association_payload(state: Any | None) -> dict[str, Any]:
@@ -423,7 +540,244 @@ def _association_payload(state: Any | None) -> dict[str, Any]:
     }
 
 
-def runtime_track_observations(
+def _pose_frame_detections(
+    observer: SyntheticPoseObserver,
+    world: CrowdedWorld,
+    *,
+    role: str,
+    timestamp_ms: float,
+    overlap_by_actor: Mapping[str, float],
+) -> PoseFrameDetections:
+    """Build a full-frame pose candidate set without detector-row linkage."""
+
+    candidates: list[tuple[str, list[float], float, list[list[float]]]] = []
+    for actor in world.actors:
+        candidate = observer.candidate(
+            role=str(role),
+            actor_id=str(actor.actor_id),
+            timestamp_ms=float(timestamp_ms),
+            overlap_fraction=float(overlap_by_actor.get(str(actor.actor_id), 0.0)),
+        )
+        if candidate is None:
+            continue
+        box, confidence, keypoints = candidate
+        candidates.append((str(actor.actor_id), box, confidence, keypoints))
+
+    if len(candidates) >= 2 and observer.profile.candidate_keypoint_permutation_probability > 0.0:
+        rng = random.Random(
+            _derived_seed(
+                world.seed,
+                f"pose-candidate-permutation:{role}:{float(timestamp_ms):.6f}",
+            )
+        )
+        if rng.random() < observer.profile.candidate_keypoint_permutation_probability:
+            keypoints = [candidate[3] for candidate in candidates]
+            keypoints = keypoints[1:] + keypoints[:1]
+            candidates = [
+                (actor_id, box, confidence, wrong_keypoints)
+                for (actor_id, box, confidence, _), wrong_keypoints in zip(
+                    candidates, keypoints, strict=True
+                )
+            ]
+
+    if not candidates:
+        return PoseFrameDetections(
+            boxes=np.empty((0, 4), dtype=np.float32),
+            confidences=np.empty((0,), dtype=np.float32),
+            keypoints=np.empty((0, len(COCO_KEYPOINT_NAMES), 3), dtype=np.float32),
+        )
+    return PoseFrameDetections(
+        boxes=np.asarray([candidate[1] for candidate in candidates], dtype=np.float32),
+        confidences=np.asarray([candidate[2] for candidate in candidates], dtype=np.float32),
+        keypoints=np.asarray([candidate[3] for candidate in candidates], dtype=np.float32),
+    )
+
+
+def _intersection_fraction(target: Sequence[float], occluder: Sequence[float]) -> float:
+    x1 = max(float(target[0]), float(occluder[0]))
+    y1 = max(float(target[1]), float(occluder[1]))
+    x2 = min(float(target[2]), float(occluder[2]))
+    y2 = min(float(target[3]), float(occluder[3]))
+    intersection = max(0.0, x2 - x1) * max(0.0, y2 - y1)
+    target_area = max(1.0, float(target[2]) - float(target[0])) * max(
+        1.0, float(target[3]) - float(target[1])
+    )
+    return intersection / target_area
+
+
+def passage_detection_frame_count(world: CrowdedWorld, *, fps: float) -> int:
+    if fps <= 0.0:
+        raise ValueError("synthetic FPS must be positive")
+    frame_period_ms = 1000.0 / float(fps)
+    final_ms = max((float(actor.end_ms) for actor in world.actors), default=0.0)
+    return int(math.ceil(final_ms / frame_period_ms)) + 1
+
+
+def generate_passage_detection_stream(
+    world: CrowdedWorld,
+    *,
+    cameras: Mapping[str, Camera],
+    scene: Scene,
+    fps: float = 30.0,
+    stress_profile: ObservationStressProfile | None = None,
+    pair_source_skew_ms: Sequence[float] | None = None,
+    motion_styles: Mapping[str, MotionStyle] | None = None,
+) -> dict[str, Any]:
+    """Generate detector rows from the same articulated bodies used for pose.
+
+    This is the active Stage-A generator. Historical world definitions still
+    provide travel and truth, while body orientation, proportions, arm motion,
+    crouch/jump/skip stress, detector boxes, and pose all share one 3D frame.
+    """
+
+    frame_period_ms = 1000.0 / float(fps)
+    frame_count = passage_detection_frame_count(world, fps=fps)
+    if pair_source_skew_ms is not None and len(pair_source_skew_ms) != frame_count:
+        raise ValueError(
+            "pair_source_skew_ms must contain exactly one signed A-minus-B skew per frame"
+        )
+
+    styles = _motion_styles_for_world(world, motion_styles)
+    stress_states: dict[tuple[str, str], _StressState] = {}
+    for role in cameras:
+        for actor in world.actors:
+            stress_states[(str(role), actor.actor_id)] = _StressState(
+                random.Random(_derived_seed(world.seed, f"detector:{role}:{actor.actor_id}"))
+            )
+
+    frames: list[dict[str, dict[str, Any]]] = []
+    digest = hashlib.sha256()
+    occlusion_drops: Counter[str] = Counter()
+    stress_drops: Counter[str] = Counter()
+    max_simultaneous: Counter[str] = Counter()
+    for frame_index in range(frame_count):
+        nominal_ms = frame_index * frame_period_ms
+        frame_payload: dict[str, dict[str, Any]] = {}
+        for role, camera in cameras.items():
+            role_name = str(role)
+            timestamp_ms = nominal_ms
+            if pair_source_skew_ms is not None:
+                signed_skew = float(pair_source_skew_ms[frame_index])
+                timestamp_ms += (0.5 if role_name == "inside" else -0.5) * signed_skew
+
+            candidates: list[dict[str, Any]] = []
+            for actor in world.actors:
+                body = articulated_actor_frame(
+                    actor,
+                    timestamp_ms=timestamp_ms,
+                    style=styles[actor.actor_id],
+                )
+                if body is None:
+                    continue
+                projected = project_visible_body(camera, body.surface_points, scene)
+                if stress_profile is None:
+                    row = ideal_detection(projected, camera)
+                    stress_dropped = False
+                else:
+                    row, stress_dropped = stressed_detection(
+                        projected,
+                        camera,
+                        profile=stress_profile,
+                        state=stress_states[(role_name, actor.actor_id)],
+                    )
+                if stress_dropped:
+                    stress_drops[role_name] += 1
+                if not len(row):
+                    continue
+                hips = body.keypoints[11:13]
+                torso = tuple((hips[0][index] + hips[1][index]) * 0.5 for index in range(3))
+                torso_image = camera.project(torso)
+                if torso_image is None:
+                    continue
+                candidates.append(
+                    {
+                        "actor_id": actor.actor_id,
+                        "bbox": tuple(float(value) for value in row[0, :4]),
+                        "confidence": float(row[0, 4]),
+                        "depth": float(torso_image[2]),
+                    }
+                )
+
+            max_simultaneous[role_name] = max(
+                int(max_simultaneous[role_name]), len(candidates)
+            )
+            kept: list[dict[str, Any]] = []
+            for candidate in sorted(candidates, key=lambda value: float(value["depth"])):
+                overlaps = [
+                    (
+                        _intersection_fraction(candidate["bbox"], nearer["bbox"]),
+                        nearer,
+                    )
+                    for nearer in kept
+                ]
+                covered, occluder = (
+                    max(overlaps, key=lambda item: item[0]) if overlaps else (0.0, None)
+                )
+                if covered >= 0.72:
+                    occlusion_drops[role_name] += 1
+                    continue
+                item = dict(candidate)
+                item["confidence"] = max(
+                    0.05, float(candidate["confidence"]) - 0.18 * covered
+                )
+                item["appearance_overlap"] = {
+                    "occluder_actor_id": None if occluder is None else occluder["actor_id"],
+                    "fraction": float(covered),
+                }
+                kept.append(item)
+
+            rows = np.asarray(
+                [
+                    (*item["bbox"], float(item["confidence"]), 0.0)
+                    for item in kept
+                ],
+                dtype=np.float32,
+            )
+            if rows.size == 0:
+                rows = np.empty((0, 6), dtype=np.float32)
+            actors = [str(item["actor_id"]) for item in kept]
+            crowd_overlap = [
+                max(
+                    (
+                        _intersection_fraction(item["bbox"], other["bbox"])
+                        for other in kept
+                        if other is not item
+                    ),
+                    default=0.0,
+                )
+                for item in kept
+            ]
+            payload = {
+                "rows": rows,
+                "actors": actors,
+                "appearance_overlap": [item["appearance_overlap"] for item in kept],
+                "crowd_overlap_fraction": crowd_overlap,
+                "source_timestamp_ms": float(timestamp_ms),
+            }
+            frame_payload[role_name] = payload
+            digest.update(role_name.encode("utf-8"))
+            digest.update(frame_index.to_bytes(4, "little", signed=False))
+            digest.update(rows.tobytes())
+            digest.update("|".join(actors).encode("utf-8"))
+        frames.append(frame_payload)
+
+    return {
+        "fps": float(fps),
+        "frames": frames,
+        "digest_sha256": digest.hexdigest(),
+        "max_simultaneous_detections": dict(max_simultaneous),
+        "occlusion_drops": dict(occlusion_drops),
+        "stress_drops": dict(stress_drops),
+        "stress_profile": (
+            None if stress_profile is None else dataclasses.asdict(stress_profile)
+        ),
+        "motion_styles": {
+            actor_id: dataclasses.asdict(style) for actor_id, style in styles.items()
+        },
+    }
+
+
+def runtime_track_replay(
     world: CrowdedWorld,
     detection_stream: Mapping[str, Any],
     *,
@@ -432,12 +786,20 @@ def runtime_track_observations(
     scene: Scene | None = None,
     pose_profile: SyntheticPoseProfile | None = None,
     cadence_profile: SyntheticCadenceProfile | None = None,
-) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
-    """Run production SFSORT and return separate runtime and labels ledgers.
+    detector_artifact_profile: SyntheticDetectorArtifactProfile | None = None,
+    retire_tracks: bool = True,
+) -> tuple[RuntimeTape, list[dict[str, Any]]]:
+    """Replay synthetic detections through production tracking and pose matching.
 
-    Pose is generated per detector row, then attached to the SFSORT output by
-    SFSORT's matched detector-row index. This mirrors the runtime ownership
-    boundary: tracking decides which observation exists; pose only decorates it.
+    Detector rows enter production SFSORT. Independently generated full-frame
+    pose candidates then enter the production one-to-one pose matcher. Synthetic
+    actor identity remains in a scorer-only ledger and is never used to repair
+    tracker fragments or choose a pose match.
+
+    When ``retire_tracks`` is true, the synthetic camera continues with empty
+    post-roll frames until SFSORT actually expires its lost tracks. When false,
+    live tracks at the clip boundary are explicitly censored instead of being
+    treated as deaths.
     """
 
     fps = float(detection_stream["fps"])
@@ -451,9 +813,11 @@ def runtime_track_observations(
         cameras=cameras,
         scene=scene,
         profile=pose_profile,
+        motion_styles=_motion_styles_from_stream(world, detection_stream),
     )
     observations: list[dict[str, Any]] = []
     labels: list[dict[str, Any]] = []
+    boundaries: list[TrackBoundary] = []
     cadence = SyntheticCadenceProfile() if cadence_profile is None else cadence_profile
     cadence_rng = {
         role: random.Random(_derived_seed(world.seed, f"inference-cadence:{role}"))
@@ -461,91 +825,247 @@ def runtime_track_observations(
     }
     gap_until_ms = {role: float("-inf") for role in cameras}
     seen_roles: set[str] = set()
-    last_frame_index = max(0, len(detection_stream["frames"]) - 1)
+    last_timestamp_ms = {str(role): 0.0 for role in cameras}
+    last_processed_frame = {str(role): -1 for role in cameras}
+
+    def known_track_ids(role: str) -> set[int]:
+        tracker = trackers[role]
+        return {
+            int(state.track_id)
+            for state in (*tracker.tracked_stracks, *tracker.lost_stracks)
+        }
+
+    def process_role(
+        *,
+        role: str,
+        camera: Camera,
+        frame_index: int,
+        timestamp_ms: float,
+        payload: Mapping[str, Any],
+    ) -> None:
+        raw_detections = np.asarray(payload.get("rows", ()), dtype=np.float32)
+        if raw_detections.size == 0:
+            raw_detections = np.empty((0, 6), dtype=np.float32)
+        else:
+            raw_detections = raw_detections.reshape(-1, 6)
+        raw_actor_ids = [str(value) for value in payload.get("actors", ())]
+        if len(raw_actor_ids) != len(raw_detections):
+            raise RuntimeError("synthetic actor rows must align with detector rows")
+        raw_overlaps = payload.get("appearance_overlap") or [
+            {"fraction": 0.0} for _ in raw_actor_ids
+        ]
+        if len(raw_overlaps) != len(raw_detections):
+            raise RuntimeError("synthetic overlap metadata must align with detector rows")
+
+        pose_overlap_by_actor = {
+            actor_id: float(raw_overlaps[index].get("fraction", 0.0))
+            for index, actor_id in enumerate(raw_actor_ids)
+        }
+        detections = raw_detections
+        actor_ids = list(raw_actor_ids)
+        overlaps = [dict(value) for value in raw_overlaps]
+        detection_sources: list[tuple[str, ...]] = [
+            (actor_id,) for actor_id in actor_ids
+        ]
+        if detector_artifact_profile is not None and len(detections):
+            detections, actor_ids, overlaps, detection_sources = _detector_artifacts(
+                detections,
+                actor_ids,
+                overlaps,
+                world_seed=world.seed,
+                role=str(role),
+                frame_index=frame_index,
+                camera=camera,
+                profile=detector_artifact_profile,
+            )
+
+        before = known_track_ids(role)
+        tracked = trackers[role].update(detections)
+        after = known_track_ids(role)
+        for retired_id in sorted(before - after):
+            boundaries.append(
+                TrackBoundary(
+                    slot_id=str(camera.slot_id),
+                    camera_role=str(role),
+                    local_track_id=retired_id,
+                    kind="retired",
+                    timestamp_ms=float(timestamp_ms),
+                    frame_index=int(frame_index),
+                )
+            )
+
+        tracker_state_by_id = {
+            int(state.track_id): state for state in trackers[role].tracked_stracks
+        }
+        pose_matches: dict[int, tuple[tuple[float, float, float], ...]] = {}
+        if len(tracked):
+            pose_detections = _pose_frame_detections(
+                pose_observer,
+                world,
+                role=str(role),
+                timestamp_ms=timestamp_ms,
+                overlap_by_actor=pose_overlap_by_actor,
+            )
+            track_boxes = {
+                int(row[4]): tuple(float(value) for value in row[:4])
+                for row in tracked
+            }
+            pose_matches = match_pose_to_tracks(
+                pose_detections,
+                track_boxes,
+                detector_shape=(int(camera.height), int(camera.width)),
+                original_shape=(int(camera.height), int(camera.width)),
+            )
+        for row in tracked:
+            detection_index = int(row[7])
+            if not 0 <= detection_index < len(detections):
+                raise RuntimeError(
+                    "SFSORT output detector index cannot be resolved to the synthetic observation"
+                )
+            local_track_id = int(row[4])
+            confidence = float(row[5])
+            matched_pose = pose_matches.get(local_track_id)
+            observation = {
+                "slot_id": str(camera.slot_id),
+                "camera_role": str(role),
+                "local_track_id": local_track_id,
+                "timestamp_ms": float(timestamp_ms),
+                "frame_index": int(frame_index),
+                "bbox": [int(round(float(value))) for value in row[:4]],
+                "frame_size": [int(camera.width), int(camera.height)],
+                "detection_confidence": confidence,
+                "association": _association_payload(
+                    tracker_state_by_id.get(local_track_id)
+                ),
+                "pose_keypoints": (
+                    [[0.0, 0.0, 0.0] for _ in COCO_KEYPOINT_NAMES]
+                    if matched_pose is None
+                    else [list(point) for point in matched_pose]
+                ),
+            }
+            if frozenset(observation) != RUNTIME_OBSERVATION_KEYS:
+                raise RuntimeError("Passage runtime observation schema changed unexpectedly")
+            observations.append(observation)
+            sources = detection_sources[detection_index]
+            labels.append(
+                {
+                    "slot_id": str(camera.slot_id),
+                    "camera_role": str(role),
+                    "local_track_id": local_track_id,
+                    "timestamp_ms": float(timestamp_ms),
+                    "frame_index": int(frame_index),
+                    "actor_id": sources[0] if len(sources) == 1 else None,
+                    "actor_ids": list(sources),
+                }
+            )
+        last_timestamp_ms[str(role)] = max(last_timestamp_ms[str(role)], float(timestamp_ms))
+        last_processed_frame[str(role)] = max(last_processed_frame[str(role)], int(frame_index))
+
+    def maybe_process(
+        *,
+        role: str,
+        camera: Camera,
+        frame_index: int,
+        timestamp_ms: float,
+        payload: Mapping[str, Any],
+    ) -> bool:
+        first_for_role = str(role) not in seen_roles
+        if not first_for_role and timestamp_ms < gap_until_ms[role]:
+            return False
+        seen_roles.add(str(role))
+        process_role(
+            role=role,
+            camera=camera,
+            frame_index=frame_index,
+            timestamp_ms=timestamp_ms,
+            payload=payload,
+        )
+        if (
+            cadence.gap_start_probability > 0.0
+            and cadence_rng[role].random() < cadence.gap_start_probability
+        ):
+            gap_until_ms[role] = timestamp_ms + cadence_rng[role].uniform(
+                cadence.gap_min_ms,
+                cadence.gap_max_ms,
+            )
+        return True
 
     for frame_index, frame_payload in enumerate(detection_stream["frames"]):
         nominal_timestamp_ms = frame_index * frame_period_ms
         for role, camera in cameras.items():
             payload = frame_payload[role]
             timestamp_ms = float(payload.get("source_timestamp_ms", nominal_timestamp_ms))
-            first_for_role = str(role) not in seen_roles
-            last_for_role = frame_index == last_frame_index
-            if (
-                not first_for_role
-                and not last_for_role
-                and timestamp_ms < gap_until_ms[role]
-            ):
-                continue
-            seen_roles.add(str(role))
-            detections = np.asarray(payload["rows"], dtype=np.float32)
-            actor_ids = [str(value) for value in payload["actors"]]
-            if len(actor_ids) != len(detections):
-                raise RuntimeError("synthetic actor rows must align with detector rows")
-            overlaps = payload.get("appearance_overlap") or [
-                {"fraction": 0.0} for _ in actor_ids
-            ]
-            if len(overlaps) != len(detections):
-                raise RuntimeError("synthetic overlap metadata must align with detector rows")
-            detector_poses = [
-                pose_observer.observe(
-                    role=str(role),
-                    actor_id=actor_id,
-                    timestamp_ms=timestamp_ms,
-                    bbox=detections[index, :4],
-                    overlap_fraction=float(overlaps[index].get("fraction", 0.0)),
-                )
-                for index, actor_id in enumerate(actor_ids)
-            ]
+            maybe_process(
+                role=str(role),
+                camera=camera,
+                frame_index=frame_index,
+                timestamp_ms=timestamp_ms,
+                payload=payload,
+            )
 
-            tracked = trackers[role].update(detections)
-            tracker_state_by_id = {
-                int(state.track_id): state for state in trackers[role].tracked_stracks
-            }
-            for row in tracked:
-                detection_index = int(row[7])
-                if not 0 <= detection_index < len(detections):
-                    raise RuntimeError(
-                        "SFSORT output detector index cannot be resolved to the synthetic observation"
-                    )
-                local_track_id = int(row[4])
-                confidence = float(row[5])
-                observation = {
-                    "slot_id": str(camera.slot_id),
-                    "camera_role": str(role),
-                    "local_track_id": local_track_id,
-                    "timestamp_ms": timestamp_ms,
-                    "frame_index": int(frame_index),
-                    "bbox": [int(round(float(value))) for value in row[:4]],
-                    "frame_size": [int(camera.width), int(camera.height)],
-                    "detection_confidence": confidence,
-                    "association": _association_payload(
-                        tracker_state_by_id.get(local_track_id)
-                    ),
-                    "pose_keypoints": detector_poses[detection_index],
-                }
-                if frozenset(observation) != RUNTIME_OBSERVATION_KEYS:
-                    raise RuntimeError("Passage runtime observation schema changed unexpectedly")
-                observations.append(observation)
-                labels.append(
-                    {
-                        "slot_id": str(camera.slot_id),
-                        "camera_role": str(role),
-                        "local_track_id": local_track_id,
-                        "timestamp_ms": timestamp_ms,
-                        "frame_index": int(frame_index),
-                        "actor_id": actor_ids[detection_index],
-                    }
+    if retire_tracks and any(known_track_ids(str(role)) for role in cameras):
+        max_timeout_updates = max(
+            int(getattr(tracker_args, "marginal_timeout", 45) or 0),
+            int(getattr(tracker_args, "central_timeout", 45) or 0),
+            1,
+        )
+        # This is only a safety bound. The loop exits as soon as production
+        # SFSORT has no active/lost tracks. A 100% cadence-gap stress still has
+        # enough wall time to execute every required tracker update.
+        maximum_postroll_ms = max(
+            5_000.0,
+            (max_timeout_updates + 3)
+            * (frame_period_ms + max(0.0, cadence.gap_max_ms))
+            + 1_000.0,
+        )
+        first_postroll_frame = len(detection_stream["frames"])
+        postroll_start_ms = first_postroll_frame * frame_period_ms
+        frame_index = first_postroll_frame
+        empty_payload = {
+            "rows": np.empty((0, 6), dtype=np.float32),
+            "actors": [],
+            "appearance_overlap": [],
+        }
+        while any(known_track_ids(str(role)) for role in cameras):
+            nominal_timestamp_ms = frame_index * frame_period_ms
+            if nominal_timestamp_ms - postroll_start_ms > maximum_postroll_ms:
+                break
+            for role, camera in cameras.items():
+                if not known_track_ids(str(role)):
+                    continue
+                maybe_process(
+                    role=str(role),
+                    camera=camera,
+                    frame_index=frame_index,
+                    timestamp_ms=nominal_timestamp_ms,
+                    payload=empty_payload,
                 )
-            if (
-                not last_for_role
-                and cadence.gap_start_probability > 0.0
-                and cadence_rng[role].random() < cadence.gap_start_probability
-            ):
-                gap_until_ms[role] = timestamp_ms + cadence_rng[role].uniform(
-                    cadence.gap_min_ms,
-                    cadence.gap_max_ms,
+            frame_index += 1
+
+    for role, camera in cameras.items():
+        for track_id in sorted(known_track_ids(str(role))):
+            boundaries.append(
+                TrackBoundary(
+                    slot_id=str(camera.slot_id),
+                    camera_role=str(role),
+                    local_track_id=track_id,
+                    kind="censored",
+                    timestamp_ms=float(last_timestamp_ms[str(role)]),
+                    frame_index=max(0, last_processed_frame[str(role)]),
                 )
-    return observations, labels
+            )
+
+    # Observations and scorer labels stay in the same production replay order.
+    # Never reorder runtime rows using scorer-only identity.
+    boundaries.sort(
+        key=lambda boundary: (
+            boundary.timestamp_ms,
+            boundary.slot_id,
+            boundary.local_track_id,
+            boundary.kind,
+        )
+    )
+    return RuntimeTape(tuple(observations), tuple(boundaries)), labels
 
 
 def assert_runtime_boundary(observations: Sequence[Mapping[str, Any]]) -> None:

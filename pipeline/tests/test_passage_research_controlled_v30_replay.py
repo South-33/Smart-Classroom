@@ -296,7 +296,7 @@ def test_replay_unit_requires_cache_only_when_embedding_is_due(tmp_path: Path) -
 
 
 def test_frozen_v30_binding_requires_explicit_historical_replay_config(tmp_path: Path) -> None:
-    with pytest.raises(RuntimeError, match="production passage is disabled"):
+    with pytest.raises(RuntimeError, match="not an explicit historical V30 replay config"):
         production_v30_runtime_config(Path("config.json"))
 
     payload = json.loads(Path("config.json").read_text(encoding="utf-8"))

@@ -28,11 +28,30 @@ class RecordingPublishItem:
     recording_available: bool = True
     recording_unavailable_reason: str | None = None
     detector_signal: Mapping[str, Any] | None = None
+    tracker_lifecycle: Mapping[str, Any] | None = None
     lease: FrameLease | None = None
 
     def release(self) -> None:
         if self.lease is not None:
             self.lease.release()
+
+
+def tracker_lifecycle_snapshot(tracker: object) -> dict[str, list[int]]:
+    """Return anonymous production tracker membership for recording evidence."""
+
+    def ids(name: str) -> list[int]:
+        tracks = getattr(tracker, name, ())
+        output: set[int] = set()
+        for track in tracks if tracks is not None else ():
+            track_id = getattr(track, "track_id", None)
+            if isinstance(track_id, (int, np.integer)):
+                output.add(int(track_id))
+        return sorted(output)
+
+    return {
+        "active_track_ids": ids("tracked_stracks"),
+        "lost_track_ids": ids("lost_stracks"),
+    }
 
 
 class RecordingPublisher:
@@ -247,6 +266,8 @@ class RecordingPublisher:
                         )
                     if item.detector_signal is not None:
                         metadata["detector_signal"] = dict(item.detector_signal)
+                    if item.tracker_lifecycle is not None:
+                        metadata["tracker_lifecycle"] = dict(item.tracker_lifecycle)
                     if item.engine_run_id:
                         metadata["engine_run_id"] = item.engine_run_id
                         metadata["frame_key"] = (

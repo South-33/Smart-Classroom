@@ -877,13 +877,17 @@ class BodyReidPolicy:
 @dataclass(frozen=True, slots=True)
 class PassagePolicy:
     enabled: bool = False
+    mode: str = "pilot"
+    model_path: str | None = None
+    candidate_id: str | None = None
 
     def __post_init__(self) -> None:
-        if self.enabled:
+        if self.mode not in {"pilot"}:
             raise ValueError(
-                "passage.enabled must remain false until a new passage classifier "
-                "is separately implemented and qualified"
+                "passage.mode must be 'pilot'; retired V30/V32 modes are not supported"
             )
+        if self.enabled and not self.model_path:
+            raise ValueError("enabled passage pilot requires passage.model_path")
 
 
 @dataclass(frozen=True, slots=True)
@@ -979,13 +983,13 @@ def load_production_config(path: str | Path) -> ProductionConfig:
             + "; learned Body ReID is retired from the production runtime"
         )
 
-    supported_passage_keys = {"enabled"}
+    supported_passage_keys = {"enabled", "mode", "model_path", "candidate_id"}
     unsupported_passage_keys = sorted(set(passage) - supported_passage_keys)
     if unsupported_passage_keys:
         raise ValueError(
             "Unsupported production passage setting(s): "
             + ", ".join(unsupported_passage_keys)
-            + "; the retired V30/V32 runtime surface is no longer production config"
+            + "; Passage production config exposes only the track-sequence pilot"
         )
 
     recognition_policy = RecognitionPolicy(
@@ -1076,7 +1080,16 @@ def load_production_config(path: str | Path) -> ProductionConfig:
         ),
     )
     body_reid_policy = BodyReidPolicy(enabled=bool(body_reid.get("enabled", False)))
-    passage_policy = PassagePolicy(enabled=bool(passage.get("enabled", False)))
+    passage_policy = PassagePolicy(
+        enabled=bool(passage.get("enabled", False)),
+        mode=str(passage.get("mode", "pilot")).strip().lower(),
+        model_path=_optional_config_path(config_path, passage.get("model_path")),
+        candidate_id=(
+            None
+            if passage.get("candidate_id") in (None, "")
+            else str(passage["candidate_id"]).strip()
+        ),
+    )
 
     inside_detector_reject_luma = _bounded_float(
         engine, "inside_detector_reject_luma", 20.0, minimum=0.0, maximum=254.0

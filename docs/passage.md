@@ -1,215 +1,289 @@
 # Passage
 
-This is the single work contract for Passage. Start here, then read the active
-code. Improve this document in place when evidence changes a decision; do not
-create successor, resume, handoff, or experiment-diary documents.
+This is the active Passage model-development contract. Read this file first.
+Historical experiments and qualification receipts are evidence, not instructions.
 
-## Product goal
+## Goal
 
-Detect each physical crossing of the classroom doorway, attach it to the observed
-local person when evidence permits, and report entry or exit. Work for unknown
-people, crowds, short tracks, and imperfect observations. Target zero missed,
-false, duplicate, and wrong-direction events on reviewed acceptance footage;
-report denominators and uncertainty rather than claiming universal 100% accuracy.
+Passage answers one physical question: **did a person cross the classroom doorway?**
+Drive reviewed performance toward zero false negatives and zero false positives across
+synthetic stress and real installed-camera recordings. Always report denominators and
+failure cases instead of treating a finite test result as proof of universal perfection.
 
-The installed layout matters: classroom traffic follows a middle aisle and turns
-toward the doorway; hallway traffic can pass sideways without entering. Either
-camera can lose a person at a field-of-view edge without a crossing. Growing boxes,
-disappearance, facing direction, and a simultaneous person in the other camera
-are evidence, never individually sufficient rules.
+The core learned output should stay simple: crossing versus no crossing, with a usable
+probability/confidence. Entry/exit can be derived from the camera side and causal boundary
+semantics when that is cleaner than asking the classifier to relearn direction.
 
-- About 1-3 seconds of reporting delay is acceptable, including observation,
-  tracker expiry, model execution, and event settlement.
-- A completed crossing and immediate completed return are two events. Approaching,
-  reaching toward the doorway, lingering, and retreating without crossing are zero.
-- Two people crossing together remain two events. Restart, camera loss, and people
-  already present at startup are not crossings.
-- Crossing detection and assigning a name are separate outcomes. An anonymous
-  correct event is preferable to an invented person link.
+Small bounded delay is acceptable. The final system must run comfortably on the Jetson,
+but do not optimize a weak model merely to make it tiny. Accuracy and failure coverage
+come first, then measure and optimize the resulting design on Jetson.
 
-## Fixed boundaries and permitted exploration
+## Input boundary
 
-Reuse the existing YOLO -> SFSORT -> full-frame pose path. One small Passage model
-consumes numeric observations already available: boxes/motion, detector confidence,
-pose coordinates/confidences/masks, camera role, and actual timing. IDs are external
-buffer/output handles, never numerical features. Face availability, names,
-embeddings, pixels/crops, occupancy, synthetic truth, and scenario labels are not
-model inputs. No new sensor, perception model, tracker, ReID, or general stitching.
-Keep pose full-frame; Passage must not change shared pose eligibility.
+Use what the production person stack already produces:
 
-Keep each prediction attached to a target local track and a specific temporal
-crossing opportunity. The single-camera GRU is the control. The authorized next
-comparison is that control versus one small extension using bounded, time-aligned
-context from the other camera, with shared weights and no persistent cross-camera
-identity. Include unrelated simultaneous people and missing-peer examples. Context
-must not turn temporal coincidence into an assumed person match or require both
-cameras to observe every crossing. Keep whichever design earns its complexity.
+- YOLO person bounding boxes and detector confidence.
+- Existing full-frame pose keypoints, confidences, and missingness.
+- Existing SFSORT/local-track observations.
+- Camera role and real source timing.
+- Both installed cameras. Time-aligned evidence from both cameras is allowed.
 
-Collecting observations, choosing input context, and scheduling inference are
-separate decisions. Start with lifecycle decisions; add rolling decisions only if
-recorded failures show lifecycle coverage or delay is insufficient. Camera role
-plus start/end semantics can determine direction for lifecycle decisions. A binary
-"crossing somewhere in this rolling window" cannot by itself determine direction,
-which crossing occurred, or whether it was already emitted.
+Do not add a new perception model, sensor, ReID system, tracker, crop model, or hidden
+identity dependency to solve Passage. Names and face embeddings are not crossing inputs.
+Synthetic truth/scenario IDs are labels and diagnostics only, never runtime inputs.
 
-Bound histories, active buffers, pending evidence, and compute by time and count.
-The starting point is about 10 Hz and five seconds per track, not a reason to reject
-short tracks. Two observations are the motion floor, not a minimum dwell duration.
-Before adding complexity, ask: can better data, representation, or an upstream
-observation fix resolve this exact failure? Make one evidence-backed change at a
-time; no architecture, threshold, or backend sweeps.
+Everything in the active model-development surface is mutable: model architecture, model
+size, sequence policy, synthetic distributions, curriculum, training recipe, confidence
+handling, and evaluation harness. The word `frozen` applies only to historical artifacts
+that must remain reproducible. Never interpret an old candidate, threshold, pilot policy,
+or receipt as a constraint on the next model.
 
-## Missing evidence and identity
+## The loop
 
-| What happens | Passage responsibility | Boundary |
-| --- | --- | --- |
-| YOLO misses frames, SFSORT recovers the same ID | Keep bounded history and actual elapsed time; no fabricated boxes or interpolation passed off as observations | SFSORT owns recovery |
-| SFSORT returns a new ID or switches bodies | Retain imperfect fragments/history and uncertainty in training and replay | No truth-based repair, name-based stitching, or new Passage tracker |
-| Pose or individual joints disappear | Use boxes plus explicit missing/confidence masks; allow pose to return | Never carry stale joints as current observations |
-| Face crop or verified identity disappears and returns | Crossing inputs and decisions remain unchanged | Recognition owns names; face quality is not crossing quality |
-| Crossing is observed before a name is known | Emit anonymous physical evidence when justified | Later attribution requires a verified event-to-track link from the shared identity owner; proximity/time alone is insufficient |
-| Camera/clock/pipeline resets | Invalidate affected temporary evidence; distinguish unavailable from empty | Never manufacture departure or arrival |
-| Critical movement was never observed | Report an upstream/unobservable case and include it in total product recall | Do not make the model infer missing information |
+This is the default work loop. Do not replace it with long qualification ceremony.
+**The flow and synthetic-only training boundary stay fixed; the model and harness
+can change to serve them.** Do not substitute another cleanup project, a new pilot
+protocol, or real-data fitting for the next experiment.
 
-Test combinations: named person -> detection gap -> anonymous fragment ->
-intermittent pose -> verified face -> crossing; overlapping people with detection
-loss; pose assigned to the wrong person. Changing face fields alone must leave
-Passage features and predictions identical. An unknown name must not cancel,
-delay, duplicate, or reverse a physical event.
+1. **Generate synthetic worlds.** Produce large independent train/evaluation populations
+   from one coherent articulated world so bbox and pose describe the same body. Randomize
+   geometry, body proportions, height, timing, motion, crowd interactions, perception
+   failures, and camera imperfections.
+2. **Train only on synthetic data.** Training, fine-tuning, post-training, learned
+   calibration, and threshold fitting use generated synthetic observations only. Never
+   add recorded bbox/pose sequences or real labels to a training loss. Real footage guides
+   simulator design and evaluates the model; reconstruct its mechanism, not its samples.
+   Start from fresh weights or a checkpoint with verified synthetic-only provenance.
+3. **Regress synthetically.** Evaluate on independent seeds/worlds and named stress
+   families. Keep a complete failure ledger, not only aggregate accuracy.
+4. **Break it on real recordings.** Replay reviewed installed-camera data through the
+   production observation path. Look for misses, false crossings, duplicate decisions,
+   ambiguous confidence, delayed births, fragmentation, occlusion, crowds, unusual pose,
+   and camera-specific geometry.
+5. **Reconstruct the failure.** Inspect the real bbox/pose/timing sequence and build the
+   smallest synthetic family that reproduces the mechanism without copying pixels or
+   leaking truth into runtime features.
+6. **Expand that family.** Vary the reconstructed case across plausible height, speed,
+   gait, trajectory, timing, crowding, occlusion, detector/pose corruption, and both camera
+   views. A fix should solve a neighborhood, not one recording.
+7. **Retrain and repeat.** Keep the change when the real failure disappears and independent
+   synthetic/real regressions do not worsen. Then find the next failure.
 
-Live state ownership stays singular: engine `status.presence` is the usable
-inside-stream snapshot; Attendance is persisted known-person history; recording
-sidecars are exact-frame evidence. Disabled Passage owns no occupancy. A future
-occupancy ownership change is separate from training this crossing classifier.
+Large synthetic volume is encouraged. Use deterministic seeds, caches, and parallel
+generation so compute buys coverage instead of repeatedly rebuilding identical worlds.
+Scale based on coverage and learning curves: new combinations and failure neighborhoods
+are useful; extra copies of easy cases are not. Repair a harness bottleneck when it blocks
+the next loop, verify the repair, and return to model work in the same task.
+Keep a cumulative named synthetic regression suite. New failure families join it; they do
+not replace older cases. Generate separate train/evaluation seeds for each family. A real
+recording used to change the simulator becomes development evidence; retain separate
+reviewed real sessions for checking generalization. A held-out seed alone does not prove
+coverage of a new behavior or camera geometry.
 
-## Working surface
+## Real data workflow
 
-Active implementation, training, and tests live under
-`pipeline/src/smartcampus/passage/`: `track_sequence.py`, `training/`, and `tests/`.
-Use the existing front doors from the repository root:
+Real installed recordings are primarily adversarial development evidence. Use them to find
+what the simulator/model does not understand.
+
+Start with:
 
 ```powershell
-.\dev.ps1 validate passage --help
-.\dev.ps1 validate passage train --help
-.\dev.ps1 test pipeline/src/smartcampus/passage/tests/test_track_sequence.py pipeline/src/smartcampus/passage/tests/test_synthetic.py pipeline/src/smartcampus/passage/tests/test_training.py -q
-.\dev.ps1 validate video --help
+.\dev.ps1 validate video inspect --help
+.\dev.ps1 validate passage reconstruct --help
+.\dev.ps1 validate passage replay-installed --help
+.\dev.ps1 validate passage evaluate-installed --help
+.\dev.ps1 validate passage benchmark-installed --help
 ```
 
-Training currently borrows physical worlds, curriculum, and timing helpers from
-`pipeline/validation/experiments/passage_research/`. Those imports are a migration
-boundary, not permission to reactivate that directory's old models. During harness
-repair, extract only needed non-frozen helpers into `training/` when changing
-them; share one implementation instead of copying an entire historical framework.
-Keep hash-bound sources and receipts reproducible at their original paths.
+Inspect bbox, pose, timing, track lifecycle, model probability, and emitted event together.
+For each useful failure, save enough provenance to find the exact real sequence again and
+record the synthetic parameters needed to reproduce its mechanism. Do not create another
+date-named experiment script for every failure. Extend an existing active generator/family
+or add one compact parameterized family under `training/`.
 
-Put disposable datasets, checkpoints, reviews, and reports under ignored
-`output/passage/`. Bind useful runs to source revision/diff, seeds, data split,
-configuration, and model artifact. Keep one reference and one current candidate;
-remove obsolete scratch tools and duplicate helpers as part of finishing work.
-Do not retain every attempted variant as another active implementation.
+Do not spend hours exhaustively labeling ordinary video unless that labeling answers a
+specific model question. Prefer bounded targeted review, then synthesize the surrounding
+variation at scale.
 
-## Stage A: make the harness trustworthy
+Use one review command at two scales:
 
-Do this before large training runs. The existing harness is a development baseline,
-not a qualified simulation of the installed system.
+```powershell
+.\dev.ps1 validate video inspect --session <recording> --output-dir output/passage/review
+.\dev.ps1 validate video inspect --session <recording> --start 12 --end 17 --center 15 --frames 24 --output-dir output/passage/review-detail
+```
 
-1. Inspect a bounded development sample of installed-camera recordings first.
-   Use `validate video` to catalog, build adaptive packets, and zoom ambiguous
-   intervals. Recording location/device access follow
-   [Jetson operations](../jetson/jetson.md); optics follow [camera facts](cameras.md).
-   Old Passage outputs are discovery hints, never labels. Reserve unseen
-   sessions/days, including ordinary negatives not selected by old Passage.
-   Use blind mode for truth review on that holdout.
-2. Generate one coherent articulated world for both boxes and joints. Separate
-   travel, body/head orientation, and articulation. Cover aisle turns, pass-by,
-   retreat, out-and-back, pauses, groups, and unrelated simultaneous traffic.
-   Vary plausible proportions, stride, speed, acceleration, sideways/backward
-   movement, arm gestures/T-pose, crouching, jumping, and skipping. Fit normal
-   data to observations; keep extreme conditions as explicit stress tests.
-3. Simulate imperfect perception, not perfect anatomy alone. Include correlated
-   detection/pose errors, clipping, occlusion, weak detections, duplicate/merged
-   boxes, missing or confidently wrong joints, left/right swaps, camera skew,
-   and changing cadence. Feed detection rows through production SFSORT and
-   independent noisy pose candidates through the production pose matcher.
-   Missing updates occur before tracking; retain actual timestamps.
-4. Separate truth from observations. Truth may label and diagnose an event; it
-   must never repair fragments, select the correct peer, or affect model inputs
-   or runtime decisions. Split worlds/sessions before deriving samples. Define
-   the physical crossing reference consistently for synthetic and real truth.
-5. Replay the actual causal decision/event path. Include expiry and settlement
-   in latency; clip boundaries are censored observations, not automatic deaths.
-   Settle runtime evidence without actor truth, then score emitted events against
-   truth. Distinguish sensor unobservability from sequence-policy omissions.
+The first pass budgets overview/focus images. Focused review probes at about 1 FPS, keeps
+quiet context sparse, and spends 2-5 FPS only on changing intervals. The image budget is a
+ceiling, not a quota. Common exposure changes and duplicate decoded frames do not justify
+extra images. Use `--fps 5 --frames 32` (or 7/10 FPS when needed) to override the automatic
+sampling for a specific ambiguity. No sampling rate proves that an unseen event is absent.
+Read the returned image paths, `index.json` frame references, and discovery `evidence.json`
+with exact sampled bbox/pose/timing rows. Media seconds are not camera capture timestamps;
+check source skew and the documented alignment of older independently recorded videos.
+Do not turn missing detector metadata or a quiet sparse image into a negative label.
 
-Motion libraries or licensed motion-capture clips are welcome if they reduce work.
-Pin provenance/license and map them once to the existing keypoint schema. They are
-offline data sources, not runtime dependencies. A photorealistic renderer, game
-engine, or learned motion generator is not required to synthesize numeric evidence.
+Each packet includes `review.json`. Add visually reviewed findings using its template;
+leave ambiguity unreviewed and record which intervals were actually inspected. Rebuilding
+the packet preserves annotations and rejects changed source bindings. Blind mode keeps
+candidate metadata closed when that is needed for an independent evaluation claim.
 
-Known gaps to resolve or explicitly measure before claiming Stage A complete:
+Use `--camera inside`, `--camera outside`, or `--camera both`. For several ranges in one
+request, save a small JSON list and pass `--segments <file>` to the same `inspect` command:
 
-| Baseline limitation | Required correction/evidence |
+```json
+[
+  {"frame_range": [1, 15], "camera": "inside", "fps": 2},
+  {"seconds": [12, 18], "camera": "both"},
+  {"seconds": [18, 21], "camera": "outside", "fps": 5, "max_frames": 20}
+]
+```
+
+Frame ranges are 1-based and inclusive; both-camera ranges use the inside video as their
+frame reference. Image/index source frame IDs remain 0-based for decoder lookup. Omitted
+camera and budget inherit command defaults; omitted FPS uses sparse adaptive sampling.
+Each range produces its own labeled pages in the same packet and shares one review file.
+
+```powershell
+.\dev.ps1 validate passage reconstruct --review output/passage/review-detail/review.json --finding <case-id> --scenario exit --output output/passage/families/<case-id>.json
+.\dev.ps1 validate passage curriculum --split regression --scale 0.001 --family-spec output/passage/families --family-count 100 --output output/passage/curriculum.json
+.\dev.ps1 validate passage train --family-spec output/passage/families --family-count 100 --report output/passage/run.json --model output/passage/model.pt
+```
+
+Choose `--scenario` from the observed mechanism, not from the example above. Edit the
+spec's `synthetic_family.generator`: each actor has a supported scenario, doorway `x`,
+`height_m`, `start_ms`, mean `speed_m_s`, and `motion_style`. Numbers accept `[min, max]`
+ranges; motion styles accept a choice list. Add actors for crowding. `fps` varies base
+cadence; `cadence`, `pose`, `detector`, and `detector_artifacts` accept their existing
+profile fields, including numeric ranges. Gaps model irregular cadence within a world.
+Unsupported fields fail rather than silently doing nothing. Truth is recomputed from the
+generated world. Real evidence stays provenance only. Repeat `--family-spec` to retain
+all useful families, or point it at the family folder; training and evaluation generate
+separate populations automatically. The trainer automatically reuses datasets under
+`output/passage/datasets/` when source, generation settings and split bindings match.
+Changing only model training does not force regeneration. Explicit cache paths remain
+available; incompatible caches are rejected, never silently reused.
+
+## Synthetic harness
+
+Active code lives in `pipeline/src/smartcampus/passage/training/`:
+
+| File | Responsibility |
 | --- | --- |
-| Fixed repeating gait, scripted paths, limited anatomy | Diverse coherent movement, including aisle turns and arm-only box expansion |
-| Pose attached via known detector row | Independent pose candidates through `person/yolo_pose_frame.py:match_pose_to_tracks` |
-| Approximate crowd occlusion and provisional pose noise | Reviewed real residuals; wrong-assignment and correlated-failure stress tests |
-| Unverified inside FOV; pitch sensitivity off by default | Constrain installed geometry; report remaining uncertainty |
-| Event metrics merge positives by actor truth; end time is last observation | Runtime-only settlement and actual emission timestamps |
-| Identical start/end windows can have conflicting labels collapsed to positive | Explicit prediction semantics; expose ambiguity instead of resolving it with truth |
-| Timing features clip gaps above one second | Distinguishable elapsed time within the bounded history |
+| `worlds.py` | Small active API over physical/crowded world primitives. |
+| `curriculum.py` | World-family composition and independent train/eval populations. |
+| `failure_reconstruction.py` | Reviewed finding to runnable synthetic family and parameter variation. |
+| `motion.py` | Coherent articulated body, pose, facing, gait and stress styles. |
+| `synthetic.py` | Detector/pose observation generation, corruption and runtime-shaped replay. |
+| `timing.py` | Active camera timing/phase API. |
+| `runtime_tape.py` | Runtime-observation/lifecycle representation. |
+| `train.py` | Training, prediction, event scoring and failure reporting. |
+| `installed_replay.py` | Real production-stack observation extraction. |
+| `installed_evaluation.py` | Model probabilities and scoring on reviewed real lifecycle windows. |
 
-Stage A is complete when reproducible examples and focused tests cover these
-boundaries, exact failures can be inspected without rerunning everything, and the
-same causal sequence/event path accepts synthetic and recorded observations.
-A passing generator test is not proof of realistic simulation. Update this gap
-table as fixes land; do not leave resolved deficiencies as permanent warnings.
+The current harness already supports one articulated body for bbox+pose, production SFSORT,
+production pose matching, body-height/proportion variation, crowds, simultaneous traffic,
+entry/exit, pass-by, retreat, linger, out-and-back, near-jamb/edge cases, slow movement,
+sideways/backward/turning motion, wave/T-pose/crouch/jump/skip/pause/run stresses, detector
+drop/duplicate/merge stress, pose dropout/corruption, and camera cadence/skew variation.
+Reconstructed families expose continuous mean travel speed. Running is a procedural
+stride/flight stress, not imported motion capture or validated human biomechanics.
 
-## Stage B: train, diagnose, qualify
+Current high-value gaps, in order:
 
-Generate a stratified dataset, train the tiny control, inspect exact failures,
-improve data/representation, and compare the bounded two-camera candidate. Use
-learning curves to justify more data or compute. Separate training, development,
-and untouched evaluation; a holdout used to fix the model becomes development
-data. Save full failure references, not only aggregate accuracy or a short preview.
+1. **Simulation fidelity needs real failure comparisons.** Current path templates and
+   effective camera projections cannot claim to simulate every real behavior. Check the
+   reconstructed bbox/pose/timing against the reviewed mechanism before generating volume.
+   The agent still chooses parameters; reconstruction is not automatic 3D recovery.
+2. **Both-camera learning remains model work.** The current GRU classifies camera-local
+   windows, then anonymous event handling combines evidence. That is a baseline, not proof
+   that a model consumes synchronized evidence from both cameras together.
+3. **Confidence needs measured improvement.** Synthetic and reviewed-real evaluation
+   report Brier score, ECE and reliability buckets for labeled windows. Use those results
+   to find overconfident failures; these diagnostics do not calibrate the model by themselves.
+4. `worlds.py` and `timing.py` still delegate to historical implementations for compatibility.
+   When modifying one of those primitives, migrate that implementation into `training/`
+   rather than adding new active code under `passage_research/`.
 
-Attribute failures to visibility/detection, SFSORT, pose association, sequence
-construction, classification, or event handling. Report total event precision and
-recall separately from observable-event recall, plus false events per hour,
-duplicates, wrong direction, and actual delay. Slice by crowding, direction,
-dropout, short tracks, and camera availability. Missing observability stays in
-the total product denominator. Report named attribution separately from crossing.
+Check the live capability/gap handoff with:
 
-The Jetson is the production target. Laptop work is editing, tests, and parity;
-production validation and performance claims must be measured on the Jetson.
-Use `dev.ps1 jetson ...`, reuse workload/soak tools, and restore the running
-pipeline after exclusive compute work. Read [shared engineering](engineering.md)
-before changing perception, scheduling, recording, or shared validation.
+```powershell
+.\dev.ps1 validate passage status
+```
 
-Start with the simplest small-model runtime, including single-thread CPU if suitable.
-Choose CPU versus an existing GPU/TensorRT route from measured whole-Jetson latency,
-memory, power, thermal behavior, and production cadence. TensorRT is an option,
-not a requirement or a second model service. Include transfers and launch overhead.
-No FIFO backlog, waiting across camera ticks to fill batches, unbounded state, or
-new camera/model owner. Export after the model is useful; verify numerical and
-event parity before promotion.
+## Model development
 
-Production Passage stays disabled until reviewed installed-camera event evidence
-and whole-device gates pass. Synthetic scores alone never authorize promotion.
-Freeze acceptance criteria and evaluation inputs before opening candidate results;
-do not lower the bar or add exceptions to make a failing run pass.
+The existing small GRU is a baseline, not a sacred architecture. Scale or replace the
+Passage sequence model when evidence warrants it, while keeping the input boundary above.
+Avoid adding hand-written production crossing rules to patch model misses. Use failure
+families and training data first.
 
-## Historical evidence, not a backlog
+Useful commands:
 
-| Historical work | Lesson that still applies |
-| --- | --- |
-| V30/V32, scene models, parity/state machines, learned appearance/ReID | Retired designs, not pieces to assemble into this model. Preserve reproducibility without restoring their runtime or acquisition policy. |
-| Retired V32 prospective cohort | Its closure was ineligible for original-policy scoring. More frozen artifacts do not turn incomplete truth into valid acceptance evidence. |
-| `destination_border_clearance_v1` | Rejected for production qualification **without scoring**, not demonstrated inaccurate. Do not cite it as a measured accuracy failure. |
-| Old smoke reports and saved tracker IDs | Earlier schemas and tracker behavior are development history; rerun current code and verify metadata compatibility before making current claims. |
+```powershell
+.\dev.ps1 validate passage status
+.\dev.ps1 validate passage reconstruct --help
+.\dev.ps1 validate passage curriculum --help
+.\dev.ps1 validate passage train --help
+.\dev.ps1 validate passage evidence --help
+.\dev.ps1 test pipeline/src/smartcampus/passage/tests -q
+```
 
-Frozen receipts remain under `pipeline/validation/experiments/passage_research/frozen/`.
-`production_profile.py` and other hash-bound sources stay byte-for-byte intact.
-`validate passage-history` and `validate pilot-passage` are historical tools only.
-Consult a specific artifact to answer a specific question; do not reread or revive
-the archive as the default development loop. Keep future decisions here as concise
-evidence-backed rows, replacing stale notes rather than accumulating baggage.
+Keep generated datasets, models, reports, failure manifests, and plots under ignored
+`output/passage/`. A useful run records source revision/diff, seed, dataset/curriculum
+configuration, model configuration, training configuration, model SHA, and complete
+synthetic/real metrics plus failure rows.
+
+Do not sweep dozens of architectures or thresholds without diagnosis. It is fine to run
+large experiments, but every expensive experiment should answer a concrete question from a
+failure or coverage gap.
+
+## Confidence
+
+Confidence is part of the product behavior. The model should emit a crossing probability,
+and evaluation must distinguish correctness from calibration.
+
+- High-confidence errors are especially important failure families.
+- Low-confidence correct cases reveal weakly covered regions and are useful synthetic targets.
+- Measure calibration on data not used to train or select the model.
+- Measure reliability on real recordings, but fit calibration and thresholds only on
+  synthetic development data. Confidence can be wrong on novel inputs; it is not a coverage guarantee.
+- Do not tune a decision threshold on the same recording used to discover a failure.
+- If abstention/delay helps, evaluate it explicitly rather than hiding uncertain cases.
+
+## Jetson
+
+Train/edit on the laptop. Production performance claims come from Jetson. Once a candidate
+is meaningfully better on independent synthetic and real suites, measure its actual Passage
+latency and whole-pipeline impact on Jetson using `dev.ps1 jetson ...`. Optimize only after
+measuring the bottleneck. Do not add a second production config or a second inference owner.
+
+## Legacy boundary
+
+`pipeline/validation/experiments/passage_research/` contains historical research, old
+candidate studies, and the Sep-18 prospective pilot/qualification machinery. It is not the
+active model-development starting point. `pilot-passage` remains callable only so historical
+evidence and receipts remain reproducible.
+
+Do not create new active Passage work in that directory. Two narrow active compatibility
+modules currently delegate there: `training/worlds.py` and `training/timing.py`. Migrate a
+backing primitive into the active package when you need to change it.
+
+Old candidate IDs, `frozen/` plans, prospective 30-truth targets, parity receipts, and soak
+contracts describe legacy qualification attempts. They do not freeze the current model or
+development loop and must not delay synthetic training/reconstruction work.
+The existing `passage_current.pt` pilot records installed-data supervision in its training
+provenance. Preserve it as legacy evidence; it is not a synthetic-only starting checkpoint.
+
+## Definition of progress
+
+Progress means at least one of these happened:
+
+- a new synthetic failure family covers a mechanism seen in real data;
+- a model was trained on materially broader/better synthetic evidence;
+- independent synthetic or reviewed-real FN/FP counts improved;
+- a confidence-calibration failure was measured and improved;
+- a harness bottleneck was removed so the loop above becomes materially faster;
+- a better candidate was measured on Jetson without unacceptable pipeline cost.
+
+Maintaining old qualification paperwork, adding another date-named experiment script, or
+rechecking an unchanged legacy receipt is not model-development progress.

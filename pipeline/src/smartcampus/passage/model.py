@@ -59,7 +59,7 @@ class PassageModelConfig:
 
 
 class PassageNetGRU(nn.Module):
-    """Frozen small causal passage network used by training and production."""
+    """Small causal Passage network used by the current training/runtime path."""
 
     def __init__(self, *, input_size: int, hidden_size: int = 48) -> None:
         super().__init__()
@@ -130,7 +130,7 @@ def decode_passage_events(
     decision_delay_ms: float,
     transition_matrix: np.ndarray | None = None,
 ) -> list[dict[str, Any]]:
-    """Decode parity changes using the frozen causal state filter."""
+    """Decode parity changes using the existing causal state filter."""
 
     if transition_matrix is None:
         states = torch.argmax(logits, dim=-1).cpu().tolist()

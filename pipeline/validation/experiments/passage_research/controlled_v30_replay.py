@@ -46,6 +46,10 @@ def production_v30_runtime_config(config_path: Path) -> dict[str, Any]:
     passage = passage if isinstance(passage, Mapping) else {}
     if passage.get("enabled") is not True:
         raise RuntimeError("production passage is disabled")
+    if str(passage.get("mode") or "").strip().casefold() == "pilot":
+        raise RuntimeError(
+            "current production Passage pilot config is not an explicit historical V30 replay config"
+        )
     raw_zones = passage.get("handoff_zones")
     raw_zones = raw_zones if isinstance(raw_zones, Mapping) else {}
     zones = {

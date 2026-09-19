@@ -1,0 +1,93 @@
+{
+  "schema_version": 1,
+  "receipt_id": "boundary_film_sep17_plus_session4_loso_spent_summary_v1",
+  "recorded_at": "2026-09-19",
+  "status": "spent_development_summary",
+  "created_after_result": true,
+  "preregistered": false,
+  "evidence_scope": "development only; never production qualification",
+  "report": {
+    "path": "output/passage/loso_s4_p4_report.json",
+    "sha256": "d1b25cc6babd11b56c39ad5fd27a07127ffcfec4feb96c436ab590ad08a12543"
+  },
+  "manifest": {
+    "path": "pipeline/validation/ground_truth/passage_installed_development_sep17_plus_session4.json",
+    "sha256": "b47395ea1659856ef9068bbdea510a6573af5d69ae431d0933a5d4b4d7ac2bad",
+    "spent_for_shadow_successor_development": true
+  },
+  "configuration": {
+    "decision_head": "boundary_film_linear",
+    "seed": 917,
+    "epochs": 12,
+    "installed_negative_repeat": 1,
+    "installed_positive_repeat": 4
+  },
+  "fold_summary": [
+    {
+      "holdout_session_id": "20260917_112605_8240098e",
+      "event_metric_source": "settled_event_metrics",
+      "truth_events": 1,
+      "tp": 1,
+      "fp": 0,
+      "fn": 0,
+      "recall": 1.0,
+      "precision_on_reviewed_event_coverage": 1.0
+    },
+    {
+      "holdout_session_id": "20260917_165853_029d809b",
+      "event_metric_source": "settled_event_metrics",
+      "truth_events": 0,
+      "tp": 0,
+      "fp": 1,
+      "fn": 0,
+      "recall": null,
+      "precision_on_reviewed_event_coverage": 0.0
+    },
+    {
+      "holdout_session_id": "20260917_170037_aba99ecd",
+      "event_metric_source": "settled_event_metrics",
+      "truth_events": 0,
+      "tp": 0,
+      "fp": 0,
+      "fn": 0,
+      "recall": null,
+      "precision_on_reviewed_event_coverage": null
+    },
+    {
+      "holdout_session_id": "20260917_170133_225543c5",
+      "event_metric_source": "settled_event_metrics",
+      "truth_events": 0,
+      "tp": 0,
+      "fp": 0,
+      "fn": 0,
+      "recall": null,
+      "precision_on_reviewed_event_coverage": null
+    },
+    {
+      "holdout_session_id": "doorway_session4_20260730_180318",
+      "event_metric_source": "legacy_alignment_event_diagnostic",
+      "truth_events": 4,
+      "tp": 4,
+      "fp": 3,
+      "fn": 0,
+      "recall": 1.0,
+      "precision_on_reviewed_event_coverage": 0.571429
+    }
+  ],
+  "synthetic_fold_range": {
+    "recall_min": 0.9078947368421053,
+    "recall_max": 0.9342105263157895,
+    "precision_min": 0.8961038961038961,
+    "precision_max": 0.9594594594594594
+  },
+  "decision": "no_successor_promotion_or_additional_tuning_from_this_spent_loso_result",
+  "reason": "The boundary-FiLM form generalizes reasonably across the small installed development set, but the held-out Session 4 fold still trades recovered crossings for false events and another negative holdout emits a false event. This does not identify a clean architecture or threshold change. More tuning on these spent sessions would overfit development evidence rather than answer the remaining field-qualification question.",
+  "rules_after_receipt": [
+    "Do not present this LOSO result as production qualification or prospective evidence.",
+    "Do not tune the active pilot candidate from this spent LOSO result.",
+    "Do not reopen Session 4 as a fresh holdout for a model trained from the plus-session4 manifest.",
+    "Use new independently reviewed installed-camera crossings for the next real model decision."
+  ],
+  "active_sep18_prospective_cohort_touched": false,
+  "active_candidate_output_consulted": false
+}

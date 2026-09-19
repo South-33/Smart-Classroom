@@ -1,4 +1,4 @@
-﻿<#
+<#
 .SYNOPSIS
 Finalize one fully reviewed prospective audit without manual artifact-path bookkeeping.
 
@@ -9,11 +9,12 @@ prospective review packet has actually been checked. Choose exactly one branch:
   -ConfirmNoCrossings
       Freeze exhaustive zero-crossing truth.
 
-  -ConfirmReviewedEveryFrame [-Crossing entry:start:end ...]
+  -ConfirmReviewedEveryFrame [-Crossing entry:start:end ...] [-UseReviewBookmarks]
       Freeze exhaustive positive/mixed truth. Existing sampled positives for
       the same immutable selection are carried forward automatically and cannot
       be changed or removed. Any -Crossing values are additional crossings found
-      during the exhaustive pass.
+      during the exhaustive pass. -UseReviewBookmarks imports non-authoritative,
+      hash-bound E/X bookmarks written by the exact-source review player.
 
 When the active cohort is already paused at its raw truth target, successful
 truth freeze automatically reruns the guarded close transaction. The result
@@ -33,11 +34,16 @@ param(
 
     [string[]]$Crossing = @(),
 
+    [Alias("use-review-bookmarks")]
+    [switch]$UseReviewBookmarks,
+
     [Alias("review-note")]
     [string]$ReviewNote = "reviewed every saved synchronized camera pair",
 
     [Alias("review-root")]
     [string]$ReviewRoot = "output/passage_validation",
+
+    [string]$Media = "output/automatic_recordings",
 
     [Alias("frozen-dir")]
     [string]$FrozenDir = "pipeline/validation/experiments/passage_research/frozen",
@@ -89,6 +95,12 @@ if ($ConfirmNoCrossings -eq $ConfirmReviewedEveryFrame) {
 if ($ConfirmNoCrossings -and $Crossing.Count) {
     throw "-Crossing cannot be combined with -ConfirmNoCrossings."
 }
+if ($ConfirmNoCrossings -and $UseReviewBookmarks) {
+    throw "-UseReviewBookmarks cannot be combined with -ConfirmNoCrossings."
+}
+if ($UseReviewBookmarks -and -not $ConfirmReviewedEveryFrame) {
+    throw "-UseReviewBookmarks requires -ConfirmReviewedEveryFrame."
+}
 if (-not (Test-Path -LiteralPath $python -PathType Leaf)) {
     throw "Python virtual environment is missing: $python"
 }
@@ -107,6 +119,7 @@ else {
 }
 $frozenRoot = Resolve-RepoPath $FrozenDir
 $reviewRootPath = Resolve-RepoPath $ReviewRoot
+$mediaRoot = Resolve-RepoPath $Media
 $stamp = Get-SessionStamp $SessionId
 
 $prospective = Invoke-JsonNative -Command $python -Arguments @(
@@ -149,8 +162,21 @@ $existingExhaustive = @(
     }
 )
 
-$reviewDir = Join-Path $reviewRootPath "prospective_audit_review_${stamp}_${stamp}_every_frame_v1"
+$legacyReviewDir = Join-Path $reviewRootPath "prospective_audit_review_${stamp}_${stamp}_every_frame_v1"
+$compactReviewDir = Join-Path $reviewRootPath "prospective_audit_review_${stamp}_${stamp}_every_frame_v2"
+$legacyReviewIndex = Join-Path $legacyReviewDir "index.json"
+$compactReviewIndex = Join-Path $compactReviewDir "index.json"
+$reviewDir = if (Test-Path -LiteralPath $legacyReviewIndex -PathType Leaf) {
+    $legacyReviewDir
+} elseif (Test-Path -LiteralPath $compactReviewIndex -PathType Leaf) {
+    $compactReviewDir
+} elseif (Test-Path -LiteralPath $legacyReviewDir) {
+    $legacyReviewDir
+} else {
+    $compactReviewDir
+}
 $reviewIndex = Join-Path $reviewDir "index.json"
+$reviewBookmarks = Join-Path $reviewDir "review_bookmarks.json"
 if (-not $existingExhaustive.Count -and -not (Test-Path -LiteralPath $reviewIndex -PathType Leaf)) {
     throw "Every-frame review packet is missing. Prepare it first with .\dev.ps1 validate pilot-passage prospective-review -SessionId $SessionId (or -UpgradeSessionId $SessionId for a sampled positive): $reviewIndex"
 }
@@ -170,8 +196,11 @@ $priorPositiveCount = [int](
 if ($ConfirmNoCrossings -and $priorPositiveCount -gt 0) {
     throw "This session already has sampled positive truth. Use -ConfirmReviewedEveryFrame so prior positives are carried forward during exhaustive upgrade."
 }
-if ($ConfirmReviewedEveryFrame -and -not $priorTruthPaths.Count -and -not $Crossing.Count) {
-    throw "No prior positive truth exists and no new -Crossing was supplied. Use -ConfirmNoCrossings for an exhaustive zero-crossing audit."
+if ($UseReviewBookmarks -and -not (Test-Path -LiteralPath $reviewBookmarks -PathType Leaf)) {
+    throw "Review bookmarks are missing. Run the exact-source review player and mark crossings with E/X first: $reviewBookmarks"
+}
+if ($ConfirmReviewedEveryFrame -and -not $priorTruthPaths.Count -and -not $Crossing.Count -and -not $UseReviewBookmarks) {
+    throw "No prior positive truth exists and no new crossing source was supplied. Use -ConfirmNoCrossings for an exhaustive zero-crossing audit, add -Crossing, or use -UseReviewBookmarks."
 }
 
 if ($existingExhaustive.Count) {
@@ -190,6 +219,7 @@ elseif ($ConfirmNoCrossings) {
         "freeze-negative-truth",
         "--selection", $selectionPath,
         "--review-index", $reviewIndex,
+        "--media", $mediaRoot,
         "--annotations", $annotationsPath,
         "--output", $truthPath,
         "--review-note", $ReviewNote,
@@ -216,6 +246,12 @@ else {
     foreach ($priorTruthPath in $priorTruthPaths) {
         $prepareArgs += @("--prior-truth", $priorTruthPath)
     }
+    if ($UseReviewBookmarks) {
+        $prepareArgs += @(
+            "--review-index", $reviewIndex,
+            "--review-bookmarks", $reviewBookmarks
+        )
+    }
     foreach ($value in $Crossing) {
         $parts = @($value.Split(':'))
         if ($parts.Count -ne 3 -or $parts[0] -notin @("entry", "exit")) {
@@ -230,6 +266,7 @@ else {
         "freeze-reviewed-truth",
         "--selection", $selectionPath,
         "--review-index", $reviewIndex,
+        "--media", $mediaRoot,
         "--annotations", $annotationsPath,
         "--output", $truthPath,
         "--confirm-reviewed-every-frame"
@@ -269,6 +306,7 @@ if (
     changed = -not [bool]$truthSummary.reused
     session_id = $SessionId
     truth = $truthSummary
+    review_bookmarks = if ($UseReviewBookmarks) { $reviewBookmarks } else { $null }
     prospective = [pscustomobject]@{
         frozen_truth_crossings = [int]$prospectiveAfter.summary.frozen_truth_crossings
         truth_crossing_target = [int]$prospectiveAfter.summary.truth_crossing_target

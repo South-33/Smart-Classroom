@@ -36,6 +36,8 @@ from smartcampus.person.sfsort_adapter import SFSORTTracker
 Scenario = Literal[
     "entry",
     "exit",
+    "inside_edge_entry_left",
+    "inside_edge_entry_right",
     "near_jamb_entry",
     "near_jamb_exit",
     "hall_passby",
@@ -476,6 +478,53 @@ def generate_near_jamb_worlds(
     return worlds
 
 
+def generate_inside_edge_entry_worlds(
+    count: int,
+    *,
+    split: str,
+    base_seed: int = 20260918,
+) -> list[World]:
+    """Generate entries that fan out laterally after crossing into Camera A.
+
+    Installed Camera A lifecycle replay shows valid entries that arrive very
+    close to the camera, then move strongly across the image while changing
+    scale during the one-second start horizon. Ordinary synthetic entries keep
+    world-x nearly fixed, so they cannot produce that broad image-space family.
+
+    These worlds vary a physical post-crossing path only. They do not alter
+    detector/tracker behavior, repair fragments, or use actor truth at runtime.
+    The ranges deliberately cover broad left/right room motion rather than
+    reproducing exact Session 4 coordinates.
+    """
+
+    if count < 0:
+        raise ValueError("count must be non-negative")
+    worlds: list[World] = []
+    for index in range(count):
+        seed = _world_seed(base_seed, split, index)
+        rng = random.Random(seed)
+        if index % 2 == 0:
+            scenario: Scenario = "inside_edge_entry_left"
+            doorway_x = rng.uniform(2.45, 2.98)
+        else:
+            scenario = "inside_edge_entry_right"
+            doorway_x = rng.uniform(1.70, 2.25)
+        worlds.append(
+            World(
+                world_id=f"{split}-{index:04d}",
+                split=split,
+                seed=seed,
+                actor=Actor(
+                    actor_id=f"actor-{index:04d}",
+                    scenario=scenario,
+                    x=doorway_x,
+                    height=rng.uniform(1.55, 1.94),
+                ),
+            )
+        )
+    return worlds
+
+
 def _smoothstep(value: float) -> float:
     value = min(1.0, max(0.0, value))
     return value * value * (3.0 - 2.0 * value)
@@ -491,6 +540,16 @@ def actor_state(actor: Actor, timestamp_ms: float) -> tuple[tuple[float, float, 
         y = -1.45 + 3.05 * s
         x = actor.x + 0.05 * math.sin(progress * math.pi)
         heading = (0.0, 1.0)
+    elif scenario in {"inside_edge_entry_left", "inside_edge_entry_right"}:
+        y = -1.45 + 3.05 * s
+        # Keep the doorway crossing near actor.x, then fan out quickly inside.
+        # The turn starts just before the partition so Camera A can observe a
+        # near-field body that moves laterally and changes scale during its
+        # bounded start window, as installed replay demonstrates can happen.
+        turn = _smoothstep((progress - 0.40) / 0.50)
+        target_x = -2.30 if scenario == "inside_edge_entry_left" else 3.20
+        x = actor.x + (target_x - actor.x) * turn
+        heading = (target_x - actor.x, 1.35)
     elif scenario == "exit":
         y = 1.60 - 3.05 * s
         x = actor.x - 0.05 * math.sin(progress * math.pi)
@@ -572,6 +631,8 @@ def truth_for_world(world: World) -> list[TruthEvent]:
     direction_by_scenario: dict[Scenario, Literal["entry", "exit"]] = {
         "entry": "entry",
         "exit": "exit",
+        "inside_edge_entry_left": "entry",
+        "inside_edge_entry_right": "entry",
         "near_jamb_entry": "entry",
         "near_jamb_exit": "exit",
     }

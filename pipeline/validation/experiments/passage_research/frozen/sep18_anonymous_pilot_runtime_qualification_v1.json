@@ -1,0 +1,95 @@
+{
+  "schema_version": 1,
+  "qualification_id": "sep18_anonymous_pilot_runtime_qualification_v1",
+  "status": "frozen_before_runtime_measurement",
+  "frozen_at": "2026-09-19",
+  "purpose": "Post-accuracy production qualification contract for the exact frozen Sep-18 Passage pilot on the Jetson target.",
+  "prerequisite": {
+    "prospective_policy_id": "sep18_anonymous_pilot_class_hours_30truth_v3",
+    "prospective_policy_sha256": "fc2108520ee0116f868c7e0c36c6d1103445aa855672f0ea3fbeaf46fafa1701",
+    "prospective_acceptance_complete": true,
+    "prospective_acceptance_pass": true,
+    "candidate_output_must_remain_closed_until_prerequisite_passes": true,
+    "collection_must_be_closed_and_idle": true
+  },
+  "candidate": {
+    "candidate_id": "pilot-film-sep17-n1p16-s917",
+    "model_path": "pipeline/src/smartcampus/passage/passage_current.pt",
+    "model_sha256": "1bbac467baddcff8ef2b97d396358bb632e072dd095ca0c96ca702a33808f84e"
+  },
+  "implementation_binding": {
+    "pilot_runtime": {
+      "path": "pipeline/src/smartcampus/passage/pilot_runtime.py",
+      "sha256": "d5ce927f512dc7766797a8306b4aa577786a97ab874f6cf3b8b4d553471d5c73"
+    },
+    "engine": {
+      "path": "pipeline/src/smartcampus/runtime/engine.py",
+      "sha256": "03f2c65c23067f37d37ee327b69bb1ba867d7d1844686228625a1e2fe5e466e3"
+    },
+    "production_config": {
+      "path": "config.json",
+      "sha256": "988be317b7125b75b86b48334420ca83de733c53ea2f2c593090ecad3085eeb1"
+    },
+    "parity_probe": {
+      "path": "pipeline/validation/passage_runtime_parity.py",
+      "sha256": "759c8c78e68eb9e920b06adff08e0c1ea698078698d224645a2aba5f4f78c59b"
+    },
+    "soak_runner": {
+      "path": "jetson/services/soak.py",
+      "sha256": "23e327a76e10e748d487c25a533dc052f6b106ed38011cf374b6b6a5b0460d6b"
+    }
+  },
+  "parity_gate": {
+    "probe_id": "passage-pilot-runtime-parity-v1",
+    "input": "deterministic identity-free synthetic tracker and lifecycle observations only",
+    "prospective_media_used": false,
+    "required_model_sha_match": true,
+    "required_candidate_id_match": true,
+    "required_runtime_policy_match": true,
+    "required_decision_count_and_order_match": true,
+    "required_boundary_class_match": true,
+    "required_settled_event_semantics_match": true,
+    "probability_absolute_tolerance": 0.00002,
+    "maximum_mismatch_count": 0
+  },
+  "short_contention_gate": {
+    "runner": "jetson/services/soak.py",
+    "duration_seconds": 180,
+    "interval_seconds": 2,
+    "startup_grace_seconds": 20,
+    "recording_stress_fps": 15,
+    "expect_passage": "enabled",
+    "require_all_runner_gates": true
+  },
+  "sustained_gate": {
+    "runner": "jetson/services/soak.py",
+    "duration_hours": 18,
+    "interval_seconds": 10,
+    "startup_grace_seconds": 20,
+    "recording_stress_fps": 0,
+    "expect_passage": "enabled",
+    "require_all_runner_gates": true
+  },
+  "required_live_properties": [
+    "all service PIDs remain stable",
+    "no service restart counter increments",
+    "status remains healthy after startup grace",
+    "both cameras keep progressing without reader restarts or reconnects",
+    "camera rings do not accumulate no-free-slot failures",
+    "no runtime failure log is observed",
+    "OC3 count does not increase",
+    "engine RSS and all service memory growth stay within existing soak limits",
+    "detector p50 does not regress by more than the existing soak allowance",
+    "combined FPS, pair rate, and paired batching satisfy the existing soak cadence gates",
+    "temperature, board power, available memory, and memory-pressure gates pass",
+    "AdaFace and YOLO remain on their production TensorRT runtimes",
+    "learned Body ReID remains disabled",
+    "Passage remains enabled for the entire post-grace sample set",
+    "live Passage p50 and p95 stage telemetry are present"
+  ],
+  "performance_interpretation": "Whole-device cadence and stability are the production performance gate. passage_ms p50/p95 are mandatory diagnostics, not a post-hoc standalone threshold. This avoids choosing a Passage latency cutoff after observing the candidate while still requiring its cost to fit the already-qualified 30 FPS appliance budget.",
+  "pass_rule": "Prospective accuracy acceptance must pass first. Then parity must have zero mismatches, the 180-second 15 FPS recording-contention soak must pass every runner gate, and the 18-hour sustained Passage-enabled soak must pass every runner gate on the exact bound implementation and candidate.",
+  "failure_rule": "Any binding mismatch, parity mismatch, short-contention gate failure, or sustained-soak gate failure blocks production qualification. Do not weaken criteria or tune the accepted candidate from these runtime results.",
+  "candidate_output_consulted_to_create_plan": false,
+  "prospective_media_consulted_to_create_plan": false
+}

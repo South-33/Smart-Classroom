@@ -68,6 +68,31 @@ def test_near_jamb_family_is_opt_in_and_balanced() -> None:
     assert enabled["truth_directions"]["entry"] == enabled["truth_directions"]["exit"]
 
 
+def test_inside_edge_entry_family_is_opt_in_and_entry_only() -> None:
+    counts = _small_counts()
+    enabled_counts = CurriculumCounts(
+        ordinary=counts.ordinary,
+        crowded=counts.crowded,
+        mirrored_crowded=counts.mirrored_crowded,
+        reverse_edge_negative=counts.reverse_edge_negative,
+        slow_out_and_back=counts.slow_out_and_back,
+        archive_failure_per_pattern=counts.archive_failure_per_pattern,
+        inside_edge_entry_transfer=8,
+    )
+    baseline = summarize_curriculum(
+        build_curriculum(split="unit-edge-entry-off", counts=counts, base_seed=90)
+    )
+    enabled = summarize_curriculum(
+        build_curriculum(split="unit-edge-entry-on", counts=enabled_counts, base_seed=90)
+    )
+
+    assert "inside_edge_entry_transfer" not in baseline["families"]
+    assert enabled["families"]["inside_edge_entry_transfer"] == 8
+    assert enabled["actor_scenarios"]["inside_edge_entry_left"] == 4
+    assert enabled["actor_scenarios"]["inside_edge_entry_right"] == 4
+    assert enabled["truth_directions"]["entry"] == baseline["truth_directions"]["entry"] + 8
+
+
 def test_manifest_locks_two_camera_runtime_scope_and_label_boundary():
     manifest = build_manifest(split="unit-manifest", counts=_small_counts(), base_seed=99)
     scope = manifest["summary"]["scope"]

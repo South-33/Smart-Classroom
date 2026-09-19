@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "evidence_class": "prospective validation-audit collection closure",
+  "purpose": "candidate-blind upper bound for an intentionally paused prospective audit cohort",
+  "prospective_policy": {
+    "path": "pipeline\\validation\\experiments\\passage_research\\frozen\\sep18_anonymous_pilot_class_hours_30truth_v2.json",
+    "sha256": "c8cecfcaf66d0b9655d03366876c356b6e2cf3b8cb5927ea89ca6c2b4c783a4d"
+  },
+  "final_preservation": {
+    "path": "pipeline\\validation\\experiments\\passage_research\\frozen\\audit_preservation_20260918_093400_20260918_093400_v1.json",
+    "sha256": "672dc6719a04547109d2c8053fd3d0a59a3be073ee02a0d34c1dd255e62516a6"
+  },
+  "cohort_boundary": {
+    "last_pre_policy_session_id": "20260915_165255_63e2df74",
+    "last_included_session_id": "20260918_093400_abefc051",
+    "effective_upper_boundary_session_id": "20260918_093400_abefc051",
+    "last_included_started_at": "2026-09-18T02:34:00.000+00:00",
+    "empty_cohort": false
+  },
+  "collection_after_boundary": {
+    "validation_audits_enabled": false,
+    "resume_requires_new_prospective_policy": true,
+    "future_sessions_belong_to_this_cohort": false
+  },
+  "candidate_output_opened_for_closure": false,
+  "candidate_performance_used_for_closure": false,
+  "qualification": {
+    "eligible_for_original_policy_scoring": false,
+    "ineligibility_reason": "300s audits on a 301s interval can overlap across recorder service iterations: the 09:39 deadline was logged recording_eligible without a recording_started outcome, the prior audit remained validation-marked across that boundary, and the following deadline was 3.698s late; see sep18_anonymous_pilot_class_hours_30truth_v2_opportunity_failure.json"
+  },
+  "reason": "audit_schedule_recovery_gap_invalid"
+}

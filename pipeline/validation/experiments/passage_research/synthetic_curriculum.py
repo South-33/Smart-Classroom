@@ -28,6 +28,7 @@ from .crowded_harness import (
 )
 from .physical_harness import (
     World,
+    generate_inside_edge_entry_worlds,
     generate_near_jamb_worlds,
     generate_worlds,
     truth_for_world,
@@ -48,6 +49,7 @@ class CurriculumCounts:
     slow_out_and_back: int = 300
     archive_failure_per_pattern: int = 300
     near_jamb_transfer: int = 0
+    inside_edge_entry_transfer: int = 0
 
     def scaled(self, factor: float) -> "CurriculumCounts":
         if factor <= 0.0:
@@ -64,6 +66,11 @@ class CurriculumCounts:
             slow_out_and_back=scale(self.slow_out_and_back),
             archive_failure_per_pattern=scale(self.archive_failure_per_pattern),
             near_jamb_transfer=(0 if self.near_jamb_transfer == 0 else scale(self.near_jamb_transfer)),
+            inside_edge_entry_transfer=(
+                0
+                if self.inside_edge_entry_transfer == 0
+                else scale(self.inside_edge_entry_transfer)
+            ),
         )
 
 
@@ -94,9 +101,9 @@ def build_curriculum(
         raise ValueError("split must not be empty")
     for field in fields(counts):
         value = int(getattr(counts, field.name))
-        if field.name == "near_jamb_transfer":
+        if field.name in {"near_jamb_transfer", "inside_edge_entry_transfer"}:
             if value < 0:
-                raise ValueError("near_jamb_transfer must be non-negative")
+                raise ValueError(f"{field.name} must be non-negative")
             continue
         if value <= 0:
             raise ValueError(f"{field.name} must be positive")
@@ -161,6 +168,15 @@ def build_curriculum(
                 counts.near_jamb_transfer,
                 split=_family_split(split, "near-jamb-transfer"),
                 base_seed=base_seed + 61,
+            ),
+        )
+    if counts.inside_edge_entry_transfer:
+        add(
+            "inside_edge_entry_transfer",
+            generate_inside_edge_entry_worlds(
+                counts.inside_edge_entry_transfer,
+                split=_family_split(split, "inside-edge-entry-transfer"),
+                base_seed=base_seed + 67,
             ),
         )
 
@@ -274,11 +290,12 @@ def _counts_from_args(args: argparse.Namespace) -> CurriculumCounts:
         "slow_out_and_back": args.slow_out_and_back,
         "archive_failure_per_pattern": args.archive_failure_per_pattern,
         "near_jamb_transfer": args.near_jamb_transfer,
+        "inside_edge_entry_transfer": args.inside_edge_entry_transfer,
     }
     values = asdict(counts)
     for key, value in overrides.items():
         if value is not None:
-            if key == "near_jamb_transfer":
+            if key in {"near_jamb_transfer", "inside_edge_entry_transfer"}:
                 if value < 0:
                     raise SystemExit("--near-jamb-transfer must be non-negative")
             elif value <= 0:
@@ -298,6 +315,7 @@ def main() -> None:
     parser.add_argument("--reverse-edge-negative", type=int)
     parser.add_argument("--slow-out-and-back", type=int)
     parser.add_argument("--near-jamb-transfer", type=int)
+    parser.add_argument("--inside-edge-entry-transfer", type=int)
     parser.add_argument("--archive-failure-per-pattern", type=int)
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()

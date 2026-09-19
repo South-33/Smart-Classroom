@@ -3,7 +3,7 @@
 Freeze one candidate-blind confirmed prospective crossing and stop collection at the fixed truth target.
 
 .DESCRIPTION
-This is the short operator path after a candidate-blind scout sheet has been
+This is the short reviewer path after a candidate-blind scout sheet has been
 visually confirmed. The reviewer supplies one or more exact crossing intervals.
 If the single-session blind selection/template has not been prepared yet, this
 command prepares it automatically, then writes sampled positive truth through
@@ -227,6 +227,24 @@ if (-not (Test-Path -LiteralPath $annotationsPath -PathType Leaf)) {
     }
 }
 $truthPath = Join-Path $frozenRoot "prospective_audit_review_${stamp}_${stamp}_positive_truth_v1.json"
+$positiveMineV5Index = Join-Path $reviewRootPath "prospective_audit_review_${stamp}_${stamp}_positive_mine_v5\index.json"
+$positiveMineV4Index = Join-Path $reviewRootPath "prospective_audit_review_${stamp}_${stamp}_positive_mine_v4\index.json"
+$positiveMineV3Index = Join-Path $reviewRootPath "prospective_audit_review_${stamp}_${stamp}_positive_mine_v3\index.json"
+$positiveMineV2Index = Join-Path $reviewRootPath "prospective_audit_review_${stamp}_${stamp}_positive_mine_v2\index.json"
+$positiveMineV1Index = Join-Path $reviewRootPath "prospective_audit_review_${stamp}_${stamp}_positive_mine_v1\index.json"
+$positiveMineIndex = if (Test-Path -LiteralPath $positiveMineV5Index -PathType Leaf) {
+    $positiveMineV5Index
+} elseif (Test-Path -LiteralPath $positiveMineV4Index -PathType Leaf) {
+    $positiveMineV4Index
+} elseif (Test-Path -LiteralPath $positiveMineV3Index -PathType Leaf) {
+    $positiveMineV3Index
+} elseif (Test-Path -LiteralPath $positiveMineV2Index -PathType Leaf) {
+    $positiveMineV2Index
+} elseif (Test-Path -LiteralPath $positiveMineV1Index -PathType Leaf) {
+    $positiveMineV1Index
+} else {
+    throw "Candidate-blind positive review evidence index is missing: $positiveMineV5Index (or legacy v4/v3/v2/v1 index)"
+}
 
 $freezeArgs = @(
     "-m", $harnessModule,
@@ -236,6 +254,7 @@ $freezeArgs = @(
     "--output", $truthPath,
     "--session-id", $SessionId,
     "--review-note", $ReviewNote,
+    "--review-evidence", $positiveMineIndex,
     "--confirm-visible-crossing"
 )
 foreach ($value in $Crossing) {

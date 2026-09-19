@@ -41,6 +41,16 @@ and reference documents. Use `-WithTests` only when debugging tests on the Jetso
 
 Use `jetson recorder-deploy` for a recorder-only runtime change that should not restart V30 or the UI stack. It accepts only recorder-owned runtime paths, selectively syncs those files, restarts only `smartcampus-recorder.service`, and fails if the engine PID, engine restart count, or persisted validation-audit schedule changes across the restart. It is deliberately narrower than generic selective sync. Do not use it for engine, passage, camera, model, or configuration changes.
 
+Use `jetson engine-deploy` for a narrow Passage/engine-owned change. It accepts only
+an allowlisted engine-owned path set, verifies remote SHA-256 after selective sync,
+refuses to restart while a validation audit is active, restarts only
+`smartcampus-engine.service`, runs the production runtime health gate, and then checks
+that the recorder PID/restart count and persisted validation-audit schedule are
+unchanged. For a Passage model replacement, include `config.json`, the required
+Passage runtime source, and `pipeline/src/smartcampus/passage/passage_current.pt`.
+The current live pilot is `pilot-film-sep17-n1p16-s917`, model SHA-256
+`1bbac467baddcff8ef2b97d396358bb632e072dd095ca0c96ca702a33808f84e`.
+
 Use selective sync only when the remote checkout contains work that a normal delete-sync must not touch:
 
 ```powershell
@@ -97,7 +107,8 @@ desktop closes and pauses whenever the production inside-camera status is stale.
 The quick-test `0 min` timeout still requires three continuous seconds without
 permitted occupancy. Room power can be open, recognized-only, or a hosted-guest
 session. Current occupancy comes only from the engine-owned `status.presence`
-snapshot; Passage is disabled and does not provide a durable room roster. See
+snapshot. Passage runs as an anonymous pilot but does not provide or mutate the
+durable room roster. See
 [`../classroom-automation/classroom-automation.md`](../classroom-automation/classroom-automation.md)
 for verified mappings, policy semantics, and gateway recovery.
 
@@ -148,7 +159,7 @@ Keep `mp4v` unless a new Jetson test proves a cheaper reliable encoder. Two 960x
 
 Do not join recording frames against `status.json`. The recording IPC already carries exact metadata with each frame. When the inside signal gate rejects a frame for low light, the engine does not retain those camera pixels for recording; the publisher substitutes a synchronized explanation frame and marks the sample unavailable with the exact signal values. This keeps A/B timing aligned while every ordinary video player can explain the missing inside footage.
 
-New production recordings do not attach live Passage state. Historical recordings can still contain retired Passage fields; recording review and historical Attendance keep read-only compatibility for that saved evidence without rebuilding Passage in the live engine or recorder.
+New production recordings attach the live Passage pilot candidate/hash plus its saved lifecycle/decision evidence. Current sidecars also preserve the anonymous SFSORT lifecycle membership needed to distinguish lost from actually retired local tracks during offline replay. That evidence is for audit and model iteration only; recording control, Attendance, and occupancy do not become Passage-owned. Historical recordings can still contain retired Passage fields, and review keeps read-only compatibility for those older schemas.
 
 Historical Passage recordings may still be manually labelled during review. That correction is archival review metadata only: it never mutates live room occupancy, recognition state, or the current recorder.
 
@@ -206,7 +217,7 @@ The live path is:
 YOLO26n Detect -> SFSORT -> shared 384x640 YOLO26n-pose -> pose face crop -> AdaFace
 ```
 
-Tracking is detection-only. SFSORT consumes YOLO26n person boxes/confidence plus its own prior state; pose, face, identity, PAD, exposure metadata, and preview controls are downstream. The production SFSORT contract is `high=0.30`, `low=0.05`, `new=0.30`, `match_first=0.67`, `match_second=0.30`, `track_first_margin=0.005`: low-tier rows may recover an existing track but cannot create one, and the extra margin only locks a reciprocal nearest track/detection pair when it beats both alternatives before the normal LAP assignment. New IDs are created after recovery and are suppressed when the candidate duplicates an active person (IoU >= 0.50 or >=95% containment of the smaller box). SFSORT also exposes the assigned association cost, best-vs-alternative margin, reciprocal-match flag, and association stage to recognition. Hard identity is withheld when a matched track is non-reciprocal or its association margin is `<= 0.175`; this downstream identity cutoff does not change SFSORT matching. Ordinary box overlap no longer drops names by itself and is only used to avoid sampling mixed face/body pixels. Once a hard identity is withheld after ambiguous association it stays non-hard until fresh face evidence verifies it again; same-camera body appearance may restore only an orange provisional label, and the same retired track ID may retry that recovery within the 1.8 s appearance lifetime after an occlusion clears. The future Passage successor must consume physical trajectory evidence independently of hard-name continuity; production Passage is currently disabled. Do not loosen association or add synthetic one-frame track boxes to tracker state to make the preview look smoother; live rectangle smoothing is presentation-only and never feeds inference or passage logic. When evidence is ambiguous, unknown/lost is safer than a wrong carried identity. Detailed evidence lives in `docs/engineering.md`.
+Tracking is detection-only. SFSORT consumes YOLO26n person boxes/confidence plus its own prior state; pose, face, identity, PAD, exposure metadata, and preview controls are downstream. The production SFSORT contract is `high=0.30`, `low=0.05`, `new=0.30`, `match_first=0.67`, `match_second=0.30`, `track_first_margin=0.005`: low-tier rows may recover an existing track but cannot create one, and the extra margin only locks a reciprocal nearest track/detection pair when it beats both alternatives before the normal LAP assignment. New IDs are created after recovery and are suppressed when the candidate duplicates an active person (IoU >= 0.50 or >=95% containment of the smaller box). SFSORT also exposes the assigned association cost, best-vs-alternative margin, reciprocal-match flag, and association stage to recognition. Hard identity is withheld when a matched track is non-reciprocal or its association margin is `<= 0.175`; this downstream identity cutoff does not change SFSORT matching. Ordinary box overlap no longer drops names by itself and is only used to avoid sampling mixed face/body pixels. Once a hard identity is withheld after ambiguous association it stays non-hard until fresh face evidence verifies it again; same-camera body appearance may restore only an orange provisional label, and the same retired track ID may retry that recovery within the 1.8 s appearance lifetime after an occlusion clears. The live Passage pilot consumes anonymous camera-local SFSORT lifecycle plus bbox/pose evidence independently of hard-name continuity; learned Body ReID remains disabled. Do not loosen association or add synthetic one-frame track boxes to tracker state to make the preview look smoother; live rectangle smoothing is presentation-only and never feeds inference or passage logic. When evidence is ambiguous, unknown/lost is safer than a wrong carried identity. Detailed evidence lives in `docs/engineering.md`.
 
 `jetson/deploy/prepare_models.sh` prepares the device-local model artifacts enabled by root `config.json`, including the dynamic B2 TensorRT `yolo26n-pose.engine`. Production uses that profile as B1 when one camera needs pose and B2 when both do, always at the detector's 384x640 geometry. Disabled MiniFAS artifacts are skipped during normal deploy; set `SMARTCAMPUS_PREPARE_ANTI_SPOOF=1` only when explicitly preparing PAD validation. The script must not create another production config.
 
@@ -279,6 +290,14 @@ For long qualification:
 ```
 
 A production soak should fail on engine restart, model fallback, new OC3, unbounded memory or queue growth, sustained throughput regression, board input above 25 W, 70 C thermals, camera reconnects, or service growth outside its role-specific limit.
+
+The historical soak default expects optional Passage to stay disabled. For a Passage
+candidate that has already passed its frozen camera-only accuracy gate, run the same
+whole-device soak with `--expect-passage enabled`. That mode requires Passage to stay
+enabled after startup grace and requires live `passage_ms` p50/p95 telemetry while
+retaining all of the normal throughput, restart, memory, power, thermal, camera, and
+OC3 gates. Do not use this Passage-enabled benchmark before the candidate-blind
+accuracy gate has opened.
 
 Generated reports belong in `output/`, not in this manual.
 

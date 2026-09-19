@@ -3,7 +3,7 @@
 Open and score the closed prospective passage cohort exactly once per selection.
 
 .DESCRIPTION
-This is the only preferred operator boundary for opening V32 candidate-derived
+This is the only preferred guarded boundary for opening Passage candidate-derived
 recording output. It refuses to run until the candidate-blind truth cutoff is
 closed and score-ready. The Python planner chooses one terminal frozen truth
 artifact per selection, preferring exhaustive upgrades that carry prior sampled
@@ -16,6 +16,7 @@ Candidate output is never opened in -PlanOnly mode.
 #>
 param(
     [switch]$PlanOnly,
+    [switch]$Compact,
 
     [string]$Media = "output/automatic_recordings",
 
@@ -86,6 +87,27 @@ $mediaRoot = Resolve-RepoPath $Media
 
 $initialPlan = Get-ScorePlan
 if ($PlanOnly) {
+    if ($Compact) {
+        [pscustomobject]@{
+            schema_version = 1
+            mode = "pilot-passage-score-prospective-compact"
+            plan_only = $true
+            candidate_output_opened = $false
+            eligible = [bool]$initialPlan.eligible
+            candidate_blind_truth_ready_for_scoring = [bool]$initialPlan.candidate_blind_truth_ready_for_scoring
+            collection_closed = $null -ne $initialPlan.collection_closure
+            pending_score_selection_count = [int]$initialPlan.pending_score_selection_count
+            already_scored_selection_count = [int]$initialPlan.already_scored_selection_count
+            pure_acquisition_fault_selection_count = [int]$initialPlan.pure_acquisition_fault_selection_count
+            errors = @($initialPlan.errors)
+            next_action = if ([bool]$initialPlan.eligible) {
+                "score_closed_prospective_cohort_once"
+            } else {
+                "keep_candidate_output_closed"
+            }
+        } | ConvertTo-Json -Depth 6
+        exit 0
+    }
     [pscustomobject]@{
         schema_version = 1
         mode = "pilot-passage-score-prospective"
@@ -94,6 +116,9 @@ if ($PlanOnly) {
         plan = $initialPlan
     } | ConvertTo-Json -Depth 14
     exit 0
+}
+if ($Compact) {
+    throw "-Compact is supported only with -PlanOnly for score-prospective."
 }
 if (-not [bool]$initialPlan.eligible) {
     throw "Refusing prospective score transaction: $(@($initialPlan.errors) -join '; ')"

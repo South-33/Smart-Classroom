@@ -15,8 +15,12 @@ recorder contract against a frozen prospective policy. It does not inspect
 recordings or candidate output.
 
 `runtime-status` invokes the Jetson's privacy-safe passage runtime-boundary
-reader. It returns only deployed candidate/profile identifiers, inference
+reader. It returns only deployed candidate/model identifiers, inference
 schedule settings, camera throughput, and nonsemantic detector-signal scalars.
+When talking to an older deployed reader that predates the anonymous pilot's
+`model_sha256` field, the client fetches only that one scalar from status.json
+and adds it to the safe boundary. It never transfers the containing status
+document.
 It does not expose tracks, identities, occupancy, events, or trigger reasons.
 
 `opportunities` invokes the Jetson's privacy-safe validation-audit opportunity
@@ -402,16 +406,35 @@ function Get-RemoteAuditPolicyStatus {
         "-o", "StrictHostKeyChecking=accept-new",
         $remote
     )
-    $statusText = @(& ssh @sshArgs 'cat "$HOME/.local/state/smartcampus/recorder/status.json"') -join "`n"
-    if ($LASTEXITCODE -ne 0 -or -not $statusText.Trim()) {
-        throw "Could not read recorder status on the Jetson."
+    # One SSH handshake is materially faster than three on the normal agent
+    # control loop. Keep the same candidate-blind inputs, but delimit them in a
+    # single remote snapshot so status/schedule/clock are also closer in time.
+    $remoteSnapshotCommand = @'
+printf '%s\n' '__SMARTCAMPUS_STATUS_BEGIN__'
+cat "$HOME/.local/state/smartcampus/recorder/status.json" || exit 21
+printf '%s\n' '__SMARTCAMPUS_SCHEDULE_BEGIN__'
+cat "$HOME/.local/state/smartcampus/recorder/validation_audit_schedule.json" || exit 22
+printf '%s\n' '__SMARTCAMPUS_CLOCK_BEGIN__'
+timedatectl show -p NTPSynchronized -p NTP -p Timezone -p LocalRTC 2>/dev/null || true
+'@
+    $snapshotText = @(& ssh @sshArgs $remoteSnapshotCommand) -join "`n"
+    if ($LASTEXITCODE -ne 0 -or -not $snapshotText.Trim()) {
+        throw "Could not read recorder policy snapshot on the Jetson."
     }
-    $scheduleText = @(& ssh @sshArgs 'cat "$HOME/.local/state/smartcampus/recorder/validation_audit_schedule.json"') -join "`n"
-    if ($LASTEXITCODE -ne 0 -or -not $scheduleText.Trim()) {
-        throw "Could not read persisted validation-audit schedule on the Jetson."
+    $snapshotMatch = [regex]::Match(
+        $snapshotText,
+        '(?s)^__SMARTCAMPUS_STATUS_BEGIN__\r?\n(.*?)\r?\n__SMARTCAMPUS_SCHEDULE_BEGIN__\r?\n(.*?)\r?\n__SMARTCAMPUS_CLOCK_BEGIN__\r?\n?(.*)$'
+    )
+    if (-not $snapshotMatch.Success) {
+        throw "Recorder policy snapshot was missing one or more expected sections."
     }
-    $clockLines = @(& ssh @sshArgs 'timedatectl show -p NTPSynchronized -p NTP -p Timezone -p LocalRTC 2>/dev/null')
-    $clockExitCode = $LASTEXITCODE
+    $statusText = $snapshotMatch.Groups[1].Value.Trim()
+    $scheduleText = $snapshotMatch.Groups[2].Value.Trim()
+    if (-not $statusText -or -not $scheduleText) {
+        throw "Recorder policy snapshot returned empty status or schedule JSON."
+    }
+    $clockLines = @($snapshotMatch.Groups[3].Value -split "`r?`n" | Where-Object { $_ })
+    $clockExitCode = 0
     $clockMetadata = @{}
     if ($clockExitCode -eq 0) {
         foreach ($line in $clockLines) {
@@ -633,6 +656,44 @@ function Get-RemotePassageRuntimeStatus {
     if ([string]$runtime.record_type -ne "passage_runtime_boundary") {
         throw "Passage runtime boundary returned an unexpected record type."
     }
+
+    # The Sep-18 anonymous pilot added model_sha256 to the safe boundary. Keep
+    # this local client compatible with an older deployed helper without an
+    # ad-hoc Jetson sync that would invalidate the production source receipt.
+    # This command prints one scalar only; semantic status content never crosses
+    # the candidate-blind boundary.
+    if (-not [string]$runtime.passage.model_sha256) {
+        $modelShaPython = @'
+import json
+
+with open("/dev/shm/smartcampus/status.json", encoding="utf-8") as handle:
+    payload = json.load(handle)
+print(str((payload.get("passage") or {}).get("model_sha256") or ""))
+'@
+        $modelShaBase64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($modelShaPython))
+        $modelShaCommand = "echo $modelShaBase64 | base64 -d | python3 -"
+        $modelSha = (@(& ssh @sshArgs $modelShaCommand) -join "`n").Trim().ToLowerInvariant()
+        if ($LASTEXITCODE -ne 0) {
+            throw "Could not read the privacy-safe Passage model SHA on the Jetson."
+        }
+        if ($modelSha -and $modelSha -notmatch '^[0-9a-f]{64}$') {
+            throw "Jetson returned an invalid Passage model SHA."
+        }
+        if ($null -eq $runtime.passage.PSObject.Properties["model_sha256"]) {
+            $runtime.passage | Add-Member -NotePropertyName model_sha256 -NotePropertyValue $modelSha
+        }
+        else {
+            $runtime.passage.model_sha256 = $modelSha
+        }
+        if ($null -ne $runtime.production_binding -and $null -ne $runtime.production_binding.live) {
+            if ($null -eq $runtime.production_binding.live.PSObject.Properties["model_sha256"]) {
+                $runtime.production_binding.live | Add-Member -NotePropertyName model_sha256 -NotePropertyValue $modelSha
+            }
+            else {
+                $runtime.production_binding.live.model_sha256 = $modelSha
+            }
+        }
+    }
     return [pscustomobject]@{
         mode = "runtime-status"
         input_contract = "remote privacy-safe passage runtime boundary only; no tracks, identities, occupancy, passage events, trigger reasons, recordings, manifest, or samples opened"
@@ -665,6 +726,24 @@ function Get-RemoteAuditOpportunityStatus {
     }
     if ([string]$snapshot.record_type -ne "validation_audit_opportunity_boundary") {
         throw "Validation-audit opportunity boundary returned an unexpected record type."
+    }
+    # Older deployed opportunity readers predate explicit on-disk collector
+    # provenance. A recorder restart executes the source file currently on disk,
+    # which can differ from the already-running process after a selective sync.
+    # Fetch only that file hash so policy activation can fail before restart.
+    if (-not [string]$snapshot.collector.source_file_sha256) {
+        $collectorSource = "$repoRoot/pipeline/src/smartcampus/runtime/automatic_recording.py"
+        $hashText = (@(& ssh @sshArgs "sha256sum '$collectorSource'") -join "`n").Trim()
+        if ($LASTEXITCODE -ne 0 -or $hashText -notmatch '^([0-9A-Fa-f]{64})\s+') {
+            throw "Could not read the privacy-safe on-disk recorder source SHA on the Jetson."
+        }
+        $sourceSha = $Matches[1].ToLowerInvariant()
+        if ($null -eq $snapshot.collector.PSObject.Properties["source_file_sha256"]) {
+            $snapshot.collector | Add-Member -NotePropertyName source_file_sha256 -NotePropertyValue $sourceSha
+        }
+        else {
+            $snapshot.collector.source_file_sha256 = $sourceSha
+        }
     }
     return $snapshot
 }

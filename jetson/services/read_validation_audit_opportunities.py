@@ -17,6 +17,20 @@ from pathlib import Path
 from typing import Any, Mapping
 
 
+ROOT_DIR = Path(__file__).resolve().parents[2]
+DEFAULT_COLLECTOR_SOURCE = ROOT_DIR / "pipeline" / "src" / "smartcampus" / "runtime" / "automatic_recording.py"
+
+
+def _sha256_file(path: Path) -> str | None:
+    if not path.is_file():
+        return None
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
 def _finite_number(value: Any) -> float | None:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return None
@@ -99,6 +113,8 @@ def safe_snapshot(
     status: Mapping[str, Any],
     schedule: Mapping[str, Any],
     ledger_bytes: bytes | None,
+    *,
+    collector_source_sha256: str | None = None,
 ) -> dict[str, Any]:
     rows: list[dict[str, Any]] = []
     if ledger_bytes:
@@ -123,6 +139,7 @@ def safe_snapshot(
         "collector": {
             "pid": _integer(status.get("pid")),
             "implementation_sha256": status.get("implementation_sha256"),
+            "source_file_sha256": collector_source_sha256,
             "mode": status.get("mode"),
             "validation_audit_active": bool(status.get("validation_audit_active")),
             "duration_seconds": _finite_number(status.get("validation_audit_duration_seconds")),
@@ -155,7 +172,17 @@ def main() -> int:
     if not isinstance(status, Mapping) or not isinstance(schedule, Mapping):
         raise RuntimeError("recorder status and schedule must be JSON objects")
     ledger_bytes = ledger_path.read_bytes() if ledger_path.is_file() else None
-    print(json.dumps(safe_snapshot(status, schedule, ledger_bytes), separators=(",", ":")))
+    print(
+        json.dumps(
+            safe_snapshot(
+                status,
+                schedule,
+                ledger_bytes,
+                collector_source_sha256=_sha256_file(DEFAULT_COLLECTOR_SOURCE),
+            ),
+            separators=(",", ":"),
+        )
+    )
     return 0
 
 

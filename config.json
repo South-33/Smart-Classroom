@@ -277,7 +277,10 @@
     "enabled": false
   },
   "passage": {
-    "enabled": false
+    "enabled": true,
+    "mode": "pilot",
+    "model_path": "pipeline/src/smartcampus/passage/passage_current.pt",
+    "candidate_id": "pilot-film-sep17-n1p16-s917"
   },
   "resources": {
     "memory_warning_mib": 1024,

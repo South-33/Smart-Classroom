@@ -2,7 +2,10 @@ from __future__ import annotations
 
 import json
 
-from jetson.services.read_passage_runtime_boundary import safe_runtime_boundary
+from jetson.services.read_passage_runtime_boundary import (
+    production_expected_binding,
+    safe_runtime_boundary,
+)
 
 
 def test_runtime_boundary_excludes_semantic_and_identity_state() -> None:
@@ -15,6 +18,7 @@ def test_runtime_boundary_excludes_semantic_and_identity_state() -> None:
             "shadow_only": False,
             "mode": "v32_personvit",
             "candidate_id": "candidate-v32",
+            "model_sha256": "c" * 64,
             "profile_sha256": "a" * 64,
             "personvit_schedule": {
                 "schedule_id": "endpoint_demand_v1",
@@ -50,8 +54,10 @@ def test_runtime_boundary_excludes_semantic_and_identity_state() -> None:
         status,
         monotonic_ns=10_000_000_000,
         expected_binding={
+            "enabled": True,
             "mode": "v32_personvit",
             "candidate_id": "candidate-v32",
+            "model_sha256": "c" * 64,
             "profile_sha256": "a" * 64,
         },
     )
@@ -63,6 +69,7 @@ def test_runtime_boundary_excludes_semantic_and_identity_state() -> None:
     assert "tracks" not in serialized
     assert boundary["status_age_seconds"] == 0.5
     assert boundary["passage"]["candidate_id"] == "candidate-v32"
+    assert boundary["passage"]["model_sha256"] == "c" * 64
     assert boundary["production_binding"]["matches"] is True
     assert boundary["passage"]["inference_schedule"] == {
         "schedule_id": "endpoint_demand_v1",
@@ -91,3 +98,31 @@ def test_runtime_boundary_handles_missing_optional_stream_fields() -> None:
     assert boundary["production_binding"]["matches"] is False
     assert boundary["personvit_model_contract"]["live_status_confirms"] is None
     assert boundary["streams"]["A"]["detector_signal"]["usable"] is None
+
+
+def test_production_expected_binding_comes_from_root_policy_and_model(tmp_path) -> None:
+    model = tmp_path / "passage.pt"
+    model.write_bytes(b"pilot-checkpoint")
+    config = tmp_path / "config.json"
+    config.write_text(
+        json.dumps(
+            {
+                "passage": {
+                    "enabled": True,
+                    "mode": "pilot",
+                    "candidate_id": "pilot-current",
+                    "model_path": model.name,
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    binding = production_expected_binding(config)
+
+    assert binding == {
+        "enabled": True,
+        "mode": "pilot",
+        "candidate_id": "pilot-current",
+        "model_sha256": "2d48f2203646374b48a096128c1b7f7ee2cc2da9c6a6f7870d44c13be3ed993a",
+    }

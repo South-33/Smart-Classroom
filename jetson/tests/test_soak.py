@@ -18,6 +18,20 @@ def test_cpu_interval_excludes_restarted_and_new_processes(monkeypatch):
     ]
 
 
+def test_boolean_expectation_gate_supports_passage_enabled_qualification():
+    path = Path(__file__).resolve().parents[1] / "services" / "soak.py"
+    spec = importlib.util.spec_from_file_location("jetson_soak_expectation", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+
+    assert module._boolean_expectation_gate([True, True], "enabled") is True
+    assert module._boolean_expectation_gate([True, False], "enabled") is False
+    assert module._boolean_expectation_gate([False, False], "disabled") is True
+    assert module._boolean_expectation_gate([False, True], "disabled") is False
+    assert module._boolean_expectation_gate([], "enabled") is False
+    assert module._boolean_expectation_gate([], "ignore") is True
+
+
 def test_stress_recorder_encodes_owned_readonly_ipc_snapshots(tmp_path, monkeypatch):
     from smartcampus.runtime.recording_ipc import RecordingStreamWriter
 

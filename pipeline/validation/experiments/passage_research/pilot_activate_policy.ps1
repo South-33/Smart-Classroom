@@ -87,6 +87,13 @@ $targetPolicySha = (Get-FileHash -LiteralPath $targetPolicyPath -Algorithm SHA25
 if (-not [bool]$targetPolicy.created_before_capture) {
     throw "Target policy is not marked created_before_capture=true."
 }
+if ([string]$targetPolicy.policy_family -eq "anonymous_track_sequence_pilot_v1") {
+    $anonymousScript = Join-Path $PSScriptRoot "pilot_activate_anonymous_policy.ps1"
+    $anonymousArgs = @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $anonymousScript, "-Policy", $targetPolicyPath)
+    if ($PlanOnly) { $anonymousArgs += "-PlanOnly" }
+    & powershell @anonymousArgs
+    exit $LASTEXITCODE
+}
 if ([string]$targetPolicy.frozen_candidate -ne "V32") {
     throw "Target activation policy must bind frozen_candidate=V32."
 }

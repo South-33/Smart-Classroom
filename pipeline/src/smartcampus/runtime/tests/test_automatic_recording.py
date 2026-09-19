@@ -1559,6 +1559,61 @@ def test_validation_audit_reuses_background_mode_and_splits_exact_marker_boundar
     recorder._close_session()
 
 
+def test_validation_audit_recovery_gap_creates_distinct_marked_sessions(tmp_path):
+    policy = _policy(
+        tmp_path / "recordings",
+        validation_audit_interval_seconds=12.0,
+        validation_audit_duration_seconds=10.0,
+        validation_audit_jitter_seconds=0.0,
+        validation_audit_require_passage_input_usable=True,
+    )
+    recorder = AutomaticRecorder(
+        policy,
+        ipc_dir=tmp_path / "ipc",
+        status_path=tmp_path / "status.json",
+    )
+    recorder.latest_status = _status_with_inside_signal(usable=True)
+    recorder.mode = "background"
+    recorder._last_health = RecorderHealthDecision(True, 15.0, ())
+    recorder._start_session(0.0, RETENTION_BACKGROUND, fps=2.0)
+    recorder.next_validation_audit_at = 5.0
+
+    recorder._service_mode(5.0)
+    first_audit = recorder.current_session
+    assert first_audit is not None
+    assert (first_audit / VALIDATION_AUDIT_MARKER).is_file()
+
+    # The recovery interval must be observable as a non-audit recorder state.
+    # Without this transition, a later due deadline can be folded into the
+    # previous validation-marked session and leave recording_eligible without
+    # a recording_started outcome.
+    recorder._service_mode(15.0)
+    recovery_session = recorder.current_session
+    assert recovery_session is not None and recovery_session != first_audit
+    assert (first_audit / VALIDATION_AUDIT_COMPLETE_MARKER).is_file()
+    assert not (recovery_session / VALIDATION_AUDIT_MARKER).exists()
+
+    recorder._service_mode(17.0)
+    second_audit = recorder.current_session
+    assert second_audit is not None
+    assert second_audit not in {first_audit, recovery_session}
+    assert (second_audit / VALIDATION_AUDIT_MARKER).is_file()
+    rows = _opportunity_rows(recorder)
+    assert [row["disposition"] for row in rows] == [
+        "recording_eligible",
+        "recording_started",
+        "recording_eligible",
+        "recording_started",
+    ]
+    assert rows[0]["opportunity_id"] == rows[1]["opportunity_id"]
+    assert rows[2]["opportunity_id"] == rows[3]["opportunity_id"]
+    assert rows[0]["opportunity_id"] != rows[2]["opportunity_id"]
+    assert rows[1]["session_id"] == first_audit.name
+    assert rows[3]["session_id"] == second_audit.name
+    assert recorder.validation_audit_operational_missed_count == 0
+    recorder._close_session()
+
+
 def test_long_validation_audit_stays_one_session_across_normal_chunk_boundaries(tmp_path):
     policy = _policy(
         tmp_path / "recordings",

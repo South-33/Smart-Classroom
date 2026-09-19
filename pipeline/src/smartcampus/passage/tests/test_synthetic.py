@@ -3,23 +3,31 @@ from __future__ import annotations
 import math
 from pathlib import Path
 
-from pipeline.validation.experiments.passage_research.crowded_harness import (
-    CrowdedWorld,
-    generate_crowded_detection_stream,
-)
-from pipeline.validation.experiments.passage_research.physical_harness import (
+import numpy as np
+
+from smartcampus.passage.training.worlds import (
     Actor,
+    CrowdedWorld,
     Scene,
     _tracker_args,
+    generate_crowded_detection_stream,
     installed_research_cameras,
+)
+from smartcampus.passage.training.motion import (
+    MOTION_STRESS_STYLES,
+    articulated_actor_frame,
 )
 from smartcampus.passage.training.synthetic import (
     COCO_KEYPOINT_NAMES,
     CAMERA_PITCH_ENVELOPE_DEG,
     SyntheticCadenceProfile,
+    SyntheticDetectorArtifactProfile,
+    SyntheticPoseProfile,
     SyntheticPoseObserver,
+    _detector_artifacts,
     assert_runtime_boundary,
-    runtime_track_observations,
+    generate_passage_detection_stream,
+    runtime_track_replay,
     camera_pitch_variants,
 )
 
@@ -36,6 +44,38 @@ def _world() -> CrowdedWorld:
                 scenario="entry",
                 x=2.35,
                 height=1.74,
+                start_ms=200.0,
+                end_ms=3_800.0,
+            ),
+        ),
+    )
+
+
+def _runtime_observations(*args, **kwargs):
+    tape, labels = runtime_track_replay(*args, **kwargs)
+    return list(tape.observations), labels
+
+
+def _two_actor_world() -> CrowdedWorld:
+    return CrowdedWorld(
+        world_id="unit-two-actor-pose",
+        split="unit",
+        seed=918,
+        pattern="simultaneous_entries",  # type: ignore[arg-type]
+        actors=(
+            Actor(
+                actor_id="actor-left",
+                scenario="entry",
+                x=2.00,
+                height=1.70,
+                start_ms=200.0,
+                end_ms=3_800.0,
+            ),
+            Actor(
+                actor_id="actor-right",
+                scenario="entry",
+                x=2.62,
+                height=1.82,
                 start_ms=200.0,
                 end_ms=3_800.0,
             ),
@@ -99,13 +139,13 @@ def test_passage_runtime_observations_keep_pose_but_strip_actor_identity() -> No
         fps=30.0,
     )
 
-    first_observations, first_labels = runtime_track_observations(
+    first_observations, first_labels = _runtime_observations(
         world,
         stream,
         cameras=cameras,
         tracker_args=_tracker_args(Path("pipeline/src/smartcampus/person/sfsort.yaml")),
     )
-    second_observations, second_labels = runtime_track_observations(
+    second_observations, second_labels = _runtime_observations(
         world,
         stream,
         cameras=cameras,
@@ -155,20 +195,20 @@ def test_passage_cadence_stress_happens_before_sfsort_and_keeps_real_time() -> N
         gap_max_ms=250.0,
     )
 
-    baseline_observations, _baseline_labels = runtime_track_observations(
+    baseline_observations, _baseline_labels = _runtime_observations(
         world,
         stream,
         cameras=cameras,
         tracker_args=_tracker_args(Path("pipeline/src/smartcampus/person/sfsort.yaml")),
     )
-    first_observations, first_labels = runtime_track_observations(
+    first_observations, first_labels = _runtime_observations(
         world,
         stream,
         cameras=cameras,
         tracker_args=_tracker_args(Path("pipeline/src/smartcampus/person/sfsort.yaml")),
         cadence_profile=profile,
     )
-    second_observations, second_labels = runtime_track_observations(
+    second_observations, second_labels = _runtime_observations(
         world,
         stream,
         cameras=cameras,
@@ -194,3 +234,333 @@ def test_passage_cadence_stress_happens_before_sfsort_and_keeps_real_time() -> N
         for rows in by_slot.values()
         for left, right in zip(rows, rows[1:])
     )
+
+
+def test_synthetic_replay_uses_actual_sfsort_retirement_not_last_observation() -> None:
+    world = _world()
+    cameras = installed_research_cameras()
+    stream = generate_crowded_detection_stream(
+        world,
+        cameras=cameras,
+        scene=Scene(),
+        fps=30.0,
+    )
+    no_gaps = SyntheticCadenceProfile(
+        gap_start_probability=0.0,
+        gap_min_ms=0.0,
+        gap_max_ms=0.0,
+    )
+
+    tape, _labels = runtime_track_replay(
+        world,
+        stream,
+        cameras=cameras,
+        tracker_args=_tracker_args(Path("pipeline/src/smartcampus/person/sfsort.yaml")),
+        cadence_profile=no_gaps,
+    )
+
+    retired = [boundary for boundary in tape.boundaries if boundary.kind == "retired"]
+    assert retired
+    assert not [boundary for boundary in tape.boundaries if boundary.kind == "censored"]
+    last_by_track: dict[tuple[str, int], float] = {}
+    for observation in tape.observations:
+        key = (str(observation["slot_id"]), int(observation["local_track_id"]))
+        last_by_track[key] = max(
+            last_by_track.get(key, float("-inf")),
+            float(observation["timestamp_ms"]),
+        )
+    assert all(
+        boundary.timestamp_ms > last_by_track[(boundary.slot_id, boundary.local_track_id)]
+        for boundary in retired
+        if (boundary.slot_id, boundary.local_track_id) in last_by_track
+    )
+
+
+def test_synthetic_clip_boundary_is_censored_when_retirement_is_not_observed() -> None:
+    world = _world()
+    cameras = installed_research_cameras()
+    stream = generate_crowded_detection_stream(
+        world,
+        cameras=cameras,
+        scene=Scene(),
+        fps=30.0,
+    )
+    tape, _labels = runtime_track_replay(
+        world,
+        stream,
+        cameras=cameras,
+        tracker_args=_tracker_args(Path("pipeline/src/smartcampus/person/sfsort.yaml")),
+        cadence_profile=SyntheticCadenceProfile(
+            gap_start_probability=0.0,
+            gap_min_ms=0.0,
+            gap_max_ms=0.0,
+        ),
+        retire_tracks=False,
+    )
+
+    censored = [boundary for boundary in tape.boundaries if boundary.kind == "censored"]
+    retired_keys = {
+        (boundary.slot_id, boundary.local_track_id)
+        for boundary in tape.boundaries
+        if boundary.kind == "retired"
+    }
+    assert censored
+    assert all(
+        (boundary.slot_id, boundary.local_track_id) not in retired_keys
+        for boundary in censored
+    )
+
+
+def test_detector_artifact_stage_can_force_duplicate_and_merged_rows_before_sfsort() -> None:
+    camera = installed_research_cameras()["inside"]
+    rows = np.asarray(
+        [
+            [400, 200, 700, 900, 0.90, 0.0],
+            [450, 220, 750, 920, 0.88, 0.0],
+        ],
+        dtype=np.float32,
+    )
+    overlaps = [{"fraction": 0.0}, {"fraction": 0.0}]
+
+    merged, _actors, _overlaps, sources = _detector_artifacts(
+        rows,
+        ["actor-a", "actor-b"],
+        overlaps,
+        world_seed=1,
+        role="inside",
+        frame_index=1,
+        camera=camera,
+        profile=SyntheticDetectorArtifactProfile(
+            duplicate_probability=0.0,
+            merge_probability=1.0,
+            duplicate_jitter_fraction=0.0,
+            merge_min_iou=0.01,
+        ),
+    )
+    assert len(merged) == 1
+    assert set(sources[0]) == {"actor-a", "actor-b"}
+
+    duplicated, _actors, _overlaps, sources = _detector_artifacts(
+        rows[:1],
+        ["actor-a"],
+        overlaps[:1],
+        world_seed=1,
+        role="inside",
+        frame_index=1,
+        camera=camera,
+        profile=SyntheticDetectorArtifactProfile(
+            duplicate_probability=1.0,
+            merge_probability=0.0,
+            duplicate_jitter_fraction=0.01,
+            merge_min_iou=0.01,
+        ),
+    )
+    assert len(duplicated) == 2
+    assert sources == [("actor-a",), ("actor-a",)]
+
+
+def test_wrong_person_pose_payload_still_goes_through_production_pose_matcher() -> None:
+    world = _two_actor_world()
+    cameras = installed_research_cameras()
+    stream = generate_crowded_detection_stream(
+        world,
+        cameras=cameras,
+        scene=Scene(),
+        fps=30.0,
+    )
+    common = dict(
+        full_dropout_probability=0.0,
+        base_joint_dropout_probability=0.0,
+        small_person_dropout_weight=0.0,
+        overlap_dropout_weight=0.0,
+        coordinate_jitter_bbox_fraction=0.0,
+        confidence_jitter=0.0,
+        overlap_confidence_penalty=0.0,
+        candidate_box_jitter_fraction=0.0,
+        left_right_swap_probability=0.0,
+        confidently_wrong_joint_probability=0.0,
+    )
+    no_gaps = SyntheticCadenceProfile(
+        gap_start_probability=0.0,
+        gap_min_ms=0.0,
+        gap_max_ms=0.0,
+    )
+    baseline, baseline_labels = _runtime_observations(
+        world,
+        stream,
+        cameras=cameras,
+        tracker_args=_tracker_args(Path("pipeline/src/smartcampus/person/sfsort.yaml")),
+        pose_profile=SyntheticPoseProfile(
+            **common,
+            candidate_keypoint_permutation_probability=0.0,
+        ),
+        cadence_profile=no_gaps,
+    )
+    wrong, wrong_labels = _runtime_observations(
+        world,
+        stream,
+        cameras=cameras,
+        tracker_args=_tracker_args(Path("pipeline/src/smartcampus/person/sfsort.yaml")),
+        pose_profile=SyntheticPoseProfile(
+            **common,
+            candidate_keypoint_permutation_probability=1.0,
+        ),
+        cadence_profile=no_gaps,
+    )
+
+    baseline_by_key = {
+        (row["slot_id"], row["local_track_id"], row["frame_index"]): row
+        for row in baseline
+    }
+    wrong_by_key = {
+        (row["slot_id"], row["local_track_id"], row["frame_index"]): row
+        for row in wrong
+    }
+    common_keys = baseline_by_key.keys() & wrong_by_key.keys()
+    assert common_keys
+    # Tracking owns the box and remains unchanged. Only the independently
+    # generated pose payload is deliberately assigned to the wrong candidate.
+    assert any(
+        baseline_by_key[key]["bbox"] == wrong_by_key[key]["bbox"]
+        and baseline_by_key[key]["pose_keypoints"] != wrong_by_key[key]["pose_keypoints"]
+        for key in common_keys
+    )
+    assert [label["actor_id"] for label in baseline_labels] == [
+        label["actor_id"] for label in wrong_labels
+    ]
+
+
+
+def test_ordinary_defaults_do_not_invent_unmeasured_failure_rates() -> None:
+    pose = SyntheticPoseProfile()
+    detector = SyntheticDetectorArtifactProfile()
+    cadence = SyntheticCadenceProfile()
+
+    assert pose.name == "rtmpose_presence_semantics_v2"
+    assert pose.base_joint_dropout_probability == 0.0
+    assert pose.small_person_dropout_weight == 0.0
+    assert pose.overlap_dropout_weight == 0.0
+    assert pose.face_dropout_multiplier == 1.0
+    assert pose.unprojectable_joint_confidence == 0.001
+    assert pose.coordinate_jitter_bbox_fraction == 0.0
+    assert pose.candidate_box_jitter_fraction == 0.0
+    assert pose.left_right_swap_probability == 0.0
+    assert pose.confidently_wrong_joint_probability == 0.0
+    assert pose.candidate_keypoint_permutation_probability == 0.0
+    assert detector.duplicate_probability == 0.0
+    assert detector.merge_probability == 0.0
+    assert cadence.gap_start_probability == 0.0
+
+
+def test_pose_candidate_keeps_low_visibility_joints_instead_of_zeroing_them() -> None:
+    world = _world()
+    cameras = installed_research_cameras()
+    observer = SyntheticPoseObserver(
+        world,
+        cameras=cameras,
+        profile=SyntheticPoseProfile(
+            full_dropout_probability=0.0,
+            confidence_jitter=0.0,
+            overlap_confidence_penalty=0.0,
+        ),
+    )
+
+    pose = observer.observe(
+        role="inside",
+        actor_id="actor-1",
+        timestamp_ms=1_900.0,
+        bbox=(0.0, 200.0, 700.0, 1080.0),
+    )
+
+    assert len(pose) == len(COCO_KEYPOINT_NAMES)
+    assert all(float(point[2]) > 0.0 for point in pose)
+
+
+def test_all_named_motion_stresses_produce_coherent_articulated_bodies() -> None:
+    actor = _world().actors[0]
+    for style in MOTION_STRESS_STYLES:
+        frame = articulated_actor_frame(actor, timestamp_ms=1_900.0, style=style)
+        assert frame is not None, style.name
+        assert len(frame.keypoints) == len(COCO_KEYPOINT_NAMES), style.name
+        assert len(frame.surface_points) > len(frame.keypoints), style.name
+        assert all(math.isfinite(value) for point in frame.keypoints for value in point), style.name
+
+
+def test_forced_motion_style_round_trips_from_detector_stream_into_pose_replay() -> None:
+    world = _world()
+    cameras = installed_research_cameras()
+    t_pose = next(style for style in MOTION_STRESS_STYLES if style.name == "t_pose")
+    stream = generate_passage_detection_stream(
+        world,
+        cameras=cameras,
+        scene=Scene(),
+        fps=15.0,
+        motion_styles={"actor-1": t_pose},
+    )
+
+    assert stream["motion_styles"]["actor-1"]["name"] == "t_pose"
+    tape, _labels = runtime_track_replay(
+        world,
+        stream,
+        cameras=cameras,
+        tracker_args=_tracker_args(Path("pipeline/src/smartcampus/person/sfsort.yaml")),
+        pose_profile=SyntheticPoseProfile(
+            full_dropout_probability=0.0,
+            base_joint_dropout_probability=0.0,
+            small_person_dropout_weight=0.0,
+            overlap_dropout_weight=0.0,
+            coordinate_jitter_bbox_fraction=0.0,
+            confidence_jitter=0.0,
+            overlap_confidence_penalty=0.0,
+            candidate_box_jitter_fraction=0.0,
+        ),
+        cadence_profile=SyntheticCadenceProfile(),
+        retire_tracks=False,
+    )
+
+    assert tape.observations
+    assert any(
+        any(float(point[2]) > 0.0 for point in observation["pose_keypoints"])
+        for observation in tape.observations
+    )
+
+
+def test_left_right_and_confidently_wrong_joint_modes_are_forced_stresses() -> None:
+    world = _world()
+    cameras = installed_research_cameras()
+    bbox = (650.0, 180.0, 1150.0, 1050.0)
+    common = dict(
+        full_dropout_probability=0.0,
+        base_joint_dropout_probability=0.0,
+        small_person_dropout_weight=0.0,
+        overlap_dropout_weight=0.0,
+        coordinate_jitter_bbox_fraction=0.0,
+        confidence_jitter=0.0,
+        overlap_confidence_penalty=0.0,
+        candidate_box_jitter_fraction=0.0,
+        candidate_keypoint_permutation_probability=0.0,
+    )
+    baseline = SyntheticPoseObserver(
+        world, cameras=cameras, profile=SyntheticPoseProfile(**common)
+    ).observe(
+        role="outside", actor_id="actor-1", timestamp_ms=900.0, bbox=bbox
+    )
+    swapped = SyntheticPoseObserver(
+        world,
+        cameras=cameras,
+        profile=SyntheticPoseProfile(**common, left_right_swap_probability=1.0),
+    ).observe(
+        role="outside", actor_id="actor-1", timestamp_ms=900.0, bbox=bbox
+    )
+    wrong = SyntheticPoseObserver(
+        world,
+        cameras=cameras,
+        profile=SyntheticPoseProfile(**common, confidently_wrong_joint_probability=1.0),
+    ).observe(
+        role="outside", actor_id="actor-1", timestamp_ms=900.0, bbox=bbox
+    )
+
+    assert swapped[5] == baseline[6]
+    assert swapped[6] == baseline[5]
+    assert wrong != baseline
+    assert any(float(point[2]) >= 0.72 for point in wrong)

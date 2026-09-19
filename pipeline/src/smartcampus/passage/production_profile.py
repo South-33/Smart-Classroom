@@ -1,7 +1,7 @@
 """Single production passage semantic binding.
 
 Operational enablement and handoff-zone geometry still come from root
-``config.json``. This module selects the one frozen detector profile used by the
+``config.json``. This module selects the current detector profile used by the
 live engine without copying any detector thresholds.
 """
 

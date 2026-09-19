@@ -50,7 +50,12 @@ def _healthy_status() -> dict:
             "gpu_temp_c": 59.0,
         },
         "streams": {"A": inside_stream, "B": deepcopy(stream)},
-        "passage": {"enabled": False, "mode": "disabled"},
+        "passage": {
+            "enabled": True,
+            "mode": "pilot",
+            "candidate_id": "stage-b-scale-002-shared",
+            "model_sha256": "abc123",
+        },
     }
 
 
@@ -170,16 +175,18 @@ def test_production_runtime_requires_pad_enforcement_when_enabled() -> None:
     assert any("anti-spoof mode" in failure for failure in report["failures"])
 
 
-def test_production_runtime_rejects_retired_optional_features_when_enabled() -> None:
+def test_production_runtime_rejects_body_reid_and_malformed_passage_pilot() -> None:
     status = _healthy_status()
     status["health"]["body_reid"] = {"enabled": True}
-    status["passage"] = {"enabled": True}
+    status["passage"] = {"enabled": True, "mode": "shadow"}
 
     report = evaluate_runtime(status, _healthy_recorder())
 
     assert report["status"] == "failed"
     assert any("Body ReID must remain disabled" in failure for failure in report["failures"])
-    assert any("passage must remain disabled" in failure for failure in report["failures"])
+    assert any("Passage mode" in failure for failure in report["failures"])
+    assert any("candidate_id is missing" in failure for failure in report["failures"])
+    assert any("model_sha256 is missing" in failure for failure in report["failures"])
 
 
 def test_production_runtime_requires_explicit_optional_feature_state() -> None:
@@ -190,7 +197,8 @@ def test_production_runtime_requires_explicit_optional_feature_state() -> None:
     report = evaluate_runtime(status, _healthy_recorder())
 
     assert any("Body ReID must remain disabled" in failure for failure in report["failures"])
-    assert any("passage must remain disabled" in failure for failure in report["failures"])
+    assert any("Passage pilot must be enabled" in failure for failure in report["failures"])
+    assert any("Passage mode" in failure for failure in report["failures"])
 
 
 def test_runtime_environment_contract_compares_qualified_boundaries() -> None:

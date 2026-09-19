@@ -3,7 +3,7 @@
 Guardedly stop prospective audit collection once the candidate-blind truth target is reached.
 
 .DESCRIPTION
-This is the operator transaction for the V32 pilot stopping rule. It does not
+This is the guarded transaction for the active Passage pilot stopping rule. It does not
 open candidate output. Once the raw frozen camera-only positive count reaches
 the fixed target, it can pause collection immediately even when earlier quiet
 audits still need exhaustive review. Those earlier audits can only move the
@@ -22,6 +22,7 @@ later failure stays fail-closed with audits paused and requires investigation.
 #>
 param(
     [switch]$PlanOnly,
+    [switch]$Compact,
 
     [ValidateRange(0, 900)]
     [int]$WaitSeconds = 360
@@ -123,6 +124,43 @@ $status = Get-OperatorStatus
 if ($PlanOnly) {
     $livePreflightErrors = @(Get-LivePreflightErrors -Status $status -AllowActiveAudit)
     $livePreflightReady = $livePreflightErrors.Count -eq 0
+    if ($Compact) {
+        [pscustomobject]@{
+            schema_version = 1
+            mode = "pilot-passage-close-at-truth-target-compact"
+            plan_only = $true
+            candidate_output_opened = $false
+            eligible_to_pause = [bool]([bool]$closePlan.ready_to_pause_for_truth_cleanup -and $livePreflightReady)
+            eligible_to_close = [bool]([bool]$closePlan.ready_to_pause_and_close -and $livePreflightReady)
+            already_closed_at_target = [bool]$closePlan.already_closed_at_target
+            truth = [pscustomobject]@{
+                frozen_crossings = [int]$closePlan.truth.frozen_crossings
+                target = [int]$closePlan.truth.target
+                candidate_cutoff_session_id = [string]$closePlan.truth.candidate_cutoff_session_id
+                cutoff_session_id = [string]$closePlan.truth.cutoff_session_id
+            }
+            cleanup = [pscustomobject]@{
+                required = [bool]$closePlan.truth_cleanup.required
+                unresolved_session_count = @($closePlan.truth_cleanup.unresolved_session_ids).Count
+                next_item = $closePlan.truth_cleanup.next_item
+            }
+            live_preflight_ready = $livePreflightReady
+            live_preflight_errors = $livePreflightErrors
+            errors = @($closePlan.errors)
+            next_action = if (-not $livePreflightReady) {
+                "repair_live_preflight"
+            } elseif (-not [bool]$closePlan.ready_to_pause_for_truth_cleanup) {
+                "continue_candidate_blind_collection_and_review"
+            } elseif (-not [bool]$closePlan.ready_to_pause_and_close) {
+                "pause_collection_then_resolve_truth_cleanup"
+            } elseif ([bool]$closePlan.already_closed_at_target) {
+                "score_closed_prospective_cohort_once"
+            } else {
+                "pause_and_close_at_truth_target"
+            }
+        } | ConvertTo-Json -Depth 8
+        exit 0
+    }
     [pscustomobject]@{
         schema_version = 1
         mode = "pilot-passage-close-at-truth-target"
@@ -147,6 +185,9 @@ if ($PlanOnly) {
         }
     } | ConvertTo-Json -Depth 12
     exit 0
+}
+if ($Compact) {
+    throw "-Compact is supported only with -PlanOnly for close-at-truth-target."
 }
 
 if ([bool]$closePlan.already_closed_at_target) {

@@ -18,7 +18,7 @@ from smartcampus.runtime.control_ipc import ControlServer, send_control_request
 from smartcampus.runtime.engine import (
     CaptureWorker,
     ProductionEngine,
-    _assert_live_optional_perception_disabled,
+    _assert_live_optional_perception_supported,
     _camera_role,
     _refresh_pose_metering_faces,
     _sync_exposure_if_capture_changed,
@@ -35,7 +35,11 @@ from smartcampus.runtime.preview_publish import (
     annotate_preview,
     prepared_detector_content,
 )
-from smartcampus.runtime.recording_publish import RecordingPublishItem, RecordingPublisher
+from smartcampus.runtime.recording_publish import (
+    RecordingPublishItem,
+    RecordingPublisher,
+    tracker_lifecycle_snapshot,
+)
 from smartcampus.runtime.recording_ipc import request_recording_pair
 from smartcampus.runtime.scheduler import FramePacket, LatestFrameScheduler
 from smartcampus.person.body_pose import estimate_pose_direction
@@ -429,7 +433,11 @@ def test_production_config_projection_excludes_experiment_sections(tmp_path: Pat
     assert config.anti_spoof.max_batch_size == 6
     assert config.anti_spoof.confirm_spoof_hits == 2
     assert config.body_reid.enabled is False
-    assert config.passage.enabled is False
+    assert config.passage.enabled is True
+    assert config.passage.mode == "pilot"
+    assert config.passage.model_path is not None
+    assert config.passage.model_path.endswith("passage_current.pt")
+    assert config.passage.candidate_id == "pilot-film-sep17-n1p16-s917"
 
 
 def test_production_config_rejects_single_hit_spoof_policy(tmp_path: Path) -> None:
@@ -540,11 +548,19 @@ def test_production_config_rejects_noncanonical_live_face_paths(tmp_path: Path) 
             load_production_config(path)
 
 
+def test_production_config_rejects_retired_passage_mode(tmp_path: Path) -> None:
+    payload = _production_payload()
+    payload["passage"]["mode"] = "model_free"
+    path = tmp_path / "production.json"
+    path.write_text(json.dumps(payload), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="retired V30/V32 modes"):
+        load_production_config(path)
+
+
 @pytest.mark.parametrize(
     ("setting", "value"),
     (
-        ("mode", "model_free"),
-        ("model_path", "retired.onnx"),
         ("sequence_seconds", 2.0),
         ("sample_hz", 4.0),
         ("minimum_transition_ms", 100.0),
@@ -555,7 +571,7 @@ def test_production_config_rejects_noncanonical_live_face_paths(tmp_path: Path) 
         ("doorway_lines", {"inside": [0.2, 0.8, 0.8, 0.8]}),
     ),
 )
-def test_production_config_rejects_retired_passage_settings(
+def test_production_config_rejects_retired_passage_tuning_surface(
     tmp_path: Path,
     setting: str,
     value: object,
@@ -565,9 +581,8 @@ def test_production_config_rejects_retired_passage_settings(
     path = tmp_path / "production.json"
     path.write_text(json.dumps(payload), encoding="utf-8")
 
-    with pytest.raises(ValueError, match="retired V30/V32 runtime surface"):
+    with pytest.raises(ValueError, match="track-sequence pilot"):
         load_production_config(path)
-
 
 def test_production_config_rejects_retired_body_reid_settings(tmp_path: Path) -> None:
     payload = _production_payload()
@@ -589,35 +604,24 @@ def test_production_config_rejects_enabled_body_reid(tmp_path: Path) -> None:
         load_production_config(path)
 
 
-def test_production_config_rejects_enabled_passage_until_successor_exists(
+def test_production_config_rejects_enabled_passage_without_model(
     tmp_path: Path,
 ) -> None:
     payload = _production_payload()
     payload["passage"]["enabled"] = True
+    payload["passage"].pop("model_path", None)
     path = tmp_path / "production.json"
     path.write_text(json.dumps(payload), encoding="utf-8")
 
-    with pytest.raises(ValueError, match="new passage classifier"):
+    with pytest.raises(ValueError, match="requires passage.model_path"):
         load_production_config(path)
 
 
-def test_live_engine_rejects_retired_or_unqualified_optional_perception() -> None:
-    _assert_live_optional_perception_disabled(
-        passage_enabled=False,
-        body_reid_enabled=False,
-    )
-
-    with pytest.raises(RuntimeError, match="production passage is retired"):
-        _assert_live_optional_perception_disabled(
-            passage_enabled=True,
-            body_reid_enabled=False,
-        )
+def test_live_engine_allows_passage_successor_but_rejects_body_reid() -> None:
+    _assert_live_optional_perception_supported(body_reid_enabled=False)
 
     with pytest.raises(RuntimeError, match="Body ReID is not qualified"):
-        _assert_live_optional_perception_disabled(
-            passage_enabled=False,
-            body_reid_enabled=True,
-        )
+        _assert_live_optional_perception_supported(body_reid_enabled=True)
 
 
 @pytest.mark.skipif(not hasattr(socket, "AF_UNIX"), reason="Unix sockets are unavailable")
@@ -927,6 +931,22 @@ def test_preview_recovers_after_publish_error(tmp_path: Path) -> None:
         publisher.close()
 
 
+def test_tracker_lifecycle_snapshot_is_anonymous_sorted_membership() -> None:
+    tracker = SimpleNamespace(
+        tracked_stracks=[
+            SimpleNamespace(track_id=np.int64(7)),
+            SimpleNamespace(track_id=3),
+            SimpleNamespace(track_id=7),
+        ],
+        lost_stracks=[SimpleNamespace(track_id=11)],
+    )
+
+    assert tracker_lifecycle_snapshot(tracker) == {
+        "active_track_ids": [3, 7],
+        "lost_track_ids": [11],
+    }
+
+
 def test_recording_demand_skips_unused_work_and_keeps_exact_pair(tmp_path: Path) -> None:
     from smartcampus.runtime.recording_ipc import RecordingStreamReader, request_recording_pair
 
@@ -1005,6 +1025,10 @@ def test_recording_metadata_is_built_on_publisher_thread(tmp_path: Path) -> None
                 frame=np.zeros((4, 6, 3), dtype=np.uint8),
                 source_frame_size=(1920, 1080),
                 snapshots=(snapshot,),
+                tracker_lifecycle={
+                    "active_track_ids": [7],
+                    "lost_track_ids": [9],
+                },
             )
         )
         deadline = time.monotonic() + 1.0
@@ -1017,6 +1041,10 @@ def test_recording_metadata_is_built_on_publisher_thread(tmp_path: Path) -> None
                 "tracks": [{"track_id": 7}],
                 "request_token": token,
                 "recording_available": True,
+                "tracker_lifecycle": {
+                    "active_track_ids": [7],
+                    "lost_track_ids": [9],
+                },
             }
         ]
         assert payload_threads and payload_threads[0] != caller_thread

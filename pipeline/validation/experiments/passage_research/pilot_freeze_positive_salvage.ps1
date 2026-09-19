@@ -29,6 +29,9 @@ param(
     [Alias("review-note")]
     [string]$ReviewNote = "full candidate-blind positive-search playback reviewed; visible crossing frozen",
 
+    [Alias("reviewed-page-id")]
+    [string[]]$ReviewedPageId = @(),
+
     [Alias("review-root")]
     [string]$ReviewRoot = "output/passage_validation",
 
@@ -87,6 +90,11 @@ $Crossing = @(
             if ($token) { $token }
         }
     }
+)
+$ReviewedPageId = @(
+    $ReviewedPageId |
+        ForEach-Object { @([string]$_ -split '[,\s]+') } |
+        Where-Object { $_ }
 )
 $finalizing = [bool]($ConfirmNoVisibleCrossing -or $ConfirmAllVisibleCrossingsFrozen)
 if (-not $finalizing -and $Crossing.Count) {
@@ -175,17 +183,123 @@ else {
 if (-not (Test-Path -LiteralPath $selectionPath -PathType Leaf)) { throw "Positive-salvage selection is missing: $selectionPath" }
 
 # Always bind the terminal attestation to a full-rate playback of the exact
-# selection that carries the positive/no-positive claim. A dedicated directory
-# avoids collisions with older source-selection positive-search packets.
-$positiveSearchDir = Join-Path $reviewRootPath "prospective_audit_review_${stamp}_${stamp}_positive_salvage_search_v1"
+# selection that carries the positive/no-positive claim. V2 also renders
+# hash-bound contact sheets from that same decode pass so coding agents can
+# review every saved A/B pair directly without depending on a desktop player.
+$positiveSearchDir = Join-Path $reviewRootPath "prospective_audit_review_${stamp}_${stamp}_positive_salvage_search_v2"
 $positiveSearch = Invoke-JsonNative -Command $python -Arguments @(
     "-m", $harnessModule,
     "positive-search",
     "--selection", $selectionPath,
     "--media", $mediaRoot,
-    "--output-dir", $positiveSearchDir
+    "--output-dir", $positiveSearchDir,
+    "--agent-pages",
+    "--tiles-per-page", "30",
+    "--columns", "3"
 ) -FailureMessage "Full candidate-blind positive-salvage search preparation failed"
 $positiveSearchIndex = Join-Path $positiveSearchDir "index.json"
+
+# Positive-salvage media can never establish crossing absence, but the review
+# obligation is still exhaustive for visible-positive discovery. Keep a
+# disposable page checklist and a motion-only three-tier navigation surface.
+# Motion affects presentation density only; every page remains required.
+$reviewProgressPath = Join-Path $positiveSearchDir "review_progress.json"
+$reviewProgressArgs = @(
+    "-m", $harnessModule,
+    "review-progress",
+    "--review-index", $positiveSearchIndex,
+    "--progress", $reviewProgressPath
+)
+foreach ($pageId in $ReviewedPageId) {
+    $reviewProgressArgs += @("--mark", [string]$pageId)
+}
+$reviewProgress = Invoke-JsonNative -Command $python -Arguments $reviewProgressArgs -FailureMessage "Positive-salvage review progress update failed"
+
+$pageRows = @()
+foreach ($segment in @($positiveSearch.segments)) {
+    $segmentId = [string]$segment.segment_id
+    $pageNumber = 0
+    foreach ($page in @($segment.pages)) {
+        $pageNumber += 1
+        $pageRows += [pscustomobject]@{
+            page_id = "${segmentId}:page_$($pageNumber.ToString('000'))"
+            segment_id = $segmentId
+            page_number = $pageNumber
+            path = [string]$page.path
+            sha256 = [string]$page.sha256
+            first_frame = [int]$page.first_frame
+            last_frame = [int]$page.last_frame
+            max_motion_score = [double]$page.max_motion_score
+        }
+    }
+}
+if (-not $pageRows.Count) {
+    throw "Positive-salvage search did not produce agent review pages."
+}
+
+$criticalMotionThreshold = 0.08
+$activeMotionThreshold = 0.04
+$criticalRows = @($pageRows | Where-Object { [double]$_.max_motion_score -ge $criticalMotionThreshold })
+$activeRows = @($pageRows | Where-Object {
+    [double]$_.max_motion_score -ge $activeMotionThreshold -and
+    [double]$_.max_motion_score -lt $criticalMotionThreshold
+})
+$quietRows = @($pageRows | Where-Object { [double]$_.max_motion_score -lt $activeMotionThreshold })
+
+function Build-SalvageBundles {
+    param(
+        [Parameter(Mandatory = $true)][object[]]$Rows,
+        [Parameter(Mandatory = $true)][string]$Name,
+        [Parameter(Mandatory = $true)][int]$PagesPerBundle,
+        [Parameter(Mandatory = $true)][int]$BundleColumns
+    )
+    if (-not $Rows.Count) { return $null }
+    $bundleDir = Join-Path $positiveSearchDir $Name
+    $args = @(
+        "-m", $harnessModule,
+        "review-bundles",
+        "--review-index", $positiveSearchIndex,
+        "--output-dir", $bundleDir,
+        "--pages-per-bundle", [string]$PagesPerBundle,
+        "--columns", [string]$BundleColumns
+    )
+    foreach ($row in $Rows) {
+        $args += @("--include-page-id", [string]$row.page_id)
+    }
+    return Invoke-JsonNative -Command $python -Arguments $args -FailureMessage "Positive-salvage $Name generation failed"
+}
+
+$activeBundles = if ($activeRows.Count) {
+    Build-SalvageBundles -Rows $activeRows -Name "review_bundles_active_4x2_motion_only_v1" -PagesPerBundle 4 -BundleColumns 2
+} else { $null }
+$quietBundles = if ($quietRows.Count) {
+    Build-SalvageBundles -Rows $quietRows -Name "review_bundles_quiet_6x2_motion_only_v1" -PagesPerBundle 6 -BundleColumns 2
+} else { $null }
+$activeBundleRows = if ($null -eq $activeBundles) { @() } else { @($activeBundles.segments | ForEach-Object { @($_.bundles) }) }
+$quietBundleRows = if ($null -eq $quietBundles) { @() } else { @($quietBundles.segments | ForEach-Object { @($_.bundles) }) }
+$coveredPageCount = $criticalRows.Count + $(if ($null -eq $activeBundles) { 0 } else { [int]$activeBundles.source_page_count }) + $(if ($null -eq $quietBundles) { 0 } else { [int]$quietBundles.source_page_count })
+if ($coveredPageCount -ne $pageRows.Count) {
+    throw "Positive-salvage agent review coverage mismatch: covered=$coveredPageCount expected=$($pageRows.Count)"
+}
+$agentReviewPlan = [pscustomobject]@{
+    mode = "positive_salvage_motion_agent_review_v1"
+    authoritative_for_crossing_absence = $false
+    critical_direct_units = @($criticalRows)
+    active_bundles = @($activeBundleRows)
+    quiet_bundles = @($quietBundleRows)
+    critical_direct_page_count = $criticalRows.Count
+    bundled_active_page_count = if ($null -eq $activeBundles) { 0 } else { [int]$activeBundles.source_page_count }
+    bundled_quiet_page_count = if ($null -eq $quietBundles) { 0 } else { [int]$quietBundles.source_page_count }
+    active_bundle_count = $activeBundleRows.Count
+    quiet_bundle_count = $quietBundleRows.Count
+    motion_thresholds = [pscustomobject]@{
+        critical = $criticalMotionThreshold
+        active = $activeMotionThreshold
+    }
+    source_page_count = $pageRows.Count
+    coverage_complete = $true
+    guidance = "Inspect every critical page full-size, every active bundle at medium density, and every quiet bundle at dense coverage. Motion is navigation only. Every source page must be visually reviewed; no-crossing completion closes salvage debt only and never creates negative truth."
+}
 
 $negativeFinalizeCommand = ".\dev.ps1 validate pilot-passage freeze-salvage -SessionId $SessionId -ConfirmNoVisibleCrossing"
 $positiveFinalizeCommand = if ([bool]$candidate.positive_truth_already_frozen) {
@@ -212,8 +326,13 @@ if (-not $finalizing -or -not [bool]$positiveSearch.reused) {
             reused = [bool]$positiveSearch.reused
             authoritative_for_crossing_absence = $false
         }
+        agent_review_plan = $agentReviewPlan
+        review_progress = $reviewProgress
         positive_truth_already_frozen = [bool]$candidate.positive_truth_already_frozen
-        next_action = "Review the entire candidate-blind full-rate positive-search playback. Then rerun exactly one terminal outcome. Do not infer crossing absence from scout output."
+        mark_reviewed_page_command = if ($null -ne $reviewProgress.next_review_unit) {
+            ".\dev.ps1 validate pilot-passage freeze-salvage -SessionId $SessionId -ReviewedPageId $([string]$reviewProgress.next_review_unit.page_id)"
+        } else { $null }
+        next_action = "Review the entire candidate-blind full-rate positive-search packet. Agent pages and playback cover the same saved pairs. Then rerun exactly one terminal outcome. Do not infer crossing absence from scout or motion tiers."
         finalize_no_visible_crossing = $negativeFinalizeCommand
         finalize_all_visible_crossings = $positiveFinalizeCommand
     } | ConvertTo-Json -Depth 12

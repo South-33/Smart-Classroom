@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+import sys
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -16,6 +18,8 @@ import pipeline.validation.experiments.passage_research.pilot_auto_passage_harne
 from pipeline.validation.experiments.passage_research.pilot_auto_passage_harness import (
     _exhaustive_for_physical_crossings,
     _motion_activity_score,
+    _positive_review_mark_action,
+    _review_bookmark_crossings,
     _review_assist_bucket,
     _saved_media_supports_exhaustive_physical_truth,
     _session_live_events,
@@ -31,6 +35,8 @@ from pipeline.validation.experiments.passage_research.pilot_auto_passage_harness
     build_exhaustive_review,
     build_prospective_linkage_review_packet,
     build_review_bundles,
+    build_positive_review_player_plan,
+    build_review_player_plan,
     build_truth_template,
     build_truth_upgrade_template,
     prepare_exhaustive_truth_annotations,
@@ -40,6 +46,7 @@ from pipeline.validation.experiments.passage_research.pilot_auto_passage_harness
     freeze_confirmed_positive_truth,
     freeze_prospective_linkage_review,
     freeze_positive_salvage_selection,
+    freeze_anonymous_pilot_prospective_policy,
     freeze_successor_production_rejection,
     freeze_successor_prospective_policy,
     freeze_reviewed_truth,
@@ -56,6 +63,8 @@ from pipeline.validation.experiments.passage_research.pilot_auto_passage_harness
     recall_evidence_target,
     recording_discovery_plan,
     review_progress,
+    _update_review_bookmarks,
+    run_positive_review_player,
     score_events,
     score_live,
 )
@@ -74,6 +83,7 @@ def test_audit_schedule_projection_finds_first_monday_v3_deadline() -> None:
     )
 
     assert projection["skipped_out_of_scope_deadline_count"] == 612
+    assert projection["state"] == "scheduled"
     assert projection["projected_start_local"] == "2026-09-14T08:01:22.521000+07:00"
     assert projection["projected_end_local"] == "2026-09-14T08:06:22.521000+07:00"
     assert projection["exact_under_current_phase"] is True
@@ -394,6 +404,128 @@ def test_doorway_motion_candidates_pair_sides_and_never_claim_absence() -> None:
     assert empty["candidates"] == []
 
 
+def test_opposite_motion_near_attention_rejects_one_camera_passerby() -> None:
+    trace = [
+        (9.0, 0.01, 0.01),
+        (9.8, 0.02, 0.55),
+        (10.0, 0.03, 0.80),
+        (10.2, 0.06, 0.40),
+        (11.0, 0.01, 0.01),
+        (20.0, 0.01, 0.62),
+        (20.2, 0.01, 0.85),
+        (20.4, 0.01, 0.30),
+    ]
+
+    passage_like = harness._opposite_motion_near_attention(
+        trace,
+        side="B",
+        time_seconds=10.0,
+        radius_seconds=1.0,
+    )
+    passerby = harness._opposite_motion_near_attention(
+        trace,
+        side="B",
+        time_seconds=20.2,
+        radius_seconds=1.0,
+    )
+
+    assert passage_like == {"side": "A", "strength": 0.06, "time_seconds": 10.2}
+    assert float(passage_like["strength"]) >= 0.04
+    assert passerby == {"side": "A", "strength": 0.01, "time_seconds": 20.0}
+    assert float(passerby["strength"]) < 0.04
+    with pytest.raises(ValueError, match="attention side"):
+        harness._opposite_motion_near_attention(
+            trace,
+            side="C",
+            time_seconds=10.0,
+            radius_seconds=1.0,
+        )
+
+
+def test_bilateral_pose_fallback_requires_people_on_both_cameras() -> None:
+    attention = {
+        "side": "B",
+        "time_seconds": 20.2,
+        "strength": 0.85,
+        "opposite_motion_side": "A",
+        "opposite_motion_strength": 0.01,
+        "opposite_motion_seconds": 20.0,
+    }
+
+    assert harness._bilateral_pose_fallback_candidate(
+        attention,
+        attention_pose_confidence=0.91,
+        attention_pose_seconds=20.2,
+        opposite_pose_confidence=0.0,
+        opposite_pose_seconds=None,
+        pose_review_confidence=0.15,
+        pair_lag_seconds=3.0,
+    ) is None
+
+    promoted = harness._bilateral_pose_fallback_candidate(
+        attention,
+        attention_pose_confidence=0.91,
+        attention_pose_seconds=20.2,
+        opposite_pose_confidence=0.62,
+        opposite_pose_seconds=21.4,
+        pose_review_confidence=0.15,
+        pair_lag_seconds=3.0,
+    )
+
+    assert promoted is not None
+    assert promoted["candidate_type"] == "bilateral_pose_on_single_side_motion"
+    assert promoted["direction_hint"] == "unknown"
+    assert promoted["window_seconds"] == [17.2, 23.2]
+    assert promoted["attention_pose_person_confidence"] == 0.91
+    assert promoted["opposite_pose_person_confidence"] == 0.62
+    # Weak opposite-side motion remains useful ranking metadata but no longer
+    # blocks a real two-camera pose transition.
+    assert promoted["opposite_motion_strength"] == 0.01
+
+
+def test_bilateral_pose_transition_scan_finds_transfer_without_motion_and_censors_edges() -> None:
+    transfer = harness._bilateral_pose_transition_candidates(
+        [(69.5, 0.66), (70.0, 0.72), (70.5, 0.61), (71.0, 0.55), (71.5, 0.48)],
+        [(74.5, 0.58), (75.0, 0.71), (75.5, 0.63)],
+        minimum_confidence=0.15,
+        sample_rate_hz=2.0,
+        pair_lag_seconds=3.0,
+        clip_duration_seconds=300.0,
+    )
+
+    assert len(transfer["candidates"]) == 1
+    candidate = transfer["candidates"][0]
+    assert candidate["candidate_type"] == "bilateral_pose_transition_scan"
+    assert candidate["direction_hint"] == "unknown"
+    assert candidate["center_seconds"] == 73.0
+    assert candidate["window_seconds"] == [70.0, 76.0]
+    assert candidate["transition_gap_seconds"] == 3.0
+
+    # A person remaining visible on A while a different person appears on B is
+    # concurrent presence, not a camera-to-camera transition.
+    concurrent = harness._bilateral_pose_transition_candidates(
+        [(seconds, 0.8) for seconds in (20.0, 20.5, 21.0, 21.5, 22.0, 22.5, 23.0, 23.5, 24.0, 24.5, 25.0, 25.5, 26.0, 26.5, 27.0, 27.5, 28.0, 28.5, 29.0, 29.5, 30.0)],
+        [(25.0, 0.7), (25.5, 0.7), (26.0, 0.7)],
+        minimum_confidence=0.15,
+        sample_rate_hz=2.0,
+        pair_lag_seconds=3.0,
+        clip_duration_seconds=300.0,
+    )
+    assert concurrent["candidates"] == []
+
+    # The installed negative audit produced exactly this kind of 297 s edge
+    # coincidence. It cannot support a complete +/-3 s visual review window.
+    edge = harness._bilateral_pose_transition_candidates(
+        [(296.0, 0.4), (296.5, 0.5), (297.0, 0.59)],
+        [(297.0, 0.70)],
+        minimum_confidence=0.15,
+        sample_rate_hz=2.0,
+        pair_lag_seconds=3.0,
+        clip_duration_seconds=300.0,
+    )
+    assert edge["candidates"] == []
+
+
 def test_review_assist_bucket_prioritizes_disagreement_and_uncertainty() -> None:
     thresholds = {
         "detector_confidence": 0.03,
@@ -403,10 +535,128 @@ def test_review_assist_bucket_prioritizes_disagreement_and_uncertainty() -> None
     }
 
     assert _review_assist_bucket(max_person_confidence=0.0, max_motion_score=0.01, **thresholds) == "quiet"
-    assert _review_assist_bucket(max_person_confidence=0.08, max_motion_score=0.01, **thresholds) == "uncertain"
-    assert _review_assist_bucket(max_person_confidence=0.5, max_motion_score=0.01, **thresholds) == "review"
+    assert _review_assist_bucket(max_person_confidence=0.08, max_motion_score=0.01, **thresholds) == "quiet"
+    assert _review_assist_bucket(max_person_confidence=0.08, max_motion_score=0.025, **thresholds) == "uncertain"
+    assert _review_assist_bucket(max_person_confidence=0.5, max_motion_score=0.01, **thresholds) == "quiet"
+    assert (
+        _review_assist_bucket(
+            max_person_confidence=0.5,
+            max_motion_score=0.01,
+            max_person_box_change=0.12,
+            **thresholds,
+        )
+        == "review"
+    )
+    assert (
+        _review_assist_bucket(
+            max_person_confidence=0.5,
+            max_motion_score=0.01,
+            presence_transition_count=1,
+            **thresholds,
+        )
+        == "review"
+    )
     assert _review_assist_bucket(max_person_confidence=0.0, max_motion_score=0.05, **thresholds) == "review"
     assert _review_assist_bucket(max_person_confidence=0.0, max_motion_score=0.12, **thresholds) == "disagreement"
+
+
+def test_review_assist_accepts_compact_exact_source_units(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    selection = tmp_path / "selection.json"
+    selection.write_text("{}", encoding="utf-8")
+    review_index = tmp_path / "index.json"
+    review_index.write_text(
+        json.dumps(
+            {
+                "evidence_representation": "frozen_exact_source_media_v1",
+                "segments": [
+                    {
+                        "segment_id": "R0001",
+                        "session_id": "session",
+                        "review_units": [
+                            {"first_frame": 0, "last_frame": 3, "frames": 4},
+                        ],
+                    }
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    model_path = tmp_path / "model.pt"
+    model_path.write_bytes(b"fake-model")
+    output_path = tmp_path / "assist.json"
+    media_root = tmp_path / "media"
+    (media_root / "session").mkdir(parents=True)
+
+    monkeypatch.setattr(
+        harness,
+        "_verify_exhaustive_review_evidence",
+        lambda *args, **kwargs: {
+            "reviewed_segment_count": 1,
+            "verified_page_count": 0,
+            "verified_review_unit_count": 1,
+            "verified_frame_count": 4,
+        },
+    )
+
+    class FakeCapture:
+        def __init__(self, path: str) -> None:
+            self.position = 0
+            self.frames = [np.full((32, 32, 3), value, dtype=np.uint8) for value in (20, 21, 22, 23)]
+
+        def isOpened(self) -> bool:
+            return True
+
+        def get(self, prop: int) -> float:
+            if prop == harness.cv2.CAP_PROP_FPS:
+                return 15.0
+            if prop == harness.cv2.CAP_PROP_FRAME_COUNT:
+                return float(len(self.frames))
+            return 0.0
+
+        def set(self, prop: int, value: float) -> bool:
+            if prop == harness.cv2.CAP_PROP_POS_FRAMES:
+                self.position = int(value)
+            return True
+
+        def read(self) -> tuple[bool, np.ndarray | None]:
+            if self.position >= len(self.frames):
+                return False, None
+            frame = self.frames[self.position]
+            self.position += 1
+            return True, frame.copy()
+
+        def release(self) -> None:
+            pass
+
+    class FakeYOLO:
+        def __init__(self, path: str) -> None:
+            assert Path(path) == model_path.resolve()
+
+        def predict(self, frames: list[np.ndarray], **kwargs: object) -> list[SimpleNamespace]:
+            assert len(frames) == 2
+            return [SimpleNamespace(boxes=None), SimpleNamespace(boxes=None)]
+
+    monkeypatch.setattr(harness.cv2, "VideoCapture", FakeCapture)
+    monkeypatch.setitem(sys.modules, "ultralytics", SimpleNamespace(YOLO=FakeYOLO))
+
+    result = harness.build_review_assist(
+        selection,
+        review_index,
+        media_root,
+        output_path,
+        model_path=model_path,
+        detector_stride=2,
+    )
+
+    assert result["summary"]["review_unit_count"] == 1
+    assert result["verified_exhaustive_review"]["verified_page_count"] == 0
+    assert result["verified_exhaustive_review"]["verified_review_unit_count"] == 1
+    assert result["pages"][0]["representation"] == "exact_source"
+    assert result["pages"][0]["path"] is None
+    assert result["recommended_review_unit_order"] == ["R0001:page_001"]
+    assert result["agent_review_blocks"][0]["review_unit_ids"] == ["R0001:page_001"]
 
 
 def test_motion_activity_score_responds_to_local_change() -> None:
@@ -814,8 +1064,8 @@ def test_review_progress_is_sha_bound_resumable_and_non_authoritative(tmp_path: 
                     {
                         "segment_id": "R0001",
                         "pages": [
-                            {"first_frame": 0, "last_frame": 99, "sha256": "a" * 64},
-                            {"first_frame": 100, "last_frame": 199, "sha256": "b" * 64},
+                            {"first_frame": 0, "last_frame": 99, "sha256": "a" * 64, "path": "page_001.jpg", "first_clip_time_seconds": 0.0, "last_clip_time_seconds": 6.6},
+                            {"first_frame": 100, "last_frame": 199, "sha256": "b" * 64, "path": "page_002.jpg", "first_clip_time_seconds": 6.7, "last_clip_time_seconds": 13.3},
                         ],
                     }
                 ]
@@ -830,19 +1080,105 @@ def test_review_progress_is_sha_bound_resumable_and_non_authoritative(tmp_path: 
     assert first["changed"] is True
     assert first["reviewed_page_count"] == 1
     assert first["pending_page_ids"] == ["R0001:page_002"]
+    assert first["next_review_unit"]["path"] == "page_002.jpg"
+    assert first["next_review_unit"]["first_clip_time_seconds"] == 6.7
+    assert "validate video zoom" in first["reviewer_guidance"]
 
     resumed = review_progress(review_index, progress_path, ["R0001:page_002"])
     assert resumed["changed"] is True
     assert resumed["complete"] is True
     assert resumed["reviewed_page_count"] == 2
+    assert resumed["next_review_unit"] is None
 
     unchanged = review_progress(review_index, progress_path)
     assert unchanged["changed"] is False
     assert unchanged["reviewed_page_count"] == 2
 
     review_index.write_text('{"segments": []}', encoding="utf-8")
-    with pytest.raises(RuntimeError, match="no pages|different review index SHA"):
+    with pytest.raises(RuntimeError, match="no pages|no exhaustive review units|different review index SHA"):
         review_progress(review_index, progress_path)
+
+
+def test_review_progress_supports_compact_exact_source_units(tmp_path: Path) -> None:
+    review_index = tmp_path / "index.json"
+    review_index.write_text(
+        json.dumps(
+            {
+                "evidence_representation": "frozen_exact_source_media_v1",
+                "segments": [
+                    {
+                        "segment_id": "R0001",
+                        "review_units": [
+                            {"first_frame": 0, "last_frame": 29, "frames": 30},
+                            {"first_frame": 30, "last_frame": 44, "frames": 15},
+                        ],
+                    }
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    progress_path = tmp_path / "progress.json"
+
+    first = review_progress(review_index, progress_path, ["R0001:page_001"])
+    assert first["review_unit_count"] == 2
+    assert first["reviewed_review_unit_count"] == 1
+    assert first["pending_review_unit_ids"] == ["R0001:page_002"]
+    assert first["pages"][0]["representation"] == "exact_source"
+
+    resumed = review_progress(review_index, progress_path, mark_segments=["R0001"])
+    assert resumed["complete"] is True
+    assert resumed["reviewed_review_unit_count"] == 2
+
+
+def test_review_progress_separates_display_from_visual_review_and_migrates_v1(tmp_path: Path) -> None:
+    review_index = tmp_path / "index.json"
+    review_index.write_text(
+        json.dumps(
+            {
+                "segments": [
+                    {
+                        "segment_id": "R0001",
+                        "pages": [
+                            {"first_frame": 0, "last_frame": 29, "sha256": "a" * 64, "path": "page_001.jpg"},
+                            {"first_frame": 30, "last_frame": 59, "sha256": "b" * 64, "path": "page_002.jpg"},
+                        ],
+                    }
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+    progress_path = tmp_path / "progress.json"
+    index_sha = harness._sha256_text(review_index)
+    progress_path.write_text(
+        json.dumps(
+            {
+                "schema_version": 1,
+                "review_index_sha256": index_sha,
+                "reviewed_page_ids": ["R0001:page_001", "R0001:page_002"],
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    migrated = review_progress(review_index, progress_path)
+
+    assert migrated["schema_version"] == 2
+    assert migrated["display_complete"] is True
+    assert migrated["displayed_page_count"] == 2
+    assert migrated["visual_review_complete"] is False
+    assert migrated["reviewed_page_count"] == 0
+    assert migrated["next_review_unit"]["page_id"] == "R0001:page_001"
+
+    first = review_progress(review_index, progress_path, ["R0001:page_001"])
+    assert first["reviewed_page_count"] == 1
+    assert first["displayed_page_count"] == 2
+    assert first["visual_review_complete"] is False
+
+    done = review_progress(review_index, progress_path, ["R0001:page_002"])
+    assert done["visual_review_complete"] is True
+    assert done["complete"] is True
 
 
 def test_review_progress_can_checkpoint_a_whole_reviewed_segment(tmp_path: Path) -> None:
@@ -878,6 +1214,339 @@ def test_review_progress_can_checkpoint_a_whole_reviewed_segment(tmp_path: Path)
     assert result["pending_page_ids"] == ["R0002:page_001"]
     with pytest.raises(RuntimeError, match="unknown review segment ids"):
         review_progress(review_index, progress_path, mark_segments=["R9999"])
+
+
+def test_review_player_plan_resumes_at_first_pending_exact_frame(tmp_path: Path) -> None:
+    review_index = tmp_path / "index.json"
+    review_index.write_text(
+        json.dumps(
+            {
+                "segments": [
+                    {
+                        "segment_id": "R0001",
+                        "session_id": "20260918_101035_6e12a401",
+                        "saved_fps": 15.0,
+                        "pages": [
+                            {"first_frame": 0, "last_frame": 29, "sha256": "a" * 64},
+                            {"first_frame": 30, "last_frame": 59, "sha256": "b" * 64},
+                            {"first_frame": 60, "last_frame": 89, "sha256": "c" * 64},
+                        ],
+                    }
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+    progress_path = tmp_path / "progress.json"
+    review_progress(review_index, progress_path, ["R0001:page_001"])
+
+    plan = build_review_player_plan(review_index, progress_path)
+
+    assert plan["authoritative_for_truth"] is False
+    assert plan["session_id"] == "20260918_101035_6e12a401"
+    assert plan["saved_fps"] == 15.0
+    assert plan["reviewed_page_count"] == 1
+    assert plan["pending_page_count"] == 2
+    assert plan["start_page_id"] == "R0001:page_002"
+    assert plan["start_frame"] == 30
+    assert plan["end_frame_inclusive"] == 89
+    assert plan["total_source_frame_count"] == 90
+    assert plan["remaining_source_frame_count"] == 60
+    assert plan["total_playback_seconds"] == 6.0
+    assert plan["remaining_playback_seconds"] == 4.0
+    assert plan["complete"] is False
+
+    review_progress(review_index, progress_path, ["R0001:page_002", "R0001:page_003"])
+    complete = build_review_player_plan(review_index, progress_path)
+    assert complete["complete"] is True
+    assert complete["start_frame"] is None
+    assert complete["pending_page_count"] == 0
+    assert complete["remaining_playback_seconds"] == 0.0
+
+
+def test_review_player_plan_requires_segment_for_multi_segment_packet(tmp_path: Path) -> None:
+    review_index = tmp_path / "index.json"
+    review_index.write_text(
+        json.dumps(
+            {
+                "segments": [
+                    {"segment_id": "R0001", "session_id": "s1", "saved_fps": 15.0, "pages": [{"first_frame": 0, "last_frame": 29, "sha256": "a" * 64}]},
+                    {"segment_id": "R0002", "session_id": "s2", "saved_fps": 15.0, "pages": [{"first_frame": 0, "last_frame": 29, "sha256": "b" * 64}]},
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+    with pytest.raises(RuntimeError, match="requires --segment-id"):
+        build_review_player_plan(review_index, tmp_path / "progress.json")
+
+
+def test_positive_review_player_plan_binds_selection_and_keeps_navigation_clock_explicit(
+    tmp_path: Path,
+) -> None:
+    selection = tmp_path / "selection.json"
+    selection.write_text(json.dumps({"schema_version": 3}), encoding="utf-8")
+    selection_sha = harness._sha256_text(selection)
+    positive_index = tmp_path / "positive.json"
+    positive_index.write_text(
+        json.dumps(
+            {
+                "selection": {"path": str(selection), "sha256": selection_sha},
+                "candidate_output_opened": False,
+                "authoritative_for_crossing_absence": False,
+                "changes_prospective_selection_state": False,
+                "positive_crossing_may_be_labeled_from_visible_media": True,
+                "sessions": [
+                    {
+                        "session_id": "20260918_155835_a7f87033",
+                        "saved_fps": 15.0,
+                        "candidates": [
+                            {
+                                "candidate_id": "C001",
+                                "candidate_type": "paired_motion",
+                                "direction_hint": "exit",
+                                "window_seconds": [16.4, 22.2],
+                            }
+                        ],
+                    }
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    plan = build_positive_review_player_plan(
+        selection,
+        positive_index,
+        session_id="20260918_155835_a7f87033",
+    )
+
+    assert plan["authoritative_for_truth"] is False
+    assert plan["authoritative_for_crossing_absence"] is False
+    assert plan["candidate_output_opened"] is False
+    assert plan["candidate_window_count"] == 1
+    assert plan["windows"][0]["candidate_id"] == "C001"
+    assert plan["windows"][0]["navigation_window_seconds"] == [16.4, 22.2]
+    assert plan["windows"][0]["first_frame"] == 246
+    assert plan["windows"][0]["last_frame_inclusive"] == 333
+    assert "timing.jsonl" in plan["clock_rule"]
+
+
+def test_positive_review_marks_build_exact_crossing_and_refuse_cross_candidate_close() -> None:
+    state = {
+        "authoritative_for_truth": False,
+        "candidate_output_opened": False,
+        "crossings": [],
+        "open_crossing": None,
+    }
+    state = _positive_review_mark_action(
+        state,
+        action="exit",
+        source_seconds=10.2,
+        frame_index=153,
+        candidate_id="C001",
+    )
+    refused = _positive_review_mark_action(
+        state,
+        action="exit",
+        source_seconds=11.0,
+        frame_index=165,
+        candidate_id="C002",
+    )
+    assert refused["last_action"] == "ignored_cross_candidate_close"
+    assert refused["open_crossing"]["candidate_id"] == "C001"
+
+    completed = _positive_review_mark_action(
+        refused,
+        action="exit",
+        source_seconds=11.4,
+        frame_index=171,
+        candidate_id="C001",
+    )
+    assert completed["open_crossing"] is None
+    assert completed["crossings"] == [
+        {
+            "mark_id": "P001",
+            "candidate_id": "C001",
+            "direction": "exit",
+            "clip_window_seconds": [10.2, 11.4],
+            "frame_window": [153, 171],
+        }
+    ]
+    assert completed["authoritative_for_truth"] is False
+
+
+def test_positive_review_progress_is_hash_bound_navigation_only_and_persists_marks(
+    tmp_path: Path,
+) -> None:
+    plan = {
+        "selection_sha256": "a" * 64,
+        "positive_review_index_sha256": "b" * 64,
+        "session_id": "20260918_155835_a7f87033",
+        "windows": [
+            {"candidate_id": "C001"},
+            {"candidate_id": "C002"},
+        ],
+    }
+    progress_path = tmp_path / "progress" / "session.json"
+    first = harness._mark_positive_review_progress(
+        progress_path,
+        plan,
+        candidate_id="C001",
+        crossings=[
+            {
+                "mark_id": "P001",
+                "candidate_id": "C001",
+                "direction": "exit",
+                "clip_window_seconds": [10.2, 11.4],
+                "frame_window": [153, 171],
+            }
+        ],
+    )
+
+    assert first["authoritative_for_truth"] is False
+    assert first["authoritative_for_crossing_absence"] is False
+    assert first["changes_prospective_selection_state"] is False
+    assert first["reviewed_candidate_ids"] == ["C001"]
+    assert first["crossings"][0]["direction"] == "exit"
+
+    resumed = harness._mark_positive_review_progress(
+        progress_path,
+        plan,
+        candidate_id="C002",
+        crossings=[],
+    )
+    assert resumed["reviewed_candidate_ids"] == ["C001", "C002"]
+    assert len(resumed["crossings"]) == 1
+
+    wrong_plan = {**plan, "positive_review_index_sha256": "c" * 64}
+    with pytest.raises(RuntimeError, match="different positive_review_index_sha256"):
+        harness._load_positive_review_progress(progress_path, wrong_plan)
+
+
+def test_positive_review_plan_can_include_high_recall_attention_window(tmp_path: Path) -> None:
+    selection = tmp_path / "selection.json"
+    selection.write_text("{}", encoding="utf-8")
+    import hashlib
+
+    selection_sha = hashlib.sha256(selection.read_bytes()).hexdigest()
+    positive_index = tmp_path / "positive.json"
+    positive_index.write_text(
+        json.dumps(
+            {
+                "selection": {"path": str(selection), "sha256": selection_sha},
+                "candidate_output_opened": False,
+                "authoritative_for_crossing_absence": False,
+                "changes_prospective_selection_state": False,
+                "positive_crossing_may_be_labeled_from_visible_media": True,
+                "parameters": {
+                    "pose_review_confidence": 0.15,
+                    "pair_lag_seconds": 3.0,
+                },
+                "sessions": [
+                    {
+                        "session_id": "20260918_104035_bb147d73",
+                        "saved_fps": 15.0,
+                        "candidates": [],
+                        "single_side_attention": [
+                            {
+                                "side": "B",
+                                "time_seconds": 144.6,
+                                "strength": 0.55,
+                                "pose_person_confidence": 0.82,
+                                "opposite_pose_person_confidence": 0.0,
+                            }
+                        ],
+                    }
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    plan = build_positive_review_player_plan(
+        selection,
+        positive_index,
+        session_id="20260918_104035_bb147d73",
+        include_attention_review=True,
+    )
+
+    assert plan["primary_candidate_window_count"] == 0
+    assert plan["attention_review_window_count"] == 1
+    assert plan["candidate_window_count"] == 1
+    assert plan["windows"][0]["candidate_id"] == "A001"
+    assert plan["windows"][0]["candidate_type"] == "single_side_person_motion_attention"
+    assert plan["windows"][0]["navigation_window_seconds"] == [141.6, 147.6]
+    assert plan["windows"][0]["direction_hint"] == "unknown"
+
+
+def test_positive_review_player_plan_refuses_wrong_selection_binding(tmp_path: Path) -> None:
+    selection = tmp_path / "selection.json"
+    selection.write_text("{}", encoding="utf-8")
+    positive_index = tmp_path / "positive.json"
+    positive_index.write_text(
+        json.dumps(
+            {
+                "selection": {"sha256": "0" * 64},
+                "candidate_output_opened": False,
+                "authoritative_for_crossing_absence": False,
+                "changes_prospective_selection_state": False,
+                "positive_crossing_may_be_labeled_from_visible_media": True,
+                "sessions": [],
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    with pytest.raises(RuntimeError, match="different frozen selection"):
+        build_positive_review_player_plan(selection, positive_index)
+
+
+def test_positive_review_player_plan_only_rehashes_media_before_playback(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    selection = tmp_path / "selection.json"
+    selection.write_text(json.dumps({"schema_version": 3}), encoding="utf-8")
+    selection_sha = harness._sha256_text(selection)
+    positive_index = tmp_path / "positive.json"
+    positive_index.write_text(
+        json.dumps(
+            {
+                "selection": {"sha256": selection_sha},
+                "candidate_output_opened": False,
+                "authoritative_for_crossing_absence": False,
+                "changes_prospective_selection_state": False,
+                "positive_crossing_may_be_labeled_from_visible_media": True,
+                "sessions": [
+                    {
+                        "session_id": "s1",
+                        "saved_fps": 15.0,
+                        "candidates": [{"candidate_id": "C001", "window_seconds": [1.0, 2.0]}],
+                    }
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    calls: list[tuple[dict, Path]] = []
+
+    def fake_verify(selection_payload, media_root):
+        calls.append((selection_payload, media_root))
+        return {"passed": True, "mismatches": []}
+
+    monkeypatch.setattr(harness, "verify_truth_media", fake_verify)
+    result = run_positive_review_player(
+        selection,
+        positive_index,
+        tmp_path / "media",
+        session_id="s1",
+        plan_only=True,
+    )
+
+    assert result["plan_only"] is True
+    assert result["media_verification"]["passed"] is True
+    assert len(calls) == 1
 
 
 def test_review_bundles_are_hash_bound_non_authoritative_and_idempotent(tmp_path: Path) -> None:
@@ -923,12 +1592,67 @@ def test_review_bundles_are_hash_bound_non_authoritative_and_idempotent(tmp_path
     assert reused["reused"] is True
     assert reused["bundle_count"] == 2
 
+    partial_dir = tmp_path / "review_bundles_partial"
+    partial_segment = partial_dir / "R0001"
+    partial_segment.mkdir(parents=True)
+    (partial_segment / "pages_001_004.jpg").write_bytes(b"interrupted")
+    recovered = build_review_bundles(review_index, partial_dir)
+    assert recovered["reused"] is False
+    assert recovered["recovered_partial_output"] is True
+    assert Path(recovered["segments"][0]["bundles"][0]["path"]).is_file()
+    assert (partial_segment / "pages_001_004.jpg").read_bytes() != b"interrupted"
+
+    filtered_dir = tmp_path / "review_bundles_filtered"
+    filtered = build_review_bundles(
+        review_index,
+        filtered_dir,
+        pages_per_bundle=4,
+        columns=2,
+        include_page_ids=["R0001:page_001", "R0001:page_002", "R0001:page_005"],
+    )
+    assert filtered["source_page_count"] == 3
+    assert filtered["bundle_count"] == 2
+    assert filtered["segments"][0]["bundles"][0]["source_page_ids"] == [
+        "R0001:page_001",
+        "R0001:page_002",
+    ]
+    assert filtered["segments"][0]["bundles"][1]["source_page_ids"] == [
+        "R0001:page_005"
+    ]
+    with pytest.raises(RuntimeError, match="unknown review page ids"):
+        build_review_bundles(
+            review_index,
+            tmp_path / "review_bundles_unknown",
+            include_page_ids=["R0001:page_999"],
+        )
+
     # Convenience sheets must never hide a mutation in the authoritative page
     # ledger. Source SHA verification happens before any bundle can be reused.
     changed = np.zeros((20, 30, 3), dtype=np.uint8)
     assert harness.cv2.imwrite(str(page_dir / "page_003.jpg"), changed)
     with pytest.raises(RuntimeError, match="source page changed"):
         build_review_bundles(review_index, output_dir)
+
+
+def test_review_bundles_fail_clearly_for_compact_exact_source(tmp_path: Path) -> None:
+    review_index = tmp_path / "index.json"
+    review_index.write_text(
+        json.dumps(
+            {
+                "evidence_representation": "frozen_exact_source_media_v1",
+                "segments": [
+                    {
+                        "segment_id": "R0001",
+                        "review_units": [{"first_frame": 0, "last_frame": 29, "frames": 30}],
+                    }
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    with pytest.raises(RuntimeError, match="compact exact-source review uses review-player"):
+        build_review_bundles(review_index, tmp_path / "bundles")
 
 
 def test_prospective_close_plan_uses_first_truth_cutoff_and_preserves_later_audits(
@@ -1049,7 +1773,16 @@ def test_prospective_idle_cleanup_plan_uses_earliest_unresolved_known_session(
             {"session_id": salvage_later, "next_action": "freeze_positive_salvage_selection"}
         ],
         "preserved_unselected_sessions": [
-            {"session_id": earliest_unresolved, "directory_local_started_at": "2026-09-14T08:10:02+07:00"}
+            {
+                "session_id": earliest_unresolved,
+                "directory_local_started_at": "2026-09-14T08:10:02+07:00",
+                "duration_seconds": 299.9,
+                "paired_samples": 4450,
+                "target_fps": 15.0,
+                "source_timing_continuous": True,
+                "max_source_gap_ms": 130.0,
+                "source_gap_limit_ms": 150.0,
+            }
         ],
     }
     monkeypatch.setattr(harness, "prospective_audit_status", lambda *_args, **_kwargs: prospective)
@@ -1059,6 +1792,24 @@ def test_prospective_idle_cleanup_plan_uses_earliest_unresolved_known_session(
     assert plan["active"] is True
     assert plan["strategy"] == "strict_chronological_earliest_unresolved_first"
     assert plan["candidate_count"] == 3
+    assert plan["action_counts"] == {
+        "prepare_or_finalize_positive_salvage": 1,
+        "start_exhaustive_review": 1,
+        "upgrade_sampled_positive_to_exhaustive_truth": 1,
+    }
+    assert [row["session_id"] for row in plan["items"]] == [
+        earliest_unresolved,
+        sampled_later,
+        salvage_later,
+    ]
+    assert plan["items"][0]["preflight"] == {
+        "duration_seconds": 299.9,
+        "paired_samples": 4450,
+        "target_fps": 15.0,
+        "source_timing_continuous": True,
+        "max_source_gap_ms": 130.0,
+        "source_gap_limit_ms": 150.0,
+    }
     assert plan["next_item"]["session_id"] == earliest_unresolved
     assert plan["next_item"]["action"] == "start_exhaustive_review"
     assert plan["next_item"]["command"].endswith(f"-SessionId {earliest_unresolved}")
@@ -1879,7 +2630,7 @@ def test_freeze_successor_policy_binds_paused_collector_schedule_and_saved_geome
         "iso_weekdays": [1, 2, 3, 4, 5],
         "local_time_windows": ["08:00-11:00", "14:00-17:00"],
         "claim": "performance conditional on the frozen weekday/classroom operating-hours population",
-        "selection_basis": "operator-known classroom schedule declared before successor candidate outcomes are opened",
+        "selection_basis": "predeclared classroom schedule fixed before successor candidate outcomes are opened",
         "motion_or_activity_used_for_scope": False,
         "candidate_output_used_for_scope": False,
     }
@@ -1923,6 +2674,193 @@ def test_freeze_successor_policy_binds_paused_collector_schedule_and_saved_geome
             output_height=270,
             iso_weekdays=(1, 2, 3, 4, 5),
             local_time_windows=("14:00-17:00",),
+        )
+
+
+def test_freeze_anonymous_pilot_policy_is_v32_independent_and_binds_live_self_hash(
+    tmp_path: Path,
+) -> None:
+    retired_policy_sha = "1" * 64
+    closure = tmp_path / "retired-closure.json"
+    closure.write_text(
+        json.dumps(
+            {
+                "schema_version": 1,
+                "evidence_class": "prospective validation-audit collection closure",
+                "prospective_policy": {
+                    "path": "frozen/retired-v32.json",
+                    "sha256": retired_policy_sha,
+                },
+                "cohort_boundary": {
+                    "last_included_session_id": "20260915_165255_abcd",
+                },
+                "collection_after_boundary": {
+                    "validation_audits_enabled": False,
+                    "resume_requires_new_prospective_policy": True,
+                },
+                "candidate_output_opened_for_closure": False,
+                "candidate_performance_used_for_closure": False,
+                "qualification": {"eligible_for_original_policy_scoring": False},
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    model = tmp_path / "passage_current.pt"
+    model.write_bytes(b"anonymous-pilot-checkpoint")
+    config = tmp_path / "config.json"
+    config.write_text(
+        json.dumps(
+            {
+                "body_reid": {"enabled": False},
+                "passage": {
+                    "enabled": True,
+                    "mode": "pilot",
+                    "candidate_id": "pilot-film-current",
+                    "model_path": model.name,
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    model_sha = harness._sha256_text(model)
+    runtime = tmp_path / "runtime.json"
+    runtime.write_text(
+        json.dumps(
+            {
+                "record_type": "passage_runtime_boundary",
+                "engine": {"state": "running"},
+                "passage": {
+                    "enabled": True,
+                    "mode": "pilot",
+                    "candidate_id": "pilot-film-current",
+                    "model_sha256": model_sha,
+                    "profile_sha256": None,
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    counters = {
+        "opportunity_count": 258,
+        "input_usable_count": 255,
+        "input_unavailable_count": 0,
+        "input_unknown_count": 0,
+        "operational_missed_count": 3,
+        "missed_count": 4,
+        "reset_count": 2,
+    }
+    collector_sha = "a" * 64
+    snapshot = tmp_path / "opportunities.json"
+    snapshot.write_text(
+        json.dumps(
+            {
+                "record_type": "validation_audit_opportunity_boundary",
+                "collector": {
+                    "boot_id": "boot-current",
+                    "implementation_sha256": collector_sha,
+                    "source_file_sha256": collector_sha,
+                    "validation_audit_active": False,
+                    "interval_seconds": 0.0,
+                    "schedule_persisted": True,
+                    **counters,
+                },
+                "persisted_schedule": {"boot_id": "boot-current", **counters},
+                "ledger": {
+                    "row_count": 1,
+                    "sha256": "b" * 64,
+                    "rows": [{}],
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    output = tmp_path / "anonymous-policy.json"
+
+    result = freeze_anonymous_pilot_prospective_policy(
+        closure,
+        snapshot,
+        runtime,
+        config,
+        output,
+        policy_id="sep18-anonymous-pilot-v1",
+        duration_seconds=300.0,
+        interval_seconds=360.0,
+        jitter_seconds=0.0,
+        output_width=480,
+        output_height=270,
+        minimum_reviewed_truth_crossings=30,
+        local_utc_offset_minutes=420,
+        iso_weekdays=(1, 2, 3, 4, 5),
+        local_time_windows=("08:00-11:00", "14:00-17:00"),
+    )
+    payload = json.loads(output.read_text(encoding="utf-8"))
+
+    assert payload["schema_version"] == 3
+    assert payload["policy_family"] == "anonymous_track_sequence_pilot_v1"
+    assert "frozen_candidate" not in payload
+    assert "authorization" not in payload
+    assert "personvit_expected_sha256" not in payload["runtime_contract"]
+    assert payload["candidate"] == {
+        "candidate_id": "pilot-film-current",
+        "path": "passage_current.pt",
+        "sha256": model_sha,
+        "fixed_before_capture": True,
+        "candidate_tuned_after_cohort_start": False,
+    }
+    assert payload["runtime_contract"]["expected_live_binding"]["model_sha256"] == model_sha
+    assert payload["runtime_contract"]["opportunity_binding"] == {
+        "mode": "pilot",
+        "candidate_id": "pilot-film-current",
+        "profile_sha256": None,
+    }
+    assert payload["collector_contract"]["implementation_sha256"] == collector_sha
+    assert payload["collector_contract"]["source_file_sha256"] == collector_sha
+    assert payload["collector_contract"]["local_source_bytes_required_to_match"] is False
+    assert payload["stopping_contract"]["minimum_reviewed_truth_crossings"] == 30
+    assert payload["collection_schedule"]["minimum_recovery_gap_seconds"] == 30.0
+    assert payload["collection_schedule"]["recovery_gap_seconds"] == 60.0
+    assert payload["acceptance"]["minimum_precision"] == 0.90
+    assert payload["reporting_contract"]["large_camera_b_destination_birth"][
+        "used_for_inclusion_or_stopping"
+    ] is False
+    assert result["acceptance_error_budget_at_target"]["maximum_false_negative"] == 1
+    assert result["acceptance_error_budget_at_target"]["best_case_maximum_false_positive"] == 3
+
+
+def test_freeze_anonymous_pilot_policy_rejects_near_continuous_schedule(tmp_path: Path) -> None:
+    closure = tmp_path / "retired-closure.json"
+    closure.write_text(
+        json.dumps(
+            {
+                "evidence_class": "prospective validation-audit collection closure",
+                "prospective_policy": {"path": "old.json", "sha256": "1" * 64},
+                "cohort_boundary": {"last_included_session_id": "20260915_165255_abcd"},
+                "collection_after_boundary": {
+                    "validation_audits_enabled": False,
+                    "resume_requires_new_prospective_policy": True,
+                },
+                "candidate_output_opened_for_closure": False,
+                "candidate_performance_used_for_closure": False,
+                "qualification": {"eligible_for_original_policy_scoring": False},
+            }
+        ),
+        encoding="utf-8",
+    )
+    with pytest.raises(RuntimeError, match="insufficient recorder recovery gap"):
+        freeze_anonymous_pilot_prospective_policy(
+            closure,
+            tmp_path / "unused-opportunities.json",
+            tmp_path / "unused-runtime.json",
+            tmp_path / "unused-config.json",
+            tmp_path / "unused-policy.json",
+            policy_id="bad-near-continuous",
+            duration_seconds=300.0,
+            interval_seconds=301.0,
+            jitter_seconds=0.0,
+            output_width=480,
+            output_height=270,
+            minimum_recovery_gap_seconds=30.0,
         )
 
 
@@ -2015,6 +2953,19 @@ def test_prospective_acceptance_requires_exact_actor_linkage_review(
     assert pending["linkage_review"]["complete"] is False
     assert pending["acceptance_checks"]["maximum_wrong_person_events"] is None
     assert pending["acceptance_complete"] is False
+
+    compact = prospective_acceptance_status(tmp_path, policy, compact=True)
+    assert compact["mode"] == "prospective-acceptance-status-compact"
+    assert compact["truth"]["crossings"] == 1
+    assert compact["truth"]["minimum_crossings"] == 1
+    assert compact["truth"]["remaining_crossings"] == 0
+    assert compact["scoring"]["candidate_output_opened"] is True
+    assert compact["scoring"]["coverage_complete"] is True
+    assert compact["scoring"]["required_session_count"] == 1
+    assert compact["scoring"]["missing_session_count"] == 0
+    assert compact["next_action"] == "complete_actor_linkage_review"
+    assert "score_coverage" not in compact
+    assert "linkage_review" not in compact
 
     linkage = pending["linkage_review"]["template"]
     linkage["review_complete"] = True
@@ -2253,6 +3204,14 @@ def test_prospective_acceptance_does_not_turn_unopened_candidate_output_into_mis
     assert pending["linkage_review"]["complete"] is False
     assert pending["acceptance_complete"] is False
     assert pending["pass"] is None
+
+    compact = prospective_acceptance_status(tmp_path, policy, compact=True)
+    assert compact["truth"]["crossings"] == 1
+    assert compact["scoring"]["candidate_output_opened"] is False
+    assert compact["scoring"]["coverage_complete"] is False
+    assert compact["scoring"]["required_session_count"] == 1
+    assert compact["scoring"]["missing_session_count"] == 1
+    assert compact["next_action"] == "continue_candidate_blind_collection_and_review"
 
 
 def test_prospective_score_plan_refuses_before_closed_truth_gate(
@@ -3802,6 +4761,50 @@ def test_review_navigation_may_verify_subset_without_weakening_truth(
     assert navigation["segments"][0]["session_id"] == first.name
 
 
+def test_review_navigation_accepts_acquisition_only_media_without_making_it_truth(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    media = tmp_path / "media"
+    audit = _make_media_only_session(media, "20260909_001000_deadbeef")
+    (audit / VALIDATION_AUDIT_MARKER).touch()
+    (audit / VALIDATION_AUDIT_COMPLETE_MARKER).touch()
+    monkeypatch.setattr(
+        harness,
+        "_probe_video_file",
+        lambda path: {
+            "ok": True,
+            "fps": 15.0,
+            "frames": 150,
+            "duration_seconds": 10.0,
+            "bytes": path.stat().st_size,
+        },
+    )
+    selection = tmp_path / "selection.json"
+    freeze_media_selection(
+        recording_root=media,
+        output_path=selection,
+        seed="acquisition-navigation-v1",
+        start=None,
+        finish=None,
+        minimum_fps=15.0,
+        audit_only=True,
+        session_ids=[audit.name],
+        acquisition_qualification_only=True,
+    )
+    review_index = _write_every_frame_review_index(selection, tmp_path / "review", audit.name)
+
+    with pytest.raises(RuntimeError, match="acquisition-qualification-only media artifact"):
+        harness._verify_exhaustive_review_evidence(selection, review_index)
+
+    navigation = harness._verify_exhaustive_review_evidence(
+        selection,
+        review_index,
+        require_exhaustive_truth_capability=False,
+    )
+    assert navigation["reviewed_segment_count"] == 1
+    assert navigation["segments"][0]["session_id"] == audit.name
+
+
 def _make_audit_selection_for_negative_freeze(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> tuple[Path, Path]:
@@ -3830,6 +4833,92 @@ def _make_audit_selection_for_negative_freeze(
         audit_only=True,
     )
     return selection, audit
+
+
+def test_compact_exact_source_review_verification_is_selection_hash_bound(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    selection_path, audit = _make_audit_selection_for_negative_freeze(tmp_path, monkeypatch)
+    media_root = audit.parent
+    selection = json.loads(selection_path.read_text(encoding="utf-8"))
+    session_id = str(selection["shards"]["high_cadence_enrichment"]["sessions"][0]["session_id"])
+    frame_window = selection["shards"]["high_cadence_enrichment"]["sessions"][0]["frame_window"]
+    frame_count = int(frame_window[1]) - int(frame_window[0])
+    source_binding = next(
+        row["files"] for row in selection["selected_media"] if row["session_id"] == session_id
+    )
+    review_index = tmp_path / "compact-review" / "index.json"
+    review_index.parent.mkdir()
+    payload = {
+        "schema_version": 3,
+        "evidence_representation": "frozen_exact_source_media_v1",
+        "selection_sha256": harness._sha256_text(selection_path),
+        "media_verification": {"passed": True},
+        "visual_observability_policy": {
+            "policy_id": "test_compact_exact_source_v1",
+            "required_cameras": ["A", "B"],
+        },
+        "segments": [
+            {
+                "segment_id": "R0001",
+                "session_id": session_id,
+                "review_sampling": "every saved frame",
+                "decode_strategy": "sequential",
+                "frames_rendered": frame_count,
+                "pages": [],
+                "review_units": [
+                    {
+                        "first_frame": int(frame_window[0]),
+                        "last_frame": int(frame_window[1]) - 1,
+                        "frames": frame_count,
+                    }
+                ],
+                "source_media_binding": source_binding,
+                "visual_observability": {
+                    "measured_every_saved_frame": True,
+                    "required_cameras_observable_for_absence": True,
+                    "cameras": {
+                        "A": {"absence_observable": True},
+                        "B": {"absence_observable": True},
+                    },
+                },
+            }
+        ],
+    }
+    review_index.write_text(json.dumps(payload), encoding="utf-8")
+
+    verified = harness._verify_exhaustive_review_evidence(
+        selection_path,
+        review_index,
+        media_root=media_root,
+        require_visual_observability=True,
+    )
+    assert verified["evidence_representation"] == "frozen_exact_source_media_v1"
+    assert verified["verified_page_count"] == 0
+    assert verified["verified_review_unit_count"] == 1
+    assert verified["verified_frame_count"] == frame_count
+
+    payload["segments"][0]["source_media_binding"] = json.loads(json.dumps(source_binding))
+    payload["segments"][0]["source_media_binding"]["camera_a.mp4"]["sha256"] = "0" * 64
+    review_index.write_text(json.dumps(payload), encoding="utf-8")
+    with pytest.raises(RuntimeError, match="source-media binding changed"):
+        harness._verify_exhaustive_review_evidence(
+            selection_path,
+            review_index,
+            media_root=media_root,
+            require_visual_observability=True,
+        )
+
+    payload["segments"][0]["source_media_binding"] = source_binding
+    review_index.write_text(json.dumps(payload), encoding="utf-8")
+    (audit / "camera_a.mp4").write_bytes(b"mutated-after-review-index")
+    with pytest.raises(RuntimeError, match="compact exact-source media verification failed"):
+        harness._verify_exhaustive_review_evidence(
+            selection_path,
+            review_index,
+            media_root=media_root,
+            require_visual_observability=True,
+        )
 
 
 def _make_review_unobservable(review_index: Path) -> None:
@@ -4080,17 +5169,37 @@ def test_positive_search_packet_is_full_rate_bound_and_never_negative_authority(
     monkeypatch.setattr(harness.cv2, "VideoWriter_fourcc", lambda *args: 0)
 
     output_dir = tmp_path / "positive_search"
-    packet = harness.build_positive_search_packet(selection, media, output_dir)
+    packet = harness.build_positive_search_packet(
+        selection,
+        media,
+        output_dir,
+        render_agent_pages=True,
+        tiles_per_page=30,
+        columns=3,
+    )
 
     assert packet["candidate_output_opened"] is False
     assert packet["authoritative_for_crossing_absence"] is False
     assert packet["positive_crossing_may_be_labeled_from_visible_media"] is True
+    assert packet["agent_review_pages"] is True
     assert packet["segments"][0]["frames_rendered"] == 4
     assert packet["segments"][0]["playback"]["frames"] == 4
+    assert packet["segments"][0]["agent_review"]["frame_count"] == 4
+    assert len(packet["segments"][0]["pages"]) == 1
+    assert packet["segments"][0]["pages"][0]["tiles"] == 4
+    assert packet["segments"][0]["pages"][0]["max_motion_score"] > 0.0
     assert packet["reused"] is False
     assert (output_dir / "R0001" / "playback.mp4").is_file()
+    assert (output_dir / "R0001" / "page_001.jpg").is_file()
 
-    reused = harness.build_positive_search_packet(selection, media, output_dir)
+    reused = harness.build_positive_search_packet(
+        selection,
+        media,
+        output_dir,
+        render_agent_pages=True,
+        tiles_per_page=30,
+        columns=3,
+    )
     assert reused["reused"] is True
     assert reused["selection_sha256"] == packet["selection_sha256"]
 
@@ -4584,6 +5693,87 @@ def test_freeze_confirmed_positive_truth_removes_manual_annotation_bookkeeping(
         )
 
 
+def test_freeze_confirmed_positive_truth_binds_motion_review_priority_without_changing_cohort(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    selection, audit = _make_audit_selection_for_negative_freeze(tmp_path, monkeypatch)
+    annotations = tmp_path / "positive_annotations.json"
+    truth_path = tmp_path / "positive_truth.json"
+    review_dir = tmp_path / "positive_mine"
+    review_dir.mkdir()
+    sheet = review_dir / "C001.jpg"
+    sheet.write_bytes(b"camera-only-review-sheet")
+    review_index = review_dir / "index.json"
+    review_index.write_text(
+        json.dumps(
+            {
+                "schema_version": 1,
+                "purpose": "candidate-blind cheap doorway-motion positive-crossing locator",
+                "selection": {
+                    "path": str(selection),
+                    "sha256": harness._sha256_text(selection),
+                },
+                "source_artifact_role": "review_or_positive_discovery_selection",
+                "changes_prospective_selection_state": False,
+                "candidate_output_opened": False,
+                "authoritative_for_crossing_absence": False,
+                "positive_crossing_may_be_labeled_from_visible_media": True,
+                "sessions": [
+                    {
+                        "session_id": audit.name,
+                        "candidates": [
+                            {
+                                "candidate_id": "C001",
+                                "window_seconds": [1.0, 4.0],
+                                "review_sheet": {
+                                    "path": str(sheet),
+                                    "sha256": harness._file_sha256(sheet),
+                                },
+                            }
+                        ],
+                    }
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    truth = freeze_confirmed_positive_truth(
+        selection,
+        annotations,
+        truth_path,
+        session_id=audit.name,
+        crossings=[("exit", 2.0, 3.0)],
+        confirm_visible_crossing=True,
+        review_evidence_path=review_index,
+    )
+
+    assert truth["review_evidence"]["candidate_ids"] == ["C001"]
+    assert truth["review_evidence"]["candidate_output_opened"] is False
+    assert truth["review_evidence"]["activity_used_for_review_priority"] is True
+    assert truth["review_evidence"]["activity_used_for_cohort_inclusion"] is False
+    assert truth["review_evidence"]["authoritative_for_crossing_absence"] is False
+    frozen_annotations = json.loads(annotations.read_text(encoding="utf-8"))
+    assert frozen_annotations["review_evidence"] == truth["review_evidence"]
+    frozen_selection = json.loads(selection.read_text(encoding="utf-8"))
+    assert frozen_selection["selection_policy"]["activity_used_for_selection"] is False
+
+    wrong_review = tmp_path / "wrong_review.json"
+    wrong_payload = json.loads(review_index.read_text(encoding="utf-8"))
+    wrong_payload["selection"]["sha256"] = "0" * 64
+    wrong_review.write_text(json.dumps(wrong_payload), encoding="utf-8")
+    with pytest.raises(RuntimeError, match="different frozen selection"):
+        freeze_confirmed_positive_truth(
+            selection,
+            tmp_path / "wrong_annotations.json",
+            tmp_path / "wrong_truth.json",
+            session_id=audit.name,
+            crossings=[("exit", 2.0, 3.0)],
+            confirm_visible_crossing=True,
+            review_evidence_path=wrong_review,
+        )
+
+
 def test_audit_acquisition_fault_closes_queue_without_entering_denominator(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -4956,6 +6146,108 @@ def test_prepare_exhaustive_truth_annotations_preserves_sampled_positive_and_add
     )
     assert upgraded["summary"]["truth_crossings"] == 2
     assert upgraded["summary"]["exhaustive_reviewed_segments"] == 1
+
+
+def test_review_bookmarks_toggle_and_import_into_exhaustive_annotations(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    selection, audit = _make_audit_selection_for_negative_freeze(tmp_path, monkeypatch)
+    review_index = _write_every_frame_review_index(selection, tmp_path / "review", audit.name)
+    review_payload = json.loads(review_index.read_text(encoding="utf-8"))
+    segment_id = str(review_payload["segments"][0]["segment_id"])
+    bookmark_path = tmp_path / "review" / "review_bookmarks.json"
+
+    started = _update_review_bookmarks(
+        bookmark_path,
+        selection_path=selection,
+        review_index_path=review_index,
+        session_id=audit.name,
+        segment_id=segment_id,
+        action="exit",
+        source_seconds=4.0,
+        frame_index=60,
+    )
+    assert started["open_crossing"]["direction"] == "exit"
+
+    completed = _update_review_bookmarks(
+        bookmark_path,
+        selection_path=selection,
+        review_index_path=review_index,
+        session_id=audit.name,
+        segment_id=segment_id,
+        action="exit",
+        source_seconds=5.0,
+        frame_index=75,
+    )
+    assert completed["open_crossing"] is None
+    assert completed["crossings"][0]["clip_window_seconds"] == [4.0, 5.0]
+    assert _review_bookmark_crossings(
+        bookmark_path,
+        selection_path=selection,
+        review_index_path=review_index,
+        session_id=audit.name,
+    ) == [("exit", 4.0, 5.0)]
+
+    annotations = prepare_exhaustive_truth_annotations(
+        selection,
+        tmp_path / "bookmarked_annotations.json",
+        session_id=audit.name,
+        review_bookmarks_path=bookmark_path,
+        review_index_path=review_index,
+        confirm_reviewed_every_frame=True,
+    )
+
+    assert annotations["segments"][0]["crossings"][0]["direction"] == "exit"
+    assert annotations["review_bookmarks"]["authoritative_for_truth"] is False
+    assert annotations["review_bookmarks"]["imported_crossing_count"] == 1
+
+
+def test_review_bookmarks_fail_closed_on_wrong_review_index_or_unfinished_crossing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    selection, audit = _make_audit_selection_for_negative_freeze(tmp_path, monkeypatch)
+    review_index = _write_every_frame_review_index(selection, tmp_path / "review", audit.name)
+    review_payload = json.loads(review_index.read_text(encoding="utf-8"))
+    segment_id = str(review_payload["segments"][0]["segment_id"])
+    bookmark_path = tmp_path / "review" / "review_bookmarks.json"
+
+    _update_review_bookmarks(
+        bookmark_path,
+        selection_path=selection,
+        review_index_path=review_index,
+        session_id=audit.name,
+        segment_id=segment_id,
+        action="entry",
+        source_seconds=2.0,
+        frame_index=30,
+    )
+    with pytest.raises(RuntimeError, match="unfinished crossing"):
+        _review_bookmark_crossings(
+            bookmark_path,
+            selection_path=selection,
+            review_index_path=review_index,
+            session_id=audit.name,
+        )
+
+    _update_review_bookmarks(
+        bookmark_path,
+        selection_path=selection,
+        review_index_path=review_index,
+        session_id=audit.name,
+        segment_id=segment_id,
+        action="undo",
+        source_seconds=2.1,
+        frame_index=31,
+    )
+    other_index = tmp_path / "review" / "other_index.json"
+    other_index.write_text(review_index.read_text(encoding="utf-8") + "\n", encoding="utf-8")
+    with pytest.raises(RuntimeError, match="different review index"):
+        _review_bookmark_crossings(
+            bookmark_path,
+            selection_path=selection,
+            review_index_path=other_index,
+            session_id=audit.name,
+        )
 
 
 def test_freeze_reviewed_truth_rejects_unreviewed_or_sampled_annotations(
@@ -6944,9 +8236,53 @@ def test_audit_preservation_plan_lists_only_completed_uncovered_sessions(tmp_pat
         "new_acquisition_fault_session_count": 0,
         "new_occurrence_count": 1,
         "fragmented_new_occurrence_count": 1,
+        "historical_chain_error_count": 0,
+        "historical_chain_errors_block_preservation": False,
     }
     assert result["new_occurrences"][0]["partially_covered"] is True
     assert result["new_occurrences"][0]["missing_session_ids"] == ["20260909_140510_cccc"]
+
+
+def test_audit_preservation_plan_ignores_unrelated_historical_score_chain_errors(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    frozen = tmp_path / "frozen"
+    frozen.mkdir()
+    inbox = {
+        "mode": "inbox",
+        "sessions": [
+            {
+                "session_id": "20260918_090000_abcd",
+                "completed_for_disposition": True,
+                "complete_for_fetch": True,
+                "provenance_invalid": False,
+            }
+        ],
+        "occurrences": [
+            {
+                "occurrence_index": 1,
+                "started_at": "2026-09-18T09:00:00",
+                "session_ids": ["20260918_090000_abcd"],
+                "fragmented": False,
+            }
+        ],
+    }
+    monkeypatch.setattr(
+        harness,
+        "audit_status",
+        lambda *_args, **_kwargs: {
+            "summary": {"unreadable_artifact_count": 0, "chain_error_count": 7},
+            "audits": [],
+            "preservations": [],
+        },
+    )
+
+    result = audit_preservation_plan(inbox, frozen)
+
+    assert result["new_session_ids"] == ["20260918_090000_abcd"]
+    assert result["summary"]["historical_chain_error_count"] == 7
+    assert result["summary"]["historical_chain_errors_block_preservation"] is False
 
 
 def test_audit_preservation_plan_splits_completed_missing_media_from_fetchable(tmp_path: Path) -> None:
@@ -7469,6 +8805,61 @@ def test_audit_review_plan_explicit_session_cannot_leapfrog_earlier_recovery(
         )
 
 
+def test_audit_review_plan_positive_only_can_defer_earlier_recovery(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    boundary = "20260909_162039_4afbee8c"
+    earlier = "20260909_163000_aaaa"
+    later = "20260909_164500_bbbb"
+    status = {
+        "audits": [
+            {
+                "path": str(tmp_path / "earlier_review.json"),
+                "sha256": "earlier-sha",
+                "status": "unspent",
+                "session_ids": [earlier],
+                "unspent_session_ids": [earlier],
+                "local_starts": ["2026-09-09T16:30:00+07:00"],
+                "media_seconds": 300.0,
+                "queue_role": "review_queue",
+                "acquisition_qualification_only": False,
+                "positive_discovery_allowed": False,
+                "session_details": [],
+            }
+        ],
+        "review_backlog_sessions": [
+            {
+                "session_id": later,
+                "directory_local_started_at": "2026-09-09T16:45:00+07:00",
+                "target_fps": 15.0,
+                "source_timing_continuous": True,
+            }
+        ],
+    }
+    monkeypatch.setattr(harness, "audit_status", lambda *_args, **_kwargs: status)
+
+    plan = audit_review_plan(
+        tmp_path,
+        after_session_id=boundary,
+        batch_size=1,
+        session_id=later,
+        positive_only=True,
+    )
+
+    assert plan["positive_only"] is True
+    assert plan["recovery_selection"] is None
+    assert plan["summary"]["blocking_recovery_selection_count"] == 1
+    assert plan["summary"]["deferred_recovery_selection_count"] == 1
+    assert plan["deferred_recovery_selections"][0]["session_ids"] == [earlier]
+    assert plan["selected_session_ids"] == [later]
+    assert plan["selected_disposition"] == "review"
+
+
+def test_audit_review_plan_positive_only_requires_explicit_session(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="positive-only audit review planning requires session_id"):
+        audit_review_plan(tmp_path, positive_only=True)
+
+
 def test_audit_review_plan_earlier_sampled_positive_upgrade_leapfrogs_later_recovery(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -7572,6 +8963,54 @@ def test_audit_review_plan_surfaces_post_boundary_unspent_selection_for_recovery
     assert result["summary"]["recoverable_unspent_selection_count"] == 1
     assert result["recovery_selection"]["path"] == str(selection)
     assert result["recovery_selection"]["session_ids"] == ["20260909_163000_bbbb"]
+
+
+def test_audit_review_plan_explicit_same_session_recovers_existing_selection(
+    tmp_path: Path,
+) -> None:
+    frozen = tmp_path / "frozen"
+    frozen.mkdir()
+    session_id = "20260909_163000_bbbb"
+    selection = frozen / "prospective_audit_review_20260909_163000_20260909_163000_v1.json"
+    selection.write_text(
+        json.dumps(
+            {
+                "selection_policy": {
+                    "validation_audit_only": True,
+                    "queue_role": "review_queue",
+                    "preservation_only": False,
+                },
+                "selected_media": [{"session_id": session_id, "files": {}}],
+                "shards": {
+                    "high_cadence_enrichment": {
+                        "sessions": [
+                            {
+                                "session_id": session_id,
+                                "directory_local_started_at": "2026-09-09T16:30:00+07:00",
+                                "duration_seconds": 60.0,
+                                "target_fps": 15.0,
+                                "paired_samples": 900,
+                                "source_timing_continuous": True,
+                            }
+                        ]
+                    }
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    result = audit_review_plan(
+        frozen,
+        after_session_id="20260909_162039_4afbee8c",
+        batch_size=1,
+        session_id=session_id,
+    )
+
+    assert result["recovery_selection"]["path"] == str(selection)
+    assert result["recovery_selection"]["session_ids"] == [session_id]
+    assert result["selected_session_ids"] == []
+    assert result["summary"]["deferred_recovery_selection_count"] == 0
 
 
 def test_audit_review_plan_positive_search_debt_does_not_block_later_preserved_audit(
@@ -7705,11 +9144,46 @@ def test_recording_discovery_plan_excludes_audits_and_already_frozen_sessions(tm
         "remote_complete_ordinary_session_count": 2,
         "covered_complete_ordinary_session_count": 1,
         "new_session_count": 1,
+        "historical_chain_error_count": 0,
+        "historical_chain_errors_block_discovery": False,
     }
     assert result["new_session_ids"] == ["20260909_150500_bbbb"]
     assert result["new_sessions"] == [
         {"session_id": "20260909_150500_bbbb", "started_at": "2026-09-09T15:05:00"}
     ]
+
+
+def test_recording_discovery_plan_ignores_unrelated_historical_score_chain_errors(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    frozen = tmp_path / "frozen"
+    frozen.mkdir()
+    inbox = {
+        "mode": "recording-inbox",
+        "sessions": [
+            {
+                "session_id": "20260918_100000_abcd",
+                "started_at": "2026-09-18T10:00:00",
+                "complete_for_fetch": True,
+                "validation_audit": False,
+                "provenance_invalid": False,
+            }
+        ],
+    }
+    monkeypatch.setattr(
+        harness,
+        "audit_status",
+        lambda *_args, **_kwargs: {
+            "summary": {"unreadable_artifact_count": 0, "chain_error_count": 9}
+        },
+    )
+
+    result = recording_discovery_plan(inbox, frozen)
+
+    assert result["new_session_ids"] == ["20260918_100000_abcd"]
+    assert result["summary"]["historical_chain_error_count"] == 9
+    assert result["summary"]["historical_chain_errors_block_discovery"] is False
 
 
 def test_recording_discovery_plan_fails_closed_on_invalid_completion_marker(tmp_path: Path) -> None:

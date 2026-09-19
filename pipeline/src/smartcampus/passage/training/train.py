@@ -1,7 +1,7 @@
-"""Train/evaluate the first simple per-track bbox+pose passage baseline.
+"""Train/evaluate Passage using generated synthetic observations only.
 
 The purpose of this script is diagnostic, not architecture search. It uses one
-fixed 32-unit GRU, one fixed sequence representation, argmax decisions, and a
+32-unit GRU baseline, a bounded sequence representation, argmax decisions, and a
 failure ledger. If it fails, inspect the data/simulation before adding model
 complexity or runtime heuristics.
 """
@@ -10,56 +10,73 @@ from __future__ import annotations
 
 import argparse
 from collections import Counter, defaultdict
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass, replace
+import hashlib
+import inspect
 import json
 from pathlib import Path
 import random
-from typing import Any, Iterable, Sequence
+from typing import Any, Iterable, Mapping, Sequence
 
 import torch
 from torch.nn.utils.rnn import pad_sequence
 
+from smartcampus.passage import track_sequence as track_sequence_module
 from smartcampus.passage.track_sequence import (
+    DECISION_CONTEXT_DIM,
+    DECISION_CONTEXT_FEATURES,
     PassageTrackGRU,
     TRACK_STEP_DIM,
     TRACK_STEP_FEATURES,
-    TrackSequenceBuffer,
-    TrackSequenceObservation,
+    pack_decision_context,
     parameter_count,
 )
 
-from pipeline.validation.experiments.passage_research.crowded_harness import (
+from .worlds import (
     CrowdedWorld,
-    crowded_detection_frame_count,
-    generate_crowded_detection_stream,
-)
-from pipeline.validation.experiments.passage_research.physical_harness import (
     Scene,
     World,
     _tracker_args,
     calibrated_observation_stress_v2,
 )
-from pipeline.validation.experiments.passage_research.synthetic_curriculum import (
+from .curriculum import (
     DEFAULT_COUNTS,
     CurriculumCounts,
     CurriculumWorld,
     _truth,
     build_curriculum,
 )
+from .geometry import (
+    CAMERA_GEOMETRY_PROFILE,
+    DETECTOR_BOX_PROJECTION_PROFILE,
+    recording_constrained_cameras,
+)
+from .failure_reconstruction import load_family_specs
+from .motion import MOTION_STRESS_STYLES, NORMAL_MOTION_STYLES
+from .metrics import probability_metrics
 from .synthetic import (
     SyntheticCadenceProfile,
+    SyntheticDetectorArtifactProfile,
     SyntheticPoseProfile,
     assert_runtime_boundary,
-    runtime_track_observations,
     camera_pitch_variants,
+    generate_passage_detection_stream,
+    passage_detection_frame_count,
+    runtime_track_replay,
 )
-from pipeline.validation.experiments.passage_research.synthetic_training_cache import (
-    DEFAULT_CAMERA_GEOMETRY_PROFILE,
+from .runtime_tape import (
+    BoundaryPrediction,
+    LifecycleWindow,
+    SettledEvent,
+    lifecycle_windows,
+    predicted_direction,
+    settle_boundary_predictions,
+)
+from .timing import (
     DEFAULT_CAMERA_TIMING_PROFILE,
     DEFAULT_TEMPORAL_PHASE_PROFILE,
     apply_temporal_phase,
     camera_pair_source_skew_ms,
-    cameras_for_world,
 )
 
 
@@ -67,39 +84,267 @@ DEFAULT_TRACKER = Path("pipeline/src/smartcampus/person/sfsort.yaml")
 DEFAULT_SAMPLE_HZ = 10.0
 DEFAULT_HISTORY_SECONDS = 5.0
 DEFAULT_EVENT_ASSOCIATION_MS = 3_000.0
+DEFAULT_EVENT_SETTLEMENT_MS = 3_000.0
 DEFAULT_START_OBSERVE_SECONDS = 1.0
 DEFAULT_MIN_SEQUENCE_STEPS = 2
 DEFAULT_SEED = 917
+SUPPORTED_CLASS_WEIGHTING = ("inverse_frequency", "none")
+ACTIVE_CAMERA_GEOMETRY_PROFILE = CAMERA_GEOMETRY_PROFILE
+DATASET_CACHE_SCHEMA_VERSION = 1
+_REPO_ROOT = Path(__file__).resolve().parents[5]
+_DATASET_CACHE_SOURCE_PATHS = (
+    "pipeline/src/smartcampus/passage/training/worlds.py",
+    "pipeline/src/smartcampus/passage/training/curriculum.py",
+    "pipeline/src/smartcampus/passage/training/failure_reconstruction.py",
+    "pipeline/src/smartcampus/passage/training/timing.py",
+    "pipeline/src/smartcampus/passage/training/geometry.py",
+    "pipeline/src/smartcampus/passage/training/synthetic.py",
+    "pipeline/src/smartcampus/passage/training/motion.py",
+    "pipeline/src/smartcampus/passage/training/runtime_tape.py",
+    "pipeline/src/smartcampus/person/sfsort_adapter.py",
+    "pipeline/src/smartcampus/person/vendor/sfsort.py",
+    "pipeline/src/smartcampus/person/yolo_pose_frame.py",
+    "pipeline/validation/experiments/passage_research/physical_harness.py",
+    "pipeline/validation/experiments/passage_research/crowded_harness.py",
+    "pipeline/validation/experiments/passage_research/synthetic_training_cache.py",
+)
 
 
 @dataclass(slots=True)
-class TrackSample:
+class RuntimeDecisionSample:
+    """One runtime-eligible decision input with no scorer truth attached."""
+
     world_id: str
     sample_id: str
     family: str
     camera_role: str
     local_track_id: int
-    actor_id: str
     boundary: str
-    label: int
+    evidence_timestamp_ms: float
     window_start_ms: float
     decision_timestamp_ms: float
     decision_frame_index: int
+    features: torch.Tensor
+
+
+@dataclass(slots=True)
+class TrackSample(RuntimeDecisionSample):
+    """A runtime decision input that also has unambiguous offline supervision."""
+
+    actor_id: str
+    label: int
     crossing_event_ms: float | None
     crossing_direction: str | None
-    features: torch.Tensor
+
+
+@dataclass(frozen=True, slots=True)
+class TruthEvent:
+    world_id: str
+    family: str
+    actor_id: str
+    direction: str
+    timestamp_ms: float
+
+    @property
+    def key(self) -> tuple[str, str, str, float]:
+        return (
+            self.world_id,
+            self.actor_id,
+            self.direction,
+            round(float(self.timestamp_ms), 6),
+        )
+
+
+@dataclass(slots=True)
+class WorldSampleBuild:
+    samples: list[TrackSample]
+    runtime_samples: list[RuntimeDecisionSample]
+    mixed_actor_tracks: int
+    insufficient_observation_tracks: int
+    ambiguous_scorer_windows: int
+    redundant_event_endpoint_labels: int
+    conflicting_identical_boundaries: int
+    censored_track_ends: int
+    missing_terminal_boundaries: int
+    observable_event_keys: set[tuple[str, str, str, float]]
+    sequence_omitted_event_keys: set[tuple[str, str, str, float]]
 
 
 @dataclass(slots=True)
 class DatasetBuild:
     samples: list[TrackSample]
+    runtime_samples: list[RuntimeDecisionSample]
     worlds: int
     mixed_actor_tracks: int
     insufficient_observation_tracks: int
-    collapsed_identical_boundaries: int
+    ambiguous_scorer_windows: int
+    redundant_event_endpoint_labels: int
+    conflicting_identical_boundaries: int
+    censored_track_ends: int
+    missing_terminal_boundaries: int
     truth_events: int
     observable_truth_events: int
+    sequence_omitted_truth_events: int
+    truth_event_rows: tuple[TruthEvent, ...]
+    observable_event_keys: frozenset[tuple[str, str, str, float]]
     unobservable_truth_preview: list[dict[str, Any]]
+    sequence_omitted_truth_preview: list[dict[str, Any]]
+
+
+def _sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _dataset_cache_binding(
+    *,
+    split: str,
+    counts: CurriculumCounts,
+    base_seed: int,
+    tracker_path: Path,
+    camera_pitch_sensitivity: bool,
+    family_specs: Sequence[Mapping[str, Any]] = (),
+    family_count: int = 100,
+) -> dict[str, Any]:
+    tracker = tracker_path.resolve()
+    source_hashes = {
+        relative: _sha256_file(_REPO_ROOT / relative)
+        for relative in _DATASET_CACHE_SOURCE_PATHS
+    }
+    local_contract_source = "\n\n".join(
+        inspect.getsource(function)
+        for function in (
+            _as_crowded_world,
+            _destination_role,
+            _source_role,
+            _boundary_event,
+            _deduplicate_event_endpoint_labels,
+            _label_lifecycle_windows,
+            samples_for_world,
+            build_dataset,
+        )
+    )
+    local_contract_sha256 = hashlib.sha256(
+        local_contract_source.encode("utf-8")
+    ).hexdigest()
+    feature_contract_source = "\n\n".join(
+        inspect.getsource(item)
+        for item in (
+            track_sequence_module.TrackSequenceObservation,
+            track_sequence_module._clip,
+            track_sequence_module._bbox_geometry,
+            track_sequence_module._pose_features,
+            track_sequence_module.pack_track_step,
+            track_sequence_module.TrackSequenceBuffer,
+        )
+    )
+    feature_contract_sha256 = hashlib.sha256(
+        feature_contract_source.encode("utf-8")
+    ).hexdigest()
+    return {
+        "schema_version": DATASET_CACHE_SCHEMA_VERSION,
+        "split": str(split),
+        "counts": asdict(counts),
+        "data_origin": "synthetic_only",
+        "reconstructed_families": [
+            {"case_id": spec["case_id"], "generator": spec["synthetic_family"]["generator"]}
+            for spec in family_specs
+        ],
+        "family_count": family_count if family_specs else 0,
+        "base_seed": int(base_seed),
+        "tracker_path": str(tracker),
+        "tracker_sha256": _sha256_file(tracker),
+        "camera_pitch_sensitivity": bool(camera_pitch_sensitivity),
+        "camera_geometry_profile": ACTIVE_CAMERA_GEOMETRY_PROFILE,
+        "detector_box_projection_profile": DETECTOR_BOX_PROJECTION_PROFILE,
+        "pose_profile": asdict(SyntheticPoseProfile()),
+        "cadence_profile": asdict(SyntheticCadenceProfile()),
+        "detector_artifact_profile": asdict(SyntheticDetectorArtifactProfile()),
+        "local_dataset_contract_sha256": local_contract_sha256,
+        "track_feature_contract": {
+            "sha256": feature_contract_sha256,
+            "step_dim": int(track_sequence_module.TRACK_STEP_DIM),
+            "features": list(track_sequence_module.TRACK_STEP_FEATURES),
+            "max_delta_seconds": float(track_sequence_module.MAX_DELTA_SECONDS),
+            "keypoint_count": int(track_sequence_module.COCO_KEYPOINT_COUNT),
+        },
+        "source_sha256": source_hashes,
+    }
+
+
+def _build_or_load_dataset(
+    *,
+    cache_path: Path | None,
+    split: str,
+    counts: CurriculumCounts,
+    base_seed: int,
+    tracker_path: Path = DEFAULT_TRACKER,
+    camera_pitch_sensitivity: bool = False,
+    family_specs: Sequence[Mapping[str, Any]] = (),
+    family_count: int = 100,
+) -> tuple[DatasetBuild, dict[str, Any]]:
+    binding = _dataset_cache_binding(
+        split=split,
+        counts=counts,
+        base_seed=base_seed,
+        tracker_path=tracker_path,
+        camera_pitch_sensitivity=camera_pitch_sensitivity,
+        family_specs=family_specs,
+        family_count=family_count,
+    )
+    if cache_path is None:
+        cache_key = hashlib.sha256(json.dumps(binding, sort_keys=True).encode()).hexdigest()
+        cache_path = _REPO_ROOT / "output" / "passage" / "datasets" / f"{cache_key}.pt"
+    if cache_path is not None and cache_path.is_file():
+        payload = torch.load(cache_path, map_location="cpu", weights_only=False)
+        if not isinstance(payload, Mapping):
+            raise RuntimeError(f"dataset cache is not a mapping: {cache_path}")
+        if payload.get("schema_version") != DATASET_CACHE_SCHEMA_VERSION:
+            raise RuntimeError(f"dataset cache schema mismatch: {cache_path}")
+        if payload.get("binding") != binding:
+            raise RuntimeError(
+                f"dataset cache binding mismatch; rebuild or choose a new path: {cache_path}"
+            )
+        dataset = payload.get("dataset")
+        if not isinstance(dataset, DatasetBuild):
+            raise RuntimeError(f"dataset cache payload is invalid: {cache_path}")
+        return dataset, {
+            "path": str(cache_path),
+            "loaded": True,
+            "sha256": _sha256_file(cache_path),
+        }
+
+    dataset = build_dataset(
+        split=split,
+        counts=counts,
+        base_seed=base_seed,
+        tracker_path=tracker_path,
+        camera_pitch_sensitivity=camera_pitch_sensitivity,
+        family_specs=family_specs,
+        family_count=family_count,
+    )
+    receipt: dict[str, Any] = {"path": None, "loaded": False, "sha256": None}
+    if cache_path is not None:
+        cache_path.parent.mkdir(parents=True, exist_ok=True)
+        temporary = cache_path.with_suffix(cache_path.suffix + ".tmp")
+        torch.save(
+            {
+                "schema_version": DATASET_CACHE_SCHEMA_VERSION,
+                "binding": binding,
+                "dataset": dataset,
+            },
+            temporary,
+        )
+        temporary.replace(cache_path)
+        receipt = {
+            "path": str(cache_path),
+            "loaded": False,
+            "sha256": _sha256_file(cache_path),
+        }
+    return dataset, receipt
 
 
 def _as_crowded_world(item: CurriculumWorld) -> CrowdedWorld:
@@ -115,21 +360,6 @@ def _as_crowded_world(item: CurriculumWorld) -> CrowdedWorld:
             actors=(world.actor,),
         )
     raise TypeError(f"unsupported synthetic world type: {type(world)!r}")
-
-
-def _sequence_observation(row: dict[str, Any]) -> TrackSequenceObservation:
-    pose = tuple(
-        (float(point[0]), float(point[1]), float(point[2]))
-        for point in row["pose_keypoints"]
-    )
-    return TrackSequenceObservation(
-        camera_role=str(row["camera_role"]),  # type: ignore[arg-type]
-        timestamp_ms=float(row["timestamp_ms"]),
-        bbox=tuple(int(value) for value in row["bbox"]),  # type: ignore[arg-type]
-        frame_size=tuple(int(value) for value in row["frame_size"]),  # type: ignore[arg-type]
-        detection_confidence=float(row["detection_confidence"]),
-        pose_keypoints=pose,
-    )
 
 
 def _destination_role(direction: str) -> str:
@@ -149,17 +379,7 @@ def _source_role(direction: str) -> str:
 
 
 def _predicted_direction(*, camera_role: str, boundary: str) -> str:
-    if boundary == "start":
-        if camera_role == "inside":
-            return "entry"
-        if camera_role == "outside":
-            return "exit"
-    elif boundary == "end":
-        if camera_role == "inside":
-            return "exit"
-        if camera_role == "outside":
-            return "entry"
-    raise ValueError(f"unsupported lifecycle mapping: role={camera_role!r}, boundary={boundary!r}")
+    return str(predicted_direction(camera_role=camera_role, boundary=boundary))  # type: ignore[arg-type]
 
 
 def _boundary_event(
@@ -171,14 +391,7 @@ def _boundary_event(
     decision_timestamp_ms: float,
     max_event_distance_ms: float,
 ) -> tuple[str, float] | None:
-    """Associate one truth crossing with one camera-local lifecycle boundary.
-
-    Start-boundary evidence is destination-side emergence and must be causal by
-    its decision time. End-boundary evidence is source-side departure and may
-    predict a crossing in the short blind gap immediately after disappearance.
-    The latter is deliberately reported as predictive evidence, not silently
-    treated as an already-completed event.
-    """
+    """Associate scorer truth with one already-built runtime lifecycle window."""
 
     candidates: list[tuple[float, str, float]] = []
     for direction, event_ms_raw in events:
@@ -200,97 +413,127 @@ def _boundary_event(
     return direction, event_ms
 
 
-def _track_window(
-    observations: Sequence[dict[str, Any]],
-    *,
-    boundary: str,
-    sample_hz: float,
-    history_seconds: float,
-    start_observe_seconds: float,
-    min_sequence_steps: int,
-) -> tuple[torch.Tensor, float, float, int] | None:
-    """Build one bounded start or end window from a camera-local track."""
-
-    ordered = sorted(observations, key=lambda value: float(value["timestamp_ms"]))
-    if not ordered:
-        return None
-    if boundary == "start":
-        cutoff_ms = float(ordered[0]["timestamp_ms"]) + start_observe_seconds * 1_000.0
-        selected = [row for row in ordered if float(row["timestamp_ms"]) <= cutoff_ms]
-    elif boundary == "end":
-        selected = ordered
-    else:
-        raise ValueError(f"unsupported lifecycle boundary: {boundary!r}")
-    if not selected:
-        return None
-    history = TrackSequenceBuffer(
-        sample_hz=sample_hz,
-        max_history_seconds=history_seconds,
-    )
-    for row in selected[:-1]:
-        history.observe(_sequence_observation(row))
-    final_row = selected[-1]
-    history.observe(_sequence_observation(final_row), force=True)
-    if len(history) < min_sequence_steps:
-        return None
-    window_start_ms = history.oldest_timestamp_ms
-    decision_timestamp_ms = history.latest_timestamp_ms
-    if window_start_ms is None or decision_timestamp_ms is None:
-        raise RuntimeError("sampled lifecycle history unexpectedly has no timestamps")
-    return (
-        history.tensor(),
-        float(window_start_ms),
-        float(decision_timestamp_ms),
-        int(final_row["frame_index"]),
-    )
+def _scorer_sources(label: Mapping[str, Any]) -> tuple[str, ...]:
+    actor_ids = label.get("actor_ids")
+    if isinstance(actor_ids, Sequence) and not isinstance(actor_ids, (str, bytes)):
+        return tuple(sorted({str(value) for value in actor_ids if value is not None}))
+    actor_id = label.get("actor_id")
+    return () if actor_id is None else (str(actor_id),)
 
 
-def _lifecycle_track_samples(
-    observations: Sequence[dict[str, Any]],
+def _deduplicate_event_endpoint_labels(samples: Sequence[TrackSample]) -> int:
+    """Keep one supervised positive per physical event and endpoint.
+
+    Fragmented camera-local tracks are still separate runtime inputs. Offline
+    scorer truth only defines which one of several same-person, same-event,
+    same-endpoint lifecycle boundaries is the positive target. The nearest
+    boundary evidence to the physical crossing is retained; the other fragments
+    become ordinary negative training examples. No runtime stitching or camera
+    peer selection is performed here.
+    """
+
+    groups: dict[tuple[str, str, str, float, str], list[int]] = defaultdict(list)
+    for index, sample in enumerate(samples):
+        if (
+            sample.label != 1
+            or sample.crossing_direction is None
+            or sample.crossing_event_ms is None
+        ):
+            continue
+        endpoint = "source" if sample.boundary == "end" else "destination"
+        groups[
+            (
+                sample.world_id,
+                sample.actor_id,
+                sample.crossing_direction,
+                round(float(sample.crossing_event_ms), 6),
+                endpoint,
+            )
+        ].append(index)
+
+    suppressed = 0
+    for indices in groups.values():
+        if len(indices) <= 1:
+            continue
+        winner = min(
+            indices,
+            key=lambda index: (
+                abs(
+                    samples[index].evidence_timestamp_ms
+                    - float(samples[index].crossing_event_ms)
+                ),
+                samples[index].decision_timestamp_ms,
+                samples[index].sample_id,
+            ),
+        )
+        for index in indices:
+            if index == winner:
+                continue
+            sample = samples[index]
+            sample.label = 0
+            sample.crossing_event_ms = None
+            sample.crossing_direction = None
+            suppressed += 1
+    return suppressed
+
+
+def _label_lifecycle_windows(
+    windows: Sequence[LifecycleWindow],
+    scorer_labels: Sequence[Mapping[str, Any]],
     *,
     world_id: str,
     family: str,
-    slot_id: str,
-    local_track_id: int,
-    actor_by_frame: dict[int, str],
-    events_by_actor: dict[str, Sequence[tuple[str, float]]],
-    sample_hz: float,
-    history_seconds: float,
-    start_observe_seconds: float,
+    events_by_actor: Mapping[str, Sequence[tuple[str, float]]],
     event_association_ms: float,
-    min_sequence_steps: int,
-) -> tuple[list[TrackSample], int]:
-    """Create at most one start and one end decision for a local tracker episode."""
+    lifecycle_counters: Mapping[str, int],
+) -> WorldSampleBuild:
+    """Attach offline truth only after causal windows are finalized."""
 
-    ordered = sorted(observations, key=lambda value: float(value["timestamp_ms"]))
-    if not ordered:
-        return [], 0
-    camera_role = str(ordered[0]["camera_role"])
-    track_start_ms = float(ordered[0]["timestamp_ms"])
-    track_end_ms = float(ordered[-1]["timestamp_ms"])
-    candidates: list[TrackSample] = []
-    for boundary in ("start", "end"):
-        window = _track_window(
-            ordered,
-            boundary=boundary,
-            sample_hz=sample_hz,
-            history_seconds=history_seconds,
-            start_observe_seconds=start_observe_seconds,
-            min_sequence_steps=min_sequence_steps,
+    sources_by_key: dict[tuple[str, int, int], tuple[str, ...]] = {}
+    actors_by_track: dict[tuple[str, int], set[str]] = defaultdict(set)
+    for label in scorer_labels:
+        key = (
+            str(label["slot_id"]),
+            int(label["local_track_id"]),
+            int(label["frame_index"]),
         )
-        if window is None:
+        sources = _scorer_sources(label)
+        sources_by_key[key] = sources
+        actors_by_track[(key[0], key[1])].update(sources)
+
+    runtime_samples = [
+        RuntimeDecisionSample(
+            world_id=world_id,
+            sample_id=f"{world_id}:{window.evidence_id}",
+            family=family,
+            camera_role=window.camera_role,
+            local_track_id=window.local_track_id,
+            boundary=window.boundary,
+            evidence_timestamp_ms=window.evidence_timestamp_ms,
+            window_start_ms=window.window_start_ms,
+            decision_timestamp_ms=window.decision_timestamp_ms,
+            decision_frame_index=window.decision_frame_index,
+            features=window.features,
+        )
+        for window in windows
+    ]
+    candidates: list[TrackSample] = []
+    ambiguous_scorer_windows = 0
+    for window in windows:
+        sources = sources_by_key.get(
+            (window.slot_id, window.local_track_id, window.evidence_frame_index),
+            (),
+        )
+        if len(sources) != 1:
+            ambiguous_scorer_windows += 1
             continue
-        features, window_start_ms, decision_timestamp_ms, frame_index = window
-        actor_id = actor_by_frame.get(frame_index)
-        if actor_id is None:
-            raise RuntimeError("missing synthetic boundary actor label for lifecycle frame")
-        boundary_timestamp_ms = track_start_ms if boundary == "start" else track_end_ms
+        actor_id = sources[0]
         matched = _boundary_event(
             events_by_actor.get(actor_id, ()),
-            camera_role=camera_role,
-            boundary=boundary,
-            boundary_timestamp_ms=boundary_timestamp_ms,
-            decision_timestamp_ms=decision_timestamp_ms,
+            camera_role=window.camera_role,
+            boundary=window.boundary,
+            boundary_timestamp_ms=window.evidence_timestamp_ms,
+            decision_timestamp_ms=window.decision_timestamp_ms,
             max_event_distance_ms=event_association_ms,
         )
         direction = None if matched is None else matched[0]
@@ -298,33 +541,82 @@ def _lifecycle_track_samples(
         candidates.append(
             TrackSample(
                 world_id=world_id,
-                sample_id=f"{world_id}:{slot_id}:{local_track_id}:{boundary}",
+                sample_id=f"{world_id}:{window.evidence_id}",
                 family=family,
-                camera_role=camera_role,
-                local_track_id=local_track_id,
+                camera_role=window.camera_role,
+                local_track_id=window.local_track_id,
                 actor_id=actor_id,
-                boundary=boundary,
+                boundary=window.boundary,
                 label=int(matched is not None),
-                window_start_ms=window_start_ms,
-                decision_timestamp_ms=decision_timestamp_ms,
-                decision_frame_index=frame_index,
+                evidence_timestamp_ms=window.evidence_timestamp_ms,
+                window_start_ms=window.window_start_ms,
+                decision_timestamp_ms=window.decision_timestamp_ms,
+                decision_frame_index=window.decision_frame_index,
                 crossing_event_ms=event_ms,
                 crossing_direction=direction,
-                features=features,
+                features=window.features,
             )
         )
 
-    if len(candidates) == 2:
-        first, second = candidates
-        same_window = (
-            first.features.shape == second.features.shape
-            and torch.equal(first.features, second.features)
+    redundant_event_endpoint_labels = _deduplicate_event_endpoint_labels(candidates)
+    observable_event_keys = {
+        (
+            sample.world_id,
+            sample.actor_id,
+            str(sample.crossing_direction),
+            round(float(sample.crossing_event_ms), 6),
         )
-        if same_window:
-            if first.label != second.label:
-                return [first if first.label else second], 1
-            return [first], 1
-    return candidates, 0
+        for sample in candidates
+        if sample.label == 1 and sample.crossing_event_ms is not None
+    }
+
+    # An identical observation sequence with the same lifecycle context cannot
+    # legitimately be taught two opposite labels. Start and end are distinct
+    # causal decisions and are represented explicitly by the classifier head.
+    drop_indices: set[int] = set()
+    conflicting_identical_boundaries = 0
+    by_track: dict[tuple[str, int, str], list[int]] = defaultdict(list)
+    for index, sample in enumerate(candidates):
+        by_track[(sample.camera_role, sample.local_track_id, sample.boundary)].append(index)
+    for indices in by_track.values():
+        for left_pos, left_index in enumerate(indices):
+            for right_index in indices[left_pos + 1 :]:
+                left = candidates[left_index]
+                right = candidates[right_index]
+                if (
+                    left.features.shape == right.features.shape
+                    and torch.equal(left.features, right.features)
+                    and left.label != right.label
+                ):
+                    drop_indices.update((left_index, right_index))
+                    conflicting_identical_boundaries += 1
+
+    sequence_omitted_event_keys = {
+        (
+            sample.world_id,
+            sample.actor_id,
+            str(sample.crossing_direction),
+            round(float(sample.crossing_event_ms), 6),
+        )
+        for index, sample in enumerate(candidates)
+        if index in drop_indices and sample.crossing_event_ms is not None
+    }
+    samples = [
+        sample for index, sample in enumerate(candidates) if index not in drop_indices
+    ]
+    return WorldSampleBuild(
+        samples=samples,
+        runtime_samples=runtime_samples,
+        mixed_actor_tracks=sum(len(actors) > 1 for actors in actors_by_track.values()),
+        insufficient_observation_tracks=int(lifecycle_counters.get("tracks_without_windows", 0)),
+        ambiguous_scorer_windows=ambiguous_scorer_windows,
+        redundant_event_endpoint_labels=redundant_event_endpoint_labels,
+        conflicting_identical_boundaries=conflicting_identical_boundaries,
+        censored_track_ends=int(lifecycle_counters.get("censored_end", 0)),
+        missing_terminal_boundaries=int(lifecycle_counters.get("missing_terminal_boundary", 0)),
+        observable_event_keys=observable_event_keys,
+        sequence_omitted_event_keys=sequence_omitted_event_keys,
+    )
 
 
 def samples_for_world(
@@ -338,49 +630,50 @@ def samples_for_world(
     min_sequence_steps: int = DEFAULT_MIN_SEQUENCE_STEPS,
     pose_profile: SyntheticPoseProfile | None = None,
     cadence_profile: SyntheticCadenceProfile | None = None,
+    detector_artifact_profile: SyntheticDetectorArtifactProfile | None = None,
     camera_pitch_sensitivity: bool = False,
-) -> tuple[list[TrackSample], int, int, int]:
-    """Build bounded lifecycle camera-local samples plus exclusion counts."""
+    retire_tracks: bool = True,
+) -> WorldSampleBuild:
+    """Build samples from one synthetic world through the shared runtime tape."""
 
     prepared = apply_temporal_phase(item, profile_name=DEFAULT_TEMPORAL_PHASE_PROFILE)
     world = _as_crowded_world(prepared)
-    cameras = cameras_for_world(
-        world_seed=world.seed,
-        profile_name=DEFAULT_CAMERA_GEOMETRY_PROFILE,
-    )
+    options = item.observation_options or {}
+    styles = {style.name: style for style in (*MOTION_STRESS_STYLES, *NORMAL_MOTION_STYLES)}
+    cameras = recording_constrained_cameras()
     if camera_pitch_sensitivity:
         cameras = camera_pitch_variants(cameras, world_seed=world.seed)
-    fps = 30.0
+    fps = float(options.get("fps", 30.0))
     pair_skew = camera_pair_source_skew_ms(
         world_seed=world.seed,
-        frame_count=crowded_detection_frame_count(world, fps=fps),
+        frame_count=passage_detection_frame_count(world, fps=fps),
         fps=fps,
         profile_name=DEFAULT_CAMERA_TIMING_PROFILE,
     )
-    stream = generate_crowded_detection_stream(
+    stream = generate_passage_detection_stream(
         world,
         cameras=dict(cameras),
         scene=Scene(),
         fps=fps,
-        stress_profile=calibrated_observation_stress_v2(),
+        stress_profile=replace(calibrated_observation_stress_v2(), **options.get("detector", {})),
         pair_source_skew_ms=pair_skew,
+        motion_styles={actor_id: styles[name] for actor_id, name in options.get("motion_styles", {}).items()} or None,
     )
-    observations, labels = runtime_track_observations(
+    tape, labels = runtime_track_replay(
         world,
         stream,
         cameras=cameras,
         tracker_args=_tracker_args(tracker_path),
         scene=Scene(),
-        pose_profile=pose_profile,
-        cadence_profile=cadence_profile,
+        pose_profile=pose_profile or SyntheticPoseProfile(**options.get("pose", {})),
+        cadence_profile=cadence_profile or SyntheticCadenceProfile(**options.get("cadence", {})),
+        detector_artifact_profile=detector_artifact_profile or SyntheticDetectorArtifactProfile(**options.get("detector_artifacts", {})),
+        retire_tracks=retire_tracks,
     )
-    assert_runtime_boundary(observations)
-    if len(observations) != len(labels):
+    assert_runtime_boundary(tape.observations)
+    if len(tape.observations) != len(labels):
         raise RuntimeError("runtime observations and synthetic labels are not aligned")
-
-    grouped_observations: dict[tuple[str, int], list[dict[str, Any]]] = defaultdict(list)
-    grouped_actor_ids: dict[tuple[str, int], list[str]] = defaultdict(list)
-    for observation, label in zip(observations, labels, strict=True):
+    for observation, label in zip(tape.observations, labels, strict=True):
         observation_key = (
             str(observation["slot_id"]),
             int(observation["local_track_id"]),
@@ -393,52 +686,28 @@ def samples_for_world(
         )
         if observation_key != label_key:
             raise RuntimeError("runtime/label tracker observation alignment changed")
-        key = (observation_key[0], observation_key[1])
-        grouped_observations[key].append(observation)
-        grouped_actor_ids[key].append(str(label["actor_id"]))
 
+    windows, lifecycle_counters = lifecycle_windows(
+        tape,
+        sample_hz=sample_hz,
+        history_seconds=history_seconds,
+        start_observe_seconds=start_observe_seconds,
+        min_sequence_steps=min_sequence_steps,
+    )
     truth_by_actor: dict[str, list[tuple[str, float]]] = defaultdict(list)
     for event in _truth(prepared.world):
         truth_by_actor[str(event.actor_id)].append(
             (str(event.direction), float(event.timestamp_ms))
         )
-
-    output: list[TrackSample] = []
-    mixed_actor_tracks = 0
-    insufficient_observation_tracks = 0
-    collapsed_identical_boundaries = 0
-    for (slot_id, local_track_id), track_observations in sorted(grouped_observations.items()):
-        actor_counts = Counter(grouped_actor_ids[(slot_id, local_track_id)])
-        if len(actor_counts) > 1:
-            mixed_actor_tracks += 1
-        actor_by_frame = {
-            int(observation["frame_index"]): actor_id
-            for observation, actor_id in zip(
-                grouped_observations[(slot_id, local_track_id)],
-                grouped_actor_ids[(slot_id, local_track_id)],
-                strict=True,
-            )
-        }
-        lifecycle, conflicts = _lifecycle_track_samples(
-            track_observations,
-            world_id=world.world_id,
-            family=item.family,
-            slot_id=slot_id,
-            local_track_id=local_track_id,
-            actor_by_frame=actor_by_frame,
-            events_by_actor=truth_by_actor,
-            sample_hz=sample_hz,
-            history_seconds=history_seconds,
-            start_observe_seconds=start_observe_seconds,
-            event_association_ms=event_association_ms,
-            min_sequence_steps=min_sequence_steps,
-        )
-        collapsed_identical_boundaries += conflicts
-        if not lifecycle:
-            insufficient_observation_tracks += 1
-            continue
-        output.extend(lifecycle)
-    return output, mixed_actor_tracks, insufficient_observation_tracks, collapsed_identical_boundaries
+    return _label_lifecycle_windows(
+        windows,
+        labels,
+        world_id=world.world_id,
+        family=item.family,
+        events_by_actor=truth_by_actor,
+        event_association_ms=event_association_ms,
+        lifecycle_counters=lifecycle_counters,
+    )
 
 
 def build_dataset(
@@ -448,88 +717,165 @@ def build_dataset(
     base_seed: int,
     tracker_path: Path = DEFAULT_TRACKER,
     camera_pitch_sensitivity: bool = False,
+    family_specs: Sequence[Mapping[str, Any]] = (),
+    family_count: int = 100,
 ) -> DatasetBuild:
-    items = build_curriculum(split=split, counts=counts, base_seed=base_seed)
+    items = build_curriculum(split=split, counts=counts, base_seed=base_seed,
+                             family_specs=family_specs, family_count=family_count)
     samples: list[TrackSample] = []
+    runtime_samples: list[RuntimeDecisionSample] = []
     mixed_actor_tracks = 0
     insufficient_observation_tracks = 0
-    collapsed_identical_boundaries = 0
-    truth_event_rows: dict[tuple[str, str, str, float], dict[str, Any]] = {}
+    ambiguous_scorer_windows = 0
+    redundant_event_endpoint_labels = 0
+    conflicting_identical_boundaries = 0
+    censored_track_ends = 0
+    missing_terminal_boundaries = 0
+    observable_event_keys: set[tuple[str, str, str, float]] = set()
+    sequence_omitted_event_keys: set[tuple[str, str, str, float]] = set()
+    truth_event_rows: dict[tuple[str, str, str, float], TruthEvent] = {}
     for item in items:
         prepared = apply_temporal_phase(item, profile_name=DEFAULT_TEMPORAL_PHASE_PROFILE)
         for event in _truth(prepared.world):
-            key = (
-                str(prepared.world.world_id),
-                str(event.actor_id),
-                str(event.direction),
-                round(float(event.timestamp_ms), 6),
+            truth_event = TruthEvent(
+                world_id=str(prepared.world.world_id),
+                family=item.family,
+                actor_id=str(event.actor_id),
+                direction=str(event.direction),
+                timestamp_ms=float(event.timestamp_ms),
             )
-            truth_event_rows[key] = {
-                "world_id": str(prepared.world.world_id),
-                "family": item.family,
-                "actor_id": str(event.actor_id),
-                "direction": str(event.direction),
-                "timestamp_ms": float(event.timestamp_ms),
-            }
-        world_samples, mixed, insufficient, conflicts = samples_for_world(
+            truth_event_rows[truth_event.key] = truth_event
+        world_build = samples_for_world(
             item,
             tracker_path=tracker_path,
             camera_pitch_sensitivity=camera_pitch_sensitivity,
         )
-        samples.extend(world_samples)
-        mixed_actor_tracks += mixed
-        insufficient_observation_tracks += insufficient
-        collapsed_identical_boundaries += conflicts
-    observable_event_keys = {
-        (
-            sample.world_id,
-            sample.actor_id,
-            str(sample.crossing_direction),
-            round(float(sample.crossing_event_ms), 6),
-        )
-        for sample in samples
-        if sample.crossing_event_ms is not None
-    }
+        samples.extend(world_build.samples)
+        runtime_samples.extend(world_build.runtime_samples)
+        mixed_actor_tracks += world_build.mixed_actor_tracks
+        insufficient_observation_tracks += world_build.insufficient_observation_tracks
+        ambiguous_scorer_windows += world_build.ambiguous_scorer_windows
+        redundant_event_endpoint_labels += world_build.redundant_event_endpoint_labels
+        conflicting_identical_boundaries += world_build.conflicting_identical_boundaries
+        censored_track_ends += world_build.censored_track_ends
+        missing_terminal_boundaries += world_build.missing_terminal_boundaries
+        observable_event_keys.update(world_build.observable_event_keys)
+        sequence_omitted_event_keys.update(world_build.sequence_omitted_event_keys)
+
     unobservable_truth_preview = [
-        truth_event_rows[key]
+        {
+            "world_id": truth_event_rows[key].world_id,
+            "family": truth_event_rows[key].family,
+            "actor_id": truth_event_rows[key].actor_id,
+            "direction": truth_event_rows[key].direction,
+            "timestamp_ms": truth_event_rows[key].timestamp_ms,
+        }
         for key in sorted(truth_event_rows)
         if key not in observable_event_keys
     ][:30]
+    sequence_omitted_truth_preview = [
+        {
+            "world_id": truth_event_rows[key].world_id,
+            "family": truth_event_rows[key].family,
+            "actor_id": truth_event_rows[key].actor_id,
+            "direction": truth_event_rows[key].direction,
+            "timestamp_ms": truth_event_rows[key].timestamp_ms,
+            "reason": "identical_numeric_boundary_conflict",
+        }
+        for key in sorted(sequence_omitted_event_keys)
+        if key in truth_event_rows
+    ][:30]
     return DatasetBuild(
         samples=samples,
+        runtime_samples=runtime_samples,
         worlds=len(items),
         mixed_actor_tracks=mixed_actor_tracks,
         insufficient_observation_tracks=insufficient_observation_tracks,
-        collapsed_identical_boundaries=collapsed_identical_boundaries,
+        ambiguous_scorer_windows=ambiguous_scorer_windows,
+        redundant_event_endpoint_labels=redundant_event_endpoint_labels,
+        conflicting_identical_boundaries=conflicting_identical_boundaries,
+        censored_track_ends=censored_track_ends,
+        missing_terminal_boundaries=missing_terminal_boundaries,
         truth_events=len(truth_event_rows),
         observable_truth_events=len(observable_event_keys),
+        sequence_omitted_truth_events=len(sequence_omitted_event_keys),
+        truth_event_rows=tuple(truth_event_rows[key] for key in sorted(truth_event_rows)),
+        observable_event_keys=frozenset(observable_event_keys),
         unobservable_truth_preview=unobservable_truth_preview,
+        sequence_omitted_truth_preview=sequence_omitted_truth_preview,
     )
 
 
 def _batches(
-    samples: Sequence[TrackSample],
+    samples: Sequence[RuntimeDecisionSample],
     *,
     batch_size: int,
     shuffle_seed: int | None,
-) -> Iterable[list[TrackSample]]:
-    indices = list(range(len(samples)))
+) -> Iterable[list[RuntimeDecisionSample]]:
+    pool: Sequence[RuntimeDecisionSample]
+    if shuffle_seed is None:
+        pool = samples
+    else:
+        # A fixed training seed must describe the same optimization path even
+        # if an equivalent manifest/dataset happens to enumerate samples in a
+        # different order. Repeated samples may share an ID, but those repeats
+        # are byte-identical training weight and therefore interchangeable.
+        pool = sorted(samples, key=lambda sample: sample.sample_id)
+    indices = list(range(len(pool)))
     if shuffle_seed is not None:
         random.Random(shuffle_seed).shuffle(indices)
     for start in range(0, len(indices), batch_size):
-        yield [samples[index] for index in indices[start : start + batch_size]]
+        yield [pool[index] for index in indices[start : start + batch_size]]
 
 
-def _collate(
-    batch: Sequence[TrackSample],
+def _collate_inputs(
+    batch: Sequence[RuntimeDecisionSample],
     *,
     device: torch.device,
 ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
     sequences = [sample.features for sample in batch]
     lengths = torch.tensor([sequence.shape[0] for sequence in sequences], dtype=torch.long)
     padded = pad_sequence(sequences, batch_first=True).to(device)
+    decision_context = torch.tensor(
+        [pack_decision_context(sample.boundary) for sample in batch],
+        dtype=torch.float32,
+        device=device,
+    )
+    return padded, lengths, decision_context
+
+
+def _collate(
+    batch: Sequence[TrackSample],
+    *,
+    device: torch.device,
+) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
+    padded, lengths, decision_context = _collate_inputs(batch, device=device)
     labels = torch.tensor([sample.label for sample in batch], dtype=torch.long, device=device)
-    return padded, lengths, labels
+    return padded, lengths, decision_context, labels
+
+
+def _predict_runtime(
+    model: PassageTrackGRU,
+    samples: Sequence[RuntimeDecisionSample],
+    *,
+    device: torch.device,
+    batch_size: int,
+) -> list[tuple[RuntimeDecisionSample, int]]:
+    """Predict every runtime-eligible decision before consulting scorer truth."""
+
+    model.eval()
+    predicted_rows: list[tuple[RuntimeDecisionSample, int]] = []
+    with torch.inference_mode():
+        for batch in _batches(samples, batch_size=batch_size, shuffle_seed=None):
+            padded, lengths, decision_context = _collate_inputs(batch, device=device)
+            predictions = torch.argmax(
+                model(padded, lengths, decision_context=decision_context), dim=-1
+            ).cpu().tolist()
+            predicted_rows.extend(
+                (sample, int(predicted))
+                for sample, predicted in zip(batch, predictions, strict=True)
+            )
+    return predicted_rows
 
 
 def _sample_metrics(
@@ -542,6 +888,8 @@ def _sample_metrics(
     model.eval()
     tp = fp = tn = fn = 0
     failures: list[dict[str, Any]] = []
+    false_positive_preview: list[dict[str, Any]] = []
+    false_negative_preview: list[dict[str, Any]] = []
     family_counts: dict[str, dict[str, int]] = defaultdict(
         lambda: {"tp": 0, "fp": 0, "tn": 0, "fn": 0}
     )
@@ -549,12 +897,18 @@ def _sample_metrics(
         lambda: {"tp": 0, "fp": 0, "tn": 0, "fn": 0}
     )
     predicted_rows: list[tuple[TrackSample, int]] = []
+    all_probabilities: list[float] = []
+    all_labels: list[int] = []
     with torch.inference_mode():
         for batch in _batches(samples, batch_size=batch_size, shuffle_seed=None):
-            padded, lengths, labels = _collate(batch, device=device)
-            predictions = torch.argmax(model(padded, lengths), dim=-1).cpu().tolist()
+            padded, lengths, decision_context, labels = _collate(batch, device=device)
+            logits = model(padded, lengths, decision_context=decision_context)
+            predictions = torch.argmax(logits, dim=-1).cpu().tolist()
+            probabilities = torch.softmax(logits, dim=-1)[:, 1].cpu().tolist()
             truth = labels.cpu().tolist()
-            for sample, predicted, expected in zip(batch, predictions, truth, strict=True):
+            all_probabilities.extend(probabilities)
+            all_labels.extend(truth)
+            for sample, predicted, expected, probability in zip(batch, predictions, truth, probabilities, strict=True):
                 predicted_rows.append((sample, int(predicted)))
                 key = (
                     "tp" if expected == 1 and predicted == 1 else
@@ -572,28 +926,31 @@ def _sample_metrics(
                     tn += 1
                 family_counts[sample.family][key] += 1
                 boundary_counts[sample.boundary][key] += 1
-                if predicted != expected and len(failures) < 20:
-                    failures.append(
-                        {
-                            "sample_id": sample.sample_id,
-                            "family": sample.family,
-                            "camera_role": sample.camera_role,
-                            "boundary": sample.boundary,
-                            "local_track_id": sample.local_track_id,
-                            "label": PassageTrackGRU.CLASS_NAMES[expected],
-                            "prediction": PassageTrackGRU.CLASS_NAMES[predicted],
-                            "sequence_steps": int(sample.features.shape[0]),
-                            "window_start_ms": sample.window_start_ms,
-                            "decision_timestamp_ms": sample.decision_timestamp_ms,
-                            "decision_frame_index": sample.decision_frame_index,
-                            "crossing_event_ms": sample.crossing_event_ms,
-                            "event_age_ms": (
-                                None
-                                if sample.crossing_event_ms is None
-                                else sample.decision_timestamp_ms - sample.crossing_event_ms
-                            ),
-                        }
-                    )
+                if predicted != expected:
+                    receipt = {
+                        "sample_id": sample.sample_id,
+                        "family": sample.family,
+                        "camera_role": sample.camera_role,
+                        "boundary": sample.boundary,
+                        "local_track_id": sample.local_track_id,
+                        "label": PassageTrackGRU.CLASS_NAMES[expected],
+                        "prediction": PassageTrackGRU.CLASS_NAMES[predicted],
+                        "crossing_probability": probability,
+                        "sequence_steps": int(sample.features.shape[0]),
+                        "window_start_ms": sample.window_start_ms,
+                        "decision_timestamp_ms": sample.decision_timestamp_ms,
+                        "decision_frame_index": sample.decision_frame_index,
+                        "crossing_event_ms": sample.crossing_event_ms,
+                        "event_age_ms": (
+                            None
+                            if sample.crossing_event_ms is None
+                            else sample.decision_timestamp_ms - sample.crossing_event_ms
+                        ),
+                    }
+                    failures.append(receipt)
+                    preview = false_positive_preview if key == "fp" else false_negative_preview
+                    if len(preview) < 20:
+                        preview.append(receipt)
     precision = tp / (tp + fp) if tp + fp else 0.0
     recall = tp / (tp + fn) if tp + fn else 0.0
     f1 = 2.0 * precision * recall / (precision + recall) if precision + recall else 0.0
@@ -609,19 +966,12 @@ def _sample_metrics(
         "by_boundary": {
             boundary: dict(counts) for boundary, counts in sorted(boundary_counts.items())
         },
-        "failure_preview": failures,
+        "false_positive_preview": false_positive_preview,
+        "false_negative_preview": false_negative_preview,
+        "failure_preview": failures[:20],
+        "failures": failures,
+        "calibration": probability_metrics(all_probabilities, all_labels),
     }, predicted_rows
-
-
-def _event_key(sample: TrackSample) -> tuple[str, str, str, float] | None:
-    if sample.crossing_event_ms is None or sample.crossing_direction is None:
-        return None
-    return (
-        sample.world_id,
-        sample.actor_id,
-        sample.crossing_direction,
-        round(float(sample.crossing_event_ms), 6),
-    )
 
 
 def _quantile(values: Sequence[float], fraction: float) -> float | None:
@@ -632,92 +982,222 @@ def _quantile(values: Sequence[float], fraction: float) -> float | None:
     return ordered[max(0, min(index, len(ordered) - 1))]
 
 
-def _event_metrics(predicted_rows: Sequence[tuple[TrackSample, int]]) -> dict[str, Any]:
-    """Score whether any lifecycle decision detects each observable truth event.
+def _event_truth_distance(event: SettledEvent, truth: TruthEvent) -> float | None:
+    if event.stream_id != truth.world_id or event.direction != truth.direction:
+        return None
+    if not event.evidence_timestamps_ms:
+        return None
+    return min(
+        abs(float(timestamp_ms) - float(truth.timestamp_ms))
+        for timestamp_ms in event.evidence_timestamps_ms
+    )
 
-    A true crossing may have both source-end and destination-start evidence.
-    Multiple correct positive boundary decisions for the same truth event are
-    reported as duplicate evidence rather than counted as extra physical
-    events. Runtime deduplication remains a separate deterministic concern.
-    """
 
-    truth_events: dict[tuple[str, str, str, float], TrackSample] = {}
-    for sample, predicted in predicted_rows:
-        key = _event_key(sample)
-        if key is not None:
-            truth_events.setdefault(key, sample)
+def _match_events_to_truth(
+    events: Sequence[SettledEvent],
+    truth_events: Sequence[TruthEvent],
+    *,
+    event_association_ms: float,
+) -> tuple[list[tuple[int, int]], set[int], set[int]]:
+    """Return the existing deterministic anonymous event/truth assignment."""
 
-    matched_truth: set[tuple[str, str, str, float]] = set()
-    false_events = 0
-    true_events = 0
-    duplicate_true_evidence = 0
-    latencies_ms: list[float] = []
-    failures: list[dict[str, Any]] = []
+    candidate_matches: list[tuple[float, float, int, int]] = []
+    for event_index, event in enumerate(events):
+        for truth_index, truth in enumerate(truth_events):
+            distance = _event_truth_distance(event, truth)
+            if distance is None or distance > event_association_ms:
+                continue
+            candidate_matches.append(
+                (
+                    distance,
+                    abs(float(event.emitted_at_ms) - float(truth.timestamp_ms)),
+                    event_index,
+                    truth_index,
+                )
+            )
+
+    selected_pairs: list[tuple[int, int]] = []
+    matched_events: set[int] = set()
+    matched_truth: set[int] = set()
+    for _distance, _latency_distance, event_index, truth_index in sorted(candidate_matches):
+        if event_index in matched_events or truth_index in matched_truth:
+            continue
+        matched_events.add(event_index)
+        matched_truth.add(truth_index)
+        selected_pairs.append((event_index, truth_index))
+    return selected_pairs, matched_events, matched_truth
+
+
+def _event_metrics(
+    predicted_rows: Sequence[tuple[RuntimeDecisionSample, int]],
+    *,
+    truth_events: Sequence[TruthEvent] | None = None,
+    observable_event_keys: frozenset[tuple[str, str, str, float]] | set[tuple[str, str, str, float]] | None = None,
+    event_association_ms: float = DEFAULT_EVENT_ASSOCIATION_MS,
+    settlement_ms: float = DEFAULT_EVENT_SETTLEMENT_MS,
+) -> dict[str, Any]:
+    """Settle anonymous runtime evidence first, then compare events to truth."""
+
+    sample_by_id = {sample.sample_id: sample for sample, _predicted in predicted_rows}
+    predictions = [
+        BoundaryPrediction(
+            stream_id=sample.world_id,
+            evidence_id=sample.sample_id,
+            camera_role=sample.camera_role,
+            local_track_id=sample.local_track_id,
+            boundary=sample.boundary,  # type: ignore[arg-type]
+            evidence_timestamp_ms=sample.evidence_timestamp_ms,
+            decision_timestamp_ms=sample.decision_timestamp_ms,
+        )
+        for sample, predicted in predicted_rows
+        if predicted == 1
+    ]
+    events = settle_boundary_predictions(predictions, settle_ms=settlement_ms)
+
+    if truth_events is None:
+        # Focused unit tests may pass only labelled samples. This fallback is
+        # scorer-only bookkeeping and never participates in settlement.
+        unique: dict[tuple[str, str, str, float], TruthEvent] = {}
+        for sample, _predicted in predicted_rows:
+            if not isinstance(sample, TrackSample):
+                continue
+            if sample.crossing_event_ms is None or sample.crossing_direction is None:
+                continue
+            truth = TruthEvent(
+                world_id=sample.world_id,
+                family=sample.family,
+                actor_id=sample.actor_id,
+                direction=sample.crossing_direction,
+                timestamp_ms=float(sample.crossing_event_ms),
+            )
+            unique[truth.key] = truth
+        truth_events = tuple(unique[key] for key in sorted(unique))
+    if observable_event_keys is None:
+        observable_event_keys = frozenset(truth.key for truth in truth_events)
+    else:
+        observable_event_keys = frozenset(observable_event_keys)
+
+    selected_pairs, matched_events, matched_truth = _match_events_to_truth(
+        events,
+        truth_events,
+        event_association_ms=event_association_ms,
+    )
+    observable_truth_events = tuple(
+        truth for truth in truth_events if truth.key in observable_event_keys
+    )
+    observable_pairs, _observable_matched_events, _observable_matched_truth = (
+        _match_events_to_truth(
+            events,
+            observable_truth_events,
+            event_association_ms=event_association_ms,
+        )
+    )
+    observable_matched_keys = {
+        observable_truth_events[truth_index].key
+        for _event_index, truth_index in observable_pairs
+    }
+    latencies_ms = [
+        float(events[event_index].emitted_at_ms) - float(truth_events[truth_index].timestamp_ms)
+        for event_index, truth_index in selected_pairs
+    ]
+
+    true_events = len(selected_pairs)
+    false_events = len(events) - true_events
+    false_negatives = len(truth_events) - true_events
+    precision = true_events / len(events) if events else 0.0
+    recall = true_events / len(truth_events) if truth_events else 0.0
+    observable_recall = (
+        len(observable_pairs) / len(observable_truth_events)
+        if observable_truth_events
+        else 0.0
+    )
+    f1 = 2.0 * precision * recall / (precision + recall) if precision + recall else 0.0
+
     family_counts: dict[str, dict[str, int]] = defaultdict(
         lambda: {"tp": 0, "fp": 0, "fn": 0}
     )
-
-    for sample, predicted in predicted_rows:
-        if predicted != 1:
+    for _event_index, truth_index in selected_pairs:
+        family_counts[truth_events[truth_index].family]["tp"] += 1
+    for truth_index, truth in enumerate(truth_events):
+        if truth_index not in matched_truth:
+            family_counts[truth.family]["fn"] += 1
+    for event_index, event in enumerate(events):
+        if event_index in matched_events:
             continue
-        key = _event_key(sample)
-        if key is not None:
-            if key in matched_truth:
-                duplicate_true_evidence += 1
+        family = "unknown"
+        for evidence_id in event.evidence_ids:
+            sample = sample_by_id.get(evidence_id)
+            if sample is not None:
+                family = sample.family
+                break
+        family_counts[family]["fp"] += 1
+
+    duplicates = 0
+    wrong_direction = 0
+    for event_index, event in enumerate(events):
+        if event_index in matched_events:
+            continue
+        nearby_matched_same_direction = any(
+            truth_index in matched_truth
+            and (distance := _event_truth_distance(event, truth)) is not None
+            and distance <= event_association_ms
+            for truth_index, truth in enumerate(truth_events)
+        )
+        if nearby_matched_same_direction:
+            duplicates += 1
+            continue
+        for truth in truth_events:
+            if event.stream_id != truth.world_id or event.direction == truth.direction:
                 continue
-            matched_truth.add(key)
-            true_events += 1
-            family_counts[sample.family]["tp"] += 1
-            latencies_ms.append(sample.decision_timestamp_ms - float(sample.crossing_event_ms))
-            continue
-        false_events += 1
-        family_counts[sample.family]["fp"] += 1
-        if len(failures) < 30:
-            failures.append(
-                {
-                    "kind": "false_boundary_event",
-                    "world_id": sample.world_id,
-                    "family": sample.family,
-                    "camera_role": sample.camera_role,
-                    "boundary": sample.boundary,
-                    "direction": _predicted_direction(
-                        camera_role=sample.camera_role,
-                        boundary=sample.boundary,
-                    ),
-                    "local_track_id": sample.local_track_id,
-                    "decision_timestamp_ms": sample.decision_timestamp_ms,
-                    "sequence_steps": int(sample.features.shape[0]),
-                }
-            )
+            if min(
+                (abs(timestamp_ms - truth.timestamp_ms) for timestamp_ms in event.evidence_timestamps_ms),
+                default=float("inf"),
+            ) <= event_association_ms:
+                wrong_direction += 1
+                break
 
-    for key, representative in truth_events.items():
-        if key in matched_truth:
+    false_event_preview: list[dict[str, Any]] = []
+    missed_truth_preview: list[dict[str, Any]] = []
+    for event_index, event in enumerate(events):
+        if event_index in matched_events:
             continue
-        family_counts[representative.family]["fn"] += 1
-        if len(failures) < 30:
-            failures.append(
-                {
-                    "kind": "missed_observable_event",
-                    "world_id": representative.world_id,
-                    "family": representative.family,
-                    "camera_role": representative.camera_role,
-                    "boundary": representative.boundary,
-                    "direction": representative.crossing_direction,
-                    "crossing_event_ms": representative.crossing_event_ms,
-                }
-            )
+        false_event_preview.append(
+            {
+                "kind": "false_event",
+                "world_id": event.stream_id,
+                "direction": event.direction,
+                "emitted_at_ms": event.emitted_at_ms,
+                "settlement": event.settlement,
+                "evidence_ids": list(event.evidence_ids),
+            }
+        )
+    for truth_index, truth in enumerate(truth_events):
+        if truth_index in matched_truth:
+            continue
+        missed_truth_preview.append(
+            {
+                "kind": "missed_truth_event",
+                "world_id": truth.world_id,
+                "family": truth.family,
+                "direction": truth.direction,
+                "crossing_event_ms": truth.timestamp_ms,
+                "observable": truth.key in observable_event_keys,
+                "covered_in_observable_scoring": truth.key in observable_matched_keys,
+            }
+        )
 
-    false_negatives = len(truth_events) - len(matched_truth)
-    precision = true_events / (true_events + false_events) if true_events + false_events else 0.0
-    recall = true_events / len(truth_events) if truth_events else 0.0
-    f1 = 2.0 * precision * recall / (precision + recall) if precision + recall else 0.0
     return {
-        "observable_truth_events": len(truth_events),
-        "predicted_events": true_events + false_events,
-        "duplicate_true_boundary_evidence": duplicate_true_evidence,
+        "truth_events": len(truth_events),
+        "observable_truth_events": len(observable_truth_events),
+        "boundary_positive_predictions": len(predictions),
+        "predicted_events": len(events),
+        "settlement_counts": dict(Counter(event.settlement for event in events)),
+        "duplicates": duplicates,
+        "wrong_direction": wrong_direction,
         "confusion": {"tp": true_events, "fp": false_events, "fn": false_negatives},
         "precision": precision,
         "recall": recall,
+        "observable_recall": observable_recall,
         "f1": f1,
         "latency_ms": {
             "p50": _quantile(latencies_ms, 0.50),
@@ -727,8 +1207,35 @@ def _event_metrics(predicted_rows: Sequence[tuple[TrackSample, int]]) -> dict[st
             "early_predictions": sum(value < 0.0 for value in latencies_ms),
         },
         "by_family": {family: dict(counts) for family, counts in sorted(family_counts.items())},
-        "failure_preview": failures,
+        "false_event_preview": false_event_preview[:30],
+        "missed_truth_preview": missed_truth_preview[:30],
+        "failures": false_event_preview + missed_truth_preview,
+        "failure_preview": (false_event_preview + missed_truth_preview)[:30],
     }
+
+
+def _labelled_window_oracle_event_metrics(evaluation: DatasetBuild) -> dict[str, Any]:
+    """Measure event handling with perfect labels on supervised windows only.
+
+    This is intentionally not a production upper bound. Runtime-eligible windows
+    whose scorer source is ambiguous remain absent rather than being repaired
+    with synthetic identity. The control answers a narrower question: if the
+    classifier were perfect on every window that can be supervised honestly,
+    how much error would lifecycle multiplicity and anonymous settlement still
+    create?
+    """
+
+    metrics = _event_metrics(
+        [(sample, int(sample.label)) for sample in evaluation.samples],
+        truth_events=evaluation.truth_event_rows,
+        observable_event_keys=evaluation.observable_event_keys,
+    )
+    metrics["labelled_windows"] = len(evaluation.samples)
+    metrics["runtime_eligible_windows"] = len(evaluation.runtime_samples)
+    metrics["ambiguous_runtime_windows_abstained"] = (
+        len(evaluation.runtime_samples) - len(evaluation.samples)
+    )
+    return metrics
 
 
 def train_model(
@@ -739,21 +1246,28 @@ def train_model(
     batch_size: int,
     learning_rate: float,
     seed: int,
+    decision_head: str = "shared_contextual_linear",
+    class_weighting: str = "inverse_frequency",
 ) -> PassageTrackGRU:
     if not train_samples:
         raise ValueError("training dataset is empty")
     torch.manual_seed(seed)
-    model = PassageTrackGRU(hidden_size=32).to(device)
+    model = PassageTrackGRU(hidden_size=32, decision_head=decision_head).to(device)
     label_counts = Counter(sample.label for sample in train_samples)
     if set(label_counts) != {0, 1}:
         raise RuntimeError(f"training requires both classes, got {dict(label_counts)}")
-    total = float(len(train_samples))
-    class_weights = torch.tensor(
-        [total / (2.0 * label_counts[index]) for index in range(2)],
-        dtype=torch.float32,
-        device=device,
-    )
-    criterion = torch.nn.CrossEntropyLoss(weight=class_weights)
+    if class_weighting not in SUPPORTED_CLASS_WEIGHTING:
+        raise ValueError(f"unsupported class weighting: {class_weighting!r}")
+    if class_weighting == "inverse_frequency":
+        total = float(len(train_samples))
+        class_weights = torch.tensor(
+            [total / (2.0 * label_counts[index]) for index in range(2)],
+            dtype=torch.float32,
+            device=device,
+        )
+        criterion = torch.nn.CrossEntropyLoss(weight=class_weights)
+    else:
+        criterion = torch.nn.CrossEntropyLoss()
     optimizer = torch.optim.AdamW(model.parameters(), lr=learning_rate, weight_decay=1e-4)
 
     for epoch in range(epochs):
@@ -763,9 +1277,11 @@ def train_model(
             batch_size=batch_size,
             shuffle_seed=seed + epoch,
         ):
-            padded, lengths, labels = _collate(batch, device=device)
+            padded, lengths, decision_context, labels = _collate(batch, device=device)
             optimizer.zero_grad(set_to_none=True)
-            loss = criterion(model(padded, lengths), labels)
+            loss = criterion(
+                model(padded, lengths, decision_context=decision_context), labels
+            )
             loss.backward()
             torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)
             optimizer.step()
@@ -774,53 +1290,91 @@ def train_model(
 
 def run_experiment(
     *,
-    scale: float,
+    train_scale: float,
+    evaluation_scale: float,
     epochs: int,
     batch_size: int,
     learning_rate: float,
     seed: int,
     device_name: str,
     camera_pitch_sensitivity: bool,
+    decision_head: str = "shared_contextual_linear",
+    class_weighting: str = "inverse_frequency",
+    train_inside_edge_entry: int = 0,
+    train_dataset_cache: Path | None = None,
+    evaluation_dataset_cache: Path | None = None,
+    family_specs: Sequence[Mapping[str, Any]] = (),
+    family_count: int = 100,
 ) -> tuple[PassageTrackGRU, dict[str, Any]]:
-    counts = DEFAULT_COUNTS.scaled(scale)
-    train = build_dataset(
+    train_counts = DEFAULT_COUNTS.scaled(train_scale)
+    if train_inside_edge_entry < 0:
+        raise ValueError("train_inside_edge_entry must be non-negative")
+    train_counts = replace(
+        train_counts,
+        inside_edge_entry_transfer=int(train_inside_edge_entry),
+    )
+    evaluation_counts = DEFAULT_COUNTS.scaled(evaluation_scale)
+    train, train_cache_receipt = _build_or_load_dataset(
+        cache_path=train_dataset_cache,
         split="track-sequence-train",
-        counts=counts,
+        family_specs=family_specs,
+        family_count=family_count,
+        counts=train_counts,
         base_seed=20260916,
         camera_pitch_sensitivity=camera_pitch_sensitivity,
     )
-    evaluation = build_dataset(
+    evaluation, evaluation_cache_receipt = _build_or_load_dataset(
+        cache_path=evaluation_dataset_cache,
         split="track-sequence-eval",
-        counts=counts,
+        family_specs=family_specs,
+        family_count=family_count,
+        counts=evaluation_counts,
         base_seed=20260917,
         camera_pitch_sensitivity=camera_pitch_sensitivity,
     )
+    training_samples = list(train.samples)
     if device_name == "auto":
         device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     else:
         device = torch.device(device_name)
     model = train_model(
-        train.samples,
+        training_samples,
         device=device,
         epochs=epochs,
         batch_size=batch_size,
         learning_rate=learning_rate,
         seed=seed,
+        decision_head=decision_head,
+        class_weighting=class_weighting,
     )
-    sample_metrics, predicted_rows = _sample_metrics(
+    sample_metrics, _labelled_predicted_rows = _sample_metrics(
         model,
         evaluation.samples,
         device=device,
         batch_size=batch_size,
     )
-    event_metrics = _event_metrics(predicted_rows)
+    runtime_predicted_rows = _predict_runtime(
+        model,
+        evaluation.runtime_samples,
+        device=device,
+        batch_size=batch_size,
+    )
+    event_metrics = _event_metrics(
+        runtime_predicted_rows,
+        truth_events=evaluation.truth_event_rows,
+        observable_event_keys=evaluation.observable_event_keys,
+    )
+    labelled_window_oracle = _labelled_window_oracle_event_metrics(evaluation)
     report = {
-        "schema_version": 4,
+        "schema_version": 13,
         "mode": "simple_per_track_bbox_pose_gru",
         "model": {
             "hidden_size": model.hidden_size,
             "parameters": parameter_count(model),
             "input_dim": TRACK_STEP_DIM,
+            "decision_context_dim": DECISION_CONTEXT_DIM,
+            "decision_context_features": list(DECISION_CONTEXT_FEATURES),
+            "decision_head": model.decision_head,
             "classes": list(PassageTrackGRU.CLASS_NAMES),
         },
         "features": list(TRACK_STEP_FEATURES),
@@ -831,66 +1385,125 @@ def run_experiment(
             "minimum_steps": DEFAULT_MIN_SEQUENCE_STEPS,
             "cadence_profile": SyntheticCadenceProfile().name,
             "cadence_note": (
-                "bounded pre-SFSORT camera-update gaps stress tracker continuity and preserve real timing without stitching tracker IDs"
+                "ordinary replay adds no invented camera-update gaps; changing-cadence failure cases are explicit stress tests and actual elapsed time remains in features"
             ),
         },
         "camera_geometry": {
+            "profile": ACTIVE_CAMERA_GEOMETRY_PROFILE,
             "pitch_sensitivity_enabled": camera_pitch_sensitivity,
+            "detector_box_projection": DETECTOR_BOX_PROJECTION_PROFILE,
             "note": (
-                "uncalibrated broad pitch sensitivity is opt-in and is not part of the default training distribution"
+                "ordinary replay uses the fixed recording-constrained effective projection; Camera B keeps the documented ~88 degree horizontal FOV with its corridor-facing development axis, while Camera A V2 uses a wider/lower image-space envelope constrained by installed lifecycle geometry. Both are development projections, not optical calibration"
             ),
+        },
+        "perception_simulation": {
+            "detector_observation_profile": calibrated_observation_stress_v2().name,
+            "detector_observation_provenance": (
+                "historical installed-camera detector/tracker traces; retained as bounded development evidence, not re-fit to activity-selected Sep-17 clips"
+            ),
+            "pose_profile": SyntheticPoseProfile().name,
+            "pose_observable_provenance": (
+                "Sep-17 exact-frame sidecars constrain pose availability/confidence only; no external joint ground truth is available for coordinate-error fitting"
+            ),
+            "ordinary_pose_geometry_noise": {
+                "coordinate_jitter_bbox_fraction": SyntheticPoseProfile().coordinate_jitter_bbox_fraction,
+                "candidate_box_jitter_fraction": SyntheticPoseProfile().candidate_box_jitter_fraction,
+            },
+            "stress_only_unidentified_failures": [
+                "detector duplicates",
+                "detector merges",
+                "pose coordinate jitter",
+                "pose candidate-box jitter",
+                "left/right keypoint swaps",
+                "confidently wrong joints",
+                "wrong-person pose candidate permutation",
+                "invented camera cadence gaps",
+            ],
         },
         "label_rule": {
             "description": (
                 "at most one bounded start window and one bounded end window per camera-local tracker episode; "
-                "start labels destination emergence and end labels source departure near boundary-frame actor truth"
+                "one physical event supervises at most one source-end and one destination-start boundary; "
+                "redundant same-event endpoint fragments are negative targets"
             ),
             "event_association_ms": DEFAULT_EVENT_ASSOCIATION_MS,
+            "event_settlement_ms": DEFAULT_EVENT_SETTLEMENT_MS,
             "direction_mapping": {
                 "start_inside": "entry",
                 "start_outside": "exit",
                 "end_inside": "exit",
                 "end_outside": "entry",
             },
+            "decision_context": "start/end is a causal model input separate from the observation sequence",
             "source_end_may_predict_blind_gap_crossing": True,
             "mixed_actor_tracks": (
                 "retained as contaminated numeric history; synthetic actor truth is used only at the decision frame"
             ),
-            "identical_start_end_windows": "collapsed to one sample and counted",
+            "fragmented_event_endpoints": (
+                "offline scorer truth keeps the same-event endpoint boundary whose evidence is closest to the physical crossing; all runtime fragments remain separate inputs and no runtime stitching is performed"
+            ),
+            "identical_start_end_windows": (
+                "opposite-label identical inputs are excluded and counted; scorer truth never chooses one side"
+            ),
+            "end_boundary": (
+                "created only after production SFSORT retires the track; clip boundaries are censored"
+            ),
         },
         "training": {
-            "scale": scale,
+            "reconstruction_specs": list(family_specs),
+            "worlds_per_reconstructed_family": family_count if family_specs else 0,
+            "scale": train_scale,
+            "curriculum_counts": asdict(train_counts),
             "epochs": epochs,
             "batch_size": batch_size,
             "learning_rate": learning_rate,
             "seed": seed,
+            "class_weighting": class_weighting,
             "device": str(device),
             "train_worlds": train.worlds,
-            "train_samples": len(train.samples),
-            "train_label_counts": dict(Counter(sample.label for sample in train.samples)),
+            "synthetic_train_samples": len(train.samples),
+            "data_origin": "synthetic_only",
+            "train_samples": len(training_samples),
+            "dataset_cache": train_cache_receipt,
+            "train_label_counts": dict(Counter(sample.label for sample in training_samples)),
             "train_mixed_actor_tracks_observed": train.mixed_actor_tracks,
             "train_insufficient_observation_tracks": train.insufficient_observation_tracks,
-            "train_identical_boundaries_collapsed": train.collapsed_identical_boundaries,
+            "train_ambiguous_scorer_windows": train.ambiguous_scorer_windows,
+            "train_redundant_event_endpoint_labels": train.redundant_event_endpoint_labels,
+            "train_conflicting_identical_boundaries": train.conflicting_identical_boundaries,
+            "train_censored_track_ends": train.censored_track_ends,
+            "train_missing_terminal_boundaries": train.missing_terminal_boundaries,
         },
         "evaluation_dataset": {
+            "scale": evaluation_scale,
+            "curriculum_counts": asdict(evaluation_counts),
             "worlds": evaluation.worlds,
-            "samples": len(evaluation.samples),
+            "dataset_cache": evaluation_cache_receipt,
+            "runtime_eligible_windows": len(evaluation.runtime_samples),
+            "labelled_samples": len(evaluation.samples),
             "label_counts": dict(Counter(sample.label for sample in evaluation.samples)),
             "mixed_actor_tracks_observed": evaluation.mixed_actor_tracks,
             "insufficient_observation_tracks": evaluation.insufficient_observation_tracks,
-            "identical_boundaries_collapsed": evaluation.collapsed_identical_boundaries,
+            "ambiguous_scorer_windows": evaluation.ambiguous_scorer_windows,
+            "redundant_event_endpoint_labels": evaluation.redundant_event_endpoint_labels,
+            "conflicting_identical_boundaries": evaluation.conflicting_identical_boundaries,
+            "censored_track_ends": evaluation.censored_track_ends,
+            "missing_terminal_boundaries": evaluation.missing_terminal_boundaries,
             "truth_events": evaluation.truth_events,
             "observable_truth_events": evaluation.observable_truth_events,
+            "sequence_omitted_truth_events": evaluation.sequence_omitted_truth_events,
             "observation_ceiling_recall": (
                 evaluation.observable_truth_events / evaluation.truth_events
                 if evaluation.truth_events
                 else 0.0
             ),
             "unobservable_truth_preview": evaluation.unobservable_truth_preview,
+            "sequence_omitted_truth_preview": evaluation.sequence_omitted_truth_preview,
         },
         "evaluation": {
             "event": event_metrics,
             "lifecycle_sample": sample_metrics,
+            "labelled_window_oracle_event": labelled_window_oracle,
         },
         "notes": [
             "This is a development baseline, not production qualification.",
@@ -899,7 +1512,17 @@ def run_experiment(
             "There is no semantic minimum sequence duration; minimum_steps=2 is only the observability floor for motion.",
             "The 5 s history and 1 s start horizon are development bounds, not tuned product thresholds.",
             "Source-end positives can precede physical crossing in the camera blind gap; signed latency is reported explicitly.",
-            "Pose noise defaults are a provisional robustness envelope until real pose telemetry is fitted.",
+            "Event inference runs on every runtime-eligible lifecycle window; ambiguous scorer windows are excluded only from supervised sample metrics/loss, never from inference.",
+            "Event settlement receives only anonymous boundary predictions; truth is used only after emission for scoring.",
+            "The labelled-window oracle replaces the classifier with honest supervised boundary labels only; ambiguous runtime windows still abstain, so it diagnoses event handling but is not a production upper bound.",
+            "Offline labels assign at most one positive source boundary and one positive destination boundary to each physical event; redundant same-endpoint fragments remain runtime inputs but are negative classifier targets.",
+            (
+                "Start/end lifecycle context uses the selected tiny decision head; "
+                "separate_boundary_linear keeps one shared GRU but permits boundary-specific linear decision surfaces."
+            ),
+            "Event latency includes SFSORT retirement for end evidence and settlement delay for unpaired evidence.",
+            "Unidentifiable detector duplicate/merge and pose semantic/geometric corruption rates are zero in ordinary replay and exercised only as named stress tests.",
+            "Training and learned calibration use generated synthetic observations only.",
         ],
     }
     return model, report
@@ -909,12 +1532,56 @@ def main(argv: Sequence[str] | None = None) -> None:
     parser = argparse.ArgumentParser(
         prog="dev.ps1 validate passage train", description=__doc__,
     )
-    parser.add_argument("--scale", type=float, default=0.02)
+    parser.add_argument(
+        "--train-scale",
+        type=float,
+        help="synthetic training-curriculum scale (default: 0.02)",
+    )
+    parser.add_argument(
+        "--evaluation-scale",
+        type=float,
+        help="independent synthetic evaluation-curriculum scale (default: 0.02)",
+    )
+    parser.add_argument(
+        "--scale",
+        type=float,
+        help="compatibility alias: set both --train-scale and --evaluation-scale",
+    )
     parser.add_argument("--epochs", type=int, default=12)
+    parser.add_argument("--family-spec", type=Path, action="append", default=[], help="reconstruction JSON or folder of accumulated family specs")
+    parser.add_argument("--family-count", type=int, default=100, help="worlds per family per split; train/eval always use independent seeds")
+    parser.add_argument(
+        "--train-inside-edge-entry",
+        type=int,
+        default=0,
+        help="training-only Camera A diagonal entry worlds; evaluation remains on the fixed curriculum",
+    )
+    parser.add_argument(
+        "--train-dataset-cache",
+        type=Path,
+        help="explicit hash-bound train dataset cache; existing incompatible caches fail closed",
+    )
+    parser.add_argument(
+        "--evaluation-dataset-cache",
+        type=Path,
+        help="explicit hash-bound evaluation dataset cache; existing incompatible caches fail closed",
+    )
     parser.add_argument("--batch-size", type=int, default=64)
     parser.add_argument("--learning-rate", type=float, default=2e-3)
     parser.add_argument("--seed", type=int, default=DEFAULT_SEED)
     parser.add_argument("--device", default="auto")
+    parser.add_argument(
+        "--decision-head",
+        choices=PassageTrackGRU.SUPPORTED_DECISION_HEADS,
+        default="shared_contextual_linear",
+        help="tiny lifecycle decision head; runtime track features remain unchanged",
+    )
+    parser.add_argument(
+        "--class-weighting",
+        choices=SUPPORTED_CLASS_WEIGHTING,
+        default="inverse_frequency",
+        help="training-loss class weighting; does not change runtime argmax or cached data",
+    )
     parser.add_argument(
         "--pitch-sensitivity",
         action="store_true",
@@ -924,17 +1591,46 @@ def main(argv: Sequence[str] | None = None) -> None:
     parser.add_argument("--model", type=Path)
     args = parser.parse_args(argv)
 
+    if args.scale is not None and (
+        args.train_scale is not None or args.evaluation_scale is not None
+    ):
+        parser.error("--scale cannot be combined with --train-scale or --evaluation-scale")
+    if args.scale is not None:
+        train_scale = evaluation_scale = float(args.scale)
+    else:
+        train_scale = 0.02 if args.train_scale is None else float(args.train_scale)
+        evaluation_scale = (
+            0.02 if args.evaluation_scale is None else float(args.evaluation_scale)
+        )
+
     model, report = run_experiment(
-        scale=args.scale,
+        family_specs=load_family_specs(args.family_spec),
+        family_count=args.family_count,
+        train_scale=train_scale,
+        evaluation_scale=evaluation_scale,
         epochs=args.epochs,
         batch_size=args.batch_size,
         learning_rate=args.learning_rate,
         seed=args.seed,
         device_name=args.device,
         camera_pitch_sensitivity=args.pitch_sensitivity,
+        decision_head=args.decision_head,
+        class_weighting=args.class_weighting,
+        train_inside_edge_entry=args.train_inside_edge_entry,
+        train_dataset_cache=args.train_dataset_cache,
+        evaluation_dataset_cache=args.evaluation_dataset_cache,
     )
     rendered = json.dumps(report, indent=2, sort_keys=True)
-    print(rendered)
+    # The complete receipt stays on disk; routine agent loops do not need every
+    # failure row repeated in their context window.
+    print(json.dumps({
+        "report": str(args.report.resolve()), "model": str(args.model.resolve()) if args.model else None,
+        "training_worlds": report["training"]["train_worlds"],
+        "data_origin": "synthetic_only",
+        "event": {key: value for key, value in report["evaluation"]["event"].items()
+                  if not isinstance(value, (list, dict))},
+        "next": "Read the report's complete event/lifecycle failures and calibration before choosing the next experiment.",
+    }, indent=2) if args.report else rendered)
     if args.report is not None:
         args.report.parent.mkdir(parents=True, exist_ok=True)
         args.report.write_text(rendered + "\n", encoding="utf-8")
@@ -942,12 +1638,21 @@ def main(argv: Sequence[str] | None = None) -> None:
         args.model.parent.mkdir(parents=True, exist_ok=True)
         torch.save(
             {
-                "schema_version": 1,
+                "schema_version": 2,
                 "mode": report["mode"],
                 "input_dim": TRACK_STEP_DIM,
+                "decision_context_dim": DECISION_CONTEXT_DIM,
+                "decision_context_features": list(DECISION_CONTEXT_FEATURES),
+                "decision_head": model.decision_head,
                 "hidden_size": model.hidden_size,
                 "classes": list(PassageTrackGRU.CLASS_NAMES),
                 "features": list(TRACK_STEP_FEATURES),
+                "training_provenance": {
+                    "report_schema_version": report["schema_version"],
+                    "seed": report["training"]["seed"],
+                    "class_weighting": report["training"]["class_weighting"],
+                    "data_origin": "synthetic_only",
+                },
                 "state_dict": model.cpu().state_dict(),
             },
             args.model,

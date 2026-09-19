@@ -24,6 +24,7 @@ CameraRole = Literal["inside", "outside"]
 COCO_KEYPOINT_COUNT = 17
 DEFAULT_SAMPLE_HZ = 10.0
 DEFAULT_MAX_HISTORY_SECONDS = 5.0
+MAX_DELTA_SECONDS = DEFAULT_MAX_HISTORY_SECONDS
 
 
 @dataclass(frozen=True, slots=True)
@@ -151,7 +152,10 @@ def pack_track_step(
             _clip(velocity_y, -4.0, 4.0),
             _clip(scale_velocity, -4.0, 4.0),
             _clip(observation.detection_confidence, 0.0, 1.0),
-            _clip(delta_seconds, 0.0, 1.0),
+            # A long observation hole is itself evidence.  Keep gaps distinct
+            # across the whole bounded history instead of aliasing every gap
+            # above one second to the same value.
+            _clip(delta_seconds, 0.0, MAX_DELTA_SECONDS),
         )
         + tuple(_pose_features(observation))
     )
@@ -181,6 +185,18 @@ TRACK_STEP_FEATURES = (
     )
 )
 TRACK_STEP_DIM = len(TRACK_STEP_FEATURES)
+DECISION_CONTEXT_FEATURES = ("boundary_start", "boundary_end")
+DECISION_CONTEXT_DIM = len(DECISION_CONTEXT_FEATURES)
+
+
+def pack_decision_context(boundary: str) -> tuple[float, float]:
+    """Encode causal lifecycle context known when Passage is asked to decide."""
+
+    if boundary == "start":
+        return (1.0, 0.0)
+    if boundary == "end":
+        return (0.0, 1.0)
+    raise ValueError(f"unsupported Passage decision boundary: {boundary!r}")
 
 
 class TrackSequenceBuffer:
@@ -287,27 +303,67 @@ class TrackSequenceBuffer:
 
 
 class PassageTrackGRU(nn.Module):
-    """The intentionally small first baseline: one GRU plus a binary head."""
+    """One shared tiny GRU with explicit causal lifecycle context."""
 
     CLASS_NAMES = ("not_crossing", "crossing")
+    SUPPORTED_DECISION_HEADS = (
+        "shared_contextual_linear",
+        "separate_boundary_linear",
+        "boundary_film_linear",
+    )
 
-    def __init__(self, *, hidden_size: int = 32) -> None:
+    def __init__(
+        self,
+        *,
+        hidden_size: int = 32,
+        decision_head: str = "shared_contextual_linear",
+    ) -> None:
         super().__init__()
         if hidden_size < 1:
             raise ValueError("hidden_size must be positive")
+        if decision_head not in self.SUPPORTED_DECISION_HEADS:
+            raise ValueError(f"unsupported passage decision head: {decision_head!r}")
         self.hidden_size = int(hidden_size)
+        self.decision_head = str(decision_head)
         self.gru = nn.GRU(
             input_size=TRACK_STEP_DIM,
             hidden_size=self.hidden_size,
             num_layers=1,
             batch_first=True,
         )
-        self.head = nn.Linear(self.hidden_size, len(self.CLASS_NAMES))
+        if self.decision_head == "shared_contextual_linear":
+            self.head = nn.Linear(
+                self.hidden_size + DECISION_CONTEXT_DIM,
+                len(self.CLASS_NAMES),
+            )
+        elif self.decision_head == "separate_boundary_linear":
+            # A start/end one-hot appended to one shared linear head can only
+            # add a fixed boundary-specific bias. It cannot reinterpret the
+            # same trajectory differently at start versus end. Two tiny heads
+            # keep one shared sequence encoder while allowing the lifecycle
+            # boundary to change the linear decision surface.
+            self.start_head = nn.Linear(self.hidden_size, len(self.CLASS_NAMES))
+            self.end_head = nn.Linear(self.hidden_size, len(self.CLASS_NAMES))
+        else:
+            # Keep one shared classifier, but let the causal lifecycle boundary
+            # rescale/shift the encoded evidence before that classifier. This is
+            # the smallest multiplicative interaction that can make boundary
+            # meaning depend on the trajectory instead of acting as one fixed
+            # additive logit offset.
+            self.context_scale = nn.Linear(
+                DECISION_CONTEXT_DIM, self.hidden_size, bias=False
+            )
+            self.context_shift = nn.Linear(
+                DECISION_CONTEXT_DIM, self.hidden_size, bias=False
+            )
+            self.head = nn.Linear(self.hidden_size, len(self.CLASS_NAMES))
 
     def forward(
         self,
         sequences: torch.Tensor,
         lengths: torch.Tensor | Sequence[int] | None = None,
+        *,
+        decision_context: torch.Tensor | Sequence[Sequence[float]] | None = None,
     ) -> torch.Tensor:
         if sequences.ndim != 3 or sequences.shape[-1] != TRACK_STEP_DIM:
             raise ValueError(
@@ -333,7 +389,36 @@ class PassageTrackGRU(nn.Module):
                 enforce_sorted=False,
             )
             _outputs, hidden = self.gru(packed)
-        return self.head(hidden[-1])
+
+        if decision_context is None:
+            raise ValueError("passage lifecycle decision context is required")
+        context = torch.as_tensor(
+            decision_context,
+            dtype=sequences.dtype,
+            device=sequences.device,
+        )
+        if context.ndim != 2 or context.shape != (sequences.shape[0], DECISION_CONTEXT_DIM):
+            raise ValueError(
+                f"expected [batch, {DECISION_CONTEXT_DIM}] decision context, got {tuple(context.shape)}"
+            )
+        valid_context = torch.logical_or(context == 0.0, context == 1.0).all(dim=1)
+        one_boundary = torch.isclose(
+            context.sum(dim=1),
+            torch.ones(sequences.shape[0], dtype=context.dtype, device=context.device),
+        )
+        if not bool(torch.all(valid_context & one_boundary)):
+            raise ValueError("passage decision context must select exactly one lifecycle boundary")
+
+        encoded = hidden[-1]
+        if self.decision_head == "shared_contextual_linear":
+            return self.head(torch.cat((encoded, context), dim=1))
+        if self.decision_head == "separate_boundary_linear":
+            start_logits = self.start_head(encoded)
+            end_logits = self.end_head(encoded)
+            return context[:, 0:1] * start_logits + context[:, 1:2] * end_logits
+        conditioned = encoded * (1.0 + self.context_scale(context))
+        conditioned = conditioned + self.context_shift(context)
+        return self.head(conditioned)
 
 
 def parameter_count(model: nn.Module) -> int:

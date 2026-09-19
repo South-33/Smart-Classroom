@@ -1,21 +1,156 @@
 from __future__ import annotations
 
 import inspect
+from pathlib import Path
 
+import pytest
 import torch
 
+import smartcampus.passage.training.train as train_module
+from smartcampus.passage.training.curriculum import CurriculumCounts
+
+from smartcampus.passage.training.runtime_tape import (
+    RuntimeTape,
+    TrackBoundary,
+    lifecycle_windows,
+)
 from smartcampus.passage.training.train import (
     DEFAULT_HISTORY_SECONDS,
     DEFAULT_MIN_SEQUENCE_STEPS,
     DEFAULT_SAMPLE_HZ,
     DEFAULT_START_OBSERVE_SECONDS,
+    DatasetBuild,
+    RuntimeDecisionSample,
     TrackSample,
+    TruthEvent,
+    _batches,
     _boundary_event,
+    _build_or_load_dataset,
+    _dataset_cache_binding,
+    _deduplicate_event_endpoint_labels,
     _event_metrics,
-    _lifecycle_track_samples,
+    _labelled_window_oracle_event_metrics,
+    _label_lifecycle_windows,
     _predicted_direction,
     samples_for_world,
 )
+
+
+def _empty_dataset_build() -> DatasetBuild:
+    return DatasetBuild(
+        samples=[],
+        runtime_samples=[],
+        worlds=0,
+        mixed_actor_tracks=0,
+        insufficient_observation_tracks=0,
+        ambiguous_scorer_windows=0,
+        redundant_event_endpoint_labels=0,
+        conflicting_identical_boundaries=0,
+        censored_track_ends=0,
+        missing_terminal_boundaries=0,
+        truth_events=0,
+        observable_truth_events=0,
+        sequence_omitted_truth_events=0,
+        truth_event_rows=(),
+        observable_event_keys=frozenset(),
+        unobservable_truth_preview=[],
+        sequence_omitted_truth_preview=[],
+    )
+
+
+def test_dataset_cache_reuses_only_exact_bound_dataset_contract(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cache_path = tmp_path / "dataset.pt"
+    counts = CurriculumCounts(
+        ordinary=1,
+        crowded=1,
+        mirrored_crowded=1,
+        reverse_edge_negative=1,
+        slow_out_and_back=1,
+        archive_failure_per_pattern=1,
+    )
+    calls = 0
+
+    def fake_build_dataset(**_kwargs: object) -> DatasetBuild:
+        nonlocal calls
+        calls += 1
+        return _empty_dataset_build()
+
+    monkeypatch.setattr(train_module, "build_dataset", fake_build_dataset)
+    built, built_receipt = _build_or_load_dataset(
+        cache_path=cache_path,
+        split="cache-unit",
+        counts=counts,
+        base_seed=123,
+    )
+    assert calls == 1
+    assert built.worlds == 0
+    assert built_receipt["loaded"] is False
+    assert cache_path.is_file()
+
+    loaded, loaded_receipt = _build_or_load_dataset(
+        cache_path=cache_path,
+        split="cache-unit",
+        counts=counts,
+        base_seed=123,
+    )
+    assert calls == 1
+    assert loaded.worlds == 0
+    assert loaded_receipt["loaded"] is True
+    assert loaded_receipt["sha256"] == built_receipt["sha256"]
+
+    changed_counts = CurriculumCounts(
+        ordinary=2,
+        crowded=1,
+        mirrored_crowded=1,
+        reverse_edge_negative=1,
+        slow_out_and_back=1,
+        archive_failure_per_pattern=1,
+    )
+    with pytest.raises(RuntimeError, match="dataset cache binding mismatch"):
+        _build_or_load_dataset(
+            cache_path=cache_path,
+            split="cache-unit",
+            counts=changed_counts,
+            base_seed=123,
+        )
+
+
+def test_dataset_cache_binding_ignores_model_training_function_changes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    counts = CurriculumCounts().scaled(0.001)
+    before = _dataset_cache_binding(
+        split="cache-binding",
+        counts=counts,
+        base_seed=321,
+        tracker_path=train_module.DEFAULT_TRACKER,
+        camera_pitch_sensitivity=False,
+    )
+
+    monkeypatch.setattr(train_module, "train_model", lambda *args, **kwargs: None)
+    after = _dataset_cache_binding(
+        split="cache-binding",
+        counts=counts,
+        base_seed=321,
+        tracker_path=train_module.DEFAULT_TRACKER,
+        camera_pitch_sensitivity=False,
+    )
+
+    assert after == before
+
+
+def test_automatic_dataset_cache_reuses_generated_observations(tmp_path, monkeypatch):
+    monkeypatch.setattr(train_module, "_REPO_ROOT", tmp_path)
+    monkeypatch.setattr(train_module, "_dataset_cache_binding", lambda **kwargs: {"synthetic": 1})
+    monkeypatch.setattr(train_module, "build_dataset", lambda **kwargs: _empty_dataset_build())
+    kwargs = dict(cache_path=None, split="train", counts=CurriculumCounts().scaled(.001), base_seed=1)
+    _, first = _build_or_load_dataset(**kwargs)
+    monkeypatch.setattr(train_module, "build_dataset", lambda **kwargs: pytest.fail("regenerated cached observations"))
+    _, second = _build_or_load_dataset(**kwargs)
+    assert not first["loaded"] and second["loaded"]
+    assert first["path"] == second["path"]
 
 
 def _row(
@@ -30,11 +165,40 @@ def _row(
         "local_track_id": 7,
         "timestamp_ms": timestamp_ms,
         "frame_index": frame_index,
-        "bbox": (500 + frame_index, 200, 700 + frame_index, 900),
-        "frame_size": (1920, 1080),
+        "bbox": [500 + frame_index, 200, 700 + frame_index, 900],
+        "frame_size": [1920, 1080],
         "detection_confidence": 0.9,
-        "pose_keypoints": tuple((600.0 + frame_index, 400.0, 0.8) for _ in range(17)),
+        "association": {"stage": "high", "cost": 0.1, "margin": 0.5, "reciprocal": True},
+        "pose_keypoints": [[600.0 + frame_index, 400.0, 0.8] for _ in range(17)],
     }
+
+
+def _label(frame_index: int, *, actor_ids: tuple[str, ...] = ("actor-7",)) -> dict[str, object]:
+    return {
+        "slot_id": "A",
+        "camera_role": "inside",
+        "local_track_id": 7,
+        "frame_index": frame_index,
+        "actor_id": actor_ids[0] if len(actor_ids) == 1 else None,
+        "actor_ids": list(actor_ids),
+    }
+
+
+def _windows(
+    rows: list[dict[str, object]],
+    *,
+    terminal: TrackBoundary,
+    history_seconds: float = 1.0,
+    start_observe_seconds: float = 0.5,
+    min_sequence_steps: int = 3,
+):
+    return lifecycle_windows(
+        RuntimeTape(observations=tuple(rows), boundaries=(terminal,)),  # type: ignore[arg-type]
+        sample_hz=10.0,
+        history_seconds=history_seconds,
+        start_observe_seconds=start_observe_seconds,
+        min_sequence_steps=min_sequence_steps,
+    )
 
 
 def test_boundary_event_maps_destination_start_and_source_end() -> None:
@@ -69,30 +233,43 @@ def test_start_boundary_never_uses_future_crossing_truth() -> None:
     ) is None
 
 
-def test_lifecycle_builder_produces_at_most_two_bounded_samples() -> None:
+def test_runtime_tape_builds_start_and_actual_retirement_end() -> None:
     rows = [_row(index, index * 100.0) for index in range(80)]
-    samples, conflicts = _lifecycle_track_samples(
-        rows,  # type: ignore[arg-type]
-        world_id="lifecycle-unit",
-        family="unit",
-        slot_id="A",
-        local_track_id=7,
-        actor_by_frame={index: "actor-7" for index in range(80)},
-        events_by_actor={"actor-7": [("entry", -100.0), ("exit", 8_000.0)]},
-        sample_hz=10.0,
-        history_seconds=1.0,
-        start_observe_seconds=0.5,
-        event_association_ms=500.0,
-        min_sequence_steps=3,
+    windows, counters = _windows(
+        rows,
+        terminal=TrackBoundary(
+            slot_id="A",
+            camera_role="inside",
+            local_track_id=7,
+            kind="retired",
+            timestamp_ms=8_200.0,
+            frame_index=82,
+        ),
     )
 
-    assert conflicts == 0
-    assert [sample.boundary for sample in samples] == ["start", "end"]
-    assert all(sample.features.shape[0] <= 12 for sample in samples)
-    assert samples[0].label == 1
-    assert samples[0].crossing_direction == "entry"
-    assert samples[1].label == 1
-    assert samples[1].crossing_direction == "exit"
+    assert [window.boundary for window in windows] == ["start", "end"]
+    assert all(window.features.shape[0] <= 12 for window in windows)
+    assert windows[1].evidence_timestamp_ms == 7_900.0
+    assert windows[1].decision_timestamp_ms == 8_200.0
+    assert counters["censored_end"] == 0
+
+
+def test_censored_clip_boundary_does_not_create_end_decision() -> None:
+    rows = [_row(index, index * 100.0) for index in range(8)]
+    windows, counters = _windows(
+        rows,
+        terminal=TrackBoundary(
+            slot_id="A",
+            camera_role="inside",
+            local_track_id=7,
+            kind="censored",
+            timestamp_ms=700.0,
+            frame_index=7,
+        ),
+    )
+
+    assert [window.boundary for window in windows] == ["start"]
+    assert counters["censored_end"] == 1
 
 
 def test_lifecycle_direction_mapping_uses_camera_role_and_boundary_only() -> None:
@@ -120,6 +297,7 @@ def _sample(
         actor_id="actor-7",
         boundary=boundary,
         label=label,
+        evidence_timestamp_ms=timestamp_ms,
         window_start_ms=0.0,
         decision_timestamp_ms=timestamp_ms,
         decision_frame_index=1,
@@ -129,7 +307,35 @@ def _sample(
     )
 
 
-def test_event_metrics_deduplicate_two_correct_boundaries_for_same_truth() -> None:
+def test_seeded_batches_are_invariant_to_input_order() -> None:
+    samples = [
+        _sample(
+            boundary="start",
+            camera_role="inside",
+            timestamp_ms=float(index * 100),
+            label=index % 2,
+            event_ms=None,
+            direction=None,
+        )
+        for index in range(6)
+    ]
+    for index, sample in enumerate(samples):
+        sample.sample_id = f"order-unit-{index}"
+
+    left = [
+        sample.sample_id
+        for batch in _batches(samples, batch_size=2, shuffle_seed=123)
+        for sample in batch
+    ]
+    right = [
+        sample.sample_id
+        for batch in _batches(list(reversed(samples)), batch_size=2, shuffle_seed=123)
+        for sample in batch
+    ]
+    assert left == right
+
+
+def test_event_metrics_settle_complementary_boundaries_without_actor_truth() -> None:
     rows = [
         (
             _sample(
@@ -158,11 +364,13 @@ def test_event_metrics_deduplicate_two_correct_boundaries_for_same_truth() -> No
     metrics = _event_metrics(rows)
 
     assert metrics["confusion"] == {"tp": 1, "fp": 0, "fn": 0}
-    assert metrics["duplicate_true_boundary_evidence"] == 1
-    assert metrics["latency_ms"]["early_predictions"] == 1
+    assert metrics["boundary_positive_predictions"] == 2
+    assert metrics["settlement_counts"] == {"paired": 1}
+    assert metrics["latency_ms"]["early_predictions"] == 0
+    assert metrics["latency_ms"]["min"] == 200.0
 
 
-def test_event_metrics_count_unlinked_positive_as_false_event() -> None:
+def test_event_metrics_count_unlinked_positive_as_false_event_after_settlement() -> None:
     sample = _sample(
         boundary="start",
         camera_role="outside",
@@ -171,8 +379,164 @@ def test_event_metrics_count_unlinked_positive_as_false_event() -> None:
         event_ms=None,
         direction=None,
     )
-    metrics = _event_metrics([(sample, 1)])
+    metrics = _event_metrics([(sample, 1)], settlement_ms=300.0)
     assert metrics["confusion"] == {"tp": 0, "fp": 1, "fn": 0}
+    assert metrics["settlement_counts"] == {"single": 1}
+    assert len(metrics["false_event_preview"]) == 1
+    assert metrics["missed_truth_preview"] == []
+
+
+def test_observable_recall_matches_observable_truth_independently() -> None:
+    sample = _sample(
+        boundary="start",
+        camera_role="outside",
+        timestamp_ms=1_000.0,
+        label=1,
+        event_ms=1_000.0,
+        direction="exit",
+    )
+    unobservable = TruthEvent(
+        world_id="event-unit",
+        family="unit",
+        actor_id="actor-a",
+        direction="exit",
+        timestamp_ms=1_000.0,
+    )
+    observable = TruthEvent(
+        world_id="event-unit",
+        family="unit",
+        actor_id="actor-b",
+        direction="exit",
+        timestamp_ms=1_100.0,
+    )
+
+    metrics = _event_metrics(
+        [(sample, 1)],
+        truth_events=(unobservable, observable),
+        observable_event_keys=frozenset({observable.key}),
+        event_association_ms=500.0,
+    )
+
+    # Total scoring is still anonymous and credits the closer physical event.
+    assert metrics["confusion"] == {"tp": 1, "fp": 0, "fn": 1}
+    assert metrics["recall"] == 0.5
+    # Observable recall answers the separate question: did an emitted event
+    # cover the subset the representation could honestly observe?
+    assert metrics["observable_truth_events"] == 1
+    assert metrics["observable_recall"] == 1.0
+    assert len(metrics["missed_truth_preview"]) == 1
+    assert metrics["missed_truth_preview"][0]["crossing_event_ms"] == 1_100.0
+
+
+def test_labelled_window_oracle_does_not_repair_ambiguous_runtime_inputs() -> None:
+    end = _sample(
+        boundary="end",
+        camera_role="outside",
+        timestamp_ms=900.0,
+        label=1,
+        event_ms=1_000.0,
+        direction="entry",
+    )
+    start = _sample(
+        boundary="start",
+        camera_role="inside",
+        timestamp_ms=1_200.0,
+        label=1,
+        event_ms=1_000.0,
+        direction="entry",
+    )
+    ambiguous = RuntimeDecisionSample(
+        world_id="event-unit",
+        sample_id="event-unit:inside:99:start",
+        family="unit",
+        camera_role="inside",
+        local_track_id=99,
+        boundary="start",
+        evidence_timestamp_ms=1_250.0,
+        window_start_ms=250.0,
+        decision_timestamp_ms=1_250.0,
+        decision_frame_index=12,
+        features=torch.zeros((3, 80), dtype=torch.float32),
+    )
+    truth = TruthEvent(
+        world_id="event-unit",
+        family="unit",
+        actor_id="actor-7",
+        direction="entry",
+        timestamp_ms=1_000.0,
+    )
+    evaluation = DatasetBuild(
+        samples=[end, start],
+        runtime_samples=[end, start, ambiguous],
+        worlds=1,
+        mixed_actor_tracks=1,
+        insufficient_observation_tracks=0,
+        ambiguous_scorer_windows=1,
+        redundant_event_endpoint_labels=0,
+        conflicting_identical_boundaries=0,
+        censored_track_ends=0,
+        missing_terminal_boundaries=0,
+        truth_events=1,
+        observable_truth_events=1,
+        sequence_omitted_truth_events=0,
+        truth_event_rows=(truth,),
+        observable_event_keys=frozenset({truth.key}),
+        unobservable_truth_preview=[],
+        sequence_omitted_truth_preview=[],
+    )
+
+    metrics = _labelled_window_oracle_event_metrics(evaluation)
+
+    assert metrics["confusion"] == {"tp": 1, "fp": 0, "fn": 0}
+    assert metrics["settlement_counts"] == {"paired": 1}
+    assert metrics["labelled_windows"] == 2
+    assert metrics["runtime_eligible_windows"] == 3
+    assert metrics["ambiguous_runtime_windows_abstained"] == 1
+
+
+def test_same_event_endpoint_fragments_have_one_positive_training_target() -> None:
+    first = _sample(
+        boundary="end",
+        camera_role="outside",
+        timestamp_ms=900.0,
+        label=1,
+        event_ms=1_000.0,
+        direction="entry",
+    )
+    first.sample_id = "event-unit:outside:1:end"
+    first.local_track_id = 1
+    second = _sample(
+        boundary="end",
+        camera_role="outside",
+        timestamp_ms=1_250.0,
+        label=1,
+        event_ms=1_000.0,
+        direction="entry",
+    )
+    second.sample_id = "event-unit:outside:2:end"
+    second.local_track_id = 2
+    destination = _sample(
+        boundary="start",
+        camera_role="inside",
+        timestamp_ms=1_100.0,
+        label=1,
+        event_ms=1_000.0,
+        direction="entry",
+    )
+    destination.sample_id = "event-unit:inside:3:start"
+    destination.local_track_id = 3
+
+    suppressed = _deduplicate_event_endpoint_labels([first, second, destination])
+
+    assert suppressed == 1
+    assert first.label == 1
+    assert first.crossing_event_ms == 1_000.0
+    assert second.label == 0
+    assert second.crossing_event_ms is None
+    assert second.crossing_direction is None
+    # Source and destination are distinct witnesses and both stay positive.
+    assert destination.label == 1
+    assert destination.crossing_event_ms == 1_000.0
 
 
 def test_uncalibrated_pitch_sensitivity_is_opt_in_by_default() -> None:
@@ -187,22 +551,112 @@ def test_sequence_defaults_are_bounded_lifecycle_baselines() -> None:
     assert DEFAULT_MIN_SEQUENCE_STEPS == 2
 
 
-def test_two_observation_track_is_not_rejected_by_a_duration_gate() -> None:
-    rows = [_row(0, 0.0), _row(1, 100.0)]
-    samples, _conflicts = _lifecycle_track_samples(
-        rows,  # type: ignore[arg-type]
-        world_id="short-observable",
-        family="unit",
-        slot_id="A",
-        local_track_id=7,
-        actor_by_frame={0: "actor-7", 1: "actor-7"},
-        events_by_actor={"actor-7": []},
-        sample_hz=10.0,
+def test_start_decision_requires_observation_horizon_to_elapse() -> None:
+    rows = [_row(0, 0.0), _row(1, 1_000.0)]
+    windows, counters = _windows(
+        rows,
+        terminal=TrackBoundary(
+            slot_id="A",
+            camera_role="inside",
+            local_track_id=7,
+            kind="censored",
+            timestamp_ms=100.0,
+            frame_index=1,
+        ),
         history_seconds=5.0,
         start_observe_seconds=1.0,
-        event_association_ms=500.0,
         min_sequence_steps=2,
     )
 
-    assert len(samples) == 1
-    assert samples[0].features.shape[0] == 2
+    assert windows == ()
+    assert counters["insufficient_start"] == 1
+
+
+def test_two_observation_track_can_start_once_horizon_has_elapsed() -> None:
+    rows = [_row(0, 0.0), _row(1, 100.0)]
+    windows, _counters = _windows(
+        rows,
+        terminal=TrackBoundary(
+            slot_id="A",
+            camera_role="inside",
+            local_track_id=7,
+            kind="censored",
+            timestamp_ms=100.0,
+            frame_index=1,
+        ),
+        history_seconds=5.0,
+        start_observe_seconds=0.1,
+        min_sequence_steps=2,
+    )
+
+    assert len(windows) == 1
+    assert windows[0].features.shape[0] == 2
+    assert windows[0].decision_timestamp_ms == 100.0
+
+
+def test_identical_start_end_evidence_is_disambiguated_by_causal_boundary_context() -> None:
+    rows = [_row(0, 0.0), _row(1, 1_000.0)]
+    windows, counters = _windows(
+        rows,
+        terminal=TrackBoundary(
+            slot_id="A",
+            camera_role="inside",
+            local_track_id=7,
+            kind="retired",
+            timestamp_ms=1_700.0,
+            frame_index=51,
+        ),
+        history_seconds=5.0,
+        start_observe_seconds=1.0,
+        min_sequence_steps=2,
+    )
+    build = _label_lifecycle_windows(
+        windows,
+        [_label(0), _label(1)],
+        world_id="ambiguous-identical",
+        family="unit",
+        events_by_actor={"actor-7": [("entry", 100.0)]},
+        event_association_ms=500.0,
+        lifecycle_counters=counters,
+    )
+
+    assert len(build.samples) == 2
+    assert {sample.boundary for sample in build.samples} == {"start", "end"}
+    assert {sample.label for sample in build.samples} == {0, 1}
+    assert torch.equal(build.samples[0].features, build.samples[1].features)
+    assert build.conflicting_identical_boundaries == 0
+    assert build.sequence_omitted_event_keys == set()
+    assert build.observable_event_keys == {
+        ("ambiguous-identical", "actor-7", "entry", 100.0)
+    }
+
+
+def test_merged_detector_truth_is_diagnostic_only_not_a_training_label() -> None:
+    rows = [_row(0, 0.0), _row(1, 100.0)]
+    windows, counters = _windows(
+        rows,
+        terminal=TrackBoundary(
+            slot_id="A",
+            camera_role="inside",
+            local_track_id=7,
+            kind="censored",
+            timestamp_ms=100.0,
+            frame_index=1,
+        ),
+        start_observe_seconds=0.1,
+        min_sequence_steps=2,
+    )
+    build = _label_lifecycle_windows(
+        windows,
+        [_label(0, actor_ids=("actor-a", "actor-b")), _label(1, actor_ids=("actor-a", "actor-b"))],
+        world_id="merged",
+        family="unit",
+        events_by_actor={},
+        event_association_ms=500.0,
+        lifecycle_counters=counters,
+    )
+
+    assert build.samples == []
+    assert len(build.runtime_samples) == 1
+    assert build.runtime_samples[0].sample_id.startswith("merged:")
+    assert build.ambiguous_scorer_windows == 1

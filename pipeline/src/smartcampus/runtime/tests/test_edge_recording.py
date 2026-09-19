@@ -66,6 +66,10 @@ def _recording_frame(
             "engine_run_id": run_id,
             "frame_key": f"{run_id}:{slot}:{frame_index}",
             "dispatch_id": f"{run_id}:42",
+            "tracker_lifecycle": {
+                "active_track_ids": [99],
+                "lost_track_ids": [41],
+            },
         },
     )
 
@@ -108,6 +112,10 @@ def test_recorder_persists_frame_identity_and_availability_metadata(tmp_path, mo
             "usable": False,
             "luma": 8.5,
             "contrast": 3.0,
+        },
+        "tracker_lifecycle": {
+            "active_track_ids": [99],
+            "lost_track_ids": [41],
         },
     }
     assert sample["B"]["recording_available"] is True

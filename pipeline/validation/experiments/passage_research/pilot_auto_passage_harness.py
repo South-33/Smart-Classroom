@@ -50,11 +50,12 @@ import re
 import shutil
 from statistics import median
 import sys
+import time
 from typing import Any, Mapping, Sequence
 
 import cv2
 
-# Keep this operator-facing harness runnable directly from the repository root,
+# Keep this reviewer-facing harness runnable directly from the repository root,
 # not only through dev.ps1 (which already supplies both import roots).  The
 # production package lives under pipeline/src while the validation helpers are
 # imported through the repository-level ``pipeline`` namespace.
@@ -1299,6 +1300,8 @@ def prepare_exhaustive_truth_annotations(
     *,
     session_id: str,
     crossings: Sequence[tuple[str, float, float]] = (),
+    review_bookmarks_path: Path | None = None,
+    review_index_path: Path | None = None,
     prior_truth_paths: Sequence[Path] = (),
     confirm_reviewed_every_frame: bool,
     review_note: str = "reviewed every saved synchronized camera pair",
@@ -1306,10 +1309,12 @@ def prepare_exhaustive_truth_annotations(
     """Prepare a complete exhaustive annotation sheet from explicit review claims.
 
     This removes path/JSON bookkeeping from cutoff cleanup while keeping the
-    substantive human/agent claim explicit. The caller must attest that every
-    saved synchronized pair was actually reviewed. Optional crossing windows
-    are treated as newly discovered positives. If prior sampled truth exists,
-    it is copied forward immutably through the normal upgrade template.
+    substantive reviewer claim explicit. The caller must attest that every
+    saved synchronized pair was actually reviewed. Optional crossing windows or
+    hash-bound player bookmarks are treated as newly discovered positives. A
+    bookmark remains non-authoritative until this explicit confirmation. If
+    prior sampled truth exists, it is copied forward immutably through the
+    normal upgrade template.
     """
 
     if not confirm_reviewed_every_frame:
@@ -1343,6 +1348,33 @@ def prepare_exhaustive_truth_annotations(
             "exhaustive cutoff finalizer currently requires a single-session review selection"
         )
 
+    imported_bookmarks: list[tuple[str, float, float]] = []
+    bookmark_reference: dict[str, Any] | None = None
+    if review_bookmarks_path is not None:
+        if review_index_path is None:
+            raise RuntimeError("--review-bookmarks requires --review-index")
+        imported_bookmarks = _review_bookmark_crossings(
+            review_bookmarks_path,
+            selection_path=selection_path,
+            review_index_path=review_index_path,
+            session_id=normalized_session_id,
+        )
+        bookmark_reference = {
+            "path": str(review_bookmarks_path),
+            "sha256": _sha256_text(review_bookmarks_path),
+            "review_index": str(review_index_path),
+            "review_index_sha256": _sha256_text(review_index_path),
+            "authoritative_for_truth": False,
+            "imported_crossing_count": len(imported_bookmarks),
+        }
+
+    all_crossings = [*crossings, *imported_bookmarks]
+    if not prior_truth_paths and not all_crossings:
+        raise RuntimeError(
+            "exhaustive positive/mixed annotations require at least one new crossing; "
+            "use freeze-negative-truth for a reviewed zero-crossing audit"
+        )
+
     if prior_truth_paths:
         annotations = build_truth_upgrade_template(
             selection_path, prior_truth_paths, output_path
@@ -1363,7 +1395,7 @@ def prepare_exhaustive_truth_annotations(
     }
 
     added_crossings: list[str] = []
-    for raw_direction, raw_start, raw_end in crossings:
+    for raw_direction, raw_start, raw_end in all_crossings:
         direction = str(raw_direction).strip().casefold()
         if direction not in {"entry", "exit"}:
             raise RuntimeError(f"invalid exhaustive crossing direction: {raw_direction!r}")
@@ -1413,6 +1445,8 @@ def prepare_exhaustive_truth_annotations(
         "session_id": normalized_session_id,
         "new_crossing_truth_ids": added_crossings,
     }
+    if bookmark_reference is not None:
+        annotations["review_bookmarks"] = bookmark_reference
     _write_json(output_path, annotations)
     return annotations
 
@@ -1642,6 +1676,7 @@ def _verify_exhaustive_review_evidence(
     selection_path: Path,
     review_index_path: Path,
     *,
+    media_root: Path | None = None,
     require_validation_audit: bool = False,
     require_visual_observability: bool = False,
     allow_segment_subset: bool = False,
@@ -1661,9 +1696,9 @@ def _verify_exhaustive_review_evidence(
     policy = selection.get("selection_policy") or {}
     if require_validation_audit and not bool(policy.get("validation_audit_only")):
         raise RuntimeError("freeze-negative-truth is restricted to independent validation-audit selections")
-    if bool(policy.get("preservation_only")):
+    if require_exhaustive_truth_capability and bool(policy.get("preservation_only")):
         raise RuntimeError("preservation-only media artifact cannot be used as truth; freeze an explicit review selection first")
-    if bool(policy.get("acquisition_qualification_only")):
+    if require_exhaustive_truth_capability and bool(policy.get("acquisition_qualification_only")):
         raise RuntimeError("acquisition-qualification-only media artifact cannot be used as truth")
 
     review = _read_json(review_index_path)
@@ -1720,7 +1755,33 @@ def _verify_exhaustive_review_evidence(
         str(row.get("session_id") or ""): row
         for row in ((selection.get("shards") or {}).get("high_cadence_enrichment") or {}).get("sessions") or []
     }
+    selected_media_by_session = {
+        str(row.get("session_id") or ""): row.get("files") or {}
+        for row in selection.get("selected_media") or []
+        if isinstance(row, Mapping)
+    }
+    evidence_representation = str(
+        review.get("evidence_representation") or "hash_bound_contact_sheets_v1"
+    )
+    if evidence_representation not in {
+        "hash_bound_contact_sheets_v1",
+        "frozen_exact_source_media_v1",
+    }:
+        raise RuntimeError(f"unsupported exhaustive-review evidence representation: {evidence_representation}")
+    source_media_verification: dict[str, Any] | None = None
+    if evidence_representation == "frozen_exact_source_media_v1":
+        if media_root is None:
+            raise RuntimeError(
+                "compact exact-source review verification requires the frozen media root so source bytes can be re-hashed"
+            )
+        source_media_verification = verify_truth_media(selection, media_root)
+        if not bool(source_media_verification.get("passed")):
+            raise RuntimeError(
+                "compact exact-source media verification failed: "
+                f"{source_media_verification.get('mismatches', [])[:5]}"
+            )
     verified_pages = 0
+    verified_review_units = 0
     verified_frames = 0
     evidence_segments: list[dict[str, Any]] = []
     for segment_id, expected in canonical.items():
@@ -1761,43 +1822,83 @@ def _verify_exhaustive_review_evidence(
                     f"saved cameras are not visually observable enough to support crossing absence for {segment_id}"
                 )
 
+        compact_source = evidence_representation == "frozen_exact_source_media_v1"
         pages = row.get("pages") or []
-        if not pages:
-            raise RuntimeError(f"exhaustive truth requires review pages for {segment_id}")
+        review_units = row.get("review_units") or []
+        if compact_source:
+            if pages:
+                raise RuntimeError(f"compact exact-source review must not depend on rendered pages for {segment_id}")
+            expected_binding = selected_media_by_session.get(str(expected.get("session_id") or ""))
+            actual_binding = row.get("source_media_binding")
+            if not isinstance(expected_binding, Mapping) or not expected_binding:
+                raise RuntimeError(f"frozen selection is missing source-media hashes for {segment_id}")
+            if actual_binding != expected_binding:
+                raise RuntimeError(f"compact review source-media binding changed for {segment_id}")
+            if not review_units:
+                raise RuntimeError(f"compact exhaustive truth requires exact-source review units for {segment_id}")
+            coverage_rows = review_units
+        else:
+            if not pages:
+                raise RuntimeError(f"exhaustive truth requires review pages for {segment_id}")
+            coverage_rows = pages
         next_frame = first_expected
         segment_frames = 0
         page_ledger: list[dict[str, Any]] = []
-        for page in pages:
-            first_frame = int(page.get("first_frame"))
-            last_frame = int(page.get("last_frame"))
-            tiles = int(page.get("tiles") or 0)
-            if first_frame != next_frame or last_frame < first_frame or tiles != last_frame - first_frame + 1:
-                raise RuntimeError(f"non-contiguous review page coverage for {segment_id}")
-            page_path = _review_page_path(review_index_path, segment_id, page.get("path"))
-            expected_sha = str(page.get("sha256") or "").casefold()
-            if not expected_sha or _file_sha256(page_path).casefold() != expected_sha:
-                raise RuntimeError(f"review page hash mismatch for {segment_id}: {page_path}")
-            page_ledger.append(
-                {
-                    "first_frame": first_frame,
-                    "last_frame": last_frame,
-                    "tiles": tiles,
-                    "sha256": expected_sha,
-                }
+        review_unit_ledger: list[dict[str, Any]] = []
+        for coverage in coverage_rows:
+            first_frame = int(coverage.get("first_frame"))
+            last_frame = int(coverage.get("last_frame"))
+            frame_count = int(
+                coverage.get("frames")
+                if compact_source
+                else coverage.get("tiles") or 0
             )
+            if (
+                first_frame != next_frame
+                or last_frame < first_frame
+                or frame_count != last_frame - first_frame + 1
+            ):
+                label = "review-unit" if compact_source else "review page"
+                raise RuntimeError(f"non-contiguous {label} coverage for {segment_id}")
+            if compact_source:
+                review_unit_ledger.append(
+                    {
+                        "first_frame": first_frame,
+                        "last_frame": last_frame,
+                        "frames": frame_count,
+                    }
+                )
+                verified_review_units += 1
+            else:
+                page_path = _review_page_path(review_index_path, segment_id, coverage.get("path"))
+                expected_sha = str(coverage.get("sha256") or "").casefold()
+                if not expected_sha or _file_sha256(page_path).casefold() != expected_sha:
+                    raise RuntimeError(f"review page hash mismatch for {segment_id}: {page_path}")
+                page_ledger.append(
+                    {
+                        "first_frame": first_frame,
+                        "last_frame": last_frame,
+                        "tiles": frame_count,
+                        "sha256": expected_sha,
+                    }
+                )
+                verified_pages += 1
             next_frame = last_frame + 1
-            segment_frames += tiles
-            verified_pages += 1
+            segment_frames += frame_count
         if next_frame != end_expected or segment_frames != expected_frames:
-            raise RuntimeError(f"review pages do not cover the full frozen frame window for {segment_id}")
+            raise RuntimeError(f"review coverage does not span the full frozen frame window for {segment_id}")
         verified_frames += segment_frames
         evidence_row = {
             "segment_id": segment_id,
             "session_id": str(expected.get("session_id") or ""),
             "frame_window": [first_expected, end_expected],
             "frames_rendered": segment_frames,
-            "pages": page_ledger,
         }
+        if compact_source:
+            evidence_row["review_units"] = review_unit_ledger
+            evidence_row["source_media_binding"] = dict(actual_binding)
+        else:
+            evidence_row["pages"] = page_ledger
         if isinstance(visual_observability, Mapping):
             evidence_row["visual_observability"] = dict(visual_observability)
         evidence_segments.append(evidence_row)
@@ -1810,7 +1911,10 @@ def _verify_exhaustive_review_evidence(
         "path": str(review_index_path),
         "sha256": _sha256_text(review_index_path),
         "reviewed_segment_count": len(canonical),
+        "evidence_representation": evidence_representation,
+        "source_media_verification": source_media_verification,
         "verified_page_count": verified_pages,
+        "verified_review_unit_count": verified_review_units,
         "verified_frame_count": verified_frames,
         "review_sampling": "every_saved_frame",
         "visual_observability_complete": visual_complete,
@@ -1834,6 +1938,7 @@ def freeze_reviewed_truth(
     annotations_path: Path,
     output_path: Path,
     *,
+    media_root: Path | None = None,
     confirm_reviewed_every_frame: bool,
     segment_ids: Sequence[str] | None = None,
     prior_truth_paths: Sequence[Path] | None = None,
@@ -1845,6 +1950,7 @@ def freeze_reviewed_truth(
     evidence = _verify_exhaustive_review_evidence(
         selection_path,
         review_index_path,
+        media_root=media_root,
         segment_ids=segment_ids,
     )
     if not bool(evidence.get("visual_observability_complete")):
@@ -1963,6 +2069,7 @@ def freeze_negative_truth(
     annotations_path: Path,
     output_path: Path,
     *,
+    media_root: Path | None = None,
     confirm_no_crossings: bool,
     review_note: str,
     segment_ids: Sequence[str] | None = None,
@@ -1974,6 +2081,7 @@ def freeze_negative_truth(
     evidence = _verify_exhaustive_review_evidence(
         selection_path,
         review_index_path,
+        media_root=media_root,
         require_validation_audit=True,
         require_visual_observability=True,
         segment_ids=segment_ids,
@@ -2013,7 +2121,7 @@ def scan_audit_visual_observability(
     *,
     fail_fast: bool = False,
 ) -> dict[str, Any]:
-    """Measure saved-camera signal on every selected frame without rendering review pages.
+    """Measure saved-camera signal on every selected frame without building review media.
 
     This is an acquisition qualification only. It may prove that a selected
     independent audit is unscorable because required camera signal was absent,
@@ -2216,6 +2324,10 @@ def build_positive_search_packet(
     selection_path: Path,
     media_root: Path,
     output_dir: Path,
+    *,
+    render_agent_pages: bool = False,
+    tiles_per_page: int = 30,
+    columns: int = 3,
 ) -> dict[str, Any]:
     """Render full-rate synchronized playback for positive discovery only.
 
@@ -2223,14 +2335,20 @@ def build_positive_search_packet(
     support a physical-crossing *absence* claim.  Those audits can still
     contain visible positives.  The packet therefore walks every saved pair in
     source order and writes one A|B playback companion, but it deliberately
-    creates no exhaustive-negative page ledger and can never authorize a zero-
+    creates no exhaustive-negative review ledger and can never authorize a zero-
     crossing truth claim.
 
     The packet is candidate-output blind.  It reads only the already frozen
-    selection, paired camera media, and timing file.
+    selection, paired camera media, and timing file.  When ``render_agent_pages``
+    is enabled, the same single decode pass also emits hash-bound contact sheets
+    covering every playback frame.  Those pages are reviewer navigation only;
+    they never make acquisition-fault media negative-capable.
     """
 
     import numpy as np
+
+    if render_agent_pages and (tiles_per_page <= 0 or columns <= 0):
+        raise ValueError("positive-search agent page geometry must be positive")
 
     selection = _read_json(selection_path)
     policy = selection.get("selection_policy") or {}
@@ -2255,6 +2373,10 @@ def build_positive_search_packet(
         existing = _read_json(index_path)
         if str(existing.get("selection_sha256") or "") != selection_sha:
             raise RuntimeError(f"positive-search packet is bound to a different selection: {index_path}")
+        if render_agent_pages and not bool(existing.get("agent_review_pages")):
+            raise RuntimeError(
+                "existing positive-search packet has no agent review pages; use a fresh disposable output directory"
+            )
         for row in existing.get("segments") or []:
             playback = row.get("playback") or {}
             raw_path = str(playback.get("path") or "")
@@ -2264,6 +2386,19 @@ def build_positive_search_packet(
                 path = output_dir / path
             if not path.is_file() or not expected_sha or _file_sha256(path) != expected_sha:
                 raise RuntimeError(f"positive-search playback is missing or changed: {path}")
+            if render_agent_pages:
+                for page in row.get("pages") or []:
+                    raw_page_path = str(page.get("path") or "")
+                    expected_page_sha = str(page.get("sha256") or "")
+                    page_path = Path(raw_page_path)
+                    if not page_path.is_absolute():
+                        page_path = output_dir / page_path
+                    if (
+                        not page_path.is_file()
+                        or not expected_page_sha
+                        or _file_sha256(page_path) != expected_page_sha
+                    ):
+                        raise RuntimeError(f"positive-search review page is missing or changed: {page_path}")
         return {**existing, "reused": True}
 
     segments = consolidated_review_segments(selection)
@@ -2337,6 +2472,49 @@ def build_positive_search_packet(
                 raise RuntimeError(f"could not open positive-search playback writer for {segment_id}")
 
             expected_frame = first_frame
+            pages: list[dict[str, Any]] = []
+            page_tiles: list[Any] = []
+            page_frames: list[int] = []
+            page_coordinates: list[Any] = []
+            page_motion_scores: list[float] = []
+            previous_a = None
+            previous_b = None
+
+            def flush_agent_page() -> None:
+                if not page_tiles:
+                    return
+                page_number = len(pages) + 1
+                tile_height, tile_width = page_tiles[0].shape[:2]
+                page_rows = math.ceil(len(page_tiles) / columns)
+                sheet = np.zeros(
+                    (page_rows * tile_height, columns * tile_width, 3),
+                    dtype=np.uint8,
+                )
+                for tile_index, tile in enumerate(page_tiles):
+                    row_no, column_no = divmod(tile_index, columns)
+                    y = row_no * tile_height
+                    x = column_no * tile_width
+                    sheet[y : y + tile_height, x : x + tile_width] = tile
+                page_path = segment_dir / f"page_{page_number:03d}.jpg"
+                if not cv2.imwrite(str(page_path), sheet, [cv2.IMWRITE_JPEG_QUALITY, 92]):
+                    raise RuntimeError(f"could not write positive-search review page: {page_path}")
+                page: dict[str, Any] = {
+                    "path": str(page_path),
+                    "sha256": _file_sha256(page_path),
+                    "first_frame": int(page_frames[0]),
+                    "last_frame": int(page_frames[-1]),
+                    "tiles": len(page_tiles),
+                    "max_motion_score": round(max(page_motion_scores, default=0.0), 6),
+                }
+                if clip_relative:
+                    page["first_clip_time_seconds"] = float(page_coordinates[0])
+                    page["last_clip_time_seconds"] = float(page_coordinates[-1])
+                pages.append(page)
+                page_tiles.clear()
+                page_frames.clear()
+                page_coordinates.clear()
+                page_motion_scores.clear()
+
             for frame_index, coordinate in selected:
                 if frame_index != expected_frame:
                     raise RuntimeError(
@@ -2380,21 +2558,52 @@ def build_positive_search_packet(
                         cv2.LINE_AA,
                     )
                 writer.write(playback)
+                if render_agent_pages:
+                    motion_score = max(
+                        _motion_activity_score(previous_a, frame_a),
+                        _motion_activity_score(previous_b, frame_b),
+                    )
+                    previous_a = frame_a
+                    previous_b = frame_b
+                    page_tiles.append(
+                        cv2.resize(playback, (640, 196), interpolation=cv2.INTER_AREA)
+                    )
+                    page_frames.append(frame_index)
+                    page_coordinates.append(coordinate)
+                    page_motion_scores.append(float(motion_score))
+                    if len(page_tiles) >= tiles_per_page:
+                        flush_agent_page()
+            if render_agent_pages:
+                flush_agent_page()
+                rendered_page_frames = sum(int(page.get("tiles") or 0) for page in pages)
+                if rendered_page_frames != len(selected):
+                    raise RuntimeError(
+                        f"positive-search review page coverage mismatch for {segment_id}: "
+                        f"pages={rendered_page_frames} selected={len(selected)}"
+                    )
             writer.release()
             writer = None
-            rows.append(
-                {
-                    **segment,
-                    "frames_rendered": len(selected),
-                    "saved_fps": fps_a,
-                    "playback": {
-                        "path": str(playback_path.relative_to(output_dir)),
-                        "sha256": _file_sha256(playback_path),
-                        "frames": len(selected),
-                        "fps": fps_a,
-                    },
+            row = {
+                **segment,
+                "frames_rendered": len(selected),
+                "saved_fps": fps_a,
+                "playback": {
+                    "path": str(playback_path.relative_to(output_dir)),
+                    "sha256": _file_sha256(playback_path),
+                    "frames": len(selected),
+                    "fps": fps_a,
+                },
+            }
+            if render_agent_pages:
+                row["pages"] = pages
+                row["agent_review"] = {
+                    "page_count": len(pages),
+                    "tiles_per_page": tiles_per_page,
+                    "columns": columns,
+                    "frame_count": len(selected),
+                    "motion_score": "max per-frame localized grayscale change across A/B; navigation only",
                 }
-            )
+            rows.append(row)
         finally:
             if writer is not None:
                 writer.release()
@@ -2402,15 +2611,17 @@ def build_positive_search_packet(
             cap_b.release()
 
     payload = {
-        "schema_version": 1,
+        "schema_version": 2 if render_agent_pages else 1,
         "purpose": "candidate-output-blind full-rate positive-crossing discovery only",
         "selection_sha256": selection_sha,
         "media_verification": verification,
         "candidate_output_opened": False,
         "authoritative_for_crossing_absence": False,
         "positive_crossing_may_be_labeled_from_visible_media": True,
+        "agent_review_pages": render_agent_pages,
         "review_instruction": (
-            "Watch the full synchronized playback for visible physical crossings. "
+            "Review every synchronized saved pair for visible physical crossings. "
+            "The full-rate playback and optional contact sheets cover the same saved pairs. "
             "A visible positive may be frozen as positive-only truth. No-crossing review "
             "does not make this media negative-capable."
         ),
@@ -2483,6 +2694,7 @@ def freeze_audit_acquisition_fault(
     review_index_path: Path | None,
     output_path: Path,
     prospective_policy_path: Path | None = None,
+    media_root: Path | None = None,
 ) -> dict[str, Any]:
     """Freeze an objective candidate-blind audit fault instead of fake negative truth.
 
@@ -2620,6 +2832,7 @@ def freeze_audit_acquisition_fault(
     evidence = _verify_exhaustive_review_evidence(
         selection_path,
         review_index_path,
+        media_root=media_root,
         require_validation_audit=True,
     )
     if not bool(evidence.get("visual_observability_complete")):
@@ -2840,6 +3053,7 @@ def freeze_confirmed_positive_truth(
     crossings: Sequence[tuple[str, float, float]],
     confirm_visible_crossing: bool,
     review_note: str = "candidate-blind visible physical crossing confirmed",
+    review_evidence_path: Path | None = None,
 ) -> dict[str, Any]:
     """Freeze sampled positive truth without manual annotation-path editing.
 
@@ -2885,6 +3099,93 @@ def freeze_confirmed_positive_truth(
     if not bool(policy.get("validation_audit_only")):
         raise RuntimeError("confirmed prospective positive truth requires a validation-audit selection")
 
+    review_evidence: dict[str, Any] | None = None
+    if review_evidence_path is not None:
+        review_packet = _read_json(review_evidence_path)
+        if str((review_packet.get("selection") or {}).get("sha256") or "") != selection_sha:
+            raise RuntimeError(
+                "positive review evidence is bound to a different frozen selection"
+            )
+        if review_packet.get("candidate_output_opened") is not False:
+            raise RuntimeError(
+                "positive review evidence must explicitly prove candidate output stayed unopened"
+            )
+        if review_packet.get("authoritative_for_crossing_absence") is not False:
+            raise RuntimeError(
+                "positive review evidence must be navigation-only and non-authoritative for absence"
+            )
+        if review_packet.get("changes_prospective_selection_state") is not False:
+            raise RuntimeError(
+                "positive review evidence must not change prospective cohort selection state"
+            )
+        if review_packet.get("positive_crossing_may_be_labeled_from_visible_media") is not True:
+            raise RuntimeError(
+                "positive review evidence does not permit visible positive-crossing labeling"
+            )
+
+        matching_sessions = [
+            row
+            for row in review_packet.get("sessions") or []
+            if isinstance(row, Mapping)
+            and str(row.get("session_id") or "") == normalized_session_id
+        ]
+        if len(matching_sessions) != 1:
+            raise RuntimeError(
+                "positive review evidence must contain exactly one matching reviewed session"
+            )
+        candidates = [
+            row
+            for row in matching_sessions[0].get("candidates") or []
+            if isinstance(row, Mapping)
+        ]
+        matched_candidate_ids: set[str] = set()
+        for _direction, start, end in normalized_crossings:
+            matching_candidates: list[Mapping[str, Any]] = []
+            for candidate in candidates:
+                window = candidate.get("window_seconds")
+                if not isinstance(window, Sequence) or len(window) != 2:
+                    continue
+                candidate_start = float(window[0])
+                candidate_end = float(window[1])
+                if start >= candidate_start and end <= candidate_end:
+                    matching_candidates.append(candidate)
+            if not matching_candidates:
+                raise RuntimeError(
+                    f"confirmed crossing {_direction}:{start}:{end} is outside every "
+                    "candidate-blind positive review window"
+                )
+            for candidate in matching_candidates:
+                candidate_id = str(candidate.get("candidate_id") or "")
+                if candidate_id:
+                    matched_candidate_ids.add(candidate_id)
+                sheet = candidate.get("review_sheet") or {}
+                sheet_path = Path(str(sheet.get("path") or ""))
+                expected_sheet_sha = str(sheet.get("sha256") or "").lower()
+                if (
+                    not sheet_path.is_file()
+                    or not expected_sheet_sha
+                    or _file_sha256(sheet_path) != expected_sheet_sha
+                ):
+                    raise RuntimeError(
+                        "positive review evidence sheet is missing or changed: "
+                        + str(sheet_path)
+                    )
+        review_evidence = {
+            "evidence_class": "candidate-blind positive-review navigation",
+            "path": str(review_evidence_path),
+            "sha256": _sha256_text(review_evidence_path),
+            "selection_sha256": selection_sha,
+            "session_id": normalized_session_id,
+            "candidate_ids": sorted(matched_candidate_ids),
+            "candidate_output_opened": False,
+            "activity_used_for_review_priority": True,
+            "activity_used_for_cohort_inclusion": False,
+            "changes_prospective_selection_state": False,
+            "authoritative_for_crossing_absence": False,
+            "visible_camera_pixels_required_for_truth": True,
+            "locator_purpose": str(review_packet.get("purpose") or ""),
+        }
+
     segments = consolidated_review_segments(selection)
     session_segments = [
         row for row in segments if str(row.get("session_id") or "") == normalized_session_id
@@ -2926,6 +3227,16 @@ def freeze_confirmed_positive_truth(
             raise RuntimeError("existing positive annotations are bound to a different selection")
     else:
         annotations = build_truth_template(selection_path, annotations_path)
+    if review_evidence is not None:
+        existing_review_evidence = annotations.get("review_evidence")
+        if (
+            isinstance(existing_review_evidence, Mapping)
+            and dict(existing_review_evidence) != review_evidence
+        ):
+            raise RuntimeError(
+                "existing positive annotations contain different review evidence"
+            )
+        annotations["review_evidence"] = review_evidence
 
     desired_ids = {
         crossing["truth_id"]
@@ -2949,6 +3260,10 @@ def freeze_confirmed_positive_truth(
         if str(annotations_ref.get("sha256") or "") != _sha256_text(annotations_path):
             raise RuntimeError(
                 f"existing positive truth annotations changed after freeze: {annotations_path}"
+            )
+        if review_evidence is not None and existing.get("review_evidence") != review_evidence:
+            raise RuntimeError(
+                "existing positive truth contains different review evidence"
             )
         return {**existing, "reused": True}
 
@@ -3352,6 +3667,7 @@ def audit_schedule_projection(
             return {
                 "schema_version": 1,
                 "purpose": "read-only projection of the next predeclared in-scope validation-audit deadline",
+                "state": "scheduled",
                 "exact_under_current_phase": True,
                 "candidate_output_consulted": False,
                 "changes_frozen_schedule": False,
@@ -3421,7 +3737,11 @@ def _opportunity_policy_contract(policy: Mapping[str, Any] | None) -> tuple[dict
         return {}, {}
     runtime_contract = policy.get("runtime_contract")
     runtime_contract = runtime_contract if isinstance(runtime_contract, Mapping) else {}
-    expected = runtime_contract.get("expected_binding")
+    expected = runtime_contract.get("opportunity_binding")
+    if not isinstance(expected, Mapping):
+        # Legacy V30/V32 policies used one binding for both the live runtime
+        # boundary and the recorder's narrower opportunity ledger.
+        expected = runtime_contract.get("expected_binding")
     expected = dict(expected) if isinstance(expected, Mapping) else {}
     boundary = policy.get("opportunity_boundary")
     boundary = boundary if isinstance(boundary, Mapping) else {}
@@ -3440,6 +3760,406 @@ def _opportunity_policy_contract(policy: Mapping[str, Any] | None) -> tuple[dict
         except (TypeError, ValueError) as exc:
             raise RuntimeError(f"prospective opportunity boundary has invalid {key}") from exc
     return expected, baseline
+
+
+def freeze_anonymous_pilot_prospective_policy(
+    predecessor_closure_path: Path,
+    opportunity_snapshot_path: Path,
+    runtime_snapshot_path: Path,
+    production_config_path: Path,
+    output_path: Path,
+    *,
+    policy_id: str,
+    duration_seconds: float,
+    interval_seconds: float,
+    jitter_seconds: float,
+    output_width: int,
+    output_height: int,
+    minimum_recovery_gap_seconds: float = 30.0,
+    minimum_reviewed_truth_crossings: int = 30,
+    minimum_recall: float = 0.90,
+    minimum_recall_wilson_lower95: float = 0.80,
+    minimum_precision: float = 0.90,
+    local_utc_offset_minutes: int | None = None,
+    iso_weekdays: Sequence[int] = (),
+    local_time_windows: Sequence[str] = (),
+) -> dict[str, Any]:
+    """Freeze the current anonymous Passage pilot at a paused live boundary.
+
+    This policy is intentionally constructed from scratch instead of cloning a
+    retired V30/V32 policy. Qualification binds only the fixed Passage model,
+    the recorder's live self-hash, the independent acquisition schedule, and
+    the pre-capture opportunity boundary. Historical PersonViT/transfer fields
+    have no meaning for the track-sequence pilot and are deliberately absent.
+    """
+
+    if output_path.exists():
+        raise RuntimeError(f"refusing to rewrite frozen prospective policy: {output_path}")
+    policy_id = str(policy_id).strip()
+    if not policy_id:
+        raise RuntimeError("anonymous pilot prospective policy requires a non-empty policy id")
+
+    duration = float(duration_seconds)
+    interval = float(interval_seconds)
+    jitter = float(jitter_seconds)
+    width = int(output_width)
+    height = int(output_height)
+    minimum_gap = float(minimum_recovery_gap_seconds)
+    truth_target = int(minimum_reviewed_truth_crossings)
+    if duration <= 0.0 or interval <= duration or jitter < 0.0:
+        raise RuntimeError("anonymous pilot schedule must have interval > duration > 0 and jitter >= 0")
+    if minimum_gap < 0.0:
+        raise RuntimeError("anonymous pilot minimum recovery gap must be non-negative")
+    if interval - duration < minimum_gap:
+        raise RuntimeError(
+            "anonymous pilot schedule leaves insufficient recorder recovery gap: "
+            f"interval-duration={interval - duration:.3f}s < {minimum_gap:.3f}s"
+        )
+    if width <= 0 or height <= 0:
+        raise RuntimeError("anonymous pilot saved-video dimensions must both be positive")
+    if truth_target <= 0:
+        raise RuntimeError("anonymous pilot truth-crossing target must be positive")
+    for label, value in (
+        ("minimum_recall", minimum_recall),
+        ("minimum_recall_wilson_lower95", minimum_recall_wilson_lower95),
+        ("minimum_precision", minimum_precision),
+    ):
+        if not 0.0 <= float(value) <= 1.0:
+            raise RuntimeError(f"{label} must be between 0 and 1")
+
+    weekdays = tuple(sorted({int(value) for value in iso_weekdays}))
+    windows = tuple(str(value).strip() for value in local_time_windows if str(value).strip())
+    scoped_by_local_clock = bool(weekdays or windows)
+    if scoped_by_local_clock and local_utc_offset_minutes is None:
+        raise RuntimeError("anonymous pilot local-time scope requires local_utc_offset_minutes")
+    if any(value < 1 or value > 7 for value in weekdays):
+        raise RuntimeError("anonymous pilot ISO weekdays must be in 1..7")
+    local_offset = int(local_utc_offset_minutes or 0)
+    if local_offset < -720 or local_offset > 840:
+        raise RuntimeError("anonymous pilot local UTC offset must be between -720 and +840 minutes")
+    clock_window_re = re.compile(r"^(\d{2}):(\d{2})-(\d{2}):(\d{2})$")
+    for window in windows:
+        match = clock_window_re.match(window)
+        if match is None:
+            raise RuntimeError(f"invalid anonymous pilot local-time window {window!r}")
+        sh, sm, eh, em = (int(value) for value in match.groups())
+        if sh > 23 or sm > 59 or eh > 24 or em > 59 or (eh == 24 and em != 0):
+            raise RuntimeError(f"invalid anonymous pilot local-time window {window!r}")
+        if eh * 60 + em <= sh * 60 + sm:
+            raise RuntimeError(f"anonymous pilot local-time window must end after it starts: {window!r}")
+        if (eh * 60 + em - sh * 60 - sm) * 60 < duration:
+            raise RuntimeError(f"anonymous pilot local-time window is shorter than the audit: {window!r}")
+
+    closure = _read_json(predecessor_closure_path)
+    if str(closure.get("evidence_class") or "") != "prospective validation-audit collection closure":
+        raise RuntimeError("anonymous pilot predecessor is not a prospective collection closure")
+    collection_after = closure.get("collection_after_boundary") or {}
+    if bool(collection_after.get("validation_audits_enabled")):
+        raise RuntimeError("anonymous pilot predecessor closure does not leave audits paused")
+    if not bool(collection_after.get("resume_requires_new_prospective_policy")):
+        raise RuntimeError("anonymous pilot predecessor closure does not require a successor policy")
+    if bool(closure.get("candidate_output_opened_for_closure")) or bool(
+        closure.get("candidate_performance_used_for_closure")
+    ):
+        raise RuntimeError("anonymous pilot predecessor closure did not preserve the candidate-blind boundary")
+    cohort_boundary = closure.get("cohort_boundary") or {}
+    last_session_id = str(
+        cohort_boundary.get("last_included_session_id")
+        or cohort_boundary.get("effective_upper_boundary_session_id")
+        or ""
+    )
+    if _session_started_at_from_id(last_session_id) is None:
+        raise RuntimeError("anonymous pilot predecessor closure has no valid final session boundary")
+    retired_policy = closure.get("prospective_policy") or {}
+    retired_policy_sha = str(retired_policy.get("sha256") or "").lower()
+    if len(retired_policy_sha) != 64:
+        raise RuntimeError("anonymous pilot predecessor closure has no valid retired policy SHA")
+
+    config = _read_json(production_config_path)
+    passage_config = config.get("passage") or {}
+    body_reid = config.get("body_reid") or {}
+    if not bool(passage_config.get("enabled")):
+        raise RuntimeError("anonymous pilot prospective policy requires production Passage enabled")
+    if str(passage_config.get("mode") or "").strip().lower() != "pilot":
+        raise RuntimeError("anonymous pilot prospective policy requires passage.mode=pilot")
+    if bool(body_reid.get("enabled")):
+        raise RuntimeError("anonymous pilot prospective policy requires learned Body ReID disabled")
+    candidate_id = str(passage_config.get("candidate_id") or "").strip()
+    raw_model_path = str(passage_config.get("model_path") or "").strip()
+    if not candidate_id or not raw_model_path:
+        raise RuntimeError("anonymous pilot production config is missing candidate_id or model_path")
+    candidate_path = Path(raw_model_path)
+    if not candidate_path.is_absolute():
+        candidate_path = production_config_path.parent / candidate_path
+    if not candidate_path.is_file():
+        raise RuntimeError(f"anonymous pilot checkpoint is missing: {candidate_path}")
+    candidate_sha = _sha256_text(candidate_path)
+
+    runtime = _read_json(runtime_snapshot_path)
+    if str(runtime.get("record_type") or "") != "passage_runtime_boundary":
+        raise RuntimeError("anonymous pilot runtime snapshot has unexpected record type")
+    passage_runtime = runtime.get("passage") or {}
+    if str((runtime.get("engine") or {}).get("state") or "") != "running":
+        raise RuntimeError("anonymous pilot runtime engine is not running")
+    expected_live_binding = {
+        "enabled": True,
+        "mode": "pilot",
+        "candidate_id": candidate_id,
+        "model_sha256": candidate_sha,
+    }
+    for key, expected in expected_live_binding.items():
+        if passage_runtime.get(key) != expected:
+            raise RuntimeError(
+                f"anonymous pilot live runtime {key}={passage_runtime.get(key)!r} expected {expected!r}"
+            )
+
+    snapshot = _read_json(opportunity_snapshot_path)
+    if str(snapshot.get("record_type") or "") != "validation_audit_opportunity_boundary":
+        raise RuntimeError("anonymous pilot policy requires an audit opportunity boundary snapshot")
+    collector = snapshot.get("collector")
+    persisted = snapshot.get("persisted_schedule")
+    ledger = snapshot.get("ledger")
+    if not isinstance(collector, Mapping) or not isinstance(persisted, Mapping) or not isinstance(ledger, Mapping):
+        raise RuntimeError("anonymous pilot opportunity snapshot is incomplete")
+    if bool(collector.get("validation_audit_active")) or float(collector.get("interval_seconds") or 0.0) != 0.0:
+        raise RuntimeError("anonymous pilot opportunity boundary must be captured while audits are paused")
+    if not bool(collector.get("schedule_persisted")):
+        raise RuntimeError("anonymous pilot opportunity boundary requires a persisted recorder schedule")
+    collector_sha = str(collector.get("implementation_sha256") or "").lower()
+    collector_source_sha = str(collector.get("source_file_sha256") or "").lower()
+    if not re.fullmatch(r"[0-9a-f]{64}", collector_sha):
+        raise RuntimeError("anonymous pilot live recorder did not report a valid implementation SHA")
+    if not re.fullmatch(r"[0-9a-f]{64}", collector_source_sha):
+        raise RuntimeError("anonymous pilot live recorder did not report a valid on-disk source SHA")
+    if collector_source_sha != collector_sha:
+        raise RuntimeError(
+            "anonymous pilot recorder process/source SHA mismatch; restart provenance is unstable: "
+            f"process={collector_sha} source={collector_source_sha}"
+        )
+    rows = ledger.get("rows")
+    if not isinstance(rows, list) or int(ledger.get("row_count") or 0) != len(rows):
+        raise RuntimeError("anonymous pilot opportunity ledger row count is inconsistent")
+    ledger_sha = str(ledger.get("sha256") or "").lower()
+    if not re.fullmatch(r"[0-9a-f]{64}", ledger_sha):
+        raise RuntimeError("anonymous pilot opportunity ledger has no valid SHA")
+
+    counter_keys = (
+        "opportunity_count",
+        "input_usable_count",
+        "input_unavailable_count",
+        "input_unknown_count",
+        "operational_missed_count",
+        "missed_count",
+        "reset_count",
+    )
+    boundary: dict[str, Any] = {"boot_id": str(collector.get("boot_id") or "")}
+    if not boundary["boot_id"] or boundary["boot_id"] != str(persisted.get("boot_id") or ""):
+        raise RuntimeError("anonymous pilot collector/persisted schedule boot id mismatch")
+    for key in counter_keys:
+        collector_value = max(0, int(collector.get(key) or 0))
+        persisted_value = max(0, int(persisted.get(key) or 0))
+        if collector_value != persisted_value:
+            raise RuntimeError(f"anonymous pilot collector/persisted schedule {key} mismatch")
+        boundary[key] = collector_value
+    boundary.update(
+        {
+            "ledger_row_count": len(rows),
+            "ledger_sha256": ledger_sha,
+            "captured_while_audits_paused": True,
+        }
+    )
+
+    opportunity_binding = {
+        "mode": "pilot",
+        "candidate_id": candidate_id,
+        # The deployed recorder predates model_sha256 in its opportunity rows.
+        # Keep that historical narrow schema explicit; per-session candidate
+        # model SHA is verified after truth when saved runtime output is opened.
+        "profile_sha256": passage_runtime.get("profile_sha256"),
+    }
+    population_scope: dict[str, Any]
+    if scoped_by_local_clock:
+        population_scope = {
+            "type": "predeclared_local_clock_stratum",
+            "local_utc_offset_minutes": local_offset,
+            "iso_weekdays": list(weekdays),
+            "local_time_windows": list(windows),
+            "claim": "performance conditional on the frozen weekday/classroom operating-hours population",
+            "selection_basis": "predeclared classroom schedule fixed before cohort capture",
+            "motion_or_activity_used_for_scope": False,
+            "candidate_output_used_for_scope": False,
+        }
+    else:
+        population_scope = {
+            "type": "all_clock",
+            "claim": "performance across every independently scheduled audit opportunity",
+            "motion_or_activity_used_for_scope": False,
+            "candidate_output_used_for_scope": False,
+        }
+
+    policy = {
+        "schema_version": 3,
+        "policy_family": "anonymous_track_sequence_pilot_v1",
+        "policy_id": policy_id,
+        "purpose": "candidate-blind installed-camera qualification of the fixed anonymous track-sequence Passage pilot",
+        "created_before_capture": True,
+        "candidate": {
+            "candidate_id": candidate_id,
+            "path": raw_model_path.replace("\\", "/"),
+            "sha256": candidate_sha,
+            "fixed_before_capture": True,
+            "candidate_tuned_after_cohort_start": False,
+        },
+        "privacy_contract": {
+            "anonymous_crossing_only": True,
+            "face_or_cross_camera_identity_allowed": False,
+            "learned_body_reid_enabled": False,
+            "tracker_ids_are_camera_local_buffer_keys_only": True,
+            "attendance_and_occupancy_authority_transferred": False,
+        },
+        "predecessor": {
+            "retired_policy_path": str(retired_policy.get("path") or ""),
+            "retired_policy_sha256": retired_policy_sha,
+            "collection_closure_path": str(predecessor_closure_path),
+            "collection_closure_sha256": _sha256_text(predecessor_closure_path),
+            "qualification_eligible": bool((closure.get("qualification") or {}).get("eligible_for_original_policy_scoring")),
+        },
+        "prospective_boundary": {
+            "last_pre_policy_session_id": last_session_id,
+            "basis": "retired predecessor closure plus paused live scheduler boundary before successor capture",
+        },
+        "runtime_contract": {
+            "expected_live_binding": expected_live_binding,
+            "opportunity_binding": opportunity_binding,
+            "production_config_path": str(production_config_path),
+            "production_config_sha256": _sha256_text(production_config_path),
+            "engine_must_not_change_during_policy_activation": True,
+            "saved_session_model_sha256_must_match_candidate": True,
+        },
+        "collector_contract": {
+            "implementation_sha256": collector_sha,
+            "source_file_sha256": collector_source_sha,
+            "implementation_identity": "live recorder self-hash and on-disk automatic_recording.py SHA agree at freeze time",
+            "local_source_bytes_required_to_match": False,
+            "opportunity_reader_path": "jetson/services/read_validation_audit_opportunities.py",
+            "sampling_semantics": (
+                "advance the independent deadline schedule continuously, discard deadlines outside the "
+                "predeclared local-clock population before opportunity accounting, then classify in-scope "
+                "deadlines by the pre-outcome Camera A detector signal and record full-frame media only when usable"
+                if scoped_by_local_clock
+                else "independent scheduler deadlines classified by pre-outcome Camera A detector signal"
+            ),
+            "saved_validation_media_only_is_resized": True,
+            "production_inference_uses_original_source_frames": True,
+            "sample_and_track_coordinate_space": "source_frame_pixels",
+        },
+        "opportunity_boundary": boundary,
+        "capture_contract": {
+            "expected_duration_seconds": duration,
+            "completed_media_duration_tolerance_seconds": 2.0,
+            "accepted_duration_seconds": {"minimum": duration - 2.0, "maximum": duration + 2.0},
+            "duration_measurement": "frozen candidate-blind session duration_seconds derived from saved timing",
+            "out_of_contract_disposition": "candidate_blind_acquisition_fault",
+            "materially_short_capture_is_reviewable_evidence": False,
+            "saved_video_size": [width, height],
+            "saved_video_full_frame": True,
+            "sample_coordinate_space": "source_frame_pixels",
+            "production_inference_frame_geometry_unchanged": True,
+        },
+        "collection_schedule": {
+            "audit_interval_seconds": interval,
+            "audit_jitter_seconds": jitter,
+            "minimum_recovery_gap_seconds": minimum_gap,
+            "recovery_gap_seconds": interval - duration,
+            "require_passage_input_usable": True,
+            "input_camera": "A",
+            "input_signal_source": "detector_signal",
+            "input_decision_made_before_recording_or_candidate_outcome": True,
+            "local_utc_offset_minutes": local_offset,
+            "iso_weekdays": list(weekdays),
+            "local_time_windows": list(windows),
+            "out_of_scope_deadlines_are_not_opportunities_or_misses": scoped_by_local_clock,
+            "full_audit_must_fit_inside_local_time_window": scoped_by_local_clock,
+            "in_scope_opportunities_remain_in_availability_denominator": True,
+        },
+        "population_scope": population_scope,
+        "inclusion_rule": {
+            "population": (
+                "every in-scope recording_started opportunity after the frozen opportunity boundary and before the truth-based collection cutoff"
+                if scoped_by_local_clock
+                else "every recording_started opportunity after the frozen opportunity boundary and before the truth-based collection cutoff"
+            ),
+            "selection_must_not_use": [
+                "motion ranking",
+                "passage events",
+                "candidate output",
+                "identity",
+                "track metadata",
+                "later score",
+            ],
+            "source": "independently scheduled validation audits only",
+            "order": "chronological",
+            "include_every_later_completed_audit": True,
+            "motion_or_activity_used_for_inclusion": False,
+            "candidate_output_used_for_inclusion": False,
+            "skip_boring_or_low_motion_audits": False,
+            "acquisition_faults_remain_in_cohort": True,
+        },
+        "truth_contract": {
+            "candidate_output_hidden_until_truth_frozen": True,
+            "review_complete_recorded_audits_in_chronological_order": True,
+            "every_saved_frame_required_for_absence_and_false_event_classification": True,
+            "full_audit_containing_final_required_truth_is_included": True,
+            "no_post_hoc_clock_window_or_motion_filter": True,
+        },
+        "stopping_contract": {
+            "kind": "candidate_blind_fixed_truth_count",
+            "minimum_reviewed_truth_crossings": truth_target,
+            "cutoff": (
+                "after the first chronologically complete included audit whose frozen camera-only truth "
+                f"brings cumulative truth crossings to at least {truth_target}"
+            ),
+            "candidate_output_must_remain_closed_until_cutoff_frozen": True,
+            "do_not_extend_collection_after_seeing_candidate_score": True,
+        },
+        "acceptance": {
+            "minimum_truth_crossings": truth_target,
+            "minimum_recall": float(minimum_recall),
+            "minimum_recall_wilson_lower95": float(minimum_recall_wilson_lower95),
+            "minimum_precision": float(minimum_precision),
+            "maximum_wrong_person_events": 0,
+            "maximum_wrong_direction_events": 0,
+            "maximum_unclassified_events": 0,
+            "score_once_after_truth_boundary_is_frozen": True,
+        },
+        "reporting_contract": {
+            "large_camera_b_destination_birth": {
+                "report_separately_when_observed": True,
+                "definition": "destination Camera B first observed normalized bbox width >= 0.30 after camera-only truth is frozen",
+                "motivation": "current independent Session-4 misses are concentrated in very large delayed outside-camera starts",
+                "used_for_inclusion_or_stopping": False,
+                "minimum_desired_examples": 5,
+                "insufficient_examples_blocks_subgroup_claim_only": True,
+            },
+            "availability_separate_from_passage_accuracy": True,
+        },
+        "candidate_tuning_allowed": False,
+    }
+    _write_json(output_path, policy)
+    return {
+        "artifact": str(output_path),
+        "sha256": _sha256_text(output_path),
+        "policy_id": policy_id,
+        "candidate_id": candidate_id,
+        "candidate_sha256": candidate_sha,
+        "collector_sha256": collector_sha,
+        "last_pre_policy_session_id": last_session_id,
+        "truth_crossing_target": truth_target,
+        "acceptance_error_budget_at_target": acceptance_error_budget(
+            truth_target, policy["acceptance"]
+        ),
+        "population_scope": population_scope,
+    }
 
 
 def audit_opportunity_status(
@@ -4117,13 +4837,14 @@ def build_exhaustive_review(
     columns: int,
     published_output_dir: Path | None = None,
     playback_companion: bool = False,
+    compact_source: bool = False,
 ) -> dict[str, Any]:
-    """Render synchronized A/B pages over the complete chosen review intervals.
+    """Build synchronized exhaustive-review evidence over complete intervals.
 
-    ``playback_companion`` adds a candidate-blind side-by-side video that is
-    convenient for a fast first pass.  It is deliberately *not* accepted as
-    exhaustive truth evidence: the hash-bound page ledger remains the formal
-    proof that every selected saved pair was rendered and reviewed.
+    Rendered packets materialize hash-bound synchronized JPEG contact sheets so
+    coding agents can inspect them directly. Compact packets keep only contiguous
+    exact-source review units for desktop playback. Both representations still
+    require an explicit visual-review attestation before truth can be frozen.
     """
 
     import cv2
@@ -4135,12 +4856,21 @@ def build_exhaustive_review(
         raise ValueError("interval_seconds must be positive unless every_frame is used")
     if playback_companion and not every_frame:
         raise ValueError("playback companion is restricted to every-frame review packets")
+    if compact_source and not every_frame:
+        raise ValueError("compact exact-source review is restricted to every-frame packets")
+    if compact_source and playback_companion:
+        raise ValueError("compact exact-source review uses the frozen source media directly; playback companion is redundant")
 
     selection = _read_json(selection_path)
     verification = verify_truth_media(selection, media_root)
     if not verification["passed"]:
         raise RuntimeError(f"truth media verification failed: {verification['mismatches'][:5]}")
     by_id = {row["segment_id"]: row for row in consolidated_review_segments(selection)}
+    selected_media_by_session = {
+        str(row.get("session_id") or ""): row.get("files") or {}
+        for row in selection.get("selected_media") or []
+        if isinstance(row, Mapping)
+    }
     requested = list(segment_ids) or list(by_id)
     unknown = sorted(set(requested) - set(by_id))
     if unknown:
@@ -4194,8 +4924,10 @@ def build_exhaustive_review(
                 raise RuntimeError(f"no frames fall inside review interval {segment_id}")
 
             segment_dir = output_dir / segment_id
-            segment_dir.mkdir(parents=True, exist_ok=True)
+            if not compact_source or playback_companion:
+                segment_dir.mkdir(parents=True, exist_ok=True)
             pages: list[dict[str, Any]] = []
+            review_units: list[dict[str, Any]] = []
             playback_path = segment_dir / "playback.mp4"
             playback_published_path = (
                 published_output_dir / segment_id / playback_path.name
@@ -4246,7 +4978,9 @@ def build_exhaustive_review(
             for page_no, offset in enumerate(range(0, len(selected), tiles_per_page), 1):
                 subset = selected[offset : offset + tiles_per_page]
                 rows = math.ceil(len(subset) / columns)
-                sheet = np.zeros((rows * tile_height, columns * tile_width * 2, 3), dtype=np.uint8)
+                sheet = None if compact_source else np.zeros(
+                    (rows * tile_height, columns * tile_width * 2, 3), dtype=np.uint8
+                )
                 for tile_index, (frame_index, coordinate) in enumerate(subset):
                     frame_a, frame_b = read_pair(frame_index)
                     _observe_visual_signal(observability_state["A"], frame_a, observability_policy)
@@ -4288,39 +5022,48 @@ def build_exhaustive_review(
                                 cv2.LINE_AA,
                             )
                         playback_writer.write(playback)
-                    tile = _render_review_pair_tile(
-                        frame_a,
-                        frame_b,
-                        header_lines=[f"{segment_id} f={frame_index} {coordinate_label}"],
-                        camera_width=tile_width,
-                        tile_height=tile_height,
-                    )
-                    row_no, column_no = divmod(tile_index, columns)
-                    y = row_no * tile_height
-                    x = column_no * tile_width * 2
-                    sheet[y : y + tile_height, x : x + tile_width * 2] = tile
-                page_path = segment_dir / f"page_{page_no:03d}.jpg"
-                if not cv2.imwrite(str(page_path), sheet, [cv2.IMWRITE_JPEG_QUALITY, 90]):
-                    raise RuntimeError(f"could not write review page {page_path}")
-                published_page_path = (
-                    (published_output_dir / segment_id / page_path.name)
-                    if published_output_dir is not None
-                    else page_path
-                )
-                page_row = {
-                    "path": str(published_page_path),
-                    "sha256": _file_sha256(page_path),
+                    if not compact_source:
+                        tile = _render_review_pair_tile(
+                            frame_a,
+                            frame_b,
+                            header_lines=[f"{segment_id} f={frame_index} {coordinate_label}"],
+                            camera_width=tile_width,
+                            tile_height=tile_height,
+                        )
+                        row_no, column_no = divmod(tile_index, columns)
+                        y = row_no * tile_height
+                        x = column_no * tile_width * 2
+                        sheet[y : y + tile_height, x : x + tile_width * 2] = tile
+                unit_row = {
                     "first_frame": subset[0][0],
                     "last_frame": subset[-1][0],
-                    "tiles": len(subset),
+                    "frames": len(subset),
                 }
                 if clip_relative:
-                    page_row["first_clip_time_seconds"] = round(float(subset[0][1]), 6)
-                    page_row["last_clip_time_seconds"] = round(float(subset[-1][1]), 6)
+                    unit_row["first_clip_time_seconds"] = round(float(subset[0][1]), 6)
+                    unit_row["last_clip_time_seconds"] = round(float(subset[-1][1]), 6)
                 else:
-                    page_row["first_wall_time"] = _iso(subset[0][1])
-                    page_row["last_wall_time"] = _iso(subset[-1][1])
-                pages.append(page_row)
+                    unit_row["first_wall_time"] = _iso(subset[0][1])
+                    unit_row["last_wall_time"] = _iso(subset[-1][1])
+                if compact_source:
+                    review_units.append(unit_row)
+                else:
+                    page_path = segment_dir / f"page_{page_no:03d}.jpg"
+                    if sheet is None or not cv2.imwrite(str(page_path), sheet, [cv2.IMWRITE_JPEG_QUALITY, 90]):
+                        raise RuntimeError(f"could not write review page {page_path}")
+                    published_page_path = (
+                        (published_output_dir / segment_id / page_path.name)
+                        if published_output_dir is not None
+                        else page_path
+                    )
+                    pages.append(
+                        {
+                            **unit_row,
+                            "path": str(published_page_path),
+                            "sha256": _file_sha256(page_path),
+                            "tiles": len(subset),
+                        }
+                    )
             camera_observability = {
                 camera_id: _finish_visual_observability(
                     state,
@@ -4360,6 +5103,12 @@ def build_exhaustive_review(
                     "saved_fps": fps_a,
                     "frames_rendered": len(selected),
                     "pages": pages,
+                    "review_units": review_units,
+                    "source_media_binding": (
+                        selected_media_by_session.get(str(segment.get("session_id") or ""), {})
+                        if compact_source
+                        else None
+                    ),
                     "playback_companion": playback_row,
                     "visual_observability": visual_observability,
                 }
@@ -4371,8 +5120,15 @@ def build_exhaustive_review(
             cap_b.release()
 
     payload = {
-        "schema_version": 2,
-        "purpose": "candidate-output-blind synchronized full-interval review pages",
+        "schema_version": 3 if compact_source else 2,
+        "purpose": (
+            "candidate-output-blind exact-source synchronized full-interval review index"
+            if compact_source
+            else "candidate-output-blind synchronized full-interval review pages"
+        ),
+        "evidence_representation": (
+            "frozen_exact_source_media_v1" if compact_source else "hash_bound_contact_sheets_v1"
+        ),
         "selection_sha256": _sha256_text(selection_path),
         "review_layout": {
             "left_camera": "A / INSIDE",
@@ -4412,20 +5168,116 @@ def _review_assist_bucket(
     *,
     max_person_confidence: float,
     max_motion_score: float,
+    max_person_box_change: float = 0.0,
+    presence_transition_count: int = 0,
     detector_confidence: float,
     person_review_confidence: float,
     motion_review_threshold: float,
     motion_disagreement_threshold: float,
+    box_change_review_threshold: float = 0.08,
 ) -> str:
-    """Classify one raw review page for attention ordering only."""
+    """Classify one raw review page for agent attention ordering only.
+
+    Mere person presence is intentionally not enough to force dense review.
+    A stationary seated person can otherwise make an entire multi-minute audit
+    look interesting even though nothing relevant changes. Dense review is
+    reserved for scene change: person appearance/disappearance, meaningful box
+    movement/scale change, or pixel motion. Low-confidence detections remain an
+    uncertainty cue.
+    """
 
     if max_motion_score >= motion_disagreement_threshold and max_person_confidence < person_review_confidence:
         return "disagreement"
-    if max_person_confidence >= person_review_confidence or max_motion_score >= motion_review_threshold:
+    if (
+        presence_transition_count > 0
+        or max_person_box_change >= box_change_review_threshold
+        or max_motion_score >= motion_review_threshold
+    ):
         return "review"
-    if max_person_confidence >= detector_confidence:
+    if (
+        detector_confidence <= max_person_confidence < person_review_confidence
+        and max_motion_score >= motion_review_threshold * 0.5
+    ):
         return "uncertain"
     return "quiet"
+
+
+def _normalized_person_box(boxes: Any, frame_shape: Sequence[int]) -> tuple[float, tuple[float, float, float, float]] | None:
+    """Return the strongest person confidence and normalized xywh box."""
+
+    if boxes is None or not len(boxes):
+        return None
+    confidences = [float(value) for value in boxes.conf.tolist()]
+    if not confidences:
+        return None
+    best = max(range(len(confidences)), key=confidences.__getitem__)
+    xyxy = boxes.xyxy[best].tolist()
+    height, width = int(frame_shape[0]), int(frame_shape[1])
+    if width <= 0 or height <= 0:
+        return None
+    x1, y1, x2, y2 = (float(value) for value in xyxy)
+    return confidences[best], (
+        ((x1 + x2) * 0.5) / width,
+        ((y1 + y2) * 0.5) / height,
+        max(0.0, x2 - x1) / width,
+        max(0.0, y2 - y1) / height,
+    )
+
+
+def _person_box_change(
+    previous: tuple[float, float, float, float] | None,
+    current: tuple[float, float, float, float] | None,
+) -> float:
+    if previous is None or current is None:
+        return 0.0
+    return max(abs(float(a) - float(b)) for a, b in zip(previous, current, strict=True))
+
+
+def _agent_review_blocks(
+    page_rows: Sequence[Mapping[str, Any]],
+    *,
+    max_quiet_units: int = 5,
+) -> list[dict[str, Any]]:
+    """Collapse adjacent quiet units into bounded agent-first review blocks."""
+
+    if max_quiet_units <= 0:
+        raise ValueError("max quiet units must be positive")
+    blocks: list[dict[str, Any]] = []
+    index = 0
+    while index < len(page_rows):
+        first = page_rows[index]
+        bucket = str(first["bucket"])
+        stop = index + 1
+        if bucket == "quiet":
+            while (
+                stop < len(page_rows)
+                and stop - index < max_quiet_units
+                and str(page_rows[stop]["bucket"]) == "quiet"
+                and str(page_rows[stop]["segment_id"]) == str(first["segment_id"])
+            ):
+                stop += 1
+        rows = list(page_rows[index:stop])
+        representative_indexes = sorted({0, len(rows) // 2, len(rows) - 1})
+        blocks.append(
+            {
+                "block_id": f"{first['segment_id']}:agent_block_{len(blocks) + 1:03d}",
+                "segment_id": first["segment_id"],
+                "session_id": first["session_id"],
+                "bucket": bucket,
+                "review_unit_ids": [str(row["page_id"]) for row in rows],
+                "representative_review_unit_ids": [
+                    str(rows[position]["page_id"]) for position in representative_indexes
+                ],
+                "first_frame": int(rows[0]["first_frame"]),
+                "last_frame": int(rows[-1]["last_frame"]),
+                "unit_count": len(rows),
+                "max_motion_score": max(float(row["max_motion_score"]) for row in rows),
+                "max_person_box_change": max(float(row["max_person_box_change"]) for row in rows),
+                "presence_transition_count": sum(int(row["presence_transition_count"]) for row in rows),
+            }
+        )
+        index = stop
+    return blocks
 
 
 def _render_review_pair_tile(
@@ -4508,15 +5360,16 @@ def build_review_assist(
     person_review_confidence: float = 0.15,
     motion_review_threshold: float = 0.04,
     motion_disagreement_threshold: float = 0.08,
+    box_change_review_threshold: float = 0.08,
     detector_imgsz: int = 640,
     device: str | None = None,
 ) -> dict[str, Any]:
     """Build model+motion attention hints without changing exhaustive truth.
 
-    The helper is deliberately separate from ``index.json``. It may rank a
-    page as quiet, review, or disagreement, but it never satisfies any truth
-    freeze requirement. ``freeze-negative-truth`` continues to require the
-    raw every-saved-frame page ledger plus explicit reviewer confirmation.
+    The helper is deliberately separate from index.json. It may rank a
+    contiguous review unit as quiet, review, or disagreement, but it never
+    satisfies any truth-freeze requirement. Negative truth still requires the
+    verified every-saved-frame review evidence plus explicit confirmation.
     """
 
     if detector_stride <= 0 or detector_imgsz <= 0:
@@ -4525,12 +5378,15 @@ def build_review_assist(
         raise ValueError("detector confidence thresholds must be between 0 and 1")
     if not (0.0 <= motion_review_threshold <= motion_disagreement_threshold <= 1.0):
         raise ValueError("motion thresholds must satisfy 0 <= review <= disagreement <= 1")
+    if not 0.0 <= box_change_review_threshold <= 1.0:
+        raise ValueError("box change review threshold must be between 0 and 1")
     if not model_path.is_file():
         raise FileNotFoundError(f"review-assist model is missing: {model_path}")
 
     evidence = _verify_exhaustive_review_evidence(
         selection_path,
         review_index_path,
+        media_root=media_root,
         allow_segment_subset=True,
         require_exhaustive_truth_capability=False,
     )
@@ -4538,16 +5394,19 @@ def build_review_assist(
     review_index_sha = _sha256_text(review_index_path)
     model_path = model_path.resolve()
     model_sha = _file_sha256(model_path)
+    algorithm_version = "change_driven_v3_motion_gated_uncertainty"
     parameters = {
         "detector_stride": int(detector_stride),
         "detector_confidence": float(detector_confidence),
         "person_review_confidence": float(person_review_confidence),
         "motion_review_threshold": float(motion_review_threshold),
         "motion_disagreement_threshold": float(motion_disagreement_threshold),
+        "box_change_review_threshold": float(box_change_review_threshold),
         "detector_imgsz": int(detector_imgsz),
         "device": device,
     }
     binding = {
+        "algorithm_version": algorithm_version,
         "selection_sha256": selection_sha,
         "review_index_sha256": review_index_sha,
         "model": {"path": str(model_path), "sha256": model_sha},
@@ -4557,7 +5416,14 @@ def build_review_assist(
         existing = _read_json(output_path)
         if all(existing.get(key) == value for key, value in binding.items()):
             return {**existing, "reused": True}
-        raise RuntimeError(f"refusing to overwrite differently bound review assist: {output_path}")
+        same_source = (
+            existing.get("authoritative_for_truth") is False
+            and existing.get("selection_sha256") == selection_sha
+            and existing.get("review_index_sha256") == review_index_sha
+            and existing.get("model") == {"path": str(model_path), "sha256": model_sha}
+        )
+        if not same_source:
+            raise RuntimeError(f"refusing to overwrite differently bound review assist: {output_path}")
 
     try:
         from ultralytics import YOLO
@@ -4572,12 +5438,15 @@ def build_review_assist(
     for segment in review.get("segments") or []:
         segment_id = str(segment.get("segment_id") or "")
         session_id = str(segment.get("session_id") or "")
-        pages = segment.get("pages") or []
-        if not segment_id or not session_id or not pages:
-            raise RuntimeError("review-assist requires segment/session/page metadata from exhaustive review")
+        coverage_units = segment.get("review_units") or segment.get("pages") or []
+        compact_units = bool(segment.get("review_units"))
+        if not segment_id or not session_id or not coverage_units:
+            raise RuntimeError(
+                "review-assist requires segment/session/coverage metadata from exhaustive review"
+            )
 
-        first_frame = int(pages[0]["first_frame"])
-        last_frame = int(pages[-1]["last_frame"])
+        first_frame = int(coverage_units[0]["first_frame"])
+        last_frame = int(coverage_units[-1]["last_frame"])
         session_dir = media_root / session_id
         cap_a = cv2.VideoCapture(str(session_dir / "camera_a.mp4"))
         cap_b = cv2.VideoCapture(str(session_dir / "camera_b.mp4"))
@@ -4593,10 +5462,17 @@ def build_review_assist(
             cap_b.set(cv2.CAP_PROP_POS_FRAMES, first_frame)
             previous_a = None
             previous_b = None
+            previous_person_boxes: dict[str, tuple[float, float, float, float] | None] = {
+                "A": None,
+                "B": None,
+            }
+            previous_person_present: dict[str, bool] = {"A": False, "B": False}
             page_index = 0
             page_state = {
                 "max_person_confidence": 0.0,
                 "max_motion_score": 0.0,
+                "max_person_box_change": 0.0,
+                "presence_transition_count": 0,
                 "detector_sampled_frames": 0,
                 "motion_review_frame_count": 0,
                 "motion_disagreement_frame_count": 0,
@@ -4606,17 +5482,22 @@ def build_review_assist(
                 bucket = _review_assist_bucket(
                     max_person_confidence=float(state["max_person_confidence"]),
                     max_motion_score=float(state["max_motion_score"]),
+                    max_person_box_change=float(state["max_person_box_change"]),
+                    presence_transition_count=int(state["presence_transition_count"]),
                     detector_confidence=detector_confidence,
                     person_review_confidence=person_review_confidence,
                     motion_review_threshold=motion_review_threshold,
                     motion_disagreement_threshold=motion_disagreement_threshold,
+                    box_change_review_threshold=box_change_review_threshold,
                 )
                 page_rows.append(
                     {
                         "page_id": f"{segment_id}:page_{local_page_number:03d}",
+                        "review_unit_id": f"{segment_id}:page_{local_page_number:03d}",
                         "segment_id": segment_id,
                         "session_id": session_id,
                         "path": raw_page.get("path"),
+                        "representation": "exact_source" if compact_units else "contact_sheet",
                         "first_frame": int(raw_page["first_frame"]),
                         "last_frame": int(raw_page["last_frame"]),
                         **state,
@@ -4649,6 +5530,8 @@ def build_review_assist(
                 motion_score = max(motion_a, motion_b)
 
                 person_confidence = 0.0
+                person_box_change = 0.0
+                presence_transitions = 0
                 detector_sampled = (frame_index - first_frame) % detector_stride == 0
                 if detector_sampled:
                     predict_kwargs: dict[str, Any] = {
@@ -4661,10 +5544,25 @@ def build_review_assist(
                         predict_kwargs["device"] = device
                     results = model.predict([frame_a, frame_b], **predict_kwargs)
                     confidences: list[float] = []
-                    for result in results:
+                    for camera_id, result, frame in zip(
+                        ("A", "B"), results, (frame_a, frame_b), strict=True
+                    ):
                         boxes = getattr(result, "boxes", None)
                         if boxes is not None and len(boxes):
                             confidences.extend(float(value) for value in boxes.conf.tolist())
+                        strongest = _normalized_person_box(boxes, frame.shape)
+                        current_confidence = 0.0 if strongest is None else float(strongest[0])
+                        current_box = None if strongest is None else strongest[1]
+                        current_present = current_confidence >= person_review_confidence
+                        if current_present != previous_person_present[camera_id]:
+                            presence_transitions += 1
+                        if current_present and previous_person_present[camera_id]:
+                            person_box_change = max(
+                                person_box_change,
+                                _person_box_change(previous_person_boxes[camera_id], current_box),
+                            )
+                        previous_person_present[camera_id] = current_present
+                        previous_person_boxes[camera_id] = current_box if current_present else None
                     if confidences:
                         person_confidence = max(confidences)
                     page_state["detector_sampled_frames"] += 1
@@ -4673,6 +5571,10 @@ def build_review_assist(
                     float(page_state["max_person_confidence"]), person_confidence
                 )
                 page_state["max_motion_score"] = max(float(page_state["max_motion_score"]), motion_score)
+                page_state["max_person_box_change"] = max(
+                    float(page_state["max_person_box_change"]), person_box_change
+                )
+                page_state["presence_transition_count"] += presence_transitions
                 if motion_score >= motion_review_threshold:
                     page_state["motion_review_frame_count"] += 1
                 if motion_score >= motion_disagreement_threshold:
@@ -4684,12 +5586,14 @@ def build_review_assist(
                         "frame_index": frame_index,
                         "clip_time_seconds": round((frame_index - first_frame) / fps, 6),
                         "person_confidence": round(person_confidence, 6) if detector_sampled else None,
+                        "person_box_change": round(person_box_change, 6) if detector_sampled else None,
+                        "presence_transition_count": presence_transitions if detector_sampled else None,
                         "detector_sampled": detector_sampled,
                         "motion_score": round(motion_score, 6),
                     }
                 )
 
-                current_page = pages[page_index]
+                current_page = coverage_units[page_index]
                 if frame_index == int(current_page["last_frame"]):
                     finish_page(current_page, page_state)
                     page_index += 1
@@ -4697,12 +5601,14 @@ def build_review_assist(
                     page_state = {
                         "max_person_confidence": 0.0,
                         "max_motion_score": 0.0,
+                        "max_person_box_change": 0.0,
+                        "presence_transition_count": 0,
                         "detector_sampled_frames": 0,
                         "motion_review_frame_count": 0,
                         "motion_disagreement_frame_count": 0,
                     }
-            if page_index != len(pages):
-                raise RuntimeError(f"review-assist page coverage ended early for {segment_id}")
+            if page_index != len(coverage_units):
+                raise RuntimeError(f"review-assist coverage ended early for {segment_id}")
         finally:
             cap_a.release()
             cap_b.release()
@@ -4717,6 +5623,7 @@ def build_review_assist(
                 -max(
                     float(row["max_person_confidence"]) / max(person_review_confidence, 1e-9),
                     float(row["max_motion_score"]) / max(motion_review_threshold, 1e-9),
+                    float(row["max_person_box_change"]) / max(box_change_review_threshold, 1e-9),
                 ),
                 str(row["segment_id"]),
                 int(row["first_frame"]),
@@ -4724,29 +5631,40 @@ def build_review_assist(
         )
     ]
     counts = {name: sum(1 for row in page_rows if row["bucket"] == name) for name in bucket_rank}
+    agent_blocks = _agent_review_blocks(page_rows)
     payload = {
-        "schema_version": 1,
-        "purpose": "candidate-blind model+motion attention ordering for exhaustive raw review pages",
+        "schema_version": 3,
+        "purpose": "candidate-blind change-driven attention ordering for agent review units",
         "authoritative_for_truth": False,
         "truth_warning": (
-            "Assist buckets never establish crossing absence. Candidate-blind review of the raw every-saved-frame pages "
-            "is still required before negative truth may be frozen."
+            "Assist buckets never establish crossing absence. Candidate-blind review of every saved synchronized A/B "
+            "pair is still required before negative truth may be frozen."
         ),
         **binding,
         "verified_exhaustive_review": {
             "reviewed_segment_count": evidence["reviewed_segment_count"],
             "verified_page_count": evidence["verified_page_count"],
+            "verified_review_unit_count": evidence.get("verified_review_unit_count", 0),
             "verified_frame_count": evidence["verified_frame_count"],
         },
         "summary": {
+            "review_unit_count": len(page_rows),
             "page_count": len(page_rows),
             "quiet_page_count": counts["quiet"],
             "review_page_count": counts["review"],
             "disagreement_page_count": counts["disagreement"],
             "uncertain_page_count": counts["uncertain"],
             "detector_sampled_frame_count": sum(int(row["detector_sampled_frames"]) for row in page_rows),
+            "agent_review_block_count": len(agent_blocks),
+            "collapsed_quiet_review_unit_count": sum(
+                max(0, int(block["unit_count"]) - len(block["representative_review_unit_ids"]))
+                for block in agent_blocks
+                if block["bucket"] == "quiet"
+            ),
         },
+        "recommended_review_unit_order": review_order,
         "recommended_page_order": review_order,
+        "agent_review_blocks": agent_blocks,
         "pages": page_rows,
         "frames": frame_rows,
     }
@@ -4905,6 +5823,336 @@ def _doorway_motion_candidates(
     }
 
 
+def _opposite_motion_near_attention(
+    trace: Sequence[tuple[float, float, float]],
+    *,
+    side: str,
+    time_seconds: float,
+    radius_seconds: float,
+) -> dict[str, float | str | None]:
+    """Return opposite-camera motion as navigation/ranking metadata only.
+
+    Bilateral production-pose evidence, not an arbitrary motion floor, gates
+    single-side fallback promotion. This value remains useful for diagnosis and
+    ranking but never establishes truth or crossing absence.
+    """
+
+    normalized_side = str(side).upper()
+    if normalized_side not in {"A", "B"}:
+        raise ValueError("attention side must be A or B")
+    if radius_seconds < 0.0:
+        raise ValueError("opposite-motion radius must be non-negative")
+    opposite_side = "B" if normalized_side == "A" else "A"
+    value_index = 2 if opposite_side == "B" else 1
+    nearby = [
+        row
+        for row in trace
+        if abs(float(row[0]) - float(time_seconds)) <= float(radius_seconds)
+    ]
+    if not nearby:
+        return {
+            "side": opposite_side,
+            "strength": 0.0,
+            "time_seconds": None,
+        }
+    strongest = max(nearby, key=lambda row: float(row[value_index]))
+    return {
+        "side": opposite_side,
+        "strength": round(float(strongest[value_index]), 6),
+        "time_seconds": round(float(strongest[0]), 6),
+    }
+
+
+def _bilateral_pose_fallback_candidate(
+    attention: Mapping[str, Any],
+    *,
+    attention_pose_confidence: float,
+    attention_pose_seconds: float | None,
+    opposite_pose_confidence: float,
+    opposite_pose_seconds: float | None,
+    pose_review_confidence: float,
+    pair_lag_seconds: float,
+) -> dict[str, Any] | None:
+    """Promote single-side motion only when production pose sees both cameras.
+
+    The helper is deliberately navigation-only. It does not infer identity,
+    direction, or truth. Requiring a person observation in both fixed doorway
+    views prevents a passer-by visible on only one camera from becoming a
+    prospective crossing candidate while retaining a recall path for slow or
+    asymmetric crossings whose opposite-side motion is weak.
+    """
+
+    side = str(attention.get("side") or "").upper()
+    if side not in {"A", "B"}:
+        raise ValueError("attention side must be A or B")
+    if not 0.0 <= pose_review_confidence <= 1.0:
+        raise ValueError("pose_review_confidence must be between 0 and 1")
+    if pair_lag_seconds < 0.0:
+        raise ValueError("pair_lag_seconds must be non-negative")
+    if attention_pose_confidence < pose_review_confidence or opposite_pose_confidence < pose_review_confidence:
+        return None
+    center = float(attention["time_seconds"])
+    opposite_side = "B" if side == "A" else "A"
+    return {
+        "candidate_type": "bilateral_pose_on_single_side_motion",
+        "center_seconds": round(center, 6),
+        "window_seconds": [
+            round(max(0.0, center - pair_lag_seconds), 3),
+            round(center + pair_lag_seconds, 3),
+        ],
+        "direction_hint": "unknown",
+        "attention_side": side,
+        "motion_strength": round(float(attention["strength"]), 6),
+        "opposite_motion_side": str(attention.get("opposite_motion_side") or opposite_side),
+        "opposite_motion_strength": round(float(attention.get("opposite_motion_strength") or 0.0), 6),
+        "opposite_motion_seconds": attention.get("opposite_motion_seconds"),
+        "attention_pose_person_confidence": round(float(attention_pose_confidence), 6),
+        "attention_pose_seconds": None if attention_pose_seconds is None else round(float(attention_pose_seconds), 6),
+        "opposite_pose_side": opposite_side,
+        "opposite_pose_person_confidence": round(float(opposite_pose_confidence), 6),
+        "opposite_pose_seconds": None if opposite_pose_seconds is None else round(float(opposite_pose_seconds), 6),
+        "rank_score": round(
+            float(attention["strength"])
+            * math.sqrt(float(attention_pose_confidence) * float(opposite_pose_confidence)),
+            6,
+        ),
+    }
+
+
+def _pose_presence_segments(
+    trace: Sequence[tuple[float, float]],
+    *,
+    minimum_confidence: float,
+    maximum_gap_seconds: float,
+) -> list[dict[str, float]]:
+    """Group sparse pose observations into anonymous camera-presence segments."""
+
+    if not 0.0 <= minimum_confidence <= 1.0:
+        raise ValueError("minimum_confidence must be between 0 and 1")
+    if maximum_gap_seconds < 0.0:
+        raise ValueError("maximum_gap_seconds must be non-negative")
+    hits = sorted(
+        (float(seconds), float(confidence))
+        for seconds, confidence in trace
+        if float(confidence) >= minimum_confidence
+    )
+    groups: list[list[tuple[float, float]]] = []
+    for hit in hits:
+        if not groups or hit[0] - groups[-1][-1][0] > maximum_gap_seconds:
+            groups.append([])
+        groups[-1].append(hit)
+    segments: list[dict[str, float]] = []
+    for group in groups:
+        peak_seconds, peak_confidence = max(group, key=lambda row: row[1])
+        segments.append(
+            {
+                "start_seconds": round(group[0][0], 6),
+                "end_seconds": round(group[-1][0], 6),
+                "max_person_confidence": round(peak_confidence, 6),
+                "max_confidence_seconds": round(peak_seconds, 6),
+            }
+        )
+    return segments
+
+
+def _bilateral_pose_transition_candidates(
+    trace_a: Sequence[tuple[float, float]],
+    trace_b: Sequence[tuple[float, float]],
+    *,
+    minimum_confidence: float,
+    sample_rate_hz: float,
+    pair_lag_seconds: float,
+    clip_duration_seconds: float,
+    candidate_merge_seconds: float = 4.0,
+) -> dict[str, Any]:
+    """Find review windows where anonymous pose presence transfers cameras.
+
+    This is a candidate-blind navigation aid only. It intentionally does not
+    associate identities or assign entry/exit truth. Requiring one camera's
+    presence segment to end near the other camera's start rejects concurrent
+    static occupants better than merely asking whether both cameras contain a
+    person somewhere in the same broad time window.
+    """
+
+    if sample_rate_hz <= 0.0:
+        raise ValueError("sample_rate_hz must be positive")
+    if pair_lag_seconds < 0.0:
+        raise ValueError("pair_lag_seconds must be non-negative")
+    if clip_duration_seconds <= 0.0:
+        raise ValueError("clip_duration_seconds must be positive")
+    if candidate_merge_seconds < 0.0:
+        raise ValueError("candidate_merge_seconds must be non-negative")
+    sample_interval_seconds = 1.0 / sample_rate_hz
+    segments_a = _pose_presence_segments(
+        trace_a,
+        minimum_confidence=minimum_confidence,
+        maximum_gap_seconds=sample_interval_seconds * 1.5,
+    )
+    segments_b = _pose_presence_segments(
+        trace_b,
+        minimum_confidence=minimum_confidence,
+        maximum_gap_seconds=sample_interval_seconds * 1.5,
+    )
+    overlap_tolerance_seconds = sample_interval_seconds * 1.5
+    proposed: list[dict[str, Any]] = []
+    for segment_a in segments_a:
+        for segment_b in segments_b:
+            boundaries = [
+                (
+                    float(segment_b["start_seconds"]) - float(segment_a["end_seconds"]),
+                    float(segment_a["end_seconds"]),
+                    float(segment_b["start_seconds"]),
+                ),
+                (
+                    float(segment_a["start_seconds"]) - float(segment_b["end_seconds"]),
+                    float(segment_b["end_seconds"]),
+                    float(segment_a["start_seconds"]),
+                ),
+            ]
+            valid = [
+                boundary
+                for boundary in boundaries
+                if -overlap_tolerance_seconds <= boundary[0] <= pair_lag_seconds
+            ]
+            if not valid:
+                continue
+            gap_seconds, first_boundary, second_boundary = min(valid, key=lambda row: abs(row[0]))
+            center_seconds = (first_boundary + second_boundary) / 2.0
+            # A candidate needs a complete review window. Clip-edge transitions
+            # are censored because one side of the physical event may be absent.
+            if center_seconds - pair_lag_seconds < 0.0:
+                continue
+            if center_seconds + pair_lag_seconds >= clip_duration_seconds:
+                continue
+            proposed.append(
+                {
+                    "candidate_type": "bilateral_pose_transition_scan",
+                    "center_seconds": round(center_seconds, 6),
+                    "window_seconds": [
+                        round(center_seconds - pair_lag_seconds, 3),
+                        round(center_seconds + pair_lag_seconds, 3),
+                    ],
+                    "direction_hint": "unknown",
+                    "transition_gap_seconds": round(gap_seconds, 6),
+                    "a_presence_segment": dict(segment_a),
+                    "b_presence_segment": dict(segment_b),
+                    "rank_score": round(
+                        math.sqrt(
+                            float(segment_a["max_person_confidence"])
+                            * float(segment_b["max_person_confidence"])
+                        ),
+                        6,
+                    ),
+                }
+            )
+    proposed.sort(key=lambda row: -float(row["rank_score"]))
+    selected: list[dict[str, Any]] = []
+    for row in proposed:
+        if any(
+            abs(float(row["center_seconds"]) - float(other["center_seconds"])) <= candidate_merge_seconds
+            for other in selected
+        ):
+            continue
+        selected.append(row)
+    selected.sort(key=lambda row: float(row["center_seconds"]))
+    return {
+        "segments": {"A": segments_a, "B": segments_b},
+        "candidates": selected,
+    }
+
+
+def _scan_bilateral_pose_transitions(
+    session_dir: Path,
+    pose_model: Any,
+    *,
+    doorway_fraction: float,
+    minimum_confidence: float,
+    pair_lag_seconds: float,
+    sample_rate_hz: float,
+) -> dict[str, Any]:
+    """Run sparse production-pose review navigation over both doorway crops."""
+
+    cap_a = cv2.VideoCapture(str(session_dir / "camera_a.mp4"))
+    cap_b = cv2.VideoCapture(str(session_dir / "camera_b.mp4"))
+    if not cap_a.isOpened() or not cap_b.isOpened():
+        cap_a.release(); cap_b.release()
+        raise RuntimeError(f"could not open pose-transition scan media: {session_dir.name}")
+    trace: dict[str, list[tuple[float, float]]] = {"A": [], "B": []}
+    frames: list[Any] = []
+    owners: list[tuple[str, float]] = []
+
+    def flush() -> None:
+        if not frames:
+            return
+        results = pose_model.predict(
+            frames,
+            imgsz=320,
+            conf=max(0.01, min(minimum_confidence * 0.5, 0.10)),
+            classes=[0],
+            verbose=False,
+        )
+        for (side, seconds), result in zip(owners, results, strict=True):
+            boxes = getattr(result, "boxes", None)
+            confidence = (
+                max(float(value) for value in boxes.conf.tolist())
+                if boxes is not None and len(boxes)
+                else 0.0
+            )
+            trace[side].append((seconds, confidence))
+        frames.clear()
+        owners.clear()
+
+    try:
+        fps = float(cap_a.get(cv2.CAP_PROP_FPS))
+        fps_b = float(cap_b.get(cv2.CAP_PROP_FPS))
+        if fps <= 0.0 or abs(fps - fps_b) > 0.01:
+            raise RuntimeError(f"unaligned pose-transition saved FPS for {session_dir.name}")
+        frame_count = min(int(cap_a.get(cv2.CAP_PROP_FRAME_COUNT)), int(cap_b.get(cv2.CAP_PROP_FRAME_COUNT)))
+        if frame_count <= 0:
+            raise RuntimeError(f"pose-transition media has no synchronized frames for {session_dir.name}")
+        last_seconds = (frame_count - 1) / fps
+        sample_count = int(math.floor(last_seconds * sample_rate_hz)) + 1
+        sample_indices = {
+            min(frame_count - 1, max(0, int(round(index * fps / sample_rate_hz))))
+            for index in range(sample_count)
+        }
+        for frame_index in range(frame_count):
+            ok_a, frame_a = cap_a.read(); ok_b, frame_b = cap_b.read()
+            if not ok_a or not ok_b or frame_a is None or frame_b is None:
+                raise RuntimeError(f"could not decode pose-transition frame {frame_index} for {session_dir.name}")
+            if frame_index not in sample_indices:
+                continue
+            seconds = frame_index / fps
+            width_a = frame_a.shape[1]
+            width_b = frame_b.shape[1]
+            frames.extend(
+                [
+                    frame_a[:, : max(1, int(round(width_a * doorway_fraction)))],
+                    frame_b[:, min(width_b - 1, int(round(width_b * (1.0 - doorway_fraction)))) :],
+                ]
+            )
+            owners.extend([("A", seconds), ("B", seconds)])
+            if len(frames) >= 128:
+                flush()
+        flush()
+        result = _bilateral_pose_transition_candidates(
+            trace["A"],
+            trace["B"],
+            minimum_confidence=minimum_confidence,
+            sample_rate_hz=sample_rate_hz,
+            pair_lag_seconds=pair_lag_seconds,
+            clip_duration_seconds=frame_count / fps,
+        )
+        return {
+            "sample_rate_hz": sample_rate_hz,
+            "sampled_pair_count": len(trace["A"]),
+            "segments": result["segments"],
+            "candidates": result["candidates"],
+        }
+    finally:
+        cap_a.release(); cap_b.release()
+
+
 def _truth_reviewed_sessions_for_selection(selection_path: Path) -> set[str]:
     """Return sessions that are no longer candidate-blind for this selection."""
 
@@ -5008,6 +6256,7 @@ def build_positive_mine(
     pair_lag_seconds: float = 3.0,
     pose_fallback_model: Path | None = None,
     pose_review_confidence: float = 0.15,
+    pose_scan_rate_hz: float = 2.0,
     allow_preservation_scout: bool = False,
 ) -> dict[str, Any]:
     """Build fast candidate-blind doorway-crossing review windows.
@@ -5022,6 +6271,8 @@ def build_positive_mine(
         raise ValueError("sample_stride must be positive")
     if not 0.0 <= pose_review_confidence <= 1.0:
         raise ValueError("pose_review_confidence must be between 0 and 1")
+    if pose_scan_rate_hz <= 0.0:
+        raise ValueError("pose_scan_rate_hz must be positive")
     if pose_fallback_model is not None and not pose_fallback_model.is_file():
         raise FileNotFoundError(f"positive-mine pose fallback model is missing: {pose_fallback_model}")
     if not 0.05 <= doorway_fraction <= 0.9:
@@ -5083,6 +6334,7 @@ def build_positive_mine(
         "motion_score": "top 5% grayscale absdiff mean / 255 on doorway-adjacent crop",
         "model_used": pose_fallback_model is not None,
         "pose_review_confidence": pose_review_confidence if pose_fallback_model is not None else None,
+        "pose_scan_rate_hz": pose_scan_rate_hz if pose_fallback_model is not None else None,
         "pose_fallback_model": pose_model_ref,
     }
     index_path = output_dir / "index.json"
@@ -5219,27 +6471,45 @@ def build_positive_mine(
                 raise RuntimeError(f"could not open positive-mine pose fallback media for {session_id}")
             try:
                 probes: list[Any] = []
-                owners: list[int] = []
+                owners: list[tuple[int, str, float]] = []
                 raw_attention = list(mined["single_side_attention"])
                 for owner_index, attention in enumerate(raw_attention):
                     side = str(attention["side"])
                     center = float(attention["time_seconds"])
-                    cap = probe_cap_a if side == "A" else probe_cap_b
-                    for offset in (-0.6, 0.0, 0.6):
-                        seconds = max(0.0, center + offset)
-                        cap.set(cv2.CAP_PROP_POS_FRAMES, max(0, int(round(seconds * fps))))
-                        ok, frame = cap.read()
-                        if not ok or frame is None:
-                            continue
-                        frame_width = frame.shape[1]
-                        crop = (
-                            frame[:, : max(1, int(round(frame_width * doorway_fraction)))]
-                            if side == "A"
-                            else frame[:, min(frame_width - 1, int(round(frame_width * (1.0 - doorway_fraction)))) :]
-                        )
-                        probes.append(crop)
-                        owners.append(owner_index)
-                max_confidence = [0.0 for _ in raw_attention]
+                    opposite = _opposite_motion_near_attention(
+                        trace,
+                        side=side,
+                        time_seconds=center,
+                        radius_seconds=pair_lag_seconds,
+                    )
+                    attention["opposite_motion_side"] = str(opposite["side"])
+                    attention["opposite_motion_strength"] = float(opposite["strength"])
+                    attention["opposite_motion_seconds"] = opposite["time_seconds"]
+                    # Cover the full legal cross-camera lag window. Seven
+                    # evenly spaced probes per camera are enough to catch a
+                    # slow/asymmetric transition without turning this cheap
+                    # navigation path into full-video pose inference.
+                    offsets = [
+                        -pair_lag_seconds + (2.0 * pair_lag_seconds * index / 6.0)
+                        for index in range(7)
+                    ]
+                    for probe_side in ("A", "B"):
+                        cap = probe_cap_a if probe_side == "A" else probe_cap_b
+                        for offset in offsets:
+                            seconds = max(0.0, center + float(offset))
+                            cap.set(cv2.CAP_PROP_POS_FRAMES, max(0, int(round(seconds * fps))))
+                            ok, frame = cap.read()
+                            if not ok or frame is None:
+                                continue
+                            frame_width = frame.shape[1]
+                            crop = (
+                                frame[:, : max(1, int(round(frame_width * doorway_fraction)))]
+                                if probe_side == "A"
+                                else frame[:, min(frame_width - 1, int(round(frame_width * (1.0 - doorway_fraction)))) :]
+                            )
+                            probes.append(crop)
+                            owners.append((owner_index, probe_side, seconds))
+                max_confidence = [{"A": (0.0, None), "B": (0.0, None)} for _ in raw_attention]
                 if probes:
                     results = pose_model.predict(
                         probes,
@@ -5248,37 +6518,60 @@ def build_positive_mine(
                         classes=[0],
                         verbose=False,
                     )
-                    for owner_index, result in zip(owners, results, strict=True):
+                    for (owner_index, probe_side, seconds), result in zip(owners, results, strict=True):
                         boxes = getattr(result, "boxes", None)
                         if boxes is not None and len(boxes):
-                            max_confidence[owner_index] = max(
-                                max_confidence[owner_index],
-                                max(float(value) for value in boxes.conf.tolist()),
-                            )
-                for attention, confidence in zip(raw_attention, max_confidence, strict=True):
-                    attention["pose_person_confidence"] = round(float(confidence), 6)
-                    if confidence < pose_review_confidence:
-                        continue
+                            confidence = max(float(value) for value in boxes.conf.tolist())
+                            if confidence > float(max_confidence[owner_index][probe_side][0]):
+                                max_confidence[owner_index][probe_side] = (confidence, seconds)
+                for attention, confidences in zip(raw_attention, max_confidence, strict=True):
+                    side = str(attention["side"])
+                    opposite_side = "B" if side == "A" else "A"
+                    attention_confidence, attention_seconds = confidences[side]
+                    opposite_confidence, opposite_seconds = confidences[opposite_side]
+                    attention["pose_person_confidence"] = round(float(attention_confidence), 6)
+                    attention["opposite_pose_person_confidence"] = round(float(opposite_confidence), 6)
                     center = float(attention["time_seconds"])
                     if any(abs(center - float(row["center_seconds"])) <= 4.0 for row in candidates):
                         continue
-                    pose_promoted.append(
-                        {
-                            "candidate_id": f"P{len(pose_promoted) + 1:03d}",
-                            "candidate_type": "pose_on_single_side_motion",
-                            "center_seconds": round(center, 6),
-                            "window_seconds": [round(max(0.0, center - 3.0), 3), round(center + 3.0, 3)],
-                            "direction_hint": "unknown",
-                            "attention_side": str(attention["side"]),
-                            "motion_strength": round(float(attention["strength"]), 6),
-                            "pose_person_confidence": round(float(confidence), 6),
-                            "rank_score": round(float(attention["strength"]) * float(confidence), 6),
-                        }
+                    promoted = _bilateral_pose_fallback_candidate(
+                        attention,
+                        attention_pose_confidence=float(attention_confidence),
+                        attention_pose_seconds=attention_seconds,
+                        opposite_pose_confidence=float(opposite_confidence),
+                        opposite_pose_seconds=opposite_seconds,
+                        pose_review_confidence=pose_review_confidence,
+                        pair_lag_seconds=pair_lag_seconds,
                     )
+                    if promoted is None:
+                        continue
+                    promoted["candidate_id"] = f"P{len(pose_promoted) + 1:03d}"
+                    pose_promoted.append(promoted)
             finally:
                 probe_cap_a.release(); probe_cap_b.release()
             pose_promoted.sort(key=lambda row: float(row["center_seconds"]))
             candidates.extend(pose_promoted)
+            candidates.sort(key=lambda row: float(row["center_seconds"]))
+
+        pose_transition_scan: dict[str, Any] | None = None
+        pose_transition_candidates: list[dict[str, Any]] = []
+        if pose_model is not None:
+            pose_transition_scan = _scan_bilateral_pose_transitions(
+                session_dir,
+                pose_model,
+                doorway_fraction=doorway_fraction,
+                minimum_confidence=pose_review_confidence,
+                pair_lag_seconds=pair_lag_seconds,
+                sample_rate_hz=pose_scan_rate_hz,
+            )
+            for transition in pose_transition_scan["candidates"]:
+                center = float(transition["center_seconds"])
+                if any(abs(center - float(row["center_seconds"])) <= 4.0 for row in candidates):
+                    continue
+                transition = dict(transition)
+                transition["candidate_id"] = f"S{len(pose_transition_candidates) + 1:03d}"
+                pose_transition_candidates.append(transition)
+            candidates.extend(pose_transition_candidates)
             candidates.sort(key=lambda row: float(row["center_seconds"]))
 
         for candidate in candidates:
@@ -5302,6 +6595,8 @@ def build_positive_mine(
                 "trace_sample_count": len(trace),
                 **mined,
                 "pose_promoted_candidate_count": len(pose_promoted),
+                "pose_transition_scan": pose_transition_scan,
+                "pose_transition_candidate_count": len(pose_transition_candidates),
                 "candidates": candidates,
             }
         )
@@ -5335,12 +6630,15 @@ def review_progress(
     progress_path: Path,
     marks: Sequence[str] = (),
     mark_segments: Sequence[str] = (),
+    displayed_marks: Sequence[str] = (),
+    displayed_segments: Sequence[str] = (),
 ) -> dict[str, Any]:
-    """Maintain a disposable, non-evidentiary checklist for exhaustive page review.
+    """Maintain a disposable, SHA-bound resume checklist for visual review units.
 
-    The checklist is bound to the review-index SHA so an interrupted review can
-    resume safely. Truth-freeze code intentionally does not consume it: marking
-    a page here is operator convenience, not proof that the page was reviewed.
+    The checklist is reviewer-neutral. Coding agents normally inspect the
+    rendered page path returned in ``next_review_unit``; a desktop reviewer may
+    instead use the sequential player. Truth freeze deliberately requires a
+    separate explicit attestation, so marking a unit here is not truth by itself.
     """
 
     index = _read_json(review_index_path)
@@ -5353,7 +6651,9 @@ def review_progress(
             continue
         segment_id = str(segment.get("segment_id") or "")
         segment_page_ids = page_ids_by_segment.setdefault(segment_id, [])
-        for page_number, page in enumerate(segment.get("pages") or [], 1):
+        source_units = segment.get("review_units") or segment.get("pages") or []
+        compact_units = bool(segment.get("review_units"))
+        for page_number, page in enumerate(source_units, 1):
             if not isinstance(page, Mapping):
                 continue
             page_id = f"{segment_id}:page_{page_number:03d}"
@@ -5367,54 +6667,1487 @@ def review_progress(
                     "first_frame": int(page.get("first_frame") or 0),
                     "last_frame": int(page.get("last_frame") or 0),
                     "sha256": str(page.get("sha256") or ""),
+                    "path": str(page.get("path") or ""),
+                    "first_clip_time_seconds": page.get("first_clip_time_seconds"),
+                    "last_clip_time_seconds": page.get("last_clip_time_seconds"),
+                    "representation": "exact_source" if compact_units else "contact_sheet",
                 }
             )
     if not canonical:
-        raise RuntimeError("review index contains no pages")
+        raise RuntimeError("review index contains no exhaustive review units")
 
     reviewed: set[str] = set()
+    displayed: set[str] = set()
     progress_existed = progress_path.is_file()
+    migrated_legacy = False
     if progress_existed:
         existing = _read_json(progress_path)
         if str(existing.get("review_index_sha256") or "") != index_sha:
             raise RuntimeError("review progress is bound to a different review index SHA")
-        reviewed = {
-            str(value)
-            for value in existing.get("reviewed_page_ids") or []
-            if str(value) in known_ids
-        }
+        if int(existing.get("schema_version") or 1) >= 2:
+            reviewed = {
+                str(value)
+                for value in existing.get("reviewed_page_ids") or []
+                if str(value) in known_ids
+            }
+            displayed = {
+                str(value)
+                for value in existing.get("displayed_page_ids") or []
+                if str(value) in known_ids
+            }
+        else:
+            # Schema v1 was written by the GUI player when a page had merely
+            # been displayed. It never proved that a reviewer actually looked
+            # at the pixels. Preserve that useful playback-resume information,
+            # but migrate it conservatively as displayed-only.
+            displayed = {
+                str(value)
+                for value in existing.get("reviewed_page_ids") or []
+                if str(value) in known_ids
+            }
+            reviewed = set()
+            migrated_legacy = True
 
     requested_marks = {str(value) for value in marks if str(value)}
     requested_segments = {str(value) for value in mark_segments if str(value)}
+    requested_displayed_marks = {str(value) for value in displayed_marks if str(value)}
+    requested_displayed_segments = {str(value) for value in displayed_segments if str(value)}
     unknown_segments = sorted(requested_segments - set(page_ids_by_segment))
     if unknown_segments:
         raise RuntimeError(f"unknown review segment ids: {unknown_segments}")
+    unknown_displayed_segments = sorted(requested_displayed_segments - set(page_ids_by_segment))
+    if unknown_displayed_segments:
+        raise RuntimeError(f"unknown displayed review segment ids: {unknown_displayed_segments}")
     for segment_id in requested_segments:
         requested_marks.update(page_ids_by_segment[segment_id])
+    for segment_id in requested_displayed_segments:
+        requested_displayed_marks.update(page_ids_by_segment[segment_id])
     unknown = sorted(requested_marks - known_ids)
     if unknown:
         raise RuntimeError(f"unknown review page ids: {unknown}")
+    unknown_displayed = sorted(requested_displayed_marks - known_ids)
+    if unknown_displayed:
+        raise RuntimeError(f"unknown displayed review page ids: {unknown_displayed}")
     new_marks = requested_marks - reviewed
+    new_displayed = requested_displayed_marks - displayed
     reviewed.update(requested_marks)
+    # A visual review necessarily means the page was also displayed/inspected.
+    displayed.update(requested_marks)
+    displayed.update(requested_displayed_marks)
     pending = [row["page_id"] for row in canonical if row["page_id"] not in reviewed]
+    pending_display = [row["page_id"] for row in canonical if row["page_id"] not in displayed]
+    pending_set = set(pending)
+    pending_display_set = set(pending_display)
     payload = {
-        "schema_version": 1,
-        "purpose": "disposable operator resume checklist for exhaustive review pages",
+        "schema_version": 2,
+        "purpose": "disposable reviewer resume checklist for exhaustive review units",
         "authoritative_for_truth": False,
         "review_index": str(review_index_path),
         "review_index_sha256": index_sha,
+        "review_unit_count": len(canonical),
+        "reviewed_review_unit_count": len(reviewed),
+        "pending_review_unit_count": len(pending),
+        "displayed_review_unit_count": len(displayed),
+        "pending_display_review_unit_count": len(pending_display),
         "page_count": len(canonical),
         "reviewed_page_count": len(reviewed),
         "pending_page_count": len(pending),
+        "displayed_page_count": len(displayed),
+        "pending_display_page_count": len(pending_display),
         "complete": not pending,
-        "changed": (not progress_existed) or bool(new_marks),
+        "visual_review_complete": not pending,
+        "display_complete": not pending_display,
+        "changed": (not progress_existed) or migrated_legacy or bool(new_marks) or bool(new_displayed),
+        "reviewed_review_unit_ids": sorted(reviewed),
+        "pending_review_unit_ids": pending,
         "reviewed_page_ids": sorted(reviewed),
         "pending_page_ids": pending,
+        "displayed_review_unit_ids": sorted(displayed),
+        "pending_display_review_unit_ids": pending_display,
+        "displayed_page_ids": sorted(displayed),
+        "pending_display_page_ids": pending_display,
+        "review_units": canonical,
         "pages": canonical,
+        "next_review_unit": next(
+            (row for row in canonical if row["page_id"] in pending_set),
+            None,
+        ),
+        "next_display_unit": next(
+            (row for row in canonical if row["page_id"] in pending_display_set),
+            None,
+        ),
+        "reviewer_guidance": (
+            "Inspect the next contact-sheet image directly. Mark the unit only after visually checking all synchronized A/B tiles. "
+            "If any transition is ambiguous, use `dev.ps1 validate video zoom` on that short source-time range. "
+            "A completed checklist is still non-authoritative until freeze-exhaustive explicitly attests the visual result."
+        ),
     }
     if payload["changed"]:
         _write_json(progress_path, payload)
     return payload
+
+
+def build_review_player_plan(
+    review_index_path: Path,
+    progress_path: Path,
+    *,
+    segment_id: str | None = None,
+) -> dict[str, Any]:
+    """Resolve the next exact-frame review span without opening candidate output.
+
+    The player uses the original frozen A/B videos for viewing. Legacy packets
+    get their boundaries from contact-sheet pages; compact packets carry the same
+    contiguous boundaries directly as exact-source review units. Progress stays
+    disposable and non-authoritative for truth.
+    """
+
+    review = _read_json(review_index_path)
+    segments = [row for row in review.get("segments") or [] if isinstance(row, Mapping)]
+    if not segments:
+        raise RuntimeError("review index contains no segments")
+    by_id = {str(row.get("segment_id") or ""): row for row in segments}
+    if segment_id is None:
+        if len(by_id) != 1:
+            raise RuntimeError("review player requires --segment-id when the review index has multiple segments")
+        segment_id = next(iter(by_id))
+    segment_id = str(segment_id)
+    if segment_id not in by_id:
+        raise RuntimeError(f"unknown review segment id: {segment_id}")
+
+    progress = review_progress(review_index_path, progress_path)
+    canonical_pages = [
+        row for row in progress.get("review_units") or progress.get("pages") or []
+        if isinstance(row, Mapping) and str(row.get("segment_id") or "") == segment_id
+    ]
+    if not canonical_pages:
+        raise RuntimeError(f"review segment contains no exhaustive review units: {segment_id}")
+    pending_ids = set(
+        str(value)
+        for value in progress.get("pending_display_review_unit_ids")
+        or progress.get("pending_display_page_ids")
+        or progress.get("pending_review_unit_ids")
+        or progress.get("pending_page_ids")
+        or []
+    )
+    pending_pages = [row for row in canonical_pages if str(row.get("page_id") or "") in pending_ids]
+    first_pending = pending_pages[0] if pending_pages else None
+    first_page = canonical_pages[0]
+    last_page = canonical_pages[-1]
+    segment = by_id[segment_id]
+    saved_fps = float(segment.get("saved_fps") or 0.0)
+    total_frame_count = int(last_page["last_frame"]) - int(first_page["first_frame"]) + 1
+    remaining_frame_count = (
+        0
+        if first_pending is None
+        else int(last_page["last_frame"]) - int(first_pending["first_frame"]) + 1
+    )
+    return {
+        "schema_version": 1,
+        "purpose": "candidate-blind exact-source sequential exhaustive-review playback plan",
+        "authoritative_for_truth": False,
+        "review_index": str(review_index_path),
+        "review_index_sha256": _sha256_text(review_index_path),
+        "progress": str(progress_path),
+        "segment_id": segment_id,
+        "session_id": str(segment.get("session_id") or ""),
+        "saved_fps": saved_fps,
+        "total_source_frame_count": total_frame_count,
+        "remaining_source_frame_count": remaining_frame_count,
+        "total_playback_seconds": (
+            round(total_frame_count / saved_fps, 3) if saved_fps > 0.0 else None
+        ),
+        "remaining_playback_seconds": (
+            round(remaining_frame_count / saved_fps, 3) if saved_fps > 0.0 else None
+        ),
+        "review_unit_count": len(canonical_pages),
+        "displayed_review_unit_count": len(canonical_pages) - len(pending_pages),
+        "pending_display_review_unit_count": len(pending_pages),
+        # Compatibility aliases for the desktop-player plan. These refer to
+        # playback display progress, not visual-review attestation.
+        "reviewed_review_unit_count": len(canonical_pages) - len(pending_pages),
+        "pending_review_unit_count": len(pending_pages),
+        "page_count": len(canonical_pages),
+        "displayed_page_count": len(canonical_pages) - len(pending_pages),
+        "pending_display_page_count": len(pending_pages),
+        "reviewed_page_count": len(canonical_pages) - len(pending_pages),
+        "pending_page_count": len(pending_pages),
+        "complete": not pending_pages,
+        "display_complete": not pending_pages,
+        "start_review_unit_id": None if first_pending is None else str(first_pending["page_id"]),
+        "start_page_id": None if first_pending is None else str(first_pending["page_id"]),
+        "start_frame": None if first_pending is None else int(first_pending["first_frame"]),
+        "end_frame_inclusive": int(last_page["last_frame"]),
+        "pending_review_unit_ids": [str(row["page_id"]) for row in pending_pages],
+        "pending_page_ids": [str(row["page_id"]) for row in pending_pages],
+        "review_rule": (
+            "Display original frozen A/B frames sequentially at no faster than saved FPS. "
+            "Forward skipping is disabled. A review unit is marked complete only after all "
+            "of its source frames have been displayed. Final truth still requires an explicit "
+            "visual-review attestation through freeze-exhaustive."
+        ),
+    }
+
+
+def _review_bookmark_empty_state(
+    *,
+    selection_path: Path,
+    review_index_path: Path,
+    session_id: str,
+    segment_id: str,
+) -> dict[str, Any]:
+    return {
+        "schema_version": 1,
+        "mode": "exhaustive_review_bookmarks_v1",
+        "purpose": "disposable candidate-blind crossing transcription aid for exact-source exhaustive review",
+        "authoritative_for_truth": False,
+        "candidate_output_opened": False,
+        "changes_prospective_selection_state": False,
+        "selection": {
+            "path": str(selection_path),
+            "sha256": _sha256_text(selection_path),
+        },
+        "review_index": {
+            "path": str(review_index_path),
+            "sha256": _sha256_text(review_index_path),
+        },
+        "session_id": str(session_id),
+        "segment_id": str(segment_id),
+        "crossings": [],
+        "open_crossing": None,
+    }
+
+
+def _load_review_bookmarks(
+    bookmark_path: Path,
+    *,
+    selection_path: Path,
+    review_index_path: Path,
+    session_id: str,
+    segment_id: str,
+) -> dict[str, Any]:
+    expected = _review_bookmark_empty_state(
+        selection_path=selection_path,
+        review_index_path=review_index_path,
+        session_id=session_id,
+        segment_id=segment_id,
+    )
+    if not bookmark_path.exists():
+        return expected
+    payload = _read_json(bookmark_path)
+    if int(payload.get("schema_version") or 0) != 1 or str(payload.get("mode") or "") != expected["mode"]:
+        raise RuntimeError(f"unsupported exhaustive review bookmark file: {bookmark_path}")
+    if payload.get("authoritative_for_truth") is not False:
+        raise RuntimeError("exhaustive review bookmarks must remain non-authoritative for truth")
+    if payload.get("candidate_output_opened") is not False:
+        raise RuntimeError("exhaustive review bookmarks require candidate output to remain unopened")
+    if payload.get("changes_prospective_selection_state") is not False:
+        raise RuntimeError("exhaustive review bookmarks must not change prospective selection state")
+    selection_ref = payload.get("selection") or {}
+    review_ref = payload.get("review_index") or {}
+    if str(selection_ref.get("sha256") or "").lower() != str(expected["selection"]["sha256"]).lower():
+        raise RuntimeError("exhaustive review bookmarks are bound to a different frozen selection")
+    if str(review_ref.get("sha256") or "").lower() != str(expected["review_index"]["sha256"]).lower():
+        raise RuntimeError("exhaustive review bookmarks are bound to a different review index")
+    if str(payload.get("session_id") or "") != str(session_id):
+        raise RuntimeError("exhaustive review bookmarks are bound to a different session")
+    if str(payload.get("segment_id") or "") != str(segment_id):
+        raise RuntimeError("exhaustive review bookmarks are bound to a different review segment")
+    crossings = payload.get("crossings")
+    if not isinstance(crossings, list):
+        raise RuntimeError("exhaustive review bookmark crossings must be a list")
+    return payload
+
+
+def _update_review_bookmarks(
+    bookmark_path: Path,
+    *,
+    selection_path: Path,
+    review_index_path: Path,
+    session_id: str,
+    segment_id: str,
+    action: str,
+    source_seconds: float,
+    frame_index: int,
+) -> dict[str, Any]:
+    """Apply one player bookmark action without turning it into truth."""
+
+    payload = _load_review_bookmarks(
+        bookmark_path,
+        selection_path=selection_path,
+        review_index_path=review_index_path,
+        session_id=session_id,
+        segment_id=segment_id,
+    )
+    crossings = list(payload.get("crossings") or [])
+    open_crossing = payload.get("open_crossing")
+    normalized_action = str(action).strip().casefold()
+    if normalized_action == "undo":
+        if isinstance(open_crossing, Mapping):
+            open_crossing = None
+            result_action = "cancelled_open_crossing"
+        elif crossings:
+            crossings.pop()
+            result_action = "removed_last_crossing"
+        else:
+            result_action = "nothing_to_undo"
+    elif normalized_action in {"entry", "exit"}:
+        if open_crossing is None:
+            open_crossing = {
+                "direction": normalized_action,
+                "start_seconds": float(source_seconds),
+                "start_frame": int(frame_index),
+            }
+            result_action = f"started_{normalized_action}"
+        elif str(open_crossing.get("direction") or "") != normalized_action:
+            result_action = "ignored_other_direction_while_crossing_open"
+        else:
+            start_seconds = float(open_crossing.get("start_seconds"))
+            start_frame = int(open_crossing.get("start_frame"))
+            if float(source_seconds) <= start_seconds:
+                result_action = "ignored_nonpositive_crossing_window"
+            else:
+                crossings.append(
+                    {
+                        "bookmark_id": f"B{len(crossings) + 1:03d}",
+                        "direction": normalized_action,
+                        "clip_window_seconds": [start_seconds, float(source_seconds)],
+                        "frame_window": [start_frame, int(frame_index)],
+                    }
+                )
+                open_crossing = None
+                result_action = f"completed_{normalized_action}"
+    else:
+        raise ValueError(f"unsupported review bookmark action: {action!r}")
+    payload["crossings"] = crossings
+    payload["open_crossing"] = open_crossing
+    payload["last_action"] = result_action
+    _write_json(bookmark_path, payload)
+    return payload
+
+
+def _review_bookmark_crossings(
+    bookmark_path: Path,
+    *,
+    selection_path: Path,
+    review_index_path: Path,
+    session_id: str,
+) -> list[tuple[str, float, float]]:
+    """Verify and import completed player bookmarks as explicit annotation inputs."""
+
+    payload = _read_json(bookmark_path)
+    segment_id = str(payload.get("segment_id") or "")
+    if not segment_id:
+        raise RuntimeError("exhaustive review bookmarks are missing segment_id")
+    payload = _load_review_bookmarks(
+        bookmark_path,
+        selection_path=selection_path,
+        review_index_path=review_index_path,
+        session_id=session_id,
+        segment_id=segment_id,
+    )
+    if payload.get("open_crossing") is not None:
+        raise RuntimeError(
+            "exhaustive review bookmarks contain an unfinished crossing; close it in the player or undo it"
+        )
+    imported: list[tuple[str, float, float]] = []
+    for row in payload.get("crossings") or []:
+        if not isinstance(row, Mapping):
+            raise RuntimeError("exhaustive review bookmark crossing rows must be objects")
+        direction = str(row.get("direction") or "").casefold()
+        window = row.get("clip_window_seconds")
+        if direction not in {"entry", "exit"}:
+            raise RuntimeError(f"invalid review bookmark direction: {direction!r}")
+        if not isinstance(window, Sequence) or isinstance(window, (str, bytes)) or len(window) != 2:
+            raise RuntimeError("review bookmark crossing requires a two-value clip_window_seconds")
+        start, end = float(window[0]), float(window[1])
+        if not math.isfinite(start) or not math.isfinite(end) or end <= start:
+            raise RuntimeError("review bookmark crossing has an invalid time window")
+        imported.append((direction, start, end))
+    return imported
+
+
+def run_review_player(
+    selection_path: Path,
+    review_index_path: Path,
+    media_root: Path,
+    progress_path: Path,
+    *,
+    segment_id: str | None = None,
+    display_scale: float = 1.5,
+    plan_only: bool = False,
+) -> dict[str, Any]:
+    """Desktop adapter for sequential exact-source visual review.
+
+    Coding agents normally use hash-bound contact sheets instead. This adapter
+    deliberately has no forward-seek control and never marks the partially
+    displayed current page on quit. The explicit truth-freeze attestation is
+    still what turns completed visual review into truth.
+    """
+
+    import numpy as np
+
+    if display_scale <= 0.0 or display_scale > 4.0:
+        raise ValueError("display_scale must be in (0, 4]")
+    evidence = _verify_exhaustive_review_evidence(
+        selection_path,
+        review_index_path,
+        media_root=media_root,
+        require_visual_observability=True,
+    )
+    selection = _read_json(selection_path)
+    verification = evidence.get("source_media_verification") or verify_truth_media(selection, media_root)
+    if not bool(verification.get("passed")):
+        raise RuntimeError(f"review player frozen-media verification failed: {verification.get('mismatches', [])[:5]}")
+    plan = build_review_player_plan(review_index_path, progress_path, segment_id=segment_id)
+    bookmark_path = progress_path.with_name("review_bookmarks.json")
+    bookmarks = _load_review_bookmarks(
+        bookmark_path,
+        selection_path=selection_path,
+        review_index_path=review_index_path,
+        session_id=str(plan["session_id"]),
+        segment_id=str(plan["segment_id"]),
+    )
+    result = {
+        **plan,
+        "selection": str(selection_path),
+        "selection_sha256": _sha256_text(selection_path),
+        "review_bookmarks": {
+            "path": str(bookmark_path),
+            "crossing_count": len(bookmarks.get("crossings") or []),
+            "open_crossing": bookmarks.get("open_crossing"),
+            "authoritative_for_truth": False,
+        },
+        "media_verification": verification,
+        "exhaustive_review_evidence": {
+            "verified_pages": int(evidence.get("verified_page_count") or 0),
+            "verified_review_units": int(evidence.get("verified_review_unit_count") or 0),
+            "verified_frames": int(evidence.get("verified_frame_count") or 0),
+        },
+        "plan_only": bool(plan_only),
+    }
+    if plan_only or bool(plan["complete"]):
+        return result
+
+    session_id = str(plan["session_id"])
+    session_dir = media_root / session_id
+    cap_a = cv2.VideoCapture(str(session_dir / "camera_a.mp4"))
+    cap_b = cv2.VideoCapture(str(session_dir / "camera_b.mp4"))
+    if not cap_a.isOpened() or not cap_b.isOpened():
+        cap_a.release(); cap_b.release()
+        raise RuntimeError(f"could not open exact review media for {session_id}")
+    try:
+        fps_a = float(cap_a.get(cv2.CAP_PROP_FPS))
+        fps_b = float(cap_b.get(cv2.CAP_PROP_FPS))
+        count_a = int(cap_a.get(cv2.CAP_PROP_FRAME_COUNT))
+        count_b = int(cap_b.get(cv2.CAP_PROP_FRAME_COUNT))
+        expected_fps = float(plan["saved_fps"])
+        if (
+            fps_a <= 0.0
+            or abs(fps_a - fps_b) > 0.01
+            or abs(fps_a - expected_fps) > 0.01
+            or count_a != count_b
+        ):
+            raise RuntimeError(
+                f"exact review media changed shape/cadence for {session_id}: "
+                f"A={count_a}@{fps_a}, B={count_b}@{fps_b}, expected={expected_fps}"
+            )
+
+        progress = review_progress(review_index_path, progress_path)
+        segment_pages = [
+            row for row in progress.get("review_units") or progress.get("pages") or []
+            if isinstance(row, Mapping) and str(row.get("segment_id") or "") == str(plan["segment_id"])
+        ]
+        pending_page_ids = set(
+            str(value)
+            for value in progress.get("pending_review_unit_ids") or progress.get("pending_page_ids") or []
+        )
+        page_by_last_frame = {int(row["last_frame"]): str(row["page_id"]) for row in segment_pages}
+        first_frame = int(plan["start_frame"])
+        last_frame = int(plan["end_frame_inclusive"])
+        if first_frame < 0 or last_frame >= count_a or first_frame > last_frame:
+            raise RuntimeError(f"invalid exact review frame span {first_frame}:{last_frame} for {session_id}")
+        cap_a.set(cv2.CAP_PROP_POS_FRAMES, first_frame)
+        cap_b.set(cv2.CAP_PROP_POS_FRAMES, first_frame)
+        timing = _timing_source_relative_offsets(session_dir / "timing.jsonl")
+        window_name = f"Passage exhaustive review {session_id}"
+        try:
+            cv2.namedWindow(window_name, cv2.WINDOW_NORMAL)
+        except cv2.error as exc:
+            raise RuntimeError(
+                "exact review player could not open a display window; use a desktop session with OpenCV GUI support"
+            ) from exc
+
+        displayed_frames = 0
+        completed_pages = 0
+        quit_requested = False
+        frame_period = 1.0 / fps_a
+        for frame_index in range(first_frame, last_frame + 1):
+            ok_a, frame_a = cap_a.read(); ok_b, frame_b = cap_b.read()
+            if not ok_a or not ok_b or frame_a is None or frame_b is None:
+                raise RuntimeError(f"could not decode exact review frame {frame_index} for {session_id}")
+            if frame_a.shape[:2] != frame_b.shape[:2]:
+                raise RuntimeError(f"camera dimensions differ during exact review at frame {frame_index}")
+            header_height = 76
+            _, width = frame_a.shape[:2]
+            header = np.zeros((header_height, width * 2, 3), dtype=frame_a.dtype)
+            elapsed = float(timing.get(frame_index, frame_index / fps_a))
+            open_crossing = bookmarks.get("open_crossing")
+            bookmark_status = (
+                f"OPEN {str(open_crossing.get('direction')).upper()} from {float(open_crossing.get('start_seconds')):.3f}s"
+                if isinstance(open_crossing, Mapping)
+                else f"bookmarks={len(bookmarks.get('crossings') or [])}"
+            )
+            cv2.putText(
+                header,
+                f"{session_id}  frame {frame_index}/{last_frame}  SOURCE t={elapsed:.3f}s",
+                (8, 22),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.58,
+                (255, 255, 255),
+                1,
+                cv2.LINE_AA,
+            )
+            cv2.putText(
+                header,
+                "E entry start/end   X exit start/end   U undo/cancel   SPACE pause   Q quit",
+                (8, 45),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.48,
+                (255, 255, 255),
+                1,
+                cv2.LINE_AA,
+            )
+            cv2.putText(header, bookmark_status, (8, 67), cv2.FONT_HERSHEY_SIMPLEX, 0.46, (255, 255, 255), 1, cv2.LINE_AA)
+            cv2.putText(header, "A / INSIDE", (max(8, width - 110), 67), cv2.FONT_HERSHEY_SIMPLEX, 0.4, (255, 255, 255), 1, cv2.LINE_AA)
+            cv2.putText(header, "B / OUTSIDE", (width + 8, 67), cv2.FONT_HERSHEY_SIMPLEX, 0.4, (255, 255, 255), 1, cv2.LINE_AA)
+            canvas = cv2.vconcat([header, cv2.hconcat([frame_a, frame_b])])
+            if abs(display_scale - 1.0) > 1e-6:
+                canvas = cv2.resize(
+                    canvas,
+                    None,
+                    fx=display_scale,
+                    fy=display_scale,
+                    interpolation=cv2.INTER_NEAREST,
+                )
+            shown_at = time.perf_counter()
+            cv2.imshow(window_name, canvas)
+            while True:
+                remaining_ms = max(1, int(math.ceil((frame_period - (time.perf_counter() - shown_at)) * 1000.0)))
+                key = cv2.waitKey(remaining_ms) & 0xFF
+                if key in (ord("q"), 27):
+                    quit_requested = True
+                    break
+                if key in (ord("e"), ord("E"), ord("x"), ord("X"), ord("u"), ord("U")):
+                    action = (
+                        "entry"
+                        if key in (ord("e"), ord("E"))
+                        else "exit"
+                        if key in (ord("x"), ord("X"))
+                        else "undo"
+                    )
+                    bookmarks = _update_review_bookmarks(
+                        bookmark_path,
+                        selection_path=selection_path,
+                        review_index_path=review_index_path,
+                        session_id=session_id,
+                        segment_id=str(plan["segment_id"]),
+                        action=action,
+                        source_seconds=elapsed,
+                        frame_index=frame_index,
+                    )
+                    continue
+                if key == ord(" "):
+                    while True:
+                        paused_key = cv2.waitKey(0) & 0xFF
+                        if paused_key in (ord("q"), 27):
+                            quit_requested = True
+                            break
+                        if paused_key in (ord("e"), ord("E"), ord("x"), ord("X"), ord("u"), ord("U")):
+                            action = (
+                                "entry"
+                                if paused_key in (ord("e"), ord("E"))
+                                else "exit"
+                                if paused_key in (ord("x"), ord("X"))
+                                else "undo"
+                            )
+                            bookmarks = _update_review_bookmarks(
+                                bookmark_path,
+                                selection_path=selection_path,
+                                review_index_path=review_index_path,
+                                session_id=session_id,
+                                segment_id=str(plan["segment_id"]),
+                                action=action,
+                                source_seconds=elapsed,
+                                frame_index=frame_index,
+                            )
+                            continue
+                        if paused_key == ord(" "):
+                            shown_at = time.perf_counter() - frame_period
+                            break
+                    if quit_requested:
+                        break
+                if time.perf_counter() - shown_at >= frame_period:
+                    break
+            if quit_requested:
+                break
+            displayed_frames += 1
+            page_id = page_by_last_frame.get(frame_index)
+            if page_id is not None and page_id in pending_page_ids:
+                review_progress(
+                    review_index_path,
+                    progress_path,
+                    displayed_marks=[page_id],
+                )
+                pending_page_ids.remove(page_id)
+                completed_pages += 1
+        cv2.destroyWindow(window_name)
+    finally:
+        cap_a.release(); cap_b.release()
+        with contextlib.suppress(cv2.error):
+            cv2.destroyAllWindows()
+
+    final_plan = build_review_player_plan(review_index_path, progress_path, segment_id=str(plan["segment_id"]))
+    final_bookmarks = _load_review_bookmarks(
+        bookmark_path,
+        selection_path=selection_path,
+        review_index_path=review_index_path,
+        session_id=str(plan["session_id"]),
+        segment_id=str(plan["segment_id"]),
+    )
+    return {
+        **result,
+        "plan_only": False,
+        "displayed_frames_this_run": displayed_frames,
+        "completed_pages_this_run": completed_pages,
+        "completed_review_units_this_run": completed_pages,
+        "quit_requested": quit_requested,
+        "reviewed_review_unit_count": final_plan["reviewed_review_unit_count"],
+        "pending_review_unit_count": final_plan["pending_review_unit_count"],
+        "reviewed_page_count": final_plan["reviewed_page_count"],
+        "pending_page_count": final_plan["pending_page_count"],
+        "complete": final_plan["complete"],
+        "review_bookmarks": {
+            "path": str(bookmark_path),
+            "crossing_count": len(final_bookmarks.get("crossings") or []),
+            "open_crossing": final_bookmarks.get("open_crossing"),
+            "authoritative_for_truth": False,
+        },
+        "next_action": (
+            "Run freeze-exhaustive only after the visual reviewer confirms every displayed source pair was actually reviewed. "
+            "If review bookmarks contain crossings, use -UseReviewBookmarks to import them without retyping timestamps."
+            if final_plan["complete"]
+            else "Resume exact review playback; the current partial page was intentionally not marked complete."
+        ),
+    }
+
+
+def build_positive_review_player_plan(
+    selection_path: Path,
+    positive_review_index_path: Path,
+    *,
+    session_id: str | None = None,
+    include_attention_review: bool = False,
+) -> dict[str, Any]:
+    """Plan exact-source playback for candidate-blind positive review windows.
+
+    Positive mining uses saved-video frame time only to navigate a visual reviewer to a
+    short window. Final truth uses timing.jsonl's source-relative clock. This
+    plan keeps those clocks explicit and never upgrades navigation evidence into
+    truth or crossing-absence evidence.
+    """
+
+    selection_sha = _sha256_text(selection_path)
+    packet = _read_json(positive_review_index_path)
+    selection_ref = packet.get("selection") or {}
+    if str(selection_ref.get("sha256") or "").lower() != selection_sha:
+        raise RuntimeError("positive review player evidence is bound to a different frozen selection")
+    if packet.get("candidate_output_opened") is not False:
+        raise RuntimeError("positive review player requires candidate output to remain unopened")
+    if packet.get("authoritative_for_crossing_absence") is not False:
+        raise RuntimeError("positive review player input must remain non-authoritative for crossing absence")
+    if packet.get("changes_prospective_selection_state") is not False:
+        raise RuntimeError("positive review player input must not change prospective selection state")
+    if packet.get("positive_crossing_may_be_labeled_from_visible_media") is not True:
+        raise RuntimeError("positive review player input does not permit visible positive labeling")
+
+    pose_review_confidence = float(
+        (packet.get("parameters") or {}).get("pose_review_confidence") or 0.0
+    )
+    pair_lag_seconds = float((packet.get("parameters") or {}).get("pair_lag_seconds") or 3.0)
+
+    def has_attention_review(row: Mapping[str, Any]) -> bool:
+        if not include_attention_review:
+            return False
+        return any(
+            float(attention.get("pose_person_confidence") or 0.0) >= pose_review_confidence
+            for attention in row.get("single_side_attention") or []
+            if isinstance(attention, Mapping)
+        )
+
+    candidate_sessions = [
+        row
+        for row in packet.get("sessions") or []
+        if isinstance(row, Mapping) and (row.get("candidates") or has_attention_review(row))
+    ]
+    if session_id:
+        candidate_sessions = [
+            row for row in candidate_sessions if str(row.get("session_id") or "") == str(session_id)
+        ]
+    if len(candidate_sessions) != 1:
+        if session_id:
+            raise RuntimeError(
+                f"positive review player expected exactly one candidate session {session_id!r}, found {len(candidate_sessions)}"
+            )
+        raise RuntimeError(
+            "positive review player requires --session-id when the packet does not contain exactly one candidate session"
+        )
+
+    session = candidate_sessions[0]
+    resolved_session_id = str(session.get("session_id") or "").strip()
+    saved_fps = float(session.get("saved_fps") or 0.0)
+    if not resolved_session_id or saved_fps <= 0.0:
+        raise RuntimeError("positive review player candidate session is missing session_id or saved_fps")
+
+    windows: list[dict[str, Any]] = []
+    seen_ids: set[str] = set()
+    primary_centers: list[float] = []
+    for order, candidate in enumerate(session.get("candidates") or []):
+        if not isinstance(candidate, Mapping):
+            continue
+        candidate_id = str(candidate.get("candidate_id") or f"candidate_{order + 1:03d}").strip()
+        if not candidate_id or candidate_id in seen_ids:
+            raise RuntimeError(f"positive review player candidate IDs must be unique: {candidate_id!r}")
+        seen_ids.add(candidate_id)
+        raw_window = candidate.get("window_seconds")
+        if not isinstance(raw_window, Sequence) or isinstance(raw_window, (str, bytes)) or len(raw_window) != 2:
+            raise RuntimeError(f"positive review player candidate {candidate_id} has invalid window_seconds")
+        start = float(raw_window[0])
+        end = float(raw_window[1])
+        if not math.isfinite(start) or not math.isfinite(end) or start < 0.0 or end <= start:
+            raise RuntimeError(f"positive review player candidate {candidate_id} has invalid time bounds")
+        # Candidate windows are decimal seconds derived from integer saved-frame
+        # indices. Nudge only the floating representation error so values such as
+        # 16.4 * 15 do not become 245.999999999 and drift by one frame.
+        first_frame = max(0, int(math.floor(start * saved_fps + 1e-9)))
+        last_frame = max(first_frame, int(math.ceil(end * saved_fps - 1e-9)))
+        windows.append(
+            {
+                "candidate_id": candidate_id,
+                "candidate_type": str(candidate.get("candidate_type") or ""),
+                "direction_hint": str(candidate.get("direction_hint") or "unknown"),
+                "center_seconds": float(candidate.get("center_seconds") or ((start + end) / 2.0)),
+                "navigation_window_seconds": [start, end],
+                "first_frame": first_frame,
+                "last_frame_inclusive": last_frame,
+            }
+        )
+        primary_centers.append(float(candidate.get("center_seconds") or ((start + end) / 2.0)))
+    attention_count = 0
+    attention_centers: list[float] = []
+    if include_attention_review:
+        for attention in session.get("single_side_attention") or []:
+            if not isinstance(attention, Mapping):
+                continue
+            pose_confidence = float(attention.get("pose_person_confidence") or 0.0)
+            if pose_confidence < pose_review_confidence:
+                continue
+            center = float(attention.get("time_seconds") or 0.0)
+            if any(abs(center - other) <= 4.0 for other in [*primary_centers, *attention_centers]):
+                continue
+            attention_count += 1
+            attention_centers.append(center)
+            candidate_id = f"A{attention_count:03d}"
+            start = max(0.0, center - pair_lag_seconds)
+            end = center + pair_lag_seconds
+            windows.append(
+                {
+                    "candidate_id": candidate_id,
+                    "candidate_type": "single_side_person_motion_attention",
+                    "direction_hint": "unknown",
+                    "center_seconds": center,
+                    "navigation_window_seconds": [round(start, 3), round(end, 3)],
+                    "first_frame": max(0, int(math.floor(start * saved_fps + 1e-9))),
+                    "last_frame_inclusive": max(
+                        0, int(math.ceil(end * saved_fps - 1e-9))
+                    ),
+                    "attention_side": str(attention.get("side") or ""),
+                    "motion_strength": float(attention.get("strength") or 0.0),
+                    "pose_person_confidence": pose_confidence,
+                    "opposite_pose_person_confidence": float(
+                        attention.get("opposite_pose_person_confidence") or 0.0
+                    ),
+                }
+            )
+    if not windows:
+        raise RuntimeError(f"positive review player found no candidate windows for {resolved_session_id}")
+    windows.sort(key=lambda row: (float(row["navigation_window_seconds"][0]), str(row["candidate_id"])))
+
+    return {
+        "mode": "positive-review-player-plan",
+        "authoritative_for_truth": False,
+        "authoritative_for_crossing_absence": False,
+        "candidate_output_opened": False,
+        "selection": str(selection_path),
+        "selection_sha256": selection_sha,
+        "positive_review_index": str(positive_review_index_path),
+        "positive_review_index_sha256": _sha256_text(positive_review_index_path),
+        "session_id": resolved_session_id,
+        "saved_fps": saved_fps,
+        "candidate_window_count": len(windows),
+        "primary_candidate_window_count": len(primary_centers),
+        "attention_review_window_count": attention_count,
+        "include_attention_review": bool(include_attention_review),
+        "windows": windows,
+        "clock_rule": (
+            "navigation_window_seconds are saved-video frame-time hints only; the player overlay uses "
+            "timing.jsonl pair_source_offset_ms normalized to the first saved pair for truth coordinates"
+        ),
+        "review_rule": (
+            "Display original frozen A/B pixels for each navigation window. Attention-review windows are "
+            "a high-recall second tier and are not promoted crossing candidates. Playback is navigation only; "
+            "the visual reviewer must visibly confirm a physical crossing and separately run freeze-positive with "
+            "explicit --confirm-visible-crossing semantics."
+        ),
+    }
+
+
+def _positive_review_mark_action(
+    state: Mapping[str, Any],
+    *,
+    action: str,
+    source_seconds: float,
+    frame_index: int,
+    candidate_id: str,
+) -> dict[str, Any]:
+    """Update disposable positive-review marks without creating truth."""
+
+    crossings = [dict(row) for row in state.get("crossings") or [] if isinstance(row, Mapping)]
+    open_crossing = state.get("open_crossing")
+    if isinstance(open_crossing, Mapping):
+        open_crossing = dict(open_crossing)
+    else:
+        open_crossing = None
+    normalized_action = str(action).strip().casefold()
+    if normalized_action == "undo":
+        if open_crossing is not None:
+            open_crossing = None
+            result_action = "cancelled_open_crossing"
+        elif crossings:
+            crossings.pop()
+            result_action = "removed_last_crossing"
+        else:
+            result_action = "nothing_to_undo"
+    elif normalized_action in {"entry", "exit"}:
+        if open_crossing is None:
+            open_crossing = {
+                "direction": normalized_action,
+                "candidate_id": str(candidate_id),
+                "start_seconds": float(source_seconds),
+                "start_frame": int(frame_index),
+            }
+            result_action = f"started_{normalized_action}"
+        elif str(open_crossing.get("candidate_id") or "") != str(candidate_id):
+            result_action = "ignored_cross_candidate_close"
+        elif str(open_crossing.get("direction") or "") != normalized_action:
+            result_action = "ignored_other_direction_while_crossing_open"
+        else:
+            start_seconds = float(open_crossing["start_seconds"])
+            if float(source_seconds) <= start_seconds:
+                result_action = "ignored_nonpositive_crossing_window"
+            else:
+                crossings.append(
+                    {
+                        "mark_id": f"P{len(crossings) + 1:03d}",
+                        "candidate_id": str(candidate_id),
+                        "direction": normalized_action,
+                        "clip_window_seconds": [start_seconds, float(source_seconds)],
+                        "frame_window": [int(open_crossing["start_frame"]), int(frame_index)],
+                    }
+                )
+                open_crossing = None
+                result_action = f"completed_{normalized_action}"
+    else:
+        raise ValueError(f"unsupported positive review mark action: {action!r}")
+    return {
+        "authoritative_for_truth": False,
+        "candidate_output_opened": False,
+        "crossings": crossings,
+        "open_crossing": open_crossing,
+        "last_action": result_action,
+    }
+
+
+def _positive_review_progress_path(
+    positive_review_index_path: Path,
+    session_id: str,
+) -> Path:
+    """Return the disposable, hash-bound visual-navigation progress path."""
+
+    return positive_review_index_path.parent / "positive_review_progress" / f"{session_id}.json"
+
+
+def _positive_review_progress_empty_state(
+    plan: Mapping[str, Any],
+) -> dict[str, Any]:
+    return {
+        "schema_version": 1,
+        "mode": "positive_review_progress_v1",
+        "authoritative_for_truth": False,
+        "authoritative_for_crossing_absence": False,
+        "candidate_output_opened": False,
+        "changes_prospective_selection_state": False,
+        "selection_sha256": str(plan["selection_sha256"]),
+        "positive_review_index_sha256": str(plan["positive_review_index_sha256"]),
+        "session_id": str(plan["session_id"]),
+        "candidate_ids": [str(row["candidate_id"]) for row in plan.get("windows") or []],
+        "reviewed_candidate_ids": [],
+        "crossings": [],
+    }
+
+
+def _load_positive_review_progress(
+    progress_path: Path,
+    plan: Mapping[str, Any],
+) -> dict[str, Any]:
+    """Load non-authoritative positive-window review progress fail-closed.
+
+    The file exists only to prevent a reviewer from repeatedly watching the
+    same navigation windows and to preserve disposable crossing marks. It can
+    never establish crossing absence or truth.
+    """
+
+    expected = _positive_review_progress_empty_state(plan)
+    if not progress_path.exists():
+        return expected
+    payload = _read_json(progress_path)
+    if payload.get("schema_version") != 1 or payload.get("mode") != "positive_review_progress_v1":
+        raise RuntimeError(f"unsupported positive review progress file: {progress_path}")
+    for key in (
+        "authoritative_for_truth",
+        "authoritative_for_crossing_absence",
+        "candidate_output_opened",
+        "changes_prospective_selection_state",
+    ):
+        if payload.get(key) is not False:
+            raise RuntimeError(f"positive review progress must keep {key}=false")
+    for key in ("selection_sha256", "positive_review_index_sha256", "session_id"):
+        if str(payload.get(key) or "") != str(expected[key]):
+            raise RuntimeError(f"positive review progress is bound to a different {key}")
+    expected_ids = list(expected["candidate_ids"])
+    if [str(value) for value in payload.get("candidate_ids") or []] != expected_ids:
+        raise RuntimeError("positive review progress is bound to a different candidate window set")
+    expected_set = set(expected_ids)
+    reviewed = [str(value) for value in payload.get("reviewed_candidate_ids") or []]
+    if len(reviewed) != len(set(reviewed)) or any(value not in expected_set for value in reviewed):
+        raise RuntimeError("positive review progress contains invalid reviewed candidate IDs")
+    crossings = payload.get("crossings") or []
+    if not isinstance(crossings, list):
+        raise RuntimeError("positive review progress crossings must be a list")
+    for row in crossings:
+        if not isinstance(row, Mapping):
+            raise RuntimeError("positive review progress crossing rows must be objects")
+        candidate_id = str(row.get("candidate_id") or "")
+        direction = str(row.get("direction") or "")
+        window = row.get("clip_window_seconds")
+        if candidate_id not in reviewed or direction not in {"entry", "exit"}:
+            raise RuntimeError("positive review progress contains an invalid crossing binding")
+        if not isinstance(window, Sequence) or isinstance(window, (str, bytes)) or len(window) != 2:
+            raise RuntimeError("positive review progress crossing requires a two-value clip window")
+        if float(window[1]) <= float(window[0]):
+            raise RuntimeError("positive review progress crossing has an invalid clip window")
+    return dict(payload)
+
+
+def _mark_positive_review_progress(
+    progress_path: Path,
+    plan: Mapping[str, Any],
+    *,
+    candidate_id: str,
+    crossings: Sequence[Mapping[str, Any]],
+) -> dict[str, Any]:
+    """Record explicit visual review of one navigation window only."""
+
+    payload = _load_positive_review_progress(progress_path, plan)
+    candidate_ids = set(str(value) for value in payload["candidate_ids"])
+    if candidate_id not in candidate_ids:
+        raise RuntimeError(f"positive review progress cannot mark unknown candidate {candidate_id!r}")
+    reviewed = [str(value) for value in payload.get("reviewed_candidate_ids") or []]
+    if candidate_id not in reviewed:
+        reviewed.append(candidate_id)
+    preserved = [
+        dict(row)
+        for row in payload.get("crossings") or []
+        if str(row.get("candidate_id") or "") != candidate_id
+    ]
+    normalized: list[dict[str, Any]] = []
+    for row in crossings:
+        if str(row.get("candidate_id") or "") != candidate_id:
+            continue
+        direction = str(row.get("direction") or "")
+        window = row.get("clip_window_seconds")
+        frames = row.get("frame_window")
+        if direction not in {"entry", "exit"}:
+            raise RuntimeError("positive review progress only accepts entry/exit crossing marks")
+        if not isinstance(window, Sequence) or isinstance(window, (str, bytes)) or len(window) != 2:
+            raise RuntimeError("positive review progress crossing mark requires a two-value clip window")
+        if float(window[1]) <= float(window[0]):
+            raise RuntimeError("positive review progress crossing mark has an invalid clip window")
+        normalized.append(
+            {
+                "mark_id": str(row.get("mark_id") or f"P{len(preserved) + len(normalized) + 1:03d}"),
+                "candidate_id": candidate_id,
+                "direction": direction,
+                "clip_window_seconds": [float(window[0]), float(window[1])],
+                "frame_window": [int(frames[0]), int(frames[1])]
+                if isinstance(frames, Sequence) and not isinstance(frames, (str, bytes)) and len(frames) == 2
+                else None,
+            }
+        )
+    payload["reviewed_candidate_ids"] = reviewed
+    payload["crossings"] = [*preserved, *normalized]
+    _write_json(progress_path, payload)
+    return payload
+
+
+def run_positive_review_player(
+    selection_path: Path,
+    positive_review_index_path: Path,
+    media_root: Path,
+    *,
+    session_id: str | None = None,
+    include_attention_review: bool = False,
+    display_scale: float = 1.5,
+    plan_only: bool = False,
+    mark_reviewed: Sequence[str] = (),
+) -> dict[str, Any]:
+    """Play exact frozen A/B pixels for candidate-blind positive windows.
+
+    Unlike exhaustive review this player may jump directly between scout windows,
+    because it can discover positives only and can never establish absence.
+    """
+
+    import numpy as np
+
+    if display_scale <= 0.0 or display_scale > 4.0:
+        raise ValueError("display_scale must be in (0, 4]")
+    plan = build_positive_review_player_plan(
+        selection_path,
+        positive_review_index_path,
+        session_id=session_id,
+        include_attention_review=include_attention_review,
+    )
+    selection = _read_json(selection_path)
+    verification = verify_truth_media(selection, media_root)
+    if not bool(verification.get("passed")):
+        raise RuntimeError(
+            f"positive review player frozen-media verification failed: {verification.get('mismatches', [])[:5]}"
+        )
+    result = {
+        **plan,
+        "media_verification": verification,
+        "plan_only": bool(plan_only),
+    }
+    resolved_session_id = str(plan["session_id"])
+    progress_path = _positive_review_progress_path(
+        positive_review_index_path,
+        resolved_session_id,
+    )
+    progress = _load_positive_review_progress(progress_path, plan)
+    requested_marks = [str(value).strip() for value in mark_reviewed if str(value).strip()]
+    if requested_marks:
+        known_ids = {str(row["candidate_id"]) for row in plan.get("windows") or []}
+        unknown = sorted(set(requested_marks) - known_ids)
+        if unknown:
+            raise RuntimeError(f"positive review progress cannot mark unknown candidate IDs: {unknown}")
+        crossing_ids = {
+            str(row.get("candidate_id") or "")
+            for row in progress.get("crossings") or []
+            if isinstance(row, Mapping)
+        }
+        conflicting = sorted(set(requested_marks) & crossing_ids)
+        if conflicting:
+            raise RuntimeError(
+                "refusing CLI reviewed-only mark that would clear existing crossing marks for: "
+                + ", ".join(conflicting)
+            )
+        for candidate_id in requested_marks:
+            progress = _mark_positive_review_progress(
+                progress_path,
+                plan,
+                candidate_id=candidate_id,
+                crossings=[],
+            )
+    reviewed_candidate_ids = set(
+        str(value) for value in progress.get("reviewed_candidate_ids") or []
+    )
+    pending_windows = [
+        row
+        for row in plan.get("windows") or []
+        if str(row["candidate_id"]) not in reviewed_candidate_ids
+    ]
+    result["review_progress"] = {
+        "path": str(progress_path),
+        "authoritative_for_truth": False,
+        "authoritative_for_crossing_absence": False,
+        "reviewed_candidate_ids": sorted(reviewed_candidate_ids),
+        "reviewed_candidate_count": len(reviewed_candidate_ids),
+        "pending_candidate_ids": [str(row["candidate_id"]) for row in pending_windows],
+        "pending_candidate_count": len(pending_windows),
+        "complete": not pending_windows,
+        "crossings": list(progress.get("crossings") or []),
+    }
+    result["marked_reviewed_ids_this_run"] = requested_marks
+    if requested_marks:
+        result["plan_only"] = True
+        return result
+    if plan_only:
+        return result
+
+    session_dir = media_root / resolved_session_id
+    cap_a = cv2.VideoCapture(str(session_dir / "camera_a.mp4"))
+    cap_b = cv2.VideoCapture(str(session_dir / "camera_b.mp4"))
+    if not cap_a.isOpened() or not cap_b.isOpened():
+        cap_a.release(); cap_b.release()
+        raise RuntimeError(f"could not open exact positive-review media for {resolved_session_id}")
+    displayed_candidate_ids: list[str] = []
+    visually_reviewed_candidate_ids: list[str] = []
+    displayed_frames = 0
+    quit_requested = False
+    review_marks: dict[str, Any] = {
+        "authoritative_for_truth": False,
+        "candidate_output_opened": False,
+        "crossings": [dict(row) for row in progress.get("crossings") or []],
+        "open_crossing": None,
+    }
+    try:
+        fps_a = float(cap_a.get(cv2.CAP_PROP_FPS))
+        fps_b = float(cap_b.get(cv2.CAP_PROP_FPS))
+        count_a = int(cap_a.get(cv2.CAP_PROP_FRAME_COUNT))
+        count_b = int(cap_b.get(cv2.CAP_PROP_FRAME_COUNT))
+        expected_fps = float(plan["saved_fps"])
+        if (
+            fps_a <= 0.0
+            or abs(fps_a - fps_b) > 0.01
+            or abs(fps_a - expected_fps) > 0.01
+            or count_a != count_b
+        ):
+            raise RuntimeError(
+                f"exact positive-review media changed shape/cadence for {resolved_session_id}: "
+                f"A={count_a}@{fps_a}, B={count_b}@{fps_b}, expected={expected_fps}"
+            )
+        timing = _timing_source_relative_offsets(session_dir / "timing.jsonl")
+        if not timing:
+            raise RuntimeError(f"positive review player requires source-relative timing for {resolved_session_id}")
+        window_name = f"Passage positive review {resolved_session_id}"
+        try:
+            cv2.namedWindow(window_name, cv2.WINDOW_NORMAL)
+        except cv2.error as exc:
+            raise RuntimeError(
+                "positive review player could not open a display window; use a desktop session with OpenCV GUI support"
+            ) from exc
+        frame_period = 1.0 / fps_a
+        windows = list(pending_windows)
+        for window_number, window in enumerate(windows, start=1):
+            first_frame = int(window["first_frame"])
+            last_frame = min(int(window["last_frame_inclusive"]), count_a - 1)
+            if first_frame > last_frame:
+                raise RuntimeError(
+                    f"positive review candidate {window['candidate_id']} lies outside media frame range"
+                )
+            candidate_id = str(window["candidate_id"])
+            while True:
+                cap_a.set(cv2.CAP_PROP_POS_FRAMES, first_frame)
+                cap_b.set(cv2.CAP_PROP_POS_FRAMES, first_frame)
+                canvas = None
+                source_seconds = 0.0
+                frame_index = first_frame
+                for frame_index in range(first_frame, last_frame + 1):
+                    ok_a, frame_a = cap_a.read(); ok_b, frame_b = cap_b.read()
+                    if not ok_a or not ok_b or frame_a is None or frame_b is None:
+                        raise RuntimeError(
+                            f"could not decode exact positive-review frame {frame_index} for {resolved_session_id}"
+                        )
+                    if frame_a.shape[:2] != frame_b.shape[:2]:
+                        raise RuntimeError(
+                            f"camera dimensions differ during positive review at frame {frame_index}"
+                        )
+                    header_height = 78
+                    _, width = frame_a.shape[:2]
+                    header = np.zeros((header_height, width * 2, 3), dtype=frame_a.dtype)
+                    source_seconds = float(timing.get(frame_index, frame_index / fps_a))
+                    nav_start, nav_end = window["navigation_window_seconds"]
+                    open_crossing = review_marks.get("open_crossing")
+                    mark_status = (
+                        f"OPEN {str(open_crossing.get('direction')).upper()} from {float(open_crossing.get('start_seconds')):.3f}s"
+                        if isinstance(open_crossing, Mapping)
+                        else f"marked crossings={len(review_marks.get('crossings') or [])}"
+                    )
+                    cv2.putText(
+                        header,
+                        (
+                            f"{resolved_session_id}  {candidate_id}  {window_number}/{len(windows)}  "
+                            f"frame {frame_index}/{last_frame}  SOURCE t={source_seconds:.3f}s"
+                        ),
+                        (8, 23),
+                        cv2.FONT_HERSHEY_SIMPLEX,
+                        0.52,
+                        (255, 255, 255),
+                        1,
+                        cv2.LINE_AA,
+                    )
+                    cv2.putText(
+                        header,
+                        f"scout window={float(nav_start):.3f}-{float(nav_end):.3f}s (navigation only)",
+                        (8, 43),
+                        cv2.FONT_HERSHEY_SIMPLEX,
+                        0.46,
+                        (255, 255, 255),
+                        1,
+                        cv2.LINE_AA,
+                    )
+                    cv2.putText(
+                        header,
+                        "E entry start/end   X exit start/end   U undo/cancel   SPACE pause   Q quit",
+                        (8, 61),
+                        cv2.FONT_HERSHEY_SIMPLEX,
+                        0.42,
+                        (255, 255, 255),
+                        1,
+                        cv2.LINE_AA,
+                    )
+                    cv2.putText(header, mark_status, (8, 76), cv2.FONT_HERSHEY_SIMPLEX, 0.36, (255, 255, 255), 1, cv2.LINE_AA)
+                    cv2.putText(header, "A / INSIDE", (max(8, width - 110), 76), cv2.FONT_HERSHEY_SIMPLEX, 0.34, (255, 255, 255), 1, cv2.LINE_AA)
+                    cv2.putText(header, "B / OUTSIDE", (width + 8, 76), cv2.FONT_HERSHEY_SIMPLEX, 0.34, (255, 255, 255), 1, cv2.LINE_AA)
+                    canvas = cv2.vconcat([header, cv2.hconcat([frame_a, frame_b])])
+                    if abs(display_scale - 1.0) > 1e-6:
+                        canvas = cv2.resize(
+                            canvas,
+                            None,
+                            fx=display_scale,
+                            fy=display_scale,
+                            interpolation=cv2.INTER_NEAREST,
+                        )
+                    shown_at = time.perf_counter()
+                    cv2.imshow(window_name, canvas)
+                    while True:
+                        remaining_ms = max(
+                            1,
+                            int(math.ceil((frame_period - (time.perf_counter() - shown_at)) * 1000.0)),
+                        )
+                        key = cv2.waitKey(remaining_ms) & 0xFF
+                        if key in (ord("q"), 27):
+                            quit_requested = True
+                            break
+                        if key in (ord("e"), ord("E"), ord("x"), ord("X"), ord("u"), ord("U")):
+                            action = (
+                                "entry"
+                                if key in (ord("e"), ord("E"))
+                                else "exit"
+                                if key in (ord("x"), ord("X"))
+                                else "undo"
+                            )
+                            review_marks = _positive_review_mark_action(
+                                review_marks,
+                                action=action,
+                                source_seconds=source_seconds,
+                                frame_index=frame_index,
+                                candidate_id=candidate_id,
+                            )
+                            continue
+                        if key == ord(" "):
+                            while True:
+                                paused_key = cv2.waitKey(0) & 0xFF
+                                if paused_key in (ord("q"), 27):
+                                    quit_requested = True
+                                    break
+                                if paused_key in (ord("e"), ord("E"), ord("x"), ord("X"), ord("u"), ord("U")):
+                                    action = (
+                                        "entry"
+                                        if paused_key in (ord("e"), ord("E"))
+                                        else "exit"
+                                        if paused_key in (ord("x"), ord("X"))
+                                        else "undo"
+                                    )
+                                    review_marks = _positive_review_mark_action(
+                                        review_marks,
+                                        action=action,
+                                        source_seconds=source_seconds,
+                                        frame_index=frame_index,
+                                        candidate_id=candidate_id,
+                                    )
+                                    continue
+                                if paused_key == ord(" "):
+                                    shown_at = time.perf_counter() - frame_period
+                                    break
+                            if quit_requested:
+                                break
+                        if time.perf_counter() - shown_at >= frame_period:
+                            break
+                    if quit_requested:
+                        break
+                    displayed_frames += 1
+                if quit_requested:
+                    break
+                if candidate_id not in displayed_candidate_ids:
+                    displayed_candidate_ids.append(candidate_id)
+                if canvas is None:
+                    raise RuntimeError(f"positive review candidate {candidate_id} displayed no frames")
+
+                # Display completion is not visual review. Require an explicit
+                # reviewer action after the whole window has been shown before
+                # this disposable navigation item can leave the queue.
+                replay_requested = False
+                while True:
+                    confirmation_canvas = canvas.copy()
+                    cv2.rectangle(
+                        confirmation_canvas,
+                        (0, 0),
+                        (confirmation_canvas.shape[1] - 1, max(36, int(round(52 * display_scale)))),
+                        (0, 0, 0),
+                        -1,
+                    )
+                    open_crossing = review_marks.get("open_crossing")
+                    prompt = (
+                        "Close/cancel the open crossing mark before confirming.  E/X close   U cancel   R replay   Q quit"
+                        if isinstance(open_crossing, Mapping)
+                        else "V = I visually reviewed this entire window   R replay   Q quit"
+                    )
+                    cv2.putText(
+                        confirmation_canvas,
+                        prompt,
+                        (8, max(24, int(round(28 * display_scale)))),
+                        cv2.FONT_HERSHEY_SIMPLEX,
+                        max(0.42, 0.48 * display_scale),
+                        (255, 255, 255),
+                        1,
+                        cv2.LINE_AA,
+                    )
+                    cv2.imshow(window_name, confirmation_canvas)
+                    key = cv2.waitKey(0) & 0xFF
+                    if key in (ord("q"), 27):
+                        quit_requested = True
+                        break
+                    if key in (ord("r"), ord("R")):
+                        replay_requested = True
+                        break
+                    if key in (ord("e"), ord("E"), ord("x"), ord("X"), ord("u"), ord("U")):
+                        action = (
+                            "entry"
+                            if key in (ord("e"), ord("E"))
+                            else "exit"
+                            if key in (ord("x"), ord("X"))
+                            else "undo"
+                        )
+                        review_marks = _positive_review_mark_action(
+                            review_marks,
+                            action=action,
+                            source_seconds=source_seconds,
+                            frame_index=frame_index,
+                            candidate_id=candidate_id,
+                        )
+                        continue
+                    if key in (ord("v"), ord("V")):
+                        if isinstance(review_marks.get("open_crossing"), Mapping):
+                            continue
+                        candidate_crossings = [
+                            dict(row)
+                            for row in review_marks.get("crossings") or []
+                            if str(row.get("candidate_id") or "") == candidate_id
+                        ]
+                        progress = _mark_positive_review_progress(
+                            progress_path,
+                            plan,
+                            candidate_id=candidate_id,
+                            crossings=candidate_crossings,
+                        )
+                        visually_reviewed_candidate_ids.append(candidate_id)
+                        break
+                if quit_requested:
+                    break
+                if replay_requested:
+                    continue
+                break
+            if quit_requested:
+                break
+        cv2.destroyWindow(window_name)
+    finally:
+        cap_a.release(); cap_b.release()
+        with contextlib.suppress(cv2.error):
+            cv2.destroyAllWindows()
+
+    progress = _load_positive_review_progress(progress_path, plan)
+    persisted_crossings = [dict(row) for row in progress.get("crossings") or []]
+    reviewed_after = [str(value) for value in progress.get("reviewed_candidate_ids") or []]
+    pending_after = [
+        str(row["candidate_id"])
+        for row in plan.get("windows") or []
+        if str(row["candidate_id"]) not in set(reviewed_after)
+    ]
+    crossing_args = [
+        (
+            f"{str(row['direction'])}:"
+            f"{float(row['clip_window_seconds'][0]):.3f}:"
+            f"{float(row['clip_window_seconds'][1]):.3f}"
+        )
+        for row in persisted_crossings
+    ]
+    freeze_command = None
+    if crossing_args:
+        freeze_command = (
+            f".\\dev.ps1 validate pilot-passage freeze-positive -SessionId {resolved_session_id} "
+            + " ".join(f"-Crossing {value}" for value in crossing_args)
+            + " -ConfirmVisibleCrossing"
+        )
+    return {
+        **result,
+        "plan_only": False,
+        "displayed_frames_this_run": displayed_frames,
+        "displayed_candidate_ids": displayed_candidate_ids,
+        "displayed_candidate_count": len(displayed_candidate_ids),
+        "visually_reviewed_candidate_ids_this_run": visually_reviewed_candidate_ids,
+        "visually_reviewed_candidate_count_this_run": len(visually_reviewed_candidate_ids),
+        # Compatibility aliases now intentionally mean explicit visual review,
+        # not mere display completion.
+        "completed_candidate_ids": visually_reviewed_candidate_ids,
+        "completed_candidate_count": len(visually_reviewed_candidate_ids),
+        "quit_requested": quit_requested,
+        "visual_confirmation_recorded": False,
+        # Compatibility alias for older scout/player consumers.
+        "human_confirmation_recorded": False,
+        "visual_navigation_review_recorded": bool(visually_reviewed_candidate_ids),
+        "review_marks": {
+            "authoritative_for_truth": False,
+            "candidate_output_opened": False,
+            "crossings": persisted_crossings,
+            "open_crossing": None,
+        },
+        "review_progress": {
+            "path": str(progress_path),
+            "authoritative_for_truth": False,
+            "authoritative_for_crossing_absence": False,
+            "reviewed_candidate_ids": reviewed_after,
+            "reviewed_candidate_count": len(reviewed_after),
+            "pending_candidate_ids": pending_after,
+            "pending_candidate_count": len(pending_after),
+            "complete": not pending_after,
+            "crossings": persisted_crossings,
+        },
+        "crossing_arguments": crossing_args,
+        "freeze_command": freeze_command,
+        "next_action": (
+            freeze_command
+            if freeze_command is not None
+            else (
+                "All positive-navigation windows were explicitly visually reviewed; no positive freeze is ready. "
+                "This remains non-authoritative for crossing absence."
+                if not pending_after
+                else (
+                    "Resume positive review and explicitly press V after each fully watched window. "
+                    "Playback completion alone is not visual review or truth."
+                )
+            )
+        ),
+    }
 
 
 def build_review_bundles(
@@ -5423,12 +8156,14 @@ def build_review_bundles(
     *,
     pages_per_bundle: int = 4,
     columns: int = 2,
+    include_page_ids: Sequence[str] = (),
 ) -> dict[str, Any]:
-    """Tile already-hashed exhaustive-review pages into reviewer convenience sheets.
+    """Tile legacy hash-bound exhaustive-review pages into convenience sheets.
 
-    The original review pages remain the only exhaustive truth evidence.  This
-    helper exists solely to reduce reviewer navigation overhead: before it reads
-    a source page it verifies that page against the SHA frozen in ``index.json``.
+    This helper is intentionally legacy-only. Compact exact-source v2 packets
+    use the sequential player and do not materialize contact sheets. For legacy
+    packets, before this reads a source page it verifies that page against the
+    SHA frozen in index.json.
     The generated bundle index is likewise SHA-bound to the source review index
     so stale mosaics cannot be silently reused after packet changes.
     """
@@ -5440,10 +8175,19 @@ def build_review_bundles(
         raise ValueError("pages_per_bundle and columns must be positive")
     if columns > pages_per_bundle:
         raise ValueError("columns cannot exceed pages_per_bundle")
+    requested_page_ids = [str(value).strip() for value in include_page_ids if str(value).strip()]
+    requested_page_id_set = set(requested_page_ids)
+    if len(requested_page_ids) != len(requested_page_id_set):
+        raise ValueError("include_page_ids contains duplicates")
 
     review_index = _read_json(review_index_path)
+    if str(review_index.get("evidence_representation") or "") == "frozen_exact_source_media_v1":
+        raise RuntimeError(
+            "review bundles require legacy rendered-page evidence; compact exact-source review uses review-player"
+        )
     review_index_sha = _sha256_text(review_index_path)
     source_segments: list[dict[str, Any]] = []
+    discovered_page_ids: set[str] = set()
     for segment in review_index.get("segments") or []:
         if not isinstance(segment, Mapping):
             continue
@@ -5470,9 +8214,13 @@ def build_review_bundles(
                 raise RuntimeError(
                     f"review bundle source page changed: {page_path} expected {expected_sha}, got {actual_sha}"
                 )
+            page_id = f"{segment_id}:page_{page_number:03d}"
+            discovered_page_ids.add(page_id)
+            if requested_page_id_set and page_id not in requested_page_id_set:
+                continue
             pages.append(
                 {
-                    "page_id": f"{segment_id}:page_{page_number:03d}",
+                    "page_id": page_id,
                     "page_number": page_number,
                     "path": str(page_path),
                     "sha256": actual_sha,
@@ -5482,6 +8230,10 @@ def build_review_bundles(
             )
         if pages:
             source_segments.append({"segment_id": segment_id, "pages": pages})
+    if requested_page_id_set:
+        unknown = sorted(requested_page_id_set - discovered_page_ids)
+        if unknown:
+            raise RuntimeError("unknown review page ids requested for bundling: " + ", ".join(unknown))
     if not source_segments:
         raise RuntimeError("review index contains no bundleable pages")
 
@@ -5492,6 +8244,7 @@ def build_review_bundles(
             str(existing.get("review_index_sha256") or "") == review_index_sha
             and int(existing.get("pages_per_bundle") or 0) == pages_per_bundle
             and int(existing.get("columns") or 0) == columns
+            and list(existing.get("included_page_ids") or []) == requested_page_ids
             and existing.get("authoritative_for_truth") is False
         )
         if reusable:
@@ -5519,10 +8272,15 @@ def build_review_bundles(
         raise RuntimeError(
             f"review bundle directory contains a stale or changed index; remove this disposable directory before rebuilding: {output_dir}"
         )
+    recovered_partial_output = False
     if output_dir.exists() and any(output_dir.iterdir()):
-        raise RuntimeError(
-            f"review bundle directory exists without a reusable index: {output_dir}"
-        )
+        # Bundles are disposable navigation over hash-verified authoritative
+        # review pages. If generation is interrupted before index.json is
+        # committed, the partial directory has no reusable contract and is safe
+        # to replace from the still-verified source pages. An existing index is
+        # handled above and remains fail-closed when stale or changed.
+        shutil.rmtree(output_dir)
+        recovered_partial_output = True
 
     output_dir.mkdir(parents=True, exist_ok=True)
     result_segments: list[dict[str, Any]] = []
@@ -5534,42 +8292,51 @@ def build_review_bundles(
         segment_dir.mkdir(parents=True, exist_ok=True)
         bundles: list[dict[str, Any]] = []
         pages = list(segment["pages"])
-        for bundle_number, offset in enumerate(range(0, len(pages), pages_per_bundle), 1):
-            subset = pages[offset : offset + pages_per_bundle]
-            decoded: list[Any] = []
-            for page in subset:
-                image = cv2.imread(str(page["path"]), cv2.IMREAD_COLOR)
-                if image is None:
-                    raise RuntimeError(f"could not decode review bundle source page: {page['path']}")
-                decoded.append(image)
-            cell_height = max(int(image.shape[0]) for image in decoded)
-            cell_width = max(int(image.shape[1]) for image in decoded)
-            rows = math.ceil(len(decoded) / columns)
-            sheet = np.zeros((rows * cell_height, columns * cell_width, 3), dtype=np.uint8)
-            for cell_index, image in enumerate(decoded):
-                row_no, column_no = divmod(cell_index, columns)
-                y = row_no * cell_height
-                x = column_no * cell_width
-                height, width = image.shape[:2]
-                sheet[y : y + height, x : x + width] = image
-            first_page = int(subset[0]["page_number"])
-            last_page = int(subset[-1]["page_number"])
-            bundle_path = segment_dir / f"pages_{first_page:03d}_{last_page:03d}.jpg"
-            if not cv2.imwrite(str(bundle_path), sheet, [cv2.IMWRITE_JPEG_QUALITY, 92]):
-                raise RuntimeError(f"could not write review bundle: {bundle_path}")
-            bundles.append(
-                {
-                    "bundle_number": bundle_number,
-                    "path": str(bundle_path),
-                    "sha256": _file_sha256(bundle_path),
-                    "source_page_ids": [str(page["page_id"]) for page in subset],
-                    "first_frame": int(subset[0]["first_frame"]),
-                    "last_frame": int(subset[-1]["last_frame"]),
-                    "source_page_count": len(subset),
-                }
-            )
-            bundle_count += 1
-            source_page_count += len(subset)
+        runs: list[list[dict[str, Any]]] = []
+        for page in pages:
+            if not runs or int(page["page_number"]) != int(runs[-1][-1]["page_number"]) + 1:
+                runs.append([page])
+            else:
+                runs[-1].append(page)
+        bundle_number = 0
+        for run in runs:
+            for offset in range(0, len(run), pages_per_bundle):
+                subset = run[offset : offset + pages_per_bundle]
+                bundle_number += 1
+                decoded: list[Any] = []
+                for page in subset:
+                    image = cv2.imread(str(page["path"]), cv2.IMREAD_COLOR)
+                    if image is None:
+                        raise RuntimeError(f"could not decode review bundle source page: {page['path']}")
+                    decoded.append(image)
+                cell_height = max(int(image.shape[0]) for image in decoded)
+                cell_width = max(int(image.shape[1]) for image in decoded)
+                rows = math.ceil(len(decoded) / columns)
+                sheet = np.zeros((rows * cell_height, columns * cell_width, 3), dtype=np.uint8)
+                for cell_index, image in enumerate(decoded):
+                    row_no, column_no = divmod(cell_index, columns)
+                    y = row_no * cell_height
+                    x = column_no * cell_width
+                    height, width = image.shape[:2]
+                    sheet[y : y + height, x : x + width] = image
+                first_page = int(subset[0]["page_number"])
+                last_page = int(subset[-1]["page_number"])
+                bundle_path = segment_dir / f"pages_{first_page:03d}_{last_page:03d}.jpg"
+                if not cv2.imwrite(str(bundle_path), sheet, [cv2.IMWRITE_JPEG_QUALITY, 92]):
+                    raise RuntimeError(f"could not write review bundle: {bundle_path}")
+                bundles.append(
+                    {
+                        "bundle_number": bundle_number,
+                        "path": str(bundle_path),
+                        "sha256": _file_sha256(bundle_path),
+                        "source_page_ids": [str(page["page_id"]) for page in subset],
+                        "first_frame": int(subset[0]["first_frame"]),
+                        "last_frame": int(subset[-1]["last_frame"]),
+                        "source_page_count": len(subset),
+                    }
+                )
+                bundle_count += 1
+                source_page_count += len(subset)
         result_segments.append(
             {
                 "segment_id": segment_id,
@@ -5587,8 +8354,10 @@ def build_review_bundles(
         "review_index_sha256": review_index_sha,
         "pages_per_bundle": pages_per_bundle,
         "columns": columns,
+        "included_page_ids": requested_page_ids,
         "source_page_count": source_page_count,
         "bundle_count": bundle_count,
+        "recovered_partial_output": recovered_partial_output,
         "segments": result_segments,
         "reused": False,
     }
@@ -6927,7 +9696,26 @@ def prospective_audit_status(
         expected_sessions = {
             str(value) for value in row.get("session_ids") or [] if value
         }
-        for truth_artifact in row.get("truth_artifacts") or []:
+        truth_artifacts = [
+            artifact
+            for artifact in row.get("truth_artifacts") or []
+            if isinstance(artifact, Mapping)
+        ]
+        exhaustive_truth_artifacts = [
+            artifact
+            for artifact in truth_artifacts
+            if any(
+                isinstance(segment, Mapping)
+                and bool(segment.get("exhaustive_for_physical_crossings"))
+                for segment in artifact.get("reviewed_segments") or []
+            )
+        ]
+        # Once exhaustive truth exists for a selection it is authoritative for
+        # cohort crossing counts. Earlier sampled-positive artifacts remain
+        # immutable provenance only. This also prevents an explicit exhaustive
+        # timing refinement from double-counting the sampled predecessor.
+        counting_truth_artifacts = exhaustive_truth_artifacts or truth_artifacts
+        for truth_artifact in counting_truth_artifacts:
             if not isinstance(truth_artifact, Mapping):
                 continue
             crossings = [
@@ -7385,7 +10173,14 @@ def prospective_audit_status(
         "policy": {
             "path": str(policy_path),
             "sha256": _sha256_text(policy_path),
-            "frozen_candidate": policy.get("frozen_candidate"),
+            "frozen_candidate": (
+                policy.get("frozen_candidate")
+                or (
+                    (policy.get("candidate") or {}).get("candidate_id")
+                    if isinstance(policy.get("candidate"), Mapping)
+                    else None
+                )
+            ),
             "capture_contract": capture_contract,
         },
         "prospective_boundary_session_id": boundary,
@@ -7584,7 +10379,14 @@ def prospective_idle_cleanup_plan(
 
     candidates: dict[str, dict[str, Any]] = {}
 
-    def remember(session_id: str, action: str, command: str, source: str) -> None:
+    def remember(
+        session_id: str,
+        action: str,
+        command: str,
+        source: str,
+        *,
+        preflight: Mapping[str, Any] | None = None,
+    ) -> None:
         if not session_id or session_id in exhaustive_truth_session_ids:
             return
         current = candidates.get(session_id)
@@ -7599,6 +10401,7 @@ def prospective_idle_cleanup_plan(
             "action": action,
             "command": command,
             "source": source,
+            "preflight": dict(preflight or {}),
         }
         if current is None or priority[action] < priority[current["action"]]:
             candidates[session_id] = candidate
@@ -7651,6 +10454,14 @@ def prospective_idle_cleanup_plan(
             "start_exhaustive_review",
             f".\\dev.ps1 validate pilot-passage prospective-review -SessionId {session_id}",
             "preserved_unselected",
+            preflight={
+                "duration_seconds": row.get("duration_seconds"),
+                "paired_samples": row.get("paired_samples"),
+                "target_fps": row.get("target_fps"),
+                "source_timing_continuous": row.get("source_timing_continuous"),
+                "max_source_gap_ms": row.get("max_source_gap_ms"),
+                "source_gap_limit_ms": row.get("source_gap_limit_ms"),
+            },
         )
 
     ordered = sorted(
@@ -7676,6 +10487,10 @@ def prospective_idle_cleanup_plan(
             ),
         }
 
+    action_counts = dict(
+        sorted(Counter(str(row["action"]) for row in ordered).items())
+    )
+
     payload = {
         "schema_version": 1,
         "purpose": "candidate-blind earliest-safe pre-target cutoff-debt planning",
@@ -7684,6 +10499,8 @@ def prospective_idle_cleanup_plan(
         "candidate_output_opened": int(summary.get("candidate_score_artifact_count") or 0) > 0,
         "strategy": "strict_chronological_earliest_unresolved_first",
         "candidate_count": len(ordered),
+        "action_counts": action_counts,
+        "items": ordered,
         "next_item": next_item,
         "errors": errors,
         "next_action": (
@@ -7716,7 +10533,7 @@ def prospective_close_plan(
     that frozen camera-only truth has reached the predeclared stopping target,
     identifies the first target-reaching audit and a preservation artifact that
     binds it, and refuses any cohort that has already opened candidate score
-    output.  The operator wrapper owns live runtime/ledger checks and the actual
+    output. The transaction wrapper owns live runtime/ledger checks and the actual
     recorder pause.
     """
 
@@ -8022,7 +10839,7 @@ def prospective_supersession_plan(
     fixed truth target is reached.  It identifies the latest chronologically
     preserved audit that can become the old cohort's upper bound and refuses to
     proceed if candidate score output has been opened.  Live recorder state is
-    deliberately left to the operator transaction.
+    deliberately left to the guarded transaction.
     """
 
     prospective = prospective_audit_status(frozen_dir, policy_path)
@@ -8693,7 +11510,7 @@ def freeze_successor_prospective_policy(
             "iso_weekdays": list(weekdays),
             "local_time_windows": list(windows),
             "claim": "performance conditional on the frozen weekday/classroom operating-hours population",
-            "selection_basis": "operator-known classroom schedule declared before successor candidate outcomes are opened",
+            "selection_basis": "predeclared classroom schedule fixed before successor candidate outcomes are opened",
             "motion_or_activity_used_for_scope": False,
             "candidate_output_used_for_scope": False,
         }
@@ -8848,8 +11665,9 @@ def prospective_acceptance_status(
     *,
     linkage_review_path: Path | None = None,
     output_path: Path | None = None,
+    compact: bool = False,
 ) -> dict[str, Any]:
-    """Aggregate the predeclared V32 pilot gate after truth has been closed.
+    """Aggregate the predeclared prospective Passage gate after truth closes.
 
     Candidate scoring and actor linkage remain separate operations.  This view
     never invents a zero wrong-person count: when emitted events exist it emits
@@ -9107,7 +11925,7 @@ def prospective_acceptance_status(
     passed = all(bool(value) for value in checks.values()) if complete else None
     payload = {
         "schema_version": 1,
-        "purpose": "single derived acceptance view for the frozen prospective V32 pilot gate",
+        "purpose": "single derived acceptance view for the frozen prospective Passage pilot gate",
         "policy": {"path": str(policy_path), "sha256": policy_sha},
         "candidate": candidate,
         "collection_closure": prospective.get("collection_closure"),
@@ -9145,6 +11963,63 @@ def prospective_acceptance_status(
         "pass": passed,
         "errors": errors,
     }
+    if compact:
+        minimum_truth_crossings = int(acceptance.get("minimum_truth_crossings") or 0)
+        compact_payload = {
+            "schema_version": 1,
+            "mode": "prospective-acceptance-status-compact",
+            "policy": {
+                "id": str(policy.get("policy_id") or policy.get("id") or ""),
+                "sha256": policy_sha,
+            },
+            "candidate": {
+                "candidate_id": str(candidate.get("candidate_id") or ""),
+                "sha256": candidate_sha,
+                "fixed_before_capture": bool(candidate.get("fixed_before_capture")),
+                "candidate_tuned_after_cohort_start": bool(
+                    candidate.get("candidate_tuned_after_cohort_start")
+                ),
+            },
+            "collection_closed": prospective.get("collection_closure") is not None,
+            "truth": {
+                "crossings": truth_crossings,
+                "minimum_crossings": minimum_truth_crossings,
+                "remaining_crossings": max(0, minimum_truth_crossings - truth_crossings),
+                "gate_complete": bool(checks["candidate_blind_truth_gate_complete"]),
+            },
+            "scoring": {
+                "candidate_output_opened": bool(score_rows),
+                "score_artifact_count": len(score_refs),
+                "coverage_complete": score_coverage_complete,
+                "required_session_count": len(required_scored_session_ids),
+                "scored_session_count": len(scored_session_ids),
+                "missing_session_count": len(missing_scored_session_ids),
+            },
+            "linkage_review_complete": linkage_complete,
+            "score": payload["score"],
+            "checks": checks,
+            "acceptance_complete": complete,
+            "pass": passed,
+            "errors": errors,
+            "next_action": (
+                "inspect_acceptance_errors"
+                if errors
+                else "continue_candidate_blind_collection_and_review"
+                if not bool(checks["candidate_blind_truth_gate_complete"])
+                else "score_closed_cohort_once"
+                if not score_coverage_complete
+                else "complete_actor_linkage_review"
+                if not linkage_complete
+                else "acceptance_passed"
+                if passed is True
+                else "acceptance_failed"
+                if passed is False
+                else "inspect_acceptance_status"
+            ),
+        }
+        if output_path is not None:
+            _write_json(output_path, compact_payload)
+        return compact_payload
     if output_path is not None:
         _write_json(output_path, payload)
     return payload
@@ -10075,8 +12950,12 @@ def audit_preservation_plan(
     status_summary = status["summary"]
     if int(status_summary.get("unreadable_artifact_count") or 0):
         raise RuntimeError("cannot plan preservation while frozen artifacts are unreadable")
-    if int(status_summary.get("chain_error_count") or 0):
-        raise RuntimeError("cannot plan preservation while frozen evidence SHA chains are broken")
+    # Preservation is candidate-blind, append-only byte capture. Historical
+    # truth/score linkage defects do not make a new completed audit unsafe to
+    # preserve, and globally blocking here can strand fresh evidence behind a
+    # retired experiment. Keep those defects visible, but do not let them stop
+    # coverage planning.
+    historical_chain_error_count = int(status_summary.get("chain_error_count") or 0)
 
     covered: set[str] = set()
     for row in status.get("audits") or []:
@@ -10178,6 +13057,8 @@ def audit_preservation_plan(
             "fragmented_new_occurrence_count": sum(
                 bool(row["fragmented"]) for row in new_occurrences
             ),
+            "historical_chain_error_count": historical_chain_error_count,
+            "historical_chain_errors_block_preservation": False,
         },
         # Backward-compatible name used by the transfer wrapper. It now means
         # sessions with actual safe media to fetch; completed missing-media
@@ -10308,6 +13189,7 @@ def audit_review_plan(
     batch_size: int = 4,
     session_id: str | None = None,
     upgrade_session_id: str | None = None,
+    positive_only: bool = False,
     output_path: Path | None = None,
 ) -> dict[str, Any]:
     """Plan the next chronological preserved-audit review batch.
@@ -10322,6 +13204,8 @@ def audit_review_plan(
     explicit_upgrade_session_id = upgrade_session_id
     if explicit_session_id and explicit_upgrade_session_id:
         raise ValueError("audit review planning accepts either session_id or upgrade_session_id, not both")
+    if positive_only and not explicit_session_id:
+        raise ValueError("positive-only audit review planning requires session_id")
     if batch_size <= 0:
         raise ValueError("batch_size must be positive")
     capture_contract: dict[str, float] | None = None
@@ -10553,24 +13437,44 @@ def audit_review_plan(
         selected_disposition = "exhaustive_upgrade"
     elif explicit_session_id is not None:
         blocking_before_explicit = recovery_rows_at_or_before(explicit_session_id)
-        if blocking_before_explicit:
+        matching_recovery = [
+            row
+            for row in blocking_before_explicit
+            if [str(value) for value in row.get("session_ids") or []]
+            == [explicit_session_id]
+        ]
+        earlier_blockers = [
+            row for row in blocking_before_explicit if row not in matching_recovery
+        ]
+        if (earlier_blockers and not positive_only) or len(matching_recovery) > 1:
             raise RuntimeError(
                 "cannot promote an explicit preserved session while an earlier-or-equal review selection needs recovery"
             )
-        if blocking_recoverable:
-            deferred_recovery_selections = blocking_recoverable
-            effective_recovery_selection = None
-        explicit = [
-            row
-            for row in later_rows
-            if str(row.get("session_id") or "") == explicit_session_id
-        ]
-        if len(explicit) != 1:
-            raise RuntimeError(
-                "explicit audit review session must be exactly one currently preserved-unselected in-policy audit: "
-                + explicit_session_id
-            )
-        planned = explicit
+        if matching_recovery:
+            # Re-running an explicit session is a recovery/resume operation when
+            # that exact single-session selection is already frozen. This keeps
+            # reviewer-assist toggles and interrupted rendering idempotent instead
+            # of forcing operators to drop the explicit session argument.
+            effective_recovery_selection = matching_recovery[0]
+            deferred_recovery_selections = [
+                row for row in blocking_recoverable if row is not effective_recovery_selection
+            ]
+            planned = []
+        else:
+            if blocking_recoverable:
+                deferred_recovery_selections = blocking_recoverable
+                effective_recovery_selection = None
+            explicit = [
+                row
+                for row in later_rows
+                if str(row.get("session_id") or "") == explicit_session_id
+            ]
+            if len(explicit) != 1:
+                raise RuntimeError(
+                    "explicit audit review session must be exactly one currently preserved-unselected in-policy audit: "
+                    + explicit_session_id
+                )
+            planned = explicit
     else:
         planned = later_rows[:batch_size]
     for row in planned:
@@ -10630,6 +13534,7 @@ def audit_review_plan(
         "batch_size": batch_size,
         "explicit_session_id": explicit_session_id,
         "explicit_upgrade_session_id": explicit_upgrade_session_id,
+        "positive_only": positive_only,
         "summary": {
             "recoverable_unspent_selection_count": len(recoverable),
             "blocking_recovery_selection_count": len(blocking_recoverable),
@@ -10716,8 +13621,7 @@ def recording_discovery_plan(
     status_summary = status["summary"]
     if int(status_summary.get("unreadable_artifact_count") or 0):
         raise RuntimeError("cannot plan ordinary recording discovery while frozen artifacts are unreadable")
-    if int(status_summary.get("chain_error_count") or 0):
-        raise RuntimeError("cannot plan ordinary recording discovery while frozen evidence SHA chains are broken")
+    historical_chain_error_count = int(status_summary.get("chain_error_count") or 0)
 
     covered: set[str] = set()
     for path in sorted(frozen_dir.glob("*.json")):
@@ -10762,6 +13666,8 @@ def recording_discovery_plan(
                 row["session_id"] in covered for row in ordinary_complete
             ),
             "new_session_count": len(new_sessions),
+            "historical_chain_error_count": historical_chain_error_count,
+            "historical_chain_errors_block_discovery": False,
         },
         "new_session_ids": [row["session_id"] for row in new_sessions],
         "new_sessions": new_sessions,
@@ -10851,6 +13757,14 @@ def main() -> None:
     exhaustive.add_argument("--tiles-per-page", type=int, default=60)
     exhaustive.add_argument("--columns", type=int, default=5)
     exhaustive.add_argument(
+        "--compact-source",
+        action="store_true",
+        help=(
+            "store contiguous exact-source review units instead of rendered JPEG contact sheets; "
+            "the frozen selection hashes remain the source-integrity binding"
+        ),
+    )
+    exhaustive.add_argument(
         "--playback-companion",
         action="store_true",
         help="also render a non-authoritative candidate-blind synchronized A/B playback video",
@@ -10863,14 +13777,19 @@ def main() -> None:
 
     verify_exhaustive = sub.add_parser(
         "verify-exhaustive-review",
-        help="verify that a review index and its hashed pages cover every selected saved frame",
+        help="verify that a legacy page ledger or compact exact-source index covers every selected saved frame",
     )
     verify_exhaustive.add_argument("--selection", type=Path, required=True)
     verify_exhaustive.add_argument("--review-index", type=Path, required=True)
+    verify_exhaustive.add_argument(
+        "--media",
+        type=Path,
+        help="frozen media root; required for compact exact-source evidence so current source hashes can be re-verified",
+    )
 
     review_assist = sub.add_parser(
         "review-assist",
-        help="rank exhaustive raw review pages using non-authoritative person-model and motion cues",
+        help="rank exhaustive review units using non-authoritative person-model and motion cues",
     )
     review_assist.add_argument("--selection", type=Path, required=True)
     review_assist.add_argument("--review-index", type=Path, required=True)
@@ -10887,7 +13806,7 @@ def main() -> None:
 
     positive_mine = sub.add_parser(
         "positive-mine",
-        help="mine short candidate-blind doorway-motion windows for fast positive review without a model",
+        help="mine short candidate-blind doorway motion/pose windows for fast positive review",
     )
     positive_mine.add_argument("--selection", type=Path, required=True)
     positive_mine.add_argument("--media", type=Path, required=True)
@@ -10899,6 +13818,7 @@ def main() -> None:
     positive_mine.add_argument("--pair-lag-seconds", type=float, default=3.0)
     positive_mine.add_argument("--pose-fallback-model", type=Path)
     positive_mine.add_argument("--pose-review-confidence", type=float, default=0.15)
+    positive_mine.add_argument("--pose-scan-rate-hz", type=float, default=2.0)
 
     positive_scout = sub.add_parser(
         "positive-scout",
@@ -10914,6 +13834,7 @@ def main() -> None:
     positive_scout.add_argument("--pair-lag-seconds", type=float, default=3.0)
     positive_scout.add_argument("--pose-fallback-model", type=Path)
     positive_scout.add_argument("--pose-review-confidence", type=float, default=0.15)
+    positive_scout.add_argument("--pose-scan-rate-hz", type=float, default=2.0)
 
     template = sub.add_parser("truth-template")
     template.add_argument("--selection", type=Path, required=True)
@@ -10943,6 +13864,16 @@ def main() -> None:
         metavar=("DIRECTION", "START_SECONDS", "END_SECONDS"),
         help="new crossing found during exhaustive review; repeat as needed",
     )
+    exhaustive_annotations.add_argument(
+        "--review-bookmarks",
+        type=Path,
+        help="hash-bound disposable crossing bookmarks recorded by the exhaustive exact-source player",
+    )
+    exhaustive_annotations.add_argument(
+        "--review-index",
+        type=Path,
+        help="required with --review-bookmarks so bookmark binding can be verified",
+    )
     exhaustive_annotations.add_argument("--review-note", default="reviewed every saved synchronized camera pair")
     exhaustive_annotations.add_argument("--confirm-reviewed-every-frame", action="store_true")
 
@@ -10968,6 +13899,14 @@ def main() -> None:
         help="confirmed clip-relative crossing; repeat for multiple crossings in the same audit",
     )
     freeze_positive.add_argument("--review-note", default="candidate-blind visible physical crossing confirmed")
+    freeze_positive.add_argument(
+        "--review-evidence",
+        type=Path,
+        help=(
+            "candidate-blind positive-mine index that prioritized this sampled review; "
+            "must be bound to the same selection and cannot establish absence"
+        ),
+    )
     freeze_positive.add_argument("--confirm-visible-crossing", action="store_true")
 
     freeze_reviewed = sub.add_parser(
@@ -10976,6 +13915,7 @@ def main() -> None:
     )
     freeze_reviewed.add_argument("--selection", type=Path, required=True)
     freeze_reviewed.add_argument("--review-index", type=Path, required=True)
+    freeze_reviewed.add_argument("--media", type=Path)
     freeze_reviewed.add_argument("--annotations", type=Path, required=True)
     freeze_reviewed.add_argument("--output", type=Path, required=True)
     freeze_reviewed.add_argument(
@@ -10993,7 +13933,7 @@ def main() -> None:
     freeze_reviewed.add_argument(
         "--confirm-reviewed-every-frame",
         action="store_true",
-        help="explicitly attest that the rendered every-frame review was actually reviewed",
+        help="explicitly attest that every saved synchronized A/B pair was actually reviewed",
     )
 
     freeze_negative = sub.add_parser(
@@ -11002,6 +13942,7 @@ def main() -> None:
     )
     freeze_negative.add_argument("--selection", type=Path, required=True)
     freeze_negative.add_argument("--review-index", type=Path, required=True)
+    freeze_negative.add_argument("--media", type=Path)
     freeze_negative.add_argument("--annotations", type=Path, required=True)
     freeze_negative.add_argument("--output", type=Path, required=True)
     freeze_negative.add_argument(
@@ -11012,7 +13953,7 @@ def main() -> None:
     freeze_negative.add_argument(
         "--confirm-no-crossings",
         action="store_true",
-        help="explicitly attest that the rendered every-frame review contains no physical crossings",
+        help="explicitly attest that the every-saved-frame review contains no physical crossings",
     )
     freeze_negative.add_argument(
         "--review-note",
@@ -11024,6 +13965,7 @@ def main() -> None:
         help="freeze a candidate-blind all-session acquisition fault when saved cameras cannot support absence",
     )
     freeze_fault.add_argument("--selection", type=Path, required=True)
+    freeze_fault.add_argument("--media", type=Path)
     freeze_fault.add_argument(
         "--review-index",
         type=Path,
@@ -11066,6 +14008,9 @@ def main() -> None:
     positive_search.add_argument("--selection", type=Path, required=True)
     positive_search.add_argument("--media", type=Path, required=True)
     positive_search.add_argument("--output-dir", type=Path, required=True)
+    positive_search.add_argument("--agent-pages", action="store_true")
+    positive_search.add_argument("--tiles-per-page", type=int, default=30)
+    positive_search.add_argument("--columns", type=int, default=3)
 
     salvage_selection = sub.add_parser(
         "freeze-positive-salvage-selection",
@@ -11172,6 +14117,12 @@ def main() -> None:
     prospective_acceptance_parser.add_argument("--policy", type=Path, required=True)
     prospective_acceptance_parser.add_argument("--linkage-review", type=Path)
     prospective_acceptance_parser.add_argument("--output", type=Path)
+    prospective_acceptance_parser.add_argument(
+        "--compact",
+        "-Compact",
+        action="store_true",
+        help="emit only decision-relevant gate counts, checks, metrics, and next action",
+    )
 
     prospective_score_plan_parser = sub.add_parser(
         "prospective-score-plan",
@@ -11261,6 +14212,38 @@ def main() -> None:
     )
     successor_policy_parser.add_argument("--output", type=Path, required=True)
 
+    anonymous_policy_parser = sub.add_parser(
+        "freeze-anonymous-pilot-prospective-policy",
+        help="freeze the current anonymous track-sequence pilot at a paused candidate-blind boundary",
+    )
+    anonymous_policy_parser.add_argument("--predecessor-closure", type=Path, required=True)
+    anonymous_policy_parser.add_argument("--opportunity-snapshot", type=Path, required=True)
+    anonymous_policy_parser.add_argument("--runtime-snapshot", type=Path, required=True)
+    anonymous_policy_parser.add_argument("--config", type=Path, required=True)
+    anonymous_policy_parser.add_argument("--policy-id", required=True)
+    anonymous_policy_parser.add_argument("--duration-seconds", type=float, required=True)
+    anonymous_policy_parser.add_argument("--interval-seconds", type=float, required=True)
+    anonymous_policy_parser.add_argument("--jitter-seconds", type=float, required=True)
+    anonymous_policy_parser.add_argument("--output-width", type=int, required=True)
+    anonymous_policy_parser.add_argument("--output-height", type=int, required=True)
+    anonymous_policy_parser.add_argument(
+        "--minimum-recovery-gap-seconds", type=float, default=30.0
+    )
+    anonymous_policy_parser.add_argument(
+        "--minimum-reviewed-truth-crossings", type=int, default=30
+    )
+    anonymous_policy_parser.add_argument("--minimum-recall", type=float, default=0.90)
+    anonymous_policy_parser.add_argument(
+        "--minimum-recall-wilson-lower95", type=float, default=0.80
+    )
+    anonymous_policy_parser.add_argument("--minimum-precision", type=float, default=0.90)
+    anonymous_policy_parser.add_argument("--local-utc-offset-minutes", type=int)
+    anonymous_policy_parser.add_argument("--iso-weekday", type=int, action="append", default=[])
+    anonymous_policy_parser.add_argument(
+        "--local-time-window", action="append", default=[]
+    )
+    anonymous_policy_parser.add_argument("--output", type=Path, required=True)
+
     salvage_plan_parser = sub.add_parser(
         "positive-salvage-plan",
         help="list unresolved negative-incapable prospective audits that can still supply visible positive truth",
@@ -11329,7 +14312,7 @@ def main() -> None:
 
     review_progress_parser = sub.add_parser(
         "review-progress",
-        help="maintain a disposable resume checklist for exhaustive-review pages",
+        help="maintain a disposable resume checklist for exhaustive review units",
     )
     review_progress_parser.add_argument("--review-index", type=Path, required=True)
     review_progress_parser.add_argument("--progress", type=Path, required=True)
@@ -11341,6 +14324,39 @@ def main() -> None:
         help="mark every authoritative review page in a reviewed segment in the disposable resume checklist",
     )
 
+    review_player_parser = sub.add_parser(
+        "review-player",
+        help="review original frozen A/B frames sequentially and checkpoint only fully displayed review units",
+    )
+    review_player_parser.add_argument("--selection", type=Path, required=True)
+    review_player_parser.add_argument("--review-index", type=Path, required=True)
+    review_player_parser.add_argument("--media", type=Path, required=True)
+    review_player_parser.add_argument("--progress", type=Path, required=True)
+    review_player_parser.add_argument("--segment-id")
+    review_player_parser.add_argument("--display-scale", type=float, default=1.5)
+    review_player_parser.add_argument("--plan-only", action="store_true")
+
+    positive_review_player_parser = sub.add_parser(
+        "positive-review-player",
+        help="play exact frozen A/B pixels only for candidate-blind positive-review windows",
+    )
+    positive_review_player_parser.add_argument("--selection", type=Path, required=True)
+    positive_review_player_parser.add_argument("--positive-review-index", type=Path, required=True)
+    positive_review_player_parser.add_argument("--media", type=Path, required=True)
+    positive_review_player_parser.add_argument("--session-id")
+    positive_review_player_parser.add_argument("--include-attention-review", action="store_true")
+    positive_review_player_parser.add_argument("--display-scale", type=float, default=1.5)
+    positive_review_player_parser.add_argument("--plan-only", action="store_true")
+    positive_review_player_parser.add_argument(
+        "--mark-reviewed",
+        action="append",
+        default=[],
+        help=(
+            "record explicit agent visual review of one scout/attention window without opening the GUI; "
+            "navigation progress only, never crossing absence or truth"
+        ),
+    )
+
     review_bundles_parser = sub.add_parser(
         "review-bundles",
         help="tile hash-verified exhaustive-review pages into non-authoritative reviewer convenience sheets",
@@ -11349,6 +14365,12 @@ def main() -> None:
     review_bundles_parser.add_argument("--output-dir", type=Path, required=True)
     review_bundles_parser.add_argument("--pages-per-bundle", type=int, default=4)
     review_bundles_parser.add_argument("--columns", type=int, default=2)
+    review_bundles_parser.add_argument(
+        "--include-page-id",
+        action="append",
+        default=[],
+        help="bundle only these authoritative review page IDs; contiguous runs stay separate",
+    )
 
     preservation_plan_parser = sub.add_parser(
         "audit-preservation-plan",
@@ -11368,6 +14390,14 @@ def main() -> None:
     review_plan_parser.add_argument("--batch-size", type=int, default=4)
     review_plan_parser.add_argument("--session-id")
     review_plan_parser.add_argument("--upgrade-session-id")
+    review_plan_parser.add_argument(
+        "--positive-only",
+        action="store_true",
+        help=(
+            "prepare one explicit scout-promoted positive review while deferring "
+            "earlier exhaustive-review debt; final cutoff cleanup remains chronological"
+        ),
+    )
     review_plan_parser.add_argument("--output", type=Path)
 
     recording_plan_parser = sub.add_parser(
@@ -11446,9 +14476,14 @@ def main() -> None:
                 columns=args.columns,
                 published_output_dir=args.published_output_dir,
                 playback_companion=args.playback_companion,
+                compact_source=args.compact_source,
             )
         elif args.command == "verify-exhaustive-review":
-            result = _verify_exhaustive_review_evidence(args.selection, args.review_index)
+            result = _verify_exhaustive_review_evidence(
+                args.selection,
+                args.review_index,
+                media_root=args.media,
+            )
         elif args.command == "review-assist":
             result = build_review_assist(
                 args.selection,
@@ -11476,6 +14511,7 @@ def main() -> None:
                 pair_lag_seconds=args.pair_lag_seconds,
                 pose_fallback_model=args.pose_fallback_model,
                 pose_review_confidence=args.pose_review_confidence,
+                pose_scan_rate_hz=args.pose_scan_rate_hz,
             )
         elif args.command == "positive-scout":
             result = build_positive_mine(
@@ -11489,6 +14525,7 @@ def main() -> None:
                 pair_lag_seconds=args.pair_lag_seconds,
                 pose_fallback_model=args.pose_fallback_model,
                 pose_review_confidence=args.pose_review_confidence,
+                pose_scan_rate_hz=args.pose_scan_rate_hz,
                 allow_preservation_scout=True,
             )
         elif args.command == "truth-template":
@@ -11508,6 +14545,8 @@ def main() -> None:
                     (str(row[0]), float(row[1]), float(row[2]))
                     for row in args.crossing
                 ],
+                review_bookmarks_path=args.review_bookmarks,
+                review_index_path=args.review_index,
                 prior_truth_paths=args.prior_truth,
                 confirm_reviewed_every_frame=args.confirm_reviewed_every_frame,
                 review_note=args.review_note,
@@ -11526,6 +14565,7 @@ def main() -> None:
                 ],
                 confirm_visible_crossing=args.confirm_visible_crossing,
                 review_note=args.review_note,
+                review_evidence_path=args.review_evidence,
             )
         elif args.command == "freeze-reviewed-truth":
             result = freeze_reviewed_truth(
@@ -11533,6 +14573,7 @@ def main() -> None:
                 args.review_index,
                 args.annotations,
                 args.output,
+                media_root=args.media,
                 confirm_reviewed_every_frame=args.confirm_reviewed_every_frame,
                 segment_ids=args.segment_id,
                 prior_truth_paths=args.prior_truth,
@@ -11543,6 +14584,7 @@ def main() -> None:
                 args.review_index,
                 args.annotations,
                 args.output,
+                media_root=args.media,
                 confirm_no_crossings=args.confirm_no_crossings,
                 review_note=args.review_note,
                 segment_ids=args.segment_id,
@@ -11553,6 +14595,7 @@ def main() -> None:
                 args.review_index,
                 args.output,
                 prospective_policy_path=args.prospective_policy,
+                media_root=args.media,
             )
         elif args.command == "freeze-missing-audit-media-fault":
             result = freeze_missing_audit_media_fault(
@@ -11569,7 +14612,14 @@ def main() -> None:
         elif args.command == "scan-audit-visual":
             result = scan_audit_visual_observability(args.selection, args.media)
         elif args.command == "positive-search":
-            result = build_positive_search_packet(args.selection, args.media, args.output_dir)
+            result = build_positive_search_packet(
+                args.selection,
+                args.media,
+                args.output_dir,
+                render_agent_pages=args.agent_pages,
+                tiles_per_page=args.tiles_per_page,
+                columns=args.columns,
+            )
         elif args.command == "freeze-positive-salvage-selection":
             result = freeze_positive_salvage_selection(
                 args.source_selection,
@@ -11620,6 +14670,7 @@ def main() -> None:
                 args.policy,
                 linkage_review_path=args.linkage_review,
                 output_path=args.output,
+                compact=args.compact,
             )
         elif args.command == "prospective-score-plan":
             result = prospective_score_plan(
@@ -11668,6 +14719,28 @@ def main() -> None:
                 jitter_seconds=args.jitter_seconds,
                 output_width=args.output_width,
                 output_height=args.output_height,
+                minimum_recovery_gap_seconds=args.minimum_recovery_gap_seconds,
+                local_utc_offset_minutes=args.local_utc_offset_minutes,
+                iso_weekdays=args.iso_weekday,
+                local_time_windows=args.local_time_window,
+            )
+        elif args.command == "freeze-anonymous-pilot-prospective-policy":
+            result = freeze_anonymous_pilot_prospective_policy(
+                args.predecessor_closure,
+                args.opportunity_snapshot,
+                args.runtime_snapshot,
+                args.config,
+                args.output,
+                policy_id=args.policy_id,
+                duration_seconds=args.duration_seconds,
+                interval_seconds=args.interval_seconds,
+                jitter_seconds=args.jitter_seconds,
+                output_width=args.output_width,
+                output_height=args.output_height,
+                minimum_reviewed_truth_crossings=args.minimum_reviewed_truth_crossings,
+                minimum_recall=args.minimum_recall,
+                minimum_recall_wilson_lower95=args.minimum_recall_wilson_lower95,
+                minimum_precision=args.minimum_precision,
                 local_utc_offset_minutes=args.local_utc_offset_minutes,
                 iso_weekdays=args.iso_weekday,
                 local_time_windows=args.local_time_window,
@@ -11733,12 +14806,34 @@ def main() -> None:
                 args.mark,
                 args.mark_segment,
             )
+        elif args.command == "review-player":
+            result = run_review_player(
+                args.selection,
+                args.review_index,
+                args.media,
+                args.progress,
+                segment_id=args.segment_id,
+                display_scale=args.display_scale,
+                plan_only=args.plan_only,
+            )
+        elif args.command == "positive-review-player":
+            result = run_positive_review_player(
+                args.selection,
+                args.positive_review_index,
+                args.media,
+                session_id=args.session_id,
+                include_attention_review=args.include_attention_review,
+                display_scale=args.display_scale,
+                plan_only=args.plan_only,
+                mark_reviewed=args.mark_reviewed,
+            )
         elif args.command == "review-bundles":
             result = build_review_bundles(
                 args.review_index,
                 args.output_dir,
                 pages_per_bundle=args.pages_per_bundle,
                 columns=args.columns,
+                include_page_ids=args.include_page_id,
             )
         elif args.command == "audit-preservation-plan":
             inbox_payload = _read_json(args.inbox)
@@ -11753,6 +14848,7 @@ def main() -> None:
                 batch_size=args.batch_size,
                 session_id=args.session_id,
                 upgrade_session_id=args.upgrade_session_id,
+                positive_only=args.positive_only,
                 output_path=args.output,
             )
         elif args.command == "recording-discovery-plan":

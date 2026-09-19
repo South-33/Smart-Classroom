@@ -6,7 +6,7 @@ Prepare a prospective independent-audit review without opening candidate output.
 Reads the frozen prospective audit policy, asks the Python harness for the next
 preserved-but-unselected audits after the frozen boundary, or validates one
 explicit preserved session selected from a candidate-blind scout. It freezes those exact
-candidate-blind media bytes into a chronological review selection, and renders
+candidate-blind media bytes into a chronological review selection, and indexes
 every saved synchronized A/B pair for candidate-blind visual truth review when the frozen
 capture contract and saved source timing are truth-safe. A materially short
 capture is closed as an acquisition fault immediately because the frozen
@@ -45,10 +45,18 @@ param(
     [Alias("bundle-columns")]
     [ValidateRange(1, 10)]
     [int]$BundleColumns = 5,
+    [Alias("build-bundles")]
+    [switch]$BuildBundles,
     [Alias("assist-model")]
     [string]$AssistModel = "pipeline/src/smartcampus/person/models/yolo26n-pose.pt",
     [Alias("model-assist")]
-    [switch]$ModelAssist,
+    [switch]$ModelAssist = $true,
+    [Alias("launch-player")]
+    [switch]$LaunchPlayer,
+    [Alias("reviewed-page-id")]
+    [string[]]$ReviewedPageId = @(),
+    [Alias("agent-summary")]
+    [switch]$AgentSummary,
     [Alias("plan-only")]
     [switch]$PlanOnly
 )
@@ -59,7 +67,16 @@ $python = Join-Path $repoRoot ".venv\Scripts\python.exe"
 $harnessModule = "pipeline.validation.experiments.passage_research.pilot_auto_passage_harness"
 . (Join-Path $PSScriptRoot "pilot_policy.ps1")
 
-if ($BundleColumns -gt $BundlePages) {
+# powershell.exe -File can serialize a string[] argument forwarded through a
+# wrapper as one whitespace-joined token. Review page IDs contain neither
+# whitespace nor commas, so accept both native arrays and serialized lists.
+$ReviewedPageId = @(
+    $ReviewedPageId |
+        ForEach-Object { @([string]$_ -split '[,\s]+') } |
+        Where-Object { $_ }
+)
+
+if ($BuildBundles -and $BundleColumns -gt $BundlePages) {
     throw "BundleColumns cannot exceed BundlePages."
 }
 if ($PositiveOnly -and -not $SessionId) {
@@ -67,6 +84,21 @@ if ($PositiveOnly -and -not $SessionId) {
 }
 if ($UpgradeSessionId -and ($SessionId -or $PositiveOnly)) {
     throw "UpgradeSessionId cannot be combined with SessionId or PositiveOnly."
+}
+if ($PlanOnly -and $LaunchPlayer) {
+    throw "LaunchPlayer cannot be combined with PlanOnly."
+}
+if ($PlanOnly -and $AgentSummary) {
+    throw "AgentSummary cannot be combined with PlanOnly. PlanOnly selects work; AgentSummary summarizes an instantiated review packet."
+}
+if ($ReviewedPageId.Count -and $PositiveOnly) {
+    throw "ReviewedPageId is only for exhaustive review, not PositiveOnly."
+}
+if ($ReviewedPageId.Count -and $PlanOnly) {
+    throw "ReviewedPageId cannot be combined with PlanOnly."
+}
+if ($ReviewedPageId.Count -and -not ($SessionId -or $UpgradeSessionId)) {
+    throw "ReviewedPageId requires one explicit SessionId or UpgradeSessionId."
 }
 
 function Resolve-RepoPath {
@@ -102,9 +134,14 @@ function Build-PositiveMine {
         [Parameter(Mandatory = $true)][string]$SelectionPath,
         [Parameter(Mandatory = $true)][string[]]$SessionIds,
         [Parameter(Mandatory = $true)][string]$FirstStamp,
-        [Parameter(Mandatory = $true)][string]$LastStamp
+        [Parameter(Mandatory = $true)][string]$LastStamp,
+        [string]$PoseFallbackModel = ""
     )
-    $outputDir = Join-Path $reviewRootPath "prospective_audit_review_${FirstStamp}_${LastStamp}_positive_mine_v1"
+    # v2 adds pose_scan_rate_hz to the locator parameter binding even when
+    # production pose is disabled. Keep the old v1 cache immutable instead of
+    # treating a safely stale navigation artifact as a hard review failure.
+    $mineVersion = if ($PoseFallbackModel) { "v5" } else { "v2" }
+    $outputDir = Join-Path $reviewRootPath "prospective_audit_review_${FirstStamp}_${LastStamp}_positive_mine_${mineVersion}"
     $args = @(
         "-m", $harnessModule,
         "positive-mine",
@@ -113,6 +150,7 @@ function Build-PositiveMine {
         "--output-dir", $outputDir
     )
     foreach ($sessionId in $SessionIds) { $args += @("--session-id", $sessionId) }
+    if ($PoseFallbackModel) { $args += @("--pose-fallback-model", $PoseFallbackModel) }
     $packet = Invoke-JsonNative -Command $python -Arguments $args -FailureMessage "Prospective cheap positive locator failed"
     return [pscustomobject]@{
         packet = $packet
@@ -169,6 +207,18 @@ $frozenRoot = Resolve-RepoPath $FrozenDir
 $mediaRoot = Resolve-RepoPath $Media
 $reviewRootPath = Resolve-RepoPath $ReviewRoot
 $assistModelPath = if ($ModelAssist) { Resolve-RepoPath $AssistModel } else { $null }
+$productionConfigPath = Join-Path $repoRoot "config.json"
+if (-not (Test-Path -LiteralPath $productionConfigPath -PathType Leaf)) {
+    throw "Production config is missing: $productionConfigPath"
+}
+$productionConfig = Get-Content -LiteralPath $productionConfigPath -Raw -Encoding UTF8 | ConvertFrom-Json
+if ([string]$productionConfig.model.topdown_pose_backend -ne "yolo_pose_frame") {
+    throw "Prospective positive review requires the root-config production yolo_pose_frame backend."
+}
+$productionPoseModel = Resolve-RepoPath ([string]$productionConfig.model.topdown_pose_model)
+if (-not (Test-Path -LiteralPath $productionPoseModel -PathType Leaf)) {
+    throw "Production pose model is missing: $productionPoseModel"
+}
 $planArgs = @(
     "-m", $harnessModule,
     "audit-review-plan",
@@ -178,6 +228,7 @@ $planArgs = @(
 )
 if ($SessionId) { $planArgs += @("--session-id", $SessionId) }
 if ($UpgradeSessionId) { $planArgs += @("--upgrade-session-id", $UpgradeSessionId) }
+if ($PositiveOnly) { $planArgs += "--positive-only" }
 $plan = Invoke-JsonNative -Command $python -Arguments $planArgs -FailureMessage "Prospective audit review planning failed"
 $recoverySelection = $plan.recovery_selection
 $upgradeSelection = $plan.upgrade_selection
@@ -210,6 +261,16 @@ $timingPositiveSearch = if ($upgrading) {
 $acquisitionQualificationOnly = $captureContractFault -or $timingPositiveSearch
 
 if ($PlanOnly -or -not $sessionIds.Count) {
+    $plannedSessionId = if ($sessionIds.Count) { [string]$sessionIds[0] } else { "" }
+    $reviewCommand = if (-not $plannedSessionId) {
+        $null
+    } elseif ($upgrading) {
+        ".\dev.ps1 validate pilot-passage prospective-review -UpgradeSessionId $plannedSessionId -LaunchPlayer"
+    } elseif ($PositiveOnly) {
+        ".\dev.ps1 validate pilot-passage prospective-review -SessionId $plannedSessionId -PositiveOnly -LaunchPlayer"
+    } else {
+        ".\dev.ps1 validate pilot-passage prospective-review -SessionId $plannedSessionId -LaunchPlayer"
+    }
     [pscustomobject]@{
         mode = "prospective-audit-review"
         plan_only = [bool]$PlanOnly
@@ -226,6 +287,12 @@ if ($PlanOnly -or -not $sessionIds.Count) {
         audit_qualification = $null
         review_assist = $null
         review_progress = $null
+        review_player_command = $reviewCommand
+        next_action = if ($null -eq $reviewCommand) {
+            "No unresolved prospective audit is currently selected by this plan."
+        } else {
+            "Run $reviewCommand. During exhaustive playback, press E at entry start/end or X at exit start/end; U cancels/undoes."
+        }
     } | ConvertTo-Json -Depth 10
     exit 0
 }
@@ -239,7 +306,26 @@ $selectionPath = if ($upgrading) {
 } else {
     Join-Path $frozenRoot "prospective_audit_review_${firstStamp}_${lastStamp}_v1.json"
 }
-$reviewDir = Join-Path $reviewRootPath "prospective_audit_review_${firstStamp}_${lastStamp}_every_frame_v1"
+$legacyReviewDir = Join-Path $reviewRootPath "prospective_audit_review_${firstStamp}_${lastStamp}_every_frame_v1"
+$compactReviewDir = Join-Path $reviewRootPath "prospective_audit_review_${firstStamp}_${lastStamp}_every_frame_v2"
+$legacyReviewIndex = Join-Path $legacyReviewDir "index.json"
+$compactReviewIndex = Join-Path $compactReviewDir "index.json"
+$reviewDir = if (Test-Path -LiteralPath $legacyReviewIndex -PathType Leaf) {
+    $legacyReviewDir
+} elseif (Test-Path -LiteralPath $compactReviewIndex -PathType Leaf) {
+    $compactReviewDir
+} elseif (Test-Path -LiteralPath $legacyReviewDir) {
+    # Never silently bypass a partial legacy packet. Surface it for inspection.
+    $legacyReviewDir
+} elseif (Test-Path -LiteralPath $compactReviewDir) {
+    $compactReviewDir
+} else {
+    # New review packets default to hash-bound synchronized pages because coding
+    # agents can inspect local images directly but cannot see an OpenCV desktop
+    # window through the tool boundary. Existing compact packets remain valid.
+    $legacyReviewDir
+}
+$compactReview = $reviewDir -eq $compactReviewDir
 
 if ($recovering -or $upgrading) {
     if (-not (Test-Path -LiteralPath $selectionPath -PathType Leaf)) {
@@ -275,7 +361,16 @@ if ($recovering -or $upgrading) {
 # change cohort membership, or satisfy any truth-freeze requirement.
 $positiveMine = $null
 if (-not $captureContractFault -and -not $upgrading) {
-    $positiveMine = Build-PositiveMine -SelectionPath $selectionPath -SessionIds $sessionIds -FirstStamp $firstStamp -LastStamp $lastStamp
+    $positiveMineArgs = @{
+        SelectionPath = $selectionPath
+        SessionIds = $sessionIds
+        FirstStamp = $firstStamp
+        LastStamp = $lastStamp
+    }
+    if ($PositiveOnly -or $timingPositiveSearch) {
+        $positiveMineArgs.PoseFallbackModel = $productionPoseModel
+    }
+    $positiveMine = Build-PositiveMine @positiveMineArgs
 }
 
 if ($captureContractFault) {
@@ -394,6 +489,42 @@ if ($PositiveOnly) {
         $annotationsCreated = $true
     }
     $candidateWindowCount = [int]$positiveMine.packet.summary.candidate_window_count
+    $visualReviewQueue = @()
+    foreach ($packetSession in @($positiveMine.packet.sessions)) {
+        $packetSessionId = [string]$packetSession.session_id
+        foreach ($candidate in @($packetSession.candidates)) {
+            $window = @($candidate.window_seconds)
+            $candidateId = [string]$candidate.candidate_id
+            $center = [double]$candidate.center_seconds
+            $zoomDir = "output/passage_validation/agent_zoom/$packetSessionId/$candidateId"
+            $visualReviewQueue += [pscustomobject]@{
+                session_id = $packetSessionId
+                candidate_id = $candidateId
+                candidate_type = [string]$candidate.candidate_type
+                direction_hint = [string]$candidate.direction_hint
+                window_seconds = $window
+                center_seconds = $center
+                review_sheet_path = [string]$candidate.review_sheet.path
+                review_sheet_sha256 = [string]$candidate.review_sheet.sha256
+                agent_zoom_command = if ($window.Count -eq 2) {
+                    ".\dev.ps1 validate video zoom --session output/automatic_recordings/$packetSessionId --start $([double]$window[0]) --end $([double]$window[1]) --center $center --frames 24 --focus-seconds 2 --output-dir $zoomDir"
+                } else { $null }
+                next_command_after_visual_confirmation = ".\dev.ps1 validate pilot-passage freeze-positive -SessionId $packetSessionId -Crossing <entry|exit>:<start_seconds>:<end_seconds> -ConfirmVisibleCrossing"
+            }
+        }
+    }
+    $positiveReviewPlayer = $null
+    $positiveReviewIndex = Join-Path $positiveMine.output_dir "index.json"
+    if ($LaunchPlayer -and $candidateWindowCount -gt 0) {
+        $positiveReviewPlayer = Invoke-JsonNative -Command $python -Arguments @(
+            "-m", $harnessModule,
+            "positive-review-player",
+            "--selection", $selectionPath,
+            "--positive-review-index", $positiveReviewIndex,
+            "--media", $mediaRoot,
+            "--session-id", $SessionId
+        ) -FailureMessage "Prospective exact-source positive review player failed"
+    }
     [pscustomobject]@{
         mode = "prospective-audit-positive-review"
         plan_only = $false
@@ -406,14 +537,18 @@ if ($PositiveOnly) {
         selection = $selection
         positive_mine = $positiveMine
         candidate_window_count = $candidateWindowCount
+        visual_review_queue = $visualReviewQueue
         annotations = [pscustomobject]@{
             path = $annotationsPath
             selection_sha256 = [string]$annotations.selection_sha256
         }
-        review = $null
+        review = $positiveReviewPlayer
+        review_player_command = if ($candidateWindowCount -gt 0) {
+            ".\dev.ps1 validate pilot-passage prospective-review -SessionId $SessionId -PositiveOnly -LaunchPlayer"
+        } else { $null }
         exhaustive_review_deferred = $true
         next_action = if ($candidateWindowCount -gt 0) {
-            "Inspect the candidate-blind positive review sheets, then freeze each visually confirmed physical crossing with .\dev.ps1 validate pilot-passage freeze-positive -SessionId $SessionId -Crossing <entry|exit>:<start_seconds>:<end_seconds> -ConfirmVisibleCrossing. Repeat -Crossing values in one command for multiple crossings. Exhaustive review stays deferred until cutoff cleanup."
+            "Inspect visual_review_queue.review_sheet_path directly. If a candidate is ambiguous, run its agent_zoom_command. If synchronized A/B pixels confirm a crossing, run next_command_after_visual_confirmation with exact direction/start/end. -LaunchPlayer is an optional desktop fallback. Exhaustive review stays deferred until cutoff cleanup."
         } else {
             "No positive locator window survived exact selection. Do not freeze zero-crossing sampled truth; rerun prospective-review without -PositiveOnly to resolve this selected audit exhaustively."
         }
@@ -551,7 +686,8 @@ if (Test-Path -LiteralPath $reviewIndex -PathType Leaf) {
         "-m", $harnessModule,
         "verify-exhaustive-review",
         "--selection", $selectionPath,
-        "--review-index", $reviewIndex
+        "--review-index", $reviewIndex,
+        "--media", $mediaRoot
     ) -FailureMessage "Existing prospective review packet verification failed"
     if (-not [bool]$review.visual_observability_complete) {
         $reviewedPageCount = 0
@@ -560,7 +696,7 @@ if (Test-Path -LiteralPath $reviewIndex -PathType Leaf) {
             $reviewedPageCount = [int]($existingProgress.reviewed_page_count)
         }
         if ($reviewedPageCount -gt 0) {
-            throw "Existing review packet predates the visual-observability gate and already has $reviewedPageCount reviewed pages; refusing automatic replacement: $reviewDir"
+            throw "Existing review packet predates the visual-observability gate and already has $reviewedPageCount reviewed units; refusing automatic replacement: $reviewDir"
         }
         Remove-Item -LiteralPath $reviewDir -Recurse -Force
         $reviewNeedsBuild = $true
@@ -575,50 +711,57 @@ if ($reviewNeedsBuild) {
         throw "Temporary prospective review directory already exists: $tempReviewDir"
     }
     try {
-        $review = Invoke-JsonNative -Command $python -Arguments @(
+        $reviewBuildArgs = @(
             "-m", $harnessModule,
             "exhaustive-review",
             "--selection", $selectionPath,
             "--media", $mediaRoot,
             "--output-dir", $tempReviewDir,
-            "--published-output-dir", $reviewDir,
             "--every-frame",
-            "--playback-companion",
             "--tiles-per-page", [string]$TilesPerPage,
             "--columns", [string]$Columns
-        ) -FailureMessage "Prospective every-frame review packet generation failed"
+        )
+        if ($compactReview) {
+            $reviewBuildArgs += "--compact-source"
+        } else {
+            $reviewBuildArgs += @("--published-output-dir", $reviewDir)
+        }
+        $review = Invoke-JsonNative -Command $python -Arguments $reviewBuildArgs -FailureMessage "Prospective every-frame review packet generation failed"
         Move-Item -LiteralPath $tempReviewDir -Destination $reviewDir
         $reviewCreated = $true
         $review = Invoke-JsonNative -Command $python -Arguments @(
             "-m", $harnessModule,
             "verify-exhaustive-review",
             "--selection", $selectionPath,
-            "--review-index", $reviewIndex
+            "--review-index", $reviewIndex,
+            "--media", $mediaRoot
         ) -FailureMessage "New prospective review packet verification failed"
     } catch {
         throw
     }
 }
 
-# The exhaustive page ledger remains the truth evidence, but reviewing one
-# 30-pair JPEG at a time creates unnecessary navigation overhead. Build a
-# denser disposable contact sheet over already-hashed pages so a reviewer can
-# scan a longer chronological run per open-image action. The defaults pack
-# fifteen pages (450 saved pairs, about 30 seconds at 15 fps) into a 5x3 sheet.
-# This density was checked against a known real doorway transfer before promotion;
-# ambiguous activity can always be reopened on the authoritative source page.
-# The Python helper verifies every source-page SHA before composing the bundle
-# and marks the result non-authoritative for truth.
-$reviewBundlesDir = Join-Path $reviewDir "review_bundles_${BundlePages}x${BundleColumns}"
-$reviewBundles = Invoke-JsonNative -Command $python -Arguments @(
-    "-m", $harnessModule,
-    "review-bundles",
-    "--review-index", $reviewIndex,
-    "--output-dir", $reviewBundlesDir,
-    "--pages-per-bundle", [string]$BundlePages,
-    "--columns", [string]$BundleColumns
-) -FailureMessage "Prospective review convenience-bundle generation failed"
-$reviewBundlesCreated = -not [bool]$reviewBundles.reused
+# Hash-bound synchronized pages are the normal agent review interface. The
+# exact-source player remains an optional desktop adapter. Dense multi-page
+# bundles are opt-in because downscaling several already-dense pages usually
+# makes model-vision review worse, not faster.
+$reviewBundles = $null
+$reviewBundlesCreated = $false
+if ($BuildBundles) {
+    if ($compactReview) {
+        throw "Review bundles require legacy rendered-page packets. Compact v2 uses the exact-source review player instead."
+    }
+    $reviewBundlesDir = Join-Path $reviewDir "review_bundles_${BundlePages}x${BundleColumns}"
+    $reviewBundles = Invoke-JsonNative -Command $python -Arguments @(
+        "-m", $harnessModule,
+        "review-bundles",
+        "--review-index", $reviewIndex,
+        "--output-dir", $reviewBundlesDir,
+        "--pages-per-bundle", [string]$BundlePages,
+        "--columns", [string]$BundleColumns
+    ) -FailureMessage "Prospective review convenience-bundle generation failed"
+    $reviewBundlesCreated = -not [bool]$reviewBundles.reused
+}
 
 $reviewSegments = @($review.segments)
 $unobservableSegments = @(
@@ -644,6 +787,7 @@ if (
             "freeze-audit-fault",
             "--selection", $selectionPath,
             "--review-index", $reviewIndex,
+            "--media", $mediaRoot,
             "--output", $faultPath
         ) -FailureMessage "Prospective audit acquisition-fault freeze failed"
         $qualificationCreated = $true
@@ -652,12 +796,14 @@ if (
 
 $reviewAssist = $null
 $reviewProgress = $null
+$reviewPlayer = $null
+$agentReviewPlan = $null
 $assistCreated = $false
 if ($null -eq $auditQualification) {
-    # Model inference is optional. On laptop environments without CUDA this can
-    # cost minutes and is only navigation assistance, never truth. Keep the
-    # default review path fast and request -ModelAssist only when those hints
-    # are worth the latency.
+    # Agent review is change-driven by default. Detector sampling stays sparse
+    # while cheap pixel motion covers every saved pair, so stationary occupancy
+    # collapses instead of forcing the agent through repetitive contact sheets.
+    # This remains navigation assistance, never candidate output or truth.
     if ($ModelAssist) {
         $reviewAssistPath = Join-Path $reviewDir "assist.json"
         $reviewAssist = Invoke-JsonNative -Command $python -Arguments @(
@@ -672,12 +818,169 @@ if ($null -eq $auditQualification) {
         $assistCreated = -not [bool]$reviewAssist.reused
     }
 
-    $reviewProgress = Invoke-JsonNative -Command $python -Arguments @(
+    # Agent-first review surface. Critical changes stay direct/full-size,
+    # ordinary activity is bundled moderately, and quiet spans are bundled
+    # densely. Bundles never cross gaps, so an activity boundary is not hidden
+    # inside a convenience mosaic. These surfaces must cover every authoritative
+    # source page exactly once.
+    if (
+        -not $BuildBundles -and
+        -not $compactReview -and
+        $null -ne $reviewAssist
+    ) {
+        $quietRows = @($reviewAssist.pages | Where-Object { [string]$_.bucket -eq "quiet" })
+        $motionCriticalThreshold = [double]$reviewAssist.parameters.motion_disagreement_threshold
+        $boxCriticalThreshold = [math]::Max(0.20, 3.0 * [double]$reviewAssist.parameters.box_change_review_threshold)
+        $criticalRows = @(
+            $reviewAssist.pages | Where-Object {
+                [string]$_.bucket -ne "quiet" -and (
+                    [string]$_.bucket -eq "disagreement" -or
+                    [double]$_.max_motion_score -ge $motionCriticalThreshold -or
+                    [double]$_.max_person_box_change -ge $boxCriticalThreshold -or
+                    [int]$_.presence_transition_count -ge 2
+                )
+            }
+        )
+        $criticalIds = @{}
+        foreach ($row in $criticalRows) { $criticalIds[[string]$row.page_id] = $true }
+        $activeRows = @(
+            $reviewAssist.pages | Where-Object {
+                [string]$_.bucket -ne "quiet" -and -not $criticalIds.ContainsKey([string]$_.page_id)
+            }
+        )
+        $assistVersion = ([string]$reviewAssist.algorithm_version -replace '[^A-Za-z0-9_-]', '_')
+        if (-not $assistVersion) { $assistVersion = "legacy" }
+        $quietBundles = $null
+        $activeBundles = $null
+        $quietBundleRows = @()
+        $activeBundleRows = @()
+        if ($quietRows.Count) {
+            $quietBundlePages = 6
+            $quietBundleColumns = 2
+            $quietBundlesDir = Join-Path $reviewDir "review_bundles_quiet_${quietBundlePages}x${quietBundleColumns}_${assistVersion}"
+            $quietBundleArgs = @(
+                "-m", $harnessModule,
+                "review-bundles",
+                "--review-index", $reviewIndex,
+                "--output-dir", $quietBundlesDir,
+                "--pages-per-bundle", [string]$quietBundlePages,
+                "--columns", [string]$quietBundleColumns
+            )
+            foreach ($quietRow in $quietRows) {
+                $quietBundleArgs += @("--include-page-id", [string]$quietRow.page_id)
+            }
+            $quietBundles = Invoke-JsonNative -Command $python -Arguments $quietBundleArgs -FailureMessage "Prospective quiet-page agent bundle generation failed"
+            $reviewBundlesCreated = $reviewBundlesCreated -or (-not [bool]$quietBundles.reused)
+            $quietBundleRows = @($quietBundles.segments | ForEach-Object { @($_.bundles) })
+        }
+        if ($activeRows.Count) {
+            $activeBundlePages = 4
+            $activeBundleColumns = 2
+            $activeBundlesDir = Join-Path $reviewDir "review_bundles_active_${activeBundlePages}x${activeBundleColumns}_${assistVersion}"
+            $activeBundleArgs = @(
+                "-m", $harnessModule,
+                "review-bundles",
+                "--review-index", $reviewIndex,
+                "--output-dir", $activeBundlesDir,
+                "--pages-per-bundle", [string]$activeBundlePages,
+                "--columns", [string]$activeBundleColumns
+            )
+            foreach ($activeRow in $activeRows) {
+                $activeBundleArgs += @("--include-page-id", [string]$activeRow.page_id)
+            }
+            $activeBundles = Invoke-JsonNative -Command $python -Arguments $activeBundleArgs -FailureMessage "Prospective active-page agent bundle generation failed"
+            $reviewBundlesCreated = $reviewBundlesCreated -or (-not [bool]$activeBundles.reused)
+            $activeBundleRows = @($activeBundles.segments | ForEach-Object { @($_.bundles) })
+        }
+        $bundledQuietPageCount = if ($null -eq $quietBundles) { 0 } else { [int]$quietBundles.source_page_count }
+        $bundledActivePageCount = if ($null -eq $activeBundles) { 0 } else { [int]$activeBundles.source_page_count }
+        $coveredPageCount = $criticalRows.Count + $bundledActivePageCount + $bundledQuietPageCount
+        if ($coveredPageCount -ne [int]$reviewAssist.summary.page_count) {
+            throw "Agent review plan coverage mismatch: critical=$($criticalRows.Count) active_bundled=$bundledActivePageCount quiet_bundled=$bundledQuietPageCount total=$coveredPageCount expected=$($reviewAssist.summary.page_count)"
+        }
+        $agentReviewPlan = [pscustomobject]@{
+            mode = "change_driven_agent_review_v2"
+            authoritative_for_truth = $false
+            critical_direct_units = @(
+                $criticalRows | ForEach-Object {
+                    [pscustomobject]@{
+                        page_id = [string]$_.page_id
+                        bucket = [string]$_.bucket
+                        path = [string]$_.path
+                        first_frame = [int]$_.first_frame
+                        last_frame = [int]$_.last_frame
+                    }
+                }
+            )
+            active_bundles = @(
+                $activeBundleRows | ForEach-Object {
+                    [pscustomobject]@{
+                        path = [string]$_.path
+                        sha256 = [string]$_.sha256
+                        source_page_ids = @($_.source_page_ids)
+                        first_frame = [int]$_.first_frame
+                        last_frame = [int]$_.last_frame
+                    }
+                }
+            )
+            quiet_bundles = @(
+                $quietBundleRows | ForEach-Object {
+                    [pscustomobject]@{
+                        path = [string]$_.path
+                        sha256 = [string]$_.sha256
+                        source_page_ids = @($_.source_page_ids)
+                        first_frame = [int]$_.first_frame
+                        last_frame = [int]$_.last_frame
+                    }
+                }
+            )
+            critical_direct_page_count = $criticalRows.Count
+            bundled_active_page_count = $bundledActivePageCount
+            bundled_quiet_page_count = $bundledQuietPageCount
+            active_bundle_count = $activeBundleRows.Count
+            quiet_bundle_count = $quietBundleRows.Count
+            critical_thresholds = [pscustomobject]@{
+                motion_score = $motionCriticalThreshold
+                person_box_change = $boxCriticalThreshold
+                presence_transition_count = 2
+            }
+            source_page_count = [int]$reviewAssist.summary.page_count
+            coverage_complete = $true
+            guidance = "Inspect every critical_direct_unit full-size, every active_bundle at medium density, and every quiet_bundle at dense coverage. Bundles are disposable navigation only; mark authoritative source pages reviewed only after their pixels were actually checked. Use validate video zoom for ambiguity."
+        }
+        $reviewBundles = [pscustomobject]@{
+            quiet = $quietBundles
+            active = $activeBundles
+        }
+    }
+
+    $reviewProgressArgs = @(
         "-m", $harnessModule,
         "review-progress",
         "--review-index", $reviewIndex,
         "--progress", $reviewProgressPath
-    ) -FailureMessage "Prospective review progress initialization failed"
+    )
+    foreach ($pageId in $ReviewedPageId) {
+        $reviewProgressArgs += @("--mark", [string]$pageId)
+    }
+    $reviewProgress = Invoke-JsonNative -Command $python -Arguments $reviewProgressArgs -FailureMessage "Prospective review progress initialization failed"
+
+    if ($LaunchPlayer) {
+        $reviewPlayer = Invoke-JsonNative -Command $python -Arguments @(
+            "-m", $harnessModule,
+            "review-player",
+            "--selection", $selectionPath,
+            "--review-index", $reviewIndex,
+            "--media", $mediaRoot,
+            "--progress", $reviewProgressPath
+        ) -FailureMessage "Prospective exact-source review player failed"
+        $reviewProgress = Invoke-JsonNative -Command $python -Arguments @(
+            "-m", $harnessModule,
+            "review-progress",
+            "--review-index", $reviewIndex,
+            "--progress", $reviewProgressPath
+        ) -FailureMessage "Prospective review progress refresh failed"
+    }
 }
 $progressChanged = if ($null -eq $reviewProgress) { $false } else { [bool]$reviewProgress.changed }
 $upgradeAnnotations = $null
@@ -718,7 +1021,7 @@ if ($null -ne $positiveMine) {
     $changed = $changed -or (-not [bool]$positiveMine.packet.reused)
 }
 
-[pscustomobject]@{
+$result = [pscustomobject]@{
     mode = if ($upgrading) { "prospective-audit-exhaustive-upgrade" } else { "prospective-audit-review" }
     plan_only = $false
     changed = $changed
@@ -731,24 +1034,46 @@ if ($null -ne $positiveMine) {
     positive_mine = $positiveMine
     review = $review
     review_bundles = $reviewBundles
+    agent_review_plan = $agentReviewPlan
     audit_qualification = $auditQualification
     review_assist = $reviewAssist
     review_progress = $reviewProgress
+    next_visual_review_unit = if ($null -ne $reviewProgress) { $reviewProgress.next_review_unit } else { $null }
+    mark_reviewed_page_command = if ($null -ne $auditQualification -or $null -eq $reviewProgress -or $null -eq $reviewProgress.next_review_unit) {
+        $null
+    } elseif ($upgrading) {
+        ".\dev.ps1 validate pilot-passage prospective-review -UpgradeSessionId $($sessionIds[0]) -ReviewedPageId $([string]$reviewProgress.next_review_unit.page_id)"
+    } else {
+        ".\dev.ps1 validate pilot-passage prospective-review -SessionId $($sessionIds[0]) -ReviewedPageId $([string]$reviewProgress.next_review_unit.page_id)"
+    }
+    review_player = $reviewPlayer
+    review_player_command = if ($null -eq $auditQualification) {
+        if ($upgrading) {
+            ".\dev.ps1 validate pilot-passage prospective-review -UpgradeSessionId $($sessionIds[0]) -LaunchPlayer"
+        } else {
+            ".\dev.ps1 validate pilot-passage prospective-review -SessionId $($sessionIds[0]) -LaunchPlayer"
+        }
+    } else { $null }
     finalize = if ($null -ne $auditQualification) { $null } else {
         [pscustomobject]@{
             no_crossings_command = if ($upgrading) { $null } else {
                 ".\dev.ps1 validate pilot-passage freeze-exhaustive -SessionId $($sessionIds[0]) -ConfirmNoCrossings"
             }
             reviewed_every_frame_command = ".\dev.ps1 validate pilot-passage freeze-exhaustive -SessionId $($sessionIds[0]) -ConfirmReviewedEveryFrame"
-            crossing_argument = "Add -Crossing <entry|exit>:<start_seconds>:<end_seconds> for each newly discovered crossing."
+            reviewed_every_frame_with_bookmarks_command = ".\dev.ps1 validate pilot-passage freeze-exhaustive -SessionId $($sessionIds[0]) -ConfirmReviewedEveryFrame -UseReviewBookmarks"
+            crossing_argument = "Add -Crossing <entry|exit>:<start_seconds>:<end_seconds> for each crossing found in direct page review. -UseReviewBookmarks is only for crossings marked in the optional desktop player."
         }
     }
     next_action = if ($null -ne $auditQualification) {
         "Audit is acquisition-disqualified; follow the positive-salvage disposition instead of freezing negative truth."
+    } elseif ($null -ne $reviewProgress.next_review_unit -and [string]$reviewProgress.next_review_unit.path) {
+        "Inspect review_progress.next_review_unit.path directly and check every synchronized A/B tile. If ambiguous, use validate video zoom on that short source-time range. Then run mark_reviewed_page_command. Repeat until visual_review_complete=true; only then run the appropriate freeze-exhaustive command."
+    } elseif ($null -ne $reviewProgress.next_review_unit) {
+        "This existing compact review packet has no rendered page path. Use review_player_command as the desktop compatibility adapter, or regenerate only if the evidence contract permits replacing the unreviewed disposable packet."
     } elseif ($upgrading) {
-        "Review every saved pair. Then run freeze-exhaustive -SessionId $($sessionIds[0]) -ConfirmReviewedEveryFrame. Add -Crossing values only for additional crossings discovered during the exhaustive pass."
+        "Every required page is visually reviewed. Freeze the exhaustive upgrade with reviewed_every_frame_command plus -Crossing values for any newly discovered crossings, or use reviewed_every_frame_with_bookmarks_command only if desktop bookmarks were used."
     } else {
-        "Review every saved pair. If none cross, run freeze-exhaustive -SessionId $($sessionIds[0]) -ConfirmNoCrossings. If any cross, use -ConfirmReviewedEveryFrame with one -Crossing value per crossing."
+        "Every required page is visually reviewed. If no crossings were seen, run no_crossings_command. Otherwise run reviewed_every_frame_command with one -Crossing value per crossing. Use reviewed_every_frame_with_bookmarks_command only if desktop bookmarks were used."
     }
     upgrade_annotations = if ($null -eq $upgradeAnnotations) { $null } else {
         [pscustomobject]@{
@@ -758,4 +1083,44 @@ if ($null -ne $positiveMine) {
             freeze_command = ".\dev.ps1 validate pilot-passage freeze-exhaustive -SessionId $($sessionIds[0]) -ConfirmReviewedEveryFrame"
         }
     }
-} | ConvertTo-Json -Depth 12
+}
+
+if ($AgentSummary) {
+    $compactPlan = if ($null -eq $agentReviewPlan) { $null } else {
+        [pscustomobject]@{
+            mode = [string]$agentReviewPlan.mode
+            coverage_complete = [bool]$agentReviewPlan.coverage_complete
+            source_page_count = [int]$agentReviewPlan.source_page_count
+            critical_direct_page_count = [int]$agentReviewPlan.critical_direct_page_count
+            active_bundle_count = [int]$agentReviewPlan.active_bundle_count
+            quiet_bundle_count = [int]$agentReviewPlan.quiet_bundle_count
+            critical_direct_paths = @($agentReviewPlan.critical_direct_units | ForEach-Object { [string]$_.path })
+            active_bundle_paths = @($agentReviewPlan.active_bundles | ForEach-Object { [string]$_.path })
+            quiet_bundle_paths = @($agentReviewPlan.quiet_bundles | ForEach-Object { [string]$_.path })
+        }
+    }
+    [pscustomobject]@{
+        schema_version = 1
+        mode = [string]$result.mode
+        changed = [bool]$result.changed
+        exhaustive_upgrade = [bool]$result.exhaustive_upgrade
+        selected_session_ids = @($result.selected_session_ids)
+        acquisition_disqualified = ($null -ne $result.audit_qualification)
+        agent_review_plan = $compactPlan
+        review_progress = if ($null -eq $reviewProgress) { $null } else {
+            [pscustomobject]@{
+                review_unit_count = [int]$reviewProgress.review_unit_count
+                reviewed_review_unit_count = [int]$reviewProgress.reviewed_review_unit_count
+                pending_review_unit_count = [int]$reviewProgress.pending_review_unit_count
+                visual_review_complete = [bool]$reviewProgress.visual_review_complete
+                next_review_unit = $reviewProgress.next_review_unit
+            }
+        }
+        mark_reviewed_page_command = $result.mark_reviewed_page_command
+        finalize = $result.finalize
+        upgrade_annotations = $result.upgrade_annotations
+        next_action = [string]$result.next_action
+    } | ConvertTo-Json -Depth 8
+} else {
+    $result | ConvertTo-Json -Depth 12
+}

@@ -75,7 +75,7 @@ class SceneFeatureConfig:
     # The recurrent passage model already owns temporal memory.  Experiments
     # can therefore omit ContinuityOwner's retained-missing tracklets and the
     # derived birth/loss pulses instead of encoding tracker fragmentation twice.
-    # Default True preserves the frozen schema-v2 4x4/1x1 checkpoints.
+    # Default True preserves compatibility with historical schema-v2 4x4/1x1 checkpoints.
     include_track_memory: bool = True
 
     def __post_init__(self) -> None:

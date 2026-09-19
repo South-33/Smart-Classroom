@@ -111,7 +111,9 @@ def _status(*, published_at_ns: int) -> dict[str, object]:
         },
         "enrollment": {"identities": ["Private Person"]},
         "passage": {
-            "enabled": False,
+            "enabled": True,
+            "mode": "pilot",
+            "candidate_id": "candidate-private-but-nonidentity",
             "occupancy": {"named": ["Private Person"]},
         },
     }
@@ -139,7 +141,7 @@ def test_health_record_is_useful_and_excludes_identity_data() -> None:
     assert record["pipeline"]["detector_p50_ms_30s"] == 14.5
     assert record["pipeline"]["detector_p95_ms_30s"] == 18.0
     assert record["pipeline"]["body_reid_enabled"] is False
-    assert record["pipeline"]["passage_enabled"] is False
+    assert record["pipeline"]["passage_enabled"] is True
     assert not any("body_reid_" in key and key != "body_reid_enabled" for key in record["pipeline"])
     assert not any("passage_" in key and key != "passage_enabled" for key in record["pipeline"])
     assert record["resources"]["oc3_count"] == 18

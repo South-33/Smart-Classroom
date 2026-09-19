@@ -36,7 +36,11 @@ from .attendance import AttendanceStore
 from .presence import live_room_presence
 from .runtime_metrics import MetricSet, RollingMetric, RollingRate
 from .preview_publish import PreviewItem, PreviewPublisher, prepared_detector_content
-from .recording_publish import RecordingPublishItem, RecordingPublisher
+from .recording_publish import (
+    RecordingPublishItem,
+    RecordingPublisher,
+    tracker_lifecycle_snapshot,
+)
 from .recognition import RecognitionPipeline, RecognitionSnapshot
 from .scheduler import FramePacket, LatestFrameScheduler
 from ..cameras.adaptive_exposure import AdaptiveExposureController
@@ -73,18 +77,9 @@ RECORDING_MAX_WIDTH = 960
 RECORDING_MAX_HEIGHT = 540
 
 
-def _assert_live_optional_perception_disabled(
-    *,
-    passage_enabled: bool,
-    body_reid_enabled: bool,
-) -> None:
-    """Keep retired/unqualified optional perception out of the live engine."""
+def _assert_live_optional_perception_supported(*, body_reid_enabled: bool) -> None:
+    """Keep retired learned Body ReID out while Passage runs its successor pilot."""
 
-    if passage_enabled:
-        raise RuntimeError(
-            "production passage is retired and no successor is qualified; "
-            "passage.enabled must remain false"
-        )
     if body_reid_enabled:
         raise RuntimeError(
             "learned Body ReID is not qualified for current production; "
@@ -497,6 +492,7 @@ class ProductionEngine:
         }
         self.preview: PreviewPublisher | None = None
         self.recording_preview: RecordingPublisher | None = None
+        self.passage: Any | None = None
         self.control: ControlServer | None = None
         self.global_metrics = MetricSet(
             (
@@ -535,6 +531,7 @@ class ProductionEngine:
                 "preview_ms",
                 "recording_prepare_ms",
                 "recording_publish_ms",
+                "passage_ms",
                 "batch_size",
                 "enrollment_ms",
                 "enrollment_scrfd_ms",
@@ -593,12 +590,24 @@ class ProductionEngine:
         self.effective_config_sha256 = sha256_file(self.config_path)
         if self.config.model.face_backend != "adaface":
             raise ValueError("The production engine requires the AdaFace/SCRFD backend")
-        passage_policy = self.production_config.passage
         body_reid_policy = self.production_config.body_reid
-        _assert_live_optional_perception_disabled(
-            passage_enabled=bool(passage_policy.enabled),
-            body_reid_enabled=bool(body_reid_policy.enabled),
+        _assert_live_optional_perception_supported(
+            body_reid_enabled=bool(body_reid_policy.enabled)
         )
+        passage_policy = self.production_config.passage
+        if passage_policy.enabled:
+            if passage_policy.model_path is None:
+                raise ValueError("Enabled Passage pilot is missing its model path")
+            # Keep Passage out of the live engine import graph when disabled.
+            # The successor is a tiny CPU GRU evaluated only at lifecycle
+            # decisions; detector/SFSORT/pose remain the shared perception path.
+            from ..passage.pilot_runtime import PassagePilotRuntime
+
+            self.passage = PassagePilotRuntime(
+                model_path=passage_policy.model_path,
+                run_id=self.run_id,
+                candidate_id=passage_policy.candidate_id,
+            )
         try:
             self.attendance = AttendanceStore(run_id=self.run_id)
         except Exception:
@@ -970,6 +979,37 @@ class ProductionEngine:
                 "tracker_lost_count",
                 sum(lost for _active, lost in self.tracker.last_tracker_state_counts),
             )
+            tracker_lifecycle_by_slot = {
+                packet.slot_id: tracker_lifecycle_snapshot(
+                    self.tracker.trackers[SLOT_IDS.index(packet.slot_id)]
+                )
+                for packet in packets
+            }
+            passage_ms = 0.0
+            if self.passage is not None:
+                passage_started = time.perf_counter()
+                for packet, tracked_result in zip(
+                    packets,
+                    processed.tracked,
+                    strict=True,
+                ):
+                    role = _camera_role(self.streams[packet.slot_id].profile.role)
+                    if role is None:
+                        continue
+                    self.passage.observe_stream(
+                        slot_id=packet.slot_id,
+                        camera_role=role,
+                        timestamp_ms=packet.captured_at * 1_000.0,
+                        frame_index=packet.frame_index,
+                        frame_size=(packet.frame.shape[1], packet.frame.shape[0]),
+                        person_tracks=tracked_result.person_tracks,
+                        tracker_lifecycle=tracker_lifecycle_by_slot[packet.slot_id],
+                    )
+                self.passage.advance(
+                    max(packet.captured_at * 1_000.0 for packet in packets)
+                )
+                passage_ms = (time.perf_counter() - passage_started) * 1_000.0
+                self.global_metrics.add("passage_ms", passage_ms)
             self.global_metrics.add("batch_wait_ms", waited * 1000.0)
             self.global_metrics.add("batch_size", len(packets))
             self.batch_count += 1
@@ -1119,6 +1159,7 @@ class ProductionEngine:
                             None if recording_available else "low_light"
                         ),
                         detector_signal=detector_signal,
+                        tracker_lifecycle=tracker_lifecycle_by_slot[packet.slot_id],
                         lease=recording_lease,
                     )
                 )
@@ -1142,6 +1183,7 @@ class ProductionEngine:
             batch_accounted_ms = (
                 manifest_ms
                 + model_ms
+                + passage_ms
                 + batch_exposure_ms
                 + batch_preview_submit_ms
                 + batch_recording_hotpath_ms
@@ -1675,10 +1717,11 @@ class ProductionEngine:
             health=health,
             enrollment=enrollment,
             presence=live_room_presence(streams),
-            passage={
-                "enabled": False,
-                "mode": "disabled",
-            },
+            passage=(
+                {"enabled": False, "mode": "disabled"}
+                if self.passage is None
+                else self.passage.snapshot()
+            ),
             engine_run_id=self.run_id,
             error=error,
         )

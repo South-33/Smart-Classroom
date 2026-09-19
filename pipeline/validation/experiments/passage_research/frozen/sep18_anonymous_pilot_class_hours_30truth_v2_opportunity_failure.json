@@ -1,0 +1,66 @@
+{
+  "schema_version": 1,
+  "purpose": "verify the predeclared in-scope audit opportunity denominator and input-qualified recording subset",
+  "snapshot": {
+    "path": "output\\passage\\sep18_v2_retirement\\opportunities.json",
+    "sha256": "27a1bf670013c92b8578b4c8292b9d20d4da037caa1ef90b9f768bf49f493450"
+  },
+  "policy": {
+    "path": "pipeline\\validation\\experiments\\passage_research\\frozen\\sep18_anonymous_pilot_class_hours_30truth_v2.json",
+    "sha256": "c8cecfcaf66d0b9655d03366876c356b6e2cf3b8cb5927ea89ca6c2b4c783a4d"
+  },
+  "valid": false,
+  "errors": [
+    "opportunity 51b905cc-1b34-41af-831f-4012ffeba415:569886.737727 has no recording start outcome"
+  ],
+  "summary": {
+    "opportunity_population_scope": "predeclared_local_clock_stratum",
+    "scheduled_opportunity_count": 4,
+    "ledger_explained_opportunity_count": 4,
+    "ledger_gap_count": 0,
+    "input_signal_observed_count": 3,
+    "input_classified_count": 3,
+    "input_usable_count": 3,
+    "input_unavailable_count": 0,
+    "input_unknown_count": 0,
+    "pre_signal_operational_missed_count": 1,
+    "recording_started_count": 2,
+    "recording_start_failed_count": 0,
+    "incomplete_recording_eligible_count": 1,
+    "operational_missed_count": 1,
+    "decision_capable_fraction": 0.75,
+    "decision_capable_fraction_all_clock": null,
+    "decision_capable_fraction_in_scope": 0.75,
+    "decision_capable_wilson_lower95": 0.30064184258240184,
+    "decision_capable_wilson_upper95": 0.9544127391902995,
+    "input_usable_fraction_when_classified": 1.0,
+    "input_usable_classified_wilson_lower95": 0.4385029682449546,
+    "input_usable_classified_wilson_upper95": 1.0
+  },
+  "started_session_ids": [
+    "20260918_092858_57c0570f",
+    "20260918_093400_abefc051"
+  ],
+  "runtime_binding_expected": {
+    "mode": "pilot",
+    "candidate_id": "pilot-film-sep17-n1p16-s917",
+    "profile_sha256": null
+  },
+  "counter_boundary": {
+    "opportunity_count": 258,
+    "input_usable_count": 255,
+    "input_unavailable_count": 0,
+    "input_unknown_count": 0,
+    "operational_missed_count": 3,
+    "missed_count": 4,
+    "ledger_row_count": 509
+  },
+  "counter_deltas": {
+    "opportunity_count": 4,
+    "input_usable_count": 3,
+    "input_unavailable_count": 0,
+    "input_unknown_count": 0,
+    "operational_missed_count": 1,
+    "missed_count": 1
+  }
+}

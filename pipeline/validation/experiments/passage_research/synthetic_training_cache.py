@@ -903,7 +903,7 @@ def _counts_from_args(args: argparse.Namespace) -> CurriculumCounts:
     for key in values:
         value = getattr(args, key)
         if value is not None:
-            if key == "near_jamb_transfer":
+            if key in {"near_jamb_transfer", "inside_edge_entry_transfer"}:
                 if value < 0:
                     raise SystemExit("--near-jamb-transfer must be non-negative")
             elif value <= 0:
@@ -952,6 +952,11 @@ def main() -> None:
     parser.add_argument("--reverse-edge-negative", dest="reverse_edge_negative", type=int)
     parser.add_argument("--slow-out-and-back", dest="slow_out_and_back", type=int)
     parser.add_argument("--near-jamb-transfer", dest="near_jamb_transfer", type=int)
+    parser.add_argument(
+        "--inside-edge-entry-transfer",
+        dest="inside_edge_entry_transfer",
+        type=int,
+    )
     parser.add_argument(
         "--archive-failure-per-pattern",
         dest="archive_failure_per_pattern",

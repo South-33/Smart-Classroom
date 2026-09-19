@@ -91,14 +91,20 @@ def test_repo_portable_config_matches_canonical_pipeline() -> None:
     assert result["issues"] == []
 
 
-def test_contract_rejects_retired_optional_perception_enablement() -> None:
+def test_contract_requires_passage_pilot_and_rejects_body_reid() -> None:
     root = Path(__file__).resolve().parents[2]
 
     passage_payload = json.loads((root / "config.json").read_text(encoding="utf-8"))
-    passage_payload["passage"]["enabled"] = True
+    passage_payload["passage"]["enabled"] = False
     passage_result = check_config_payload(passage_payload)
     assert passage_result["canonical"] is False
     assert any("passage.enabled" in issue for issue in passage_result["issues"])
+
+    wrong_mode_payload = json.loads((root / "config.json").read_text(encoding="utf-8"))
+    wrong_mode_payload["passage"]["mode"] = "shadow"
+    wrong_mode_result = check_config_payload(wrong_mode_payload)
+    assert wrong_mode_result["canonical"] is False
+    assert any("passage.mode" in issue for issue in wrong_mode_result["issues"])
 
     body_reid_payload = json.loads((root / "config.json").read_text(encoding="utf-8"))
     body_reid_payload["body_reid"]["enabled"] = True

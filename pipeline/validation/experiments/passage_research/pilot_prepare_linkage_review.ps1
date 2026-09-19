@@ -3,7 +3,7 @@
 Render synchronized post-score camera sheets for prospective actor-linkage review.
 
 .DESCRIPTION
-This helper is deliberately post-score only. It resolves the active frozen V32
+This helper is deliberately post-score only. It resolves the active frozen Passage
 prospective policy, verifies the exact frozen camera media, and renders A|B
 context around every emitted event in the hash-bound linkage template. The
 packet never decides same-person vs wrong-person and is not acceptance evidence.

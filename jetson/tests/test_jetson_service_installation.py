@@ -372,7 +372,9 @@ def test_engine_deploy_is_narrow_and_excludes_retired_optional_perception() -> N
     assert '"pipeline/src/smartcampus/cameras/adaptive_exposure.py"' in engine_block
     assert '"pipeline/src/smartcampus/person/topdown_pose.py"' in engine_block
     assert '"pipeline/src/smartcampus/runtime/recognition.py"' in engine_block
-    assert "smartcampus/passage/" not in engine_block
+    assert '"pipeline/src/smartcampus/passage/track_sequence.py"' in engine_block
+    assert '"pipeline/src/smartcampus/passage/pilot_runtime.py"' in engine_block
+    assert '"pipeline/src/smartcampus/passage/passage_current.pt"' in engine_block
     assert "person/body_reid.py" not in engine_block
     assert "person/personvit_tensorrt.py" not in engine_block
     assert "person/rtmpose_topdown.py" not in engine_block
@@ -381,9 +383,11 @@ def test_engine_deploy_is_narrow_and_excludes_retired_optional_perception() -> N
     assert "Refusing engine deploy while a validation audit is active" in engine_block
     assert "systemctl --user restart smartcampus-engine.service" in engine_block
     assert "systemctl --user restart smartcampus-recorder.service" not in engine_block
-    assert "Tracked production config must keep passage and learned Body ReID disabled" in engine_block
+    assert "Tracked production config must keep learned Body ReID disabled" in engine_block
     assert "Live engine unexpectedly reports learned Body ReID enabled" in engine_block
-    assert "Live engine unexpectedly reports passage enabled" in engine_block
+    assert "Enabled Passage must use the successor pilot mode" in engine_block
+    assert "Live engine did not report enabled production Passage pilot" in engine_block
+    assert "Live Passage model hash does not match configured model" in engine_block
     assert "recorder_pid_before" in engine_block
     assert "recorder_restarts_before" in engine_block
     assert "Persisted validation-audit schedule changed across engine restart" in engine_block

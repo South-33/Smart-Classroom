@@ -230,9 +230,10 @@ def contract_payload() -> dict[str, Any]:
             "note": "PAD is enforced before identity: confirmed two-hit spoofs are blocked, while ambiguous or unavailable evidence fails open. Scores and decisions remain visible in diagnostics.",
         },
         "optional_perception": {
-            "passage_enabled": False,
+            "passage_enabled": True,
+            "passage_mode": "pilot",
             "learned_body_reid_enabled": False,
-            "note": "Retired passage and periodic learned Body ReID stay off until a new whole-Jetson qualification deliberately reopens the live-engine gate.",
+            "note": "The anonymous bbox+pose track-sequence Passage successor runs as the live production pilot. Learned Body ReID remains retired.",
         },
     }
 
@@ -269,8 +270,12 @@ def check_config_payload(payload: Mapping[str, Any]) -> dict[str, Any]:
         face_path_mode=face_path_mode,
     )
     issues.extend(canonical_anti_spoof_issues(anti_spoof))
-    if bool(passage.get("enabled", False)):
-        issues.append("passage.enabled must remain false until a new production passage is qualified")
+    if not bool(passage.get("enabled", False)):
+        issues.append("passage.enabled must be true for the production Passage pilot")
+    if str(passage.get("mode", "")).strip().lower() != "pilot":
+        issues.append("passage.mode must be 'pilot'")
+    if not str(passage.get("model_path") or "").strip():
+        issues.append("passage.model_path must name the live pilot checkpoint")
     if bool(body_reid.get("enabled", False)):
         issues.append("body_reid.enabled must remain false until learned Body ReID is re-qualified")
     return {
@@ -294,6 +299,8 @@ def check_config_payload(payload: Mapping[str, Any]) -> dict[str, Any]:
             "face_path_mode": face_path_mode,
             "anti_spoof": dict(anti_spoof),
             "passage_enabled": bool(passage.get("enabled", False)),
+            "passage_mode": str(passage.get("mode", "")).strip().lower(),
+            "passage_model_path": passage.get("model_path"),
             "learned_body_reid_enabled": bool(body_reid.get("enabled", False)),
         },
         "expected": contract_payload(),

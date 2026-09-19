@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "purpose": "Hash-bound anonymous installed-camera Passage development lifecycle windows. Session 4 is intentionally excluded and remains the independent real gate.",
+  "sessions": [
+    {
+      "session_id": "20260917_112605_8240098e",
+      "trace_dir": "output/passage/replay_20260917_112605_current",
+      "ground_truth": "pipeline/validation/ground_truth/passage_20260917_112605.json",
+      "sha256": {
+        "camera_A.samples.jsonl.gz": "23abd20b4f6eef081735775e41db4a19d841283d30b46a3de10a2031f3667a25",
+        "camera_B.samples.jsonl.gz": "8e1d482df96b188159bf77a1d08f3d4c7ef35b7dc25669dc05f11bca3ebb8ec1",
+        "ground_truth": "dcba214e92d60d131cf2f684824fbca70723b8d03a4fa55c8c7bcf00163e19a3"
+      }
+    },
+    {
+      "session_id": "20260917_165853_029d809b",
+      "trace_dir": "output/passage/replay_20260917_165853_current",
+      "ground_truth": "pipeline/validation/ground_truth/passage_20260917_165853.json",
+      "sha256": {
+        "camera_A.samples.jsonl.gz": "4ce449e465c1adfaf200549f757cbdf826df89c11c5469d6bafa69c5ef1cf386",
+        "camera_B.samples.jsonl.gz": "88038f0adb7898c26f876e16b92dc06fa97db10dbd56069c91a089deab20dbef",
+        "ground_truth": "aad3bd5db216bd737d53c649134caab0085a0b4dc600804a8be0e30f949e7dee"
+      }
+    },
+    {
+      "session_id": "20260917_170037_aba99ecd",
+      "trace_dir": "output/passage/replay_20260917_170037_current",
+      "ground_truth": "pipeline/validation/ground_truth/passage_20260917_170037.json",
+      "sha256": {
+        "camera_A.samples.jsonl.gz": "d9693d8764163492014dc51876554b774b98edc9b278a45cc0563c7e42a7c96b",
+        "camera_B.samples.jsonl.gz": "c25262ca27d547520a7bbb89141737f688012d85d05729ed1eccd3275966417c",
+        "ground_truth": "5e697d2fa8c8e5f1617064ee911ec1ea371eceb38fd9ae9f8ee447c6a0fb56dc"
+      }
+    },
+    {
+      "session_id": "20260917_170133_225543c5",
+      "trace_dir": "output/passage/replay_20260917_170133_current",
+      "ground_truth": "pipeline/validation/ground_truth/passage_20260917_170133.json",
+      "sha256": {
+        "camera_A.samples.jsonl.gz": "092193c1f2def365657b62f3a2eefd588d2c7488dcfafefc6e54963d8c47a342",
+        "camera_B.samples.jsonl.gz": "bdbc5b1ae0842383f8111faaf0f8322602ba78e83264e945804cc7189cbee745",
+        "ground_truth": "40a1a8acf43cdc7d4b21d7e29b0e9ca8682fb36a87039eb65a13c9453cf1b3ba"
+      }
+    }
+  ]
+}

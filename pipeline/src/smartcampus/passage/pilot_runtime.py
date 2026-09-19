@@ -1,0 +1,470 @@
+"""Live Passage runtime adapter for the anonymous track-sequence classifier.
+
+The filename/class name retain ``pilot`` for deployment compatibility; they do not
+freeze the active model or development loop. The runtime consumes only camera-local
+production tracks plus SFSORT lifecycle
+membership.  Tracker IDs are dictionary/evidence handles only; they are never
+model features and are never matched across cameras.  Anonymous lifecycle
+decisions are settled by :mod:`smartcampus.passage.settlement`.
+"""
+
+from __future__ import annotations
+
+from collections import deque
+from dataclasses import dataclass
+import hashlib
+from pathlib import Path
+import threading
+from typing import Any, Mapping, Sequence
+
+import torch
+
+from ..types import PersonTrack
+from .settlement import (
+    AnonymousBoundarySettler,
+    BoundaryPrediction,
+    SettledEvent,
+)
+from .track_sequence import (
+    DECISION_CONTEXT_DIM,
+    DECISION_CONTEXT_FEATURES,
+    DEFAULT_MAX_HISTORY_SECONDS,
+    DEFAULT_SAMPLE_HZ,
+    PassageTrackGRU,
+    TRACK_STEP_DIM,
+    TRACK_STEP_FEATURES,
+    TrackSequenceBuffer,
+    TrackSequenceObservation,
+    pack_decision_context,
+    parameter_count,
+)
+
+
+DEFAULT_START_OBSERVE_SECONDS = 1.0
+DEFAULT_SETTLE_MS = 3_000.0
+DEFAULT_MIN_SEQUENCE_STEPS = 2
+EVENT_HISTORY_LIMIT = 20
+DECISION_HISTORY_LIMIT = 40
+
+
+def _sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def load_track_checkpoint(path: str | Path) -> tuple[PassageTrackGRU, dict[str, Any], str]:
+    """Load one successor checkpoint and validate the runtime feature contract."""
+
+    target = Path(path).expanduser().resolve()
+    payload = torch.load(target, map_location="cpu", weights_only=True)
+    if not isinstance(payload, Mapping):
+        raise ValueError("Passage checkpoint must be a mapping")
+    expected = {
+        "schema_version": 2,
+        "input_dim": TRACK_STEP_DIM,
+        "decision_context_dim": DECISION_CONTEXT_DIM,
+        "decision_context_features": list(DECISION_CONTEXT_FEATURES),
+        "classes": list(PassageTrackGRU.CLASS_NAMES),
+        "features": list(TRACK_STEP_FEATURES),
+    }
+    mismatches = {
+        key: {"expected": value, "actual": payload.get(key)}
+        for key, value in expected.items()
+        if payload.get(key) != value
+    }
+    if mismatches:
+        raise ValueError(f"Passage checkpoint contract mismatch: {mismatches}")
+    decision_head = str(payload.get("decision_head", ""))
+    if decision_head not in PassageTrackGRU.SUPPORTED_DECISION_HEADS:
+        raise ValueError(f"unsupported Passage checkpoint decision head: {decision_head!r}")
+    hidden_size = int(payload.get("hidden_size", 0))
+    if hidden_size < 1:
+        raise ValueError("Passage checkpoint hidden_size must be positive")
+    state_dict = payload.get("state_dict")
+    if not isinstance(state_dict, Mapping):
+        raise ValueError("Passage checkpoint is missing state_dict")
+    model = PassageTrackGRU(hidden_size=hidden_size, decision_head=decision_head)
+    model.load_state_dict(state_dict)
+    model.eval()
+    metadata = {key: value for key, value in payload.items() if key != "state_dict"}
+    return model, metadata, _sha256(target)
+
+
+@dataclass(slots=True)
+class _TrackState:
+    buffer: TrackSequenceBuffer
+    first_observation: TrackSequenceObservation
+    first_frame_index: int
+    last_observation: TrackSequenceObservation
+    last_frame_index: int
+    start_decided: bool = False
+    start_censored: bool = False
+
+
+class PassagePilotRuntime:
+    """Run lifecycle classification and anonymous settlement in the live engine."""
+
+    def __init__(
+        self,
+        *,
+        model_path: str | Path,
+        run_id: str,
+        sample_hz: float = DEFAULT_SAMPLE_HZ,
+        history_seconds: float = DEFAULT_MAX_HISTORY_SECONDS,
+        start_observe_seconds: float = DEFAULT_START_OBSERVE_SECONDS,
+        min_sequence_steps: int = DEFAULT_MIN_SEQUENCE_STEPS,
+        settle_ms: float = DEFAULT_SETTLE_MS,
+        candidate_id: str | None = None,
+    ) -> None:
+        if min_sequence_steps < 2:
+            raise ValueError("Passage pilot requires at least two sequence steps")
+        if start_observe_seconds < 0.0:
+            raise ValueError("Passage start observation duration must be non-negative")
+        self.model_path = Path(model_path).expanduser().resolve()
+        self.model, self.checkpoint_metadata, self.model_sha256 = load_track_checkpoint(
+            self.model_path
+        )
+        self.run_id = str(run_id)
+        self.candidate_id = str(candidate_id or f"track-gru-{self.model_sha256[:12]}")
+        self.sample_hz = float(sample_hz)
+        self.history_seconds = float(history_seconds)
+        self.start_observe_seconds = float(start_observe_seconds)
+        self.min_sequence_steps = int(min_sequence_steps)
+        self.settle_ms = float(settle_ms)
+        self._settler = AnonymousBoundarySettler(settle_ms=self.settle_ms)
+        self._tracks: dict[tuple[str, int], _TrackState] = {}
+        self._slot_initialized: set[str] = set()
+        self._slot_live_ids: dict[str, frozenset[int]] = {}
+        self._censored_start_ids: set[tuple[str, int]] = set()
+        self._prediction_evidence: dict[str, dict[str, Any]] = {}
+        self._events: deque[dict[str, Any]] = deque(maxlen=EVENT_HISTORY_LIMIT)
+        self._decisions: deque[dict[str, Any]] = deque(maxlen=DECISION_HISTORY_LIMIT)
+        self._event_count = 0
+        self._decision_count = 0
+        self._positive_decision_count = 0
+        self._retirement_count = 0
+        self._lock = threading.RLock()
+
+    @staticmethod
+    def _live_ids(tracker_lifecycle: Mapping[str, Any]) -> frozenset[int]:
+        output: set[int] = set()
+        for key in ("active_track_ids", "lost_track_ids"):
+            raw = tracker_lifecycle.get(key)
+            if not isinstance(raw, Sequence) or isinstance(raw, (str, bytes)):
+                raise ValueError(f"Passage tracker lifecycle is missing {key}")
+            for value in raw:
+                if not isinstance(value, int):
+                    raise ValueError("Passage tracker lifecycle IDs must be integers")
+                output.add(int(value))
+        return frozenset(output)
+
+    def _classify(self, state: _TrackState, boundary: str) -> tuple[int, float] | None:
+        if len(state.buffer) < self.min_sequence_steps:
+            return None
+        sequence = state.buffer.tensor().unsqueeze(0)
+        lengths = torch.tensor([sequence.shape[1]], dtype=torch.long)
+        context = torch.tensor([pack_decision_context(boundary)], dtype=torch.float32)
+        with torch.inference_mode():
+            logits = self.model(sequence, lengths, decision_context=context)
+            probability = float(torch.softmax(logits, dim=-1)[0, 1].item())
+            prediction = int(torch.argmax(logits, dim=-1)[0].item())
+        return prediction, probability
+
+    def _prediction(
+        self,
+        *,
+        slot_id: str,
+        camera_role: str,
+        local_track_id: int,
+        boundary: str,
+        evidence_timestamp_ms: float,
+        decision_timestamp_ms: float,
+        evidence_frame_index: int,
+        decision_frame_index: int,
+        probability: float,
+    ) -> BoundaryPrediction:
+        evidence_id = (
+            f"{self.run_id}:{slot_id}:{local_track_id}:{boundary}:"
+            f"{decision_frame_index}:{decision_timestamp_ms:.6f}"
+        )
+        prediction = BoundaryPrediction(
+            stream_id=self.run_id,
+            evidence_id=evidence_id,
+            camera_role=camera_role,
+            local_track_id=int(local_track_id),
+            boundary=boundary,  # type: ignore[arg-type]
+            evidence_timestamp_ms=float(evidence_timestamp_ms),
+            decision_timestamp_ms=float(decision_timestamp_ms),
+        )
+        self._prediction_evidence[evidence_id] = {
+            "evidence_id": evidence_id,
+            "slot_id": slot_id,
+            "camera_role": camera_role,
+            "local_track_id": int(local_track_id),
+            "boundary": boundary,
+            "endpoint": prediction.endpoint,
+            "direction": prediction.direction,
+            "evidence_timestamp_ms": round(float(evidence_timestamp_ms), 3),
+            "decision_timestamp_ms": round(float(decision_timestamp_ms), 3),
+            "evidence_frame_index": int(evidence_frame_index),
+            "decision_frame_index": int(decision_frame_index),
+            "crossing_probability": round(float(probability), 6),
+        }
+        return prediction
+
+    def _remember_decision(
+        self,
+        *,
+        slot_id: str,
+        camera_role: str,
+        local_track_id: int,
+        boundary: str,
+        evidence_timestamp_ms: float,
+        decision_timestamp_ms: float,
+        evidence_frame_index: int,
+        decision_frame_index: int,
+        sequence_steps: int,
+        prediction: int,
+        probability: float,
+    ) -> None:
+        self._decision_count += 1
+        self._positive_decision_count += int(prediction == 1)
+        self._decisions.append(
+            {
+                "slot_id": slot_id,
+                "camera_role": camera_role,
+                "local_track_id": int(local_track_id),
+                "boundary": boundary,
+                "evidence_timestamp_ms": round(float(evidence_timestamp_ms), 3),
+                "decision_timestamp_ms": round(float(decision_timestamp_ms), 3),
+                "evidence_frame_index": int(evidence_frame_index),
+                "decision_frame_index": int(decision_frame_index),
+                "sequence_steps": int(sequence_steps),
+                "prediction": int(prediction),
+                "prediction_name": PassageTrackGRU.CLASS_NAMES[int(prediction)],
+                "crossing_probability": round(float(probability), 6),
+            }
+        )
+
+    def _submit_decision(
+        self,
+        *,
+        state: _TrackState,
+        slot_id: str,
+        camera_role: str,
+        local_track_id: int,
+        boundary: str,
+        evidence_timestamp_ms: float,
+        decision_timestamp_ms: float,
+        evidence_frame_index: int,
+        decision_frame_index: int,
+    ) -> None:
+        result = self._classify(state, boundary)
+        if result is None:
+            return
+        prediction, probability = result
+        self._remember_decision(
+            slot_id=slot_id,
+            camera_role=camera_role,
+            local_track_id=local_track_id,
+            boundary=boundary,
+            evidence_timestamp_ms=evidence_timestamp_ms,
+            decision_timestamp_ms=decision_timestamp_ms,
+            evidence_frame_index=evidence_frame_index,
+            decision_frame_index=decision_frame_index,
+            sequence_steps=len(state.buffer),
+            prediction=prediction,
+            probability=probability,
+        )
+        if prediction != 1:
+            return
+        positive = self._prediction(
+            slot_id=slot_id,
+            camera_role=camera_role,
+            local_track_id=local_track_id,
+            boundary=boundary,
+            evidence_timestamp_ms=evidence_timestamp_ms,
+            decision_timestamp_ms=decision_timestamp_ms,
+            evidence_frame_index=evidence_frame_index,
+            decision_frame_index=decision_frame_index,
+            probability=probability,
+        )
+        self._remember_events(self._settler.observe(positive))
+
+    def observe_stream(
+        self,
+        *,
+        slot_id: str,
+        camera_role: str,
+        timestamp_ms: float,
+        frame_index: int,
+        frame_size: tuple[int, int],
+        person_tracks: Sequence[PersonTrack],
+        tracker_lifecycle: Mapping[str, Any],
+    ) -> None:
+        """Consume one production tracker update for one camera stream."""
+
+        with self._lock:
+            slot_id = str(slot_id)
+            camera_role = str(camera_role).strip().casefold()
+            if camera_role not in {"inside", "outside"}:
+                raise ValueError(f"unsupported Passage camera role: {camera_role!r}")
+            current_live = self._live_ids(tracker_lifecycle)
+            if slot_id not in self._slot_initialized:
+                self._slot_initialized.add(slot_id)
+                self._censored_start_ids.update(
+                    (slot_id, track_id) for track_id in current_live
+                )
+            previous_live = self._slot_live_ids.get(slot_id, current_live)
+
+            for track in person_tracks:
+                local_track_id = int(track.track_id)
+                key = (slot_id, local_track_id)
+                observation = TrackSequenceObservation.from_person_track(
+                    track,
+                    camera_role=camera_role,  # type: ignore[arg-type]
+                    timestamp_ms=float(timestamp_ms),
+                    frame_size=frame_size,
+                )
+                state = self._tracks.get(key)
+                if state is None:
+                    start_censored = key in self._censored_start_ids
+                    state = _TrackState(
+                        buffer=TrackSequenceBuffer(
+                            sample_hz=self.sample_hz,
+                            max_history_seconds=self.history_seconds,
+                        ),
+                        first_observation=observation,
+                        first_frame_index=int(frame_index),
+                        last_observation=observation,
+                        last_frame_index=int(frame_index),
+                        start_decided=start_censored,
+                        start_censored=start_censored,
+                    )
+                    self._tracks[key] = state
+                state.last_observation = observation
+                state.last_frame_index = int(frame_index)
+                state.buffer.observe(observation)
+                if (
+                    not state.start_decided
+                    and float(timestamp_ms)
+                    >= state.first_observation.timestamp_ms
+                    + self.start_observe_seconds * 1_000.0
+                    - 1e-9
+                ):
+                    state.buffer.observe(observation, force=True)
+                    state.start_decided = True
+                    self._submit_decision(
+                        state=state,
+                        slot_id=slot_id,
+                        camera_role=camera_role,
+                        local_track_id=local_track_id,
+                        boundary="start",
+                        evidence_timestamp_ms=state.first_observation.timestamp_ms,
+                        decision_timestamp_ms=float(timestamp_ms),
+                        evidence_frame_index=state.first_frame_index,
+                        decision_frame_index=int(frame_index),
+                    )
+
+            for retired_track_id in sorted(previous_live - current_live):
+                key = (slot_id, int(retired_track_id))
+                state = self._tracks.pop(key, None)
+                if state is None:
+                    continue
+                self._retirement_count += 1
+                state.buffer.observe(state.last_observation, force=True)
+                self._submit_decision(
+                    state=state,
+                    slot_id=slot_id,
+                    camera_role=camera_role,
+                    local_track_id=int(retired_track_id),
+                    boundary="end",
+                    evidence_timestamp_ms=state.last_observation.timestamp_ms,
+                    decision_timestamp_ms=float(timestamp_ms),
+                    evidence_frame_index=state.last_frame_index,
+                    decision_frame_index=int(frame_index),
+                )
+                self._censored_start_ids.discard(key)
+
+            self._slot_live_ids[slot_id] = current_live
+
+    def advance(self, timestamp_ms: float) -> None:
+        """Advance anonymous settlement after all streams in a batch are observed."""
+
+        with self._lock:
+            self._remember_events(self._settler.advance(float(timestamp_ms)))
+
+    def _remember_events(self, events: Sequence[SettledEvent]) -> None:
+        for event in events:
+            evidence = [
+                self._prediction_evidence.pop(evidence_id, None)
+                for evidence_id in event.evidence_ids
+            ]
+            evidence = [item for item in evidence if item is not None]
+            source = next(
+                (item for item in evidence if item.get("endpoint") == "source"),
+                None,
+            )
+            arrival = next(
+                (item for item in evidence if item.get("endpoint") == "destination"),
+                None,
+            )
+            probabilities = [float(item["crossing_probability"]) for item in evidence]
+            confidence = min(probabilities) if probabilities else 0.0
+            timestamp_ms = (
+                sum(float(value) for value in event.evidence_timestamps_ms)
+                / len(event.evidence_timestamps_ms)
+                if event.evidence_timestamps_ms
+                else float(event.emitted_at_ms)
+            )
+            payload = {
+                "event_id": f"passage:{self.run_id}:{self._event_count}",
+                "revision": 1,
+                "direction": event.direction,
+                "status": "confirmed",
+                "timestamp_ms": round(float(timestamp_ms), 3),
+                "emitted_at_ms": round(float(event.emitted_at_ms), 3),
+                "identity_label": None,
+                "confidence": round(float(confidence), 6),
+                "reason": "track_sequence_gru",
+                "settlement": event.settlement,
+                "source": source,
+                "arrival": arrival,
+                "evidence_ids": list(event.evidence_ids),
+            }
+            self._event_count += 1
+            self._events.append(payload)
+
+    def snapshot(self) -> dict[str, Any]:
+        """Return bounded live status safe for recording sidecars and UI."""
+
+        with self._lock:
+            events = list(self._events)
+            return {
+                "enabled": True,
+                "mode": "pilot",
+                "candidate_id": self.candidate_id,
+                "model_sha256": self.model_sha256,
+                "model_parameters": parameter_count(self.model),
+                "run_id": self.run_id,
+                "active_track_buffers": len(self._tracks),
+                "pending_boundary_evidence": self._settler.pending_count,
+                "decision_history_total": self._decision_count,
+                "positive_decision_total": self._positive_decision_count,
+                "retirement_total": self._retirement_count,
+                "event_history_total": self._event_count,
+                "events": events,
+                "last_event": None if not events else events[-1],
+                "recent_decisions": list(self._decisions),
+                "policy": {
+                    "sample_hz": self.sample_hz,
+                    "history_seconds": self.history_seconds,
+                    "start_observe_seconds": self.start_observe_seconds,
+                    "min_sequence_steps": self.min_sequence_steps,
+                    "settle_ms": self.settle_ms,
+                },
+                "ownership": "pilot events only; attendance and occupancy remain independently owned",
+            }

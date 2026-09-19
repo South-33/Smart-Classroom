@@ -1,4 +1,4 @@
-﻿<#
+<#
 .SYNOPSIS
 One front door for SmartCampus Jetson work from Windows.
 
@@ -21,7 +21,7 @@ powershell -ExecutionPolicy Bypass -File jetson\deploy\jetson.ps1 plan
 #>
 param(
     [Parameter(Position = 0)]
-    [ValidateSet("deploy", "alignment", "engine-deploy", "recorder-deploy", "recorder-audit-policy", "recorder-audit-from-policy", "continuity-harvest", "continuity-replay", "check", "doctor", "calibrate", "health", "diagnose", "soak", "profile", "capacity", "verify-restarts", "shell", "plan", "sync", "exec", "script", "run", "readiness", "help")]
+    [ValidateSet("deploy", "alignment", "engine-deploy", "recorder-deploy", "recorder-audit-policy", "recorder-audit-from-policy", "continuity-harvest", "continuity-replay", "check", "doctor", "calibrate", "health", "diagnose", "soak", "profile", "capacity", "verify-restarts", "shell", "plan", "sync", "pull", "exec", "script", "run", "readiness", "help")]
     [string]$Action = "help",
 
     [Parameter(Position = 1, ValueFromRemainingArguments = $true)]
@@ -135,9 +135,10 @@ function Show-Help {
     Write-Host "  .\dev.ps1 jetson verify-restarts  Verify engine/UI restart isolation"
     Write-Host "  .\dev.ps1 jetson calibrate    Run the guided physical face-lighting sweep"
     Write-Host ""
-    Write-Host "Advanced commands: plan, sync, shell, exec, script, and readiness"
+    Write-Host "Advanced commands: plan, sync, pull, shell, exec, script, and readiness"
     Write-Host "  .\dev.ps1 jetson plan <paths...>  Preview a non-destructive selective sync"
     Write-Host "  .\dev.ps1 jetson sync <paths...>  Sync only those tracked paths; explicit switches still pass through"
+    Write-Host "  .\dev.ps1 jetson pull <remote-repo-path> [local-repo-path]  Pull one evidence file/directory without touching services"
     Write-Host "Run plan before intentionally syncing large model assets."
     Write-Host "  connection settings live in ignored .codex\jetson.env; see jetson\env.example."
 }
@@ -303,6 +304,10 @@ trap - EXIT
             "pipeline/src/smartcampus/passage/features.py",
             "pipeline/src/smartcampus/passage/model.py",
             "pipeline/src/smartcampus/passage/shadow_runtime.py",
+            "pipeline/src/smartcampus/passage/track_sequence.py",
+            "pipeline/src/smartcampus/passage/settlement.py",
+            "pipeline/src/smartcampus/passage/pilot_runtime.py",
+            "pipeline/src/smartcampus/passage/passage_current.pt",
             "pipeline/src/smartcampus/pipeline_contract.py",
             "pipeline/src/smartcampus/types.py",
             "pipeline/src/smartcampus/runtime/attendance.py",
@@ -321,7 +326,8 @@ trap - EXIT
             "pipeline/src/smartcampus/person/yolo_pose_frame.py",
             "pipeline/src/smartcampus/tensorrt_graph.py",
             "pipeline/src/smartcampus/runtime/backends.py",
-            "pipeline/src/smartcampus/face/adaface_embedder.py"
+            "pipeline/src/smartcampus/face/adaface_embedder.py",
+            "jetson/services/check_production_runtime.py"
         )
         $requested = @(
             $ForwardArgs |
@@ -409,18 +415,18 @@ if config.body_reid.enabled:
 if bool(body.get('enabled')):
     raise SystemExit('Live engine unexpectedly reports learned Body ReID enabled')
 if config.passage.enabled:
-    if not config.passage.shadow_only:
-        raise SystemExit('Passage authority is not qualified; only shadow mode may be deployed')
-    if not bool(passage.get('enabled')) or not bool(passage.get('shadow_only')):
-        raise SystemExit('Live engine did not report enabled shadow Passage')
+    if config.passage.mode != 'pilot':
+        raise SystemExit('Enabled Passage must use the successor pilot mode')
+    if not bool(passage.get('enabled')) or passage.get('mode') != 'pilot':
+        raise SystemExit('Live engine did not report enabled production Passage pilot')
     if not config.passage.model_path:
-        raise SystemExit('Enabled shadow Passage has no configured model path')
+        raise SystemExit('Enabled Passage pilot has no configured model path')
     import hashlib
     from pathlib import Path
     model_hash = hashlib.sha256(Path(config.passage.model_path).read_bytes()).hexdigest()
     if passage.get('model_sha256') != model_hash:
         raise SystemExit('Live Passage model hash does not match configured model')
-    print(f'body_reid=False passage=shadow model_sha256={model_hash}')
+    print(f'body_reid=False passage=pilot model_sha256={model_hash}')
 elif bool(passage.get('enabled')):
     raise SystemExit('Live engine unexpectedly reports Passage enabled while config disables it')
 else:
@@ -550,6 +556,300 @@ echo "engine_pid=$engine_pid_after engine_restarts=$engine_restarts_after record
             Invoke-HelperDirect "jetson_exec.ps1" @{ Command = $remoteDeploy }
         }
         Write-Host "Recorder-only deploy passed."
+    }
+    "recorder-audit-from-policy" {
+        if ($ForwardArgs.Count -ne 1) {
+            throw "Usage: .\dev.ps1 jetson recorder-audit-from-policy <policy.json>"
+        }
+        $rawPolicyPath = [string]$ForwardArgs[0]
+        $policyPath = if ([System.IO.Path]::IsPathRooted($rawPolicyPath)) {
+            [System.IO.Path]::GetFullPath($rawPolicyPath)
+        }
+        else {
+            [System.IO.Path]::GetFullPath((Join-Path $repoRoot $rawPolicyPath))
+        }
+        if (-not (Test-Path -LiteralPath $policyPath -PathType Leaf)) {
+            throw "Frozen recorder policy does not exist: $policyPath"
+        }
+        $policy = Get-Content -LiteralPath $policyPath -Raw -Encoding UTF8 | ConvertFrom-Json
+        $schedule = $policy.collection_schedule
+        $capture = $policy.capture_contract
+        $collector = $policy.collector_contract
+        $duration = [double]$capture.expected_duration_seconds
+        $interval = [double]$schedule.audit_interval_seconds
+        $jitter = [double]$schedule.audit_jitter_seconds
+        $minimumRecoveryGap = if ($null -eq $schedule.minimum_recovery_gap_seconds) {
+            0.0
+        }
+        else {
+            [double]$schedule.minimum_recovery_gap_seconds
+        }
+        $requireUsable = [bool]$schedule.require_passage_input_usable
+        $savedSize = @($capture.saved_video_size)
+        if ($savedSize.Count -ne 2) {
+            throw "Frozen recorder policy must bind capture_contract.saved_video_size=[width,height]."
+        }
+        $outputWidth = [int]$savedSize[0]
+        $outputHeight = [int]$savedSize[1]
+        $localUtcOffsetMinutes = if ($null -eq $schedule.local_utc_offset_minutes) {
+            0
+        }
+        else {
+            [int]$schedule.local_utc_offset_minutes
+        }
+        $isoWeekdays = @($schedule.iso_weekdays | ForEach-Object { [int]$_ })
+        $localTimeWindows = @($schedule.local_time_windows | ForEach-Object { [string]$_ })
+        $collectorSha = ([string]$collector.implementation_sha256).ToLowerInvariant()
+        if (
+            $duration -le 0 -or $interval -le $duration -or $jitter -lt 0 -or
+            $minimumRecoveryGap -lt 0 -or ($interval - $duration) -lt $minimumRecoveryGap -or
+            -not $requireUsable -or $outputWidth -le 0 -or $outputHeight -le 0 -or
+            $collectorSha -notmatch '^[0-9a-f]{64}$'
+        ) {
+            throw "Frozen recorder policy has an invalid audit schedule or collector binding."
+        }
+        if ($localUtcOffsetMinutes -lt -720 -or $localUtcOffsetMinutes -gt 840) {
+            throw "Frozen recorder policy has an invalid local UTC offset."
+        }
+        if (@($isoWeekdays | Where-Object { $_ -lt 1 -or $_ -gt 7 }).Count) {
+            throw "Frozen recorder policy has an invalid ISO weekday."
+        }
+        foreach ($window in $localTimeWindows) {
+            if ($window -notmatch '^\d{2}:\d{2}-\d{2}:\d{2}$') {
+                throw "Frozen recorder policy has an invalid local-time window: $window"
+            }
+        }
+
+        $remotePolicy = @'
+set -euo pipefail
+env_file="$HOME/.config/smartcampus/recorder.env"
+schedule="$HOME/.local/state/smartcampus/recorder/validation_audit_schedule.json"
+status="$HOME/.local/state/smartcampus/recorder/status.json"
+duration=__DURATION__
+interval=__INTERVAL__
+jitter=__JITTER__
+output_width=__OUTPUT_WIDTH__
+output_height=__OUTPUT_HEIGHT__
+local_utc_offset_minutes=__LOCAL_UTC_OFFSET_MINUTES__
+audit_weekdays='__AUDIT_WEEKDAYS__'
+audit_local_windows='__AUDIT_LOCAL_WINDOWS__'
+expected_collector_sha=__COLLECTOR_SHA__
+collector_source="pipeline/src/smartcampus/runtime/automatic_recording.py"
+backup_env=$(mktemp)
+backup_schedule=$(mktemp)
+success=0
+cleanup() {
+  rc=$?
+  if [ "$success" -ne 1 ]; then
+    echo 'Frozen audit-policy activation failed; restoring paused recorder policy' >&2
+    cp "$backup_env" "$env_file" || true
+    cp "$backup_schedule" "$schedule" || true
+    systemctl --user restart smartcampus-recorder.service || true
+  fi
+  rm -f "$backup_env" "$backup_schedule"
+  exit "$rc"
+}
+if [ ! -f "$env_file" ] || [ ! -f "$schedule" ] || [ ! -f "$status" ]; then
+  echo 'Recorder policy state is incomplete' >&2
+  exit 61
+fi
+cp "$env_file" "$backup_env"
+cp "$schedule" "$backup_schedule"
+trap cleanup EXIT
+
+python - "$status" "$expected_collector_sha" <<'PY'
+import json, sys
+row=json.load(open(sys.argv[1], encoding='utf-8'))
+if bool(row.get('validation_audit_active')):
+    raise SystemExit('validation audit is active before policy activation')
+if float(row.get('validation_audit_interval_seconds', -1)) != 0.0:
+    raise SystemExit('validation audits are not durably paused before policy activation')
+if str(row.get('implementation_sha256') or '') != sys.argv[2]:
+    raise SystemExit('live recorder implementation SHA does not match frozen policy')
+if not bool(row.get('validation_audit_schedule_persisted')):
+    raise SystemExit('validation audit schedule is not persisted before activation')
+PY
+source_sha=$(sha256sum "$collector_source" | awk '{print $1}')
+if [ "$source_sha" != "$expected_collector_sha" ]; then
+  echo "On-disk recorder source SHA $source_sha != frozen collector SHA $expected_collector_sha" >&2
+  exit 65
+fi
+
+engine_pid_before=$(systemctl --user show smartcampus-engine.service -p MainPID --value)
+engine_restarts_before=$(systemctl --user show smartcampus-engine.service -p NRestarts --value)
+recorder_pid_before=$(systemctl --user show smartcampus-recorder.service -p MainPID --value)
+counters_before=$(python - "$schedule" <<'PY'
+import json, sys
+r=json.load(open(sys.argv[1], encoding='utf-8'))
+keys=('boot_id','missed_count','reset_count','opportunity_count','input_usable_count','input_unavailable_count','input_unknown_count','operational_missed_count')
+print('|'.join(str(r.get(k,'')) for k in keys))
+PY
+)
+
+python - "$env_file" "$duration" "$interval" "$jitter" "$output_width" "$output_height" "$local_utc_offset_minutes" "$audit_weekdays" "$audit_local_windows" <<'PY'
+from pathlib import Path
+import sys
+path=Path(sys.argv[1])
+values={
+ 'SMARTCAMPUS_RECORDING_VALIDATION_AUDIT_DURATION_SECONDS': sys.argv[2],
+ 'SMARTCAMPUS_RECORDING_VALIDATION_AUDIT_INTERVAL_SECONDS': sys.argv[3],
+ 'SMARTCAMPUS_RECORDING_VALIDATION_AUDIT_JITTER_SECONDS': sys.argv[4],
+ 'SMARTCAMPUS_RECORDING_VALIDATION_AUDIT_REQUIRE_PASSAGE_INPUT_USABLE': '1',
+ 'SMARTCAMPUS_RECORDING_VALIDATION_AUDIT_OUTPUT_WIDTH': sys.argv[5],
+ 'SMARTCAMPUS_RECORDING_VALIDATION_AUDIT_OUTPUT_HEIGHT': sys.argv[6],
+ 'SMARTCAMPUS_RECORDING_VALIDATION_AUDIT_LOCAL_UTC_OFFSET_MINUTES': sys.argv[7],
+ 'SMARTCAMPUS_RECORDING_VALIDATION_AUDIT_WEEKDAYS': sys.argv[8],
+ 'SMARTCAMPUS_RECORDING_VALIDATION_AUDIT_LOCAL_WINDOWS': sys.argv[9],
+}
+lines=path.read_text(encoding='utf-8').splitlines()
+out=[]
+seen=set()
+for line in lines:
+    key=line.split('=',1)[0] if '=' in line else ''
+    if key in values:
+        if key not in seen:
+            out.append(f'{key}={values[key]}')
+            seen.add(key)
+    else:
+        out.append(line)
+for key,value in values.items():
+    if key not in seen:
+        out.append(f'{key}={value}')
+path.write_text('\n'.join(out)+'\n', encoding='utf-8')
+PY
+
+systemctl --user restart smartcampus-recorder.service
+recorder_pid_after=''
+ready=false
+for _ in $(seq 1 45); do
+  recorder_pid_after=$(systemctl --user show smartcampus-recorder.service -p MainPID --value)
+  if [ -n "$recorder_pid_after" ] && [ "$recorder_pid_after" != 0 ] && [ "$recorder_pid_after" != "$recorder_pid_before" ]; then
+    ready=$(python - "$status" "$recorder_pid_after" "$expected_collector_sha" "$duration" "$interval" "$jitter" "$output_width" "$output_height" "$local_utc_offset_minutes" "$audit_weekdays" "$audit_local_windows" <<'PY'
+import json, sys
+try:
+    row=json.load(open(sys.argv[1], encoding='utf-8'))
+except Exception:
+    print('false')
+    raise SystemExit
+expected_weekdays=[int(value) for value in sys.argv[10].split(',') if value]
+expected_windows=[value for value in sys.argv[11].split(',') if value]
+saved_size=row.get('validation_audit_output_size')
+next_seconds=row.get('next_validation_audit_seconds')
+source_age=row.get('source_age_seconds')
+ok=(
+ int(row.get('pid') or 0)==int(sys.argv[2])
+ and str(row.get('implementation_sha256') or '')==sys.argv[3]
+ and str(row.get('mode') or '') not in ('','starting','stopped')
+ and bool(row.get('health_allowed'))
+ and source_age is not None and float(source_age)<=2.0
+ and not bool(row.get('validation_audit_active'))
+ and float(row.get('validation_audit_duration_seconds',-1))==float(sys.argv[4])
+ and float(row.get('validation_audit_interval_seconds',-1))==float(sys.argv[5])
+ and float(row.get('validation_audit_jitter_seconds',-1))==float(sys.argv[6])
+ and bool(row.get('validation_audit_require_passage_input_usable'))
+ and isinstance(saved_size, list) and len(saved_size)==2
+ and int(saved_size[0])==int(sys.argv[7]) and int(saved_size[1])==int(sys.argv[8])
+ and int(row.get('validation_audit_local_utc_offset_minutes',99999))==int(sys.argv[9])
+ and list(row.get('validation_audit_weekdays') or [])==expected_weekdays
+ and list(row.get('validation_audit_local_windows') or [])==expected_windows
+ and bool(row.get('validation_audit_schedule_persisted'))
+ and next_seconds is not None and float(next_seconds)>30.0
+)
+print('true' if ok else 'false')
+PY
+)
+    if [ "$ready" = true ]; then break; fi
+  fi
+  sleep 1
+done
+if [ "$ready" != true ]; then
+  echo 'Recorder did not publish the exact frozen audit policy before timeout' >&2
+  python - "$status" "$recorder_pid_after" "$expected_collector_sha" "$duration" "$interval" "$jitter" "$output_width" "$output_height" "$local_utc_offset_minutes" "$audit_weekdays" "$audit_local_windows" <<'PY' >&2
+import json, sys
+row=json.load(open(sys.argv[1], encoding='utf-8'))
+expected_weekdays=[int(value) for value in sys.argv[10].split(',') if value]
+expected_windows=[value for value in sys.argv[11].split(',') if value]
+checks={
+ 'pid': int(row.get('pid') or 0)==int(sys.argv[2]),
+ 'implementation_sha256': str(row.get('implementation_sha256') or '')==sys.argv[3],
+ 'mode_ready': str(row.get('mode') or '') not in ('','starting','stopped'),
+ 'health_allowed': bool(row.get('health_allowed')),
+ 'source_fresh': row.get('source_age_seconds') is not None and float(row.get('source_age_seconds'))<=2.0,
+ 'audit_idle': not bool(row.get('validation_audit_active')),
+ 'duration_seconds': float(row.get('validation_audit_duration_seconds',-1))==float(sys.argv[4]),
+ 'interval_seconds': float(row.get('validation_audit_interval_seconds',-1))==float(sys.argv[5]),
+ 'jitter_seconds': float(row.get('validation_audit_jitter_seconds',-1))==float(sys.argv[6]),
+ 'require_passage_input_usable': bool(row.get('validation_audit_require_passage_input_usable')),
+ 'output_size': row.get('validation_audit_output_size')==[int(sys.argv[7]),int(sys.argv[8])],
+ 'local_utc_offset_minutes': int(row.get('validation_audit_local_utc_offset_minutes',99999))==int(sys.argv[9]),
+ 'iso_weekdays': list(row.get('validation_audit_weekdays') or [])==expected_weekdays,
+ 'local_time_windows': list(row.get('validation_audit_local_windows') or [])==expected_windows,
+ 'schedule_persisted': bool(row.get('validation_audit_schedule_persisted')),
+ 'next_deadline_present': row.get('next_validation_audit_seconds') is not None,
+}
+print(json.dumps({'failed_checks':[key for key,value in checks.items() if not value],'observed':{
+ 'pid':row.get('pid'), 'implementation_sha256':row.get('implementation_sha256'),
+ 'mode':row.get('mode'), 'health_allowed':row.get('health_allowed'),
+ 'source_age_seconds':row.get('source_age_seconds'), 'validation_audit_active':row.get('validation_audit_active'),
+ 'duration_seconds':row.get('validation_audit_duration_seconds'), 'interval_seconds':row.get('validation_audit_interval_seconds'),
+ 'jitter_seconds':row.get('validation_audit_jitter_seconds'), 'require_passage_input_usable':row.get('validation_audit_require_passage_input_usable'),
+ 'output_size':row.get('validation_audit_output_size'), 'local_utc_offset_minutes':row.get('validation_audit_local_utc_offset_minutes'),
+ 'iso_weekdays':row.get('validation_audit_weekdays'), 'local_time_windows':row.get('validation_audit_local_windows'),
+ 'schedule_persisted':row.get('validation_audit_schedule_persisted'), 'next_validation_audit_seconds':row.get('next_validation_audit_seconds'),
+}}, sort_keys=True))
+PY
+  exit 62
+fi
+
+counters_after=$(python - "$schedule" <<'PY'
+import json, sys
+r=json.load(open(sys.argv[1], encoding='utf-8'))
+keys=('boot_id','missed_count','reset_count','opportunity_count','input_usable_count','input_unavailable_count','input_unknown_count','operational_missed_count')
+print('|'.join(str(r.get(k,'')) for k in keys))
+PY
+)
+if [ "$counters_after" != "$counters_before" ]; then
+  echo "Audit counters changed during frozen policy activation: $counters_before -> $counters_after" >&2
+  exit 63
+fi
+engine_pid_after=$(systemctl --user show smartcampus-engine.service -p MainPID --value)
+engine_restarts_after=$(systemctl --user show smartcampus-engine.service -p NRestarts --value)
+if [ "$engine_pid_after" != "$engine_pid_before" ] || [ "$engine_restarts_after" != "$engine_restarts_before" ]; then
+  echo "Engine changed during recorder policy activation: pid $engine_pid_before->$engine_pid_after restarts $engine_restarts_before->$engine_restarts_after" >&2
+  exit 64
+fi
+
+python - "$status" <<'PY'
+import json, sys
+row=json.load(open(sys.argv[1], encoding='utf-8'))
+print(json.dumps({
+ 'mode':'recorder-audit-from-policy',
+ 'recorder_pid':row.get('pid'),
+ 'collector_sha256':row.get('implementation_sha256'),
+ 'duration_seconds':row.get('validation_audit_duration_seconds'),
+ 'interval_seconds':row.get('validation_audit_interval_seconds'),
+ 'jitter_seconds':row.get('validation_audit_jitter_seconds'),
+ 'output_size':row.get('validation_audit_output_size'),
+ 'local_utc_offset_minutes':row.get('validation_audit_local_utc_offset_minutes'),
+ 'iso_weekdays':row.get('validation_audit_weekdays'),
+ 'local_time_windows':row.get('validation_audit_local_windows'),
+ 'next_validation_audit_seconds':row.get('next_validation_audit_seconds'),
+}, sort_keys=True))
+PY
+success=1
+trap - EXIT
+rm -f "$backup_env" "$backup_schedule"
+'@
+        $remotePolicy = $remotePolicy.Replace("__DURATION__", [string]$duration)
+        $remotePolicy = $remotePolicy.Replace("__INTERVAL__", [string]$interval)
+        $remotePolicy = $remotePolicy.Replace("__JITTER__", [string]$jitter)
+        $remotePolicy = $remotePolicy.Replace("__OUTPUT_WIDTH__", [string]$outputWidth)
+        $remotePolicy = $remotePolicy.Replace("__OUTPUT_HEIGHT__", [string]$outputHeight)
+        $remotePolicy = $remotePolicy.Replace("__LOCAL_UTC_OFFSET_MINUTES__", [string]$localUtcOffsetMinutes)
+        $remotePolicy = $remotePolicy.Replace("__AUDIT_WEEKDAYS__", (@($isoWeekdays) -join ','))
+        $remotePolicy = $remotePolicy.Replace("__AUDIT_LOCAL_WINDOWS__", (@($localTimeWindows) -join ','))
+        $remotePolicy = $remotePolicy.Replace("__COLLECTOR_SHA__", $collectorSha)
+        Invoke-HelperDirect "jetson_exec.ps1" @{ Command = $remotePolicy }
     }
     "recorder-audit-policy" {
         if ($ForwardArgs.Count -ne 1) {
@@ -794,6 +1094,44 @@ rm -f "$backup" "$schedule_backup"
         else {
             Invoke-Helper "jetson_sync.ps1" $ForwardArgs
         }
+    }
+    "pull" {
+        if ($ForwardArgs.Count -lt 1 -or $ForwardArgs.Count -gt 2) {
+            throw "Usage: .\dev.ps1 jetson pull <remote-repo-path> [local-repo-path]"
+        }
+        $remoteRelative = ([string]$ForwardArgs[0]).Replace("\", "/").TrimStart("./")
+        $localRelative = if ($ForwardArgs.Count -eq 2) {
+            ([string]$ForwardArgs[1]).Replace("\", "/").TrimStart("./")
+        }
+        else {
+            $remoteRelative
+        }
+        foreach ($candidate in @($remoteRelative, $localRelative)) {
+            if (-not $candidate -or [System.IO.Path]::IsPathRooted($candidate) -or @($candidate.Split("/") | Where-Object { $_ -eq ".." }).Count) {
+                throw "Jetson pull paths must stay relative to the SmartCampus repository: $candidate"
+            }
+        }
+
+        . $PSScriptRoot\jetson_env.ps1
+        Assert-JetsonClientTools -NeedsScp
+        $localPath = Join-Path $repoRoot.Path $localRelative
+        if (Test-Path -LiteralPath $localPath) {
+            throw "Jetson pull destination already exists; move or remove it first: $localRelative"
+        }
+        $localParent = Split-Path -Parent $localPath
+        if ($localParent) {
+            New-Item -ItemType Directory -Force -Path $localParent | Out-Null
+        }
+        $remotePath = $JetsonDefaults.RemotePath.TrimEnd("/") + "/" + $remoteRelative
+        Write-Host "Pulling $remoteRelative -> $localRelative"
+        Invoke-JetsonNative "scp" @(
+            "-r",
+            "-i", $JetsonDefaults.KeyPath,
+            "-o", "ConnectTimeout=7",
+            "-o", "StrictHostKeyChecking=accept-new",
+            "$($JetsonDefaults.User)@$($JetsonDefaults.HostName)`:$remotePath",
+            $localPath
+        ) "Could not pull Jetson evidence"
     }
     "plan" {
         $hasNamedArgs = @($ForwardArgs | Where-Object { ([string]$_).StartsWith("-") }).Count -gt 0

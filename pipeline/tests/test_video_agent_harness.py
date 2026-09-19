@@ -1,10 +1,21 @@
-﻿import json
+import json
 from pathlib import Path
 
 import cv2
 import numpy as np
+import pytest
 
-from pipeline.validation.video_agent_harness import catalog, plan_from_samples, storyboard
+from pipeline.validation.video_agent_harness import (
+    adaptive_sample_times,
+    catalog,
+    packet,
+    plan_from_pixels,
+    plan_from_samples,
+    storyboard,
+    zoom,
+    _motion_sample_times,
+    _localized_motion,
+)
 
 
 def _write_video(path: Path, *, fps: float = 10.0, frames: int = 20, offset: int = 0) -> None:
@@ -90,6 +101,42 @@ def test_storyboard_renders_synchronized_pages(tmp_path: Path) -> None:
     assert [row["label"] for row in result["videos"]] == ["A / INSIDE", "B / OUTSIDE"]
 
 
+def test_adaptive_sample_times_are_bounded_and_focus_near_center() -> None:
+    times = adaptive_sample_times(10.0, 20.0, center_seconds=16.0, frame_budget=16, focus_seconds=2.0)
+
+    assert len(times) <= 16
+    assert times == sorted(set(times))
+    assert all(10.0 <= value <= 20.0 for value in times)
+    assert 16.0 in times
+    assert sum(15.0 <= value <= 17.0 for value in times) >= 8
+    assert times[0] == 10.0
+    assert times[-1] == 20.0
+
+
+def test_zoom_renders_one_bounded_adaptive_sheet(tmp_path: Path) -> None:
+    session = tmp_path / "session"
+    session.mkdir()
+    _write_video(session / "camera_a.mp4", offset=0)
+    _write_video(session / "camera_b.mp4", offset=30)
+
+    result = zoom(
+        session,
+        tmp_path / "zoom",
+        start_seconds=0.2,
+        end_seconds=1.6,
+        center_seconds=0.9,
+        frame_budget=12,
+        focus_seconds=0.6,
+        camera_width=180,
+        columns=3,
+    )
+
+    assert result["window"]["sampling_mode"] == "explicit_times"
+    assert result["summary"]["sample_count"] <= 12
+    assert result["summary"]["page_count"] == 1
+    assert Path(result["pages"][0]["path"]).is_file()
+
+
 def test_plan_defaults_to_track_fallback(tmp_path: Path) -> None:
     path = tmp_path / "samples.jsonl"
     first_ns = 20_000_000_000
@@ -107,3 +154,270 @@ def test_plan_defaults_to_track_fallback(tmp_path: Path) -> None:
 
     assert result["summary"]["window_count"] == 1
     assert result["windows"][0]["reasons"] == ["track:A:change"]
+
+
+def test_blind_pixel_plan_finds_activity_without_manifest_or_samples(tmp_path: Path) -> None:
+    session = tmp_path / "session"
+    session.mkdir()
+    fps = 10.0
+    writer_a = cv2.VideoWriter(str(session / "camera_a.mp4"), cv2.VideoWriter_fourcc(*"mp4v"), fps, (160, 90))
+    writer_b = cv2.VideoWriter(str(session / "camera_b.mp4"), cv2.VideoWriter_fourcc(*"mp4v"), fps, (160, 90))
+    assert writer_a.isOpened() and writer_b.isOpened()
+    try:
+        for index in range(50):
+            a = np.zeros((90, 160, 3), dtype=np.uint8)
+            b = np.zeros((90, 160, 3), dtype=np.uint8)
+            if 18 <= index <= 30:
+                x = 10 + (index - 18) * 7
+                cv2.rectangle(a, (x, 20), (x + 28, 75), (255, 255, 255), -1)
+            writer_a.write(a)
+            writer_b.write(b)
+    finally:
+        writer_a.release(); writer_b.release()
+
+    result = plan_from_pixels(
+        session,
+        sample_fps=5.0,
+        activity_threshold=0.02,
+        max_windows=4,
+        analysis_width=160,
+    )
+
+    assert result["metadata_policy"] == "candidate_output_metadata_not_opened"
+    assert result["summary"]["active_sample_count"] > 0
+    assert result["summary"]["window_count"] >= 1
+    assert all(window["reasons"] == ["pixel_activity"] for window in result["windows"])
+
+
+def test_blind_packet_uses_pixel_activity_and_dynamic_focus_budget(tmp_path: Path) -> None:
+    session = tmp_path / "session"
+    session.mkdir()
+    _write_video(session / "camera_a.mp4", fps=10.0, frames=40, offset=0)
+    _write_video(session / "camera_b.mp4", fps=10.0, frames=40, offset=30)
+
+    result = packet(
+        session,
+        tmp_path / "inspect",
+        mode="blind",
+        overview_frames=8,
+        focus_fps=10.0,
+        max_focus_frames=12,
+        max_windows=2,
+        blind_activity_fps=2.0,
+        blind_activity_threshold=0.0,
+    )
+
+    assert result["plan"]["metadata_policy"] == "candidate_output_metadata_not_opened"
+    assert result["strategy"]["max_focus_frames_per_window"] == 12
+    assert result["strategy"]["metadata_opened"] is False
+    assert result["strategy"]["metadata_signals_requested"] == []
+    assert result["overview"]["summary"]["sample_count"] == 8
+    assert result["overview"]["pages"][0]["sha256"]
+    for window in result["focus_windows"]:
+        assert window["storyboard"]["summary"]["sample_count"] <= 12
+        assert window["effective_focus_fps"] <= 10.0
+
+
+def test_agent_packet_cache_reuses_exact_sources_and_parameters(tmp_path: Path) -> None:
+    session = tmp_path / "session"
+    session.mkdir()
+    _write_video(session / "camera_a.mp4", fps=10.0, frames=30, offset=0)
+    _write_video(session / "camera_b.mp4", fps=10.0, frames=30, offset=30)
+    output = tmp_path / "inspect"
+
+    first = packet(
+        session,
+        output,
+        mode="blind",
+        overview_frames=6,
+        max_windows=1,
+        max_focus_frames=8,
+        blind_activity_threshold=0.0,
+    )
+    second = packet(
+        session,
+        output,
+        mode="blind",
+        overview_frames=6,
+        max_windows=1,
+        max_focus_frames=8,
+        blind_activity_threshold=0.0,
+    )
+
+    assert first["reused"] is False
+    assert second["reused"] is True
+    assert second["source_fingerprints"] == first["source_fingerprints"]
+
+
+def test_agent_packet_cache_rebuilds_after_parameter_or_page_change(tmp_path: Path) -> None:
+    session = tmp_path / "session"
+    session.mkdir()
+    _write_video(session / "camera_a.mp4", fps=10.0, frames=30, offset=0)
+    _write_video(session / "camera_b.mp4", fps=10.0, frames=30, offset=30)
+    output = tmp_path / "inspect"
+
+    first = packet(
+        session,
+        output,
+        mode="blind",
+        overview_frames=6,
+        max_windows=1,
+        max_focus_frames=8,
+        blind_activity_threshold=0.0,
+    )
+    page = Path(first["overview"]["pages"][0]["path"])
+    page.write_bytes(b"stale-page")
+
+    repaired = packet(
+        session,
+        output,
+        mode="blind",
+        overview_frames=6,
+        max_windows=1,
+        max_focus_frames=8,
+        blind_activity_threshold=0.0,
+    )
+    assert repaired["reused"] is False
+    assert page.read_bytes() != b"stale-page"
+
+    changed = packet(
+        session,
+        output,
+        mode="blind",
+        overview_frames=7,
+        max_windows=1,
+        max_focus_frames=8,
+        blind_activity_threshold=0.0,
+    )
+    assert changed["reused"] is False
+    assert changed["request"]["overview_frames"] == 7
+
+
+def test_focused_inspect_has_unique_frame_refs_and_preserves_review(tmp_path: Path) -> None:
+    session = tmp_path / "session"
+    session.mkdir()
+    _write_video(session / "camera_a.mp4", fps=5, frames=10)
+    _write_video(session / "camera_b.mp4", fps=5, frames=10)
+    output = tmp_path / "review"
+    result = packet(session, output, mode="blind", start_seconds=0.2, end_seconds=0.8, frame_budget=16)
+    story = result["focus_windows"][0]["storyboard"]
+    assert story["summary"]["sample_count"] <= 4
+    refs = [ref for page in story["pages"] for ref in page["frames"]]
+    indices = [ref["cameras"]["A"]["frame_index"] for ref in refs]
+    assert len(indices) == len(set(indices))
+    review = Path(result["review_path"])
+    saved = json.loads(review.read_text())
+    saved["findings"].append({"case_id": "keep-my-review"})
+    review.write_text(json.dumps(saved))
+    packet(session, output, mode="blind", start_seconds=0.0, end_seconds=1.4, frame_budget=12)
+    assert json.loads(review.read_text())["findings"] == [{"case_id": "keep-my-review"}]
+
+
+def test_discovery_exports_only_sampled_numeric_evidence(tmp_path: Path) -> None:
+    session = tmp_path / "session"
+    session.mkdir()
+    _write_video(session / "camera_a.mp4")
+    _write_video(session / "camera_b.mp4")
+    rows = [{"sample_index": i, "recorded_at_monotonic_ns": i * 100_000_000,
+             "tracks": {"A": {"tracks": [{"track_id": 7, "bbox": [1, 2, 3, 4],
+                 "pose_keypoints": [[2, 3, .8]], "decision_label": "PRIVATE_NAME"}]}}}
+            for i in range(20)]
+    (session / "samples.jsonl").write_text("".join(json.dumps(row) + "\n" for row in rows))
+    result = packet(session, tmp_path / "review", start_seconds=0.3, end_seconds=0.9, frame_budget=6)
+    story = result["focus_windows"][0]["storyboard"]
+    evidence = Path(story["evidence_path"]).read_text()
+    assert "PRIVATE_NAME" not in evidence
+    samples = json.loads(evidence)["samples"]
+    assert samples and len(samples) <= 6
+    assert all(3 <= row["sample_index"] <= 9 for row in samples)
+    assert samples[0]["cameras"]["A"]["tracks"][0]["pose_keypoints"]
+
+
+def test_continuous_metadata_changes_do_not_discard_later_spans(tmp_path: Path) -> None:
+    path = tmp_path / "samples.jsonl"
+    rows = [{"sample_index": i, "recorded_at_monotonic_ns": i * 1_000_000_000,
+             "tracks": {"A": {"tracks": [{"track_id": i, "pose_keypoints": [[1, 2, .8]]}]}}}
+            for i in range(40)]
+    path.write_text("".join(json.dumps(row) + "\n" for row in rows))
+    result = plan_from_samples(path, max_windows=8)
+    assert len(result["windows"]) > 1
+    assert max(window["end_seconds"] for window in result["windows"]) >= 38
+
+
+def test_blind_focused_review_never_opens_sidecars(tmp_path: Path, monkeypatch) -> None:
+    import pipeline.validation.video_agent_harness as harness
+    session = tmp_path / "session"
+    session.mkdir()
+    _write_video(session / "camera_a.mp4")
+    _write_video(session / "camera_b.mp4")
+    monkeypatch.setattr(harness, "_samples_path", lambda *_: pytest.fail("blind sidecar access"))
+    result = packet(session, tmp_path / "review", mode="blind", start_seconds=0.2, end_seconds=1.0)
+    assert result["focus_windows"][0]["storyboard"]["evidence_path"] is None
+
+
+def test_quiet_spans_do_not_fill_the_image_budget():
+    times, receipt = _motion_sample_times([0, 1, 2, 3, 4, 5], [0.001] * 5,
+                                         frame_budget=24, fps_ceiling=5)
+    assert times == [0, 5]
+    assert receipt["quiet_intervals"] == 5
+
+
+def test_activity_refines_only_the_changing_interval():
+    times, _ = _motion_sample_times([0, 1, 2, 3, 4, 5], [0, 0, .2, 0, 0],
+                                  frame_budget=24, fps_ceiling=5)
+    assert times[0] == 0 and times[-1] == 5
+    assert all(2 <= value <= 3 for value in times[1:-1])
+    assert len(times) == 8  # six 5 FPS samples in the active second + two endpoints
+
+
+def test_exposure_change_alone_does_not_request_dense_images():
+    before = np.full((90, 160, 3), 80, dtype=np.uint8)
+    after = np.full((90, 160, 3), 120, dtype=np.uint8)
+    assert _localized_motion(before, after) == 0
+
+
+def test_explicit_cadence_can_override_quiet_sampling(tmp_path: Path):
+    session = tmp_path / "session"
+    session.mkdir()
+    _write_video(session / "camera_a.mp4", frames=20)
+    _write_video(session / "camera_b.mp4", frames=20)
+    result = packet(session, tmp_path / "review", mode="blind", start_seconds=0, end_seconds=1,
+                    sample_fps=5, frame_budget=12)
+    story = result["focus_windows"][0]["storyboard"]
+    assert story["summary"]["sample_count"] == 6
+    assert story["adaptive_sampling"]["requested_fps"] == 5
+
+
+def test_inspect_mixes_camera_time_and_frame_ranges(tmp_path: Path):
+    session = tmp_path / "session"
+    session.mkdir()
+    _write_video(session / "camera_a.mp4", frames=30)
+    _write_video(session / "camera_b.mp4", frames=30)
+    result = packet(session, tmp_path / "review", mode="blind", segments=[
+        {"frame_range": [1, 15], "camera": "inside", "fps": 2},
+        {"seconds": [1.5, 2.5], "camera": "outside", "fps": 5, "max_frames": 8},
+    ])
+    inside, outside = [window["storyboard"] for window in result["focus_windows"]]
+    assert [video["label"] for video in inside["videos"]] == ["A / INSIDE"]
+    assert [video["label"] for video in outside["videos"]] == ["B / OUTSIDE"]
+    refs = [frame for page in inside["pages"] for frame in page["frames"]]
+    assert refs[0]["cameras"]["A"]["frame_index"] == 0
+    assert refs[-1]["cameras"]["A"]["frame_index"] == 14
+    assert outside["summary"]["sample_count"] == 6
+    assert Path(result["review_path"]).is_file()
+
+
+def test_single_camera_inspect_does_not_decode_other_camera(tmp_path: Path, monkeypatch):
+    import pipeline.validation.video_agent_harness as harness
+    session = tmp_path / "session"
+    session.mkdir()
+    _write_video(session / "camera_a.mp4")
+    _write_video(session / "camera_b.mp4")
+    decode = harness._sample_frames_sequential
+    def inside_only(path, *args, **kwargs):
+        assert path.name == "camera_a.mp4"
+        return decode(path, *args, **kwargs)
+    monkeypatch.setattr(harness, "_sample_frames_sequential", inside_only)
+    result = packet(session, tmp_path / "review", camera="inside", mode="blind",
+                    start_seconds=0.1, end_seconds=1.0)
+    assert len(result["focus_windows"][0]["storyboard"]["videos"]) == 1

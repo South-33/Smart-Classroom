@@ -1,0 +1,89 @@
+{
+  "schema_version": 1,
+  "truth_id": "prospective_audit_review_20260918_140435_20260918_140435_positive_truth_v1",
+  "evidence_class": "pilot automatic-recorder installed-camera truth",
+  "selection": {
+    "path": "D:\\Project\\SmartCampus2\\pipeline\\validation\\experiments\\passage_research\\frozen\\prospective_audit_review_20260918_140435_20260918_140435_v1.json",
+    "sha256": "c01f59605fedc1b9c492d0cc1fc626ca1544bf3479923a4828444159d359697b"
+  },
+  "annotations": {
+    "path": "D:\\Project\\SmartCampus2\\output\\passage_validation\\prospective_audit_review_20260918_140435_20260918_140435_positive_only_v1\\annotations.json",
+    "sha256": "82df88f2693a5bd930f7531e40bd4b5697eac3119e628ec01aaf2de423e734f8"
+  },
+  "truth_frozen_before_live_output_review": true,
+  "reviewed_segments": [
+    {
+      "session_id": "20260918_140435_cef1f53e",
+      "session_started_at": "2026-09-18T07:04:35.000+00:00",
+      "origin_units": [
+        "H001"
+      ],
+      "target_fps": 15.0,
+      "coordinate_system": "clip_source_relative_v1",
+      "review_clock_window": "2026-09-18T07:04:35.000+00:00/2026-09-18T07:09:34.958+00:00",
+      "clip_window_seconds": [
+        0.0,
+        299.958
+      ],
+      "segment_id": "R0001",
+      "truth_scope": "negative_capable_after_every_saved_frame_review",
+      "pre_truth_provenance": "independent_validation_audit",
+      "source_timing_continuous": true,
+      "crossing_truth_ids": [
+        "20260918_140435_cef1f53e_entry_000287600_000288400"
+      ],
+      "review_note": "candidate-blind visible physical crossing confirmed",
+      "review_mode": "sampled",
+      "visual_observability_for_absence": null,
+      "saved_media_supports_exhaustive_physical_truth": true,
+      "exhaustive_for_physical_crossings": false
+    }
+  ],
+  "crossings": [
+    {
+      "truth_id": "20260918_140435_cef1f53e_entry_000287600_000288400",
+      "segment_id": "R0001",
+      "session_id": "20260918_140435_cef1f53e",
+      "coordinate_system": "clip_source_relative_v1",
+      "direction": "entry",
+      "clip_window_seconds": [
+        287.6,
+        288.4
+      ],
+      "actor": null,
+      "appearance": null,
+      "review_note": "candidate-blind visible physical crossing confirmed"
+    }
+  ],
+  "summary": {
+    "reviewed_segments": 1,
+    "exhaustive_reviewed_segments": 0,
+    "nonexhaustive_reviewed_segments": 1,
+    "truth_crossings": 1,
+    "entries": 1,
+    "exits": 0
+  },
+  "claims": {
+    "formal_certification_supported": false,
+    "pilot_release_evidence_supported": true,
+    "all_reviewed_segments_exhaustive_for_physical_crossings": false,
+    "population_representativeness_requires_selection_review": true
+  },
+  "review_evidence": {
+    "evidence_class": "candidate-blind positive-review navigation",
+    "path": "D:\\Project\\SmartCampus2\\output\\passage_validation\\prospective_audit_review_20260918_140435_20260918_140435_positive_mine_v5\\index.json",
+    "sha256": "af27ad2567f20d67135dcb809a022407d1e64b13b80532391230ba3e1bf09631",
+    "selection_sha256": "c01f59605fedc1b9c492d0cc1fc626ca1544bf3479923a4828444159d359697b",
+    "session_id": "20260918_140435_cef1f53e",
+    "candidate_ids": [
+      "C001"
+    ],
+    "candidate_output_opened": false,
+    "activity_used_for_review_priority": true,
+    "activity_used_for_cohort_inclusion": false,
+    "changes_prospective_selection_state": false,
+    "authoritative_for_crossing_absence": false,
+    "visible_camera_pixels_required_for_truth": true,
+    "locator_purpose": "candidate-blind cheap doorway-motion positive-crossing locator"
+  }
+}

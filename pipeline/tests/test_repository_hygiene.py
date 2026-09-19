@@ -137,9 +137,6 @@ def test_documentation_set_stays_intentionally_small() -> None:
     assert sorted(tracked_markdown) == sorted(
         [
             "AGENTS.md",
-            # Temporary canonical execution plan while the perception/passage
-            # refactor is active. Remove it here when the plan is consolidated.
-            "PERCEPTION_REFACTOR_PLAN.md",
             "README.md",
             "classroom-automation/classroom-automation.md",
             "docs/cameras.md",

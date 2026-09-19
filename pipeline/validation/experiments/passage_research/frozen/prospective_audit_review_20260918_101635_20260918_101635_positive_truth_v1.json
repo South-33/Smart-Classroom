@@ -1,0 +1,89 @@
+{
+  "schema_version": 1,
+  "truth_id": "prospective_audit_review_20260918_101635_20260918_101635_positive_truth_v1",
+  "evidence_class": "pilot automatic-recorder installed-camera truth",
+  "selection": {
+    "path": "D:\\Project\\SmartCampus2\\pipeline\\validation\\experiments\\passage_research\\frozen\\prospective_audit_review_20260918_101635_20260918_101635_v1.json",
+    "sha256": "d0f4e65e6a54726aeca74199b95599dad599eff99f899fa4432a4f79f695c93c"
+  },
+  "annotations": {
+    "path": "D:\\Project\\SmartCampus2\\output\\passage_validation\\prospective_audit_review_20260918_101635_20260918_101635_positive_only_v1\\annotations.json",
+    "sha256": "ec6b062b577c52a38bc4b576f25f345f9901875ba91616399ddb8f89c810118a"
+  },
+  "truth_frozen_before_live_output_review": true,
+  "reviewed_segments": [
+    {
+      "session_id": "20260918_101635_a9d484dc",
+      "session_started_at": "2026-09-18T03:16:35.000+00:00",
+      "origin_units": [
+        "H001"
+      ],
+      "target_fps": 15.0,
+      "coordinate_system": "clip_source_relative_v1",
+      "review_clock_window": "2026-09-18T03:16:35.000+00:00/2026-09-18T03:21:34.891+00:00",
+      "clip_window_seconds": [
+        0.0,
+        299.891
+      ],
+      "segment_id": "R0001",
+      "truth_scope": "negative_capable_after_every_saved_frame_review",
+      "pre_truth_provenance": "independent_validation_audit",
+      "source_timing_continuous": true,
+      "crossing_truth_ids": [
+        "20260918_101635_a9d484dc_exit_000244600_000245600"
+      ],
+      "review_note": "Synchronized raw A/B camera pixels reviewed candidate-blind: person visible on inside A at 244.6s, leaving A at 245.1s, and visible on outside B at 245.6s; Passage candidate output remained unopened.",
+      "review_mode": "sampled",
+      "visual_observability_for_absence": null,
+      "saved_media_supports_exhaustive_physical_truth": true,
+      "exhaustive_for_physical_crossings": false
+    }
+  ],
+  "crossings": [
+    {
+      "truth_id": "20260918_101635_a9d484dc_exit_000244600_000245600",
+      "segment_id": "R0001",
+      "session_id": "20260918_101635_a9d484dc",
+      "coordinate_system": "clip_source_relative_v1",
+      "direction": "exit",
+      "clip_window_seconds": [
+        244.6,
+        245.6
+      ],
+      "actor": null,
+      "appearance": null,
+      "review_note": "Synchronized raw A/B camera pixels reviewed candidate-blind: person visible on inside A at 244.6s, leaving A at 245.1s, and visible on outside B at 245.6s; Passage candidate output remained unopened."
+    }
+  ],
+  "summary": {
+    "reviewed_segments": 1,
+    "exhaustive_reviewed_segments": 0,
+    "nonexhaustive_reviewed_segments": 1,
+    "truth_crossings": 1,
+    "entries": 0,
+    "exits": 1
+  },
+  "claims": {
+    "formal_certification_supported": false,
+    "pilot_release_evidence_supported": true,
+    "all_reviewed_segments_exhaustive_for_physical_crossings": false,
+    "population_representativeness_requires_selection_review": true
+  },
+  "review_evidence": {
+    "evidence_class": "candidate-blind positive-review navigation",
+    "path": "D:\\Project\\SmartCampus2\\output\\passage_validation\\prospective_audit_review_20260918_101635_20260918_101635_positive_mine_v1\\index.json",
+    "sha256": "74954e5be21ea0527f9cd76171c0280637abd2467694b9e074389ace88bc27bb",
+    "selection_sha256": "d0f4e65e6a54726aeca74199b95599dad599eff99f899fa4432a4f79f695c93c",
+    "session_id": "20260918_101635_a9d484dc",
+    "candidate_ids": [
+      "C001"
+    ],
+    "candidate_output_opened": false,
+    "activity_used_for_review_priority": true,
+    "activity_used_for_cohort_inclusion": false,
+    "changes_prospective_selection_state": false,
+    "authoritative_for_crossing_absence": false,
+    "visible_camera_pixels_required_for_truth": true,
+    "locator_purpose": "candidate-blind cheap doorway-motion positive-crossing locator"
+  }
+}

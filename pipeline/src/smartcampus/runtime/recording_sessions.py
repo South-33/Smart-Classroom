@@ -706,6 +706,20 @@ class DualPreviewRecorder:
         detector_signal = metadata.get("detector_signal")
         if isinstance(detector_signal, Mapping):
             payload["detector_signal"] = dict(detector_signal)
+        tracker_lifecycle = metadata.get("tracker_lifecycle")
+        if isinstance(tracker_lifecycle, Mapping):
+            payload["tracker_lifecycle"] = {
+                "active_track_ids": [
+                    int(value)
+                    for value in tracker_lifecycle.get("active_track_ids", ())
+                    if isinstance(value, int)
+                ],
+                "lost_track_ids": [
+                    int(value)
+                    for value in tracker_lifecycle.get("lost_track_ids", ())
+                    if isinstance(value, int)
+                ],
+            }
         return payload
 
     def _finish_manifest(self) -> None:
