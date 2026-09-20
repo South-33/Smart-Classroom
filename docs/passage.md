@@ -14,7 +14,7 @@ The core learned output should stay simple: crossing versus no crossing, with a 
 probability/confidence. Entry/exit can be derived from the camera side and causal boundary
 semantics when that is cleaner than asking the classifier to relearn direction.
 
-Small bounded delay (about 1–3 seconds) is acceptable. A complete crossing followed by an
+Small bounded delay (about 1â€“3 seconds) is acceptable. A complete crossing followed by an
 immediate return is two events, one entry and one exit. The final system must run comfortably on the Jetson,
 but do not optimize a weak model merely to make it tiny. Accuracy and failure coverage
 come first, then measure and optimize the resulting design on Jetson.
@@ -295,9 +295,7 @@ Local artifacts are under `output/passage/iteration/`; family specs are under
 `output/passage/families/`. They are ignored generated work, not files a fresh clone
 can assume exist. Do not infer a successful experiment from a handoff alone.
 `output/passage/development_suite.json` runs the five reviewed development sessions with
-`benchmark-installed --manifest ... --model ... --report ...`. The latest check is
-`iteration/review_routed_real_suite.json`: Sep-17's positive and three negative sessions
-have zero reviewed event errors; Session-4 still has two false events under legacy alignment.
+`benchmark-installed --manifest ... --model ... --report ...`.
 
 | Evidence | Working decision |
 | --- | --- |
@@ -306,19 +304,23 @@ have zero reviewed event errors; Session-4 still has two false events under lega
 | Backward near-camera exit and inside near-camera retreat families reproduce useful failure mechanisms. | Keep both in the regression suite. Improving one at the expense of another is not candidate promotion. |
 | `session4-outside-wide-passby` failed to reproduce the reviewed right-edge birth; fitting required about 45 degrees of yaw. | Keep it rejected. Reinspect geometry/timing instead of treating an extreme camera fit as ordinary variation. |
 | Near-camera transfer reconstructions initially kept Camera B visible well past the crossing; even perfect supervised-window labels produced duplicates. Corrected visibility improved the control. | Check physical observability and the labelled-window oracle before blaming classification. An effective visibility envelope is not a measured camera calibration. |
-| Session-4 entry motion needed a central excursion followed by a left return; the A:7 negative also needed realistic confidence for clipped lower joints. The routed experiment now catches all four Session-4 events but still emits two false events under legacy video alignment. | Useful reconstruction progress, not production qualification. Global pose removal was unsuccessful; retain actual pose and investigate observation fidelity across scenarios. |
-| Narrowing the two new families to 25–30 FPS and selecting route threshold 0.675 passed a relative gate. Restoring 15–30 FPS on the exact saved 526-world population gives TP/FP/FN 337/188/20. A fresh seed gives 336/185/21, despite passing the relative gate. | Keep the original stress population. Most remaining false-event evidence comes from inside/end (183 and 177 contributions respectively), which the inside/start specialist never changes. |
-| The existing shared replacement on the fresh population gives 338/194/19, with errors moving to outside/end as well. | Neither current candidate is good enough. Improve all endpoints without turning the old routed model into an immutable requirement. |
-| Reconstruction volume changes the training objective. Reports now expose class/family/boundary composition and separate count from weight. | Treat weighting as a synthetic-only hypothesis, compare independent seeds, and avoid tuning a weight or threshold until one small gate happens to pass. Stable sample ordering does not make different training populations the same optimizer trajectory. |
+| Narrowing two reconstructed families to 25-30 FPS produced a relative win, but restoring the original 15-30 FPS stress gives 337/188/20 TP/FP/FN and a fresh population gives 336/185/21. | Keep the broad FPS stress. A narrow synthetic gate is not promotion evidence. |
+| Exact diagnosis on the fresh 526-world population gives a supervised-window oracle of 345/4/12 event TP/FP/FN. The routed model falsely classifies 168 of 417 inside/end negative windows; fragmentation is almost equally common in the false-positive subset and the full negative set. | The dominant inside/end failure is classification/endpoint interpretation, not tracker fragmentation or event settlement. `evaluate-synthetic` now records the labelled-window oracle directly. |
+| A positive continuation reconstruction, `inside_camera_approach_then_exit_left`, preserves the reviewed inside approach/return shape and then exits on the same actor. The current shared model scores 0/0/120 on 120 observable worlds while the oracle scores 120/0/0. Training it against the near-identical no-cross family recovers some continuations but creates new no-cross false events. | Keep the scenario as regression coverage. Do not solve locally ambiguous source-end evidence by weight ping-pong. A future event-level design may need destination-camera evidence or bounded delay when local evidence is insufficient. |
+| Broadening Sep-17 transfer pose to image-bounded low-confidence observations drops the existing shared model to 43/2/77 on 120 worlds, proving the old positive transfer family was too easy in pose space. Training that pose domain improves reviewed-real positive recall but creates many synthetic and real false positives. | The pose-domain gap is real, but low-confidence pose must not become a family-specific label cue. Pose-quality variation has to appear across labels and preserve absolute FP counts. |
+| The rebalanced shared checkpoint remains the synthetic-FP reference. On a fresh saved broad-FPS population it gives 337/29/20, versus the much older shared checkpoint's 338/194/19 on the supplied report. Its reviewed-real suite still has only 4/10 positive lifecycle endpoints. | This is the best low-FP reference, not a production model. Its remaining reviewed misses are useful targets. |
+| Training-only pose modality dropout is a shared-model robustness experiment with no runtime input or parameter increase. At 25% it gives 344/31/13 on one saved broad-FPS population, 337/49/20 on the fresh saved population, and 341/38/16 on seed 20261221. The reviewed five-session suite improves to 6 TP / 1 FP / 4 FN across 89 labelled windows; Session-4 alone is 6/1/2. At 10% the real gain disappears. | Useful evidence, not promotion. Stop tuning dropout probability: 25% improves reviewed-real recall but gives back synthetic FP versus the rebalanced shared checkpoint. Preserve the deterministic training knob for future robustness experiments. |
+| Reviewed settled-event scoring is only valid on sessions with a validated cross-camera clock. Sep-17's reviewed exit remains missed by both the rebalanced and 25%-dropout models; Session-4 currently has no valid A/B event aggregation. | Optimize the reviewed lifecycle evidence honestly; do not manufacture Session-4 event metrics from legacy alignment. |
 
-Next, inspect representative inside/end false events from `review_routed_original_fps.json`
-and `review_routed_original_fps_fresh.json` under `output/passage/iteration/`. Each failure
-now includes its contributing endpoint evidence. Separate wrong classification from
-fragmented/ambiguous observations and event handling; do not assume all 185 events have
-one cause. Then train a shared candidate on the corrected cumulative population, or test
-bounded two-camera context if the missing information is in the other view. Check all
-endpoints and the original stress recipe, then the reviewed real suite. Use another seed
-after selection. The next task should spend its time on this loop, not rebuilding the docs.
+Next, keep the rebalanced shared checkpoint as the synthetic-FP reference and the 25%
+pose-dropout checkpoint as evidence that a bbox/motion fallback can recover additional
+reviewed Session-4 endpoints. Do not tune another dropout percentage. Diagnose the remaining
+paired misses, especially Sep-17 `B:0:start`, Session-4 `B:2:start`, and the ambiguous
+Session-4 `A:7:end`, and ask whether the missing information exists in bounded destination
+camera evidence. If so, test one shared bounded-context/event-settlement design rather than
+another endpoint specialist. Any candidate must still run the embedded broad-FPS recipes,
+an untouched seed, and the reviewed real suite before Jetson work. No current checkpoint is
+production-qualified.
 
 ## Confidence
 

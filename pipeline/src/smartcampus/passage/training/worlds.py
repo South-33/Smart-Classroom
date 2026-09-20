@@ -86,6 +86,9 @@ _NO_CROSS_RECONSTRUCTION_SCENARIOS = {
     "inside_camera_approach_return_left",
     "outside_wide_passby",
 }
+_APPROACH_THEN_EXIT_SCENARIOS = {
+    "inside_camera_approach_then_exit_left",
+}
 _CROSSING_SCENARIOS = {
     "entry",
     "exit",
@@ -95,6 +98,7 @@ _CROSSING_SCENARIOS = {
     "inside_edge_entry_right",
     "inside_edge_exit_left",
     "inside_edge_exit_right",
+    "inside_camera_approach_then_exit_left",
     "exit_return_entry",
 }
 
@@ -123,6 +127,7 @@ def actor_state(
         _INSIDE_EDGE_ENTRY_SCENARIOS
         | _INSIDE_EDGE_EXIT_SCENARIOS
         | _NO_CROSS_RECONSTRUCTION_SCENARIOS
+        | _APPROACH_THEN_EXIT_SCENARIOS
     ):
         return _legacy_actor_state(actor, timestamp_ms)
     if timestamp_ms < actor.start_ms or timestamp_ms > actor.end_ms:
@@ -236,6 +241,52 @@ def actor_state(
             (base_x - return_width, near_y),
         )
         knots = (0.0, 0.24, 0.50, 0.72, 1.0)
+        segment = next(
+            (index for index in range(len(knots) - 1) if progress <= knots[index + 1]),
+            len(knots) - 2,
+        )
+        span = max(1e-9, knots[segment + 1] - knots[segment])
+        local = _smoothstep((progress - knots[segment]) / span)
+        start = points[segment]
+        end = points[segment + 1]
+        x = start[0] + (end[0] - start[0]) * local
+        y = start[1] + (end[1] - start[1]) * local
+        return ((x, y, 0.0), (end[0] - start[0], end[1] - start[1]))
+    if scenario == "inside_camera_approach_then_exit_left":
+        # Positive continuation of the reviewed inside approach/return shape.
+        # The early path intentionally matches the hard-negative mechanism:
+        # deeper-left -> image center -> near-camera return-left, all while
+        # physically inside. The same actor then continues through one exit.
+        # Camera A can lose the actor near the final inside point, so runtime
+        # end evidence may remain the same approach-like history even though
+        # truth crosses shortly afterward. This is the lifecycle ambiguity the
+        # real Session-4 A:7 track exposed and must be learned from trajectories,
+        # not patched with a hand-written end rule.
+        near_y = max(0.12, float(getattr(actor, "near_y_m", 0.38)))
+        deep_y = max(near_y + 0.18, float(getattr(actor, "retreat_y_m", 0.72)))
+        center_depth = max(0.0, float(getattr(actor, "sweep_depth_m", 0.10)))
+        sweep_width = max(0.20, float(getattr(actor, "sweep_width_m", 0.80)))
+        return_width = max(0.12, float(getattr(actor, "retreat_x_m", 0.42)))
+        crossing_offset = max(
+            0.0, float(getattr(actor, "exit_crossing_offset_x_m", 0.0))
+        )
+        base_x = float(actor.x)
+        crossing_x = base_x - crossing_offset
+        points = (
+            (base_x - sweep_width, deep_y),
+            (base_x - sweep_width * 0.38, deep_y + center_depth * 0.45),
+            (base_x, deep_y + center_depth),
+            (
+                base_x - return_width * 0.16,
+                max(near_y + 0.12, deep_y * 0.72),
+            ),
+            (base_x - return_width, near_y),
+            (crossing_x, 0.0),
+            (crossing_x - 0.08, -1.10),
+        )
+        # Spend most of the trajectory on the reviewed inside mechanism. The
+        # physical crossing is a later continuation, not a replacement for it.
+        knots = (0.0, 0.18, 0.38, 0.55, 0.72, 0.88, 1.0)
         segment = next(
             (index for index in range(len(knots) - 1) if progress <= knots[index + 1]),
             len(knots) - 2,

@@ -594,6 +594,50 @@ def test_class_weighting_preserves_existing_modes():
     assert _class_weight_values(samples, class_weighting="base_prior") == pytest.approx((1, 1))
 
 
+def test_training_pose_dropout_is_deterministic_and_label_independent() -> None:
+    from smartcampus.passage.training.train import _training_pose_dropout_mask
+
+    samples = _loss_population(base_negative=2, base_positive=2)
+    mask = _training_pose_dropout_mask(samples, probability=0.5, seed=7, epoch=2)
+    assert mask == _training_pose_dropout_mask(
+        samples, probability=0.5, seed=7, epoch=2
+    )
+    relabelled = [replace(sample, label=1 - sample.label) for sample in samples]
+    assert mask == _training_pose_dropout_mask(
+        relabelled, probability=0.5, seed=7, epoch=2
+    )
+    assert _training_pose_dropout_mask(samples, probability=0.0, seed=7, epoch=2) is None
+    with pytest.raises(ValueError, match=r"within \[0, 1\]"):
+        _training_pose_dropout_mask(samples, probability=-0.1, seed=7, epoch=2)
+
+
+def test_collate_pose_dropout_masks_only_pose_features() -> None:
+    from smartcampus.passage.training.train import _collate_inputs
+
+    samples = _loss_population(base_negative=2, base_positive=2)
+    first_features = torch.arange(3 * 80, dtype=torch.float32).reshape(3, 80) / 100.0
+    samples[0] = replace(samples[0], features=first_features)
+    padded, _lengths, _context = _collate_inputs(
+        samples,
+        device=torch.device("cpu"),
+        pose_dropout_mask=[True, True] + [False] * (len(samples) - 2),
+    )
+    pose_indices = [
+        index
+        for index, name in enumerate(train_module.TRACK_STEP_FEATURES)
+        if name.startswith("pose_")
+    ]
+    non_pose_indices = [
+        index
+        for index, name in enumerate(train_module.TRACK_STEP_FEATURES)
+        if not name.startswith("pose_")
+    ]
+    assert torch.count_nonzero(padded[0, :, pose_indices]) == 0
+    assert torch.count_nonzero(padded[1, :, pose_indices]) == 0
+    expected = samples[0].features[:, non_pose_indices]
+    assert torch.equal(padded[0, : expected.shape[0], non_pose_indices], expected)
+
+
 @pytest.mark.parametrize("negative,positive", [(0, 20), (30, 0), (10, 10), (300, 7)])
 def test_base_prior_keeps_population_mass_ratio_and_mean_weight(negative, positive):
     samples = _loss_population(extra_negative=negative, extra_positive=positive)
@@ -747,6 +791,9 @@ def test_evaluation_replays_saved_recipe_without_reading_mutable_family_files(
     assert received["family_count"] == 80
     assert asdict(received["counts"]) == counts
     assert report["dataset"]["recipe_source"]["same_cached_observations"] == (new_seed is None)
+    assert report["evaluation"]["labelled_window_oracle_event"]["confusion"] == {
+        "tp": 0, "fp": 0, "fn": 0,
+    }
 
 
 @pytest.mark.parametrize("override", [

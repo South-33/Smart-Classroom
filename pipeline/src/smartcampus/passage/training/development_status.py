@@ -30,7 +30,7 @@ def build_status() -> dict[str, object]:
             "direction": "derive from camera-side / boundary semantics outside the binary classifier when possible",
             "deployment": "Jetson",
             "training_data": "synthetic_only, including fine-tuning and learned calibration; real observations never enter fitting",
-            "current_model": "local GRU, experimental inside-start route, and anonymous camera-summary context prototype; none qualified",
+            "current_model": "shared local GRU reference plus experimental robustness/context variants; none qualified",
             "latency": "real-time preferred; small bounded delay is acceptable",
             "quality_target": "drive reviewed synthetic and real suites toward zero FN and zero FP; report exact denominators",
             "confidence_target": "high confidence on reliable cases, low confidence on uncertain/novel cases; measure calibration",
@@ -59,6 +59,7 @@ def build_status() -> dict[str, object]:
                 "height/proportion variation",
                 "crowds and close simultaneous traffic",
                 "entry/exit, pass-by, retreat, linger, out-and-back, near-jamb and edge families",
+                "inside approach/return trajectories with both no-cross and later-exit continuations",
                 "continuous mean travel speed in reconstructed families",
                 "sideways/backward/turning motion",
                 "wave, T-pose, crouch, jump, skip, pause and procedural run stresses",
@@ -70,33 +71,33 @@ def build_status() -> dict[str, object]:
         "known_gaps": [
             {
                 "priority": 1,
-                "gap": "current candidates retain many inside/end false events; the inside/start specialist cannot fix those endpoints",
-                "next": "use cumulative broad-FPS recipes and endpoint failure evidence; improve a shared candidate or justified bounded context, not another mandatory specialist",
+                "gap": "some source-end trajectories are locally ambiguous: the same inside approach/return shape can be a no-cross endpoint or continue into a later exit; reviewed destination-start misses remain",
+                "next": "test one shared bounded destination-camera/context or explicit bounded-delay design; do not add another endpoint specialist or tune family weights around the ambiguity",
             },
             {
                 "priority": 2,
-                "gap": "procedural motion and effective camera geometry still need real failure comparisons",
-                "next": "compare reconstructed bbox/pose/timing to reviewed failures; extend only the missing mechanism",
+                "gap": "reviewed transfer endpoints occupy a lower-confidence, more image-clipped pose domain than the old positive synthetic transfer family",
+                "next": "vary pose quality across positive and negative mechanisms without making confidence a label cue; retain the low-FP shared checkpoint as the reference",
             },
             {
                 "priority": 3,
                 "gap": "camera-context prototype has aggregate pose presence/confidence, no peer keypoint geometry or explicit extra decision delay",
-                "next": "evaluate richer bounded existing bbox+pose evidence only when missing cross-camera information explains a failure",
+                "next": "evaluate richer bounded existing bbox+pose evidence only for the paired misses where local evidence is demonstrably insufficient",
             },
             {
                 "priority": 4,
+                "gap": "procedural motion and effective camera geometry still need real failure comparisons",
+                "next": "compare reconstructed bbox/pose/timing to reviewed failures; extend only the missing mechanism",
+            },
+            {
+                "priority": 5,
                 "gap": "parameter selection from real evidence remains manual; executable family generation is available",
                 "next": "import video inspect review.json with reconstruct --review/--finding; map generator parameters, then use curriculum/train --family-spec",
             },
             {
-                "priority": 5,
-                "gap": "Brier/ECE/reliability reports exist; calibration quality remains unproven",
-                "next": "use high-confidence errors as reconstruction targets; fit any calibration on synthetic data only",
-            },
-            {
                 "priority": 6,
-                "gap": "active world/timing APIs still delegate to two legacy implementation modules",
-                "next": "migrate a primitive into training/ when changing it; do not add new active code under passage_research",
+                "gap": "Brier/ECE/reliability reports exist and active world/timing APIs still have legacy delegates",
+                "next": "use high-confidence errors as reconstruction targets; fit calibration on synthetic only, and migrate legacy primitives only when changing them",
             },
         ],
         "working_surface": {

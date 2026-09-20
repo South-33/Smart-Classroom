@@ -148,6 +148,33 @@ def test_reconstruction_family_can_vary_near_camera_path_and_effective_camera_do
     assert samples_for_world(item).runtime_samples
 
 
+def test_reconstruction_family_supports_approach_then_exit_continuation():
+    from smartcampus.passage.training.curriculum import _truth
+    from smartcampus.passage.training.train import samples_for_world
+
+    spec = _spec()
+    actor = spec["synthetic_family"]["generator"]["actors"][0]
+    actor.update(
+        scenario="inside_camera_approach_then_exit_left",
+        x=[2.80, 3.00],
+        near_y_m=[0.20, 0.48],
+        retreat_x_m=[0.25, 0.65],
+        retreat_y_m=[0.45, 0.95],
+        sweep_width_m=[0.55, 1.05],
+        sweep_depth_m=[0.02, 0.22],
+        exit_crossing_offset_x_m=[0.05, 0.25],
+        speed_m_s=[0.8, 1.8],
+    )
+    item = next(generate_family(spec, count=1, split="continuation", base_seed=24))
+    generated = item.world.actors[0]
+    truth = _truth(item.world)
+
+    assert len(truth) == 1
+    assert truth[0].direction == "exit"
+    assert generated.start_ms < truth[0].timestamp_ms < generated.end_ms
+    assert samples_for_world(item).runtime_samples
+
+
 def test_review_import_requires_a_reviewed_finding(tmp_path):
     path = tmp_path / "review.json"
     finding = {"case_id": "fast-exit", "status": "unreviewed", "truth": "crossing",

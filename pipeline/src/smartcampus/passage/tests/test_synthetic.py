@@ -302,6 +302,50 @@ def test_inside_camera_approach_return_stays_inside_and_grows_toward_camera() ->
     assert truth_for_crowded_world(world) == []
 
 
+def test_inside_camera_approach_then_exit_preserves_early_inside_shape_and_crosses_once() -> None:
+    actor = Actor(
+        actor_id="inside-approach-then-exit",
+        scenario="inside_camera_approach_then_exit_left",
+        x=2.92,
+        height=1.82,
+        start_ms=200.0,
+        end_ms=5_200.0,
+        near_y_m=0.38,
+        sweep_width_m=0.85,
+        sweep_depth_m=0.12,
+        retreat_x_m=0.42,
+        retreat_y_m=0.72,
+        exit_crossing_offset_x_m=0.14,
+    )
+    duration = actor.end_ms - actor.start_ms
+    early = [
+        actor_state(actor, actor.start_ms + duration * fraction)
+        for fraction in (0.0, 0.18, 0.38, 0.55, 0.72)
+    ]
+    crossing = actor_state(actor, actor.start_ms + duration * 0.88)
+    outside = actor_state(actor, actor.end_ms)
+
+    assert all(row is not None for row in (*early, crossing, outside))
+    assert min(row[0][1] for row in early) > 0.0
+    assert early[0][0][:2] == pytest.approx((2.07, 0.72))
+    assert early[2][0][:2] == pytest.approx((2.92, 0.84))
+    assert early[-1][0][:2] == pytest.approx((2.50, 0.38))
+    assert crossing[0][1] == pytest.approx(0.0)
+    assert outside[0][1] < 0.0
+
+    world = CrowdedWorld(
+        world_id="inside-approach-then-exit-world",
+        split="unit",
+        seed=923,
+        pattern="reconstruction",  # type: ignore[arg-type]
+        actors=(actor,),
+    )
+    truth = truth_for_crowded_world(world)
+    assert len(truth) == 1
+    assert truth[0].direction == "exit"
+    assert truth[0].timestamp_ms == pytest.approx(actor.start_ms + duration * 0.88, abs=2.0)
+
+
 def _two_actor_world() -> CrowdedWorld:
     return CrowdedWorld(
         world_id="unit-two-actor-pose",

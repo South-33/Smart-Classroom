@@ -33,6 +33,7 @@ SCENARIOS = (
     "near_jamb_entry", "near_jamb_exit",
     "inside_edge_exit_left", "inside_edge_exit_right",
     "inside_camera_sweep_retreat_left", "inside_camera_approach_return_left",
+    "inside_camera_approach_then_exit_left",
     "outside_wide_passby",
     "hall_passby", "hall_retreat",
     "inside_passby", "inside_retreat", "inside_edge_linger", "outside_edge_linger",
@@ -287,19 +288,27 @@ def generate_family(spec: Mapping[str, Any], *, count: int, split: str, base_see
                 raise ValueError("synthetic sweep_width_m must be positive")
             if actor.entry_excursion_x_m < 0.0 or actor.entry_excursion_y_m < 0.0:
                 raise ValueError("synthetic entry excursion distances must be non-negative")
-            if scenario in {"inside_edge_exit_left", "inside_edge_exit_right"}:
-                side = 1.0 if scenario.endswith("_left") else -1.0
-                crossing_x = actor.x + side * actor.exit_crossing_offset_x_m
+            if scenario in {
+                "inside_edge_exit_left",
+                "inside_edge_exit_right",
+                "inside_camera_approach_then_exit_left",
+            }:
+                if scenario == "inside_camera_approach_then_exit_left":
+                    crossing_x = actor.x - actor.exit_crossing_offset_x_m
+                else:
+                    side = 1.0 if scenario.endswith("_left") else -1.0
+                    crossing_x = actor.x + side * actor.exit_crossing_offset_x_m
                 scene = Scene()
                 if not scene.doorway_min_x <= crossing_x <= scene.doorway_max_x:
                     raise ValueError(
-                        "synthetic edge-exit crossing must remain inside the doorway"
+                        "synthetic reconstructed exit crossing must remain inside the doorway"
                     )
             if scenario in {
                 "inside_edge_exit_left",
                 "inside_edge_exit_right",
                 "inside_camera_sweep_retreat_left",
                 "inside_camera_approach_return_left",
+                "inside_camera_approach_then_exit_left",
             } and actor.near_y_m <= 0.0:
                 raise ValueError("inside near-camera sweeps require positive near_y_m")
             if scenario == "outside_wide_passby" and actor.near_y_m >= 0.0:

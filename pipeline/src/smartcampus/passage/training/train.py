@@ -113,6 +113,9 @@ DEFAULT_DATASET_WORKERS = 4
 ACTIVE_CAMERA_GEOMETRY_PROFILE = CAMERA_GEOMETRY_PROFILE
 DATASET_CACHE_SCHEMA_VERSION = 2
 DATASET_CACHE_LOCK_TIMEOUT_SECONDS = 1800
+_POSE_FEATURE_INDICES = tuple(
+    index for index, name in enumerate(TRACK_STEP_FEATURES) if name.startswith("pose_")
+)
 PassageModel = (
     PassageTrackGRU
     | PassageRoutedTrackGRU
@@ -1159,10 +1162,22 @@ def _collate_inputs(
     batch: Sequence[RuntimeDecisionSample],
     *,
     device: torch.device,
+    pose_dropout_mask: Sequence[bool] | None = None,
 ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
     sequences = [sample.features for sample in batch]
     lengths = torch.tensor([sequence.shape[0] for sequence in sequences], dtype=torch.long)
     padded = pad_sequence(sequences, batch_first=True).to(device)
+    if pose_dropout_mask is not None:
+        if len(pose_dropout_mask) != len(batch):
+            raise ValueError("pose dropout mask must contain one value per batch item")
+        pose_indices = torch.tensor(
+            _POSE_FEATURE_INDICES,
+            dtype=torch.long,
+            device=device,
+        )
+        for batch_index, drop_pose in enumerate(pose_dropout_mask):
+            if drop_pose:
+                padded[batch_index].index_fill_(1, pose_indices, 0.0)
     decision_context = torch.tensor(
         [pack_decision_context(sample.boundary) for sample in batch],
         dtype=torch.float32,
@@ -1186,8 +1201,13 @@ def _model_logits(
     batch: Sequence[RuntimeDecisionSample],
     *,
     device: torch.device,
+    pose_dropout_mask: Sequence[bool] | None = None,
 ) -> torch.Tensor:
-    padded, lengths, decision_context = _collate_inputs(batch, device=device)
+    padded, lengths, decision_context = _collate_inputs(
+        batch,
+        device=device,
+        pose_dropout_mask=pose_dropout_mask,
+    )
     if isinstance(model, (PassageContextGRU, PassageContextResidualGRU)):
         contexts = [
             mask_context_sequence(
@@ -1209,6 +1229,35 @@ def _model_logits(
             context_lengths=context_lengths,
         )
     return model(padded, lengths, decision_context=decision_context)
+
+
+def _training_pose_dropout_mask(
+    batch: Sequence[TrackSample],
+    *,
+    probability: float,
+    seed: int,
+    epoch: int,
+) -> list[bool] | None:
+    """Deterministically drop the full pose modality without consulting labels.
+
+    The hash uses only the training seed, epoch, and stable sample id. Family,
+    boundary, and truth are deliberately not inputs, preventing augmentation
+    policy from becoming another synthetic label cue.
+    """
+
+    if not 0.0 <= probability <= 1.0:
+        raise ValueError("pose modality dropout probability must be within [0, 1]")
+    if probability == 0.0:
+        return None
+    threshold = int(probability * (1 << 64))
+    return [
+        int.from_bytes(
+            hashlib.sha256(f"{seed}:{epoch}:{sample.sample_id}".encode()).digest()[:8],
+            "big",
+        )
+        < threshold
+        for sample in batch
+    ]
 
 
 def _predict_runtime(
@@ -1700,6 +1749,7 @@ def train_model(
     context_residual_boundary: str = "both",
     class_weighting: str = "none",
     family_weight_overrides: Mapping[str, float] | None = None,
+    pose_modality_dropout_probability: float = 0.0,
 ) -> PassageModel:
     if not train_samples:
         raise ValueError("training dataset is empty")
@@ -1719,6 +1769,14 @@ def train_model(
         raise ValueError(f"unsupported context residual boundary: {context_residual_boundary!r}")
     if context_architecture != "residual" and context_residual_boundary != "both":
         raise ValueError("context residual boundary applies only to residual context architecture")
+    if not 0.0 <= float(pose_modality_dropout_probability) <= 1.0:
+        raise ValueError("pose modality dropout probability must be within [0, 1]")
+    if pose_modality_dropout_probability > 0.0 and (
+        context_mode != "none" or feature_mode != "bbox_pose"
+    ):
+        raise ValueError(
+            "pose modality dropout is supported only for local bbox_pose training"
+        )
     family_weights = dict(family_weight_overrides or {})
     if any(not math.isfinite(float(value)) or float(value) <= 0.0 for value in family_weights.values()):
         raise ValueError("family loss weights must be finite and positive")
@@ -1778,7 +1836,21 @@ def train_model(
                 [sample.label for sample in batch], dtype=torch.long, device=device
             )
             optimizer.zero_grad(set_to_none=True)
-            losses = criterion(_model_logits(model, batch, device=device), labels)
+            pose_dropout_mask = _training_pose_dropout_mask(
+                batch,
+                probability=pose_modality_dropout_probability,
+                seed=seed,
+                epoch=epoch,
+            )
+            losses = criterion(
+                _model_logits(
+                    model,
+                    batch,
+                    device=device,
+                    pose_dropout_mask=pose_dropout_mask,
+                ),
+                labels,
+            )
             if family_weights:
                 sample_weights = torch.tensor(
                     [family_weights.get(sample.family, 1.0) for sample in batch],
@@ -1960,6 +2032,7 @@ def run_experiment(
     train_family_count_overrides: Mapping[str, int] | None = None,
     train_family_weight_overrides: Mapping[str, float] | None = None,
     dataset_workers: int = 1,
+    pose_modality_dropout_probability: float = 0.0,
 ) -> tuple[PassageModel, dict[str, Any]]:
     experiment_started = time.perf_counter()
     if not 0.1 <= float(start_observe_seconds) <= DEFAULT_HISTORY_SECONDS:
@@ -2043,6 +2116,7 @@ def run_experiment(
         context_residual_boundary=context_residual_boundary,
         class_weighting=class_weighting,
         family_weight_overrides=resolved_family_weight_overrides,
+        pose_modality_dropout_probability=pose_modality_dropout_probability,
     )
     training_seconds = time.perf_counter() - phase_started
     phase_started = time.perf_counter()
@@ -2210,6 +2284,9 @@ def run_experiment(
             "seed": seed,
             "training_scope": training_scope,
             "class_weighting": class_weighting,
+            "pose_modality_dropout_probability": float(
+                pose_modality_dropout_probability
+            ),
             "loss_composition": _class_weight_report(
                 training_samples,
                 class_weighting=class_weighting,
@@ -2451,6 +2528,15 @@ def main(argv: Sequence[str] | None = None) -> None:
         help="training-loss class weighting; does not change runtime argmax or cached data",
     )
     parser.add_argument(
+        "--pose-modality-dropout",
+        type=float,
+        default=0.0,
+        help=(
+            "training-only probability of masking all pose features for one synthetic "
+            "sample; applied deterministically independent of family and label"
+        ),
+    )
+    parser.add_argument(
         "--pitch-sensitivity",
         action="store_true",
         help="opt into broad uncalibrated camera-pitch sensitivity; not used by default",
@@ -2536,6 +2622,14 @@ def main(argv: Sequence[str] | None = None) -> None:
         parser.error(
             f"--start-observe-seconds must be within 0.1..{DEFAULT_HISTORY_SECONDS}"
         )
+    if not 0.0 <= args.pose_modality_dropout <= 1.0:
+        parser.error("--pose-modality-dropout must be within [0, 1]")
+    if args.pose_modality_dropout > 0.0 and (
+        args.context_mode != "none" or args.feature_mode != "bbox_pose"
+    ):
+        parser.error(
+            "--pose-modality-dropout is supported only with local bbox_pose training"
+        )
     if args.context_architecture == "residual":
         if args.context_mode == "none":
             parser.error("--context-architecture residual requires --context-mode target_camera or both")
@@ -2575,6 +2669,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         train_inside_edge_entry=args.train_inside_edge_entry,
         train_dataset_cache=args.train_dataset_cache,
         evaluation_dataset_cache=args.evaluation_dataset_cache,
+        pose_modality_dropout_probability=args.pose_modality_dropout,
     )
     rendered = json.dumps(report, indent=2, sort_keys=True)
     # The complete receipt stays on disk; routine agent loops do not need every

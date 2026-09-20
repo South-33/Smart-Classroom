@@ -22,6 +22,7 @@ from .train import (
     _batches,
     _build_or_load_dataset,
     _event_metrics,
+    _labelled_window_oracle_event_metrics,
     _model_logits,
     _predict_runtime,
     _sample_metrics,
@@ -266,6 +267,9 @@ def main(argv: Sequence[str] | None = None) -> None:
         observable_event_keys=dataset.observable_event_keys,
     )
     event_scoring_seconds = time.perf_counter() - phase_started
+    phase_started = time.perf_counter()
+    labelled_window_oracle_event_metrics = _labelled_window_oracle_event_metrics(dataset)
+    oracle_scoring_seconds = time.perf_counter() - phase_started
     baseline_event_metrics = None
     baseline_sample_metrics = None
     comparison = None
@@ -345,6 +349,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         "evaluation": {
             "lifecycle_sample": sample_metrics,
             "event": event_metrics,
+            "labelled_window_oracle_event": labelled_window_oracle_event_metrics,
             "highest_probability_negative_windows": _negative_probability_diagnostics(
                 model,
                 dataset.samples,
@@ -358,6 +363,7 @@ def main(argv: Sequence[str] | None = None) -> None:
             "labelled_evaluation": labelled_evaluation_seconds,
             "runtime_inference": runtime_inference_seconds,
             "event_scoring": event_scoring_seconds,
+            "labelled_window_oracle_event_scoring": oracle_scoring_seconds,
             "baseline_labelled_evaluation": baseline_labelled_seconds,
             "baseline_runtime_inference": baseline_inference_seconds,
             "baseline_event_scoring": baseline_scoring_seconds,
