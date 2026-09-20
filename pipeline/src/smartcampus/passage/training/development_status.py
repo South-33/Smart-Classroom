@@ -30,7 +30,7 @@ def build_status() -> dict[str, object]:
             "direction": "derive from camera-side / boundary semantics outside the binary classifier when possible",
             "deployment": "Jetson",
             "training_data": "synthetic_only, including fine-tuning and learned calibration; real observations never enter fitting",
-            "current_model": "camera-local GRU plus anonymous event settlement; joint two-camera learned context remains model work",
+            "current_model": "local GRU, experimental inside-start route, and anonymous camera-summary context prototype; none qualified",
             "latency": "real-time preferred; small bounded delay is acceptable",
             "quality_target": "drive reviewed synthetic and real suites toward zero FN and zero FP; report exact denominators",
             "confidence_target": "high confidence on reliable cases, low confidence on uncertain/novel cases; measure calibration",
@@ -39,6 +39,7 @@ def build_status() -> dict[str, object]:
             "generate broad deterministic synthetic bbox+pose worlds",
             "train one Passage model on generated synthetic observations only",
             "regress on independent synthetic worlds",
+            "inspect absolute FP/FN and endpoint failures; matching a weak baseline is not readiness",
             "replay reviewed real recordings and collect exact failures",
             "reconstruct each real failure as a parameterized synthetic family",
             "expand that family across plausible height/speed/gait/crowding/perception variation",
@@ -69,21 +70,31 @@ def build_status() -> dict[str, object]:
         "known_gaps": [
             {
                 "priority": 1,
+                "gap": "current candidates retain many inside/end false events; the inside/start specialist cannot fix those endpoints",
+                "next": "use cumulative broad-FPS recipes and endpoint failure evidence; improve a shared candidate or justified bounded context, not another mandatory specialist",
+            },
+            {
+                "priority": 2,
                 "gap": "procedural motion and effective camera geometry still need real failure comparisons",
                 "next": "compare reconstructed bbox/pose/timing to reviewed failures; extend only the missing mechanism",
             },
             {
-                "priority": 2,
+                "priority": 3,
+                "gap": "camera-context prototype has aggregate pose presence/confidence, no peer keypoint geometry or explicit extra decision delay",
+                "next": "evaluate richer bounded existing bbox+pose evidence only when missing cross-camera information explains a failure",
+            },
+            {
+                "priority": 4,
                 "gap": "parameter selection from real evidence remains manual; executable family generation is available",
                 "next": "import video inspect review.json with reconstruct --review/--finding; map generator parameters, then use curriculum/train --family-spec",
             },
             {
-                "priority": 3,
+                "priority": 5,
                 "gap": "Brier/ECE/reliability reports exist; calibration quality remains unproven",
                 "next": "use high-confidence errors as reconstruction targets; fit any calibration on synthetic data only",
             },
             {
-                "priority": 4,
+                "priority": 6,
                 "gap": "active world/timing APIs still delegate to two legacy implementation modules",
                 "next": "migrate a primitive into training/ when changing it; do not add new active code under passage_research",
             },

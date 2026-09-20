@@ -30,11 +30,13 @@ from .track_sequence import (
     DECISION_CONTEXT_FEATURES,
     DEFAULT_MAX_HISTORY_SECONDS,
     DEFAULT_SAMPLE_HZ,
+    PassageRoutedTrackGRU,
     PassageTrackGRU,
     TRACK_STEP_DIM,
     TRACK_STEP_FEATURES,
     TrackSequenceBuffer,
     TrackSequenceObservation,
+    passage_crossing_prediction,
     pack_decision_context,
     parameter_count,
 )
@@ -55,15 +57,19 @@ def _sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
-def load_track_checkpoint(path: str | Path) -> tuple[PassageTrackGRU, dict[str, Any], str]:
+def load_track_checkpoint(
+    path: str | Path,
+) -> tuple[PassageTrackGRU | PassageRoutedTrackGRU, dict[str, Any], str]:
     """Load one successor checkpoint and validate the runtime feature contract."""
 
     target = Path(path).expanduser().resolve()
     payload = torch.load(target, map_location="cpu", weights_only=True)
     if not isinstance(payload, Mapping):
         raise ValueError("Passage checkpoint must be a mapping")
+    schema_version = int(payload.get("schema_version", 0))
+    if schema_version not in {2, 5}:
+        raise ValueError(f"unsupported Passage runtime checkpoint schema: {schema_version}")
     expected = {
-        "schema_version": 2,
         "input_dim": TRACK_STEP_DIM,
         "decision_context_dim": DECISION_CONTEXT_DIM,
         "decision_context_features": list(DECISION_CONTEXT_FEATURES),
@@ -93,7 +99,63 @@ def load_track_checkpoint(path: str | Path) -> tuple[PassageTrackGRU, dict[str, 
     state_dict = payload.get("state_dict")
     if not isinstance(state_dict, Mapping):
         raise ValueError("Passage checkpoint is missing state_dict")
-    model = PassageTrackGRU(hidden_size=hidden_size, decision_head=decision_head)
+    if schema_version == 5:
+        route = payload.get("route")
+        if not isinstance(route, Mapping):
+            raise ValueError("Passage routed checkpoint is missing route metadata")
+        route_expected = {
+            "camera_role": PassageRoutedTrackGRU.ROUTE_CAMERA_ROLE,
+            "boundary": PassageRoutedTrackGRU.ROUTE_BOUNDARY,
+        }
+        if payload.get("model_kind") != "routed_track_gru":
+            raise ValueError("Passage schema-5 checkpoint must use routed_track_gru")
+        route_mismatches = {
+            key: {"expected": value, "actual": route.get(key)}
+            for key, value in route_expected.items()
+            if route.get(key) != value
+        }
+        threshold = float(
+            route.get(
+                "decision_threshold",
+                PassageRoutedTrackGRU.DECISION_THRESHOLD,
+            )
+        )
+        if not 0.0 < threshold < 1.0:
+            raise ValueError("Passage routed decision threshold must be within (0, 1)")
+        if route_mismatches:
+            raise ValueError(
+                "Passage routed checkpoint contract mismatch: "
+                f"{route_mismatches}"
+            )
+        for key in ("base_model_sha256", "inside_start_model_sha256"):
+            if len(str(payload.get(key, ""))) != 64:
+                raise ValueError(f"Passage routed checkpoint is missing {key}")
+        base_feature_mode = str(payload.get("base_feature_mode", "bbox_pose"))
+        inside_start_feature_mode = str(
+            payload.get("inside_start_feature_mode", "bbox_pose")
+        )
+        for name, value in (
+            ("base_feature_mode", base_feature_mode),
+            ("inside_start_feature_mode", inside_start_feature_mode),
+        ):
+            if value not in PassageTrackGRU.FEATURE_MODES:
+                raise ValueError(f"unsupported Passage checkpoint {name}: {value!r}")
+        model: PassageTrackGRU | PassageRoutedTrackGRU = PassageRoutedTrackGRU(
+            hidden_size=hidden_size,
+            decision_head=decision_head,
+            base_feature_mode=base_feature_mode,
+            inside_start_feature_mode=inside_start_feature_mode,
+            inside_start_threshold=threshold,
+        )
+    else:
+        feature_mode = str(payload.get("feature_mode", "bbox_pose"))
+        if feature_mode not in PassageTrackGRU.FEATURE_MODES:
+            raise ValueError(f"unsupported Passage checkpoint feature mode: {feature_mode!r}")
+        model = PassageTrackGRU(
+            hidden_size=hidden_size,
+            decision_head=decision_head,
+            feature_mode=feature_mode,
+        )
     model.load_state_dict(state_dict)
     model.eval()
     metadata = {key: value for key, value in payload.items() if key != "state_dict"}
@@ -191,7 +253,13 @@ class PassagePilotRuntime:
                 output.add(int(value))
         return frozenset(output)
 
-    def _classify(self, state: _TrackState, boundary: str) -> tuple[int, float] | None:
+    def _classify(
+        self,
+        state: _TrackState,
+        *,
+        camera_role: str,
+        boundary: str,
+    ) -> tuple[int, float] | None:
         if len(state.buffer) < self.min_sequence_steps:
             return None
         sequence = state.buffer.tensor().unsqueeze(0)
@@ -200,7 +268,12 @@ class PassagePilotRuntime:
         with torch.inference_mode():
             logits = self.model(sequence, lengths, decision_context=context)
             probability = float(torch.softmax(logits, dim=-1)[0, 1].item())
-            prediction = int(torch.argmax(logits, dim=-1)[0].item())
+            prediction = passage_crossing_prediction(
+                self.model,
+                probability,
+                camera_role=camera_role,
+                boundary=boundary,
+            )
         return prediction, probability
 
     def _prediction(
@@ -292,7 +365,11 @@ class PassagePilotRuntime:
         evidence_frame_index: int,
         decision_frame_index: int,
     ) -> None:
-        result = self._classify(state, boundary)
+        result = self._classify(
+            state,
+            camera_role=camera_role,
+            boundary=boundary,
+        )
         if result is None:
             return
         prediction, probability = result

@@ -45,6 +45,7 @@ from smartcampus.passage.training.train import (
     _label_lifecycle_windows,
     _zero_curriculum_counts,
     _predicted_direction,
+    _select_training_samples,
     _settle_predictions_by_stream,
     samples_for_world,
 )
@@ -561,6 +562,31 @@ def _loss_population(base_negative=6, base_positive=2, extra_negative=0, extra_p
     ]
 
 
+def test_training_scope_selects_only_inside_start_samples() -> None:
+    samples = [
+        _sample(
+            boundary=boundary,
+            camera_role=role,
+            timestamp_ms=1000.0 + index,
+            label=index % 2,
+            event_ms=None,
+            direction=None,
+        )
+        for index, (role, boundary) in enumerate(
+            (("inside", "start"), ("inside", "end"), ("outside", "start"))
+        )
+    ]
+
+    selected = _select_training_samples(samples, training_scope="inside_start")
+
+    assert len(selected) == 1
+    assert selected[0].camera_role == "inside"
+    assert selected[0].boundary == "start"
+    assert _select_training_samples(samples, training_scope="all") == samples
+    with pytest.raises(ValueError, match="unsupported Passage training scope"):
+        _select_training_samples(samples, training_scope="unknown")
+
+
 def test_class_weighting_preserves_existing_modes():
     samples = _loss_population()
     assert _class_weight_values(samples, class_weighting="none") is None
@@ -627,6 +653,162 @@ def test_checkpoint_evaluation_rejects_empty_or_invalid_requests(arguments):
     with pytest.raises(SystemExit) as error:
         main(["--model", "never-loaded.pt", *arguments])
     assert error.value.code == 2
+
+
+def test_checkpoint_evaluation_requires_baseline_for_strict_regression_gate():
+    from smartcampus.passage.training.synthetic_evaluation import main
+
+    with pytest.raises(SystemExit) as error:
+        main(["--model", "never-loaded.pt", "--require-no-family-regression"])
+    assert error.value.code == 2
+
+
+def test_family_regression_comparison_is_strict_per_family():
+    from smartcampus.passage.training.synthetic_evaluation import _family_regressions
+
+    baseline = {
+        "by_family": {
+            "stable": {"tp": 10, "fp": 2, "fn": 1},
+            "target": {"tp": 3, "fp": 4, "fn": 7},
+        }
+    }
+    candidate = {
+        "by_family": {
+            "stable": {"tp": 10, "fp": 3, "fn": 1},
+            "target": {"tp": 9, "fp": 4, "fn": 1},
+        }
+    }
+
+    assert _family_regressions(baseline, candidate) == {
+        "stable": {
+            "baseline": {"tp": 10, "fp": 2, "fn": 1},
+            "candidate": {"tp": 10, "fp": 3, "fn": 1},
+        }
+    }
+
+
+def test_clean_negative_family_cannot_hide_its_first_false_event():
+    from smartcampus.passage.training.synthetic_evaluation import _family_regressions
+
+    sample = _sample(boundary="end", camera_role="inside", timestamp_ms=1_000.0,
+                     label=0, event_ms=None, direction=None)
+    clean = _event_metrics([(sample, 0)])
+    failed = _event_metrics([(sample, 1)])
+    assert clean["by_family"] == {"unit": {"tp": 0, "fp": 0, "fn": 0}}
+    assert failed["false_event_evidence_by_boundary"] == {"inside:end": 1}
+    assert failed["failures"][0]["evidence"][0]["sample_id"] == sample.sample_id
+    # Older saved reports omitted the zero-error family entirely.
+    assert _family_regressions({"by_family": {}}, failed) == {
+        "unit": {"baseline": {"tp": 0, "fp": 0, "fn": 0},
+                 "candidate": {"tp": 0, "fp": 1, "fn": 0}}
+    }
+
+
+@pytest.mark.parametrize("new_seed", [None, 456])
+def test_evaluation_replays_saved_recipe_without_reading_mutable_family_files(
+    tmp_path, monkeypatch, capsys, new_seed,
+):
+    import smartcampus.passage.training.synthetic_evaluation as evaluator
+    from dataclasses import asdict
+
+    recipe_path = tmp_path / "original.json"
+    family = {
+        "schema_version": 2, "mode": "passage-real-failure-reconstruction", "case_id": "original",
+        "synthetic_family": {"generator": {"fps": [15, 30]}},
+    }
+    counts = asdict(_zero_curriculum_counts())
+    counts["ordinary"] = 3
+    recipe_path.write_text(json.dumps({
+        "mode": "passage-synthetic-checkpoint-evaluation",
+        "dataset": {"data_origin": "synthetic_only", "split": "checkpoint-synthetic-eval",
+                    "scale": 0.01, "counts": counts, "base_seed": 123, "family_count": 80,
+                    "family_specs": [family], "start_observe_seconds": 1.0,
+                    "cache": {"sha256": "old-observations"}},
+    }), encoding="utf-8")
+    received = {}
+
+    def build(**kwargs):
+        received.update(kwargs)
+        return _empty_dataset_build(), {"sha256": "old-observations" if new_seed is None else "new-observations"}
+
+    monkeypatch.setattr(evaluator, "_build_or_load_dataset", build)
+    monkeypatch.setattr(evaluator, "_load_checkpoint", lambda _: (torch.nn.Identity(), {}))
+    monkeypatch.setattr(evaluator, "_sample_metrics", lambda *a, **k: ({}, []))
+    monkeypatch.setattr(evaluator, "_predict_runtime", lambda *a, **k: [])
+    monkeypatch.setattr(evaluator, "_negative_probability_diagnostics", lambda *a, **k: {})
+    monkeypatch.setattr(evaluator, "_sha256_file", lambda _: "test-sha")
+    args = ["--model", "candidate.pt", "--dataset-from-report", str(recipe_path), "--device", "cpu"]
+    if new_seed is not None:
+        args.extend(["--base-seed", str(new_seed)])
+    evaluator.main(args)
+    report = json.loads(capsys.readouterr().out)
+    assert received["base_seed"] == (123 if new_seed is None else new_seed)
+    assert received["family_specs"] == [family]
+    assert received["family_count"] == 80
+    assert asdict(received["counts"]) == counts
+    assert report["dataset"]["recipe_source"]["same_cached_observations"] == (new_seed is None)
+
+
+@pytest.mark.parametrize("override", [
+    ["--scale", "0.1"], ["--family-spec", "changed.json"],
+    ["--family-count", "100"], ["--start-observe-seconds", "2"],
+])
+def test_saved_recipe_rejects_silent_population_changes(override):
+    from smartcampus.passage.training.synthetic_evaluation import main
+
+    with pytest.raises(SystemExit) as error:
+        main(["--model", "never-loaded.pt", "--dataset-from-report", "old.json", *override])
+    assert error.value.code == 2
+
+
+@pytest.mark.parametrize("change", ["real_origin", "training_split", "rejected_family"])
+def test_saved_recipe_preserves_synthetic_evaluation_exclusions(tmp_path, change):
+    from smartcampus.passage.training.synthetic_evaluation import _load_dataset_recipe
+
+    recipe = {"data_origin": "synthetic_only", "split": "checkpoint-synthetic-eval",
+              "family_specs": [], "base_seed": 1, "family_count": 0}
+    if change == "real_origin":
+        recipe["data_origin"] = "installed"
+    elif change == "training_split":
+        recipe["split"] = "track-sequence-train"
+    else:
+        recipe["family_specs"] = [{"schema_version": 2, "case_id": "rejected",
+            "mode": "passage-real-failure-reconstruction", "synthetic_family": {"status": "rejected"}}]
+    path = tmp_path / "invalid.json"
+    path.write_text(json.dumps({"mode": "passage-synthetic-checkpoint-evaluation", "dataset": recipe}))
+    with pytest.raises(ValueError):
+        _load_dataset_recipe(path)
+
+
+@pytest.mark.parametrize("provenance", [None, {}, {"data_origin": "installed"}])
+def test_context_training_rejects_unverified_initial_weights_before_generating_data(monkeypatch, provenance):
+    import smartcampus.passage.training.installed_evaluation as installed
+    from smartcampus.passage.track_sequence import PassageTrackGRU
+
+    monkeypatch.setattr(installed, "_load_checkpoint", lambda _: (
+        PassageTrackGRU(), {"training_provenance": provenance},
+    ))
+    monkeypatch.setattr(train_module, "_build_or_load_population", lambda **_: pytest.fail("generated before provenance check"))
+    with pytest.raises(ValueError, match="synthetic_only training provenance"):
+        train_module.run_experiment(
+            train_scale=0.01, evaluation_scale=0.01, epochs=1, batch_size=8,
+            learning_rate=0.002, seed=1, device_name="cpu", camera_pitch_sensitivity=False,
+            context_mode="both", context_architecture="residual", context_init_model=Path("legacy.pt"),
+        )
+
+
+def test_context_initializer_preserves_verified_synthetic_provenance(monkeypatch):
+    import smartcampus.passage.training.installed_evaluation as installed
+    from smartcampus.passage.track_sequence import PassageTrackGRU
+
+    model = PassageTrackGRU()
+    metadata = {"training_provenance": {"data_origin": "synthetic_only", "seed": 123}}
+    monkeypatch.setattr(installed, "_load_checkpoint", lambda _: (model, metadata))
+    monkeypatch.setattr(train_module, "_sha256_file", lambda _: "checkpoint-sha")
+    loaded, receipt = train_module._load_synthetic_local_initializer(Path("synthetic.pt"))
+    assert loaded is model
+    assert receipt["metadata"] == metadata
+    assert receipt["sha256"] == "checkpoint-sha"
 
 
 def test_seeded_batches_are_invariant_to_input_order() -> None:

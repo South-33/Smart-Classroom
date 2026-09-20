@@ -69,14 +69,21 @@ class Actor:
     exit_crossing_offset_x_m: float = 0.0
     retreat_x_m: float = 1.65
     retreat_y_m: float = 1.20
+    entry_excursion_x_m: float = 0.0
+    entry_excursion_y_m: float = 0.0
 
 
 _INSIDE_EDGE_EXIT_SCENARIOS = {
     "inside_edge_exit_left",
     "inside_edge_exit_right",
 }
+_INSIDE_EDGE_ENTRY_SCENARIOS = {
+    "inside_edge_entry_left",
+    "inside_edge_entry_right",
+}
 _NO_CROSS_RECONSTRUCTION_SCENARIOS = {
     "inside_camera_sweep_retreat_left",
+    "inside_camera_approach_return_left",
     "outside_wide_passby",
 }
 _CROSSING_SCENARIOS = {
@@ -112,13 +119,76 @@ def actor_state(
     """
 
     scenario = str(actor.scenario)
-    if scenario not in _INSIDE_EDGE_EXIT_SCENARIOS | _NO_CROSS_RECONSTRUCTION_SCENARIOS:
+    if scenario not in (
+        _INSIDE_EDGE_ENTRY_SCENARIOS
+        | _INSIDE_EDGE_EXIT_SCENARIOS
+        | _NO_CROSS_RECONSTRUCTION_SCENARIOS
+    ):
         return _legacy_actor_state(actor, timestamp_ms)
     if timestamp_ms < actor.start_ms or timestamp_ms > actor.end_ms:
         return None
     progress = (float(timestamp_ms) - actor.start_ms) / max(
         1.0, float(actor.end_ms - actor.start_ms)
     )
+    if scenario in _INSIDE_EDGE_ENTRY_SCENARIOS:
+        # The reviewed near-camera entry reaches Camera A immediately after the
+        # doorway crossing, while the actor is still very large in-frame, then
+        # fans laterally and recedes into the room.  The historical primitive
+        # started the lateral fan before the partition, which moved the actor
+        # away from Camera A too early and produced the opposite scale trend.
+        side = -1.0 if scenario.endswith("_left") else 1.0
+        near_y = max(0.26, float(getattr(actor, "near_y_m", 0.36)))
+        fan_width = max(0.20, float(getattr(actor, "sweep_width_m", 0.28)))
+        raw_retreat_x = float(getattr(actor, "retreat_x_m", 1.65))
+        raw_retreat_y = float(getattr(actor, "retreat_y_m", 1.20))
+        base_x = float(actor.x)
+        excursion_x = max(0.0, float(getattr(actor, "entry_excursion_x_m", 0.0)))
+        excursion_y = float(getattr(actor, "entry_excursion_y_m", 0.0))
+        if excursion_x > 0.0 and excursion_y > near_y:
+            # Some near-camera entries do not fan monotonically toward their
+            # eventual room-side edge. They first move across Camera A's field
+            # toward image center, continue deeper for a short shoulder, then
+            # return sharply toward the eventual side. Keep this optional so
+            # the established entry primitive is byte-for-byte unchanged when
+            # reconstruction families do not request the excursion.
+            retreat_x = max(0.40, raw_retreat_x)
+            retreat_y = max(0.35, raw_retreat_y)
+            shoulder_y = max(excursion_y + max(0.05, float(actor.sweep_depth_m)), retreat_y)
+            points = (
+                (base_x, -1.45),
+                (base_x, 0.0),
+                (base_x + side * 0.05, near_y),
+                (base_x - side * excursion_x, excursion_y),
+                (base_x - side * excursion_x * 0.55, shoulder_y),
+                (base_x + side * retreat_x, retreat_y),
+                (
+                    base_x + side * (retreat_x + 0.35),
+                    retreat_y + 0.45,
+                ),
+            )
+            knots = (0.0, 0.42, 0.52, 0.64, 0.72, 0.86, 1.0)
+        else:
+            retreat_x = max(0.80, raw_retreat_x)
+            retreat_y = max(0.85, raw_retreat_y)
+            points = (
+                (base_x, -1.45),
+                (base_x, 0.0),
+                (base_x + side * 0.05, near_y),
+                (base_x + side * fan_width, near_y + 0.24),
+                (base_x + side * retreat_x, retreat_y),
+            )
+            knots = (0.0, 0.42, 0.56, 0.70, 1.0)
+        segment = next(
+            (index for index in range(len(knots) - 1) if progress <= knots[index + 1]),
+            len(knots) - 2,
+        )
+        span = max(1e-9, knots[segment + 1] - knots[segment])
+        local = _smoothstep((progress - knots[segment]) / span)
+        start = points[segment]
+        end = points[segment + 1]
+        x = start[0] + (end[0] - start[0]) * local
+        y = start[1] + (end[1] - start[1]) * local
+        return ((x, y, 0.0), (end[0] - start[0], end[1] - start[1]))
     if scenario == "inside_camera_sweep_retreat_left":
         near_y = max(0.12, float(getattr(actor, "near_y_m", 0.36)))
         sweep_width = max(0.05, float(getattr(actor, "sweep_width_m", 0.28)))
@@ -133,6 +203,39 @@ def actor_state(
             (base_x - retreat_x, retreat_y),
         )
         knots = (0.0, 0.18, 0.42, 0.62, 1.0)
+        segment = next(
+            (index for index in range(len(knots) - 1) if progress <= knots[index + 1]),
+            len(knots) - 2,
+        )
+        span = max(1e-9, knots[segment + 1] - knots[segment])
+        local = _smoothstep((progress - knots[segment]) / span)
+        start = points[segment]
+        end = points[segment + 1]
+        x = start[0] + (end[0] - start[0]) * local
+        y = start[1] + (end[1] - start[1]) * local
+        return ((x, y, 0.0), (end[0] - start[0], end[1] - start[1]))
+    if scenario == "inside_camera_approach_return_left":
+        # Inside-only hard negative: start deeper and left of Camera A's view,
+        # sweep toward image center, then approach the camera while returning
+        # left. Apparent scale grows strongly, but y remains positive for the
+        # whole path so there is no partition crossing.
+        near_y = max(0.12, float(getattr(actor, "near_y_m", 0.38)))
+        deep_y = max(near_y + 0.18, float(getattr(actor, "retreat_y_m", 0.72)))
+        center_depth = max(0.0, float(getattr(actor, "sweep_depth_m", 0.10)))
+        sweep_width = max(0.20, float(getattr(actor, "sweep_width_m", 0.80)))
+        return_width = max(0.12, float(getattr(actor, "retreat_x_m", 0.42)))
+        base_x = float(actor.x)
+        points = (
+            (base_x - sweep_width, deep_y),
+            (base_x - sweep_width * 0.38, deep_y + center_depth * 0.45),
+            (base_x, deep_y + center_depth),
+            (
+                base_x - return_width * 0.16,
+                max(near_y + 0.12, deep_y * 0.72),
+            ),
+            (base_x - return_width, near_y),
+        )
+        knots = (0.0, 0.24, 0.50, 0.72, 1.0)
         segment = next(
             (index for index in range(len(knots) - 1) if progress <= knots[index + 1]),
             len(knots) - 2,

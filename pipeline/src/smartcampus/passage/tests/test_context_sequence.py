@@ -175,6 +175,28 @@ def test_target_camera_ablation_masks_only_peer_camera_features() -> None:
             assert torch.count_nonzero(masked[:, CONTEXT_STEP_FEATURES.index(name)]).item() == 0
 
 
+@pytest.mark.parametrize("future_offset_ms", [1.0, 25.0, 50.0, 75.0])
+def test_context_nearest_frame_tolerance_cannot_cross_decision_time(future_offset_ms) -> None:
+    from dataclasses import replace
+
+    window = _window()
+    before = window.decision_timestamp_ms - 60.0
+    after = window.decision_timestamp_ms + future_offset_ms
+    observed = RuntimeTape(
+        observations=({**_observation(role="outside", slot="B", track_id=3, frame=14, x1=800),
+                       "timestamp_ms": before},),
+        camera_samples=(CameraSample("B", "outside", before, 14),),
+    )
+    later = replace(observed,
+        observations=observed.observations + (
+            {**_observation(role="outside", slot="B", track_id=4, frame=15, x1=100),
+             "timestamp_ms": after},),
+        camera_samples=observed.camera_samples + (CameraSample("B", "outside", after, 15),),
+    )
+    # The offline tape has future data, but the live decision could not see it.
+    assert torch.equal(build_context_sequence(observed, window), build_context_sequence(later, window))
+
+
 def test_context_checkpoint_round_trips_through_shared_loader(tmp_path: Path) -> None:
     model = PassageContextGRU(
         hidden_size=8,

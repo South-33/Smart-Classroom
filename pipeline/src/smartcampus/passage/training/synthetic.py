@@ -106,6 +106,11 @@ class SyntheticPoseProfile:
     left_right_swap_probability: float = 0.0
     confidently_wrong_joint_probability: float = 0.0
     candidate_keypoint_permutation_probability: float = 0.0
+    # Reconstruction-only stress for edge cases where the physical body model
+    # places joints outside the image or behind the partition. Keep the normal
+    # curriculum on the established v3 semantics; individual failure families
+    # may opt in when reviewed evidence shows edge-pose uncertainty matters.
+    image_bounded_joint_confidence: bool = False
 
     def __post_init__(self) -> None:
         probabilities = (
@@ -519,9 +524,9 @@ class SyntheticPoseObserver:
             if projected is None:
                 # RTMPose emits a full 17-keypoint tensor once a candidate is
                 # matched. The coarse synthetic camera can make an articulated
-                # point mathematically unprojectable even though the detector
-                # box is valid; represent that uncertainty as a very-low-
-                # confidence guess instead of changing the runtime presence bit.
+                # point unprojectable/occluded even though the detector box is
+                # valid; represent that uncertainty as a very-low-confidence
+                # guess instead of changing the runtime presence bit.
                 output.append(
                     [
                         float((x1 + x2) * 0.5),
@@ -531,6 +536,22 @@ class SyntheticPoseObserver:
                 )
                 continue
             u, v, _depth = projected
+            if self.profile.image_bounded_joint_confidence and not (
+                0.0 <= u <= float(camera.width) and 0.0 <= v <= float(camera.height)
+            ):
+                # Production full-frame pose restoration is image-bounded. A
+                # physically off-frame synthetic joint must not re-enter the
+                # model as a confident frame-edge landmark after coordinate
+                # clipping. Keep the 17-keypoint presence contract, but make
+                # the hidden joint an explicitly uncertain in-box estimate.
+                output.append(
+                    [
+                        float((x1 + x2) * 0.5),
+                        float((y1 + y2) * 0.5),
+                        float(self.profile.unprojectable_joint_confidence),
+                    ]
+                )
+                continue
 
             dropout = base_dropout
             if index <= 4:
@@ -897,6 +918,7 @@ def runtime_track_replay(
     detector_artifact_profile: SyntheticDetectorArtifactProfile | None = None,
     visibility_profile: SyntheticVisibilityProfile | None = None,
     retire_tracks: bool = True,
+    include_pose: bool = True,
 ) -> tuple[RuntimeTape, list[dict[str, Any]]]:
     """Replay synthetic detections through production tracking and pose matching.
 
@@ -917,13 +939,17 @@ def runtime_track_replay(
         role: SFSORTTracker(args=tracker_args, frame_rate=round(fps))
         for role in cameras
     }
-    pose_observer = SyntheticPoseObserver(
-        world,
-        cameras=cameras,
-        scene=scene,
-        profile=pose_profile,
-        motion_styles=_motion_styles_from_stream(world, detection_stream),
-        visibility_profile=visibility_profile,
+    pose_observer = (
+        SyntheticPoseObserver(
+            world,
+            cameras=cameras,
+            scene=scene,
+            profile=pose_profile,
+            motion_styles=_motion_styles_from_stream(world, detection_stream),
+            visibility_profile=visibility_profile,
+        )
+        if include_pose
+        else None
     )
     observations: list[dict[str, Any]] = []
     labels: list[dict[str, Any]] = []
@@ -1017,7 +1043,7 @@ def runtime_track_replay(
             int(state.track_id): state for state in trackers[role].tracked_stracks
         }
         pose_matches: dict[int, tuple[tuple[float, float, float], ...]] = {}
-        if len(tracked):
+        if len(tracked) and pose_observer is not None:
             pose_detections = _pose_frame_detections(
                 pose_observer,
                 world,

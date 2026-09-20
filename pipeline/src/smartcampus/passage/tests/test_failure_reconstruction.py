@@ -121,6 +121,8 @@ def test_reconstruction_family_can_vary_near_camera_path_and_effective_camera_do
         sweep_width_m=[0.22, 0.32],
         sweep_depth_m=[0.03, 0.08],
         exit_crossing_offset_x_m=[0.45, 0.55],
+        entry_excursion_x_m=[0.20, 0.45],
+        entry_excursion_y_m=[0.80, 1.30],
         motion_style="backward",
     )
     spec["synthetic_family"]["generator"]["camera"] = {
@@ -137,6 +139,8 @@ def test_reconstruction_family_can_vary_near_camera_path_and_effective_camera_do
     assert 0.32 <= generated.near_y_m <= 0.4
     assert 0.22 <= generated.sweep_width_m <= 0.32
     assert 0.45 <= generated.exit_crossing_offset_x_m <= 0.55
+    assert 0.20 <= generated.entry_excursion_x_m <= 0.45
+    assert 0.80 <= generated.entry_excursion_y_m <= 1.30
     assert set(item.observation_options["camera"]) == {
         "inside_yaw_offset_deg", "inside_pitch_deg", "inside_hfov_deg"
     }

@@ -306,6 +306,7 @@ class PassageTrackGRU(nn.Module):
     """One shared tiny GRU with explicit causal lifecycle context."""
 
     CLASS_NAMES = ("not_crossing", "crossing")
+    FEATURE_MODES = ("bbox_pose", "bbox_motion")
     SUPPORTED_DECISION_HEADS = (
         "shared_contextual_linear",
         "separate_boundary_linear",
@@ -317,14 +318,24 @@ class PassageTrackGRU(nn.Module):
         *,
         hidden_size: int = 32,
         decision_head: str = "shared_contextual_linear",
+        feature_mode: str = "bbox_pose",
     ) -> None:
         super().__init__()
         if hidden_size < 1:
             raise ValueError("hidden_size must be positive")
         if decision_head not in self.SUPPORTED_DECISION_HEADS:
             raise ValueError(f"unsupported passage decision head: {decision_head!r}")
+        if feature_mode not in self.FEATURE_MODES:
+            raise ValueError(f"unsupported passage feature mode: {feature_mode!r}")
         self.hidden_size = int(hidden_size)
         self.decision_head = str(decision_head)
+        self.feature_mode = str(feature_mode)
+        feature_mask = torch.ones(TRACK_STEP_DIM, dtype=torch.float32)
+        if self.feature_mode == "bbox_motion":
+            for index, name in enumerate(TRACK_STEP_FEATURES):
+                if name.startswith("pose_"):
+                    feature_mask[index] = 0.0
+        self.register_buffer("_feature_mask", feature_mask, persistent=False)
         self.gru = nn.GRU(
             input_size=TRACK_STEP_DIM,
             hidden_size=self.hidden_size,
@@ -371,6 +382,12 @@ class PassageTrackGRU(nn.Module):
             )
         if sequences.shape[1] < 1:
             raise ValueError("passage sequence must contain at least one timestep")
+
+        if self.feature_mode != "bbox_pose":
+            sequences = sequences * self._feature_mask.to(
+                dtype=sequences.dtype,
+                device=sequences.device,
+            )
 
         if lengths is None:
             _outputs, hidden = self.gru(sequences)
@@ -419,6 +436,155 @@ class PassageTrackGRU(nn.Module):
         conditioned = encoded * (1.0 + self.context_scale(context))
         conditioned = conditioned + self.context_shift(context)
         return self.head(conditioned)
+
+
+class PassageRoutedTrackGRU(nn.Module):
+    """One checkpoint with a narrow inside-start specialist route.
+
+    Both component GRUs consume the exact same anonymous track feature contract.
+    Routing uses only camera role already encoded in the sequence plus the causal
+    lifecycle boundary already supplied to every Passage decision.
+    """
+
+    CLASS_NAMES = PassageTrackGRU.CLASS_NAMES
+    ROUTE_CAMERA_ROLE = "inside"
+    ROUTE_BOUNDARY = "start"
+    DECISION_THRESHOLD = 0.5
+
+    def __init__(
+        self,
+        *,
+        hidden_size: int = 32,
+        decision_head: str = "shared_contextual_linear",
+        base_feature_mode: str = "bbox_pose",
+        inside_start_feature_mode: str = "bbox_pose",
+        inside_start_threshold: float = DECISION_THRESHOLD,
+    ) -> None:
+        super().__init__()
+        self.hidden_size = int(hidden_size)
+        self.decision_head = str(decision_head)
+        self.base_feature_mode = str(base_feature_mode)
+        self.inside_start_feature_mode = str(inside_start_feature_mode)
+        self.inside_start_threshold = float(inside_start_threshold)
+        if not 0.0 < self.inside_start_threshold < 1.0:
+            raise ValueError("routed inside-start decision threshold must be within (0, 1)")
+        self.base_model = PassageTrackGRU(
+            hidden_size=self.hidden_size,
+            decision_head=self.decision_head,
+            feature_mode=self.base_feature_mode,
+        )
+        self.inside_start_model = PassageTrackGRU(
+            hidden_size=self.hidden_size,
+            decision_head=self.decision_head,
+            feature_mode=self.inside_start_feature_mode,
+        )
+
+    def decision_threshold_for(self, *, camera_role: str, boundary: str) -> float:
+        if (
+            str(camera_role) == self.ROUTE_CAMERA_ROLE
+            and str(boundary) == self.ROUTE_BOUNDARY
+        ):
+            return self.inside_start_threshold
+        return self.DECISION_THRESHOLD
+
+    @staticmethod
+    def _subset_lengths(
+        lengths: torch.Tensor | Sequence[int] | None,
+        indices: torch.Tensor,
+    ) -> torch.Tensor | None:
+        if lengths is None:
+            return None
+        lengths_tensor = torch.as_tensor(lengths, dtype=torch.long, device="cpu")
+        if lengths_tensor.ndim != 1:
+            raise ValueError("lengths must contain one value per batch item")
+        return lengths_tensor.index_select(0, indices.to(device="cpu"))
+
+    def forward(
+        self,
+        sequences: torch.Tensor,
+        lengths: torch.Tensor | Sequence[int] | None = None,
+        *,
+        decision_context: torch.Tensor | Sequence[Sequence[float]] | None = None,
+    ) -> torch.Tensor:
+        if sequences.ndim != 3 or sequences.shape[-1] != TRACK_STEP_DIM:
+            raise ValueError(
+                f"expected [batch, time, {TRACK_STEP_DIM}] passage input, got {tuple(sequences.shape)}"
+            )
+        if sequences.shape[1] < 1:
+            raise ValueError("passage sequence must contain at least one timestep")
+        if decision_context is None:
+            raise ValueError("passage lifecycle decision context is required")
+        context = torch.as_tensor(
+            decision_context,
+            dtype=sequences.dtype,
+            device=sequences.device,
+        )
+        if context.ndim != 2 or context.shape != (sequences.shape[0], DECISION_CONTEXT_DIM):
+            raise ValueError(
+                f"expected [batch, {DECISION_CONTEXT_DIM}] decision context, got {tuple(context.shape)}"
+            )
+
+        role_inside_index = TRACK_STEP_FEATURES.index("role_inside")
+        inside = sequences[:, 0, role_inside_index] >= 0.5
+        start = context[:, 0] >= 0.5
+        specialist_mask = inside & start
+
+        logits = torch.empty(
+            (sequences.shape[0], len(self.CLASS_NAMES)),
+            dtype=sequences.dtype,
+            device=sequences.device,
+        )
+        for mask, model in (
+            (~specialist_mask, self.base_model),
+            (specialist_mask, self.inside_start_model),
+        ):
+            indices = torch.nonzero(mask, as_tuple=False).flatten()
+            if indices.numel() == 0:
+                continue
+            subset_context = context.index_select(0, indices)
+            subset_sequences = sequences.index_select(0, indices)
+            subset_lengths = self._subset_lengths(lengths, indices)
+            subset_logits = model(
+                subset_sequences,
+                subset_lengths,
+                decision_context=subset_context,
+            )
+            logits.index_copy_(0, indices, subset_logits)
+        return logits
+
+
+def passage_decision_threshold(
+    model: nn.Module,
+    *,
+    camera_role: str,
+    boundary: str,
+) -> float:
+    if isinstance(model, PassageRoutedTrackGRU):
+        return model.decision_threshold_for(
+            camera_role=camera_role,
+            boundary=boundary,
+        )
+    return PassageRoutedTrackGRU.DECISION_THRESHOLD
+
+
+def passage_crossing_prediction(
+    model: nn.Module,
+    crossing_probability: float,
+    *,
+    camera_role: str,
+    boundary: str,
+) -> int:
+    if not isinstance(model, PassageRoutedTrackGRU):
+        # Preserve the original two-class argmax tie: equal logits mean class 0.
+        return int(float(crossing_probability) > 0.5)
+    return int(
+        float(crossing_probability)
+        >= passage_decision_threshold(
+            model,
+            camera_role=camera_role,
+            boundary=boundary,
+        )
+    )
 
 
 def parameter_count(model: nn.Module) -> int:

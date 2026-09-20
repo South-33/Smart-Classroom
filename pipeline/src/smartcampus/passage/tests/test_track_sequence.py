@@ -7,10 +7,13 @@ from smartcampus.passage.track_sequence import (
     DECISION_CONTEXT_DIM,
     DEFAULT_MAX_HISTORY_SECONDS,
     DEFAULT_SAMPLE_HZ,
+    PassageRoutedTrackGRU,
     PassageTrackGRU,
     TRACK_STEP_DIM,
+    TRACK_STEP_FEATURES,
     TrackSequenceBuffer,
     TrackSequenceObservation,
+    passage_crossing_prediction,
     pack_decision_context,
     pack_track_step,
     parameter_count,
@@ -185,9 +188,126 @@ def test_boundary_film_head_can_reinterpret_identical_sequence() -> None:
     assert hasattr(model, "context_shift")
 
 
+def test_routed_gru_uses_specialist_only_for_inside_start() -> None:
+    model = PassageRoutedTrackGRU(hidden_size=8)
+    with torch.no_grad():
+        for parameter in model.parameters():
+            parameter.zero_()
+        model.base_model.head.bias[:] = torch.tensor([2.0, 0.0])
+        model.inside_start_model.head.bias[:] = torch.tensor([0.0, 2.0])
+
+    inputs = torch.zeros((4, 5, TRACK_STEP_DIM), dtype=torch.float32)
+    inputs[0:2, :, 0] = 1.0
+    inputs[2:4, :, 1] = 1.0
+    context = torch.tensor(
+        [
+            pack_decision_context("start"),
+            pack_decision_context("end"),
+            pack_decision_context("start"),
+            pack_decision_context("end"),
+        ],
+        dtype=torch.float32,
+    )
+
+    logits = model(
+        inputs,
+        lengths=torch.tensor([5, 4, 3, 2]),
+        decision_context=context,
+    )
+
+    assert torch.argmax(logits, dim=1).tolist() == [1, 0, 0, 0]
+
+
+def test_shared_classifier_preserves_not_crossing_on_equal_probabilities() -> None:
+    model = PassageTrackGRU()
+    assert passage_crossing_prediction(model, 0.5, camera_role="inside", boundary="end") == 0
+    assert passage_crossing_prediction(model, 0.5001, camera_role="inside", boundary="end") == 1
+
+
+def test_routed_gru_applies_selected_threshold_only_to_inside_start() -> None:
+    model = PassageRoutedTrackGRU(
+        hidden_size=8,
+        inside_start_threshold=0.675,
+    )
+
+    assert (
+        passage_crossing_prediction(
+            model,
+            0.67,
+            camera_role="inside",
+            boundary="start",
+        )
+        == 0
+    )
+    assert (
+        passage_crossing_prediction(
+            model,
+            0.68,
+            camera_role="inside",
+            boundary="start",
+        )
+        == 1
+    )
+    assert (
+        passage_crossing_prediction(
+            model,
+            0.60,
+            camera_role="inside",
+            boundary="end",
+        )
+        == 1
+    )
+    assert (
+        passage_crossing_prediction(
+            model,
+            0.60,
+            camera_role="outside",
+            boundary="start",
+        )
+        == 1
+    )
+
+
 def test_passage_gru_rejects_unknown_decision_head() -> None:
     with pytest.raises(ValueError, match="unsupported passage decision head"):
         PassageTrackGRU(hidden_size=8, decision_head="mystery")
+
+
+def test_passage_gru_bbox_motion_mode_masks_pose_features() -> None:
+    model = PassageTrackGRU(hidden_size=8, feature_mode="bbox_motion")
+    first = torch.zeros((1, 3, TRACK_STEP_DIM), dtype=torch.float32)
+    second = first.clone()
+    pose_indices = [
+        index for index, name in enumerate(TRACK_STEP_FEATURES) if name.startswith("pose_")
+    ]
+    second[:, :, pose_indices] = torch.linspace(
+        -0.5,
+        1.5,
+        steps=3 * len(pose_indices),
+    ).reshape(1, 3, len(pose_indices))
+    context = torch.tensor([[1.0, 0.0]], dtype=torch.float32)
+
+    assert torch.equal(
+        model(first, decision_context=context),
+        model(second, decision_context=context),
+    )
+    assert model.feature_mode == "bbox_motion"
+
+
+def test_routed_gru_can_mask_pose_only_for_inside_start_specialist() -> None:
+    model = PassageRoutedTrackGRU(
+        hidden_size=8,
+        base_feature_mode="bbox_pose",
+        inside_start_feature_mode="bbox_motion",
+    )
+
+    assert model.base_model.feature_mode == "bbox_pose"
+    assert model.inside_start_model.feature_mode == "bbox_motion"
+
+
+def test_passage_gru_rejects_unknown_feature_mode() -> None:
+    with pytest.raises(ValueError, match="unsupported passage feature mode"):
+        PassageTrackGRU(hidden_size=8, feature_mode="mystery")
 
 
 def test_passage_gru_requires_explicit_lifecycle_context() -> None:

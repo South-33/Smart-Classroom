@@ -15,9 +15,11 @@ from .metrics import probability_metrics
 from ..track_sequence import (
     DECISION_CONTEXT_DIM,
     DECISION_CONTEXT_FEATURES,
+    PassageRoutedTrackGRU,
     PassageTrackGRU,
     TRACK_STEP_DIM,
     TRACK_STEP_FEATURES,
+    passage_crossing_prediction,
     pack_decision_context,
 )
 from ..context_sequence import (
@@ -153,12 +155,15 @@ def _label_window(window: LifecycleWindow, truth: Mapping[str, Any]) -> dict[str
 
 def _load_checkpoint(
     path: Path,
-) -> tuple[PassageTrackGRU | PassageContextGRU | PassageContextResidualGRU, dict[str, Any]]:
+) -> tuple[
+    PassageTrackGRU | PassageRoutedTrackGRU | PassageContextGRU | PassageContextResidualGRU,
+    dict[str, Any],
+]:
     payload = torch.load(path, map_location="cpu", weights_only=True)
     if not isinstance(payload, Mapping):
         raise ValueError("Passage checkpoint must be a mapping")
     schema_version = int(payload.get("schema_version", 0))
-    if schema_version not in {2, 3, 4}:
+    if schema_version not in {2, 3, 4, 5}:
         raise ValueError(f"unsupported Passage checkpoint schema: {schema_version}")
     expected = {
         "input_dim": TRACK_STEP_DIM,
@@ -191,9 +196,64 @@ def _load_checkpoint(
     state_dict = payload.get("state_dict")
     if not isinstance(state_dict, Mapping):
         raise ValueError("Passage checkpoint is missing state_dict")
-    model: PassageTrackGRU | PassageContextGRU | PassageContextResidualGRU
+    model: PassageTrackGRU | PassageRoutedTrackGRU | PassageContextGRU | PassageContextResidualGRU
     if schema_version == 2:
-        model = PassageTrackGRU(hidden_size=hidden_size, decision_head=decision_head)
+        feature_mode = str(payload.get("feature_mode", "bbox_pose"))
+        if feature_mode not in PassageTrackGRU.FEATURE_MODES:
+            raise ValueError(f"unsupported Passage checkpoint feature mode: {feature_mode!r}")
+        model = PassageTrackGRU(
+            hidden_size=hidden_size,
+            decision_head=decision_head,
+            feature_mode=feature_mode,
+        )
+    elif schema_version == 5:
+        route = payload.get("route")
+        if not isinstance(route, Mapping):
+            raise ValueError("Passage routed checkpoint is missing route metadata")
+        route_expected = {
+            "camera_role": PassageRoutedTrackGRU.ROUTE_CAMERA_ROLE,
+            "boundary": PassageRoutedTrackGRU.ROUTE_BOUNDARY,
+        }
+        if payload.get("model_kind") != "routed_track_gru":
+            raise ValueError("Passage schema-5 checkpoint must use routed_track_gru")
+        route_mismatches = {
+            key: {"expected": value, "actual": route.get(key)}
+            for key, value in route_expected.items()
+            if route.get(key) != value
+        }
+        threshold = float(
+            route.get(
+                "decision_threshold",
+                PassageRoutedTrackGRU.DECISION_THRESHOLD,
+            )
+        )
+        if not 0.0 < threshold < 1.0:
+            raise ValueError("Passage routed decision threshold must be within (0, 1)")
+        if route_mismatches:
+            raise ValueError(
+                "Passage routed checkpoint contract mismatch: "
+                f"{route_mismatches}"
+            )
+        for key in ("base_model_sha256", "inside_start_model_sha256"):
+            if len(str(payload.get(key, ""))) != 64:
+                raise ValueError(f"Passage routed checkpoint is missing {key}")
+        base_feature_mode = str(payload.get("base_feature_mode", "bbox_pose"))
+        inside_start_feature_mode = str(
+            payload.get("inside_start_feature_mode", "bbox_pose")
+        )
+        for name, value in (
+            ("base_feature_mode", base_feature_mode),
+            ("inside_start_feature_mode", inside_start_feature_mode),
+        ):
+            if value not in PassageTrackGRU.FEATURE_MODES:
+                raise ValueError(f"unsupported Passage checkpoint {name}: {value!r}")
+        model = PassageRoutedTrackGRU(
+            hidden_size=hidden_size,
+            decision_head=decision_head,
+            base_feature_mode=base_feature_mode,
+            inside_start_feature_mode=inside_start_feature_mode,
+            inside_start_threshold=threshold,
+        )
     else:
         context_expected = {
             "context_input_dim": CONTEXT_STEP_DIM,
@@ -296,6 +356,7 @@ def _window_feature_summary(features: torch.Tensor) -> dict[str, Any]:
     return {
         "sequence_steps": step_count,
         "elapsed_seconds": round(float(delta.sum()), 6),
+        "delta_seconds": stats("delta_seconds"),
         "bbox_center_x": stats("bbox_center_x"),
         "bbox_center_y": stats("bbox_center_y"),
         "bbox_width": stats("bbox_width"),
@@ -323,7 +384,7 @@ def _window_feature_summary(features: torch.Tensor) -> dict[str, Any]:
 def _score_windows(
     windows: Sequence[LifecycleWindow],
     *,
-    model: PassageTrackGRU | PassageContextGRU | PassageContextResidualGRU,
+    model: PassageTrackGRU | PassageRoutedTrackGRU | PassageContextGRU | PassageContextResidualGRU,
     context_tape: RuntimeTape | None = None,
 ) -> list[dict[str, Any]]:
     if not windows:
@@ -362,15 +423,19 @@ def _score_windows(
             context_sequences = []
             logits = model(padded, lengths, decision_context=context)
         probabilities = torch.softmax(logits, dim=-1)
-        predictions = torch.argmax(logits, dim=-1)
     rows: list[dict[str, Any]] = []
-    for window, row_logits, row_probabilities, prediction in zip(
+    for window, row_logits, row_probabilities in zip(
         windows,
         logits.tolist(),
         probabilities.tolist(),
-        predictions.tolist(),
         strict=True,
     ):
+        prediction = passage_crossing_prediction(
+            model,
+            row_probabilities[1],
+            camera_role=window.camera_role,
+            boundary=window.boundary,
+        )
         rows.append(
             {
                 "evidence_id": window.evidence_id,

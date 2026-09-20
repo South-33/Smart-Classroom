@@ -164,7 +164,7 @@ def build_context_sequence(
             sample.camera_role in _ROLES
             and start_ms - CONTEXT_SAMPLE_TOLERANCE_MS
             <= sample.timestamp_ms
-            <= end_ms + CONTEXT_SAMPLE_TOLERANCE_MS
+            <= min(end_ms + CONTEXT_SAMPLE_TOLERANCE_MS, float(window.decision_timestamp_ms))
         ):
             samples_by_role[sample.camera_role].append(sample)
     observations_by_sample: dict[tuple[str, int], list[Mapping[str, object]]] = defaultdict(list)

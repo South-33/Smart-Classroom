@@ -32,7 +32,8 @@ SCENARIOS = (
     "entry", "exit", "inside_edge_entry_left", "inside_edge_entry_right",
     "near_jamb_entry", "near_jamb_exit",
     "inside_edge_exit_left", "inside_edge_exit_right",
-    "inside_camera_sweep_retreat_left", "outside_wide_passby",
+    "inside_camera_sweep_retreat_left", "inside_camera_approach_return_left",
+    "outside_wide_passby",
     "hall_passby", "hall_retreat",
     "inside_passby", "inside_retreat", "inside_edge_linger", "outside_edge_linger",
     "exit_return_entry",
@@ -253,6 +254,7 @@ def generate_family(spec: Mapping[str, Any], *, count: int, split: str, base_see
                 "scenario", "x", "height_m", "start_ms", "speed_m_s", "motion_style",
                 "near_offset_x_m", "near_y_m", "sweep_width_m", "sweep_depth_m",
                 "exit_crossing_offset_x_m", "retreat_x_m", "retreat_y_m",
+                "entry_excursion_x_m", "entry_excursion_y_m",
             }:
                 raise ValueError("unknown actor fields; recorded boxes/poses are not synthetic parameters")
             scenario = params.get("scenario")
@@ -278,9 +280,13 @@ def generate_family(spec: Mapping[str, Any], *, count: int, split: str, base_see
                 ),
                 retreat_x_m=_numeric(params.get("retreat_x_m", 1.65), rng),
                 retreat_y_m=_numeric(params.get("retreat_y_m", 1.20), rng),
+                entry_excursion_x_m=_numeric(params.get("entry_excursion_x_m", 0.0), rng),
+                entry_excursion_y_m=_numeric(params.get("entry_excursion_y_m", 0.0), rng),
             )
             if actor.sweep_width_m <= 0.0:
                 raise ValueError("synthetic sweep_width_m must be positive")
+            if actor.entry_excursion_x_m < 0.0 or actor.entry_excursion_y_m < 0.0:
+                raise ValueError("synthetic entry excursion distances must be non-negative")
             if scenario in {"inside_edge_exit_left", "inside_edge_exit_right"}:
                 side = 1.0 if scenario.endswith("_left") else -1.0
                 crossing_x = actor.x + side * actor.exit_crossing_offset_x_m
@@ -293,6 +299,7 @@ def generate_family(spec: Mapping[str, Any], *, count: int, split: str, base_see
                 "inside_edge_exit_left",
                 "inside_edge_exit_right",
                 "inside_camera_sweep_retreat_left",
+                "inside_camera_approach_return_left",
             } and actor.near_y_m <= 0.0:
                 raise ValueError("inside near-camera sweeps require positive near_y_m")
             if scenario == "outside_wide_passby" and actor.near_y_m >= 0.0:

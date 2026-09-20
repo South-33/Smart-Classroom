@@ -125,6 +125,80 @@ def test_inside_edge_exit_can_keep_its_near_lane_through_the_doorway() -> None:
     assert end[0][0] == pytest.approx(2.80)
 
 
+def test_inside_edge_entry_passes_close_before_fanning_deeper() -> None:
+    actor = Actor(
+        actor_id="edge-entry",
+        scenario="inside_edge_entry_left",
+        x=2.85,
+        height=1.80,
+        start_ms=200.0,
+        end_ms=4_200.0,
+        near_y_m=0.36,
+        sweep_width_m=0.30,
+        retreat_x_m=1.60,
+        retreat_y_m=1.20,
+    )
+    duration = actor.end_ms - actor.start_ms
+    crossing = actor_state(actor, actor.start_ms + duration * 0.42)
+    near = actor_state(actor, actor.start_ms + duration * 0.56)
+    fan = actor_state(actor, actor.start_ms + duration * 0.70)
+    end = actor_state(actor, actor.end_ms)
+
+    assert crossing is not None and near is not None and fan is not None and end is not None
+    assert crossing[0][0] == pytest.approx(actor.x)
+    assert crossing[0][1] == pytest.approx(0.0)
+    assert near[0][0] == pytest.approx(actor.x - 0.05)
+    assert near[0][1] == pytest.approx(actor.near_y_m)
+    assert fan[0][0] == pytest.approx(actor.x - actor.sweep_width_m)
+    assert fan[0][1] > near[0][1]
+    assert end[0][0] == pytest.approx(actor.x - actor.retreat_x_m)
+    assert end[0][1] == pytest.approx(actor.retreat_y_m)
+
+    world = CrowdedWorld(
+        world_id="edge-entry-world",
+        split="unit",
+        seed=921,
+        pattern="reconstruction",  # type: ignore[arg-type]
+        actors=(actor,),
+    )
+    truth = truth_for_crowded_world(world)
+    assert len(truth) == 1
+    assert truth[0].direction == "entry"
+
+
+def test_inside_edge_entry_can_excursion_center_before_left_return() -> None:
+    actor = Actor(
+        actor_id="edge-entry-excursion",
+        scenario="inside_edge_entry_left",
+        x=2.80,
+        height=1.80,
+        start_ms=200.0,
+        end_ms=4_200.0,
+        near_y_m=0.36,
+        sweep_depth_m=0.12,
+        retreat_x_m=0.90,
+        retreat_y_m=0.72,
+        entry_excursion_x_m=0.32,
+        entry_excursion_y_m=1.05,
+    )
+    duration = actor.end_ms - actor.start_ms
+    crossing = actor_state(actor, actor.start_ms + duration * 0.42)
+    near = actor_state(actor, actor.start_ms + duration * 0.52)
+    center = actor_state(actor, actor.start_ms + duration * 0.64)
+    shoulder = actor_state(actor, actor.start_ms + duration * 0.72)
+    returned = actor_state(actor, actor.start_ms + duration * 0.86)
+    end = actor_state(actor, actor.end_ms)
+
+    assert all(row is not None for row in (crossing, near, center, shoulder, returned, end))
+    assert crossing[0][:2] == pytest.approx((2.80, 0.0))
+    assert near[0][:2] == pytest.approx((2.75, 0.36))
+    assert center[0][:2] == pytest.approx((3.12, 1.05))
+    assert shoulder[0][0] == pytest.approx(2.976)
+    assert shoulder[0][1] == pytest.approx(1.17)
+    assert returned[0][:2] == pytest.approx((1.90, 0.72))
+    assert end[0][:2] == pytest.approx((1.55, 1.17))
+
+
 def test_visibility_profile_defaults_open_and_supports_camera_half_spaces() -> None:
     profile = SyntheticVisibilityProfile(outside_max_center_y_m=-0.2)
 
@@ -180,6 +254,50 @@ def test_active_reconstruction_hard_negatives_never_cross_partition() -> None:
         seed=920,
         pattern="reconstruction",  # type: ignore[arg-type]
         actors=(inside, outside),
+    )
+    assert truth_for_crowded_world(world) == []
+
+
+def test_inside_camera_approach_return_stays_inside_and_grows_toward_camera() -> None:
+    actor = Actor(
+        actor_id="inside-approach-negative",
+        scenario="inside_camera_approach_return_left",
+        x=3.00,
+        height=1.82,
+        start_ms=200.0,
+        end_ms=4_200.0,
+        near_y_m=0.38,
+        sweep_width_m=0.85,
+        sweep_depth_m=0.12,
+        retreat_x_m=0.42,
+        retreat_y_m=0.72,
+    )
+    duration = actor.end_ms - actor.start_ms
+    start = actor_state(actor, actor.start_ms)
+    center = actor_state(actor, actor.start_ms + duration * 0.50)
+    shoulder = actor_state(actor, actor.start_ms + duration * 0.72)
+    end = actor_state(actor, actor.end_ms)
+
+    assert all(row is not None for row in (start, center, shoulder, end))
+    assert start[0][:2] == pytest.approx((2.15, 0.72))
+    assert center[0][:2] == pytest.approx((3.00, 0.84))
+    assert shoulder[0][0] == pytest.approx(2.9328)
+    assert shoulder[0][1] == pytest.approx(0.5184)
+    assert end[0][:2] == pytest.approx((2.58, 0.38))
+
+    states = [
+        actor_state(actor, actor.start_ms + duration * index / 100)
+        for index in range(101)
+    ]
+    assert all(state is not None for state in states)
+    assert min(state[0][1] for state in states) > 0.0
+
+    world = CrowdedWorld(
+        world_id="inside-approach-negative-world",
+        split="unit",
+        seed=922,
+        pattern="reconstruction",  # type: ignore[arg-type]
+        actors=(actor,),
     )
     assert truth_for_crowded_world(world) == []
 
@@ -306,6 +424,50 @@ def test_passage_runtime_observations_keep_pose_but_strip_actor_identity() -> No
         for label in first_labels
     }
     assert runtime_keys == label_keys
+
+
+def test_bbox_only_replay_preserves_tracker_lifecycle_without_pose_work() -> None:
+    world = _world()
+    cameras = installed_research_cameras()
+    stream = generate_crowded_detection_stream(
+        world,
+        cameras=cameras,
+        scene=Scene(),
+        fps=30.0,
+    )
+    full, full_labels = _runtime_observations(
+        world,
+        stream,
+        cameras=cameras,
+        tracker_args=_tracker_args(Path("pipeline/src/smartcampus/person/sfsort.yaml")),
+    )
+    bbox_only, bbox_labels = _runtime_observations(
+        world,
+        stream,
+        cameras=cameras,
+        tracker_args=_tracker_args(Path("pipeline/src/smartcampus/person/sfsort.yaml")),
+        include_pose=False,
+    )
+
+    def lifecycle(rows):
+        return [
+            (
+                row["slot_id"],
+                row["local_track_id"],
+                row["frame_index"],
+                row["timestamp_ms"],
+                row["bbox"],
+                row["detection_confidence"],
+            )
+            for row in rows
+        ]
+
+    assert lifecycle(bbox_only) == lifecycle(full)
+    assert bbox_labels == full_labels
+    assert all(
+        all(point == [0.0, 0.0, 0.0] for point in row["pose_keypoints"])
+        for row in bbox_only
+    )
 
 
 def test_passage_cadence_stress_happens_before_sfsort_and_keeps_real_time() -> None:
@@ -579,6 +741,7 @@ def test_ordinary_defaults_do_not_invent_unmeasured_failure_rates() -> None:
     assert pose.left_right_swap_probability == 0.0
     assert pose.confidently_wrong_joint_probability == 0.0
     assert pose.candidate_keypoint_permutation_probability == 0.0
+    assert pose.image_bounded_joint_confidence is False
     assert detector.duplicate_probability == 0.0
     assert detector.merge_probability == 0.0
     assert cadence.gap_start_probability == 0.0

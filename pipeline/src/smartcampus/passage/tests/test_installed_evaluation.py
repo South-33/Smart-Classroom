@@ -105,6 +105,7 @@ def test_window_feature_summary_exposes_geometry_motion_and_pose_coverage() -> N
     assert summary["bbox_width"]["last"] == 0.3
     assert summary["net_center_displacement"] == {"x": 0.5, "y": -0.2}
     assert summary["elapsed_seconds"] == 0.2
+    assert summary["delta_seconds"]["max"] == 0.1
     assert summary["pose"]["steps_with_any_pose"] == 2
     assert summary["pose"]["mean_present_keypoint_confidence"] == 0.75
 
