@@ -16,8 +16,8 @@ from functools import partial
 import hashlib
 import inspect
 import json
+import math
 from pathlib import Path
-import random
 import tempfile
 import time
 from typing import Any, Iterable, Mapping, Sequence
@@ -1130,16 +1130,21 @@ def _batches(
     if shuffle_seed is None:
         pool = samples
     else:
-        # A fixed training seed must describe the same optimization path even
-        # if an equivalent manifest/dataset happens to enumerate samples in a
-        # different order. Repeated samples may share an ID, but those repeats
-        # are byte-identical training weight and therefore interchangeable.
-        pool = sorted(samples, key=lambda sample: sample.sample_id)
-    indices = list(range(len(pool)))
-    if shuffle_seed is not None:
-        random.Random(shuffle_seed).shuffle(indices)
-    for start in range(0, len(indices), batch_size):
-        yield [pool[index] for index in indices[start : start + batch_size]]
+        # Derive one deterministic epoch key per sample instead of shuffling an
+        # N-length index vector.  Adding a reconstruction sample can then only
+        # insert into the existing order; it does not globally permute every old
+        # sample merely because N changed.  This makes curriculum deltas much
+        # easier to attribute while preserving deterministic shuffled epochs.
+        def epoch_key(sample: RuntimeDecisionSample) -> tuple[bytes, str]:
+            digest = hashlib.blake2b(
+                f"{shuffle_seed}\0{sample.sample_id}".encode("utf-8"),
+                digest_size=16,
+            ).digest()
+            return digest, sample.sample_id
+
+        pool = sorted(samples, key=epoch_key)
+    for start in range(0, len(pool), batch_size):
+        yield list(pool[start : start + batch_size])
 
 
 def _collate_inputs(
@@ -1637,6 +1642,7 @@ def train_model(
     initial_local_model: PassageTrackGRU | None = None,
     context_residual_boundary: str = "both",
     class_weighting: str = "none",
+    family_weight_overrides: Mapping[str, float] | None = None,
 ) -> PassageModel:
     if not train_samples:
         raise ValueError("training dataset is empty")
@@ -1652,6 +1658,9 @@ def train_model(
         raise ValueError(f"unsupported context residual boundary: {context_residual_boundary!r}")
     if context_architecture != "residual" and context_residual_boundary != "both":
         raise ValueError("context residual boundary applies only to residual context architecture")
+    family_weights = dict(family_weight_overrides or {})
+    if any(not math.isfinite(float(value)) or float(value) <= 0.0 for value in family_weights.values()):
+        raise ValueError("family loss weights must be finite and positive")
     torch.manual_seed(seed)
     model: PassageModel
     if context_mode == "none":
@@ -1672,7 +1681,17 @@ def train_model(
             context_mode=context_mode,  # type: ignore[arg-type]
         ).to(device)
     weight_values = _class_weight_values(train_samples, class_weighting=class_weighting)
-    if weight_values is None:
+    if family_weights:
+        class_weight_tensor = (
+            None
+            if weight_values is None
+            else torch.tensor(weight_values, dtype=torch.float32, device=device)
+        )
+        criterion = torch.nn.CrossEntropyLoss(
+            weight=class_weight_tensor,
+            reduction="none",
+        )
+    elif weight_values is None:
         criterion = torch.nn.CrossEntropyLoss()
     else:
         criterion = torch.nn.CrossEntropyLoss(
@@ -1694,7 +1713,23 @@ def train_model(
                 [sample.label for sample in batch], dtype=torch.long, device=device
             )
             optimizer.zero_grad(set_to_none=True)
-            loss = criterion(_model_logits(model, batch, device=device), labels)
+            losses = criterion(_model_logits(model, batch, device=device), labels)
+            if family_weights:
+                sample_weights = torch.tensor(
+                    [family_weights.get(sample.family, 1.0) for sample in batch],
+                    dtype=torch.float32,
+                    device=device,
+                )
+                denominator_weights = sample_weights
+                if weight_values is not None:
+                    denominator_weights = denominator_weights * torch.tensor(
+                        [weight_values[sample.label] for sample in batch],
+                        dtype=torch.float32,
+                        device=device,
+                    )
+                loss = (losses * sample_weights).sum() / denominator_weights.sum()
+            else:
+                loss = losses
             loss.backward()
             torch.nn.utils.clip_grad_norm_(trainable_parameters, max_norm=1.0)
             optimizer.step()
@@ -1741,10 +1776,14 @@ def _class_weight_values(
 
 
 def _class_weight_report(
-    train_samples: Sequence[TrackSample], *, class_weighting: str,
+    train_samples: Sequence[TrackSample],
+    *,
+    class_weighting: str,
+    family_weight_overrides: Mapping[str, float] | None = None,
 ) -> dict[str, Any]:
     """Expose loss composition so adding coverage cannot hide a changed prior."""
     weights = _class_weight_values(train_samples, class_weighting=class_weighting)
+    family_weights = dict(family_weight_overrides or {})
     family_counts: dict[str, Counter[int]] = defaultdict(Counter)
     boundary_counts: dict[str, Counter[int]] = defaultdict(Counter)
     family_boundary_counts: dict[str, dict[str, Counter[int]]] = defaultdict(
@@ -1760,7 +1799,14 @@ def _class_weight_report(
         if not sample.family.startswith("reconstruction:"):
             base_counts[sample.label] += 1
     effective = weights if weights is not None else (1.0, 1.0)
-    mass = [counts[label] * effective[label] for label in (0, 1)]
+    mass = [
+        sum(
+            effective[sample.label] * family_weights.get(sample.family, 1.0)
+            for sample in train_samples
+            if sample.label == label
+        )
+        for label in (0, 1)
+    ]
     return {
         "class_weights": list(effective),
         "base_label_counts": {label: base_counts[label] for label in (0, 1)},
@@ -1779,6 +1825,7 @@ def _class_weight_report(
             }
             for family, boundaries in sorted(family_boundary_counts.items())
         },
+        "family_loss_weight_overrides": dict(sorted(family_weights.items())),
         "weighted_label_mass": mass,
         "weighted_positive_fraction": mass[1] / sum(mass),
         "meaning": (
@@ -1812,6 +1859,7 @@ def run_experiment(
     train_family_count: int = 100,
     evaluation_family_count: int = 100,
     train_family_count_overrides: Mapping[str, int] | None = None,
+    train_family_weight_overrides: Mapping[str, float] | None = None,
     dataset_workers: int = 1,
 ) -> tuple[PassageModel, dict[str, Any]]:
     experiment_started = time.perf_counter()
@@ -1855,6 +1903,10 @@ def run_experiment(
     )
     evaluation_dataset_seconds = time.perf_counter() - phase_started
     training_samples = list(train.samples)
+    resolved_family_weight_overrides = {
+        f"reconstruction:{case_id}": float(weight)
+        for case_id, weight in (train_family_weight_overrides or {}).items()
+    }
     if device_name == "auto":
         device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     else:
@@ -1893,6 +1945,7 @@ def run_experiment(
         initial_local_model=initial_local_model,
         context_residual_boundary=context_residual_boundary,
         class_weighting=class_weighting,
+        family_weight_overrides=resolved_family_weight_overrides,
     )
     training_seconds = time.perf_counter() - phase_started
     phase_started = time.perf_counter()
@@ -2043,6 +2096,9 @@ def run_experiment(
             "reconstructed_family_count_overrides": dict(
                 sorted((train_family_count_overrides or {}).items())
             ),
+            "reconstructed_family_loss_weight_overrides": dict(
+                sorted((train_family_weight_overrides or {}).items())
+            ),
             "context_init_model": context_init_receipt,
             "scale": train_scale,
             "curriculum_counts": asdict(train_counts),
@@ -2051,7 +2107,11 @@ def run_experiment(
             "learning_rate": learning_rate,
             "seed": seed,
             "class_weighting": class_weighting,
-            "loss_composition": _class_weight_report(training_samples, class_weighting=class_weighting),
+            "loss_composition": _class_weight_report(
+                training_samples,
+                class_weighting=class_weighting,
+                family_weight_overrides=resolved_family_weight_overrides,
+            ),
             "device": str(device),
             "train_worlds": train.worlds,
             "synthetic_train_samples": len(train.samples),
@@ -2173,6 +2233,16 @@ def main(argv: Sequence[str] | None = None) -> None:
         help=(
             "override the training world count for one reconstructed family; repeat for "
             "multiple families while evaluation keeps --evaluation-family-count"
+        ),
+    )
+    parser.add_argument(
+        "--train-family-weight-override",
+        action="append",
+        default=[],
+        metavar="CASE_ID=WEIGHT",
+        help=(
+            "override one reconstructed family's training loss weight without reducing "
+            "its synthetic variation count; repeat for multiple families"
         ),
     )
     parser.add_argument(
@@ -2320,6 +2390,27 @@ def main(argv: Sequence[str] | None = None) -> None:
             "--train-family-count-override references unknown case_id(s): "
             + ", ".join(unknown_override_ids)
         )
+    train_family_weight_overrides: dict[str, float] = {}
+    for raw_override in args.train_family_weight_override:
+        case_id, separator, raw_weight = str(raw_override).partition("=")
+        if not separator or not case_id.strip():
+            parser.error("--train-family-weight-override must use CASE_ID=WEIGHT")
+        try:
+            weight = float(raw_weight)
+        except ValueError:
+            parser.error("--train-family-weight-override WEIGHT must be numeric")
+        if not math.isfinite(weight) or weight <= 0.0:
+            parser.error("--train-family-weight-override WEIGHT must be finite and positive")
+        case_id = case_id.strip()
+        if case_id in train_family_weight_overrides:
+            parser.error(f"duplicate --train-family-weight-override for {case_id}")
+        train_family_weight_overrides[case_id] = weight
+    unknown_weight_ids = sorted(set(train_family_weight_overrides) - known_case_ids)
+    if unknown_weight_ids:
+        parser.error(
+            "--train-family-weight-override references unknown case_id(s): "
+            + ", ".join(unknown_weight_ids)
+        )
     if not 0.1 <= args.start_observe_seconds <= DEFAULT_HISTORY_SECONDS:
         parser.error(
             f"--start-observe-seconds must be within 0.1..{DEFAULT_HISTORY_SECONDS}"
@@ -2341,6 +2432,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         train_family_count=train_family_count,
         evaluation_family_count=evaluation_family_count,
         train_family_count_overrides=train_family_count_overrides,
+        train_family_weight_overrides=train_family_weight_overrides,
         dataset_workers=args.dataset_workers,
         train_scale=train_scale,
         evaluation_scale=evaluation_scale,

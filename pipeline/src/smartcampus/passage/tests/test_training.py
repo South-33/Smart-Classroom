@@ -590,6 +590,26 @@ def test_base_prior_keeps_population_mass_ratio_and_mean_weight(negative, positi
     assert report["weighted_positive_fraction"] == pytest.approx(0.25)
 
 
+def test_family_loss_weight_changes_objective_mass_without_changing_coverage_counts():
+    samples = _loss_population(
+        base_negative=6,
+        base_positive=2,
+        extra_negative=10,
+        extra_positive=10,
+    )
+
+    report = _class_weight_report(
+        samples,
+        class_weighting="none",
+        family_weight_overrides={"reconstruction:case": 0.25},
+    )
+
+    assert report["family_label_counts"]["reconstruction:case"] == {0: 10, 1: 10}
+    assert report["family_loss_weight_overrides"] == {"reconstruction:case": 0.25}
+    assert report["weighted_label_mass"] == pytest.approx([8.5, 4.5])
+    assert report["weighted_positive_fraction"] == pytest.approx(4.5 / 13.0)
+
+
 @pytest.mark.parametrize("negative,positive", [(0, 2), (6, 0), (0, 0)])
 def test_base_prior_requires_two_classes_in_base_curriculum(negative, positive):
     samples = _loss_population(negative, positive, extra_negative=2, extra_positive=2)
@@ -635,6 +655,49 @@ def test_seeded_batches_are_invariant_to_input_order() -> None:
         for sample in batch
     ]
     assert left == right
+
+
+def test_seeded_batches_preserve_existing_order_when_samples_are_added() -> None:
+    base = [
+        _sample(
+            boundary="start",
+            camera_role="inside",
+            timestamp_ms=float(index * 100),
+            label=index % 2,
+            event_ms=None,
+            direction=None,
+        )
+        for index in range(20)
+    ]
+    for index, sample in enumerate(base):
+        sample.sample_id = f"stable-base-{index:02d}"
+    added = [
+        _sample(
+            boundary="start",
+            camera_role="inside",
+            timestamp_ms=5_000.0 + index * 100.0,
+            label=index % 2,
+            event_ms=None,
+            direction=None,
+        )
+        for index in range(5)
+    ]
+    for index, sample in enumerate(added):
+        sample.sample_id = f"new-family-{index:02d}"
+
+    base_order = [
+        sample.sample_id
+        for batch in _batches(base, batch_size=4, shuffle_seed=456)
+        for sample in batch
+    ]
+    augmented_order = [
+        sample.sample_id
+        for batch in _batches(base + added, batch_size=4, shuffle_seed=456)
+        for sample in batch
+        if sample.sample_id.startswith("stable-base-")
+    ]
+
+    assert augmented_order == base_order
 
 
 def test_event_metrics_settle_complementary_boundaries_without_actor_truth() -> None:

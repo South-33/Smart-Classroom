@@ -271,18 +271,18 @@ can assume exist. Do not infer a successful experiment from a handoff alone.
 | Backward near-camera exit and inside near-camera retreat families reproduce useful failure mechanisms. | Keep both in the regression suite. Improving one at the expense of another is not candidate promotion. |
 | `session4-outside-wide-passby` failed to reproduce the reviewed right-edge birth; fitting required about 45 degrees of yaw. | Keep it rejected. Reinspect geometry/timing instead of treating an extreme camera fit as ordinary variation. |
 | Correcting the Sep-17 `112605` transfer visibility makes the 1.0 s local GRU recover that reviewed event. Moving to 1.25 s raises broad synthetic F1 and Session-4 entry recall, but on 600 independent backward-edge worlds h100 scored TP/FP/FN = 596/63/4 versus h125 = 592/67/8. | Do not promote the later start horizon. The gain is a shared-objective tradeoff, not a clean timing fix. |
-| Session-4 `entry-1` is the remaining local-model failure: the same inside-start sequence scores about 0.016 on h100 and 0.696 on h125. In h100 embedding space it is closer to synthetic negatives than to any positive inside-start. The existing `inside_edge_entry` mechanism had been present in the simulator but omitted from recent training. | Treat this as a coverage/observability problem, not a threshold problem. The reconstructed entry family reproduces the miss strongly, but adding it to one shared local GRU fixes entry recall at the cost of backward/no-cross regressions. |
-| Synthetic threshold scans, larger start encoders, separate start/end heads, direction specialists, and generic target/both-camera residual context all failed to remove the entry/no-cross tradeoff cleanly. Anonymous lifecycle birth/retirement context helps but is still too coarse. | Stop architecture/dose sweeps. The next model input should be structured transfer evidence: a bounded anonymous peer-camera lifecycle candidate near the target birth, not aggregate nearby-person context and not ReID. |
-| Training reports now expose boundary and family+boundary label composition, and reconstructed families can override training world count independently while evaluation counts stay fixed. | Use these receipts whenever timing or coverage changes; do not hide a changed loss prior behind a higher aggregate F1. |
+| Session-4 `entry-1` exposed a missing near-camera entry family, but the first reconstruction was itself invalid: Camera B stayed visible roughly 2.5 s after the physical crossing, so even the labelled-window oracle emitted 23 duplicate false events. Reusing the bounded doorway visibility envelope from the corrected Sep-17 transfer moved source-end evidence near the crossing (about 486 ms median) and made the family oracle clean: 200 TP / 0 FP / 0 FN. | Fix synthetic observability before changing model architecture or settlement. The earlier context/specialist experiments against the invalid family do not justify production complexity. |
+| With corrected entry visibility, a 1.0 s local GRU learns the mechanism strongly. On a fresh synthetic verification split, a calibrated candidate reached F1 0.952 versus h100 0.806, with entry 80/80 and fewer no-cross/backward false events, but a few old small families lost one TP each. Routing the candidate only for Camera-A inside-start preserved every old-family count exactly on the calibration split while improving entry from 5/80 to 72/80. | Keep h100 as the comparison and test the narrow inside-start route before adding context. Calibrate that route only on synthetic data, then freeze it and verify on a new seed; promotion still requires no old-family regression. |
+| Training reports expose boundary and family+boundary label composition. Reconstructed families can independently control world count and loss weight, and epoch ordering is now keyed by `(seed, sample_id)` so adding samples inserts into the existing order instead of globally reshuffling it. | Separate coverage breadth from objective weight, and use augmentation-stable sampling for paired curriculum experiments. Do not infer a family effect from a run whose optimizer path changed globally. |
 
-Next, keep the 1.0 s h100 local checkpoint as the frozen comparison and test one bounded
-anonymous transfer representation around a lifecycle boundary: recent compatible peer-camera
-source/end candidates plus their already-available local bbox/pose sequence evidence. Do not
-pair identities or add ReID. Select the representation on synthetic entry/exit + no-cross
-regressions, then verify it on capture-time-aligned real evidence. Sep-17 `112605` can validate
-aligned exit behavior; legacy Session-4 may diagnose local entry behavior but cannot certify
-cross-camera context because its A/B timing is only normalized-position alignment. Do not
-weaken that timing guard or tune thresholds on the reviewed recordings.
+Next, run `output/passage/iteration/inside_start_route_calibrate.py` on the existing synthetic
+calibration split. Choose the narrow Camera-A inside-start threshold only if every old family's
+TP/FP/FN stays at or better than h100 while entry recall improves. Freeze that threshold, then
+verify the routed design on a third untouched synthetic seed before implementing any production
+routing/checkpoint format. Only after synthetic promotion should reviewed real sessions be run:
+Sep-17 `112605` for aligned exit behavior and Session-4 as a legacy local-entry diagnostic.
+Do not tune from real data, weaken cross-camera timing guards, or add context/ReID unless this
+strictly narrower local route fails independent verification.
 
 ## Confidence
 
