@@ -41,7 +41,7 @@ from .motion import (
     articulated_actor_frame,
     style_for_actor,
 )
-from .runtime_tape import RUNTIME_OBSERVATION_KEYS, RuntimeTape, TrackBoundary
+from .runtime_tape import CameraSample, RUNTIME_OBSERVATION_KEYS, RuntimeTape, TrackBoundary
 
 
 COCO_LEFT_RIGHT_PAIRS = (
@@ -161,6 +161,41 @@ class SyntheticCadenceProfile:
             raise ValueError("cadence gap minimum must be non-negative")
         if self.gap_max_ms < self.gap_min_ms:
             raise ValueError("cadence gap maximum must be >= minimum")
+
+
+@dataclass(frozen=True, slots=True)
+class SyntheticVisibilityProfile:
+    """Optional world-space camera blind regions for reconstructed failures.
+
+    The default profile changes nothing. Bounds are synthetic observation
+    geometry, not runtime rules or claims of calibrated wall coordinates.
+    """
+
+    name: str = "no_additional_visibility_gate_v1"
+    inside_min_center_y_m: float | None = None
+    inside_max_center_y_m: float | None = None
+    outside_min_center_y_m: float | None = None
+    outside_max_center_y_m: float | None = None
+
+    def __post_init__(self) -> None:
+        for role in ("inside", "outside"):
+            lower = getattr(self, f"{role}_min_center_y_m")
+            upper = getattr(self, f"{role}_max_center_y_m")
+            for value in (lower, upper):
+                if value is not None and not math.isfinite(float(value)):
+                    raise ValueError("synthetic visibility bounds must be finite")
+            if lower is not None and upper is not None and float(lower) > float(upper):
+                raise ValueError("synthetic visibility minimum must be <= maximum")
+
+    def allows(self, role: str, center_y_m: float) -> bool:
+        if role not in {"inside", "outside"}:
+            raise ValueError(f"unsupported synthetic camera role: {role!r}")
+        lower = getattr(self, f"{role}_min_center_y_m")
+        upper = getattr(self, f"{role}_max_center_y_m")
+        return not (
+            (lower is not None and float(center_y_m) < float(lower))
+            or (upper is not None and float(center_y_m) > float(upper))
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -388,11 +423,17 @@ class SyntheticPoseObserver:
         scene: Scene | None = None,
         profile: SyntheticPoseProfile | None = None,
         motion_styles: Mapping[str, MotionStyle] | None = None,
+        visibility_profile: SyntheticVisibilityProfile | None = None,
     ) -> None:
         self.world = world
         self.cameras = cameras
         self.scene = Scene() if scene is None else scene
         self.profile = SyntheticPoseProfile() if profile is None else profile
+        self.visibility = (
+            SyntheticVisibilityProfile()
+            if visibility_profile is None
+            else visibility_profile
+        )
         self.actors = {actor.actor_id: actor for actor in world.actors}
         self.styles = _motion_styles_for_world(world, motion_styles)
         self._states: dict[tuple[str, str], _PoseState] = {}
@@ -436,6 +477,8 @@ class SyntheticPoseObserver:
             style=self.styles[actor.actor_id],
         )
         if frame is None:
+            return [[0.0, 0.0, 0.0] for _ in COCO_KEYPOINT_NAMES]
+        if not self.visibility.allows(str(role), float(frame.center[1])):
             return [[0.0, 0.0, 0.0] for _ in COCO_KEYPOINT_NAMES]
         world_points = frame.keypoints
 
@@ -546,6 +589,8 @@ class SyntheticPoseObserver:
             style=self.styles[actor.actor_id],
         )
         if frame is None:
+            return None
+        if not self.visibility.allows(str(role), float(frame.center[1])):
             return None
         projected = project_visible_body(camera, frame.surface_points, self.scene)
         if projected is None:
@@ -677,6 +722,7 @@ def generate_passage_detection_stream(
     stress_profile: ObservationStressProfile | None = None,
     pair_source_skew_ms: Sequence[float] | None = None,
     motion_styles: Mapping[str, MotionStyle] | None = None,
+    visibility_profile: SyntheticVisibilityProfile | None = None,
 ) -> dict[str, Any]:
     """Generate detector rows from the same articulated bodies used for pose.
 
@@ -693,6 +739,7 @@ def generate_passage_detection_stream(
         )
 
     styles = _motion_styles_for_world(world, motion_styles)
+    visibility = SyntheticVisibilityProfile() if visibility_profile is None else visibility_profile
     stress_states: dict[tuple[str, str], _StressState] = {}
     for role in cameras:
         for actor in world.actors:
@@ -703,6 +750,7 @@ def generate_passage_detection_stream(
     frames: list[dict[str, dict[str, Any]]] = []
     digest = hashlib.sha256()
     occlusion_drops: Counter[str] = Counter()
+    visibility_drops: Counter[str] = Counter()
     stress_drops: Counter[str] = Counter()
     max_simultaneous: Counter[str] = Counter()
     for frame_index in range(frame_count):
@@ -723,6 +771,9 @@ def generate_passage_detection_stream(
                     style=styles[actor.actor_id],
                 )
                 if body is None:
+                    continue
+                if not visibility.allows(role_name, float(body.center[1])):
+                    visibility_drops[role_name] += 1
                     continue
                 projected = project_visible_body(camera, body.surface_points, scene)
                 if stress_profile is None:
@@ -822,7 +873,9 @@ def generate_passage_detection_stream(
         "digest_sha256": digest.hexdigest(),
         "max_simultaneous_detections": dict(max_simultaneous),
         "occlusion_drops": dict(occlusion_drops),
+        "visibility_drops": dict(visibility_drops),
         "stress_drops": dict(stress_drops),
+        "visibility_profile": dataclasses.asdict(visibility),
         "stress_profile": (
             None if stress_profile is None else dataclasses.asdict(stress_profile)
         ),
@@ -842,6 +895,7 @@ def runtime_track_replay(
     pose_profile: SyntheticPoseProfile | None = None,
     cadence_profile: SyntheticCadenceProfile | None = None,
     detector_artifact_profile: SyntheticDetectorArtifactProfile | None = None,
+    visibility_profile: SyntheticVisibilityProfile | None = None,
     retire_tracks: bool = True,
 ) -> tuple[RuntimeTape, list[dict[str, Any]]]:
     """Replay synthetic detections through production tracking and pose matching.
@@ -869,10 +923,12 @@ def runtime_track_replay(
         scene=scene,
         profile=pose_profile,
         motion_styles=_motion_styles_from_stream(world, detection_stream),
+        visibility_profile=visibility_profile,
     )
     observations: list[dict[str, Any]] = []
     labels: list[dict[str, Any]] = []
     boundaries: list[TrackBoundary] = []
+    camera_samples: list[CameraSample] = []
     cadence = SyntheticCadenceProfile() if cadence_profile is None else cadence_profile
     cadence_rng = {
         role: random.Random(_derived_seed(world.seed, f"inference-cadence:{role}"))
@@ -898,6 +954,14 @@ def runtime_track_replay(
         timestamp_ms: float,
         payload: Mapping[str, Any],
     ) -> None:
+        camera_samples.append(
+            CameraSample(
+                slot_id=str(camera.slot_id),
+                camera_role=str(role),
+                timestamp_ms=float(timestamp_ms),
+                frame_index=int(frame_index),
+            )
+        )
         raw_detections = np.asarray(payload.get("rows", ()), dtype=np.float32)
         if raw_detections.size == 0:
             raw_detections = np.empty((0, 6), dtype=np.float32)
@@ -1120,7 +1184,14 @@ def runtime_track_replay(
             boundary.kind,
         )
     )
-    return RuntimeTape(tuple(observations), tuple(boundaries)), labels
+    camera_samples.sort(
+        key=lambda sample: (sample.timestamp_ms, sample.slot_id, sample.frame_index)
+    )
+    return RuntimeTape(
+        tuple(observations),
+        tuple(boundaries),
+        camera_samples=tuple(camera_samples),
+    ), labels
 
 
 def assert_runtime_boundary(observations: Sequence[Mapping[str, Any]]) -> None:

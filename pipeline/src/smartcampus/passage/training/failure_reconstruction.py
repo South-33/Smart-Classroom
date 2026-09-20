@@ -13,7 +13,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 
-from .worlds import Actor, CrowdedWorld, actor_state
+from .worlds import Actor, CrowdedWorld, Scene, actor_state
 
 
 FAILURE_TYPES = (
@@ -104,6 +104,7 @@ def build_failure_spec(
                 "pose": {},
                 "cadence": {},
                 "camera": {},
+                "visibility": {},
                 "detector_artifacts": {},
                 "detector": {},
                 "fps": [10.0, 30.0],
@@ -221,7 +222,12 @@ def generate_family(spec: Mapping[str, Any], *, count: int, split: str, base_see
     """Yield worlds + observation options. No real rows or real labels are consumed."""
     from .curriculum import CurriculumWorld
     from .motion import MOTION_STRESS_STYLES, NORMAL_MOTION_STYLES
-    from .synthetic import SyntheticCadenceProfile, SyntheticDetectorArtifactProfile, SyntheticPoseProfile
+    from .synthetic import (
+        SyntheticCadenceProfile,
+        SyntheticDetectorArtifactProfile,
+        SyntheticPoseProfile,
+        SyntheticVisibilityProfile,
+    )
     from .worlds import calibrated_observation_stress_v2
 
     validate_family_specs([spec])
@@ -229,7 +235,10 @@ def generate_family(spec: Mapping[str, Any], *, count: int, split: str, base_see
     if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.-]*", case_id) or not split.strip() or count < 1:
         raise ValueError("valid case_id, split and positive family count are required")
     generator = spec["synthetic_family"]["generator"]
-    if set(generator) - {"actors", "pose", "cadence", "camera", "detector_artifacts", "detector", "fps"}:
+    if set(generator) - {
+        "actors", "pose", "cadence", "camera", "visibility",
+        "detector_artifacts", "detector", "fps",
+    }:
         raise ValueError("unknown generator fields; use synthetic parameters, never recorded observations")
     actor_specs = generator["actors"]
     if not isinstance(actor_specs, list) or not 1 <= len(actor_specs) <= 30:
@@ -243,7 +252,7 @@ def generate_family(spec: Mapping[str, Any], *, count: int, split: str, base_see
             if set(params) - {
                 "scenario", "x", "height_m", "start_ms", "speed_m_s", "motion_style",
                 "near_offset_x_m", "near_y_m", "sweep_width_m", "sweep_depth_m",
-                "retreat_x_m", "retreat_y_m",
+                "exit_crossing_offset_x_m", "retreat_x_m", "retreat_y_m",
             }:
                 raise ValueError("unknown actor fields; recorded boxes/poses are not synthetic parameters")
             scenario = params.get("scenario")
@@ -264,11 +273,22 @@ def generate_family(spec: Mapping[str, Any], *, count: int, split: str, base_see
                 near_y_m=_numeric(params.get("near_y_m", 0.36), rng),
                 sweep_width_m=_numeric(params.get("sweep_width_m", 0.28), rng),
                 sweep_depth_m=_numeric(params.get("sweep_depth_m", 0.06), rng),
+                exit_crossing_offset_x_m=_numeric(
+                    params.get("exit_crossing_offset_x_m", 0.0), rng
+                ),
                 retreat_x_m=_numeric(params.get("retreat_x_m", 1.65), rng),
                 retreat_y_m=_numeric(params.get("retreat_y_m", 1.20), rng),
             )
             if actor.sweep_width_m <= 0.0:
                 raise ValueError("synthetic sweep_width_m must be positive")
+            if scenario in {"inside_edge_exit_left", "inside_edge_exit_right"}:
+                side = 1.0 if scenario.endswith("_left") else -1.0
+                crossing_x = actor.x + side * actor.exit_crossing_offset_x_m
+                scene = Scene()
+                if not scene.doorway_min_x <= crossing_x <= scene.doorway_max_x:
+                    raise ValueError(
+                        "synthetic edge-exit crossing must remain inside the doorway"
+                    )
             if scenario in {
                 "inside_edge_exit_left",
                 "inside_edge_exit_right",
@@ -285,10 +305,14 @@ def generate_family(spec: Mapping[str, Any], *, count: int, split: str, base_see
             motion[actor.actor_id] = style
         options = {
             name: _profile(generator.get(name, {}), rng)
-            for name in ("pose", "cadence", "camera", "detector_artifacts", "detector")
+            for name in (
+                "pose", "cadence", "camera", "visibility",
+                "detector_artifacts", "detector",
+            )
         }
         # Construct profiles now so typos/invalid values fail before expensive generation.
         for name, cls in (("pose", SyntheticPoseProfile), ("cadence", SyntheticCadenceProfile),
+                          ("visibility", SyntheticVisibilityProfile),
                           ("detector_artifacts", SyntheticDetectorArtifactProfile)):
             cls(**options[name])
         replace(calibrated_observation_stress_v2(), **options["detector"])

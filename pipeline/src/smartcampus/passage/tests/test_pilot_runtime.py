@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
 import torch
 
 from smartcampus.passage.pilot_runtime import PassagePilotRuntime
@@ -20,14 +21,18 @@ from smartcampus.passage.track_sequence import (
 from smartcampus.types import PersonTrack
 
 
-def _checkpoint(path: Path, *, crossing: bool) -> Path:
+def _checkpoint(
+    path: Path,
+    *,
+    crossing: bool,
+    start_observe_seconds: float | None = None,
+) -> Path:
     model = PassageTrackGRU(hidden_size=32)
     with torch.no_grad():
         for parameter in model.parameters():
             parameter.zero_()
         model.head.bias[1 if crossing else 0] = 10.0
-    torch.save(
-        {
+    payload = {
             "schema_version": 2,
             "mode": "test",
             "input_dim": TRACK_STEP_DIM,
@@ -38,9 +43,10 @@ def _checkpoint(path: Path, *, crossing: bool) -> Path:
             "classes": list(PassageTrackGRU.CLASS_NAMES),
             "features": list(TRACK_STEP_FEATURES),
             "state_dict": model.state_dict(),
-        },
-        path,
-    )
+        }
+    if start_observe_seconds is not None:
+        payload["start_observe_seconds"] = float(start_observe_seconds)
+    torch.save(payload, path)
     return path
 
 
@@ -73,6 +79,26 @@ def test_incremental_settlement_matches_finite_settlement() -> None:
         actual.extend(settler.observe(prediction))
     actual.extend(settler.finish())
     assert tuple(actual) == expected
+
+
+def test_live_pilot_uses_checkpoint_bound_start_horizon_and_rejects_mismatch(
+    tmp_path: Path,
+) -> None:
+    path = _checkpoint(
+        tmp_path / "bound-horizon.pt",
+        crossing=True,
+        start_observe_seconds=1.25,
+    )
+
+    runtime = PassagePilotRuntime(model_path=path, run_id="engine-a")
+
+    assert runtime.start_observe_seconds == 1.25
+    with pytest.raises(ValueError, match="checkpoint-bound"):
+        PassagePilotRuntime(
+            model_path=path,
+            run_id="engine-b",
+            start_observe_seconds=1.0,
+        )
 
 
 def test_live_pilot_classifies_start_and_real_tracker_retirement(tmp_path: Path) -> None:

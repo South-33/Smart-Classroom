@@ -30,6 +30,7 @@ from smartcampus.passage.settlement import (
 __all__ = [
     "BoundaryKind",
     "BoundaryPrediction",
+    "CameraSample",
     "DecisionBoundary",
     "Direction",
     "LifecycleWindow",
@@ -73,12 +74,25 @@ class TrackBoundary:
 
 
 @dataclass(frozen=True, slots=True)
+class CameraSample:
+    """One processed camera tick, including ticks with zero tracked people."""
+
+    slot_id: str
+    camera_role: str
+    timestamp_ms: float
+    frame_index: int
+
+
+@dataclass(frozen=True, slots=True)
 class RuntimeTape:
     observations: tuple[dict[str, Any], ...]
     boundaries: tuple[TrackBoundary, ...] = ()
     # Tracks already visible when a recording starts have an unknown birth.
     # They can contribute history but must not masquerade as observed arrivals.
     censored_births: frozenset[tuple[str, int]] = frozenset()
+    # Processed ticks let synchronized context distinguish an empty camera from
+    # a missing camera without inventing person observations.
+    camera_samples: tuple[CameraSample, ...] = ()
 
 
 
@@ -352,6 +366,7 @@ def recorded_runtime_tape(
     """
 
     observations: list[dict[str, Any]] = []
+    camera_samples: list[CameraSample] = []
     last_seen: dict[tuple[str, int], tuple[str, float, int]] = {}
     censored_births: set[tuple[str, int]] = set()
     slots_with_sample: set[str] = set()
@@ -441,6 +456,15 @@ def recorded_runtime_tape(
             frame_size = stream.get("frame_size")
             if not isinstance(frame_size, Sequence) or len(frame_size) != 2:
                 continue
+            if stream_sample_ms is not None:
+                camera_samples.append(
+                    CameraSample(
+                        slot_id=slot_id,
+                        camera_role=str(camera_role),
+                        timestamp_ms=float(stream_sample_ms),
+                        frame_index=stream_frame_index,
+                    )
+                )
             first_stream_sample = slot_id not in slots_with_sample
             slots_with_sample.add(slot_id)
             tracks = stream.get("tracks")
@@ -537,10 +561,14 @@ def recorded_runtime_tape(
             boundary.local_track_id,
         )
     )
+    camera_samples.sort(
+        key=lambda sample: (sample.timestamp_ms, sample.slot_id, sample.frame_index)
+    )
     return RuntimeTape(
         tuple(observations),
         tuple(boundaries),
         frozenset(censored_births),
+        tuple(camera_samples),
     )
 
 

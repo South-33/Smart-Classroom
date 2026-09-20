@@ -220,24 +220,23 @@ function Invoke-PythonTests {
     }
     else {
         # Walking all of ui also walks node_modules/build trees. Check owned
-        # Python files, including new untracked source, without Windows argv limits.
-        $staticCheck = @'
-import os
-from pathlib import Path
-import subprocess
-import sys
-from pyflakes.api import checkPath
-
-paths = subprocess.check_output([
-    "git", "ls-files", "-z", "--cached", "--others", "--exclude-standard",
-    "--", "pipeline", "jetson", "ui",
-]).split(b"\0")
-sources = sorted({os.fsdecode(path) for path in paths if path.endswith(b".py")})
-sources = [path for path in sources if Path(path).is_file()]
-print(f"Static check: {len(sources)} repository Python files", flush=True)
-sys.exit(1 if sum(checkPath(path) for path in sources) else 0)
-'@
-        Invoke-NativeChecked $venvPython @("-c", $staticCheck) "Python static checks failed"
+        # Python files, including new untracked source. Keep the file discovery in
+        # PowerShell so Python source never has to survive Windows `-c` quoting.
+        # Run pyflakes in bounded batches to stay below command-line length limits.
+        $pythonSources = @(
+            & git ls-files --cached --others --exclude-standard -- pipeline jetson ui |
+                Where-Object { $_ -like '*.py' -and (Test-Path -LiteralPath $_ -PathType Leaf) } |
+                Sort-Object -Unique
+        )
+        if ($LASTEXITCODE -ne 0) {
+            throw "Python source discovery failed (exit $LASTEXITCODE)"
+        }
+        Write-Host ("Static check: {0} repository Python files" -f $pythonSources.Count)
+        $batchSize = 100
+        for ($offset = 0; $offset -lt $pythonSources.Count; $offset += $batchSize) {
+            $end = [Math]::Min($offset + $batchSize - 1, $pythonSources.Count - 1)
+            Invoke-NativeChecked $venvPython (@("-m", "pyflakes") + $pythonSources[$offset..$end]) "Python static checks failed"
+        }
     }
     Invoke-NativeChecked $venvPython (@("-m", "pytest") + $PytestArgs) "Tests failed"
 }

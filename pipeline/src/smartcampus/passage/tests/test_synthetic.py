@@ -27,9 +27,11 @@ from smartcampus.passage.training.synthetic import (
     SyntheticDetectorArtifactProfile,
     SyntheticPoseProfile,
     SyntheticPoseObserver,
+    SyntheticVisibilityProfile,
     _detector_artifacts,
     assert_runtime_boundary,
     generate_passage_detection_stream,
+    passage_detection_frame_count,
     runtime_track_replay,
     camera_pitch_variants,
 )
@@ -85,6 +87,7 @@ def test_inside_edge_exit_is_active_symmetric_crossing_primitive() -> None:
     assert crossing[0][0] == pytest.approx(actor.x)
     assert crossing[0][1] == pytest.approx(0.0)
     assert end[0][1] == pytest.approx(-1.10)
+    assert actor_state(actor, actor.end_ms + 1.0) is None
 
     world = CrowdedWorld(
         world_id="edge-exit-world",
@@ -97,6 +100,42 @@ def test_inside_edge_exit_is_active_symmetric_crossing_primitive() -> None:
     assert len(truth) == 1
     assert truth[0].actor_id == actor.actor_id
     assert truth[0].direction == "exit"
+    expected_frames = math.ceil(actor.end_ms / (1000.0 / 30.0)) + 1
+    assert passage_detection_frame_count(world, fps=30.0) == expected_frames
+
+
+def test_inside_edge_exit_can_keep_its_near_lane_through_the_doorway() -> None:
+    actor = Actor(
+        actor_id="edge-exit-offset-crossing",
+        scenario="inside_edge_exit_left",  # type: ignore[arg-type]
+        x=2.30,
+        height=1.74,
+        start_ms=200.0,
+        end_ms=4_200.0,
+        exit_crossing_offset_x_m=0.55,
+    )
+    duration = actor.end_ms - actor.start_ms
+
+    crossing = actor_state(actor, actor.start_ms + duration * 0.78)
+    end = actor_state(actor, actor.end_ms)
+
+    assert crossing is not None and end is not None
+    assert crossing[0][0] == pytest.approx(2.85)
+    assert crossing[0][1] == pytest.approx(0.0)
+    assert end[0][0] == pytest.approx(2.80)
+
+
+def test_visibility_profile_defaults_open_and_supports_camera_half_spaces() -> None:
+    profile = SyntheticVisibilityProfile(outside_max_center_y_m=-0.2)
+
+    assert profile.allows("inside", 4.0)
+    assert profile.allows("outside", -0.3)
+    assert not profile.allows("outside", -0.1)
+    with pytest.raises(ValueError, match="minimum"):
+        SyntheticVisibilityProfile(
+            outside_min_center_y_m=0.2,
+            outside_max_center_y_m=-0.2,
+        )
 
 
 def test_active_reconstruction_hard_negatives_never_cross_partition() -> None:

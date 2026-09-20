@@ -12,6 +12,7 @@ import pytest
 import torch
 
 import smartcampus.passage.training.train as train_module
+from smartcampus.passage.context_sequence import CONTEXT_STEP_DIM
 from smartcampus.passage.training.curriculum import CurriculumCounts, build_curriculum
 from smartcampus.passage.training.failure_reconstruction import load_family_specs
 
@@ -38,7 +39,7 @@ from smartcampus.passage.training.train import (
     _class_weight_values,
     _class_weight_report,
     _dataset_cache_binding,
-    _deduplicate_event_endpoint_labels,
+    _redundant_event_endpoint_indices,
     _event_metrics,
     _labelled_window_oracle_event_metrics,
     _label_lifecycle_windows,
@@ -168,6 +169,30 @@ def test_dataset_cache_binding_ignores_model_training_function_changes(
     assert after == before
 
 
+def test_dataset_cache_binding_tracks_start_decision_horizon() -> None:
+    counts = CurriculumCounts().scaled(0.001)
+    one_second = _dataset_cache_binding(
+        split="cache-start-horizon",
+        counts=counts,
+        base_seed=321,
+        tracker_path=train_module.DEFAULT_TRACKER,
+        camera_pitch_sensitivity=False,
+        start_observe_seconds=1.0,
+    )
+    one_and_half_seconds = _dataset_cache_binding(
+        split="cache-start-horizon",
+        counts=counts,
+        base_seed=321,
+        tracker_path=train_module.DEFAULT_TRACKER,
+        camera_pitch_sensitivity=False,
+        start_observe_seconds=1.5,
+    )
+
+    assert one_second["start_observe_seconds"] == 1.0
+    assert one_and_half_seconds["start_observe_seconds"] == 1.5
+    assert one_second != one_and_half_seconds
+
+
 def test_automatic_dataset_cache_reuses_generated_observations(tmp_path, monkeypatch):
     monkeypatch.setattr(train_module, "_REPO_ROOT", tmp_path)
     monkeypatch.setattr(train_module, "_dataset_cache_binding", lambda **kwargs: {"synthetic": 1})
@@ -272,7 +297,82 @@ def test_reconstructed_family_population_reuses_base_cache(monkeypatch: pytest.M
     assert calls[1]["counts"] == _zero_curriculum_counts()
     assert calls[0]["dataset_workers"] == 7
     assert calls[1]["dataset_workers"] == 7
-    assert receipt["mode"] == "composed_base_plus_family_delta"
+    assert receipt["mode"] == "composed_base_plus_reconstruction_shards"
+    assert receipt["family_shards"][0]["case_ids"] == ["edge"]
+
+
+def test_reconstructed_family_population_reuses_cached_leading_bundle(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    base = _empty_dataset_build()
+    family = _empty_dataset_build()
+    calls: list[dict[str, object]] = []
+
+    def fake_build_or_load_dataset(**kwargs: object):
+        calls.append(kwargs)
+        return (family if kwargs.get("family_specs") else base), {"loaded": True}
+
+    monkeypatch.setattr(train_module, "_build_or_load_dataset", fake_build_or_load_dataset)
+    monkeypatch.setattr(train_module, "_largest_cached_family_prefix", lambda **_kwargs: 2)
+    specs = tuple(
+        {"case_id": case_id, "synthetic_family": {"generator": {}}}
+        for case_id in ("old-a", "old-b", "new-c")
+    )
+
+    _merged, receipt = _build_or_load_population(
+        cache_path=None,
+        split="train",
+        counts=CurriculumCounts().scaled(0.001),
+        base_seed=1,
+        camera_pitch_sensitivity=False,
+        family_specs=specs,
+        family_count=25,
+        dataset_workers=3,
+    )
+
+    assert len(calls) == 3
+    assert calls[1]["family_specs"] == specs[:2]
+    assert calls[2]["family_specs"] == (specs[2],)
+    assert receipt["family_shards"][0]["case_ids"] == ["old-a", "old-b"]
+    assert receipt["family_shards"][1]["case_ids"] == ["new-c"]
+
+
+def test_reconstructed_family_population_supports_per_family_counts(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    base = _empty_dataset_build()
+    family = _empty_dataset_build()
+    calls: list[dict[str, object]] = []
+
+    def fake_build_or_load_dataset(**kwargs: object):
+        calls.append(kwargs)
+        return (family if kwargs.get("family_specs") else base), {"loaded": True}
+
+    monkeypatch.setattr(train_module, "_build_or_load_dataset", fake_build_or_load_dataset)
+    specs = tuple(
+        {"case_id": case_id, "synthetic_family": {"generator": {}}}
+        for case_id in ("old-a", "new-b")
+    )
+
+    _merged, receipt = _build_or_load_population(
+        cache_path=None,
+        split="train",
+        counts=CurriculumCounts().scaled(0.001),
+        base_seed=1,
+        camera_pitch_sensitivity=False,
+        family_specs=specs,
+        family_count=25,
+        family_count_overrides={"new-b": 7},
+        dataset_workers=3,
+    )
+
+    assert len(calls) == 3
+    assert calls[1]["family_specs"] == (specs[0],)
+    assert calls[1]["family_count"] == 25
+    assert calls[2]["family_specs"] == (specs[1],)
+    assert calls[2]["family_count"] == 7
+    assert receipt["family_shards"][0]["family_count"] == 25
+    assert receipt["family_shards"][1]["family_count"] == 7
 
 
 def test_family_specs_accept_windows_utf8_bom(tmp_path: Path) -> None:
@@ -443,6 +543,7 @@ def _sample(
         crossing_event_ms=event_ms,
         crossing_direction=direction,
         features=torch.zeros((3, 80), dtype=torch.float32),
+        context_features=torch.zeros((3, CONTEXT_STEP_DIM), dtype=torch.float32),
     )
 
 
@@ -478,6 +579,14 @@ def test_base_prior_keeps_population_mass_ratio_and_mean_weight(negative, positi
     assert report["class_weights"] == list(weights)
     assert report["base_label_counts"] == {0: 6, 1: 2}
     assert report["family_label_counts"]["reconstruction:case"] == {0: negative, 1: positive}
+    assert report["boundary_label_counts"]["end"] == {
+        0: 6 + negative,
+        1: 2 + positive,
+    }
+    assert report["family_boundary_label_counts"]["reconstruction:case"]["end"] == {
+        0: negative,
+        1: positive,
+    }
     assert report["weighted_positive_fraction"] == pytest.approx(0.25)
 
 
@@ -673,6 +782,7 @@ def test_labelled_window_oracle_does_not_repair_ambiguous_runtime_inputs() -> No
         decision_timestamp_ms=1_250.0,
         decision_frame_index=12,
         features=torch.zeros((3, 80), dtype=torch.float32),
+        context_features=torch.zeros((3, CONTEXT_STEP_DIM), dtype=torch.float32),
     )
     truth = TruthEvent(
         world_id="event-unit",
@@ -710,7 +820,7 @@ def test_labelled_window_oracle_does_not_repair_ambiguous_runtime_inputs() -> No
     assert metrics["ambiguous_runtime_windows_abstained"] == 1
 
 
-def test_same_event_endpoint_fragments_have_one_positive_training_target() -> None:
+def test_same_event_endpoint_fragments_exclude_hidden_ownership_from_loss() -> None:
     first = _sample(
         boundary="end",
         camera_role="outside",
@@ -742,14 +852,16 @@ def test_same_event_endpoint_fragments_have_one_positive_training_target() -> No
     destination.sample_id = "event-unit:inside:3:start"
     destination.local_track_id = 3
 
-    suppressed = _deduplicate_event_endpoint_labels([first, second, destination])
+    redundant = _redundant_event_endpoint_indices([first, second, destination])
 
-    assert suppressed == 1
+    assert redundant == {1}
     assert first.label == 1
     assert first.crossing_event_ms == 1_000.0
-    assert second.label == 0
-    assert second.crossing_event_ms is None
-    assert second.crossing_direction is None
+    # Hidden actor truth may exclude a redundant fragment from supervision, but
+    # must not turn an otherwise valid crossing witness into a negative label.
+    assert second.label == 1
+    assert second.crossing_event_ms == 1_000.0
+    assert second.crossing_direction == "entry"
     # Source and destination are distinct witnesses and both stay positive.
     assert destination.label == 1
     assert destination.crossing_event_ms == 1_000.0

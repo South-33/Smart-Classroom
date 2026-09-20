@@ -16,10 +16,12 @@ from .failure_reconstruction import load_family_specs
 from .installed_evaluation import _load_checkpoint, _window_feature_summary
 from .train import (
     DEFAULT_DATASET_WORKERS,
+    DEFAULT_HISTORY_SECONDS,
+    DEFAULT_START_OBSERVE_SECONDS,
     _batches,
     _build_or_load_dataset,
-    _collate,
     _event_metrics,
+    _model_logits,
     _predict_runtime,
     _sample_metrics,
     _sha256_file,
@@ -31,10 +33,9 @@ from .train import (
 def _negative_probability_diagnostics(model, samples, *, device: torch.device, batch_size: int):
     by_boundary: dict[str, list[dict[str, object]]] = {"start": [], "end": []}
     for batch in _batches(samples, batch_size=batch_size, shuffle_seed=None):
-        padded, lengths, decision_context, _labels = _collate(batch, device=device)
-        probabilities = torch.softmax(
-            model(padded, lengths, decision_context=decision_context), dim=-1
-        )[:, 1].cpu().tolist()
+        probabilities = torch.softmax(_model_logits(model, batch, device=device), dim=-1)[
+            :, 1
+        ].cpu().tolist()
         for sample, probability in zip(batch, probabilities, strict=True):
             if sample.label != 0:
                 continue
@@ -70,6 +71,14 @@ def main(argv: Sequence[str] | None = None) -> None:
     parser.add_argument("--base-seed", type=int, default=20260917)
     parser.add_argument("--batch-size", type=int, default=64)
     parser.add_argument("--dataset-workers", type=int, default=DEFAULT_DATASET_WORKERS)
+    parser.add_argument(
+        "--start-observe-seconds",
+        type=float,
+        help=(
+            "override checkpoint-bound target-track evidence before a start decision; "
+            "legacy checkpoints imply 1.0 s"
+        ),
+    )
     parser.add_argument("--device", default="auto")
     parser.add_argument("--report", type=Path)
     args = parser.parse_args(argv)
@@ -87,6 +96,18 @@ def main(argv: Sequence[str] | None = None) -> None:
         parser.error("--scale 0 requires at least one usable --family-spec")
     # Reject an invalid checkpoint before spending time generating a population.
     model, metadata = _load_checkpoint(args.model)
+    checkpoint_start_observe_seconds = float(
+        metadata.get("start_observe_seconds", DEFAULT_START_OBSERVE_SECONDS)
+    )
+    start_observe_seconds = (
+        checkpoint_start_observe_seconds
+        if args.start_observe_seconds is None
+        else float(args.start_observe_seconds)
+    )
+    if not 0.1 <= start_observe_seconds <= DEFAULT_HISTORY_SECONDS:
+        parser.error(
+            f"--start-observe-seconds must be within 0.1..{DEFAULT_HISTORY_SECONDS}"
+        )
     counts = (
         _zero_curriculum_counts()
         if args.scale == 0.0
@@ -98,6 +119,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         split="checkpoint-synthetic-eval",
         counts=counts,
         base_seed=args.base_seed,
+        start_observe_seconds=start_observe_seconds,
         family_specs=family_specs,
         family_count=args.family_count,
         dataset_workers=args.dataset_workers,
@@ -151,6 +173,9 @@ def main(argv: Sequence[str] | None = None) -> None:
             "base_seed": args.base_seed,
             "family_specs": family_specs,
             "family_count": args.family_count if family_specs else 0,
+            "start_observe_seconds": start_observe_seconds,
+            "checkpoint_start_observe_seconds": checkpoint_start_observe_seconds,
+            "timing_override": args.start_observe_seconds is not None,
             "worlds": dataset.worlds,
             "truth_events": dataset.truth_events,
             "observable_truth_events": dataset.observable_truth_events,

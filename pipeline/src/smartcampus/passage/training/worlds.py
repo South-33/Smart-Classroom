@@ -66,6 +66,7 @@ class Actor:
     near_y_m: float = 0.36
     sweep_width_m: float = 0.28
     sweep_depth_m: float = 0.06
+    exit_crossing_offset_x_m: float = 0.0
     retreat_x_m: float = 1.65
     retreat_y_m: float = 1.20
 
@@ -157,6 +158,9 @@ def actor_state(
     near_y = float(getattr(actor, "near_y_m", 0.36))
     sweep_width = max(0.02, float(getattr(actor, "sweep_width_m", 0.28)))
     sweep_depth = float(getattr(actor, "sweep_depth_m", 0.06))
+    crossing_x = float(actor.x) + side * float(
+        getattr(actor, "exit_crossing_offset_x_m", 0.0)
+    )
 
     # Waypoints deliberately separate visible near-camera motion from physical
     # crossing. Camera A sits just inside the partition and looks into the room,
@@ -166,8 +170,8 @@ def actor_state(
         (near_x, near_y),
         (near_x + side * sweep_width, near_y + sweep_depth),
         (near_x + side * 0.04, max(0.24, near_y - 0.02)),
-        (float(actor.x), 0.0),
-        (float(actor.x) - side * 0.05, -1.10),
+        (crossing_x, 0.0),
+        (crossing_x - side * 0.05, -1.10),
     )
     knots = (0.0, 0.34, 0.47, 0.61, 0.78, 1.0)
     segment = next(

@@ -120,6 +120,7 @@ def test_reconstruction_family_can_vary_near_camera_path_and_effective_camera_do
         near_y_m=[0.32, 0.4],
         sweep_width_m=[0.22, 0.32],
         sweep_depth_m=[0.03, 0.08],
+        exit_crossing_offset_x_m=[0.45, 0.55],
         motion_style="backward",
     )
     spec["synthetic_family"]["generator"]["camera"] = {
@@ -127,14 +128,19 @@ def test_reconstruction_family_can_vary_near_camera_path_and_effective_camera_do
         "inside_pitch_deg": [8.0, 12.0],
         "inside_hfov_deg": [102.0, 108.0],
     }
+    spec["synthetic_family"]["generator"]["visibility"] = {
+        "outside_max_center_y_m": [-0.30, -0.10],
+    }
     item = next(generate_family(spec, count=1, split="near-camera", base_seed=23))
     generated = item.world.actors[0]
     assert 0.5 <= generated.near_offset_x_m <= 0.6
     assert 0.32 <= generated.near_y_m <= 0.4
     assert 0.22 <= generated.sweep_width_m <= 0.32
+    assert 0.45 <= generated.exit_crossing_offset_x_m <= 0.55
     assert set(item.observation_options["camera"]) == {
         "inside_yaw_offset_deg", "inside_pitch_deg", "inside_hfov_deg"
     }
+    assert -0.30 <= item.observation_options["visibility"]["outside_max_center_y_m"] <= -0.10
     assert samples_for_world(item).runtime_samples
 
 

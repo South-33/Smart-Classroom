@@ -83,6 +83,13 @@ def load_track_checkpoint(path: str | Path) -> tuple[PassageTrackGRU, dict[str, 
     hidden_size = int(payload.get("hidden_size", 0))
     if hidden_size < 1:
         raise ValueError("Passage checkpoint hidden_size must be positive")
+    if "start_observe_seconds" in payload:
+        checkpoint_start_observe_seconds = float(payload["start_observe_seconds"])
+        if not 0.1 <= checkpoint_start_observe_seconds <= DEFAULT_MAX_HISTORY_SECONDS:
+            raise ValueError(
+                "Passage checkpoint start_observe_seconds must be within "
+                f"0.1..{DEFAULT_MAX_HISTORY_SECONDS}"
+            )
     state_dict = payload.get("state_dict")
     if not isinstance(state_dict, Mapping):
         raise ValueError("Passage checkpoint is missing state_dict")
@@ -114,24 +121,47 @@ class PassagePilotRuntime:
         run_id: str,
         sample_hz: float = DEFAULT_SAMPLE_HZ,
         history_seconds: float = DEFAULT_MAX_HISTORY_SECONDS,
-        start_observe_seconds: float = DEFAULT_START_OBSERVE_SECONDS,
+        start_observe_seconds: float | None = None,
         min_sequence_steps: int = DEFAULT_MIN_SEQUENCE_STEPS,
         settle_ms: float = DEFAULT_SETTLE_MS,
         candidate_id: str | None = None,
     ) -> None:
         if min_sequence_steps < 2:
             raise ValueError("Passage pilot requires at least two sequence steps")
-        if start_observe_seconds < 0.0:
-            raise ValueError("Passage start observation duration must be non-negative")
         self.model_path = Path(model_path).expanduser().resolve()
         self.model, self.checkpoint_metadata, self.model_sha256 = load_track_checkpoint(
             self.model_path
         )
+        checkpoint_has_start_timing = "start_observe_seconds" in self.checkpoint_metadata
+        checkpoint_start_observe_seconds = float(
+            self.checkpoint_metadata.get(
+                "start_observe_seconds", DEFAULT_START_OBSERVE_SECONDS
+            )
+        )
+        resolved_start_observe_seconds = (
+            checkpoint_start_observe_seconds
+            if start_observe_seconds is None
+            else float(start_observe_seconds)
+        )
+        if not 0.1 <= resolved_start_observe_seconds <= history_seconds:
+            raise ValueError(
+                "Passage start observation duration must be within 0.1 seconds and "
+                "the configured history duration"
+            )
+        if (
+            checkpoint_has_start_timing
+            and start_observe_seconds is not None
+            and abs(resolved_start_observe_seconds - checkpoint_start_observe_seconds) > 1e-9
+        ):
+            raise ValueError(
+                "Passage runtime start_observe_seconds does not match the checkpoint-bound "
+                "training horizon"
+            )
         self.run_id = str(run_id)
         self.candidate_id = str(candidate_id or f"track-gru-{self.model_sha256[:12]}")
         self.sample_hz = float(sample_hz)
         self.history_seconds = float(history_seconds)
-        self.start_observe_seconds = float(start_observe_seconds)
+        self.start_observe_seconds = resolved_start_observe_seconds
         self.min_sequence_steps = int(min_sequence_steps)
         self.settle_ms = float(settle_ms)
         self._settler = AnonymousBoundarySettler(settle_ms=self.settle_ms)

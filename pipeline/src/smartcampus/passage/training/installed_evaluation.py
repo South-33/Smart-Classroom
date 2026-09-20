@@ -20,6 +20,17 @@ from ..track_sequence import (
     TRACK_STEP_FEATURES,
     pack_decision_context,
 )
+from ..context_sequence import (
+    CONTEXT_FUTURE_SECONDS,
+    CONTEXT_HISTORY_SECONDS,
+    CONTEXT_SAMPLE_HZ,
+    CONTEXT_STEP_DIM,
+    CONTEXT_STEP_FEATURES,
+    PassageContextGRU,
+    build_context_sequence,
+    mask_context_sequence,
+)
+from ..context_residual import PassageContextResidualGRU
 from .installed_replay import (
     _master_seconds_to_role_seconds,
     _role_seconds_to_master_seconds,
@@ -28,6 +39,7 @@ from .installed_replay import (
 from .runtime_tape import (
     BoundaryPrediction,
     LifecycleWindow,
+    RuntimeTape,
     SettledEvent,
     lifecycle_windows,
     recorded_runtime_tape,
@@ -139,12 +151,16 @@ def _label_window(window: LifecycleWindow, truth: Mapping[str, Any]) -> dict[str
     }
 
 
-def _load_checkpoint(path: Path) -> tuple[PassageTrackGRU, dict[str, Any]]:
+def _load_checkpoint(
+    path: Path,
+) -> tuple[PassageTrackGRU | PassageContextGRU | PassageContextResidualGRU, dict[str, Any]]:
     payload = torch.load(path, map_location="cpu", weights_only=True)
     if not isinstance(payload, Mapping):
         raise ValueError("Passage checkpoint must be a mapping")
+    schema_version = int(payload.get("schema_version", 0))
+    if schema_version not in {2, 3, 4}:
+        raise ValueError(f"unsupported Passage checkpoint schema: {schema_version}")
     expected = {
-        "schema_version": 2,
         "input_dim": TRACK_STEP_DIM,
         "decision_context_dim": DECISION_CONTEXT_DIM,
         "decision_context_features": list(DECISION_CONTEXT_FEATURES),
@@ -164,10 +180,77 @@ def _load_checkpoint(path: Path) -> tuple[PassageTrackGRU, dict[str, Any]]:
     hidden_size = int(payload.get("hidden_size", 0))
     if hidden_size < 1:
         raise ValueError("Passage checkpoint hidden_size must be positive")
+    start_observe_seconds = float(
+        payload.get("start_observe_seconds", DEFAULT_START_OBSERVE_SECONDS)
+    )
+    if not 0.1 <= start_observe_seconds <= DEFAULT_HISTORY_SECONDS:
+        raise ValueError(
+            "Passage checkpoint start_observe_seconds must be within "
+            f"0.1..{DEFAULT_HISTORY_SECONDS}"
+        )
     state_dict = payload.get("state_dict")
     if not isinstance(state_dict, Mapping):
         raise ValueError("Passage checkpoint is missing state_dict")
-    model = PassageTrackGRU(hidden_size=hidden_size, decision_head=decision_head)
+    model: PassageTrackGRU | PassageContextGRU | PassageContextResidualGRU
+    if schema_version == 2:
+        model = PassageTrackGRU(hidden_size=hidden_size, decision_head=decision_head)
+    else:
+        context_expected = {
+            "context_input_dim": CONTEXT_STEP_DIM,
+            "context_features": list(CONTEXT_STEP_FEATURES),
+            "context_sample_hz": CONTEXT_SAMPLE_HZ,
+            "context_history_seconds": CONTEXT_HISTORY_SECONDS,
+            "context_future_seconds": CONTEXT_FUTURE_SECONDS,
+        }
+        context_mismatches = {
+            key: {"expected": value, "actual": payload.get(key)}
+            for key, value in context_expected.items()
+            if payload.get(key) != value
+        }
+        if context_mismatches:
+            raise ValueError(
+                f"Passage context checkpoint contract mismatch: {context_mismatches}"
+            )
+        context_mode = str(payload.get("context_mode", ""))
+        if context_mode not in {"target_camera", "both"}:
+            raise ValueError(f"unsupported Passage checkpoint context mode: {context_mode!r}")
+        context_hidden_size = int(payload.get("context_hidden_size", 0))
+        if context_hidden_size < 1:
+            raise ValueError("Passage checkpoint context_hidden_size must be positive")
+        if schema_version == 3:
+            if payload.get("model_kind") != "track_context_gru":
+                raise ValueError("Passage schema-3 checkpoint must use track_context_gru")
+            model = PassageContextGRU(
+                hidden_size=hidden_size,
+                context_hidden_size=context_hidden_size,
+                context_mode=context_mode,  # type: ignore[arg-type]
+            )
+        else:
+            residual_expected = {
+                "model_kind": "track_context_residual_gru",
+                "context_architecture": "residual",
+                "local_model_frozen": True,
+            }
+            residual_mismatches = {
+                key: {"expected": value, "actual": payload.get(key)}
+                for key, value in residual_expected.items()
+                if payload.get(key) != value
+            }
+            if residual_mismatches:
+                raise ValueError(
+                    f"Passage residual checkpoint contract mismatch: {residual_mismatches}"
+                )
+            base_model_sha256 = str(payload.get("base_model_sha256", ""))
+            if len(base_model_sha256) != 64:
+                raise ValueError("Passage residual checkpoint is missing base_model_sha256")
+            local_model = PassageTrackGRU(hidden_size=hidden_size, decision_head=decision_head)
+            model = PassageContextResidualGRU(
+                local_model,
+                context_hidden_size=context_hidden_size,
+                context_mode=context_mode,  # type: ignore[arg-type]
+                residual_boundary_mode=str(payload.get("residual_boundary_mode", "both")),
+                freeze_local=True,
+            )
     model.load_state_dict(state_dict)
     model.eval()
     metadata = {key: value for key, value in payload.items() if key != "state_dict"}
@@ -240,7 +323,8 @@ def _window_feature_summary(features: torch.Tensor) -> dict[str, Any]:
 def _score_windows(
     windows: Sequence[LifecycleWindow],
     *,
-    model: PassageTrackGRU,
+    model: PassageTrackGRU | PassageContextGRU | PassageContextResidualGRU,
+    context_tape: RuntimeTape | None = None,
 ) -> list[dict[str, Any]]:
     if not windows:
         return []
@@ -252,7 +336,31 @@ def _score_windows(
         dtype=torch.float32,
     )
     with torch.inference_mode():
-        logits = model(padded, lengths, decision_context=context)
+        if isinstance(model, (PassageContextGRU, PassageContextResidualGRU)):
+            if context_tape is None:
+                raise ValueError("Passage context checkpoint requires synchronized camera context")
+            context_sequences = [
+                mask_context_sequence(
+                    build_context_sequence(context_tape, window),
+                    target_camera_role=window.camera_role,
+                    mode=model.context_mode,
+                )
+                for window in windows
+            ]
+            context_lengths = torch.tensor(
+                [len(sequence) for sequence in context_sequences], dtype=torch.long
+            )
+            context_padded = pad_sequence(context_sequences, batch_first=True)
+            logits = model(
+                padded,
+                lengths,
+                decision_context=context,
+                context_sequences=context_padded,
+                context_lengths=context_lengths,
+            )
+        else:
+            context_sequences = []
+            logits = model(padded, lengths, decision_context=context)
         probabilities = torch.softmax(logits, dim=-1)
         predictions = torch.argmax(logits, dim=-1)
     rows: list[dict[str, Any]] = []
@@ -275,6 +383,9 @@ def _score_windows(
                 "evidence_frame_index": int(window.evidence_frame_index),
                 "decision_frame_index": int(window.decision_frame_index),
                 "sequence_steps": len(window.features),
+                "context_steps": (
+                    len(context_sequences[len(rows)]) if context_sequences else 0
+                ),
                 "feature_summary": _window_feature_summary(window.features),
                 "prediction": int(prediction),
                 "prediction_name": PassageTrackGRU.CLASS_NAMES[int(prediction)],
@@ -283,6 +394,35 @@ def _score_windows(
             }
         )
     return rows
+
+
+def _merge_runtime_tapes(tapes: Sequence[RuntimeTape]) -> RuntimeTape:
+    observations = sorted(
+        (row for tape in tapes for row in tape.observations),
+        key=lambda row: (
+            float(row["timestamp_ms"]),
+            str(row["slot_id"]),
+            int(row["local_track_id"]),
+        ),
+    )
+    boundaries = sorted(
+        (boundary for tape in tapes for boundary in tape.boundaries),
+        key=lambda boundary: (
+            boundary.timestamp_ms,
+            boundary.slot_id,
+            boundary.local_track_id,
+        ),
+    )
+    camera_samples = sorted(
+        (sample for tape in tapes for sample in tape.camera_samples),
+        key=lambda sample: (sample.timestamp_ms, sample.slot_id, sample.frame_index),
+    )
+    return RuntimeTape(
+        tuple(observations),
+        tuple(boundaries),
+        frozenset(key for tape in tapes for key in tape.censored_births),
+        tuple(camera_samples),
+    )
 
 
 def _settled_event_truth_status(
@@ -510,12 +650,27 @@ def evaluate_installed_traces(
     trace_dir: Path,
     ground_truth_path: Path,
     model_path: Path,
+    start_observe_seconds: float | None = None,
 ) -> dict[str, Any]:
+    model, checkpoint_metadata = _load_checkpoint(model_path)
+    checkpoint_start_observe_seconds = float(
+        checkpoint_metadata.get("start_observe_seconds", DEFAULT_START_OBSERVE_SECONDS)
+    )
+    resolved_start_observe_seconds = (
+        checkpoint_start_observe_seconds
+        if start_observe_seconds is None
+        else float(start_observe_seconds)
+    )
+    if not 0.1 <= resolved_start_observe_seconds <= DEFAULT_HISTORY_SECONDS:
+        raise ValueError(
+            f"start_observe_seconds must be within 0.1..{DEFAULT_HISTORY_SECONDS}"
+        )
     truth = json.loads(ground_truth_path.read_text(encoding="utf-8"))
     if not isinstance(truth, Mapping):
         raise ValueError("installed Passage ground truth must be a JSON object")
 
     windows: list[LifecycleWindow] = []
+    tapes: list[RuntimeTape] = []
     trace_bindings: dict[str, Any] = {}
     lifecycle_counters: dict[str, Any] = {}
     for slot_id, role in CAMERA_ROLES.items():
@@ -524,11 +679,12 @@ def evaluate_installed_traces(
             raise FileNotFoundError(f"missing installed Passage replay trace: {trace_path}")
         rows = _load_jsonl(trace_path)
         tape = recorded_runtime_tape(rows, camera_roles={slot_id: role})
+        tapes.append(tape)
         slot_windows, counters = lifecycle_windows(
             tape,
             sample_hz=DEFAULT_SAMPLE_HZ,
             history_seconds=DEFAULT_HISTORY_SECONDS,
-            start_observe_seconds=DEFAULT_START_OBSERVE_SECONDS,
+            start_observe_seconds=resolved_start_observe_seconds,
             min_sequence_steps=DEFAULT_MIN_SEQUENCE_STEPS,
         )
         windows.extend(slot_windows)
@@ -548,8 +704,15 @@ def evaluate_installed_traces(
             item.boundary,
         )
     )
-    model, checkpoint_metadata = _load_checkpoint(model_path)
-    scored = _score_windows(windows, model=model)
+    timing = _timing_report(truth)
+    context_tape: RuntimeTape | None = None
+    if isinstance(model, (PassageContextGRU, PassageContextResidualGRU)):
+        if not timing.get("cross_camera_timing_usable"):
+            raise ValueError(
+                "Passage context checkpoint requires reviewed capture-time cross-camera alignment"
+            )
+        context_tape = _merge_runtime_tapes(tapes)
+    scored = _score_windows(windows, model=model, context_tape=context_tape)
 
     truth_status_counts: Counter[str] = Counter()
     endpoint_match_counts: defaultdict[str, int] = defaultdict(int)
@@ -586,7 +749,6 @@ def evaluate_installed_traces(
     )
     unlabelled_windows = int(truth_status_counts.get("unlabelled", 0))
     metrics = _metric_summary(scored)
-    timing = _timing_report(truth)
     settled_event_metrics: dict[str, Any] | None = None
     legacy_alignment_event_diagnostic: dict[str, Any] | None = None
     if timing.get("cross_camera_timing_usable"):
@@ -642,7 +804,9 @@ def evaluate_installed_traces(
         "window_policy": {
             "sample_hz": DEFAULT_SAMPLE_HZ,
             "history_seconds": DEFAULT_HISTORY_SECONDS,
-            "start_observe_seconds": DEFAULT_START_OBSERVE_SECONDS,
+            "start_observe_seconds": resolved_start_observe_seconds,
+            "checkpoint_start_observe_seconds": checkpoint_start_observe_seconds,
+            "timing_override": start_observe_seconds is not None,
             "min_sequence_steps": DEFAULT_MIN_SEQUENCE_STEPS,
         },
         "lifecycle_counters": lifecycle_counters,
@@ -691,12 +855,21 @@ def main(argv: Sequence[str] | None = None) -> None:
     parser.add_argument("--trace-dir", type=Path, required=True)
     parser.add_argument("--ground-truth", type=Path, required=True)
     parser.add_argument("--model", type=Path, required=True)
+    parser.add_argument(
+        "--start-observe-seconds",
+        type=float,
+        help=(
+            "override the checkpoint-bound elapsed target-track evidence before a start "
+            "decision; omitted uses checkpoint timing (legacy checkpoints imply 1.0 s)"
+        ),
+    )
     parser.add_argument("--report", type=Path)
     args = parser.parse_args(argv)
     report = evaluate_installed_traces(
         trace_dir=args.trace_dir,
         ground_truth_path=args.ground_truth,
         model_path=args.model,
+        start_observe_seconds=args.start_observe_seconds,
     )
     rendered = json.dumps(report, indent=2, sort_keys=True)
     print(rendered)

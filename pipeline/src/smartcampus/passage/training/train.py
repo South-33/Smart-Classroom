@@ -36,6 +36,17 @@ from smartcampus.passage.track_sequence import (
     pack_decision_context,
     parameter_count,
 )
+from smartcampus.passage.context_sequence import (
+    CONTEXT_FUTURE_SECONDS,
+    CONTEXT_HISTORY_SECONDS,
+    CONTEXT_SAMPLE_HZ,
+    CONTEXT_STEP_DIM,
+    CONTEXT_STEP_FEATURES,
+    PassageContextGRU,
+    build_context_sequence,
+    mask_context_sequence,
+)
+from smartcampus.passage.context_residual import PassageContextResidualGRU
 
 from .worlds import (
     CrowdedWorld,
@@ -63,6 +74,7 @@ from .synthetic import (
     SyntheticCadenceProfile,
     SyntheticDetectorArtifactProfile,
     SyntheticPoseProfile,
+    SyntheticVisibilityProfile,
     assert_runtime_boundary,
     camera_domain_variants,
     camera_pitch_variants,
@@ -73,6 +85,7 @@ from .synthetic import (
 from .runtime_tape import (
     BoundaryPrediction,
     LifecycleWindow,
+    RuntimeTape,
     SettledEvent,
     lifecycle_windows,
     predicted_direction,
@@ -97,8 +110,10 @@ DEFAULT_SEED = 917
 SUPPORTED_CLASS_WEIGHTING = ("inverse_frequency", "base_prior", "none")
 DEFAULT_DATASET_WORKERS = 4
 ACTIVE_CAMERA_GEOMETRY_PROFILE = CAMERA_GEOMETRY_PROFILE
-DATASET_CACHE_SCHEMA_VERSION = 1
+DATASET_CACHE_SCHEMA_VERSION = 2
 DATASET_CACHE_LOCK_TIMEOUT_SECONDS = 1800
+PassageModel = PassageTrackGRU | PassageContextGRU | PassageContextResidualGRU
+ContextPassageModel = PassageContextGRU | PassageContextResidualGRU
 _REPO_ROOT = Path(__file__).resolve().parents[5]
 _DATASET_CACHE_SOURCE_PATHS = (
     "pipeline/src/smartcampus/passage/training/worlds.py",
@@ -109,6 +124,7 @@ _DATASET_CACHE_SOURCE_PATHS = (
     "pipeline/src/smartcampus/passage/training/synthetic.py",
     "pipeline/src/smartcampus/passage/training/motion.py",
     "pipeline/src/smartcampus/passage/training/runtime_tape.py",
+    "pipeline/src/smartcampus/passage/context_sequence.py",
     "pipeline/src/smartcampus/person/sfsort_adapter.py",
     "pipeline/src/smartcampus/person/vendor/sfsort.py",
     "pipeline/src/smartcampus/person/yolo_pose_frame.py",
@@ -133,6 +149,7 @@ class RuntimeDecisionSample:
     decision_timestamp_ms: float
     decision_frame_index: int
     features: torch.Tensor
+    context_features: torch.Tensor
 
 
 @dataclass(slots=True)
@@ -252,6 +269,44 @@ def _merge_dataset_builds(*parts: DatasetBuild) -> DatasetBuild:
     )
 
 
+def _automatic_dataset_cache_path(binding: Mapping[str, Any]) -> Path:
+    cache_key = hashlib.sha256(json.dumps(binding, sort_keys=True).encode()).hexdigest()
+    return _REPO_ROOT / "output" / "passage" / "datasets" / f"{cache_key}.pt"
+
+
+def _largest_cached_family_prefix(
+    *,
+    split: str,
+    family_specs: Sequence[Mapping[str, Any]],
+    family_count: int,
+    base_seed: int,
+    camera_pitch_sensitivity: bool,
+    start_observe_seconds: float = DEFAULT_START_OBSERVE_SECONDS,
+) -> int:
+    """Find the largest already-cached leading family bundle.
+
+    Reconstruction seeds are keyed by case_id rather than family position, so
+    an older leading bundle can be merged with newly appended family shards
+    without changing the generated worlds.
+    """
+
+    zero_counts = _zero_curriculum_counts()
+    for prefix_count in range(len(family_specs), 1, -1):
+        binding = _dataset_cache_binding(
+            split=split,
+            counts=zero_counts,
+            base_seed=base_seed,
+            tracker_path=DEFAULT_TRACKER,
+            camera_pitch_sensitivity=camera_pitch_sensitivity,
+            start_observe_seconds=start_observe_seconds,
+            family_specs=family_specs[:prefix_count],
+            family_count=family_count,
+        )
+        if _automatic_dataset_cache_path(binding).is_file():
+            return prefix_count
+    return 0
+
+
 def _build_or_load_population(
     *,
     cache_path: Path | None,
@@ -259,12 +314,28 @@ def _build_or_load_population(
     counts: CurriculumCounts,
     base_seed: int,
     camera_pitch_sensitivity: bool,
+    start_observe_seconds: float = DEFAULT_START_OBSERVE_SECONDS,
     family_specs: Sequence[Mapping[str, Any]],
     family_count: int,
+    family_count_overrides: Mapping[str, int] | None = None,
     dataset_workers: int = 1,
 ) -> tuple[DatasetBuild, dict[str, Any]]:
     """Reuse the base curriculum cache and build only new reconstructed-family deltas."""
 
+    overrides = dict(family_count_overrides or {})
+    if any(int(value) < 1 for value in overrides.values()):
+        raise ValueError("reconstructed family count overrides must be positive")
+    family_ids = {str(spec["case_id"]) for spec in family_specs}
+    unknown_overrides = sorted(set(overrides) - family_ids)
+    if unknown_overrides:
+        raise ValueError(
+            "reconstructed family count override references unknown case_id(s): "
+            + ", ".join(unknown_overrides)
+        )
+    if cache_path is not None and overrides:
+        raise ValueError(
+            "per-family count overrides require automatic reconstruction shard caches"
+        )
     if cache_path is not None or not family_specs:
         return _build_or_load_dataset(
             cache_path=cache_path,
@@ -272,6 +343,7 @@ def _build_or_load_population(
             counts=counts,
             base_seed=base_seed,
             camera_pitch_sensitivity=camera_pitch_sensitivity,
+            start_observe_seconds=start_observe_seconds,
             family_specs=family_specs,
             family_count=family_count,
             dataset_workers=dataset_workers,
@@ -282,22 +354,90 @@ def _build_or_load_population(
         counts=counts,
         base_seed=base_seed,
         camera_pitch_sensitivity=camera_pitch_sensitivity,
+        start_observe_seconds=start_observe_seconds,
         dataset_workers=dataset_workers,
     )
-    family_delta, family_receipt = _build_or_load_dataset(
-        cache_path=None,
+    zero_counts = _zero_curriculum_counts()
+    family_parts: list[DatasetBuild] = []
+    family_receipts: list[dict[str, Any]] = []
+    if overrides:
+        for spec in family_specs:
+            case_id = str(spec["case_id"])
+            resolved_count = int(overrides.get(case_id, family_count))
+            shard, receipt = _build_or_load_dataset(
+                cache_path=None,
+                split=split,
+                counts=zero_counts,
+                base_seed=base_seed,
+                camera_pitch_sensitivity=camera_pitch_sensitivity,
+                start_observe_seconds=start_observe_seconds,
+                family_specs=(spec,),
+                family_count=resolved_count,
+                dataset_workers=dataset_workers,
+            )
+            family_parts.append(shard)
+            family_receipts.append(
+                {
+                    "case_ids": [case_id],
+                    "family_count": resolved_count,
+                    "cache": receipt,
+                }
+            )
+        return _merge_dataset_builds(base, *family_parts), {
+            "mode": "composed_base_plus_reconstruction_shards",
+            "base": base_receipt,
+            "family_shards": family_receipts,
+        }
+    prefix_count = _largest_cached_family_prefix(
         split=split,
-        counts=_zero_curriculum_counts(),
-        base_seed=base_seed,
-        camera_pitch_sensitivity=camera_pitch_sensitivity,
         family_specs=family_specs,
         family_count=family_count,
-        dataset_workers=dataset_workers,
+        base_seed=base_seed,
+        camera_pitch_sensitivity=camera_pitch_sensitivity,
+        start_observe_seconds=start_observe_seconds,
     )
-    return _merge_dataset_builds(base, family_delta), {
-        "mode": "composed_base_plus_family_delta",
+    next_index = 0
+    if prefix_count:
+        prefix_specs = family_specs[:prefix_count]
+        prefix, receipt = _build_or_load_dataset(
+            cache_path=None,
+            split=split,
+            counts=zero_counts,
+            base_seed=base_seed,
+            camera_pitch_sensitivity=camera_pitch_sensitivity,
+            start_observe_seconds=start_observe_seconds,
+            family_specs=prefix_specs,
+            family_count=family_count,
+            dataset_workers=dataset_workers,
+        )
+        family_parts.append(prefix)
+        family_receipts.append(
+            {
+                "case_ids": [str(spec["case_id"]) for spec in prefix_specs],
+                "cache": receipt,
+            }
+        )
+        next_index = prefix_count
+    for spec in family_specs[next_index:]:
+        shard, receipt = _build_or_load_dataset(
+            cache_path=None,
+            split=split,
+            counts=zero_counts,
+            base_seed=base_seed,
+            camera_pitch_sensitivity=camera_pitch_sensitivity,
+            start_observe_seconds=start_observe_seconds,
+            family_specs=(spec,),
+            family_count=family_count,
+            dataset_workers=dataset_workers,
+        )
+        family_parts.append(shard)
+        family_receipts.append(
+            {"case_ids": [str(spec["case_id"])], "cache": receipt}
+        )
+    return _merge_dataset_builds(base, *family_parts), {
+        "mode": "composed_base_plus_reconstruction_shards",
         "base": base_receipt,
-        "family_delta": family_receipt,
+        "family_shards": family_receipts,
     }
 
 
@@ -316,6 +456,7 @@ def _dataset_cache_binding(
     base_seed: int,
     tracker_path: Path,
     camera_pitch_sensitivity: bool,
+    start_observe_seconds: float = DEFAULT_START_OBSERVE_SECONDS,
     family_specs: Sequence[Mapping[str, Any]] = (),
     family_count: int = 100,
 ) -> dict[str, Any]:
@@ -331,7 +472,7 @@ def _dataset_cache_binding(
             _destination_role,
             _source_role,
             _boundary_event,
-            _deduplicate_event_endpoint_labels,
+            _redundant_event_endpoint_indices,
             _label_lifecycle_windows,
             samples_for_world,
             build_dataset,
@@ -368,11 +509,13 @@ def _dataset_cache_binding(
         "tracker_path": str(tracker),
         "tracker_sha256": _sha256_file(tracker),
         "camera_pitch_sensitivity": bool(camera_pitch_sensitivity),
+        "start_observe_seconds": float(start_observe_seconds),
         "camera_geometry_profile": ACTIVE_CAMERA_GEOMETRY_PROFILE,
         "detector_box_projection_profile": DETECTOR_BOX_PROJECTION_PROFILE,
         "pose_profile": asdict(SyntheticPoseProfile()),
         "cadence_profile": asdict(SyntheticCadenceProfile()),
         "detector_artifact_profile": asdict(SyntheticDetectorArtifactProfile()),
+        "visibility_profile": asdict(SyntheticVisibilityProfile()),
         "local_dataset_contract_sha256": local_contract_sha256,
         "track_feature_contract": {
             "sha256": feature_contract_sha256,
@@ -380,6 +523,13 @@ def _dataset_cache_binding(
             "features": list(track_sequence_module.TRACK_STEP_FEATURES),
             "max_delta_seconds": float(track_sequence_module.MAX_DELTA_SECONDS),
             "keypoint_count": int(track_sequence_module.COCO_KEYPOINT_COUNT),
+        },
+        "context_feature_contract": {
+            "step_dim": CONTEXT_STEP_DIM,
+            "features": list(CONTEXT_STEP_FEATURES),
+            "sample_hz": CONTEXT_SAMPLE_HZ,
+            "history_seconds": CONTEXT_HISTORY_SECONDS,
+            "future_seconds": CONTEXT_FUTURE_SECONDS,
         },
         "source_sha256": source_hashes,
     }
@@ -393,6 +543,7 @@ def _build_or_load_dataset(
     base_seed: int,
     tracker_path: Path = DEFAULT_TRACKER,
     camera_pitch_sensitivity: bool = False,
+    start_observe_seconds: float = DEFAULT_START_OBSERVE_SECONDS,
     family_specs: Sequence[Mapping[str, Any]] = (),
     family_count: int = 100,
     dataset_workers: int = 1,
@@ -404,12 +555,12 @@ def _build_or_load_dataset(
         base_seed=base_seed,
         tracker_path=tracker_path,
         camera_pitch_sensitivity=camera_pitch_sensitivity,
+        start_observe_seconds=start_observe_seconds,
         family_specs=family_specs,
         family_count=family_count,
     )
     if cache_path is None:
-        cache_key = hashlib.sha256(json.dumps(binding, sort_keys=True).encode()).hexdigest()
-        cache_path = _REPO_ROOT / "output" / "passage" / "datasets" / f"{cache_key}.pt"
+        cache_path = _automatic_dataset_cache_path(binding)
     def load_existing() -> tuple[DatasetBuild, dict[str, Any]] | None:
         if not cache_path.is_file():
             return None
@@ -450,6 +601,7 @@ def _build_or_load_dataset(
             base_seed=base_seed,
             tracker_path=tracker_path,
             camera_pitch_sensitivity=camera_pitch_sensitivity,
+            start_observe_seconds=start_observe_seconds,
             family_specs=family_specs,
             family_count=family_count,
             dataset_workers=dataset_workers,
@@ -554,15 +706,16 @@ def _scorer_sources(label: Mapping[str, Any]) -> tuple[str, ...]:
     return () if actor_id is None else (str(actor_id),)
 
 
-def _deduplicate_event_endpoint_labels(samples: Sequence[TrackSample]) -> int:
-    """Keep one supervised positive per physical event and endpoint.
+def _redundant_event_endpoint_indices(samples: Sequence[TrackSample]) -> set[int]:
+    """Find extra same-event endpoint witnesses that should not enter the loss.
 
-    Fragmented camera-local tracks are still separate runtime inputs. Offline
-    scorer truth only defines which one of several same-person, same-event,
-    same-endpoint lifecycle boundaries is the positive target. The nearest
-    boundary evidence to the physical crossing is retained; the other fragments
-    become ordinary negative training examples. No runtime stitching or camera
-    peer selection is performed here.
+    Fragmented camera-local tracks remain separate runtime inputs. Offline actor
+    truth may identify that several fragments belong to the same physical event,
+    but that hidden fact cannot make one observable fragment ``crossing`` and a
+    nearly equivalent fragment ``no_crossing`` merely because one must "own" the
+    event. Keep the closest witness as the supervised target and exclude the
+    redundant witnesses from the loss. They remain runtime-eligible so event
+    scoring still exposes duplicate or ambiguous predictions.
     """
 
     groups: dict[tuple[str, str, str, float, str], list[int]] = defaultdict(list)
@@ -584,7 +737,7 @@ def _deduplicate_event_endpoint_labels(samples: Sequence[TrackSample]) -> int:
             )
         ].append(index)
 
-    suppressed = 0
+    redundant: set[int] = set()
     for indices in groups.values():
         if len(indices) <= 1:
             continue
@@ -602,18 +755,15 @@ def _deduplicate_event_endpoint_labels(samples: Sequence[TrackSample]) -> int:
         for index in indices:
             if index == winner:
                 continue
-            sample = samples[index]
-            sample.label = 0
-            sample.crossing_event_ms = None
-            sample.crossing_direction = None
-            suppressed += 1
-    return suppressed
+            redundant.add(index)
+    return redundant
 
 
 def _label_lifecycle_windows(
     windows: Sequence[LifecycleWindow],
     scorer_labels: Sequence[Mapping[str, Any]],
     *,
+    tape: RuntimeTape | None = None,
     world_id: str,
     family: str,
     events_by_actor: Mapping[str, Sequence[tuple[str, float]]],
@@ -621,6 +771,11 @@ def _label_lifecycle_windows(
     lifecycle_counters: Mapping[str, int],
 ) -> WorldSampleBuild:
     """Attach offline truth only after causal windows are finalized."""
+
+    runtime_tape = RuntimeTape(()) if tape is None else tape
+    context_by_evidence_id = {
+        window.evidence_id: build_context_sequence(runtime_tape, window) for window in windows
+    }
 
     sources_by_key: dict[tuple[str, int, int], tuple[str, ...]] = {}
     actors_by_track: dict[tuple[str, int], set[str]] = defaultdict(set)
@@ -647,6 +802,7 @@ def _label_lifecycle_windows(
             decision_timestamp_ms=window.decision_timestamp_ms,
             decision_frame_index=window.decision_frame_index,
             features=window.features,
+            context_features=context_by_evidence_id[window.evidence_id],
         )
         for window in windows
     ]
@@ -688,10 +844,12 @@ def _label_lifecycle_windows(
                 crossing_event_ms=event_ms,
                 crossing_direction=direction,
                 features=window.features,
+                context_features=context_by_evidence_id[window.evidence_id],
             )
         )
 
-    redundant_event_endpoint_labels = _deduplicate_event_endpoint_labels(candidates)
+    redundant_indices = _redundant_event_endpoint_indices(candidates)
+    redundant_event_endpoint_labels = len(redundant_indices)
     observable_event_keys = {
         (
             sample.world_id,
@@ -706,7 +864,7 @@ def _label_lifecycle_windows(
     # An identical observation sequence with the same lifecycle context cannot
     # legitimately be taught two opposite labels. Start and end are distinct
     # causal decisions and are represented explicitly by the classifier head.
-    drop_indices: set[int] = set()
+    conflict_indices: set[int] = set()
     conflicting_identical_boundaries = 0
     by_track: dict[tuple[str, int, str], list[int]] = defaultdict(list)
     for index, sample in enumerate(candidates):
@@ -719,9 +877,11 @@ def _label_lifecycle_windows(
                 if (
                     left.features.shape == right.features.shape
                     and torch.equal(left.features, right.features)
+                    and left.context_features.shape == right.context_features.shape
+                    and torch.equal(left.context_features, right.context_features)
                     and left.label != right.label
                 ):
-                    drop_indices.update((left_index, right_index))
+                    conflict_indices.update((left_index, right_index))
                     conflicting_identical_boundaries += 1
 
     sequence_omitted_event_keys = {
@@ -732,8 +892,9 @@ def _label_lifecycle_windows(
             round(float(sample.crossing_event_ms), 6),
         )
         for index, sample in enumerate(candidates)
-        if index in drop_indices and sample.crossing_event_ms is not None
+        if index in conflict_indices and sample.crossing_event_ms is not None
     }
+    drop_indices = redundant_indices | conflict_indices
     samples = [
         sample for index, sample in enumerate(candidates) if index not in drop_indices
     ]
@@ -793,6 +954,7 @@ def samples_for_world(
         stress_profile=replace(calibrated_observation_stress_v2(), **options.get("detector", {})),
         pair_source_skew_ms=pair_skew,
         motion_styles={actor_id: styles[name] for actor_id, name in options.get("motion_styles", {}).items()} or None,
+        visibility_profile=SyntheticVisibilityProfile(**options.get("visibility", {})),
     )
     tape, labels = runtime_track_replay(
         world,
@@ -803,6 +965,7 @@ def samples_for_world(
         pose_profile=pose_profile or SyntheticPoseProfile(**options.get("pose", {})),
         cadence_profile=cadence_profile or SyntheticCadenceProfile(**options.get("cadence", {})),
         detector_artifact_profile=detector_artifact_profile or SyntheticDetectorArtifactProfile(**options.get("detector_artifacts", {})),
+        visibility_profile=SyntheticVisibilityProfile(**options.get("visibility", {})),
         retire_tracks=retire_tracks,
     )
     assert_runtime_boundary(tape.observations)
@@ -837,6 +1000,7 @@ def samples_for_world(
     return _label_lifecycle_windows(
         windows,
         labels,
+        tape=tape,
         world_id=world.world_id,
         family=item.family,
         events_by_actor=truth_by_actor,
@@ -852,6 +1016,7 @@ def build_dataset(
     base_seed: int,
     tracker_path: Path = DEFAULT_TRACKER,
     camera_pitch_sensitivity: bool = False,
+    start_observe_seconds: float = DEFAULT_START_OBSERVE_SECONDS,
     family_specs: Sequence[Mapping[str, Any]] = (),
     family_count: int = 100,
     dataset_workers: int = 1,
@@ -876,6 +1041,7 @@ def build_dataset(
         samples_for_world,
         tracker_path=tracker_path,
         camera_pitch_sensitivity=camera_pitch_sensitivity,
+        start_observe_seconds=start_observe_seconds,
     )
     executor: ProcessPoolExecutor | None = None
     if dataset_workers > 1 and len(items) > 1:
@@ -1002,8 +1168,38 @@ def _collate(
     return padded, lengths, decision_context, labels
 
 
+def _model_logits(
+    model: PassageModel,
+    batch: Sequence[RuntimeDecisionSample],
+    *,
+    device: torch.device,
+) -> torch.Tensor:
+    padded, lengths, decision_context = _collate_inputs(batch, device=device)
+    if isinstance(model, (PassageContextGRU, PassageContextResidualGRU)):
+        contexts = [
+            mask_context_sequence(
+                sample.context_features,
+                target_camera_role=sample.camera_role,
+                mode=model.context_mode,
+            )
+            for sample in batch
+        ]
+        context_lengths = torch.tensor(
+            [context.shape[0] for context in contexts], dtype=torch.long
+        )
+        context_padded = pad_sequence(contexts, batch_first=True).to(device)
+        return model(
+            padded,
+            lengths,
+            decision_context=decision_context,
+            context_sequences=context_padded,
+            context_lengths=context_lengths,
+        )
+    return model(padded, lengths, decision_context=decision_context)
+
+
 def _predict_runtime(
-    model: PassageTrackGRU,
+    model: PassageModel,
     samples: Sequence[RuntimeDecisionSample],
     *,
     device: torch.device,
@@ -1015,10 +1211,7 @@ def _predict_runtime(
     predicted_rows: list[tuple[RuntimeDecisionSample, int]] = []
     with torch.inference_mode():
         for batch in _batches(samples, batch_size=batch_size, shuffle_seed=None):
-            padded, lengths, decision_context = _collate_inputs(batch, device=device)
-            predictions = torch.argmax(
-                model(padded, lengths, decision_context=decision_context), dim=-1
-            ).cpu().tolist()
+            predictions = torch.argmax(_model_logits(model, batch, device=device), dim=-1).cpu().tolist()
             predicted_rows.extend(
                 (sample, int(predicted))
                 for sample, predicted in zip(batch, predictions, strict=True)
@@ -1027,7 +1220,7 @@ def _predict_runtime(
 
 
 def _sample_metrics(
-    model: PassageTrackGRU,
+    model: PassageModel,
     samples: Sequence[TrackSample],
     *,
     device: torch.device,
@@ -1049,8 +1242,10 @@ def _sample_metrics(
     all_labels: list[int] = []
     with torch.inference_mode():
         for batch in _batches(samples, batch_size=batch_size, shuffle_seed=None):
-            padded, lengths, decision_context, labels = _collate(batch, device=device)
-            logits = model(padded, lengths, decision_context=decision_context)
+            labels = torch.tensor(
+                [sample.label for sample in batch], dtype=torch.long, device=device
+            )
+            logits = _model_logits(model, batch, device=device)
             predictions = torch.argmax(logits, dim=-1).cpu().tolist()
             probabilities = torch.softmax(logits, dim=-1)[:, 1].cpu().tolist()
             truth = labels.cpu().tolist()
@@ -1437,12 +1632,45 @@ def train_model(
     learning_rate: float,
     seed: int,
     decision_head: str = "boundary_film_linear",
+    context_mode: str = "none",
+    context_architecture: str = "joint",
+    initial_local_model: PassageTrackGRU | None = None,
+    context_residual_boundary: str = "both",
     class_weighting: str = "none",
-) -> PassageTrackGRU:
+) -> PassageModel:
     if not train_samples:
         raise ValueError("training dataset is empty")
+    if context_mode not in {"none", "target_camera", "both"}:
+        raise ValueError(f"unsupported Passage context mode: {context_mode!r}")
+    if context_architecture not in {"joint", "residual"}:
+        raise ValueError(f"unsupported Passage context architecture: {context_architecture!r}")
+    if context_mode == "none" and context_architecture != "joint":
+        raise ValueError("Passage residual context architecture requires context_mode")
+    if context_architecture == "residual" and initial_local_model is None:
+        raise ValueError("Passage residual context architecture requires an initial local model")
+    if context_residual_boundary not in {"both", "start_only"}:
+        raise ValueError(f"unsupported context residual boundary: {context_residual_boundary!r}")
+    if context_architecture != "residual" and context_residual_boundary != "both":
+        raise ValueError("context residual boundary applies only to residual context architecture")
     torch.manual_seed(seed)
-    model = PassageTrackGRU(hidden_size=32, decision_head=decision_head).to(device)
+    model: PassageModel
+    if context_mode == "none":
+        model = PassageTrackGRU(hidden_size=32, decision_head=decision_head).to(device)
+    elif context_architecture == "residual":
+        assert initial_local_model is not None
+        model = PassageContextResidualGRU(
+            initial_local_model,
+            context_hidden_size=16,
+            context_mode=context_mode,  # type: ignore[arg-type]
+            residual_boundary_mode=context_residual_boundary,
+            freeze_local=True,
+        ).to(device)
+    else:
+        model = PassageContextGRU(
+            hidden_size=32,
+            context_hidden_size=16,
+            context_mode=context_mode,  # type: ignore[arg-type]
+        ).to(device)
     weight_values = _class_weight_values(train_samples, class_weighting=class_weighting)
     if weight_values is None:
         criterion = torch.nn.CrossEntropyLoss()
@@ -1450,7 +1678,10 @@ def train_model(
         criterion = torch.nn.CrossEntropyLoss(
             weight=torch.tensor(weight_values, dtype=torch.float32, device=device)
         )
-    optimizer = torch.optim.AdamW(model.parameters(), lr=learning_rate, weight_decay=1e-4)
+    trainable_parameters = [parameter for parameter in model.parameters() if parameter.requires_grad]
+    if not trainable_parameters:
+        raise RuntimeError("Passage model has no trainable parameters")
+    optimizer = torch.optim.AdamW(trainable_parameters, lr=learning_rate, weight_decay=1e-4)
 
     for epoch in range(epochs):
         model.train()
@@ -1459,13 +1690,13 @@ def train_model(
             batch_size=batch_size,
             shuffle_seed=seed + epoch,
         ):
-            padded, lengths, decision_context, labels = _collate(batch, device=device)
-            optimizer.zero_grad(set_to_none=True)
-            loss = criterion(
-                model(padded, lengths, decision_context=decision_context), labels
+            labels = torch.tensor(
+                [sample.label for sample in batch], dtype=torch.long, device=device
             )
+            optimizer.zero_grad(set_to_none=True)
+            loss = criterion(_model_logits(model, batch, device=device), labels)
             loss.backward()
-            torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)
+            torch.nn.utils.clip_grad_norm_(trainable_parameters, max_norm=1.0)
             optimizer.step()
     return model
 
@@ -1515,11 +1746,17 @@ def _class_weight_report(
     """Expose loss composition so adding coverage cannot hide a changed prior."""
     weights = _class_weight_values(train_samples, class_weighting=class_weighting)
     family_counts: dict[str, Counter[int]] = defaultdict(Counter)
+    boundary_counts: dict[str, Counter[int]] = defaultdict(Counter)
+    family_boundary_counts: dict[str, dict[str, Counter[int]]] = defaultdict(
+        lambda: defaultdict(Counter)
+    )
     base_counts: Counter[int] = Counter()
     counts: Counter[int] = Counter()
     for sample in train_samples:
         counts[sample.label] += 1
         family_counts[sample.family][sample.label] += 1
+        boundary_counts[sample.boundary][sample.label] += 1
+        family_boundary_counts[sample.family][sample.boundary][sample.label] += 1
         if not sample.family.startswith("reconstruction:"):
             base_counts[sample.label] += 1
     effective = weights if weights is not None else (1.0, 1.0)
@@ -1530,6 +1767,17 @@ def _class_weight_report(
         "family_label_counts": {
             family: {label: labels[label] for label in (0, 1)}
             for family, labels in sorted(family_counts.items())
+        },
+        "boundary_label_counts": {
+            boundary: {label: labels[label] for label in (0, 1)}
+            for boundary, labels in sorted(boundary_counts.items())
+        },
+        "family_boundary_label_counts": {
+            family: {
+                boundary: {label: labels[label] for label in (0, 1)}
+                for boundary, labels in sorted(boundaries.items())
+            }
+            for family, boundaries in sorted(family_boundary_counts.items())
         },
         "weighted_label_mass": mass,
         "weighted_positive_fraction": mass[1] / sum(mass),
@@ -1550,16 +1798,27 @@ def run_experiment(
     seed: int,
     device_name: str,
     camera_pitch_sensitivity: bool,
+    start_observe_seconds: float = DEFAULT_START_OBSERVE_SECONDS,
     decision_head: str = "boundary_film_linear",
+    context_mode: str = "none",
+    context_architecture: str = "joint",
+    context_init_model: Path | None = None,
+    context_residual_boundary: str = "both",
     class_weighting: str = "none",
     train_inside_edge_entry: int = 0,
     train_dataset_cache: Path | None = None,
     evaluation_dataset_cache: Path | None = None,
     family_specs: Sequence[Mapping[str, Any]] = (),
-    family_count: int = 100,
+    train_family_count: int = 100,
+    evaluation_family_count: int = 100,
+    train_family_count_overrides: Mapping[str, int] | None = None,
     dataset_workers: int = 1,
-) -> tuple[PassageTrackGRU, dict[str, Any]]:
+) -> tuple[PassageModel, dict[str, Any]]:
     experiment_started = time.perf_counter()
+    if not 0.1 <= float(start_observe_seconds) <= DEFAULT_HISTORY_SECONDS:
+        raise ValueError(
+            f"start_observe_seconds must be within 0.1..{DEFAULT_HISTORY_SECONDS}"
+        )
     train_counts = DEFAULT_COUNTS.scaled(train_scale)
     if train_inside_edge_entry < 0:
         raise ValueError("train_inside_edge_entry must be non-negative")
@@ -1573,10 +1832,12 @@ def run_experiment(
         cache_path=train_dataset_cache,
         split="track-sequence-train",
         family_specs=family_specs,
-        family_count=family_count,
+        family_count=train_family_count,
+        family_count_overrides=train_family_count_overrides,
         counts=train_counts,
         base_seed=20260916,
         camera_pitch_sensitivity=camera_pitch_sensitivity,
+        start_observe_seconds=start_observe_seconds,
         dataset_workers=dataset_workers,
     )
     train_dataset_seconds = time.perf_counter() - phase_started
@@ -1585,10 +1846,11 @@ def run_experiment(
         cache_path=evaluation_dataset_cache,
         split="track-sequence-eval",
         family_specs=family_specs,
-        family_count=family_count,
+        family_count=evaluation_family_count,
         counts=evaluation_counts,
         base_seed=20260917,
         camera_pitch_sensitivity=camera_pitch_sensitivity,
+        start_observe_seconds=start_observe_seconds,
         dataset_workers=dataset_workers,
     )
     evaluation_dataset_seconds = time.perf_counter() - phase_started
@@ -1597,6 +1859,26 @@ def run_experiment(
         device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     else:
         device = torch.device(device_name)
+    initial_local_model: PassageTrackGRU | None = None
+    context_init_receipt: dict[str, Any] | None = None
+    if context_architecture == "residual":
+        if context_mode == "none":
+            raise ValueError("residual context architecture requires target_camera or both context")
+        if context_init_model is None:
+            raise ValueError("residual context architecture requires context_init_model")
+        from .installed_evaluation import _load_checkpoint
+
+        loaded_model, init_metadata = _load_checkpoint(context_init_model)
+        if not isinstance(loaded_model, PassageTrackGRU):
+            raise ValueError("residual context initialization must be a local PassageTrackGRU checkpoint")
+        initial_local_model = loaded_model
+        context_init_receipt = {
+            "path": str(context_init_model),
+            "sha256": _sha256_file(context_init_model),
+            "metadata": init_metadata,
+        }
+    elif context_init_model is not None:
+        raise ValueError("context_init_model is only valid with residual context architecture")
     phase_started = time.perf_counter()
     model = train_model(
         training_samples,
@@ -1606,6 +1888,10 @@ def run_experiment(
         learning_rate=learning_rate,
         seed=seed,
         decision_head=decision_head,
+        context_mode=context_mode,
+        context_architecture=context_architecture,
+        initial_local_model=initial_local_model,
+        context_residual_boundary=context_residual_boundary,
         class_weighting=class_weighting,
     )
     training_seconds = time.perf_counter() - phase_started
@@ -1635,23 +1921,55 @@ def run_experiment(
     phase_started = time.perf_counter()
     labelled_window_oracle = _labelled_window_oracle_event_metrics(evaluation)
     oracle_scoring_seconds = time.perf_counter() - phase_started
+    if isinstance(model, PassageTrackGRU):
+        model_kind = "track_gru"
+        report_mode = "simple_per_track_bbox_pose_gru"
+    elif isinstance(model, PassageContextResidualGRU):
+        model_kind = "track_context_residual_gru"
+        report_mode = "frozen_local_plus_anonymous_camera_context_residual_gru"
+    else:
+        model_kind = "track_context_gru"
+        report_mode = "target_track_plus_anonymous_camera_context_gru"
     report = {
-        "schema_version": 13,
-        "mode": "simple_per_track_bbox_pose_gru",
+        "schema_version": 14,
+        "mode": report_mode,
         "model": {
+            "kind": model_kind,
             "hidden_size": model.hidden_size,
             "parameters": parameter_count(model),
+            "trainable_parameters": sum(
+                parameter.numel() for parameter in model.parameters() if parameter.requires_grad
+            ),
             "input_dim": TRACK_STEP_DIM,
             "decision_context_dim": DECISION_CONTEXT_DIM,
             "decision_context_features": list(DECISION_CONTEXT_FEATURES),
-            "decision_head": model.decision_head,
+            "decision_head": getattr(model, "decision_head", "boundary_film_linear"),
+            "context_mode": getattr(model, "context_mode", "none"),
+            "context_architecture": (
+                "residual" if isinstance(model, PassageContextResidualGRU)
+                else "joint" if isinstance(model, PassageContextGRU)
+                else "none"
+            ),
+            "context_residual_boundary": getattr(
+                model, "residual_boundary_mode", "both"
+            ),
+            "context_hidden_size": getattr(model, "context_hidden_size", 0),
+            "context_input_dim": CONTEXT_STEP_DIM,
             "classes": list(PassageTrackGRU.CLASS_NAMES),
         },
         "features": list(TRACK_STEP_FEATURES),
+        "context": {
+            "features": list(CONTEXT_STEP_FEATURES),
+            "sample_hz": CONTEXT_SAMPLE_HZ,
+            "history_seconds": CONTEXT_HISTORY_SECONDS,
+            "future_seconds": CONTEXT_FUTURE_SECONDS,
+            "target_track_excluded": True,
+            "identity_features": False,
+        },
         "sequence": {
             "sample_hz": DEFAULT_SAMPLE_HZ,
             "max_history_seconds": DEFAULT_HISTORY_SECONDS,
-            "start_observe_seconds": DEFAULT_START_OBSERVE_SECONDS,
+            "start_observe_seconds": float(start_observe_seconds),
             "minimum_steps": DEFAULT_MIN_SEQUENCE_STEPS,
             "cadence_profile": SyntheticCadenceProfile().name,
             "cadence_note": (
@@ -1694,7 +2012,7 @@ def run_experiment(
             "description": (
                 "at most one bounded start window and one bounded end window per camera-local tracker episode; "
                 "one physical event supervises at most one source-end and one destination-start boundary; "
-                "redundant same-event endpoint fragments are negative targets"
+                "redundant same-event endpoint fragments are excluded from supervised loss rather than relabelled as negatives"
             ),
             "event_association_ms": DEFAULT_EVENT_ASSOCIATION_MS,
             "event_settlement_ms": DEFAULT_EVENT_SETTLEMENT_MS,
@@ -1710,7 +2028,7 @@ def run_experiment(
                 "retained as contaminated numeric history; synthetic actor truth is used only at the decision frame"
             ),
             "fragmented_event_endpoints": (
-                "offline scorer truth keeps the same-event endpoint boundary whose evidence is closest to the physical crossing; all runtime fragments remain separate inputs and no runtime stitching is performed"
+                "offline scorer truth keeps the same-event endpoint boundary whose evidence is closest to the physical crossing for supervised loss; redundant fragments remain runtime inputs and keep their physical-event label for diagnostics"
             ),
             "identical_start_end_windows": (
                 "opposite-label identical inputs are excluded and counted; scorer truth never chooses one side"
@@ -1721,7 +2039,11 @@ def run_experiment(
         },
         "training": {
             "reconstruction_specs": list(family_specs),
-            "worlds_per_reconstructed_family": family_count if family_specs else 0,
+            "worlds_per_reconstructed_family": train_family_count if family_specs else 0,
+            "reconstructed_family_count_overrides": dict(
+                sorted((train_family_count_overrides or {}).items())
+            ),
+            "context_init_model": context_init_receipt,
             "scale": train_scale,
             "curriculum_counts": asdict(train_counts),
             "epochs": epochs,
@@ -1772,6 +2094,9 @@ def run_experiment(
             "sequence_omitted_truth_preview": evaluation.sequence_omitted_truth_preview,
         },
         "evaluation": {
+            "worlds_per_reconstructed_family": (
+                evaluation_family_count if family_specs else 0
+            ),
             "event": event_metrics,
             "lifecycle_sample": sample_metrics,
             "labelled_window_oracle_event": labelled_window_oracle,
@@ -1796,7 +2121,7 @@ def run_experiment(
             "Event inference runs on every runtime-eligible lifecycle window; ambiguous scorer windows are excluded only from supervised sample metrics/loss, never from inference.",
             "Event settlement receives only anonymous boundary predictions; truth is used only after emission for scoring.",
             "The labelled-window oracle replaces the classifier with honest supervised boundary labels only; ambiguous runtime windows still abstain, so it diagnoses event handling but is not a production upper bound.",
-            "Offline labels assign at most one positive source boundary and one positive destination boundary to each physical event; redundant same-endpoint fragments remain runtime inputs but are negative classifier targets.",
+            "Offline labels assign at most one supervised positive source boundary and one supervised positive destination boundary to each physical event; redundant same-endpoint fragments remain runtime inputs and are excluded from supervised loss rather than relabelled as negatives.",
             (
                 "Start/end lifecycle context uses the selected tiny decision head; "
                 "separate_boundary_linear keeps one shared GRU but permits boundary-specific linear decision surfaces."
@@ -1830,12 +2155,45 @@ def main(argv: Sequence[str] | None = None) -> None:
     )
     parser.add_argument("--epochs", type=int, default=12)
     parser.add_argument("--family-spec", type=Path, action="append", default=[], help="reconstruction JSON or folder of accumulated family specs")
-    parser.add_argument("--family-count", type=int, default=100, help="worlds per family per split; train/eval always use independent seeds")
+    parser.add_argument(
+        "--family-count",
+        type=int,
+        help="compatibility alias: set both --train-family-count and --evaluation-family-count",
+    )
+    parser.add_argument(
+        "--train-family-count",
+        type=int,
+        help="worlds per reconstructed family in the training split (default: 100)",
+    )
+    parser.add_argument(
+        "--train-family-count-override",
+        action="append",
+        default=[],
+        metavar="CASE_ID=COUNT",
+        help=(
+            "override the training world count for one reconstructed family; repeat for "
+            "multiple families while evaluation keeps --evaluation-family-count"
+        ),
+    )
+    parser.add_argument(
+        "--evaluation-family-count",
+        type=int,
+        help="worlds per reconstructed family in the independent evaluation split (default: 100)",
+    )
     parser.add_argument(
         "--dataset-workers",
         type=int,
         default=DEFAULT_DATASET_WORKERS,
         help="parallel synthetic-world generation workers; dataset content is deterministic across worker counts",
+    )
+    parser.add_argument(
+        "--start-observe-seconds",
+        type=float,
+        default=DEFAULT_START_OBSERVE_SECONDS,
+        help=(
+            "elapsed target-track evidence before a start decision; experiment-only timing "
+            f"within 0.1..{DEFAULT_HISTORY_SECONDS} seconds"
+        ),
     )
     parser.add_argument(
         "--train-inside-edge-entry",
@@ -1864,6 +2222,38 @@ def main(argv: Sequence[str] | None = None) -> None:
         help="tiny lifecycle decision head; runtime track features remain unchanged",
     )
     parser.add_argument(
+        "--context-mode",
+        choices=("none", "target_camera", "both"),
+        default="none",
+        help=(
+            "optional anonymous synchronized camera context; target_camera masks the peer "
+            "camera and both exposes both installed camera roles"
+        ),
+    )
+    parser.add_argument(
+        "--context-architecture",
+        choices=("joint", "residual"),
+        default="joint",
+        help=(
+            "joint retrains local+context together; residual freezes an existing local checkpoint "
+            "and learns only an additive context correction"
+        ),
+    )
+    parser.add_argument(
+        "--context-init-model",
+        type=Path,
+        help="local schema-2 Passage checkpoint used as the frozen baseline for residual context",
+    )
+    parser.add_argument(
+        "--context-residual-boundary",
+        choices=("both", "start_only"),
+        default="both",
+        help=(
+            "scope the residual context correction; start_only preserves the frozen "
+            "local checkpoint exactly for end decisions"
+        ),
+    )
+    parser.add_argument(
         "--class-weighting",
         choices=SUPPORTED_CLASS_WEIGHTING,
         default="none",
@@ -1890,9 +2280,67 @@ def main(argv: Sequence[str] | None = None) -> None:
             0.02 if args.evaluation_scale is None else float(args.evaluation_scale)
         )
 
+    if args.family_count is not None and (
+        args.train_family_count is not None or args.evaluation_family_count is not None
+    ):
+        parser.error(
+            "--family-count cannot be combined with --train-family-count or --evaluation-family-count"
+        )
+    if args.family_count is not None:
+        train_family_count = evaluation_family_count = int(args.family_count)
+    else:
+        train_family_count = (
+            100 if args.train_family_count is None else int(args.train_family_count)
+        )
+        evaluation_family_count = (
+            100 if args.evaluation_family_count is None else int(args.evaluation_family_count)
+        )
+    if train_family_count < 1 or evaluation_family_count < 1:
+        parser.error("reconstructed family counts must be positive")
+    family_specs = load_family_specs(args.family_spec)
+    train_family_count_overrides: dict[str, int] = {}
+    for raw_override in args.train_family_count_override:
+        case_id, separator, raw_count = str(raw_override).partition("=")
+        if not separator or not case_id.strip():
+            parser.error("--train-family-count-override must use CASE_ID=COUNT")
+        try:
+            count = int(raw_count)
+        except ValueError:
+            parser.error("--train-family-count-override COUNT must be an integer")
+        if count < 1:
+            parser.error("--train-family-count-override COUNT must be positive")
+        case_id = case_id.strip()
+        if case_id in train_family_count_overrides:
+            parser.error(f"duplicate --train-family-count-override for {case_id}")
+        train_family_count_overrides[case_id] = count
+    known_case_ids = {str(spec["case_id"]) for spec in family_specs}
+    unknown_override_ids = sorted(set(train_family_count_overrides) - known_case_ids)
+    if unknown_override_ids:
+        parser.error(
+            "--train-family-count-override references unknown case_id(s): "
+            + ", ".join(unknown_override_ids)
+        )
+    if not 0.1 <= args.start_observe_seconds <= DEFAULT_HISTORY_SECONDS:
+        parser.error(
+            f"--start-observe-seconds must be within 0.1..{DEFAULT_HISTORY_SECONDS}"
+        )
+    if args.context_architecture == "residual":
+        if args.context_mode == "none":
+            parser.error("--context-architecture residual requires --context-mode target_camera or both")
+        if args.context_init_model is None:
+            parser.error("--context-architecture residual requires --context-init-model")
+    elif args.context_init_model is not None:
+        parser.error("--context-init-model is only valid with --context-architecture residual")
+    if args.context_architecture != "residual" and args.context_residual_boundary != "both":
+        parser.error(
+            "--context-residual-boundary start_only requires --context-architecture residual"
+        )
+
     model, report = run_experiment(
-        family_specs=load_family_specs(args.family_spec),
-        family_count=args.family_count,
+        family_specs=family_specs,
+        train_family_count=train_family_count,
+        evaluation_family_count=evaluation_family_count,
+        train_family_count_overrides=train_family_count_overrides,
         dataset_workers=args.dataset_workers,
         train_scale=train_scale,
         evaluation_scale=evaluation_scale,
@@ -1902,7 +2350,12 @@ def main(argv: Sequence[str] | None = None) -> None:
         seed=args.seed,
         device_name=args.device,
         camera_pitch_sensitivity=args.pitch_sensitivity,
+        start_observe_seconds=args.start_observe_seconds,
         decision_head=args.decision_head,
+        context_mode=args.context_mode,
+        context_architecture=args.context_architecture,
+        context_init_model=args.context_init_model,
+        context_residual_boundary=args.context_residual_boundary,
         class_weighting=args.class_weighting,
         train_inside_edge_entry=args.train_inside_edge_entry,
         train_dataset_cache=args.train_dataset_cache,
@@ -1924,15 +2377,21 @@ def main(argv: Sequence[str] | None = None) -> None:
         args.report.write_text(rendered + "\n", encoding="utf-8")
     if args.model is not None:
         args.model.parent.mkdir(parents=True, exist_ok=True)
-        torch.save(
-            {
-                "schema_version": 2,
+        checkpoint_schema = (
+            2 if isinstance(model, PassageTrackGRU)
+            else 4 if isinstance(model, PassageContextResidualGRU)
+            else 3
+        )
+        checkpoint = {
+                "schema_version": checkpoint_schema,
                 "mode": report["mode"],
+                "model_kind": report["model"]["kind"],
                 "input_dim": TRACK_STEP_DIM,
                 "decision_context_dim": DECISION_CONTEXT_DIM,
                 "decision_context_features": list(DECISION_CONTEXT_FEATURES),
-                "decision_head": model.decision_head,
+                "decision_head": getattr(model, "decision_head", "boundary_film_linear"),
                 "hidden_size": model.hidden_size,
+                "start_observe_seconds": float(report["sequence"]["start_observe_seconds"]),
                 "classes": list(PassageTrackGRU.CLASS_NAMES),
                 "features": list(TRACK_STEP_FEATURES),
                 "training_provenance": {
@@ -1943,9 +2402,30 @@ def main(argv: Sequence[str] | None = None) -> None:
                     "data_origin": "synthetic_only",
                 },
                 "state_dict": model.cpu().state_dict(),
-            },
-            args.model,
-        )
+            }
+        if isinstance(model, (PassageContextGRU, PassageContextResidualGRU)):
+            checkpoint.update(
+                {
+                    "context_mode": model.context_mode,
+                    "context_architecture": report["model"]["context_architecture"],
+                    "context_hidden_size": model.context_hidden_size,
+                    "context_input_dim": CONTEXT_STEP_DIM,
+                    "context_features": list(CONTEXT_STEP_FEATURES),
+                    "context_sample_hz": CONTEXT_SAMPLE_HZ,
+                    "context_history_seconds": CONTEXT_HISTORY_SECONDS,
+                    "context_future_seconds": CONTEXT_FUTURE_SECONDS,
+                }
+            )
+        if isinstance(model, PassageContextResidualGRU):
+            init_receipt = report["training"]["context_init_model"]
+            checkpoint.update(
+                {
+                    "base_model_sha256": init_receipt["sha256"],
+                    "local_model_frozen": True,
+                    "residual_boundary_mode": model.residual_boundary_mode,
+                }
+            )
+        torch.save(checkpoint, args.model)
 
 
 if __name__ == "__main__":

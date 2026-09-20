@@ -270,23 +270,19 @@ can assume exist. Do not infer a successful experiment from a handoff alone.
 | Cache locking, family-worker propagation and phase timings are covered by tests. | Reuse caches for model-only changes; fix measured generation/scoring bottlenecks before throwing more GPU at them. |
 | Backward near-camera exit and inside near-camera retreat families reproduce useful failure mechanisms. | Keep both in the regression suite. Improving one at the expense of another is not candidate promotion. |
 | `session4-outside-wide-passby` failed to reproduce the reviewed right-edge birth; fitting required about 45 degrees of yaw. | Keep it rejected. Reinspect geometry/timing instead of treating an extreme camera fit as ordinary variation. |
-| `balanced_posneg_seed20261030/31` reduced synthetic hard-negative errors to 8/800 and 5/800, but both missed the Sep-17 `112605` crossing. | Synthetic progress did not transfer reliably to real data. Keep the real regression visible. |
-| Matched-seed `review_baseprior_seed20261030/31` used identical cached populations and synthetic-only weights. Both still missed `112605`; Session-4 legacy diagnostics were respectively TP/FP/FN = 4/3/0 and 2/1/2. | `base_prior` is a tested diagnostic option, not a demonstrated fix or the default. A shifted class prior alone has not explained the failure. |
+| Correcting the Sep-17 `112605` transfer visibility makes the 1.0 s local GRU recover that reviewed event. Moving to 1.25 s raises broad synthetic F1 and Session-4 entry recall, but on 600 independent backward-edge worlds h100 scored TP/FP/FN = 596/63/4 versus h125 = 592/67/8. | Do not promote the later start horizon. The gain is a shared-objective tradeoff, not a clean timing fix. |
+| Session-4 `entry-1` is the remaining local-model failure: the same inside-start sequence scores about 0.016 on h100 and 0.696 on h125. In h100 embedding space it is closer to synthetic negatives than to any positive inside-start. The existing `inside_edge_entry` mechanism had been present in the simulator but omitted from recent training. | Treat this as a coverage/observability problem, not a threshold problem. The reconstructed entry family reproduces the miss strongly, but adding it to one shared local GRU fixes entry recall at the cost of backward/no-cross regressions. |
+| Synthetic threshold scans, larger start encoders, separate start/end heads, direction specialists, and generic target/both-camera residual context all failed to remove the entry/no-cross tradeoff cleanly. Anonymous lifecycle birth/retirement context helps but is still too coarse. | Stop architecture/dose sweeps. The next model input should be structured transfer evidence: a bounded anonymous peer-camera lifecycle candidate near the target birth, not aggregate nearby-person context and not ReID. |
+| Training reports now expose boundary and family+boundary label composition, and reconstructed families can override training world count independently while evaluation counts stay fixed. | Use these receipts whenever timing or coverage changes; do not hide a changed loss prior behind a higher aggregate F1. |
 
-Next, inspect the missed `112605` start/end windows against synthetic positive and
-hard-negative neighborhoods. Determine whether pose/scale/timing, geometry, missingness,
-or lifecycle labeling makes them different or contradictory. Reconstruct the supported
-mechanism and verify that the current model fails on it before scaling its variations.
-Use paired seeds and the same regression populations to isolate a change. Report family
-label counts and loss composition: adding worlds also changes the training prior.
-Do not select seeds or fit thresholds from real results. Current `112605`/Sep-17 negative
-sessions and Session-4 are reviewed development regressions, not untouched acceptance data.
-
-Keep the camera-local baseline as a comparison. If a reviewed failure needs evidence
-from the opposite camera, testing bounded synchronized context inside the one Passage
-model is allowed. No separate Stage-A lock prevents a necessary simulator/label fix.
-Commit tested experiment checkpoints even when a hypothesis fails; record the result
-and return to the next experiment instead of leaving an indefinitely dirty tree.
+Next, keep the 1.0 s h100 local checkpoint as the frozen comparison and test one bounded
+anonymous transfer representation around a lifecycle boundary: recent compatible peer-camera
+source/end candidates plus their already-available local bbox/pose sequence evidence. Do not
+pair identities or add ReID. Select the representation on synthetic entry/exit + no-cross
+regressions, then verify it on capture-time-aligned real evidence. Sep-17 `112605` can validate
+aligned exit behavior; legacy Session-4 may diagnose local entry behavior but cannot certify
+cross-camera context because its A/B timing is only normalized-position alignment. Do not
+weaken that timing guard or tune thresholds on the reviewed recordings.
 
 ## Confidence
 
