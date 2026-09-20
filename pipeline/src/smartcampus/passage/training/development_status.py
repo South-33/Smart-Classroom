@@ -81,8 +81,8 @@ def build_status() -> dict[str, object]:
             },
             {
                 "priority": 3,
-                "gap": "camera-context prototype has aggregate pose presence/confidence, no peer keypoint geometry or explicit extra decision delay",
-                "next": "evaluate richer bounded existing bbox+pose evidence only for the paired misses where local evidence is demonstrably insufficient",
+                "gap": "bounded anonymous context already carries peer bbox/lifecycle summaries but no peer keypoint geometry; a start-only residual improves synthetic errors yet still misses both reviewed Sep-17 exit endpoints",
+                "next": "do not scale the same context model; add richer bounded existing-camera evidence only if peer pose geometry plausibly explains the paired miss, and keep Session-4 context unqualified until A/B timing is validated",
             },
             {
                 "priority": 4,

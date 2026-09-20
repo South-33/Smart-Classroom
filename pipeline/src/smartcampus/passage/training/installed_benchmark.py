@@ -82,7 +82,7 @@ def benchmark_installed_suite(
     """Score one explicit real-camera suite and preserve complete failure references."""
     if max_sessions <= 0 or max_sessions > 64:
         raise ValueError("max_sessions must be between 1 and 64")
-    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8-sig"))
     if not isinstance(manifest, Mapping):
         raise ValueError("installed benchmark manifest must be a JSON object")
     raw_sessions = manifest.get("sessions") or []

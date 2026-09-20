@@ -102,3 +102,42 @@ def test_installed_benchmark_allows_reviewed_historical_pilot_material(tmp_path:
 
     assert result["session_count"] == 1
     assert result["overall"]["tn"] == 1
+
+
+def test_installed_benchmark_accepts_utf8_bom_manifest(tmp_path: Path) -> None:
+    model = tmp_path / "model.pt"
+    model.write_bytes(b"model")
+    traces, truth = _session_files(tmp_path, "bom")
+    manifest = tmp_path / "bom-suite.json"
+    manifest.write_text(
+        json.dumps({
+            "schema_version": 1,
+            "sessions": [{
+                "session_id": "bom",
+                "split": "development",
+                "trace_dir": str(traces),
+                "ground_truth": str(truth),
+            }],
+        }),
+        encoding="utf-8-sig",
+    )
+    report = {
+        "metrics": {"tp": 0, "fp": 0, "fn": 0, "tn": 1, "labelled_windows": 1},
+        "truth_coverage": {"all_runtime_windows_labelled_unambiguously": True},
+        "timing": {"cross_camera_timing_usable": True},
+        "settled_event_metrics": None,
+        "windows": [{
+            "truth_label": 0,
+            "prediction": 0,
+            "boundary": "start",
+            "camera_role": "inside",
+        }],
+    }
+    with patch(
+        "smartcampus.passage.training.installed_benchmark.evaluate_installed_traces",
+        return_value=report,
+    ):
+        result = benchmark_installed_suite(manifest_path=manifest, model_path=model)
+
+    assert result["session_count"] == 1
+    assert result["overall"]["tn"] == 1
