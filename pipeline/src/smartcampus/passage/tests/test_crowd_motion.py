@@ -1,0 +1,87 @@
+from dataclasses import replace
+import math
+
+import pytest
+
+from smartcampus.passage.training.crowd_motion import GoalWalker, simulate_goal_walkers, _wall_clear
+from smartcampus.passage.training.worlds import Actor, CrowdedWorld, Scene, actor_state, truth_for_crowded_world
+from smartcampus.passage.training.failure_reconstruction import build_failure_spec, generate_family
+from smartcampus.passage.training.train import samples_for_world
+
+
+def _walker(index, start, goal, speed=1.2):
+    return GoalWalker(Actor(str(index), "goal_walk", start[0], 1.7), start, goal, speed)
+
+
+def _truth(actors):
+    return truth_for_crowded_world(CrowdedWorld("unit", "unit", 5, "dynamic", tuple(actors)))
+
+
+def test_goal_motion_is_reproducible_and_truth_follows_actual_motion():
+    walkers = [_walker(0, (2.35, 2), (2.35, -1.4)),
+               _walker(1, (4, -1), (0, -1)), _walker(2, (1, 3), (4, 3))]
+    actors = simulate_goal_walkers(walkers, seed=5, seconds=10)
+    assert actors == simulate_goal_walkers(walkers, seed=5, seconds=10)
+    assert actors != simulate_goal_walkers(walkers, seed=6, seconds=10)
+    assert [(event.actor_id, event.direction) for event in _truth(actors)] == [("0", "exit")]
+    # A requested exit is not a label if the person has not reached the door.
+    unfinished = simulate_goal_walkers([_walker(0, (2.35, 4), (2.35, -1), .1)], seed=5, seconds=2)
+    assert _truth(unfinished) == []
+    shifted = [replace(actor, start_ms=actor.start_ms + 1234, end_ms=actor.end_ms + 1234) for actor in actors]
+    assert _truth(shifted)[0].timestamp_ms == pytest.approx(_truth(actors)[0].timestamp_ms + 1234)
+    assert actor_state(actors[0], 1500) == actor_state(shifted[0], 2734)
+
+
+def test_body_clearance_holds_between_steps_and_traffic_changes_motion():
+    walkers = [_walker(0, (2.35, .7), (2.35, -2), .35),
+               _walker(1, (2.35, 1.3), (2.35, -3), 1.2)]
+    actors = simulate_goal_walkers(walkers, seed=5, seconds=10)
+    alone = simulate_goal_walkers([walkers[1]], seed=5, seconds=10)[0]
+    assert actor_state(actors[1], 1800)[0][1] > actor_state(alone, 1800)[0][1] + .1
+    for timestamp in range(300, 10301, 25):
+        states = [actor_state(actor, timestamp)[0] for actor in actors]
+        assert math.dist(*states) >= .48
+    for actor in actors:
+        points = actor.floor_trajectory
+        for a, b in zip(points, points[1:]):
+            assert _wall_clear(a[1:], b[1:], .24, Scene())
+            duration = (b[0] - a[0]) * (actor.end_ms - actor.start_ms) / 1000
+            assert math.dist(a[1:], b[1:]) <= walkers[int(actor.actor_id)].speed_m_s * duration + 1e-9
+
+
+def test_wall_requires_body_clearance_not_just_a_center_point():
+    scene = Scene()
+    assert not _wall_clear((1, 1), (1, -1), .24, scene)
+    assert not _wall_clear((scene.doorway_min_x + .1, 1), (scene.doorway_min_x + .1, -1), .24, scene)
+    assert _wall_clear((2.35, 1), (2.35, -1), .24, scene)
+    with pytest.raises(ValueError, match="overlaps the partition"):
+        simulate_goal_walkers([_walker(0, (1, .1), (2, 2))], seed=1)
+    tiny_door = replace(scene, doorway_min_x=2.2, doorway_max_x=2.5)
+    with pytest.raises(ValueError, match="cannot fit"):
+        simulate_goal_walkers([_walker(0, (2.35, 2), (2.35, -1))], seed=1, scene=tiny_door)
+
+
+def test_stopping_on_partition_is_not_crossing_until_the_side_changes():
+    actor = Actor("touch", "goal_walk", 2.35, 1.7, start_ms=0, end_ms=1000,
+                  floor_trajectory=((0, 2.35, 1), (.3, 2.35, 0), (.7, 2.35, 0), (1, 2.35, 1)))
+    assert _truth([actor]) == []
+    crossing = replace(actor, floor_trajectory=actor.floor_trajectory[:-1] + ((1, 2.35, -1),))
+    assert _truth([crossing])[0].timestamp_ms == pytest.approx(700)
+
+
+def test_dynamic_family_uses_existing_bbox_pose_and_tracker_path():
+    spec = build_failure_spec(case_id="dynamic-floor", source="synthetic-coverage",
+        failure_type="other", truth="crossing", camera_role="both", start_ms=None, end_ms=None, notes=None)
+    spec["synthetic_family"]["generator"] = {"simulation_seconds": 5, "fps": 15, "actors": [
+        {"scenario": "goal_walk", "x": [2.2, 2.5], "start_y_m": 1.5,
+         "goal_x_m": 2.35, "goal_y_m": -1, "speed_m_s": 1.4},
+        {"scenario": "goal_walk", "x": .5, "start_y_m": -1.5,
+         "goal_x_m": 4.5, "goal_y_m": -1.5, "speed_m_s": .8},
+    ]}
+    item = next(generate_family(spec, count=1, split="unit", base_seed=5))
+    build = samples_for_world(item)
+    assert build.samples and build.runtime_samples
+    assert {event.actor_id for event in _truth(item.world.actors)} == {"actor-0"}
+    # Changing a real provenance label must not change the simulated population.
+    spec["real_evidence"]["truth"] = "no_crossing"
+    assert item == next(generate_family(spec, count=1, split="unit", base_seed=5))

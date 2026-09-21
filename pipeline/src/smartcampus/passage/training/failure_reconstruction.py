@@ -38,6 +38,7 @@ SCENARIOS = (
     "hall_passby", "hall_retreat",
     "inside_passby", "inside_retreat", "inside_edge_linger", "outside_edge_linger",
     "exit_return_entry",
+    "goal_walk",
 )
 
 
@@ -231,6 +232,7 @@ def generate_family(spec: Mapping[str, Any], *, count: int, split: str, base_see
         SyntheticVisibilityProfile,
     )
     from .worlds import calibrated_observation_stress_v2
+    from .crowd_motion import GoalWalker, simulate_goal_walkers
 
     validate_family_specs([spec])
     case_id = str(spec["case_id"])
@@ -239,7 +241,7 @@ def generate_family(spec: Mapping[str, Any], *, count: int, split: str, base_see
     generator = spec["synthetic_family"]["generator"]
     if set(generator) - {
         "actors", "pose", "cadence", "camera", "visibility",
-        "detector_artifacts", "detector", "fps",
+        "detector_artifacts", "detector", "fps", "simulation_seconds",
     }:
         raise ValueError("unknown generator fields; use synthetic parameters, never recorded observations")
     actor_specs = generator["actors"]
@@ -249,13 +251,14 @@ def generate_family(spec: Mapping[str, Any], *, count: int, split: str, base_see
     for index in range(count):
         seed = int.from_bytes(hashlib.sha256(f"{base_seed}:{split}:{case_id}:{index}".encode()).digest()[:8], "big")
         rng = random.Random(seed)
-        actors, motion = [], {}
+        actors, motion, walkers = [], {}, []
         for actor_index, params in enumerate(actor_specs):
             if set(params) - {
                 "scenario", "x", "height_m", "start_ms", "speed_m_s", "motion_style",
                 "near_offset_x_m", "near_y_m", "sweep_width_m", "sweep_depth_m",
                 "exit_crossing_offset_x_m", "retreat_x_m", "retreat_y_m",
                 "entry_excursion_x_m", "entry_excursion_y_m",
+                "start_y_m", "goal_x_m", "goal_y_m", "body_radius_m",
             }:
                 raise ValueError("unknown actor fields; recorded boxes/poses are not synthetic parameters")
             scenario = params.get("scenario")
@@ -313,12 +316,32 @@ def generate_family(spec: Mapping[str, Any], *, count: int, split: str, base_see
                 raise ValueError("inside near-camera sweeps require positive near_y_m")
             if scenario == "outside_wide_passby" and actor.near_y_m >= 0.0:
                 raise ValueError("outside_wide_passby requires negative near_y_m")
-            actors.append(actor_at_speed(actor, _numeric(params.get("speed_m_s", 1.2), rng)))
+            speed = _numeric(params.get("speed_m_s", 1.2), rng)
+            if scenario == "goal_walk":
+                required = {"start_y_m", "goal_x_m", "goal_y_m"}
+                if not required <= params.keys():
+                    raise ValueError("goal_walk requires start_y_m, goal_x_m and goal_y_m")
+                walkers.append(GoalWalker(actor=actor, start=(actor.x, _numeric(params["start_y_m"], rng)),
+                    destination=(_numeric(params["goal_x_m"], rng), _numeric(params["goal_y_m"], rng)),
+                    speed_m_s=speed, radius_m=_numeric(params.get("body_radius_m", 0.24), rng)))
+                actors.append(actor)
+            else:
+                if {"start_y_m", "goal_x_m", "goal_y_m", "body_radius_m"} & params.keys():
+                    raise ValueError("floor start/goal fields require goal_walk")
+                actors.append(actor_at_speed(actor, speed))
             style = params.get("motion_style", "normal")
             style = rng.choice(style) if isinstance(style, list) and style else style
             if not isinstance(style, str) or style not in styles:
                 raise ValueError(f"unknown motion style: {style!r}")
             motion[actor.actor_id] = style
+        if walkers:
+            if len(walkers) != len(actors):
+                raise ValueError("all actors in a dynamic family must use goal_walk so interaction is simulated jointly")
+            actors = list(simulate_goal_walkers(walkers, seed=seed,
+                          seconds=_numeric(generator.get("simulation_seconds", 12.0), rng)))
+            motion = {actor.actor_id: motion[actor.actor_id] for actor in actors}
+        elif "simulation_seconds" in generator:
+            raise ValueError("simulation_seconds requires goal_walk actors")
         options = {
             name: _profile(generator.get(name, {}), rng)
             for name in (

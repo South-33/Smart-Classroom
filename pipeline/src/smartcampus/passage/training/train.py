@@ -126,6 +126,7 @@ ContextPassageModel = PassageContextGRU | PassageContextResidualGRU
 _REPO_ROOT = Path(__file__).resolve().parents[5]
 _DATASET_CACHE_SOURCE_PATHS = (
     "pipeline/src/smartcampus/passage/training/worlds.py",
+    "pipeline/src/smartcampus/passage/training/crowd_motion.py",
     "pipeline/src/smartcampus/passage/training/curriculum.py",
     "pipeline/src/smartcampus/passage/training/failure_reconstruction.py",
     "pipeline/src/smartcampus/passage/training/timing.py",

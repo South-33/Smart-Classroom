@@ -254,6 +254,47 @@ Check the live capability/gap handoff with:
 .\dev.ps1 validate passage status
 ```
 
+## Dynamic movement alongside fixed regressions
+
+Use a minimal physical scene: a partition with one opening, the two cameras, people and
+open floor space. Do not recreate classroom furniture or restrict everyone to a few
+recording-specific paths. Keep fixed examples for known regressions; add seeded dynamic
+worlds for new coverage. People may pass across either view in the foreground/background,
+wait, approach, retreat or move through the opening. Leaving the image is not itself truth.
+
+`goal_walk` uses the existing family command, not a new tool. Each actor supplies a floor
+start (`x`, `start_y_m`), destination (`goal_x_m`, `goal_y_m`), preferred `speed_m_s`, and
+optional `body_radius_m` (default 0.24). All numeric fields accept ranges. For example:
+
+```json
+{
+  "simulation_seconds": [8, 12],
+  "fps": [15, 30],
+  "actors": [
+    {"scenario": "goal_walk", "x": [0.6, 4.5], "start_y_m": [0.7, 3.5], "goal_x_m": [0.5, 4.5], "goal_y_m": [-1.8, -0.7], "speed_m_s": [0.45, 1.8]},
+    {"scenario": "goal_walk", "x": [0.2, 1], "start_y_m": [-1.5, -0.9], "goal_x_m": [4.2, 5], "goal_y_m": [-1.5, -0.9], "speed_m_s": [0.45, 1.8]}
+  ]
+}
+```
+
+This is the `synthetic_family.generator` object in a normal family spec. Positive y is
+inside; negative y is hallway. Goal walkers in one family interact jointly; retain fixed
+routes as separate families. Local steering responds to neighbors, while body clearance
+prevents crossing walls/jambs or other people. Crossing labels follow actual trajectories,
+not requested goals. Occupied spawns wait; actors remain after reaching their goal; a
+bounded world may end with unfinished trips. Both cameras project the same articulated
+body, then the existing pose matching and SFSORT path runs normally.
+
+This is a small procedural baseline, not validated pedestrian physics. Opposing flows can
+stall and completed-trip coverage must be measured, not assumed. A 12-world audit with
+eight requested actors each verified wall/body clearance including intermediate steps
+(`dynamic_crowd_motion_audit.json`); unit coverage includes slower traffic, background
+pass-bys, physical crossing truth, source-clock shifts and full bbox/pose/tracker replay.
+Local starter specs are in `output/passage/iteration/dynamic_crowd_specs/` for entries,
+exits, bidirectional traffic and pass-by-only controls. Use separate train/eval seeds and
+check observation coverage before scaling. Do not spend another task polishing simulation
+without generating data, training and measuring whether the new coverage helps.
+
 ## Model development
 
 The existing small GRU is a baseline, not a sacred architecture. Scale or replace the
@@ -295,91 +336,52 @@ under `output/passage/iteration/` are ignored and may not exist in a fresh clone
 receipts rather than trusting a handoff. `output/passage/development_suite.json` runs five
 reviewed development sessions; they are not untouched evidence of generalization.
 
-The low-FP reference is `shared_cumulative_film_edge025_approach0125_seed20261104.pt`.
-New close-camera domain coverage uses the existing physical exit and inside-retreat paths,
-with the same camera and image-bounded pose-quality distributions for both labels. It is
-an exploratory domain experiment, **not** a successful joint reconstruction or measured
-camera calibration. The rejected `session4-outside-wide-passby` spec remains rejected.
+The owner clarified the actual mounting; [cameras.md](cameras.md) owns those facts.
+The previous outside axis faced along the corridor, and its lens sat on the wrong side
+of the simulated partition. `installed_orientation_v3` corrects both assumptions and
+uses modest shared-mount/per-view variation. Exact tilt, FOV and wall-relative offsets
+remain uncalibrated. In 12 hallway worlds, all 10 observable outside starts now begin
+beyond center-x 0.85 (`installed_mount_hall_audit.json`). This fixes coverage of right-edge
+births, but does not establish joint fidelity of the full real bbox/pose/timing sequence.
 
-Three new models were trained on 1,696 synthetic worlds for 18 epochs. With the old 32-unit
-GRU, the saved broad regression's false events rose from 29 to 75, so that candidate is
-rejected. A controlled 64-unit shared GRU has 28,418 parameters, unchanged runtime inputs,
-and no specialist/rescue component. Two training seeds use the same generated samples:
+Camera-axis reuse accelerates the same 10-world generation from 9.63 s to 2.80 s with
+exactly equal training/runtime samples (`projection_optimization_audit.json`). Historical
+geometry and receipts remain reproducible at their old revisions; new comparisons must
+rebaseline both models on the corrected generated population.
 
-| Model | Fresh broad synthetic TP / FP / FN | Reviewed real endpoint TP / FP / FN |
+Two fresh shared GRU64 models (28,418 parameters) trained for 18 epochs on 2,016 worlds,
+retaining nine physical reconstruction/control families and broad 15-30 FPS/pose stress.
+`installed_mount_specs/` removes the old geometry's invalid camera overrides. Independent
+regression uses 1,056 worlds / 623 crossings (617 observable), seed 20270205. Real results
+are 89 reviewed lifecycle endpoints with 10 positives, not generalization or deployment proof.
+
+| Model | Corrected synthetic TP / FP / FN | Real endpoint TP / FP / FN |
 | --- | --- | --- |
-| Low-FP reference | 344 / 17 / 13 | 4 / 1 / 6 |
-| GRU64, seed 20261104 | 352 / 33 / 5 | 9 / 3 / 1 |
-| GRU64, seed 20261105 | 349 / 25 / 8 | 4 / 3 / 6 |
+| Previous 4,032-world model, seed 20261105 | 544 / 85 / 79 | 6 / 2 / 4 |
+| Corrected mount, seed 20261104 | 617 / 139 / 6 | 7 / 11 / 3 |
+| Corrected mount, seed 20261105 | 615 / 109 / 8 | 6 / 7 / 4 |
 
-The shared synthetic population has 526 worlds / 357 crossings (seed 20270109); the real
-suite has 89 labeled endpoints, including 10 positives. On a separate 200-world close-camera
-population with 100 crossings (seed 20270110), the reference scores 20/13/80 and the two
-GRU64 seeds score 100/9/0 and 100/7/0. Both keep all 70 Sep-17 negative endpoints clean.
-The first seed recovers both Sep-17 exit endpoints; the second still misses the outside
-start. Better synthetic selection did not predict better real transfer. **Do not select
-the lucky real seed or call the wider model a stable improvement.**
+**Neither new model is an improved candidate.** Both gain synthetic recall but introduce
+false positives, duplicates and wrong directions. The labeled-window oracle scores
+615/0/8 on the corrected population, so the excess false events are not an unavoidable
+observation ceiling. Both still miss real Sep-17 `B:0:start:204:13600.000000` (probabilities
+about 0.001 and 0.003). Correct geometry is necessary but is not a sufficient diagnosis.
+Receipts/checkpoints: `shared_installed_mount_h64_seed2026110{4,5}` with `_fresh.json` and
+`_real.json`; the older comparator is `shared_nearfield_hall2x_h64_seed20261105.pt`.
 
-Receipts/checkpoints use `shared_nearfield_domain_h64_seed20261104` and
-`shared_nearfield_domain_h64_seed20261105`. The first seed's external reports use
-`shared_nearfield_domain_h64_{broad_fresh,target_fresh,real}.json`; the second uses
-`shared_nearfield_domain_h64_seed20261105_{broad,target,real}.json`. Exact recipes are
-embedded in the training/evaluation reports; editable copies are in `nearfield_domain_specs/`.
+Earlier doubling to 4,032 worlds under the old geometry improved synthetic counts but
+still gave real 7/5/3 and 6/2/4 across seeds. Do not repeat scale-only experiments as if
+fidelity and negative coverage were already solved. Low-FP historical reference:
+`shared_cumulative_film_edge025_approach0125_seed20261104.pt` (real 4/1/6). Do not select a
+seed on real outcomes or tune real thresholds. Session-4 lacks validated A/B timing;
+its endpoint results must not be reported as synchronized event evidence.
 
-The first negative control had 222 inside/end negatives but only two outside/start
-negatives, versus 54 outside/start positives in the new positive family. Adding existing
-`hall_passby` and `hall_retreat` primitives in the same camera/pose domain supplies another
-252 outside/start and 319 outside/end negative training windows. These are generic physical
-controls, not reinstatement of the rejected outside-wide-passby reconstruction. Sampled
-paths remain strictly outside the partition; no recorded observations enter fitting.
-
-The resulting 2,016-world GRU64 runs give 353/20/4 and 350/27/7 on the same 526-world broad
-population. Both reduce false events on 200 independent hallway-control worlds to two
-(from 11 for the first previous seed). Both retain 100/100 close-camera crossings, with
-four and six false events. Real results are 7/4/3 and 7/2/3: the equal recall hides different
-misses, and the first seed adds three FP in previously clean Sep-17 negative recordings.
-This is improved synthetic coverage, not stable real acceptance. Reports/checkpoints use
-`shared_nearfield_hall_h64_seed2026110{4,5}` with `_broad`, `_target`, `_controls`, `_real`
-reports; specs are in `nearfield_balanced_specs/`.
-
-Doubling the same old-geometry population to 4,032 worlds completed for both seeds.
-Broad scores are 353/21/4 and 352/9/5; close-camera scores are 100/6/0 and 100/2/0;
-both produce zero false events on 200 hallway controls. Real endpoints remain 7/5/3
-and 6/2/4. Scaling improved synthetic performance, but did not resolve real transfer.
-Receipts use `shared_nearfield_hall2x_h64_seed2026110{4,5}` with the same report suffixes.
-
-The key remaining mismatch is measurable: among the 200 hallway-control worlds, outside
-pass-by starts reach at most center-x 0.689 and retreat starts at most 0.503, unlike the
-reviewed far-right birth. All 11 pretraining false events are retreat ends, so this control
-never demonstrated reproduction of the high-confidence false outside start. The audit is
-`nearfield_hall_controls_audit.json`. Inspect joint sequence geometry as well as
-`training.loss_composition.family_endpoint_label_counts`; balanced counts cannot establish
-fidelity. `train --hidden-size` changes capacity without changing cached observations; its
-default remains 32. `--seed` changes model initialization/training order; train/eval world
-seeds currently remain fixed and separate.
-
-New owner-provided mounting facts are in [cameras.md](cameras.md), the sole owner of
-physical placement. They contradict the old corridor-facing outside axis. The active
-`installed_orientation_v3` projection now uses the reported mounting directions/height
-and centers the synthetic partition between the opposing lenses. Exact wall-relative
-placement, vertical tilt and FOV remain uncalibrated assumptions. Per-world mount position,
-height and lens spacing vary together; per-view yaw, pitch and FOV vary modestly. Explicit
-family optical fields replace default draws rather than adding a second yaw perturbation.
-
-In a controlled 12-world hallway check, all 10 observable outside starts now begin beyond
-center-x 0.85, with zero positive labels. This repairs a concrete coverage defect; it does
-not prove the complete real bbox/pose/timing sequence is reconstructed. The audit is
-`installed_mount_hall_audit.json`. Reusing camera axes within body projection reduced the
-same 10-world generation from 9.63 s to 2.80 s with exactly equal training/runtime samples
-(`projection_optimization_audit.json`).
-
-The current comparison trains two fresh shared GRU64 seeds on 2,016 worlds using
-`installed_mount_specs/`. These retain the prior nine physical families, pose stress and
-15-30 FPS, but remove camera overrides based on the disproven old outside axis. Rebaseline
-old and new models on identical freshly generated geometry before interpreting differences;
-old-geometry metrics remain historical evidence. Real review uses all five development
-sessions. Session-4 still lacks validated A/B timing, so report endpoints, not event claims.
-Do not select a lucky real seed or tune real thresholds.
+Next, mix the existing fixed regressions with the new goal-directed crowd generator
+below. Audit both labels in the same camera/pose neighborhoods, distinguish incidental
+track births/deaths from doorway evidence, and examine the complete false-event ledger.
+Compare at least two training seeds on identical independent populations and all reviewed
+real sessions. The dynamic generator is verified infrastructure; no model has yet been
+trained on its trajectories, and no accuracy improvement is claimed for it.
 
 | Prior evidence worth retaining | Working decision |
 | --- | --- |

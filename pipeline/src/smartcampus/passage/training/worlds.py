@@ -10,6 +10,7 @@ When one of these primitives needs substantive work, migrate that primitive into
 """
 
 from dataclasses import dataclass
+from bisect import bisect_right
 import math
 
 from pipeline.validation.experiments.passage_research.crowded_harness import (
@@ -71,6 +72,8 @@ class Actor:
     retreat_y_m: float = 1.20
     entry_excursion_x_m: float = 0.0
     entry_excursion_y_m: float = 0.0
+    # Relative time keeps source-clock phase shifts independent of motion.
+    floor_trajectory: tuple[tuple[float, float, float], ...] = ()
 
 
 _INSIDE_EDGE_EXIT_SCENARIOS = {
@@ -123,6 +126,24 @@ def actor_state(
     """
 
     scenario = str(actor.scenario)
+    if scenario == "goal_walk":
+        if not actor.start_ms <= timestamp_ms <= actor.end_ms:
+            return None
+        path = actor.floor_trajectory
+        if len(path) < 2:
+            raise ValueError("goal_walk requires a simulated floor trajectory")
+        progress = (timestamp_ms - actor.start_ms) / max(1.0, actor.end_ms - actor.start_ms)
+        index = min(len(path) - 2, max(0, bisect_right(path, (progress, math.inf, math.inf)) - 1))
+        a, b = path[index], path[index + 1]
+        fraction = (progress - a[0]) / max(1e-12, b[0] - a[0])
+        heading = (b[1] - a[1], b[2] - a[2])
+        # Preserve the most recent facing direction while waiting in a queue.
+        previous_index = index
+        while math.hypot(*heading) < 1e-9 and previous_index > 0:
+            previous_index -= 1
+            heading = (path[previous_index + 1][1] - path[previous_index][1],
+                       path[previous_index + 1][2] - path[previous_index][2])
+        return ((a[1] + fraction * (b[1] - a[1]), a[2] + fraction * (b[2] - a[2]), 0.0), heading)
     if scenario not in (
         _INSIDE_EDGE_ENTRY_SCENARIOS
         | _INSIDE_EDGE_EXIT_SCENARIOS
@@ -344,6 +365,30 @@ def actor_state(
 
 def _truth_for_actor(world_id: str, actor: Actor | _LegacyActor) -> list[TruthEvent]:
     scenario = str(actor.scenario)
+    if scenario == "goal_walk":
+        # Truth comes from realized center motion, not the requested goal.
+        result = []
+        previous = None
+        last_plane = None
+        for fraction, x, y in actor.floor_trajectory:
+            if y == 0:
+                last_plane = (fraction, x)
+                continue
+            if previous is not None and previous[2] * y < 0:
+                before, old_x, old_y = previous
+                alpha = -old_y / (y - old_y)
+                crossing_x = old_x + (x - old_x) * alpha
+                crossing_fraction = before + (fraction - before) * alpha
+                if last_plane is not None:
+                    crossing_fraction, crossing_x = last_plane
+                if not Scene().doorway_min_x <= crossing_x <= Scene().doorway_max_x:
+                    raise ValueError("simulated actor crossed the partition outside the doorway")
+                result.append(TruthEvent(world_id=world_id, actor_id=actor.actor_id,
+                    occurrence=len(result), direction="entry" if y > old_y else "exit",
+                    timestamp_ms=actor.start_ms + crossing_fraction * (actor.end_ms - actor.start_ms)))
+            previous = (fraction, x, y)
+            last_plane = None
+        return result
     if scenario not in _CROSSING_SCENARIOS:
         return []
     crossings: list[tuple[str, float]] = []
