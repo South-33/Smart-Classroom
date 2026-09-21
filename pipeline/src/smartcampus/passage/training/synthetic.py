@@ -364,17 +364,49 @@ def camera_pitch_variants(
 def camera_domain_variants(
     cameras: Mapping[str, Camera],
     values: Mapping[str, float],
+    *,
+    world_seed: int | None = None,
 ) -> dict[str, Camera]:
-    """Apply one already-sampled reconstruction camera-domain variant."""
+    """Vary one shared mount, then apply explicit family optical overrides.
+
+    The ordinary population uses modest uncertainty around the reported mount,
+    sampled independently of actors/labels. Explicit family fields replace the
+    corresponding default optical draw, so yaw uncertainty is not added twice.
+    Omitting world_seed retains an exact, deterministic diagnostic transform.
+    """
 
     output = dict(cameras)
+    if world_seed is not None:
+        rng = random.Random(_derived_seed(world_seed, "passage-camera-mount:v1"))
+        shift_x, shift_y = rng.uniform(-0.02, 0.02), rng.uniform(-0.005, 0.005)
+        shift_z, spacing_scale = rng.uniform(-0.08, 0.08), rng.uniform(0.8, 1.2)
+        center_y = sum(camera.origin[1] for camera in cameras.values()) / len(cameras)
+        output = {
+            role: dataclasses.replace(camera, origin=(
+                camera.origin[0] + shift_x,
+                center_y + (camera.origin[1] - center_y) * spacing_scale + shift_y,
+                camera.origin[2] + shift_z,
+            ))
+            for role, camera in cameras.items()
+        }
     for role in ("inside", "outside"):
         prefix = role + "_"
-        role_values = {
+        role_values = {}
+        if world_seed is not None:
+            rng = random.Random(_derived_seed(world_seed, f"passage-camera-optics:v1:{role}"))
+            camera = cameras[role]
+            pitch = math.degrees(math.asin(max(-1.0, min(1.0, camera.forward[2]))))
+            fov_range = 10.0 if role == "inside" else 4.0
+            role_values = {
+                "yaw_offset_deg": rng.uniform(-5.0, 5.0),
+                "pitch_deg": pitch + rng.uniform(-5.0, 5.0),
+                "hfov_deg": camera.hfov_deg + rng.uniform(-fov_range, fov_range),
+            }
+        role_values.update({
             key[len(prefix):]: float(value)
             for key, value in values.items()
             if key.startswith(prefix)
-        }
+        })
         if not role_values:
             continue
         output[role] = camera_geometry_variant(

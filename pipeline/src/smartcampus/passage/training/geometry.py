@@ -1,4 +1,4 @@
-"""Active Stage-A camera geometry and visible-body projection.
+"""Active Passage camera geometry and visible-body projection.
 
 The historical research camera model is intentionally left unchanged.  This
 module owns the active model's small recording-constrained corrections so training
@@ -19,14 +19,15 @@ from .worlds import (
 )
 
 
-CAMERA_GEOMETRY_PROFILE = "recording_constrained_v2"
+CAMERA_GEOMETRY_PROFILE = "installed_orientation_v3"
 DETECTOR_BOX_PROJECTION_PROFILE = "dense_visible_surface_v2"
 SURFACE_INTERIOR_SUBDIVISIONS = 2
-OUTSIDE_EFFECTIVE_YAW_DEG = -90.0
+OUTSIDE_EFFECTIVE_YAW_DEG = -5.0
 OUTSIDE_EFFECTIVE_PITCH_DEG = 5.0
-INSIDE_EFFECTIVE_YAW_DEG = 0.0
+INSIDE_EFFECTIVE_YAW_DEG = 30.0
 INSIDE_EFFECTIVE_PITCH_DEG = 10.0
 INSIDE_EFFECTIVE_HFOV_DEG = 120.0
+NOMINAL_MOUNT_HEIGHT_M = 1.60
 
 
 def _rotate_horizontal(
@@ -53,46 +54,54 @@ def _rotate_horizontal(
 
 
 def recording_constrained_cameras() -> dict[str, Camera]:
-    """Return the fixed Stage-A effective camera projection.
+    """Use reported horizontal directions in a consistent partition frame.
 
-    Camera B keeps the documented ~88 degree horizontal FOV and checked-in
-    lens origin, but its effective optical axis is corridor-facing. That axis
-    was constrained from bounded Sep-17 development recordings.
+    The owner reports a nearly back-to-back mount at about 1.60 m, A about
+    30 degrees left into the room and B about 5 degrees right looking outward
+    (lens POV). Yaw here is measured from
+    the respective room/hall normal, not added to the archived mount yaw.
 
-    Camera A now uses a wider, lower effective view. Current-production
-    Session 4 replay disproved the old assumption that the research pose
-    covered installed A births: positive inside starts include strongly clipped
-    edge arrivals and smaller/lower boxes than V1 could produce. The V2 values
-    only make the synthetic image-space envelope cover that observed regime.
-    They are not a physical lens or mount calibration.
+    Archived lens positions use a mount frame where both y values are positive.
+    The active scene instead puts the partition at y=0. Center that plane
+    between the opposing lenses, preserving their separation and x values.
+    This is an explicit synthetic placement assumption, not measured wall
+    thickness or optical calibration. Pitch and inside FOV remain uncertain.
     """
 
     cameras = installed_research_cameras()
+    partition_y = (cameras["inside"].origin[1] + cameras["outside"].origin[1]) * 0.5
+    cameras = {
+        role: dataclasses.replace(
+            camera,
+            origin=(camera.origin[0], camera.origin[1] - partition_y, NOMINAL_MOUNT_HEIGHT_M),
+        )
+        for role, camera in cameras.items()
+    }
     inside = cameras["inside"]
     cameras["inside"] = dataclasses.replace(
         inside,
         forward=_rotate_horizontal(
-            inside.forward,
+            (0.0, 1.0, 0.0),
             INSIDE_EFFECTIVE_YAW_DEG,
             INSIDE_EFFECTIVE_PITCH_DEG,
         ),
         hfov_deg=INSIDE_EFFECTIVE_HFOV_DEG,
         hfov_source=(
-            f"{inside.hfov_source}; Stage-A {CAMERA_GEOMETRY_PROFILE} effective "
-            "image-space envelope constrained by installed lifecycle geometry, not optical calibration"
+            f"{inside.hfov_source}; {CAMERA_GEOMETRY_PROFILE}: owner-reported yaw; "
+            "centered partition, pitch and inside FOV are synthetic assumptions, not optical calibration"
         ),
     )
     outside = cameras["outside"]
     cameras["outside"] = dataclasses.replace(
         outside,
         forward=_rotate_horizontal(
-            outside.forward,
+            (0.0, -1.0, 0.0),
             OUTSIDE_EFFECTIVE_YAW_DEG,
             OUTSIDE_EFFECTIVE_PITCH_DEG,
         ),
         hfov_source=(
-            f"{outside.hfov_source}; Stage-A {CAMERA_GEOMETRY_PROFILE} effective "
-            "axis constrained by bounded installed-camera track geometry, not optical calibration"
+            f"{outside.hfov_source}; {CAMERA_GEOMETRY_PROFILE}: owner-reported yaw; "
+            "centered partition and pitch are synthetic assumptions, not optical calibration"
         ),
     )
     return cameras
@@ -202,15 +211,24 @@ def project_visible_body(
     """
 
     source_points = _dense_detector_surface(list(points))
+    # Camera.project recomputes these immutable axes for every point. Resolve
+    # them once per body, preserving its scalar arithmetic and image bounds.
+    origin, forward, right, up = camera.origin, camera.forward, camera.right, camera.up
+    focal_x, focal_y = camera.focal_x, camera.focal_y
+    center_x, center_y = camera.width * 0.5, camera.height * 0.5
     projected: list[tuple[float, float]] = []
     in_frame: list[tuple[float, float]] = []
     for point in source_points:
         if not point_visible_to_camera(camera, point, scene):
             continue
-        image = camera.project(point)
-        if image is None:
+        dx, dy, dz = (float(point[index]) - origin[index] for index in range(3))
+        depth = dx * forward[0] + dy * forward[1] + dz * forward[2]
+        if depth <= 1e-5:
             continue
-        u, v, _depth = image
+        horizontal = dx * right[0] + dy * right[1] + dz * right[2]
+        vertical = dx * up[0] + dy * up[1] + dz * up[2]
+        u = center_x + focal_x * horizontal / depth
+        v = center_y - focal_y * vertical / depth
         projected.append((u, v))
         if 0.0 <= u < camera.width and 0.0 <= v < camera.height:
             in_frame.append((u, v))

@@ -11,6 +11,15 @@ This file keeps camera facts that are specific to the installed hardware. Produc
 
 Camera selection uses the device name and configured profile, not a fixed `/dev/video*` number.
 
+The owner clarified the horizontal mounting directions on Sep 22: looking from each lens,
+A points about **30 degrees left** of straight into the classroom; B points straight
+outward with about **5 degrees right** yaw. Both are around **1.60 m high**, mounted nearly
+back-to-back with their backs touching. These are approximate mounting observations,
+with the mount on the **left when exiting** the classroom and **right when entering**
+from the hallway (the same physical jamb; lower end of the blue doorway in the owner's sketch),
+not optical calibration. Vertical tilt, inside FOV, and exact wall-relative lens positions
+remain unmeasured; Passage must not substitute a corridor-facing B axis for this report.
+
 The B0497 must enumerate at USB SuperSpeed, at least 5000 Mb/s. The current Jetson has the B0497 on the USB 3 hub and the ELP on the USB 2 hub. Treat repeated USB or UVC warnings as a hardware fault. Test cable and port changes before changing capture quality to hide the problem.
 
 Both cameras report `exposure_time_absolute` in 100 us units. One count is 0.1 ms.

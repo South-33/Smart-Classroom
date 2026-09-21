@@ -342,12 +342,11 @@ This is improved synthetic coverage, not stable real acceptance. Reports/checkpo
 `shared_nearfield_hall_h64_seed2026110{4,5}` with `_broad`, `_target`, `_controls`, `_real`
 reports; specs are in `nearfield_balanced_specs/`.
 
-A doubling attempt (train scale 0.16, 320 worlds/family, overrides 640/160/640 in
-approach/edge-entry/near-camera order) exceeded the short work budget while building the
-cold population and was stopped before saving checkpoints. It has no model result.
-Completed dataset shards remain cached, including the final 640-world near-camera shard;
-resume the same recipe/seeds before paying for another population. Keep evaluation scale
-0.03 and 80 worlds/family, with the same 18 epochs, GRU64 and loss weights as the 1x runs.
+Doubling the same old-geometry population to 4,032 worlds completed for both seeds.
+Broad scores are 353/21/4 and 352/9/5; close-camera scores are 100/6/0 and 100/2/0;
+both produce zero false events on 200 hallway controls. Real endpoints remain 7/5/3
+and 6/2/4. Scaling improved synthetic performance, but did not resolve real transfer.
+Receipts use `shared_nearfield_hall2x_h64_seed2026110{4,5}` with the same report suffixes.
 
 The key remaining mismatch is measurable: among the 200 hallway-control worlds, outside
 pass-by starts reach at most center-x 0.689 and retreat starts at most 0.503, unlike the
@@ -359,16 +358,28 @@ fidelity. `train --hidden-size` changes capacity without changing cached observa
 default remains 32. `--seed` changes model initialization/training order; train/eval world
 seeds currently remain fixed and separate.
 
-Next, examine the seed-disagreeing real sequences and the synthetic endpoint coverage.
-Expand physically plausible crossing/non-crossing neighborhoods under the same camera and
-pose domains, especially outside pass-by starts and inside approach ends. Preserve old
-families and broad FPS stress. Distinguish added coverage from a faithful reconstruction;
-verify joint bbox/pose/timing before claiming the latter. Retrain at least two seeds on a
-materially broader cumulative population, compare the same independent worlds, then review
-real failures. Do not restart architecture search, tune real thresholds, or increase family
-weights until a lucky recording passes. The first GRU64's remaining Session-4 cases are
-`A:2:end` and `B:1:start`/`B:0:end` false positives plus `B:1:end` missed entry evidence.
-Session-4 still lacks validated A/B timing, so these are endpoint results, not event claims.
+New owner-provided mounting facts are in [cameras.md](cameras.md), the sole owner of
+physical placement. They contradict the old corridor-facing outside axis. The active
+`installed_orientation_v3` projection now uses the reported mounting directions/height
+and centers the synthetic partition between the opposing lenses. Exact wall-relative
+placement, vertical tilt and FOV remain uncalibrated assumptions. Per-world mount position,
+height and lens spacing vary together; per-view yaw, pitch and FOV vary modestly. Explicit
+family optical fields replace default draws rather than adding a second yaw perturbation.
+
+In a controlled 12-world hallway check, all 10 observable outside starts now begin beyond
+center-x 0.85, with zero positive labels. This repairs a concrete coverage defect; it does
+not prove the complete real bbox/pose/timing sequence is reconstructed. The audit is
+`installed_mount_hall_audit.json`. Reusing camera axes within body projection reduced the
+same 10-world generation from 9.63 s to 2.80 s with exactly equal training/runtime samples
+(`projection_optimization_audit.json`).
+
+The current comparison trains two fresh shared GRU64 seeds on 2,016 worlds using
+`installed_mount_specs/`. These retain the prior nine physical families, pose stress and
+15-30 FPS, but remove camera overrides based on the disproven old outside axis. Rebaseline
+old and new models on identical freshly generated geometry before interpreting differences;
+old-geometry metrics remain historical evidence. Real review uses all five development
+sessions. Session-4 still lacks validated A/B timing, so report endpoints, not event claims.
+Do not select a lucky real seed or tune real thresholds.
 
 | Prior evidence worth retaining | Working decision |
 | --- | --- |

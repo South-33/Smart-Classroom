@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import math
+import pytest
 
 from smartcampus.passage.training.worlds import (
     Camera,
@@ -18,10 +19,13 @@ from smartcampus.passage.training.geometry import (
     SURFACE_INTERIOR_SUBDIVISIONS,
     OUTSIDE_EFFECTIVE_PITCH_DEG,
     OUTSIDE_EFFECTIVE_YAW_DEG,
+    _dense_detector_surface,
+    point_visible_to_camera,
     project_visible_body,
     recording_constrained_cameras,
 )
 from smartcampus.passage.training.motion import articulated_actor_frame, style_for_actor
+from smartcampus.passage.training.synthetic import camera_domain_variants
 
 
 def _quantile(values: list[float], probability: float) -> float:
@@ -113,27 +117,95 @@ def _inside_edge_entry_geometry() -> dict[str, float]:
     }
 
 
-def test_recording_constrained_camera_profile_is_fixed_and_explicit() -> None:
+def test_nominal_mount_matches_reported_jamb_height_and_lens_directions() -> None:
     historical = installed_research_cameras()
     first = recording_constrained_cameras()
     second = recording_constrained_cameras()
 
-    assert CAMERA_GEOMETRY_PROFILE == "recording_constrained_v2"
+    assert CAMERA_GEOMETRY_PROFILE == "installed_orientation_v3"
     assert DETECTOR_BOX_PROJECTION_PROFILE == "dense_visible_surface_v2"
     assert SURFACE_INTERIOR_SUBDIVISIONS == 2
     assert first == second
-    assert first["inside"].origin == historical["inside"].origin
+    scene = Scene()
+    for role in ("inside", "outside"):
+        assert first[role].origin[2] == 1.60
+        # +x is left when walking out (-y), right when walking in (+y).
+        assert first[role].origin[0] > scene.doorway_max_x
+    assert first["inside"].origin[1] > scene.partition_y > first["outside"].origin[1]
+    assert first["inside"].origin[1] - first["outside"].origin[1] == pytest.approx(
+        historical["inside"].origin[1] - historical["outside"].origin[1]
+    )
     assert first["inside"].forward != historical["inside"].forward
     assert first["inside"].hfov_deg == INSIDE_EFFECTIVE_HFOV_DEG == 120.0
-    assert INSIDE_EFFECTIVE_YAW_DEG == 0.0
+    assert INSIDE_EFFECTIVE_YAW_DEG == 30.0
+    assert math.degrees(math.atan2(-first["inside"].forward[0], first["inside"].forward[1])) == pytest.approx(30.0)
     assert INSIDE_EFFECTIVE_PITCH_DEG == 10.0
     assert "not optical calibration" in first["inside"].hfov_source
-    assert first["outside"].origin == historical["outside"].origin
     assert first["outside"].hfov_deg == historical["outside"].hfov_deg == 88.0
     assert first["outside"].forward != historical["outside"].forward
-    assert OUTSIDE_EFFECTIVE_YAW_DEG == -90.0
+    assert OUTSIDE_EFFECTIVE_YAW_DEG == -5.0
+    assert math.degrees(math.atan2(-first["outside"].forward[0], -first["outside"].forward[1])) == pytest.approx(5.0)
     assert OUTSIDE_EFFECTIVE_PITCH_DEG == 5.0
     assert "not optical calibration" in first["outside"].hfov_source
+    assert installed_research_cameras() == historical
+
+
+def test_mount_variation_is_shared_bounded_and_reproducible() -> None:
+    nominal = recording_constrained_cameras()
+    draws = [camera_domain_variants(nominal, {}, world_seed=seed) for seed in range(20)]
+    assert draws[0] == camera_domain_variants(nominal, {}, world_seed=0)
+    assert len({draw["inside"].origin for draw in draws}) == 20
+    for draw in draws:
+        assert draw["inside"].origin[1] > 0 > draw["outside"].origin[1]
+        assert draw["inside"].origin[2] == draw["outside"].origin[2]
+        assert 1.52 <= draw["inside"].origin[2] <= 1.68
+        shifts = [draw[role].origin[0] - nominal[role].origin[0] for role in nominal]
+        assert shifts[0] == pytest.approx(shifts[1])
+        assert abs(shifts[0]) <= 0.02
+        for role, camera in draw.items():
+            assert camera.origin[0] > Scene().doorway_max_x
+            yaw = math.atan2(camera.forward[1], camera.forward[0])
+            nominal_yaw = math.atan2(nominal[role].forward[1], nominal[role].forward[0])
+            assert abs(math.degrees(yaw - nominal_yaw)) <= 5.0
+            assert abs(camera.forward[2] - nominal[role].forward[2]) < 0.09
+            assert abs(camera.hfov_deg - nominal[role].hfov_deg) <= (10 if role == "inside" else 4)
+    # Explicit diagnostic/reconstruction fields override a draw, not add to it.
+    controlled = camera_domain_variants(nominal, {
+        "outside_yaw_offset_deg": 0, "outside_pitch_deg": 5, "outside_hfov_deg": 88,
+    }, world_seed=12)
+    assert controlled["outside"].forward == pytest.approx(nominal["outside"].forward)
+    assert controlled["outside"].hfov_deg == 88
+
+
+def test_batched_projection_matches_canonical_camera_project() -> None:
+    scene = Scene()
+    compared = 0
+    for world in generate_worlds(10, split="projection-parity", base_seed=84):
+        actor = world.actor
+        style = style_for_actor(world_seed=world.seed, actor_id=actor.actor_id)
+        for step in range(0, 61, 10):
+            timestamp_ms = actor.start_ms + (actor.end_ms - actor.start_ms) * step / 60
+            frame = articulated_actor_frame(actor, timestamp_ms=timestamp_ms, style=style)
+            assert frame is not None
+            for camera in recording_constrained_cameras().values():
+                source = _dense_detector_surface(frame.surface_points)
+                projected = [camera.project(point) for point in source if point_visible_to_camera(camera, point, scene)]
+                projected = [point for point in projected if point is not None]
+                visible = [point for point in projected if 0 <= point[0] < camera.width and 0 <= point[1] < camera.height]
+                result = project_visible_body(camera, frame.surface_points, scene)
+                if len(visible) < 2:
+                    assert result is None
+                    continue
+                bbox = (min(p[0] for p in visible), min(p[1] for p in visible),
+                        max(p[0] for p in visible), max(p[1] for p in visible))
+                if bbox[2] - bbox[0] < 8 or bbox[3] - bbox[1] < 12:
+                    assert result is None
+                    continue
+                assert result is not None
+                assert result.bbox == pytest.approx(bbox, abs=1e-10)
+                assert result.visible_fraction == len(visible) / len(source)
+                compared += 1
+    assert compared >= 20
 
 
 def test_visible_body_projection_does_not_hard_clamp_off_frame_limbs() -> None:
@@ -212,14 +284,12 @@ def test_recording_constrained_crossing_geometry_matches_broad_development_envel
     outside = _crossing_geometry("outside")
     inside = _crossing_geometry("inside")
 
-    # These are intentionally broad Stage-A guards, not a fit to the six Sep-17
-    # development sessions. Camera B should traverse the frame at installed-like
-    # vertical placement and person scale. The fixed Camera A projection should
-    # stay broad; the separately guarded edge-entry family owns the extreme tails.
+    # Broad size/visibility guards. A crossing near this jamb appears at the
+    # outside right edge; hallway pass-bys, not crossings, span the whole view.
     assert outside["count"] >= 100
     assert 0.30 <= outside["height_p50"] <= 0.60
     assert outside["height_p95"] <= 0.75
-    assert outside["center_x_p05"] < 0.15
+    assert outside["center_x_p50"] > 0.5
     assert outside["center_x_p95"] > 0.85
     assert 0.68 <= outside["center_y_p50"] <= 0.84
 
@@ -242,7 +312,7 @@ def test_camera_a_edge_entry_family_covers_broad_installed_birth_envelope() -> N
     # Session 4 established that valid Camera A births can arrive strongly
     # clipped near one image edge or continue laterally toward the other side.
     # These are intentionally broad guards, not the reviewed clip coordinates.
-    assert edge["center_x_min"] < 0.05
+    assert edge["center_x_min"] < 0.10
     assert edge["center_x_max"] > 0.60
     assert edge["width_min"] < 0.07
     assert 0.55 <= edge["center_y_p50"] <= 0.90

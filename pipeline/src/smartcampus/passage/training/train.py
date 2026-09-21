@@ -947,8 +947,7 @@ def samples_for_world(
     cameras = recording_constrained_cameras()
     if camera_pitch_sensitivity:
         cameras = camera_pitch_variants(cameras, world_seed=world.seed)
-    if options.get("camera"):
-        cameras = camera_domain_variants(cameras, options["camera"])
+    cameras = camera_domain_variants(cameras, options.get("camera", {}), world_seed=world.seed)
     fps = float(options.get("fps", 30.0))
     pair_skew = camera_pair_source_skew_ms(
         world_seed=world.seed,
@@ -2241,7 +2240,7 @@ def run_experiment(
             "pitch_sensitivity_enabled": camera_pitch_sensitivity,
             "detector_box_projection": DETECTOR_BOX_PROJECTION_PROFILE,
             "note": (
-                "ordinary replay uses the fixed recording-constrained effective projection; Camera B keeps the documented ~88 degree horizontal FOV with its corridor-facing development axis, while Camera A V2 uses a wider/lower image-space envelope constrained by installed lifecycle geometry. Both are development projections, not optical calibration"
+                "nominal mounting follows owner-reported directions/height/jamb in docs/cameras.md; both lenses share bounded mount position/spacing variation with per-view yaw, pitch and FOV uncertainty. Explicit family optical fields override those default draws. Pitch, FOV and exact wall-relative positions remain synthetic assumptions, not optical calibration"
             ),
         },
         "perception_simulation": {
