@@ -71,13 +71,13 @@ def build_status() -> dict[str, object]:
         "known_gaps": [
             {
                 "priority": 1,
-                "gap": "broader close-camera data and a wider shared GRU improve synthetic recall, but reviewed-real recall varies sharply between training seeds on the same generated observations",
-                "next": "keep both seed receipts, inspect family_endpoint_label_counts and seed-disagreeing sequences, then train cumulative domain coverage; do not choose the seed with the best real score",
+                "gap": "broader close-camera data and hallway controls improve synthetic coverage, but reviewed-real misses remain seed-specific even when aggregate recall matches",
+                "next": "keep both seed receipts and inspect the disagreeing sequences; the interrupted 2x population is cached for a controlled scaling comparison, not a completed model result",
             },
             {
                 "priority": 2,
-                "gap": "matching pose/camera settings across positive and negative families does not ensure both labels are observed at each camera endpoint; the new retreat control barely exposes outside starts",
-                "next": "add physically plausible non-crossing coverage in the same camera/pose domain, check joint sequence fidelity and absolute FP, and retain the low-FP shared reference",
+                "gap": "adding hallway controls supplies outside negatives and reduces synthetic false events, but their start positions still fail to cover the reviewed far-right pass-by birth",
+                "next": "repair the missing physical trajectory/visibility envelope and verify joint sequence fidelity before scaling that case; endpoint counts alone do not prove coverage",
             },
             {
                 "priority": 3,

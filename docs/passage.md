@@ -326,13 +326,38 @@ Receipts/checkpoints use `shared_nearfield_domain_h64_seed20261104` and
 `shared_nearfield_domain_h64_seed20261105_{broad,target,real}.json`. Exact recipes are
 embedded in the training/evaluation reports; editable copies are in `nearfield_domain_specs/`.
 
-The new negative control has 222 inside/end negatives but only **two outside/start
-negatives**, versus 54 outside/start positives in the new positive family. Equal camera
-settings across families did not ensure negative endpoint coverage. Inspect
-`training.loss_composition.family_endpoint_label_counts`, including zero cells, rather
-than inferring coverage from overall class balance. `train --hidden-size` changes capacity
-without changing cached observations; its default remains 32. `--seed` changes model
-initialization/training order; train/eval world seeds currently remain fixed and separate.
+The first negative control had 222 inside/end negatives but only two outside/start
+negatives, versus 54 outside/start positives in the new positive family. Adding existing
+`hall_passby` and `hall_retreat` primitives in the same camera/pose domain supplies another
+252 outside/start and 319 outside/end negative training windows. These are generic physical
+controls, not reinstatement of the rejected outside-wide-passby reconstruction. Sampled
+paths remain strictly outside the partition; no recorded observations enter fitting.
+
+The resulting 2,016-world GRU64 runs give 353/20/4 and 350/27/7 on the same 526-world broad
+population. Both reduce false events on 200 independent hallway-control worlds to two
+(from 11 for the first previous seed). Both retain 100/100 close-camera crossings, with
+four and six false events. Real results are 7/4/3 and 7/2/3: the equal recall hides different
+misses, and the first seed adds three FP in previously clean Sep-17 negative recordings.
+This is improved synthetic coverage, not stable real acceptance. Reports/checkpoints use
+`shared_nearfield_hall_h64_seed2026110{4,5}` with `_broad`, `_target`, `_controls`, `_real`
+reports; specs are in `nearfield_balanced_specs/`.
+
+A doubling attempt (train scale 0.16, 320 worlds/family, overrides 640/160/640 in
+approach/edge-entry/near-camera order) exceeded the short work budget while building the
+cold population and was stopped before saving checkpoints. It has no model result.
+Completed dataset shards remain cached, including the final 640-world near-camera shard;
+resume the same recipe/seeds before paying for another population. Keep evaluation scale
+0.03 and 80 worlds/family, with the same 18 epochs, GRU64 and loss weights as the 1x runs.
+
+The key remaining mismatch is measurable: among the 200 hallway-control worlds, outside
+pass-by starts reach at most center-x 0.689 and retreat starts at most 0.503, unlike the
+reviewed far-right birth. All 11 pretraining false events are retreat ends, so this control
+never demonstrated reproduction of the high-confidence false outside start. The audit is
+`nearfield_hall_controls_audit.json`. Inspect joint sequence geometry as well as
+`training.loss_composition.family_endpoint_label_counts`; balanced counts cannot establish
+fidelity. `train --hidden-size` changes capacity without changing cached observations; its
+default remains 32. `--seed` changes model initialization/training order; train/eval world
+seeds currently remain fixed and separate.
 
 Next, examine the seed-disagreeing real sequences and the synthetic endpoint coverage.
 Expand physically plausible crossing/non-crossing neighborhoods under the same camera and
