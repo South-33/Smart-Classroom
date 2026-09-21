@@ -562,6 +562,37 @@ def _loss_population(base_negative=6, base_positive=2, extra_negative=0, extra_p
     ]
 
 
+def test_training_supports_a_wider_shared_gru() -> None:
+    model = train_module.train_model(
+        _loss_population(), device=torch.device("cpu"), epochs=1, batch_size=8,
+        learning_rate=0.002, seed=1, hidden_size=64,
+    )
+    assert model.hidden_size == 64
+    assert all(torch.isfinite(value).all() for value in model.parameters())
+
+
+def test_training_width_respects_the_residual_initializer() -> None:
+    from smartcampus.passage.track_sequence import PassageTrackGRU
+
+    initial = PassageTrackGRU(hidden_size=64)
+    assert train_module._training_hidden_size(None) == 32
+    assert train_module._training_hidden_size(None, initial) == 64
+    assert train_module._training_hidden_size(64, initial) == 64
+    with pytest.raises(ValueError, match="match the residual initializer"):
+        train_module._training_hidden_size(32, initial)
+
+
+@pytest.mark.parametrize("width", [0, -1, 1.5, True])
+def test_training_rejects_invalid_width_before_generating_data(monkeypatch, width) -> None:
+    monkeypatch.setattr(train_module, "_build_or_load_population", lambda **_: pytest.fail("generated invalid experiment"))
+    with pytest.raises(ValueError, match="positive integer"):
+        train_module.run_experiment(
+            train_scale=0.01, evaluation_scale=0.01, epochs=1, batch_size=8,
+            learning_rate=0.002, seed=1, device_name="cpu", camera_pitch_sensitivity=False,
+            hidden_size=width,
+        )
+
+
 def test_training_scope_selects_only_inside_start_samples() -> None:
     samples = [
         _sample(
@@ -678,6 +709,20 @@ def test_family_loss_weight_changes_objective_mass_without_changing_coverage_cou
     assert report["family_loss_weight_overrides"] == {"reconstruction:case": 0.25}
     assert report["weighted_label_mass"] == pytest.approx([8.5, 4.5])
     assert report["weighted_positive_fraction"] == pytest.approx(4.5 / 13.0)
+
+
+def test_loss_report_exposes_label_gaps_within_camera_endpoints():
+    samples = [
+        _sample(boundary="start", camera_role=role, timestamp_ms=1000,
+                label=label, event_ms=None, direction=None)
+        for role, label in (("inside", 0), ("outside", 1))
+    ]
+    report = _class_weight_report(samples, class_weighting="none")
+    assert report["family_label_counts"]["unit"] == {0: 1, 1: 1}
+    assert report["family_endpoint_label_counts"]["unit"] == {
+        "inside:start": {0: 1, 1: 0}, "inside:end": {0: 0, 1: 0},
+        "outside:start": {0: 0, 1: 1}, "outside:end": {0: 0, 1: 0},
+    }
 
 
 @pytest.mark.parametrize("negative,positive", [(0, 2), (6, 0), (0, 0)])

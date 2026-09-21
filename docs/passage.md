@@ -290,38 +290,70 @@ failure or coverage gap.
 
 ## Current evidence and next experiment
 
-The loop is usable; no current synthetic-only candidate is ready for production.
-Local artifacts are under `output/passage/iteration/`; family specs are under
-`output/passage/families/`. They are ignored generated work, not files a fresh clone
-can assume exist. Do not infer a successful experiment from a handoff alone.
-`output/passage/development_suite.json` runs the five reviewed development sessions with
-`benchmark-installed --manifest ... --model ... --report ...`.
+The loop is usable; no synthetic-only candidate is production-qualified. Local artifacts
+under `output/passage/iteration/` are ignored and may not exist in a fresh clone. Check the
+receipts rather than trusting a handoff. `output/passage/development_suite.json` runs five
+reviewed development sessions; they are not untouched evidence of generalization.
 
-| Evidence | Working decision |
+The low-FP reference is `shared_cumulative_film_edge025_approach0125_seed20261104.pt`.
+New close-camera domain coverage uses the existing physical exit and inside-retreat paths,
+with the same camera and image-bounded pose-quality distributions for both labels. It is
+an exploratory domain experiment, **not** a successful joint reconstruction or measured
+camera calibration. The rejected `session4-outside-wide-passby` spec remains rejected.
+
+Three new models were trained on 1,696 synthetic worlds for 18 epochs. With the old 32-unit
+GRU, the saved broad regression's false events rose from 29 to 75, so that candidate is
+rejected. A controlled 64-unit shared GRU has 28,418 parameters, unchanged runtime inputs,
+and no specialist/rescue component. Two training seeds use the same generated samples:
+
+| Model | Fresh broad synthetic TP / FP / FN | Reviewed real endpoint TP / FP / FN |
+| --- | --- | --- |
+| Low-FP reference | 344 / 17 / 13 | 4 / 1 / 6 |
+| GRU64, seed 20261104 | 352 / 33 / 5 | 9 / 3 / 1 |
+| GRU64, seed 20261105 | 349 / 25 / 8 | 4 / 3 / 6 |
+
+The shared synthetic population has 526 worlds / 357 crossings (seed 20270109); the real
+suite has 89 labeled endpoints, including 10 positives. On a separate 200-world close-camera
+population with 100 crossings (seed 20270110), the reference scores 20/13/80 and the two
+GRU64 seeds score 100/9/0 and 100/7/0. Both keep all 70 Sep-17 negative endpoints clean.
+The first seed recovers both Sep-17 exit endpoints; the second still misses the outside
+start. Better synthetic selection did not predict better real transfer. **Do not select
+the lucky real seed or call the wider model a stable improvement.**
+
+Receipts/checkpoints use `shared_nearfield_domain_h64_seed20261104` and
+`shared_nearfield_domain_h64_seed20261105`. The first seed's external reports use
+`shared_nearfield_domain_h64_{broad_fresh,target_fresh,real}.json`; the second uses
+`shared_nearfield_domain_h64_seed20261105_{broad,target,real}.json`. Exact recipes are
+embedded in the training/evaluation reports; editable copies are in `nearfield_domain_specs/`.
+
+The new negative control has 222 inside/end negatives but only **two outside/start
+negatives**, versus 54 outside/start positives in the new positive family. Equal camera
+settings across families did not ensure negative endpoint coverage. Inspect
+`training.loss_composition.family_endpoint_label_counts`, including zero cells, rather
+than inferring coverage from overall class balance. `train --hidden-size` changes capacity
+without changing cached observations; its default remains 32. `--seed` changes model
+initialization/training order; train/eval world seeds currently remain fixed and separate.
+
+Next, examine the seed-disagreeing real sequences and the synthetic endpoint coverage.
+Expand physically plausible crossing/non-crossing neighborhoods under the same camera and
+pose domains, especially outside pass-by starts and inside approach ends. Preserve old
+families and broad FPS stress. Distinguish added coverage from a faithful reconstruction;
+verify joint bbox/pose/timing before claiming the latter. Retrain at least two seeds on a
+materially broader cumulative population, compare the same independent worlds, then review
+real failures. Do not restart architecture search, tune real thresholds, or increase family
+weights until a lucky recording passes. The first GRU64's remaining Session-4 cases are
+`A:2:end` and `B:1:start`/`B:0:end` false positives plus `B:1:end` missed entry evidence.
+Session-4 still lacks validated A/B timing, so these are endpoint results, not event claims.
+
+| Prior evidence worth retaining | Working decision |
 | --- | --- |
-| Offline scoring previously shared a settlement clock across independent worlds. | Settle per stream before matching truth; earlier aggregate synthetic scores need rescoring. Live settlement was not changed. |
-| Cache locking, family-worker propagation and phase timings are covered by tests. | Reuse caches for model-only changes; fix measured generation/scoring bottlenecks before throwing more GPU at them. |
-| Backward near-camera exit and inside near-camera retreat families reproduce useful failure mechanisms. | Keep both in the regression suite. Improving one at the expense of another is not candidate promotion. |
-| `session4-outside-wide-passby` failed to reproduce the reviewed right-edge birth; fitting required about 45 degrees of yaw. | Keep it rejected. Reinspect geometry/timing instead of treating an extreme camera fit as ordinary variation. |
-| Near-camera transfer reconstructions initially kept Camera B visible well past the crossing; even perfect supervised-window labels produced duplicates. Corrected visibility improved the control. | Check physical observability and the labelled-window oracle before blaming classification. An effective visibility envelope is not a measured camera calibration. |
-| Narrowing two reconstructed families to 25-30 FPS produced a relative win, but restoring the original 15-30 FPS stress gives 337/188/20 TP/FP/FN and a fresh population gives 336/185/21. | Keep the broad FPS stress. A narrow synthetic gate is not promotion evidence. |
-| Exact diagnosis on the fresh 526-world population gives a supervised-window oracle of 345/4/12 event TP/FP/FN. The routed model falsely classifies 168 of 417 inside/end negative windows; fragmentation is almost equally common in the false-positive subset and the full negative set. | The dominant inside/end failure is classification/endpoint interpretation, not tracker fragmentation or event settlement. `evaluate-synthetic` now records the labelled-window oracle directly. |
-| A positive continuation reconstruction, `inside_camera_approach_then_exit_left`, preserves the reviewed inside approach/return shape and then exits on the same actor. The current shared model scores 0/0/120 on 120 observable worlds while the oracle scores 120/0/0. Training it against the near-identical no-cross family recovers some continuations but creates new no-cross false events. | Keep the scenario as regression coverage. Do not solve locally ambiguous source-end evidence by weight ping-pong. A future event-level design may need destination-camera evidence or bounded delay when local evidence is insufficient. |
-| Broadening Sep-17 transfer pose to image-bounded low-confidence observations drops the existing shared model to 43/2/77 on 120 worlds, proving the old positive transfer family was too easy in pose space. Training that pose domain improves reviewed-real positive recall but creates many synthetic and real false positives. | The pose-domain gap is real, but low-confidence pose must not become a family-specific label cue. Pose-quality variation has to appear across labels and preserve absolute FP counts. |
-| The rebalanced shared checkpoint remains the synthetic-FP reference. On a fresh saved broad-FPS population it gives 337/29/20, versus the much older shared checkpoint's 338/194/19 on the supplied report. Its reviewed-real suite still has only 4/10 positive lifecycle endpoints. | This is the best low-FP reference, not a production model. Its remaining reviewed misses are useful targets. |
-| Training-only pose modality dropout is a shared-model robustness experiment with no runtime input or parameter increase. At 25% it gives 344/31/13 on one saved broad-FPS population, 337/49/20 on the fresh saved population, and 341/38/16 on seed 20261221. The reviewed five-session suite improves to 6 TP / 1 FP / 4 FN across 89 labelled windows; Session-4 alone is 6/1/2. At 10% the real gain disappears. | Useful evidence, not promotion. Stop tuning dropout probability: 25% improves reviewed-real recall but gives back synthetic FP versus the rebalanced shared checkpoint. Preserve the deterministic training knob for future robustness experiments. |
-| Reviewed settled-event scoring is only valid on sessions with a validated cross-camera clock. Sep-17's reviewed exit remains missed by both the rebalanced and 25%-dropout models; Session-4 currently has no valid A/B event aggregation. | Optimize the reviewed lifecycle evidence honestly; do not manufacture Session-4 event metrics from legacy alignment. |
-| A start-only residual using bounded anonymous context over both cameras improves the current synthetic evaluation to 343/27/14 while preserving local end decisions, but on the four Sep-17 sessions with validated A/B timing it still scores 0 TP / 0 FP / 2 FN for the reviewed exit endpoints. The destination-start probability rises only from 0.013 to 0.049. | Existing aggregate peer bbox/lifecycle plus pose confidence is insufficient. Do not expand this context model blindly; any next context change must add genuinely missing existing-camera evidence such as bounded peer pose geometry. Session-4 remains unevaluable for cross-camera context until timing is validated. |
-
-Next, keep the rebalanced shared checkpoint as the synthetic-FP reference and the 25%
-pose-dropout checkpoint as evidence that a bbox/motion fallback can recover additional
-reviewed Session-4 endpoints. Do not tune another dropout percentage. Diagnose the remaining
-paired misses, especially Sep-17 `B:0:start`, Session-4 `B:2:start`, and the ambiguous
-Session-4 `A:7:end`, and ask whether the missing information exists in bounded destination
-camera evidence. If so, test one shared bounded-context/event-settlement design rather than
-another endpoint specialist. Any candidate must still run the embedded broad-FPS recipes,
-an untouched seed, and the reviewed real suite before Jetson work. No current checkpoint is
-production-qualified.
+| Offline scoring once shared a settlement clock across worlds. Cache locking, worker propagation and timings are now covered. | Settle per stream; reuse caches for model-only changes. Old pre-fix scores need rescoring. Live settlement is unchanged. |
+| Narrowing reconstruction FPS hid large inside/end errors; the labeled-window oracle separates observation/settlement limits from classifier failures. | Keep broad 15-30 FPS and the complete FP/FN ledger. Do not blame SFSORT merely because tracks fragment. |
+| Near-identical inside approach/return sequences can stop inside or continue into a later crossing. | Keep both physical continuations. Add bounded destination evidence only if local observation is insufficient, not weight ping-pong or a new specialist per case. |
+| A 25% training-only pose dropout improves some real endpoints but regresses synthetic FP. Aggregate context/lifecycle-age experiments still miss the reviewed paired exit. | Keep these as controls, not required architecture; more of the same context is not a demonstrated fix. |
+| Pure pair-first inference covers only 189/357 synthetic events. A hard-pair rescue helps synthetically but still misses real Sep-17. | Keep local evidence available; do not promote pair rescue or turn it into identity matching. |
+| The rescue prototype used future base events to suppress earlier proposals. A saved-head causal replay retains competing proposals: normal 341/26/16 versus base 339/26/18; hard 92/2/28 versus base 43/2/77. | Use `training/event_diagnostics.py` for chronological offline comparison. The flaw did not erase the synthetic gain, but production rescue semantics and real transfer remain unproven. Receipt: `prototype_pair_rescue_hard_causal.json`. |
+| Compact physical offset, camera-height/FOV and visibility probes did not reproduce real source size, destination birth and handoff gap simultaneously. | Geometry remains a fidelity gap, not proof that it is the only cause. Do not force extreme camera fits or freeze model work behind an unbounded parameter search. |
 
 ## Confidence
 
@@ -362,14 +394,14 @@ provenance. Preserve it as legacy evidence; it is not a synthetic-only starting 
 
 ## Definition of progress
 
-Progress means at least one of these happened:
+The normal unit of work is a hypothesis followed by generated data, a trained checkpoint,
+and a paired comparison on independent synthetic populations and reviewed real evidence.
+Report absolute FP/FN and denominators, not just loss or the best aggregate score. A trained
+model without that comparison is unfinished work; a rejected model can still settle a
+useful question if the experiment controls and failure evidence support the conclusion.
 
-- a new synthetic failure family covers a mechanism seen in real data;
-- a model was trained on materially broader/better synthetic evidence;
-- independent synthetic or reviewed-real FN/FP counts improved;
-- a confidence-calibration failure was measured and improved;
-- a harness bottleneck was removed so the loop above becomes materially faster;
-- a better candidate was measured on Jetson without unacceptable pipeline cost.
-
-Maintaining old qualification paperwork, adding another date-named experiment script, or
-rechecking an unchanged legacy receipt is not model-development progress.
+A demonstrated simulator, labeling, causality, or performance defect is also useful work,
+but its repair should enable the next model experiment. Keep diagnosis bounded, then return
+to training in the same task where practical. Script counts, cleanup, and repeated sweeps
+are not substitutes for that loop. Production improvement additionally requires Jetson
+quality/latency evidence; a small synthetic win alone does not qualify a candidate.

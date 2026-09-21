@@ -1733,6 +1733,18 @@ def _labelled_window_oracle_event_metrics(evaluation: DatasetBuild) -> dict[str,
     return metrics
 
 
+def _training_hidden_size(
+    requested: int | None, initial_local_model: PassageTrackGRU | None = None,
+) -> int:
+    if requested is not None and (type(requested) is not int or requested <= 0):
+        raise ValueError("hidden_size must be a positive integer")
+    if initial_local_model is not None:
+        if requested is not None and requested != initial_local_model.hidden_size:
+            raise ValueError("hidden_size must match the residual initializer")
+        return initial_local_model.hidden_size
+    return 32 if requested is None else requested
+
+
 def train_model(
     train_samples: Sequence[TrackSample],
     *,
@@ -1741,6 +1753,7 @@ def train_model(
     batch_size: int,
     learning_rate: float,
     seed: int,
+    hidden_size: int | None = None,
     decision_head: str = "boundary_film_linear",
     feature_mode: str = "bbox_pose",
     context_mode: str = "none",
@@ -1781,10 +1794,13 @@ def train_model(
     if any(not math.isfinite(float(value)) or float(value) <= 0.0 for value in family_weights.values()):
         raise ValueError("family loss weights must be finite and positive")
     torch.manual_seed(seed)
+    resolved_hidden_size = _training_hidden_size(
+        hidden_size, initial_local_model if context_architecture == "residual" else None,
+    )
     model: PassageModel
     if context_mode == "none":
         model = PassageTrackGRU(
-            hidden_size=32,
+            hidden_size=resolved_hidden_size,
             decision_head=decision_head,
             feature_mode=feature_mode,
         ).to(device)
@@ -1799,7 +1815,7 @@ def train_model(
         ).to(device)
     else:
         model = PassageContextGRU(
-            hidden_size=32,
+            hidden_size=resolved_hidden_size,
             context_hidden_size=16,
             context_mode=context_mode,  # type: ignore[arg-type]
         ).to(device)
@@ -1946,6 +1962,9 @@ def _class_weight_report(
     family_boundary_counts: dict[str, dict[str, Counter[int]]] = defaultdict(
         lambda: defaultdict(Counter)
     )
+    family_endpoint_counts: dict[str, dict[str, Counter[int]]] = defaultdict(
+        lambda: defaultdict(Counter)
+    )
     base_counts: Counter[int] = Counter()
     counts: Counter[int] = Counter()
     for sample in train_samples:
@@ -1953,6 +1972,8 @@ def _class_weight_report(
         family_counts[sample.family][sample.label] += 1
         boundary_counts[sample.boundary][sample.label] += 1
         family_boundary_counts[sample.family][sample.boundary][sample.label] += 1
+        endpoint = f"{sample.camera_role}:{sample.boundary}"
+        family_endpoint_counts[sample.family][endpoint][sample.label] += 1
         if not sample.family.startswith("reconstruction:"):
             base_counts[sample.label] += 1
     effective = weights if weights is not None else (1.0, 1.0)
@@ -1983,6 +2004,13 @@ def _class_weight_report(
             for family, boundaries in sorted(family_boundary_counts.items())
         },
         "family_loss_weight_overrides": dict(sorted(family_weights.items())),
+        "family_endpoint_label_counts": {
+            family: {
+                endpoint: {label: endpoints[endpoint][label] for label in (0, 1)}
+                for endpoint in ("inside:start", "inside:end", "outside:start", "outside:end")
+            }
+            for family, endpoints in sorted(family_endpoint_counts.items())
+        },
         "weighted_label_mass": mass,
         "weighted_positive_fraction": mass[1] / sum(mass),
         "meaning": (
@@ -2014,6 +2042,7 @@ def run_experiment(
     seed: int,
     device_name: str,
     camera_pitch_sensitivity: bool,
+    hidden_size: int | None = None,
     start_observe_seconds: float = DEFAULT_START_OBSERVE_SECONDS,
     decision_head: str = "boundary_film_linear",
     feature_mode: str = "bbox_pose",
@@ -2053,6 +2082,7 @@ def run_experiment(
         initial_local_model, context_init_receipt = _load_synthetic_local_initializer(context_init_model)
     elif context_init_model is not None:
         raise ValueError("context_init_model is only valid with residual context architecture")
+    hidden_size = _training_hidden_size(hidden_size, initial_local_model)
     train_counts = DEFAULT_COUNTS.scaled(train_scale)
     if train_inside_edge_entry < 0:
         raise ValueError("train_inside_edge_entry must be non-negative")
@@ -2108,6 +2138,7 @@ def run_experiment(
         batch_size=batch_size,
         learning_rate=learning_rate,
         seed=seed,
+        hidden_size=hidden_size,
         decision_head=decision_head,
         feature_mode=feature_mode,
         context_mode=context_mode,
@@ -2462,6 +2493,10 @@ def main(argv: Sequence[str] | None = None) -> None:
         help="explicit hash-bound evaluation dataset cache; existing incompatible caches fail closed",
     )
     parser.add_argument("--batch-size", type=int, default=64)
+    parser.add_argument(
+        "--hidden-size", type=int,
+        help="local GRU width; default 32, or the inherited width for residual context",
+    )
     parser.add_argument("--learning-rate", type=float, default=2e-3)
     parser.add_argument("--seed", type=int, default=DEFAULT_SEED)
     parser.add_argument("--device", default="auto")
@@ -2618,6 +2653,8 @@ def main(argv: Sequence[str] | None = None) -> None:
             "--train-family-weight-override references unknown case_id(s): "
             + ", ".join(unknown_weight_ids)
         )
+    if args.hidden_size is not None and args.hidden_size <= 0:
+        parser.error("--hidden-size must be positive")
     if not 0.1 <= args.start_observe_seconds <= DEFAULT_HISTORY_SECONDS:
         parser.error(
             f"--start-observe-seconds must be within 0.1..{DEFAULT_HISTORY_SECONDS}"
@@ -2655,6 +2692,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         batch_size=args.batch_size,
         learning_rate=args.learning_rate,
         seed=args.seed,
+        hidden_size=args.hidden_size,
         device_name=args.device,
         camera_pitch_sensitivity=args.pitch_sensitivity,
         start_observe_seconds=args.start_observe_seconds,

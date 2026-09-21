@@ -30,7 +30,7 @@ def build_status() -> dict[str, object]:
             "direction": "derive from camera-side / boundary semantics outside the binary classifier when possible",
             "deployment": "Jetson",
             "training_data": "synthetic_only, including fine-tuning and learned calibration; real observations never enter fitting",
-            "current_model": "shared local GRU reference plus experimental robustness/context variants; none qualified",
+            "current_model": "shared local GRU reference plus experimental data/capacity variants; none qualified",
             "latency": "real-time preferred; small bounded delay is acceptable",
             "quality_target": "drive reviewed synthetic and real suites toward zero FN and zero FP; report exact denominators",
             "confidence_target": "high confidence on reliable cases, low confidence on uncertain/novel cases; measure calibration",
@@ -71,18 +71,18 @@ def build_status() -> dict[str, object]:
         "known_gaps": [
             {
                 "priority": 1,
-                "gap": "some source-end trajectories are locally ambiguous: the same inside approach/return shape can be a no-cross endpoint or continue into a later exit; reviewed destination-start misses remain",
-                "next": "test one shared bounded destination-camera/context or explicit bounded-delay design; do not add another endpoint specialist or tune family weights around the ambiguity",
+                "gap": "broader close-camera data and a wider shared GRU improve synthetic recall, but reviewed-real recall varies sharply between training seeds on the same generated observations",
+                "next": "keep both seed receipts, inspect family_endpoint_label_counts and seed-disagreeing sequences, then train cumulative domain coverage; do not choose the seed with the best real score",
             },
             {
                 "priority": 2,
-                "gap": "reviewed transfer endpoints occupy a lower-confidence, more image-clipped pose domain than the old positive synthetic transfer family",
-                "next": "vary pose quality across positive and negative mechanisms without making confidence a label cue; retain the low-FP shared checkpoint as the reference",
+                "gap": "matching pose/camera settings across positive and negative families does not ensure both labels are observed at each camera endpoint; the new retreat control barely exposes outside starts",
+                "next": "add physically plausible non-crossing coverage in the same camera/pose domain, check joint sequence fidelity and absolute FP, and retain the low-FP shared reference",
             },
             {
                 "priority": 3,
-                "gap": "bounded anonymous context already carries peer bbox/lifecycle summaries but no peer keypoint geometry; a start-only residual improves synthetic errors yet still misses both reviewed Sep-17 exit endpoints",
-                "next": "do not scale the same context model; add richer bounded existing-camera evidence only if peer pose geometry plausibly explains the paired miss, and keep Session-4 context unqualified until A/B timing is validated",
+                "gap": "aggregate context and pair rescue have not demonstrated stable real transfer; some source-end sequences remain locally ambiguous",
+                "next": "keep shared-model data/capacity results as controls before adding another component; any rescue audit must retain chronological causality and competing proposals, and Session-4 needs validated A/B timing for event claims",
             },
             {
                 "priority": 4,
