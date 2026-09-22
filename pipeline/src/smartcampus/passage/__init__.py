@@ -1,10 +1,12 @@
-"""Passage: bounded bbox+pose crossing inference and its offline training tools.
+"""Passage: anonymous bbox+pose crossing inference and synthetic-only training.
 
-Production passage is disabled. The V30/V32, scene-feature, PersonViT, and
-``production_profile`` modules in this package are historical research kept for
-reproducibility; their names do not describe the current architecture.
+The live engine uses ``pilot_runtime.py`` with ``passage_current.pt`` when
+Passage is enabled in ``config.json``. Current model development lives in
+``track_sequence.py``, ``settlement.py`` and ``training/``. The versioned
+V30/V32, scene-feature and PersonViT files remain at their recorded historical
+paths because frozen receipts bind their exact bytes; they are replay-only.
+Rejected camera-context compatibility code is isolated under ``legacy/``.
 
-New passage work must follow ``docs/passage.md``. The current implementation
-surface is ``track_sequence.py``, ``training/``, and their tests. It consumes
-only existing detector/tracker/pose outputs. Use ``dev.ps1 validate passage``.
+New Passage work must follow ``docs/passage.md`` and use
+``dev.ps1 validate passage``.
 """

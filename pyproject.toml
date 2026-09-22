@@ -43,6 +43,7 @@ testpaths = [
   "pipeline/tests",
   "pipeline/src/smartcampus/cameras/tests",
   "pipeline/src/smartcampus/face/tests",
+  "pipeline/src/smartcampus/passage/legacy/tests",
   "pipeline/src/smartcampus/passage/tests",
   "pipeline/src/smartcampus/person/tests",
   "pipeline/src/smartcampus/runtime/tests",

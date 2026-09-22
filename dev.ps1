@@ -47,6 +47,7 @@ function Show-Help {
     Write-Host "      curriculum --help              Inspect/generate synthetic world coverage without training"
     Write-Host "      train --help                   Train/evaluate bbox+pose Passage models"
     Write-Host "      evaluate-synthetic --help      Score a checkpoint on independent synthetic worlds/families"
+    Write-Host "      audit-synthetic --help         Audit detector/tracker/lifecycle synthetic coverage without a model"
     Write-Host "      replay-installed --help        Replay reviewed real recordings through the production observation path"
     Write-Host "      evaluate-installed --help      Score model probabilities on reviewed real lifecycle windows"
     Write-Host "      benchmark-installed --help     Compare one explicit installed-camera suite"

@@ -2,7 +2,7 @@
 
 **Real-time two-camera tracking and face recognition on a Jetson Orin Nano.**
 
-SmartCampus uses one camera inside a room and one outside. It tracks people in both views and recognizes enrolled faces when a good frame is available. Cross-camera passage inference is currently disabled until a new implementation earns production qualification from fresh evidence.
+SmartCampus uses one camera inside a room and one outside. It tracks people in both views, recognizes enrolled faces when a good frame is available, and runs an anonymous Passage pilot that classifies camera-local bbox+pose lifecycles into crossing evidence. Learned Body ReID remains disabled.
 
 ```text
 Inside camera  ---\
@@ -14,7 +14,7 @@ Outside camera ---/
 
 - Tracks multiple people across two 1080p cameras at about 30 paired frames per second.
 - Uses SFSORT for ordinary same-camera continuity and a conservative CPU appearance cue for short-lived provisional recovery after rare tracker fragmentation or ambiguity.
-- Keeps learned Body ReID and passage disabled in production. Historical PersonViT/V30/V32 code remains only for research and frozen-evidence replay.
+- Runs Passage from the existing SFSORT + pose stack without identity features or a second perception model. Historical PersonViT/V30/V32 files remain at their recorded source paths only because frozen evidence binds their exact bytes; they are not live runtime components.
 - Runs YOLO26n, SFSORT, YOLO26n-pose on the same detector-sized camera tensor, MiniFAS PAD, and AdaFace on the Jetson with TensorRT and CUDA.
 - Keeps face recognition off the critical path. AdaFace runs when there is GPU room instead of delaying fresh camera frames.
 - Runs passive presentation-attack detection (PAD) before identity acceptance; confirmed spoof evidence blocks recognition while ambiguous or unavailable PAD evidence fails open.
@@ -36,7 +36,7 @@ Outside camera ---/
 | Tauri + React | Desktop monitor and control client |
 | React + Convex | Web enrollment |
 
-PersonViT and the old V30/V32 passage stack are historical research/replay tools, not production runtime components.
+PersonViT and the old V30/V32 Passage stack are historical research/replay tools, not production runtime components. The live Passage path is `pilot_runtime.py` + `passage_current.pt`.
 
 ## Try it
 

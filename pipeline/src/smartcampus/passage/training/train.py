@@ -1,6 +1,6 @@
 """Train/evaluate Passage using generated synthetic observations only.
 
-Train bounded local or camera-context baselines and retain a failure ledger.
+Train the active camera-local sequence model and retain a complete failure ledger.
 Model choices are mutable; all fitted weights must have synthetic-only provenance.
 Inspect observation and data failures before adding model complexity or heuristics.
 """
@@ -37,7 +37,7 @@ from smartcampus.passage.track_sequence import (
     pack_decision_context,
     parameter_count,
 )
-from smartcampus.passage.context_sequence import (
+from smartcampus.passage.legacy.context_sequence import (
     CONTEXT_FUTURE_SECONDS,
     CONTEXT_HISTORY_SECONDS,
     CONTEXT_SAMPLE_HZ,
@@ -47,7 +47,7 @@ from smartcampus.passage.context_sequence import (
     build_context_sequence,
     mask_context_sequence,
 )
-from smartcampus.passage.context_residual import PassageContextResidualGRU
+from smartcampus.passage.legacy.context_residual import PassageContextResidualGRU
 
 from .worlds import (
     CrowdedWorld,
@@ -134,7 +134,7 @@ _DATASET_CACHE_SOURCE_PATHS = (
     "pipeline/src/smartcampus/passage/training/synthetic.py",
     "pipeline/src/smartcampus/passage/training/motion.py",
     "pipeline/src/smartcampus/passage/training/runtime_tape.py",
-    "pipeline/src/smartcampus/passage/context_sequence.py",
+    "pipeline/src/smartcampus/passage/legacy/context_sequence.py",
     "pipeline/src/smartcampus/person/sfsort_adapter.py",
     "pipeline/src/smartcampus/person/vendor/sfsort.py",
     "pipeline/src/smartcampus/person/yolo_pose_frame.py",
@@ -2471,10 +2471,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         "--start-observe-seconds",
         type=float,
         default=DEFAULT_START_OBSERVE_SECONDS,
-        help=(
-            "elapsed target-track evidence before a start decision; experiment-only timing "
-            f"within 0.1..{DEFAULT_HISTORY_SECONDS} seconds"
-        ),
+        help=argparse.SUPPRESS,
     )
     parser.add_argument(
         "--train-inside-edge-entry",
@@ -2510,51 +2507,36 @@ def main(argv: Sequence[str] | None = None) -> None:
         "--feature-mode",
         choices=PassageTrackGRU.FEATURE_MODES,
         default="bbox_pose",
-        help=(
-            "local track feature policy; bbox_motion masks pose coordinates/confidence "
-            "inside the model while preserving the 80-D runtime/checkpoint contract"
-        ),
+        help=argparse.SUPPRESS,
     )
     parser.add_argument(
         "--training-scope",
         choices=("all", "inside_start"),
         default="all",
-        help=(
-            "training sample scope only; inside_start trains a routed specialist on "
-            "Camera-A/inside lifecycle starts while evaluation remains full-population"
-        ),
+        help=argparse.SUPPRESS,
     )
     parser.add_argument(
         "--context-mode",
         choices=("none", "target_camera", "both"),
         default="none",
-        help=(
-            "optional anonymous synchronized camera context; target_camera masks the peer "
-            "camera and both exposes both installed camera roles"
-        ),
+        help=argparse.SUPPRESS,
     )
     parser.add_argument(
         "--context-architecture",
         choices=("joint", "residual"),
         default="joint",
-        help=(
-            "joint retrains local+context together; residual freezes an existing local checkpoint "
-            "and learns only an additive context correction"
-        ),
+        help=argparse.SUPPRESS,
     )
     parser.add_argument(
         "--context-init-model",
         type=Path,
-        help="local schema-2 Passage checkpoint used as the frozen baseline for residual context",
+        help=argparse.SUPPRESS,
     )
     parser.add_argument(
         "--context-residual-boundary",
         choices=("both", "start_only"),
         default="both",
-        help=(
-            "scope the residual context correction; start_only preserves the frozen "
-            "local checkpoint exactly for end decisions"
-        ),
+        help=argparse.SUPPRESS,
     )
     parser.add_argument(
         "--class-weighting",
@@ -2566,15 +2548,12 @@ def main(argv: Sequence[str] | None = None) -> None:
         "--pose-modality-dropout",
         type=float,
         default=0.0,
-        help=(
-            "training-only probability of masking all pose features for one synthetic "
-            "sample; applied deterministically independent of family and label"
-        ),
+        help=argparse.SUPPRESS,
     )
     parser.add_argument(
         "--pitch-sensitivity",
         action="store_true",
-        help="opt into broad uncalibrated camera-pitch sensitivity; not used by default",
+        help=argparse.SUPPRESS,
     )
     parser.add_argument("--report", type=Path)
     parser.add_argument("--model", type=Path)

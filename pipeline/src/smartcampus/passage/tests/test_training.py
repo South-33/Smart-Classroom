@@ -12,7 +12,7 @@ import pytest
 import torch
 
 import smartcampus.passage.training.train as train_module
-from smartcampus.passage.context_sequence import CONTEXT_STEP_DIM
+from smartcampus.passage.legacy.context_sequence import CONTEXT_STEP_DIM
 from smartcampus.passage.training.curriculum import CurriculumCounts, build_curriculum
 from smartcampus.passage.training.failure_reconstruction import load_family_specs
 

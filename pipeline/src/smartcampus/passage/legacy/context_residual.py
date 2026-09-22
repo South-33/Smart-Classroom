@@ -7,7 +7,7 @@ from typing import Sequence
 import torch
 from torch import nn
 
-from smartcampus.passage.context_sequence import (
+from smartcampus.passage.legacy.context_sequence import (
     CONTEXT_STEP_DIM,
     ContextMode,
     PassageContextGRU,

@@ -22,7 +22,7 @@ from ..track_sequence import (
     passage_crossing_prediction,
     pack_decision_context,
 )
-from ..context_sequence import (
+from ..legacy.context_sequence import (
     CONTEXT_FUTURE_SECONDS,
     CONTEXT_HISTORY_SECONDS,
     CONTEXT_SAMPLE_HZ,
@@ -32,7 +32,7 @@ from ..context_sequence import (
     build_context_sequence,
     mask_context_sequence,
 )
-from ..context_residual import PassageContextResidualGRU
+from ..legacy.context_residual import PassageContextResidualGRU
 from .installed_replay import (
     _master_seconds_to_role_seconds,
     _role_seconds_to_master_seconds,

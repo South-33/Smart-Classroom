@@ -39,7 +39,7 @@ Normal deploys reuse existing model artifacts. A blank device or intentional mod
 The default payload omits the hosted `web/` app, laptop Tauri desktop, test suite,
 and reference documents. Use `-WithTests` only when debugging tests on the Jetson.
 
-Use `jetson recorder-deploy` for a recorder-only runtime change that should not restart V30 or the UI stack. It accepts only recorder-owned runtime paths, selectively syncs those files, restarts only `smartcampus-recorder.service`, and fails if the engine PID, engine restart count, or persisted validation-audit schedule changes across the restart. It is deliberately narrower than generic selective sync. Do not use it for engine, passage, camera, model, or configuration changes.
+Use `jetson recorder-deploy` for a recorder-only runtime change that should not restart the inference engine or UI stack. It accepts only recorder-owned runtime paths, selectively syncs those files, restarts only `smartcampus-recorder.service`, and fails if the engine PID, engine restart count, or persisted validation-audit schedule changes across the restart. It is deliberately narrower than generic selective sync. Do not use it for engine, passage, camera, model, or configuration changes.
 
 Use `jetson engine-deploy` for a narrow Passage/engine-owned change. It accepts only
 an allowlisted engine-owned path set, verifies remote SHA-256 after selective sync,

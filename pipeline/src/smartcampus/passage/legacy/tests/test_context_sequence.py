@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 import torch
 
-from smartcampus.passage.context_sequence import (
+from smartcampus.passage.legacy.context_sequence import (
     CONTEXT_FUTURE_SECONDS,
     CONTEXT_HISTORY_SECONDS,
     CONTEXT_SAMPLE_HZ,
@@ -15,7 +15,7 @@ from smartcampus.passage.context_sequence import (
     build_context_sequence,
     mask_context_sequence,
 )
-from smartcampus.passage.context_residual import PassageContextResidualGRU
+from smartcampus.passage.legacy.context_residual import PassageContextResidualGRU
 from smartcampus.passage.track_sequence import (
     DECISION_CONTEXT_DIM,
     DECISION_CONTEXT_FEATURES,
