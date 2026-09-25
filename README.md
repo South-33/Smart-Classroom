@@ -14,7 +14,7 @@ Outside camera ---/
 
 - Tracks multiple people across two 1080p cameras at about 30 paired frames per second.
 - Uses SFSORT for ordinary same-camera continuity and a conservative CPU appearance cue for short-lived provisional recovery after rare tracker fragmentation or ambiguity.
-- Runs Passage from the existing SFSORT + pose stack without identity features or a second perception model. Historical PersonViT/V30/V32 files remain at their recorded source paths only because frozen evidence binds their exact bytes; they are not live runtime components.
+- Runs Passage from the existing SFSORT + pose stack without identity features or a second perception model. Historical PersonViT/V30/V32 research is archived and is not part of the live runtime.
 - Runs YOLO26n, SFSORT, YOLO26n-pose on the same detector-sized camera tensor, MiniFAS PAD, and AdaFace on the Jetson with TensorRT and CUDA.
 - Keeps face recognition off the critical path. AdaFace runs when there is GPU room instead of delaying fresh camera frames.
 - Runs passive presentation-attack detection (PAD) before identity acceptance; confirmed spoof evidence blocks recognition while ambiguous or unavailable PAD evidence fails open.
@@ -36,7 +36,7 @@ Outside camera ---/
 | Tauri + React | Desktop monitor and control client |
 | React + Convex | Web enrollment |
 
-PersonViT and the old V30/V32 Passage stack are historical research/replay tools, not production runtime components. The live Passage path is `pilot_runtime.py` + `passage_current.pt`.
+PersonViT and the old V30/V32 Passage stack are historical research/replay work, not production runtime components. Their exact research state lives on the archived Passage branch rather than in `main`.
 
 ## Try it
 

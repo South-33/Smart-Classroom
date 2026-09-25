@@ -500,7 +500,7 @@ def _benchmark_camera_prepare(
 def _benchmark_body_appearance(config_path: Path, warmup: int, iterations: int) -> list[dict[str, object]]:
     """Measure existing body cues and a pixel-identical crop reordering."""
     import cv2
-    from smartcampus.passage.personvit_tensorrt import TensorRTPersonViT
+    from smartcampus.person.personvit_tensorrt import TensorRTPersonViT
     from smartcampus.runtime.appearance_identity import extract_body_appearance
 
     config = json.loads(Path(config_path).read_text(encoding="utf-8"))["passage"]
