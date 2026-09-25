@@ -12,7 +12,6 @@ import pytest
 import torch
 
 import smartcampus.passage.training.train as train_module
-from smartcampus.passage.legacy.context_sequence import CONTEXT_STEP_DIM
 from smartcampus.passage.training.curriculum import CurriculumCounts, build_curriculum
 from smartcampus.passage.training.failure_reconstruction import load_family_specs
 
@@ -544,7 +543,6 @@ def _sample(
         crossing_event_ms=event_ms,
         crossing_direction=direction,
         features=torch.zeros((3, 80), dtype=torch.float32),
-        context_features=torch.zeros((3, CONTEXT_STEP_DIM), dtype=torch.float32),
     )
 
 
@@ -570,16 +568,6 @@ def test_training_supports_a_wider_shared_gru() -> None:
     assert model.hidden_size == 64
     assert all(torch.isfinite(value).all() for value in model.parameters())
 
-
-def test_training_width_respects_the_residual_initializer() -> None:
-    from smartcampus.passage.track_sequence import PassageTrackGRU
-
-    initial = PassageTrackGRU(hidden_size=64)
-    assert train_module._training_hidden_size(None) == 32
-    assert train_module._training_hidden_size(None, initial) == 64
-    assert train_module._training_hidden_size(64, initial) == 64
-    with pytest.raises(ValueError, match="match the residual initializer"):
-        train_module._training_hidden_size(32, initial)
 
 
 @pytest.mark.parametrize("width", [0, -1, 1.5, True])
@@ -872,36 +860,6 @@ def test_saved_recipe_preserves_synthetic_evaluation_exclusions(tmp_path, change
         _load_dataset_recipe(path)
 
 
-@pytest.mark.parametrize("provenance", [None, {}, {"data_origin": "installed"}])
-def test_context_training_rejects_unverified_initial_weights_before_generating_data(monkeypatch, provenance):
-    import smartcampus.passage.training.installed_evaluation as installed
-    from smartcampus.passage.track_sequence import PassageTrackGRU
-
-    monkeypatch.setattr(installed, "_load_checkpoint", lambda _: (
-        PassageTrackGRU(), {"training_provenance": provenance},
-    ))
-    monkeypatch.setattr(train_module, "_build_or_load_population", lambda **_: pytest.fail("generated before provenance check"))
-    with pytest.raises(ValueError, match="synthetic_only training provenance"):
-        train_module.run_experiment(
-            train_scale=0.01, evaluation_scale=0.01, epochs=1, batch_size=8,
-            learning_rate=0.002, seed=1, device_name="cpu", camera_pitch_sensitivity=False,
-            context_mode="both", context_architecture="residual", context_init_model=Path("legacy.pt"),
-        )
-
-
-def test_context_initializer_preserves_verified_synthetic_provenance(monkeypatch):
-    import smartcampus.passage.training.installed_evaluation as installed
-    from smartcampus.passage.track_sequence import PassageTrackGRU
-
-    model = PassageTrackGRU()
-    metadata = {"training_provenance": {"data_origin": "synthetic_only", "seed": 123}}
-    monkeypatch.setattr(installed, "_load_checkpoint", lambda _: (model, metadata))
-    monkeypatch.setattr(train_module, "_sha256_file", lambda _: "checkpoint-sha")
-    loaded, receipt = train_module._load_synthetic_local_initializer(Path("synthetic.pt"))
-    assert loaded is model
-    assert receipt["metadata"] == metadata
-    assert receipt["sha256"] == "checkpoint-sha"
-
 
 def test_seeded_batches_are_invariant_to_input_order() -> None:
     samples = [
@@ -1119,7 +1077,6 @@ def test_labelled_window_oracle_does_not_repair_ambiguous_runtime_inputs() -> No
         decision_timestamp_ms=1_250.0,
         decision_frame_index=12,
         features=torch.zeros((3, 80), dtype=torch.float32),
-        context_features=torch.zeros((3, CONTEXT_STEP_DIM), dtype=torch.float32),
     )
     truth = TruthEvent(
         world_id="event-unit",

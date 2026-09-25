@@ -37,17 +37,6 @@ from smartcampus.passage.track_sequence import (
     pack_decision_context,
     parameter_count,
 )
-from smartcampus.passage.legacy.context_sequence import (
-    CONTEXT_FUTURE_SECONDS,
-    CONTEXT_HISTORY_SECONDS,
-    CONTEXT_SAMPLE_HZ,
-    CONTEXT_STEP_DIM,
-    CONTEXT_STEP_FEATURES,
-    PassageContextGRU,
-    build_context_sequence,
-    mask_context_sequence,
-)
-from smartcampus.passage.legacy.context_residual import PassageContextResidualGRU
 
 from .worlds import (
     CrowdedWorld,
@@ -86,7 +75,6 @@ from .synthetic import (
 from .runtime_tape import (
     BoundaryPrediction,
     LifecycleWindow,
-    RuntimeTape,
     SettledEvent,
     lifecycle_windows,
     predicted_direction,
@@ -119,10 +107,7 @@ _POSE_FEATURE_INDICES = tuple(
 PassageModel = (
     PassageTrackGRU
     | PassageRoutedTrackGRU
-    | PassageContextGRU
-    | PassageContextResidualGRU
 )
-ContextPassageModel = PassageContextGRU | PassageContextResidualGRU
 _REPO_ROOT = Path(__file__).resolve().parents[5]
 _DATASET_CACHE_SOURCE_PATHS = (
     "pipeline/src/smartcampus/passage/training/worlds.py",
@@ -134,7 +119,6 @@ _DATASET_CACHE_SOURCE_PATHS = (
     "pipeline/src/smartcampus/passage/training/synthetic.py",
     "pipeline/src/smartcampus/passage/training/motion.py",
     "pipeline/src/smartcampus/passage/training/runtime_tape.py",
-    "pipeline/src/smartcampus/passage/legacy/context_sequence.py",
     "pipeline/src/smartcampus/person/sfsort_adapter.py",
     "pipeline/src/smartcampus/person/vendor/sfsort.py",
     "pipeline/src/smartcampus/person/yolo_pose_frame.py",
@@ -158,7 +142,6 @@ class RuntimeDecisionSample:
     decision_timestamp_ms: float
     decision_frame_index: int
     features: torch.Tensor
-    context_features: torch.Tensor
 
 
 @dataclass(slots=True)
@@ -533,13 +516,6 @@ def _dataset_cache_binding(
             "max_delta_seconds": float(track_sequence_module.MAX_DELTA_SECONDS),
             "keypoint_count": int(track_sequence_module.COCO_KEYPOINT_COUNT),
         },
-        "context_feature_contract": {
-            "step_dim": CONTEXT_STEP_DIM,
-            "features": list(CONTEXT_STEP_FEATURES),
-            "sample_hz": CONTEXT_SAMPLE_HZ,
-            "history_seconds": CONTEXT_HISTORY_SECONDS,
-            "future_seconds": CONTEXT_FUTURE_SECONDS,
-        },
         "source_sha256": source_hashes,
     }
 
@@ -772,7 +748,6 @@ def _label_lifecycle_windows(
     windows: Sequence[LifecycleWindow],
     scorer_labels: Sequence[Mapping[str, Any]],
     *,
-    tape: RuntimeTape | None = None,
     world_id: str,
     family: str,
     events_by_actor: Mapping[str, Sequence[tuple[str, float]]],
@@ -780,11 +755,6 @@ def _label_lifecycle_windows(
     lifecycle_counters: Mapping[str, int],
 ) -> WorldSampleBuild:
     """Attach offline truth only after causal windows are finalized."""
-
-    runtime_tape = RuntimeTape(()) if tape is None else tape
-    context_by_evidence_id = {
-        window.evidence_id: build_context_sequence(runtime_tape, window) for window in windows
-    }
 
     sources_by_key: dict[tuple[str, int, int], tuple[str, ...]] = {}
     actors_by_track: dict[tuple[str, int], set[str]] = defaultdict(set)
@@ -811,7 +781,6 @@ def _label_lifecycle_windows(
             decision_timestamp_ms=window.decision_timestamp_ms,
             decision_frame_index=window.decision_frame_index,
             features=window.features,
-            context_features=context_by_evidence_id[window.evidence_id],
         )
         for window in windows
     ]
@@ -853,7 +822,6 @@ def _label_lifecycle_windows(
                 crossing_event_ms=event_ms,
                 crossing_direction=direction,
                 features=window.features,
-                context_features=context_by_evidence_id[window.evidence_id],
             )
         )
 
@@ -886,8 +854,6 @@ def _label_lifecycle_windows(
                 if (
                     left.features.shape == right.features.shape
                     and torch.equal(left.features, right.features)
-                    and left.context_features.shape == right.context_features.shape
-                    and torch.equal(left.context_features, right.context_features)
                     and left.label != right.label
                 ):
                     conflict_indices.update((left_index, right_index))
@@ -1010,7 +976,6 @@ def samples_for_world(
     return _label_lifecycle_windows(
         windows,
         labels,
-        tape=tape,
         world_id=world.world_id,
         family=item.family,
         events_by_actor=truth_by_actor,
@@ -1207,26 +1172,6 @@ def _model_logits(
         device=device,
         pose_dropout_mask=pose_dropout_mask,
     )
-    if isinstance(model, (PassageContextGRU, PassageContextResidualGRU)):
-        contexts = [
-            mask_context_sequence(
-                sample.context_features,
-                target_camera_role=sample.camera_role,
-                mode=model.context_mode,
-            )
-            for sample in batch
-        ]
-        context_lengths = torch.tensor(
-            [context.shape[0] for context in contexts], dtype=torch.long
-        )
-        context_padded = pad_sequence(contexts, batch_first=True).to(device)
-        return model(
-            padded,
-            lengths,
-            decision_context=decision_context,
-            context_sequences=context_padded,
-            context_lengths=context_lengths,
-        )
     return model(padded, lengths, decision_context=decision_context)
 
 
@@ -1732,15 +1677,9 @@ def _labelled_window_oracle_event_metrics(evaluation: DatasetBuild) -> dict[str,
     return metrics
 
 
-def _training_hidden_size(
-    requested: int | None, initial_local_model: PassageTrackGRU | None = None,
-) -> int:
+def _training_hidden_size(requested: int | None) -> int:
     if requested is not None and (type(requested) is not int or requested <= 0):
         raise ValueError("hidden_size must be a positive integer")
-    if initial_local_model is not None:
-        if requested is not None and requested != initial_local_model.hidden_size:
-            raise ValueError("hidden_size must match the residual initializer")
-        return initial_local_model.hidden_size
     return 32 if requested is None else requested
 
 
@@ -1755,37 +1694,17 @@ def train_model(
     hidden_size: int | None = None,
     decision_head: str = "boundary_film_linear",
     feature_mode: str = "bbox_pose",
-    context_mode: str = "none",
-    context_architecture: str = "joint",
-    initial_local_model: PassageTrackGRU | None = None,
-    context_residual_boundary: str = "both",
     class_weighting: str = "none",
     family_weight_overrides: Mapping[str, float] | None = None,
     pose_modality_dropout_probability: float = 0.0,
 ) -> PassageModel:
     if not train_samples:
         raise ValueError("training dataset is empty")
-    if context_mode not in {"none", "target_camera", "both"}:
-        raise ValueError(f"unsupported Passage context mode: {context_mode!r}")
     if feature_mode not in PassageTrackGRU.FEATURE_MODES:
         raise ValueError(f"unsupported Passage feature mode: {feature_mode!r}")
-    if context_mode != "none" and feature_mode != "bbox_pose":
-        raise ValueError("Passage feature masking is supported only for local track models")
-    if context_architecture not in {"joint", "residual"}:
-        raise ValueError(f"unsupported Passage context architecture: {context_architecture!r}")
-    if context_mode == "none" and context_architecture != "joint":
-        raise ValueError("Passage residual context architecture requires context_mode")
-    if context_architecture == "residual" and initial_local_model is None:
-        raise ValueError("Passage residual context architecture requires an initial local model")
-    if context_residual_boundary not in {"both", "start_only"}:
-        raise ValueError(f"unsupported context residual boundary: {context_residual_boundary!r}")
-    if context_architecture != "residual" and context_residual_boundary != "both":
-        raise ValueError("context residual boundary applies only to residual context architecture")
     if not 0.0 <= float(pose_modality_dropout_probability) <= 1.0:
         raise ValueError("pose modality dropout probability must be within [0, 1]")
-    if pose_modality_dropout_probability > 0.0 and (
-        context_mode != "none" or feature_mode != "bbox_pose"
-    ):
+    if pose_modality_dropout_probability > 0.0 and feature_mode != "bbox_pose":
         raise ValueError(
             "pose modality dropout is supported only for local bbox_pose training"
         )
@@ -1793,31 +1712,11 @@ def train_model(
     if any(not math.isfinite(float(value)) or float(value) <= 0.0 for value in family_weights.values()):
         raise ValueError("family loss weights must be finite and positive")
     torch.manual_seed(seed)
-    resolved_hidden_size = _training_hidden_size(
-        hidden_size, initial_local_model if context_architecture == "residual" else None,
-    )
-    model: PassageModel
-    if context_mode == "none":
-        model = PassageTrackGRU(
-            hidden_size=resolved_hidden_size,
-            decision_head=decision_head,
-            feature_mode=feature_mode,
-        ).to(device)
-    elif context_architecture == "residual":
-        assert initial_local_model is not None
-        model = PassageContextResidualGRU(
-            initial_local_model,
-            context_hidden_size=16,
-            context_mode=context_mode,  # type: ignore[arg-type]
-            residual_boundary_mode=context_residual_boundary,
-            freeze_local=True,
-        ).to(device)
-    else:
-        model = PassageContextGRU(
-            hidden_size=resolved_hidden_size,
-            context_hidden_size=16,
-            context_mode=context_mode,  # type: ignore[arg-type]
-        ).to(device)
+    model: PassageModel = PassageTrackGRU(
+        hidden_size=_training_hidden_size(hidden_size),
+        decision_head=decision_head,
+        feature_mode=feature_mode,
+    ).to(device)
     weight_values = _class_weight_values(train_samples, class_weighting=class_weighting)
     if family_weights:
         class_weight_tensor = (
@@ -2019,18 +1918,6 @@ def _class_weight_report(
     }
 
 
-def _load_synthetic_local_initializer(path: Path) -> tuple[PassageTrackGRU, dict[str, Any]]:
-    from .installed_evaluation import _load_checkpoint
-
-    model, metadata = _load_checkpoint(path)
-    if not isinstance(model, PassageTrackGRU):
-        raise ValueError("residual context initialization must be a local PassageTrackGRU checkpoint")
-    provenance = metadata.get("training_provenance")
-    if not isinstance(provenance, dict) or provenance.get("data_origin") != "synthetic_only":
-        raise ValueError("context initialization requires verified synthetic_only training provenance")
-    return model, {"path": str(path), "sha256": _sha256_file(path), "metadata": metadata}
-
-
 def run_experiment(
     *,
     train_scale: float,
@@ -2046,10 +1933,6 @@ def run_experiment(
     decision_head: str = "boundary_film_linear",
     feature_mode: str = "bbox_pose",
     training_scope: str = "all",
-    context_mode: str = "none",
-    context_architecture: str = "joint",
-    context_init_model: Path | None = None,
-    context_residual_boundary: str = "both",
     class_weighting: str = "none",
     train_inside_edge_entry: int = 0,
     train_dataset_cache: Path | None = None,
@@ -2067,21 +1950,7 @@ def run_experiment(
         raise ValueError(
             f"start_observe_seconds must be within 0.1..{DEFAULT_HISTORY_SECONDS}"
         )
-    if training_scope != "all" and context_mode != "none":
-        raise ValueError("specialist training scopes are supported only for local track models")
-    # Reject incompatible or real-supervised initial weights before generating
-    # data, even when the local component will be frozen during training.
-    initial_local_model: PassageTrackGRU | None = None
-    context_init_receipt: dict[str, Any] | None = None
-    if context_architecture == "residual":
-        if context_mode == "none":
-            raise ValueError("residual context architecture requires target_camera or both context")
-        if context_init_model is None:
-            raise ValueError("residual context architecture requires context_init_model")
-        initial_local_model, context_init_receipt = _load_synthetic_local_initializer(context_init_model)
-    elif context_init_model is not None:
-        raise ValueError("context_init_model is only valid with residual context architecture")
-    hidden_size = _training_hidden_size(hidden_size, initial_local_model)
+    hidden_size = _training_hidden_size(hidden_size)
     train_counts = DEFAULT_COUNTS.scaled(train_scale)
     if train_inside_edge_entry < 0:
         raise ValueError("train_inside_edge_entry must be non-negative")
@@ -2140,10 +2009,6 @@ def run_experiment(
         hidden_size=hidden_size,
         decision_head=decision_head,
         feature_mode=feature_mode,
-        context_mode=context_mode,
-        context_architecture=context_architecture,
-        initial_local_model=initial_local_model,
-        context_residual_boundary=context_residual_boundary,
         class_weighting=class_weighting,
         family_weight_overrides=resolved_family_weight_overrides,
         pose_modality_dropout_probability=pose_modality_dropout_probability,
@@ -2175,19 +2040,12 @@ def run_experiment(
     phase_started = time.perf_counter()
     labelled_window_oracle = _labelled_window_oracle_event_metrics(evaluation)
     oracle_scoring_seconds = time.perf_counter() - phase_started
-    if isinstance(model, PassageTrackGRU):
-        model_kind = "track_gru"
-        report_mode = (
-            "simple_per_track_bbox_motion_gru"
-            if model.feature_mode == "bbox_motion"
-            else "simple_per_track_bbox_pose_gru"
-        )
-    elif isinstance(model, PassageContextResidualGRU):
-        model_kind = "track_context_residual_gru"
-        report_mode = "frozen_local_plus_anonymous_camera_context_residual_gru"
-    else:
-        model_kind = "track_context_gru"
-        report_mode = "target_track_plus_anonymous_camera_context_gru"
+    model_kind = "track_gru"
+    report_mode = (
+        "simple_per_track_bbox_motion_gru"
+        if model.feature_mode == "bbox_motion"
+        else "simple_per_track_bbox_pose_gru"
+    )
     report = {
         "schema_version": 14,
         "mode": report_mode,
@@ -2203,28 +2061,9 @@ def run_experiment(
             "decision_context_features": list(DECISION_CONTEXT_FEATURES),
             "decision_head": getattr(model, "decision_head", "boundary_film_linear"),
             "feature_mode": getattr(model, "feature_mode", "bbox_pose"),
-            "context_mode": getattr(model, "context_mode", "none"),
-            "context_architecture": (
-                "residual" if isinstance(model, PassageContextResidualGRU)
-                else "joint" if isinstance(model, PassageContextGRU)
-                else "none"
-            ),
-            "context_residual_boundary": getattr(
-                model, "residual_boundary_mode", "both"
-            ),
-            "context_hidden_size": getattr(model, "context_hidden_size", 0),
-            "context_input_dim": CONTEXT_STEP_DIM,
             "classes": list(PassageTrackGRU.CLASS_NAMES),
         },
         "features": list(TRACK_STEP_FEATURES),
-        "context": {
-            "features": list(CONTEXT_STEP_FEATURES),
-            "sample_hz": CONTEXT_SAMPLE_HZ,
-            "history_seconds": CONTEXT_HISTORY_SECONDS,
-            "future_seconds": CONTEXT_FUTURE_SECONDS,
-            "target_track_excluded": True,
-            "identity_features": False,
-        },
         "sequence": {
             "sample_hz": DEFAULT_SAMPLE_HZ,
             "max_history_seconds": DEFAULT_HISTORY_SECONDS,
@@ -2305,7 +2144,6 @@ def run_experiment(
             "reconstructed_family_loss_weight_overrides": dict(
                 sorted((train_family_weight_overrides or {}).items())
             ),
-            "context_init_model": context_init_receipt,
             "scale": train_scale,
             "curriculum_counts": asdict(train_counts),
             "epochs": epochs,
@@ -2491,7 +2329,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     parser.add_argument("--batch-size", type=int, default=64)
     parser.add_argument(
         "--hidden-size", type=int,
-        help="local GRU width; default 32, or the inherited width for residual context",
+        help="local GRU width; default 32",
     )
     parser.add_argument("--learning-rate", type=float, default=2e-3)
     parser.add_argument("--seed", type=int, default=DEFAULT_SEED)
@@ -2512,29 +2350,6 @@ def main(argv: Sequence[str] | None = None) -> None:
         "--training-scope",
         choices=("all", "inside_start"),
         default="all",
-        help=argparse.SUPPRESS,
-    )
-    parser.add_argument(
-        "--context-mode",
-        choices=("none", "target_camera", "both"),
-        default="none",
-        help=argparse.SUPPRESS,
-    )
-    parser.add_argument(
-        "--context-architecture",
-        choices=("joint", "residual"),
-        default="joint",
-        help=argparse.SUPPRESS,
-    )
-    parser.add_argument(
-        "--context-init-model",
-        type=Path,
-        help=argparse.SUPPRESS,
-    )
-    parser.add_argument(
-        "--context-residual-boundary",
-        choices=("both", "start_only"),
-        default="both",
         help=argparse.SUPPRESS,
     )
     parser.add_argument(
@@ -2639,22 +2454,9 @@ def main(argv: Sequence[str] | None = None) -> None:
         )
     if not 0.0 <= args.pose_modality_dropout <= 1.0:
         parser.error("--pose-modality-dropout must be within [0, 1]")
-    if args.pose_modality_dropout > 0.0 and (
-        args.context_mode != "none" or args.feature_mode != "bbox_pose"
-    ):
+    if args.pose_modality_dropout > 0.0 and args.feature_mode != "bbox_pose":
         parser.error(
             "--pose-modality-dropout is supported only with local bbox_pose training"
-        )
-    if args.context_architecture == "residual":
-        if args.context_mode == "none":
-            parser.error("--context-architecture residual requires --context-mode target_camera or both")
-        if args.context_init_model is None:
-            parser.error("--context-architecture residual requires --context-init-model")
-    elif args.context_init_model is not None:
-        parser.error("--context-init-model is only valid with --context-architecture residual")
-    if args.context_architecture != "residual" and args.context_residual_boundary != "both":
-        parser.error(
-            "--context-residual-boundary start_only requires --context-architecture residual"
         )
 
     model, report = run_experiment(
@@ -2677,10 +2479,6 @@ def main(argv: Sequence[str] | None = None) -> None:
         decision_head=args.decision_head,
         feature_mode=args.feature_mode,
         training_scope=args.training_scope,
-        context_mode=args.context_mode,
-        context_architecture=args.context_architecture,
-        context_init_model=args.context_init_model,
-        context_residual_boundary=args.context_residual_boundary,
         class_weighting=args.class_weighting,
         train_inside_edge_entry=args.train_inside_edge_entry,
         train_dataset_cache=args.train_dataset_cache,
@@ -2703,13 +2501,8 @@ def main(argv: Sequence[str] | None = None) -> None:
         args.report.write_text(rendered + "\n", encoding="utf-8")
     if args.model is not None:
         args.model.parent.mkdir(parents=True, exist_ok=True)
-        checkpoint_schema = (
-            2 if isinstance(model, PassageTrackGRU)
-            else 4 if isinstance(model, PassageContextResidualGRU)
-            else 3
-        )
         checkpoint = {
-                "schema_version": checkpoint_schema,
+                "schema_version": 2,
                 "mode": report["mode"],
                 "model_kind": report["model"]["kind"],
                 "input_dim": TRACK_STEP_DIM,
@@ -2731,32 +2524,6 @@ def main(argv: Sequence[str] | None = None) -> None:
                 },
                 "state_dict": model.cpu().state_dict(),
             }
-        if isinstance(model, (PassageContextGRU, PassageContextResidualGRU)):
-            checkpoint.update(
-                {
-                    "context_mode": model.context_mode,
-                    "context_architecture": report["model"]["context_architecture"],
-                    "context_hidden_size": model.context_hidden_size,
-                    "context_input_dim": CONTEXT_STEP_DIM,
-                    "context_features": list(CONTEXT_STEP_FEATURES),
-                    "context_sample_hz": CONTEXT_SAMPLE_HZ,
-                    "context_history_seconds": CONTEXT_HISTORY_SECONDS,
-                    "context_future_seconds": CONTEXT_FUTURE_SECONDS,
-                }
-            )
-        if isinstance(model, PassageContextResidualGRU):
-            init_receipt = report["training"]["context_init_model"]
-            checkpoint["training_provenance"]["initial_model"] = {
-                "sha256": init_receipt["sha256"],
-                "training_provenance": init_receipt["metadata"]["training_provenance"],
-            }
-            checkpoint.update(
-                {
-                    "base_model_sha256": init_receipt["sha256"],
-                    "local_model_frozen": True,
-                    "residual_boundary_mode": model.residual_boundary_mode,
-                }
-            )
         torch.save(checkpoint, args.model)
 
 

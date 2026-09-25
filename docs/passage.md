@@ -185,8 +185,8 @@ outside Passage.
 
 Historical V30/V32, scene-feature, PersonViT, installed-data pilot, and compatibility
 code exist only for replay or migration contracts. Do not use them as starting points
-for new Passage work. Files under `legacy/` should remain isolated from active runtime
-imports.
+for new Passage work. The rejected anonymous camera-context branch was removed from
+`main`; its exact research state remains on the archived Passage research branch.
 
 ## Repository hygiene
 
