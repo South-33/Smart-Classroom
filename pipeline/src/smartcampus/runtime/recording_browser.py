@@ -1365,11 +1365,11 @@ class RecordingLibrary:
 
         if self._sample_stream is None or self._sample_key != key:
             self._open_samples(samples_path, key)
-        if self._sample_stream is None or not self._sample_offsets:
+        if self._sample_stream is None:
             return [], self._manifest_source_size(manifest, slot)
 
         index = int(sample_index)
-        if index < 0 or index >= len(self._sample_offsets):
+        if not self._ensure_sample_offset(index):
             # Saved metadata is frame-specific. If a crash or truncated JSONL
             # leaves the video/timing index ahead of samples.jsonl, never reuse
             # the last good row and paint stale identities onto a later frame.
@@ -1380,11 +1380,19 @@ class RecordingLibrary:
         else:
             try:
                 self._sample_stream.seek(self._sample_offsets[index])
-                decoded = json.loads(self._sample_stream.readline().decode("utf-8"))
+                line = self._sample_stream.readline()
+                next_offset = self._sample_stream.tell()
+                decoded = json.loads(line.decode("utf-8"))
             except (OSError, UnicodeDecodeError, json.JSONDecodeError, TypeError, ValueError):
                 return [], self._manifest_source_size(manifest, slot)
             if not isinstance(decoded, Mapping):
                 return [], self._manifest_source_size(manifest, slot)
+            if (
+                line
+                and len(self._sample_offsets) == index + 1
+                and len(self._sample_offsets) < MAX_SAMPLE_OFFSETS
+            ):
+                self._sample_offsets.append(next_offset)
             payload = decoded
             self._sample_payload_key = payload_key
             self._sample_payload = payload
@@ -1409,19 +1417,29 @@ class RecordingLibrary:
     def _open_samples(self, path: Path, key: tuple[str, int, int]) -> None:
         self._close_samples()
         try:
-            stream = open_jsonl_binary(path)
-            offsets: list[int] = []
-            while len(offsets) < MAX_SAMPLE_OFFSETS:
-                offset = stream.tell()
-                line = stream.readline()
-                if not line:
-                    break
-                offsets.append(offset)
-            self._sample_stream = stream
+            self._sample_stream = open_jsonl_binary(path)
             self._sample_key = key
-            self._sample_offsets = offsets
+            self._sample_offsets = [0]
         except OSError:
             self._close_samples()
+
+    def _ensure_sample_offset(self, index: int) -> bool:
+        stream = self._sample_stream
+        if stream is None or index < 0 or index >= MAX_SAMPLE_OFFSETS:
+            return False
+        if not self._sample_offsets:
+            self._sample_offsets.append(0)
+        while len(self._sample_offsets) <= index:
+            try:
+                stream.seek(self._sample_offsets[-1])
+                line = stream.readline()
+                next_offset = stream.tell()
+            except OSError:
+                return False
+            if not line:
+                return False
+            self._sample_offsets.append(next_offset)
+        return True
 
     def _close_samples(self) -> None:
         stream = self._sample_stream
