@@ -1,7 +1,6 @@
-"""Historical Passage experiments and legacy simulation helpers.
+﻿"""Temporary synthetic-world backing for active Passage training.
 
-Active training lives in ``smartcampus.passage.training``. Start with
-``docs/passage.md``; do not add new model experiments here. Existing paths are
-retained for historical imports and frozen evidence. Some physical-world helpers
-remain shared with active offline training; none belongs in the live engine.
+Only the physical and crowded world generators remain here while they are
+migrated into ``smartcampus.passage.training``. Historical experiments and the
+Sep-18 prospective pilot workflow live on the archived research branch.
 """

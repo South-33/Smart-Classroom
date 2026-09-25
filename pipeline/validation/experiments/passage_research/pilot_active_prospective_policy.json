@@ -1,7 +1,0 @@
-﻿{
-    "schema_version":  2,
-    "purpose":  "mutable control-plane pointer to the currently active frozen prospective passage-audit policy",
-    "state":  "active",
-    "policy_path":  "pipeline/validation/experiments/passage_research/frozen/sep18_anonymous_pilot_class_hours_30truth_v3.json",
-    "sha256":  "fc2108520ee0116f868c7e0c36c6d1103445aa855672f0ea3fbeaf46fafa1701"
-}

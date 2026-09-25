@@ -140,7 +140,6 @@ _DATASET_CACHE_SOURCE_PATHS = (
     "pipeline/src/smartcampus/person/yolo_pose_frame.py",
     "pipeline/validation/experiments/passage_research/physical_harness.py",
     "pipeline/validation/experiments/passage_research/crowded_harness.py",
-    "pipeline/validation/experiments/passage_research/synthetic_training_cache.py",
 )
 
 
