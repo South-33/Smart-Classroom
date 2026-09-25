@@ -597,17 +597,33 @@ class ProductionEngine:
         passage_policy = self.production_config.passage
         if passage_policy.enabled:
             if passage_policy.model_path is None:
-                raise ValueError("Enabled Passage pilot is missing its model path")
+                raise ValueError("Enabled Passage runtime is missing its parent model path")
             # Keep Passage out of the live engine import graph when disabled.
-            # The successor is a tiny CPU GRU evaluated only at lifecycle
-            # decisions; detector/SFSORT/pose remain the shared perception path.
-            from ..passage.pilot_runtime import PassagePilotRuntime
+            # Both modes consume the same detector/SFSORT/pose observations. The
+            # active residual mode adds an early proposer plus a tiny cross-camera
+            # scorer and validates their artifact hashes when it loads.
+            if passage_policy.mode == "active_residual":
+                if passage_policy.proposer_model_path is None or passage_policy.scorer_path is None:
+                    raise ValueError(
+                        "Enabled active-residual Passage is missing proposer/scorer paths"
+                    )
+                from ..passage.active_residual_runtime import PassageActiveResidualRuntime
 
-            self.passage = PassagePilotRuntime(
-                model_path=passage_policy.model_path,
-                run_id=self.run_id,
-                candidate_id=passage_policy.candidate_id,
-            )
+                self.passage = PassageActiveResidualRuntime(
+                    parent_model_path=passage_policy.model_path,
+                    proposer_model_path=passage_policy.proposer_model_path,
+                    scorer_path=passage_policy.scorer_path,
+                    run_id=self.run_id,
+                    candidate_id=passage_policy.candidate_id,
+                )
+            else:
+                from ..passage.pilot_runtime import PassagePilotRuntime
+
+                self.passage = PassagePilotRuntime(
+                    model_path=passage_policy.model_path,
+                    run_id=self.run_id,
+                    candidate_id=passage_policy.candidate_id,
+                )
         try:
             self.attendance = AttendanceStore(run_id=self.run_id)
         except Exception:

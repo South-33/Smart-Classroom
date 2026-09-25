@@ -47,9 +47,11 @@ refuses to restart while a validation audit is active, restarts only
 `smartcampus-engine.service`, runs the production runtime health gate, and then checks
 that the recorder PID/restart count and persisted validation-audit schedule are
 unchanged. For a Passage model replacement, include `config.json`, the required
-Passage runtime source, and `pipeline/src/smartcampus/passage/passage_current.pt`.
-The current live pilot is `pilot-film-sep17-n1p16-s917`, model SHA-256
+Passage runtime source, and every configured Passage artifact. The canonical Passage
+pilot remains `pilot-film-sep17-n1p16-s917`, model SHA-256
 `1bbac467baddcff8ef2b97d396358bb632e072dd095ca0c96ca702a33808f84e`.
+Hardware qualification may temporarily run an `active_residual` candidate only with
+`qualification_only: true`; that is not a canonical production promotion.
 
 Use selective sync only when the remote checkout contains work that a normal delete-sync must not touch:
 

@@ -143,13 +143,25 @@ def evaluate_runtime(
 
     passage = _mapping(status.get("passage"))
     if passage.get("enabled") is not True:
-        failures.append("Passage pilot must be enabled in production")
-    if passage.get("mode") != "pilot":
-        failures.append(f"Passage mode is {passage.get('mode')!r}, not 'pilot'")
+        failures.append("Passage must be enabled in production")
+    passage_mode = str(passage.get("mode") or "").strip().lower()
+    if passage_mode not in {"pilot", "active_residual"}:
+        failures.append(
+            f"Passage mode is {passage.get('mode')!r}, expected 'pilot' or "
+            "qualification 'active_residual'"
+        )
     if not str(passage.get("candidate_id") or "").strip():
-        failures.append("Passage pilot candidate_id is missing")
+        failures.append("Passage candidate_id is missing")
     if not str(passage.get("model_sha256") or "").strip():
-        failures.append("Passage pilot model_sha256 is missing")
+        failures.append("Passage model_sha256 is missing")
+    if passage_mode == "active_residual":
+        for field, label in (
+            ("parent_model_sha256", "parent model"),
+            ("rolling_proposer_model_sha256", "rolling proposer model"),
+            ("pair_scorer_sha256", "pair scorer"),
+        ):
+            if not str(passage.get(field) or "").strip():
+                failures.append(f"Passage active-residual {label} SHA-256 is missing")
 
     target_rate = health.get("target_pair_fps")
     minimum_rate = (

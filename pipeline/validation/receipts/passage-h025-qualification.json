@@ -1,0 +1,103 @@
+﻿{
+    "schema_version":  1,
+    "candidate":  {
+                      "id":  "active-residual-h025-s421",
+                      "mode":  "active_residual",
+                      "qualification_only":  true,
+                      "start_observe_seconds":  0.25,
+                      "runtime_scope":  "exit-only",
+                      "parent_model":  {
+                                           "path":  "pipeline/src/smartcampus/passage/qualification_h025_parent_seed20270421.pt",
+                                           "sha256":  "a809a5615e87ee15d85e277744139d1f791514d53215e516169db79e8cbf0573"
+                                       },
+                      "proposer_model":  {
+                                             "path":  "pipeline/src/smartcampus/passage/qualification_h025_proposer_seed20270421.pt",
+                                             "sha256":  "d2580ab78dbc98f568c5b7c83d39a266be9e7f1ee98bd8e431e8a22b5994eae3"
+                                         },
+                      "pair_scorer":  {
+                                          "path":  "pipeline/src/smartcampus/passage/qualification_h025_scorer_seed20270421.json",
+                                          "sha256":  "4049a24d1b2da66309f37a4758316060bc70c6ac38125656484ace499f64ddcb"
+                                      }
+                  },
+    "frozen_synthetic_gate":  {
+                                  "parent":  {
+                                                 "tp":  660,
+                                                 "fp":  55,
+                                                 "fn":  294
+                                             },
+                                  "candidate":  {
+                                                    "tp":  758,
+                                                    "fp":  57,
+                                                    "fn":  196,
+                                                    "precision":  0.9300613496932515,
+                                                    "recall":  0.7945492662473794,
+                                                    "f1":  0.8569813453928774
+                                                },
+                                  "receipt_sha256":  "7e72582f977d64b789ac921a164bf5b3853fd011517a5f3c5c2425b794467fe1"
+                              },
+    "reviewed_real":  {
+                          "sessions":  5,
+                          "evaluable_sessions":  4,
+                          "not_evaluable_sessions":  1,
+                          "improved_sessions":  0,
+                          "regressed_sessions":  0,
+                          "unchanged_sessions":  4,
+                          "use":  "evidence only; no fitting or model selection",
+                          "receipt_sha256":  "40239b7867ad2413f85f3ee8176865ebf526eaf5ffd27f49f03db326acd17bd8"
+                      },
+    "rejected_alternatives":  [
+                                  {
+                                      "name":  "0.40 proposer threshold",
+                                      "tp":  757,
+                                      "fp":  57,
+                                      "fn":  197,
+                                      "reason":  "same FP and one fewer TP than the default 0.25 s candidate"
+                                  },
+                                  {
+                                      "name":  "0.10 s horizon",
+                                      "tp":  765,
+                                      "fp":  60,
+                                      "fn":  189,
+                                      "reason":  "seven extra TP but three extra FP; not preferred for pilot"
+                                  },
+                                  {
+                                      "name":  "source-only completion",
+                                      "reason":  "oracle headroom exists but learned source-only separators added too many false events"
+                                  },
+                                  {
+                                      "name":  "role-reversed entry gate",
+                                      "reason":  "simple source/target reversal did not earn a frozen gate"
+                                  }
+                              ],
+    "jetson_qualification":  {
+                                 "soak_seconds":  180.012,
+                                 "combined_fps":  {
+                                                      "min":  59,
+                                                      "median":  60,
+                                                      "max":  62
+                                                  },
+                                 "pair_rate_median":  29.8,
+                                 "passage_ms":  {
+                                                    "p50_30s_median":  0.147,
+                                                    "p95_30s_median":  0.326
+                                                },
+                                 "engine_rss_growth_mib":  1.195,
+                                 "max_temperature_c":  56.7,
+                                 "max_board_power_w":  11.114,
+                                 "oc3_delta":  0,
+                                 "camera_reconnect_delta":  0,
+                                 "all_gates_passed":  true,
+                                 "receipt_location":  "Jetson output/validation/soak/passage-h025-prepilot.json"
+                             },
+    "source_parity":  {
+                          "active_residual_runtime_sha256":  "c4158a794985199894a246ef6e0c3804df1d3e689e473391502c9b8d3356e905",
+                          "crosscamera_sha256":  "f8244dcde08e72ccf34d21b8d05947ce0e2d266ff7604ed9ebc97df4f3801d66",
+                          "engine_sha256":  "58e6a094a7fdcd9c200f1e2de37e0b9576dac0a0b40b9d83b6b6b4748bfe91db",
+                          "config_parser_sha256":  "0fa74cadc5bbd773ce01db8d6189d29d2e87e2026daab31417c2b4438a63fa13"
+                      },
+    "verification":  {
+                         "passage_tests_passed":  295,
+                         "passage_tests_command":  ".\\dev.ps1 test pipeline/src/smartcampus/passage -q",
+                         "note":  "Lean main product/reusable-core Passage surface. Full research/gating state is preserved on local archive branch archive/passage-h025-research-20260925 at b72dbb4."
+                     }
+}

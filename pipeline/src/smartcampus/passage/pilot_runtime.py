@@ -96,6 +96,10 @@ def load_track_checkpoint(
                 "Passage checkpoint start_observe_seconds must be within "
                 f"0.1..{DEFAULT_MAX_HISTORY_SECONDS}"
             )
+    if "start_on_retirement_fallback" in payload and not isinstance(
+        payload["start_on_retirement_fallback"], bool
+    ):
+        raise ValueError("Passage checkpoint start_on_retirement_fallback must be boolean")
     state_dict = payload.get("state_dict")
     if not isinstance(state_dict, Mapping):
         raise ValueError("Passage checkpoint is missing state_dict")
@@ -151,10 +155,48 @@ def load_track_checkpoint(
         feature_mode = str(payload.get("feature_mode", "bbox_pose"))
         if feature_mode not in PassageTrackGRU.FEATURE_MODES:
             raise ValueError(f"unsupported Passage checkpoint feature mode: {feature_mode!r}")
+        sequence_pooling = str(payload.get("sequence_pooling", "last"))
+        if sequence_pooling not in PassageTrackGRU.SEQUENCE_POOLING_MODES:
+            raise ValueError(
+                f"unsupported Passage checkpoint sequence pooling: {sequence_pooling!r}"
+            )
+        encoder_direction = str(payload.get("encoder_direction", "forward"))
+        if encoder_direction not in PassageTrackGRU.ENCODER_DIRECTIONS:
+            raise ValueError(
+                f"unsupported Passage checkpoint encoder direction: {encoder_direction!r}"
+            )
+        encoder_boundary_conditioning = str(
+            payload.get("encoder_boundary_conditioning", "none")
+        )
+        if (
+            encoder_boundary_conditioning
+            not in PassageTrackGRU.ENCODER_BOUNDARY_CONDITIONING_MODES
+        ):
+            raise ValueError(
+                "unsupported Passage checkpoint encoder boundary conditioning: "
+                f"{encoder_boundary_conditioning!r}"
+            )
+        input_normalization = str(payload.get("input_normalization", "none"))
+        if input_normalization not in PassageTrackGRU.INPUT_NORMALIZATION_MODES:
+            raise ValueError(
+                "unsupported Passage checkpoint input normalization: "
+                f"{input_normalization!r}"
+            )
+        encoded_normalization = str(payload.get("encoded_normalization", "none"))
+        if encoded_normalization not in PassageTrackGRU.ENCODED_NORMALIZATION_MODES:
+            raise ValueError(
+                "unsupported Passage checkpoint encoded normalization: "
+                f"{encoded_normalization!r}"
+            )
         model = PassageTrackGRU(
             hidden_size=hidden_size,
             decision_head=decision_head,
             feature_mode=feature_mode,
+            sequence_pooling=sequence_pooling,
+            encoder_direction=encoder_direction,
+            encoder_boundary_conditioning=encoder_boundary_conditioning,
+            input_normalization=input_normalization,
+            encoded_normalization=encoded_normalization,
         )
     model.load_state_dict(state_dict)
     model.eval()
@@ -184,6 +226,7 @@ class PassagePilotRuntime:
         sample_hz: float = DEFAULT_SAMPLE_HZ,
         history_seconds: float = DEFAULT_MAX_HISTORY_SECONDS,
         start_observe_seconds: float | None = None,
+        start_on_retirement_fallback: bool | None = None,
         min_sequence_steps: int = DEFAULT_MIN_SEQUENCE_STEPS,
         settle_ms: float = DEFAULT_SETTLE_MS,
         candidate_id: str | None = None,
@@ -219,11 +262,32 @@ class PassagePilotRuntime:
                 "Passage runtime start_observe_seconds does not match the checkpoint-bound "
                 "training horizon"
             )
+        checkpoint_has_retirement_fallback = (
+            "start_on_retirement_fallback" in self.checkpoint_metadata
+        )
+        checkpoint_retirement_fallback = bool(
+            self.checkpoint_metadata.get("start_on_retirement_fallback", False)
+        )
+        resolved_retirement_fallback = (
+            checkpoint_retirement_fallback
+            if start_on_retirement_fallback is None
+            else bool(start_on_retirement_fallback)
+        )
+        if (
+            checkpoint_has_retirement_fallback
+            and start_on_retirement_fallback is not None
+            and resolved_retirement_fallback != checkpoint_retirement_fallback
+        ):
+            raise ValueError(
+                "Passage runtime start_on_retirement_fallback does not match the "
+                "checkpoint-bound training policy"
+            )
         self.run_id = str(run_id)
         self.candidate_id = str(candidate_id or f"track-gru-{self.model_sha256[:12]}")
         self.sample_hz = float(sample_hz)
         self.history_seconds = float(history_seconds)
         self.start_observe_seconds = resolved_start_observe_seconds
+        self.start_on_retirement_fallback = resolved_retirement_fallback
         self.min_sequence_steps = int(min_sequence_steps)
         self.settle_ms = float(settle_ms)
         self._settler = AnonymousBoundarySettler(settle_ms=self.settle_ms)
@@ -238,6 +302,7 @@ class PassagePilotRuntime:
         self._decision_count = 0
         self._positive_decision_count = 0
         self._retirement_count = 0
+        self._retirement_start_fallback_count = 0
         self._lock = threading.RLock()
 
     @staticmethod
@@ -483,6 +548,24 @@ class PassagePilotRuntime:
                     continue
                 self._retirement_count += 1
                 state.buffer.observe(state.last_observation, force=True)
+                if (
+                    self.start_on_retirement_fallback
+                    and not state.start_decided
+                    and not state.start_censored
+                ):
+                    state.start_decided = True
+                    self._retirement_start_fallback_count += 1
+                    self._submit_decision(
+                        state=state,
+                        slot_id=slot_id,
+                        camera_role=camera_role,
+                        local_track_id=int(retired_track_id),
+                        boundary="start",
+                        evidence_timestamp_ms=state.first_observation.timestamp_ms,
+                        decision_timestamp_ms=float(timestamp_ms),
+                        evidence_frame_index=state.first_frame_index,
+                        decision_frame_index=int(frame_index),
+                    )
                 self._submit_decision(
                     state=state,
                     slot_id=slot_id,
@@ -562,6 +645,7 @@ class PassagePilotRuntime:
                 "decision_history_total": self._decision_count,
                 "positive_decision_total": self._positive_decision_count,
                 "retirement_total": self._retirement_count,
+                "retirement_start_fallback_total": self._retirement_start_fallback_count,
                 "event_history_total": self._event_count,
                 "events": events,
                 "last_event": None if not events else events[-1],
@@ -570,6 +654,7 @@ class PassagePilotRuntime:
                     "sample_hz": self.sample_hz,
                     "history_seconds": self.history_seconds,
                     "start_observe_seconds": self.start_observe_seconds,
+                    "start_on_retirement_fallback": self.start_on_retirement_fallback,
                     "min_sequence_steps": self.min_sequence_steps,
                     "settle_ms": self.settle_ms,
                 },

@@ -15,7 +15,7 @@ from typing import Literal, Sequence
 
 import torch
 from torch import nn
-from torch.nn.utils.rnn import pack_padded_sequence
+from torch.nn.utils.rnn import pack_padded_sequence, pad_packed_sequence
 
 from ..types import PersonTrack
 
@@ -236,6 +236,12 @@ class TrackSequenceBuffer:
     def oldest_timestamp_ms(self) -> float | None:
         return None if not self._observations else self._observations[0].timestamp_ms
 
+    @property
+    def observations(self) -> tuple[TrackSequenceObservation, ...]:
+        """Return the bounded sampled history without exposing mutable storage."""
+
+        return tuple(self._observations)
+
     def clear(self) -> None:
         self._observations.clear()
         self._next_sample_ms = None
@@ -306,11 +312,37 @@ class PassageTrackGRU(nn.Module):
     """One shared tiny GRU with explicit causal lifecycle context."""
 
     CLASS_NAMES = ("not_crossing", "crossing")
-    FEATURE_MODES = ("bbox_pose", "bbox_motion")
+    FEATURE_MODES = (
+        "bbox_pose",
+        "bbox_motion",
+        "bbox_relative_pose",
+        "bbox_relative_x_pose",
+        "bbox_factorized_x_pose",
+        "bbox_factorized_last_x_pose",
+        "bbox_factorized_x_pose_bottleneck",
+    )
+    SEQUENCE_POOLING_MODES = (
+        "last",
+        "phase3",
+        "phase3_residual",
+        "summary3_residual",
+    )
+    ENCODER_DIRECTIONS = ("forward", "bidirectional")
+    ENCODER_BOUNDARY_CONDITIONING_MODES = ("none", "append")
+    INPUT_NORMALIZATION_MODES = ("none", "layernorm")
+    ENCODED_NORMALIZATION_MODES = ("none", "layernorm")
+    FILM_DECISION_HEADS = (
+        "boundary_film_linear",
+        "boundary_film_mlp",
+        "boundary_film_bottleneck_mlp",
+        "boundary_scalar_film_mlp",
+        "boundary_late_film_mlp",
+        "boundary_film_separate_mlp",
+    )
     SUPPORTED_DECISION_HEADS = (
         "shared_contextual_linear",
         "separate_boundary_linear",
-        "boundary_film_linear",
+        *FILM_DECISION_HEADS,
     )
 
     def __init__(
@@ -319,6 +351,11 @@ class PassageTrackGRU(nn.Module):
         hidden_size: int = 32,
         decision_head: str = "shared_contextual_linear",
         feature_mode: str = "bbox_pose",
+        sequence_pooling: str = "last",
+        encoder_direction: str = "forward",
+        encoder_boundary_conditioning: str = "none",
+        input_normalization: str = "none",
+        encoded_normalization: str = "none",
     ) -> None:
         super().__init__()
         if hidden_size < 1:
@@ -327,24 +364,124 @@ class PassageTrackGRU(nn.Module):
             raise ValueError(f"unsupported passage decision head: {decision_head!r}")
         if feature_mode not in self.FEATURE_MODES:
             raise ValueError(f"unsupported passage feature mode: {feature_mode!r}")
+        if sequence_pooling not in self.SEQUENCE_POOLING_MODES:
+            raise ValueError(f"unsupported passage sequence pooling: {sequence_pooling!r}")
+        if encoder_direction not in self.ENCODER_DIRECTIONS:
+            raise ValueError(f"unsupported passage encoder direction: {encoder_direction!r}")
+        if encoder_boundary_conditioning not in self.ENCODER_BOUNDARY_CONDITIONING_MODES:
+            raise ValueError(
+                "unsupported passage encoder boundary conditioning: "
+                f"{encoder_boundary_conditioning!r}"
+            )
+        if input_normalization not in self.INPUT_NORMALIZATION_MODES:
+            raise ValueError(
+                f"unsupported passage input normalization: {input_normalization!r}"
+            )
+        if encoded_normalization not in self.ENCODED_NORMALIZATION_MODES:
+            raise ValueError(
+                f"unsupported passage encoded normalization: {encoded_normalization!r}"
+            )
+        if encoder_direction == "bidirectional" and sequence_pooling != "last":
+            raise ValueError("bidirectional Passage encoding currently requires last pooling")
+        if feature_mode in {
+            "bbox_factorized_x_pose",
+            "bbox_factorized_last_x_pose",
+            "bbox_factorized_x_pose_bottleneck",
+        } and sequence_pooling != "last":
+            raise ValueError("factorized horizontal geometry currently requires last pooling")
+        if encoder_boundary_conditioning != "none" and sequence_pooling != "last":
+            raise ValueError(
+                "encoder boundary conditioning currently requires last pooling"
+            )
         self.hidden_size = int(hidden_size)
         self.decision_head = str(decision_head)
         self.feature_mode = str(feature_mode)
+        self.sequence_pooling = str(sequence_pooling)
+        self.encoder_direction = str(encoder_direction)
+        self.encoder_boundary_conditioning = str(encoder_boundary_conditioning)
+        self.input_normalization = str(input_normalization)
+        self.encoded_normalization = str(encoded_normalization)
+        direction_count = 2 if self.encoder_direction == "bidirectional" else 1
+        pooling_count = 3 if self.sequence_pooling in {"phase3", "phase3_residual"} else 1
+        self.encoded_size = self.hidden_size * direction_count * pooling_count
         feature_mask = torch.ones(TRACK_STEP_DIM, dtype=torch.float32)
         if self.feature_mode == "bbox_motion":
             for index, name in enumerate(TRACK_STEP_FEATURES):
                 if name.startswith("pose_"):
                     feature_mask[index] = 0.0
         self.register_buffer("_feature_mask", feature_mask, persistent=False)
+        self._pose_start_index = TRACK_STEP_FEATURES.index("pose_0_x")
+        self.pose_bottleneck_size = (
+            16 if self.feature_mode == "bbox_factorized_x_pose_bottleneck" else 0
+        )
+        self.pose_encoder: nn.Module | None = (
+            nn.Sequential(
+                nn.Linear(TRACK_STEP_DIM - self._pose_start_index, self.pose_bottleneck_size),
+                nn.SiLU(),
+            )
+            if self.pose_bottleneck_size
+            else None
+        )
+        recurrent_step_dim = (
+            self._pose_start_index + self.pose_bottleneck_size
+            if self.pose_bottleneck_size
+            else TRACK_STEP_DIM
+        )
+        self.input_norm: nn.Module = (
+            nn.LayerNorm(recurrent_step_dim)
+            if self.input_normalization == "layernorm"
+            else nn.Identity()
+        )
+        self._relative_bbox_indices = tuple(
+            TRACK_STEP_FEATURES.index(name)
+            for name in (
+                "bbox_center_x",
+                "bbox_center_y",
+                "bbox_width",
+                "bbox_height",
+                "bbox_bottom",
+            )
+        )
+        self._relative_bbox_x_index = TRACK_STEP_FEATURES.index("bbox_center_x")
+        encoder_input_dim = recurrent_step_dim + (
+            DECISION_CONTEXT_DIM
+            if self.encoder_boundary_conditioning == "append"
+            else 0
+        )
         self.gru = nn.GRU(
-            input_size=TRACK_STEP_DIM,
+            input_size=encoder_input_dim,
             hidden_size=self.hidden_size,
             num_layers=1,
             batch_first=True,
+            bidirectional=self.encoder_direction == "bidirectional",
+        )
+        self.summary_encoder: nn.Sequential | None = None
+        if self.sequence_pooling == "summary3_residual":
+            self.summary_encoder = nn.Sequential(
+                nn.Linear(TRACK_STEP_DIM * 3, self.hidden_size),
+                nn.Tanh(),
+            )
+            self.encoded_size = self.hidden_size
+            for parameter in self.gru.parameters():
+                parameter.requires_grad_(False)
+        if self.feature_mode in {
+            "bbox_factorized_x_pose",
+            "bbox_factorized_last_x_pose",
+            "bbox_factorized_x_pose_bottleneck",
+        }:
+            # Keep one raw absolute horizontal coordinate outside the recurrent
+            # state while the GRU receives only horizontal displacement.  This
+            # preserves a low-capacity edge/location cue without allowing
+            # absolute x placement to dominate temporal representation learning.
+            self.encoded_size += 1
+        self.encoded_norm: nn.Module = (
+            nn.LayerNorm(self.encoded_size)
+            if self.encoded_normalization == "layernorm"
+            else nn.Identity()
         )
         if self.decision_head == "shared_contextual_linear":
             self.head = nn.Linear(
-                self.hidden_size + DECISION_CONTEXT_DIM,
+                self.encoded_size + DECISION_CONTEXT_DIM,
                 len(self.CLASS_NAMES),
             )
         elif self.decision_head == "separate_boundary_linear":
@@ -353,21 +490,330 @@ class PassageTrackGRU(nn.Module):
             # same trajectory differently at start versus end. Two tiny heads
             # keep one shared sequence encoder while allowing the lifecycle
             # boundary to change the linear decision surface.
-            self.start_head = nn.Linear(self.hidden_size, len(self.CLASS_NAMES))
-            self.end_head = nn.Linear(self.hidden_size, len(self.CLASS_NAMES))
+            self.start_head = nn.Linear(self.encoded_size, len(self.CLASS_NAMES))
+            self.end_head = nn.Linear(self.encoded_size, len(self.CLASS_NAMES))
         else:
             # Keep one shared classifier, but let the causal lifecycle boundary
             # rescale/shift the encoded evidence before that classifier. This is
             # the smallest multiplicative interaction that can make boundary
             # meaning depend on the trajectory instead of acting as one fixed
             # additive logit offset.
-            self.context_scale = nn.Linear(
-                DECISION_CONTEXT_DIM, self.hidden_size, bias=False
+            if self.decision_head == "boundary_film_linear":
+                self.context_scale = nn.Linear(
+                    DECISION_CONTEXT_DIM, self.encoded_size, bias=False
+                )
+                self.context_shift = nn.Linear(
+                    DECISION_CONTEXT_DIM, self.encoded_size, bias=False
+                )
+                self.head = nn.Linear(self.encoded_size, len(self.CLASS_NAMES))
+            elif self.decision_head in {
+                "boundary_film_mlp",
+                "boundary_film_bottleneck_mlp",
+                "boundary_scalar_film_mlp",
+            }:
+                conditioner_size = (
+                    1
+                    if self.decision_head == "boundary_scalar_film_mlp"
+                    else self.encoded_size
+                )
+                self.context_scale = nn.Linear(
+                    DECISION_CONTEXT_DIM, conditioner_size, bias=False
+                )
+                self.context_shift = nn.Linear(
+                    DECISION_CONTEXT_DIM, conditioner_size, bias=False
+                )
+                # Width scaling showed that the local temporal representation
+                # still benefits from extra capacity, but the established FiLM
+                # head projects that representation through one linear surface.
+                # Keep the same causal boundary conditioning and add only one
+                # bounded nonlinear readout layer.  The hidden width is derived
+                # from the encoder width so checkpoint metadata stays minimal.
+                self.head_hidden_size = min(
+                    32 if self.decision_head == "boundary_film_bottleneck_mlp" else 128,
+                    self.encoded_size,
+                )
+                self.head = nn.Sequential(
+                    nn.Linear(self.encoded_size, self.head_hidden_size),
+                    nn.SiLU(),
+                    nn.Linear(self.head_hidden_size, len(self.CLASS_NAMES)),
+                )
+            elif self.decision_head == "boundary_late_film_mlp":
+                # Preserve one shared nonlinear evidence projection before the
+                # lifecycle boundary is allowed to modify it. The stable-init
+                # diagnostic showed that the strongest candidate keeps the
+                # 512-D FiLM rewrite small; moving FiLM into the compact readout
+                # space makes that restraint structural rather than relying on
+                # optimizer luck while keeping start/end reinterpretation.
+                self.head_hidden_size = min(128, self.encoded_size)
+                self.pre_head = nn.Sequential(
+                    nn.Linear(self.encoded_size, self.head_hidden_size),
+                    nn.SiLU(),
+                )
+                self.context_scale = nn.Linear(
+                    DECISION_CONTEXT_DIM, self.head_hidden_size, bias=False
+                )
+                self.context_shift = nn.Linear(
+                    DECISION_CONTEXT_DIM, self.head_hidden_size, bias=False
+                )
+                self.head = nn.Linear(self.head_hidden_size, len(self.CLASS_NAMES))
+            else:
+                self.context_scale = nn.Linear(
+                    DECISION_CONTEXT_DIM, self.encoded_size, bias=False
+                )
+                self.context_shift = nn.Linear(
+                    DECISION_CONTEXT_DIM, self.encoded_size, bias=False
+                )
+                # Keep the same shared encoder and FiLM conditioner, but let the
+                # final nonlinear readout specialize by lifecycle boundary. The
+                # two heads begin as exact copies so the initial function is not
+                # boundary-specific; any divergence must be learned from data.
+                self.head_hidden_size = min(128, self.encoded_size)
+                self.start_head = nn.Sequential(
+                    nn.Linear(self.encoded_size, self.head_hidden_size),
+                    nn.SiLU(),
+                    nn.Linear(self.head_hidden_size, len(self.CLASS_NAMES)),
+                )
+                self.end_head = nn.Sequential(
+                    nn.Linear(self.encoded_size, self.head_hidden_size),
+                    nn.SiLU(),
+                    nn.Linear(self.head_hidden_size, len(self.CLASS_NAMES)),
+                )
+                self.end_head.load_state_dict(self.start_head.state_dict())
+
+    def encode(
+        self,
+        sequences: torch.Tensor,
+        lengths: torch.Tensor | Sequence[int] | None = None,
+        *,
+        decision_context: torch.Tensor | Sequence[Sequence[float]] | None = None,
+    ) -> torch.Tensor:
+        """Encode one local track without applying the lifecycle decision head."""
+
+        if sequences.ndim != 3 or sequences.shape[-1] != TRACK_STEP_DIM:
+            raise ValueError(
+                f"expected [batch, time, {TRACK_STEP_DIM}] passage input, got {tuple(sequences.shape)}"
             )
-            self.context_shift = nn.Linear(
-                DECISION_CONTEXT_DIM, self.hidden_size, bias=False
+        if sequences.shape[1] < 1:
+            raise ValueError("passage sequence must contain at least one timestep")
+
+        absolute_center_x: torch.Tensor | None = None
+        absolute_center_x_sequence: torch.Tensor | None = None
+        if self.feature_mode == "bbox_motion":
+            sequences = sequences * self._feature_mask.to(
+                dtype=sequences.dtype,
+                device=sequences.device,
             )
-            self.head = nn.Linear(self.hidden_size, len(self.CLASS_NAMES))
+        elif self.feature_mode == "bbox_relative_pose":
+            # Keep the production feature schema unchanged, but remove
+            # absolute camera geometry from bbox position/size.  The remaining
+            # sequence carries within-track displacement and scale change,
+            # plus the existing velocities, timing, confidence and
+            # bbox-normalized pose evidence.
+            sequences = sequences.clone()
+            indices = list(self._relative_bbox_indices)
+            first_geometry = sequences[:, :1, indices].clone()
+            sequences[:, :, indices] = sequences[:, :, indices] - first_geometry
+        elif self.feature_mode == "bbox_relative_x_pose":
+            # Remove only absolute horizontal placement.  Keep vertical
+            # position, scale and bottom because model-free overlap audits show
+            # those are strong near-field crossing cues, while horizontal
+            # placement is a recurring nuisance separator in the unstable
+            # dynamic pass-by families.
+            sequences = sequences.clone()
+            index = self._relative_bbox_x_index
+            first_center_x = sequences[:, :1, index].clone()
+            sequences[:, :, index] = sequences[:, :, index] - first_center_x
+        elif self.feature_mode in {
+            "bbox_factorized_x_pose",
+            "bbox_factorized_last_x_pose",
+            "bbox_factorized_x_pose_bottleneck",
+        }:
+            sequences = sequences.clone()
+            index = self._relative_bbox_x_index
+            if self.feature_mode == "bbox_factorized_last_x_pose":
+                absolute_center_x_sequence = sequences[:, :, index].clone()
+            else:
+                absolute_center_x = sequences[:, 0, index : index + 1].clone()
+            first_center_x = sequences[:, :1, index].clone()
+            sequences[:, :, index] = sequences[:, :, index] - first_center_x
+
+        if self.pose_encoder is not None:
+            non_pose = sequences[:, :, : self._pose_start_index]
+            pose = sequences[:, :, self._pose_start_index :]
+            pose_encoded = self.pose_encoder(pose)
+            sequences = torch.cat((non_pose, pose_encoded), dim=2)
+
+        sequences = self.input_norm(sequences)
+        if self.encoder_boundary_conditioning == "append":
+            if decision_context is None:
+                raise ValueError(
+                    "encoder boundary conditioning requires lifecycle decision context"
+                )
+            encoder_context = torch.as_tensor(
+                decision_context,
+                dtype=sequences.dtype,
+                device=sequences.device,
+            )
+            if encoder_context.ndim != 2 or encoder_context.shape != (
+                sequences.shape[0],
+                DECISION_CONTEXT_DIM,
+            ):
+                raise ValueError(
+                    f"expected [batch, {DECISION_CONTEXT_DIM}] decision context, "
+                    f"got {tuple(encoder_context.shape)}"
+                )
+            valid_context = torch.logical_or(
+                encoder_context == 0.0, encoder_context == 1.0
+            ).all(dim=1)
+            one_boundary = torch.isclose(
+                encoder_context.sum(dim=1),
+                torch.ones(
+                    sequences.shape[0],
+                    dtype=encoder_context.dtype,
+                    device=encoder_context.device,
+                ),
+            )
+            if not bool(torch.all(valid_context & one_boundary)):
+                raise ValueError(
+                    "passage decision context must select exactly one lifecycle boundary"
+                )
+            expanded_context = encoder_context[:, None, :].expand(
+                -1, sequences.shape[1], -1
+            )
+            sequences = torch.cat((sequences, expanded_context), dim=2)
+
+        lengths_tensor: torch.Tensor | None = None
+        if lengths is not None:
+            lengths_tensor = torch.as_tensor(lengths, dtype=torch.long, device="cpu")
+            if lengths_tensor.ndim != 1 or lengths_tensor.numel() != sequences.shape[0]:
+                raise ValueError("lengths must contain one value per batch item")
+            if bool(torch.any(lengths_tensor < 1)) or bool(
+                torch.any(lengths_tensor > sequences.shape[1])
+            ):
+                raise ValueError("passage sequence lengths are outside the padded tensor")
+        if self.sequence_pooling == "summary3_residual":
+            if lengths_tensor is None:
+                lengths_tensor = torch.full(
+                    (sequences.shape[0],),
+                    sequences.shape[1],
+                    dtype=torch.long,
+                )
+            lengths_device = lengths_tensor.to(device=sequences.device)
+            batch_index = torch.arange(sequences.shape[0], device=sequences.device)
+            middle_index = torch.div(lengths_device - 1, 2, rounding_mode="floor")
+            last_index = lengths_device - 1
+            first = sequences[:, 0]
+            middle = sequences[batch_index, middle_index]
+            last = sequences[batch_index, last_index]
+            summary = torch.cat((last, first - last, middle - last), dim=1)
+            assert self.summary_encoder is not None
+            return self.summary_encoder(summary)
+        if lengths_tensor is not None:
+            packed = pack_padded_sequence(
+                sequences,
+                lengths_tensor,
+                batch_first=True,
+                enforce_sorted=False,
+            )
+            packed_outputs, hidden = self.gru(packed)
+            if self.sequence_pooling in {"phase3", "phase3_residual"}:
+                outputs, _ = pad_packed_sequence(
+                    packed_outputs,
+                    batch_first=True,
+                    total_length=sequences.shape[1],
+                )
+        else:
+            outputs, hidden = self.gru(sequences)
+
+        if self.sequence_pooling == "last":
+            if self.encoder_direction == "bidirectional":
+                encoded = torch.cat((hidden[-2], hidden[-1]), dim=1)
+            else:
+                encoded = hidden[-1]
+            if absolute_center_x_sequence is not None:
+                if lengths_tensor is None:
+                    absolute_center_x = absolute_center_x_sequence[:, -1:].clone()
+                else:
+                    last_index = lengths_tensor.to(device=sequences.device) - 1
+                    batch_index = torch.arange(
+                        sequences.shape[0], device=sequences.device
+                    )
+                    absolute_center_x = absolute_center_x_sequence[
+                        batch_index, last_index
+                    ].unsqueeze(1)
+            if absolute_center_x is not None:
+                encoded = torch.cat((encoded, absolute_center_x), dim=1)
+            return encoded
+
+        if lengths_tensor is None:
+            lengths_tensor = torch.full(
+                (sequences.shape[0],),
+                sequences.shape[1],
+                dtype=torch.long,
+            )
+        lengths_device = lengths_tensor.to(device=sequences.device)
+        batch_index = torch.arange(sequences.shape[0], device=sequences.device)
+        first_index = torch.zeros_like(lengths_device)
+        middle_index = torch.div(lengths_device - 1, 2, rounding_mode="floor")
+        last_index = lengths_device - 1
+        first = outputs[batch_index, first_index]
+        middle = outputs[batch_index, middle_index]
+        last = outputs[batch_index, last_index]
+        if self.sequence_pooling == "phase3_residual":
+            return torch.cat((last, first - last, middle - last), dim=1)
+        return torch.cat((first, middle, last), dim=1)
+
+    def logits_from_encoded(
+        self,
+        encoded: torch.Tensor,
+        *,
+        decision_context: torch.Tensor | Sequence[Sequence[float]] | None = None,
+    ) -> torch.Tensor:
+        """Apply the causal lifecycle head to an already encoded track."""
+
+        if encoded.ndim != 2 or encoded.shape[1] != self.encoded_size:
+            raise ValueError(
+                f"expected [batch, {self.encoded_size}] encoded passage input, got {tuple(encoded.shape)}"
+            )
+        encoded = self.encoded_norm(encoded)
+
+        if decision_context is None:
+            raise ValueError("passage lifecycle decision context is required")
+        context = torch.as_tensor(
+            decision_context,
+            dtype=encoded.dtype,
+            device=encoded.device,
+        )
+        if context.ndim != 2 or context.shape != (encoded.shape[0], DECISION_CONTEXT_DIM):
+            raise ValueError(
+                f"expected [batch, {DECISION_CONTEXT_DIM}] decision context, got {tuple(context.shape)}"
+            )
+        valid_context = torch.logical_or(context == 0.0, context == 1.0).all(dim=1)
+        one_boundary = torch.isclose(
+            context.sum(dim=1),
+            torch.ones(encoded.shape[0], dtype=context.dtype, device=context.device),
+        )
+        if not bool(torch.all(valid_context & one_boundary)):
+            raise ValueError("passage decision context must select exactly one lifecycle boundary")
+
+        if self.decision_head == "shared_contextual_linear":
+            return self.head(torch.cat((encoded, context), dim=1))
+        if self.decision_head == "separate_boundary_linear":
+            start_logits = self.start_head(encoded)
+            end_logits = self.end_head(encoded)
+            return context[:, 0:1] * start_logits + context[:, 1:2] * end_logits
+        if self.decision_head == "boundary_late_film_mlp":
+            projected = self.pre_head(encoded)
+            conditioned = projected * (1.0 + self.context_scale(context))
+            conditioned = conditioned + self.context_shift(context)
+            return self.head(conditioned)
+        conditioned = encoded * (1.0 + self.context_scale(context))
+        conditioned = conditioned + self.context_shift(context)
+        if self.decision_head == "boundary_film_separate_mlp":
+            start_logits = self.start_head(conditioned)
+            end_logits = self.end_head(conditioned)
+            return context[:, 0:1] * start_logits + context[:, 1:2] * end_logits
+        return self.head(conditioned)
 
     def forward(
         self,
@@ -376,66 +822,12 @@ class PassageTrackGRU(nn.Module):
         *,
         decision_context: torch.Tensor | Sequence[Sequence[float]] | None = None,
     ) -> torch.Tensor:
-        if sequences.ndim != 3 or sequences.shape[-1] != TRACK_STEP_DIM:
-            raise ValueError(
-                f"expected [batch, time, {TRACK_STEP_DIM}] passage input, got {tuple(sequences.shape)}"
-            )
-        if sequences.shape[1] < 1:
-            raise ValueError("passage sequence must contain at least one timestep")
-
-        if self.feature_mode != "bbox_pose":
-            sequences = sequences * self._feature_mask.to(
-                dtype=sequences.dtype,
-                device=sequences.device,
-            )
-
-        if lengths is None:
-            _outputs, hidden = self.gru(sequences)
-        else:
-            lengths_tensor = torch.as_tensor(lengths, dtype=torch.long, device="cpu")
-            if lengths_tensor.ndim != 1 or lengths_tensor.numel() != sequences.shape[0]:
-                raise ValueError("lengths must contain one value per batch item")
-            if bool(torch.any(lengths_tensor < 1)) or bool(
-                torch.any(lengths_tensor > sequences.shape[1])
-            ):
-                raise ValueError("passage sequence lengths are outside the padded tensor")
-            packed = pack_padded_sequence(
-                sequences,
-                lengths_tensor,
-                batch_first=True,
-                enforce_sorted=False,
-            )
-            _outputs, hidden = self.gru(packed)
-
-        if decision_context is None:
-            raise ValueError("passage lifecycle decision context is required")
-        context = torch.as_tensor(
-            decision_context,
-            dtype=sequences.dtype,
-            device=sequences.device,
+        encoded = self.encode(
+            sequences,
+            lengths,
+            decision_context=decision_context,
         )
-        if context.ndim != 2 or context.shape != (sequences.shape[0], DECISION_CONTEXT_DIM):
-            raise ValueError(
-                f"expected [batch, {DECISION_CONTEXT_DIM}] decision context, got {tuple(context.shape)}"
-            )
-        valid_context = torch.logical_or(context == 0.0, context == 1.0).all(dim=1)
-        one_boundary = torch.isclose(
-            context.sum(dim=1),
-            torch.ones(sequences.shape[0], dtype=context.dtype, device=context.device),
-        )
-        if not bool(torch.all(valid_context & one_boundary)):
-            raise ValueError("passage decision context must select exactly one lifecycle boundary")
-
-        encoded = hidden[-1]
-        if self.decision_head == "shared_contextual_linear":
-            return self.head(torch.cat((encoded, context), dim=1))
-        if self.decision_head == "separate_boundary_linear":
-            start_logits = self.start_head(encoded)
-            end_logits = self.end_head(encoded)
-            return context[:, 0:1] * start_logits + context[:, 1:2] * end_logits
-        conditioned = encoded * (1.0 + self.context_scale(context))
-        conditioned = conditioned + self.context_shift(context)
-        return self.head(conditioned)
+        return self.logits_from_encoded(encoded, decision_context=decision_context)
 
 
 class PassageRoutedTrackGRU(nn.Module):

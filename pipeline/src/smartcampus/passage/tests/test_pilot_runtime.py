@@ -27,21 +27,48 @@ def _checkpoint(
     *,
     crossing: bool,
     start_observe_seconds: float | None = None,
+    start_on_retirement_fallback: bool | None = None,
     feature_mode: str = "bbox_pose",
+    sequence_pooling: str = "last",
+    encoder_direction: str = "forward",
+    encoder_boundary_conditioning: str = "none",
+    input_normalization: str = "none",
+    encoded_normalization: str = "none",
+    decision_head: str = "shared_contextual_linear",
 ) -> Path:
-    model = PassageTrackGRU(hidden_size=32, feature_mode=feature_mode)
+    model = PassageTrackGRU(
+        hidden_size=32,
+        decision_head=decision_head,
+        feature_mode=feature_mode,
+        sequence_pooling=sequence_pooling,
+        encoder_direction=encoder_direction,
+        encoder_boundary_conditioning=encoder_boundary_conditioning,
+        input_normalization=input_normalization,
+        encoded_normalization=encoded_normalization,
+    )
     with torch.no_grad():
         for parameter in model.parameters():
             parameter.zero_()
-        model.head.bias[1 if crossing else 0] = 10.0
+        if decision_head == "boundary_film_mlp":
+            model.head[-1].bias[1 if crossing else 0] = 10.0
+        elif decision_head == "boundary_film_separate_mlp":
+            model.start_head[-1].bias[1 if crossing else 0] = 10.0
+            model.end_head[-1].bias[1 if crossing else 0] = 10.0
+        else:
+            model.head.bias[1 if crossing else 0] = 10.0
     payload = {
             "schema_version": 2,
             "mode": "test",
             "input_dim": TRACK_STEP_DIM,
             "decision_context_dim": DECISION_CONTEXT_DIM,
             "decision_context_features": list(DECISION_CONTEXT_FEATURES),
-            "decision_head": "shared_contextual_linear",
+            "decision_head": decision_head,
             "feature_mode": feature_mode,
+            "sequence_pooling": sequence_pooling,
+            "encoder_direction": encoder_direction,
+            "encoder_boundary_conditioning": encoder_boundary_conditioning,
+            "input_normalization": input_normalization,
+            "encoded_normalization": encoded_normalization,
             "hidden_size": model.hidden_size,
             "classes": list(PassageTrackGRU.CLASS_NAMES),
             "features": list(TRACK_STEP_FEATURES),
@@ -49,6 +76,8 @@ def _checkpoint(
         }
     if start_observe_seconds is not None:
         payload["start_observe_seconds"] = float(start_observe_seconds)
+    if start_on_retirement_fallback is not None:
+        payload["start_on_retirement_fallback"] = bool(start_on_retirement_fallback)
     torch.save(payload, path)
     return path
 
@@ -66,6 +95,136 @@ def test_runtime_loads_bbox_motion_feature_policy(tmp_path: Path) -> None:
     assert isinstance(runtime.model, PassageTrackGRU)
     assert runtime.model.feature_mode == "bbox_motion"
     assert runtime.checkpoint_metadata["feature_mode"] == "bbox_motion"
+
+
+def test_runtime_loads_phase3_sequence_pooling(tmp_path: Path) -> None:
+    runtime = PassagePilotRuntime(
+        model_path=_checkpoint(
+            tmp_path / "phase3.pt",
+            crossing=False,
+            sequence_pooling="phase3",
+        ),
+        run_id="phase3",
+    )
+
+    assert isinstance(runtime.model, PassageTrackGRU)
+    assert runtime.model.sequence_pooling == "phase3"
+    assert runtime.model.encoded_size == runtime.model.hidden_size * 3
+    assert runtime.checkpoint_metadata["sequence_pooling"] == "phase3"
+
+
+def test_runtime_loads_summary3_residual_sequence_encoder(tmp_path: Path) -> None:
+    runtime = PassagePilotRuntime(
+        model_path=_checkpoint(
+            tmp_path / "summary3-residual.pt",
+            crossing=False,
+            sequence_pooling="summary3_residual",
+        ),
+        run_id="summary3-residual",
+    )
+
+    assert isinstance(runtime.model, PassageTrackGRU)
+    assert runtime.model.sequence_pooling == "summary3_residual"
+    assert runtime.model.summary_encoder is not None
+    assert runtime.model.encoded_size == runtime.model.hidden_size
+    assert runtime.checkpoint_metadata["sequence_pooling"] == "summary3_residual"
+
+
+def test_runtime_loads_bidirectional_local_encoder(tmp_path: Path) -> None:
+    runtime = PassagePilotRuntime(
+        model_path=_checkpoint(
+            tmp_path / "bidirectional.pt",
+            crossing=False,
+            encoder_direction="bidirectional",
+        ),
+        run_id="bidirectional",
+    )
+
+    assert isinstance(runtime.model, PassageTrackGRU)
+    assert runtime.model.encoder_direction == "bidirectional"
+    assert runtime.model.encoded_size == runtime.model.hidden_size * 2
+    assert runtime.checkpoint_metadata["encoder_direction"] == "bidirectional"
+
+
+def test_runtime_loads_encoder_boundary_conditioning(tmp_path: Path) -> None:
+    runtime = PassagePilotRuntime(
+        model_path=_checkpoint(
+            tmp_path / "encoder-boundary.pt",
+            crossing=False,
+            encoder_boundary_conditioning="append",
+        ),
+        run_id="encoder-boundary",
+    )
+
+    assert isinstance(runtime.model, PassageTrackGRU)
+    assert runtime.model.encoder_boundary_conditioning == "append"
+    assert runtime.model.gru.input_size == TRACK_STEP_DIM + DECISION_CONTEXT_DIM
+    assert runtime.checkpoint_metadata["encoder_boundary_conditioning"] == "append"
+
+
+def test_runtime_loads_layernorm_input_conditioning(tmp_path: Path) -> None:
+    runtime = PassagePilotRuntime(
+        model_path=_checkpoint(
+            tmp_path / "layernorm.pt",
+            crossing=False,
+            input_normalization="layernorm",
+        ),
+        run_id="layernorm",
+    )
+
+    assert isinstance(runtime.model, PassageTrackGRU)
+    assert runtime.model.input_normalization == "layernorm"
+    assert isinstance(runtime.model.input_norm, torch.nn.LayerNorm)
+    assert runtime.checkpoint_metadata["input_normalization"] == "layernorm"
+
+
+def test_runtime_loads_layernorm_encoded_conditioning(tmp_path: Path) -> None:
+    runtime = PassagePilotRuntime(
+        model_path=_checkpoint(
+            tmp_path / "encoded-layernorm.pt",
+            crossing=False,
+            encoded_normalization="layernorm",
+        ),
+        run_id="encoded-layernorm",
+    )
+
+    assert isinstance(runtime.model, PassageTrackGRU)
+    assert runtime.model.encoded_normalization == "layernorm"
+    assert isinstance(runtime.model.encoded_norm, torch.nn.LayerNorm)
+    assert runtime.checkpoint_metadata["encoded_normalization"] == "layernorm"
+
+
+def test_runtime_loads_boundary_film_mlp_head(tmp_path: Path) -> None:
+    runtime = PassagePilotRuntime(
+        model_path=_checkpoint(
+            tmp_path / "boundary-film-mlp.pt",
+            crossing=True,
+            decision_head="boundary_film_mlp",
+        ),
+        run_id="boundary-film-mlp",
+    )
+
+    assert isinstance(runtime.model, PassageTrackGRU)
+    assert runtime.model.decision_head == "boundary_film_mlp"
+    assert isinstance(runtime.model.head, torch.nn.Sequential)
+    assert runtime.checkpoint_metadata["decision_head"] == "boundary_film_mlp"
+
+
+def test_runtime_loads_boundary_film_separate_mlp_head(tmp_path: Path) -> None:
+    runtime = PassagePilotRuntime(
+        model_path=_checkpoint(
+            tmp_path / "boundary-film-separate-mlp.pt",
+            crossing=True,
+            decision_head="boundary_film_separate_mlp",
+        ),
+        run_id="boundary-film-separate-mlp",
+    )
+
+    assert isinstance(runtime.model, PassageTrackGRU)
+    assert runtime.model.decision_head == "boundary_film_separate_mlp"
+    assert isinstance(runtime.model.start_head, torch.nn.Sequential)
+    assert isinstance(runtime.model.end_head, torch.nn.Sequential)
+    assert runtime.checkpoint_metadata["decision_head"] == "boundary_film_separate_mlp"
 
 
 def _routed_checkpoint(
@@ -293,6 +452,56 @@ def test_live_pilot_classifies_start_and_real_tracker_retirement(tmp_path: Path)
         "start",
         "end",
     ]
+
+
+def test_live_pilot_can_classify_short_start_at_retirement(tmp_path: Path) -> None:
+    runtime = PassagePilotRuntime(
+        model_path=_checkpoint(
+            tmp_path / "retirement-start.pt",
+            crossing=False,
+            start_observe_seconds=1.0,
+            start_on_retirement_fallback=True,
+        ),
+        run_id="engine-retirement-start",
+    )
+    runtime.observe_stream(
+        slot_id="B",
+        camera_role="outside",
+        timestamp_ms=0.0,
+        frame_index=0,
+        frame_size=(1920, 1080),
+        person_tracks=(),
+        tracker_lifecycle=_lifecycle(),
+    )
+    for frame_index, timestamp_ms in ((1, 100.0), (2, 200.0)):
+        runtime.observe_stream(
+            slot_id="B",
+            camera_role="outside",
+            timestamp_ms=timestamp_ms,
+            frame_index=frame_index,
+            frame_size=(1920, 1080),
+            person_tracks=(_track(7, 100 + frame_index),),
+            tracker_lifecycle=_lifecycle(7),
+        )
+    runtime.observe_stream(
+        slot_id="B",
+        camera_role="outside",
+        timestamp_ms=500.0,
+        frame_index=5,
+        frame_size=(1920, 1080),
+        person_tracks=(),
+        tracker_lifecycle=_lifecycle(),
+    )
+
+    snapshot = runtime.snapshot()
+    assert snapshot["decision_history_total"] == 2
+    assert [row["boundary"] for row in snapshot["recent_decisions"]] == [
+        "start",
+        "end",
+    ]
+    assert snapshot["recent_decisions"][0]["decision_timestamp_ms"] == 500.0
+    assert snapshot["retirement_start_fallback_total"] == 1
+    assert snapshot["policy"]["start_on_retirement_fallback"] is True
 
 
 def test_live_pilot_censors_tracks_present_on_first_engine_frame(tmp_path: Path) -> None:

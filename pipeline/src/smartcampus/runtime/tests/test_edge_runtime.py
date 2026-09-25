@@ -558,6 +558,61 @@ def test_production_config_rejects_retired_passage_mode(tmp_path: Path) -> None:
         load_production_config(path)
 
 
+def test_production_config_accepts_explicit_active_residual_passage(tmp_path: Path) -> None:
+    payload = _production_payload()
+    payload["passage"].update(
+        {
+            "mode": "active_residual",
+            "proposer_model_path": "models/passage_proposer.pt",
+            "scorer_path": "models/passage_pair_scorer.json",
+            "qualification_only": True,
+        }
+    )
+    path = tmp_path / "production.json"
+    path.write_text(json.dumps(payload), encoding="utf-8")
+
+    config = load_production_config(path)
+
+    assert config.passage.mode == "active_residual"
+    assert config.passage.model_path is not None
+    assert config.passage.proposer_model_path is not None
+    assert config.passage.proposer_model_path.endswith("passage_proposer.pt")
+    assert config.passage.scorer_path is not None
+    assert config.passage.scorer_path.endswith("passage_pair_scorer.json")
+    assert config.passage.qualification_only is True
+
+
+def test_production_config_rejects_qualification_marker_on_pilot(tmp_path: Path) -> None:
+    payload = _production_payload()
+    payload["passage"]["qualification_only"] = True
+    path = tmp_path / "production.json"
+    path.write_text(json.dumps(payload), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="qualification_only"):
+        load_production_config(path)
+
+
+@pytest.mark.parametrize("missing", ("proposer_model_path", "scorer_path"))
+def test_production_config_active_residual_requires_all_artifacts(
+    tmp_path: Path,
+    missing: str,
+) -> None:
+    payload = _production_payload()
+    payload["passage"].update(
+        {
+            "mode": "active_residual",
+            "proposer_model_path": "models/passage_proposer.pt",
+            "scorer_path": "models/passage_pair_scorer.json",
+        }
+    )
+    payload["passage"].pop(missing)
+    path = tmp_path / "production.json"
+    path.write_text(json.dumps(payload), encoding="utf-8")
+
+    with pytest.raises(ValueError, match=missing):
+        load_production_config(path)
+
+
 @pytest.mark.parametrize(
     ("setting", "value"),
     (

@@ -80,6 +80,39 @@ def test_production_runtime_accepts_only_complete_accelerated_stack() -> None:
     assert report["inside_perception_availability"]["state"] == "available"
 
 
+def test_production_runtime_accepts_complete_active_residual_qualification() -> None:
+    status = _healthy_status()
+    status["passage"].update(
+        {
+            "mode": "active_residual",
+            "parent_model_sha256": "parent123",
+            "rolling_proposer_model_sha256": "proposer123",
+            "pair_scorer_sha256": "scorer123",
+        }
+    )
+
+    report = evaluate_runtime(status, _healthy_recorder())
+
+    assert report["status"] == "ok"
+    assert report["failures"] == []
+
+
+def test_production_runtime_rejects_incomplete_active_residual_qualification() -> None:
+    status = _healthy_status()
+    status["passage"].update(
+        {
+            "mode": "active_residual",
+            "parent_model_sha256": "parent123",
+            "rolling_proposer_model_sha256": "proposer123",
+        }
+    )
+
+    report = evaluate_runtime(status, _healthy_recorder())
+
+    assert report["status"] == "failed"
+    assert any("pair scorer SHA-256 is missing" in failure for failure in report["failures"])
+
+
 def test_production_runtime_reports_dark_inside_camera_separately_from_runtime_health() -> None:
     status = _healthy_status()
     status["streams"]["A"]["detector_signal"].update(
@@ -197,7 +230,7 @@ def test_production_runtime_requires_explicit_optional_feature_state() -> None:
     report = evaluate_runtime(status, _healthy_recorder())
 
     assert any("Body ReID must remain disabled" in failure for failure in report["failures"])
-    assert any("Passage pilot must be enabled" in failure for failure in report["failures"])
+    assert any("Passage must be enabled" in failure for failure in report["failures"])
     assert any("Passage mode" in failure for failure in report["failures"])
 
 

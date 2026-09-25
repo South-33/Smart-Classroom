@@ -278,9 +278,12 @@
   },
   "passage": {
     "enabled": true,
-    "mode": "pilot",
-    "model_path": "pipeline/src/smartcampus/passage/passage_current.pt",
-    "candidate_id": "pilot-film-sep17-n1p16-s917"
+    "mode": "active_residual",
+    "model_path": "pipeline/src/smartcampus/passage/qualification_h025_parent_seed20270421.pt",
+    "proposer_model_path": "pipeline/src/smartcampus/passage/qualification_h025_proposer_seed20270421.pt",
+    "scorer_path": "pipeline/src/smartcampus/passage/qualification_h025_scorer_seed20270421.json",
+    "candidate_id": "active-residual-h025-s421",
+    "qualification_only": true
   },
   "resources": {
     "memory_warning_mib": 1024,
