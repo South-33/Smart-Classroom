@@ -202,6 +202,31 @@ def test_catalog_is_date_scoped_and_metadata_only(tmp_path) -> None:
     assert item["timing_quality"] == "approximate_legacy"
 
 
+def test_compact_review_catalog_keeps_playback_and_passage_fields_only(tmp_path) -> None:
+    session = _make_recording(tmp_path)
+    library = RecordingLibrary(root=tmp_path)
+    try:
+        full = library.list_day("2026-08-25", include_days=False)
+        compact = library.compact_review_catalog(full)
+    finally:
+        library.close()
+
+    item = compact["recordings"][0]
+    assert item["session_id"] == session.name
+    assert item["started_at"]
+    assert item["duration_seconds"] > 0
+    assert "coverage_intervals" not in item
+    assert item["passage_events"]
+    assert item["videos"] == {"A": True, "B": False}
+    assert item["playable"] is True
+    assert "known_presence" not in item
+    assert "cameras" not in item
+    assert "coverage_gaps" not in item
+    assert "payload_bytes" not in item
+    assert compact["revision"] == full["revision"]
+    assert compact["recorder"] == full["recorder"]
+
+
 def test_source_indexed_catalog_uses_actual_footage_start_duration_and_gaps(tmp_path) -> None:
     session = _make_recording(tmp_path)
     _add_source_timing(
@@ -570,10 +595,56 @@ def test_attendance_evidence_uses_confirmed_named_recording_passages(tmp_path) -
     assert recovered["identity_label"] == "Alice"
     assert recovered["subject_id"] == "known:Alice"
     assert recovered["historical_source"] == "recording"
+    assert payload["movement_summary"] == {"entries": 1, "exits": 0, "needs_review": 0}
+    assert payload["review_events"] == []
     # Exact first appearance is sample 3 at 4 FPS, not the summary's final
     # occurrence at 1.75 seconds.
     expected = datetime.fromisoformat("2026-08-25T05:00:00+00:00").timestamp() + 0.75
     assert recovered["occurred_at"] == pytest.approx(expected)
+
+
+def test_attendance_evidence_reports_anonymous_crossings_and_review_queue(tmp_path) -> None:
+    session = _make_recording(tmp_path)
+    manifest_path = session / "manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    confirmed = {
+        "event_id": "event-entry",
+        "direction": "entry",
+        "status": "confirmed",
+        "identity_label": None,
+        "confidence": 0.91,
+        "at_seconds": 0.5,
+    }
+    review = {
+        "event_id": "event-review",
+        "direction": "exit",
+        "status": "ambiguous",
+        "identity_label": None,
+        "confidence": 0.54,
+        "reason": "pair_margin",
+        "at_seconds": 1.25,
+    }
+    manifest["metadata"]["trigger_reasons"] = ["passage_confirmed"]
+    manifest["metadata"]["linked_event_ids"] = ["event-entry", "event-review"]
+    manifest["metadata"]["linked_events"] = [confirmed, review]
+    manifest["review_summary"]["passage_events"] = [confirmed, review]
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    library = RecordingLibrary(root=tmp_path)
+    try:
+        payload = library.attendance_evidence("2026-08-25")
+    finally:
+        library.close()
+
+    assert payload["events"] == []
+    assert payload["movement_summary"] == {"entries": 1, "exits": 0, "needs_review": 1}
+    assert len(payload["review_events"]) == 1
+    pending = payload["review_events"][0]
+    assert pending["event_id"] == "event-review"
+    assert pending["direction"] == "exit"
+    assert pending["reason"] == "pair_margin"
+    started = datetime.fromisoformat("2026-08-25T05:00:00+00:00").timestamp()
+    assert pending["occurred_at"] == pytest.approx(started + 1.25)
 
 
 def test_stale_last_passage_does_not_become_a_new_group_event_or_attendance(tmp_path) -> None:
@@ -638,8 +709,6 @@ def test_linked_passage_without_footage_timing_is_not_a_recording_event(tmp_path
         catalog = library.list_day("2026-08-25")
         attendance = library.attendance_evidence("2026-08-25")
         overview = library.recording_year_overview("2026", month="2026-08")
-        with pytest.raises(ValueError, match="not backed"):
-            library.focus(session.name, event_id="later-passage")
     finally:
         library.close()
 
@@ -679,8 +748,6 @@ def test_stale_linked_passage_outside_clip_time_is_not_a_recording_event(tmp_pat
     library = RecordingLibrary(root=tmp_path)
     try:
         item = library.list_day("2026-08-25")["recordings"][0]
-        with pytest.raises(ValueError, match="not backed"):
-            library.focus(session.name, event_id="stale-passage")
     finally:
         library.close()
 
@@ -1164,168 +1231,6 @@ def test_recording_overlays_draw_unknown_track_geometry_without_a_name(monkeypat
     assert np.count_nonzero(frame) > 0
     assert labels == []
 
-
-def test_event_focus_prefers_passage_arrival_without_decoding_video(tmp_path) -> None:
-    session = _make_recording(tmp_path)
-    # An intentionally non-video B file is enough here: focus selection reads
-    # exact saved sample metadata and must not decode either recording.
-    (session / "camera_b.mp4").write_bytes(b"not-a-video")
-    manifest = json.loads((session / "manifest.json").read_text(encoding="utf-8"))
-    manifest["videos"]["B"] = "camera_b.mp4"
-    manifest["samples_file"] = "samples.jsonl"
-    (session / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
-    (session / "samples.jsonl").write_text(
-        json.dumps(
-            {
-                "sample_index": 4,
-                "tracks": {
-                    "A": {"tracks": [{"bbox": [0, 0, 20, 20], "pose_keypoints": None}]},
-                    "B": {"tracks": [{"bbox": [0, 0, 30, 30], "pose_keypoints": [[1, 1, 0.9]]}]},
-                    "passage": {
-                        "last_event": {
-                            "event_id": "event-1",
-                            "source": {"slot_id": "A"},
-                            "arrival": {"slot_id": "B"},
-                        }
-                    },
-                },
-            }
-        )
-        + "\n",
-        encoding="utf-8",
-    )
-
-    library = RecordingLibrary(root=tmp_path)
-    try:
-        focus = library.focus(session.name)
-    finally:
-        library.close()
-
-    assert focus == {
-        "primary_camera": "B",
-        "at_seconds": pytest.approx(1.0),
-        "reason": "passage_arrival",
-    }
-
-
-def test_event_focus_targets_requested_passage_at_exact_crossing_time(tmp_path) -> None:
-    session = _make_recording(tmp_path)
-    (session / "camera_b.mp4").write_bytes(b"not-a-video")
-    manifest_path = session / "manifest.json"
-    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    manifest["videos"]["B"] = "camera_b.mp4"
-    manifest["samples_file"] = "samples.jsonl"
-    manifest["metadata"]["linked_event_ids"] = ["event-1", "event-2"]
-    manifest["review_summary"]["passage_events"] = [
-        {
-            "event_id": "event-1",
-            "direction": "entry",
-            "status": "confirmed",
-            "identity_label": None,
-            "source_camera": "A",
-            "arrival_camera": "B",
-            "sample_index": 0,
-            "at_seconds": -0.5,
-        },
-        {
-            "event_id": "event-2",
-            "direction": "exit",
-            "status": "confirmed",
-            "identity_label": None,
-            "source_camera": "B",
-            "arrival_camera": "A",
-            "sample_index": 4,
-            "at_seconds": 1.25,
-        },
-    ]
-    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
-    samples = [
-        {
-            "sample_index": 0,
-            "A": {"captured_at_ns": 100_000_000_000},
-            "B": {"captured_at_ns": 100_000_000_000},
-            "tracks": {
-                "passage": {
-                    "last_event": {
-                        "event_id": "event-1",
-                        "timestamp_ms": 99_500.0,
-                        "source": {"slot_id": "A"},
-                        "arrival": {"slot_id": "B"},
-                    }
-                }
-            },
-        },
-        {
-            "sample_index": 4,
-            "A": {"captured_at_ns": 101_000_000_000},
-            "B": {"captured_at_ns": 101_000_000_000},
-            "tracks": {
-                "passage": {
-                    "last_event": {
-                        "event_id": "event-2",
-                        "timestamp_ms": 101_250.0,
-                        "source": {"slot_id": "B"},
-                        "arrival": {"slot_id": "A"},
-                    }
-                }
-            },
-        },
-    ]
-    (session / "samples.jsonl").write_text(
-        "\n".join(json.dumps(sample) for sample in samples) + "\n",
-        encoding="utf-8",
-    )
-
-    library = RecordingLibrary(root=tmp_path)
-    try:
-        first = library.focus(session.name, event_id="event-1")
-        second = library.focus(session.name, event_id="event-2")
-    finally:
-        library.close()
-
-    assert first == {
-        "primary_camera": "B",
-        "at_seconds": pytest.approx(-0.5),
-        "reason": "passage_arrival",
-    }
-    assert second == {
-        "primary_camera": "A",
-        "at_seconds": pytest.approx(1.25),
-        "reason": "passage_arrival",
-    }
-
-
-def test_event_focus_falls_back_to_camera_with_stronger_saved_activity(tmp_path) -> None:
-    session = _make_recording(tmp_path)
-    (session / "camera_b.mp4").write_bytes(b"not-a-video")
-    manifest = json.loads((session / "manifest.json").read_text(encoding="utf-8"))
-    manifest["videos"]["B"] = "camera_b.mp4"
-    manifest["samples_file"] = "samples.jsonl"
-    (session / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
-    (session / "samples.jsonl").write_text(
-        json.dumps(
-            {
-                "sample_index": 5,
-                "tracks": {
-                    "A": {"tracks": [{"bbox": [0, 0, 10, 10], "pose_keypoints": None}]},
-                    "B": {"tracks": [{"bbox": [0, 0, 80, 80], "pose_keypoints": [[1, 1, 0.9]]}]},
-                    "passage": {"last_event": None},
-                },
-            }
-        )
-        + "\n",
-        encoding="utf-8",
-    )
-
-    library = RecordingLibrary(root=tmp_path)
-    try:
-        focus = library.focus(session.name)
-    finally:
-        library.close()
-
-    assert focus["primary_camera"] == "B"
-    assert focus["at_seconds"] == pytest.approx(1.25)
-    assert focus["reason"] == "activity"
 
 
 def test_recording_paths_cannot_escape_library(tmp_path) -> None:

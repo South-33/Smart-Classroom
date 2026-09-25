@@ -230,6 +230,50 @@ class RecordingLibrary:
                 self._catalog_cache.popitem(last=False)
         return payload
 
+    @staticmethod
+    def compact_review_catalog(payload: Mapping[str, Any]) -> dict[str, Any]:
+        """Project a day catalog to the fields the desktop evidence viewer needs.
+
+        Full manifests stay on the Jetson.  The desktop recording viewer only
+        needs coverage, playable camera availability, Passage events, and the
+        small amount of recorder-health context used to explain gaps.  Keeping
+        this projection at the API boundary avoids repeatedly shipping review
+        summaries, per-camera identity aggregates, and detailed gap metadata
+        over the remote link.
+        """
+
+        keep = {
+            "session_id",
+            "started_at",
+            "duration_seconds",
+            "target_fps",
+            "coverage_intervals",
+            "retention_class",
+            "event_group_id",
+            "ended_reason",
+            "health_reasons",
+            "passage_events",
+            "videos",
+            "playable",
+        }
+        compact = dict(payload)
+        recordings: list[dict[str, Any]] = []
+        for raw in payload.get("recordings") or []:
+            if not isinstance(raw, Mapping):
+                continue
+            item = {key: value for key, value in raw.items() if key in keep}
+            intervals = item.get("coverage_intervals")
+            duration = _optional_number(item.get("duration_seconds"))
+            if isinstance(intervals, list) and len(intervals) == 1 and duration is not None:
+                interval = intervals[0] if isinstance(intervals[0], Mapping) else {}
+                start = _optional_number(interval.get("start_seconds"))
+                end = _optional_number(interval.get("end_seconds"))
+                if start is not None and end is not None and start <= 0.001 and end >= duration - 0.001:
+                    item.pop("coverage_intervals", None)
+            recordings.append(item)
+        compact["recordings"] = recordings
+        return compact
+
     def set_manual_passage_identity(
         self,
         session_id: str,
@@ -714,9 +758,12 @@ class RecordingLibrary:
                 "date": normalized_day,
                 "events": [],
                 "presence_events": [],
+                "movement_summary": {"entries": 0, "exits": 0, "needs_review": 0},
+                "review_events": [],
                 "error": "recording root is unavailable",
             }
         candidates: dict[tuple[str, str, str, str], tuple[Path, dict[str, Any], dict[str, Any], float]] = {}
+        movement_candidates: dict[str, tuple[Path, dict[str, Any], dict[str, Any], float]] = {}
         presence_candidates: list[dict[str, Any]] = []
         for manifest_path in manifest_paths:
             try:
@@ -741,9 +788,20 @@ class RecordingLibrary:
                 direction = str(event.get("direction") or "").casefold()
                 status = str(event.get("status") or "").casefold()
                 event_id = str(event.get("event_id") or "").strip()
+                at_seconds = _optional_number(event.get("at_seconds"))
+                if event_id and at_seconds is not None and direction in {"entry", "exit"}:
+                    occurrence = started_at + max(0.0, at_seconds)
+                    if day_start <= occurrence < day_end:
+                        previous_movement = movement_candidates.get(event_id)
+                        if previous_movement is None or occurrence < previous_movement[3]:
+                            movement_candidates[event_id] = (
+                                manifest_path.parent,
+                                manifest,
+                                event,
+                                occurrence,
+                            )
                 if status != "confirmed" or direction not in {"entry", "exit"} or not label:
                     continue
-                at_seconds = _optional_number(event.get("at_seconds"))
                 if at_seconds is None:
                     continue
                 occurrence = started_at + max(0.0, at_seconds)
@@ -790,6 +848,30 @@ class RecordingLibrary:
                 }
             )
         events.sort(key=lambda item: float(item["occurred_at"]))
+        entries = 0
+        exits = 0
+        review_events: list[dict[str, Any]] = []
+        for event_id, (session_dir, _manifest, event, occurred_at) in movement_candidates.items():
+            direction = str(event.get("direction") or "").casefold()
+            status = str(event.get("status") or "").casefold()
+            if status == "confirmed":
+                if direction == "entry":
+                    entries += 1
+                elif direction == "exit":
+                    exits += 1
+                continue
+            review_events.append(
+                {
+                    "event_id": event_id,
+                    "occurred_at": occurred_at,
+                    "direction": direction,
+                    "status": status or "review",
+                    "confidence": event.get("confidence"),
+                    "reason": event.get("reason"),
+                    "session_id": session_dir.name,
+                }
+            )
+        review_events.sort(key=lambda item: float(item["occurred_at"]))
         presence_events = [
             event
             for event in self._dedupe_presence_events(presence_candidates)
@@ -800,6 +882,12 @@ class RecordingLibrary:
             "date": normalized_day,
             "events": events,
             "presence_events": presence_events,
+            "movement_summary": {
+                "entries": entries,
+                "exits": exits,
+                "needs_review": len(review_events),
+            },
+            "review_events": review_events,
         }
         with self._overview_lock:
             self._attendance_cache[normalized_day] = (revision, payload)
@@ -1470,238 +1558,6 @@ class RecordingLibrary:
                 thickness,
                 cv2.LINE_AA,
             )
-
-    def focus(self, session_id: str, *, event_id: str | None = None) -> dict[str, Any]:
-        """Return the most useful camera/time for one selected recording.
-
-        This is deliberately lazy. The day catalog only reads manifests; the
-        exact per-sample metadata is inspected only after a user selects one
-        event/context clip. No video is decoded to make this choice.
-        """
-        requested_event_id = str(event_id or "").strip()
-        session_dir, manifest = self._session(session_id)
-        videos = manifest.get("videos")
-        videos = videos if isinstance(videos, Mapping) else {}
-        available: list[str] = []
-        for slot in ("A", "B"):
-            try:
-                self._video_path(session_dir, manifest, slot)
-            except FileNotFoundError:
-                continue
-            available.append(slot)
-        default_slot = available[0] if available else "A"
-
-        if requested_event_id:
-            event = next(
-                (
-                    candidate
-                    for candidate in self._recording_passage_events(manifest)
-                    if str(candidate.get("event_id") or "").strip() == requested_event_id
-                ),
-                None,
-            )
-            if event is None:
-                raise ValueError("passage event is not backed by this recording")
-            at_seconds = _optional_number(event.get("at_seconds"))
-            if at_seconds is None:
-                raise ValueError("passage event has no saved recording time")
-            arrival_slot = str(event.get("arrival_camera") or "").upper()
-            source_slot = str(event.get("source_camera") or "").upper()
-            if arrival_slot in available:
-                primary_slot = arrival_slot
-                reason = "passage_arrival"
-            elif source_slot in available:
-                primary_slot = source_slot
-                reason = "passage_source"
-            else:
-                primary_slot = default_slot
-                reason = "passage_time"
-            return {
-                "primary_camera": primary_slot,
-                "at_seconds": round(at_seconds, 3),
-                "reason": reason,
-            }
-
-        metadata = manifest.get("metadata")
-        metadata = metadata if isinstance(metadata, Mapping) else {}
-        retention_class = str(metadata.get("retention_class") or "background")
-        if retention_class not in {"event", "context"}:
-            return {
-                "primary_camera": default_slot,
-                "at_seconds": 0.0,
-                "reason": "default",
-            }
-
-        samples_name = str(manifest.get("samples_file") or "samples.jsonl").strip()
-        if not samples_name or Path(samples_name).name != samples_name:
-            return {
-                "primary_camera": default_slot,
-                "at_seconds": 0.0,
-                "reason": "default",
-            }
-        samples_path = (session_dir / samples_name).resolve()
-        if samples_path.parent != session_dir or not samples_path.is_file():
-            return {
-                "primary_camera": default_slot,
-                "at_seconds": 0.0,
-                "reason": "default",
-            }
-
-        try:
-            manifest_stat = (session_dir / "manifest.json").stat()
-            samples_stat = samples_path.stat()
-            timing = manifest.get("timing")
-            timing = timing if isinstance(timing, Mapping) else {}
-            timing_name = str(timing.get("index_file") or "").strip()
-            timing_path = session_dir / timing_name if timing_name and Path(timing_name).name == timing_name else None
-            timing_stat = timing_path.stat() if timing_path is not None and timing_path.is_file() else None
-            cache_key = (
-                session_dir.name,
-                requested_event_id,
-                int(manifest_stat.st_mtime_ns),
-                int(manifest_stat.st_size),
-                int(samples_stat.st_mtime_ns),
-                int(samples_stat.st_size),
-                0 if timing_stat is None else int(timing_stat.st_mtime_ns),
-                0 if timing_stat is None else int(timing_stat.st_size),
-            )
-        except OSError:
-            cache_key = (session_dir.name, requested_event_id, 0, 0, 0, 0, 0, 0)
-        with self._focus_lock:
-            cached = self._focus_cache.get(cache_key)
-            if cached is not None:
-                self._focus_cache.move_to_end(cache_key)
-                return dict(cached)
-
-        linked_event_ids = {
-            str(value)
-            for value in (metadata.get("linked_event_ids") or [])
-            if str(value).strip()
-        }
-        source_fps = max(0.0, _number(manifest.get("target_fps"), 0.0))
-        timing_rows = self._timing_rows_for_session(session_dir, manifest)
-        scores = {"A": 0.0, "B": 0.0}
-        strongest_sample = {"A": (0.0, 0), "B": (0.0, 0)}
-        passage_choice: tuple[int, int, str, str, float] | None = None
-
-        try:
-            with samples_path.open("r", encoding="utf-8") as samples:
-                for line_index, line in enumerate(samples):
-                    if line_index >= MAX_FOCUS_SAMPLES:
-                        break
-                    try:
-                        sample = json.loads(line)
-                    except (json.JSONDecodeError, TypeError):
-                        continue
-                    if not isinstance(sample, Mapping):
-                        continue
-                    try:
-                        sample_index = int(sample.get("sample_index") or line_index)
-                    except (TypeError, ValueError):
-                        continue
-                    tracks = sample.get("tracks")
-                    tracks = tracks if isinstance(tracks, Mapping) else {}
-
-                    passage = tracks.get("passage")
-                    passage = passage if isinstance(passage, Mapping) else {}
-                    last_event = passage.get("last_event")
-                    if isinstance(last_event, Mapping):
-                        sample_event_id = str(last_event.get("event_id") or "").strip()
-                        event_matches = (
-                            sample_event_id == requested_event_id
-                            if requested_event_id
-                            else bool(linked_event_ids) and sample_event_id in linked_event_ids
-                        )
-                        if event_matches:
-                            arrival = last_event.get("arrival")
-                            arrival = arrival if isinstance(arrival, Mapping) else {}
-                            source = last_event.get("source")
-                            source = source if isinstance(source, Mapping) else {}
-                            arrival_slot = str(arrival.get("slot_id") or "").upper()
-                            source_slot = str(source.get("slot_id") or "").upper()
-                            candidate_slot = arrival_slot if arrival_slot in available else source_slot
-                            if candidate_slot in available:
-                                priority = 2 if arrival_slot == candidate_slot else 1
-                                indexed_time = sample_time_seconds(timing_rows, sample_index)
-                                event_at_seconds = (
-                                    indexed_time
-                                    if indexed_time is not None
-                                    else sample_index / source_fps if source_fps > 0.0 else 0.0
-                                )
-                                event_timestamp_ms = _optional_number(last_event.get("timestamp_ms"))
-                                captured_at_ns = _sample_capture_ns(sample)
-                                if event_timestamp_ms is not None and captured_at_ns is not None:
-                                    event_at_seconds += (
-                                        event_timestamp_ms - (captured_at_ns / 1_000_000.0)
-                                    ) / 1000.0
-                                candidate = (
-                                    priority,
-                                    -sample_index,
-                                    candidate_slot,
-                                    "passage_arrival" if priority == 2 else "passage_source",
-                                    round(event_at_seconds, 3),
-                                )
-                                if passage_choice is None or candidate > passage_choice:
-                                    passage_choice = candidate
-                                if priority == 2:
-                                    break
-
-                    for slot in ("A", "B"):
-                        slot_payload = tracks.get(slot)
-                        slot_payload = slot_payload if isinstance(slot_payload, Mapping) else {}
-                        slot_tracks = slot_payload.get("tracks")
-                        slot_tracks = slot_tracks if isinstance(slot_tracks, list) else []
-                        sample_score = 0.0
-                        for track in slot_tracks:
-                            if not isinstance(track, Mapping):
-                                continue
-                            sample_score += 1.0
-                            if track.get("pose_keypoints"):
-                                sample_score += 3.0
-                            if str(track.get("decision_status") or "") == "accepted":
-                                sample_score += 0.5
-                            bbox = track.get("bbox")
-                            if isinstance(bbox, (list, tuple)) and len(bbox) == 4:
-                                try:
-                                    width = max(0.0, float(bbox[2]) - float(bbox[0]))
-                                    height = max(0.0, float(bbox[3]) - float(bbox[1]))
-                                    sample_score += min(2.0, width * height / 100_000.0)
-                                except (TypeError, ValueError):
-                                    pass
-                        scores[slot] += sample_score
-                        if sample_score > strongest_sample[slot][0]:
-                            strongest_sample[slot] = (sample_score, sample_index)
-        except OSError:
-            pass
-
-        if passage_choice is not None:
-            _, negative_index, primary_slot, reason, focus_at_seconds = passage_choice
-            sample_index = -negative_index
-        else:
-            primary_slot = max(
-                available or [default_slot],
-                key=lambda value: (scores.get(value, 0.0), value == default_slot),
-            )
-            sample_index = strongest_sample.get(primary_slot, (0.0, 0))[1]
-            reason = "activity" if scores.get(primary_slot, 0.0) > 0.0 else "default"
-            indexed_time = sample_time_seconds(timing_rows, sample_index)
-            focus_at_seconds = (
-                round(indexed_time, 3)
-                if indexed_time is not None
-                else round(sample_index / source_fps, 3) if source_fps > 0.0 else 0.0
-            )
-
-        result = {
-            "primary_camera": primary_slot,
-            "at_seconds": focus_at_seconds,
-            "reason": reason,
-        }
-        with self._focus_lock:
-            self._focus_cache[cache_key] = dict(result)
-            self._focus_cache.move_to_end(cache_key)
-            while len(self._focus_cache) > FOCUS_CACHE_SIZE:
-                self._focus_cache.popitem(last=False)
-        return result
 
     @staticmethod
     def _decode_target(state: _DecoderState, target_index: int) -> Any | None:

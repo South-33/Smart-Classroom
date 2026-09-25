@@ -249,6 +249,32 @@ def test_review_summary_consumes_the_recent_passage_event_ring() -> None:
     ]
 
 
+def test_review_summary_ignores_stale_events_from_recent_passage_ring() -> None:
+    summary = RecordingReviewSummary(4.0)
+    stale = {
+        "event_id": "old-event",
+        "direction": "entry",
+        "status": "confirmed",
+        "timestamp_ms": 90_000.0,
+    }
+    current = {
+        "event_id": "current-event",
+        "direction": "exit",
+        "status": "confirmed",
+        "timestamp_ms": 100_000.0,
+    }
+
+    summary.observe(
+        0,
+        {"passage": {"events": [stale, current], "last_event": current}},
+        captured_at_ns=100_200_000_000,
+    )
+
+    events = summary.payload()["passage_events"]
+    assert [event["event_id"] for event in events] == ["current-event"]
+    assert events[0]["at_seconds"] == pytest.approx(-0.2)
+
+
 def test_review_summary_compacts_accepted_known_presence() -> None:
     summary = RecordingReviewSummary(2.0)
     accepted = {

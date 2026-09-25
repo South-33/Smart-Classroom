@@ -19,11 +19,25 @@ afterEach(async () => {
 });
 
 function statusWithTracks(trackCount: number): SmartCampusStatus {
+  const hasWork = trackCount > 0;
   return {
     health: {
       global_stages: {
-        recognition_prepare_ms: { current_2s: 0.094, p50_30s: 0.087, p95_30s: 0.122 },
-        recognition_resolve_ms: { current_2s: 0.011, p50_30s: 0.011, p95_30s: 0.012 },
+        recognition_ms: {
+          current_2s: hasWork ? 0.105 : 0,
+          p50_30s: hasWork ? 0.098 : 0,
+          p95_30s: hasWork ? 0.134 : 0,
+        },
+        recognition_prepare_ms: {
+          current_2s: hasWork ? 0.094 : 0,
+          p50_30s: hasWork ? 0.087 : 0,
+          p95_30s: hasWork ? 0.122 : 0,
+        },
+        recognition_resolve_ms: {
+          current_2s: hasWork ? 0.011 : 0,
+          p50_30s: hasWork ? 0.011 : 0,
+          p95_30s: hasWork ? 0.012 : 0,
+        },
         inline_adaface_ms: { current_2s: 0, p50_30s: 0, p95_30s: 0 },
         passage_ms: { current_2s: 0.143, p50_30s: 0.131, p95_30s: 0.171 },
       },
@@ -49,14 +63,13 @@ function pipelineCard(label: string): HTMLElement {
   return card;
 }
 
-it("shows recognition as idle when there are no active person tracks or face work", async () => {
+it("shows zero recognition work when there are no person tracks or face candidates", async () => {
   await act(async () => root.render(<HealthPage status={statusWithTracks(0)} />));
 
   const recognition = pipelineCard("Recognition");
-  expect(recognition.querySelector(":scope > strong")?.textContent).toBe("Idle");
-  expect(recognition.querySelector(":scope > small")?.textContent).toBe("no active person tracks");
-  expect(recognition.textContent).toContain("Prepare loop");
-  expect(recognition.textContent).toContain("0.09 ms");
+  expect(recognition.querySelector(":scope > strong")?.textContent).toBe("0.00 ms");
+  expect(recognition.textContent).toContain("Prepare");
+  expect(recognition.textContent).toContain("0.00 ms");
 });
 
 it("restores Passage beside Recognition and shows its live timing", async () => {
@@ -77,5 +90,5 @@ it("shows recognition timing once an active person track exists", async () => {
   await act(async () => root.render(<HealthPage status={statusWithTracks(1)} />));
 
   const recognition = pipelineCard("Recognition");
-  expect(recognition.querySelector(":scope > strong")?.textContent).toBe("0.09 ms");
+  expect(recognition.querySelector(":scope > strong")?.textContent).toBe("0.10 ms");
 });

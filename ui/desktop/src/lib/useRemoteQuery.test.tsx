@@ -64,6 +64,16 @@ describe("remote page data", () => {
     expect(result.loading).toBe(false);
     expect(result.error).toBe("Disconnected");
   });
+  it("automatically retries a failed request quickly without user action", async () => {
+    fetcher.mockRejectedValueOnce(new Error("Offline")).mockResolvedValueOnce("Monday");
+    await render("Monday");
+    expect(result.error).toBe("Offline");
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    await act(async () => vi.advanceTimersByTimeAsync(2000));
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(result.data).toBe("Monday");
+    expect(result.error).toBeUndefined();
+  });
   it("does not overlap a slow request or duplicate it when the page reopens", async () => {
     const pending = deferred<string>();
     fetcher.mockReturnValue(pending.promise);

@@ -463,6 +463,8 @@ class RemoteServer:
                             day,
                             include_days=str(query.get("include_days", ["true"])[0]).lower() != "false",
                         )
+                        if str(query.get("view", [""])[0]).strip().casefold() == "review":
+                            payload = owner.recordings.compact_review_catalog(payload)
                         if requested_revision and requested_revision == str(payload.get("revision") or ""):
                             payload = {
                                 "available": True,
@@ -477,19 +479,6 @@ class RemoteServer:
                     return
                 if parsed.path.startswith("/api/v1/recordings/"):
                     parts = parsed.path.strip("/").split("/")
-                    if len(parts) == 5 and parts[:3] == ["api", "v1", "recordings"] and parts[4] == "focus":
-                        query = parse_qs(parsed.query)
-                        event_id = str(query.get("event_id", [""])[0]).strip() or None
-                        try:
-                            self._send_json(
-                                200,
-                                owner.recordings.focus(parts[3], event_id=event_id),
-                            )
-                        except ValueError as exc:
-                            self._send_json(400, {"error": str(exc)})
-                        except FileNotFoundError as exc:
-                            self._send_json(404, {"error": str(exc)})
-                        return
                     if len(parts) == 6 and parts[:3] == ["api", "v1", "recordings"] and parts[4] == "frame":
                         session_id = parts[3]
                         slot_id = parts[5]

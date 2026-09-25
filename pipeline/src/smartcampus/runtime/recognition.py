@@ -334,6 +334,11 @@ class RecognitionPipeline:
         self._pending_face_searches: dict[int, FaceSearchRequest] = {}
         self._pending_faces: dict[int, PendingFace] = {}
         self._approved_faces: dict[int, PendingFace] = {}
+        # Once an empty frame has retired any previous track state, later empty
+        # frames do not need to repeatedly walk the full recognition policy.
+        # The next real track (or enrollment revision) automatically leaves
+        # this fast path.
+        self._idle_clean = True
         self.appearance_identity = AppearanceIdentityRecovery(
             enabled=config.face.appearance_soft_recovery_enabled
         )
@@ -633,12 +638,43 @@ class RecognitionPipeline:
     ) -> PreparedRecognition:
         started_at = time.perf_counter()
         self._sequence += 1
+        try:
+            has_auxiliary = len(auxiliary_detections) > 0
+        except (TypeError, AttributeError):
+            has_auxiliary = auxiliary_detections is not None
+        if (
+            not tracks
+            and not has_auxiliary
+            and self._idle_clean
+            and self.enrollment_store.revision == self._store_revision
+        ):
+            return PreparedRecognition(
+                frame_index=frame_index,
+                timestamp_ms=timestamp_ms,
+                tracks=[],
+                labels={},
+                candidates=[],
+                started_at=started_at,
+                scrfd_ms=0.0,
+                quality_ms=0.0,
+                face_path_metrics={},
+                face_attempts=0,
+            )
+
         self._sync_store_revision()
         tracks = self._suppress_duplicates(tracks)
         self._retire_missing_tracks(tracks, timestamp_ms=timestamp_ms)
         self.appearance_identity.note_active_tracks(
             {track.track_id for track in tracks},
             timestamp_ms=timestamp_ms,
+        )
+        self._idle_clean = bool(
+            not tracks
+            and not has_auxiliary
+            and not self.states
+            and not self._pending_face_searches
+            and not self._pending_faces
+            and not self._approved_faces
         )
         labels: dict[int, str] = {}
         candidates: list[FaceCandidate] = []

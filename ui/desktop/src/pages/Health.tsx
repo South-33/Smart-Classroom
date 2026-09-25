@@ -101,7 +101,6 @@ function Resource({
 
 export function HealthPage({ status }: { status: SmartCampusStatus | null }) {
   const health = record(status?.health);
-  const streams = record(status?.streams);
   const resources = record(status?.host_resources);
   const cpu = record(resources.cpu);
   const gpu = record(resources.gpu);
@@ -131,7 +130,8 @@ export function HealthPage({ status }: { status: SmartCampusStatus | null }) {
   const posePost = metric(status, "pose_postprocess_ms");
 
   const tracking = metric(status, "tracking_ms");
-  const recognition = metric(status, "recognition_prepare_ms");
+  const recognition = metric(status, "recognition_ms");
+  const recognitionPrepare = metric(status, "recognition_prepare_ms");
   const recognitionResolve = metric(status, "recognition_resolve_ms");
   const inlineAda = metric(status, "inline_adaface_ms");
   const deferredAda = metric(status, "deferred_adaface_ms");
@@ -177,15 +177,6 @@ export function HealthPage({ status }: { status: SmartCampusStatus | null }) {
   const cameraBState = text(captureB.scheduler_state, "unknown");
   const frameAgeA = typeof captureA.latest_frame_age_ms === "number" ? captureA.latest_frame_age_ms : null;
   const frameAgeB = typeof captureB.latest_frame_age_ms === "number" ? captureB.latest_frame_age_ms : null;
-  const liveTrackCount = Object.values(streams).reduce<number>((total, value) => {
-    const tracks = record(value).tracks;
-    return total + (Array.isArray(tracks) ? tracks.length : 0);
-  }, 0);
-  const faceWorkActive =
-    liveTrackCount > 0
-    || number(inlineAda.current_2s) > 0
-    || number(deferredAda.current_2s) > 0
-    || number(deferredMatch.current_2s) > 0;
   const passage = record(status?.passage);
   const passageEnabled = passage.enabled === true;
   const passageMode = text(passage.mode, "unknown");
@@ -262,13 +253,10 @@ export function HealthPage({ status }: { status: SmartCampusStatus | null }) {
           <PipelineMetric
             label="Recognition"
             value={recognition}
-            display={faceWorkActive ? undefined : "Idle"}
-            subvalue={faceWorkActive ? undefined : "no active person tracks"}
             warn={3}
             bad={8}
             details={[
-              { label: "Active tracks", value: `${liveTrackCount}` },
-              { label: "Prepare loop", value: fmtMetric(recognition) },
+              { label: "Prepare", value: fmtMetric(recognitionPrepare) },
               { label: "Resolve", value: fmtMetric(recognitionResolve) },
               { label: "Inline AdaFace", value: fmtMetric(inlineAda) },
               { label: "Deferred AdaFace", value: fmtMetric(deferredAda) },

@@ -309,16 +309,6 @@ def test_remote_bridge_exposes_date_scoped_recording_catalog(tmp_path) -> None:
         try:
             connection.request(
                 "GET",
-                f"/api/v1/recordings/{session.name}/focus",
-                headers={"Accept": "application/json"},
-            )
-            focus_response = connection.getresponse()
-            focus = json.loads(focus_response.read().decode("utf-8"))
-            assert focus_response.status == 200
-            assert focus["primary_camera"] == "A"
-
-            connection.request(
-                "GET",
                 f"/api/v1/recordings/{session.name}/frame/A?at=0.5&boxes=1",
                 headers={"Accept": "image/jpeg"},
             )

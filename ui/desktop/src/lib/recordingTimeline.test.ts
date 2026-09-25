@@ -2,11 +2,8 @@ import { describe, expect, it } from "vitest";
 import type { RecordingItem } from "../types";
 import {
   buildCoveragePeriods,
-  buildKnownTimelineEvents,
   buildPassageTimelineEvents,
-  buildTimelineEvents,
   buildTimelineSegments,
-  eventReviewStartMs,
   focusedPassageEvent,
   mergedCoverageSeconds,
   playbackTargetMs,
@@ -87,7 +84,7 @@ describe("recording timeline", () => {
   });
 
   it("groups rotated event files into one logical event", () => {
-    const events = buildTimelineEvents([
+    const events = buildPassageTimelineEvents([
       recording({
         session_id: "event-a",
         retention_class: "event",
@@ -103,7 +100,7 @@ describe("recording timeline", () => {
         retention_class: "event",
         event_group_id: "doorway-1",
         duration_seconds: 15,
-        passage_events: [{ event_id: "p1", status: "confirmed", direction: "entry" }],
+        passage_events: [{ event_id: "p1", status: "confirmed", direction: "entry", identity_label: "Ada", at_seconds: 1 }],
         cameras: { B: { peak_people: 1 } },
       }),
     ]);
@@ -117,7 +114,7 @@ describe("recording timeline", () => {
   });
 
   it("uses passage timing and its recording as the event jump target", () => {
-    const events = buildTimelineEvents([
+    const events = buildPassageTimelineEvents([
       recording({
         session_id: "event-a",
         retention_class: "event",
@@ -147,7 +144,7 @@ describe("recording timeline", () => {
   });
 
   it("keeps a manual identity correction when duplicate automatic passage copies exist", () => {
-    const event = buildTimelineEvents([
+    const event = buildPassageTimelineEvents([
       recording({
         session_id: "manual-copy",
         retention_class: "event",
@@ -187,7 +184,7 @@ describe("recording timeline", () => {
       direction: "entry",
       at_seconds: null,
     };
-    const events = buildTimelineEvents([
+    const events = buildPassageTimelineEvents([
       recording({
         session_id: "group-start",
         started_at: "2026-08-25T08:00:00.000Z",
@@ -210,62 +207,10 @@ describe("recording timeline", () => {
     expect(events[0].markerMs).toBe(new Date("2026-08-25T08:04:32.500Z").getTime());
   });
 
-  it("indexes known people from ordinary saved footage without duplicating event groups", () => {
-    const known = buildKnownTimelineEvents([
-      recording({
-        session_id: "background-known",
-        known_labels: ["Ada"],
-        first_person_at_seconds: 12,
-        cameras: { A: { peak_people: 1 } },
-      }),
-      recording({
-        session_id: "event-known",
-        started_at: "2026-08-25T08:05:00.000Z",
-        retention_class: "event",
-        event_group_id: "doorway-1",
-        known_labels: ["Ada"],
-        cameras: { B: { peak_people: 1 } },
-      }),
-    ]);
 
-    expect(known.map((event) => event.id)).toEqual(["doorway-1", "known:background-known"]);
-    expect(known[1].markerMs).toBe(new Date("2026-08-25T08:00:12.000Z").getTime());
-  });
-
-  it("uses exact known-presence time and suppresses context footage already represented by its event group", () => {
-    const known = buildKnownTimelineEvents([
-      recording({
-        session_id: "context-pre-roll",
-        retention_class: "context",
-        event_group_id: "doorway-1",
-        known_labels: ["Ada"],
-        known_presence: [{ identity_label: "Ada", camera: "B", first_at_seconds: 243.5 }],
-      }),
-      recording({
-        session_id: "event-crossing",
-        started_at: "2026-08-25T08:04:03.500Z",
-        retention_class: "event",
-        event_group_id: "doorway-1",
-        known_labels: ["Ada"],
-        duration_seconds: 10,
-        passage_events: [{ event_id: "p1", status: "confirmed", direction: "entry", at_seconds: 0.5 }],
-      }),
-      recording({
-        session_id: "ordinary-known",
-        started_at: "2026-08-25T09:00:00.000Z",
-        known_labels: ["Grace"],
-        known_presence: [{ identity_label: "Grace", camera: "A", first_at_seconds: 17.25 }],
-      }),
-    ]);
-
-    expect(known.map((event) => event.id)).toEqual(["known:ordinary-known:Grace", "doorway-1"]);
-    expect(known[0].markerMs).toBe(new Date("2026-08-25T09:00:17.250Z").getTime());
-    expect(known[0].cameraA).toBe(true);
-    expect(known[0].cameraB).toBe(false);
-  });
 
   it("keeps row semantics tied to the focused passage", () => {
-    const event = buildTimelineEvents([recording({
+    const event = buildPassageTimelineEvents([recording({
       session_id: "mixed-passages",
       retention_class: "event",
       event_group_id: "doorway-2",
@@ -315,8 +260,5 @@ describe("recording timeline", () => {
       durationMs: 10_000,
     }]);
     expect(timelineGapAt(segments, gapTime)?.durationMs).toBe(10_000);
-    expect(eventReviewStartMs(segments, gapTime)).toBe(gapTime);
-    expect(eventReviewStartMs(segments, new Date("2026-08-25T08:00:05.000Z").getTime()))
-      .toBe(new Date("2026-08-25T08:00:04.500Z").getTime());
   });
 });

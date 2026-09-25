@@ -508,6 +508,7 @@ class ProductionEngine:
                 "pose_fresh_count",
                 "pose_cached_count",
                 "tracking_ms",
+                "recognition_ms",
                 "recognition_prepare_ms",
                 "inline_adaface_ms",
                 "recognition_resolve_ms",
@@ -966,6 +967,18 @@ class ProductionEngine:
                 float(getattr(self.tracker, "last_topdown_pose_cached_instances", 0)),
             )
             self.global_metrics.add("tracking_ms", self.tracker.last_tracking_ms)
+            recognition_active = any(
+                bool(item.tracks) or bool(item.candidates)
+                for item in processed.prepared
+            )
+            recognition_ms = (
+                float(processed.prepare_ms)
+                + float(processed.adaface_ms)
+                + float(processed.matching_ms)
+                if recognition_active
+                else 0.0
+            )
+            self.global_metrics.add("recognition_ms", recognition_ms)
             self.global_metrics.add("recognition_prepare_ms", processed.prepare_ms)
             self.global_metrics.add("inline_adaface_ms", processed.adaface_ms)
             self.global_metrics.add("recognition_resolve_ms", processed.matching_ms)

@@ -16,6 +16,7 @@ export function useRemoteQuery<T>(
 
   useEffect(() => {
     if (!active) return;
+    let failed = false;
     return startSerialPoll(async (isCurrent) => {
       const data = cache.current.get(key);
       setSnapshot((previous) => ({ key, data, error: previous.key === key ? previous.error : undefined, refreshing: true }));
@@ -31,12 +32,14 @@ export function useRemoteQuery<T>(
         cache.current.delete(key);
         cache.current.set(key, next);
         while (cache.current.size > cacheSize) cache.current.delete(cache.current.keys().next().value!);
+        failed = false;
         setSnapshot({ key, data: next, refreshing: false });
       } catch (error) {
         if (!isCurrent()) return;
+        failed = true;
         setSnapshot({ key, data, error: error instanceof Error ? error.message : String(error), refreshing: false });
       }
-    }, intervalMs);
+    }, () => failed ? Math.min(2000, intervalMs) : intervalMs);
   }, [active, cacheSize, fetcher, intervalMs, key, revision]);
 
   const current = snapshot.key === key ? snapshot : { key, data: cache.current.get(key), refreshing: active };

@@ -434,10 +434,15 @@ def test_production_config_projection_excludes_experiment_sections(tmp_path: Pat
     assert config.anti_spoof.confirm_spoof_hits == 2
     assert config.body_reid.enabled is False
     assert config.passage.enabled is True
-    assert config.passage.mode == "pilot"
+    assert config.passage.mode == "active_residual"
     assert config.passage.model_path is not None
-    assert config.passage.model_path.endswith("passage_current.pt")
-    assert config.passage.candidate_id == "pilot-film-sep17-n1p16-s917"
+    assert config.passage.model_path.endswith("qualification_h025_parent_seed20270421.pt")
+    assert config.passage.proposer_model_path is not None
+    assert config.passage.proposer_model_path.endswith("qualification_h025_proposer_seed20270421.pt")
+    assert config.passage.scorer_path is not None
+    assert config.passage.scorer_path.endswith("qualification_h025_scorer_seed20270421.json")
+    assert config.passage.candidate_id == "active-residual-h025-s421"
+    assert config.passage.qualification_only is True
 
 
 def test_production_config_rejects_single_hit_spoof_policy(tmp_path: Path) -> None:
@@ -584,7 +589,13 @@ def test_production_config_accepts_explicit_active_residual_passage(tmp_path: Pa
 
 def test_production_config_rejects_qualification_marker_on_pilot(tmp_path: Path) -> None:
     payload = _production_payload()
-    payload["passage"]["qualification_only"] = True
+    payload["passage"] = {
+        "enabled": True,
+        "mode": "pilot",
+        "model_path": "pipeline/src/smartcampus/passage/passage_current.pt",
+        "candidate_id": "pilot-film-sep17-n1p16-s917",
+        "qualification_only": True,
+    }
     path = tmp_path / "production.json"
     path.write_text(json.dumps(payload), encoding="utf-8")
 

@@ -60,6 +60,20 @@ export interface AttendancePayload extends UnknownRecord {
   range_end?: number | null;
   events?: AttendanceEvent[];
   presence_events?: AttendanceEvent[];
+  movement_summary?: {
+    entries?: number;
+    exits?: number;
+    needs_review?: number;
+  };
+  review_events?: Array<{
+    event_id?: string;
+    occurred_at?: number;
+    direction?: string;
+    status?: string;
+    confidence?: number | null;
+    reason?: string | null;
+    session_id?: string;
+  }>;
   error?: string;
 }
 
@@ -188,12 +202,6 @@ interface RecordingRecorderState extends UnknownRecord {
   source_age_seconds?: number | null;
   last_error?: string | null;
   age_seconds?: number | null;
-}
-
-export interface RecordingFocus extends UnknownRecord {
-  primary_camera?: "A" | "B" | string;
-  at_seconds?: number;
-  reason?: string;
 }
 
 export interface RecordingOpenRequest {

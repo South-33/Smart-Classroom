@@ -578,6 +578,9 @@ def process_model_batch(
     observation_offset = 0
     matching_started = time.perf_counter()
     for pipeline, item in zip(recognition_pipelines, completed_prepared, strict=True):
+        if not getattr(item, "tracks", ()) and not item.candidates:
+            snapshots.append([])
+            continue
         candidate_count = len(item.candidates)
         item_snapshots = pipeline.resolve(
             item,

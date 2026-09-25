@@ -10,14 +10,10 @@ import { CameraPreview } from "../components/CameraPreview";
 import { Segmented } from "../components/Controls";
 import { formatDayValue, localDayValue } from "../components/MonthNavigator";
 import {
-  allKnownLabels,
   buildCoveragePeriods,
-  buildKnownTimelineEvents,
   buildPassageTimelineEvents,
-  buildTimelineEvents,
   buildTimelineSegments,
   containingTimelineSegment,
-  eventReviewStartMs,
   focusedPassageEvent,
   mergedCoverageSeconds,
   playbackTargetMs,
@@ -30,17 +26,15 @@ import {
 import { record, text } from "../lib/data";
 import { startSerialPoll } from "../lib/serialPoll";
 import type {
-  RecordingFocus,
   RecordingItem,
   RecordingOpenRequest,
   RecordingsPayload,
   SmartCampusStatus,
 } from "../types";
 
-type PassageFilter = "crossings" | "entry" | "exit" | "unconfirmed" | "activity";
-type CameraFilter = "all" | "A" | "B";
+type PassageFilter = "crossings" | "entry" | "exit" | "unconfirmed";
 type PlaybackSpeed = 1 | 2 | 4;
-type RecordingMode = "all" | "events" | "known";
+type RecordingMode = "all" | "events";
 
 const REVIEW_FPS_CAP = 8;
 const FRAME_CACHE_SIZE = 24;
@@ -118,11 +112,7 @@ function eventPrimaryLabel(event: TimelineEvent): string {
   if (!confirmed && direction === "entry") return "Possible entry";
   if (!confirmed && direction === "exit") return "Possible exit";
   if (!confirmed && passage) return "Unconfirmed crossing";
-  if (event.entries > 0) return "Entry";
-  if (event.exits > 0) return "Exit";
-  if (event.knownLabels.length) return event.knownLabels.slice(0, 2).join(", ");
-  if (event.peakPeople <= 0) return "Activity";
-  return `${event.peakPeople} ${event.peakPeople === 1 ? "person" : "people"}`;
+  return event.entries > 0 ? "Entry" : event.exits > 0 ? "Exit" : "Crossing";
 }
 
 function passageIdentityLabel(event?: TimelineEvent["passageEvents"][number]): string | null {
@@ -143,10 +133,7 @@ function eventLocationLabel(event: TimelineEvent): string {
   const direction = String(passage?.direction || "").toLowerCase();
   if (direction === "entry") return "Outside to inside";
   if (direction === "exit") return "Inside to outside";
-  if (event.cameraA && event.cameraB) return "Inside and outside";
-  if (event.cameraA) return "Inside";
-  if (event.cameraB) return "Outside";
-  return event.unconfirmedPassages > 0 ? "Crossing not confirmed" : "Activity";
+  return "Crossing not confirmed";
 }
 
 function eventSignalLabel(event: TimelineEvent): string | null {
@@ -158,21 +145,7 @@ function eventSignalLabel(event: TimelineEvent): string | null {
   if (event.entries && !event.exits) return "Entry";
   if (event.exits && !event.entries) return "Exit";
   if (event.unconfirmedPassages > 0) return "Unconfirmed";
-  if (event.cameraA && !event.cameraB) return "Inside";
-  if (event.cameraB && !event.cameraA) return "Outside";
-  if (event.knownLabels.length) return "Seen";
   return null;
-}
-
-function passageMomentLabel(event: TimelineEvent["passageEvents"][number]): string {
-  const direction = String(event.direction || "").toLowerCase();
-  const confirmed = String(event.status || "").toLowerCase() === "confirmed";
-  const identity = passageIdentityLabel(event);
-  if (confirmed && direction === "entry") return identity ? `${identity} entered` : "Someone entered";
-  if (confirmed && direction === "exit") return identity ? `${identity} exited` : "Someone exited";
-  if (direction === "entry") return "Possible entry";
-  if (direction === "exit") return "Possible exit";
-  return "Unconfirmed crossing";
 }
 
 function recorderHealthReason(reason?: string): string | null {
@@ -283,12 +256,9 @@ export function RecordingsPage({
   const [date, setDate] = useState(localDayValue);
   const [mode, setMode] = useState<RecordingMode>("events");
   const [passageFilter, setPassageFilter] = useState<PassageFilter>("crossings");
-  const [cameraFilter, setCameraFilter] = useState<CameraFilter>("all");
-  const [personFilter, setPersonFilter] = useState("known");
   const [payload, setPayload] = useState<RecordingsPayload | null>(null);
   const [catalogLoading, setCatalogLoading] = useState(false);
   const [selectedEventId, setSelectedEventId] = useState("");
-  const [expandedEventId, setExpandedEventId] = useState<string | null>(null);
   const [frameA, setFrameA] = useState<string | null>(null);
   const [frameB, setFrameB] = useState<string | null>(null);
   const [positionMs, setPositionMs] = useState(0);
@@ -305,7 +275,6 @@ export function RecordingsPage({
 
   const catalogRequest = useRef(0);
   const frameRequest = useRef(0);
-  const focusRequest = useRef(0);
   const positionRef = useRef(0);
   const initializedDate = useRef("");
   const seekingRef = useRef(false);
@@ -324,17 +293,11 @@ export function RecordingsPage({
   const segmentsRef = useRef<TimelineSegment[]>(segments);
   segmentsRef.current = segments;
   const coveragePeriods = useMemo(() => buildCoveragePeriods(segments), [segments]);
-  const events = useMemo(() => buildTimelineEvents(recordings), [recordings]);
   const passageEvents = useMemo(() => buildPassageTimelineEvents(recordings), [recordings]);
-  const knownMoments = useMemo(() => buildKnownTimelineEvents(recordings), [recordings]);
   const timelineStartMs = segments[0]?.startMs ?? 0;
   const timelineEndMs = segments.length ? segments[segments.length - 1].endMs : 0;
   const timelineDurationSeconds = Math.max(0, (timelineEndMs - timelineStartMs) / 1000);
 
-  const knownPeople = useMemo(
-    () => Array.from(new Set(recordings.flatMap(allKnownLabels).filter(Boolean))).sort(),
-    [recordings],
-  );
   const enrolledPeople = useMemo(() => {
     const enrollment = record(status?.enrollment);
     const states = Array.isArray(enrollment.identity_states) ? enrollment.identity_states : [];
@@ -345,29 +308,17 @@ export function RecordingsPage({
   }, [status]);
 
   const eventResults = useMemo(() => {
-    const source = passageFilter === "activity"
-      ? events.filter((event) => event.passageEvents.length === 0)
-      : passageEvents;
-    return source.filter((event) => {
+    return passageEvents.filter((event) => {
       const hasConfirmedCrossing = event.entries > 0 || event.exits > 0;
       if (passageFilter === "crossings" && !hasConfirmedCrossing) return false;
       if (passageFilter === "entry" && event.entries <= 0) return false;
       if (passageFilter === "exit" && event.exits <= 0) return false;
       if (passageFilter === "unconfirmed" && event.unconfirmedPassages <= 0) return false;
-      if (cameraFilter === "A" && !event.cameraA) return false;
-      if (cameraFilter === "B" && !event.cameraB) return false;
       return true;
     });
-  }, [cameraFilter, events, passageEvents, passageFilter]);
+  }, [passageEvents, passageFilter]);
 
-  const knownResults = useMemo(() => knownMoments.filter((event) => {
-    if (personFilter.startsWith("label:") && !event.knownLabels.includes(personFilter.slice(6))) return false;
-    if (cameraFilter === "A" && !event.cameraA) return false;
-    if (cameraFilter === "B" && !event.cameraB) return false;
-    return true;
-  }), [cameraFilter, knownMoments, personFilter]);
-
-  const visibleEvents = mode === "known" ? knownResults : mode === "events" ? eventResults : events;
+  const visibleEvents = mode === "events" ? eventResults : [];
   const confirmedMovementEvents = useMemo(
     () => passageEvents.filter((event) => event.entries > 0 || event.exits > 0),
     [passageEvents],
@@ -396,7 +347,7 @@ export function RecordingsPage({
     return totals;
   }, { entries: 0, exits: 0, needsReview: 0 }), [passageEvents]);
 
-  const loadCatalog = useCallback(async (force = false, silent = false) => {
+  const loadCatalog = useCallback(async (force = false, silent = false): Promise<boolean> => {
     const cached = cachedCatalog(catalogCache.current, date);
     if (!force && cached) {
       setPayload(cached);
@@ -408,8 +359,8 @@ export function RecordingsPage({
     if (!silent) setCatalogLoading(true);
     try {
       const revision = cached?.revision ? `&revision=${encodeURIComponent(cached.revision)}` : "";
-      const next = await apiGet<RecordingsPayload>(`/api/v1/recordings?date=${encodeURIComponent(date)}&include_days=false${revision}`);
-      if (catalogRequest.current !== requestId) return;
+      const next = await apiGet<RecordingsPayload>(`/api/v1/recordings?date=${encodeURIComponent(date)}&include_days=false&view=review${revision}`);
+      if (catalogRequest.current !== requestId) return false;
       if (next.unchanged && cached) {
         const merged: RecordingsPayload = {
           ...cached,
@@ -420,26 +371,29 @@ export function RecordingsPage({
         setPayload(merged);
         setCatalogError(null);
         if (!silent) setCatalogLoading(false);
-        return;
+        return true;
       }
       rememberCatalog(catalogCache.current, date, next);
       setPayload(next);
       setCatalogError(null);
       if (!silent) setCatalogLoading(false);
+      return true;
     } catch (error) {
-      if (catalogRequest.current !== requestId) return;
+      if (catalogRequest.current !== requestId) return false;
       setCatalogError(recordingError(error));
       if (!silent) setCatalogLoading(false);
+      return false;
     }
   }, [date]);
 
   useEffect(() => {
     if (!active || playing) return;
     let initial = true;
+    let failed = false;
     const stop = startSerialPoll(async () => {
-      await loadCatalog(false, !initial);
+      failed = !(await loadCatalog(false, !initial));
       initial = false;
-    }, date === localDayValue() ? 5000 : 30000);
+    }, () => failed ? 2000 : date === localDayValue() ? 5000 : 30000);
     return () => {
       stop();
       catalogRequest.current += 1;
@@ -449,7 +403,6 @@ export function RecordingsPage({
   useEffect(() => {
     // A date switch must never leave yesterday's image under today's caption.
     frameRequest.current += 1;
-    focusRequest.current += 1;
     setFrameA(null);
     setFrameB(null);
     setViewerError(null);
@@ -544,31 +497,13 @@ export function RecordingsPage({
     if (!active || !viewerError || playing || seeking) return;
     const stop = startSerialPoll(async () => {
       await showAt(positionRef.current || segmentsRef.current[0]?.startMs || 0, "nearest", false);
-    }, 3000);
+    }, 1500);
     return stop;
   }, [active, playing, seeking, showAt, viewerError]);
 
   const jumpToEvent = useCallback(async (event: TimelineEvent) => {
     setSelectedEventId(event.id);
-    const requestId = ++focusRequest.current;
-    let targetMs = event.markerMs;
-    if (event.focusEventId) {
-      try {
-        const focus = await apiGet<RecordingFocus>(
-          `/api/v1/recordings/${encodeURIComponent(event.focusItem.session_id)}/focus?event_id=${encodeURIComponent(event.focusEventId)}`,
-        );
-        if (focusRequest.current !== requestId) return;
-        const atSeconds = Number(focus.at_seconds);
-        const itemStart = recordingStartMs(event.focusItem);
-        if (itemStart !== null && Number.isFinite(atSeconds)) {
-          targetMs = itemStart + atSeconds * 1000;
-        }
-      } catch {
-        // The metadata marker remains a valid jump target on an older bridge.
-      }
-    }
-    if (focusRequest.current !== requestId) return;
-    await showAt(eventReviewStartMs(segmentsRef.current, targetMs), "nearest");
+    await showAt(event.markerMs, "nearest");
   }, [showAt]);
 
   const queueEventJump = useCallback((event: TimelineEvent) => {
@@ -579,7 +514,6 @@ export function RecordingsPage({
     // Make the newest click win immediately. A short coalesce window avoids
     // doing saved-video work for every row a user passes through quickly.
     frameRequest.current += 1;
-    focusRequest.current += 1;
     if (eventJumpTimer.current !== null) window.clearTimeout(eventJumpTimer.current);
     eventJumpTimer.current = window.setTimeout(() => {
       eventJumpTimer.current = null;
@@ -590,28 +524,6 @@ export function RecordingsPage({
       });
     }, 90);
   }, [jumpToEvent]);
-
-  const queuePassageMomentJump = useCallback((event: TimelineEvent, markerMs: number) => {
-    const seekId = ++seekRequest.current;
-    seekingRef.current = true;
-    setSeeking(true);
-    setSelectedEventId(event.id);
-    frameRequest.current += 1;
-    focusRequest.current += 1;
-    if (eventJumpTimer.current !== null) window.clearTimeout(eventJumpTimer.current);
-    eventJumpTimer.current = window.setTimeout(() => {
-      eventJumpTimer.current = null;
-      void showAt(eventReviewStartMs(segmentsRef.current, markerMs), "nearest").finally(() => {
-        if (seekRequest.current !== seekId) return;
-        seekingRef.current = false;
-        setSeeking(false);
-      });
-    }, 90);
-  }, [showAt]);
-
-  useEffect(() => {
-    setExpandedEventId(null);
-  }, [date, mode]);
 
   const cyclePlaybackSpeed = useCallback(() => {
     setPlaybackSpeed((current) => {
@@ -650,10 +562,7 @@ export function RecordingsPage({
   useEffect(() => {
     if (!active || !openRequest || handledOpenRequest.current === openRequest.id) return;
     const requestDate = localDayValue(new Date(openRequest.atMs));
-    setMode("events");
-    setPersonFilter(openRequest.person ? `label:${openRequest.person}` : "known");
-    setPassageFilter("crossings");
-    setCameraFilter("all");
+    setMode("all");
     setPlaying(false);
     seekingRef.current = false;
     setSeeking(false);
@@ -672,29 +581,14 @@ export function RecordingsPage({
 
     handledOpenRequest.current = openRequest.id;
     if (!segments.length) return;
-    const matchingPassages = openRequest.person
-      ? passageEvents.filter((event) => passageIdentityLabel(focusedPassageEvent(event)) === openRequest.person)
-      : passageEvents;
-    const nearestPassage = matchingPassages.length
-      ? [...matchingPassages].sort((a, b) => Math.abs(a.markerMs - openRequest.atMs) - Math.abs(b.markerMs - openRequest.atMs))[0]
-      : null;
-    const matchingKnown = openRequest.person
-      ? knownMoments.filter((event) => event.knownLabels.includes(openRequest.person as string))
-      : knownMoments;
-    const nearestKnown = matchingKnown.length
-      ? [...matchingKnown].sort((a, b) => Math.abs(a.markerMs - openRequest.atMs) - Math.abs(b.markerMs - openRequest.atMs))[0]
-      : null;
-    const nearest = [nearestPassage, nearestKnown]
-      .filter((event): event is TimelineEvent => event !== null)
-      .sort((a, b) => Math.abs(a.markerMs - openRequest.atMs) - Math.abs(b.markerMs - openRequest.atMs))[0] ?? null;
-    if (nearestKnown && nearest === nearestKnown) setMode("known");
-    setSelectedEventId(nearest?.id ?? "");
-    const targetMs = nearest?.markerMs ?? openRequest.atMs;
-    const reviewStartMs = eventReviewStartMs(segmentsRef.current, targetMs);
-    positionRef.current = reviewStartMs;
-    setPositionMs(reviewStartMs);
-    void showAt(reviewStartMs, "nearest");
-  }, [active, date, knownMoments, openRequest, passageEvents, payload?.date, segments, showAt]);
+    setSelectedEventId("");
+    positionRef.current = openRequest.atMs;
+    setPositionMs(openRequest.atMs);
+    // Attendance already gives us the exact evidence wall-clock timestamp.
+    // Seek that timestamp directly instead of snapping to a nearby recording
+    // group/person marker, which previously turned e.g. 14:18 into 14:16.
+    void showAt(openRequest.atMs, "nearest");
+  }, [active, date, openRequest, payload?.date, segments, showAt]);
 
   useEffect(() => {
     if (!selectedEventId) return;
@@ -712,7 +606,6 @@ export function RecordingsPage({
     setSeeking(false);
     seekRequest.current += 1;
     frameRequest.current += 1;
-    focusRequest.current += 1;
     if (eventJumpTimer.current !== null) {
       window.clearTimeout(eventJumpTimer.current);
       eventJumpTimer.current = null;
@@ -779,7 +672,6 @@ export function RecordingsPage({
     if (!nextDate || nextDate === date) return;
     initializedDate.current = "";
     frameRequest.current += 1;
-    focusRequest.current += 1;
     setPlaying(false);
     seekingRef.current = false;
     setSeeking(false);
@@ -803,7 +695,6 @@ export function RecordingsPage({
 
   const changeMode = (nextMode: RecordingMode) => {
     setMode(nextMode);
-    if (nextMode === "known" && personFilter === "") setPersonFilter("known");
   };
 
   const beginSeek = () => {
@@ -813,7 +704,6 @@ export function RecordingsPage({
     }
     seekRequest.current += 1;
     frameRequest.current += 1;
-    focusRequest.current += 1;
     seekingRef.current = true;
     setSeeking(true);
   };
@@ -837,7 +727,6 @@ export function RecordingsPage({
     seekingRef.current = true;
     setSeeking(true);
     frameRequest.current += 1;
-    focusRequest.current += 1;
     const nextMs = Math.max(timelineStartMs, Math.min(timelineEndMs, positionRef.current + seconds * 1000));
     setSelectedEventId("");
     positionRef.current = nextMs;
@@ -857,7 +746,6 @@ export function RecordingsPage({
     seekingRef.current = true;
     setSeeking(true);
     frameRequest.current += 1;
-    focusRequest.current += 1;
     setSelectedEventId("");
     positionRef.current = atMs;
     setPositionMs(atMs);
@@ -870,7 +758,6 @@ export function RecordingsPage({
   const sliderValue = timelineStartMs && positionMs
     ? Math.max(0, Math.min(timelineDurationSeconds, (positionMs - timelineStartMs) / 1000))
     : 0;
-  const selectedKnownLabel = personFilter.startsWith("label:") ? personFilter.slice(6) : "All known people";
   const currentRecorder = date === localDayValue() && payload?.date === date ? payload.recorder ?? null : null;
   const recorderReason = recorderHealthReason(currentRecorder?.health_reasons?.[0]);
   const recorderStatus = currentRecorder?.recording
@@ -899,20 +786,7 @@ export function RecordingsPage({
   const currentCameras = currentSegment
     ? (["A", "B"] as const).filter((camera) => currentSegment.item.videos?.[camera] !== false)
     : [];
-  const overlayDescription = [showBoxes ? "boxes" : null, showPose ? "pose" : null, showLabels ? "names" : null]
-    .filter(Boolean)
-    .join(", ") || "off";
   const selectedSignal = selectedEvent ? eventSignalLabel(selectedEvent) : null;
-  const selectedPassageIndex = selectedEvent
-    ? passageEvents.findIndex((event) => event.id === selectedEvent.id)
-    : -1;
-  const previousCrossing = selectedPassageIndex >= 0 ? passageEvents[selectedPassageIndex + 1] ?? null : null;
-  const nextCrossing = selectedPassageIndex > 0 ? passageEvents[selectedPassageIndex - 1] ?? null : null;
-  const relatedPassages = selectedPassageIdentity
-    ? passageEvents
-        .filter((event) => event.id !== selectedEvent?.id && passageIdentityLabel(focusedPassageEvent(event)) === selectedPassageIdentity)
-        .slice(0, 4)
-    : [];
 
   useEffect(() => {
     setIdentityDraft(selectedPassageIdentity ?? "");
@@ -964,13 +838,11 @@ export function RecordingsPage({
             />
           </div>
 
-          {viewerError ? <div className="recording-viewer-error" role="alert">{viewerError} <button type="button" onClick={() => void showAt(positionRef.current || timelineStartMs)}>Retry preview</button></div> : null}
           {gapNotice ? <div className="recording-gap-notice" role="status"><strong>{(gapNotice.durationMs / 1000).toFixed(gapNotice.durationMs < 10_000 ? 1 : 0)}s recording gap</strong><span>{gapNotice.reason ? `${gapNotice.reason}. ` : ""}Showing the next available frame.</span></div> : null}
 
           <div className="recording-rail-playback">
             <div className="recording-rail-context" aria-live="polite">
               <span><strong>{reviewTitle}</strong><small>{reviewContext}</small></span>
-              <button type="button" disabled={!selectedEvent} onClick={() => selectedEvent && queueEventJump(selectedEvent)}>500 ms before</button>
             </div>
             <div className="recording-playback-bar">
               <div className="recording-transport" aria-label="Playback controls">
@@ -1002,12 +874,9 @@ export function RecordingsPage({
       {active && previewHost ? createPortal(recordingRailPreview, previewHost) : null}
       <div className="page recordings-page recordings-dashboard">
       <header className="recordings-dashboard-head">
-        <div className="recordings-title-block">
-          <span className="workspace-kicker">Room recordings</span>
-          <div className="recordings-date-row">
-            <input type="date" max={localDayValue()} value={date} aria-label="Recording date" onChange={(event) => changeDate(event.target.value)} />
-            {recorderStatus ? <span className={`recordings-recorder-state ${recorderTone}`} title={currentRecorder?.last_error ?? undefined}><i aria-hidden="true" />{recorderStatus}</span> : null}
-          </div>
+        <div className="recordings-date-row">
+          <input type="date" max={localDayValue()} value={date} aria-label="Recording date" onChange={(event) => changeDate(event.target.value)} />
+          {recorderStatus ? <span className={`recordings-recorder-state ${recorderTone}`} title={currentRecorder?.last_error ?? undefined}><i aria-hidden="true" />{recorderStatus}</span> : null}
         </div>
 
         <div className="recordings-primary-controls">
@@ -1015,46 +884,32 @@ export function RecordingsPage({
             value={mode}
             onChange={changeMode}
             options={[
-              { value: "events", label: "Door events" },
-              { value: "known", label: "People" },
-              { value: "all", label: "All footage" },
+              { value: "events", label: "Events" },
+              { value: "all", label: "Footage" },
             ]}
           />
-          <div className="recordings-mode-filter">
-            {mode === "events" ? (
-              <select className="recordings-inline-select" value={passageFilter} onChange={(event) => setPassageFilter(event.target.value as PassageFilter)} aria-label="Door event type">
-                <option value="crossings">Entries + exits</option>
-                <option value="entry">Entries</option>
-                <option value="exit">Exits</option>
-                <option value="unconfirmed">Needs review</option>
-                <option value="activity">Other activity</option>
-              </select>
-            ) : mode === "known" ? (
-              <select className="recordings-inline-select recordings-person-filter" value={personFilter} onChange={(event) => setPersonFilter(event.target.value)} aria-label="Person">
-                <option value="known">All known people</option>
-                {knownPeople.map((name) => <option key={name} value={`label:${name}`}>{name}</option>)}
-              </select>
-            ) : (
-              <span className="recordings-filter-placeholder">Entire saved day</span>
-            )}
-          </div>
-          {mode !== "all" && <select className="recordings-inline-select" aria-label="Camera filter" value={cameraFilter} onChange={(event) => setCameraFilter(event.target.value as CameraFilter)}>
-            <option value="all">Both cameras</option><option value="A">Inside only</option><option value="B">Outside only</option>
-          </select>}
+          {mode === "events" ? (
+            <select className="recordings-inline-select" value={passageFilter} onChange={(event) => setPassageFilter(event.target.value as PassageFilter)} aria-label="Event type">
+              <option value="crossings">All events</option>
+              <option value="entry">Entries</option>
+              <option value="exit">Exits</option>
+              <option value="unconfirmed">Review</option>
+            </select>
+          ) : null}
         </div>
 
         <div className="recordings-day-summary" aria-label="Recording day summary">
-          <span><strong>{catalogLoading ? "…" : catalogError && !payload ? "-" : doorStats.entries}</strong> entries</span><span><strong>{catalogLoading ? "…" : catalogError && !payload ? "-" : doorStats.exits}</strong> exits</span><span className={doorStats.needsReview ? "needs-review" : ""}><strong>{catalogLoading ? "…" : catalogError && !payload ? "-" : doorStats.needsReview}</strong> review</span><span><strong>{catalogLoading ? "…" : catalogError && !payload ? "-" : formatSavedDuration(coverageSeconds)}</strong> saved</span>
+          <span><strong>{catalogLoading ? "?" : catalogError && !payload ? "-" : doorStats.entries}</strong> entries</span>
+          <span><strong>{catalogLoading ? "?" : catalogError && !payload ? "-" : doorStats.exits}</strong> exits</span>
+          <span className={doorStats.needsReview ? "needs-review" : ""}><strong>{catalogLoading ? "?" : catalogError && !payload ? "-" : doorStats.needsReview}</strong> review</span>
+          <span><strong>{catalogLoading ? "?" : catalogError && !payload ? "-" : formatSavedDuration(coverageSeconds)}</strong> saved</span>
         </div>
       </header>
 
-      {catalogError && <div className="recordings-error" role="alert">{catalogError} <button type="button" onClick={() => void loadCatalog(true)}>Retry now</button></div>}
-
-      <div className="recordings-workspace recordings-workspace-2col">
-        <aside className="recordings-browser" aria-label={mode === "all" ? "Saved footage" : mode === "known" ? "Known person moments" : "Door events"}>
-          <div className="recordings-list-head"><div><strong>{mode === "all" ? "Saved footage" : mode === "known" ? "People seen" : "Door events"}</strong><span>{formatDayValue(date)}</span></div><span>{mode === "all" ? coveragePeriods.length : visibleEvents.length}</span></div>
+      <div className={`recordings-workspace ${mode === "events" && selectedEvent ? "recordings-workspace-2col" : "recordings-workspace-single"}`}>
+        <aside className="recordings-browser" aria-label={mode === "all" ? "Saved footage" : "Events"}>
           <div className="recordings-list">
-            {catalogLoading ? <div className="recordings-loading" role="status"><i />Loading footage…</div> : catalogError && !payload ? <div className="recordings-empty">Recordings could not be loaded. Use Retry now to try again.</div> : mode === "all" ? (
+            {catalogLoading ? <div className="recordings-loading" role="status"><i />Loading footage…</div> : catalogError && !payload ? <div className="recordings-empty">Syncing recordings?</div> : mode === "all" ? (
               coveragePeriods.length ? coveragePeriods.map((period) => (
                 <button key={`${period.startMs}-${period.endMs}`} type="button" className={`recording-coverage-row ${positionMs >= period.startMs && positionMs <= period.endMs ? "selected" : ""}`} onClick={() => jumpToCoverage(period.startMs)}><span className="recording-coverage-main"><strong>{formatClockMinute(period.startMs)} – {formatClockMinute(period.endMs)}</strong><small>{formatSavedDuration(period.durationMs / 1000)} saved</small></span></button>
               )) : <div className="recordings-empty">{currentRecorder?.recording ? "The current segment is still being saved." : "No saved footage on this day."}</div>
@@ -1068,32 +923,28 @@ export function RecordingsPage({
                       const signal = eventSignalLabel(event);
                       const passage = focusedPassageEvent(event);
                       const confidence = passageConfidenceLabel(passage);
-                      const passageChildren = event.passageMoments.length > 1 ? event.passageMoments : [];
-                      const expanded = expandedEventId === event.id;
                       return (
-                        <div className={`recording-event-node ${expanded ? "expanded" : ""}`} key={event.id}>
+                        <div className="recording-event-node" key={event.id}>
                           <button type="button" className={`recording-row ${selectedEventId === event.id ? "selected" : ""} ${signal ? `signal-${signal.toLowerCase()}` : ""}`} onClick={() => queueEventJump(event)}>
                             <span className="recording-row-time">{formatClockPrecise(event.markerMs)}</span>
                             <span className="recording-row-main"><strong>{primary}</strong><small>{eventLocationLabel(event)}{confidence ? ` · ${confidence}` : ""}</small></span>
                             {signal ? <span className={`recording-signal signal-${signal.toLowerCase()}`}>{signal}</span> : null}
                           </button>
-                          {passageChildren.length ? <button type="button" className="recording-branch-toggle" aria-expanded={expanded} onClick={() => setExpandedEventId(expanded ? null : event.id)}>+{passageChildren.length}</button> : null}
-                          {expanded ? <div className="recording-event-branch">{passageChildren.map((moment) => <button type="button" className="recording-event-branch-row" key={`${event.id}:${String(moment.event.event_id || moment.markerMs)}`} onClick={() => queuePassageMomentJump(event, moment.markerMs)}><time>{formatClockPrecise(moment.markerMs)}</time><span>{passageMomentLabel(moment.event)}</span></button>)}</div> : null}
                         </div>
                       );
                     })}
                   </div>
                 ))}
-                {!visibleEvents.length && !catalogError ? <div className="recordings-empty">{mode === "known" ? `No saved moments for ${selectedKnownLabel.toLowerCase() === "all known people" ? "known people" : selectedKnownLabel} on this day.` : passageFilter === "crossings" ? "No confirmed entries or exits on this day." : "No activity matches this view."}</div> : null}
+                {!visibleEvents.length && !catalogError ? <div className="recordings-empty">{passageFilter === "unconfirmed" ? "Nothing needs review." : "No events match this view."}</div> : null}
               </>
             )}
           </div>
         </aside>
 
+        {mode === "events" && selectedEvent ? (
         <aside className="recording-event-details">
           <div className="recording-event-details-head"><strong>Event details</strong>{selectedSignal ? <span className={`recording-signal signal-${selectedSignal.toLowerCase()}`}>{selectedSignal}</span> : null}</div>
-          {selectedEvent ? (
-            <>
+          <>
               <div className="recording-event-summary"><time>{formatClockPrecise(selectedEvent.markerMs)}</time><strong>{reviewTitle}</strong><span>{formatDayValue(date)}</span></div>
               <dl className="recording-event-data">
                 <div><dt>Movement</dt><dd>{eventLocationLabel(selectedEvent)}</dd></div>
@@ -1110,8 +961,6 @@ export function RecordingsPage({
                 {selectedPassageConfidence ? <div><dt>Confidence</dt><dd>{selectedPassageConfidence}</dd></div> : null}
                 {!selectedPassageConfirmed && selectedPassageReason ? <div><dt>Why</dt><dd>{selectedPassageReason}</dd></div> : null}
                 <div><dt>Cameras</dt><dd>{currentCameras.length ? currentCameras.map((camera) => camera === "A" ? "Inside" : "Outside").join(" + ") : "None"}</dd></div>
-                {selectedEvent.knownLabels.length ? <div><dt>People seen</dt><dd>{selectedEvent.knownLabels.join(", ")}</dd></div> : null}
-                <div><dt>Overlays</dt><dd>{overlayDescription}</dd></div>
               </dl>
               {selectedPassage ? (
                 <section className="recording-identity-editor">
@@ -1151,11 +1000,9 @@ export function RecordingsPage({
                   ) : null}
                 </section>
               ) : null}
-              {relatedPassages.length ? <section className="recording-related-moments"><div className="recording-detail-section-head"><strong>Related moments</strong><span>{selectedPassageIdentity}</span></div>{relatedPassages.map((event) => <button type="button" key={event.id} onClick={() => queueEventJump(event)}><span className={`recording-related-dot signal-${(eventSignalLabel(event) ?? "seen").toLowerCase()}`} /><span><strong>{eventPrimaryLabel(event)}</strong><small>{formatClockPrecise(event.markerMs)}</small></span></button>)}</section> : null}
-              <section className="recording-quick-actions"><strong>Quick actions</strong><button type="button" onClick={() => queueEventJump(selectedEvent)}>Show 500 ms before</button><div><button type="button" disabled={!previousCrossing} onClick={() => previousCrossing && queueEventJump(previousCrossing)}>Previous crossing</button><button type="button" disabled={!nextCrossing} onClick={() => nextCrossing && queueEventJump(nextCrossing)}>Next crossing</button></div></section>
             </>
-          ) : <div className="recording-event-details-empty"><strong>{mode === "all" ? "Browsing saved footage" : "Select an event"}</strong><span>{mode === "all" ? `${formatSavedDuration(coverageSeconds)} of footage is available on this day.` : "Movement, identity confidence and related moments will appear here."}</span></div>}
         </aside>
+        ) : null}
       </div>
       </div>
     </>

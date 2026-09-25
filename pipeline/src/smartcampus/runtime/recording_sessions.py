@@ -171,6 +171,16 @@ class RecordingReviewSummary:
                         at_seconds += (
                             event_timestamp_ms - (sample_timestamp_ns / 1_000_000.0)
                         ) / 1000.0
+                    # Passage exposes a short recent-event ring so downstream
+                    # consumers do not miss a crossing between samples. Do not
+                    # let that ring turn every later recording into a copy of
+                    # old crossings. A new event must actually fall at (or very
+                    # slightly before) the current clip position when we first
+                    # observe it. The small negative tolerance preserves
+                    # pre-roll/capture jitter without accepting stale history.
+                    current_at_seconds = self._seconds(sample_index)
+                    if at_seconds < -0.5 or at_seconds > current_at_seconds + 0.5:
+                        continue
                     first_sample_index = int(sample_index)
                     first_at_seconds = round(at_seconds, 3)
                 else:

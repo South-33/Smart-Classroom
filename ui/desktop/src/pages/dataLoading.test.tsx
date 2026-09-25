@@ -4,7 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 vi.mock("../api", () => ({ apiGet: vi.fn(), recordingFramePair: vi.fn(), setRecordingPassageIdentity: vi.fn() }));
 vi.mock("../components/CameraPreview", () => ({ CameraPreview: () => null }));
-import { apiGet } from "../api";
+import { apiGet, recordingFramePair } from "../api";
 import { AttendancePage } from "./Attendance";
 import { RecordingsPage } from "./Recordings";
 import { RoomPage } from "./Room";
@@ -15,6 +15,7 @@ beforeEach(() => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
   vi.useFakeTimers();
   vi.mocked(apiGet).mockReset();
+  vi.mocked(recordingFramePair).mockReset();
   host = document.createElement("div");
   root = createRoot(host);
 });
@@ -26,23 +27,23 @@ afterEach(async () => {
 it("settles unavailable attendance without infinite spinners or absent-student claims", async () => {
   vi.mocked(apiGet).mockRejectedValue(new Error("Connection timed out"));
   await act(async () => root.render(<AttendancePage status={null} active />));
-  expect(host.textContent).toContain("Retry now");
-  expect(host.textContent).toContain("Evidence unavailable for this day");
+  expect(host.textContent).not.toContain("Retry now");
+  expect(host.querySelector(".attendance-banner")).toBeNull();
   expect(host.querySelector(".attendance-calendar-loading")).toBeNull();
   expect(host.querySelector(".attendance-roster-loading")).toBeNull();
 });
 
-it("loads one catalog on opening, settles failures, and retries without blanking the error state", async () => {
+it("loads one catalog on opening and retries failures without a manual retry banner", async () => {
   vi.mocked(apiGet).mockRejectedValueOnce(new Error("Connection timed out"));
   await act(async () => root.render(<RecordingsPage active status={null} showBoxes showLabels showPose={false} />));
   expect(apiGet).toHaveBeenCalledTimes(1);
   expect(vi.mocked(apiGet).mock.calls[0][0]).toContain("include_days=false");
-  expect(host.textContent).toContain("Recordings could not be loaded");
+  expect(host.textContent).toContain("Syncing recordings");
+  expect(host.textContent).not.toContain("Retry now");
   vi.mocked(apiGet).mockReturnValue(new Promise(() => undefined));
   await act(async () => vi.advanceTimersByTimeAsync(5000));
   expect(apiGet).toHaveBeenCalledTimes(2);
   expect(host.querySelector(".recordings-loading")).toBeNull();
-  expect(host.textContent).toContain("Retry now");
 });
 
 it("requests a compact calendar and only one day of detailed attendance", async () => {
@@ -56,6 +57,47 @@ it("requests a compact calendar and only one day of detailed attendance", async 
   expect(paths.some((path) => path.includes("/recordings/overview"))).toBe(false);
   const journal = new URL(paths.find((path) => path.startsWith("/api/v1/attendance?"))!, "http://test");
   expect(Number(journal.searchParams.get("end")) - Number(journal.searchParams.get("start"))).toBe(86400);
+});
+
+it("opens attendance evidence at its exact wall-clock time instead of a nearby recording marker", async () => {
+  const recordingStart = new Date("2026-09-25T14:16:35.197+07:00").getTime();
+  const evidenceTime = new Date("2026-09-25T14:17:49.352+07:00").getTime();
+  vi.mocked(apiGet).mockResolvedValue({
+    available: true,
+    date: "2026-09-25",
+    revision: "test",
+    recordings: [{
+      session_id: "20260925_141635_test",
+      started_at: new Date(recordingStart).toISOString(),
+      duration_seconds: 180,
+      target_fps: 4,
+      playable: true,
+      videos: { A: true, B: true },
+    }],
+  });
+  vi.mocked(recordingFramePair).mockImplementation(async (_session, atSeconds) => ({
+    cameraA: null,
+    cameraB: null,
+    atSeconds,
+    durationSeconds: 180,
+    sampleIndex: null,
+  }));
+
+  await act(async () => root.render(
+    <RecordingsPage
+      active
+      status={null}
+      showBoxes={false}
+      showLabels={false}
+      showPose={false}
+      openRequest={{ id: 1, person: "Visal", atMs: evidenceTime }}
+    />,
+  ));
+
+  expect(recordingFramePair).toHaveBeenCalled();
+  const [, atSeconds] = vi.mocked(recordingFramePair).mock.calls.at(-1)!;
+  expect(atSeconds).toBeCloseTo((evidenceTime - recordingStart) / 1000, 3);
+  expect(atSeconds).toBeCloseTo(74.155, 3);
 });
 
 it("does not poll room devices while their page is hidden", async () => {

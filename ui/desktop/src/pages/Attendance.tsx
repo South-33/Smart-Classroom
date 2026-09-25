@@ -4,9 +4,6 @@ import { MonthNavigator, formatDayValue, monthValue } from "../components/MonthN
 import {
   type AttendanceSubject,
   attendanceDayState,
-  attendanceEvidenceNotice,
-  attendancePeriodSummary,
-  attendancePresenceEstimate,
   attendanceTimelineChildTitle,
   attendanceTimelineMoments,
   deriveAttendanceSubjects,
@@ -14,7 +11,6 @@ import {
   localDayKey,
   mergeAttendanceEvents,
 } from "../lib/attendance";
-import { liveRoomPresence } from "../lib/presence";
 import { clock, number, record } from "../lib/data";
 import { useRemoteQuery } from "../lib/useRemoteQuery";
 import type {
@@ -24,7 +20,6 @@ import type {
   SmartCampusStatus,
 } from "../types";
 
-type AttendanceFilter = "all" | "present" | "absent" | "review";
 type IdentityRole = "student" | "teacher" | "admin" | "cleaner";
 
 interface AttendanceRosterRow {
@@ -35,7 +30,6 @@ interface AttendanceRosterRow {
   insideNow: boolean;
   firstSeenAt: number;
   lastSeenAt: number;
-  likelySeconds: number;
   entries: number;
   exits: number;
   status: "inside" | "seen" | "not-seen" | "review" | "unavailable";
@@ -92,15 +86,6 @@ function savedEvidence(payload: AttendancePayload): AttendanceEvent[] {
     ...(Array.isArray(payload.events) ? payload.events : []),
     ...(Array.isArray(payload.presence_events) ? payload.presence_events : []),
   ].sort((a, b) => number(a.occurred_at) - number(b.occurred_at));
-}
-
-function trackedTime(seconds: number): string {
-  if (seconds <= 0) return "--";
-  const totalMinutes = Math.floor(seconds / 60);
-  if (totalMinutes <= 0) return "<1m";
-  const hours = Math.floor(totalMinutes / 60);
-  const minutes = totalMinutes % 60;
-  return hours ? `${hours}h ${minutes}m` : `${minutes}m`;
 }
 
 function attendanceError(error: unknown): { hidden: boolean; message: string } {
@@ -165,8 +150,6 @@ export function AttendancePage({
 }) {
   const initialMonth = monthValue(localDayKey(Date.now() / 1000));
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState<AttendanceFilter>("all");
   const [selectedDay, setSelectedDay] = useState(() => localDayKey(Date.now() / 1000));
   const [selectedMonth, setSelectedMonth] = useState(initialMonth);
   const [expandedTimelineMoment, setExpandedTimelineMoment] = useState<string | null>(null);
@@ -215,21 +198,16 @@ export function AttendancePage({
     setExpandedTimelineMoment(null);
   }, [selectedDay, selectedId]);
 
-  const passageEnabled = record(status?.passage).enabled === true;
   const today = localDayKey(Date.now() / 1000);
-  const livePresenceAvailable = liveRoomPresence(status).available;
   const dayLoading = evidence.loading || journal.loading;
   const calendarLoading = calendar.loading;
   const dayEvidenceAvailable = !(historySupported === false && recordingEvidenceAvailable === false);
   const rosterRows = useMemo<AttendanceRosterRow[]>(() => subjects.map((subject) => {
     const dayEvents = eventsForDay(subject.events, selectedDay);
-    const estimate = attendancePresenceEstimate(dayEvents, () => true);
-    const summary = attendancePeriodSummary(dayEvents, () => true);
     const insideEvents = dayEvents.filter((event) => event.kind === "entered" || event.kind === "seen_inside");
     const dayState = attendanceDayState(subject, dayEvents, selectedDay === today, dayEvidenceAvailable);
     const firstSeenAt = insideEvents.length ? number(insideEvents[0].occurred_at) : 0;
     const lastSeenAt = insideEvents.length ? number(insideEvents[insideEvents.length - 1].occurred_at) : 0;
-    const likelySeconds = Math.max(summary.trackedSeconds, estimate.likelySeconds);
     const entries = dayEvents.filter((event) => event.kind === "entered").length;
     const exits = dayEvents.filter((event) => event.kind === "exited").length;
     return {
@@ -240,7 +218,6 @@ export function AttendancePage({
       insideNow: dayState.insideNow,
       firstSeenAt,
       lastSeenAt,
-      likelySeconds,
       entries,
       exits,
       status: dayState.status,
@@ -248,13 +225,7 @@ export function AttendancePage({
     };
   }), [dayEvidenceAvailable, selectedDay, subjects, today]);
 
-  const visibleRows = rosterRows.filter((row) => {
-    if (search && !row.subject.label.toLowerCase().includes(search.toLowerCase())) return false;
-    if (filter === "present") return row.seen;
-    if (filter === "absent") return row.status === "not-seen";
-    if (filter === "review") return row.review;
-    return true;
-  });
+  const visibleRows = rosterRows;
 
   const selected = subjects.find((subject) => subject.id === selectedId) ?? null;
   const selectedRow = rosterRows.find((row) => row.subject.id === selectedId) ?? null;
@@ -262,14 +233,12 @@ export function AttendancePage({
     () => attendanceTimelineMoments(selectedRow?.events ?? []),
     [selectedRow?.events],
   );
-  const monthDays = new Set(overviewDays.filter((day) => selected && day.labels.includes(selected.label)).map((day) => day.date));
-
-  const inRoomNow = subjects.filter((subject) => subject.state === "inside").length;
   const presentCount = rosterRows.filter((row) => row.seen).length;
-  const absentCount = rosterRows.filter((row) => row.status === "not-seen").length;
-  const reviewCount = rosterRows.filter((row) => row.review).length;
-  const entries = rosterRows.reduce((sum, row) => sum + row.entries, 0);
-  const exits = rosterRows.reduce((sum, row) => sum + row.exits, 0);
+  const movement = evidence.data?.movement_summary;
+  const entries = movement ? number(movement.entries) : rosterRows.reduce((sum, row) => sum + row.entries, 0);
+  const exits = movement ? number(movement.exits) : rosterRows.reduce((sum, row) => sum + row.exits, 0);
+  const reviewEvents = evidence.data?.review_events ?? [];
+  const reviewCount = movement ? number(movement.needs_review) : reviewEvents.length;
   const monthStudentCounts = useMemo(() => {
     const labelsByDay = new Map<string, Set<string>>();
     const add = (day: string, label: string) => {
@@ -309,27 +278,14 @@ export function AttendancePage({
     changeSelectedDay(target);
   };
 
-  const quality = !status
-    ? "Engine is offline. Saved attendance history is still available."
-    : !passageEnabled
-      ? "Passage is disabled. Live camera sightings and saved history remain available, but new entry/exit events are not generated."
-      : null;
-  const historyNotice = attendanceEvidenceNotice(historySupported, recordingEvidenceAvailable);
   const dataError = journal.error || evidence.error || calendar.error;
-  const noObservationAvailable = dayEvidenceAvailable;
 
   return (
     <div className="page attendance-page attendance-dashboard">
-      {dataError && <div className="inline-error attendance-banner" role="alert">
-        Some attendance data is unavailable. Showing what we have and retrying. <span title={dataError}>Check connection.</span> <button type="button" onClick={() => { journal.retry(); evidence.retry(); calendar.retry(); }}>Retry now</button>
-      </div>}
-      {!dataError && historyNotice && <div className="inline-warning attendance-banner">{historyNotice}</div>}
-      {quality && <div className="inline-warning attendance-banner">{quality}</div>}
-
       <section className="attendance-calendar-card" aria-label="Student attendance calendar">
         <div className="attendance-calendar-head">
           <MonthNavigator value={selectedMonth} onChange={changeMonth} ariaLabel="Attendance month" />
-          <span className="attendance-calendar-meta">{calendarLoading ? "Loading month… · " : calendar.refreshing ? "Updating… · " : ""}{subjects.length ? `${subjects.length} students` : "No students assigned"}</span>
+          <span className="attendance-calendar-meta" title={dataError ?? undefined}>{subjects.length ? `${subjects.length} students` : "No students assigned"}</span>
         </div>
         <div className="attendance-calendar-weekdays" aria-hidden="true">
           {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((day) => <span key={day}>{day}</span>)}
@@ -364,33 +320,37 @@ export function AttendancePage({
       </section>
 
       <section className="attendance-summary-strip" aria-label="Student attendance summary">
-        <div><span>Students seen</span><strong>{dayLoading ? "…" : dayEvidenceAvailable ? presentCount : "-"}<em> / {subjects.length}</em></strong><small>{formatDayValue(selectedDay)}</small></div>
-        <div><span>No observation</span><strong>{dayLoading ? "?" : noObservationAvailable ? absentCount : "-"}</strong><small>{noObservationAvailable ? "Students without accepted room evidence" : "Evidence unavailable for this day"}</small></div>
-        <div><span>Entries / exits</span><strong>{dayLoading ? "…" : dayEvidenceAvailable ? entries : "-"}<em> / </em>{dayLoading ? "…" : dayEvidenceAvailable ? exits : "-"}</strong><small>Confirmed student crossings</small></div>
-        <div className={reviewCount ? "needs-review" : ""}><span>Needs review</span><strong>{dayLoading ? "…" : dayEvidenceAvailable ? reviewCount : "-"}</strong><small>{selectedDay === today ? (livePresenceAvailable ? `${inRoomNow} students currently seen inside` : "Current room presence unavailable") : "Uncertain student records"}</small></div>
+        <div><span>Students seen</span><strong>{dayLoading ? "?" : dayEvidenceAvailable ? presentCount : "-"}<em> / {subjects.length}</em></strong><small>{formatDayValue(selectedDay)}</small></div>
+        <div><span>Entries / exits</span><strong>{dayLoading ? "?" : dayEvidenceAvailable ? entries : "-"}<em> / </em>{dayLoading ? "?" : dayEvidenceAvailable ? exits : "-"}</strong><small>Confirmed crossings</small></div>
+        <div className={reviewCount ? "needs-review" : ""}><span>Needs review</span><strong>{dayLoading ? "?" : dayEvidenceAvailable ? reviewCount : "-"}</strong><small>{reviewCount ? "Crossings to check" : "No crossing review"}</small></div>
       </section>
+
+      {reviewEvents.length ? (
+        <section className="attendance-review-queue" aria-label="Crossings needing review">
+          <strong>Review</strong>
+          <div>
+            {reviewEvents.map((event) => {
+              const occurredAt = number(event.occurred_at);
+              const direction = String(event.direction || "crossing");
+              return (
+                <button type="button" key={event.event_id || occurredAt} onClick={() => occurredAt > 0 && onOpenRecording?.("", occurredAt)}>
+                  <span>{direction === "entry" ? "Entry" : direction === "exit" ? "Exit" : "Crossing"}</span>
+                  <time>{occurredAt > 0 ? clock(occurredAt) : "--"}</time>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      ) : null}
 
       <div className="attendance-dashboard-grid">
         <main className="attendance-roster-panel">
           <div className="attendance-roster-toolbar">
-            <div>
-              <strong>Students</strong>
-              <span>{visibleRows.length === subjects.length ? `${subjects.length} active` : `${visibleRows.length} of ${subjects.length}`}</span>
-            </div>
-            <div className="attendance-roster-actions">
-              <input type="search" aria-label="Search students" placeholder="Search students" value={search} onChange={(event) => setSearch(event.target.value)} />
-              <select value={filter} onChange={(event) => setFilter(event.target.value as AttendanceFilter)} aria-label="Attendance filter">
-                <option value="all">All students</option>
-                <option value="present">Seen on this day</option>
-                <option value="absent">No observation</option>
-                <option value="review">Needs review</option>
-              </select>
-            </div>
-          </div>
-
-          <div className={`attendance-roster-table ${dayLoading ? "loading" : ""}`} aria-busy={dayLoading}>
+            <strong>Students</strong>
+            <span>{presentCount} seen ? {subjects.length} enrolled</span>
+          </div><div className={`attendance-roster-table ${dayLoading ? "loading" : ""}`} aria-busy={dayLoading}>
             <div className="attendance-roster-table-head">
-              <span>Person</span><span>Status</span><span>First</span><span>Last</span><span>Time</span><span>In / out</span>
+              <span>Person</span><span>Status</span><span>First</span><span>Last</span><span>In / out</span>
             </div>
             <div className="attendance-roster-rows">
               {visibleRows.map((row) => (
@@ -400,11 +360,10 @@ export function AttendancePage({
                   className={`attendance-roster-row ${row.subject.id === selectedId ? "selected" : ""}`}
                   onClick={() => setSelectedId((current) => current === row.subject.id ? null : row.subject.id)}
                 >
-                  <span className="attendance-roster-name"><i>{row.subject.label.slice(0, 1).toUpperCase()}</i><strong>{row.subject.label}</strong></span>
+                  <span className="attendance-roster-name"><strong>{row.subject.label}</strong></span>
                   <span><em className={`attendance-status status-${row.status}`}>{dayLoading ? "Checking…" : row.statusLabel}</em></span>
                   <span>{row.firstSeenAt ? clock(row.firstSeenAt) : "—"}</span>
                   <span>{row.lastSeenAt ? clock(row.lastSeenAt) : "—"}</span>
-                  <span>{trackedTime(row.likelySeconds)}</span>
                   <span>{dayLoading ? "…" : dayEvidenceAvailable ? `${row.entries} / ${row.exits}` : "-"}</span>
                 </button>
               ))}
@@ -419,21 +378,9 @@ export function AttendancePage({
           <aside className="attendance-person-panel">
             <>
               <div className="attendance-person-head">
-                <div className="attendance-person-identity">
-                  <span className="attendance-person-avatar">{selected.label.slice(0, 1).toUpperCase()}</span>
-                  <div><strong>{selected.label}</strong><span>{selectedRow.statusLabel}</span></div>
-                </div>
-                <div className="attendance-person-history"><span><strong>{monthDays.size}</strong> days seen this month</span></div>
+                <div className="attendance-person-identity"><div><strong>{selected.label}</strong><span>{selectedRow.statusLabel}</span></div></div>
               </div>
-
-              <div className="attendance-person-metrics">
-                <div><span>First seen</span><strong>{selectedRow.firstSeenAt ? clock(selectedRow.firstSeenAt) : "—"}</strong></div>
-                <div><span>Last seen</span><strong>{selectedRow.lastSeenAt ? clock(selectedRow.lastSeenAt) : "—"}</strong></div>
-                <div><span>Likely in room</span><strong>{trackedTime(selectedRow.likelySeconds)}</strong></div>
-                <div><span>Crossings</span><strong>{selectedRow.entries} in · {selectedRow.exits} out</strong></div>
-              </div>
-
-              <section className="attendance-person-timeline" aria-label={`Timeline for ${selected.label}`}>
+<section className="attendance-person-timeline" aria-label={`Timeline for ${selected.label}`}>
                 <div className="attendance-card-head">
                   <h3>Timeline</h3>
                   <span>{dayLoading ? "…" : `${selectedTimeline.length} moments`}</span>

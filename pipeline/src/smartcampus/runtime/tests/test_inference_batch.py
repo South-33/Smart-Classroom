@@ -106,7 +106,6 @@ def test_shared_batch_path_does_not_call_embedder_for_empty_candidate_batch() ->
     assert events == [
         "track:1:[0]",
         "prepare:1:10.0",
-        "resolve:0",
     ]
 
 
