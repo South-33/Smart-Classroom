@@ -111,6 +111,8 @@ PassageModel = (
 _REPO_ROOT = Path(__file__).resolve().parents[5]
 _DATASET_CACHE_SOURCE_PATHS = (
     "pipeline/src/smartcampus/passage/training/worlds.py",
+    "pipeline/src/smartcampus/passage/training/physical_worlds.py",
+    "pipeline/src/smartcampus/passage/training/crowded_worlds.py",
     "pipeline/src/smartcampus/passage/training/crowd_motion.py",
     "pipeline/src/smartcampus/passage/training/curriculum.py",
     "pipeline/src/smartcampus/passage/training/failure_reconstruction.py",
@@ -122,8 +124,6 @@ _DATASET_CACHE_SOURCE_PATHS = (
     "pipeline/src/smartcampus/person/sfsort_adapter.py",
     "pipeline/src/smartcampus/person/vendor/sfsort.py",
     "pipeline/src/smartcampus/person/yolo_pose_frame.py",
-    "pipeline/validation/experiments/passage_research/physical_harness.py",
-    "pipeline/validation/experiments/passage_research/crowded_harness.py",
 )
 
 

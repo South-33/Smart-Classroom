@@ -1,19 +1,10 @@
-"""Active synthetic-world API for Passage model development.
-
-Model-development code should import world geometry/generators from this module,
-not from the historical ``passage_research`` namespace.  The implementation is
-temporarily backed by the legacy physical/crowded harnesses so old receipts and
-experiments remain reproducible while the active training surface stays small.
-
-When one of these primitives needs substantive work, migrate that primitive into
-``smartcampus.passage.training`` instead of adding another experiment module.
-"""
+"""Active synthetic-world API for Passage model development."""
 
 from dataclasses import dataclass
 from bisect import bisect_right
 import math
 
-from pipeline.validation.experiments.passage_research.crowded_harness import (
+from .crowded_worlds import (
     CrowdedWorld,
     crowded_detection_frame_count,
     generate_archive_failure_family_worlds,
@@ -23,7 +14,7 @@ from pipeline.validation.experiments.passage_research.crowded_harness import (
     generate_reverse_edge_linger_worlds,
     generate_slow_passage_worlds,
 )
-from pipeline.validation.experiments.passage_research.physical_harness import (
+from .physical_worlds import (
     Actor as _LegacyActor,
     Camera,
     ObservationStressProfile,

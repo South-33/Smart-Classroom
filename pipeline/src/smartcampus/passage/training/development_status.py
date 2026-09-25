@@ -120,7 +120,6 @@ def build_status() -> dict[str, object]:
         "legacy": {
             "current_pilot_checkpoint": "passage_current.pt includes installed-data supervision; do not initialize a synthetic-only candidate from it",
             "pilot_passage": "historical prospective qualification/evidence compatibility only; not the active model-development objective",
-            "passage_research": "temporary physical/crowded synthetic-world backing only; historical experiments live on the archive branch",
             "rule": "historical artifacts may stay immutable for reproducibility; active model, architecture, synthetic data and harness are mutable",
         },
     }
