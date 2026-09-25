@@ -59,7 +59,6 @@ it("requests a compact calendar and only one day of detailed attendance", async 
   await act(async () => root.render(<AttendancePage status={null} active />));
   const paths = vi.mocked(apiGet).mock.calls.map(([path]) => path);
   expect(paths.some((path) => path.includes("/attendance/calendar?month="))).toBe(true);
-  expect(paths.some((path) => path.includes("/recordings/overview"))).toBe(false);
   const dayRequests = paths.filter((path) => path.startsWith("/api/v1/attendance?"));
   expect(dayRequests).toHaveLength(1);
   expect(new URL(dayRequests[0], "http://test").searchParams.get("date")).toBeTruthy();

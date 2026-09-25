@@ -12,6 +12,7 @@ import threading
 from typing import Any
 
 from .recording_browser import RecordingLibrary, CATALOG_SEMANTICS_VERSION
+from .recording_sessions import load_manifest
 
 
 class AttendanceCalendar:
@@ -131,15 +132,14 @@ class AttendanceCalendar:
                 or not isinstance(cached.get("labels"), list)
                 or not all(isinstance(label, str) for label in cached["labels"])
             ):
-                days = self.library._overview_days([path])
-                # A partial manifest must be retried, not cached as no evidence.
-                if not days:
-                    raise ValueError("Recording manifest is incomplete")
-                day = days[0]
+                manifest = load_manifest(path.parent)
+                stamp = path.parent.name[:8]
+                if len(stamp) != 8 or not stamp.isdigit():
+                    raise ValueError("Recording session date is invalid")
                 cached = {
                     "signature": signature,
-                    "date": day["date"],
-                    "labels": [person["identity_label"] for person in day["people"] if person["inside_evidence"]],
+                    "date": f"{stamp[:4]}-{stamp[4:6]}-{stamp[6:8]}",
+                    "labels": self.library.inside_identity_labels(manifest),
                 }
             current[path.parent.name] = cached
             labels.setdefault(cached["date"], set()).update(cached["labels"])

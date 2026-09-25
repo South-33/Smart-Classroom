@@ -289,156 +289,9 @@ def test_source_indexed_recording_crossing_local_midnight_appears_on_both_days(t
 
 
 
-def test_recording_year_overview_is_manifest_only_and_merges_day_activity(tmp_path) -> None:
-    first = _make_recording(tmp_path, "20260825_050000_first")
-    second = _make_recording(tmp_path, "20260825_050100_second")
-
-    for session, started_at, duration, first_at, last_at, samples in (
-        (first, "2026-08-25T05:00:00+00:00", 120.0, 10.0, 50.0, 5),
-        (second, "2026-08-25T05:01:00+00:00", 120.0, 5.0, 100.0, 7),
-    ):
-        manifest_path = session / "manifest.json"
-        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-        manifest["started_at"] = started_at
-        manifest["duration_seconds"] = duration
-        manifest["metadata"]["event_group_id"] = "same-logical-event"
-        manifest["review_summary"].update({
-            "version": 3,
-            "known_labels": ["Alice"],
-            "known_presence": [{
-                "identity_label": "Alice",
-                "camera": "A",
-                "first_at_seconds": first_at,
-                "last_at_seconds": last_at,
-                "first_confidence": 0.9,
-                "last_confidence": 0.91,
-                "samples": samples,
-            }],
-        })
-        manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
-
-    library = RecordingLibrary(root=tmp_path)
-    try:
-        payload = library.recording_year_overview("2026")
-    finally:
-        library.close()
-
-    assert payload["year"] == "2026"
-    assert len(payload["days"]) == 1
-    day = payload["days"][0]
-    assert day["date"] == "2026-08-25"
-    # 05:00-05:02 and 05:01-05:03 overlap into one 3-minute period.
-    assert day["coverage_seconds"] == pytest.approx(180.0)
-    assert day["recording_count"] == 2
-    assert day["event_count"] == 1
-    assert day["event_counts"] == {
-        "entry": 1,
-        "exit": 0,
-        "unconfirmed": 0,
-        "inside": 0,
-        "outside": 0,
-    }
-    assert day["known_recordings"] == 2
-    assert day["known_moments"] == 1
-    assert day["known_inside_moments"] == 1
-    assert day["known_outside_moments"] == 0
-    assert day["known_people_count"] == 1
-    alice = day["people"][0]
-    start = datetime.fromisoformat("2026-08-25T05:00:00+00:00").timestamp()
-    assert alice["identity_label"] == "Alice"
-    assert alice["first_seen_at"] == pytest.approx(start + 10.0)
-    assert alice["last_seen_at"] == pytest.approx(start + 160.0)
-    assert alice["inside_first_seen_at"] == pytest.approx(start + 10.0)
-    assert alice["inside_last_seen_at"] == pytest.approx(start + 160.0)
-    assert alice["inside_evidence"] is True
-    assert alice["outside_evidence"] is False
-    assert alice["samples"] == 12
-    assert alice["recordings"] == 2
-    assert alice["moments"] == 1
-    assert alice["inside_moments"] == 1
-    assert alice["outside_moments"] == 0
 
 
-def test_recording_overview_can_scope_to_one_month(tmp_path) -> None:
-    _make_recording(tmp_path, "20260825_050000_august")
-    september = _make_recording(tmp_path, "20260902_050000_september")
-    manifest_path = september / "manifest.json"
-    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    manifest["started_at"] = "2026-09-02T05:00:00+00:00"
-    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
 
-    library = RecordingLibrary(root=tmp_path)
-    try:
-        payload = library.recording_year_overview("2026", month="2026-09")
-    finally:
-        library.close()
-
-    assert payload["year"] == "2026"
-    assert payload["month"] == "2026-09"
-    assert payload["revision"]
-    assert [day["date"] for day in payload["days"]] == ["2026-09-02"]
-
-
-def test_recording_overview_rejects_month_outside_requested_year(tmp_path) -> None:
-    library = RecordingLibrary(root=tmp_path)
-    try:
-        with pytest.raises(ValueError, match="belong"):
-            library.recording_year_overview("2026", month="2025-12")
-        with pytest.raises(ValueError, match="YYYY-MM"):
-            library.recording_year_overview("2026", month="2026-13")
-    finally:
-        library.close()
-
-
-def test_recording_year_overview_keeps_outside_only_sightings_out_of_inside_attendance(tmp_path) -> None:
-    session = _make_recording(tmp_path, "20260826_090000_outside")
-    manifest_path = session / "manifest.json"
-    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    manifest["started_at"] = "2026-08-26T02:00:00+00:00"
-    manifest["review_summary"].update({
-        "version": 3,
-        "known_labels": ["Alice"],
-        "known_presence": [{
-            "identity_label": "Alice",
-            "camera": "B",
-            "first_at_seconds": 2.0,
-            "last_at_seconds": 12.0,
-            "first_confidence": 0.9,
-            "last_confidence": 0.91,
-            "samples": 3,
-        }],
-    })
-    manifest["review_summary"]["cameras"]["A"]["known_labels"] = []
-    manifest["review_summary"]["cameras"]["B"]["known_labels"] = ["Alice"]
-    # This test is about camera-side evidence, not a crossing.
-    manifest["metadata"]["linked_events"] = []
-    manifest["metadata"]["linked_event_ids"] = []
-    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
-
-    library = RecordingLibrary(root=tmp_path)
-    try:
-        day = library.recording_year_overview("2026")["days"][0]
-    finally:
-        library.close()
-
-    alice = day["people"][0]
-    assert alice["inside_evidence"] is False
-    assert alice["outside_evidence"] is True
-    assert alice["inside_first_seen_at"] is None
-    assert alice["outside_first_seen_at"] is not None
-    assert alice["inside_moments"] == 0
-    assert alice["outside_moments"] == 1
-    assert day["known_inside_moments"] == 0
-    assert day["known_outside_moments"] == 1
-
-
-def test_recording_year_overview_rejects_invalid_year(tmp_path) -> None:
-    library = RecordingLibrary(root=tmp_path)
-    try:
-        with pytest.raises(ValueError, match="YYYY"):
-            library.recording_year_overview("2026/08")
-    finally:
-        library.close()
 
 
 def test_catalog_exposes_fresh_recorder_state_without_internal_paths(tmp_path) -> None:
@@ -683,7 +536,6 @@ def test_linked_passage_without_footage_timing_is_not_a_recording_event(tmp_path
     try:
         catalog = library.list_day("2026-08-25")
         attendance = library.attendance_evidence("2026-08-25")
-        overview = library.recording_year_overview("2026", month="2026-08")
     finally:
         library.close()
 
@@ -692,9 +544,6 @@ def test_linked_passage_without_footage_timing_is_not_a_recording_event(tmp_path
     assert item["entries"] == 0
     assert item["exits"] == 0
     assert attendance["events"] == []
-    day = next(day for day in overview["days"] if day["date"] == "2026-08-25")
-    assert day["event_counts"]["entry"] == 0
-    assert day["known_inside_moments"] == 0
 
 
 def test_stale_linked_passage_outside_clip_time_is_not_a_recording_event(tmp_path) -> None:
@@ -1276,9 +1125,8 @@ def test_manual_passage_identity_is_group_wide_and_feeds_attendance(tmp_path) ->
         assert attendance["events"][0]["certainty"] == "manual"
         assert attendance["events"][0]["historical_source"] == "recording_manual"
 
-        overview = library.recording_year_overview("2026", month="2026-08")
-        day_overview = next(day for day in overview["days"] if day["date"] == "2026-08-25")
-        assert any(person["identity_label"] == "Bob" for person in day_overview["people"])
+        manifest = json.loads((second / "manifest.json").read_text(encoding="utf-8"))
+        assert library.inside_identity_labels(manifest) == ["Bob"]
 
         removed = library.set_manual_passage_identity(
             second.name,
@@ -1332,26 +1180,33 @@ def test_day_catalog_legacy_dates_are_lazy_and_do_not_leak_to_compact_reads(tmp_
         library.close()
 
 
-def test_compact_calendar_matches_overview_and_survives_restart(tmp_path, monkeypatch):
+def test_compact_calendar_uses_inside_projection_and_survives_restart(tmp_path, monkeypatch):
     from smartcampus.runtime.attendance_calendar import AttendanceCalendar
     root = tmp_path / "recordings"
-    _make_recording(root)
+    session = _make_recording(root)
+    manifest_path = session / "manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["review_summary"]["known_labels"].append("Outside")
+    manifest["review_summary"]["cameras"]["B"]["known_labels"] = ["Outside"]
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
     library = RecordingLibrary(root=root)
     calendar = AttendanceCalendar(library, tmp_path / "journal.sqlite", tmp_path / "cache")
     try:
-        expected = [{"date": day["date"], "labels": [person["identity_label"] for person in day["people"] if person["inside_evidence"]]}
-                    for day in library.recording_year_overview("2026", month="2026-08")["days"]]
         first = calendar.month("2026-08")
-        assert first["available"]
-        assert first["days"] == expected
-        def no_parse(*args):
+        assert first == {
+            "available": True,
+            "month": "2026-08",
+            "days": [{"date": "2026-08-25", "labels": ["Alice"]}],
+        }
+
+        def no_parse(*args, **kwargs):
             raise AssertionError("Unchanged calendar must not reopen any manifest")
-        monkeypatch.setattr(library, "_overview_days", no_parse)
+
+        monkeypatch.setattr("smartcampus.runtime.attendance_calendar.load_manifest", no_parse)
         restarted = AttendanceCalendar(library, tmp_path / "journal.sqlite", tmp_path / "cache")
         assert restarted.month("2026-08") == first
     finally:
         library.close()
-
 
 def test_compact_calendar_refreshes_when_recording_store_changes(tmp_path):
     from smartcampus.runtime.attendance_calendar import AttendanceCalendar

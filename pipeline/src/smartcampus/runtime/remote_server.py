@@ -437,15 +437,6 @@ class RemoteServer:
                         **({"error": "; ".join(errors)} if errors and not available else {}),
                     })
                     return
-                if parsed.path == "/api/v1/recordings/overview":
-                    query = parse_qs(parsed.query)
-                    year = str(query.get("year", [time.strftime("%Y")])[0])
-                    month = str(query.get("month", [""])[0]).strip() or None
-                    try:
-                        self._send_json(200, owner.recordings.recording_year_overview(year, month=month))
-                    except ValueError as exc:
-                        self._send_json(400, {"error": str(exc)})
-                    return
                 if parsed.path == "/api/v1/recordings":
                     query = parse_qs(parsed.query)
                     day = str(query.get("date", [time.strftime("%Y-%m-%d")])[0])
