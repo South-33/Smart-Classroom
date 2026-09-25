@@ -1,7 +1,7 @@
 """Current-tracker gate for any learned body-continuity rescue.
 
-This harness deliberately answers a narrower question than the historical
-``run_body_reid_evidence.py`` experiment.  A learned fallback only earns model
+This harness deliberately answers the only learned body-continuity question
+that remains active on ``main``. A learned fallback only earns model
 evaluation after the *current* production tracker produces a real, geometry-
 eligible short fragmentation event that the cheap CPU appearance cue cannot
 resolve and later independent face evidence proves the physical identity.

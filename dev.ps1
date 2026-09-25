@@ -38,7 +38,6 @@ function Show-Help {
     Write-Host "  .\dev.ps1 validate remote ...     Exercise both remote previews during a Jetson soak"
     Write-Host "  .\dev.ps1 validate enrollment ... Compare enrollment template strategies"
     Write-Host "  .\dev.ps1 validate record ...     Record synchronized doorway cameras"
-    Write-Host "  .\dev.ps1 validate body-reid ...  Run historical spent Body ReID evidence"
     Write-Host "  .\dev.ps1 validate continuity-rescue ...  Gate event-triggered learned continuity rescue on current-tracker residuals"
     Write-Host "  .\dev.ps1 validate continuity-harvest ... Harvest/freeze tagged current-tracker rescue evidence"
     Write-Host "  .\dev.ps1 validate passage ...    ACTIVE Passage model-development loop; start with docs/passage.md"
@@ -518,13 +517,12 @@ try {
                 "remote" { "ui/remote/client.py" }
                 "enrollment" { "pipeline/src/smartcampus/face/validation/evaluate_enrollment_templates.py" }
                 "record" { "pipeline/src/smartcampus/cameras/validation/record_dual_camera_dataset.py" }
-                "body-reid" { "pipeline/validation/run_body_reid_evidence.py" }
                 "continuity-rescue" { "pipeline/validation/run_continuity_rescue_evidence.py" }
                 "continuity-harvest" { "pipeline/validation/run_continuity_rescue_harvest.py" }
                 "passage-history" { "pipeline/src/smartcampus/passage/validation/replay_passage_dataset.py" }
                 "inspect" { "pipeline/validation/inspect_production_replay.py" }
                 "video" { "pipeline/validation/video_agent_harness.py" }
-                default { throw "Usage: .\dev.ps1 validate replay|profile|capacity|remote|enrollment|record|body-reid|continuity-rescue|continuity-harvest|passage|passage-history|inspect|video [args]" }
+                default { throw "Usage: .\dev.ps1 validate replay|profile|capacity|remote|enrollment|record|continuity-rescue|continuity-harvest|passage|passage-history|inspect|video [args]" }
             }
             Invoke-NativeChecked $venvPython (@($validationScript) + $validationArgs) "Validation command failed"
         }
