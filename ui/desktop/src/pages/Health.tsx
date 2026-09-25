@@ -101,6 +101,7 @@ function Resource({
 
 export function HealthPage({ status }: { status: SmartCampusStatus | null }) {
   const health = record(status?.health);
+  const streams = record(status?.streams);
   const resources = record(status?.host_resources);
   const cpu = record(resources.cpu);
   const gpu = record(resources.gpu);
@@ -135,6 +136,7 @@ export function HealthPage({ status }: { status: SmartCampusStatus | null }) {
   const inlineAda = metric(status, "inline_adaface_ms");
   const deferredAda = metric(status, "deferred_adaface_ms");
   const deferredMatch = metric(status, "deferred_matching_ms");
+  const passageMs = metric(status, "passage_ms");
 
   const prepA = captureMetric(status, "A", "detector_prepare_ms");
   const prepB = captureMetric(status, "B", "detector_prepare_ms");
@@ -175,6 +177,19 @@ export function HealthPage({ status }: { status: SmartCampusStatus | null }) {
   const cameraBState = text(captureB.scheduler_state, "unknown");
   const frameAgeA = typeof captureA.latest_frame_age_ms === "number" ? captureA.latest_frame_age_ms : null;
   const frameAgeB = typeof captureB.latest_frame_age_ms === "number" ? captureB.latest_frame_age_ms : null;
+  const liveTrackCount = Object.values(streams).reduce<number>((total, value) => {
+    const tracks = record(value).tracks;
+    return total + (Array.isArray(tracks) ? tracks.length : 0);
+  }, 0);
+  const faceWorkActive =
+    liveTrackCount > 0
+    || number(inlineAda.current_2s) > 0
+    || number(deferredAda.current_2s) > 0
+    || number(deferredMatch.current_2s) > 0;
+  const passage = record(status?.passage);
+  const passageEnabled = passage.enabled === true;
+  const passageMode = text(passage.mode, "unknown");
+  const passageCandidate = text(passage.candidate_id, "--");
 
   const roomPresence = liveRoomPresence(status);
   const peopleInside = roomPresence.labels;
@@ -247,13 +262,29 @@ export function HealthPage({ status }: { status: SmartCampusStatus | null }) {
           <PipelineMetric
             label="Recognition"
             value={recognition}
+            display={faceWorkActive ? undefined : "Idle"}
+            subvalue={faceWorkActive ? undefined : "no active person tracks"}
             warn={3}
             bad={8}
             details={[
+              { label: "Active tracks", value: `${liveTrackCount}` },
+              { label: "Prepare loop", value: fmtMetric(recognition) },
               { label: "Resolve", value: fmtMetric(recognitionResolve) },
               { label: "Inline AdaFace", value: fmtMetric(inlineAda) },
               { label: "Deferred AdaFace", value: fmtMetric(deferredAda) },
               { label: "Deferred match", value: fmtMetric(deferredMatch) },
+            ]}
+          />
+          <PipelineMetric
+            label="Passage"
+            value={passageMs}
+            display={passageEnabled ? undefined : "Off"}
+            subvalue={passageEnabled ? undefined : "disabled"}
+            details={[
+              { label: "Mode", value: passageMode },
+              { label: "Candidate", value: passageCandidate },
+              { label: "Track buffers", value: `${number(passage.active_track_buffers)}` },
+              { label: "Pending residual", value: `${number(passage.pending_residual_states)}` },
             ]}
           />
         </div>
