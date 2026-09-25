@@ -983,8 +983,6 @@ def _execution_contract_ok(report: object) -> bool:
     if not isinstance(report, dict):
         return False
     contract = report.get("model_batch_contract")
-    body_reid = report.get("body_reid")
-    body_reid_contract_ok = isinstance(body_reid, dict) and body_reid.get("enabled") is False
     passage = report.get("passage")
     passage_contract_ok = isinstance(passage, dict) and passage.get("enabled") is False
     return bool(
@@ -994,7 +992,6 @@ def _execution_contract_ok(report: object) -> bool:
         and contract.get("contract_ok") is True
         and contract.get("adapter_name") == "offline-replay"
         and list(contract.get("stream_order") or []) == ["A", "B"]
-        and body_reid_contract_ok
         and passage_contract_ok
     )
 

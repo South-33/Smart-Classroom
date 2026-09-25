@@ -2,7 +2,7 @@
 
 **Real-time two-camera tracking and face recognition on a Jetson Orin Nano.**
 
-SmartCampus uses one camera inside a room and one outside. It tracks people in both views, recognizes enrolled faces when a good frame is available, and runs an anonymous Passage pilot that classifies camera-local bbox+pose lifecycles into crossing evidence. Learned Body ReID remains disabled.
+SmartCampus uses one camera inside a room and one outside. It tracks people in both views, recognizes enrolled faces when a good frame is available, and runs an anonymous Passage pilot that classifies camera-local bbox+pose lifecycles into crossing evidence. Learned Body ReID was retired from the active runtime; short-lived CPU appearance recovery remains inside recognition.
 
 ```text
 Inside camera  ---\

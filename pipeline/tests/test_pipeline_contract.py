@@ -94,7 +94,7 @@ def test_repo_config_is_explicit_passage_qualification_override() -> None:
     assert result["issues"] == ["passage.mode must be 'pilot'"]
 
 
-def test_contract_requires_passage_pilot_and_rejects_body_reid() -> None:
+def test_contract_requires_passage_pilot() -> None:
     root = Path(__file__).resolve().parents[2]
 
     passage_payload = json.loads((root / "config.json").read_text(encoding="utf-8"))
@@ -108,13 +108,6 @@ def test_contract_requires_passage_pilot_and_rejects_body_reid() -> None:
     wrong_mode_result = check_config_payload(wrong_mode_payload)
     assert wrong_mode_result["canonical"] is False
     assert any("passage.mode" in issue for issue in wrong_mode_result["issues"])
-
-    body_reid_payload = json.loads((root / "config.json").read_text(encoding="utf-8"))
-    body_reid_payload["body_reid"]["enabled"] = True
-    body_reid_result = check_config_payload(body_reid_payload)
-    assert body_reid_result["canonical"] is False
-    assert any("body_reid.enabled" in issue for issue in body_reid_result["issues"])
-
 
 def test_sfsort_production_settings_are_locked() -> None:
     root = Path(__file__).resolve().parents[2]

@@ -20,7 +20,6 @@ import smartcampus.runtime.engine
 print(json.dumps(sorted(
     name for name in sys.modules
     if name.startswith('smartcampus.passage')
-    or name == 'smartcampus.person.body_reid'
 )))
 """
     env = dict(os.environ)

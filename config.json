@@ -273,9 +273,6 @@
     "retry_seconds": 2.0,
     "max_pending_sessions": 1
   },
-  "body_reid": {
-    "enabled": false
-  },
   "passage": {
     "enabled": true,
     "mode": "active_residual",

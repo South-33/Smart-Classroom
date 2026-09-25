@@ -138,8 +138,6 @@ def build_health_record(
     batch_total = batch_total if isinstance(batch_total, dict) else {}
     batch_wait = stages.get("batch_wait_ms")
     batch_wait = batch_wait if isinstance(batch_wait, dict) else {}
-    body_reid_state = health.get("body_reid")
-    body_reid_state = body_reid_state if isinstance(body_reid_state, dict) else {}
     passage_state = status.get("passage")
     passage_state = passage_state if isinstance(passage_state, dict) else {}
     streams = status.get("streams")
@@ -186,7 +184,6 @@ def build_health_record(
                 "batch_total_p50_ms_30s": batch_total.get("p50_30s"),
                 "batch_total_p95_ms_30s": batch_total.get("p95_30s"),
                 "batch_wait_p50_ms_30s": batch_wait.get("p50_30s"),
-                "body_reid_enabled": body_reid_state.get("enabled"),
                 "passage_enabled": passage_state.get("enabled"),
             },
             "resources": {

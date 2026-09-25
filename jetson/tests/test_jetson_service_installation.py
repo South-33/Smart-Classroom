@@ -356,7 +356,7 @@ def test_recorder_deploy_is_narrow_and_preserves_engine_and_audit_schedule() -> 
     assert "Persisted validation-audit schedule changed across recorder restart" in recorder_block
 
 
-def test_engine_deploy_is_narrow_and_excludes_retired_optional_perception() -> None:
+def test_engine_deploy_is_narrow_and_validates_passage_artifacts() -> None:
     front_door = (ROOT / "jetson/deploy/jetson.ps1").read_text(encoding="utf-8")
     engine_block = front_door.split('    "engine-deploy" {', 1)[1].split(
         '    "recorder-deploy" {', 1
@@ -375,19 +375,16 @@ def test_engine_deploy_is_narrow_and_excludes_retired_optional_perception() -> N
     assert '"pipeline/src/smartcampus/passage/track_sequence.py"' in engine_block
     assert '"pipeline/src/smartcampus/passage/pilot_runtime.py"' in engine_block
     assert '"pipeline/src/smartcampus/passage/passage_current.pt"' in engine_block
-    assert "person/body_reid.py" not in engine_block
-    assert "person/personvit_tensorrt.py" not in engine_block
     assert "person/rtmpose_topdown.py" not in engine_block
     assert "Get-FileHash" in engine_block
     assert "sha256sum -c -" in engine_block
     assert "Refusing engine deploy while a validation audit is active" in engine_block
     assert "systemctl --user restart smartcampus-engine.service" in engine_block
     assert "systemctl --user restart smartcampus-recorder.service" not in engine_block
-    assert "Tracked production config must keep learned Body ReID disabled" in engine_block
-    assert "Live engine unexpectedly reports learned Body ReID enabled" in engine_block
-    assert "Enabled Passage must use the successor pilot mode" in engine_block
-    assert "Live engine did not report enabled production Passage pilot" in engine_block
+    assert "Live engine Passage mode does not match tracked config" in engine_block
     assert "Live Passage model hash does not match configured model" in engine_block
+    assert "Live Passage proposer hash does not match configured proposer model" in engine_block
+    assert "Live Passage scorer hash does not match configured scorer" in engine_block
     assert "recorder_pid_before" in engine_block
     assert "recorder_restarts_before" in engine_block
     assert "Persisted validation-audit schedule changed across engine restart" in engine_block

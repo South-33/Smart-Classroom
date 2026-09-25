@@ -137,10 +137,6 @@ def evaluate_runtime(
                 f"anti-spoof runtime is {anti_spoof.get('runtime')!r}, not TensorRT FP16"
             )
 
-    body_reid = _mapping(health.get("body_reid"))
-    if body_reid.get("enabled") is not False:
-        failures.append("learned Body ReID must remain disabled in production")
-
     passage = _mapping(status.get("passage"))
     if passage.get("enabled") is not True:
         failures.append("Passage must be enabled in production")
@@ -254,7 +250,6 @@ def evaluate_runtime(
         },
         "inside_perception_availability": task_availability,
         "optional_features": {
-            "body_reid_enabled": body_reid.get("enabled"),
             "passage_enabled": passage.get("enabled"),
             "passage_mode": passage.get("mode"),
             "passage_candidate_id": passage.get("candidate_id"),

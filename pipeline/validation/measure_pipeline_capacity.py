@@ -92,7 +92,7 @@ from smartcampus.types import PersonTrack  # noqa: E402
 DEFAULT_COUNTS = (0, 1, 2, 3, 4, 5, 6, 7, 8, 12, 16, 24, 32, 36)
 DEFAULT_IDENTITY_COUNTS = (1, 8, 32, 64, 128, 256)
 DEFAULT_STAGES = ("detector", "tracker", "pose", "face", "adaface", "match")
-SUPPORTED_STAGES = DEFAULT_STAGES + ("anti_spoof", "camera_prepare", "recording_ipc", "recording_encode", "body_appearance")
+SUPPORTED_STAGES = DEFAULT_STAGES + ("anti_spoof", "camera_prepare", "recording_ipc", "recording_encode")
 STAGE_ALIASES = {
     "yolo": "detector",
     "face_crop": "face",
@@ -496,54 +496,6 @@ def _benchmark_camera_prepare(
             })
     return points
 
-
-def _benchmark_body_appearance(config_path: Path, warmup: int, iterations: int) -> list[dict[str, object]]:
-    """Measure existing body cues and a pixel-identical crop reordering."""
-    import cv2
-    from smartcampus.person.personvit_tensorrt import TensorRTPersonViT
-    from smartcampus.runtime.appearance_identity import extract_body_appearance
-
-    config = json.loads(Path(config_path).read_text(encoding="utf-8"))["passage"]
-    frame = _synthetic_texture(1920, 1080)
-    boxes = [(120, 50, 500, 1000), (650, 200, 850, 750)]
-
-    def resize_first(box):
-        x1, y1, x2, y2 = box
-        return cv2.cvtColor(cv2.resize(frame[y1:y2, x1:x2], (128, 256), interpolation=cv2.INTER_LINEAR), cv2.COLOR_BGR2RGB)
-
-    parity = all(np.array_equal(TensorRTPersonViT.crop(frame, box), resize_first(box)) for box in boxes)
-    if not parity:
-        raise RuntimeError("PersonViT crop reordering changed pixels")
-    runner = TensorRTPersonViT(config["personvit_engine_path"], config["personvit_model_path"])
-    try:
-        variants = {
-            "cheap_signatures_b2": lambda: [extract_body_appearance(frame, box) for box in boxes],
-            "personvit_crop_b2": lambda: [runner.crop(frame, box) for box in boxes],
-            "personvit_resize_first_crop_b2": lambda: [resize_first(box) for box in boxes],
-            "personvit_full_b1": lambda: runner.embed(frame, boxes[:1]),
-            "personvit_full_b2": lambda: runner.embed(frame, boxes),
-            "personvit_resize_first_full_b2": lambda: runner.embed_crops([resize_first(box) for box in boxes]),
-        }
-        walls = {name: [] for name in variants}
-        cpus = {name: [] for name in variants}
-        for iteration in range(warmup + iterations):
-            names = list(variants) if iteration % 2 else list(reversed(variants))
-            for name in names:
-                started_cpu = time.process_time()
-                started = time.perf_counter()
-                variants[name]()
-                elapsed = (time.perf_counter() - started) * 1000
-                cpu = (time.process_time() - started_cpu) * 1000
-                if iteration >= warmup:
-                    walls[name].append(elapsed)
-                    cpus[name].append(cpu)
-        return [{
-            "runtime": name, "crop_pixel_parity": parity,
-            "metrics": {"wall_ms": _summary(walls[name]), "cpu_ms": _summary(cpus[name])},
-            "scope": "Fixed synthetic body crops; cheap CPU signatures versus installed PersonViT. Does not establish identity accuracy.",
-        } for name in variants]
-    finally:
-        runner.close()
 
 
 def _benchmark_recording_encode(warmup: int, iterations: int, videos: Sequence[Path] | None = None) -> list[dict[str, object]]:
@@ -2217,8 +2169,6 @@ def _benchmark(args: argparse.Namespace) -> dict[str, object]:
             output["recording_ipc"] = _benchmark_recording_ipc(args.warmup, args.iterations)
         if "recording_encode" in stages:
             output["recording_encode"] = _benchmark_recording_encode(args.warmup, args.iterations, getattr(args, "recording_videos", None))
-        if "body_appearance" in stages:
-            output["body_appearance"] = _benchmark_body_appearance(args.config, args.warmup, args.iterations)
         if args.gpu_launch_probe:
             output["gpu_launch"] = {}
             if base is not None:

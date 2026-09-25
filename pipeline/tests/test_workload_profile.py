@@ -344,8 +344,7 @@ def test_comparison_groups_runs_without_a_fixed_fps_threshold() -> None:
                         "adapter_name": "offline-replay",
                         "stream_order": ["A", "B"],
                     },
-                    "body_reid": {"enabled": False},
-                    "passage": {"enabled": False},
+                                "passage": {"enabled": False},
                     "pipeline_pairs_per_second": 10.0,
                     "replay_pairs_per_second_including_read": 9.0,
                     "cycle_ms": {"p95_ms": 100.0},
@@ -685,8 +684,7 @@ def test_successful_execution_without_requirements_is_unqualified() -> None:
                 "adapter_name": "offline-replay",
                 "stream_order": ["A", "B"],
             },
-            "body_reid": {"enabled": False},
-            "passage": {"enabled": False},
+                "passage": {"enabled": False},
         },
         trace={},
     )
@@ -1058,7 +1056,7 @@ def test_gpu_clock_sensitivity_aggregate_exposes_invalid_pair() -> None:
     assert any("sampling timed_pairs" in item for item in result["pairs"][1]["evidence"]["mismatches"])
 
 
-def test_execution_contract_accepts_current_disabled_optional_features() -> None:
+def test_execution_contract_accepts_current_optional_features() -> None:
     report = {
         "pipeline_execution_contract": PROFILE.PRODUCTION_BATCH_EXECUTION_CONTRACT,
         "model_batch_contract": {
@@ -1066,26 +1064,11 @@ def test_execution_contract_accepts_current_disabled_optional_features() -> None
             "adapter_name": "offline-replay",
             "stream_order": ["A", "B"],
         },
-        "body_reid": {"enabled": False},
         "passage": {"enabled": False},
     }
 
     assert PROFILE._execution_contract_ok(report) is True
 
-
-def test_execution_contract_rejects_enabled_body_reid() -> None:
-    report = {
-        "pipeline_execution_contract": PROFILE.PRODUCTION_BATCH_EXECUTION_CONTRACT,
-        "model_batch_contract": {
-            "contract_ok": True,
-            "adapter_name": "offline-replay",
-            "stream_order": ["A", "B"],
-        },
-        "body_reid": {"enabled": True},
-        "passage": {"enabled": False},
-    }
-
-    assert PROFILE._execution_contract_ok(report) is False
 
 
 def test_execution_contract_rejects_enabled_passage() -> None:
@@ -1096,13 +1079,12 @@ def test_execution_contract_rejects_enabled_passage() -> None:
             "adapter_name": "offline-replay",
             "stream_order": ["A", "B"],
         },
-        "body_reid": {"enabled": False},
         "passage": {"enabled": True},
     }
     assert PROFILE._execution_contract_ok(report) is False
 
 
-def test_execution_contract_requires_explicit_disabled_feature_status() -> None:
+def test_execution_contract_requires_explicit_passage_status() -> None:
     report = {
         "pipeline_execution_contract": PROFILE.PRODUCTION_BATCH_EXECUTION_CONTRACT,
         "model_batch_contract": {
@@ -1113,7 +1095,6 @@ def test_execution_contract_requires_explicit_disabled_feature_status() -> None:
     }
 
     assert PROFILE._execution_contract_ok(report) is False
-    report["body_reid"] = {"enabled": False}
     report["passage"] = {"enabled": False}
     assert PROFILE._execution_contract_ok(report) is True
 

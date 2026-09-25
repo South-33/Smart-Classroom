@@ -27,23 +27,11 @@ def _status(*, published_at_ns: int) -> dict[str, object]:
                 "yolo_ms": {"p50_30s": 0.0, "p95_30s": 16.0},
                 "batch_total_ms": {"p50_30s": 26.0, "p95_30s": 36.0},
                 "batch_wait_ms": {"p50_30s": 8.0},
-                "body_reid_prepare_ms": {"p50_30s": 0.4, "p95_30s": 0.8},
-                "body_reid_ms": {"p50_30s": 5.2, "p95_30s": 6.1},
-                "body_reid_batch_size": {"p50_30s": 2.0, "p95_30s": 2.0},
                 "passage_ms": {
                     "current_2s": 1.2,
                     "p50_30s": 1.1,
                     "p95_30s": 7.4,
                 },
-                "passage_personvit_ms": {
-                    "current_2s": 6.2,
-                    "p50_30s": 6.0,
-                    "p95_30s": 8.5,
-                },
-                "passage_personvit_batch_size": {"p50_30s": 2.0, "p95_30s": 3.0},
-            },
-            "body_reid": {
-                "enabled": False,
             },
             "memory_available_bytes": 1_500_000_000,
             "memory_pressure": "normal",
@@ -140,9 +128,7 @@ def test_health_record_is_useful_and_excludes_identity_data() -> None:
     assert record["pipeline"]["combined_processed_fps_2s"] == 57.0
     assert record["pipeline"]["detector_p50_ms_30s"] == 14.5
     assert record["pipeline"]["detector_p95_ms_30s"] == 18.0
-    assert record["pipeline"]["body_reid_enabled"] is False
     assert record["pipeline"]["passage_enabled"] is True
-    assert not any("body_reid_" in key and key != "body_reid_enabled" for key in record["pipeline"])
     assert not any("passage_" in key and key != "passage_enabled" for key in record["pipeline"])
     assert record["resources"]["oc3_count"] == 18
     assert record["resources"]["board_power_w"] == 11.25

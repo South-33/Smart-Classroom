@@ -285,7 +285,6 @@ def run_soak(
     target_pair_rates: list[float] = []
     rss_samples: list[tuple[float, float]] = []
     detector_p50_samples: list[tuple[float, float]] = []
-    body_reid_enabled_samples: list[bool] = []
     passage_enabled_samples: list[bool] = []
     passage_wall_samples: dict[str, list[float]] = {
         key: [] for key in ("p50_30s", "p95_30s")
@@ -410,8 +409,6 @@ def run_soak(
             if isinstance(memory_pressure, str):
                 memory_pressure_states.append(memory_pressure)
             if not within_startup_grace:
-                body_reid = health.get("body_reid") or {}
-                body_reid_enabled_samples.append(body_reid.get("enabled") is True)
                 passage = status.get("passage") or {}
                 passage_enabled_samples.append(passage.get("enabled") is True)
             if len(current_fps) == 2:
@@ -612,8 +609,6 @@ def run_soak(
         and all(value.startswith("tensorrt-fp16/") for value in adaface_runtimes),
         "yolo_tensorrt_active": bool(yolo_runtimes)
         and set(yolo_runtimes) == {"tensorrt"},
-        "learned_body_reid_remained_disabled": bool(body_reid_enabled_samples)
-        and not any(body_reid_enabled_samples),
         "passage_state_matches_expectation": _boolean_expectation_gate(
             passage_enabled_samples,
             expect_passage,
@@ -645,7 +640,6 @@ def run_soak(
         },
         "ring_no_free_slot_counters": ring_counters,
         "optional_features": {
-            "body_reid_enabled_observed": any(body_reid_enabled_samples),
             "passage_enabled_observed": any(passage_enabled_samples),
             "passage_expectation": expect_passage,
         },

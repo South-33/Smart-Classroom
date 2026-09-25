@@ -77,16 +77,6 @@ RECORDING_MAX_WIDTH = 960
 RECORDING_MAX_HEIGHT = 540
 
 
-def _assert_live_optional_perception_supported(*, body_reid_enabled: bool) -> None:
-    """Keep retired learned Body ReID out while Passage runs its successor pilot."""
-
-    if body_reid_enabled:
-        raise RuntimeError(
-            "learned Body ReID is not qualified for current production; "
-            "body_reid.enabled must remain false"
-        )
-
-
 @dataclass(slots=True)
 class StreamRuntime:
     device: CameraDevice
@@ -591,10 +581,6 @@ class ProductionEngine:
         self.effective_config_sha256 = sha256_file(self.config_path)
         if self.config.model.face_backend != "adaface":
             raise ValueError("The production engine requires the AdaFace/SCRFD backend")
-        body_reid_policy = self.production_config.body_reid
-        _assert_live_optional_perception_supported(
-            body_reid_enabled=bool(body_reid_policy.enabled)
-        )
         passage_policy = self.production_config.passage
         if passage_policy.enabled:
             if passage_policy.model_path is None:
@@ -1655,7 +1641,6 @@ class ProductionEngine:
                     ),
                 }
             ),
-            "body_reid": {"enabled": False},
             "enrollment_scrfd_batch_max": (
                 None
                 if self.face_embedder is None

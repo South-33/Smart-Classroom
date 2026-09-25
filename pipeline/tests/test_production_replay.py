@@ -72,24 +72,6 @@ def test_production_replay_uses_the_exact_deployed_face_path() -> None:
     assert REPLAY._resolve_face_path("hybrid", production_config) == "hybrid"
 
 
-def test_canonical_replay_has_no_retired_passage_or_periodic_body_reid_surface() -> None:
-    retired_helpers = (
-        "_resolve_passage_enabled",
-        "_new_body_reid_model",
-        "_new_body_reid_queue",
-        "_service_replay_body_reid",
-        "_service_replay_passage",
-        "_load_passage_successor",
-        "_score_passage_events",
-        "_fragmentation_evidence_candidates",
-    )
-    assert all(not hasattr(REPLAY, name) for name in retired_helpers)
-
-    source = MODULE_PATH.read_text(encoding="utf-8")
-    assert "smartcampus.person.body_reid" not in source
-    assert "smartcampus.person.personvit_tensorrt" not in source
-    assert "smartcampus.passage.model" not in source
-
 
 def test_pair_log_tracker_rows_preserve_sfsort_association_evidence() -> None:
     track = SimpleNamespace(

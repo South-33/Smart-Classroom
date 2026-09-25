@@ -18,7 +18,6 @@ from smartcampus.runtime.control_ipc import ControlServer, send_control_request
 from smartcampus.runtime.engine import (
     CaptureWorker,
     ProductionEngine,
-    _assert_live_optional_perception_supported,
     _camera_role,
     _refresh_pose_metering_faces,
     _sync_exposure_if_capture_changed,
@@ -432,7 +431,6 @@ def test_production_config_projection_excludes_experiment_sections(tmp_path: Pat
     assert config.anti_spoof.runtime == "tensorrt"
     assert config.anti_spoof.max_batch_size == 6
     assert config.anti_spoof.confirm_spoof_hits == 2
-    assert config.body_reid.enabled is False
     assert config.passage.enabled is True
     assert config.passage.mode == "active_residual"
     assert config.passage.model_path is not None
@@ -650,24 +648,6 @@ def test_production_config_rejects_retired_passage_tuning_surface(
     with pytest.raises(ValueError, match="track-sequence pilot"):
         load_production_config(path)
 
-def test_production_config_rejects_retired_body_reid_settings(tmp_path: Path) -> None:
-    payload = _production_payload()
-    payload["body_reid"]["model_path"] = "personvit.onnx"
-    path = tmp_path / "production.json"
-    path.write_text(json.dumps(payload), encoding="utf-8")
-
-    with pytest.raises(ValueError, match="learned Body ReID is retired"):
-        load_production_config(path)
-
-
-def test_production_config_rejects_enabled_body_reid(tmp_path: Path) -> None:
-    payload = _production_payload()
-    payload["body_reid"]["enabled"] = True
-    path = tmp_path / "production.json"
-    path.write_text(json.dumps(payload), encoding="utf-8")
-
-    with pytest.raises(ValueError, match="body_reid.enabled must remain false"):
-        load_production_config(path)
 
 
 def test_production_config_rejects_enabled_passage_without_model(
@@ -682,12 +662,6 @@ def test_production_config_rejects_enabled_passage_without_model(
     with pytest.raises(ValueError, match="requires passage.model_path"):
         load_production_config(path)
 
-
-def test_live_engine_allows_passage_successor_but_rejects_body_reid() -> None:
-    _assert_live_optional_perception_supported(body_reid_enabled=False)
-
-    with pytest.raises(RuntimeError, match="Body ReID is not qualified"):
-        _assert_live_optional_perception_supported(body_reid_enabled=True)
 
 
 @pytest.mark.skipif(not hasattr(socket, "AF_UNIX"), reason="Unix sockets are unavailable")

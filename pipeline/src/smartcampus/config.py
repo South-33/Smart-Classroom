@@ -756,7 +756,6 @@ PRODUCTION_SECTIONS = frozenset(
         "camera",
         "recognition",
         "anti_spoof",
-        "body_reid",
         "engine",
         "preview",
         "enrollment",
@@ -863,18 +862,6 @@ class EnrollmentPolicy:
 
 
 @dataclass(frozen=True, slots=True)
-class BodyReidPolicy:
-    enabled: bool = False
-
-    def __post_init__(self) -> None:
-        if self.enabled:
-            raise ValueError(
-                "body_reid.enabled must remain false until a current face-proven "
-                "continuity residual separately qualifies a learned fallback"
-            )
-
-
-@dataclass(frozen=True, slots=True)
 class PassagePolicy:
     enabled: bool = False
     mode: str = "pilot"
@@ -921,7 +908,6 @@ class ProductionConfig:
     raw: dict[str, Any]
     recognition: RecognitionPolicy
     anti_spoof: AntiSpoofPolicy
-    body_reid: BodyReidPolicy
     engine: EnginePolicy
     preview: PreviewPolicy
     enrollment: EnrollmentPolicy
@@ -987,20 +973,10 @@ def load_production_config(path: str | Path) -> ProductionConfig:
     engine = _production_section(payload, "engine")
     recognition = _production_section(payload, "recognition")
     anti_spoof = _production_section(payload, "anti_spoof")
-    body_reid = _production_section(payload, "body_reid")
     preview = _production_section(payload, "preview")
     enrollment = _production_section(payload, "enrollment")
     passage = _production_section(payload, "passage")
     resources = _production_section(payload, "resources")
-
-    supported_body_reid_keys = {"enabled"}
-    unsupported_body_reid_keys = sorted(set(body_reid) - supported_body_reid_keys)
-    if unsupported_body_reid_keys:
-        raise ValueError(
-            "Unsupported production body_reid setting(s): "
-            + ", ".join(unsupported_body_reid_keys)
-            + "; learned Body ReID is retired from the production runtime"
-        )
 
     supported_passage_keys = {
         "enabled",
@@ -1106,7 +1082,6 @@ def load_production_config(path: str | Path) -> ProductionConfig:
             maximum=5_000.0,
         ),
     )
-    body_reid_policy = BodyReidPolicy(enabled=bool(body_reid.get("enabled", False)))
     passage_policy = PassagePolicy(
         enabled=bool(passage.get("enabled", False)),
         mode=str(passage.get("mode", "pilot")).strip().lower(),
@@ -1152,7 +1127,6 @@ def load_production_config(path: str | Path) -> ProductionConfig:
         raw=payload,
         recognition=recognition_policy,
         anti_spoof=anti_spoof_policy,
-        body_reid=body_reid_policy,
         engine=EnginePolicy(
             pair_rate_fraction=_bounded_float(
                 engine, "pair_rate_fraction", 1.0, minimum=0.5, maximum=1.0

@@ -232,8 +232,7 @@ def contract_payload() -> dict[str, Any]:
         "optional_perception": {
             "passage_enabled": True,
             "passage_mode": "pilot",
-            "learned_body_reid_enabled": False,
-            "note": "The anonymous bbox+pose track-sequence Passage successor runs as the live production pilot. Learned Body ReID remains retired.",
+            "note": "The anonymous bbox+pose track-sequence Passage successor is the only optional perception path in production.",
         },
     }
 
@@ -249,7 +248,6 @@ def check_config_payload(payload: Mapping[str, Any]) -> dict[str, Any]:
     model = payload.get("model") if isinstance(payload.get("model"), Mapping) else {}
     recognition = payload.get("recognition") if isinstance(payload.get("recognition"), Mapping) else {}
     anti_spoof = payload.get("anti_spoof") if isinstance(payload.get("anti_spoof"), Mapping) else {}
-    body_reid = payload.get("body_reid") if isinstance(payload.get("body_reid"), Mapping) else {}
     passage = payload.get("passage") if isinstance(payload.get("passage"), Mapping) else {}
     face_path_mode = recognition.get("face_path_mode", CANONICAL_FACE_PATH_MODE)
     issues = canonical_pipeline_issues(
@@ -276,8 +274,6 @@ def check_config_payload(payload: Mapping[str, Any]) -> dict[str, Any]:
         issues.append("passage.mode must be 'pilot'")
     if not str(passage.get("model_path") or "").strip():
         issues.append("passage.model_path must name the live pilot checkpoint")
-    if bool(body_reid.get("enabled", False)):
-        issues.append("body_reid.enabled must remain false until learned Body ReID is re-qualified")
     return {
         "canonical": not issues,
         "issues": issues,
@@ -301,7 +297,6 @@ def check_config_payload(payload: Mapping[str, Any]) -> dict[str, Any]:
             "passage_enabled": bool(passage.get("enabled", False)),
             "passage_mode": str(passage.get("mode", "")).strip().lower(),
             "passage_model_path": passage.get("model_path"),
-            "learned_body_reid_enabled": bool(body_reid.get("enabled", False)),
         },
         "expected": contract_payload(),
     }

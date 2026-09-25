@@ -404,30 +404,38 @@ status = read_status(max_age_seconds=5.0)
 if not status:
     raise SystemExit('Engine status is unavailable or stale after restart')
 config = load_production_config('config.json')
-health = status.get('health') or {}
-body = health.get('body_reid') or {}
 passage = status.get('passage') or {}
-if config.body_reid.enabled:
-    raise SystemExit('Tracked production config must keep learned Body ReID disabled')
-if bool(body.get('enabled')):
-    raise SystemExit('Live engine unexpectedly reports learned Body ReID enabled')
 if config.passage.enabled:
-    if config.passage.mode != 'pilot':
-        raise SystemExit('Enabled Passage must use the successor pilot mode')
-    if not bool(passage.get('enabled')) or passage.get('mode') != 'pilot':
-        raise SystemExit('Live engine did not report enabled production Passage pilot')
+    if config.passage.mode not in {'pilot', 'active_residual'}:
+        raise SystemExit(f'Unsupported configured Passage mode: {config.passage.mode!r}')
+    if not bool(passage.get('enabled')) or passage.get('mode') != config.passage.mode:
+        raise SystemExit('Live engine Passage mode does not match tracked config')
     if not config.passage.model_path:
-        raise SystemExit('Enabled Passage pilot has no configured model path')
+        raise SystemExit('Enabled Passage has no configured model path')
     import hashlib
     from pathlib import Path
     model_hash = hashlib.sha256(Path(config.passage.model_path).read_bytes()).hexdigest()
     if passage.get('model_sha256') != model_hash:
         raise SystemExit('Live Passage model hash does not match configured model')
-    print(f'body_reid=False passage=pilot model_sha256={model_hash}')
+    if config.passage.mode == 'active_residual':
+        if passage.get('parent_model_sha256') != model_hash:
+            raise SystemExit('Live Passage parent hash does not match configured parent model')
+        if not config.passage.proposer_model_path or not config.passage.scorer_path:
+            raise SystemExit('Active-residual Passage is missing proposer/scorer config')
+        proposer_hash = hashlib.sha256(Path(config.passage.proposer_model_path).read_bytes()).hexdigest()
+        scorer_hash = hashlib.sha256(Path(config.passage.scorer_path).read_bytes()).hexdigest()
+        if passage.get('rolling_proposer_model_sha256') != proposer_hash:
+            raise SystemExit('Live Passage proposer hash does not match configured proposer model')
+        if passage.get('pair_scorer_sha256') != scorer_hash:
+            raise SystemExit('Live Passage scorer hash does not match configured scorer')
+    print(
+        f'passage={config.passage.mode} '
+        f'candidate={passage.get("candidate_id")} model_sha256={model_hash}'
+    )
 elif bool(passage.get('enabled')):
     raise SystemExit('Live engine unexpectedly reports Passage enabled while config disables it')
 else:
-    print('body_reid=False passage=False')
+    print('passage=False')
 PY
 
 recorder_pid_after=$(systemctl --user show smartcampus-recorder.service -p MainPID --value)

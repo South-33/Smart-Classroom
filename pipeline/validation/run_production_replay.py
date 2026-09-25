@@ -3369,7 +3369,6 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
         "videos": [str(args.video_a), str(args.video_b)],
         "face_path": args.face_path,
         "continuity_rescue_evidence": continuity_rescue_evidence.payload(),
-        "body_reid": {"enabled": False},
         "anti_spoof": {
             "enabled": bool(anti_spoof_policy.enabled),
             "mode": anti_spoof_policy.mode,
