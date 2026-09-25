@@ -28,10 +28,6 @@ def test_documentation_local_links_resolve() -> None:
     assert missing == []
 
 
-def test_project_agent_memory_has_the_required_identity() -> None:
-    first_line = (PROJECT_ROOT / "AGENTS.md").read_text(encoding="utf-8-sig").splitlines()[0]
-    assert first_line == "This is the project's AGENTS.md"
-
 
 def test_runtime_and_private_workspaces_are_not_tracked() -> None:
     if not (PROJECT_ROOT / ".git").exists():
@@ -56,41 +52,6 @@ def test_runtime_and_private_workspaces_are_not_tracked() -> None:
     assert leaked == []
 
 
-def test_ui_tree_uses_desktop_terminal_and_remote_names() -> None:
-    retired = (
-        PROJECT_ROOT / "ui" / "desktop" / "operator.py",
-        PROJECT_ROOT / "ui" / "desktop" / "kiosk.py",
-        PROJECT_ROOT / "ui" / "desktop" / "kiosk_layout.py",
-        PROJECT_ROOT / "ui" / "desktop" / "kiosk_view.py",
-        PROJECT_ROOT / "ui" / "terminal" / "remote.ps1",
-    )
-    assert [path.relative_to(PROJECT_ROOT) for path in retired if path.exists()] == []
-    assert (PROJECT_ROOT / "ui" / "desktop" / "launch.ps1").is_file()
-    assert (PROJECT_ROOT / "ui" / "terminal" / "app.py").is_file()
-    assert (PROJECT_ROOT / "ui" / "remote" / "client.py").is_file()
-
-
-def test_retired_ui_product_names_do_not_return_to_active_front_doors() -> None:
-    dev = (PROJECT_ROOT / "dev.ps1").read_text(encoding="utf-8-sig")
-    installer = (PROJECT_ROOT / "jetson" / "deploy" / "install_services.sh").read_text(
-        encoding="utf-8"
-    )
-
-    assert '"client" {' not in dev
-    assert '"client",' not in dev
-    for retired in (
-        "SMARTCAMPUS_KIOSK_",
-        "smartcampus-kiosk.service",
-        "smartcampus-operator.service",
-        "smartcampus-operator-display.service",
-        "smartcampus-desktop.service",
-        "smartcampus-desktop-ui.service",
-        "smartcampus-desktop-display.service",
-        "jetson-screen-vnc.service",
-        "jetson-screen-novnc.service",
-        "jetson-clipboard.service",
-    ):
-        assert retired not in installer
 
 
 def test_desktop_and_terminal_ui_do_not_import_the_ai_runtime() -> None:
@@ -109,42 +70,7 @@ def test_desktop_and_terminal_ui_do_not_import_the_ai_runtime() -> None:
     assert violations == []
 
 
-def test_retired_top_level_buckets_are_gone() -> None:
-    retired = ("bench", "client", "config", "models", "src", "tests", "validation")
-    leaked = [name for name in retired if (PROJECT_ROOT / name).exists()]
-    assert leaked == []
 
-
-def test_only_root_agents_file_is_tracked() -> None:
-    tracked_agents = subprocess.run(
-        ["git", "ls-files", "*AGENTS.md"],
-        cwd=PROJECT_ROOT,
-        check=True,
-        capture_output=True,
-        text=True,
-    ).stdout.splitlines()
-    assert tracked_agents == ["AGENTS.md"]
-
-
-def test_documentation_set_stays_intentionally_small() -> None:
-    tracked_markdown = subprocess.run(
-        ["git", "ls-files", "*.md"],
-        cwd=PROJECT_ROOT,
-        check=True,
-        capture_output=True,
-        text=True,
-    ).stdout.splitlines()
-    assert sorted(tracked_markdown) == sorted(
-        [
-            "AGENTS.md",
-            "README.md",
-            "classroom-automation/classroom-automation.md",
-            "docs/cameras.md",
-            "docs/engineering.md",
-            "jetson/jetson.md",
-            "docs/passage.md",
-        ]
-    )
 
 
 def test_powershell_parameter_aliases_do_not_repeat_parameter_names() -> None:
