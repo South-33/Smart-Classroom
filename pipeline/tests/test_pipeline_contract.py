@@ -83,12 +83,15 @@ def test_contract_accepts_portable_and_jetson_artifacts() -> None:
     )
 
 
-def test_repo_portable_config_matches_canonical_pipeline() -> None:
+def test_repo_config_is_explicit_passage_qualification_override() -> None:
     root = Path(__file__).resolve().parents[2]
     payload = json.loads((root / "config.json").read_text(encoding="utf-8"))
     result = check_config_payload(payload)
-    assert result["canonical"] is True
-    assert result["issues"] == []
+
+    assert payload["passage"]["mode"] == "active_residual"
+    assert payload["passage"]["qualification_only"] is True
+    assert result["canonical"] is False
+    assert result["issues"] == ["passage.mode must be 'pilot'"]
 
 
 def test_contract_requires_passage_pilot_and_rejects_body_reid() -> None:
