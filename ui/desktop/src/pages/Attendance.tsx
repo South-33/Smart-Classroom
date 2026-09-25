@@ -15,6 +15,7 @@ import { clock, number, record } from "../lib/data";
 import { useRemoteQuery } from "../lib/useRemoteQuery";
 import type {
   AttendanceEvent,
+  AttendanceDayPayload,
   AttendancePayload,
   AttendanceCalendarPayload,
   SmartCampusStatus,
@@ -103,40 +104,29 @@ function attendanceError(error: unknown): { hidden: boolean; message: string } {
   return { hidden: false, message: `Attendance history could not be loaded: ${raw}` };
 }
 
-async function fetchJournal(path: string): Promise<AttendancePayload> {
+async function fetchDay(path: string): Promise<AttendanceDayPayload> {
   try {
-    const payload = await apiGet<AttendancePayload>(path);
-    if (payload.available === false) throw new Error(payload.error || "Attendance history is unavailable");
-    if (payload.complete === false) throw new Error("Attendance history returned an incomplete range snapshot");
+    const payload = await apiGet<AttendanceDayPayload>(path);
+    if (payload.available === false) throw new Error(payload.error || "Attendance data is unavailable");
     return payload;
   } catch (error) {
     const state = attendanceError(error);
-    if (state.hidden) return { available: false, events: [] };
+    if (state.hidden) {
+      return {
+        available: false,
+        date: "",
+        journal: { available: false, events: [] },
+        recording: { available: false, events: [], presence_events: [] },
+      };
+    }
     throw new Error(state.message);
   }
-}
-
-async function fetchEvidence(path: string): Promise<AttendancePayload> {
-  const payload = await apiGet<AttendancePayload>(path);
-  if (payload.available === false) throw new Error(payload.error || "Saved recording evidence is unavailable");
-  return payload;
 }
 
 async function fetchCalendar(path: string): Promise<AttendanceCalendarPayload> {
   const payload = await apiGet<AttendanceCalendarPayload>(path);
   if (payload.available === false) throw new Error(payload.error || "Calendar is unavailable");
   return payload;
-}
-
-function localDayBounds(dayValue: string): { start: number; end: number } | null {
-  const [year, month, day] = dayValue.split("-").map(Number);
-  if (!year || !month) return null;
-  const start = new Date(year, month - 1, day);
-  const end = new Date(year, month - 1, day + 1);
-  const startMs = start.getTime();
-  const endMs = end.getTime();
-  if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs <= startMs) return null;
-  return { start: startMs / 1000, end: endMs / 1000 };
 }
 
 export function AttendancePage({
@@ -153,23 +143,20 @@ export function AttendancePage({
   const [selectedDay, setSelectedDay] = useState(() => localDayKey(Date.now() / 1000));
   const [selectedMonth, setSelectedMonth] = useState(initialMonth);
   const [expandedTimelineMoment, setExpandedTimelineMoment] = useState<string | null>(null);
-  const bounds = localDayBounds(selectedDay)!;
-  const journal = useRemoteQuery(
-    `/api/v1/attendance?start=${bounds.start}&end=${bounds.end}`, fetchJournal,
+  const day = useRemoteQuery(
+    `/api/v1/attendance?date=${encodeURIComponent(selectedDay)}`, fetchDay,
     { active, intervalMs: selectedDay === localDayKey(Date.now() / 1000) ? 5000 : 30000, cacheSize: 6 },
-  );
-  const evidence = useRemoteQuery(
-    `/api/v1/attendance/evidence?date=${encodeURIComponent(selectedDay)}`, fetchEvidence,
-    { active, intervalMs: selectedDay === localDayKey(Date.now() / 1000) ? 5000 : 30000 },
   );
   const calendar = useRemoteQuery(
     `/api/v1/attendance/calendar?month=${selectedMonth}`, fetchCalendar,
     { active, intervalMs: 30000, cacheSize: 6 },
   );
-  const journalEvents = useMemo(() => journal.data?.events ?? [], [journal.data]);
-  const recordingEvidence = useMemo(() => evidence.data ? savedEvidence(evidence.data) : [], [evidence.data]);
-  const historySupported = journal.data ? journal.data.available !== false : journal.error ? false : null;
-  const recordingEvidenceAvailable = evidence.data ? true : evidence.error ? false : null;
+  const journal = day.data?.journal;
+  const recording = day.data?.recording;
+  const journalEvents = useMemo(() => journal?.events ?? [], [journal]);
+  const recordingEvidence = useMemo(() => recording ? savedEvidence(recording) : [], [recording]);
+  const historySupported = journal ? journal.available !== false && journal.complete !== false : day.error ? false : null;
+  const recordingEvidenceAvailable = recording ? recording.available !== false : day.error ? false : null;
   const overviewDays = useMemo(() => (calendar.data?.days ?? []).filter((day) => day.date.startsWith(selectedMonth)), [calendar.data, selectedMonth]);
 
   const events = useMemo(
@@ -199,7 +186,7 @@ export function AttendancePage({
   }, [selectedDay, selectedId]);
 
   const today = localDayKey(Date.now() / 1000);
-  const dayLoading = evidence.loading || journal.loading;
+  const dayLoading = day.loading;
   const calendarLoading = calendar.loading;
   const dayEvidenceAvailable = !(historySupported === false && recordingEvidenceAvailable === false);
   const rosterRows = useMemo<AttendanceRosterRow[]>(() => subjects.map((subject) => {
@@ -234,10 +221,10 @@ export function AttendancePage({
     [selectedRow?.events],
   );
   const presentCount = rosterRows.filter((row) => row.seen).length;
-  const movement = evidence.data?.movement_summary;
+  const movement = recording?.movement_summary;
   const entries = movement ? number(movement.entries) : rosterRows.reduce((sum, row) => sum + row.entries, 0);
   const exits = movement ? number(movement.exits) : rosterRows.reduce((sum, row) => sum + row.exits, 0);
-  const reviewEvents = evidence.data?.review_events ?? [];
+  const reviewEvents = recording?.review_events ?? [];
   const reviewCount = movement ? number(movement.needs_review) : reviewEvents.length;
   const monthStudentCounts = useMemo(() => {
     const labelsByDay = new Map<string, Set<string>>();
@@ -278,7 +265,7 @@ export function AttendancePage({
     changeSelectedDay(target);
   };
 
-  const dataError = journal.error || evidence.error || calendar.error;
+  const dataError = day.error || calendar.error;
 
   return (
     <div className="page attendance-page attendance-dashboard">

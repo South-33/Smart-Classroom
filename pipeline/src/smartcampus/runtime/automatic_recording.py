@@ -43,6 +43,47 @@ RETENTION_EVENT = "event"
 RETENTION_CLASSES = (RETENTION_BACKGROUND, RETENTION_CONTEXT, RETENTION_EVENT)
 DISPOSABLE_RETENTION_CLASSES = (RETENTION_BACKGROUND, RETENTION_CONTEXT)
 CONTINUITY_RESCUE_TRIGGER_REASON = "continuity_rescue_candidate"
+
+RECORDING_TRACK_FIELDS = (
+    "track_id",
+    "frame_index",
+    "timestamp_ms",
+    "bbox",
+    "confidence",
+    "label",
+    "is_known",
+    "decision_status",
+    "decision_label",
+    "decision_score",
+    "passage_identity",
+    "appearance_identity",
+    "pad_status",
+    "pose_keypoints",
+    "track_association",
+)
+
+PASSAGE_PROVENANCE_FIELDS = (
+    "enabled",
+    "mode",
+    "candidate_id",
+    "qualification_only",
+    "run_id",
+    "model_sha256",
+    "profile_sha256",
+    "parent_model_sha256",
+    "rolling_proposer_model_sha256",
+    "pair_scorer_sha256",
+)
+
+PASSAGE_EVENT_FIELDS = (
+    "event_id",
+    "direction",
+    "status",
+    "timestamp_ms",
+    "identity_label",
+    "confidence",
+    "reason",
+)
 VALIDATION_AUDIT_SCHEDULE_VERSION = 1
 VALIDATION_AUDIT_START_LATE_TOLERANCE_SECONDS = 2.0
 
@@ -1630,6 +1671,9 @@ class AutomaticRecorder:
             "trigger_reasons": sorted(self.event_reasons) if retention_class == RETENTION_EVENT else [],
             "event_group_id": self._event_group_id if retention_class == RETENTION_EVENT else None,
         }
+        passage_provenance = self._passage_provenance(status)
+        if passage_provenance:
+            metadata["passage"] = passage_provenance
         try:
             self.current_session = recorder.start(
                 camera_metadata=self._camera_metadata(status),
@@ -1813,11 +1857,16 @@ class AutomaticRecorder:
         for slot_id in ("A", "B"):
             preview = self.latest_previews.get(slot_id)
             metadata = preview.metadata if preview is not None else {}
+            raw_tracks = list(metadata.get("tracks") or []) if preview is not None else []
             payload[slot_id] = {
                 "matched": preview is not None,
                 "frame_index": None if preview is None else preview.frame_index,
                 "frame_size": metadata.get("source_frame_size") if preview is not None else None,
-                "tracks": list(metadata.get("tracks") or []) if preview is not None else [],
+                "tracks": [
+                    self._recording_track(track)
+                    for track in raw_tracks
+                    if isinstance(track, Mapping)
+                ],
                 "recording_available": (
                     bool(metadata.get("recording_available", True))
                     if preview is not None
@@ -1834,15 +1883,73 @@ class AutomaticRecorder:
             }
         passage = status.get("passage")
         if isinstance(passage, Mapping):
-            payload["passage"] = dict(passage)
+            raw_events = passage.get("events")
+            events = (
+                [
+                    self._recording_passage_event(event)
+                    for event in raw_events
+                    if isinstance(event, Mapping)
+                ]
+                if isinstance(raw_events, list)
+                else []
+            )
+            if events:
+                payload["passage"] = {"events": events}
+            else:
+                last_event = passage.get("last_event")
+                if isinstance(last_event, Mapping):
+                    payload["passage"] = {
+                        "last_event": self._recording_passage_event(last_event),
+                    }
         return payload
+
+    @staticmethod
+    def _recording_track(track: Mapping[str, Any]) -> dict[str, Any]:
+        """Project live track diagnostics onto the durable recording contract."""
+
+        return {
+            key: track[key]
+            for key in RECORDING_TRACK_FIELDS
+            if key in track
+        }
+
+    @staticmethod
+    def _recording_passage_event(event: Mapping[str, Any]) -> dict[str, Any]:
+        payload = {
+            key: event[key]
+            for key in PASSAGE_EVENT_FIELDS
+            if key in event and event[key] not in (None, "")
+        }
+        for side in ("source", "arrival"):
+            value = event.get(side)
+            if not isinstance(value, Mapping):
+                continue
+            compact = {
+                key: value[key]
+                for key in ("slot_id", "camera_role")
+                if key in value and value[key] not in (None, "")
+            }
+            if compact:
+                payload[side] = compact
+        return payload
+
+    @staticmethod
+    def _passage_provenance(status: Mapping[str, Any]) -> dict[str, Any]:
+        passage = status.get("passage")
+        if not isinstance(passage, Mapping):
+            return {}
+        return {
+            key: passage[key]
+            for key in PASSAGE_PROVENANCE_FIELDS
+            if key in passage and passage[key] not in (None, "")
+        }
 
     def _publish_state(self, *, force: bool = False, mode: str | None = None) -> None:
         now = time.monotonic()
         if not force and now < self.next_state_publish_at:
             return
         self.next_state_publish_at = now + 1.0
-        retention = self._last_retention or self.retention.snapshot()
+        retention = self._status_retention(self._last_retention or self.retention.snapshot())
         recorder = self.recorder
         source_age_seconds = (
             None
@@ -1940,6 +2047,23 @@ class AutomaticRecorder:
             _atomic_json(self.status_path, payload)
         except OSError as exc:
             self._last_error = f"status_write: {type(exc).__name__}: {exc}"
+
+    @staticmethod
+    def _status_retention(retention: Mapping[str, Any]) -> dict[str, Any]:
+        """Project retention maintenance results onto the small live status contract."""
+
+        payload = {
+            key: value
+            for key, value in retention.items()
+            if key not in {"deleted", "audit_budget_protected"}
+        }
+        deleted = retention.get("deleted")
+        protected = retention.get("audit_budget_protected")
+        if isinstance(deleted, list):
+            payload["deleted_count"] = len(deleted)
+        if isinstance(protected, list):
+            payload["audit_budget_protected_count"] = len(protected)
+        return payload
 
 
 def main() -> int:

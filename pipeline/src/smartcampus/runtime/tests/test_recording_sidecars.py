@@ -4,33 +4,9 @@ import gzip
 from pathlib import Path
 
 from smartcampus.runtime.recording_sidecars import (
-    compress_closed_jsonl,
     open_jsonl_binary,
     open_jsonl_text,
 )
-
-
-def test_compress_closed_jsonl_is_lossless_and_deterministic(tmp_path: Path) -> None:
-    payload = "".join(f'{{"sample_index":{index},"value":"same"}}\n' for index in range(100))
-    source = tmp_path / "samples.jsonl"
-    source.write_text(payload, encoding="utf-8")
-    source_bytes = source.read_bytes()
-
-    result = compress_closed_jsonl(source)
-    compressed = tmp_path / "samples.jsonl.gz"
-
-    assert result["codec"] == "gzip"
-    assert result["uncompressed_bytes"] == len(source_bytes)
-    assert result["compressed_bytes"] == compressed.stat().st_size
-    assert not source.exists()
-    with gzip.open(compressed, "rb") as handle:
-        assert handle.read() == source_bytes
-
-    first_bytes = compressed.read_bytes()
-    compressed.unlink()
-    source.write_text(payload, encoding="utf-8")
-    compress_closed_jsonl(source)
-    assert compressed.read_bytes() == first_bytes
 
 
 def test_jsonl_openers_accept_plain_and_gzip(tmp_path: Path) -> None:

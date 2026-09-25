@@ -77,6 +77,14 @@ export interface AttendancePayload extends UnknownRecord {
   error?: string;
 }
 
+export interface AttendanceDayPayload extends UnknownRecord {
+  available: boolean;
+  date: string;
+  journal: AttendancePayload;
+  recording: AttendancePayload;
+  error?: string;
+}
+
 export interface AttendanceCalendarPayload {
   available: boolean;
   month: string;

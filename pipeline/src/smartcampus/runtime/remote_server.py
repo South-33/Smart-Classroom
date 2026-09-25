@@ -409,41 +409,33 @@ class RemoteServer:
                     return
                 if parsed.path == "/api/v1/attendance":
                     query = parse_qs(parsed.query)
-                    raw_since = str(query.get("since", [""])[0]).strip()
-                    raw_start = str(query.get("start", [""])[0]).strip()
-                    raw_end = str(query.get("end", [""])[0]).strip()
+                    day = str(query.get("date", [time.strftime("%Y-%m-%d")])[0]).strip()
                     try:
-                        since_epoch = float(raw_since) if raw_since else None
-                        start_epoch = float(raw_start) if raw_start else None
-                        end_epoch = float(raw_end) if raw_end else None
-                    except ValueError:
-                        self._send_json(400, {"error": "attendance time bounds must be epoch seconds"})
-                        return
-                    if (
-                        start_epoch is not None
-                        and end_epoch is not None
-                        and end_epoch <= start_epoch
-                    ):
-                        self._send_json(400, {"error": "attendance end must be after start"})
-                        return
-                    self._send_json(
-                        200,
-                        read_attendance_events(
+                        day = owner.recordings._validate_day(day)
+                        start_epoch, end_epoch = owner.recordings.day_bounds(day)
+                        journal = read_attendance_events(
                             path=owner.attendance_path,
-                            since_epoch=since_epoch,
                             start_epoch=start_epoch,
                             end_epoch=end_epoch,
-                            limit=20_000 if start_epoch is not None or end_epoch is not None else 5000,
-                        ),
-                    )
-                    return
-                if parsed.path == "/api/v1/attendance/evidence":
-                    query = parse_qs(parsed.query)
-                    day = str(query.get("date", [time.strftime("%Y-%m-%d")])[0])
-                    try:
-                        self._send_json(200, owner.recordings.attendance_evidence(day))
+                            limit=20_000,
+                        )
+                        recording = owner.recordings.attendance_evidence(day)
                     except ValueError as exc:
                         self._send_json(400, {"error": str(exc)})
+                        return
+                    available = bool(journal.get("available", True)) or bool(recording.get("available", False))
+                    errors = [
+                        str(payload.get("error") or "").strip()
+                        for payload in (journal, recording)
+                        if payload.get("available") is False and str(payload.get("error") or "").strip()
+                    ]
+                    self._send_json(200, {
+                        "available": available,
+                        "date": day,
+                        "journal": journal,
+                        "recording": recording,
+                        **({"error": "; ".join(errors)} if errors and not available else {}),
+                    })
                     return
                 if parsed.path == "/api/v1/recordings/overview":
                     query = parse_qs(parsed.query)
@@ -723,11 +715,30 @@ class RemoteServer:
 
         return Handler
 
+    def _warm_recording_metadata(self) -> None:
+        """Populate the tiny current-day/month caches without delaying server startup."""
+
+        day = time.strftime("%Y-%m-%d")
+        month = day[:7]
+        try:
+            self.recordings.list_day(day, include_days=False)
+            self.recordings.attendance_evidence(day)
+            self.attendance_calendar.month(month)
+        except Exception:
+            # Warmup is opportunistic. The request path remains the authoritative
+            # error surface and can rebuild the cache later.
+            return
+
     def serve_forever(self) -> None:
         self.previews.start()
         self.door_access.start()
         if self.room_automation is not None:
             self.room_automation.start()
+        threading.Thread(
+            target=self._warm_recording_metadata,
+            name="recording-metadata-warmup",
+            daemon=True,
+        ).start()
         try:
             self.httpd.serve_forever(poll_interval=0.5)
         finally:

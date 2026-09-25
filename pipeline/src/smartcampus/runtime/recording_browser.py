@@ -32,12 +32,13 @@ SESSION_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
 MAX_THUMBNAIL_WIDTH = 640
 JPEG_QUALITY = 70
 MAX_FOCUS_SAMPLES = 1_200
-FOCUS_CACHE_SIZE = 64
 MAX_SAMPLE_OFFSETS = 20_000
 CATALOG_CACHE_SIZE = 4
 OVERVIEW_CACHE_SIZE = 24
 ATTENDANCE_CACHE_SIZE = 14
+DAY_SNAPSHOT_CACHE_SIZE = 14
 TIMING_CACHE_SIZE = 8
+SESSION_CACHE_SIZE = 12
 CATALOG_SEMANTICS_VERSION = 3
 
 
@@ -64,6 +65,16 @@ class _DecoderState:
     next_frame_index: int
     fps: float
     frame_count: int
+    last_frame_index: int | None = None
+    last_frame: Any | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class _DaySnapshot:
+    generation: str
+    revision: str
+    root_available: bool
+    manifests: tuple[tuple[Path, dict[str, Any]], ...]
 
 
 class RecordingLibrary:
@@ -85,18 +96,26 @@ class RecordingLibrary:
         self.recorder_status_path = recorder_status_path
         self._decoder_lock = threading.Lock()
         self._captures: dict[str, _DecoderState] = {}
-        self._focus_lock = threading.Lock()
-        self._focus_cache: OrderedDict[tuple[object, ...], dict[str, Any]] = OrderedDict()
+        self._metadata_generation = 0
         self._sample_stream: BinaryIO | None = None
         self._sample_key: tuple[str, int, int] | None = None
         self._sample_offsets: list[int] = []
+        self._sample_payload_key: tuple[tuple[str, int, int], int] | None = None
+        self._sample_payload: Mapping[str, Any] | None = None
         self._timing_lock = threading.Lock()
         self._timing_cache: OrderedDict[tuple[str, int, int], list[dict[str, Any]]] = OrderedDict()
+        self._session_lock = threading.Lock()
+        self._session_cache: OrderedDict[
+            str,
+            tuple[tuple[int, int], Path, dict[str, Any]],
+        ] = OrderedDict()
         self._overview_lock = threading.Lock()
-        self._overview_cache: OrderedDict[str, tuple[str, dict[str, Any]]] = OrderedDict()
+        self._overview_cache: OrderedDict[str, tuple[str, str, dict[str, Any]]] = OrderedDict()
         self._attendance_cache: OrderedDict[str, tuple[str, dict[str, Any]]] = OrderedDict()
         self._catalog_lock = threading.Lock()
         self._catalog_cache: OrderedDict[str, tuple[str, dict[str, Any]]] = OrderedDict()
+        self._day_lock = threading.Lock()
+        self._day_cache: OrderedDict[str, _DaySnapshot] = OrderedDict()
 
     def close(self) -> None:
         with self._decoder_lock:
@@ -104,13 +123,15 @@ class RecordingLibrary:
             self._close_samples()
         with self._timing_lock:
             self._timing_cache.clear()
-        with self._focus_lock:
-            self._focus_cache.clear()
+        with self._session_lock:
+            self._session_cache.clear()
         with self._overview_lock:
             self._overview_cache.clear()
             self._attendance_cache.clear()
         with self._catalog_lock:
             self._catalog_cache.clear()
+        with self._day_lock:
+            self._day_cache.clear()
 
     def root(self) -> Path:
         if self._explicit_root is not None:
@@ -159,7 +180,7 @@ class RecordingLibrary:
         return sorted(days, reverse=True)[: max(1, int(limit))]
 
     @staticmethod
-    def _day_bounds(day: str) -> tuple[float, float]:
+    def day_bounds(day: str) -> tuple[float, float]:
         start = datetime.strptime(day, "%Y-%m-%d").astimezone()
         end = (datetime.strptime(day, "%Y-%m-%d") + timedelta(days=1)).astimezone()
         return start.timestamp(), end.timestamp()
@@ -179,12 +200,84 @@ class RecordingLibrary:
                      and session.name[:8] in prefixes]
         return [path for path in paths if path.is_file()]
 
+    def _store_generation(self, root: Path) -> str:
+        """Cheap recording-store generation used to avoid archive-wide re-stat loops.
+
+        Session creation/restoration changes the recording-root mtime. The live
+        recorder session changes when a chunk rolls or closes. Operator metadata
+        writes use this library and explicitly clear caches, so none of those
+        paths need to stat every historical manifest on every UI poll.
+        """
+
+        try:
+            root_mtime_ns = int(root.stat().st_mtime_ns)
+        except OSError:
+            return f"{root}:missing"
+        status = read_recorder_status(path=self.recorder_status_path, max_age_seconds=5.0)
+        session = "" if status is None else str(status.get("session") or "")
+        mode = "" if status is None else str(status.get("mode") or "")
+        return f"{root}:{root_mtime_ns}:{mode}:{session}:{self._metadata_generation}"
+
+    def _invalidate_metadata_caches(self) -> None:
+        self._metadata_generation += 1
+        with self._session_lock:
+            self._session_cache.clear()
+        with self._catalog_lock:
+            self._catalog_cache.clear()
+        with self._day_lock:
+            self._day_cache.clear()
+        with self._overview_lock:
+            self._overview_cache.clear()
+            self._attendance_cache.clear()
+
+    def _day_snapshot(self, day: str) -> _DaySnapshot:
+        root = self.root()
+        generation = self._store_generation(root)
+        with self._day_lock:
+            cached = self._day_cache.get(day)
+            if cached is not None and cached.generation == generation:
+                self._day_cache.move_to_end(day)
+                return cached
+
+        manifest_paths = self._day_manifest_paths(root, day)
+        revision = f"{root}:{self._manifest_revision(manifest_paths)}"
+        with self._day_lock:
+            cached = self._day_cache.get(day)
+            if cached is not None and cached.revision == revision:
+                refreshed = _DaySnapshot(
+                    generation=generation,
+                    revision=revision,
+                    root_available=root.is_dir(),
+                    manifests=cached.manifests,
+                )
+                self._day_cache[day] = refreshed
+                self._day_cache.move_to_end(day)
+                return refreshed
+
+        manifests: list[tuple[Path, dict[str, Any]]] = []
+        for manifest_path in manifest_paths:
+            try:
+                manifests.append((manifest_path.parent, load_manifest(manifest_path.parent)))
+            except (OSError, ValueError, TypeError):
+                continue
+        snapshot = _DaySnapshot(
+            generation=generation,
+            revision=revision,
+            root_available=root.is_dir(),
+            manifests=tuple(manifests),
+        )
+        with self._day_lock:
+            self._day_cache[day] = snapshot
+            self._day_cache.move_to_end(day)
+            while len(self._day_cache) > DAY_SNAPSHOT_CACHE_SIZE:
+                self._day_cache.popitem(last=False)
+        return snapshot
+
     def list_day(self, day: str, *, include_days: bool = True) -> dict[str, Any]:
         normalized_day = self._validate_day(day)
-        root = self.root()
-        manifest_paths = self._day_manifest_paths(root, normalized_day)
-        revision = self._manifest_revision(manifest_paths)
-        day_start, day_end = self._day_bounds(normalized_day)
+        snapshot = self._day_snapshot(normalized_day)
+        revision = snapshot.revision
+        day_start, day_end = self.day_bounds(normalized_day)
         with self._catalog_lock:
             cached = self._catalog_cache.get(normalized_day)
             if cached is not None and cached[0] == revision:
@@ -199,10 +292,9 @@ class RecordingLibrary:
                 return payload
 
         recordings: list[dict[str, Any]] = []
-        for manifest_path in manifest_paths:
+        for session_dir, manifest in snapshot.manifests:
             try:
-                manifest = load_manifest(manifest_path.parent)
-                item = self._catalog_item(manifest_path.parent, manifest)
+                item = self._catalog_item(session_dir, manifest)
                 item_start = self._epoch_from_iso(item.get("started_at"))
                 item_duration = max(0.0, _number(item.get("duration_seconds"), 0.0))
                 if item_start is None or item_duration <= 0.0:
@@ -368,11 +460,7 @@ class RecordingLibrary:
             )
             updated_sessions.append(candidate_session_dir.name)
 
-        with self._catalog_lock:
-            self._catalog_cache.clear()
-        with self._overview_lock:
-            self._overview_cache.clear()
-            self._attendance_cache.clear()
+        self._invalidate_metadata_caches()
 
         refreshed = self._catalog_item(
             passage_session_dir,
@@ -411,22 +499,30 @@ class RecordingLibrary:
             raise ValueError("recording month must belong to requested year")
         cache_key = normalized_month or normalized_year
         root = self.root()
+        generation = self._store_generation(root)
+        with self._overview_lock:
+            cached = self._overview_cache.get(cache_key)
+            if cached is not None and cached[0] == generation:
+                self._overview_cache.move_to_end(cache_key)
+                return cached[2]
+
         glob_prefix = normalized_month.replace("-", "") if normalized_month is not None else normalized_year
         glob_suffix = "??_*/manifest.json" if normalized_month is not None else "????_*/manifest.json"
         manifest_paths = list(root.glob(f"{glob_prefix}{glob_suffix}")) if root.is_dir() else []
         revision = self._manifest_revision(manifest_paths)
         with self._overview_lock:
             cached = self._overview_cache.get(cache_key)
-            if cached is not None and cached[0] == revision:
+            if cached is not None and cached[1] == revision:
+                self._overview_cache[cache_key] = (generation, revision, cached[2])
                 self._overview_cache.move_to_end(cache_key)
-                return cached[1]
+                return cached[2]
 
         overview_days = self._overview_days(manifest_paths)
         payload = {"available": True, "year": normalized_year, "revision": revision, "days": overview_days}
         if normalized_month is not None:
             payload["month"] = normalized_month
         with self._overview_lock:
-            self._overview_cache[cache_key] = (revision, payload)
+            self._overview_cache[cache_key] = (generation, revision, payload)
             self._overview_cache.move_to_end(cache_key)
             while len(self._overview_cache) > OVERVIEW_CACHE_SIZE:
                 self._overview_cache.popitem(last=False)
@@ -738,16 +834,15 @@ class RecordingLibrary:
         """
 
         normalized_day = self._validate_day(day)
-        root = self.root()
-        manifest_paths = self._day_manifest_paths(root, normalized_day)
-        revision = f"{root}:{self._manifest_revision(manifest_paths)}"
+        snapshot = self._day_snapshot(normalized_day)
+        revision = snapshot.revision
         with self._overview_lock:
             cached = self._attendance_cache.get(normalized_day)
-            if root.is_dir() and cached is not None and cached[0] == revision:
+            if snapshot.root_available and cached is not None and cached[0] == revision:
                 self._attendance_cache.move_to_end(normalized_day)
                 return cached[1]
-        day_start, day_end = self._day_bounds(normalized_day)
-        if not root.is_dir():
+        day_start, day_end = self.day_bounds(normalized_day)
+        if not snapshot.root_available:
             # A missing/unmounted recording root is different from a valid
             # recording store that simply has no footage for this day.  The
             # desktop can still use the authoritative attendance journal, but
@@ -765,11 +860,7 @@ class RecordingLibrary:
         candidates: dict[tuple[str, str, str, str], tuple[Path, dict[str, Any], dict[str, Any], float]] = {}
         movement_candidates: dict[str, tuple[Path, dict[str, Any], dict[str, Any], float]] = {}
         presence_candidates: list[dict[str, Any]] = []
-        for manifest_path in manifest_paths:
-            try:
-                manifest = load_manifest(manifest_path.parent)
-            except (OSError, ValueError, TypeError):
-                continue
+        for session_dir, manifest in snapshot.manifests:
             metadata = manifest.get("metadata")
             metadata = metadata if isinstance(metadata, Mapping) else {}
             started_at = self._epoch_from_iso(self._coverage_started_at(manifest))
@@ -777,12 +868,12 @@ class RecordingLibrary:
                 continue
             presence_candidates.extend(
                 self._recording_presence_evidence(
-                    manifest_path.parent,
+                    session_dir,
                     manifest,
                     started_at=started_at,
                 )
             )
-            group_id = str(metadata.get("event_group_id") or manifest_path.parent.name)
+            group_id = str(metadata.get("event_group_id") or session_dir.name)
             for event in self._recording_passage_events(manifest):
                 label = str(event.get("identity_label") or "").strip()
                 direction = str(event.get("direction") or "").casefold()
@@ -795,7 +886,7 @@ class RecordingLibrary:
                         previous_movement = movement_candidates.get(event_id)
                         if previous_movement is None or occurrence < previous_movement[3]:
                             movement_candidates[event_id] = (
-                                manifest_path.parent,
+                                session_dir,
                                 manifest,
                                 event,
                                 occurrence,
@@ -810,7 +901,7 @@ class RecordingLibrary:
                 key = (group_id, event_id, label, direction)
                 previous = candidates.get(key)
                 if previous is None or occurrence < previous[3]:
-                    candidates[key] = (manifest_path.parent, manifest, event, occurrence)
+                    candidates[key] = (session_dir, manifest, event, occurrence)
 
         events: list[dict[str, Any]] = []
         for (group_id, event_id, label, direction), (session_dir, manifest, event, fallback_at) in candidates.items():
@@ -1283,13 +1374,20 @@ class RecordingLibrary:
             # leaves the video/timing index ahead of samples.jsonl, never reuse
             # the last good row and paint stale identities onto a later frame.
             return [], self._manifest_source_size(manifest, slot)
-        try:
-            self._sample_stream.seek(self._sample_offsets[index])
-            payload = json.loads(self._sample_stream.readline().decode("utf-8"))
-        except (OSError, UnicodeDecodeError, json.JSONDecodeError, TypeError, ValueError):
-            return [], self._manifest_source_size(manifest, slot)
-        if not isinstance(payload, Mapping):
-            return [], self._manifest_source_size(manifest, slot)
+        payload_key = (key, index)
+        if self._sample_payload_key == payload_key and self._sample_payload is not None:
+            payload = self._sample_payload
+        else:
+            try:
+                self._sample_stream.seek(self._sample_offsets[index])
+                decoded = json.loads(self._sample_stream.readline().decode("utf-8"))
+            except (OSError, UnicodeDecodeError, json.JSONDecodeError, TypeError, ValueError):
+                return [], self._manifest_source_size(manifest, slot)
+            if not isinstance(decoded, Mapping):
+                return [], self._manifest_source_size(manifest, slot)
+            payload = decoded
+            self._sample_payload_key = payload_key
+            self._sample_payload = payload
         saved_tracks = payload.get("tracks")
         saved_tracks = saved_tracks if isinstance(saved_tracks, Mapping) else {}
         slot_payload = saved_tracks.get(slot)
@@ -1330,6 +1428,8 @@ class RecordingLibrary:
         self._sample_stream = None
         self._sample_key = None
         self._sample_offsets = []
+        self._sample_payload_key = None
+        self._sample_payload = None
         if stream is not None:
             try:
                 stream.close()
@@ -1561,6 +1661,9 @@ class RecordingLibrary:
 
     @staticmethod
     def _decode_target(state: _DecoderState, target_index: int) -> Any | None:
+        if state.last_frame_index == target_index and state.last_frame is not None:
+            return state.last_frame.copy()
+
         # Normal playback asks for nearby increasing frames. Read forward
         # instead of issuing a codec seek for every UI tick. Large jumps and
         # backwards seeks still use CAP_PROP_POS_FRAMES.
@@ -1568,6 +1671,8 @@ class RecordingLibrary:
         if target_index < state.next_frame_index or target_index - state.next_frame_index > forward_limit:
             state.capture.set(cv2.CAP_PROP_POS_FRAMES, float(target_index))
             state.next_frame_index = target_index
+            state.last_frame_index = None
+            state.last_frame = None
 
         frame = None
         while state.next_frame_index <= target_index:
@@ -1576,6 +1681,9 @@ class RecordingLibrary:
                 return None
             frame = decoded
             state.next_frame_index += 1
+        if frame is not None:
+            state.last_frame_index = target_index
+            state.last_frame = frame.copy()
         return frame
 
     def _open_capture(self, slot: str, path: Path, key: tuple[str, str]) -> _DecoderState:
@@ -1609,12 +1717,29 @@ class RecordingLibrary:
             raise ValueError("invalid recording session")
         root = self.root()
         session_dir = (root / value).resolve()
-        if session_dir.parent != root or not (session_dir / "manifest.json").is_file():
+        manifest_path = session_dir / "manifest.json"
+        if session_dir.parent != root or not manifest_path.is_file():
             raise FileNotFoundError("recording session not found")
         try:
-            return session_dir, load_manifest(session_dir)
+            stat = manifest_path.stat()
+            signature = (int(stat.st_mtime_ns), int(stat.st_size))
+        except OSError as exc:
+            raise FileNotFoundError("recording manifest is unavailable") from exc
+        with self._session_lock:
+            cached = self._session_cache.get(value)
+            if cached is not None and cached[0] == signature:
+                self._session_cache.move_to_end(value)
+                return cached[1], cached[2]
+        try:
+            manifest = load_manifest(session_dir)
         except (OSError, ValueError, TypeError) as exc:
             raise FileNotFoundError("recording manifest is unavailable") from exc
+        with self._session_lock:
+            self._session_cache[value] = (signature, session_dir, manifest)
+            self._session_cache.move_to_end(value)
+            while len(self._session_cache) > SESSION_CACHE_SIZE:
+                self._session_cache.popitem(last=False)
+        return session_dir, manifest
 
     @staticmethod
     def _video_path(session_dir: Path, manifest: Mapping[str, Any], slot: str) -> Path:

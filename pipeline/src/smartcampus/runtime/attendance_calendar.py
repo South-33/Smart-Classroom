@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections import OrderedDict
 from datetime import datetime
 import hashlib
 import json
@@ -26,9 +27,30 @@ class AttendanceCalendar:
         self.journal_path = journal_path
         self.cache_dir = cache_dir or Path.home() / ".cache" / "smartcampus" / "attendance-calendar"
         self._lock = threading.Lock()
+        self._month_cache: OrderedDict[str, tuple[str, dict[str, Any]]] = OrderedDict()
+
+    def _generation(self, root: Path) -> str:
+        recording = self.library._store_generation(root)
+        journal_parts: list[str] = []
+        for path in (self.journal_path, Path(f"{self.journal_path}-wal")):
+            try:
+                stat = path.stat()
+                journal_parts.append(f"{path.name}:{stat.st_mtime_ns}:{stat.st_size}")
+            except OSError:
+                journal_parts.append(f"{path.name}:missing")
+        journal = "|".join(journal_parts)
+        return f"{recording}:{journal}"
 
     def month(self, month: str) -> dict[str, Any]:
         month = self.library._validate_month(month)
+        root = self.library.root()
+        generation = self._generation(root)
+        with self._lock:
+            cached = self._month_cache.get(month)
+            if cached is not None and cached[0] == generation:
+                self._month_cache.move_to_end(month)
+                return cached[1]
+
         year, month_number = map(int, month.split("-"))
         start = datetime(year, month_number, 1).timestamp()
         end = datetime(year + (month_number == 12), month_number % 12 + 1, 1).timestamp()
@@ -49,7 +71,6 @@ class AttendanceCalendar:
                         labels.setdefault(day, set()).add(label)
             except (OSError, sqlite3.Error):
                 errors.append("Attendance journal could not be read")
-        root = self.library.root()
         if not root.is_dir():
             errors.append("Recording archive is unavailable")
         else:
@@ -60,12 +81,19 @@ class AttendanceCalendar:
                     labels.setdefault(day, set()).update(people)
             except (OSError, ValueError, TypeError, KeyError):
                 errors.append("Recording calendar could not be read")
-        return {
+        payload = {
             "available": not errors,
             "month": month,
             "days": [{"date": day, "labels": sorted(people)} for day, people in sorted(labels.items())],
             **({"error": "; ".join(errors)} if errors else {}),
         }
+        if payload["available"]:
+            with self._lock:
+                self._month_cache[month] = (generation, payload)
+                self._month_cache.move_to_end(month)
+                while len(self._month_cache) > 6:
+                    self._month_cache.popitem(last=False)
+        return payload
 
     def _recording_labels(self, root: Path, month: str) -> dict[str, set[str]]:
         root_key = hashlib.sha256(str(root).encode()).hexdigest()[:16]

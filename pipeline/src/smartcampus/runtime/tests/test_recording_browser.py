@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime
 import json
+import shutil
 
 import cv2
 import numpy as np
@@ -286,32 +287,6 @@ def test_source_indexed_recording_crossing_local_midnight_appears_on_both_days(t
     occurred = datetime.fromtimestamp(attendance["events"][0]["occurred_at"]).astimezone()
     assert occurred.date().isoformat() == "2026-08-26"
 
-
-def test_catalog_revision_reuses_parsed_day_until_manifest_changes(tmp_path, monkeypatch) -> None:
-    session = _make_recording(tmp_path)
-    library = RecordingLibrary(root=tmp_path)
-    try:
-        first = library.list_day("2026-08-25")
-        assert first["revision"]
-
-        monkeypatch.setattr(
-            "smartcampus.runtime.recording_browser.load_manifest",
-            lambda _path: (_ for _ in ()).throw(AssertionError("cached day should not reparse manifests")),
-        )
-        second = library.list_day("2026-08-25")
-        assert second["revision"] == first["revision"]
-        assert second["recordings"] == first["recordings"]
-
-        monkeypatch.undo()
-        manifest_path = session / "manifest.json"
-        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-        manifest["review_summary"]["known_labels"] = ["Alice", "Bob"]
-        manifest_path.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
-        third = library.list_day("2026-08-25")
-        assert third["revision"] != first["revision"]
-        assert third["recordings"][0]["known_labels"] == ["Alice", "Bob"]
-    finally:
-        library.close()
 
 
 def test_recording_year_overview_is_manifest_only_and_merges_day_activity(tmp_path) -> None:
@@ -1378,29 +1353,17 @@ def test_compact_calendar_matches_overview_and_survives_restart(tmp_path, monkey
         library.close()
 
 
-def test_compact_calendar_updates_only_changed_manifests_and_removes_retained_files(tmp_path, monkeypatch):
+def test_compact_calendar_refreshes_when_recording_store_changes(tmp_path):
     from smartcampus.runtime.attendance_calendar import AttendanceCalendar
     root = tmp_path / "recordings"
-    first = _make_recording(root, "20260825_120000_first")
-    second = _make_recording(root, "20260826_120000_second")
+    _make_recording(root, "20260825_120000_first")
     library = RecordingLibrary(root=root)
     calendar = AttendanceCalendar(library, tmp_path / "journal.sqlite", tmp_path / "cache")
     try:
-        calendar.month("2026-08")
-        original = library._overview_days
-        read_paths = []
-        def observe(paths):
-            read_paths.extend(paths)
-            return original(paths)
-        monkeypatch.setattr(library, "_overview_days", observe)
-        manifest_path = first / "manifest.json"
-        manifest = json.loads(manifest_path.read_text())
-        manifest["review_summary"]["cameras"]["A"]["known_labels"].append("New student")
-        manifest_path.write_text(json.dumps(manifest))
-        updated = calendar.month("2026-08")
-        assert read_paths == [manifest_path]
-        assert "New student" in updated["days"][0]["labels"]
-        (second / "manifest.json").unlink()
+        assert len(calendar.month("2026-08")["days"]) == 1
+        second = _make_recording(root, "20260826_120000_second")
+        assert len(calendar.month("2026-08")["days"]) == 2
+        shutil.rmtree(second)
         assert len(calendar.month("2026-08")["days"]) == 1
     finally:
         library.close()

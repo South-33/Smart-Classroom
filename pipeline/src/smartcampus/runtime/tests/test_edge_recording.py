@@ -1,5 +1,4 @@
 import json
-import gzip
 
 import numpy as np
 import pytest
@@ -93,8 +92,9 @@ def test_recorder_persists_frame_identity_and_availability_metadata(tmp_path, mo
 
     manifest = load_manifest(session_dir)
     assert manifest["source_frame_sizes"] == {"A": [1920, 1080], "B": [1920, 1080]}
-    with gzip.open(session_dir / manifest["samples_file"], "rt", encoding="utf-8") as handle:
-        sample = json.loads(handle.readline())
+    sample = json.loads(
+        (session_dir / manifest["samples_file"]).read_text(encoding="utf-8").splitlines()[0]
+    )
 
     assert sample["A"] == {
         "sequence": 10,
@@ -166,10 +166,8 @@ def test_recorder_keeps_only_new_pairs_and_writes_manifest(tmp_path, monkeypatch
     assert manifest["review_summary"]["has_people"] is True
     assert manifest["review_summary"]["peak_people"] == 1
     assert manifest["review_summary"]["cameras"]["A"]["unique_tracks"] == 1
-    assert manifest["samples_file"] == "samples.jsonl.gz"
-    assert not (session_dir / "samples.jsonl").exists()
-    with gzip.open(session_dir / manifest["samples_file"], "rt", encoding="utf-8") as handle:
-        samples = handle.read().splitlines()
+    assert manifest["samples_file"] == "samples.jsonl"
+    samples = (session_dir / manifest["samples_file"]).read_text(encoding="utf-8").splitlines()
     assert len(samples) == 2
     saved_track = json.loads(samples[0])["tracks"]["A"]["tracks"][0]
     assert saved_track["track_id"] == 7

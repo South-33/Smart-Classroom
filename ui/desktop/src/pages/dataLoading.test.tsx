@@ -49,14 +49,20 @@ it("loads one catalog on opening and retries failures without a manual retry ban
 it("requests a compact calendar and only one day of detailed attendance", async () => {
   vi.mocked(apiGet).mockImplementation(async (path) => {
     if (path.includes("/calendar?")) return { available: true, days: [] };
-    return { available: true, complete: true, events: [], presence_events: [] };
+    return {
+      available: true,
+      date: "2026-09-25",
+      journal: { available: true, complete: true, events: [] },
+      recording: { available: true, events: [], presence_events: [] },
+    };
   });
   await act(async () => root.render(<AttendancePage status={null} active />));
   const paths = vi.mocked(apiGet).mock.calls.map(([path]) => path);
   expect(paths.some((path) => path.includes("/attendance/calendar?month="))).toBe(true);
   expect(paths.some((path) => path.includes("/recordings/overview"))).toBe(false);
-  const journal = new URL(paths.find((path) => path.startsWith("/api/v1/attendance?"))!, "http://test");
-  expect(Number(journal.searchParams.get("end")) - Number(journal.searchParams.get("start"))).toBe(86400);
+  const dayRequests = paths.filter((path) => path.startsWith("/api/v1/attendance?"));
+  expect(dayRequests).toHaveLength(1);
+  expect(new URL(dayRequests[0], "http://test").searchParams.get("date")).toBeTruthy();
 });
 
 it("opens attendance evidence at its exact wall-clock time instead of a nearby recording marker", async () => {

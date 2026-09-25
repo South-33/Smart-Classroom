@@ -320,7 +320,7 @@ def test_track_metadata_comes_from_the_exact_recording_frame(tmp_path):
             frame=np.zeros((24, 32, 3), dtype=np.uint8),
             metadata={
                 "source_frame_size": [1920, 1080],
-                "tracks": [] if slot == "A" else [{"track_id": 8}],
+                "tracks": [] if slot == "A" else [{"track_id": 8, "face_blur_score": 123.0}],
                 "recording_available": slot != "A",
                 "recording_unavailable_reason": "low_light" if slot == "A" else None,
                 "detector_signal": {
@@ -334,7 +334,16 @@ def test_track_metadata_comes_from_the_exact_recording_frame(tmp_path):
     }
     # Deliberately stale status frame indices must no longer erase the exact
     # metadata carried atomically with the recording frame.
-    status = _status()
+    status = _status(
+        event={
+            "event_id": "passage-now",
+            "status": "confirmed",
+            "direction": "entry",
+            "timestamp_ms": 1234.0,
+            "source": {"slot_id": "A", "camera_role": "inside", "bbox": [1, 2, 3, 4]},
+            "settlement": {"debug": "not-recorded"},
+        }
+    )
     status["streams"]["A"]["frame_index"] = 3
     status["streams"]["B"]["frame_index"] = 4
 
@@ -349,7 +358,18 @@ def test_track_metadata_comes_from_the_exact_recording_frame(tmp_path):
     assert payload["A"]["detector_signal"]["luma"] == 8.5
     assert payload["B"]["recording_available"] is True
     assert payload["B"]["tracks"][0]["track_id"] == 8
-    assert payload["passage"] == status["passage"]
+    assert "face_blur_score" not in payload["B"]["tracks"][0]
+    assert payload["passage"] == {
+        "events": [
+            {
+                "event_id": "passage-now",
+                "direction": "entry",
+                "status": "confirmed",
+                "timestamp_ms": 1234.0,
+                "source": {"slot_id": "A", "camera_role": "inside"},
+            }
+        ],
+    }
 
 
 def test_event_metadata_contains_only_current_trigger_state(tmp_path):
@@ -2001,10 +2021,31 @@ def test_validation_audit_output_size_is_audit_only(tmp_path):
         ipc_dir=tmp_path / "ipc",
         status_path=tmp_path / "status.json",
     )
+    recorder.latest_status = _status()
+    recorder.latest_status["passage"].update(
+        {
+            "enabled": True,
+            "mode": "active_residual",
+            "candidate_id": "active-residual-h025-s421",
+            "parent_model_sha256": "parent-sha",
+            "rolling_proposer_model_sha256": "proposer-sha",
+            "pair_scorer_sha256": "scorer-sha",
+            "recent_decisions": [{"debug": "not-manifest-provenance"}],
+        }
+    )
 
     recorder._start_session(0.0, RETENTION_BACKGROUND, fps=2.0, validation_audit=False)
     assert recorder.recorder is not None
     assert recorder.recorder.output_size is None
+    manifest = json.loads((recorder.current_session / "manifest.json").read_text(encoding="utf-8"))
+    assert manifest["metadata"]["passage"] == {
+        "enabled": True,
+        "mode": "active_residual",
+        "candidate_id": "active-residual-h025-s421",
+        "parent_model_sha256": "parent-sha",
+        "rolling_proposer_model_sha256": "proposer-sha",
+        "pair_scorer_sha256": "scorer-sha",
+    }
     recorder._close_session()
 
     recorder._start_session(1.0, RETENTION_BACKGROUND, fps=15.0, validation_audit=True)

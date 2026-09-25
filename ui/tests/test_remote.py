@@ -194,7 +194,7 @@ def test_remote_bridge_exposes_room_control_without_sharing_credentials(tmp_path
             server_thread.join(timeout=3.0)
 
 
-def test_remote_bridge_exposes_persistent_attendance_history(tmp_path) -> None:
+def test_remote_bridge_exposes_day_attendance_with_recording_evidence(tmp_path) -> None:
     attendance_path = tmp_path / "attendance.sqlite3"
     store = AttendanceStore(attendance_path, run_id="remote-test")
     store.record_presence(
@@ -214,12 +214,17 @@ def test_remote_bridge_exposes_persistent_attendance_history(tmp_path) -> None:
     server_thread = threading.Thread(target=server.serve_forever, daemon=True)
     try:
         server_thread.start()
-        client = RemoteClient(f"http://127.0.0.1:{server.httpd.server_port}")
-        payload = client.get_attendance()
+        connection = http.client.HTTPConnection("127.0.0.1", server.httpd.server_port, timeout=3.0)
+        connection.request("GET", f"/api/v1/attendance?date={time.strftime('%Y-%m-%d')}")
+        response = connection.getresponse()
+        payload = json.loads(response.read().decode("utf-8"))
+        connection.close()
+        assert response.status == 200
         assert payload["available"] is True
-        assert len(payload["events"]) == 1
-        assert payload["events"][0]["subject_id"] == "known:Alice"
-        assert payload["events"][0]["kind"] == "seen_inside"
+        assert len(payload["journal"]["events"]) == 1
+        assert payload["journal"]["events"][0]["subject_id"] == "known:Alice"
+        assert payload["journal"]["events"][0]["kind"] == "seen_inside"
+        assert payload["recording"]["events"] == []
     finally:
         if server_thread.ident is not None:
             server.httpd.shutdown()

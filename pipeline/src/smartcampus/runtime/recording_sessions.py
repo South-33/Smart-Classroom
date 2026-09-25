@@ -15,8 +15,6 @@ from .preview_ipc import PreviewFrame
 from .recording_ipc import RecordingFrame
 from .recording_sidecars import (
     SAMPLES_JSONL,
-    SAMPLES_JSONL_GZ,
-    compress_closed_jsonl,
     open_jsonl_text,
 )
 from .recording_timing import (
@@ -735,20 +733,6 @@ class DualPreviewRecorder:
     def _finish_manifest(self) -> None:
         if self._manifest is None or self._session_dir is None:
             return
-        if self.error is None:
-            samples_path = self._session_dir / SAMPLES_JSONL
-            if samples_path.is_file():
-                try:
-                    compression = compress_closed_jsonl(samples_path)
-                except (OSError, ValueError) as exc:
-                    # Compression is a storage optimization, not captured
-                    # evidence. Preserve the complete plain sidecar if it fails.
-                    self._manifest["sidecar_compression_warning"] = (
-                        f"{type(exc).__name__}: {exc}"
-                    )
-                else:
-                    self._manifest["samples_file"] = SAMPLES_JSONL_GZ
-                    self._manifest["sidecar_compression"] = {"samples": compression}
         payload_bytes = sum(
             child.stat().st_size
             for child in self._session_dir.iterdir()
