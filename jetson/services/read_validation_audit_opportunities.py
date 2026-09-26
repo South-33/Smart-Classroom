@@ -19,6 +19,16 @@ from typing import Any, Mapping
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
 DEFAULT_COLLECTOR_SOURCE = ROOT_DIR / "pipeline" / "src" / "smartcampus" / "runtime" / "automatic_recording.py"
+PASSAGE_BINDING_FIELDS = (
+    "mode",
+    "candidate_id",
+    "qualification_only",
+    "model_sha256",
+    "profile_sha256",
+    "parent_model_sha256",
+    "rolling_proposer_model_sha256",
+    "pair_scorer_sha256",
+)
 
 
 def _sha256_file(path: Path) -> str | None:
@@ -70,9 +80,9 @@ def _safe_row(row: Mapping[str, Any]) -> dict[str, Any]:
             "contrast": _finite_number(input_state.get("contrast")),
         },
         "runtime_binding": {
-            "mode": runtime.get("mode"),
-            "candidate_id": runtime.get("candidate_id"),
-            "profile_sha256": runtime.get("profile_sha256"),
+            field: runtime.get(field)
+            for field in PASSAGE_BINDING_FIELDS
+            if runtime.get(field) not in (None, "")
         },
     }
     session_id = row.get("session_id")

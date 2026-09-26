@@ -47,9 +47,12 @@ def test_safe_snapshot_exposes_only_candidate_blind_opportunity_fields() -> None
                     "face_name": "must-not-leak",
                 },
                 "runtime_binding": {
-                    "mode": "v32_personvit",
-                    "candidate_id": "candidate-v32",
-                    "profile_sha256": "a" * 64,
+                    "mode": "active_residual",
+                    "candidate_id": "active-residual-h025-s421",
+                    "qualification_only": True,
+                    "parent_model_sha256": "a" * 64,
+                    "rolling_proposer_model_sha256": "b" * 64,
+                    "pair_scorer_sha256": "c" * 64,
                     "event_id": "must-not-leak",
                 },
                 "trigger_reasons": ["must-not-leak"],
@@ -77,6 +80,14 @@ def test_safe_snapshot_exposes_only_candidate_blind_opportunity_fields() -> None
     assert "trigger_reasons" not in safe_row
     assert "event_id" not in safe_row["runtime_binding"]
     assert "face_name" not in safe_row["input"]
+    assert safe_row["runtime_binding"] == {
+        "mode": "active_residual",
+        "candidate_id": "active-residual-h025-s421",
+        "qualification_only": True,
+        "parent_model_sha256": "a" * 64,
+        "rolling_proposer_model_sha256": "b" * 64,
+        "pair_scorer_sha256": "c" * 64,
+    }
 
 
 def test_safe_snapshot_represents_absent_ledger_as_empty_boundary() -> None:

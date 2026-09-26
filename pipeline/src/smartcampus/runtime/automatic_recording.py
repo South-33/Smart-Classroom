@@ -74,6 +74,11 @@ PASSAGE_PROVENANCE_FIELDS = (
     "rolling_proposer_model_sha256",
     "pair_scorer_sha256",
 )
+VALIDATION_AUDIT_PASSAGE_BINDING_FIELDS = tuple(
+    field
+    for field in PASSAGE_PROVENANCE_FIELDS
+    if field not in {"enabled", "run_id"}
+)
 
 PASSAGE_EVENT_FIELDS = (
     "event_id",
@@ -1241,9 +1246,9 @@ class AutomaticRecorder:
         status = self.latest_status if isinstance(self.latest_status, Mapping) else {}
         passage = status.get("passage") if isinstance(status.get("passage"), Mapping) else {}
         return {
-            "mode": passage.get("mode"),
-            "candidate_id": passage.get("candidate_id"),
-            "profile_sha256": passage.get("profile_sha256"),
+            field: passage.get(field)
+            for field in VALIDATION_AUDIT_PASSAGE_BINDING_FIELDS
+            if passage.get(field) not in (None, "")
         }
 
     @staticmethod

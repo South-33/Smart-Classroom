@@ -96,8 +96,8 @@ def build_status() -> dict[str, object]:
             },
             {
                 "priority": 6,
-                "gap": "Brier/ECE/reliability reports exist and active world/timing APIs still have legacy delegates",
-                "next": "use high-confidence errors as reconstruction targets; fit calibration on synthetic only, and migrate legacy primitives only when changing them",
+                "gap": "Brier/ECE/reliability reports exist but calibration still needs broader synthetic failure coverage",
+                "next": "use high-confidence errors as reconstruction targets and fit calibration on synthetic only",
             },
         ],
         "working_surface": {
@@ -117,7 +117,7 @@ def build_status() -> dict[str, object]:
             "failure_reconstruction": "dev.ps1 validate passage reconstruct --help",
             "tests": "dev.ps1 test pipeline/src/smartcampus/passage/tests -q",
         },
-        "legacy": {
+        "historical_constraints": {
             "current_pilot_checkpoint": "passage_current.pt includes installed-data supervision; do not initialize a synthetic-only candidate from it",
             "pilot_passage": "historical prospective qualification/evidence compatibility only; not the active model-development objective",
             "rule": "historical artifacts may stay immutable for reproducibility; active model, architecture, synthetic data and harness are mutable",

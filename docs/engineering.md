@@ -67,7 +67,7 @@ Production uses SFSORT for camera-local physical association and the recognition
 
 When a new same-camera track is geometrically plausible against a recently face-verified retired track, `appearance_recovery_candidate` carries only source track IDs for a short evidence window. The automatic recorder may promote that window under `continuity_rescue_candidate` so later face truth can be reviewed. This evidence path does not grant identity by itself.
 
-Historical learned-ReID and V30/V32 experiments are preserved in Git/archive history, not the production package. A future learned fallback should be introduced only for a demonstrated residual that the current tracker + cheap cue cannot handle, and should be evaluated as a new bounded feature rather than reviving the retired queue/model stack.
+Historical learned-ReID and V30/V32 experiments are preserved in Git history/tags, not the production package. A future learned fallback should be introduced only for a demonstrated residual that the current tracker + cheap cue cannot handle, and should be evaluated as a new bounded feature rather than reviving the retired queue/model stack.
 
 ### Pose reuses the detector camera tensor
 
@@ -188,7 +188,7 @@ Person-height reporting uses original-frame buckets `>400`, `250-400`, `150-250`
 
 ## Measurements that still explain current choices
 
-Keep only conclusions that still constrain the current system. Exact historical runs, hashes, and rejected experiment diaries live in Git/archive history. Rerun the current validation command before making a new performance claim.
+Keep only conclusions that still constrain the current system. Exact historical runs, hashes, and rejected experiment diaries live in Git history/tags. Rerun the current validation command before making a new performance claim.
 
 - **Tracking:** SFSORT remains the camera-local physical-association owner. Production uses `high=0.30`, `low=0.05`, `new=0.30`, `match_first=0.67`, `match_second=0.30`, and `track_first_margin=0.005`. Low-tier detections may recover an existing track but may not create one. Duplicate/nested new-track suppression is part of the current safety contract.
 - **Identity safety:** hard identity is withheld on non-reciprocal association or margin `<= 0.175` and requires fresh face verification to become hard again. The CPU body-appearance cue may restore only short-lived provisional identity.
@@ -249,4 +249,4 @@ Keep only conclusions that still constrain the current system. Exact historical 
 | Fragmented MP4 recording | Not promoted. CPU use exceeded the recorder quota. | Hardware encoding becomes available or CPU cost drops. |
 | MJPEG or software H.264 recording | Rejected. CPU and storage costs were worse than `mp4v`. | A low-cost hardware encoder is qualified. |
 
-Old scripts that only reproduce these decisions belong in the archive for the room that owns them. They are not normal starting points and do not need active tests unless they become useful again.
+Old scripts that only reproduce these decisions belong in Git history, not the active tree. They are not normal starting points and do not need active tests unless they become useful again.

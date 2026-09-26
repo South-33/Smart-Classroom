@@ -91,9 +91,13 @@ def _status_with_inside_signal(*, usable: bool | None, enabled: bool = True):
     }
     status["passage"].update(
         {
-            "mode": "v32_personvit",
-            "candidate_id": "passage-v32",
-            "profile_sha256": "a" * 64,
+            "mode": "active_residual",
+            "candidate_id": "active-residual-h025-s421",
+            "qualification_only": True,
+            "model_sha256": "a" * 64,
+            "parent_model_sha256": "a" * 64,
+            "rolling_proposer_model_sha256": "b" * 64,
+            "pair_scorer_sha256": "c" * 64,
         }
     )
     return status
@@ -1149,9 +1153,13 @@ def test_input_qualified_audit_skips_unusable_inside_signal_without_rotating_vid
     assert [row["disposition"] for row in rows] == ["input_unavailable"]
     assert rows[0]["input"]["usable"] is False
     assert rows[0]["runtime_binding"] == {
-        "mode": "v32_personvit",
-        "candidate_id": "passage-v32",
-        "profile_sha256": "a" * 64,
+        "mode": "active_residual",
+        "candidate_id": "active-residual-h025-s421",
+        "qualification_only": True,
+        "model_sha256": "a" * 64,
+        "parent_model_sha256": "a" * 64,
+        "rolling_proposer_model_sha256": "b" * 64,
+        "pair_scorer_sha256": "c" * 64,
     }
     # The opportunity ledger is deliberately blind to semantic runtime state.
     serialized = json.dumps(rows)

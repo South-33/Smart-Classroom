@@ -2,6 +2,17 @@
   "installCommand": "npx --yes pnpm@10.26.2 --dir web install --frozen-lockfile",
   "buildCommand": "npx --yes pnpm@10.26.2 --dir web run build",
   "outputDirectory": "web/dist",
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        { "key": "X-Content-Type-Options", "value": "nosniff" },
+        { "key": "X-Frame-Options", "value": "DENY" },
+        { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
+        { "key": "Permissions-Policy", "value": "camera=(self), microphone=(), geolocation=()" }
+      ]
+    }
+  ],
   "redirects": [
     {
       "source": "/student",
