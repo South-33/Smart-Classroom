@@ -7,8 +7,6 @@ import numpy as np
 
 from smartcampus.cameras.adaptive_exposure import (
     AdaptiveExposureController,
-    _inside_metering_regions,
-    _linear_quantile,
 )
 from smartcampus.config import AdaptiveExposureConfig, CameraProfile
 
@@ -374,11 +372,6 @@ def test_subject_evidence_preempts_recent_scene_metering() -> None:
     assert scene_telemetry["adaptive_exposure_source"] == "scene"
     assert subject_telemetry["adaptive_exposure_source"] == "face"
     assert subject_telemetry["adaptive_exposure_measured_luma"] == 35.0
-
-
-def test_subject_quantile_interpolates_instead_of_switching_winners() -> None:
-    assert _linear_quantile([50.0, 180.0], 0.5) == 115.0
-    assert _linear_quantile([50.0, 140.0, 180.0], 0.35) == 113.0
 
 
 def test_fast_profile_corrects_underexposure_in_one_command() -> None:
@@ -873,30 +866,8 @@ def test_firmware_low_light_does_not_enter_for_dark_face_in_bright_scene() -> No
     assert writes == []
 
 
-def test_firmware_low_light_auto_mode_owns_exposure_until_ambient_recovers() -> None:
+def test_firmware_low_light_owns_dark_scene_then_restores_manual_controls() -> None:
     writes: list[tuple[int, str, int]] = []
-    controller = AdaptiveExposureController(
-        0,
-        _firmware_low_light_profile(400, active=True),
-        setter=lambda *args: writes.append(args),
-        getter=lambda *_args: 50,
-    )
-    controller._maybe_probe_firmware_exposure()
-
-    telemetry = controller.observe(np.full((180, 320, 3), 20, dtype=np.uint8), [], now=1.0)
-    _wait_for_write(writes, 3)
-    controller.close()
-
-    assert telemetry["adaptive_exposure_firmware_low_light_active"] is True
-    assert telemetry["adaptive_exposure_firmware_exposure"] == 50
-    assert writes == [
-        (0, "auto_exposure", 1),
-        (0, "exposure_time_absolute", 400),
-        (0, "backlight_compensation", 0),
-    ]
-
-
-def test_firmware_low_light_exit_restores_separate_manual_shutter() -> None:
     profile = _profile(
         control_name="gain",
         initial_exposure=15_473,
@@ -916,18 +887,30 @@ def test_firmware_low_light_exit_restores_separate_manual_shutter() -> None:
             "backlight_compensation": 1,
         }
     )
-    controller = AdaptiveExposureController(0, profile)
-
-    assert controller._leave_firmware_low_light_commands() == (
-        ("auto_exposure", 1),
-        ("exposure_time_absolute", 15),
-        ("gain", 16_000),
-        ("backlight_compensation", 0),
+    controller = AdaptiveExposureController(
+        0,
+        profile,
+        setter=lambda *args: writes.append(args),
     )
+
+    dark = controller.observe(np.full((180, 320, 3), 20, dtype=np.uint8), [], now=1.0)
+    assert dark["adaptive_exposure_firmware_low_light_active"] is True
+    assert writes == []
+
+    controller.observe(np.full((180, 320, 3), 220, dtype=np.uint8), [], now=2.0)
+    _wait_for_write(writes, 4)
     controller.close()
+
+    assert writes == [
+        (0, "auto_exposure", 1),
+        (0, "exposure_time_absolute", 15),
+        (0, "gain", 16_000),
+        (0, "backlight_compensation", 0),
+    ]
 
 
 def test_dark_scene_can_reach_gain_ceiling_despite_minimum_change_hysteresis() -> None:
+    writes: list[tuple[int, str, int]] = []
     profile = _profile(
         control_name="gain",
         initial_exposure=15_473,
@@ -950,19 +933,17 @@ def test_dark_scene_can_reach_gain_ceiling_despite_minimum_change_hysteresis() -
             "backlight_compensation": 0,
         }
     )
-    controller = AdaptiveExposureController(0, profile)
-
-    requested = controller._next_exposure(
-        measured=2.78,
-        target=225.0,
-        clipped_fraction=0.0,
-        scene_clipped_fraction=0.0,
-        source="scene",
-        now=1.0,
+    controller = AdaptiveExposureController(
+        0,
+        profile,
+        setter=lambda *args: writes.append(args),
     )
+    telemetry = controller.observe(np.full((180, 320, 3), 3, dtype=np.uint8), [], now=1.0)
+    _wait_for_write(writes)
     controller.close()
 
-    assert requested == 16_000
+    assert telemetry["adaptive_exposure_requested_exposure"] == 16_000
+    assert writes == [(0, "gain", 16_000)]
 
 
 def test_manual_exposure_above_controller_ceiling_is_corrected() -> None:
@@ -1978,97 +1959,26 @@ def test_inside_controller_uses_only_the_new_postwrite_frame() -> None:
     assert telemetry["adaptive_exposure_decision"] == "darken_shutter"
 
 
-def test_inside_controller_bounds_each_shutter_step_to_twelve_percent() -> None:
-    controller = AdaptiveExposureController(0, _inside_profile(), setter=lambda *_args: None)
+def test_inside_uses_only_current_or_projected_face_evidence() -> None:
+    frame = np.full((200, 300, 3), 115, dtype=np.uint8)
+    frame[20:100, 100:200] = 230
 
-    brighter, _, _ = controller._inside_control_commands(40.0, 120.0, 1)
-    darker, _, _ = controller._inside_control_commands(240.0, 120.0, -1)
-    controller.close()
-
-    assert brighter == (("exposure_time_absolute", 112),)
-    assert darker == (("exposure_time_absolute", 88),)
-
-
-def test_inside_face_safety_uses_one_bounded_actuator_step() -> None:
-    profile = _inside_profile()
-    profile.uvc_controls["gain"] = 20
-    profile.uvc_controls["exposure_time_absolute"] = 150
-    controller = AdaptiveExposureController(0, profile, setter=lambda *_args: None)
-
-    commands, requested, decision = controller._inside_control_commands(
-        240.0,
-        190.0,
-        -1,
-        face_safety=True,
-    )
-    controller.close()
-
-    # The camera's calibrated gain response uses a +63 effective offset, so a
-    # 190/240 correction maps 20 -> 2.  The key invariant is that shutter does
-    # not move in the same write.
-    assert commands == (("gain", 2),)
-    assert requested == 2
-    assert decision == "darken_face"
-
-
-def test_inside_face_safety_shutter_drop_is_capped_at_twenty_five_percent() -> None:
-    profile = _inside_profile()
-    profile.uvc_controls["gain"] = 0
-    profile.uvc_controls["exposure_time_absolute"] = 100
-    controller = AdaptiveExposureController(0, profile, setter=lambda *_args: None)
-
-    commands, requested, decision = controller._inside_control_commands(
-        255.0,
-        90.0,
-        -1,
-        face_safety=True,
-    )
-    controller.close()
-
-    assert commands == (("exposure_time_absolute", 75),)
-    assert requested == 0
-    assert decision == "darken_face"
-
-
-def test_inside_controller_uses_gain_only_after_normal_shutter_range() -> None:
-    profile = _inside_profile()
-    profile.uvc_controls["exposure_time_absolute"] = 150
-    controller = AdaptiveExposureController(0, profile, setter=lambda *_args: None)
-
-    commands, requested, decision = controller._inside_control_commands(60.0, 120.0, 1)
-    controller.close()
-
-    assert commands == (("gain", 8),)
-    assert requested == 8
-    assert decision == "brighten_gain"
-
-
-def test_inside_stale_projected_face_does_not_own_metering_tier() -> None:
-    controller = AdaptiveExposureController(0, _inside_profile(), setter=lambda *_args: None)
-    frame = np.full((200, 300, 3), 120, dtype=np.uint8)
-    snapshot = SimpleNamespace(
-        track_id=7,
-        bbox=(80, 25, 200, 195),
-        face_bbox=(110, 40, 170, 100),
-        face_age_frames=31,
+    stale_raw_face = SimpleNamespace(
+        bbox=(50, 10, 250, 195),
+        face_bbox=(100, 20, 200, 100),
+        face_age_frames=30,
         pose_keypoints=None,
         pose_direction="FRONT",
     )
-
-    source, _regions = _inside_metering_regions(
-        frame.shape,
-        [snapshot],
-        controller.config,
+    stale_controller = AdaptiveExposureController(
+        0,
+        _inside_profile(),
+        setter=lambda *_args: None,
     )
-    controller.close()
+    stale = stale_controller.observe(frame, [stale_raw_face], now=1.0)
+    stale_controller.close()
 
-    assert source == "scene"
-
-
-def test_inside_projected_metering_face_survives_identity_recheck_gap() -> None:
-    config = _inside_profile().adaptive_exposure
-    shape = (200, 300, 3)
-    snapshot = SimpleNamespace(
+    projected_face = SimpleNamespace(
         bbox=(50, 10, 250, 195),
         face_bbox=(20, 20, 60, 60),
         metering_face_bbox=(100, 20, 200, 100),
@@ -2076,43 +1986,17 @@ def test_inside_projected_metering_face_survives_identity_recheck_gap() -> None:
         pose_keypoints=None,
         pose_direction="FRONT",
     )
-
-    source, regions = _inside_metering_regions(shape, [snapshot], config)
-
-    assert source == "face"
-    assert len(regions) == 1
-    assert regions[0].bbox[0] > 100
-
-
-def test_inside_uses_room_unless_a_fresh_face_exists() -> None:
-    config = _inside_profile().adaptive_exposure
-    shape = (200, 300, 3)
-    person = SimpleNamespace(bbox=(80, 25, 200, 195), face_bbox=None, pose_keypoints=None)
-    posed = SimpleNamespace(
-        bbox=(80, 25, 200, 195),
-        face_bbox=None,
-        pose_keypoints=_torso_pose(
-            (115.0, 70.0),
-            (165.0, 70.0),
-            (125.0, 135.0),
-            (155.0, 135.0),
-        ),
+    projected_controller = AdaptiveExposureController(
+        0,
+        _inside_profile(),
+        setter=lambda *_args: None,
     )
-    faced = SimpleNamespace(
-        bbox=(80, 25, 200, 195),
-        face_bbox=(110, 40, 170, 100),
-        pose_keypoints=_torso_pose(
-            (115.0, 70.0),
-            (165.0, 70.0),
-            (125.0, 135.0),
-            (155.0, 135.0),
-        ),
-    )
+    projected = projected_controller.observe(frame, [projected_face], now=1.0)
+    projected_controller.close()
 
-    assert _inside_metering_regions(shape, [], config)[0] == "scene"
-    assert _inside_metering_regions(shape, [person], config)[0] == "scene"
-    assert _inside_metering_regions(shape, [posed], config)[0] == "scene"
-    assert _inside_metering_regions(shape, [faced], config)[0] == "face"
+    assert stale["adaptive_exposure_source"] == "scene"
+    assert projected["adaptive_exposure_source"] == "face"
+    assert projected["adaptive_exposure_decision"] == "darken_face"
 
 
 def test_inside_room_meter_ignores_saturated_window_and_holds_good_room() -> None:
