@@ -200,10 +200,9 @@ def build_manifest(recording_root: Path, *, max_groups: int) -> dict[str, Any]:
         raise RuntimeError("no closed doorway event recordings with both camera videos were found")
     return {
         "version": 1,
-        "mode": "current_tracker_continuity_rescue_archive_diagnostic",
+        "mode": "current_tracker_continuity_replay_diagnostic",
         "qualification_eligible": False,
-        "decision_support": "coverage_diagnostic_only",
-        "promotion_gate_source": "live_continuity_harvest",
+        "decision_support": "diagnostic_only",
         "selection": {
             "strategy": "strongest_native_face_confirmed_distinct_event_groups",
             "max_groups": max_groups,

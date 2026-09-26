@@ -188,7 +188,7 @@ class ContinuityRescueReplayEvidence:
                 "cpu_wrong_links": sum(
                     event["cpu_appearance_outcome"] == "wrong_link" for event in later
                 ),
-                "promotion_eligible_residuals": sum(
+                "unresolved_residuals": sum(
                     event["truth_class"] == "same_person"
                     and event["cpu_appearance_outcome"] in {"abstained", "wrong_link"}
                     for event in later

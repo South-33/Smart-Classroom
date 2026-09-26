@@ -21,7 +21,7 @@ powershell -ExecutionPolicy Bypass -File jetson\deploy\jetson.ps1 plan
 #>
 param(
     [Parameter(Position = 0)]
-    [ValidateSet("deploy", "alignment", "engine-deploy", "recorder-deploy", "recorder-audit-policy", "recorder-audit-from-policy", "continuity-harvest", "continuity-replay", "check", "doctor", "calibrate", "health", "diagnose", "soak", "profile", "capacity", "verify-restarts", "shell", "plan", "sync", "pull", "exec", "script", "run", "readiness", "help")]
+    [ValidateSet("deploy", "alignment", "engine-deploy", "recorder-deploy", "recorder-audit-policy", "recorder-audit-from-policy", "continuity-replay", "check", "doctor", "calibrate", "health", "diagnose", "soak", "profile", "capacity", "verify-restarts", "shell", "plan", "sync", "pull", "exec", "script", "run", "readiness", "help")]
     [string]$Action = "help",
 
     [Parameter(Position = 1, ValueFromRemainingArguments = $true)]
@@ -123,8 +123,7 @@ function Show-Help {
     Write-Host "  .\dev.ps1 jetson recorder-deploy <paths...>  Sync recorder Python only and restart only the recorder"
     Write-Host "  .\dev.ps1 jetson recorder-audit-policy <seconds|pause|drain-pause>  Change audit duration or pause independent audits"
     Write-Host "  .\dev.ps1 jetson recorder-audit-from-policy <policy.json>  Activate the exact frozen audit schedule/scope"
-    Write-Host "  .\dev.ps1 jetson continuity-harvest ...  Freeze and summarize closed continuity-candidate event groups"
-    Write-Host "  .\dev.ps1 jetson continuity-replay ...   Diagnostic one-clip archive replay; never promotion evidence"
+    Write-Host "  .\dev.ps1 jetson continuity-replay ...   Replay retained clips through current continuity logic"
     Write-Host "  .\dev.ps1 jetson check        Full runtime/camera check; briefly restarts the engine"
     Write-Host "  .\dev.ps1 jetson doctor       Quick, read-only SSH and checkout setup check"
     Write-Host "  .\dev.ps1 jetson health       Read-only live production health summary"
@@ -1158,20 +1157,6 @@ rm -f "$backup" "$schedule_backup"
     }
     "diagnose" {
         Invoke-HelperDirect "jetson_exec.ps1" @{ Command = "bash jetson/services/diagnose_resources.sh" }
-    }
-    "continuity-harvest" {
-        $harvestArgs = @(
-            # The live run scopes the coverage census only. Closed tagged
-            # evidence from older retained engine runs remains harvestable.
-            "--current-engine-census",
-            "--freeze-root", "output/validation/continuity_rescue_frozen",
-            "--output", "output/validation/continuity_rescue_harvest.json"
-        ) + $ForwardArgs
-        Invoke-RemotePython "pipeline/validation/run_continuity_rescue_harvest.py" $harvestArgs
-        Invoke-RemotePython "pipeline/validation/run_continuity_rescue_evidence.py" @(
-            "--harvest", "output/validation/continuity_rescue_harvest.json",
-            "--output", "output/validation/continuity_rescue_evidence.json"
-        )
     }
     "continuity-replay" {
         $manifestPath = "output/validation/continuity_rescue_replay_manifest.json"

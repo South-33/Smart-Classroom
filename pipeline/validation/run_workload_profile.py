@@ -1923,7 +1923,7 @@ def _gpu_clock_sensitivity(
     }
 
 
-def _continuity_rescue_evidence(run_records: list[dict[str, object]]) -> dict[str, object]:
+def _continuity_replay_evidence(run_records: list[dict[str, object]]) -> dict[str, object]:
     evidence_runs: list[dict[str, object]] = []
     missing_runs: list[str] = []
     coverage_states: dict[str, int] = {}
@@ -1940,7 +1940,7 @@ def _continuity_rescue_evidence(run_records: list[dict[str, object]]) -> dict[st
         "different_person": 0,
         "cpu_abstentions": 0,
         "cpu_wrong_links": 0,
-        "promotion_eligible_residuals": 0,
+        "unresolved_residuals": 0,
         "hard_negatives": 0,
     }
     for record in run_records:
@@ -1980,10 +1980,9 @@ def _continuity_rescue_evidence(run_records: list[dict[str, object]]) -> dict[st
         )
     return {
         "schema_version": 1,
-        "mode": "current_tracker_continuity_rescue_replay_suite",
+        "mode": "current_tracker_continuity_replay_suite",
         "qualification_eligible": False,
-        "decision_support": "coverage_diagnostic_only",
-        "promotion_gate_source": "live_continuity_harvest",
+        "decision_support": "diagnostic_only",
         "run_count": len(evidence_runs),
         "missing_run_count": len(missing_runs),
         "missing_runs": missing_runs,
@@ -2006,10 +2005,8 @@ def _continuity_rescue_evidence(run_records: list[dict[str, object]]) -> dict[st
                 if state in {"no_current_tracks", "current_tracks_without_face_truth"}
             ),
             "interpretation": (
-                "Archive replay is diagnostic only. A run without current accepted face truth "
-                "cannot support a negative continuity claim, and archive replay never opens the "
-                "learned-rescue promotion gate. Live tagged harvest with later independent face "
-                "truth is the promotion-evidence source."
+                "Replay is diagnostic only. A run without current accepted face truth cannot "
+                "support a negative continuity claim."
             ),
         },
         "summary": totals,
@@ -2139,7 +2136,7 @@ def run(args: argparse.Namespace) -> dict[str, object]:
             {key: value for key, value in record.items() if key not in {"report"}}
             for record in run_records
         ],
-        "continuity_rescue_evidence": _continuity_rescue_evidence(run_records),
+        "continuity_rescue_evidence": _continuity_replay_evidence(run_records),
         "comparison": _comparison(run_records),
         "gpu_clock_sensitivity": gpu_sensitivity,
         "limitations": [
