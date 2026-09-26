@@ -238,6 +238,30 @@ def test_active_residual_recovers_event_after_causal_source_retirement(tmp_path:
     assert snapshot["residual_counters"]["emitted_boundary_evidence"] == 1
 
 
+def test_active_residual_preserves_bidirectional_parent_events(tmp_path: Path) -> None:
+    """The residual augmentation is exit-only; the inherited parent is not."""
+
+    runtime = _runtime(tmp_path)
+    parent_entry = runtime._prediction(
+        slot_id="A",
+        camera_role="inside",
+        local_track_id=31,
+        boundary="start",
+        evidence_timestamp_ms=1_000.0,
+        decision_timestamp_ms=1_000.0,
+        evidence_frame_index=10,
+        decision_frame_index=10,
+        probability=0.9,
+    )
+    runtime._remember_events(runtime._settler.observe(parent_entry))
+    runtime.advance(4_100.0)
+
+    snapshot = runtime.snapshot()
+    assert len(snapshot["events"]) == 1
+    assert snapshot["events"][0]["direction"] == "entry"
+    assert snapshot["residual_counters"].get("emitted_boundary_evidence", 0) == 0
+
+
 def test_active_residual_uses_checkpoint_bound_early_horizon(tmp_path: Path) -> None:
     runtime = _runtime(tmp_path, proposer_start_observe_seconds=0.25)
     for index in range(4):

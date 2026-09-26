@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "session_id": "20260926_120949_d2392550",
+  "timebase": {
+    "mode": "paired_media_time",
+    "master_camera": "inside",
+    "master_file": "camera_a.mp4",
+    "note": "Both saved background videos are 2 FPS. Truth below is limited to the explicitly reviewed interval."
+  },
+  "review": {
+    "kind": "blind_field_review",
+    "candidate_output_opened_before_truth": false,
+    "pixel_review": "blind 5-minute overview plus full source-rate 2 FPS review of every pixel-activity window; candidate manifest/samples remained closed until this file was frozen",
+    "limits": "This low-rate background recording certifies only the labelled outside-only hard-negative interval. Quiet spans were not exhaustively reviewed and are not claimed event-free."
+  },
+  "source_videos": {
+    "inside": {
+      "frames": 600,
+      "fps": 2.0,
+      "sha256": "ff3a64aaf8660e3f78c8d5b84c51cc3baf1d906da6a4c9fc03c071a4e74e7903"
+    },
+    "outside": {
+      "frames": 600,
+      "fps": 2.0,
+      "sha256": "b308088edd94c87ea5aac207baed2fc9788c59ab877709ab64941eb7c9f05ea5"
+    }
+  },
+  "events": [],
+  "hard_negative_intervals": [
+    {
+      "start_seconds": 113.0,
+      "end_seconds": 124.0,
+      "description": "Outside-only pass-by/linger. Person appears and remains in the outside view while the inside doorway view stays empty; no physical doorway crossing is visible."
+    }
+  ]
+}

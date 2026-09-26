@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "session_id": "20260926_110442_f4b60b4f",
+  "timebase": {
+    "mode": "paired_media_time",
+    "master_camera": "inside",
+    "master_file": "camera_a.mp4",
+    "note": "Paired 15 FPS recorder media; human truth frozen from candidate-blind synchronized pixel review."
+  },
+  "review": {
+    "kind": "blind_field_review",
+    "candidate_output_opened_before_truth": false,
+    "pixel_review": "full 10.2 s overview plus 10 FPS synchronized transition review; candidate manifest/samples remained closed until this file was frozen",
+    "limits": "Single reviewed entry. The active-residual augmentation is exit-only while the inherited parent path remains bidirectional; this session checks the deployed combined runtime on an entry but does not measure exit recall."
+  },
+  "source_videos": {
+    "inside": {
+      "frames": 153,
+      "fps": 15.0,
+      "sha256": "4e2ea32f147ea02f68e9c9bc48b2a8140585a6f758e3b0b07a6eacc334ca542b"
+    },
+    "outside": {
+      "frames": 153,
+      "fps": 15.0,
+      "sha256": "6c518177ebb81dad665cf2007c1596944eca2cd8955f8bce11a08eeb094069f4"
+    }
+  },
+  "events": [
+    {
+      "event_id": "entry-1",
+      "direction": "entry",
+      "start_seconds": 1.2,
+      "end_seconds": 5.1,
+      "description": "Person leaves the outside view by about 1.5 s and first appears in the inside doorway view around 4.7-5.0 s."
+    }
+  ],
+  "hard_negative_intervals": []
+}

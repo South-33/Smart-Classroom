@@ -6,8 +6,9 @@ own attendance or room occupancy.
 
 The current field candidate is `active-residual-h025-s421`. It is running on the
 Jetson only as a qualification candidate. The canonical production contract still
-names the older `pilot` mode, so `qualification_only: true` is required until the
-real-world pilot is reviewed.
+names the older `pilot` mode, so `qualification_only: true` remains required until an
+explicit canonical-promotion change is reviewed and committed. Field evidence alone
+does not silently change that production contract.
 
 The compact qualification receipt is
 `pipeline/validation/receipts/passage-h025-qualification.json`.
@@ -22,7 +23,10 @@ Root `config.json` points to:
 - runtime: `PassageActiveResidualRuntime`
 - candidate ID: `active-residual-h025-s421`
 
-The runtime is currently **exit-only**.
+The active-residual **augmentation is exit-only**. The inherited parent lifecycle path
+remains bidirectional, so `PassageActiveResidualRuntime` can still emit parent-owned
+entries as well as exits. The residual proposer/scorer only adds recovery evidence for
+inside-to-outside exits.
 
 The parent keeps the stable lifecycle decision path. The proposer checks an early
 0.25 s causal history at 2 Hz. A positive proposer signal cannot emit an event by
@@ -50,6 +54,16 @@ is about 0.857.
 Reviewed real footage remains evidence only. Four shared-clock reviewed sessions were
 evaluable and the candidate did not regress them. One legacy session is not certifying
 because its cameras do not have preserved shared capture timing.
+
+The live field recorder has now also produced exact-hash reviewed evidence for this
+candidate. A candidate-blind 15 FPS review confirmed one real entry on which the
+runtime emitted no event, and a candidate-blind 2 FPS review confirmed an outside-only
+non-crossing interval with no event. A separate 15 FPS recording contains a reviewed
+real exit matched by the deployed candidate, but that positive review is explicitly
+post-hoc because the candidate event metadata had already been opened. See
+`pipeline/validation/receipts/passage-h025-field-evidence-20260926.json` and the
+referenced ground-truth files for the exact hashes and review limits. This is real
+field transfer evidence, not an unbiased precision/recall estimate.
 
 Jetson qualification also passes with the current off-path qualification worker. The
 tracked receipt contains the saved live soak, recording-stress, frozen hard-replay, and
@@ -160,10 +174,11 @@ interval before opening frames. Human review should establish the physical event
 failure mechanism. Real footage may guide plausible synthetic generator parameters,
 but real pixels or labels must not enter synthetic training tensors or model selection.
 
-For tomorrow's field pilot, preserve synchronized recordings and sidecar evidence for
-each deliberate entry/exit and representative non-crossing traffic. The next useful
-claim is real-world precision/recall evidence for this exact frozen candidate, not a
-new model sweep.
+For further field qualification, preserve synchronized recordings and sidecar evidence
+for deliberate entry/exit traffic and representative non-crossings. Exact-hash field
+evidence now exists, but a statistically interpretable real-world precision/recall
+claim still needs a prospectively defined, candidate-blind review set with enough exit
+crossings and non-crossings. Do not turn the already reviewed clips into a model sweep.
 
 Immediately before a deliberate collection window, run
 `.\dev.ps1 jetson pilot-preflight`. It binds the live runtime and newest completed
@@ -186,8 +201,12 @@ Canonical promotion requires all of the following:
 5. Jetson latency, throughput, memory, power, thermal, camera, and restart gates pass.
 6. The field pilot supplies reviewed real event evidence for the exact deployed hashes.
 
-Until then, keep `qualification_only: true` and keep attendance/occupancy ownership
-outside Passage.
+Gate 6 now has exact-hash field evidence. The tracked field receipt includes a reviewed
+real exit plus candidate-blind entry/non-crossing checks. It intentionally does not
+claim unbiased field precision/recall because the positive exit review was post-hoc.
+
+Until canonical promotion is explicitly committed, keep `qualification_only: true`
+and keep attendance/occupancy ownership outside Passage.
 
 Qualification-only execution is isolated from the camera critical path. The engine
 submits compact detector/SFSORT/pose/lifecycle metadata to a bounded FIFO worker and

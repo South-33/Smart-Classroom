@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "session_id": "20260926_103146_a2f5d2ee",
+  "timebase": {
+    "mode": "paired_media_time",
+    "master_camera": "inside",
+    "master_file": "camera_a.mp4",
+    "note": "Paired 15 FPS recorder media; synchronized pixel review confirms the physical transition."
+  },
+  "review": {
+    "kind": "posthoc_field_review",
+    "candidate_output_opened_before_truth": true,
+    "pixel_review": "full 17.5 s synchronized overview plus focused review around the transition",
+    "limits": "Candidate event metadata had been seen before this human truth was frozen, so this is exact-hash reviewed field support but not an independent blind precision/recall sample."
+  },
+  "source_videos": {
+    "inside": {
+      "frames": 262,
+      "fps": 15.0,
+      "sha256": "cf7ea1bb84e8e001b0d281f3b07a9a0373c505cffccdd0f99f17563ec6ad9312"
+    },
+    "outside": {
+      "frames": 262,
+      "fps": 15.0,
+      "sha256": "558f8e38e3d1dccff7ec2a9598eddd77e893070a5e7a337471ca20dffdfc057e"
+    }
+  },
+  "events": [
+    {
+      "event_id": "exit-1",
+      "direction": "exit",
+      "start_seconds": 2.8,
+      "end_seconds": 4.2,
+      "description": "Person leaves the inside doorway edge around 3 s and appears in the outside view immediately afterward."
+    }
+  ],
+  "hard_negative_intervals": []
+}
