@@ -55,7 +55,9 @@ $HostName = if ($HostName) { $HostName } else { $JetsonDefaults.HostName }
 $User = if ($User) { $User } else { $JetsonDefaults.User }
 $RemotePath = if ($RemotePath) { $RemotePath } else { $JetsonDefaults.RemotePath }
 $KeyPath = if ($KeyPath) { $KeyPath } else { $JetsonDefaults.KeyPath }
-Assert-JetsonClientTools -KeyPath $KeyPath -NeedsScp -NeedsTar
+if (-not $PlanOnly) {
+    Assert-JetsonClientTools -KeyPath $KeyPath -NeedsScp -NeedsTar
+}
 if ($All) {
     $WithGit = $true
     $WithDataModels = $true
@@ -244,7 +246,44 @@ function Format-Bytes {
 
 function Get-SyncFiles {
     $pending = [System.Collections.Generic.Stack[System.IO.DirectoryInfo]]::new()
-    $pending.Push([System.IO.DirectoryInfo]::new($repoRoot))
+    $seenDirectories = [System.Collections.Generic.HashSet[string]]::new(
+        [System.StringComparer]::OrdinalIgnoreCase
+    )
+    $seenFiles = [System.Collections.Generic.HashSet[string]]::new(
+        [System.StringComparer]::OrdinalIgnoreCase
+    )
+
+    if ($Only -and $Only.Count -gt 0) {
+        foreach ($rawOnly in $Only) {
+            $selected = (Convert-ToSyncPath $rawOnly).TrimEnd("/")
+            if (-not $selected) { continue }
+            $candidate = Join-Path $repoRoot $selected
+            if (-not (Test-Path -LiteralPath $candidate)) { continue }
+            $item = Get-Item -LiteralPath $candidate -Force
+            if ($item.PSIsContainer) {
+                if (
+                    -not (Test-SyncExcluded -RelativePath $selected -IsDirectory:$true) -and
+                    -not ($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -and
+                    $seenDirectories.Add($item.FullName)
+                ) {
+                    $pending.Push([System.IO.DirectoryInfo]$item)
+                }
+                continue
+            }
+            if (
+                (Test-SyncSourceAllowed -RelativePath $selected) -and
+                -not (Test-SyncExcluded -RelativePath $selected -IsDirectory:$false) -and
+                $seenFiles.Add($item.FullName)
+            ) {
+                $item
+            }
+        }
+    }
+    else {
+        [void]$seenDirectories.Add([string]$repoRoot)
+        $pending.Push([System.IO.DirectoryInfo]::new($repoRoot))
+    }
+
     while ($pending.Count -gt 0) {
         $directory = $pending.Pop()
         try {
@@ -264,7 +303,8 @@ function Get-SyncFiles {
                 if (
                     (Test-SyncIncluded -RelativePath $relative -IsDirectory:$true) -and
                     -not (Test-SyncExcluded -RelativePath $relative -IsDirectory:$true) -and
-                    -not ($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint)
+                    -not ($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -and
+                    $seenDirectories.Add($item.FullName)
                 ) {
                     $pending.Push([System.IO.DirectoryInfo]$item)
                 }
@@ -273,7 +313,8 @@ function Get-SyncFiles {
             if (
                 (Test-SyncIncluded -RelativePath $relative -IsDirectory:$false) -and
                 (Test-SyncSourceAllowed -RelativePath $relative) -and
-                -not (Test-SyncExcluded -RelativePath $relative -IsDirectory:$false)
+                -not (Test-SyncExcluded -RelativePath $relative -IsDirectory:$false) -and
+                $seenFiles.Add($item.FullName)
             ) {
                 $item
             }

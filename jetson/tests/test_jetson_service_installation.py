@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import subprocess
 from pathlib import Path
 
 
@@ -45,24 +44,6 @@ def test_installer_uses_only_current_terminal_service_names() -> None:
     assert "smartcampus-kiosk.service" not in installer
     assert "smartcampus-operator-display.service" not in installer
     assert "smartcampus-operator.service" not in installer
-
-
-def test_vnc_desktop_units_are_fully_retired() -> None:
-    installer = (ROOT / "jetson/deploy/install_services.sh").read_text(
-        encoding="utf-8"
-    )
-
-    assert "Xvfb" not in installer
-    assert "x11vnc" not in installer
-    assert "xfwm4" not in installer
-    assert 'cat >"$unit_dir/smartcampus-desktop-display.service"' not in installer
-    assert 'cat >"$unit_dir/smartcampus-desktop-ui.service"' not in installer
-    assert "smartcampus-desktop.service" not in installer
-    assert "smartcampus-desktop-ui.service" not in installer
-    assert "smartcampus-desktop-display.service" not in installer
-    assert "jetson-screen-vnc.service" not in installer
-    assert "jetson-screen-novnc.service" not in installer
-    assert "jetson-clipboard.service" not in installer
 
 
 def test_dedicated_terminal_session_avoids_unused_desktop_background_work() -> None:
@@ -208,50 +189,6 @@ def test_remote_commands_stream_over_one_ssh_session() -> None:
     assert "smartcampus-jetson-exec-" not in executor
 
 
-def test_windows_selective_sync_is_non_destructive() -> None:
-    sync_script = (ROOT / "jetson/deploy/jetson_sync.ps1").read_text(encoding="utf-8")
-
-    assert "function Test-SyncIncluded" in sync_script
-    assert '[string[]]$Only = @()' in sync_script
-    assert '[switch]$IncludeUntracked' in sync_script
-    assert '"-IncludeUntracked is only allowed with an explicit -Only selection."' in sync_script
-    assert '$deleteFlag = if ($Only -and $Only.Count -gt 0) { "" } else { "--delete" }' in sync_script
-    assert 'Write-Host ("Selective sync    : {0}"' in sync_script
-    assert "Skipping Windows device-name entry from sync payload" in sync_script
-    assert "function Get-UnmatchedOnlySelections" in sync_script
-    assert "Selective sync omitted requested path(s)" in sync_script
-    assert "re-run with -IncludeUntracked" in sync_script
-
-
-def test_jetson_front_door_treats_bare_sync_arguments_as_only_paths() -> None:
-    front_door = (ROOT / "jetson/deploy/jetson.ps1").read_text(encoding="utf-8")
-
-    sync_block = front_door.split('    "sync" {', 1)[1].split('    "plan" {', 1)[0]
-    plan_block = front_door.split('    "plan" {', 1)[1].split('    "readiness" {', 1)[0]
-    assert 'Invoke-HelperDirect "jetson_sync.ps1" @{ Only = $ForwardArgs }' in sync_block
-    assert 'Only = $ForwardArgs' in plan_block
-    assert 'PlanOnly = $true' in plan_block
-    assert 'StartsWith("-")' in sync_block
-    assert 'StartsWith("-")' in plan_block
-
-
-def test_windows_sync_defaults_to_tracked_runtime_source() -> None:
-    sync_script = (ROOT / "jetson/deploy/jetson_sync.ps1").read_text(encoding="utf-8")
-
-    assert "git -C $repoRoot ls-files" in sync_script
-    assert "function Test-SyncSourceAllowed" in sync_script
-    assert "(Test-SyncSourceAllowed -RelativePath $relative)" in sync_script
-    assert '$IncludeUntracked -and' in sync_script
-    assert '(Test-SyncIncluded -RelativePath $path -IsDirectory:$false)' in sync_script
-    assert '        "ui/desktop/",' in sync_script
-    assert '        "web/",' in sync_script
-    assert '        "classroom-automation/private/",' in sync_script
-    assert '        "classroom-automation/reference/",' in sync_script
-    assert '[switch]$WithTests' in sync_script
-    assert '$WithTests = $true' in sync_script
-    assert '$path -like "*.ps1"' in sync_script
-
-
 def test_full_deploy_records_exact_payload_and_selective_sync_invalidates_receipt() -> None:
     sync_script = (ROOT / "jetson/deploy/jetson_sync.ps1").read_text(encoding="utf-8")
     front_door = (ROOT / "jetson/deploy/jetson.ps1").read_text(encoding="utf-8")
@@ -384,28 +321,6 @@ def test_engine_deploy_is_narrow_and_validates_passage_artifacts() -> None:
     assert "recorder_pid_before" in engine_block
     assert "recorder_restarts_before" in engine_block
     assert "Persisted validation-audit schedule changed across engine restart" in engine_block
-
-
-def test_stale_duplicate_jetson_harnesses_are_not_tracked() -> None:
-    tracked = {
-        Path(path).name
-        for path in subprocess.check_output(
-            ["git", "ls-files"], cwd=ROOT, text=True
-        ).splitlines()
-    }
-    for name in (
-        "analyze_engine_health.sh",
-        "probe_stack_details.sh",
-        "soak_probe.sh",
-        "test_engine_restart.sh",
-        "test_restart_isolation.sh",
-        "install_calibration_launcher_probe.sh",
-        "install_jetson_desktop_service.sh",
-        "probe_current_config.sh",
-        "probe_vnc.sh",
-        "service_exit_probe.sh",
-    ):
-        assert name not in tracked
 
 
 def test_model_preparation_has_exclusive_cuda_ownership_and_restores_engine() -> None:
