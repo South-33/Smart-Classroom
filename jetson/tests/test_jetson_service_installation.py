@@ -334,6 +334,10 @@ def test_remote_diagnostics_stream_current_local_driver_without_syncing_checkout
     assert 'Invoke-CurrentRemotePython "jetson/services/soak.py"' in front_door
     assert 'Invoke-CurrentRemotePython "pipeline/validation/run_workload_profile.py"' in front_door
     assert 'Invoke-CurrentRemotePython "pipeline/validation/measure_pipeline_capacity.py"' in front_door
+    assert 'Invoke-CurrentRemotePython "jetson/services/check_readiness.py"' in front_door
+    assert 'Invoke-CurrentRemotePython "jetson/services/check_pilot_preflight.py"' in front_door
+    assert 'passage-h025-qualification.json' in front_door
+    assert '"--receipt-json-base64", $receiptBase64' in front_door
     assert "Invoke-RemotePython" not in front_door
 
 

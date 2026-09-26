@@ -21,7 +21,7 @@ powershell -ExecutionPolicy Bypass -File jetson\deploy\jetson.ps1 plan
 #>
 param(
     [Parameter(Position = 0)]
-    [ValidateSet("deploy", "alignment", "engine-deploy", "recorder-deploy", "recorder-audit-policy", "recorder-audit-from-policy", "continuity-replay", "check", "doctor", "calibrate", "health", "diagnose", "soak", "profile", "capacity", "verify-restarts", "shell", "plan", "sync", "pull", "exec", "script", "run", "readiness", "help")]
+    [ValidateSet("deploy", "alignment", "engine-deploy", "recorder-deploy", "recorder-audit-policy", "recorder-audit-from-policy", "continuity-replay", "check", "doctor", "calibrate", "health", "diagnose", "soak", "profile", "capacity", "verify-restarts", "shell", "plan", "sync", "pull", "exec", "script", "run", "readiness", "pilot-preflight", "help")]
     [string]$Action = "help",
 
     [Parameter(Position = 1, ValueFromRemainingArguments = $true)]
@@ -145,6 +145,7 @@ function Show-Help {
     Write-Host "  .\dev.ps1 jetson continuity-replay ...   Replay retained clips through current continuity logic"
     Write-Host "  .\dev.ps1 jetson check        Full runtime/camera check; briefly restarts the engine"
     Write-Host "  .\dev.ps1 jetson doctor       Quick, read-only SSH and checkout setup check"
+    Write-Host "  .\dev.ps1 jetson pilot-preflight [--ordinary-window-seconds N]  Verify frozen Passage + recorder evidence readiness"
     Write-Host "  .\dev.ps1 jetson health       Read-only live production health summary"
     Write-Host "  .\dev.ps1 jetson diagnose     Capture a deep read-only resource/stack snapshot"
     Write-Host "  .\dev.ps1 jetson soak ...     Qualify live throughput, resources, and service stability"
@@ -1171,7 +1172,19 @@ rm -f "$backup" "$schedule_backup"
         }
     }
     "readiness" {
-        Invoke-HelperDirect "jetson_exec.ps1" @{ Command = "python jetson/services/check_readiness.py" }
+        Invoke-CurrentRemotePython "jetson/services/check_readiness.py" $ForwardArgs
+    }
+    "pilot-preflight" {
+        $receiptPath = Join-Path $repoRoot "pipeline\validation\receipts\passage-h025-qualification.json"
+        if (-not (Test-Path -LiteralPath $receiptPath -PathType Leaf)) {
+            throw "Missing local Passage qualification receipt: $receiptPath"
+        }
+        $receiptBase64 = [Convert]::ToBase64String(
+            [System.IO.File]::ReadAllBytes($receiptPath)
+        )
+        Invoke-CurrentRemotePython "jetson/services/check_pilot_preflight.py" (@(
+            "--receipt-json-base64", $receiptBase64
+        ) + $ForwardArgs)
     }
     "health" {
         Invoke-HelperDirect "jetson_exec.ps1" @{ Command = "bash jetson/services/probe_stack.sh" }

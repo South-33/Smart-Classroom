@@ -166,6 +166,15 @@ each deliberate entry/exit and representative non-crossing traffic. The next use
 claim is real-world precision/recall evidence for this exact frozen candidate, not a
 new model sweep.
 
+Immediately before a deliberate collection window, run
+`.\dev.ps1 jetson pilot-preflight`. It binds the live runtime and newest completed
+recording to this receipt, checks the qualification worker and recorder evidence path,
+and reports the next independent validation-audit deadline. If the pilot needs an
+uninterrupted ordinary event/background recording window, pass its duration with
+`--ordinary-window-seconds N`. A conflicting audit schedule should be paused through
+the existing guarded `recorder-audit-policy pause`/`drain-pause` command rather than
+worked around in Passage.
+
 ## Promotion gate
 
 Canonical promotion requires all of the following:
