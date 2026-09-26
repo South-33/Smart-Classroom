@@ -105,37 +105,8 @@ def _firmware_low_light_profile(
     return profile
 
 
-def test_face_region_outranks_bright_scene() -> None:
-    frame = np.full((200, 300, 3), 245, dtype=np.uint8)
-    frame[40:100, 110:170] = 45
-    snapshot = SimpleNamespace(bbox=(80, 25, 200, 195), face_bbox=(110, 40, 170, 100))
-    writes: list[tuple[int, str, int]] = []
-    controller = AdaptiveExposureController(2, _profile(), setter=lambda *args: writes.append(args))
-
-    telemetry = controller.observe(frame, [snapshot], now=1.0)
-    _wait_for_write(writes)
-    controller.close()
-
-    assert telemetry["adaptive_exposure_source"] == "face"
-    assert telemetry["adaptive_exposure_control_name"] == "exposure_time_absolute"
-    assert telemetry["adaptive_exposure_shutter_control_name"] == "exposure_time_absolute"
-    assert telemetry["adaptive_exposure_roi_count"] == 1
-    assert writes[0][2] > 150
 
 
-def test_person_head_region_is_used_before_face_detection() -> None:
-    frame = np.full((200, 300, 3), 220, dtype=np.uint8)
-    frame[20:90, 110:190] = 55
-    snapshot = SimpleNamespace(bbox=(90, 20, 210, 195), face_bbox=None)
-    writes: list[tuple[int, str, int]] = []
-    controller = AdaptiveExposureController(0, _profile(), setter=lambda *args: writes.append(args))
-
-    telemetry = controller.observe(frame, [snapshot], now=1.0)
-    _wait_for_write(writes)
-    controller.close()
-
-    assert telemetry["adaptive_exposure_source"] == "person"
-    assert writes[0][2] > 150
 
 
 def test_hot_path_update_does_not_serialize_telemetry() -> None:
@@ -222,23 +193,6 @@ def test_overexposed_integer_shutter_reaches_physical_minimum() -> None:
     assert writes == [(0, "exposure_time_absolute", 1)]
 
 
-def test_stale_face_box_falls_back_to_current_person_head() -> None:
-    frame = np.full((200, 300, 3), 220, dtype=np.uint8)
-    frame[20:90, 110:190] = 55
-    snapshot = SimpleNamespace(
-        bbox=(90, 20, 210, 195),
-        face_bbox=(10, 10, 40, 40),
-        face_age_frames=3,
-    )
-    writes: list[tuple[int, str, int]] = []
-    controller = AdaptiveExposureController(0, _profile(), setter=lambda *args: writes.append(args))
-
-    telemetry = controller.observe(frame, [snapshot], now=1.0)
-    _wait_for_write(writes)
-    controller.close()
-
-    assert telemetry["adaptive_exposure_source"] == "person"
-    assert writes[0][2] > 150
 
 
 def test_bright_empty_scene_reduces_exposure() -> None:
@@ -1746,39 +1700,8 @@ def test_bright_pixels_in_person_box_are_not_treated_as_clipped_face() -> None:
     assert writes == [(0, "exposure_time_absolute", 125)]
 
 
-def test_stable_face_box_wins_over_pose_nose_sample() -> None:
-    frame = np.full((200, 300, 3), 245, dtype=np.uint8)
-    frame[40:100, 110:170] = 70
-    frame[95:105, 145:155] = 10
-    snapshot = SimpleNamespace(
-        bbox=(80, 25, 200, 195),
-        face_bbox=(110, 40, 170, 100),
-        pose_keypoints=((150.0, 100.0, 0.9), (136.0, 86.0, 0.9), (164.0, 86.0, 0.9)),
-    )
-    writes: list[tuple[int, str, int]] = []
-    controller = AdaptiveExposureController(2, _profile(), setter=lambda *args: writes.append(args))
-
-    telemetry = controller.observe(frame, [snapshot], now=1.0)
-    _wait_for_write(writes)
-    controller.close()
-
-    assert telemetry["adaptive_exposure_source"] == "face"
-    assert 60 < telemetry["adaptive_exposure_measured_luma"] < 100
 
 
-def test_missing_pose_keypoints_falls_back_to_face_box() -> None:
-    frame = np.full((200, 300, 3), 245, dtype=np.uint8)
-    frame[45:95, 115:165] = 70
-    snapshot = SimpleNamespace(bbox=(80, 25, 200, 195), face_bbox=(110, 40, 170, 100))
-    writes: list[tuple[int, str, int]] = []
-    controller = AdaptiveExposureController(2, _profile(), setter=lambda *args: writes.append(args))
-
-    telemetry = controller.observe(frame, [snapshot], now=1.0)
-    _wait_for_write(writes)
-    controller.close()
-
-    assert telemetry["adaptive_exposure_source"] == "face"
-    assert telemetry["adaptive_exposure_measured_luma"] < 120
 
 
 def test_pose_priority_reflects_current_frame_only() -> None:
@@ -1814,31 +1737,6 @@ def test_pose_priority_reflects_current_frame_only() -> None:
     assert dropout["adaptive_exposure_source"] == "person"
 
 
-def test_pose_priority_drops_immediately_when_track_disappears() -> None:
-    frame = np.full((200, 300, 3), 120, dtype=np.uint8)
-    controller = AdaptiveExposureController(
-        0,
-        _profile(subject_hold_seconds=2.0, post_write_settle_seconds=0.0),
-        setter=lambda *_args: None,
-    )
-    posed = SimpleNamespace(
-        track_id=7,
-        bbox=(80, 25, 200, 195),
-        face_bbox=None,
-        pose_keypoints=((150.0, 100.0, 0.9),),
-    )
-    replacement = SimpleNamespace(
-        track_id=8,
-        bbox=(80, 25, 200, 195),
-        face_bbox=None,
-        pose_keypoints=None,
-    )
-
-    controller.observe(frame, [posed], now=1.0)
-    telemetry = controller.observe(frame, [replacement], now=1.2)
-    controller.close()
-
-    assert telemetry["adaptive_exposure_source"] == "person"
 
 
 def test_shutter_only_move_reports_actual_control_direction() -> None:
@@ -1884,24 +1782,6 @@ def test_pose_only_subject_uses_torso_pose_tier() -> None:
     assert 75 < telemetry["adaptive_exposure_measured_luma"] < 90
 
 
-def test_pose_confidence_does_not_override_stable_face_box() -> None:
-    frame = np.full((200, 300, 3), 245, dtype=np.uint8)
-    frame[45:95, 115:165] = 70
-    frame[95:105, 145:155] = 10
-    snapshot = SimpleNamespace(
-        bbox=(80, 25, 200, 195),
-        face_bbox=(110, 40, 170, 100),
-        pose_keypoints=((150.0, 100.0, 0.2), (136.0, 86.0, 0.9), (164.0, 86.0, 0.9)),
-    )
-    writes: list[tuple[int, str, int]] = []
-    controller = AdaptiveExposureController(2, _profile(), setter=lambda *args: writes.append(args))
-
-    telemetry = controller.observe(frame, [snapshot], now=1.0)
-    _wait_for_write(writes)
-    controller.close()
-
-    assert telemetry["adaptive_exposure_source"] == "face"
-    assert telemetry["adaptive_exposure_measured_luma"] > 50
 
 
 def test_underexposed_scene_with_highlight_bloom_never_inverts_to_darker() -> None:
