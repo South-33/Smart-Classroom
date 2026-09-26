@@ -314,6 +314,7 @@ trap - EXIT
             "pipeline/src/smartcampus/runtime/run.py",
             "pipeline/src/smartcampus/runtime/recording_publish.py",
             "pipeline/src/smartcampus/runtime/recognition.py",
+            "pipeline/src/smartcampus/runtime/scheduler.py",
             "pipeline/src/smartcampus/runtime/appearance_identity.py",
             "pipeline/src/smartcampus/cameras/adaptive_exposure.py",
             "pipeline/src/smartcampus/person/topdown_pose.py",

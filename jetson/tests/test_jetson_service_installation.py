@@ -305,6 +305,7 @@ def test_engine_deploy_is_narrow_and_validates_passage_artifacts() -> None:
     assert '"pipeline/src/smartcampus/cameras/adaptive_exposure.py"' in engine_block
     assert '"pipeline/src/smartcampus/person/topdown_pose.py"' in engine_block
     assert '"pipeline/src/smartcampus/runtime/recognition.py"' in engine_block
+    assert '"pipeline/src/smartcampus/runtime/scheduler.py"' in engine_block
     assert '"pipeline/src/smartcampus/passage/track_sequence.py"' in engine_block
     assert '"pipeline/src/smartcampus/passage/pilot_runtime.py"' in engine_block
     assert '"pipeline/src/smartcampus/passage/passage_current.pt"' in engine_block
