@@ -123,6 +123,9 @@ export default defineSchema({
     .index("by_status_processing_started_at", ["status", "processingStartedAt"])
     .index("by_student", ["studentId"]),
 
+  // Legacy storage only. The separate research-enrollment capture/worker was
+  // retired in Aug 2026. Keep these table definitions until retained cloud
+  // rows are audited separately; there is no active API that writes them.
   researchEnrollmentSessions: defineTable({
     participantLabel: v.string(),
     status: sessionStatus,

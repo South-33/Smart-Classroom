@@ -520,7 +520,7 @@ def _compact_guidance_metadata(value: object) -> dict[str, Any] | None:
 def _browser_pose_metadata_trusted(bucket: str, guidance: dict[str, Any] | None) -> bool:
     """Trust a curated browser pose when its capture evidence is self-consistent.
 
-    Neutral-calibrated research captures keep their strict relative-pose and
+    Neutral-calibrated browser captures keep their strict relative-pose and
     stability requirements.  The production sweep uses direct MediaPipe pose
     values instead: a sharp frame may be captured while the head is moving, so
     landmark motion is only bounded against tracker jumps rather than used as a

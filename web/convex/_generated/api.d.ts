@@ -12,8 +12,6 @@ import type * as enrollment from "../enrollment.js";
 import type * as identitySync from "../identitySync.js";
 import type * as r2 from "../r2.js";
 import type * as r2Node from "../r2Node.js";
-import type * as researchEnrollment from "../researchEnrollment.js";
-import type * as researchR2 from "../researchR2.js";
 
 import type {
   ApiFromModules,
@@ -26,8 +24,6 @@ declare const fullApi: ApiFromModules<{
   identitySync: typeof identitySync;
   r2: typeof r2;
   r2Node: typeof r2Node;
-  researchEnrollment: typeof researchEnrollment;
-  researchR2: typeof researchR2;
 }>;
 
 /**
