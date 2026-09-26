@@ -27,6 +27,17 @@ def _wait_for_preview(reader, *, timeout: float = 3.0):
     raise AssertionError("remote preview did not arrive")
 
 
+def _server_thread(server: RemoteServer) -> threading.Thread:
+    # Production keeps a relaxed 500 ms HTTP poll because shutdown is rare.
+    # Tests start/stop a bridge per scenario, so avoid paying that idle wait
+    # repeatedly while still exercising the full server lifecycle.
+    return threading.Thread(
+        target=server.serve_forever,
+        kwargs={"poll_interval": 0.01},
+        daemon=True,
+    )
+
+
 def test_normalize_remote_url_defaults_to_tailscale_bridge_port() -> None:
     assert normalize_remote_url("100.90.80.70") == "http://100.90.80.70:8765"
     assert normalize_remote_url("jetson-campus:9000") == "http://jetson-campus:9000"
@@ -54,7 +65,7 @@ def test_remote_bridge_reuses_preview_status_and_control_ipc(tmp_path) -> None:
         jpeg_quality=80,
         recorder_status_path=tmp_path / "recorder-status.json",
     )
-    server_thread = threading.Thread(target=server.serve_forever, daemon=True)
+    server_thread = _server_thread(server)
     reader = None
     try:
         if control is not None:
@@ -130,7 +141,7 @@ def test_remote_bridge_token_is_enforced(tmp_path) -> None:
         ipc_dir=tmp_path,
         token="secret-token",
     )
-    server_thread = threading.Thread(target=server.serve_forever, daemon=True)
+    server_thread = _server_thread(server)
     try:
         write_status({"state": "running", "pid": 1, "streams": {}}, ipc_dir=tmp_path)
         server_thread.start()
@@ -168,7 +179,7 @@ def test_remote_bridge_exposes_room_control_without_sharing_credentials(tmp_path
         room_controller=room,
         door_access_path=tmp_path / "door-access.json",
     )
-    server_thread = threading.Thread(target=server.serve_forever, daemon=True)
+    server_thread = _server_thread(server)
     try:
         server_thread.start()
         client = RemoteClient(f"http://127.0.0.1:{server.httpd.server_port}")
@@ -211,7 +222,7 @@ def test_remote_bridge_exposes_day_attendance_with_recording_evidence(tmp_path) 
         ipc_dir=tmp_path / "ipc",
         attendance_path=attendance_path,
     )
-    server_thread = threading.Thread(target=server.serve_forever, daemon=True)
+    server_thread = _server_thread(server)
     try:
         server_thread.start()
         connection = http.client.HTTPConnection("127.0.0.1", server.httpd.server_port, timeout=3.0)
@@ -291,7 +302,7 @@ def test_remote_bridge_exposes_date_scoped_recording_catalog(tmp_path) -> None:
         ipc_dir=tmp_path / "ipc",
         recordings_root=recordings,
     )
-    server_thread = threading.Thread(target=server.serve_forever, daemon=True)
+    server_thread = _server_thread(server)
     try:
         server_thread.start()
         client = RemoteClient(f"http://127.0.0.1:{server.httpd.server_port}")
@@ -348,7 +359,7 @@ def test_remote_control_reports_reconnecting_engine_channel_cleanly(tmp_path, mo
         ipc_dir=tmp_path,
         room_controller=None,
     )
-    server_thread = threading.Thread(target=server.serve_forever, daemon=True)
+    server_thread = _server_thread(server)
     try:
         server_thread.start()
         client = RemoteClient(f"http://127.0.0.1:{server.httpd.server_port}")
@@ -398,7 +409,7 @@ def test_remote_manual_room_control_uses_automation_serialization(tmp_path) -> N
     )
     automation = FakeAutomation()
     server.room_automation = automation
-    server_thread = threading.Thread(target=server.serve_forever, daemon=True)
+    server_thread = _server_thread(server)
     try:
         server_thread.start()
         client = RemoteClient(f"http://127.0.0.1:{server.httpd.server_port}")

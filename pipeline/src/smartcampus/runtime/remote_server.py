@@ -720,7 +720,7 @@ class RemoteServer:
             # error surface and can rebuild the cache later.
             return
 
-    def serve_forever(self) -> None:
+    def serve_forever(self, *, poll_interval: float = 0.5) -> None:
         self.previews.start()
         self.door_access.start()
         if self.room_automation is not None:
@@ -731,7 +731,7 @@ class RemoteServer:
             daemon=True,
         ).start()
         try:
-            self.httpd.serve_forever(poll_interval=0.5)
+            self.httpd.serve_forever(poll_interval=max(0.01, float(poll_interval)))
         finally:
             self.httpd.server_close()
             self.previews.close()

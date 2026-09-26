@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import http.client
 import json
+import socket
 import threading
 import time
 from typing import Any
@@ -177,6 +178,8 @@ class RemotePreviewStreamReader:
         self._parsed = urlsplit(self.base_url)
         self._latest: PreviewFrame | None = None
         self._lock = threading.Lock()
+        self._connection_lock = threading.Lock()
+        self._active_socket: socket.socket | None = None
         self._stop = threading.Event()
         self._thread = threading.Thread(
             target=self._run,
@@ -195,16 +198,23 @@ class RemotePreviewStreamReader:
 
     def close(self) -> None:
         self._stop.set()
-        # Do not close http.client's socket from a second thread while
-        # response.read() is unwinding; CPython can race its internal file
-        # object cleanup. The long poll is bounded to one second, so let the
-        # worker own and close its connection normally.
+        # Interrupt a blocking response.read() without closing http.client's
+        # file objects from this thread. The worker remains the sole connection
+        # owner and performs the actual close in its finally block.
+        with self._connection_lock:
+            active_socket = self._active_socket
+        if active_socket is not None:
+            try:
+                active_socket.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
         if self._thread.ident is not None:
-            self._thread.join(timeout=3.5)
+            self._thread.join(timeout=1.0)
 
     def _run(self) -> None:
         while not self._stop.is_set():
             connection = _connection(self._parsed, timeout=3.0)
+            active_socket: socket.socket | None = None
             if self._stop.is_set():
                 connection.close()
                 return
@@ -217,6 +227,10 @@ class RemotePreviewStreamReader:
                     f"/api/v1/stream/{self.slot_id}",
                     headers=headers,
                 )
+                active_socket = connection.sock
+                if active_socket is not None:
+                    with self._connection_lock:
+                        self._active_socket = active_socket
                 response = connection.getresponse()
                 if response.status != 200:
                     raise http.client.HTTPException(
@@ -261,6 +275,9 @@ class RemotePreviewStreamReader:
                 if not self._stop.is_set():
                     time.sleep(0.25)
             finally:
+                with self._connection_lock:
+                    if self._active_socket is active_socket:
+                        self._active_socket = None
                 connection.close()
 
 
