@@ -34,6 +34,11 @@ from .gpu_queue import LowPriorityGpuQueue
 from .frame_signal import FrameSignalGate
 from .attendance import AttendanceStore
 from .presence import live_room_presence
+from .passage_publish import (
+    PassageObservationBatch,
+    PassageQualificationWorker,
+    PassageStreamObservation,
+)
 from .runtime_metrics import MetricSet, RollingMetric, RollingRate
 from .preview_publish import PreviewItem, PreviewPublisher, prepared_detector_content
 from .recording_publish import (
@@ -487,6 +492,7 @@ class ProductionEngine:
         self.preview: PreviewPublisher | None = None
         self.recording_preview: RecordingPublisher | None = None
         self.passage: Any | None = None
+        self.passage_qualification: PassageQualificationWorker | None = None
         self.control: ControlServer | None = None
         self.global_metrics = MetricSet(
             (
@@ -601,13 +607,19 @@ class ProductionEngine:
                     )
                 from ..passage.active_residual_runtime import PassageActiveResidualRuntime
 
-                self.passage = PassageActiveResidualRuntime(
+                passage_runtime = PassageActiveResidualRuntime(
                     parent_model_path=passage_policy.model_path,
                     proposer_model_path=passage_policy.proposer_model_path,
                     scorer_path=passage_policy.scorer_path,
                     run_id=self.run_id,
                     candidate_id=passage_policy.candidate_id,
                 )
+                if passage_policy.qualification_only:
+                    self.passage_qualification = PassageQualificationWorker(passage_runtime)
+                    self.passage_qualification.start()
+                    self.passage = self.passage_qualification
+                else:
+                    self.passage = passage_runtime
             else:
                 from ..passage.pilot_runtime import PassagePilotRuntime
 
@@ -1009,26 +1021,61 @@ class ProductionEngine:
             passage_ms = 0.0
             if self.passage is not None:
                 passage_started = time.perf_counter()
-                for packet, tracked_result in zip(
-                    packets,
-                    processed.tracked,
-                    strict=True,
-                ):
-                    role = _camera_role(self.streams[packet.slot_id].profile.role)
-                    if role is None:
-                        continue
-                    self.passage.observe_stream(
-                        slot_id=packet.slot_id,
-                        camera_role=role,
-                        timestamp_ms=packet.captured_at * 1_000.0,
-                        frame_index=packet.frame_index,
-                        frame_size=(packet.frame.shape[1], packet.frame.shape[0]),
-                        person_tracks=tracked_result.person_tracks,
-                        tracker_lifecycle=tracker_lifecycle_by_slot[packet.slot_id],
+                if self.passage_qualification is not None:
+                    observations: list[PassageStreamObservation] = []
+                    for packet, tracked_result in zip(
+                        packets,
+                        processed.tracked,
+                        strict=True,
+                    ):
+                        role = _camera_role(self.streams[packet.slot_id].profile.role)
+                        if role is None:
+                            continue
+                        lifecycle = tracker_lifecycle_by_slot[packet.slot_id]
+                        observations.append(
+                            PassageStreamObservation(
+                                slot_id=packet.slot_id,
+                                camera_role=role,
+                                timestamp_ms=packet.captured_at * 1_000.0,
+                                frame_index=packet.frame_index,
+                                frame_size=(packet.frame.shape[1], packet.frame.shape[0]),
+                                person_tracks=tuple(tracked_result.person_tracks),
+                                tracker_lifecycle={
+                                    "active_track_ids": tuple(lifecycle["active_track_ids"]),
+                                    "lost_track_ids": tuple(lifecycle["lost_track_ids"]),
+                                },
+                            )
+                        )
+                    self.passage_qualification.submit(
+                        PassageObservationBatch(
+                            streams=tuple(observations),
+                            advance_timestamp_ms=max(
+                                packet.captured_at * 1_000.0 for packet in packets
+                            ),
+                            submitted_at=time.monotonic(),
+                        )
                     )
-                self.passage.advance(
-                    max(packet.captured_at * 1_000.0 for packet in packets)
-                )
+                else:
+                    for packet, tracked_result in zip(
+                        packets,
+                        processed.tracked,
+                        strict=True,
+                    ):
+                        role = _camera_role(self.streams[packet.slot_id].profile.role)
+                        if role is None:
+                            continue
+                        self.passage.observe_stream(
+                            slot_id=packet.slot_id,
+                            camera_role=role,
+                            timestamp_ms=packet.captured_at * 1_000.0,
+                            frame_index=packet.frame_index,
+                            frame_size=(packet.frame.shape[1], packet.frame.shape[0]),
+                            person_tracks=tracked_result.person_tracks,
+                            tracker_lifecycle=tracker_lifecycle_by_slot[packet.slot_id],
+                        )
+                    self.passage.advance(
+                        max(packet.captured_at * 1_000.0 for packet in packets)
+                    )
                 passage_ms = (time.perf_counter() - passage_started) * 1_000.0
                 self.global_metrics.add("passage_ms", passage_ms)
             self.global_metrics.add("batch_wait_ms", waited * 1000.0)
@@ -1985,6 +2032,8 @@ class ProductionEngine:
         self.stop_event.set()
         if self.scheduler is not None:
             self.scheduler.close()
+        if self.passage_qualification is not None:
+            self.passage_qualification.close()
         self._stop_status_publisher()
         if self.attendance is not None:
             try:

@@ -158,6 +158,28 @@ def evaluate_runtime(
         ):
             if not str(passage.get(field) or "").strip():
                 failures.append(f"Passage active-residual {label} SHA-256 is missing")
+        if passage.get("qualification_only") is not True:
+            failures.append("Passage active-residual runtime must remain qualification_only")
+        qualification_worker = _mapping(passage.get("qualification_worker"))
+        if not qualification_worker:
+            failures.append("Passage qualification worker status is missing")
+        else:
+            if qualification_worker.get("state") != "running":
+                failures.append(
+                    "Passage qualification worker is not running: "
+                    f"{qualification_worker.get('state')!r}"
+                )
+            if qualification_worker.get("error") not in (None, ""):
+                failures.append(
+                    "Passage qualification worker error: "
+                    f"{qualification_worker.get('error')}"
+                )
+            dropped = qualification_worker.get("dropped_batches")
+            if isinstance(dropped, (int, float)) and int(dropped) > 0:
+                failures.append(
+                    "Passage qualification evidence dropped "
+                    f"{int(dropped)} batch(es) in this engine run"
+                )
 
     target_rate = health.get("target_pair_fps")
     minimum_rate = (

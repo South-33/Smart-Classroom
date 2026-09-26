@@ -181,6 +181,13 @@ Canonical promotion requires all of the following:
 Until then, keep `qualification_only: true` and keep attendance/occupancy ownership
 outside Passage.
 
+Qualification-only execution is isolated from the camera critical path. The engine
+submits compact detector/SFSORT/pose/lifecycle metadata to a bounded FIFO worker and
+publishes worker lag/drop telemetry with the Passage status. The worker normally
+processes every submitted batch in order. Any dropped batch is evidence degradation
+for that qualification interval, not permission to slow camera inference or silently
+claim equivalent Passage coverage.
+
 ## Legacy boundary
 
 Historical V30/V32, scene-feature, PersonViT, and rejected camera-context research has

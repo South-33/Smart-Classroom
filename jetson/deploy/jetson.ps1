@@ -311,6 +311,7 @@ trap - EXIT
             "pipeline/src/smartcampus/runtime/engine.py",
             "pipeline/src/smartcampus/runtime/inference_batch.py",
             "pipeline/src/smartcampus/runtime/preview_publish.py",
+            "pipeline/src/smartcampus/runtime/passage_publish.py",
             "pipeline/src/smartcampus/runtime/run.py",
             "pipeline/src/smartcampus/runtime/recording_publish.py",
             "pipeline/src/smartcampus/runtime/recognition.py",

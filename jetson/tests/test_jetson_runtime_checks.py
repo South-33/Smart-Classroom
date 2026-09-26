@@ -84,9 +84,15 @@ def test_production_runtime_accepts_complete_active_residual_qualification() -> 
     status["passage"].update(
         {
             "mode": "active_residual",
+            "qualification_only": True,
             "parent_model_sha256": "parent123",
             "rolling_proposer_model_sha256": "proposer123",
             "pair_scorer_sha256": "scorer123",
+            "qualification_worker": {
+                "state": "running",
+                "dropped_batches": 0,
+                "error": None,
+            },
         }
     )
 
@@ -101,8 +107,14 @@ def test_production_runtime_rejects_incomplete_active_residual_qualification() -
     status["passage"].update(
         {
             "mode": "active_residual",
+            "qualification_only": True,
             "parent_model_sha256": "parent123",
             "rolling_proposer_model_sha256": "proposer123",
+            "qualification_worker": {
+                "state": "running",
+                "dropped_batches": 0,
+                "error": None,
+            },
         }
     )
 
@@ -110,6 +122,29 @@ def test_production_runtime_rejects_incomplete_active_residual_qualification() -
 
     assert report["status"] == "failed"
     assert any("pair scorer SHA-256 is missing" in failure for failure in report["failures"])
+
+
+def test_production_runtime_rejects_degraded_passage_qualification_worker() -> None:
+    status = _healthy_status()
+    status["passage"].update(
+        {
+            "mode": "active_residual",
+            "qualification_only": True,
+            "parent_model_sha256": "parent123",
+            "rolling_proposer_model_sha256": "proposer123",
+            "pair_scorer_sha256": "scorer123",
+            "qualification_worker": {
+                "state": "running",
+                "dropped_batches": 2,
+                "error": None,
+            },
+        }
+    )
+
+    report = evaluate_runtime(status, _healthy_recorder())
+
+    assert report["status"] == "failed"
+    assert any("evidence dropped 2 batch" in failure for failure in report["failures"])
 
 
 def test_production_runtime_reports_dark_inside_camera_separately_from_runtime_health() -> None:
