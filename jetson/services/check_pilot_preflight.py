@@ -34,6 +34,43 @@ def _mapping(value: Any) -> Mapping[str, Any]:
     return value if isinstance(value, Mapping) else {}
 
 
+def _inside_perception_availability(streams: Mapping[str, Any]) -> dict[str, Any]:
+    """Return the camera-evidence state needed by a field-pilot preflight.
+
+    Keep this helper local. ``pilot-preflight`` streams this script from the
+    developer checkout, while ordinary imports resolve against the remote Jetson
+    tree. Depending on a freshly changed diagnostic helper would make the
+    preflight itself sensitive to source-sync timing.
+    """
+    inside = _mapping(streams.get("A"))
+    signal = _mapping(inside.get("detector_signal"))
+    exposure = _mapping(inside.get("exposure"))
+    signal_enabled = signal.get("enabled") is True
+    signal_usable = signal.get("usable") if signal_enabled else None
+    at_exposure_endpoint = str(exposure.get("adaptive_exposure_decision") or "") == "endpoint"
+    if signal_enabled and signal_usable is False:
+        state = "unavailable"
+        reason = "inside detector signal gate is closed"
+    elif signal_enabled and signal_usable is True and at_exposure_endpoint:
+        state = "degraded"
+        reason = "inside detector signal is currently usable but exposure headroom is exhausted"
+    elif signal_enabled and signal_usable is True:
+        state = "available"
+        reason = "inside detector signal gate is open"
+    elif signal_enabled:
+        state = "unknown"
+        reason = "inside detector signal state is missing"
+    else:
+        state = "unknown"
+        reason = "inside detector signal gate is not reported"
+    return {
+        "state": state,
+        "reason": reason,
+        "inside_exposure_measured_luma": exposure.get("adaptive_exposure_measured_luma"),
+        "inside_exposure_target_luma": exposure.get("adaptive_exposure_target_luma"),
+    }
+
+
 def _sha256(path: Path) -> str:
     digest = hashlib.sha256()
     with path.open("rb") as handle:
@@ -144,6 +181,7 @@ def evaluate_preflight(
     passage = _mapping(status.get("passage"))
     health = _mapping(status.get("health"))
     streams = _mapping(status.get("streams"))
+    inside_perception = _inside_perception_availability(streams)
 
     if not status:
         failures.append("engine status is unavailable or stale")
@@ -200,6 +238,18 @@ def evaluate_preflight(
             failures.append(
                 f"stream {slot_id} processed FPS {processed_fps[slot_id]!r} is below {minimum_pair_fps:.1f}"
             )
+
+    inside_state = str(inside_perception.get("state") or "unknown")
+    inside_reason = str(inside_perception.get("reason") or "inside perception state is unknown")
+    if inside_state in {"unavailable", "unknown"}:
+        failures.append(f"inside perception is {inside_state}: {inside_reason}")
+    elif inside_state == "degraded":
+        measured = inside_perception.get("inside_exposure_measured_luma")
+        target = inside_perception.get("inside_exposure_target_luma")
+        detail = ""
+        if isinstance(measured, (int, float)) and isinstance(target, (int, float)):
+            detail = f" (luma {float(measured):.1f}/{float(target):.1f})"
+        warnings.append(f"inside perception is degraded: {inside_reason}{detail}")
 
     if not recorder:
         failures.append("recorder status is unavailable or stale")
@@ -276,6 +326,7 @@ def evaluate_preflight(
         "live": {
             "processed_fps": processed_fps,
             "target_pair_fps": target_pair_fps,
+            "inside_perception": dict(inside_perception),
             "passage_worker": {
                 key: worker.get(key)
                 for key in (
@@ -372,7 +423,8 @@ def main() -> int:
             f"A={live['processed_fps']['A']} FPS B={live['processed_fps']['B']} FPS "
             f"passage_queue={live['passage_worker']['queue_depth']}/"
             f"{live['passage_worker']['queue_capacity']} "
-            f"passage_drops={live['passage_worker']['dropped_batches']}"
+            f"passage_drops={live['passage_worker']['dropped_batches']} "
+            f"inside={live['inside_perception'].get('state')}"
         )
         rec = result["recorder"]
         disk_free = rec.get("disk_free_bytes")

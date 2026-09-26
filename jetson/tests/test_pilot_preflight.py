@@ -30,7 +30,11 @@ def _status() -> dict:
         "state": "running",
         "health": {"target_pair_fps": 30.0},
         "streams": {
-            "A": {"processed": {"current_30s": 29.5}},
+            "A": {
+                "processed": {"current_30s": 29.5},
+                "detector_signal": {"enabled": True, "usable": True},
+                "exposure": {"adaptive_exposure_decision": "hold"},
+            },
             "B": {"processed": {"current_30s": 29.5}},
         },
         "passage": {
@@ -144,4 +148,31 @@ def test_pilot_preflight_can_require_an_ordinary_recording_window() -> None:
         "next validation audit" in failure
         and "recorder-audit-policy drain-pause" in failure
         for failure in result["failures"]
+    )
+
+
+def test_pilot_preflight_rejects_unusable_inside_perception() -> None:
+    status = _status()
+    status["streams"]["A"]["detector_signal"]["usable"] = False
+
+    result = _evaluate(status=status)
+
+    assert result["passed"] is False
+    assert any("inside perception is unavailable" in failure for failure in result["failures"])
+
+
+def test_pilot_preflight_warns_when_inside_exposure_is_degraded_but_usable() -> None:
+    status = _status()
+    status["streams"]["A"]["exposure"] = {
+        "adaptive_exposure_decision": "endpoint",
+        "adaptive_exposure_measured_luma": 72.0,
+        "adaptive_exposure_target_luma": 115.0,
+    }
+
+    result = _evaluate(status=status)
+
+    assert result["passed"] is True
+    assert any(
+        "inside perception is degraded" in warning and "luma 72.0/115.0" in warning
+        for warning in result["warnings"]
     )
