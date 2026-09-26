@@ -302,15 +302,67 @@ def check_config_payload(payload: Mapping[str, Any]) -> dict[str, Any]:
     }
 
 
+def check_engine_deploy_payload(payload: Mapping[str, Any]) -> dict[str, Any]:
+    """Validate an engine-only deploy without promoting Passage qualification.
+
+    Full production remains canonical only in ``pilot`` mode. Engine maintenance
+    may also operate on an explicitly fenced ``active_residual`` qualification so
+    runtime fixes can be deployed without changing or promoting the candidate.
+    """
+    result = check_config_payload(payload)
+    passage = payload.get("passage") if isinstance(payload.get("passage"), Mapping) else {}
+    mode = str(passage.get("mode", "")).strip().lower()
+    deployment_issues = list(result["issues"])
+
+    if mode == "active_residual":
+        deployment_issues = [
+            issue for issue in deployment_issues if issue != "passage.mode must be 'pilot'"
+        ]
+        if passage.get("qualification_only") is not True:
+            deployment_issues.append(
+                "active_residual engine deploy requires passage.qualification_only=true"
+            )
+        for field in (
+            "model_path",
+            "proposer_model_path",
+            "scorer_path",
+            "candidate_id",
+        ):
+            if not str(passage.get(field) or "").strip():
+                deployment_issues.append(
+                    f"active_residual engine deploy requires passage.{field}"
+                )
+
+    return {
+        **result,
+        "deployable": not deployment_issues,
+        "deployment_issues": deployment_issues,
+    }
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description="Show and validate the canonical SmartCampus detector/recognition pipeline contract."
     )
     parser.add_argument("--config", type=Path, default=Path("config.json"))
+    parser.add_argument(
+        "--allow-passage-qualification",
+        action="store_true",
+        help=(
+            "Allow an explicit qualification_only active_residual Passage state for "
+            "engine-only maintenance without treating it as canonical production."
+        ),
+    )
     args = parser.parse_args()
-    result = check_config_payload(_read_config(args.config))
+    payload = _read_config(args.config)
+    result = (
+        check_engine_deploy_payload(payload)
+        if args.allow_passage_qualification
+        else check_config_payload(payload)
+    )
     print(json.dumps(result, indent=2))
-    return 0 if result["canonical"] else 2
+    accepted = result.get("deployable", result["canonical"])
+    return 0 if accepted else 2
 
 
 if __name__ == "__main__":

@@ -579,9 +579,13 @@ try {
             $jetsonAction = if ($ActionArgs.Count) { [string]$ActionArgs[0] } else { "help" }
             if ($jetsonAction.ToLowerInvariant() -in @("deploy", "engine-deploy")) {
                 Require-VenvPython
-                Invoke-NativeChecked $venvPython @(
+                $contractArgs = @(
                     "-m", "smartcampus.pipeline_contract", "--config", "config.json"
-                ) "Refusing Jetson deployment because the production pipeline contract is not canonical"
+                )
+                if ($jetsonAction.ToLowerInvariant() -eq "engine-deploy") {
+                    $contractArgs += "--allow-passage-qualification"
+                }
+                Invoke-NativeChecked $venvPython $contractArgs "Refusing Jetson deployment because the pipeline contract is not deployable"
             }
             $jetson = Join-Path $repoRoot "jetson\deploy\jetson.ps1"
             & $jetson @ActionArgs

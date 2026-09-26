@@ -26,6 +26,7 @@ from smartcampus.pipeline_contract import (
     canonical_anti_spoof_issues,
     canonical_pipeline_issues,
     check_config_payload,
+    check_engine_deploy_payload,
     detector_model_matches_contract,
     topdown_pose_engine_matches_contract,
     topdown_pose_model_matches_contract,
@@ -92,6 +93,29 @@ def test_repo_config_is_explicit_passage_qualification_override() -> None:
     assert payload["passage"]["qualification_only"] is True
     assert result["canonical"] is False
     assert result["issues"] == ["passage.mode must be 'pilot'"]
+
+    deploy_result = check_engine_deploy_payload(payload)
+    assert deploy_result["canonical"] is False
+    assert deploy_result["deployable"] is True
+    assert deploy_result["deployment_issues"] == []
+
+
+def test_engine_deploy_qualification_fails_closed_without_fence_or_artifacts() -> None:
+    root = Path(__file__).resolve().parents[2]
+    payload = json.loads((root / "config.json").read_text(encoding="utf-8"))
+    payload["passage"]["qualification_only"] = False
+    payload["passage"]["proposer_model_path"] = ""
+    payload["passage"]["candidate_id"] = None
+
+    result = check_engine_deploy_payload(payload)
+
+    assert result["canonical"] is False
+    assert result["deployable"] is False
+    assert result["deployment_issues"] == [
+        "active_residual engine deploy requires passage.qualification_only=true",
+        "active_residual engine deploy requires passage.proposer_model_path",
+        "active_residual engine deploy requires passage.candidate_id",
+    ]
 
 
 def test_contract_requires_passage_pilot() -> None:
