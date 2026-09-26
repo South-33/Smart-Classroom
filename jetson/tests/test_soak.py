@@ -66,6 +66,14 @@ def test_qualification_worker_gate_requires_lossless_progressing_evidence():
     ) is True
 
 
+def test_soak_source_reports_scene_load_context():
+    path = Path(__file__).resolve().parents[1] / "services" / "soak.py"
+    source = path.read_text(encoding="utf-8")
+
+    assert '"detection_count", "tracker_active_count", "pose_fresh_count"' in source
+    assert '"scene_load_p50_30s"' in source
+
+
 def test_stress_recorder_encodes_owned_readonly_ipc_snapshots(tmp_path, monkeypatch):
     from smartcampus.runtime.recording_ipc import RecordingStreamWriter
 

@@ -326,6 +326,10 @@ def run_soak(
     target_pair_rates: list[float] = []
     rss_samples: list[tuple[float, float]] = []
     detector_p50_samples: list[tuple[float, float]] = []
+    scene_load_samples: dict[str, list[float]] = {
+        metric: []
+        for metric in ("detection_count", "tracker_active_count", "pose_fresh_count")
+    }
     passage_enabled_samples: list[bool] = []
     passage_wall_samples: dict[str, list[float]] = {
         key: [] for key in ("p50_30s", "p95_30s")
@@ -509,6 +513,10 @@ def run_soak(
             if not within_startup_grace:
                 for key, values in batch_wall_samples.items():
                     value = (stages.get("batch_total_ms") or {}).get(key)
+                    if isinstance(value, (int, float)):
+                        values.append(float(value))
+                for metric, values in scene_load_samples.items():
+                    value = (stages.get(metric) or {}).get("p50_30s")
                     if isinstance(value, (int, float)):
                         values.append(float(value))
                 for key, values in passage_wall_samples.items():
@@ -770,6 +778,10 @@ def run_soak(
         "timing_windows_after_grace": {
             "note": "Summaries of rolling 30-second percentiles, not pooled frame percentiles.",
             "inference_input_samples": inference_input_samples,
+            "scene_load_p50_30s": {
+                metric: _summary(values)
+                for metric, values in scene_load_samples.items()
+            },
             "camera_prepare_ms": {
                 slot_id: {key: _summary(values) for key, values in metrics.items()}
                 for slot_id, metrics in preparation_samples.items()
