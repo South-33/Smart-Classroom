@@ -114,11 +114,11 @@ Runtime-critical files:
 - `pipeline/src/smartcampus/runtime/engine.py`
 - `pipeline/src/smartcampus/config.py`
 
-The field branch intentionally does not carry the full model-search harness. The exact
-h0.25 research/gating state is preserved on Git branch
-`archive/passage-h025-research-20260925` at commit `b72dbb4`. Use that branch only
-when reproducing or extending the synthetic gate. Do not copy its exploratory modules
-back into `main` unless a new field candidate actually needs them.
+`main` intentionally does not carry the retired model-search harness. The exact h0.25
+research/gating snapshot is preserved by tag
+`archive-passage-h025-research-20260925` at commit `b72dbb4`. Use that snapshot only
+for explicit historical reproduction; do not copy exploratory modules back into
+`main` unless a current product path actually needs them.
 
 Useful commands:
 
@@ -183,10 +183,9 @@ outside Passage.
 
 ## Legacy boundary
 
-Historical V30/V32, scene-feature, PersonViT, installed-data pilot, and compatibility
-code exist only for replay or migration contracts. Do not use them as starting points
-for new Passage work. The rejected anonymous camera-context branch was removed from
-`main`; its exact research state remains on the archived Passage research branch.
+Historical V30/V32, scene-feature, PersonViT, and rejected camera-context research has
+been removed from the active tree. Git history/tags preserve it for explicit replay.
+Do not restore those branches as starting points for new Passage work.
 
 ## Repository hygiene
 

@@ -36,7 +36,7 @@ Outside camera ---/
 | Tauri + React | Desktop monitor and control client |
 | React + Convex | Web enrollment |
 
-PersonViT and the old V30/V32 Passage stack are historical research/replay work, not production runtime components. Their exact research state lives on the archived Passage branch rather than in `main`.
+PersonViT and the old V30/V32 Passage stack are historical research/replay work, not production runtime components. Historical snapshots live in Git history/tags rather than the active tree.
 
 ## Try it
 
