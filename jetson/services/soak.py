@@ -187,6 +187,47 @@ def _boolean_expectation_gate(samples: list[bool], expectation: str) -> bool:
     raise ValueError(f"unsupported boolean expectation: {expectation}")
 
 
+def _qualification_worker_gate(
+    *,
+    required: bool,
+    qualification_flags: list[bool],
+    worker_sample_count: int,
+    worker_states: list[str],
+    worker_errors: list[str],
+    dropped_batches: list[int],
+    queue_depths: list[int],
+    queue_capacities: list[int],
+    submitted_batches: list[int],
+    processed_batches: list[int],
+) -> bool:
+    """Require lossless, progressing worker evidence for Passage qualification."""
+
+    if not required:
+        return True
+    if not qualification_flags or not all(qualification_flags):
+        return False
+    if worker_sample_count != len(qualification_flags):
+        return False
+    if not worker_states or set(worker_states) != {"running"}:
+        return False
+    if worker_errors:
+        return False
+    if not dropped_batches or max(dropped_batches) != 0:
+        return False
+    if (
+        not queue_depths
+        or len(queue_depths) != len(queue_capacities)
+        or any(capacity < 1 or depth >= capacity for depth, capacity in zip(queue_depths, queue_capacities, strict=True))
+    ):
+        return False
+    if len(submitted_batches) < 2 or len(processed_batches) < 2:
+        return False
+    return (
+        submitted_batches[-1] > submitted_batches[0]
+        and processed_batches[-1] > processed_batches[0]
+    )
+
+
 def _window_values(
     samples: list[tuple[float, float]],
     *,
@@ -288,6 +329,20 @@ def run_soak(
     passage_enabled_samples: list[bool] = []
     passage_wall_samples: dict[str, list[float]] = {
         key: [] for key in ("p50_30s", "p95_30s")
+    }
+    passage_modes: list[str] = []
+    passage_qualification_flags: list[bool] = []
+    passage_worker_sample_count = 0
+    passage_worker_states: list[str] = []
+    passage_worker_errors: list[str] = []
+    passage_worker_dropped_batches: list[int] = []
+    passage_worker_queue_depths: list[int] = []
+    passage_worker_queue_capacities: list[int] = []
+    passage_worker_submitted_batches: list[int] = []
+    passage_worker_processed_batches: list[int] = []
+    passage_worker_timing_samples: dict[str, dict[str, list[float]]] = {
+        metric: {key: [] for key in ("p50_30s", "p95_30s")}
+        for metric in ("compute_ms", "lag_ms")
     }
     preparation_samples: dict[str, dict[str, list[float]]] = {
         slot_id: {key: [] for key in ("p50_30s", "p95_30s")}
@@ -411,6 +466,40 @@ def run_soak(
             if not within_startup_grace:
                 passage = status.get("passage") or {}
                 passage_enabled_samples.append(passage.get("enabled") is True)
+                passage_mode = str(passage.get("mode") or "").strip().lower()
+                if passage_mode:
+                    passage_modes.append(passage_mode)
+                if passage_mode == "active_residual":
+                    passage_qualification_flags.append(
+                        passage.get("qualification_only") is True
+                    )
+                    worker = passage.get("qualification_worker")
+                    if isinstance(worker, dict):
+                        passage_worker_sample_count += 1
+                        state = worker.get("state")
+                        if isinstance(state, str):
+                            passage_worker_states.append(state)
+                        error = worker.get("error")
+                        if error not in (None, ""):
+                            passage_worker_errors.append(str(error))
+                        for field, values in (
+                            ("dropped_batches", passage_worker_dropped_batches),
+                            ("queue_depth", passage_worker_queue_depths),
+                            ("queue_capacity", passage_worker_queue_capacities),
+                            ("submitted_batches", passage_worker_submitted_batches),
+                            ("processed_batches", passage_worker_processed_batches),
+                        ):
+                            value = worker.get(field)
+                            if isinstance(value, (int, float)):
+                                values.append(int(value))
+                        for metric, samples in passage_worker_timing_samples.items():
+                            metric_payload = worker.get(metric) or {}
+                            if not isinstance(metric_payload, dict):
+                                continue
+                            for key, values in samples.items():
+                                value = metric_payload.get(key)
+                                if isinstance(value, (int, float)):
+                                    values.append(float(value))
             if len(current_fps) == 2:
                 combined_samples.append((elapsed, sum(current_fps.values())))
             rss = health.get("process_rss_bytes")
@@ -548,6 +637,26 @@ def run_soak(
         and float(service_memory_summary[name]["growth_mib"]) <= limit
         for name, limit in service_memory_growth_limits_mib.items()
     )
+    qualification_worker_required = (
+        expect_passage == "enabled" and "active_residual" in passage_modes
+    )
+    qualification_worker_timing_observed = all(
+        passage_worker_timing_samples[metric][key]
+        for metric in ("compute_ms", "lag_ms")
+        for key in ("p50_30s", "p95_30s")
+    )
+    qualification_worker_healthy = _qualification_worker_gate(
+        required=qualification_worker_required,
+        qualification_flags=passage_qualification_flags,
+        worker_sample_count=passage_worker_sample_count,
+        worker_states=passage_worker_states,
+        worker_errors=passage_worker_errors,
+        dropped_batches=passage_worker_dropped_batches,
+        queue_depths=passage_worker_queue_depths,
+        queue_capacities=passage_worker_queue_capacities,
+        submitted_batches=passage_worker_submitted_batches,
+        processed_batches=passage_worker_processed_batches,
+    )
     gates = {
         "all_service_pids_stable": bool(stable_service_pids)
         and all(stable_service_pids.values()),
@@ -615,8 +724,13 @@ def run_soak(
         ),
         "passage_timing_observed_when_required": (
             expect_passage != "enabled"
-            or all(passage_wall_samples[key] for key in ("p50_30s", "p95_30s"))
+            or (
+                qualification_worker_timing_observed
+                if qualification_worker_required
+                else all(passage_wall_samples[key] for key in ("p50_30s", "p95_30s"))
+            )
         ),
+        "passage_qualification_worker_healthy_when_required": qualification_worker_healthy,
     }
     return {
         "duration_seconds": round(time.monotonic() - started, 3),
@@ -642,6 +756,8 @@ def run_soak(
         "optional_features": {
             "passage_enabled_observed": any(passage_enabled_samples),
             "passage_expectation": expect_passage,
+            "passage_modes_observed": sorted(set(passage_modes)),
+            "passage_qualification_worker_required": qualification_worker_required,
         },
         "fps": {slot_id: _summary(values) for slot_id, values in fps_by_slot.items()},
         "combined_fps": _summary([value for _elapsed, value in combined_samples]),
@@ -660,6 +776,26 @@ def run_soak(
             },
             "batch_total_ms": {key: _summary(values) for key, values in batch_wall_samples.items()},
             "passage_ms": {key: _summary(values) for key, values in passage_wall_samples.items()},
+            "passage_qualification_worker": {
+                "sample_count": passage_worker_sample_count,
+                "states": sorted(set(passage_worker_states)),
+                "errors": passage_worker_errors[-10:],
+                "dropped_batches": _counter_summary(passage_worker_dropped_batches),
+                "queue_depth": _summary([float(value) for value in passage_worker_queue_depths]),
+                "queue_capacity": _summary(
+                    [float(value) for value in passage_worker_queue_capacities]
+                ),
+                "submitted_batches": _counter_summary(passage_worker_submitted_batches),
+                "processed_batches": _counter_summary(passage_worker_processed_batches),
+                "compute_ms": {
+                    key: _summary(values)
+                    for key, values in passage_worker_timing_samples["compute_ms"].items()
+                },
+                "lag_ms": {
+                    key: _summary(values)
+                    for key, values in passage_worker_timing_samples["lag_ms"].items()
+                },
+            },
         },
         "target_pair_fps": None
         if not target_pair_rates

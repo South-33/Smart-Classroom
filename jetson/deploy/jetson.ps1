@@ -74,16 +74,35 @@ function Quote-BashArgument {
     return "'" + $Value.Replace("'", "'\''") + "'"
 }
 
-function Invoke-RemotePython {
+function Invoke-CurrentRemotePython {
     param(
         [Parameter(Mandatory = $true)]
         [string]$Script,
         [string[]]$Arguments = @()
     )
-    $quoted = @((Quote-BashArgument $Script))
+    $normalizedScript = $Script.Replace("\", "/").TrimStart("./")
+    $localScript = Join-Path $repoRoot $normalizedScript.Replace("/", "\")
+    if (-not (Test-Path -LiteralPath $localScript -PathType Leaf)) {
+        throw "Current diagnostic script does not exist: $normalizedScript"
+    }
+    $source = Get-Content -LiteralPath $localScript -Raw -Encoding UTF8
+    $delimiter = "__SMARTCAMPUS_CURRENT_PYTHON__"
+    if ($source -match "(?m)^$([regex]::Escape($delimiter))$") {
+        throw "Diagnostic source unexpectedly contains the transport delimiter: $normalizedScript"
+    }
+    $bootstrap = @'
+import sys
+script = sys.argv[1]
+sys.argv = sys.argv[1:]
+source = sys.stdin.read()
+namespace = {"__name__": "__main__", "__file__": script, "__package__": None}
+exec(compile(source, script, "exec"), namespace)
+'@
+    $quoted = @((Quote-BashArgument $normalizedScript))
     $quoted += @($Arguments | ForEach-Object { Quote-BashArgument $_ })
+    $command = "python -c $(Quote-BashArgument $bootstrap) $($quoted -join ' ') <<'$delimiter'`n$source`n$delimiter"
     Invoke-HelperDirect "jetson_exec.ps1" @{
-        Command = "python $($quoted -join ' ')"
+        Command = $command
     }
 }
 
@@ -107,7 +126,7 @@ function Invoke-DeploymentAlignment {
             throw "Local HEAD $head is not aligned with origin/main $origin. Push the intended production commit first."
         }
     }
-    Invoke-RemotePython "jetson/services/check_deployment_alignment.py" @(
+    Invoke-CurrentRemotePython "jetson/services/check_deployment_alignment.py" @(
         "--expected-commit", $head,
         "--summary"
     )
@@ -1164,10 +1183,10 @@ rm -f "$backup" "$schedule_backup"
         $manifestPath = "output/validation/continuity_rescue_replay_manifest.json"
         $outputDir = "output/validation/continuity_rescue_replay_runs"
         $outputPath = "output/validation/continuity_rescue_replay.json"
-        Invoke-RemotePython "pipeline/validation/build_continuity_rescue_replay_manifest.py" (@(
+        Invoke-CurrentRemotePython "pipeline/validation/build_continuity_rescue_replay_manifest.py" (@(
             "--output", $manifestPath
         ) + $ForwardArgs)
-        Invoke-RemotePython "pipeline/validation/run_workload_profile.py" @(
+        Invoke-CurrentRemotePython "pipeline/validation/run_workload_profile.py" @(
             "--manifest", $manifestPath,
             "--output-dir", $outputDir,
             "--output", $outputPath,
@@ -1183,13 +1202,13 @@ rm -f "$backup" "$schedule_backup"
         )
     }
     "soak" {
-        Invoke-RemotePython "jetson/services/soak.py" $ForwardArgs
+        Invoke-CurrentRemotePython "jetson/services/soak.py" $ForwardArgs
     }
     "profile" {
-        Invoke-RemotePython "pipeline/validation/run_workload_profile.py" $ForwardArgs
+        Invoke-CurrentRemotePython "pipeline/validation/run_workload_profile.py" $ForwardArgs
     }
     "capacity" {
-        Invoke-RemotePython "pipeline/validation/measure_pipeline_capacity.py" $ForwardArgs
+        Invoke-CurrentRemotePython "pipeline/validation/measure_pipeline_capacity.py" $ForwardArgs
     }
     "verify-restarts" {
         Invoke-HelperDirect "jetson_exec.ps1" @{ Command = "bash jetson/services/verify_restart_isolation.sh" }

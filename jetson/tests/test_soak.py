@@ -32,6 +32,40 @@ def test_boolean_expectation_gate_supports_passage_enabled_qualification():
     assert module._boolean_expectation_gate([], "ignore") is True
 
 
+def test_qualification_worker_gate_requires_lossless_progressing_evidence():
+    path = Path(__file__).resolve().parents[1] / "services" / "soak.py"
+    spec = importlib.util.spec_from_file_location("jetson_soak_worker_gate", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+
+    kwargs = {
+        "required": True,
+        "qualification_flags": [True, True],
+        "worker_sample_count": 2,
+        "worker_states": ["running", "running"],
+        "worker_errors": [],
+        "dropped_batches": [0, 0],
+        "queue_depths": [0, 1],
+        "queue_capacities": [8, 8],
+        "submitted_batches": [100, 130],
+        "processed_batches": [100, 129],
+    }
+    assert module._qualification_worker_gate(**kwargs) is True
+
+    assert module._qualification_worker_gate(
+        **(kwargs | {"dropped_batches": [0, 1]})
+    ) is False
+    assert module._qualification_worker_gate(
+        **(kwargs | {"queue_depths": [0, 8]})
+    ) is False
+    assert module._qualification_worker_gate(
+        **(kwargs | {"processed_batches": [100, 100]})
+    ) is False
+    assert module._qualification_worker_gate(
+        **(kwargs | {"required": False, "qualification_flags": []})
+    ) is True
+
+
 def test_stress_recorder_encodes_owned_readonly_ipc_snapshots(tmp_path, monkeypatch):
     from smartcampus.runtime.recording_ipc import RecordingStreamWriter
 

@@ -211,7 +211,7 @@ def test_front_door_has_published_commit_alignment_check() -> None:
     assert "function Invoke-DeploymentAlignment" in front_door
     assert "git -C $repoRoot rev-parse origin/main" in front_door
     assert "is not aligned with origin/main" in front_door
-    assert 'Invoke-RemotePython "jetson/services/check_deployment_alignment.py"' in front_door
+    assert 'Invoke-CurrentRemotePython "jetson/services/check_deployment_alignment.py"' in front_door
 
 
 def test_windows_sync_never_copies_or_deletes_environment_files() -> None:
@@ -323,6 +323,18 @@ def test_engine_deploy_is_narrow_and_validates_passage_artifacts() -> None:
     assert "recorder_pid_before" in engine_block
     assert "recorder_restarts_before" in engine_block
     assert "Persisted validation-audit schedule changed across engine restart" in engine_block
+
+
+def test_remote_diagnostics_stream_current_local_driver_without_syncing_checkout() -> None:
+    front_door = (ROOT / "jetson/deploy/jetson.ps1").read_text(encoding="utf-8")
+
+    assert "function Invoke-CurrentRemotePython" in front_door
+    assert 'namespace = {"__name__": "__main__", "__file__": script' in front_door
+    assert "__SMARTCAMPUS_CURRENT_PYTHON__" in front_door
+    assert 'Invoke-CurrentRemotePython "jetson/services/soak.py"' in front_door
+    assert 'Invoke-CurrentRemotePython "pipeline/validation/run_workload_profile.py"' in front_door
+    assert 'Invoke-CurrentRemotePython "pipeline/validation/measure_pipeline_capacity.py"' in front_door
+    assert "Invoke-RemotePython" not in front_door
 
 
 def test_model_preparation_has_exclusive_cuda_ownership_and_restores_engine() -> None:
