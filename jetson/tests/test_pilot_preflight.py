@@ -140,4 +140,8 @@ def test_pilot_preflight_can_require_an_ordinary_recording_window() -> None:
     result = _evaluate(ordinary_window_seconds=600.0)
 
     assert result["passed"] is False
-    assert any("next validation audit" in failure for failure in result["failures"])
+    assert any(
+        "next validation audit" in failure
+        and "recorder-audit-policy drain-pause" in failure
+        for failure in result["failures"]
+    )

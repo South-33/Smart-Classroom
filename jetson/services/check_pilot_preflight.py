@@ -227,7 +227,9 @@ def evaluate_preflight(
             if float(next_audit) < ordinary_window_seconds:
                 failures.append(
                     "next validation audit begins before the requested ordinary recording "
-                    f"window ends ({float(next_audit):.1f}s < {ordinary_window_seconds:.1f}s)"
+                    f"window ends ({float(next_audit):.1f}s < {ordinary_window_seconds:.1f}s); "
+                    "pause it with `dev.ps1 jetson recorder-audit-policy drain-pause`, "
+                    "then rerun this preflight"
                 )
         elif isinstance(audit_interval, (int, float)) and float(audit_interval) > 0:
             warnings.append(
