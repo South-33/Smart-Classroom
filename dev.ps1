@@ -44,11 +44,9 @@ function Show-Help {
     Write-Host "      curriculum --help              Inspect/generate synthetic world coverage without training"
     Write-Host "      train --help                   Train/evaluate bbox+pose Passage models"
     Write-Host "      evaluate-synthetic --help      Score a checkpoint on independent synthetic worlds/families"
-    Write-Host "      audit-synthetic --help         Audit detector/tracker/lifecycle synthetic coverage without a model"
     Write-Host "      replay-installed --help        Replay reviewed real recordings through the production observation path"
     Write-Host "      evaluate-installed --help      Score model probabilities on reviewed real lifecycle windows"
     Write-Host "      benchmark-installed --help     Compare one explicit installed-camera suite"
-    Write-Host "  .\dev.ps1 validate video inspect ... Agent-first real-recording failure inspection"
     Write-Host "  .\dev.ps1 validate passage-history ...  Legacy retired replay only"
     Write-Host "  .\dev.ps1 validate inspect ...    Build the synchronized replay viewer"
     Write-Host "  .\dev.ps1 validate video inspect ... Fast adaptive recording investigation for agents; use --mode blind for holdouts"
@@ -202,12 +200,29 @@ function Invoke-PythonTests {
     }
 
     Write-Host "Checking Python static analysis and tests..."
-    $specificPythonTargets = @(
-        $PytestArgs |
-            Where-Object { $_ -match '\.py(?:::.*)?$' } |
-            ForEach-Object { ($_ -replace '::.*$', '') } |
-            Select-Object -Unique
-    )
+    # Keep static analysis scoped to the same owned Python surface as pytest.
+    # Pytest accepts directories as first-class targets, and our most common
+    # domain loops use them (for example `test pipeline/src/smartcampus/passage`).
+    # Treating only explicit *.py arguments as targeted made those directory
+    # loops pay for a full-repository pyflakes scan on every iteration.
+    $specificPythonTargets = [System.Collections.Generic.List[string]]::new()
+    foreach ($argument in $PytestArgs) {
+        if (-not $argument -or $argument.StartsWith("-")) { continue }
+        $candidate = ($argument -replace '::.*$', '')
+        if (-not (Test-Path -LiteralPath $candidate)) { continue }
+        $item = Get-Item -LiteralPath $candidate
+        if (-not $item.PSIsContainer) {
+            if ($item.Extension -eq ".py") { $specificPythonTargets.Add($item.FullName) }
+            continue
+        }
+        Get-ChildItem -LiteralPath $item.FullName -Recurse -File -Filter "*.py" -ErrorAction Stop |
+            Where-Object {
+                $_.FullName -notlike "*\__pycache__\*" -and
+                $_.FullName -notlike "*\node_modules\*"
+            } |
+            ForEach-Object { $specificPythonTargets.Add($_.FullName) }
+    }
+    $specificPythonTargets = @($specificPythonTargets | Sort-Object -Unique)
     if ($specificPythonTargets.Count -gt 0) {
         # A targeted pytest run should stay targeted. Full repository pyflakes
         # remains part of unscoped `test` and `verify`, while focused iterations
