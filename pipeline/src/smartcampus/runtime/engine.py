@@ -75,6 +75,9 @@ HEALTH_LOG_INTERVAL_SECONDS = 10.0
 RECORDING_SOURCE_FPS = 30.0
 RECORDING_MAX_WIDTH = 960
 RECORDING_MAX_HEIGHT = 540
+PAD_MIN_NOMINAL_SLACK_SECONDS = 0.010
+ADAFACE_MIN_NOMINAL_SLACK_SECONDS = 0.018
+ENROLLMENT_MIN_NOMINAL_SLACK_SECONDS = 0.020
 
 
 @dataclass(slots=True)
@@ -642,8 +645,9 @@ class ProductionEngine:
             reset_policy="one tracker/recognition state per engine lifetime; enrollment revision resets matcher state",
             synchronization_policy=(
                 "LatestFrameScheduler dispatches a bounded A+B observation batch; "
-                "production pose faces are deferred and AdaFace B2 drains only when "
-                "no fresh A+B pair is ready"
+                "production pose faces are deferred and ancillary GPU work drains only "
+                "when no fresh A+B pair is ready and the nominal camera deadline leaves "
+                "enough measured headroom"
             ),
         )
         validate_model_batch_contract(
@@ -1255,15 +1259,15 @@ class ProductionEngine:
     def _service_one_slack_unit(self) -> bool:
         """Run at most one bounded ancillary model unit before rechecking capture."""
         assert self.scheduler is not None
-        if self.scheduler.has_ready_batch():
+        if not self.scheduler.has_nominal_slack(PAD_MIN_NOMINAL_SLACK_SECONDS):
             return False
         if self._service_anti_spoof():
             return True
-        if self.scheduler.has_ready_batch():
+        if not self.scheduler.has_nominal_slack(ADAFACE_MIN_NOMINAL_SLACK_SECONDS):
             return False
         if self._service_recognition_gpu():
             return True
-        if self.scheduler.has_ready_batch():
+        if not self.scheduler.has_nominal_slack(ENROLLMENT_MIN_NOMINAL_SLACK_SECONDS):
             return False
         return self._service_enrollment_gpu()
 

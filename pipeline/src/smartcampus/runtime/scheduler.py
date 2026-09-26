@@ -103,6 +103,28 @@ class LatestFrameScheduler:
         with self._condition:
             return bool(self._dispatch_ready())
 
+    def has_nominal_slack(self, minimum_seconds: float) -> bool:
+        """Return whether bounded ancillary work can fit before the next camera tick.
+
+        A missing fresh pair is not, by itself, useful slack. Near 30 FPS the next
+        pair can be only a few milliseconds away, so starting a longer GPU call in
+        that gap turns deferred work into camera backlog. Use the nominal period as
+        a conservative deadline and still fail closed whenever a fresh pair is
+        already ready.
+        """
+        required = max(0.0, float(minimum_seconds))
+        with self._condition:
+            # If even one fresh camera frame is already waiting, the peer can
+            # complete the pair at any moment. Do not start non-preemptible
+            # ancillary GPU work in that window.
+            if self._ready():
+                return False
+            if self._last_dispatch_at is None:
+                return True
+            nominal_period = 1.0 / min(self.nominal_fps.values())
+            remaining = self._last_dispatch_at + nominal_period - self.clock()
+            return remaining >= required
+
     def set_slot_state(self, slot_id: str, state: str) -> None:
         if slot_id not in self._slot_states:
             raise KeyError(f"Unknown scheduler slot: {slot_id}")

@@ -16,6 +16,7 @@ from smartcampus.runtime.ipc_contracts import ControlRequest, ControlResponse
 from smartcampus.config import load_production_config
 from smartcampus.runtime.control_ipc import ControlServer, send_control_request
 from smartcampus.runtime.engine import (
+    PAD_MIN_NOMINAL_SLACK_SECONDS,
     CaptureWorker,
     ProductionEngine,
     _camera_role,
@@ -485,7 +486,7 @@ def test_slack_scheduler_runs_only_one_ancillary_unit() -> None:
         registry_path=Path("registry.json"),
     )
     calls: list[str] = []
-    engine.scheduler = SimpleNamespace(has_ready_batch=lambda: False)
+    engine.scheduler = SimpleNamespace(has_nominal_slack=lambda _minimum: True)
     engine._service_anti_spoof = lambda: calls.append("pad") or True
     engine._service_recognition_gpu = lambda: calls.append("adaface") or True
     engine._service_enrollment_gpu = lambda: calls.append("enrollment") or True
@@ -500,13 +501,32 @@ def test_slack_scheduler_runs_enrollment_after_face_work() -> None:
         registry_path=Path("registry.json"),
     )
     calls: list[str] = []
-    engine.scheduler = SimpleNamespace(has_ready_batch=lambda: False)
+    engine.scheduler = SimpleNamespace(has_nominal_slack=lambda _minimum: True)
     engine._service_anti_spoof = lambda: calls.append("pad") or False
     engine._service_recognition_gpu = lambda: calls.append("adaface") or False
     engine._service_enrollment_gpu = lambda: calls.append("enrollment") or True
 
     assert engine._service_one_slack_unit() is True
     assert calls == ["pad", "adaface", "enrollment"]
+
+
+def test_slack_scheduler_skips_adaface_when_camera_deadline_is_close() -> None:
+    engine = ProductionEngine(
+        config_path=Path("config.json"),
+        registry_path=Path("registry.json"),
+    )
+    calls: list[str] = []
+
+    def has_nominal_slack(minimum: float) -> bool:
+        return minimum <= PAD_MIN_NOMINAL_SLACK_SECONDS
+
+    engine.scheduler = SimpleNamespace(has_nominal_slack=has_nominal_slack)
+    engine._service_anti_spoof = lambda: calls.append("pad") or False
+    engine._service_recognition_gpu = lambda: calls.append("adaface") or True
+    engine._service_enrollment_gpu = lambda: calls.append("enrollment") or True
+
+    assert engine._service_one_slack_unit() is False
+    assert calls == ["pad"]
 
 
 def test_face_presence_records_attendance_directly() -> None:
@@ -765,6 +785,30 @@ def test_scheduler_at_full_rate_dispatches_as_soon_as_both_frames_are_fresh() ->
         ("B", 2),
     ]
     assert waited == 0.0
+
+
+def test_scheduler_nominal_slack_reserves_the_next_camera_tick() -> None:
+    now = {"value": 1.0}
+    scheduler = LatestFrameScheduler(
+        ("A", "B"),
+        {"A": 30.0, "B": 30.0},
+        clock=lambda: now["value"],
+        pair_rate_fraction=1.0,
+    )
+    assert scheduler.has_nominal_slack(0.020)
+
+    for slot_id in ("A", "B"):
+        scheduler.publish(_packet(slot_id, 1, now["value"]))
+    scheduler.next_batch(stop_event=threading.Event())
+
+    now["value"] += 0.010
+    assert scheduler.has_nominal_slack(0.020)
+    assert not scheduler.has_nominal_slack(0.024)
+
+    scheduler.publish(_packet("A", 2, now["value"]))
+    assert not scheduler.has_nominal_slack(0.0)
+    scheduler.publish(_packet("B", 2, now["value"]))
+    assert not scheduler.has_nominal_slack(0.0)
 
 
 def test_frame_lease_releases_only_after_last_consumer() -> None:

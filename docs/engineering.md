@@ -89,7 +89,7 @@ Repeated sustained-scene runs kept the checked behavior and reached 70.03/70.21 
 
 Pose first produces a cheap face opportunity. Each track keeps its best pending opportunity. AdaFace drains at most one ready B2 batch when no fresher A+B pair is waiting.
 
-AdaFace B2 is the live sweet spot. B3 and B4 improve per-face throughput but take too much hard-scene slack. B1 remains the fallback for one face.
+AdaFace B2 is the live sweet spot. B3 and B4 improve per-face throughput but take too much hard-scene slack. B1 remains the fallback for one face. A missing fresh pair is not automatically usable slack: ancillary work also needs enough time before the next nominal camera tick. The live scheduler reserves 10 ms for PAD, 18 ms for AdaFace, and 20 ms for enrollment before starting those calls. This keeps a face-heavy scene from turning deferred identity work into camera backlog; harder scenes delay identity/enrollment work instead of lowering the paired camera rate.
 
 Passive presentation-attack detection (PAD) is inserted between the pose face opportunity and AdaFace, but it does not become another camera-tick model. The qualified candidate is MiniFASNetV2 with its original 2.7x source-space crop at 80x80. Jetson compute qualification has passed at both the 918 MHz production clock and the accepted 816 MHz fallback. Production now runs PAD in `enforce` mode. A single strong spoof sample is only suspicious; identity is blocked only after two independent attack scores reach `0.995` at least 150 ms apart. Ambiguous or unavailable PAD evidence fails open to the existing identity quality gate rather than becoming a false rejection.
 
