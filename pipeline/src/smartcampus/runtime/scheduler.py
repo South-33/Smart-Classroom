@@ -103,6 +103,11 @@ class LatestFrameScheduler:
         with self._condition:
             return bool(self._dispatch_ready())
 
+    def has_waiting_frame(self) -> bool:
+        """Return whether any fresh camera frame is waiting for dispatch."""
+        with self._condition:
+            return bool(self._ready())
+
     def has_nominal_slack(self, minimum_seconds: float) -> bool:
         """Return whether bounded ancillary work can fit before the next camera tick.
 

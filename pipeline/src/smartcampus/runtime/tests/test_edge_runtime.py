@@ -529,6 +529,48 @@ def test_slack_scheduler_skips_adaface_when_camera_deadline_is_close() -> None:
     assert calls == ["pad"]
 
 
+def test_slack_scheduler_bounds_adaface_starvation_without_queued_camera_work() -> None:
+    engine = ProductionEngine(
+        config_path=Path("config.json"),
+        registry_path=Path("registry.json"),
+    )
+    recognition = SimpleNamespace(
+        pending_anti_spoof_count=lambda: 0,
+        approved_face_count=lambda: 1,
+    )
+    engine.streams = {"A": SimpleNamespace(recognition=recognition)}
+    engine.scheduler = SimpleNamespace(
+        has_nominal_slack=lambda _minimum: False,
+        has_waiting_frame=lambda: False,
+    )
+    engine._last_recognition_service_at = 0.0
+    engine._service_recognition_gpu = lambda: True
+    engine._service_enrollment_gpu = lambda: False
+
+    assert engine._service_one_slack_unit() is True
+    assert engine._last_recognition_service_at > 0.0
+
+
+def test_slack_scheduler_never_forces_adaface_over_waiting_camera_frame() -> None:
+    engine = ProductionEngine(
+        config_path=Path("config.json"),
+        registry_path=Path("registry.json"),
+    )
+    recognition = SimpleNamespace(
+        pending_anti_spoof_count=lambda: 0,
+        approved_face_count=lambda: 1,
+    )
+    engine.streams = {"A": SimpleNamespace(recognition=recognition)}
+    engine.scheduler = SimpleNamespace(
+        has_nominal_slack=lambda _minimum: False,
+        has_waiting_frame=lambda: True,
+    )
+    engine._last_recognition_service_at = 0.0
+    engine._service_recognition_gpu = lambda: pytest.fail("AdaFace must not run")
+
+    assert engine._service_one_slack_unit() is False
+
+
 def test_face_presence_records_attendance_directly() -> None:
     engine = ProductionEngine(
         config_path=Path("config.json"),
@@ -806,6 +848,7 @@ def test_scheduler_nominal_slack_reserves_the_next_camera_tick() -> None:
     assert not scheduler.has_nominal_slack(0.024)
 
     scheduler.publish(_packet("A", 2, now["value"]))
+    assert scheduler.has_waiting_frame()
     assert not scheduler.has_nominal_slack(0.0)
     scheduler.publish(_packet("B", 2, now["value"]))
     assert not scheduler.has_nominal_slack(0.0)

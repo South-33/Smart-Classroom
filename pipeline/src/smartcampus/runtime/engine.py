@@ -78,6 +78,7 @@ RECORDING_MAX_HEIGHT = 540
 PAD_MIN_NOMINAL_SLACK_SECONDS = 0.010
 ADAFACE_MIN_NOMINAL_SLACK_SECONDS = 0.018
 ENROLLMENT_MIN_NOMINAL_SLACK_SECONDS = 0.020
+ADAFACE_MAX_DEFER_SECONDS = 0.5
 
 
 @dataclass(slots=True)
@@ -545,6 +546,7 @@ class ProductionEngine:
         self._status_started = False
         self._status_snapshot_count = 0
         self._status_metric_cache: dict[str, Any] | None = None
+        self._last_recognition_service_at = 0.0
         self._status_thread = threading.Thread(
             target=self._run_status_publisher,
             name="status-publisher",
@@ -1259,14 +1261,37 @@ class ProductionEngine:
     def _service_one_slack_unit(self) -> bool:
         """Run at most one bounded ancillary model unit before rechecking capture."""
         assert self.scheduler is not None
-        if not self.scheduler.has_nominal_slack(PAD_MIN_NOMINAL_SLACK_SECONDS):
+        pad_has_slack = self.scheduler.has_nominal_slack(PAD_MIN_NOMINAL_SLACK_SECONDS)
+        if pad_has_slack:
+            if self._service_anti_spoof():
+                return True
+        elif any(
+            stream.recognition.pending_anti_spoof_count() > 0
+            for stream in self.streams.values()
+        ):
             return False
-        if self._service_anti_spoof():
-            return True
-        if not self.scheduler.has_nominal_slack(ADAFACE_MIN_NOMINAL_SLACK_SECONDS):
+
+        recognition_pending = any(
+            stream.recognition.approved_face_count() > 0
+            for stream in self.streams.values()
+        )
+        recognition_has_slack = self.scheduler.has_nominal_slack(
+            ADAFACE_MIN_NOMINAL_SLACK_SECONDS
+        )
+        recognition_due = (
+            recognition_pending
+            and time.monotonic() - self._last_recognition_service_at
+            >= ADAFACE_MAX_DEFER_SECONDS
+        )
+        if recognition_has_slack or (
+            recognition_due and not self.scheduler.has_waiting_frame()
+        ):
+            if self._service_recognition_gpu():
+                self._last_recognition_service_at = time.monotonic()
+                return True
+        elif recognition_pending:
             return False
-        if self._service_recognition_gpu():
-            return True
+
         if not self.scheduler.has_nominal_slack(ENROLLMENT_MIN_NOMINAL_SLACK_SECONDS):
             return False
         return self._service_enrollment_gpu()
