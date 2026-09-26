@@ -249,7 +249,31 @@ function Invoke-PythonTests {
             Invoke-NativeChecked $venvPython (@("-m", "pyflakes") + $pythonSources[$offset..$end]) "Python static checks failed"
         }
     }
-    Invoke-NativeChecked $venvPython (@("-m", "pytest") + $PytestArgs) "Tests failed"
+    # A monolithic 1,000+ test process accumulates imported model/runtime state
+    # and makes late suites dramatically slower. Keep the default run isolated
+    # at the ownership boundaries already represented by the test tree.
+    # Explicit/filtered runs still execute exactly once with the caller's args.
+    $hasPositionalPytestArg = @(
+        $PytestArgs | Where-Object { $_ -and -not $_.StartsWith("-") }
+    ).Count -gt 0
+    if ($specificPythonTargets.Count -eq 0 -and -not $hasPositionalPytestArg) {
+        foreach ($domain in @(
+            "pipeline/tests",
+            "pipeline/src/smartcampus/cameras/tests",
+            "pipeline/src/smartcampus/face/tests",
+            "pipeline/src/smartcampus/passage/tests",
+            "pipeline/src/smartcampus/person/tests",
+            "pipeline/src/smartcampus/runtime/tests",
+            "ui/tests",
+            "jetson/tests"
+        )) {
+            Write-Host ("Tests: {0}" -f $domain)
+            Invoke-NativeChecked $venvPython (@("-m", "pytest", $domain) + $PytestArgs) "$domain tests failed"
+        }
+    }
+    else {
+        Invoke-NativeChecked $venvPython (@("-m", "pytest") + $PytestArgs) "Tests failed"
+    }
 }
 
 function Invoke-Verify {
