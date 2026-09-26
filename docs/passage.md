@@ -51,11 +51,10 @@ Reviewed real footage remains evidence only. Four shared-clock reviewed sessions
 evaluable and the candidate did not regress them. One legacy session is not certifying
 because its cameras do not have preserved shared capture timing.
 
-Jetson qualification also passed. A 180-second Passage-enabled whole-device soak held
-59-62 combined FPS, about 29.8 paired FPS median, Passage timing around 0.147 ms median
-p50 and 0.326 ms median p95, about 1.2 MiB stabilized engine RSS growth, 56.7 C maximum
-temperature, 11.1 W maximum sampled board power, zero camera reconnects, and zero OC3
-events. Restart isolation and the production health check passed afterward.
+Jetson qualification also passes with the current off-path qualification worker. The
+tracked receipt contains the saved live soak, recording-stress, frozen hard-replay, and
+hard-limit performance evidence plus exact source hashes. Keep the receipt as the
+numeric source of truth instead of copying an older soak result into this overview.
 
 ## Input contract
 
@@ -196,6 +195,22 @@ publishes worker lag/drop telemetry with the Passage status. The worker normally
 processes every submitted batch in order. Any dropped batch is evidence degradation
 for that qualification interval, not permission to slow camera inference or silently
 claim equivalent Passage coverage.
+
+The current Jetson qualification reflects that boundary. A saved 120 s live soak held
+29.933 paired FPS median and late-window median, with zero Passage drops or queue
+buildup; the worker's rolling p95 compute median was 0.427 ms and p95 lag median was
+1.354 ms. A separate 120 s soak with a temporary 15 FPS recorder wrote all 1,791
+submitted pairs with zero writer drops while holding 29.967 paired FPS median and zero
+Passage drops. Both saved soak windows were empty-room, so they establish service,
+camera, recorder, resource, and worker stability rather than crowd behavior.
+
+Crowd-load performance is covered separately. The two frozen real hard-video workloads
+both qualified after the isolation change, at 73.029-74.669 pipeline pairs/s and
+16.351-18.074 ms cycle p95, but those clips peak at two tracks per stream. A synthetic
+hard-limit performance check with 30 tracks, 12 pose jobs, and six face/PAD jobs kept
+the core path above 65 pairs/s with face harvesting. That synthetic result is compute
+headroom only, not Passage selection or real-world accuracy evidence. The field pilot
+is still required to supply the exact-hash real event evidence in promotion gate 6.
 
 ## Legacy boundary
 

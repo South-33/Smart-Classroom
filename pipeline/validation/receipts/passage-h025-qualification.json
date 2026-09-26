@@ -1,4 +1,4 @@
-﻿{
+{
     "schema_version":  1,
     "candidate":  {
                       "id":  "active-residual-h025-s421",
@@ -70,34 +70,111 @@
                                   }
                               ],
     "jetson_qualification":  {
-                                 "soak_seconds":  180.012,
-                                 "combined_fps":  {
-                                                      "min":  59,
-                                                      "median":  60,
-                                                      "max":  62
-                                                  },
-                                 "pair_rate_median":  29.8,
-                                 "passage_ms":  {
-                                                    "p50_30s_median":  0.147,
-                                                    "p95_30s_median":  0.326
-                                                },
-                                 "engine_rss_growth_mib":  1.195,
-                                 "max_temperature_c":  56.7,
-                                 "max_board_power_w":  11.114,
-                                 "oc3_delta":  0,
-                                 "camera_reconnect_delta":  0,
-                                 "all_gates_passed":  true,
-                                 "receipt_location":  "Jetson output/validation/soak/passage-h025-prepilot.json"
+                                 "runtime_architecture":  "qualification-only Passage runs on a bounded FIFO metadata worker off the camera critical path",
+                                 "standard_soak":  {
+                                                       "seconds":  120.014,
+                                                       "combined_fps":  {
+                                                                            "min":  59.0,
+                                                                            "median":  60.0,
+                                                                            "max":  61.0
+                                                                        },
+                                                       "pair_rate_median":  29.933,
+                                                       "final_pair_rate_median":  29.933,
+                                                       "scene_load_p50_median":  {
+                                                                                     "detections":  0.0,
+                                                                                     "active_tracks":  0.0,
+                                                                                     "fresh_poses":  0.0
+                                                                                 },
+                                                       "passage_worker":  {
+                                                                               "dropped_batches":  0,
+                                                                               "queue_depth_max":  0.0,
+                                                                               "compute_p50_30s_median_ms":  0.284,
+                                                                               "compute_p95_30s_median_ms":  0.427,
+                                                                               "lag_p95_30s_median_ms":  1.354
+                                                                           },
+                                                       "engine_rss_growth_after_stabilization_mib":  -0.062,
+                                                       "max_temperature_c":  56.4,
+                                                       "max_board_power_w":  10.56,
+                                                       "oc3_delta":  0,
+                                                       "camera_reconnect_delta":  0,
+                                                       "all_gates_passed":  true,
+                                                       "receipt_location":  "Jetson output/validation/soak/passage-h025-async-prepilot.json",
+                                                       "receipt_sha256":  "ff3b5711fcc6b444211a288c9f392505ac2e69603ac7360f42bc15d751786251"
+                                                   },
+                                 "recording_stress_soak":  {
+                                                               "seconds":  120.012,
+                                                               "recording_target_fps":  15.0,
+                                                               "recording_submitted_pairs":  1791,
+                                                               "recording_written_pairs":  1791,
+                                                               "recording_dropped_pairs":  0,
+                                                               "recording_source_misses":  1,
+                                                               "pair_rate_median":  29.967,
+                                                               "final_pair_rate_median":  29.9,
+                                                               "scene_load_p50_median":  {
+                                                                                             "detections":  0.0,
+                                                                                             "active_tracks":  0.0,
+                                                                                             "fresh_poses":  0.0
+                                                                                         },
+                                                               "passage_worker":  {
+                                                                                       "dropped_batches":  0,
+                                                                                       "queue_depth_max":  0.0,
+                                                                                       "compute_p95_30s_median_ms":  0.479,
+                                                                                       "lag_p95_30s_median_ms":  1.494
+                                                                                   },
+                                                               "max_temperature_c":  56.9,
+                                                               "max_board_power_w":  10.837,
+                                                               "all_gates_passed":  true,
+                                                               "receipt_location":  "Jetson output/validation/soak/passage-h025-async-recording-stress.json",
+                                                               "receipt_sha256":  "de1b1d9a38ffcedef1fa778199f79be300fe96ea958866c09fe235bde5790c4d"
+                                                           },
+                                 "frozen_hard_replay":  {
+                                                            "workloads":  [
+                                                                              "hard_session4_entry",
+                                                                              "hard_session2_sustained"
+                                                                          ],
+                                                            "qualified_runs":  2,
+                                                            "peak_tracks_per_stream":  2,
+                                                            "pipeline_pairs_per_second":  {
+                                                                                               "min":  73.029,
+                                                                                               "median":  73.849,
+                                                                                               "max":  74.669
+                                                                                           },
+                                                            "cycle_p95_ms":  {
+                                                                                 "min":  16.351,
+                                                                                 "median":  17.213,
+                                                                                 "max":  18.074
+                                                                             },
+                                                            "service_restoration_passed":  true,
+                                                            "report_location":  "Jetson output/validation/workload_profiles/20260926_103305/comparison.json",
+                                                            "report_sha256":  "c936f7d0f82a6b57600cb5f73611e3122e8050d1059347455347a2f8c468c76e"
+                                                        },
+                                 "hard_limit_capacity_context":  {
+                                                                     "use":  "performance context only; not Passage model selection evidence",
+                                                                     "scenario":  "30 tracked people, 12 pose jobs, 6 face/PAD jobs",
+                                                                     "core_overlap_capacity_pairs_per_second":  71.06,
+                                                                     "core_overlap_p95_ms":  14.384,
+                                                                     "core_with_face_harvest_capacity_pairs_per_second":  65.97,
+                                                                     "core_with_face_harvest_p95_ms":  16.272,
+                                                                     "synchronous_recognition_stress_capacity_pairs_per_second":  19.67,
+                                                                     "report_location":  "Jetson output/validation/pipeline_capacity/scenario.json",
+                                                                     "report_sha256":  "e8ff0905d99c51b9b463bd70a37000b47eda9249120d89b8915eaec957fd6ea7"
+                                                                 }
                              },
     "source_parity":  {
                           "active_residual_runtime_sha256":  "c4158a794985199894a246ef6e0c3804df1d3e689e473391502c9b8d3356e905",
                           "crosscamera_sha256":  "f8244dcde08e72ccf34d21b8d05947ce0e2d266ff7604ed9ebc97df4f3801d66",
-                          "engine_sha256":  "58e6a094a7fdcd9c200f1e2de37e0b9576dac0a0b40b9d83b6b6b4748bfe91db",
-                          "config_parser_sha256":  "0fa74cadc5bbd773ce01db8d6189d29d2e87e2026daab31417c2b4438a63fa13"
+                          "engine_sha256":  "c75f5910cdc12c9b0ba264ce11f74e9e9f65c35a2abf4729d24a6a425ed72c1a",
+                          "scheduler_sha256":  "9474cd980364cd11b2b1ac516a25e54db475fbc6e65382f96ec46eb7e8bd5f24",
+                          "passage_publish_sha256":  "d1e83dff37e955d07d43bbe740410f9a35908ba2e07fc90c5e0a9cfedf5a88d6",
+                          "config_sha256":  "b03f9991db6aaabe8344c353c11bc36d44d0043a54dd198449f975faca835ce1",
+                          "config_parser_sha256":  "7042d308e240b03fa00b31fbc12d759ebad24e9b66e8bc711ed9635167001687",
+                          "production_runtime_check_sha256":  "c0503a14009f5f6e6904d281cc6a7d036dd317cadc0804b0ef5948bc3c637976"
                       },
     "verification":  {
-                         "passage_tests_passed":  295,
+                         "passage_tests_passed":  276,
                          "passage_tests_command":  ".\\dev.ps1 test pipeline/src/smartcampus/passage -q",
+                         "jetson_harness_tests_passed":  153,
+                         "pilot_preflight":  "PASS with current candidate/evidence path; scheduled validation audits are reported and can be required not to overlap via --ordinary-window-seconds",
                          "note":  "Lean main product/reusable-core Passage surface. Full research/gating state is preserved on local archive branch archive/passage-h025-research-20260925 at b72dbb4."
                      }
 }
