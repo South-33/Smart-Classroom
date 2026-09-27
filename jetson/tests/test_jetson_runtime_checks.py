@@ -79,16 +79,36 @@ def test_production_runtime_accepts_only_complete_accelerated_stack() -> None:
     assert report["inside_perception_availability"]["state"] == "available"
 
 
-def test_production_runtime_accepts_complete_active_residual_qualification() -> None:
+def test_engine_only_runtime_check_ignores_recorder_storage_state() -> None:
+    recorder = _healthy_recorder()
+    recorder.update(
+        {
+            "mode": "suspended",
+            "health_allowed": False,
+            "health_reasons": ["storage_pressure"],
+            "source_age_seconds": 9999.0,
+        }
+    )
+
+    report = evaluate_runtime(
+        _healthy_status(),
+        recorder,
+        require_recorder=False,
+    )
+
+    assert report["status"] == "ok"
+    assert report["failures"] == []
+
+
+def test_production_runtime_accepts_complete_retirement_residual_shadow() -> None:
     status = _healthy_status()
     status["passage"].update(
         {
-            "mode": "active_residual",
-            "qualification_only": True,
+            "mode": "retirement_residual",
+            "shadow": True,
             "parent_model_sha256": "parent123",
-            "rolling_proposer_model_sha256": "proposer123",
-            "pair_scorer_sha256": "scorer123",
-            "qualification_worker": {
+            "retirement_start_model_sha256": "short123",
+            "shadow_worker": {
                 "state": "running",
                 "dropped_batches": 0,
                 "error": None,
@@ -102,15 +122,14 @@ def test_production_runtime_accepts_complete_active_residual_qualification() -> 
     assert report["failures"] == []
 
 
-def test_production_runtime_rejects_incomplete_active_residual_qualification() -> None:
+def test_production_runtime_rejects_incomplete_retirement_residual_shadow() -> None:
     status = _healthy_status()
     status["passage"].update(
         {
-            "mode": "active_residual",
-            "qualification_only": True,
+            "mode": "retirement_residual",
+            "shadow": True,
             "parent_model_sha256": "parent123",
-            "rolling_proposer_model_sha256": "proposer123",
-            "qualification_worker": {
+            "shadow_worker": {
                 "state": "running",
                 "dropped_batches": 0,
                 "error": None,
@@ -121,19 +140,18 @@ def test_production_runtime_rejects_incomplete_active_residual_qualification() -
     report = evaluate_runtime(status, _healthy_recorder())
 
     assert report["status"] == "failed"
-    assert any("pair scorer SHA-256 is missing" in failure for failure in report["failures"])
+    assert any("short-start model SHA-256 is missing" in failure for failure in report["failures"])
 
 
-def test_production_runtime_rejects_degraded_passage_qualification_worker() -> None:
+def test_production_runtime_rejects_degraded_passage_shadow_worker() -> None:
     status = _healthy_status()
     status["passage"].update(
         {
-            "mode": "active_residual",
-            "qualification_only": True,
+            "mode": "retirement_residual",
+            "shadow": True,
             "parent_model_sha256": "parent123",
-            "rolling_proposer_model_sha256": "proposer123",
-            "pair_scorer_sha256": "scorer123",
-            "qualification_worker": {
+            "retirement_start_model_sha256": "short123",
+            "shadow_worker": {
                 "state": "running",
                 "dropped_batches": 2,
                 "error": None,

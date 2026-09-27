@@ -36,7 +36,7 @@ from .attendance import AttendanceStore
 from .presence import live_room_presence
 from .passage_publish import (
     PassageObservationBatch,
-    PassageQualificationWorker,
+    PassageShadowWorker,
     PassageStreamObservation,
 )
 from .runtime_metrics import MetricSet, RollingMetric, RollingRate
@@ -492,7 +492,7 @@ class ProductionEngine:
         self.preview: PreviewPublisher | None = None
         self.recording_preview: RecordingPublisher | None = None
         self.passage: Any | None = None
-        self.passage_qualification: PassageQualificationWorker | None = None
+        self.passage_shadow: PassageShadowWorker | None = None
         self.control: ControlServer | None = None
         self.global_metrics = MetricSet(
             (
@@ -597,37 +597,36 @@ class ProductionEngine:
             if passage_policy.model_path is None:
                 raise ValueError("Enabled Passage runtime is missing its parent model path")
             # Keep Passage out of the live engine import graph when disabled.
-            # Both modes consume the same detector/SFSORT/pose observations. The
-            # active residual mode adds an early proposer plus a tiny cross-camera
-            # scorer and validates their artifact hashes when it loads.
-            if passage_policy.mode == "active_residual":
-                if passage_policy.proposer_model_path is None or passage_policy.scorer_path is None:
+            # All modes consume the same detector/SFSORT/pose observations.
+            if passage_policy.mode == "retirement_residual":
+                if passage_policy.retirement_start_model_path is None:
                     raise ValueError(
-                        "Enabled active-residual Passage is missing proposer/scorer paths"
+                        "Enabled retirement-residual Passage is missing its short-start model"
                     )
-                from ..passage.active_residual_runtime import PassageActiveResidualRuntime
+                from ..passage.retirement_residual_runtime import (
+                    PassageRetirementResidualRuntime,
+                )
 
-                passage_runtime = PassageActiveResidualRuntime(
+                passage_runtime = PassageRetirementResidualRuntime(
                     parent_model_path=passage_policy.model_path,
-                    proposer_model_path=passage_policy.proposer_model_path,
-                    scorer_path=passage_policy.scorer_path,
+                    retirement_start_model_path=passage_policy.retirement_start_model_path,
                     run_id=self.run_id,
                     candidate_id=passage_policy.candidate_id,
                 )
-                if passage_policy.qualification_only:
-                    self.passage_qualification = PassageQualificationWorker(passage_runtime)
-                    self.passage_qualification.start()
-                    self.passage = self.passage_qualification
-                else:
-                    self.passage = passage_runtime
             else:
                 from ..passage.pilot_runtime import PassagePilotRuntime
 
-                self.passage = PassagePilotRuntime(
+                passage_runtime = PassagePilotRuntime(
                     model_path=passage_policy.model_path,
                     run_id=self.run_id,
                     candidate_id=passage_policy.candidate_id,
                 )
+            if passage_policy.shadow:
+                self.passage_shadow = PassageShadowWorker(passage_runtime)
+                self.passage_shadow.start()
+                self.passage = self.passage_shadow
+            else:
+                self.passage = passage_runtime
         try:
             self.attendance = AttendanceStore(run_id=self.run_id)
         except Exception:
@@ -1021,7 +1020,7 @@ class ProductionEngine:
             passage_ms = 0.0
             if self.passage is not None:
                 passage_started = time.perf_counter()
-                if self.passage_qualification is not None:
+                if self.passage_shadow is not None:
                     observations: list[PassageStreamObservation] = []
                     for packet, tracked_result in zip(
                         packets,
@@ -1046,7 +1045,7 @@ class ProductionEngine:
                                 },
                             )
                         )
-                    self.passage_qualification.submit(
+                    self.passage_shadow.submit(
                         PassageObservationBatch(
                             streams=tuple(observations),
                             advance_timestamp_ms=max(
@@ -2032,8 +2031,8 @@ class ProductionEngine:
         self.stop_event.set()
         if self.scheduler is not None:
             self.scheduler.close()
-        if self.passage_qualification is not None:
-            self.passage_qualification.close()
+        if self.passage_shadow is not None:
+            self.passage_shadow.close()
         self._stop_status_publisher()
         if self.attendance is not None:
             try:

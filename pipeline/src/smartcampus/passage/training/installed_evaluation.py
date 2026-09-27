@@ -13,8 +13,6 @@ from torch.nn.utils.rnn import pad_sequence
 from .metrics import probability_metrics
 
 from ..track_sequence import (
-    DECISION_CONTEXT_DIM,
-    DECISION_CONTEXT_FEATURES,
     PassageRoutedTrackGRU,
     PassageTrackGRU,
     TRACK_STEP_DIM,
@@ -22,6 +20,7 @@ from ..track_sequence import (
     passage_crossing_prediction,
     pack_decision_context,
 )
+from ..pilot_runtime import load_track_checkpoint
 from .installed_replay import (
     _master_seconds_to_role_seconds,
     _role_seconds_to_master_seconds,
@@ -148,104 +147,7 @@ def _load_checkpoint(
     PassageTrackGRU | PassageRoutedTrackGRU,
     dict[str, Any],
 ]:
-    payload = torch.load(path, map_location="cpu", weights_only=True)
-    if not isinstance(payload, Mapping):
-        raise ValueError("Passage checkpoint must be a mapping")
-    schema_version = int(payload.get("schema_version", 0))
-    if schema_version not in {2, 5}:
-        raise ValueError(f"unsupported Passage checkpoint schema: {schema_version}")
-    expected = {
-        "input_dim": TRACK_STEP_DIM,
-        "decision_context_dim": DECISION_CONTEXT_DIM,
-        "decision_context_features": list(DECISION_CONTEXT_FEATURES),
-        "classes": list(PassageTrackGRU.CLASS_NAMES),
-        "features": list(TRACK_STEP_FEATURES),
-    }
-    mismatches = {
-        key: {"expected": value, "actual": payload.get(key)}
-        for key, value in expected.items()
-        if payload.get(key) != value
-    }
-    if mismatches:
-        raise ValueError(f"Passage checkpoint contract mismatch: {mismatches}")
-    decision_head = str(payload.get("decision_head", ""))
-    if decision_head not in PassageTrackGRU.SUPPORTED_DECISION_HEADS:
-        raise ValueError(f"unsupported Passage checkpoint decision head: {decision_head!r}")
-    hidden_size = int(payload.get("hidden_size", 0))
-    if hidden_size < 1:
-        raise ValueError("Passage checkpoint hidden_size must be positive")
-    start_observe_seconds = float(
-        payload.get("start_observe_seconds", DEFAULT_START_OBSERVE_SECONDS)
-    )
-    if not 0.1 <= start_observe_seconds <= DEFAULT_HISTORY_SECONDS:
-        raise ValueError(
-            "Passage checkpoint start_observe_seconds must be within "
-            f"0.1..{DEFAULT_HISTORY_SECONDS}"
-        )
-    state_dict = payload.get("state_dict")
-    if not isinstance(state_dict, Mapping):
-        raise ValueError("Passage checkpoint is missing state_dict")
-    model: PassageTrackGRU | PassageRoutedTrackGRU
-    if schema_version == 2:
-        feature_mode = str(payload.get("feature_mode", "bbox_pose"))
-        if feature_mode not in PassageTrackGRU.FEATURE_MODES:
-            raise ValueError(f"unsupported Passage checkpoint feature mode: {feature_mode!r}")
-        model = PassageTrackGRU(
-            hidden_size=hidden_size,
-            decision_head=decision_head,
-            feature_mode=feature_mode,
-        )
-    elif schema_version == 5:
-        route = payload.get("route")
-        if not isinstance(route, Mapping):
-            raise ValueError("Passage routed checkpoint is missing route metadata")
-        route_expected = {
-            "camera_role": PassageRoutedTrackGRU.ROUTE_CAMERA_ROLE,
-            "boundary": PassageRoutedTrackGRU.ROUTE_BOUNDARY,
-        }
-        if payload.get("model_kind") != "routed_track_gru":
-            raise ValueError("Passage schema-5 checkpoint must use routed_track_gru")
-        route_mismatches = {
-            key: {"expected": value, "actual": route.get(key)}
-            for key, value in route_expected.items()
-            if route.get(key) != value
-        }
-        threshold = float(
-            route.get(
-                "decision_threshold",
-                PassageRoutedTrackGRU.DECISION_THRESHOLD,
-            )
-        )
-        if not 0.0 < threshold < 1.0:
-            raise ValueError("Passage routed decision threshold must be within (0, 1)")
-        if route_mismatches:
-            raise ValueError(
-                "Passage routed checkpoint contract mismatch: "
-                f"{route_mismatches}"
-            )
-        for key in ("base_model_sha256", "inside_start_model_sha256"):
-            if len(str(payload.get(key, ""))) != 64:
-                raise ValueError(f"Passage routed checkpoint is missing {key}")
-        base_feature_mode = str(payload.get("base_feature_mode", "bbox_pose"))
-        inside_start_feature_mode = str(
-            payload.get("inside_start_feature_mode", "bbox_pose")
-        )
-        for name, value in (
-            ("base_feature_mode", base_feature_mode),
-            ("inside_start_feature_mode", inside_start_feature_mode),
-        ):
-            if value not in PassageTrackGRU.FEATURE_MODES:
-                raise ValueError(f"unsupported Passage checkpoint {name}: {value!r}")
-        model = PassageRoutedTrackGRU(
-            hidden_size=hidden_size,
-            decision_head=decision_head,
-            base_feature_mode=base_feature_mode,
-            inside_start_feature_mode=inside_start_feature_mode,
-            inside_start_threshold=threshold,
-        )
-    model.load_state_dict(state_dict)
-    model.eval()
-    metadata = {key: value for key, value in payload.items() if key != "state_dict"}
+    model, metadata, _model_sha256 = load_track_checkpoint(path)
     return model, metadata
 
 

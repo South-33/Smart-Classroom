@@ -433,15 +433,13 @@ def test_production_config_projection_excludes_experiment_sections(tmp_path: Pat
     assert config.anti_spoof.max_batch_size == 6
     assert config.anti_spoof.confirm_spoof_hits == 2
     assert config.passage.enabled is True
-    assert config.passage.mode == "active_residual"
+    assert config.passage.mode == "retirement_residual"
     assert config.passage.model_path is not None
-    assert config.passage.model_path.endswith("qualification_h025_parent_seed20270421.pt")
-    assert config.passage.proposer_model_path is not None
-    assert config.passage.proposer_model_path.endswith("qualification_h025_proposer_seed20270421.pt")
-    assert config.passage.scorer_path is not None
-    assert config.passage.scorer_path.endswith("qualification_h025_scorer_seed20270421.json")
-    assert config.passage.candidate_id == "active-residual-h025-s421"
-    assert config.passage.qualification_only is True
+    assert config.passage.model_path.endswith("retirement_parent_seed20270421.pt")
+    assert config.passage.retirement_start_model_path is not None
+    assert config.passage.retirement_start_model_path.endswith("retirement_short_start_seed20270421.pt")
+    assert config.passage.candidate_id == "retirement-residual-h512-h025-s421"
+    assert config.passage.shadow is True
 
 
 def test_production_config_rejects_single_hit_spoof_policy(tmp_path: Path) -> None:
@@ -619,18 +617,17 @@ def test_production_config_rejects_retired_passage_mode(tmp_path: Path) -> None:
     path = tmp_path / "production.json"
     path.write_text(json.dumps(payload), encoding="utf-8")
 
-    with pytest.raises(ValueError, match="retired V30/V32 modes"):
+    with pytest.raises(ValueError, match="retired Passage modes"):
         load_production_config(path)
 
 
-def test_production_config_accepts_explicit_active_residual_passage(tmp_path: Path) -> None:
+def test_production_config_accepts_retirement_residual_shadow(tmp_path: Path) -> None:
     payload = _production_payload()
     payload["passage"].update(
         {
-            "mode": "active_residual",
-            "proposer_model_path": "models/passage_proposer.pt",
-            "scorer_path": "models/passage_pair_scorer.json",
-            "qualification_only": True,
+            "mode": "retirement_residual",
+            "retirement_start_model_path": "models/passage-short-start.pt",
+            "shadow": True,
         }
     )
     path = tmp_path / "production.json"
@@ -638,50 +635,66 @@ def test_production_config_accepts_explicit_active_residual_passage(tmp_path: Pa
 
     config = load_production_config(path)
 
-    assert config.passage.mode == "active_residual"
+    assert config.passage.mode == "retirement_residual"
     assert config.passage.model_path is not None
-    assert config.passage.proposer_model_path is not None
-    assert config.passage.proposer_model_path.endswith("passage_proposer.pt")
-    assert config.passage.scorer_path is not None
-    assert config.passage.scorer_path.endswith("passage_pair_scorer.json")
-    assert config.passage.qualification_only is True
+    assert config.passage.retirement_start_model_path is not None
+    assert config.passage.retirement_start_model_path.endswith("passage-short-start.pt")
+    assert config.passage.shadow is True
 
 
-def test_production_config_rejects_qualification_marker_on_pilot(tmp_path: Path) -> None:
+def test_production_config_accepts_shadow_marker_on_pilot(tmp_path: Path) -> None:
     payload = _production_payload()
     payload["passage"] = {
         "enabled": True,
         "mode": "pilot",
         "model_path": "pipeline/src/smartcampus/passage/passage_current.pt",
         "candidate_id": "pilot-film-sep17-n1p16-s917",
-        "qualification_only": True,
+        "shadow": True,
     }
     path = tmp_path / "production.json"
     path.write_text(json.dumps(payload), encoding="utf-8")
 
-    with pytest.raises(ValueError, match="qualification_only"):
+    config = load_production_config(path)
+    assert config.passage.mode == "pilot"
+    assert config.passage.shadow is True
+    assert config.passage.candidate_id == "pilot-film-sep17-n1p16-s917"
+
+
+def test_production_config_retirement_residual_requires_short_start_model(
+    tmp_path: Path,
+) -> None:
+    payload = _production_payload()
+    payload["passage"] = {
+        "enabled": True,
+        "mode": "retirement_residual",
+        "model_path": "models/passage_parent.pt",
+        "candidate_id": "retirement-test",
+        "shadow": True,
+    }
+    path = tmp_path / "production.json"
+    path.write_text(json.dumps(payload), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="retirement_start_model_path"):
         load_production_config(path)
 
 
-@pytest.mark.parametrize("missing", ("proposer_model_path", "scorer_path"))
-def test_production_config_active_residual_requires_all_artifacts(
+def test_production_config_accepts_live_retirement_residual(
     tmp_path: Path,
-    missing: str,
 ) -> None:
     payload = _production_payload()
     payload["passage"].update(
         {
-            "mode": "active_residual",
-            "proposer_model_path": "models/passage_proposer.pt",
-            "scorer_path": "models/passage_pair_scorer.json",
+            "mode": "retirement_residual",
+            "retirement_start_model_path": "models/passage-short-start.pt",
+            "shadow": False,
         }
     )
-    payload["passage"].pop(missing)
     path = tmp_path / "production.json"
     path.write_text(json.dumps(payload), encoding="utf-8")
 
-    with pytest.raises(ValueError, match=missing):
-        load_production_config(path)
+    config = load_production_config(path)
+    assert config.passage.mode == "retirement_residual"
+    assert config.passage.shadow is False
 
 
 @pytest.mark.parametrize(

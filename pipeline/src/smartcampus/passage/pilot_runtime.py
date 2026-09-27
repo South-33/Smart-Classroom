@@ -38,6 +38,7 @@ from .track_sequence import (
     TrackSequenceObservation,
     passage_crossing_prediction,
     pack_decision_context,
+    pack_track_step,
     parameter_count,
 )
 
@@ -59,7 +60,12 @@ def _sha256(path: Path) -> str:
 
 def load_track_checkpoint(
     path: str | Path,
-) -> tuple[PassageTrackGRU | PassageRoutedTrackGRU, dict[str, Any], str]:
+) -> tuple[
+    PassageTrackGRU
+    | PassageRoutedTrackGRU,
+    dict[str, Any],
+    str,
+]:
     """Load one successor checkpoint and validate the runtime feature contract."""
 
     target = Path(path).expanduser().resolve()
@@ -144,7 +150,7 @@ def load_track_checkpoint(
         ):
             if value not in PassageTrackGRU.FEATURE_MODES:
                 raise ValueError(f"unsupported Passage checkpoint {name}: {value!r}")
-        model: PassageTrackGRU | PassageRoutedTrackGRU = PassageRoutedTrackGRU(
+        model = PassageRoutedTrackGRU(
             hidden_size=hidden_size,
             decision_head=decision_head,
             base_feature_mode=base_feature_mode,
@@ -229,6 +235,10 @@ class PassagePilotRuntime:
         start_on_retirement_fallback: bool | None = None,
         min_sequence_steps: int = DEFAULT_MIN_SEQUENCE_STEPS,
         settle_ms: float = DEFAULT_SETTLE_MS,
+        collapse_balanced_ambiguity: bool = False,
+        suppress_unpaired_outside_start: bool = False,
+        unpaired_outside_end_min_confidence: float | None = None,
+        retirement_start_model_path: str | Path | None = None,
         candidate_id: str | None = None,
     ) -> None:
         if min_sequence_steps < 2:
@@ -290,7 +300,51 @@ class PassagePilotRuntime:
         self.start_on_retirement_fallback = resolved_retirement_fallback
         self.min_sequence_steps = int(min_sequence_steps)
         self.settle_ms = float(settle_ms)
-        self._settler = AnonymousBoundarySettler(settle_ms=self.settle_ms)
+        self.collapse_balanced_ambiguity = bool(collapse_balanced_ambiguity)
+        self.suppress_unpaired_outside_start = bool(suppress_unpaired_outside_start)
+        if unpaired_outside_end_min_confidence is not None and not (
+            0.0 <= float(unpaired_outside_end_min_confidence) <= 1.0
+        ):
+            raise ValueError("unpaired outside-end minimum confidence must be within [0, 1]")
+        self.unpaired_outside_end_min_confidence = (
+            None
+            if unpaired_outside_end_min_confidence is None
+            else float(unpaired_outside_end_min_confidence)
+        )
+        if retirement_start_model_path is not None and self.start_on_retirement_fallback:
+            raise ValueError(
+                "Passage retirement start specialist cannot be combined with the primary-model "
+                "retirement fallback"
+            )
+        self.retirement_start_model_path: Path | None = None
+        self.retirement_start_model = None
+        self.retirement_start_model_sha256: str | None = None
+        self.retirement_start_observe_seconds: float | None = None
+        if retirement_start_model_path is not None:
+            fallback_path = Path(retirement_start_model_path).expanduser().resolve()
+            fallback_model, fallback_metadata, fallback_sha = load_track_checkpoint(fallback_path)
+            fallback_provenance = fallback_metadata.get("training_provenance")
+            if (
+                not isinstance(fallback_provenance, Mapping)
+                or fallback_provenance.get("data_origin") != "synthetic_only"
+            ):
+                raise ValueError("Passage retirement start specialist must be synthetic-only")
+            fallback_horizon = float(
+                fallback_metadata.get("start_observe_seconds", DEFAULT_START_OBSERVE_SECONDS)
+            )
+            if not 0.1 <= fallback_horizon < self.start_observe_seconds:
+                raise ValueError(
+                    "Passage retirement start specialist horizon must be at least 0.1 seconds "
+                    "and shorter than the primary start horizon"
+                )
+            self.retirement_start_model_path = fallback_path
+            self.retirement_start_model = fallback_model
+            self.retirement_start_model_sha256 = fallback_sha
+            self.retirement_start_observe_seconds = fallback_horizon
+        self._settler = AnonymousBoundarySettler(
+            settle_ms=self.settle_ms,
+            collapse_balanced_ambiguity=self.collapse_balanced_ambiguity,
+        )
         self._tracks: dict[tuple[str, int], _TrackState] = {}
         self._slot_initialized: set[str] = set()
         self._slot_live_ids: dict[str, frozenset[int]] = {}
@@ -303,6 +357,10 @@ class PassagePilotRuntime:
         self._positive_decision_count = 0
         self._retirement_count = 0
         self._retirement_start_fallback_count = 0
+        self._retirement_start_specialist_count = 0
+        self._retirement_start_specialist_positive_count = 0
+        self._suppressed_unpaired_outside_start_count = 0
+        self._suppressed_unpaired_outside_end_count = 0
         self._lock = threading.RLock()
 
     @staticmethod
@@ -318,6 +376,53 @@ class PassagePilotRuntime:
                 output.add(int(value))
         return frozenset(output)
 
+    def _classify_with_model(
+        self,
+        state: _TrackState,
+        *,
+        model,
+        camera_role: str,
+        boundary: str,
+        start_horizon_seconds: float | None = None,
+    ) -> tuple[int, float] | None:
+        observations = list(state.buffer.observations)
+        if start_horizon_seconds is not None:
+            cutoff_ms = (
+                float(state.first_observation.timestamp_ms)
+                + float(start_horizon_seconds) * 1_000.0
+            )
+            decision_index = next(
+                (
+                    index
+                    for index, observation in enumerate(observations)
+                    if float(observation.timestamp_ms) >= cutoff_ms - 1e-9
+                ),
+                None,
+            )
+            if decision_index is None:
+                return None
+            observations = observations[: decision_index + 1]
+        if len(observations) < self.min_sequence_steps:
+            return None
+        features = []
+        previous: TrackSequenceObservation | None = None
+        for observation in observations:
+            features.append(pack_track_step(observation, previous=previous))
+            previous = observation
+        sequence = torch.tensor(features, dtype=torch.float32).unsqueeze(0)
+        lengths = torch.tensor([sequence.shape[1]], dtype=torch.long)
+        context = torch.tensor([pack_decision_context(boundary)], dtype=torch.float32)
+        with torch.inference_mode():
+            logits = model(sequence, lengths, decision_context=context)
+            probability = float(torch.softmax(logits, dim=-1)[0, 1].item())
+            prediction = passage_crossing_prediction(
+                model,
+                probability,
+                camera_role=camera_role,
+                boundary=boundary,
+            )
+        return prediction, probability
+
     def _classify(
         self,
         state: _TrackState,
@@ -325,21 +430,12 @@ class PassagePilotRuntime:
         camera_role: str,
         boundary: str,
     ) -> tuple[int, float] | None:
-        if len(state.buffer) < self.min_sequence_steps:
-            return None
-        sequence = state.buffer.tensor().unsqueeze(0)
-        lengths = torch.tensor([sequence.shape[1]], dtype=torch.long)
-        context = torch.tensor([pack_decision_context(boundary)], dtype=torch.float32)
-        with torch.inference_mode():
-            logits = self.model(sequence, lengths, decision_context=context)
-            probability = float(torch.softmax(logits, dim=-1)[0, 1].item())
-            prediction = passage_crossing_prediction(
-                self.model,
-                probability,
-                camera_role=camera_role,
-                boundary=boundary,
-            )
-        return prediction, probability
+        return self._classify_with_model(
+            state,
+            model=self.model,
+            camera_role=camera_role,
+            boundary=boundary,
+        )
 
     def _prediction(
         self,
@@ -429,11 +525,23 @@ class PassagePilotRuntime:
         decision_timestamp_ms: float,
         evidence_frame_index: int,
         decision_frame_index: int,
+        model=None,
+        start_horizon_seconds: float | None = None,
     ) -> None:
-        result = self._classify(
-            state,
-            camera_role=camera_role,
-            boundary=boundary,
+        result = (
+            self._classify(
+                state,
+                camera_role=camera_role,
+                boundary=boundary,
+            )
+            if model is None
+            else self._classify_with_model(
+                state,
+                model=model,
+                camera_role=camera_role,
+                boundary=boundary,
+                start_horizon_seconds=start_horizon_seconds,
+            )
         )
         if result is None:
             return
@@ -549,6 +657,30 @@ class PassagePilotRuntime:
                 self._retirement_count += 1
                 state.buffer.observe(state.last_observation, force=True)
                 if (
+                    self.retirement_start_model is not None
+                    and not state.start_decided
+                    and not state.start_censored
+                ):
+                    state.start_decided = True
+                    self._retirement_start_specialist_count += 1
+                    before_positive = self._positive_decision_count
+                    self._submit_decision(
+                        state=state,
+                        slot_id=slot_id,
+                        camera_role=camera_role,
+                        local_track_id=int(retired_track_id),
+                        boundary="start",
+                        evidence_timestamp_ms=state.first_observation.timestamp_ms,
+                        decision_timestamp_ms=float(timestamp_ms),
+                        evidence_frame_index=state.first_frame_index,
+                        decision_frame_index=int(frame_index),
+                        model=self.retirement_start_model,
+                        start_horizon_seconds=self.retirement_start_observe_seconds,
+                    )
+                    self._retirement_start_specialist_positive_count += int(
+                        self._positive_decision_count > before_positive
+                    )
+                elif (
                     self.start_on_retirement_fallback
                     and not state.start_decided
                     and not state.start_censored
@@ -593,7 +725,29 @@ class PassagePilotRuntime:
                 self._prediction_evidence.pop(evidence_id, None)
                 for evidence_id in event.evidence_ids
             ]
+            for evidence_id in event.corroborating_evidence_ids:
+                self._prediction_evidence.pop(evidence_id, None)
             evidence = [item for item in evidence if item is not None]
+            if (
+                self.suppress_unpaired_outside_start
+                and event.settlement in {"single", "ambiguous_single"}
+                and len(evidence) == 1
+                and evidence[0].get("camera_role") == "outside"
+                and evidence[0].get("boundary") == "start"
+            ):
+                self._suppressed_unpaired_outside_start_count += 1
+                continue
+            if (
+                self.unpaired_outside_end_min_confidence is not None
+                and event.settlement in {"single", "ambiguous_single"}
+                and len(evidence) == 1
+                and evidence[0].get("camera_role") == "outside"
+                and evidence[0].get("boundary") == "end"
+                and float(evidence[0].get("crossing_probability") or 0.0)
+                < self.unpaired_outside_end_min_confidence
+            ):
+                self._suppressed_unpaired_outside_end_count += 1
+                continue
             source = next(
                 (item for item in evidence if item.get("endpoint") == "source"),
                 None,
@@ -621,6 +775,7 @@ class PassagePilotRuntime:
                 "confidence": round(float(confidence), 6),
                 "reason": "track_sequence_gru",
                 "settlement": event.settlement,
+                "corroborating_evidence_ids": list(event.corroborating_evidence_ids),
                 "source": source,
                 "arrival": arrival,
                 "evidence_ids": list(event.evidence_ids),
@@ -646,6 +801,16 @@ class PassagePilotRuntime:
                 "positive_decision_total": self._positive_decision_count,
                 "retirement_total": self._retirement_count,
                 "retirement_start_fallback_total": self._retirement_start_fallback_count,
+                "retirement_start_specialist_total": self._retirement_start_specialist_count,
+                "retirement_start_specialist_positive_total": (
+                    self._retirement_start_specialist_positive_count
+                ),
+                "suppressed_unpaired_outside_start_total": (
+                    self._suppressed_unpaired_outside_start_count
+                ),
+                "suppressed_unpaired_outside_end_total": (
+                    self._suppressed_unpaired_outside_end_count
+                ),
                 "event_history_total": self._event_count,
                 "events": events,
                 "last_event": None if not events else events[-1],
@@ -657,6 +822,20 @@ class PassagePilotRuntime:
                     "start_on_retirement_fallback": self.start_on_retirement_fallback,
                     "min_sequence_steps": self.min_sequence_steps,
                     "settle_ms": self.settle_ms,
+                    "collapse_balanced_ambiguity": self.collapse_balanced_ambiguity,
+                    "suppress_unpaired_outside_start": self.suppress_unpaired_outside_start,
+                    "unpaired_outside_end_min_confidence": (
+                        self.unpaired_outside_end_min_confidence
+                    ),
+                    "retirement_start_model": (
+                        None
+                        if self.retirement_start_model_path is None
+                        else {
+                            "path": str(self.retirement_start_model_path),
+                            "sha256": self.retirement_start_model_sha256,
+                            "start_observe_seconds": self.retirement_start_observe_seconds,
+                        }
+                    ),
                 },
                 "ownership": "pilot events only; attendance and occupancy remain independently owned",
             }

@@ -21,7 +21,7 @@ powershell -ExecutionPolicy Bypass -File jetson\deploy\jetson.ps1 plan
 #>
 param(
     [Parameter(Position = 0)]
-    [ValidateSet("deploy", "alignment", "engine-deploy", "recorder-deploy", "recorder-audit-policy", "recorder-audit-from-policy", "continuity-replay", "check", "doctor", "calibrate", "health", "diagnose", "soak", "profile", "capacity", "verify-restarts", "shell", "plan", "sync", "pull", "exec", "script", "run", "readiness", "pilot-preflight", "help")]
+    [ValidateSet("deploy", "alignment", "passage-benchmark", "engine-deploy", "recorder-deploy", "recorder-audit-policy", "recorder-audit-from-policy", "continuity-replay", "check", "doctor", "calibrate", "health", "diagnose", "soak", "profile", "capacity", "verify-restarts", "shell", "plan", "sync", "pull", "exec", "script", "run", "readiness", "help")]
     [string]$Action = "help",
 
     [Parameter(Position = 1, ValueFromRemainingArguments = $true)]
@@ -115,21 +115,7 @@ function Get-LocalCommit {
 }
 
 function Invoke-DeploymentAlignment {
-    param([switch]$RequirePublishedMain)
-    $head = Get-LocalCommit
-    if ($RequirePublishedMain) {
-        $origin = ((& git -C $repoRoot rev-parse origin/main) | Out-String).Trim().ToLowerInvariant()
-        if ($LASTEXITCODE -ne 0 -or -not $origin) {
-            throw "Could not resolve origin/main for deployment alignment."
-        }
-        if ($head -ne $origin) {
-            throw "Local HEAD $head is not aligned with origin/main $origin. Push the intended production commit first."
-        }
-    }
-    Invoke-CurrentRemotePython "jetson/services/check_deployment_alignment.py" @(
-        "--expected-commit", $head,
-        "--summary"
-    )
+    Invoke-CurrentRemotePython "jetson/services/check_deployment_alignment.py" @("--summary")
 }
 
 function Show-Help {
@@ -137,7 +123,8 @@ function Show-Help {
     Write-Host ""
     Write-Host "Everyday commands:"
     Write-Host "  .\dev.ps1 jetson deploy       Sync, verify hardware, and reload the full service stack"
-    Write-Host "  .\dev.ps1 jetson alignment    Verify the deployed payload matches the current pushed commit"
+    Write-Host "  .\dev.ps1 jetson alignment    Verify the exact deployed payload hashes"
+    Write-Host "  .\dev.ps1 jetson passage-benchmark ...  Benchmark current Passage bytes in /tmp without deployment"
     Write-Host "  .\dev.ps1 jetson engine-deploy <paths...>    Sync engine-owned Python only and restart only the engine"
     Write-Host "  .\dev.ps1 jetson recorder-deploy <paths...>  Sync recorder Python only and restart only the recorder"
     Write-Host "  .\dev.ps1 jetson recorder-audit-policy <seconds|pause|drain-pause>  Change audit duration or pause independent audits"
@@ -145,7 +132,6 @@ function Show-Help {
     Write-Host "  .\dev.ps1 jetson continuity-replay ...   Replay retained clips through current continuity logic"
     Write-Host "  .\dev.ps1 jetson check        Full runtime/camera check; briefly restarts the engine"
     Write-Host "  .\dev.ps1 jetson doctor       Quick, read-only SSH and checkout setup check"
-    Write-Host "  .\dev.ps1 jetson pilot-preflight [--ordinary-window-seconds N]  Verify frozen Passage + recorder evidence readiness"
     Write-Host "  .\dev.ps1 jetson health       Read-only live production health summary"
     Write-Host "  .\dev.ps1 jetson diagnose     Capture a deep read-only resource/stack snapshot"
     Write-Host "  .\dev.ps1 jetson soak ...     Qualify live throughput, resources, and service stability"
@@ -245,7 +231,6 @@ export PYTHONPATH='$($JetsonDefaults.RemotePath)/pipeline/src:$($JetsonDefaults.
 switch ($Action) {
     "deploy" {
         $phaseCount = 8
-        $localCommit = Get-LocalCommit
         Write-Host "[1/$phaseCount] Checking the Jetson connection"
         Invoke-TimedStep "Jetson connection" { Invoke-Doctor }
         Write-Host "[2/$phaseCount] Syncing the safe default code payload"
@@ -296,7 +281,7 @@ if [[ "`$restart_before" =~ ^[0-9]+$ && "`$restart_after" =~ ^[0-9]+$ ]] && (( r
   exit 1
 fi
 echo '[8/$phaseCount] Verifying exact deployed source payload'
-python jetson/services/check_deployment_alignment.py --expected-commit $localCommit --summary
+python jetson/services/check_deployment_alignment.py --summary
 trap - EXIT
 "@
         Invoke-TimedStep "Remote deployment" {
@@ -310,7 +295,10 @@ trap - EXIT
         if ($ForwardArgs.Count -gt 0) {
             throw "Usage: .\dev.ps1 jetson alignment"
         }
-        Invoke-DeploymentAlignment -RequirePublishedMain
+        Invoke-DeploymentAlignment
+    }
+    "passage-benchmark" {
+        Invoke-Helper "passage_benchmark.ps1" $ForwardArgs
     }
     "engine-deploy" {
         if (-not $ForwardArgs -or $ForwardArgs.Count -eq 0) {
@@ -323,7 +311,10 @@ trap - EXIT
             "pipeline/src/smartcampus/passage/track_sequence.py",
             "pipeline/src/smartcampus/passage/settlement.py",
             "pipeline/src/smartcampus/passage/pilot_runtime.py",
+            "pipeline/src/smartcampus/passage/retirement_residual_runtime.py",
             "pipeline/src/smartcampus/passage/passage_current.pt",
+            "pipeline/src/smartcampus/passage/retirement_parent_seed20270421.pt",
+            "pipeline/src/smartcampus/passage/retirement_short_start_seed20270421.pt",
             "pipeline/src/smartcampus/pipeline_contract.py",
             "pipeline/src/smartcampus/types.py",
             "pipeline/src/smartcampus/runtime/attendance.py",
@@ -357,7 +348,6 @@ trap - EXIT
         if ($unexpected.Count) {
             throw "Engine deploy accepts only engine-owned runtime files. Refusing: $($unexpected -join ', ')"
         }
-
         Write-Host "[1/4] Selectively syncing engine-owned source"
         Invoke-TimedStep "Engine source sync" {
             Invoke-HelperDirect "jetson_sync.ps1" @{
@@ -414,7 +404,7 @@ schedule_sha_before=$(sha256sum "$schedule" | awk '{print $1}')
 
 echo '[3/4] Restarting only smartcampus-engine.service'
 systemctl --user restart smartcampus-engine.service
-python jetson/services/check_production_runtime.py --wait-seconds 120 --summary
+python jetson/services/check_production_runtime.py --engine-only --wait-seconds 120 --summary
 
 echo '[4/4] Verifying engine feature ownership and recorder isolation'
 .venv/bin/python - <<'PY'
@@ -427,7 +417,7 @@ if not status:
 config = load_production_config('config.json')
 passage = status.get('passage') or {}
 if config.passage.enabled:
-    if config.passage.mode not in {'pilot', 'active_residual'}:
+    if config.passage.mode not in {'pilot', 'retirement_residual'}:
         raise SystemExit(f'Unsupported configured Passage mode: {config.passage.mode!r}')
     if not bool(passage.get('enabled')) or passage.get('mode') != config.passage.mode:
         raise SystemExit('Live engine Passage mode does not match tracked config')
@@ -438,17 +428,14 @@ if config.passage.enabled:
     model_hash = hashlib.sha256(Path(config.passage.model_path).read_bytes()).hexdigest()
     if passage.get('model_sha256') != model_hash:
         raise SystemExit('Live Passage model hash does not match configured model')
-    if config.passage.mode == 'active_residual':
-        if passage.get('parent_model_sha256') != model_hash:
-            raise SystemExit('Live Passage parent hash does not match configured parent model')
-        if not config.passage.proposer_model_path or not config.passage.scorer_path:
-            raise SystemExit('Active-residual Passage is missing proposer/scorer config')
-        proposer_hash = hashlib.sha256(Path(config.passage.proposer_model_path).read_bytes()).hexdigest()
-        scorer_hash = hashlib.sha256(Path(config.passage.scorer_path).read_bytes()).hexdigest()
-        if passage.get('rolling_proposer_model_sha256') != proposer_hash:
-            raise SystemExit('Live Passage proposer hash does not match configured proposer model')
-        if passage.get('pair_scorer_sha256') != scorer_hash:
-            raise SystemExit('Live Passage scorer hash does not match configured scorer')
+    if config.passage.mode == 'retirement_residual':
+        if not config.passage.retirement_start_model_path:
+            raise SystemExit('Retirement-residual Passage is missing short-start model config')
+        retirement_hash = hashlib.sha256(
+            Path(config.passage.retirement_start_model_path).read_bytes()
+        ).hexdigest()
+        if passage.get('retirement_start_model_sha256') != retirement_hash:
+            raise SystemExit('Live Passage short-start hash does not match configured model')
     print(
         f'passage={config.passage.mode} '
         f'candidate={passage.get("candidate_id")} model_sha256={model_hash}'
@@ -1173,18 +1160,6 @@ rm -f "$backup" "$schedule_backup"
     }
     "readiness" {
         Invoke-CurrentRemotePython "jetson/services/check_readiness.py" $ForwardArgs
-    }
-    "pilot-preflight" {
-        $receiptPath = Join-Path $repoRoot "pipeline\validation\receipts\passage-h025-qualification.json"
-        if (-not (Test-Path -LiteralPath $receiptPath -PathType Leaf)) {
-            throw "Missing local Passage qualification receipt: $receiptPath"
-        }
-        $receiptBase64 = [Convert]::ToBase64String(
-            [System.IO.File]::ReadAllBytes($receiptPath)
-        )
-        Invoke-CurrentRemotePython "jetson/services/check_pilot_preflight.py" (@(
-            "--receipt-json-base64", $receiptBase64
-        ) + $ForwardArgs)
     }
     "health" {
         Invoke-HelperDirect "jetson_exec.ps1" @{ Command = "bash jetson/services/probe_stack.sh" }

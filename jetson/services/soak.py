@@ -187,10 +187,10 @@ def _boolean_expectation_gate(samples: list[bool], expectation: str) -> bool:
     raise ValueError(f"unsupported boolean expectation: {expectation}")
 
 
-def _qualification_worker_gate(
+def _shadow_worker_gate(
     *,
     required: bool,
-    qualification_flags: list[bool],
+    shadow_flags: list[bool],
     worker_sample_count: int,
     worker_states: list[str],
     worker_errors: list[str],
@@ -200,13 +200,13 @@ def _qualification_worker_gate(
     submitted_batches: list[int],
     processed_batches: list[int],
 ) -> bool:
-    """Require lossless, progressing worker evidence for Passage qualification."""
+    """Require lossless, progressing worker evidence when Passage runs in shadow."""
 
     if not required:
         return True
-    if not qualification_flags or not all(qualification_flags):
+    if not shadow_flags or not all(shadow_flags):
         return False
-    if worker_sample_count != len(qualification_flags):
+    if worker_sample_count != len(shadow_flags):
         return False
     if not worker_states or set(worker_states) != {"running"}:
         return False
@@ -335,7 +335,7 @@ def run_soak(
         key: [] for key in ("p50_30s", "p95_30s")
     }
     passage_modes: list[str] = []
-    passage_qualification_flags: list[bool] = []
+    passage_shadow_flags: list[bool] = []
     passage_worker_sample_count = 0
     passage_worker_states: list[str] = []
     passage_worker_errors: list[str] = []
@@ -473,11 +473,9 @@ def run_soak(
                 passage_mode = str(passage.get("mode") or "").strip().lower()
                 if passage_mode:
                     passage_modes.append(passage_mode)
-                if passage_mode == "active_residual":
-                    passage_qualification_flags.append(
-                        passage.get("qualification_only") is True
-                    )
-                    worker = passage.get("qualification_worker")
+                passage_shadow_flags.append(passage.get("shadow") is True)
+                if passage.get("shadow") is True:
+                    worker = passage.get("shadow_worker")
                     if isinstance(worker, dict):
                         passage_worker_sample_count += 1
                         state = worker.get("state")
@@ -645,17 +643,15 @@ def run_soak(
         and float(service_memory_summary[name]["growth_mib"]) <= limit
         for name, limit in service_memory_growth_limits_mib.items()
     )
-    qualification_worker_required = (
-        expect_passage == "enabled" and "active_residual" in passage_modes
-    )
-    qualification_worker_timing_observed = all(
+    shadow_worker_required = expect_passage == "enabled" and any(passage_shadow_flags)
+    shadow_worker_timing_observed = all(
         passage_worker_timing_samples[metric][key]
         for metric in ("compute_ms", "lag_ms")
         for key in ("p50_30s", "p95_30s")
     )
-    qualification_worker_healthy = _qualification_worker_gate(
-        required=qualification_worker_required,
-        qualification_flags=passage_qualification_flags,
+    shadow_worker_healthy = _shadow_worker_gate(
+        required=shadow_worker_required,
+        shadow_flags=passage_shadow_flags,
         worker_sample_count=passage_worker_sample_count,
         worker_states=passage_worker_states,
         worker_errors=passage_worker_errors,
@@ -733,12 +729,12 @@ def run_soak(
         "passage_timing_observed_when_required": (
             expect_passage != "enabled"
             or (
-                qualification_worker_timing_observed
-                if qualification_worker_required
+                shadow_worker_timing_observed
+                if shadow_worker_required
                 else all(passage_wall_samples[key] for key in ("p50_30s", "p95_30s"))
             )
         ),
-        "passage_qualification_worker_healthy_when_required": qualification_worker_healthy,
+        "passage_shadow_worker_healthy_when_required": shadow_worker_healthy,
     }
     return {
         "duration_seconds": round(time.monotonic() - started, 3),
@@ -765,7 +761,7 @@ def run_soak(
             "passage_enabled_observed": any(passage_enabled_samples),
             "passage_expectation": expect_passage,
             "passage_modes_observed": sorted(set(passage_modes)),
-            "passage_qualification_worker_required": qualification_worker_required,
+            "passage_shadow_worker_required": shadow_worker_required,
         },
         "fps": {slot_id: _summary(values) for slot_id, values in fps_by_slot.items()},
         "combined_fps": _summary([value for _elapsed, value in combined_samples]),
@@ -788,7 +784,7 @@ def run_soak(
             },
             "batch_total_ms": {key: _summary(values) for key, values in batch_wall_samples.items()},
             "passage_ms": {key: _summary(values) for key, values in passage_wall_samples.items()},
-            "passage_qualification_worker": {
+            "passage_shadow_worker": {
                 "sample_count": passage_worker_sample_count,
                 "states": sorted(set(passage_worker_states)),
                 "errors": passage_worker_errors[-10:],
@@ -871,8 +867,8 @@ def main() -> None:
         choices=("disabled", "enabled", "ignore"),
         default="disabled",
         help=(
-            "Expected live Passage state after startup grace. Use 'enabled' only for "
-            "post-accuracy Passage runtime qualification; the historical default remains disabled."
+            "Expected live Passage state after startup grace. Use 'enabled' when Passage "
+            "is part of the runtime under test, including shadow qualification."
         ),
     )
     parser.add_argument("--recording-stress-fps", type=float, default=0.0, help="Add a low-priority temporary IPC recording client, up to 15 FPS, while normal recording remains active.")

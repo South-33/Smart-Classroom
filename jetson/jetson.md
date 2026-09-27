@@ -8,11 +8,21 @@ Machine-specific connection settings belong in ignored `.codex/jetson.env`. Star
 
 ```powershell
 .\dev.ps1 jetson doctor
-.\dev.ps1 jetson plan
+.\dev.ps1 jetson passage-benchmark ...
+.\dev.ps1 jetson engine-deploy <paths...>
 .\dev.ps1 jetson deploy
-.\dev.ps1 jetson recorder-deploy pipeline/src/smartcampus/runtime/automatic_recording.py
 .\dev.ps1 jetson health
 ```
+
+Use the smallest path that answers the question:
+
+- `passage-benchmark` changes nothing live. It stages current Passage source under
+  `/tmp`, runs the production-shaped evaluator, pulls the report back, and cleans up.
+- `engine-deploy` is the fast pilot path for selected engine/Passage files. Current
+  working-tree files are allowed intentionally. The helper verifies exact remote hashes,
+  restarts only the engine, runs the runtime health check, and verifies recorder isolation.
+- `deploy` refreshes the full Jetson payload and service stack. It records the exact
+  deployed source manifest and verifies those bytes in place.
 
 `jetson deploy` does the normal work in one path:
 
@@ -47,11 +57,14 @@ refuses to restart while a validation audit is active, restarts only
 `smartcampus-engine.service`, runs the production runtime health gate, and then checks
 that the recorder PID/restart count and persisted validation-audit schedule are
 unchanged. For a Passage model replacement, include `config.json`, the required
-Passage runtime source, and every configured Passage artifact. The canonical Passage
-pilot remains `pilot-film-sep17-n1p16-s917`, model SHA-256
-`1bbac467baddcff8ef2b97d396358bb632e072dd095ca0c96ca702a33808f84e`.
-Hardware qualification may temporarily run an `active_residual` candidate only with
-`qualification_only: true`; that is not a canonical production promotion.
+Passage runtime source, and every configured Passage artifact. `passage.mode` selects
+the implementation; `passage.shadow` decides whether it runs observationally on the
+bounded worker or owns live Passage output.
+
+SmartCampus is a pilot, so Jetson work should optimize for fast, reversible iteration.
+Commit/push is useful for durable history, not a permission gate for ordinary pilot
+work. Exact deployed bytes, runtime health, and recoverability are the important safety
+signals.
 
 Use selective sync only when the remote checkout contains work that a normal delete-sync must not touch:
 

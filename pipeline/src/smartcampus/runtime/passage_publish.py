@@ -28,13 +28,12 @@ class PassageObservationBatch:
     submitted_at: float
 
 
-class PassageQualificationWorker:
-    """Bounded off-path owner for a qualification-only Passage runtime.
+class PassageShadowWorker:
+    """Bounded off-path owner for a shadow Passage runtime.
 
-    Passage qualification is observational. It must preserve candidate evidence
-    when the worker keeps up, but it must never turn a slow candidate decision
-    into camera backlog. The queue is FIFO and intentionally small. Overflow is
-    surfaced as qualification evidence degradation instead of blocking inference.
+    Shadow execution is observational. It preserves candidate evidence when it can
+    keep up, but it never turns a slow Passage decision into camera backlog. The
+    queue is FIFO and intentionally small; overflow is surfaced as evidence loss.
     """
 
     def __init__(self, runtime: Any, *, max_pending_batches: int = 8) -> None:
@@ -59,7 +58,7 @@ class PassageQualificationWorker:
         self._lag_ms = RollingMetric()
         self._thread = threading.Thread(
             target=self._run,
-            name="passage-qualification",
+            name="passage-shadow",
             daemon=True,
         )
 
@@ -100,8 +99,8 @@ class PassageQualificationWorker:
             last_drop_at = self._last_drop_at
         with self._snapshot_lock:
             result = dict(self._snapshot)
-        result["qualification_only"] = True
-        result["qualification_worker"] = {
+        result["shadow"] = True
+        result["shadow_worker"] = {
             "state": "failed" if error is not None else ("stopping" if self._stop else "running"),
             "queue_depth": queue_depth,
             "queue_capacity": self.max_pending_batches,

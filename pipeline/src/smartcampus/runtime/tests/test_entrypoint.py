@@ -51,39 +51,24 @@ def test_live_entrypoint_accepts_tracked_production_config() -> None:
     assert_canonical_production_config(ROOT / "config.json")
 
 
-def test_live_entrypoint_accepts_explicit_active_residual_qualification(
+def test_live_entrypoint_accepts_retirement_residual_live(
     tmp_path: Path,
 ) -> None:
     payload = json.loads((ROOT / "config.json").read_text(encoding="utf-8"))
-    payload["passage"].update(
-        {
-            "mode": "active_residual",
-            "proposer_model_path": "models/passage-proposer.pt",
-            "scorer_path": "models/passage-scorer.json",
-            "qualification_only": True,
-        }
-    )
-    path = tmp_path / "qualification.json"
+    payload["passage"]["shadow"] = False
+    path = tmp_path / "live-retirement.json"
     path.write_text(json.dumps(payload), encoding="utf-8")
 
-    assert check_config_payload(payload)["canonical"] is False
+    assert check_config_payload(payload)["canonical"] is True
     assert_canonical_production_config(path)
 
 
-def test_live_entrypoint_qualification_does_not_mask_core_contract_drift(
+def test_live_entrypoint_shadow_does_not_mask_core_contract_drift(
     tmp_path: Path,
 ) -> None:
     payload = json.loads((ROOT / "config.json").read_text(encoding="utf-8"))
     payload["model"]["topdown_pose_backend"] = "rtmpose"
-    payload["passage"].update(
-        {
-            "mode": "active_residual",
-            "proposer_model_path": "models/passage-proposer.pt",
-            "scorer_path": "models/passage-scorer.json",
-            "qualification_only": True,
-        }
-    )
-    path = tmp_path / "off-contract-qualification.json"
+    path = tmp_path / "off-contract-shadow.json"
     path.write_text(json.dumps(payload), encoding="utf-8")
 
     with pytest.raises(RuntimeError, match="topdown_pose_backend"):

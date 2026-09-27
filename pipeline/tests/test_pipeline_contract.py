@@ -26,7 +26,6 @@ from smartcampus.pipeline_contract import (
     canonical_anti_spoof_issues,
     canonical_pipeline_issues,
     check_config_payload,
-    check_engine_deploy_payload,
     detector_model_matches_contract,
     topdown_pose_engine_matches_contract,
     topdown_pose_model_matches_contract,
@@ -84,41 +83,54 @@ def test_contract_accepts_portable_and_jetson_artifacts() -> None:
     )
 
 
-def test_repo_config_is_explicit_passage_qualification_override() -> None:
+def test_repo_config_is_valid_shadow_passage() -> None:
     root = Path(__file__).resolve().parents[2]
     payload = json.loads((root / "config.json").read_text(encoding="utf-8"))
     result = check_config_payload(payload)
 
-    assert payload["passage"]["mode"] == "active_residual"
-    assert payload["passage"]["qualification_only"] is True
-    assert result["canonical"] is False
-    assert result["issues"] == ["passage.mode must be 'pilot'"]
-
-    deploy_result = check_engine_deploy_payload(payload)
-    assert deploy_result["canonical"] is False
-    assert deploy_result["deployable"] is True
-    assert deploy_result["deployment_issues"] == []
+    assert payload["passage"]["mode"] == "retirement_residual"
+    assert payload["passage"]["shadow"] is True
+    assert result["canonical"] is True
+    assert result["issues"] == []
 
 
-def test_engine_deploy_qualification_fails_closed_without_fence_or_artifacts() -> None:
+def test_contract_accepts_retirement_residual_shadow() -> None:
     root = Path(__file__).resolve().parents[2]
     payload = json.loads((root / "config.json").read_text(encoding="utf-8"))
-    payload["passage"]["qualification_only"] = False
-    payload["passage"]["proposer_model_path"] = ""
-    payload["passage"]["candidate_id"] = None
+    payload["passage"] = {
+        "enabled": True,
+        "mode": "retirement_residual",
+        "model_path": "models/passage-parent.pt",
+        "retirement_start_model_path": "models/passage-short-start.pt",
+        "candidate_id": "retirement-residual-h512-h025",
+        "shadow": True,
+    }
 
-    result = check_engine_deploy_payload(payload)
+    result = check_config_payload(payload)
+    assert result["canonical"] is True
+    assert result["issues"] == []
 
+
+def test_contract_rejects_retirement_residual_without_short_start_model() -> None:
+    root = Path(__file__).resolve().parents[2]
+    payload = json.loads((root / "config.json").read_text(encoding="utf-8"))
+    payload["passage"] = {
+        "enabled": True,
+        "mode": "retirement_residual",
+        "model_path": "models/passage-parent.pt",
+        "retirement_start_model_path": "",
+        "candidate_id": "retirement-residual-h512-h025",
+        "shadow": False,
+    }
+
+    result = check_config_payload(payload)
     assert result["canonical"] is False
-    assert result["deployable"] is False
-    assert result["deployment_issues"] == [
-        "active_residual engine deploy requires passage.qualification_only=true",
-        "active_residual engine deploy requires passage.proposer_model_path",
-        "active_residual engine deploy requires passage.candidate_id",
+    assert result["issues"] == [
+        "passage.retirement_start_model_path is required for retirement_residual"
     ]
 
 
-def test_contract_requires_passage_pilot() -> None:
+def test_contract_requires_valid_passage() -> None:
     root = Path(__file__).resolve().parents[2]
 
     passage_payload = json.loads((root / "config.json").read_text(encoding="utf-8"))
@@ -242,4 +254,3 @@ def test_pad_mode_matches_contract() -> None:
         }
     )
     assert any("mode" in issue for issue in invalid_issues)
-

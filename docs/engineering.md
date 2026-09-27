@@ -24,12 +24,10 @@ projection rather than independently merging track, attendance, or passage state
 Attendance SQLite is persisted known-person observation history, not live occupancy.
 Recording `samples.jsonl` is the exact-frame evidence source; never reconstruct
 recording metadata from the lower-rate status document. Historical recordings and
-attendance rows may retain passage linkage for replay compatibility. Production now
-runs the anonymous Passage successor in `pilot` mode, so `status.passage` carries its
-candidate/runtime evidence, but Passage still owns no occupancy. `status.presence`
-remains the independent live room projection. If Passage later becomes the qualified
-off-screen occupancy owner, make that ownership transfer explicit in the status
-contract rather than merging two live ledgers.
+attendance rows may retain passage linkage for replay compatibility. Passage may run
+live or in shadow, but it still owns no occupancy. `status.presence` remains the
+independent live room projection. If Passage later becomes the off-screen occupancy
+owner, make that ownership transfer explicit instead of merging two live ledgers.
 
 ### Fresh camera pairs, no backlog
 
@@ -143,7 +141,7 @@ Desktop day catalogs request `include_days=false`: the date input already owns n
 
 Desktop attendance caches are bounded and owned by the mounted connection: show cached day/month data immediately, revalidate on return, ignore obsolete responses, and keep background polling serial. A failed refresh preserves available data with a visible error; an initial failure must settle as unavailable rather than leave a spinner or claim zero observations. Live preview may retain its last frame during reconnect only with an explicit stale overlay; changing connections clears it.
 
-The attendance calendar reads `/api/v1/attendance/calendar` for monthly dates/labels; detailed journal and recording evidence requests cover only the selected day. The bridge keeps a disposable compact manifest index under `~/.cache/smartcampus/attendance-calendar`, invalidated by manifest size/mtime and `CATALOG_SEMANTICS_VERSION`, and projects journal labels directly in SQLite. Keep this index separate from the authoritative journal and reuse recording-browser evidence semantics. Daily recording evidence also invalidates by manifest revision, including retention and corrections, rather than repeatedly rebuilding on a short timer. Sep-13 Jetson checks: the old cold monthly overview took 3.26s; the persisted compact index took 227ms, with calendar HTTP responses of 206â€“267ms and 625 bytes. Emptying the index requires a first rebuild; these are observed timings, not a latency guarantee.
+The attendance calendar reads `/api/v1/attendance/calendar` for monthly dates/labels; detailed journal and recording evidence requests cover only the selected day. The bridge keeps a disposable compact manifest index under `~/.cache/smartcampus/attendance-calendar`, invalidated by manifest size/mtime and `CATALOG_SEMANTICS_VERSION`, and projects journal labels directly in SQLite. Keep this index separate from the authoritative journal and reuse recording-browser evidence semantics. Daily recording evidence also invalidates by manifest revision, including retention and corrections, rather than repeatedly rebuilding on a short timer. Sep-13 Jetson checks: the old cold monthly overview took 3.26s; the persisted compact index took 227ms, with calendar HTTP responses of 206-267 ms and 625 bytes. Emptying the index requires a first rebuild; these are observed timings, not a latency guarantee.
 
 ### Agent-first recorded-video investigation
 
@@ -197,8 +195,8 @@ Keep only conclusions that still constrain the current system. Exact historical 
 - **Recognition:** AdaFace and PAD use observation slack instead of blocking the paired detector/tracker path. Do not widen batches or add parallel learned identity systems without whole-system evidence.
 - **Recording:** 960x540 is the current saved-video tradeoff. Prior full-HD software encoding consumed too much latency/storage for little product value. New recordings store compact review/replay metadata, not full live debug status.
 - **Continuity:** the cheap same-camera appearance cue has useful real evidence but remains provisional. Learned Body ReID/PersonViT are not part of `main` or the live runtime. If a future residual justifies a learned fallback, treat it as a new bounded feature and re-qualify it from scratch.
-- **Passage:** the active field candidate is the qualification-only h0.25 active-residual runtime described in `docs/passage.md`. Passage consumes existing bbox/pose/lifecycle evidence and does not own identity.
-- **Passage isolation:** a `qualification_only` Passage runtime runs on one bounded FIFO metadata worker rather than the camera inference thread. The worker receives no image pixels, normally preserves every detector/tracker/pose batch, and reports queue depth, compute lag, and dropped batches in `status.passage.qualification_worker`. Queue overflow invalidates Passage evidence for that interval but must not create camera backlog. Canonical promoted `pilot` execution is unchanged.
+- **Passage:** current architecture, candidate evidence, and workflow live in `docs/passage.md`. Passage consumes existing bbox/pose/lifecycle evidence and does not own identity.
+- **Passage isolation:** any Passage mode may run with `shadow: true` on one bounded FIFO metadata worker rather than the camera inference thread. The worker receives no image pixels, normally preserves every detector/tracker/pose batch, and reports queue depth, compute lag, and dropped batches in `status.passage.shadow_worker`. Queue overflow invalidates Passage evidence for that interval but must not create camera backlog.
 - **Jetson qualification:** performance claims require the current replay/workload gates plus a live soak with recorder, remote bridge, telemetry, and both cameras active. Historical numbers are context, not a configuration contract.
 
 ## Decisions we do not want to repeat

@@ -86,16 +86,6 @@ $remoteStage = "/tmp/smartcampus-jetson-sync-$syncId-stage"
 $remoteDeploymentManifest = "/tmp/smartcampus-deployment-manifest-$syncId.json"
 $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
 
-if ($RecordDeploymentManifest) {
-    $trackedChanges = @(& git -C $repoRoot status --porcelain --untracked-files=no)
-    if ($LASTEXITCODE -ne 0) {
-        throw "Could not verify the tracked working tree before production deployment."
-    }
-    if ($trackedChanges.Count -gt 0) {
-        throw "Refusing a full production deployment receipt from a dirty tracked working tree. Commit or revert tracked changes first."
-    }
-}
-
 function Convert-ToSyncPath {
     param([string]$Path)
     $converted = $Path.Replace("\", "/")
@@ -344,6 +334,10 @@ function Write-DeploymentManifest {
     if ($LASTEXITCODE -ne 0 -or -not $sourceCommit) {
         throw "Could not resolve the source commit for the deployment manifest."
     }
+    $trackedChanges = @(& git -C $repoRoot status --porcelain --untracked-files=no)
+    if ($LASTEXITCODE -ne 0) {
+        throw "Could not inspect the working tree for the deployment manifest."
+    }
     $rows = @(
         $Plan.Files |
             Sort-Object Path |
@@ -362,6 +356,7 @@ function Write-DeploymentManifest {
         schema_version = 1
         kind = "smartcampus_jetson_source_payload"
         source_commit = $sourceCommit.ToLowerInvariant()
+        workspace_dirty = [bool]($trackedChanges.Count -gt 0)
         created_at_utc = [DateTime]::UtcNow.ToString("o")
         file_count = $rows.Count
         total_bytes = [int64]$Plan.TotalBytes
@@ -441,7 +436,7 @@ try {
 
     if ($RecordDeploymentManifest) {
         Write-DeploymentManifest -Plan $plan
-        Write-Host "Deployment receipt : exact synced payload will be hash-bound to the current commit"
+        Write-Host "Deployment receipt : exact synced payload will be hash-bound; commit is provenance only"
     }
 
     $fileListText = (($plan.Files | ForEach-Object { $_.Path }) -join "`n") + "`n"

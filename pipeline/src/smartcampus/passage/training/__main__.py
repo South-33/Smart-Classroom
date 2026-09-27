@@ -33,6 +33,10 @@ def main(argv: Sequence[str] | None = None) -> None:
         help="Score an existing checkpoint on independent synthetic worlds/families",
     )
     actions.add_parser(
+        "evaluate-runtime", add_help=False,
+        help="Replay synthetic worlds through the actual production Passage runtime",
+    )
+    actions.add_parser(
         "evidence", add_help=False,
         help="Summarize bounded installed-camera recording evidence",
     )
@@ -69,6 +73,10 @@ def main(argv: Sequence[str] | None = None) -> None:
         from .synthetic_evaluation import main as evaluate_synthetic
 
         evaluate_synthetic(remaining)
+    elif args.action == "evaluate-runtime":
+        from .synthetic_runtime_evaluation import main as evaluate_runtime
+
+        evaluate_runtime(remaining)
     elif args.action == "evidence":
         from .recording_evidence import main as evidence
 

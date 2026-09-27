@@ -866,34 +866,30 @@ class PassagePolicy:
     enabled: bool = False
     mode: str = "pilot"
     model_path: str | None = None
-    proposer_model_path: str | None = None
-    scorer_path: str | None = None
+    retirement_start_model_path: str | None = None
     candidate_id: str | None = None
-    qualification_only: bool = False
+    shadow: bool = False
 
     def __post_init__(self) -> None:
-        if self.mode not in {"pilot", "active_residual"}:
+        if self.mode not in {"pilot", "retirement_residual"}:
             raise ValueError(
-                "passage.mode must be 'pilot' or 'active_residual'; retired V30/V32 modes "
-                "are not supported"
+                "passage.mode must be 'pilot' or 'retirement_residual'; retired "
+                "Passage modes are not supported"
             )
         if self.enabled and not self.model_path:
             raise ValueError("enabled passage runtime requires passage.model_path")
-        if self.enabled and self.mode == "active_residual":
-            if not self.proposer_model_path:
+        if self.enabled and self.mode == "retirement_residual":
+            if not self.retirement_start_model_path:
                 raise ValueError(
-                    "active_residual passage requires passage.proposer_model_path"
+                    "retirement_residual passage requires "
+                    "passage.retirement_start_model_path"
                 )
-            if not self.scorer_path:
-                raise ValueError("active_residual passage requires passage.scorer_path")
-        if self.mode == "pilot" and (self.proposer_model_path or self.scorer_path):
-            raise ValueError(
-                "pilot passage must not configure proposer_model_path or scorer_path"
-            )
-        if self.qualification_only and (not self.enabled or self.mode != "active_residual"):
-            raise ValueError(
-                "passage.qualification_only requires enabled active_residual passage"
-            )
+        if self.mode == "pilot" and self.retirement_start_model_path:
+            raise ValueError("pilot passage must not configure retirement_start_model_path")
+        if self.shadow and not self.enabled:
+            raise ValueError("passage.shadow requires passage.enabled=true")
+        if self.shadow and not str(self.candidate_id or "").strip():
+            raise ValueError("passage.shadow requires passage.candidate_id")
 
 
 @dataclass(frozen=True, slots=True)
@@ -982,10 +978,9 @@ def load_production_config(path: str | Path) -> ProductionConfig:
         "enabled",
         "mode",
         "model_path",
-        "proposer_model_path",
-        "scorer_path",
+        "retirement_start_model_path",
         "candidate_id",
-        "qualification_only",
+        "shadow",
     }
     unsupported_passage_keys = sorted(set(passage) - supported_passage_keys)
     if unsupported_passage_keys:
@@ -1086,17 +1081,16 @@ def load_production_config(path: str | Path) -> ProductionConfig:
         enabled=bool(passage.get("enabled", False)),
         mode=str(passage.get("mode", "pilot")).strip().lower(),
         model_path=_optional_config_path(config_path, passage.get("model_path")),
-        proposer_model_path=_optional_config_path(
+        retirement_start_model_path=_optional_config_path(
             config_path,
-            passage.get("proposer_model_path"),
+            passage.get("retirement_start_model_path"),
         ),
-        scorer_path=_optional_config_path(config_path, passage.get("scorer_path")),
         candidate_id=(
             None
             if passage.get("candidate_id") in (None, "")
             else str(passage["candidate_id"]).strip()
         ),
-        qualification_only=bool(passage.get("qualification_only", False)),
+        shadow=bool(passage.get("shadow", False)),
     )
 
     inside_detector_reject_luma = _bounded_float(

@@ -63,7 +63,8 @@ function Show-Help {
     Write-Host "  .\dev.ps1 link usb            Set Jetson USB/RNDIS to 192.168.55.100/24"
     Write-Host "  .\dev.ps1 link dhcp           Restore the Ethernet adapter to DHCP"
     Write-Host "  .\dev.ps1 jetson deploy       Sync, verify hardware, and reload all SmartCampus services"
-    Write-Host "  .\dev.ps1 jetson alignment    Verify deployed source bytes match the current pushed commit"
+    Write-Host "  .\dev.ps1 jetson alignment    Verify exact deployed source payload hashes"
+    Write-Host "  .\dev.ps1 jetson passage-benchmark ...  Benchmark current Passage bytes off-path on Jetson"
     Write-Host "  .\dev.ps1 jetson engine-deploy <paths...>    Sync engine Python only and restart only the engine"
     Write-Host "  .\dev.ps1 jetson check        Verify the current Jetson and cameras"
     Write-Host "  .\dev.ps1 jetson doctor       Diagnose SSH and remote checkout setup"
@@ -579,12 +580,7 @@ try {
             $jetsonAction = if ($ActionArgs.Count) { [string]$ActionArgs[0] } else { "help" }
             if ($jetsonAction.ToLowerInvariant() -in @("deploy", "engine-deploy")) {
                 Require-VenvPython
-                $contractArgs = @(
-                    "-m", "smartcampus.pipeline_contract", "--config", "config.json"
-                )
-                if ($jetsonAction.ToLowerInvariant() -eq "engine-deploy") {
-                    $contractArgs += "--allow-passage-qualification"
-                }
+                $contractArgs = @("-m", "smartcampus.pipeline_contract", "--config", "config.json")
                 Invoke-NativeChecked $venvPython $contractArgs "Refusing Jetson deployment because the pipeline contract is not deployable"
             }
             $jetson = Join-Path $repoRoot "jetson\deploy\jetson.ps1"

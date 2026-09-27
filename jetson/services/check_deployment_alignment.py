@@ -86,6 +86,7 @@ def verify_alignment(
     root = Path(root)
     payload = load_manifest(manifest_path)
     source_commit = str(payload.get("source_commit") or "").strip().lower()
+    workspace_dirty = bool(payload.get("workspace_dirty", False))
     expected = None if expected_commit is None else str(expected_commit).strip().lower()
     issues: list[str] = []
     if len(source_commit) != 40 or any(ch not in "0123456789abcdef" for ch in source_commit):
@@ -144,6 +145,7 @@ def verify_alignment(
         "passed": not issues,
         "manifest": str(manifest_path),
         "source_commit": source_commit,
+        "workspace_dirty": workspace_dirty,
         "expected_commit": expected,
         "files_expected": len(raw_files),
         "files_verified": verified,
@@ -182,15 +184,18 @@ def main() -> None:
         print(json.dumps(result, indent=2, sort_keys=True))
     else:
         short = result["source_commit"][:12]
+        source_state = "working-tree bytes" if result["workspace_dirty"] else "commit bytes"
         if result["passed"]:
             print(
                 "Deployment alignment: PASS "
-                f"(commit {short}; {result['files_verified']}/{result['files_expected']} files)"
+                f"({source_state}; commit {short}; "
+                f"{result['files_verified']}/{result['files_expected']} files)"
             )
         else:
             print(
                 "Deployment alignment: FAIL "
-                f"(commit {short}; {result['files_verified']}/{result['files_expected']} files)"
+                f"({source_state}; commit {short}; "
+                f"{result['files_verified']}/{result['files_expected']} files)"
             )
             for issue in result["issues"]:
                 print(f"- {issue}")

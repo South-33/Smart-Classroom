@@ -75,6 +75,7 @@ from .synthetic import (
 from .runtime_tape import (
     BoundaryPrediction,
     LifecycleWindow,
+    RuntimeTape,
     SettledEvent,
     lifecycle_windows,
     predicted_direction,
@@ -185,6 +186,7 @@ class WorldSampleBuild:
     missing_terminal_boundaries: int
     observable_event_keys: set[tuple[str, str, str, float]]
     sequence_omitted_event_keys: set[tuple[str, str, str, float]]
+    tape: RuntimeTape | None = None
 
 
 @dataclass(slots=True)
@@ -973,7 +975,7 @@ def samples_for_world(
         truth_by_actor[str(event.actor_id)].append(
             (str(event.direction), float(event.timestamp_ms))
         )
-    return _label_lifecycle_windows(
+    build = _label_lifecycle_windows(
         windows,
         labels,
         world_id=world.world_id,
@@ -982,6 +984,8 @@ def samples_for_world(
         event_association_ms=event_association_ms,
         lifecycle_counters=lifecycle_counters,
     )
+    build.tape = tape
+    return build
 
 
 def build_dataset(
@@ -1324,6 +1328,7 @@ def _sample_metrics(
     recall = tp / (tp + fn) if tp + fn else 0.0
     f1 = 2.0 * precision * recall / (precision + recall) if precision + recall else 0.0
     accuracy = (tp + tn) / max(1, tp + fp + tn + fn)
+
     return {
         "samples": tp + fp + tn + fn,
         "confusion": {"tp": tp, "fp": fp, "tn": tn, "fn": fn},
@@ -1491,6 +1496,38 @@ def _event_metrics(
     else:
         observable_event_keys = frozenset(observable_event_keys)
 
+    return _score_settled_events(
+        events,
+        truth_events=truth_events,
+        observable_event_keys=observable_event_keys,
+        sample_by_id=sample_by_id,
+        boundary_positive_predictions=len(predictions),
+        event_association_ms=event_association_ms,
+    )
+
+
+def _score_settled_events(
+    events: Sequence[SettledEvent],
+    *,
+    truth_events: Sequence[TruthEvent],
+    observable_event_keys: frozenset[tuple[str, str, str, float]] | set[tuple[str, str, str, float]],
+    sample_by_id: Mapping[str, RuntimeDecisionSample] | None = None,
+    family_by_stream: Mapping[str, str] | None = None,
+    boundary_positive_predictions: int | None = None,
+    event_association_ms: float = DEFAULT_EVENT_ASSOCIATION_MS,
+) -> dict[str, Any]:
+    """Score already-settled events with the canonical Passage event matcher.
+
+    Production-runtime replay emits final :class:`SettledEvent` objects directly,
+    while the local checkpoint evaluator first settles boundary predictions. Keep
+    the truth assignment and failure accounting shared so both paths measure the
+    same event semantics.
+    """
+
+    sample_by_id = dict(sample_by_id or {})
+    family_by_stream = dict(family_by_stream or {})
+    observable_event_keys = frozenset(observable_event_keys)
+
     selected_pairs, matched_events, matched_truth = _match_events_to_truth(
         events,
         truth_events,
@@ -1530,8 +1567,10 @@ def _event_metrics(
     family_counts: dict[str, dict[str, int]] = defaultdict(
         lambda: {"tp": 0, "fp": 0, "fn": 0}
     )
-    for sample, _prediction in predicted_rows:
+    for sample in sample_by_id.values():
         family_counts[sample.family]  # Retain clean negative families in reports.
+    for family in family_by_stream.values():
+        family_counts[str(family)]
     for _event_index, truth_index in selected_pairs:
         family_counts[truth_events[truth_index].family]["tp"] += 1
     for truth_index, truth in enumerate(truth_events):
@@ -1546,6 +1585,8 @@ def _event_metrics(
             if sample is not None:
                 family = sample.family
                 break
+        if family == "unknown":
+            family = str(family_by_stream.get(event.stream_id, "unknown"))
         family_counts[family]["fp"] += 1
 
     truth_by_stream: dict[str, list[tuple[int, TruthEvent]]] = defaultdict(list)
@@ -1625,7 +1666,7 @@ def _event_metrics(
     return {
         "truth_events": len(truth_events),
         "observable_truth_events": len(observable_truth_events),
-        "boundary_positive_predictions": len(predictions),
+        "boundary_positive_predictions": boundary_positive_predictions,
         "predicted_events": len(events),
         "settlement_counts": dict(Counter(event.settlement for event in events)),
         "duplicates": duplicates,

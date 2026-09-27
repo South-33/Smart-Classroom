@@ -3,7 +3,7 @@
     "candidate":  {
                       "id":  "active-residual-h025-s421",
                       "mode":  "active_residual",
-                      "qualification_only":  true,
+                      "shadow":  true,
                       "start_observe_seconds":  0.25,
                       "runtime_scope":  "bidirectional parent path; exit-only active-residual augmentation",
                       "parent_model":  {
@@ -93,12 +93,12 @@
                                                                                      "fresh_poses":  0.0
                                                                                  },
                                                        "passage_worker":  {
-                                                                               "dropped_batches":  0,
-                                                                               "queue_depth_max":  0.0,
-                                                                               "compute_p50_30s_median_ms":  0.284,
-                                                                               "compute_p95_30s_median_ms":  0.427,
-                                                                               "lag_p95_30s_median_ms":  1.354
-                                                                           },
+                                                                              "dropped_batches":  0,
+                                                                              "queue_depth_max":  0.0,
+                                                                              "compute_p50_30s_median_ms":  0.284,
+                                                                              "compute_p95_30s_median_ms":  0.427,
+                                                                              "lag_p95_30s_median_ms":  1.354
+                                                                          },
                                                        "engine_rss_growth_after_stabilization_mib":  -0.062,
                                                        "max_temperature_c":  56.4,
                                                        "max_board_power_w":  10.56,
@@ -123,11 +123,11 @@
                                                                                              "fresh_poses":  0.0
                                                                                          },
                                                                "passage_worker":  {
-                                                                                       "dropped_batches":  0,
-                                                                                       "queue_depth_max":  0.0,
-                                                                                       "compute_p95_30s_median_ms":  0.479,
-                                                                                       "lag_p95_30s_median_ms":  1.494
-                                                                                   },
+                                                                                      "dropped_batches":  0,
+                                                                                      "queue_depth_max":  0.0,
+                                                                                      "compute_p95_30s_median_ms":  0.479,
+                                                                                      "lag_p95_30s_median_ms":  1.494
+                                                                                  },
                                                                "max_temperature_c":  56.9,
                                                                "max_board_power_w":  10.837,
                                                                "all_gates_passed":  true,
@@ -142,10 +142,10 @@
                                                             "qualified_runs":  2,
                                                             "peak_tracks_per_stream":  2,
                                                             "pipeline_pairs_per_second":  {
-                                                                                               "min":  73.029,
-                                                                                               "median":  73.849,
-                                                                                               "max":  74.669
-                                                                                           },
+                                                                                              "min":  73.029,
+                                                                                              "median":  73.849,
+                                                                                              "max":  74.669
+                                                                                          },
                                                             "cycle_p95_ms":  {
                                                                                  "min":  16.351,
                                                                                  "median":  17.213,
@@ -170,12 +170,12 @@
     "source_parity":  {
                           "active_residual_runtime_sha256":  "c4158a794985199894a246ef6e0c3804df1d3e689e473391502c9b8d3356e905",
                           "crosscamera_sha256":  "f8244dcde08e72ccf34d21b8d05947ce0e2d266ff7604ed9ebc97df4f3801d66",
-                          "engine_sha256":  "c75f5910cdc12c9b0ba264ce11f74e9e9f65c35a2abf4729d24a6a425ed72c1a",
+                          "engine_sha256":  "00419ba4ae6cd415eda3ea7c49d261951228e98b89cebcff00c02888b2d80ad2",
                           "scheduler_sha256":  "9474cd980364cd11b2b1ac516a25e54db475fbc6e65382f96ec46eb7e8bd5f24",
-                          "passage_publish_sha256":  "d1e83dff37e955d07d43bbe740410f9a35908ba2e07fc90c5e0a9cfedf5a88d6",
-                          "config_sha256":  "b03f9991db6aaabe8344c353c11bc36d44d0043a54dd198449f975faca835ce1",
-                          "config_parser_sha256":  "7042d308e240b03fa00b31fbc12d759ebad24e9b66e8bc711ed9635167001687",
-                          "production_runtime_check_sha256":  "c0503a14009f5f6e6904d281cc6a7d036dd317cadc0804b0ef5948bc3c637976"
+                          "passage_publish_sha256":  "2f368f8de65e30c5043cd82dc550ba8fd901f75c2fa1b2ae210f04b3093e1d7b",
+                          "config_sha256":  "f5d7547a4e24ed35ae8ef285c78e2d9232f10687b67f46ea6d3ca6ba3987e4c7",
+                          "config_parser_sha256":  "802836b66bc28c36ad1b67f8828bcb501361d715cdb3e204fb920358d404c497",
+                          "production_runtime_check_sha256":  "35de82f1cad4d9f6c4df9b6e3c00e4a68a05bc6a96bd1f66041c1f8a46922c17"
                       },
     "verification":  {
                          "passage_tests_passed":  277,

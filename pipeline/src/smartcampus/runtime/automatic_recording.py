@@ -66,13 +66,12 @@ PASSAGE_PROVENANCE_FIELDS = (
     "enabled",
     "mode",
     "candidate_id",
-    "qualification_only",
+    "shadow",
     "run_id",
     "model_sha256",
     "profile_sha256",
     "parent_model_sha256",
-    "rolling_proposer_model_sha256",
-    "pair_scorer_sha256",
+    "retirement_start_model_sha256",
 )
 VALIDATION_AUDIT_PASSAGE_BINDING_FIELDS = tuple(
     field

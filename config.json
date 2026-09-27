@@ -275,12 +275,11 @@
   },
   "passage": {
     "enabled": true,
-    "mode": "active_residual",
-    "model_path": "pipeline/src/smartcampus/passage/qualification_h025_parent_seed20270421.pt",
-    "proposer_model_path": "pipeline/src/smartcampus/passage/qualification_h025_proposer_seed20270421.pt",
-    "scorer_path": "pipeline/src/smartcampus/passage/qualification_h025_scorer_seed20270421.json",
-    "candidate_id": "active-residual-h025-s421",
-    "qualification_only": true
+    "mode": "retirement_residual",
+    "model_path": "pipeline/src/smartcampus/passage/retirement_parent_seed20270421.pt",
+    "retirement_start_model_path": "pipeline/src/smartcampus/passage/retirement_short_start_seed20270421.pt",
+    "candidate_id": "retirement-residual-h512-h025-s421",
+    "shadow": true
   },
   "resources": {
     "memory_warning_mib": 1024,

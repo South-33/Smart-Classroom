@@ -194,24 +194,52 @@ def test_full_deploy_records_exact_payload_and_selective_sync_invalidates_receip
     front_door = (ROOT / "jetson/deploy/jetson.ps1").read_text(encoding="utf-8")
 
     assert '[switch]$RecordDeploymentManifest' in sync_script
-    assert "Refusing a full production deployment receipt from a dirty tracked working tree" in sync_script
+    assert "workspace_dirty = [bool]($trackedChanges.Count -gt 0)" in sync_script
     assert 'kind = "smartcampus_jetson_source_payload"' in sync_script
     assert "Get-FileHash -Algorithm SHA256" in sync_script
     assert "output/deploy/source_manifest.json" in sync_script
     assert "rm -f '$RemotePath/output/deploy/source_manifest.json'" in sync_script
     assert '@("-RecordDeploymentManifest") + $ForwardArgs' in front_door
-    assert "check_deployment_alignment.py --expected-commit $localCommit --summary" in front_door
+    assert "check_deployment_alignment.py --summary" in front_door
+    assert "--expected-commit $localCommit" not in front_door
     assert "$phaseCount = 8" in front_door
 
 
-def test_front_door_has_published_commit_alignment_check() -> None:
+def test_front_door_alignment_checks_exact_deployed_payload() -> None:
     front_door = (ROOT / "jetson/deploy/jetson.ps1").read_text(encoding="utf-8")
 
     assert '"alignment"' in front_door
     assert "function Invoke-DeploymentAlignment" in front_door
-    assert "git -C $repoRoot rev-parse origin/main" in front_door
-    assert "is not aligned with origin/main" in front_door
+    assert "rev-parse origin/main" not in front_door
     assert 'Invoke-CurrentRemotePython "jetson/services/check_deployment_alignment.py"' in front_door
+
+
+def test_engine_deploy_accepts_current_main_working_tree() -> None:
+    front_door = (ROOT / "jetson/deploy/jetson.ps1").read_text(encoding="utf-8")
+
+    engine_block = front_door.split('    "engine-deploy" {', 1)[1].split(
+        '    "recorder-deploy" {', 1
+    )[0]
+    assert "Assert-CleanWorkingTree" not in engine_block
+    assert "IncludeUntracked = $true" in engine_block
+
+
+def test_passage_benchmark_is_off_path_and_does_not_require_alignment() -> None:
+    front_door = (ROOT / "jetson/deploy/jetson.ps1").read_text(encoding="utf-8")
+    helper = (ROOT / "jetson/deploy/passage_benchmark.ps1").read_text(
+        encoding="utf-8"
+    )
+
+    assert '"passage-benchmark"' in front_door
+    block = front_door.split('    "passage-benchmark" {', 1)[1].split(
+        '    "engine-deploy" {', 1
+    )[0]
+    assert "Invoke-DeploymentAlignment" not in block
+    assert 'Invoke-Helper "passage_benchmark.ps1"' in block
+    assert '"/tmp/smartcampus-passage-current-' in helper
+    assert "systemctl" not in helper
+    assert "jetson_sync.ps1" not in helper
+    assert "Evidence class:         benchmark only, not qualification" in helper
 
 
 def test_windows_sync_never_copies_or_deletes_environment_files() -> None:
@@ -318,8 +346,7 @@ def test_engine_deploy_is_narrow_and_validates_passage_artifacts() -> None:
     assert "systemctl --user restart smartcampus-recorder.service" not in engine_block
     assert "Live engine Passage mode does not match tracked config" in engine_block
     assert "Live Passage model hash does not match configured model" in engine_block
-    assert "Live Passage proposer hash does not match configured proposer model" in engine_block
-    assert "Live Passage scorer hash does not match configured scorer" in engine_block
+    assert "Live Passage short-start hash does not match configured model" in engine_block
     assert "recorder_pid_before" in engine_block
     assert "recorder_restarts_before" in engine_block
     assert "Persisted validation-audit schedule changed across engine restart" in engine_block
@@ -335,9 +362,6 @@ def test_remote_diagnostics_stream_current_local_driver_without_syncing_checkout
     assert 'Invoke-CurrentRemotePython "pipeline/validation/run_workload_profile.py"' in front_door
     assert 'Invoke-CurrentRemotePython "pipeline/validation/measure_pipeline_capacity.py"' in front_door
     assert 'Invoke-CurrentRemotePython "jetson/services/check_readiness.py"' in front_door
-    assert 'Invoke-CurrentRemotePython "jetson/services/check_pilot_preflight.py"' in front_door
-    assert 'passage-h025-qualification.json' in front_door
-    assert '"--receipt-json-base64", $receiptBase64' in front_door
     assert "Invoke-RemotePython" not in front_door
 
 

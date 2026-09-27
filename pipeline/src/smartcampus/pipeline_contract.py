@@ -231,8 +231,8 @@ def contract_payload() -> dict[str, Any]:
         },
         "optional_perception": {
             "passage_enabled": True,
-            "passage_mode": "pilot",
-            "note": "The anonymous bbox+pose track-sequence Passage successor is the only optional perception path in production.",
+            "passage_modes": ["pilot", "retirement_residual"],
+            "note": "Passage may run live or in shadow; mode selects the implementation and shadow selects ownership.",
         },
     }
 
@@ -269,11 +269,20 @@ def check_config_payload(payload: Mapping[str, Any]) -> dict[str, Any]:
     )
     issues.extend(canonical_anti_spoof_issues(anti_spoof))
     if not bool(passage.get("enabled", False)):
-        issues.append("passage.enabled must be true for the production Passage pilot")
-    if str(passage.get("mode", "")).strip().lower() != "pilot":
-        issues.append("passage.mode must be 'pilot'")
-    if not str(passage.get("model_path") or "").strip():
-        issues.append("passage.model_path must name the live pilot checkpoint")
+        issues.append("passage.enabled must be true")
+    mode = str(passage.get("mode", "")).strip().lower()
+    required_fields = {
+        "pilot": ("model_path",),
+        "retirement_residual": ("model_path", "retirement_start_model_path"),
+    }.get(mode)
+    if required_fields is None:
+        issues.append(f"unsupported passage.mode: {mode!r}")
+    else:
+        for field in required_fields:
+            if not str(passage.get(field) or "").strip():
+                issues.append(f"passage.{field} is required for {mode}")
+    if passage.get("shadow") is True and not str(passage.get("candidate_id") or "").strip():
+        issues.append("passage.shadow requires passage.candidate_id")
     return {
         "canonical": not issues,
         "issues": issues,
@@ -295,48 +304,11 @@ def check_config_payload(payload: Mapping[str, Any]) -> dict[str, Any]:
             "face_path_mode": face_path_mode,
             "anti_spoof": dict(anti_spoof),
             "passage_enabled": bool(passage.get("enabled", False)),
-            "passage_mode": str(passage.get("mode", "")).strip().lower(),
+            "passage_mode": mode,
             "passage_model_path": passage.get("model_path"),
+            "passage_shadow": passage.get("shadow") is True,
         },
         "expected": contract_payload(),
-    }
-
-
-def check_engine_deploy_payload(payload: Mapping[str, Any]) -> dict[str, Any]:
-    """Validate an engine-only deploy without promoting Passage qualification.
-
-    Full production remains canonical only in ``pilot`` mode. Engine maintenance
-    may also operate on an explicitly fenced ``active_residual`` qualification so
-    runtime fixes can be deployed without changing or promoting the candidate.
-    """
-    result = check_config_payload(payload)
-    passage = payload.get("passage") if isinstance(payload.get("passage"), Mapping) else {}
-    mode = str(passage.get("mode", "")).strip().lower()
-    deployment_issues = list(result["issues"])
-
-    if mode == "active_residual":
-        deployment_issues = [
-            issue for issue in deployment_issues if issue != "passage.mode must be 'pilot'"
-        ]
-        if passage.get("qualification_only") is not True:
-            deployment_issues.append(
-                "active_residual engine deploy requires passage.qualification_only=true"
-            )
-        for field in (
-            "model_path",
-            "proposer_model_path",
-            "scorer_path",
-            "candidate_id",
-        ):
-            if not str(passage.get(field) or "").strip():
-                deployment_issues.append(
-                    f"active_residual engine deploy requires passage.{field}"
-                )
-
-    return {
-        **result,
-        "deployable": not deployment_issues,
-        "deployment_issues": deployment_issues,
     }
 
 
@@ -345,24 +317,11 @@ def main() -> int:
         description="Show and validate the canonical SmartCampus detector/recognition pipeline contract."
     )
     parser.add_argument("--config", type=Path, default=Path("config.json"))
-    parser.add_argument(
-        "--allow-passage-qualification",
-        action="store_true",
-        help=(
-            "Allow an explicit qualification_only active_residual Passage state for "
-            "engine-only maintenance without treating it as canonical production."
-        ),
-    )
     args = parser.parse_args()
     payload = _read_config(args.config)
-    result = (
-        check_engine_deploy_payload(payload)
-        if args.allow_passage_qualification
-        else check_config_payload(payload)
-    )
+    result = check_config_payload(payload)
     print(json.dumps(result, indent=2))
-    accepted = result.get("deployable", result["canonical"])
-    return 0 if accepted else 2
+    return 0 if result["canonical"] else 2
 
 
 if __name__ == "__main__":

@@ -46,7 +46,8 @@ class SettledEvent:
     emitted_at_ms: float
     evidence_ids: tuple[str, ...]
     evidence_timestamps_ms: tuple[float, ...]
-    settlement: Literal["paired", "single", "ambiguous_single"]
+    settlement: Literal["paired", "single", "ambiguous_single", "ambiguous_cardinality"]
+    corroborating_evidence_ids: tuple[str, ...] = ()
 
 
 def predicted_direction(*, camera_role: str, boundary: DecisionBoundary) -> Direction:
@@ -69,10 +70,16 @@ class AnonymousBoundarySettler:
     offline settlement contract exactly.
     """
 
-    def __init__(self, *, settle_ms: float) -> None:
+    def __init__(
+        self,
+        *,
+        settle_ms: float,
+        collapse_balanced_ambiguity: bool = False,
+    ) -> None:
         if settle_ms < 0.0:
             raise ValueError("settlement duration must be non-negative")
         self.settle_ms = float(settle_ms)
+        self.collapse_balanced_ambiguity = bool(collapse_balanced_ambiguity)
         self._pending: list[BoundaryPrediction] = []
         self._ambiguous_evidence_ids: set[str] = set()
 
@@ -159,6 +166,64 @@ class AnonymousBoundarySettler:
                 return output
             output.append(event)
 
+    def _balanced_complete_component(
+        self,
+        seed: BoundaryPrediction,
+    ) -> tuple[list[BoundaryPrediction], list[BoundaryPrediction]] | None:
+        """Return a dense balanced ambiguity component without inventing a pairing."""
+
+        component = {seed.evidence_id: seed}
+        changed = True
+        while changed:
+            changed = False
+            for candidate in self._pending:
+                if candidate.stream_id != seed.stream_id or candidate.direction != seed.direction:
+                    continue
+                if candidate.evidence_id in component:
+                    continue
+                if any(self._compatible(candidate, member) for member in component.values()):
+                    component[candidate.evidence_id] = candidate
+                    changed = True
+
+        sources = sorted(
+            (item for item in component.values() if item.endpoint == "source"),
+            key=lambda item: (item.evidence_timestamp_ms, item.evidence_id),
+        )
+        destinations = sorted(
+            (item for item in component.values() if item.endpoint == "destination"),
+            key=lambda item: (item.evidence_timestamp_ms, item.evidence_id),
+        )
+        if len(sources) < 2 or len(sources) != len(destinations):
+            return None
+        if not all(self._compatible(source, destination) for source in sources for destination in destinations):
+            return None
+        return sources, destinations
+
+    def _collapse_balanced_component(
+        self,
+        seed: BoundaryPrediction,
+        now_ms: float,
+    ) -> list[SettledEvent] | None:
+        component = self._balanced_complete_component(seed)
+        if component is None:
+            return None
+        sources, destinations = component
+        for item in (*sources, *destinations):
+            self._pending.remove(item)
+        corroborating_ids = tuple(item.evidence_id for item in destinations)
+        return [
+            SettledEvent(
+                stream_id=source.stream_id,
+                direction=source.direction,
+                emitted_at_ms=float(now_ms),
+                evidence_ids=(source.evidence_id,),
+                evidence_timestamps_ms=(source.evidence_timestamp_ms,),
+                settlement="ambiguous_cardinality",
+                corroborating_evidence_ids=corroborating_ids,
+            )
+            for source in sources
+        ]
+
     def advance(self, now_ms: float) -> tuple[SettledEvent, ...]:
         """Advance the settlement clock and emit every event now decidable."""
 
@@ -175,6 +240,12 @@ class AnonymousBoundarySettler:
                 expired,
                 key=lambda value: (value.decision_timestamp_ms, value.evidence_id),
             )
+            if self.collapse_balanced_ambiguity:
+                collapsed = self._collapse_balanced_component(item, now_ms)
+                if collapsed is not None:
+                    output.extend(collapsed)
+                    output.extend(self._pair_all_unique(now_ms))
+                    continue
             competing = [
                 other
                 for other in self._pending

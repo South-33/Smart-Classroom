@@ -100,6 +100,8 @@ def _inside_perception_availability(streams: Mapping[str, Any]) -> dict[str, Any
 def evaluate_runtime(
     status: Mapping[str, Any] | None,
     recorder: Mapping[str, Any] | None,
+    *,
+    require_recorder: bool = True,
 ) -> dict[str, Any]:
     failures: list[str] = []
     status = _mapping(status)
@@ -141,43 +143,39 @@ def evaluate_runtime(
     if passage.get("enabled") is not True:
         failures.append("Passage must be enabled in production")
     passage_mode = str(passage.get("mode") or "").strip().lower()
-    if passage_mode not in {"pilot", "active_residual"}:
-        failures.append(
-            f"Passage mode is {passage.get('mode')!r}, expected 'pilot' or "
-            "qualification 'active_residual'"
-        )
+    if passage_mode not in {"pilot", "retirement_residual"}:
+        failures.append(f"Unsupported Passage mode: {passage.get('mode')!r}")
     if not str(passage.get("candidate_id") or "").strip():
         failures.append("Passage candidate_id is missing")
     if not str(passage.get("model_sha256") or "").strip():
         failures.append("Passage model_sha256 is missing")
-    if passage_mode == "active_residual":
+    if passage_mode == "retirement_residual":
         for field, label in (
             ("parent_model_sha256", "parent model"),
-            ("rolling_proposer_model_sha256", "rolling proposer model"),
-            ("pair_scorer_sha256", "pair scorer"),
+            ("retirement_start_model_sha256", "short-start model"),
         ):
             if not str(passage.get(field) or "").strip():
-                failures.append(f"Passage active-residual {label} SHA-256 is missing")
-        if passage.get("qualification_only") is not True:
-            failures.append("Passage active-residual runtime must remain qualification_only")
-        qualification_worker = _mapping(passage.get("qualification_worker"))
-        if not qualification_worker:
-            failures.append("Passage qualification worker status is missing")
+                failures.append(f"Passage retirement-residual {label} SHA-256 is missing")
+
+    if passage.get("shadow") is True:
+        shadow_worker = _mapping(passage.get("shadow_worker"))
+        if not shadow_worker:
+            failures.append("Passage shadow worker status is missing")
         else:
-            if qualification_worker.get("state") != "running":
+            if shadow_worker.get("state") != "running":
                 failures.append(
-                    "Passage qualification worker is not running: "
-                    f"{qualification_worker.get('state')!r}"
+                    "Passage shadow worker is not running: "
+                    f"{shadow_worker.get('state')!r}"
                 )
-            if qualification_worker.get("error") not in (None, ""):
+            if shadow_worker.get("error") not in (None, ""):
                 failures.append(
-                    "Passage qualification worker error: "
-                    f"{qualification_worker.get('error')}"
+                    "Passage shadow worker error: "
+                    f"{shadow_worker.get('error')}"
                 )
-            dropped = qualification_worker.get("dropped_batches")
+            dropped = shadow_worker.get("dropped_batches")
             if isinstance(dropped, (int, float)) and int(dropped) > 0:
                 failures.append(
-                    "Passage qualification evidence dropped "
+                    "Passage shadow evidence dropped "
                     f"{int(dropped)} batch(es) in this engine run"
                 )
 
@@ -233,9 +231,9 @@ def evaluate_runtime(
         )
 
     recorder = _mapping(recorder)
-    if not recorder:
+    if require_recorder and not recorder:
         failures.append("recorder status is unavailable or stale")
-    else:
+    elif require_recorder:
         mode = str(recorder.get("mode") or "")
         if mode not in ACTIVE_RECORDER_MODES:
             failures.append(f"recorder mode is {mode!r}, not active")
@@ -281,7 +279,7 @@ def evaluate_runtime(
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Require accelerated inference, fresh cameras, and the recorder."
+        description="Validate the live engine, cameras, Passage, and optionally the recorder."
     )
     parser.add_argument("--ipc-dir", type=Path, default=default_ipc_dir())
     parser.add_argument(
@@ -290,6 +288,11 @@ def parse_args() -> argparse.Namespace:
         default=default_recorder_status_path(),
     )
     parser.add_argument("--wait-seconds", type=float, default=0.0)
+    parser.add_argument(
+        "--engine-only",
+        action="store_true",
+        help="Skip recorder-health requirements for a scoped engine restart.",
+    )
     parser.add_argument("--json", action="store_true")
     parser.add_argument(
         "--summary",
@@ -376,6 +379,7 @@ def main() -> int:
         report = evaluate_runtime(
             read_status(ipc_dir=args.ipc_dir, max_age_seconds=5.0),
             read_recorder_status(path=args.recorder_status, max_age_seconds=10.0),
+            require_recorder=not args.engine_only,
         )
         if report["status"] == "ok" or time.monotonic() >= deadline:
             break

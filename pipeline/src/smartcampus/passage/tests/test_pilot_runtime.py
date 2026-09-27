@@ -6,9 +6,13 @@ import pytest
 import torch
 
 from smartcampus.passage.pilot_runtime import PassagePilotRuntime
+from smartcampus.passage.retirement_residual_runtime import (
+    PassageRetirementResidualRuntime,
+)
 from smartcampus.passage.settlement import (
     AnonymousBoundarySettler,
     BoundaryPrediction,
+    SettledEvent,
     settle_boundary_predictions,
 )
 from smartcampus.passage.track_sequence import (
@@ -72,6 +76,7 @@ def _checkpoint(
             "hidden_size": model.hidden_size,
             "classes": list(PassageTrackGRU.CLASS_NAMES),
             "features": list(TRACK_STEP_FEATURES),
+            "training_provenance": {"data_origin": "synthetic_only"},
             "state_dict": model.state_dict(),
         }
     if start_observe_seconds is not None:
@@ -330,6 +335,111 @@ def test_incremental_settlement_matches_finite_settlement() -> None:
     assert tuple(actual) == expected
 
 
+def test_settlement_collapses_balanced_dense_ambiguity_without_pairing() -> None:
+    settler = AnonymousBoundarySettler(
+        settle_ms=500.0,
+        collapse_balanced_ambiguity=True,
+    )
+    predictions = (
+        BoundaryPrediction("run", "source1", "outside", 1, "end", 900.0, 900.0),
+        BoundaryPrediction("run", "source2", "outside", 2, "end", 950.0, 950.0),
+        BoundaryPrediction("run", "dest3", "inside", 3, "start", 1000.0, 1000.0),
+        BoundaryPrediction("run", "dest4", "inside", 4, "start", 1050.0, 1050.0),
+    )
+    events = []
+    for prediction in predictions:
+        events.extend(settler.observe(prediction))
+    events.extend(settler.finish())
+
+    assert len(events) == 2
+    assert all(event.direction == "entry" for event in events)
+    assert all(event.settlement == "ambiguous_cardinality" for event in events)
+    assert [event.evidence_ids for event in events] == [("source1",), ("source2",)]
+    assert all(
+        event.corroborating_evidence_ids == ("dest3", "dest4")
+        for event in events
+    )
+
+
+def test_runtime_can_suppress_unpaired_outside_start(tmp_path: Path) -> None:
+    runtime = PassagePilotRuntime(
+        model_path=_checkpoint(tmp_path / "crossing.pt", crossing=True),
+        run_id="suppress-unpaired-outside-start",
+        suppress_unpaired_outside_start=True,
+    )
+    evidence_id = "outside-start"
+    runtime._prediction_evidence[evidence_id] = {
+        "evidence_id": evidence_id,
+        "slot_id": "B",
+        "camera_role": "outside",
+        "local_track_id": 1,
+        "boundary": "start",
+        "endpoint": "destination",
+        "direction": "exit",
+        "evidence_timestamp_ms": 1000.0,
+        "decision_timestamp_ms": 2000.0,
+        "evidence_frame_index": 30,
+        "decision_frame_index": 60,
+        "crossing_probability": 0.99,
+    }
+    runtime._remember_events(
+        (
+            SettledEvent(
+                stream_id=runtime.run_id,
+                direction="exit",
+                emitted_at_ms=5000.0,
+                evidence_ids=(evidence_id,),
+                evidence_timestamps_ms=(1000.0,),
+                settlement="single",
+            ),
+        )
+    )
+
+    snapshot = runtime.snapshot()
+    assert snapshot["event_history_total"] == 0
+    assert snapshot["suppressed_unpaired_outside_start_total"] == 1
+
+
+def test_runtime_can_threshold_unpaired_outside_end(tmp_path: Path) -> None:
+    runtime = PassagePilotRuntime(
+        model_path=_checkpoint(tmp_path / "crossing.pt", crossing=True),
+        run_id="threshold-unpaired-outside-end",
+        unpaired_outside_end_min_confidence=0.69,
+    )
+    for evidence_id, probability in (("weak-end", 0.68), ("strong-end", 0.70)):
+        runtime._prediction_evidence[evidence_id] = {
+            "evidence_id": evidence_id,
+            "slot_id": "B",
+            "camera_role": "outside",
+            "local_track_id": 1,
+            "boundary": "end",
+            "endpoint": "source",
+            "direction": "entry",
+            "evidence_timestamp_ms": 1000.0,
+            "decision_timestamp_ms": 2000.0,
+            "evidence_frame_index": 30,
+            "decision_frame_index": 60,
+            "crossing_probability": probability,
+        }
+        runtime._remember_events(
+            (
+                SettledEvent(
+                    stream_id=runtime.run_id,
+                    direction="entry",
+                    emitted_at_ms=5000.0,
+                    evidence_ids=(evidence_id,),
+                    evidence_timestamps_ms=(1000.0,),
+                    settlement="single",
+                ),
+            )
+        )
+
+    snapshot = runtime.snapshot()
+    assert snapshot["event_history_total"] == 1
+    assert snapshot["suppressed_unpaired_outside_end_total"] == 1
+    assert snapshot["events"][0]["confidence"] == pytest.approx(0.70)
+
+
 def test_live_pilot_uses_checkpoint_bound_start_horizon_and_rejects_mismatch(
     tmp_path: Path,
 ) -> None:
@@ -502,6 +612,92 @@ def test_live_pilot_can_classify_short_start_at_retirement(tmp_path: Path) -> No
     assert snapshot["recent_decisions"][0]["decision_timestamp_ms"] == 500.0
     assert snapshot["retirement_start_fallback_total"] == 1
     assert snapshot["policy"]["start_on_retirement_fallback"] is True
+
+
+def test_live_pilot_can_use_short_horizon_retirement_start_specialist(tmp_path: Path) -> None:
+    runtime = PassagePilotRuntime(
+        model_path=_checkpoint(
+            tmp_path / "primary.pt",
+            crossing=False,
+            start_observe_seconds=1.0,
+        ),
+        retirement_start_model_path=_checkpoint(
+            tmp_path / "retirement-start-specialist.pt",
+            crossing=True,
+            start_observe_seconds=0.25,
+        ),
+        run_id="engine-retirement-start-specialist",
+    )
+    runtime.observe_stream(
+        slot_id="A",
+        camera_role="inside",
+        timestamp_ms=0.0,
+        frame_index=0,
+        frame_size=(1920, 1080),
+        person_tracks=(),
+        tracker_lifecycle=_lifecycle(),
+    )
+    for frame_index, timestamp_ms in ((1, 100.0), (2, 200.0), (3, 300.0), (4, 400.0)):
+        runtime.observe_stream(
+            slot_id="A",
+            camera_role="inside",
+            timestamp_ms=timestamp_ms,
+            frame_index=frame_index,
+            frame_size=(1920, 1080),
+            person_tracks=(_track(7, 100 + frame_index),),
+            tracker_lifecycle=_lifecycle(7),
+        )
+    runtime.observe_stream(
+        slot_id="A",
+        camera_role="inside",
+        timestamp_ms=500.0,
+        frame_index=5,
+        frame_size=(1920, 1080),
+        person_tracks=(),
+        tracker_lifecycle=_lifecycle(),
+    )
+    runtime.advance(4_000.0)
+
+    snapshot = runtime.snapshot()
+    assert snapshot["retirement_start_fallback_total"] == 0
+    assert snapshot["retirement_start_specialist_total"] == 1
+    assert snapshot["retirement_start_specialist_positive_total"] == 1
+    assert [row["boundary"] for row in snapshot["recent_decisions"]] == ["start", "end"]
+    assert [row["prediction"] for row in snapshot["recent_decisions"]] == [1, 0]
+    assert len(snapshot["events"]) == 1
+    assert snapshot["events"][0]["direction"] == "entry"
+
+
+def test_retirement_residual_runtime_binds_winning_policy(tmp_path: Path) -> None:
+    runtime = PassageRetirementResidualRuntime(
+        parent_model_path=_checkpoint(
+            tmp_path / "parent.pt",
+            crossing=False,
+            start_observe_seconds=1.0,
+        ),
+        retirement_start_model_path=_checkpoint(
+            tmp_path / "short.pt",
+            crossing=True,
+            start_observe_seconds=0.25,
+        ),
+        run_id="retirement-residual-test",
+    )
+
+    snapshot = runtime.snapshot()
+    assert snapshot["mode"] == "retirement_residual"
+    assert snapshot["candidate_id"].startswith("retirement-residual-")
+    assert snapshot["parent_model_sha256"] == snapshot["model_sha256"]
+    assert len(snapshot["retirement_start_model_sha256"]) == 64
+    assert snapshot["retirement_residual_policy"] == {
+        "version": "retirement-residual-v1",
+        "collapse_balanced_ambiguity": True,
+        "suppress_unpaired_outside_start": True,
+        "unpaired_outside_end_min_confidence": 0.85,
+        "retirement_start_observe_seconds": 0.25,
+    }
+    assert snapshot["policy"]["collapse_balanced_ambiguity"] is True
+    assert snapshot["policy"]["suppress_unpaired_outside_start"] is True
+    assert snapshot["policy"]["unpaired_outside_end_min_confidence"] == pytest.approx(0.85)
 
 
 def test_live_pilot_censors_tracks_present_on_first_engine_frame(tmp_path: Path) -> None:

@@ -91,13 +91,12 @@ def _status_with_inside_signal(*, usable: bool | None, enabled: bool = True):
     }
     status["passage"].update(
         {
-            "mode": "active_residual",
-            "candidate_id": "active-residual-h025-s421",
-            "qualification_only": True,
+            "mode": "retirement_residual",
+            "candidate_id": "retirement-residual-h512-h025-s421",
+            "shadow": True,
             "model_sha256": "a" * 64,
             "parent_model_sha256": "a" * 64,
-            "rolling_proposer_model_sha256": "b" * 64,
-            "pair_scorer_sha256": "c" * 64,
+            "retirement_start_model_sha256": "b" * 64,
         }
     )
     return status
@@ -1153,13 +1152,12 @@ def test_input_qualified_audit_skips_unusable_inside_signal_without_rotating_vid
     assert [row["disposition"] for row in rows] == ["input_unavailable"]
     assert rows[0]["input"]["usable"] is False
     assert rows[0]["runtime_binding"] == {
-        "mode": "active_residual",
-        "candidate_id": "active-residual-h025-s421",
-        "qualification_only": True,
+        "mode": "retirement_residual",
+        "candidate_id": "retirement-residual-h512-h025-s421",
+        "shadow": True,
         "model_sha256": "a" * 64,
         "parent_model_sha256": "a" * 64,
-        "rolling_proposer_model_sha256": "b" * 64,
-        "pair_scorer_sha256": "c" * 64,
+        "retirement_start_model_sha256": "b" * 64,
     }
     # The opportunity ledger is deliberately blind to semantic runtime state.
     serialized = json.dumps(rows)
@@ -2033,11 +2031,10 @@ def test_validation_audit_output_size_is_audit_only(tmp_path):
     recorder.latest_status["passage"].update(
         {
             "enabled": True,
-            "mode": "active_residual",
-            "candidate_id": "active-residual-h025-s421",
+            "mode": "retirement_residual",
+            "candidate_id": "retirement-residual-h512-h025-s421",
             "parent_model_sha256": "parent-sha",
-            "rolling_proposer_model_sha256": "proposer-sha",
-            "pair_scorer_sha256": "scorer-sha",
+            "retirement_start_model_sha256": "short-sha",
             "recent_decisions": [{"debug": "not-manifest-provenance"}],
         }
     )
@@ -2048,11 +2045,10 @@ def test_validation_audit_output_size_is_audit_only(tmp_path):
     manifest = json.loads((recorder.current_session / "manifest.json").read_text(encoding="utf-8"))
     assert manifest["metadata"]["passage"] == {
         "enabled": True,
-        "mode": "active_residual",
-        "candidate_id": "active-residual-h025-s421",
+        "mode": "retirement_residual",
+        "candidate_id": "retirement-residual-h512-h025-s421",
         "parent_model_sha256": "parent-sha",
-        "rolling_proposer_model_sha256": "proposer-sha",
-        "pair_scorer_sha256": "scorer-sha",
+        "retirement_start_model_sha256": "short-sha",
     }
     recorder._close_session()
 

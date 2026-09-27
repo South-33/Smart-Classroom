@@ -1,0 +1,229 @@
+{
+  "schema_version": 1,
+  "candidate": {
+    "id": "retirement-residual-h512-h025-s421",
+    "mode": "retirement_residual",
+    "shadow": true,
+    "data_origin": "synthetic_only",
+    "runtime_scope": "one-second h512 parent with a 0.25-second start classifier used only when a track retires before the parent start horizon",
+    "parent_model": {
+      "path": "pipeline/src/smartcampus/passage/retirement_parent_seed20270421.pt",
+      "sha256": "4145f2eedf2a444e1e97b93ad86c6f85dbf5b3a2b956a59c192f8b5533db6dc2"
+    },
+    "retirement_start_model": {
+      "path": "pipeline/src/smartcampus/passage/retirement_short_start_seed20270421.pt",
+      "sha256": "d2580ab78dbc98f568c5b7c83d39a266be9e7f1ee98bd8e431e8a22b5994eae3",
+      "start_observe_seconds": 0.25
+    },
+    "policy": {
+      "version": "retirement-residual-v1",
+      "collapse_balanced_ambiguity": true,
+      "suppress_unpaired_outside_start": true,
+      "unpaired_outside_end_min_confidence": 0.85
+    }
+  },
+  "production_runtime_synthetic_gate": {
+    "population_count": 5,
+    "worlds": 1470,
+    "truth_events": 1332,
+    "candidate": {
+      "tp": 1307,
+      "fp": 17,
+      "fn": 25,
+      "precision": 0.9871601208459214,
+      "recall": 0.9812312312312312,
+      "f1": 0.9841867469879517
+    },
+    "baseline_active_residual": {
+      "tp": 1220,
+      "fp": 36,
+      "fn": 112,
+      "precision": 0.9713375796178344,
+      "recall": 0.9159159159159159,
+      "f1": 0.9428129829984544
+    },
+    "delta_candidate_minus_baseline": {
+      "tp": 87,
+      "fp": -19,
+      "fn": -87
+    },
+    "populations": [
+      {
+        "base_seed": 20260926,
+        "scale": 0.05,
+        "worlds": 210,
+        "truth_events": 192,
+        "candidate": {"tp": 189, "fp": 3, "fn": 3, "duplicates": 1, "wrong_direction": 1},
+        "baseline": {"tp": 172, "fp": 6, "fn": 20, "duplicates": 2, "wrong_direction": 2},
+        "candidate_report_sha256": "7da357c7565409f33c85719df5d2fdfbb2e73cb409577c740267899cd30cacdd",
+        "baseline_report_sha256": "1ac5e30ff2c15308ff1dd6313c04491204021235f67fa8a6ab376241a97db14a"
+      },
+      {
+        "base_seed": 20260927,
+        "scale": 0.05,
+        "worlds": 210,
+        "truth_events": 192,
+        "candidate": {"tp": 186, "fp": 3, "fn": 6, "duplicates": 2, "wrong_direction": 1},
+        "baseline": {"tp": 173, "fp": 7, "fn": 19, "duplicates": 0, "wrong_direction": 3},
+        "candidate_report_sha256": "8805c0231490ac7e3d568fab1918a555037fb6d5fe5b6a60cb9d1470630d0745",
+        "baseline_report_sha256": "627e8ecd02d618f6f87d0d7a1ea6ce7f7f773f2b80359cfcbdbfe1c850f96059"
+      },
+      {
+        "base_seed": 20260928,
+        "scale": 0.05,
+        "worlds": 210,
+        "truth_events": 192,
+        "candidate": {"tp": 191, "fp": 4, "fn": 1, "duplicates": 3, "wrong_direction": 1},
+        "baseline": {"tp": 174, "fp": 5, "fn": 18, "duplicates": 0, "wrong_direction": 1},
+        "candidate_report_sha256": "0688cfdc174395c09b7c3d91eb5fb97ecf9995649262fb2ba2be9f7864191957",
+        "baseline_report_sha256": "f1c5905e546604a7a9bc4fbb8fb5a27e7322dbf74539be1e236d6d0ba9daae0d"
+      },
+      {
+        "base_seed": 20260929,
+        "scale": 0.1,
+        "worlds": 420,
+        "truth_events": 378,
+        "candidate": {"tp": 371, "fp": 4, "fn": 7, "duplicates": 3, "wrong_direction": 0},
+        "baseline": {"tp": 351, "fp": 6, "fn": 27, "duplicates": 2, "wrong_direction": 1},
+        "candidate_report_sha256": "cb3250faefdf511c2f0dd093f3f8d0efac8226d82d09eca9a8f46e35d31424ba",
+        "baseline_report_sha256": "7ccdbc09288600602cf54a8d7a423f80d0696594844f9725201b1239e98269bd"
+      },
+      {
+        "base_seed": 20260930,
+        "scale": 0.1,
+        "worlds": 420,
+        "truth_events": 378,
+        "candidate": {"tp": 370, "fp": 3, "fn": 8, "duplicates": 2, "wrong_direction": 1},
+        "baseline": {"tp": 350, "fp": 12, "fn": 28, "duplicates": 1, "wrong_direction": 5},
+        "candidate_report_sha256": "16d06e57967c95dc829c4c97208a30054ea10bce7b6f5f29c349b22e302a656e",
+        "baseline_report_sha256": "e45e3da4ddd3727e3e54fa7fa4efee59eb92a2828872e7101a3b5cbee1e04ca4",
+        "baseline_runtime_source_parity_gate": true
+      }
+    ]
+  },
+  "off_path_jetson_benchmark": {
+    "evidence_class": "benchmark_only_not_live_qualification",
+    "base_seed": 20260931,
+    "scale": 0.005,
+    "worlds": 22,
+    "truth_events": 23,
+    "candidate": {
+      "tp": 22,
+      "fp": 0,
+      "fn": 1,
+      "observable_recall": 1.0,
+      "runtime_replay_seconds": 8.68242926010862,
+      "preparation_seconds": 21.05641084490344,
+      "report_sha256": "da5c4385346cc9886fad4243f2761e0e913748c859bfbdc8a1625ad00e149c3b"
+    },
+    "baseline_active_residual": {
+      "tp": 22,
+      "fp": 0,
+      "fn": 1,
+      "observable_recall": 1.0,
+      "runtime_replay_seconds": 16.2630771570839,
+      "preparation_seconds": 21.21461767097935,
+      "report_sha256": "b85b062475e9a8005fdfcc999280792d2847a341893c6ab5398eb677efaeaae2"
+    },
+    "note": "Baseline active-residual bytes were staged under Jetson /tmp at nice=10; live checkout, config, and services were untouched. Runtime timing excludes deterministic synthetic tape preparation."
+  },
+  "live_jetson_shadow_soak": {
+    "evidence_class": "exact_hash_hardware_runtime_qualification",
+    "date": "2026-09-27",
+    "duration_seconds": 60.014,
+    "report_path": "output/jetson/retirement-shadow-soak-20260927.json",
+    "report_sha256": "f69907544409035807ff7a87d31fa827a9f68d1105c1fb875455db90faf30c47",
+    "candidate_id": "retirement-residual-h512-h025-s421",
+    "mode": "retirement_residual",
+    "shadow": true,
+    "parent_model_sha256": "4145f2eedf2a444e1e97b93ad86c6f85dbf5b3a2b956a59c192f8b5533db6dc2",
+    "retirement_start_model_sha256": "d2580ab78dbc98f568c5b7c83d39a266be9e7f1ee98bd8e431e8a22b5994eae3",
+    "passed": true,
+    "camera_fps": {
+      "A_median": 30.0,
+      "B_median": 30.0,
+      "combined_median": 60.0,
+      "pair_rate_median": 29.933
+    },
+    "shadow_worker": {
+      "states": ["running"],
+      "dropped_batches_start": 0,
+      "dropped_batches_end": 0,
+      "submitted_batches_start": 2987,
+      "submitted_batches_end": 4047,
+      "processed_batches_start": 2987,
+      "processed_batches_end": 4047,
+      "queue_depth_max": 0.0,
+      "compute_ms_p95_max": 0.37,
+      "lag_ms_p95_max": 1.312
+    },
+    "resource_envelope": {
+      "max_temperature_c": 57.6,
+      "max_board_power_w": 10.758,
+      "available_memory_mib_min": 2515.707,
+      "engine_rss_growth_after_stabilization_mib": 0.0
+    },
+    "stability": {
+      "service_pid_changes": 0,
+      "service_restart_increments": 0,
+      "camera_reader_restart_increments": 0,
+      "camera_reconnect_increments": 0,
+      "ring_exhaustion_increments": 0,
+      "runtime_failure_logs": 0
+    },
+    "note": "This qualifies runtime performance and stability for the exact candidate hashes. It is not labeled real-world accuracy evidence."
+  },
+  "rejected_alternatives": [
+    {
+      "name": "two-member unanimous h512 consensus",
+      "reason": "reduced false events but also lost true events; it did not address shared duplicate/wrong-direction runtime errors"
+    },
+    {
+      "name": "suppress all ambiguous singles",
+      "reason": "reduced false events but caused a large recall regression"
+    },
+    {
+      "name": "always-on retirement start fallback",
+      "reason": "recovered short tracks but added many false events; the residual must be limited to tracks that retire before the parent start horizon"
+    },
+    {
+      "name": "dense unbalanced ambiguity cardinality collapse",
+      "development_population": {"base_seed": 20260929, "scale": 0.1},
+      "result": {"tp": 370, "fp": 2, "fn": 8, "f1": 0.9866666666666666},
+      "reason": "only a marginal F1 gain over 371/4/7 and it discarded one additional true event by assuming both cameras bound event cardinality"
+    },
+    {
+      "name": "outside-end endpoint specialist",
+      "reason": "endpoint-specific signal exists, but the routed specialist did not beat the simpler fixed h512 plus settlement/retirement policy strongly enough to justify another runtime model route"
+    }
+  ],
+  "source_parity": {
+    "retirement_residual_runtime_sha256": "4e9179ea561c66ed8f124754798d8b42ed077921a3c2f5dc86a6bbdf7f8fa5d9",
+    "pilot_runtime_sha256": "916ec1cad3c9aca3368aa46bb5c35c9095ff52586ddbd60bfd4769ade8216cba",
+    "settlement_sha256": "d15a27aef186c56d570e8a4ce0970048f73979f24da448fb7ae595abd8e33cb9",
+    "track_sequence_sha256": "543dda3ac8e4f7267dac6df869afaf89cbe21f101ca2784ec17dbf093ebc70fd",
+    "engine_sha256": "7157d722d52a4108639185239d6fd5d1336599827e4e0bcd955a3264467d7a55",
+    "config_sha256": "9ef1e8caef6cc763a1787bc9652c810f2849b4e73ecdffe62ab876ba68352c3f"
+  },
+  "verification": {
+    "passage_tests_passed": 277,
+    "passage_tests_command": ".\\dev.ps1 test pipeline/src/smartcampus/passage -q",
+    "runtime_config_contract_tests": {
+      "command": ".\\dev.ps1 test pipeline/src/smartcampus/runtime/tests/test_edge_runtime.py pipeline/tests/test_pipeline_contract.py pipeline/tests/test_config.py -q",
+      "passed": 120,
+      "skipped": 1
+    },
+    "jetson_followup": {
+      "engine_deploy": "passed",
+      "runtime_health": "passed",
+      "shadow_soak": "passed",
+      "recorder_state": "suspended_storage_pressure",
+      "note": "Recorder storage pressure is isolated from engine qualification. Protected event evidence was not deleted and the recorder reserve was not weakened."
+    },
+    "jetson_performance_qualified": true,
+    "exact_hash_runtime_evidence_collected": true,
+    "field_accuracy_evidence_collected": false,
+    "canonical_promotion_complete": false,
+    "note": "Synthetic selection and exact-hash Jetson runtime qualification are complete. Labeled real-world accuracy evidence remains required before claiming field precision/recall or switching Passage from shadow to live ownership."
+  }
+}

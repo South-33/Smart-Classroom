@@ -34,41 +34,15 @@ def parse_args() -> argparse.Namespace:
 
 
 def assert_canonical_production_config(config_path: Path) -> None:
-    """Fail closed before importing models when the live stack is off-contract."""
+    """Fail closed before importing models when the tracked runtime config is invalid."""
 
     payload = json.loads(config_path.read_text(encoding="utf-8"))
     if not isinstance(payload, dict):
         raise ValueError("Production config must be a JSON object")
     result = check_config_payload(payload)
-    if result["canonical"]:
-        return
-    passage = payload.get("passage")
-    if isinstance(passage, dict) and passage.get("qualification_only") is True:
-        if (
-            passage.get("enabled") is True
-            and str(passage.get("mode", "")).strip().lower() == "active_residual"
-            and str(passage.get("model_path") or "").strip()
-            and str(passage.get("proposer_model_path") or "").strip()
-            and str(passage.get("scorer_path") or "").strip()
-        ):
-            # Hardware qualification must exercise the real engine without making
-            # the research candidate canonical production. Re-check the complete
-            # production contract after normalizing only the Passage-specific
-            # fields back to the currently canonical pilot shape. Deployment and
-            # ordinary runtime configs still see the unmodified payload and remain
-            # fail-closed on active_residual.
-            qualification_payload = dict(payload)
-            normalized_passage = dict(passage)
-            normalized_passage["mode"] = "pilot"
-            normalized_passage.pop("proposer_model_path", None)
-            normalized_passage.pop("scorer_path", None)
-            normalized_passage.pop("qualification_only", None)
-            qualification_payload["passage"] = normalized_passage
-            qualification_result = check_config_payload(qualification_payload)
-            if qualification_result["canonical"]:
-                return
-    issues = "; ".join(str(issue) for issue in result["issues"])
-    raise RuntimeError(f"production pipeline contract is not canonical: {issues}")
+    if not result["canonical"]:
+        issues = "; ".join(str(issue) for issue in result["issues"])
+        raise RuntimeError(f"production pipeline contract is invalid: {issues}")
 
 
 def main() -> None:

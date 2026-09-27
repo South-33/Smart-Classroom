@@ -1,10 +1,6 @@
-"""Passage: anonymous bbox+pose crossing inference and synthetic-only training.
+"""Anonymous bbox+pose doorway crossing inference and synthetic-only training.
 
-The field configuration currently runs the active-residual h0.25 candidate as
-qualification-only. Active model development lives in ``track_sequence.py``,
-``settlement.py`` and ``training/``. Retired V30/V32 research is preserved only
-in Git history/tags rather than in the active package.
-
-New Passage work must follow ``docs/passage.md`` and use
-``dev.ps1 validate passage``.
+``mode`` selects the Passage implementation; ``shadow`` controls whether it owns
+live output. Current architecture and development rules live in ``docs/passage.md``.
+Retired research belongs in Git history, not the active package.
 """
