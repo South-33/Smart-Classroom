@@ -21,14 +21,18 @@ from torch.nn import functional as F
 PERSON_DIM = 68
 MAX_PEOPLE = 8
 FRAME_META_DIM = 4
-COUNT_CLASSES = 3
-COUNT_SEMANTICS = ("0", "1", "2_plus")
+LEGACY_COUNT_CLASSES = 3
+V2_COUNT_SEMANTICS = ("0", "1", "2_plus")
+COUNT_CLASSES = 4
+COUNT_SEMANTICS = ("0", "1", "2", "3_plus")
+TOTAL_COUNT_CLASSES = 3
 SAMPLE_HZ = 10.0
 ACTIVITY_PAD_TICKS = 5
 CONFIDENCE_THRESHOLD = 0.90
 FUSION = "geomean"
 LEGACY_CHECKPOINT_VERSION = "scene-cardinality-partial-lifecycle-v1"
-CHECKPOINT_VERSION = "scene-cardinality-partial-lifecycle-v2"
+V2_CHECKPOINT_VERSION = "scene-cardinality-partial-lifecycle-v2"
+CHECKPOINT_VERSION = "scene-cardinality-partial-lifecycle-v3"
 RESCUE_POLICY = "partial_lifecycle_cardinality"
 MIXED_PAIR_CHECKPOINT_VERSION = "scene-cardinality-mixed-pair-lifecycle-v2"
 MIXED_PAIR_RESCUE_POLICY = "partial_lifecycle_mixed_pair_cardinality"
@@ -82,10 +86,18 @@ class CausalConvBlock(nn.Module):
 
 
 class SceneCardinalityModel(nn.Module):
-    """Camera-local anonymous scene encoder for entry/exit counts 0..2."""
+    """Camera-local anonymous scene encoder for directional count classes."""
 
-    def __init__(self, *, temporal_normalization: str = TEMPORAL_NORMALIZATION) -> None:
+    def __init__(
+        self,
+        *,
+        temporal_normalization: str = TEMPORAL_NORMALIZATION,
+        count_classes: int = COUNT_CLASSES,
+    ) -> None:
         super().__init__()
+        if count_classes < 2:
+            raise ValueError("count_classes must be at least two")
+        self.count_classes = int(count_classes)
         self.person = nn.Sequential(
             nn.Linear(PERSON_DIM, 64),
             nn.ReLU(),
@@ -103,7 +115,7 @@ class SceneCardinalityModel(nn.Module):
             nn.Linear(64 * 3, 96),
             nn.ReLU(),
             nn.Dropout(0.1),
-            nn.Linear(96, 2 * COUNT_CLASSES),
+            nn.Linear(96, 2 * self.count_classes),
         )
 
     def forward(
@@ -137,7 +149,7 @@ class SceneCardinalityModel(nn.Module):
             final_index,
         ]
         logits = self.head(torch.cat((pooled_mean, pooled_max, final), dim=-1))
-        return logits.view(-1, 2, COUNT_CLASSES)
+        return logits.view(-1, 2, self.count_classes)
 
 
 class SceneTotalCardinalityModel(nn.Module):
@@ -162,7 +174,7 @@ class SceneTotalCardinalityModel(nn.Module):
             nn.Linear(64 * 3, 96),
             nn.ReLU(),
             nn.Dropout(0.1),
-            nn.Linear(96, COUNT_CLASSES),
+            nn.Linear(96, TOTAL_COUNT_CLASSES),
         )
 
     def forward(
@@ -221,11 +233,16 @@ def load_scene_cardinality_checkpoint(
         raise ValueError("scene cardinality checkpoint is missing architecture metadata")
     checkpoint_version = str(payload.get("checkpoint_version") or "")
     if expected_checkpoint_version is None:
-        if checkpoint_version not in {LEGACY_CHECKPOINT_VERSION, CHECKPOINT_VERSION}:
+        if checkpoint_version not in {
+            LEGACY_CHECKPOINT_VERSION,
+            V2_CHECKPOINT_VERSION,
+            CHECKPOINT_VERSION,
+        }:
             raise ValueError(
                 "scene cardinality checkpoint contract mismatch: "
                 f"{{'checkpoint_version': {{'expected': "
-                f"[{LEGACY_CHECKPOINT_VERSION!r}, {CHECKPOINT_VERSION!r}], "
+                f"[{LEGACY_CHECKPOINT_VERSION!r}, {V2_CHECKPOINT_VERSION!r}, "
+                f"{CHECKPOINT_VERSION!r}], "
                 f"'actual': {checkpoint_version!r}}}}}"
             )
     elif checkpoint_version != expected_checkpoint_version:
@@ -236,8 +253,13 @@ def load_scene_cardinality_checkpoint(
         )
     temporal_normalization = (
         TEMPORAL_NORMALIZATION
-        if checkpoint_version == CHECKPOINT_VERSION
+        if checkpoint_version in {V2_CHECKPOINT_VERSION, CHECKPOINT_VERSION}
         else LEGACY_TEMPORAL_NORMALIZATION
+    )
+    count_classes = (
+        COUNT_CLASSES
+        if checkpoint_version == CHECKPOINT_VERSION
+        else LEGACY_COUNT_CLASSES
     )
     expected = {
         "camera_local": True,
@@ -245,7 +267,7 @@ def load_scene_cardinality_checkpoint(
         "person_dim": PERSON_DIM,
         "max_people": MAX_PEOPLE,
         "frame_meta_dim": FRAME_META_DIM,
-        "count_classes": COUNT_CLASSES,
+        "count_classes": count_classes,
         "sample_hz": SAMPLE_HZ,
         "activity_pad_ticks": ACTIVITY_PAD_TICKS,
         "fusion": FUSION,
@@ -253,6 +275,8 @@ def load_scene_cardinality_checkpoint(
     }
     if checkpoint_version == CHECKPOINT_VERSION:
         expected["count_semantics"] = list(COUNT_SEMANTICS)
+    elif checkpoint_version == V2_CHECKPOINT_VERSION:
+        expected["count_semantics"] = list(V2_COUNT_SEMANTICS)
     mismatches = {
         key: {"expected": value, "actual": architecture.get(key)}
         for key, value in expected.items()
@@ -281,7 +305,10 @@ def load_scene_cardinality_checkpoint(
     state_dict = payload.get("state_dict")
     if not isinstance(state_dict, Mapping):
         raise ValueError("scene cardinality checkpoint is missing state_dict")
-    model = SceneCardinalityModel(temporal_normalization=temporal_normalization)
+    model = SceneCardinalityModel(
+        temporal_normalization=temporal_normalization,
+        count_classes=count_classes,
+    )
     model.load_state_dict(state_dict)
     model.eval()
     metadata = dict(payload)
@@ -382,7 +409,7 @@ def load_scene_hybrid_cardinality_checkpoint(
         "person_dim": PERSON_DIM,
         "max_people": MAX_PEOPLE,
         "frame_meta_dim": FRAME_META_DIM,
-        "count_classes": COUNT_CLASSES,
+        "count_classes": LEGACY_COUNT_CLASSES,
         "sample_hz": SAMPLE_HZ,
         "activity_pad_ticks": ACTIVITY_PAD_TICKS,
         "fusion": FUSION,
@@ -432,7 +459,8 @@ def load_scene_hybrid_cardinality_checkpoint(
     if not isinstance(total_state, Mapping):
         raise ValueError("scene hybrid cardinality checkpoint is missing total_state_dict")
     directional_model = SceneCardinalityModel(
-        temporal_normalization=LEGACY_TEMPORAL_NORMALIZATION
+        temporal_normalization=LEGACY_TEMPORAL_NORMALIZATION,
+        count_classes=LEGACY_COUNT_CLASSES,
     )
     directional_model.load_state_dict(directional_state)
     directional_model.eval()
@@ -452,7 +480,7 @@ class SceneCardinalityResult:
     counts: tuple[int, int]
     confidence: tuple[float, float]
     camera_count: int
-    probabilities: tuple[tuple[float, float, float], tuple[float, float, float]]
+    probabilities: tuple[tuple[float, ...], tuple[float, ...]]
 
     def total_score(self, total: int) -> float:
         """Agreement score for an exact anonymous episode total.
@@ -463,13 +491,16 @@ class SceneCardinalityResult:
         calibrated probability.
         """
 
-        if total < 0 or total > 4:
+        class_count = len(self.probabilities[0])
+        if class_count != len(self.probabilities[1]):
+            return 0.0
+        if total < 0 or total > 2 * (class_count - 1):
             return 0.0
         return float(
             sum(
                 self.probabilities[0][entry_count] * self.probabilities[1][exit_count]
-                for entry_count in range(COUNT_CLASSES)
-                for exit_count in range(COUNT_CLASSES)
+                for entry_count in range(class_count)
+                for exit_count in range(class_count)
                 if entry_count + exit_count == total
             )
         )
@@ -490,7 +521,7 @@ class SceneHybridCardinalityResult:
     total_count: int
     total_confidence: float
     camera_count: int
-    probabilities: tuple[tuple[float, float, float], tuple[float, float, float]]
+    probabilities: tuple[tuple[float, ...], tuple[float, ...]]
     total_probabilities: tuple[float, float, float]
 
 
@@ -555,11 +586,14 @@ class SceneCardinalityRuntime:
             )
         self.confidence_threshold = float(self.metadata["confidence_threshold"])
         architecture = self.metadata.get("architecture")
-        self.directional_overflow_class = (
-            2
+        semantics = (
+            list(architecture.get("count_semantics") or ())
             if isinstance(architecture, Mapping)
-            and list(architecture.get("count_semantics") or ()) == list(COUNT_SEMANTICS)
-            else None
+            else []
+        )
+        self.directional_overflow_class = next(
+            (index for index, label in enumerate(semantics) if str(label).endswith("_plus")),
+            None,
         )
         self.inference_count = 0
         self.inference_seconds = 0.0

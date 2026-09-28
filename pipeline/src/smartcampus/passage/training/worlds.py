@@ -11,6 +11,7 @@ from .crowded_worlds import (
     generate_crowded_detection_stream,
     generate_crowded_worlds,
     generate_mirrored_crowded_worlds,
+    generate_multi_crossing_worlds,
     generate_reverse_edge_linger_worlds,
     generate_slow_passage_worlds,
 )
@@ -457,6 +458,7 @@ __all__ = [
     "generate_crowded_worlds",
     "generate_inside_edge_entry_worlds",
     "generate_mirrored_crowded_worlds",
+    "generate_multi_crossing_worlds",
     "generate_near_jamb_worlds",
     "generate_reverse_edge_linger_worlds",
     "generate_slow_passage_worlds",

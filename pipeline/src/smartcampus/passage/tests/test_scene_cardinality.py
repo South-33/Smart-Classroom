@@ -15,6 +15,7 @@ from smartcampus.passage.scene_cardinality import (
     FUSION,
     HYBRID_CHECKPOINT_VERSION,
     HYBRID_RESCUE_POLICY,
+    LEGACY_COUNT_CLASSES,
     LEGACY_CHECKPOINT_VERSION,
     LEGACY_TEMPORAL_NORMALIZATION,
     MAX_PEOPLE,
@@ -24,6 +25,8 @@ from smartcampus.passage.scene_cardinality import (
     TEMPORAL_NORMALIZATION,
     TOTAL_CHECKPOINT_VERSION,
     TOTAL_RESCUE_POLICY,
+    V2_CHECKPOINT_VERSION,
+    V2_COUNT_SEMANTICS,
     CausalConvBlock,
     SceneCardinalityModel,
     SceneCardinalityResult,
@@ -101,7 +104,8 @@ def _total_cardinality_checkpoint(path: Path) -> Path:
 
 def _hybrid_cardinality_checkpoint(path: Path) -> Path:
     directional = SceneCardinalityModel(
-        temporal_normalization=LEGACY_TEMPORAL_NORMALIZATION
+        temporal_normalization=LEGACY_TEMPORAL_NORMALIZATION,
+        count_classes=LEGACY_COUNT_CLASSES,
     )
     total = SceneTotalCardinalityModel(
         temporal_normalization=LEGACY_TEMPORAL_NORMALIZATION
@@ -117,7 +121,7 @@ def _hybrid_cardinality_checkpoint(path: Path) -> Path:
                 "person_dim": PERSON_DIM,
                 "max_people": MAX_PEOPLE,
                 "frame_meta_dim": FRAME_META_DIM,
-                "count_classes": COUNT_CLASSES,
+                "count_classes": LEGACY_COUNT_CLASSES,
                 "total_count_classes": [0, 1, 2],
                 "sample_hz": SAMPLE_HZ,
                 "activity_pad_ticks": ACTIVITY_PAD_TICKS,
@@ -147,7 +151,7 @@ def test_scene_cardinality_checkpoint_binds_exact_temporal_architecture(tmp_path
     assert metadata["architecture"]["temporal_normalization"] == TEMPORAL_NORMALIZATION
     assert metadata["architecture"]["count_semantics"] == list(COUNT_SEMANTICS)
     runtime = SceneCardinalityRuntime(checkpoint_path=tmp_path / "cardinality.pt")
-    assert runtime.directional_overflow_class == 2
+    assert runtime.directional_overflow_class == 3
     assert len(sha256) == 64
 
 
@@ -165,7 +169,8 @@ def test_scene_cardinality_legacy_checkpoint_keeps_legacy_normalization(
     tmp_path: Path,
 ) -> None:
     model = SceneCardinalityModel(
-        temporal_normalization=LEGACY_TEMPORAL_NORMALIZATION
+        temporal_normalization=LEGACY_TEMPORAL_NORMALIZATION,
+        count_classes=LEGACY_COUNT_CLASSES,
     )
     path = tmp_path / "legacy-cardinality.pt"
     torch.save(
@@ -179,7 +184,7 @@ def test_scene_cardinality_legacy_checkpoint_keeps_legacy_normalization(
                 "person_dim": PERSON_DIM,
                 "max_people": MAX_PEOPLE,
                 "frame_meta_dim": FRAME_META_DIM,
-                "count_classes": COUNT_CLASSES,
+                "count_classes": LEGACY_COUNT_CLASSES,
                 "sample_hz": SAMPLE_HZ,
                 "activity_pad_ticks": ACTIVITY_PAD_TICKS,
                 "fusion": FUSION,
@@ -198,6 +203,44 @@ def test_scene_cardinality_legacy_checkpoint_keeps_legacy_normalization(
         block.temporal_normalization == LEGACY_TEMPORAL_NORMALIZATION
         for block in loaded.temporal
     )
+
+
+def test_scene_cardinality_v2_checkpoint_keeps_two_plus_contract(tmp_path: Path) -> None:
+    model = SceneCardinalityModel(
+        temporal_normalization=TEMPORAL_NORMALIZATION,
+        count_classes=LEGACY_COUNT_CLASSES,
+    )
+    path = tmp_path / "v2-cardinality.pt"
+    torch.save(
+        {
+            "checkpoint_version": V2_CHECKPOINT_VERSION,
+            "rescue_policy": RESCUE_POLICY,
+            "confidence_threshold": CONFIDENCE_THRESHOLD,
+            "architecture": {
+                "camera_local": True,
+                "anonymous_probability_fusion": True,
+                "person_dim": PERSON_DIM,
+                "max_people": MAX_PEOPLE,
+                "frame_meta_dim": FRAME_META_DIM,
+                "count_classes": LEGACY_COUNT_CLASSES,
+                "count_semantics": list(V2_COUNT_SEMANTICS),
+                "sample_hz": SAMPLE_HZ,
+                "activity_pad_ticks": ACTIVITY_PAD_TICKS,
+                "fusion": FUSION,
+                "temporal_normalization": TEMPORAL_NORMALIZATION,
+            },
+            "training": {"data_policy": "synthetic_only"},
+            "state_dict": model.state_dict(),
+        },
+        path,
+    )
+
+    loaded, metadata, _sha256 = load_scene_cardinality_checkpoint(path)
+    runtime = SceneCardinalityRuntime(checkpoint_path=path)
+
+    assert loaded.count_classes == LEGACY_COUNT_CLASSES
+    assert metadata["checkpoint_version"] == V2_CHECKPOINT_VERSION
+    assert runtime.directional_overflow_class == 2
 
 
 def test_scene_cardinality_logits_ignore_masked_trailing_padding() -> None:

@@ -220,6 +220,7 @@ def _zero_curriculum_counts() -> CurriculumCounts:
         archive_failure_per_pattern=0,
         near_jamb_transfer=0,
         inside_edge_entry_transfer=0,
+        multi_crossing=0,
     )
 
 

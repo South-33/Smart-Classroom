@@ -22,6 +22,7 @@ from .worlds import (
     generate_archive_failure_family_worlds,
     generate_crowded_worlds,
     generate_mirrored_crowded_worlds,
+    generate_multi_crossing_worlds,
     generate_reverse_edge_linger_worlds,
     generate_slow_passage_worlds,
     truth_for_crowded_world,
@@ -50,6 +51,7 @@ class CurriculumCounts:
     archive_failure_per_pattern: int = 300
     near_jamb_transfer: int = 0
     inside_edge_entry_transfer: int = 0
+    multi_crossing: int = 0
 
     def scaled(self, factor: float) -> "CurriculumCounts":
         if factor <= 0.0:
@@ -71,6 +73,7 @@ class CurriculumCounts:
                 if self.inside_edge_entry_transfer == 0
                 else scale(self.inside_edge_entry_transfer)
             ),
+            multi_crossing=(0 if self.multi_crossing == 0 else scale(self.multi_crossing)),
         )
 
 
@@ -182,6 +185,15 @@ def build_curriculum(
                 counts.inside_edge_entry_transfer,
                 split=_family_split(split, "inside-edge-entry-transfer"),
                 base_seed=base_seed + 67,
+            ),
+        )
+    if counts.multi_crossing:
+        add(
+            "multi_crossing",
+            generate_multi_crossing_worlds(
+                counts.multi_crossing,
+                split=_family_split(split, "multi-crossing"),
+                base_seed=base_seed + 71,
             ),
         )
 
@@ -305,11 +317,12 @@ def _counts_from_args(args: argparse.Namespace) -> CurriculumCounts:
         "archive_failure_per_pattern": args.archive_failure_per_pattern,
         "near_jamb_transfer": args.near_jamb_transfer,
         "inside_edge_entry_transfer": args.inside_edge_entry_transfer,
+        "multi_crossing": args.multi_crossing,
     }
     values = asdict(counts)
     for key, value in overrides.items():
         if value is not None:
-            if key in {"near_jamb_transfer", "inside_edge_entry_transfer"}:
+            if key in {"near_jamb_transfer", "inside_edge_entry_transfer", "multi_crossing"}:
                 if value < 0:
                     raise SystemExit("--near-jamb-transfer must be non-negative")
             elif value <= 0:
@@ -330,6 +343,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     parser.add_argument("--slow-out-and-back", type=int)
     parser.add_argument("--near-jamb-transfer", type=int)
     parser.add_argument("--inside-edge-entry-transfer", type=int)
+    parser.add_argument("--multi-crossing", type=int)
     parser.add_argument("--archive-failure-per-pattern", type=int)
     parser.add_argument("--output", type=Path)
     parser.add_argument("--family-spec", type=Path, action="append", default=[], help="reconstruction JSON or folder of accumulated regression families")

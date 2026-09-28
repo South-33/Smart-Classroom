@@ -40,6 +40,12 @@ CrowdPattern = Literal[
     "edge_linger_pair_negative",
     "reverse_edge_linger_pair_negative",
     "exit_return_entry",
+    "triple_entry_staggered",
+    "triple_exit_staggered",
+    "triple_entry_close",
+    "triple_exit_close",
+    "two_entry_one_exit",
+    "two_exit_one_entry",
 ]
 
 
@@ -134,6 +140,76 @@ def generate_crowded_worlds(
                 actor("a", "entry", base_x, first_height, 300.0),
                 actor("b", "hall_retreat", second_x, second_height, 300.0 + delay_ms * 0.5),
             )
+        worlds.append(
+            CrowdedWorld(
+                world_id=f"{split}-{index:04d}",
+                split=split,
+                seed=seed,
+                pattern=pattern,
+                actors=actors,
+            )
+        )
+    return worlds
+
+
+def generate_multi_crossing_worlds(
+    count: int,
+    *,
+    split: str,
+    base_seed: int = 20260928,
+) -> list[CrowdedWorld]:
+    """Generate physically staggered 3-person crossing episodes.
+
+    These worlds exist to exercise cardinality overflow without widening the
+    default historical curriculum. Actors share realistic doorway x-ranges but
+    are separated in source time so the generator does not depend on impossible
+    side-by-side body clearance.
+    """
+
+    patterns: tuple[CrowdPattern, ...] = (
+        "triple_entry_staggered",
+        "triple_exit_staggered",
+        "triple_entry_close",
+        "triple_exit_close",
+        "two_entry_one_exit",
+        "two_exit_one_entry",
+    )
+    worlds: list[CrowdedWorld] = []
+    for index in range(count):
+        seed = _world_seed(base_seed, split, index)
+        rng = random.Random(seed)
+        pattern = patterns[index % len(patterns)]
+        base_x = rng.uniform(2.05, 2.55)
+        heights = [rng.uniform(1.55, 1.94) for _ in range(3)]
+        close_spacing = rng.uniform(420.0, 720.0)
+        staggered_spacing = rng.uniform(950.0, 1450.0)
+        spacing = close_spacing if "close" in pattern else staggered_spacing
+        starts = [300.0 + spacing * actor_index for actor_index in range(3)]
+        xs = [
+            min(2.78, max(1.92, base_x + rng.uniform(-0.16, 0.16)))
+            for _ in range(3)
+        ]
+
+        if pattern in {"triple_entry_staggered", "triple_entry_close"}:
+            scenarios = ("entry", "entry", "entry")
+        elif pattern in {"triple_exit_staggered", "triple_exit_close"}:
+            scenarios = ("exit", "exit", "exit")
+        elif pattern == "two_entry_one_exit":
+            scenarios = ("entry", "exit", "entry")
+        else:
+            scenarios = ("exit", "entry", "exit")
+
+        actors = tuple(
+            Actor(
+                actor_id=f"multi-{index:04d}-{actor_index}",
+                scenario=scenario,  # type: ignore[arg-type]
+                x=xs[actor_index],
+                height=heights[actor_index],
+                start_ms=starts[actor_index],
+                end_ms=starts[actor_index] + 3900.0,
+            )
+            for actor_index, scenario in enumerate(scenarios)
+        )
         worlds.append(
             CrowdedWorld(
                 world_id=f"{split}-{index:04d}",

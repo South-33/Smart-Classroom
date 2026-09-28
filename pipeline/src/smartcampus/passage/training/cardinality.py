@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import argparse
 from collections import Counter, defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import hashlib
 import json
 from pathlib import Path
@@ -211,7 +211,7 @@ def _examples_for_world(
                 continue
             raw_counts = _episode_counts(truth, start_ms=start_ms, close_ms=close_ms)
             target_counts = tuple(min(COUNT_CLASSES - 1, value) for value in raw_counts)
-            if any(value >= COUNT_CLASSES for value in raw_counts):
+            if any(value >= COUNT_CLASSES - 1 for value in raw_counts):
                 counters["overflow_episodes"] += 1
             episode_id = f"{world_id}@{episode_index}:{start_ms:.3f}:{close_ms:.3f}"
             for camera_role in ("inside", "outside"):
@@ -252,8 +252,13 @@ def build_examples(
     scene_boundary_model: Path,
     family_specs: Sequence[Mapping[str, Any]] = (),
     family_count: int = 0,
+    multi_crossing_count: int = 0,
 ) -> tuple[list[CardinalityExample], dict[str, int]]:
     counts = DEFAULT_COUNTS.scaled(scale)
+    if multi_crossing_count < 0:
+        raise ValueError("multi_crossing_count must be non-negative")
+    if multi_crossing_count:
+        counts = replace(counts, multi_crossing=int(multi_crossing_count))
     items = build_curriculum(
         split=split,
         counts=counts,
@@ -424,7 +429,9 @@ def evaluate_model(
         predicted = tuple(int(value) for value in fused.argmax(dim=-1).tolist())
         is_exact = predicted == reference.target_counts
         exact += int(is_exact)
-        overflow_episodes += int(any(value >= COUNT_CLASSES for value in reference.raw_counts))
+        overflow_episodes += int(
+            any(value >= COUNT_CLASSES - 1 for value in reference.raw_counts)
+        )
         family = by_family[reference.family]
         family["episodes"] += 1
         family["exact"] += int(is_exact)
@@ -495,6 +502,8 @@ def main(argv: Sequence[str] | None = None) -> None:
     parser.add_argument("--device", default=None)
     parser.add_argument("--family-spec", type=Path, action="append", default=[])
     parser.add_argument("--family-count", type=int, default=0)
+    parser.add_argument("--train-multi-crossing", type=int, default=0)
+    parser.add_argument("--eval-multi-crossing", type=int, default=0)
     parser.add_argument("--parent-model", type=Path, default=DEFAULT_PARENT_MODEL)
     parser.add_argument("--short-model", type=Path, default=DEFAULT_SHORT_MODEL)
     parser.add_argument(
@@ -535,6 +544,7 @@ def main(argv: Sequence[str] | None = None) -> None:
                 scene_boundary_model=args.scene_boundary_model,
                 family_specs=family_specs,
                 family_count=args.family_count,
+                multi_crossing_count=args.train_multi_crossing,
             )
             train_examples.extend(examples)
             train_build[str(seed)] = counters
@@ -572,6 +582,7 @@ def main(argv: Sequence[str] | None = None) -> None:
                 scene_boundary_model=args.scene_boundary_model,
                 family_specs=family_specs,
                 family_count=args.family_count,
+                multi_crossing_count=args.eval_multi_crossing,
             )
             eval_build[str(seed)] = counters
             metrics = evaluate_model(
@@ -605,6 +616,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         "batch_size": int(args.batch_size),
         "reconstruction_case_ids": [str(spec["case_id"]) for spec in family_specs],
         "reconstruction_family_count": int(args.family_count) if family_specs else 0,
+        "multi_crossing_worlds_per_seed": int(args.train_multi_crossing),
         "initialization": "scratch",
     }
     args.model.parent.mkdir(parents=True, exist_ok=True)
@@ -622,6 +634,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         "loss_history": loss_history,
         "evaluation_seeds": list(args.eval_seeds),
         "evaluation_scale": float(args.eval_scale),
+        "evaluation_multi_crossing_worlds_per_seed": int(args.eval_multi_crossing),
         "eval_build": eval_build,
         "evaluations": evaluations,
         "elapsed_seconds": time.perf_counter() - started,
