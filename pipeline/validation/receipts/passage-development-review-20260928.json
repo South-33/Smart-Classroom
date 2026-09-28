@@ -1,0 +1,428 @@
+{
+  "schema_version": 1,
+  "scope": "development review and checkout consolidation; no training, deployment or current field-accuracy claim",
+  "original_head": "bc3173454359bb847f71088b60509c18332262a3",
+  "reviewed_research_snapshot": "60e2513d57d98ea18f215a71543287c6cdd5fc50",
+  "population_limitation": "Seed diversity within six reported synthetic families is not coverage of continuous room activity or real-camera accuracy. Reports compare multiple historical runtime policies, not one current payload.",
+  "historical_reports": [
+    {
+      "report": "output/passage/cardinality-production-runtime-matrix.json",
+      "sha256": "3c8096c115768c064956589f7ca5aa6f2fa4810fedaabd9320d4619dc189ce15",
+      "seeds": [
+        20261012,
+        20261013,
+        20261014,
+        20261015,
+        20261016,
+        20261017,
+        20261018,
+        20261019,
+        20261020,
+        20261021,
+        20261022,
+        20261023,
+        20261024,
+        20261025,
+        20261026,
+        20261027,
+        20261032,
+        20261033,
+        20261034,
+        20261035,
+        20261036,
+        20261037,
+        20261038,
+        20261039
+      ],
+      "aggregate": {
+        "tp": 4569,
+        "fp": 64,
+        "fn": 39,
+        "duplicates": 46,
+        "wrong_direction": 10
+      }
+    },
+    {
+      "report": "output/passage/cardinality-override-production-runtime-matrix.json",
+      "sha256": "0ffb84f4aaa19a40b8354b9847c16ba49035f027f9fe7780f0f39c889ae36d45",
+      "seeds": null,
+      "aggregate": {
+        "tp": 4583,
+        "fp": 6,
+        "fn": 25,
+        "duplicates": 3,
+        "wrong_direction": 0
+      }
+    },
+    {
+      "report": "output/passage/cardinality-current-fresh-matrix.json",
+      "sha256": "c7e7d435f3f3c6cbee9e20d0d8dc68393ec12bc03f2df43ffcae47a2ab01e730",
+      "seeds": [
+        20261040,
+        20261041,
+        20261042,
+        20261043,
+        20261044,
+        20261045,
+        20261046,
+        20261047,
+        20261048,
+        20261049,
+        20261050,
+        20261051,
+        20261052,
+        20261053,
+        20261054,
+        20261055
+      ],
+      "aggregate": {
+        "tp": 3059,
+        "fp": 6,
+        "fn": 13,
+        "duplicates": 1,
+        "wrong_direction": 1
+      }
+    },
+    {
+      "report": "output/passage/zero-veto-production-runtime-matrix.json",
+      "sha256": "6dc277ffdc05440d9c3afaeb2498826249488e1992cd02501afbdcd1d7989f89",
+      "seeds": [
+        20261012,
+        20261013,
+        20261014,
+        20261015,
+        20261016,
+        20261017,
+        20261018,
+        20261019,
+        20261020,
+        20261021,
+        20261022,
+        20261023,
+        20261024,
+        20261025,
+        20261026,
+        20261027,
+        20261032,
+        20261033,
+        20261034,
+        20261035,
+        20261036,
+        20261037,
+        20261038,
+        20261039,
+        20261040,
+        20261041,
+        20261042,
+        20261043,
+        20261044,
+        20261045,
+        20261046,
+        20261047,
+        20261048,
+        20261049,
+        20261050,
+        20261051,
+        20261052,
+        20261053,
+        20261054,
+        20261055
+      ],
+      "aggregate": {
+        "tp": 7642,
+        "fp": 10,
+        "fn": 38,
+        "duplicates": 4,
+        "wrong_direction": 1
+      }
+    },
+    {
+      "report": "output/passage/matrix-policy-directional.json",
+      "sha256": "432e5c552d6d3b82ddadbcbf3d6a7f7b8dcb02809b6801f7fb2a81678889da61",
+      "seeds": [
+        20261014,
+        20261017,
+        20261018,
+        20261021,
+        20261023,
+        20261032,
+        20261037
+      ],
+      "aggregate": {
+        "by_family": {
+          "archive_failure": {
+            "fn": 0,
+            "fp": 0,
+            "tp": 210
+          },
+          "crowded": {
+            "fn": 4,
+            "fp": 0,
+            "tp": 374
+          },
+          "mirrored_crowded": {
+            "fn": 7,
+            "fp": 0,
+            "tp": 371
+          },
+          "ordinary": {
+            "fn": 0,
+            "fp": 0,
+            "tp": 168
+          },
+          "reverse_edge_negative": {
+            "fn": 0,
+            "fp": 0,
+            "tp": 0
+          },
+          "slow_out_and_back": {
+            "fn": 0,
+            "fp": 0,
+            "tp": 210
+          }
+        },
+        "duplicates": 0,
+        "fn": 11,
+        "fp": 0,
+        "tp": 1333,
+        "truth_events": 1344,
+        "wrong_direction": 0
+      }
+    },
+    {
+      "report": "output/passage/matrix-policy-hybrid.json",
+      "sha256": "31a77d959a68b0c6ef65c379ba0490e9c627d77912a70dc1a2f99620e77b98b1",
+      "seeds": [
+        20261014,
+        20261017,
+        20261018,
+        20261021,
+        20261023,
+        20261032,
+        20261037
+      ],
+      "aggregate": {
+        "by_family": {
+          "archive_failure": {
+            "fn": 0,
+            "fp": 0,
+            "tp": 210
+          },
+          "crowded": {
+            "fn": 0,
+            "fp": 0,
+            "tp": 378
+          },
+          "mirrored_crowded": {
+            "fn": 0,
+            "fp": 0,
+            "tp": 378
+          },
+          "ordinary": {
+            "fn": 0,
+            "fp": 1,
+            "tp": 168
+          },
+          "reverse_edge_negative": {
+            "fn": 0,
+            "fp": 0,
+            "tp": 0
+          },
+          "slow_out_and_back": {
+            "fn": 0,
+            "fp": 0,
+            "tp": 210
+          }
+        },
+        "duplicates": 1,
+        "fn": 0,
+        "fp": 1,
+        "tp": 1344,
+        "truth_events": 1344,
+        "wrong_direction": 0
+      }
+    },
+    {
+      "report": "output/passage/fresh80-directional-matrix.json",
+      "sha256": "d1d2cff35c73a69a8bfe98c6dd361d98e71596e55f54a2c1ceb99cad6f63db2b",
+      "seeds": [
+        20261080,
+        20261081,
+        20261082,
+        20261083,
+        20261084,
+        20261085,
+        20261086,
+        20261087
+      ],
+      "aggregate": {
+        "by_family": {
+          "archive_failure": {
+            "fn": 0,
+            "fp": 0,
+            "tp": 240
+          },
+          "crowded": {
+            "fn": 6,
+            "fp": 0,
+            "tp": 426
+          },
+          "mirrored_crowded": {
+            "fn": 4,
+            "fp": 0,
+            "tp": 428
+          },
+          "ordinary": {
+            "fn": 0,
+            "fp": 0,
+            "tp": 192
+          },
+          "reverse_edge_negative": {
+            "fn": 0,
+            "fp": 0,
+            "tp": 0
+          },
+          "slow_out_and_back": {
+            "fn": 0,
+            "fp": 0,
+            "tp": 240
+          }
+        },
+        "duplicates": 0,
+        "fn": 10,
+        "fp": 0,
+        "tp": 1526,
+        "truth_events": 1536,
+        "wrong_direction": 0
+      }
+    },
+    {
+      "report": "output/passage/fresh80-hybrid-v7-matrix.json",
+      "sha256": "b106f8daeb7f2b1d7c6f109d9d901b6196831ea4d0349fce0625652cb29362fa",
+      "seeds": [
+        20261080,
+        20261081,
+        20261082,
+        20261083,
+        20261084,
+        20261085,
+        20261086,
+        20261087
+      ],
+      "aggregate": {
+        "by_family": {
+          "archive_failure": {
+            "fn": 0,
+            "fp": 0,
+            "tp": 240
+          },
+          "crowded": {
+            "fn": 0,
+            "fp": 0,
+            "tp": 432
+          },
+          "mirrored_crowded": {
+            "fn": 0,
+            "fp": 0,
+            "tp": 432
+          },
+          "ordinary": {
+            "fn": 0,
+            "fp": 7,
+            "tp": 192
+          },
+          "reverse_edge_negative": {
+            "fn": 0,
+            "fp": 0,
+            "tp": 0
+          },
+          "slow_out_and_back": {
+            "fn": 0,
+            "fp": 0,
+            "tp": 240
+          }
+        },
+        "duplicates": 7,
+        "fn": 0,
+        "fp": 7,
+        "tp": 1536,
+        "truth_events": 1536,
+        "wrong_direction": 0
+      }
+    }
+  ],
+  "diagnostics": {
+    "persistent_background": {
+      "scope": "direct lifecycle-owner probe, not end-to-end perception replay",
+      "elapsed_ms": 120000,
+      "persistent_background_tracks": 1,
+      "pending_singles": 1,
+      "events_emitted": 0,
+      "episode_start_ms": 0.0
+    },
+    "masked_padding": {
+      "scope": "fixed random feature tensor invariance probe, not accuracy evidence",
+      "seed": 42,
+      "valid_steps": 20,
+      "added_masked_steps": 60,
+      "model_sha256": "af5212a461718e484a2852c1f05eabf1524f3f3e1473d0f42ccb00c5a121686e",
+      "max_logit_delta": 2.681835174560547,
+      "probability_without_padding": [
+        [
+          [
+            0.9999983310699463,
+            2.3034660046050703e-07,
+            1.3923736332799308e-06
+          ],
+          [
+            2.7864407456945628e-05,
+            0.037811148911714554,
+            0.9621609449386597
+          ]
+        ]
+      ],
+      "probability_with_padding": [
+        [
+          [
+            0.9999998807907104,
+            1.4655964220011697e-09,
+            7.960434089682167e-08
+          ],
+          [
+            4.1073917600442655e-07,
+            0.0009970464743673801,
+            0.9990025162696838
+          ]
+        ]
+      ],
+      "seed_reset": "torch.manual_seed(42) immediately before rand inputs, after loading model",
+      "input_generation": "people rand(1,20,8,68); only person 0 marked present at each step; frame_meta rand(1,20,4); 20 valid steps; append 60 all-zero masked steps; model.eval and inference_mode"
+    }
+  },
+  "next_work": [
+    "Bound continuous-stream event latency and pending state without waiting for an empty scene.",
+    "Correct cardinality padding dependence jointly in synthetic training and inference; do not reinterpret existing weights.",
+    "Test three-plus crossings, long episodes, camera outages and background-only activity.",
+    "Select on synthetic runtime evidence, then evaluate reviewed real recordings and exact-payload Jetson behavior."
+  ],
+  "consolidation": {
+    "primary_checkout": "D:/Project/SmartCampus2",
+    "branch": "main",
+    "copied_and_hash_verified_source_files": 30,
+    "copied_and_hash_verified_ignored_evidence_files": 904,
+    "runtime_policy": "Research directional reference retained; older main counterflow prototype preserved separately in Git, not combined into runtime.",
+    "recovery_tags": [
+      "archive/main-before-passage-consolidation-20260928",
+      "archive/passage-worktree-before-consolidation-20260928",
+      "archive/orphan-checkout-before-consolidation-20260928"
+    ]
+  },
+  "verification": {
+    "command": ".\\dev.ps1 test -q",
+    "passed": 1209,
+    "skipped": 1,
+    "static_python_files": 272,
+    "runtime_matrix_cli_help": "passed",
+    "scope": "Python repository suites; no new training, real-camera evaluation or live deployment performed in this review"
+  }
+}

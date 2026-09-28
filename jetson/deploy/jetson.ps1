@@ -311,10 +311,14 @@ trap - EXIT
             "pipeline/src/smartcampus/passage/track_sequence.py",
             "pipeline/src/smartcampus/passage/settlement.py",
             "pipeline/src/smartcampus/passage/pilot_runtime.py",
-            "pipeline/src/smartcampus/passage/retirement_residual_runtime.py",
-            "pipeline/src/smartcampus/passage/passage_current.pt",
-            "pipeline/src/smartcampus/passage/retirement_parent_seed20270421.pt",
-            "pipeline/src/smartcampus/passage/retirement_short_start_seed20270421.pt",
+              "pipeline/src/smartcampus/passage/retirement_residual_runtime.py",
+              "pipeline/src/smartcampus/passage/scene_boundary.py",
+              "pipeline/src/smartcampus/passage/scene_cardinality.py",
+              "pipeline/src/smartcampus/passage/passage_current.pt",
+              "pipeline/src/smartcampus/passage/retirement_parent_seed20270421.pt",
+              "pipeline/src/smartcampus/passage/retirement_short_start_seed20270421.pt",
+              "pipeline/src/smartcampus/passage/retirement_scene_boundary_lifecycle_v1_seed20261120.pt",
+              "pipeline/src/smartcampus/passage/retirement_scene_cardinality_partial_v1_seed20261120.pt",
             "pipeline/src/smartcampus/pipeline_contract.py",
             "pipeline/src/smartcampus/types.py",
             "pipeline/src/smartcampus/runtime/attendance.py",
@@ -436,6 +440,18 @@ if config.passage.enabled:
         ).hexdigest()
         if passage.get('retirement_start_model_sha256') != retirement_hash:
             raise SystemExit('Live Passage short-start hash does not match configured model')
+        if config.passage.scene_boundary_model_path:
+            scene_hash = hashlib.sha256(
+                Path(config.passage.scene_boundary_model_path).read_bytes()
+            ).hexdigest()
+            if passage.get('scene_boundary_model_sha256') != scene_hash:
+                raise SystemExit('Live Passage scene-boundary hash does not match configured model')
+        if config.passage.scene_cardinality_model_path:
+            cardinality_hash = hashlib.sha256(
+                Path(config.passage.scene_cardinality_model_path).read_bytes()
+            ).hexdigest()
+            if passage.get('scene_cardinality_model_sha256') != cardinality_hash:
+                raise SystemExit('Live Passage scene-cardinality hash does not match configured model')
     print(
         f'passage={config.passage.mode} '
         f'candidate={passage.get("candidate_id")} model_sha256={model_hash}'

@@ -1,5 +1,7 @@
 from pathlib import Path
+from types import SimpleNamespace
 
+import pytest
 import torch
 
 from smartcampus.passage.pilot_runtime import PassagePilotRuntime, load_track_checkpoint
@@ -9,6 +11,7 @@ from smartcampus.passage.training.runtime_replay import (
     replay_runtime_tape,
     settled_events_from_snapshot,
 )
+from smartcampus.passage.training.runtime_tape import CameraSample, RuntimeTape
 from smartcampus.passage.training import synthetic_runtime_evaluation
 from smartcampus.passage.training.train import (
     _predict_runtime,
@@ -100,7 +103,127 @@ def test_runtime_evaluator_prepares_each_world_once(monkeypatch) -> None:
     prepared = synthetic_runtime_evaluation._prepare_worlds(
         items,
         start_observe_seconds=1.25,
+        dataset_workers=1,
     )
 
     assert [item for item, _build in prepared] == items
     assert calls == [(item, 1.25) for item in items]
+
+
+def test_runtime_evaluator_rejects_invalid_worker_count() -> None:
+    with pytest.raises(ValueError, match="dataset_workers must be positive"):
+        synthetic_runtime_evaluation._prepare_worlds(
+            [],
+            start_observe_seconds=1.0,
+            dataset_workers=0,
+        )
+
+
+def test_runtime_evaluator_can_reuse_external_worker_pool(monkeypatch) -> None:
+    items = [object(), object()]
+    calls = []
+
+    def fake_samples_for_world(item, *, start_observe_seconds):
+        calls.append((item, start_observe_seconds))
+        return SimpleNamespace(tape=object())
+
+    class FakeExecutor:
+        def __init__(self) -> None:
+            self.map_calls = []
+
+        def map(self, fn, values, *, chunksize):
+            values = list(values)
+            self.map_calls.append((values, chunksize))
+            return map(fn, values)
+
+        def shutdown(self, **_kwargs):
+            raise AssertionError("borrowed executor must not be shut down")
+
+    monkeypatch.setattr(
+        synthetic_runtime_evaluation,
+        "samples_for_world",
+        fake_samples_for_world,
+    )
+    executor = FakeExecutor()
+
+    prepared = synthetic_runtime_evaluation._prepare_worlds(
+        items,
+        start_observe_seconds=1.5,
+        dataset_workers=2,
+        executor=executor,
+    )
+
+    assert [item for item, _build in prepared] == items
+    assert calls == [(item, 1.5) for item in items]
+    assert executor.map_calls == [(items, 1)]
+
+
+def test_runtime_tape_replay_restores_frame_batch_order() -> None:
+    class RecordingRuntime:
+        settle_ms = 3_000.0
+
+        def __init__(self) -> None:
+            self.frames: list[int] = []
+
+        def observe_stream(self, **kwargs) -> None:
+            self.frames.append(int(kwargs["frame_index"]))
+
+        def advance(self, timestamp_ms: float) -> None:
+            del timestamp_ms
+
+        def snapshot(self) -> dict:
+            return {}
+
+    tape = RuntimeTape(
+        observations=(),
+        camera_samples=(
+            CameraSample("camera-a", "inside", 0.0, 0),
+            CameraSample("camera-b", "outside", 0.0, 0),
+            CameraSample("camera-b", "outside", 70.0, 2),
+            CameraSample("camera-a", "inside", 80.0, 1),
+        ),
+    )
+    runtime = RecordingRuntime()
+
+    replay_runtime_tape(runtime, tape)
+
+    assert runtime.frames == [0, 0, 1, 2]
+
+
+def test_runtime_tape_replay_can_observe_post_advance_snapshots() -> None:
+    class RecordingRuntime:
+        settle_ms = 3_000.0
+
+        def __init__(self) -> None:
+            self.advance_count = 0
+
+        def observe_stream(self, **_kwargs) -> None:
+            pass
+
+        def advance(self, timestamp_ms: float) -> None:
+            del timestamp_ms
+            self.advance_count += 1
+
+        def snapshot(self) -> dict:
+            return {"advance_count": self.advance_count}
+
+    tape = RuntimeTape(
+        observations=(),
+        camera_samples=(
+            CameraSample("camera-a", "inside", 0.0, 0),
+            CameraSample("camera-b", "outside", 0.0, 0),
+            CameraSample("camera-a", "inside", 100.0, 1),
+            CameraSample("camera-b", "outside", 110.0, 1),
+        ),
+    )
+    observed: list[tuple[float, int]] = []
+
+    replay_runtime_tape(
+        RecordingRuntime(),
+        tape,
+        on_advance=lambda timestamp_ms, snapshot: observed.append(
+            (timestamp_ms, int(snapshot["advance_count"]))
+        ),
+    )
+
+    assert observed == [(0.0, 1), (110.0, 2), (6_210.0, 3)]

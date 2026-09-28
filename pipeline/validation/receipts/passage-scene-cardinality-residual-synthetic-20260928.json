@@ -1,0 +1,179 @@
+{
+  "schema_version": 1,
+  "candidate": {
+    "id": "retirement-residual-scene-cardinality-v1-s1120",
+    "mode": "retirement_residual",
+    "shadow": true,
+    "data_origin": "synthetic_only",
+    "runtime_scope": "production lifecycle remains primary; the scene-boundary branch may rescue paired crossings from zero-event closed episodes, while the cardinality branch may repair exactly one missing event from a one-event closed episode only when anonymous count evidence and exactly one nonduplicate paired scene candidate agree",
+    "parent_model": {
+      "path": "pipeline/src/smartcampus/passage/retirement_parent_seed20270421.pt",
+      "sha256": "4145f2eedf2a444e1e97b93ad86c6f85dbf5b3a2b956a59c192f8b5533db6dc2"
+    },
+    "retirement_start_model": {
+      "path": "pipeline/src/smartcampus/passage/retirement_short_start_seed20270421.pt",
+      "sha256": "d2580ab78dbc98f568c5b7c83d39a266be9e7f1ee98bd8e431e8a22b5994eae3",
+      "start_observe_seconds": 0.25
+    },
+    "scene_boundary_model": {
+      "path": "pipeline/src/smartcampus/passage/retirement_scene_boundary_lifecycle_v1_seed20261120.pt",
+      "sha256": "8f68b1bedb1835f367f087df75b00677c47a4d309f983142f84e05e90ecae56d",
+      "checkpoint_version": "scene-boundary-lifecycle-residual-v1",
+      "threshold": 0.7,
+      "rescue_policy": "lifecycle_residual"
+    },
+    "scene_cardinality_model": {
+      "path": "pipeline/src/smartcampus/passage/retirement_scene_cardinality_partial_v1_seed20261120.pt",
+      "sha256": "af5212a461718e484a2852c1f05eabf1524f3f3e1473d0f42ccb00c5a121686e",
+      "checkpoint_version": "scene-cardinality-partial-lifecycle-v1",
+      "rescue_policy": "partial_lifecycle_cardinality",
+      "confidence_threshold": 0.9,
+      "architecture": {
+        "camera_local": true,
+        "anonymous_probability_fusion": true,
+        "person_dim": 68,
+        "max_people": 8,
+        "frame_meta_dim": 4,
+        "count_classes": 3,
+        "sample_hz": 10.0,
+        "activity_pad_ticks": 5,
+        "fusion": "geomean",
+        "temporal_normalization": "groupnorm1"
+      },
+      "training": {
+        "data_policy": "synthetic_only",
+        "train_seeds": [20261120, 20261121],
+        "eval_seeds": [20261122, 20261123],
+        "train_examples": 4032,
+        "activity_crop_pad_ticks": [0, 2, 5, 8]
+      }
+    }
+  },
+  "ownership_policy": {
+    "zero_primary_events": "paired scene-boundary residual may emit after the lifecycle closes",
+    "one_primary_event": "cardinality repair is considered only when predicted total count is exactly two and the predicted per-direction counts contain exactly one deficit relative to production output",
+    "cardinality_confidence": "the missing direction must have confidence >= 0.90",
+    "scene_confirmation": "exactly one nonduplicate paired scene event must match the missing direction; count evidence alone never invents an event",
+    "two_or_more_primary_events": "scene residuals do not add events",
+    "identity": "no actor identity, ReID, face embedding, or cross-camera person stitching is consumed"
+  },
+  "production_runtime_matrix": {
+    "report_path": "output/passage/cardinality-production-runtime-matrix.json",
+    "report_sha256": "3c8096c115768c064956589f7ca5aa6f2fa4810fedaabd9320d4619dc189ce15",
+    "seeds": {
+      "fixed": "20261012-20261027",
+      "fresh": "20261032-20261039"
+    },
+    "fixed_12_27": {
+      "scene_boundary_baseline": {
+        "tp": 3034,
+        "fp": 41,
+        "fn": 38
+      },
+      "cardinality_candidate": {
+        "tp": 3048,
+        "fp": 41,
+        "fn": 24
+      },
+      "rescued_tp": 14
+    },
+    "fresh_32_39": {
+      "scene_boundary_baseline": {
+        "tp": 1514,
+        "fp": 23,
+        "fn": 22
+      },
+      "cardinality_candidate": {
+        "tp": 1521,
+        "fp": 23,
+        "fn": 15
+      },
+      "rescued_tp": 7
+    },
+    "aggregate": {
+      "scene_boundary_baseline": {
+        "tp": 4548,
+        "fp": 64,
+        "fn": 60,
+        "precision": 0.986123156981787,
+        "recall": 0.986979166666667,
+        "f1": 0.986550976138829
+      },
+      "cardinality_candidate": {
+        "tp": 4569,
+        "fp": 64,
+        "fn": 39,
+        "duplicates": 46,
+        "wrong_direction": 10,
+        "precision": 0.986186056550831,
+        "recall": 0.991536458333333,
+        "f1": 0.988854020127692
+      },
+      "rescued_tp": 21,
+      "remaining_fn_reduction_fraction": 0.35,
+      "added_fp": 0
+    },
+    "note": "All 24 populations replay the exact promoted cardinality checkpoint through PassageRetirementResidualRuntime. The 21 cardinality rescues match the synthetic research scorer and do not increase FP."
+  },
+  "jetson": {
+    "off_path_production_runtime_benchmark": {
+      "report_path": "output/passage/jetson/cardinality-current-seed12.json",
+      "report_sha256": "021fd3e7f162246683b1cf02508f2ab3162f702f0d966567c426163adb78f163",
+      "worlds": 84,
+      "event": {
+        "tp": 76,
+        "fp": 0,
+        "fn": 0,
+        "duplicates": 0,
+        "wrong_direction": 0
+      },
+      "scene_inference_total": 11442,
+      "cardinality_inference_total": 29,
+      "cardinality_rescue_total": 1,
+      "evidence_class": "off-path Jetson compute/replay evidence; live services untouched"
+    },
+    "live_shadow_soak": {
+      "report_path": "output/passage/jetson/passage-cardinality-shadow-soak-20260928.json",
+      "report_sha256": "a4a4593503854c2b6f4c06dedc3755f188afe66f4dc33693305103870c0a2022",
+      "duration_seconds": 60.011,
+      "passed": true,
+      "combined_fps_median": 60.0,
+      "final_pair_rate_median": 29.967,
+      "shadow_dropped_batches": 0,
+      "shadow_queue_depth_max": 0,
+      "shadow_compute_p95_30s_max_ms": 10.284,
+      "shadow_lag_p95_30s_max_ms": 11.075,
+      "engine_rss_growth_mib": 4.105,
+      "rss_growth_after_stabilization_mib": 2.148,
+      "max_temperature_c": 56.4,
+      "max_board_power_w": 9.983,
+      "oc3_increment": 0,
+      "limitation": "inside inference was signal-suppressed for all post-grace samples because the room was dark/flat, so this verifies shadow worker/service/resource health but is not a full two-camera live scene-load or field-accuracy qualification"
+    },
+    "deployed_shadow_candidate_verified": true
+  },
+  "source_parity": {
+    "retirement_residual_runtime_sha256": "b02b06b5b8b4a13e89578cad86408bc052dce2ba1c12ccec85e835aa05eaa9aa",
+    "scene_boundary_sha256": "014daae96da1d6f17414889ade8286230abcf0c53f204108d601d72ae639fc95",
+    "scene_cardinality_sha256": "5a88a4d491f44bfaf3aead92536e64b87130ffb0d3d26858a84f7b021d2fd424",
+    "engine_sha256": "fb3e372f1ecdd326af551d88ccc5b173d72e69cd9d2749566f8d1019546a296e",
+    "config_loader_sha256": "8780d316a62f932c017062d757a070545be4799842dcd647300fac82b470040a",
+    "config_sha256": "b05736c1d7bf8167c780e7ad77ee3c179291696be8b769650016f3598514a0a9"
+  },
+  "verification": {
+    "combined_tests": {
+      "command": "python -m pytest pipeline/src/smartcampus/passage pipeline/src/smartcampus/runtime/tests/test_edge_runtime.py jetson/tests/test_jetson_service_installation.py -q",
+      "passed": 409,
+      "skipped": 1
+    },
+    "architecture_skew_regression_tested": true,
+    "production_runtime_fixed_seed_gate_verified": true,
+    "independent_fresh_seed_gate_verified": true,
+    "jetson_off_path_both_camera_compute_verified": true,
+    "jetson_live_shadow_service_health_verified": true,
+    "jetson_full_two_camera_live_scene_load_verified": false,
+    "field_accuracy_evidence_collected_for_cardinality_branch": false,
+    "live_ownership_promotion_complete": false,
+    "note": "The candidate is synthetic-qualified and deployed in shadow. Full two-camera live scene-load evidence still requires an inside-usable room state, and field precision/recall still requires reviewed labeled real events/non-events."
+  }
+}

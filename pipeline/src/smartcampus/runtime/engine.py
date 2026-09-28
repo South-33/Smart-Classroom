@@ -610,6 +610,8 @@ class ProductionEngine:
                 passage_runtime = PassageRetirementResidualRuntime(
                     parent_model_path=passage_policy.model_path,
                     retirement_start_model_path=passage_policy.retirement_start_model_path,
+                    scene_boundary_model_path=passage_policy.scene_boundary_model_path,
+                    scene_cardinality_model_path=passage_policy.scene_cardinality_model_path,
                     run_id=self.run_id,
                     candidate_id=passage_policy.candidate_id,
                 )

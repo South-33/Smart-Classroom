@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 import torch
@@ -24,6 +25,134 @@ from smartcampus.passage.track_sequence import (
     TRACK_STEP_FEATURES,
 )
 from smartcampus.types import PersonTrack
+
+
+class _FakeSceneBoundary:
+    def __init__(self) -> None:
+        self.threshold = 0.70
+        self.prediction_count = 2
+        self.paired_event_count = 1
+        self.pending_count = 0
+        self.inference_count = 0
+        self.inference_seconds = 0.0
+        self.cardinality = None
+        self.cardinality_result = None
+        self.evidence = {
+            "scene-source": {
+                "endpoint": "source",
+                "crossing_probability": 0.9,
+                "evidence_timestamp_ms": 120.0,
+            },
+            "scene-arrival": {
+                "endpoint": "destination",
+                "crossing_probability": 0.8,
+                "evidence_timestamp_ms": 180.0,
+            },
+        }
+
+    def predict_cardinality(self, *, start_ms: float, close_ms: float):
+        del start_ms, close_ms
+        return self.cardinality_result
+
+    def pop_event_evidence(self, event: SettledEvent) -> list[dict[str, object]]:
+        return [
+            self.evidence.pop(evidence_id)
+            for evidence_id in event.evidence_ids
+            if evidence_id in self.evidence
+        ]
+
+
+def _scene_pair(*, emitted_at_ms: float = 150.0) -> SettledEvent:
+    return SettledEvent(
+        stream_id="retirement-residual-test",
+        direction="entry",
+        emitted_at_ms=emitted_at_ms,
+        evidence_ids=("scene-source", "scene-arrival"),
+        evidence_timestamps_ms=(120.0, 180.0),
+        settlement="paired",
+    )
+
+
+def _enable_fake_cardinality(
+    fake_scene: _FakeSceneBoundary,
+    *,
+    counts: tuple[int, int] = (2, 0),
+    confidence: tuple[float, float] = (0.99, 0.99),
+) -> None:
+    fake_scene.cardinality = SimpleNamespace(
+        confidence_threshold=0.90,
+        inference_count=1,
+        inference_seconds=0.001,
+    )
+    fake_scene.cardinality_result = SimpleNamespace(
+        counts=counts,
+        confidence=confidence,
+    )
+
+
+def _enable_fake_total_cardinality(
+    fake_scene: _FakeSceneBoundary,
+    *,
+    total_count: int = 2,
+    confidence: float = 0.99,
+) -> None:
+    fake_scene.cardinality = SimpleNamespace(
+        mode="total",
+        confidence_threshold=0.90,
+        inference_count=1,
+        inference_seconds=0.001,
+    )
+    fake_scene.cardinality_result = SimpleNamespace(
+        total_count=total_count,
+        confidence=confidence,
+    )
+
+
+def _enable_fake_hybrid_cardinality(
+    fake_scene: _FakeSceneBoundary,
+    *,
+    counts: tuple[int, int] = (1, 1),
+    directional_confidence: tuple[float, float] = (0.89, 0.99),
+    total_count: int = 2,
+    total_confidence: float = 0.99,
+) -> None:
+    fake_scene.cardinality = SimpleNamespace(
+        mode="hybrid",
+        confidence_threshold=0.90,
+        inference_count=1,
+        inference_seconds=0.001,
+    )
+    fake_scene.cardinality_result = SimpleNamespace(
+        counts=counts,
+        confidence=directional_confidence,
+        total_count=total_count,
+        total_confidence=total_confidence,
+    )
+
+
+def _primary_payload(
+    *,
+    direction: str = "entry",
+    settlement: str = "single",
+    confidence: float = 0.95,
+    timestamp_ms: float = 150.0,
+) -> dict[str, object]:
+    return {
+        "event_id": "placeholder",
+        "revision": 1,
+        "direction": direction,
+        "status": "confirmed",
+        "timestamp_ms": timestamp_ms,
+        "emitted_at_ms": timestamp_ms + 3_000.0,
+        "identity_label": None,
+        "confidence": confidence,
+        "reason": "track_sequence_gru",
+        "settlement": settlement,
+        "corroborating_evidence_ids": [],
+        "source": None,
+        "arrival": None,
+        "evidence_ids": ["primary"],
+    }
 
 
 def _checkpoint(
@@ -698,6 +827,616 @@ def test_retirement_residual_runtime_binds_winning_policy(tmp_path: Path) -> Non
     assert snapshot["policy"]["collapse_balanced_ambiguity"] is True
     assert snapshot["policy"]["suppress_unpaired_outside_start"] is True
     assert snapshot["policy"]["unpaired_outside_end_min_confidence"] == pytest.approx(0.85)
+
+
+def _retirement_residual_runtime(tmp_path: Path) -> PassageRetirementResidualRuntime:
+    return PassageRetirementResidualRuntime(
+        parent_model_path=_checkpoint(
+            tmp_path / "parent.pt",
+            crossing=False,
+            start_observe_seconds=1.0,
+        ),
+        retirement_start_model_path=_checkpoint(
+            tmp_path / "short.pt",
+            crossing=False,
+            start_observe_seconds=0.25,
+        ),
+        run_id="retirement-residual-test",
+    )
+
+
+def test_scene_residual_releases_only_after_zero_event_lifecycle_closes(
+    tmp_path: Path,
+) -> None:
+    runtime = _retirement_residual_runtime(tmp_path)
+    fake_scene = _FakeSceneBoundary()
+    runtime.scene_boundary = fake_scene  # type: ignore[assignment]
+    runtime._tracks[("A", 1)] = object()  # type: ignore[assignment]
+
+    runtime._update_scene_lifecycle(100.0)
+    assert not runtime.snapshot()["events"]
+    runtime._scene_pending_events.append(_scene_pair())
+    runtime._update_scene_lifecycle(180.0)
+
+    runtime._tracks.clear()
+    runtime._update_scene_lifecycle(250.0)
+    events = runtime.snapshot()["events"]
+    assert len(events) == 1
+    assert events[0]["reason"] == "scene_boundary_pair_residual"
+    assert events[0]["timestamp_ms"] == pytest.approx(150.0)
+    assert events[0]["emitted_at_ms"] == pytest.approx(250.0)
+
+
+def test_scene_residual_suppresses_episode_owned_by_primary_event(tmp_path: Path) -> None:
+    runtime = _retirement_residual_runtime(tmp_path)
+    fake_scene = _FakeSceneBoundary()
+    runtime.scene_boundary = fake_scene  # type: ignore[assignment]
+    runtime._tracks[("A", 1)] = object()  # type: ignore[assignment]
+
+    runtime._primary_event_total = 1
+    runtime._update_scene_lifecycle(100.0)
+    runtime._scene_pending_events.append(_scene_pair())
+    runtime._update_scene_lifecycle(180.0)
+    runtime._tracks.clear()
+    runtime._update_scene_lifecycle(250.0)
+
+    assert not runtime.snapshot()["events"]
+    assert runtime._scene_primary_owned_suppressed_count == 1
+    assert not fake_scene.evidence
+
+
+def test_scene_residual_can_match_pair_that_arrives_after_lifecycle_close(
+    tmp_path: Path,
+) -> None:
+    runtime = _retirement_residual_runtime(tmp_path)
+    fake_scene = _FakeSceneBoundary()
+    runtime.scene_boundary = fake_scene  # type: ignore[assignment]
+    runtime._tracks[("A", 1)] = object()  # type: ignore[assignment]
+    runtime._update_scene_lifecycle(100.0)
+    runtime._tracks.clear()
+    runtime._update_scene_lifecycle(200.0)
+
+    runtime._scene_pending_events.append(_scene_pair(emitted_at_ms=260.0))
+    runtime._update_scene_lifecycle(300.0)
+
+    events = runtime.snapshot()["events"]
+    assert len(events) == 1
+    assert events[0]["emitted_at_ms"] == pytest.approx(260.0)
+    assert not fake_scene.evidence
+
+
+def _prime_partial_cardinality_episode(
+    runtime: PassageRetirementResidualRuntime,
+    fake_scene: _FakeSceneBoundary,
+) -> None:
+    runtime.scene_boundary = fake_scene  # type: ignore[assignment]
+    runtime._tracks[("A", 1)] = object()  # type: ignore[assignment]
+    runtime._update_scene_lifecycle(100.0)
+    runtime._primary_event_total = 1
+    runtime._primary_direction_totals["exit"] = 1
+    runtime._event_count = 1
+    runtime._events.append(
+        {
+            "event_id": "primary-exit",
+            "direction": "exit",
+            "timestamp_ms": 160.0,
+            "settlement": "paired",
+        }
+    )
+    runtime._scene_pending_events.append(_scene_pair())
+    fake_scene.pending_count = 1
+    runtime._tracks.clear()
+    runtime._update_scene_lifecycle(250.0)
+
+
+def test_scene_cardinality_vetoes_zero_event_scene_rescue_on_confident_zero(
+    tmp_path: Path,
+) -> None:
+    runtime = _retirement_residual_runtime(tmp_path)
+    fake_scene = _FakeSceneBoundary()
+    _enable_fake_cardinality(fake_scene, counts=(0, 0), confidence=(0.99, 0.99))
+    runtime.scene_boundary = fake_scene  # type: ignore[assignment]
+    runtime._tracks[("A", 1)] = object()  # type: ignore[assignment]
+    runtime._update_scene_lifecycle(100.0)
+    runtime._scene_pending_events.append(_scene_pair())
+    runtime._tracks.clear()
+
+    runtime._update_scene_lifecycle(250.0)
+
+    assert not runtime.snapshot()["events"]
+    assert runtime._scene_cardinality_zero_veto_count == 1
+    assert not fake_scene.evidence
+
+
+def test_scene_cardinality_preserves_zero_event_scene_rescue_without_confident_zero(
+    tmp_path: Path,
+) -> None:
+    runtime = _retirement_residual_runtime(tmp_path)
+    fake_scene = _FakeSceneBoundary()
+    _enable_fake_cardinality(fake_scene, counts=(0, 0), confidence=(0.89, 0.99))
+    runtime.scene_boundary = fake_scene  # type: ignore[assignment]
+    runtime._tracks[("A", 1)] = object()  # type: ignore[assignment]
+    runtime._update_scene_lifecycle(100.0)
+    runtime._scene_pending_events.append(_scene_pair())
+    runtime._tracks.clear()
+
+    runtime._update_scene_lifecycle(250.0)
+
+    events = runtime.snapshot()["events"]
+    assert len(events) == 1
+    assert events[0]["direction"] == "entry"
+    assert runtime._scene_cardinality_zero_veto_count == 0
+
+
+def test_scene_cardinality_repairs_one_missing_direction_after_episode_settles(
+    tmp_path: Path,
+) -> None:
+    runtime = _retirement_residual_runtime(tmp_path)
+    fake_scene = _FakeSceneBoundary()
+    _enable_fake_cardinality(fake_scene, counts=(1, 1), confidence=(0.99, 0.99))
+    _prime_partial_cardinality_episode(runtime, fake_scene)
+
+    assert [event["reason"] for event in runtime.snapshot()["events"] if "reason" in event] == []
+    fake_scene.pending_count = 0
+    runtime._update_scene_lifecycle(251.0)
+
+    events = runtime.snapshot()["events"]
+    assert len(events) == 2
+    assert events[-1]["direction"] == "entry"
+    assert events[-1]["reason"] == "scene_cardinality_pair_residual"
+    assert events[-1]["anonymous_cardinality"]["counts"] == [1, 1]
+    assert runtime._scene_cardinality_rescue_count == 1
+
+
+def test_scene_cardinality_count_deficit_can_override_normal_duplicate_guard(
+    tmp_path: Path,
+) -> None:
+    runtime = _retirement_residual_runtime(tmp_path)
+    fake_scene = _FakeSceneBoundary()
+    _enable_fake_cardinality(fake_scene, counts=(2, 0), confidence=(0.99, 0.99))
+    runtime.scene_boundary = fake_scene  # type: ignore[assignment]
+    runtime._tracks[("A", 1)] = object()  # type: ignore[assignment]
+    runtime._update_scene_lifecycle(100.0)
+    runtime._primary_event_total = 1
+    runtime._primary_direction_totals["entry"] = 1
+    runtime._event_count = 1
+    runtime._events.append(
+        {
+            "event_id": "primary-entry",
+            "direction": "entry",
+            "timestamp_ms": 150.0,
+            "settlement": "paired",
+        }
+    )
+    runtime._scene_pending_events.append(_scene_pair(emitted_at_ms=180.0))
+    fake_scene.pending_count = 1
+    runtime._tracks.clear()
+    runtime._update_scene_lifecycle(250.0)
+
+    fake_scene.pending_count = 0
+    runtime._update_scene_lifecycle(251.0)
+
+    events = runtime.snapshot()["events"]
+    assert len(events) == 2
+    assert events[-1]["direction"] == "entry"
+    assert events[-1]["reason"] == "scene_cardinality_pair_residual"
+    assert runtime._scene_cardinality_duplicate_override_count == 1
+    assert runtime._scene_duplicate_suppressed_count == 0
+
+
+def test_scene_cardinality_rejects_low_confidence_deficit(tmp_path: Path) -> None:
+    runtime = _retirement_residual_runtime(tmp_path)
+    fake_scene = _FakeSceneBoundary()
+    _enable_fake_cardinality(fake_scene, counts=(1, 1), confidence=(0.89, 0.99))
+    _prime_partial_cardinality_episode(runtime, fake_scene)
+
+    fake_scene.pending_count = 0
+    runtime._update_scene_lifecycle(251.0)
+
+    assert len(runtime.snapshot()["events"]) == 1
+    assert runtime._scene_cardinality_rescue_count == 0
+    assert runtime._scene_cardinality_low_confidence_count == 1
+    assert not fake_scene.evidence
+
+
+def test_scene_cardinality_rejects_multiple_scene_candidates(tmp_path: Path) -> None:
+    runtime = _retirement_residual_runtime(tmp_path)
+    fake_scene = _FakeSceneBoundary()
+    _enable_fake_cardinality(fake_scene, counts=(1, 1), confidence=(0.99, 0.99))
+    _prime_partial_cardinality_episode(runtime, fake_scene)
+    runtime._scene_pending_events.append(_scene_pair(emitted_at_ms=175.0))
+
+    fake_scene.pending_count = 0
+    runtime._update_scene_lifecycle(251.0)
+
+    assert len(runtime.snapshot()["events"]) == 1
+    assert runtime._scene_cardinality_rescue_count == 0
+    assert runtime._scene_cardinality_ambiguous_candidate_count == 1
+    assert not fake_scene.evidence
+
+
+def test_scene_total_cardinality_grants_budget_but_scene_pair_owns_direction(
+    tmp_path: Path,
+) -> None:
+    runtime = _retirement_residual_runtime(tmp_path)
+    fake_scene = _FakeSceneBoundary()
+    _enable_fake_total_cardinality(fake_scene, total_count=2, confidence=0.99)
+    _prime_partial_cardinality_episode(runtime, fake_scene)
+
+    fake_scene.pending_count = 0
+    runtime._update_scene_lifecycle(251.0)
+
+    events = runtime.snapshot()["events"]
+    assert len(events) == 2
+    assert events[-1]["direction"] == "entry"
+    assert events[-1]["anonymous_cardinality"] == {
+        "mode": "total",
+        "total": 2,
+        "confidence": 0.99,
+    }
+
+
+def test_scene_total_cardinality_rejects_ambiguous_scene_direction(tmp_path: Path) -> None:
+    runtime = _retirement_residual_runtime(tmp_path)
+    fake_scene = _FakeSceneBoundary()
+    _enable_fake_total_cardinality(fake_scene, total_count=2, confidence=0.99)
+    _prime_partial_cardinality_episode(runtime, fake_scene)
+    second = _scene_pair(emitted_at_ms=175.0)
+    fake_scene.evidence["scene-source-2"] = dict(fake_scene.evidence["scene-source"])
+    fake_scene.evidence["scene-arrival-2"] = dict(fake_scene.evidence["scene-arrival"])
+    runtime._scene_pending_events.append(
+        SettledEvent(
+            stream_id=second.stream_id,
+            direction="exit",
+            emitted_at_ms=second.emitted_at_ms,
+            evidence_ids=("scene-source-2", "scene-arrival-2"),
+            evidence_timestamps_ms=second.evidence_timestamps_ms,
+            settlement="paired",
+        )
+    )
+
+    fake_scene.pending_count = 0
+    runtime._update_scene_lifecycle(251.0)
+
+    assert len(runtime.snapshot()["events"]) == 1
+    assert runtime._scene_cardinality_ambiguous_candidate_count == 1
+
+
+def test_scene_total_cardinality_caps_pending_singles_by_total_budget(tmp_path: Path) -> None:
+    runtime = _retirement_residual_runtime(tmp_path)
+    fake_scene = _FakeSceneBoundary()
+    _enable_fake_total_cardinality(fake_scene, total_count=1, confidence=0.99)
+    runtime.scene_boundary = fake_scene  # type: ignore[assignment]
+    runtime._remember_event_payload(_primary_payload(direction="entry", confidence=0.80))
+    runtime._remember_event_payload(
+        _primary_payload(direction="exit", confidence=0.95, timestamp_ms=175.0)
+    )
+
+    runtime._release_pending_singles(
+        start_ms=100.0,
+        close_ms=250.0,
+        base_counts=(0, 0),
+        cardinality_counts=None,
+        cardinality_confidence=None,
+        cardinality_total=1,
+        cardinality_total_confidence=0.99,
+    )
+
+    events = runtime.snapshot()["events"]
+    assert len(events) == 1
+    assert events[0]["direction"] == "exit"
+    assert runtime._cardinality_single_release_count == 1
+    assert runtime._cardinality_single_veto_count == 1
+
+
+def test_scene_hybrid_cardinality_uses_total_only_as_rescue_fallback(tmp_path: Path) -> None:
+    runtime = _retirement_residual_runtime(tmp_path)
+    fake_scene = _FakeSceneBoundary()
+    _enable_fake_hybrid_cardinality(fake_scene)
+    _prime_partial_cardinality_episode(runtime, fake_scene)
+
+    fake_scene.pending_count = 0
+    runtime._update_scene_lifecycle(251.0)
+
+    events = runtime.snapshot()["events"]
+    assert len(events) == 2
+    assert events[-1]["direction"] == "entry"
+    assert events[-1]["anonymous_cardinality"]["mode"] == "hybrid"
+    assert events[-1]["anonymous_cardinality"]["total"] == 2
+
+
+def test_scene_hybrid_total_permission_uses_directional_argmax_to_disambiguate(
+    tmp_path: Path,
+) -> None:
+    runtime = _retirement_residual_runtime(tmp_path)
+    fake_scene = _FakeSceneBoundary()
+    _enable_fake_hybrid_cardinality(
+        fake_scene,
+        counts=(1, 1),
+        directional_confidence=(0.80, 0.99),
+        total_count=2,
+        total_confidence=0.99,
+    )
+    _prime_partial_cardinality_episode(runtime, fake_scene)
+    fake_scene.evidence.update(
+        {
+            "scene-source-exit": {
+                "endpoint": "source",
+                "crossing_probability": 0.9,
+                "evidence_timestamp_ms": 125.0,
+            },
+            "scene-arrival-exit": {
+                "endpoint": "destination",
+                "crossing_probability": 0.8,
+                "evidence_timestamp_ms": 185.0,
+            },
+        }
+    )
+    runtime._scene_pending_events.append(
+        SettledEvent(
+            stream_id="retirement-residual-test",
+            direction="exit",
+            emitted_at_ms=155.0,
+            evidence_ids=("scene-source-exit", "scene-arrival-exit"),
+            evidence_timestamps_ms=(125.0, 185.0),
+            settlement="paired",
+        )
+    )
+
+    fake_scene.pending_count = 0
+    runtime._update_scene_lifecycle(251.0)
+
+    events = runtime.snapshot()["events"]
+    assert len(events) == 2
+    assert events[-1]["direction"] == "entry"
+    assert runtime._scene_cardinality_rescue_count == 1
+    assert runtime._scene_cardinality_ambiguous_candidate_count == 0
+
+
+def test_scene_hybrid_total_fallback_applies_duplicate_guard_before_ambiguity(
+    tmp_path: Path,
+) -> None:
+    runtime = _retirement_residual_runtime(tmp_path)
+    fake_scene = _FakeSceneBoundary()
+    _enable_fake_hybrid_cardinality(
+        fake_scene,
+        counts=(0, 1),
+        directional_confidence=(0.08, 0.08),
+        total_count=2,
+        total_confidence=0.99,
+    )
+    runtime.scene_boundary = fake_scene  # type: ignore[assignment]
+    runtime._tracks[("A", 1)] = object()  # type: ignore[assignment]
+    runtime._update_scene_lifecycle(100.0)
+    runtime._primary_event_total = 1
+    runtime._primary_direction_totals["exit"] = 1
+    runtime._event_count = 1
+    runtime._events.append(
+        {
+            "event_id": "primary-exit",
+            "direction": "exit",
+            "timestamp_ms": 150.0,
+            "settlement": "paired",
+        }
+    )
+    runtime._scene_pending_events.append(_scene_pair(emitted_at_ms=180.0))
+    fake_scene.evidence.update(
+        {
+            "scene-source-exit": {
+                "endpoint": "source",
+                "crossing_probability": 0.9,
+                "evidence_timestamp_ms": 125.0,
+            },
+            "scene-arrival-exit": {
+                "endpoint": "destination",
+                "crossing_probability": 0.8,
+                "evidence_timestamp_ms": 185.0,
+            },
+        }
+    )
+    runtime._scene_pending_events.append(
+        SettledEvent(
+            stream_id="retirement-residual-test",
+            direction="exit",
+            emitted_at_ms=185.0,
+            evidence_ids=("scene-source-exit", "scene-arrival-exit"),
+            evidence_timestamps_ms=(125.0, 185.0),
+            settlement="paired",
+        )
+    )
+    fake_scene.pending_count = 1
+    runtime._tracks.clear()
+    runtime._update_scene_lifecycle(250.0)
+
+    fake_scene.pending_count = 0
+    runtime._update_scene_lifecycle(251.0)
+
+    events = runtime.snapshot()["events"]
+    assert len(events) == 2
+    assert events[-1]["direction"] == "entry"
+    assert runtime._scene_cardinality_rescue_count == 1
+    assert runtime._scene_cardinality_ambiguous_candidate_count == 0
+
+
+def test_scene_hybrid_cardinality_keeps_directional_single_cap(tmp_path: Path) -> None:
+    runtime = _retirement_residual_runtime(tmp_path)
+    fake_scene = _FakeSceneBoundary()
+    _enable_fake_hybrid_cardinality(
+        fake_scene,
+        counts=(1, 0),
+        directional_confidence=(0.99, 0.99),
+        total_count=2,
+        total_confidence=0.99,
+    )
+    runtime.scene_boundary = fake_scene  # type: ignore[assignment]
+    runtime._remember_event_payload(_primary_payload(direction="entry", confidence=0.95))
+
+    runtime._release_pending_singles(
+        start_ms=100.0,
+        close_ms=250.0,
+        base_counts=(1, 0),
+        cardinality_counts=(1, 0),
+        cardinality_confidence=(0.99, 0.99),
+        cardinality_total=2,
+        cardinality_total_confidence=0.99,
+    )
+
+    assert not runtime.snapshot()["events"]
+    assert runtime._cardinality_single_veto_count == 1
+
+
+def test_scene_hybrid_cardinality_total_budget_caps_directionally_permitted_singles(
+    tmp_path: Path,
+) -> None:
+    runtime = _retirement_residual_runtime(tmp_path)
+    fake_scene = _FakeSceneBoundary()
+    _enable_fake_hybrid_cardinality(
+        fake_scene,
+        counts=(1, 1),
+        directional_confidence=(0.80, 0.99),
+        total_count=2,
+        total_confidence=0.99,
+    )
+    runtime.scene_boundary = fake_scene  # type: ignore[assignment]
+    runtime._remember_event_payload(
+        _primary_payload(direction="entry", confidence=0.99, timestamp_ms=150.0)
+    )
+    runtime._remember_event_payload(
+        _primary_payload(direction="entry", confidence=0.95, timestamp_ms=175.0)
+    )
+
+    runtime._release_pending_singles(
+        start_ms=100.0,
+        close_ms=250.0,
+        base_counts=(0, 1),
+        cardinality_counts=(1, 1),
+        cardinality_confidence=(0.80, 0.99),
+        cardinality_total=2,
+        cardinality_total_confidence=0.99,
+    )
+
+    events = runtime.snapshot()["events"]
+    assert len(events) == 1
+    assert events[0]["direction"] == "entry"
+    assert events[0]["confidence"] == pytest.approx(0.99)
+    assert runtime._cardinality_single_release_count == 1
+    assert runtime._cardinality_single_veto_count == 1
+
+
+def test_scene_hybrid_total_fallback_cannot_override_duplicate_guard(tmp_path: Path) -> None:
+    runtime = _retirement_residual_runtime(tmp_path)
+    fake_scene = _FakeSceneBoundary()
+    _enable_fake_hybrid_cardinality(
+        fake_scene,
+        counts=(1, 0),
+        directional_confidence=(0.99, 0.99),
+        total_count=2,
+        total_confidence=0.99,
+    )
+    runtime.scene_boundary = fake_scene  # type: ignore[assignment]
+    runtime._tracks[("A", 1)] = object()  # type: ignore[assignment]
+    runtime._update_scene_lifecycle(100.0)
+    runtime._primary_event_total = 1
+    runtime._primary_direction_totals["entry"] = 1
+    runtime._event_count = 1
+    runtime._events.append(
+        {
+            "event_id": "primary-entry",
+            "direction": "entry",
+            "timestamp_ms": 150.0,
+            "settlement": "paired",
+        }
+    )
+    runtime._scene_pending_events.append(_scene_pair(emitted_at_ms=180.0))
+    fake_scene.pending_count = 1
+    runtime._tracks.clear()
+    runtime._update_scene_lifecycle(250.0)
+
+    fake_scene.pending_count = 0
+    runtime._update_scene_lifecycle(251.0)
+
+    assert len(runtime.snapshot()["events"]) == 1
+    assert runtime._scene_duplicate_suppressed_count == 1
+    assert runtime._scene_cardinality_duplicate_override_count == 0
+
+
+def test_scene_cardinality_caps_deferred_single_to_predicted_count(tmp_path: Path) -> None:
+    runtime = _retirement_residual_runtime(tmp_path)
+    fake_scene = _FakeSceneBoundary()
+    _enable_fake_cardinality(fake_scene)
+    runtime.scene_boundary = fake_scene  # type: ignore[assignment]
+
+    runtime._remember_event_payload(_primary_payload())
+    assert not runtime.snapshot()["events"]
+    assert len(runtime._primary_pending_single_events) == 1
+
+    runtime._release_pending_singles(
+        start_ms=100.0,
+        close_ms=250.0,
+        base_counts=(1, 0),
+        cardinality_counts=(1, 0),
+        cardinality_confidence=(0.99, 0.99),
+    )
+
+    assert not runtime.snapshot()["events"]
+    assert runtime._cardinality_single_veto_count == 1
+    assert runtime._cardinality_single_release_count == 0
+
+
+def test_scene_cardinality_releases_single_when_count_has_room(tmp_path: Path) -> None:
+    runtime = _retirement_residual_runtime(tmp_path)
+    fake_scene = _FakeSceneBoundary()
+    _enable_fake_cardinality(fake_scene)
+    runtime.scene_boundary = fake_scene  # type: ignore[assignment]
+
+    runtime._remember_event_payload(_primary_payload())
+    runtime._release_pending_singles(
+        start_ms=100.0,
+        close_ms=250.0,
+        base_counts=(1, 0),
+        cardinality_counts=(2, 0),
+        cardinality_confidence=(0.99, 0.99),
+    )
+
+    events = runtime.snapshot()["events"]
+    assert len(events) == 1
+    assert events[0]["direction"] == "entry"
+    assert events[0]["emitted_at_ms"] == pytest.approx(3_150.0)
+    assert runtime._primary_event_total == 1
+    assert runtime._primary_direction_totals["entry"] == 1
+    assert runtime._cardinality_single_veto_count == 0
+    assert runtime._cardinality_single_release_count == 1
+
+
+def test_scene_cardinality_does_not_veto_single_on_low_count_confidence(tmp_path: Path) -> None:
+    runtime = _retirement_residual_runtime(tmp_path)
+    fake_scene = _FakeSceneBoundary()
+    _enable_fake_cardinality(fake_scene)
+    runtime.scene_boundary = fake_scene  # type: ignore[assignment]
+
+    runtime._remember_event_payload(_primary_payload())
+    runtime._release_pending_singles(
+        start_ms=100.0,
+        close_ms=250.0,
+        base_counts=(1, 0),
+        cardinality_counts=(1, 0),
+        cardinality_confidence=(0.89, 0.99),
+    )
+
+    assert len(runtime.snapshot()["events"]) == 1
+    assert runtime._cardinality_single_veto_count == 0
+
+
+def test_scene_cardinality_never_defers_paired_primary_event(tmp_path: Path) -> None:
+    runtime = _retirement_residual_runtime(tmp_path)
+    fake_scene = _FakeSceneBoundary()
+    _enable_fake_cardinality(fake_scene)
+    runtime.scene_boundary = fake_scene  # type: ignore[assignment]
+
+    runtime._remember_event_payload(_primary_payload(settlement="paired"))
+
+    assert len(runtime.snapshot()["events"]) == 1
+    assert not runtime._primary_pending_single_events
 
 
 def test_live_pilot_censors_tracks_present_on_first_engine_frame(tmp_path: Path) -> None:

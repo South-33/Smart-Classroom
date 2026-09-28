@@ -438,7 +438,15 @@ def test_production_config_projection_excludes_experiment_sections(tmp_path: Pat
     assert config.passage.model_path.endswith("retirement_parent_seed20270421.pt")
     assert config.passage.retirement_start_model_path is not None
     assert config.passage.retirement_start_model_path.endswith("retirement_short_start_seed20270421.pt")
-    assert config.passage.candidate_id == "retirement-residual-h512-h025-s421"
+    assert config.passage.scene_boundary_model_path is not None
+    assert config.passage.scene_boundary_model_path.endswith(
+        "retirement_scene_boundary_lifecycle_v1_seed20261120.pt"
+    )
+    assert config.passage.scene_cardinality_model_path is not None
+    assert config.passage.scene_cardinality_model_path.endswith(
+        "retirement_scene_cardinality_partial_v1_seed20261120.pt"
+    )
+    assert config.passage.candidate_id == "retirement-residual-scene-cardinality-v1-s1120"
     assert config.passage.shadow is True
 
 
@@ -627,6 +635,8 @@ def test_production_config_accepts_retirement_residual_shadow(tmp_path: Path) ->
         {
             "mode": "retirement_residual",
             "retirement_start_model_path": "models/passage-short-start.pt",
+            "scene_boundary_model_path": "models/passage-scene-boundary.pt",
+            "scene_cardinality_model_path": "models/passage-scene-cardinality.pt",
             "shadow": True,
         }
     )
@@ -639,6 +649,10 @@ def test_production_config_accepts_retirement_residual_shadow(tmp_path: Path) ->
     assert config.passage.model_path is not None
     assert config.passage.retirement_start_model_path is not None
     assert config.passage.retirement_start_model_path.endswith("passage-short-start.pt")
+    assert config.passage.scene_boundary_model_path is not None
+    assert config.passage.scene_boundary_model_path.endswith("passage-scene-boundary.pt")
+    assert config.passage.scene_cardinality_model_path is not None
+    assert config.passage.scene_cardinality_model_path.endswith("passage-scene-cardinality.pt")
     assert config.passage.shadow is True
 
 
@@ -675,6 +689,49 @@ def test_production_config_retirement_residual_requires_short_start_model(
     path.write_text(json.dumps(payload), encoding="utf-8")
 
     with pytest.raises(ValueError, match="retirement_start_model_path"):
+        load_production_config(path)
+
+
+def test_production_config_rejects_scene_boundary_model_on_pilot(tmp_path: Path) -> None:
+    payload = _production_payload()
+    payload["passage"].pop("retirement_start_model_path", None)
+    payload["passage"].update(
+        {
+            "mode": "pilot",
+            "scene_boundary_model_path": "models/passage-scene-boundary.pt",
+        }
+    )
+    path = tmp_path / "production.json"
+    path.write_text(json.dumps(payload), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="scene_boundary_model_path"):
+        load_production_config(path)
+
+
+def test_production_config_rejects_scene_cardinality_model_on_pilot(tmp_path: Path) -> None:
+    payload = _production_payload()
+    payload["passage"].pop("retirement_start_model_path", None)
+    payload["passage"].pop("scene_boundary_model_path", None)
+    payload["passage"].update(
+        {
+            "mode": "pilot",
+            "scene_cardinality_model_path": "models/passage-scene-cardinality.pt",
+        }
+    )
+    path = tmp_path / "production.json"
+    path.write_text(json.dumps(payload), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="scene_cardinality_model_path"):
+        load_production_config(path)
+
+
+def test_production_config_scene_cardinality_requires_scene_boundary(tmp_path: Path) -> None:
+    payload = _production_payload()
+    payload["passage"].pop("scene_boundary_model_path", None)
+    path = tmp_path / "production.json"
+    path.write_text(json.dumps(payload), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="requires scene_boundary_model_path"):
         load_production_config(path)
 
 

@@ -37,6 +37,10 @@ def main(argv: Sequence[str] | None = None) -> None:
         help="Replay synthetic worlds through the actual production Passage runtime",
     )
     actions.add_parser(
+        "evaluate-runtime-matrix", add_help=False,
+        help="Compare multiple synthetic seeds with source-bound resumable runtime scoring",
+    )
+    actions.add_parser(
         "evidence", add_help=False,
         help="Summarize bounded installed-camera recording evidence",
     )
@@ -77,6 +81,10 @@ def main(argv: Sequence[str] | None = None) -> None:
         from .synthetic_runtime_evaluation import main as evaluate_runtime
 
         evaluate_runtime(remaining)
+    elif args.action == "evaluate-runtime-matrix":
+        from .runtime_matrix import main as evaluate_runtime_matrix
+
+        evaluate_runtime_matrix(remaining)
     elif args.action == "evidence":
         from .recording_evidence import main as evidence
 

@@ -9,7 +9,7 @@ runtime state machine instead of reimplementing it in a research harness.
 from __future__ import annotations
 
 from collections import defaultdict
-from typing import Any, Mapping, Protocol, Sequence
+from typing import Any, Callable, Mapping, Protocol, Sequence
 
 from smartcampus.types import PersonTrack
 
@@ -61,6 +61,7 @@ def replay_runtime_tape(
     tape: RuntimeTape,
     *,
     flush_ms: float | None = None,
+    on_advance: Callable[[float, Mapping[str, Any]], None] | None = None,
 ) -> dict[str, Any]:
     """Replay one isolated synthetic world with production engine call ordering.
 
@@ -86,12 +87,13 @@ def replay_runtime_tape(
         for role, camera in recording_constrained_cameras().items()
     }
     samples_by_frame: dict[int, list[Any]] = defaultdict(list)
-    frame_order: list[int] = []
     for sample in tape.camera_samples:
         frame_index = int(sample.frame_index)
-        if frame_index not in samples_by_frame:
-            frame_order.append(frame_index)
         samples_by_frame[frame_index].append(sample)
+    # Tape storage follows source time, so camera skew can interleave samples
+    # from adjacent engine batches. Replay the same increasing batch order the
+    # generator/engine used instead of treating storage order as batch order.
+    frame_order = sorted(samples_by_frame)
 
     known_ids: dict[str, set[int]] = defaultdict(set)
     last_timestamp_ms = 0.0
@@ -128,7 +130,10 @@ def replay_runtime_tape(
                 },
             )
             last_timestamp_ms = max(last_timestamp_ms, float(sample.timestamp_ms))
-        runtime.advance(max(float(sample.timestamp_ms) for sample in batch))
+        batch_timestamp_ms = max(float(sample.timestamp_ms) for sample in batch)
+        runtime.advance(batch_timestamp_ms)
+        if on_advance is not None:
+            on_advance(batch_timestamp_ms, runtime.snapshot())
 
     if frame_order:
         resolved_flush_ms = (
@@ -138,7 +143,10 @@ def replay_runtime_tape(
         )
         if resolved_flush_ms < 0.0:
             raise ValueError("runtime tape flush duration must be non-negative")
-        runtime.advance(last_timestamp_ms + resolved_flush_ms)
+        flush_timestamp_ms = last_timestamp_ms + resolved_flush_ms
+        runtime.advance(flush_timestamp_ms)
+        if on_advance is not None:
+            on_advance(flush_timestamp_ms, runtime.snapshot())
     return runtime.snapshot()
 
 

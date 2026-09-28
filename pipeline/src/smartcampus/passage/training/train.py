@@ -455,6 +455,11 @@ def _dataset_cache_binding(
     family_count: int = 100,
 ) -> dict[str, Any]:
     tracker = tracker_path.resolve()
+    repo_root = _REPO_ROOT.resolve()
+    try:
+        tracker_identifier = tracker.relative_to(repo_root).as_posix()
+    except ValueError:
+        tracker_identifier = str(tracker)
     source_hashes = {
         relative: _sha256_file(_REPO_ROOT / relative)
         for relative in _DATASET_CACHE_SOURCE_PATHS
@@ -500,7 +505,7 @@ def _dataset_cache_binding(
         ],
         "family_count": family_count if family_specs else 0,
         "base_seed": int(base_seed),
-        "tracker_path": str(tracker),
+        "tracker_path": tracker_identifier,
         "tracker_sha256": _sha256_file(tracker),
         "camera_pitch_sensitivity": bool(camera_pitch_sensitivity),
         "start_observe_seconds": float(start_observe_seconds),
@@ -1835,6 +1840,8 @@ def _select_training_samples(
 ) -> list[TrackSample]:
     if training_scope == "all":
         selected = list(samples)
+    elif training_scope == "start":
+        selected = [sample for sample in samples if sample.boundary == "start"]
     elif training_scope == "inside_start":
         selected = [
             sample
@@ -2389,7 +2396,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     )
     parser.add_argument(
         "--training-scope",
-        choices=("all", "inside_start"),
+        choices=("all", "start", "inside_start"),
         default="all",
         help=argparse.SUPPRESS,
     )

@@ -337,7 +337,11 @@ def test_engine_deploy_is_narrow_and_validates_passage_artifacts() -> None:
     assert '"pipeline/src/smartcampus/runtime/passage_publish.py"' in engine_block
     assert '"pipeline/src/smartcampus/passage/track_sequence.py"' in engine_block
     assert '"pipeline/src/smartcampus/passage/pilot_runtime.py"' in engine_block
+    assert '"pipeline/src/smartcampus/passage/scene_boundary.py"' in engine_block
+    assert '"pipeline/src/smartcampus/passage/scene_cardinality.py"' in engine_block
     assert '"pipeline/src/smartcampus/passage/passage_current.pt"' in engine_block
+    assert '"pipeline/src/smartcampus/passage/retirement_scene_boundary_lifecycle_v1_seed20261120.pt"' in engine_block
+    assert '"pipeline/src/smartcampus/passage/retirement_scene_cardinality_partial_v1_seed20261120.pt"' in engine_block
     assert "person/rtmpose_topdown.py" not in engine_block
     assert "Get-FileHash" in engine_block
     assert "sha256sum -c -" in engine_block
@@ -346,6 +350,8 @@ def test_engine_deploy_is_narrow_and_validates_passage_artifacts() -> None:
     assert "systemctl --user restart smartcampus-recorder.service" not in engine_block
     assert "Live engine Passage mode does not match tracked config" in engine_block
     assert "Live Passage model hash does not match configured model" in engine_block
+    assert "Live Passage scene-boundary hash does not match configured model" in engine_block
+    assert "Live Passage scene-cardinality hash does not match configured model" in engine_block
     assert "Live Passage short-start hash does not match configured model" in engine_block
     assert "recorder_pid_before" in engine_block
     assert "recorder_restarts_before" in engine_block

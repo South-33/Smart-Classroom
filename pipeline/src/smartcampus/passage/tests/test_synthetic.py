@@ -20,6 +20,7 @@ from smartcampus.passage.training.motion import (
     MOTION_STRESS_STYLES,
     articulated_actor_frame,
 )
+from smartcampus.passage.training.timing import camera_pair_source_skew_ms
 from smartcampus.passage.training.synthetic import (
     COCO_KEYPOINT_NAMES,
     CAMERA_PITCH_ENVELOPE_DEG,
@@ -59,6 +60,36 @@ def _world() -> CrowdedWorld:
 def _runtime_observations(*args, **kwargs):
     tape, labels = runtime_track_replay(*args, **kwargs)
     return list(tape.observations), labels
+
+
+@pytest.mark.parametrize(
+    "world_seed",
+    [
+        2915571563899564583,
+        1684175716539464637,
+        16039944075697808230,
+    ],
+)
+def test_installed_camera_timing_keeps_each_camera_clock_monotonic(
+    world_seed: int,
+) -> None:
+    fps = 30.0
+    frame_period_ms = 1000.0 / fps
+    skew = camera_pair_source_skew_ms(
+        world_seed=world_seed,
+        frame_count=240,
+        fps=fps,
+    )
+
+    for sign in (0.5, -0.5):
+        timestamps = [
+            frame_index * frame_period_ms + sign * value
+            for frame_index, value in enumerate(skew)
+        ]
+        assert all(
+            current >= previous - 1e-6
+            for previous, current in zip(timestamps, timestamps[1:])
+        )
 
 
 def test_inside_edge_exit_is_active_symmetric_crossing_primitive() -> None:

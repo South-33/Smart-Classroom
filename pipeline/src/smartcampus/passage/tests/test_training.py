@@ -169,6 +169,37 @@ def test_dataset_cache_binding_ignores_model_training_function_changes(
     assert after == before
 
 
+def test_dataset_cache_binding_is_stable_across_checkout_locations(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    counts = CurriculumCounts().scaled(0.001)
+    roots = [tmp_path / "checkout-a", tmp_path / "checkout-b"]
+    bindings = []
+    cache_paths = []
+
+    monkeypatch.setattr(train_module, "_DATASET_CACHE_SOURCE_PATHS", ())
+    for root in roots:
+        tracker = root / "pipeline" / "src" / "smartcampus" / "tracking" / "sfsort.py"
+        tracker.parent.mkdir(parents=True)
+        tracker.write_bytes(b"identical tracker bytes\n")
+        monkeypatch.setattr(train_module, "_REPO_ROOT", root)
+        binding = _dataset_cache_binding(
+            split="cache-checkout-stability",
+            counts=counts,
+            base_seed=321,
+            tracker_path=tracker,
+            camera_pitch_sensitivity=False,
+        )
+        bindings.append(binding)
+        cache_paths.append(train_module._automatic_dataset_cache_path(binding).name)
+
+    assert bindings[0]["tracker_path"] == "pipeline/src/smartcampus/tracking/sfsort.py"
+    assert bindings[1]["tracker_path"] == bindings[0]["tracker_path"]
+    assert bindings[1] == bindings[0]
+    assert cache_paths[1] == cache_paths[0]
+
+
 def test_dataset_cache_binding_tracks_start_decision_horizon() -> None:
     counts = CurriculumCounts().scaled(0.001)
     one_second = _dataset_cache_binding(
@@ -601,6 +632,11 @@ def test_training_scope_selects_only_inside_start_samples() -> None:
     assert len(selected) == 1
     assert selected[0].camera_role == "inside"
     assert selected[0].boundary == "start"
+    start_selected = _select_training_samples(samples, training_scope="start")
+    assert [(sample.camera_role, sample.boundary) for sample in start_selected] == [
+        ("inside", "start"),
+        ("outside", "start"),
+    ]
     assert _select_training_samples(samples, training_scope="all") == samples
     with pytest.raises(ValueError, match="unsupported Passage training scope"):
         _select_training_samples(samples, training_scope="unknown")

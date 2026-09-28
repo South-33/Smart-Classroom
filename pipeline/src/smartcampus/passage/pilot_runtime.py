@@ -221,6 +221,58 @@ class _TrackState:
     start_censored: bool = False
 
 
+def _association_decision_summary(
+    buffer: TrackSequenceBuffer,
+) -> dict[str, float]:
+    observations = buffer.observations
+    count = max(1, len(observations))
+    stages = [observation.association_stage for observation in observations]
+    reciprocal = [
+        observation.association_reciprocal
+        for observation in observations
+        if observation.association_reciprocal is not None
+    ]
+    costs = [
+        float(observation.association_cost)
+        for observation in observations
+        if observation.association_cost is not None
+    ]
+    margins = [
+        float(observation.association_margin)
+        for observation in observations
+        if observation.association_margin is not None
+    ]
+
+    def _last_present(values: Sequence[float | None]) -> float:
+        for value in reversed(values):
+            if value is not None:
+                return float(value)
+        return 0.0
+
+    return {
+        "stage_low_fraction": sum(stage == "low" for stage in stages) / count,
+        "stage_new_fraction": sum(stage == "new" for stage in stages) / count,
+        "reciprocal_known_fraction": len(reciprocal) / count,
+        "reciprocal_false_fraction": (
+            sum(value is False for value in reciprocal) / len(reciprocal)
+            if reciprocal
+            else 0.0
+        ),
+        "cost_present_fraction": len(costs) / count,
+        "cost_mean": sum(costs) / len(costs) if costs else 0.0,
+        "cost_max": max(costs, default=0.0),
+        "cost_last": _last_present(
+            [observation.association_cost for observation in observations]
+        ),
+        "margin_present_fraction": len(margins) / count,
+        "margin_mean": sum(margins) / len(margins) if margins else 0.0,
+        "margin_min": min(margins, default=0.0),
+        "margin_last": _last_present(
+            [observation.association_margin for observation in observations]
+        ),
+    }
+
+
 class PassagePilotRuntime:
     """Run lifecycle classification and anonymous settlement in the live engine."""
 
@@ -482,6 +534,7 @@ class PassagePilotRuntime:
     def _remember_decision(
         self,
         *,
+        state: _TrackState,
         slot_id: str,
         camera_role: str,
         local_track_id: int,
@@ -510,6 +563,7 @@ class PassagePilotRuntime:
                 "prediction": int(prediction),
                 "prediction_name": PassageTrackGRU.CLASS_NAMES[int(prediction)],
                 "crossing_probability": round(float(probability), 6),
+                "association": _association_decision_summary(state.buffer),
             }
         )
 
@@ -547,6 +601,7 @@ class PassagePilotRuntime:
             return
         prediction, probability = result
         self._remember_decision(
+            state=state,
             slot_id=slot_id,
             camera_role=camera_role,
             local_track_id=local_track_id,
@@ -721,67 +776,80 @@ class PassagePilotRuntime:
 
     def _remember_events(self, events: Sequence[SettledEvent]) -> None:
         for event in events:
-            evidence = [
-                self._prediction_evidence.pop(evidence_id, None)
-                for evidence_id in event.evidence_ids
-            ]
-            for evidence_id in event.corroborating_evidence_ids:
-                self._prediction_evidence.pop(evidence_id, None)
-            evidence = [item for item in evidence if item is not None]
-            if (
-                self.suppress_unpaired_outside_start
-                and event.settlement in {"single", "ambiguous_single"}
-                and len(evidence) == 1
-                and evidence[0].get("camera_role") == "outside"
-                and evidence[0].get("boundary") == "start"
-            ):
-                self._suppressed_unpaired_outside_start_count += 1
-                continue
-            if (
-                self.unpaired_outside_end_min_confidence is not None
-                and event.settlement in {"single", "ambiguous_single"}
-                and len(evidence) == 1
-                and evidence[0].get("camera_role") == "outside"
-                and evidence[0].get("boundary") == "end"
-                and float(evidence[0].get("crossing_probability") or 0.0)
-                < self.unpaired_outside_end_min_confidence
-            ):
-                self._suppressed_unpaired_outside_end_count += 1
-                continue
-            source = next(
-                (item for item in evidence if item.get("endpoint") == "source"),
-                None,
-            )
-            arrival = next(
-                (item for item in evidence if item.get("endpoint") == "destination"),
-                None,
-            )
-            probabilities = [float(item["crossing_probability"]) for item in evidence]
-            confidence = min(probabilities) if probabilities else 0.0
-            timestamp_ms = (
-                sum(float(value) for value in event.evidence_timestamps_ms)
-                / len(event.evidence_timestamps_ms)
-                if event.evidence_timestamps_ms
-                else float(event.emitted_at_ms)
-            )
-            payload = {
-                "event_id": f"passage:{self.run_id}:{self._event_count}",
-                "revision": 1,
-                "direction": event.direction,
-                "status": "confirmed",
-                "timestamp_ms": round(float(timestamp_ms), 3),
-                "emitted_at_ms": round(float(event.emitted_at_ms), 3),
-                "identity_label": None,
-                "confidence": round(float(confidence), 6),
-                "reason": "track_sequence_gru",
-                "settlement": event.settlement,
-                "corroborating_evidence_ids": list(event.corroborating_evidence_ids),
-                "source": source,
-                "arrival": arrival,
-                "evidence_ids": list(event.evidence_ids),
-            }
-            self._event_count += 1
-            self._events.append(payload)
+            payload = self._settled_event_payload(event)
+            if payload is not None:
+                self._remember_event_payload(payload)
+
+    def _settled_event_payload(self, event: SettledEvent) -> dict[str, Any] | None:
+        """Consume settlement evidence and build one public event without storing it."""
+
+        evidence = [
+            self._prediction_evidence.pop(evidence_id, None)
+            for evidence_id in event.evidence_ids
+        ]
+        for evidence_id in event.corroborating_evidence_ids:
+            self._prediction_evidence.pop(evidence_id, None)
+        evidence = [item for item in evidence if item is not None]
+        if (
+            self.suppress_unpaired_outside_start
+            and event.settlement in {"single", "ambiguous_single"}
+            and len(evidence) == 1
+            and evidence[0].get("camera_role") == "outside"
+            and evidence[0].get("boundary") == "start"
+        ):
+            self._suppressed_unpaired_outside_start_count += 1
+            return None
+        if (
+            self.unpaired_outside_end_min_confidence is not None
+            and event.settlement in {"single", "ambiguous_single"}
+            and len(evidence) == 1
+            and evidence[0].get("camera_role") == "outside"
+            and evidence[0].get("boundary") == "end"
+            and float(evidence[0].get("crossing_probability") or 0.0)
+            < self.unpaired_outside_end_min_confidence
+        ):
+            self._suppressed_unpaired_outside_end_count += 1
+            return None
+        source = next(
+            (item for item in evidence if item.get("endpoint") == "source"),
+            None,
+        )
+        arrival = next(
+            (item for item in evidence if item.get("endpoint") == "destination"),
+            None,
+        )
+        probabilities = [float(item["crossing_probability"]) for item in evidence]
+        confidence = min(probabilities) if probabilities else 0.0
+        timestamp_ms = (
+            sum(float(value) for value in event.evidence_timestamps_ms)
+            / len(event.evidence_timestamps_ms)
+            if event.evidence_timestamps_ms
+            else float(event.emitted_at_ms)
+        )
+        return {
+            "event_id": f"passage:{self.run_id}:{self._event_count}",
+            "revision": 1,
+            "direction": event.direction,
+            "status": "confirmed",
+            "timestamp_ms": round(float(timestamp_ms), 3),
+            "emitted_at_ms": round(float(event.emitted_at_ms), 3),
+            "identity_label": None,
+            "confidence": round(float(confidence), 6),
+            "reason": "track_sequence_gru",
+            "settlement": event.settlement,
+            "corroborating_evidence_ids": list(event.corroborating_evidence_ids),
+            "source": source,
+            "arrival": arrival,
+            "evidence_ids": list(event.evidence_ids),
+        }
+
+    def _remember_event_payload(self, payload: Mapping[str, Any]) -> None:
+        """Store one already-decided public event payload."""
+
+        stored = dict(payload)
+        stored["event_id"] = f"passage:{self.run_id}:{self._event_count}"
+        self._event_count += 1
+        self._events.append(stored)
 
     def snapshot(self) -> dict[str, Any]:
         """Return bounded live status safe for recording sidecars and UI."""

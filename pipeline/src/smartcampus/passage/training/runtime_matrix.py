@@ -1,0 +1,320 @@
+"""Resumable multi-seed production-runtime evaluation for Passage candidates.
+
+The single-seed evaluator is deliberately kept as the source of truth.  This
+module only orchestrates independent seed processes, binds cached reports to
+the exact models and runtime source that produced them, and aggregates the
+results.  That keeps matrix experiments reproducible without duplicating the
+runtime scorer in scratch scripts.
+"""
+
+from __future__ import annotations
+
+import argparse
+from collections import Counter, defaultdict
+from concurrent.futures import ThreadPoolExecutor, as_completed
+import hashlib
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+from typing import Any, Mapping, Sequence
+
+
+ROOT = Path(__file__).resolve().parents[5]
+BINDING_SCHEMA_VERSION = 2
+
+
+def _source_bindings() -> dict[str, str]:
+    # This outer cache bypasses dataset generation entirely on a hit. Bind the
+    # simulator, labels, features, tracker and settlement too, not just the six
+    # orchestration/runtime files: any of them can change the scored population.
+    # Discover files on every call so additions and removals also invalidate it.
+    package = ROOT / "pipeline/src/smartcampus"
+    paths = {
+        path
+        for path in package.rglob("*")
+        if path.is_file()
+        and path.suffix in {".py", ".yaml", ".yml"}
+        and "tests" not in path.relative_to(package).parts
+    }
+    paths.update(ROOT / name for name in ("config.json", "dev.ps1"))
+    return {
+        path.relative_to(ROOT).as_posix(): _sha256_file(path)
+        for path in sorted(paths)
+    }
+
+
+def _sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for block in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def _model_binding(path: Path | None) -> dict[str, str] | None:
+    if path is None:
+        return None
+    resolved = path.expanduser().resolve()
+    return {"path": str(resolved), "sha256": _sha256_file(resolved)}
+
+
+def build_binding(
+    *,
+    seed: int,
+    scale: float,
+    dataset_workers: int,
+    parent_model: Path,
+    retirement_start_model: Path | None,
+    scene_boundary_model: Path | None,
+    scene_cardinality_model: Path | None,
+) -> dict[str, Any]:
+    return {
+        "schema_version": BINDING_SCHEMA_VERSION,
+        "seed": int(seed),
+        "scale": float(scale),
+        "dataset_workers": int(dataset_workers),
+        "models": {
+            "parent": _model_binding(parent_model),
+            "retirement_start": _model_binding(retirement_start_model),
+            "scene_boundary": _model_binding(scene_boundary_model),
+            "scene_cardinality": _model_binding(scene_cardinality_model),
+        },
+        "source_sha256": _source_bindings(),
+    }
+
+
+def _binding_path(report_path: Path) -> Path:
+    return report_path.with_suffix(report_path.suffix + ".binding.json")
+
+
+def _cached_report(report_path: Path, binding: Mapping[str, Any]) -> dict[str, Any] | None:
+    binding_path = _binding_path(report_path)
+    if not report_path.exists() or not binding_path.exists():
+        return None
+    try:
+        stored_binding = json.loads(binding_path.read_text(encoding="utf-8"))
+        if stored_binding != binding:
+            return None
+        return json.loads(report_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+
+
+def _write_binding(report_path: Path, binding: Mapping[str, Any]) -> None:
+    path = _binding_path(report_path)
+    path.write_text(json.dumps(binding, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+
+
+def row_from_report(seed: int, payload: Mapping[str, Any]) -> dict[str, Any]:
+    evaluation = payload["evaluation"]
+    event = evaluation["event"]
+    confusion = event["confusion"]
+    counters = evaluation.get("runtime_counters") or {}
+    return {
+        "seed": int(seed),
+        "tp": int(confusion["tp"]),
+        "fp": int(confusion["fp"]),
+        "fn": int(confusion["fn"]),
+        "duplicates": int(event.get("duplicates", 0)),
+        "wrong_direction": int(event.get("wrong_direction", 0)),
+        "truth_events": int(event.get("truth_events", 0)),
+        "predicted_events": int(event.get("predicted_events", 0)),
+        "by_family": dict(event.get("by_family") or {}),
+        "runtime_counters": {
+            str(key): int(value)
+            for key, value in counters.items()
+            if isinstance(value, (int, bool))
+        },
+    }
+
+
+def aggregate_rows(rows: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+    totals = Counter()
+    runtime_counters = Counter()
+    families: dict[str, Counter[str]] = defaultdict(Counter)
+    for row in rows:
+        for key in (
+            "tp",
+            "fp",
+            "fn",
+            "duplicates",
+            "wrong_direction",
+            "truth_events",
+            "predicted_events",
+        ):
+            totals[key] += int(row.get(key, 0))
+        for key, value in (row.get("runtime_counters") or {}).items():
+            runtime_counters[str(key)] += int(value)
+        for family, metrics in (row.get("by_family") or {}).items():
+            if not isinstance(metrics, Mapping):
+                continue
+            for key in ("tp", "fp", "fn"):
+                families[str(family)][key] += int(metrics.get(key, 0))
+    tp = totals["tp"]
+    fp = totals["fp"]
+    fn = totals["fn"]
+    precision = tp / max(1, tp + fp)
+    recall = tp / max(1, tp + fn)
+    f1 = 2.0 * precision * recall / max(1e-12, precision + recall)
+    return {
+        **dict(sorted(totals.items())),
+        "precision": precision,
+        "recall": recall,
+        "f1": f1,
+        "runtime_counters": dict(sorted(runtime_counters.items())),
+        "by_family": {
+            family: dict(sorted(metrics.items()))
+            for family, metrics in sorted(families.items())
+        },
+    }
+
+
+def _evaluate_seed(
+    *,
+    seed: int,
+    scale: float,
+    dataset_workers: int,
+    parent_model: Path,
+    retirement_start_model: Path | None,
+    scene_boundary_model: Path | None,
+    scene_cardinality_model: Path | None,
+    report_path: Path,
+    reuse_existing: bool,
+) -> tuple[dict[str, Any], bool]:
+    binding = build_binding(
+        seed=seed,
+        scale=scale,
+        dataset_workers=dataset_workers,
+        parent_model=parent_model,
+        retirement_start_model=retirement_start_model,
+        scene_boundary_model=scene_boundary_model,
+        scene_cardinality_model=scene_cardinality_model,
+    )
+    cached = _cached_report(report_path, binding) if reuse_existing else None
+    if cached is not None:
+        return row_from_report(seed, cached), True
+
+    command = [
+        sys.executable,
+        "-m",
+        "smartcampus.passage.training.synthetic_runtime_evaluation",
+        "--parent-model",
+        str(parent_model),
+        "--scale",
+        str(scale),
+        "--base-seed",
+        str(seed),
+        "--dataset-workers",
+        str(dataset_workers),
+        "--report",
+        str(report_path),
+    ]
+    optional = (
+        ("--retirement-start-model", retirement_start_model),
+        ("--scene-boundary-model", scene_boundary_model),
+        ("--scene-cardinality-model", scene_cardinality_model),
+    )
+    for flag, path in optional:
+        if path is not None:
+            command.extend((flag, str(path)))
+
+    env = os.environ.copy()
+    env["PYTHONPATH"] = str(ROOT / "pipeline/src")
+    env.setdefault("OMP_NUM_THREADS", "1")
+    env.setdefault("MKL_NUM_THREADS", "1")
+    report_path.parent.mkdir(parents=True, exist_ok=True)
+    completed = subprocess.run(
+        command,
+        cwd=ROOT,
+        env=env,
+        text=True,
+        capture_output=True,
+        check=False,
+    )
+    if completed.returncode:
+        raise RuntimeError(
+            f"runtime evaluation failed for seed {seed}\n{completed.stdout}\n{completed.stderr}"
+        )
+    payload = json.loads(report_path.read_text(encoding="utf-8"))
+    _write_binding(report_path, binding)
+    return row_from_report(seed, payload), False
+
+
+def main(argv: Sequence[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(
+        description="Run and aggregate independent Passage production-runtime seed evaluations."
+    )
+    parser.add_argument("--parent-model", type=Path, required=True)
+    parser.add_argument("--retirement-start-model", type=Path)
+    parser.add_argument("--scene-boundary-model", type=Path)
+    parser.add_argument("--scene-cardinality-model", type=Path)
+    parser.add_argument("--seeds", type=int, nargs="+", required=True)
+    parser.add_argument("--scale", type=float, default=0.05)
+    parser.add_argument("--dataset-workers", type=int, default=1)
+    parser.add_argument("--parallelism", type=int, default=4)
+    parser.add_argument("--report-dir", type=Path, required=True)
+    parser.add_argument("--report", type=Path, required=True)
+    parser.add_argument("--reuse-existing", action="store_true")
+    args = parser.parse_args(argv)
+    if args.parallelism < 1:
+        raise ValueError("parallelism must be positive")
+    seeds = list(dict.fromkeys(int(seed) for seed in args.seeds))
+    if not seeds:
+        raise ValueError("at least one seed is required")
+
+    rows: list[dict[str, Any]] = []
+    cache_hits = 0
+    with ThreadPoolExecutor(max_workers=args.parallelism) as pool:
+        futures = {}
+        for seed in seeds:
+            report_path = args.report_dir / f"seed-{seed}.json"
+            future = pool.submit(
+                _evaluate_seed,
+                seed=seed,
+                scale=args.scale,
+                dataset_workers=args.dataset_workers,
+                parent_model=args.parent_model,
+                retirement_start_model=args.retirement_start_model,
+                scene_boundary_model=args.scene_boundary_model,
+                scene_cardinality_model=args.scene_cardinality_model,
+                report_path=report_path,
+                reuse_existing=args.reuse_existing,
+            )
+            futures[future] = seed
+        for future in as_completed(futures):
+            row, cached = future.result()
+            rows.append(row)
+            cache_hits += int(cached)
+            print(
+                json.dumps(
+                    {
+                        "seed": row["seed"],
+                        "tp": row["tp"],
+                        "fp": row["fp"],
+                        "fn": row["fn"],
+                        "duplicates": row["duplicates"],
+                        "wrong_direction": row["wrong_direction"],
+                        "cached": cached,
+                    }
+                ),
+                flush=True,
+            )
+
+    rows.sort(key=lambda row: int(row["seed"]))
+    report = {
+        "schema_version": 1,
+        "seeds": seeds,
+        "scale": float(args.scale),
+        "cache_hits": cache_hits,
+        "rows": rows,
+        "aggregate": aggregate_rows(rows),
+    }
+    args.report.parent.mkdir(parents=True, exist_ok=True)
+    args.report.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    print(json.dumps({"phase": "done", "report": str(args.report), "aggregate": report["aggregate"]}), flush=True)
+
+
+if __name__ == "__main__":
+    main()

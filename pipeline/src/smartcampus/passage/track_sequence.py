@@ -37,6 +37,10 @@ class TrackSequenceObservation:
     frame_size: tuple[int, int]
     detection_confidence: float
     pose_keypoints: tuple[tuple[float, float, float], ...] | None = None
+    association_stage: str | None = None
+    association_cost: float | None = None
+    association_margin: float | None = None
+    association_reciprocal: bool | None = None
 
     @classmethod
     def from_person_track(
@@ -61,6 +65,14 @@ class TrackSequenceObservation:
                     for point in track.pose_keypoints[:COCO_KEYPOINT_COUNT]
                 )
             ),
+            association_stage=track.association_stage,
+            association_cost=(
+                None if track.association_cost is None else float(track.association_cost)
+            ),
+            association_margin=(
+                None if track.association_margin is None else float(track.association_margin)
+            ),
+            association_reciprocal=track.association_reciprocal,
         )
 
 

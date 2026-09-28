@@ -867,6 +867,8 @@ class PassagePolicy:
     mode: str = "pilot"
     model_path: str | None = None
     retirement_start_model_path: str | None = None
+    scene_boundary_model_path: str | None = None
+    scene_cardinality_model_path: str | None = None
     candidate_id: str | None = None
     shadow: bool = False
 
@@ -886,6 +888,16 @@ class PassagePolicy:
                 )
         if self.mode == "pilot" and self.retirement_start_model_path:
             raise ValueError("pilot passage must not configure retirement_start_model_path")
+        if self.mode == "pilot" and self.scene_boundary_model_path:
+            raise ValueError("pilot passage must not configure scene_boundary_model_path")
+        if self.mode == "pilot" and self.scene_cardinality_model_path:
+            raise ValueError("pilot passage must not configure scene_cardinality_model_path")
+        if self.scene_boundary_model_path and self.mode != "retirement_residual":
+            raise ValueError("scene_boundary_model_path requires retirement_residual passage")
+        if self.scene_cardinality_model_path and self.mode != "retirement_residual":
+            raise ValueError("scene_cardinality_model_path requires retirement_residual passage")
+        if self.scene_cardinality_model_path and not self.scene_boundary_model_path:
+            raise ValueError("scene_cardinality_model_path requires scene_boundary_model_path")
         if self.shadow and not self.enabled:
             raise ValueError("passage.shadow requires passage.enabled=true")
         if self.shadow and not str(self.candidate_id or "").strip():
@@ -979,6 +991,8 @@ def load_production_config(path: str | Path) -> ProductionConfig:
         "mode",
         "model_path",
         "retirement_start_model_path",
+        "scene_boundary_model_path",
+        "scene_cardinality_model_path",
         "candidate_id",
         "shadow",
     }
@@ -1084,6 +1098,14 @@ def load_production_config(path: str | Path) -> ProductionConfig:
         retirement_start_model_path=_optional_config_path(
             config_path,
             passage.get("retirement_start_model_path"),
+        ),
+        scene_boundary_model_path=_optional_config_path(
+            config_path,
+            passage.get("scene_boundary_model_path"),
+        ),
+        scene_cardinality_model_path=_optional_config_path(
+            config_path,
+            passage.get("scene_cardinality_model_path"),
         ),
         candidate_id=(
             None

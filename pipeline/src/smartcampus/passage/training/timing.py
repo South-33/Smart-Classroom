@@ -76,6 +76,9 @@ def camera_pair_source_skew_ms(
     rng = random.Random(_derived_seed(world_seed, f"camera-timing:{profile_name}"))
     base = max(-38.0, min(38.0, rng.gauss(0.0, 13.0)))
     frame_period_ms = 1000.0 / fps
+    # The signed skew is split evenly across the two camera clocks. Bound its
+    # per-frame change so neither synthetic capture timestamp can move backward.
+    max_skew_step_ms = max(0.0, 2.0 * frame_period_ms - 1e-6)
     result: list[float] = []
     for frame_index in range(frame_count):
         if frame_index:
@@ -86,7 +89,13 @@ def camera_pair_source_skew_ms(
         slip = 0.0
         if rng.random() < 0.006:
             slip = frame_period_ms if rng.random() < 0.5 else -frame_period_ms
-        result.append(max(-45.0, min(45.0, base + slip)))
+        resolved = max(-45.0, min(45.0, base + slip))
+        if result:
+            resolved = max(
+                result[-1] - max_skew_step_ms,
+                min(result[-1] + max_skew_step_ms, resolved),
+            )
+        result.append(resolved)
     return result
 
 

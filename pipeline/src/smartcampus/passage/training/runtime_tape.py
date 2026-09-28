@@ -131,6 +131,8 @@ def _sequence_observation(row: Mapping[str, Any]) -> TrackSequenceObservation:
             and not isinstance(point, (str, bytes))
             and len(point) >= 3
         )
+    association = row.get("association")
+    association = association if isinstance(association, Mapping) else {}
     return TrackSequenceObservation(
         camera_role=str(row["camera_role"]),  # type: ignore[arg-type]
         timestamp_ms=float(row["timestamp_ms"]),
@@ -138,6 +140,20 @@ def _sequence_observation(row: Mapping[str, Any]) -> TrackSequenceObservation:
         frame_size=tuple(int(value) for value in row["frame_size"]),  # type: ignore[arg-type]
         detection_confidence=float(row["detection_confidence"]),
         pose_keypoints=pose,
+        association_stage=(
+            None if association.get("stage") is None else str(association.get("stage"))
+        ),
+        association_cost=(
+            None if association.get("cost") is None else float(association["cost"])
+        ),
+        association_margin=(
+            None if association.get("margin") is None else float(association["margin"])
+        ),
+        association_reciprocal=(
+            None
+            if association.get("reciprocal") is None
+            else bool(association["reciprocal"])
+        ),
     )
 
 

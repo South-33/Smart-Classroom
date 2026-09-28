@@ -278,7 +278,9 @@
     "mode": "retirement_residual",
     "model_path": "pipeline/src/smartcampus/passage/retirement_parent_seed20270421.pt",
     "retirement_start_model_path": "pipeline/src/smartcampus/passage/retirement_short_start_seed20270421.pt",
-    "candidate_id": "retirement-residual-h512-h025-s421",
+    "scene_boundary_model_path": "pipeline/src/smartcampus/passage/retirement_scene_boundary_lifecycle_v1_seed20261120.pt",
+    "scene_cardinality_model_path": "pipeline/src/smartcampus/passage/retirement_scene_cardinality_partial_v1_seed20261120.pt",
+    "candidate_id": "retirement-residual-scene-cardinality-v1-s1120",
     "shadow": true
   },
   "resources": {

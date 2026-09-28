@@ -9,7 +9,9 @@ from __future__ import annotations
 
 import argparse
 from collections import Counter
+from concurrent.futures import ProcessPoolExecutor
 from dataclasses import asdict
+from functools import partial
 import json
 import math
 from pathlib import Path
@@ -99,6 +101,8 @@ def _runtime_for_world(
     parent_model: Path,
     world_id: str,
     retirement_start_model: Path | None,
+    scene_boundary_model: Path | None = None,
+    scene_cardinality_model: Path | None = None,
 ):
     if kind == "retirement_residual":
         if retirement_start_model is None:
@@ -106,6 +110,8 @@ def _runtime_for_world(
         return PassageRetirementResidualRuntime(
             parent_model_path=parent_model,
             retirement_start_model_path=retirement_start_model,
+            scene_boundary_model_path=scene_boundary_model,
+            scene_cardinality_model_path=scene_cardinality_model,
             run_id=world_id,
             candidate_id="synthetic-runtime-evaluation",
         )
@@ -144,16 +150,33 @@ def _prepare_worlds(
     items,
     *,
     start_observe_seconds: float,
+    dataset_workers: int = 1,
+    executor: ProcessPoolExecutor | None = None,
 ):
     """Build tracker/pose runtime tapes once so runtime comparisons reuse identical input."""
 
-    prepared = []
-    for item in items:
-        build = samples_for_world(item, start_observe_seconds=start_observe_seconds)
-        if build.tape is None:
-            raise RuntimeError("synthetic world did not retain its runtime tape")
-        prepared.append((item, build))
-    return prepared
+    if dataset_workers < 1:
+        raise ValueError("dataset_workers must be positive")
+    worker = partial(samples_for_world, start_observe_seconds=start_observe_seconds)
+    owned_executor: ProcessPoolExecutor | None = None
+    active_executor = executor
+    if active_executor is None and dataset_workers > 1 and len(items) > 1:
+        owned_executor = ProcessPoolExecutor(max_workers=dataset_workers)
+        active_executor = owned_executor
+    if active_executor is not None and len(items) > 1:
+        builds = active_executor.map(worker, items, chunksize=1)
+    else:
+        builds = map(worker, items)
+    try:
+        prepared = []
+        for item, build in zip(items, builds, strict=True):
+            if build.tape is None:
+                raise RuntimeError("synthetic world did not retain its runtime tape")
+            prepared.append((item, build))
+        return prepared
+    finally:
+        if owned_executor is not None:
+            owned_executor.shutdown(wait=True, cancel_futures=True)
 
 
 def _evaluate_worlds(
@@ -162,6 +185,8 @@ def _evaluate_worlds(
     parent_model: Path,
     start_observe_seconds: float,
     retirement_start_model: Path | None = None,
+    scene_boundary_model: Path | None = None,
+    scene_cardinality_model: Path | None = None,
 ) -> tuple[dict[str, Any], dict[str, int], list[dict[str, Any]], dict[str, Any]]:
     kind = _runtime_kind(retirement_start_model=retirement_start_model)
     all_events = []
@@ -179,6 +204,8 @@ def _evaluate_worlds(
             parent_model=parent_model,
             world_id=world_id,
             retirement_start_model=retirement_start_model,
+            scene_boundary_model=scene_boundary_model,
+            scene_cardinality_model=scene_cardinality_model,
         )
         snapshot = replay_runtime_tape(runtime, build.tape)
         events = settled_events_from_snapshot(snapshot, stream_id=world_id)
@@ -205,6 +232,40 @@ def _evaluate_worlds(
             runtime_counters[key] += int(snapshot.get(key, 0) or 0)
         for key, value in (snapshot.get("residual_counters") or {}).items():
             runtime_counters[f"residual.{key}"] += int(value)
+        residual_policy = snapshot.get("retirement_residual_policy") or {}
+        scene_policy = (
+            residual_policy.get("scene_boundary")
+            if isinstance(residual_policy, Mapping)
+            else None
+        )
+        if isinstance(scene_policy, Mapping):
+            for key in (
+                "rescue_total",
+                "duplicate_suppressed_total",
+                "primary_owned_suppressed_total",
+                "outside_lifecycle_suppressed_total",
+                "cardinality_single_veto_total",
+                "cardinality_single_release_total",
+                "prediction_total",
+                "paired_event_total",
+                "inference_total",
+            ):
+                runtime_counters[f"scene.{key}"] += int(scene_policy.get(key, 0) or 0)
+            cardinality_policy = scene_policy.get("cardinality")
+            if isinstance(cardinality_policy, Mapping):
+                for key in (
+                    "rescue_total",
+                    "evaluation_total",
+                    "low_confidence_total",
+                    "ambiguous_candidate_total",
+                    "duplicate_override_total",
+                    "zero_veto_total",
+                    "outside_scope_total",
+                    "inference_total",
+                ):
+                    runtime_counters[f"scene.cardinality.{key}"] += int(
+                        cardinality_policy.get(key, 0) or 0
+                    )
 
         world_metrics = _score_settled_events(
             events,
@@ -234,6 +295,42 @@ def _evaluate_worlds(
                     "events": [_event_payload(row) for row in snapshot.get("events") or ()],
                     "recent_decisions": list(snapshot.get("recent_decisions") or ()),
                     "residual_counters": dict(snapshot.get("residual_counters") or {}),
+                    "scene_lifecycle_episodes": (
+                        list(scene_policy.get("recent_lifecycle_episodes") or ())
+                        if isinstance(scene_policy, Mapping)
+                        else []
+                    ),
+                    "scene_counters": (
+                        {
+                            key: scene_policy.get(key)
+                            for key in (
+                                "rescue_total",
+                                "duplicate_suppressed_total",
+                                "primary_owned_suppressed_total",
+                                "outside_lifecycle_suppressed_total",
+                                "prediction_total",
+                                "paired_event_total",
+                                "pending_boundary_evidence",
+                            )
+                        }
+                        if isinstance(scene_policy, Mapping)
+                        else {}
+                    ),
+                    "scene_cardinality_counters": (
+                        {
+                            key: cardinality_policy.get(key)
+                            for key in (
+                                "rescue_total",
+                                "evaluation_total",
+                                "low_confidence_total",
+                                "ambiguous_candidate_total",
+                                "outside_scope_total",
+                                "inference_total",
+                            )
+                        }
+                        if isinstance(cardinality_policy, Mapping)
+                        else {}
+                    ),
                 }
             )
 
@@ -267,6 +364,20 @@ def main(argv: Sequence[str] | None = None) -> None:
     parser.add_argument("--family-count", type=int, default=100)
     parser.add_argument("--base-seed", type=int, default=20260917)
     parser.add_argument(
+        "--world-id",
+        action="append",
+        default=[],
+        help=(
+            "replay only the named deterministic world id; repeat for a focused failure set"
+        ),
+    )
+    parser.add_argument(
+        "--dataset-workers",
+        type=int,
+        default=1,
+        help="parallel workers for deterministic tracker/pose tape preparation",
+    )
+    parser.add_argument(
         "--retirement-start-model",
         type=Path,
         help=(
@@ -274,14 +385,36 @@ def main(argv: Sequence[str] | None = None) -> None:
             "synthetic checkpoint only when a track retires before the parent start decision"
         ),
     )
+    parser.add_argument(
+        "--scene-boundary-model",
+        type=Path,
+        help=(
+            "add the paired camera-local scene-boundary residual to the "
+            "retirement-residual runtime"
+        ),
+    )
+    parser.add_argument(
+        "--scene-cardinality-model",
+        type=Path,
+        help=(
+            "add the anonymous partial-lifecycle cardinality residual on top of the "
+            "paired scene-boundary residual"
+        ),
+    )
     parser.add_argument("--report", type=Path)
     args = parser.parse_args(argv)
 
     kind = _runtime_kind(retirement_start_model=args.retirement_start_model)
+    if args.scene_boundary_model is not None and kind != "retirement_residual":
+        parser.error("--scene-boundary-model requires --retirement-start-model")
+    if args.scene_cardinality_model is not None and args.scene_boundary_model is None:
+        parser.error("--scene-cardinality-model requires --scene-boundary-model")
     if not math.isfinite(args.scale) or args.scale < 0.0:
         parser.error("--scale must be finite and non-negative")
     if args.family_count < 1:
         parser.error("--family-count must be positive")
+    if args.dataset_workers < 1:
+        parser.error("--dataset-workers must be positive")
     family_specs = load_family_specs(args.family_spec)
     if args.scale == 0.0 and not family_specs:
         parser.error("--scale 0 requires at least one usable --family-spec")
@@ -303,12 +436,21 @@ def main(argv: Sequence[str] | None = None) -> None:
         family_specs=family_specs,
         family_count=args.family_count,
     )
+    if args.world_id:
+        requested = set(args.world_id)
+        selected = [item for item in items if str(item.world.world_id) in requested]
+        found = {str(item.world.world_id) for item in selected}
+        missing = sorted(requested - found)
+        if missing:
+            parser.error(f"unknown --world-id values for this dataset: {missing}")
+        items = selected
 
     total_started = time.perf_counter()
     phase = time.perf_counter()
     prepared_items = _prepare_worlds(
         items,
         start_observe_seconds=start_observe_seconds,
+        dataset_workers=args.dataset_workers,
     )
     preparation_seconds = time.perf_counter() - phase
 
@@ -318,6 +460,8 @@ def main(argv: Sequence[str] | None = None) -> None:
         parent_model=args.parent_model,
         start_observe_seconds=start_observe_seconds,
         retirement_start_model=args.retirement_start_model,
+        scene_boundary_model=args.scene_boundary_model,
+        scene_cardinality_model=args.scene_cardinality_model,
     )
     candidate_seconds = time.perf_counter() - started
 
@@ -330,6 +474,7 @@ def main(argv: Sequence[str] | None = None) -> None:
             parent_model=args.parent_model,
             start_observe_seconds=start_observe_seconds,
             retirement_start_model=None,
+            scene_boundary_model=None,
         )
         parent_baseline_seconds = time.perf_counter() - phase
         parent_baseline = {
@@ -347,6 +492,14 @@ def main(argv: Sequence[str] | None = None) -> None:
             "retirement_start_model": (
                 None if args.retirement_start_model is None else str(args.retirement_start_model)
             ),
+            "scene_boundary_model": (
+                None if args.scene_boundary_model is None else str(args.scene_boundary_model)
+            ),
+            "scene_cardinality_model": (
+                None
+                if args.scene_cardinality_model is None
+                else str(args.scene_cardinality_model)
+            ),
             "parent_model": {
                 "path": str(args.parent_model),
                 "sha256": parent_sha,
@@ -362,6 +515,8 @@ def main(argv: Sequence[str] | None = None) -> None:
             "family_count": args.family_count if family_specs else 0,
             "start_observe_seconds": start_observe_seconds,
             "worlds": len(items),
+            "world_filter": list(args.world_id),
+            "dataset_workers": args.dataset_workers,
             "note": (
                 "Each world is regenerated deterministically once, then its retained production-"
                 "shaped runtime tape is replayed through fresh runtime instances. Truth is "
