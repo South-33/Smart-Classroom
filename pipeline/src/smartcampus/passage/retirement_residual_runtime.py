@@ -904,6 +904,7 @@ class PassageRetirementResidualRuntime(PassagePilotRuntime):
                 "closed_lifecycle_episodes": len(self._scene_closed_episodes),
                 "lifecycle_close_total": self._scene_lifecycle_close_total,
                 "lifecycle_active": self._scene_lifecycle_start_ms is not None,
+                "lifecycle_start_ms": self._scene_lifecycle_start_ms,
                 "buffered_primary_single_events": len(self._primary_pending_single_events),
                 "cardinality_single_veto_total": self._cardinality_single_veto_count,
                 "cardinality_single_release_total": self._cardinality_single_release_count,

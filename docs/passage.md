@@ -43,18 +43,22 @@ source/model hashes in that receipt. Later ownership edits do not inherit it.
 
 Resolve these before further event-budget policy sweeps:
 
-- **Bound event latency and retained state.** The current owner waits until all local
-  tracks and settlement evidence are gone before closing an episode. A lingering
-  background person can hold single events indefinitely. Exercise continuous streams
-  with background traffic and several crossings, without resetting at each small world.
-  Report emission delay and maximum pending state, not just eventual event counts.
-- **Make cardinality padding-independent.** Its GroupNorm includes padded timesteps;
-  changing masked padding changed an identical input's count confidence in review.
-  Fix the training/serving representation together and retrain synthetically. Do not
-  silently load the old weights into a different normalization contract.
-- **Cover overflow and truncation.** Counts currently stop at two per direction and
-  scene history retains 60 seconds. Larger or longer episodes must not silently become
-  exact two-event budgets. Test three-plus crossings, overlaps and missing-camera cases.
+- **Bound event latency and retained state.** Deferred primary singles no longer wait
+  for unrelated tracks after settlement evidence is idle, and the persistent-background
+  regression now releases. That does not solve episode ownership as a whole: a fresh
+  four-seed runtime matrix with multi-crossing worlds still reached 9.84 s worst-seed
+  p95 latency, 11.56 s maximum latency and 26.27 s lifecycle age. Prefer removing the
+  long-lived episode dependency over adding more close conditions.
+- **Retrain/qualify the padding-independent cardinality contract if cardinality remains.**
+  v2/v3 directional cardinality normalizes each timestep independently, and v3 represents
+  `0 / 1 / 2 / 3+` per direction. The configured v1 artifact deliberately keeps its
+  original padding-sensitive GroupNorm semantics so old weights are never reinterpreted.
+  A widened count head is not sufficient by itself: fresh runtime multi-crossing evidence
+  still misses heavily because lifecycle ownership and event timing remain coupled.
+- **Cover long-stream truncation and repeated events.** Scene history still retains 60
+  seconds and lifecycle ownership can span several crossings. Exercise three-plus
+  crossings, overlaps, camera interruptions and repeated interactions without resetting
+  runtime state between small worlds.
 - **Verify transfer.** Review real events/non-events for the selected implementation.
   More seeds from six existing synthetic families do not establish new physical coverage.
 
