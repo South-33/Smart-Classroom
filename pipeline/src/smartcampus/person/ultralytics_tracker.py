@@ -44,26 +44,39 @@ def prepare_detector_frame(frame: np.ndarray, max_side: int | None) -> np.ndarra
     gain = min(target_height / source_height, target_width / source_width)
     resized_width = int(round(source_width * gain))
     resized_height = int(round(source_height * gain))
-    resized = cv2.resize(
-        frame,
-        (resized_width, resized_height),
-        interpolation=cv2.INTER_LINEAR,
-    )
     pad_width = target_width - resized_width
     pad_height = target_height - resized_height
     left = int(round(pad_width / 2.0 - 0.1))
     right = int(round(pad_width / 2.0 + 0.1))
     top = int(round(pad_height / 2.0 - 0.1))
     bottom = int(round(pad_height / 2.0 + 0.1))
-    return cv2.copyMakeBorder(
-        resized,
-        top,
-        bottom,
-        left,
-        right,
-        cv2.BORDER_CONSTANT,
-        value=(114, 114, 114),
+    # Build the final letterbox once and resize directly into its content ROI.
+    # The previous path allocated an intermediate resized frame and then copied
+    # the whole image again through copyMakeBorder. This produces byte-identical
+    # Ultralytics letterbox pixels with one less full-frame allocation/copy.
+    prepared = np.empty(
+        (target_height, target_width, frame.shape[2]),
+        dtype=frame.dtype,
     )
+    if top:
+        prepared[:top].fill(114)
+    if bottom:
+        prepared[target_height - bottom :].fill(114)
+    if left:
+        prepared[top : target_height - bottom, :left].fill(114)
+    if right:
+        prepared[top : target_height - bottom, target_width - right :].fill(114)
+    content = prepared[
+        top : target_height - bottom,
+        left : target_width - right,
+    ]
+    cv2.resize(
+        frame,
+        (resized_width, resized_height),
+        dst=content,
+        interpolation=cv2.INTER_LINEAR,
+    )
+    return prepared
 
 
 def detector_to_original_xyxy(

@@ -120,11 +120,13 @@ export function HealthPage({ status }: { status: SmartCampusStatus | null }) {
   const recording = metric(status, "batch_recording_hotpath_ms");
 
   const yolo = metric(status, "yolo_ms");
+  const yoloBatch = metric(status, "batch_size");
   const yoloPre = metric(status, "yolo_preprocess_ms");
   const yoloInfer = metric(status, "yolo_inference_ms");
   const yoloPost = metric(status, "yolo_postprocess_ms");
 
   const pose = metric(status, "pose_decode_ms");
+  const poseBatch = metric(status, "pose_batch_size");
   const posePre = metric(status, "pose_preprocess_ms");
   const poseInfer = metric(status, "pose_inference_ms");
   const posePost = metric(status, "pose_postprocess_ms");
@@ -235,6 +237,7 @@ export function HealthPage({ status }: { status: SmartCampusStatus | null }) {
             warn={15}
             bad={25}
             details={[
+              { label: "Batch", value: fmt(yoloBatch.current_2s, 0) },
               { label: "Input prep", value: fmtMetric(yoloPre) },
               { label: "Inference wall", value: fmtMetric(yoloInfer) },
               { label: "Decode", value: fmtMetric(yoloPost) },
@@ -244,6 +247,7 @@ export function HealthPage({ status }: { status: SmartCampusStatus | null }) {
             label="Pose"
             value={pose}
             details={[
+              { label: "Batch", value: fmt(poseBatch.current_2s, 0) },
               { label: "Preprocess", value: fmtMetric(posePre) },
               { label: "Inference wall", value: fmtMetric(poseInfer) },
               { label: "Decode", value: fmtMetric(posePost) },

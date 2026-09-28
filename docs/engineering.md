@@ -1,4 +1,4 @@
-﻿# Engineering notes
+# Engineering notes
 
 This file describes the current production architecture and the rules that keep it stable. It is not an experiment log. Old benchmark details and rejected prototypes belong in Git history.
 
@@ -45,6 +45,16 @@ Both YOLO TensorRT engines are built as FP16, dynamic B1/B2 engines with the can
 Pose receives the detector's already-prepared GPU tensor. It must not upload, recolor, normalize, or resize the camera image again on the production path.
 
 `prepare_yolo_engine.py`, readiness checks, CUDA graph capture, and the pose runner all read the same canonical geometry from `pipeline_contract.py`. A detector engine built around a different export size is a readiness failure.
+
+### Keep frame ownership single-pass
+
+Each camera capture owns one full-resolution source frame and one detector letterbox. Detector input conversion writes directly into the fixed CUDA-graph input buffer. Pose borrows that prepared GPU tensor when its B1/B2 shape matches, so it does not repeat camera upload or normalization.
+
+After inference, preview takes the already-resized detector content instead of copying the 1080p source. Recording keeps the full-resolution lease only for its worker, where the requested 960x540 frame is produced into a reusable buffer. Preview and recording workers also reuse their resize storage, and small TensorRT outputs reuse CPU buffers.
+
+Detector batch size follows the camera batch and is normally B2. Pose only runs for camera frames with tracked people, so it may be B0, B1, or B2. The health UI exposes both batch sizes; compare model timings only when the workloads match.
+
+Status JSON construction, percentile calculation, and Jetson memory/power/thermal/clock probes stay outside the inference loop. Slow resource probes are cached because they do not need the 2 Hz status cadence.
 
 ### SFSORT owns physical track continuity
 

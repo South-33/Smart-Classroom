@@ -733,6 +733,8 @@ class TopDownPoseTracker:
                     person_tracks=person_tracks,
                     detector_imgsz=base_result.detector_imgsz,
                     auxiliary_detections=base_result.auxiliary_detections,
+                    tracker_active_ids=base_result.tracker_active_ids,
+                    tracker_lost_ids=base_result.tracker_lost_ids,
                 )
             )
 

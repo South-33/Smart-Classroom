@@ -72,13 +72,18 @@ def resize_preview(
     *,
     max_width: int,
     max_height: int,
+    dst: np.ndarray | None = None,
 ) -> tuple[np.ndarray, float]:
     height, width = frame.shape[:2]
     scale = min(1.0, max_width / max(1, width), max_height / max(1, height))
     if scale >= 1.0:
         return np.ascontiguousarray(frame), 1.0
     size = (max(1, round(width * scale)), max(1, round(height * scale)))
-    return cv2.resize(frame, size, interpolation=cv2.INTER_AREA), scale
+    expected_shape = (size[1], size[0], frame.shape[2])
+    if dst is None or dst.shape != expected_shape or dst.dtype != frame.dtype:
+        dst = np.empty(expected_shape, dtype=frame.dtype)
+    cv2.resize(frame, size, dst=dst, interpolation=cv2.INTER_AREA)
+    return dst, scale
 
 
 def _rect_overlap_area(
@@ -329,6 +334,7 @@ class PreviewPublisher:
         if not 0.0 < self.bbox_smoothing_beta <= 1.0:
             raise ValueError("bbox_smoothing_beta must be in (0, 1]")
         self._box_states: dict[tuple[str, int], _PreviewBoxState] = {}
+        self._resize_buffers: dict[str, np.ndarray] = {}
         self.timing_callback = timing_callback
         self._overlay_lock = threading.Lock()
         # Operator preview defaults to identity/track information without the
@@ -534,7 +540,10 @@ class PreviewPublisher:
                         item.frame,
                         max_width=self.max_width,
                         max_height=self.max_height,
+                        dst=self._resize_buffers.get(item.slot_id),
                     )
+                    if preview is not item.frame:
+                        self._resize_buffers[item.slot_id] = preview
                     presentation_boxes = self._presentation_boxes(
                         item.slot_id,
                         item.frame_index,

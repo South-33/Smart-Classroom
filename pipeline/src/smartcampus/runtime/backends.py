@@ -49,6 +49,7 @@ def create_person_tracker(
             config.model.topdown_pose_engine_path,
         ),
         input_size=config.model.topdown_pose_input,
+        shared_graph_inputs=base.cuda_graph_inputs(),
     )
 
     return TopDownPoseTracker(

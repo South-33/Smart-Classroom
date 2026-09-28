@@ -44,17 +44,22 @@ def split_prepared_end2end_rows(
     """
 
     values = np.asarray(rows, dtype=np.float32).reshape(-1, 6)
-    class_ids = values[:, 5].astype(np.int32)
     normal_confidence = float(confidence)
     tracker_confidence = (
         normal_confidence if person_confidence is None else float(person_confidence)
     )
+    scores = values[:, 4]
+    class_ids = values[:, 5]
+    auxiliary_classes = (
+        (class_ids == 62.0)
+        | (class_ids == 63.0)
+        | (class_ids == 67.0)
+    )
     auxiliary = values[
-        (values[:, 4] > normal_confidence)
-        & np.isin(class_ids, tuple(AUXILIARY_DISPLAY_CLASSES))
+        (scores > normal_confidence) & auxiliary_classes
     ][: max(0, int(auxiliary_limit))]
     people = values[
-        (values[:, 4] > tracker_confidence) & (class_ids == 0)
+        (scores > tracker_confidence) & (class_ids == 0.0)
     ][: max(0, int(person_limit))]
     return (
         np.asarray(people, dtype=np.float32),
@@ -75,6 +80,8 @@ class BatchedTrackResult:
     person_tracks: list[PersonTrack]
     detector_imgsz: tuple[int, int] | None
     auxiliary_detections: tuple[AuxiliaryDetection, ...] = ()
+    tracker_active_ids: tuple[int, ...] = ()
+    tracker_lost_ids: tuple[int, ...] = ()
 
 
 def common_detector_imgsz(
@@ -194,6 +201,7 @@ class UltralyticsBatchedByteTracker:
         self._prepared_cuda_rgb: torch.Tensor | None = None
         self._prepared_cuda_input: torch.Tensor | None = None
         self._prepared_rgb_index: torch.Tensor | None = None
+        self._prepared_output_cpu: torch.Tensor | None = None
         # Borrowed by the downstream pose model during the same observation
         # tick. It is valid only until the next detector call and must never be
         # retained by pose/recognition code.
@@ -206,6 +214,10 @@ class UltralyticsBatchedByteTracker:
 
     def set_forensic_trace(self, enabled: bool) -> None:
         self.forensic_trace_enabled = bool(enabled)
+
+    def cuda_graph_inputs(self) -> dict[tuple[int, ...], torch.Tensor] | None:
+        graphs = getattr(self, "_cuda_graphs", None)
+        return None if graphs is None else graphs.input_buffers()
 
     def set_frame_rates(
         self,
@@ -266,10 +278,21 @@ class UltralyticsBatchedByteTracker:
                 dtype=torch.uint8,
                 device=device,
             )
-            self._prepared_cuda_input = torch.empty(
-                (batch_size, 3, height, width),
-                dtype=input_dtype,
-                device=device,
+            graph_input = None
+            graphs = getattr(self, "_cuda_graphs", None)
+            if graphs is not None:
+                graph_input = graphs.input_buffer(
+                    (batch_size, 3, height, width),
+                    dtype=input_dtype,
+                )
+            self._prepared_cuda_input = (
+                graph_input
+                if graph_input is not None
+                else torch.empty(
+                    (batch_size, 3, height, width),
+                    dtype=input_dtype,
+                    device=device,
+                )
             )
             self._prepared_rgb_index = torch.tensor(
                 [2, 1, 0],
@@ -298,8 +321,9 @@ class UltralyticsBatchedByteTracker:
             rgb_index,
             out=cuda_rgb,
         )
-        cuda_input.copy_(cuda_rgb)
-        cuda_input.mul_(1.0 / 255.0)
+        # Convert uint8 -> model dtype and normalize in one CUDA kernel. The
+        # previous copy_ + mul_ sequence launched twice for the same tensor.
+        torch.mul(cuda_rgb, 1.0 / 255.0, out=cuda_input)
         return cuda_input
 
     def _predict_prepared_end2end(
@@ -372,7 +396,12 @@ class UltralyticsBatchedByteTracker:
             return None
 
         postprocess_started_ns = inference_end_ns
-        rows_by_frame = prediction.detach().cpu().numpy()
+        from ..tensorrt_graph import copy_to_reusable_cpu
+
+        self._prepared_output_cpu, rows_by_frame = copy_to_reusable_cpu(
+            prediction.detach(),
+            getattr(self, "_prepared_output_cpu", None),
+        )
         results: list[SimpleNamespace] = []
         for frame, rows in zip(model_frames, rows_by_frame, strict=True):
             people, auxiliary = split_prepared_end2end_rows(
@@ -652,22 +681,22 @@ class UltralyticsBatchedByteTracker:
                     stream_tracking_ms = (time.perf_counter() - tracking_started) * 1000.0
                     tracking_ms += stream_tracking_ms
             tracking_ms_by_stream.append(stream_tracking_ms)
-            tracker_state_counts.append(
-                (
-                    len(getattr(tracker, "tracked_stracks", ())),
-                    len(getattr(tracker, "lost_stracks", ())),
-                )
-            )
-            active_track_ids = {
-                int(t.track_id)
-                for t in getattr(tracker, "tracked_stracks", [])
-                if getattr(t, "is_activated", True)
-            }
+            tracked_stracks = tuple(getattr(tracker, "tracked_stracks", ()) or ())
+            lost_stracks = tuple(getattr(tracker, "lost_stracks", ()) or ())
+            tracker_state_counts.append((len(tracked_stracks), len(lost_stracks)))
             active_track_state = {
                 int(t.track_id): t
-                for t in getattr(tracker, "tracked_stracks", [])
+                for t in tracked_stracks
                 if getattr(t, "is_activated", True)
             }
+            tracker_active_ids = tuple(sorted(active_track_state))
+            tracker_lost_ids = tuple(
+                sorted(
+                    int(t.track_id)
+                    for t in lost_stracks
+                    if isinstance(getattr(t, "track_id", None), (int, np.integer))
+                )
+            )
             person_tracks: list[PersonTrack] = []
             auxiliary_detections: list[AuxiliaryDetection] = []
             for auxiliary_row in np.asarray(
@@ -700,7 +729,7 @@ class UltralyticsBatchedByteTracker:
                 )
             for row in tracked:
                 x1, y1, x2, y2, track_id, score, class_id = row[:7]
-                if active_track_ids and int(track_id) not in active_track_ids:
+                if active_track_state and int(track_id) not in active_track_state:
                     continue
                 class_index = int(class_id)
                 class_name = self._class_name(result.names, class_index)
@@ -763,6 +792,8 @@ class UltralyticsBatchedByteTracker:
                     person_tracks=person_tracks,
                     detector_imgsz=detector_imgsz,
                     auxiliary_detections=tuple(auxiliary_detections),
+                    tracker_active_ids=tracker_active_ids,
+                    tracker_lost_ids=tracker_lost_ids,
                 )
             )
         self.last_pose_decode_ms = output_decode_ms

@@ -57,10 +57,12 @@ const sections: Section[] = [
     source: "global",
     rows: [
       { key: "yolo_ms", label: "YOLO total", note: "Prepared detector call: input prep, TensorRT inference, compact decode." },
+      { key: "batch_size", label: "YOLO batch", unit: "", note: "Number of camera frames in the detector pass; normally B2 for the paired cameras." },
       { key: "yolo_preprocess_ms", label: "YOLO input prep", note: "Upload, color/layout conversion and FP16 normalization.", warn: 3, bad: 5 },
       { key: "yolo_inference_ms", label: "YOLO inference wall", note: "Caller-wall inference bucket. It also absorbs queued GPU input conversion because TensorRT completes synchronously.", warn: 15, bad: 25 },
       { key: "yolo_postprocess_ms", label: "YOLO result decode", note: "Copy and filter compact end-to-end detections.", warn: 2, bad: 5 },
       { key: "pose_decode_ms", label: "Pose total", note: "Pose preprocess, accelerator inference and result decode." },
+      { key: "pose_batch_size", label: "Pose batch", unit: "", note: "Only camera frames with tracked people are sent to pose, so this is often B1 while YOLO remains B2." },
       { key: "pose_preprocess_ms", label: "Pose preprocess", note: "Known-box pose input preparation." },
       { key: "pose_inference_ms", label: "Pose inference wall", note: "Caller-wall pose inference on the detector's already-prepared GPU tensor. Do not compare it as a pure kernel time against YOLO." },
       { key: "pose_postprocess_ms", label: "Pose result decode", note: "Pose output decode and keypoint projection." },

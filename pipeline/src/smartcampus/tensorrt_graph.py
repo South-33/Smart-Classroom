@@ -12,6 +12,21 @@ from .jetson_performance import is_jetson
 from .pipeline_contract import CANONICAL_TOPDOWN_POSE_INPUT
 
 
+def copy_to_reusable_cpu(
+    tensor: torch.Tensor,
+    buffer: torch.Tensor | None,
+) -> tuple[torch.Tensor, np.ndarray]:
+    """Copy a small TensorRT output into reusable CPU storage."""
+    if (
+        buffer is None
+        or tuple(buffer.shape) != tuple(tensor.shape)
+        or buffer.dtype != tensor.dtype
+    ):
+        buffer = torch.empty(tuple(tensor.shape), dtype=tensor.dtype, device="cpu")
+    buffer.copy_(tensor, non_blocking=False)
+    return buffer, buffer.numpy()
+
+
 def _camera_shapes(engine: Any) -> tuple[tuple[int, ...], ...]:
     declared = tuple(engine.get_tensor_shape("images"))
     minimum, optimum, maximum = (
@@ -45,7 +60,12 @@ class YoloCudaGraphs:
     """
 
     @classmethod
-    def for_backend(cls, auto_backend: Any) -> YoloCudaGraphs | None:
+    def for_backend(
+        cls,
+        auto_backend: Any,
+        *,
+        shared_inputs: dict[tuple[int, ...], torch.Tensor] | None = None,
+    ) -> YoloCudaGraphs | None:
         if not is_jetson() or not bool(getattr(auto_backend, "end2end", False)):
             return None
         backend = getattr(auto_backend, "backend", auto_backend)
@@ -54,9 +74,14 @@ class YoloCudaGraphs:
             return None
         if not _camera_shapes(engine):
             return None
-        return cls(engine)
+        return cls(engine, shared_inputs=shared_inputs)
 
-    def __init__(self, engine: Any) -> None:
+    def __init__(
+        self,
+        engine: Any,
+        *,
+        shared_inputs: dict[tuple[int, ...], torch.Tensor] | None = None,
+    ) -> None:
         import tensorrt as trt
 
         self._engine = engine
@@ -77,13 +102,18 @@ class YoloCudaGraphs:
             if context is None or not context.set_input_shape("images", shape):
                 raise RuntimeError(f"TensorRT rejected graph shape {shape}")
             context.device_memory = self._workspace.data_ptr()
-            buffers = {
-                name: torch.zeros(
-                    tuple(context.get_tensor_shape(name)), device="cuda",
-                    dtype=torch.from_numpy(np.empty((), dtype=trt.nptype(engine.get_tensor_dtype(name)))).dtype,
+            buffers = {}
+            for name in names:
+                tensor_shape = tuple(context.get_tensor_shape(name))
+                tensor_dtype = torch.from_numpy(
+                    np.empty((), dtype=trt.nptype(engine.get_tensor_dtype(name)))
+                ).dtype
+                shared = None if name != "images" or shared_inputs is None else shared_inputs.get(tensor_shape)
+                buffers[name] = (
+                    shared
+                    if shared is not None and shared.dtype == tensor_dtype
+                    else torch.zeros(tensor_shape, device="cuda", dtype=tensor_dtype)
                 )
-                for name in names
-            }
             for name, tensor in buffers.items():
                 if not context.set_tensor_address(name, tensor.data_ptr()):
                     raise RuntimeError(f"TensorRT rejected graph buffer {name}")
@@ -113,10 +143,29 @@ class YoloCudaGraphs:
         with torch.cuda.stream(self._stream):
             # Accept detector storage or its B1 slice without binding the graph
             # to an address that the detector can replace when its batch changes.
-            captured.model_input.copy_(model_input, non_blocking=True)
+            if captured.model_input.data_ptr() != model_input.data_ptr():
+                captured.model_input.copy_(model_input, non_blocking=True)
             captured.graph.replay()
         self._stream.synchronize()
         return captured.outputs
+
+    def input_buffer(
+        self,
+        shape: tuple[int, ...],
+        *,
+        dtype: torch.dtype,
+    ) -> torch.Tensor | None:
+        """Return the fixed graph input when the requested production shape matches."""
+        captured = self._batches.get(tuple(int(value) for value in shape))
+        if captured is None or captured.model_input.dtype != dtype:
+            return None
+        return captured.model_input
+
+    def input_buffers(self) -> dict[tuple[int, ...], torch.Tensor]:
+        return {
+            shape: captured.model_input
+            for shape, captured in self._batches.items()
+        }
 
     def close(self) -> None:
         self._stream.synchronize()

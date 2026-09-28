@@ -79,6 +79,7 @@ class RecordingPublisher:
         self.max_height = int(max_height)
         self._request_path = Path(ipc_dir) / REQUEST_FILENAME
         self._last_request_token = 0
+        self._resize_buffers: dict[str, np.ndarray] = {}
         self.timing_callback = timing_callback
         self.prepare_timing_callback = prepare_timing_callback
         self.writers = {
@@ -236,7 +237,10 @@ class RecordingPublisher:
                             item.frame,
                             max_width=self.max_width,
                             max_height=self.max_height,
+                            dst=self._resize_buffers.get(item.slot_id),
                         )
+                        if recording_frame is not item.frame:
+                            self._resize_buffers[item.slot_id] = recording_frame
                     else:
                         # Keep A/B video indices aligned without storing dark
                         # camera pixels. Burn the reason into the cached frame

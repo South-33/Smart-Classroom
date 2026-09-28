@@ -59,6 +59,7 @@ def test_pose_enrichment_preserves_tracker_association_evidence() -> None:
         keypoints=None,
     )
 
+    assert enriched is base_track
     assert enriched.track_id == 17
     assert enriched.bbox == (102, 122, 302, 622)
     assert enriched.confidence == 0.89

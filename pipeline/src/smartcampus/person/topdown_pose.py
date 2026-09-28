@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from typing import Any
 
 import numpy as np
@@ -59,6 +59,7 @@ class TopDownPoseTracker:
         self.last_topdown_pose_preprocess_ms = 0.0
         self.last_topdown_pose_inference_ms = 0.0
         self.last_topdown_pose_postprocess_ms = 0.0
+        self.last_topdown_pose_batch_size = 0
         self.last_topdown_pose_instances = 0
         self.last_topdown_pose_fresh_instances = 0
         self.last_topdown_pose_cached_instances = 0
@@ -190,13 +191,14 @@ class TopDownPoseTracker:
     ) -> PersonTrack:
         direction = None if keypoints is None else estimate_pose_direction(keypoints, bbox)
         if base_track is not None:
-            return replace(
-                base_track,
-                bbox=bbox,
-                confidence=confidence,
-                pose_keypoints=keypoints,
-                pose_direction=direction,
-            )
+            # The base result is local to this wrapper and is discarded after
+            # pose enrichment. Update that existing slotted track instead of
+            # allocating a second PersonTrack for every active person/frame.
+            base_track.bbox = bbox
+            base_track.confidence = confidence
+            base_track.pose_keypoints = keypoints
+            base_track.pose_direction = direction
+            return base_track
         return PersonTrack(
             track_id=track_id,
             bbox=bbox,
@@ -298,6 +300,7 @@ class TopDownPoseTracker:
         fresh_poses: dict[tuple[int, int], PoseKeypoints] = {}
         self.pose.last_timeline = None
         pre_ms = infer_ms = post_ms = 0.0
+        pose_batch_size = 0
         run_pose = self.pose_schedule == "all" or not detect_now
         tracked_ids_by_output = [set(stream_rois) for stream_rois in rois_by_output]
 
@@ -308,6 +311,7 @@ class TopDownPoseTracker:
                 if tracked_ids
             ]
             if pose_output_indices:
+                pose_batch_size = len(pose_output_indices)
                 from .ultralytics_tracker import prepare_detector_frame
                 from .yolo_pose_frame import match_pose_to_tracks
 
@@ -392,12 +396,15 @@ class TopDownPoseTracker:
                     person_tracks=person_tracks,
                     detector_imgsz=base_result.detector_imgsz,
                     auxiliary_detections=base_result.auxiliary_detections,
+                    tracker_active_ids=base_result.tracker_active_ids,
+                    tracker_lost_ids=base_result.tracker_lost_ids,
                 )
             )
 
         self.last_topdown_pose_preprocess_ms = pre_ms
         self.last_topdown_pose_inference_ms = infer_ms
         self.last_topdown_pose_postprocess_ms = post_ms
+        self.last_topdown_pose_batch_size = pose_batch_size
         self.last_pose_timeline = self.pose.last_timeline
         self.last_pose_preprocess_worker_timelines = list(
             self.pose.last_preprocess_worker_timelines
@@ -429,6 +436,7 @@ class TopDownPoseTracker:
         self.last_topdown_pose_preprocess_ms = 0.0
         self.last_topdown_pose_inference_ms = 0.0
         self.last_topdown_pose_postprocess_ms = 0.0
+        self.last_topdown_pose_batch_size = 0
         self.last_topdown_pose_instances = 0
         self.last_topdown_pose_fresh_instances = 0
         self.last_topdown_pose_cached_instances = 0

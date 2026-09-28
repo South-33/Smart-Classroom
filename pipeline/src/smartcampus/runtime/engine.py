@@ -44,10 +44,10 @@ from .preview_publish import PreviewItem, PreviewPublisher, prepared_detector_co
 from .recording_publish import (
     RecordingPublishItem,
     RecordingPublisher,
-    tracker_lifecycle_snapshot,
 )
 from .recognition import RecognitionPipeline, RecognitionSnapshot
 from .scheduler import FramePacket, LatestFrameScheduler
+from ..person.ultralytics_batched import AuxiliaryDetection
 from ..cameras.adaptive_exposure import AdaptiveExposureController
 from ..cameras.camera_reader_process import CameraReaderProcess
 from ..config import AppConfig
@@ -75,7 +75,9 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 SLOT_IDS = ("A", "B")
+SLOT_INDEX = {slot_id: index for index, slot_id in enumerate(SLOT_IDS)}
 STATUS_INTERVAL_SECONDS = 0.5
+STATUS_RESOURCE_INTERVAL_SECONDS = 2.0
 HEALTH_LOG_INTERVAL_SECONDS = 10.0
 RECORDING_SOURCE_FPS = 30.0
 RECORDING_MAX_WIDTH = 960
@@ -96,11 +98,11 @@ class StreamRuntime:
     exposure: AdaptiveExposureController
     signal_gate: FrameSignalGate | None = None
     processed_rate: RollingRate = field(default_factory=RollingRate)
-    latest_snapshots: list[RecognitionSnapshot] = field(default_factory=list)
+    latest_snapshots: tuple[RecognitionSnapshot, ...] = ()
     latest_frame_index: int = -1
     latest_captured_at: float = 0.0
     latest_frame_size: tuple[int, int] | None = None
-    latest_auxiliary_detections: list[dict[str, Any]] = field(default_factory=list)
+    latest_auxiliary_detections: tuple[AuxiliaryDetection, ...] = ()
     exposure_capture_state: tuple[int, int] | None = None
     stage_metrics: MetricSet = field(
         default_factory=lambda: MetricSet(
@@ -505,6 +507,7 @@ class ProductionEngine:
                 "pose_preprocess_ms",
                 "pose_inference_ms",
                 "pose_postprocess_ms",
+                "pose_batch_size",
                 "pose_fresh_count",
                 "pose_cached_count",
                 "tracking_ms",
@@ -552,6 +555,8 @@ class ProductionEngine:
         self._status_started = False
         self._status_snapshot_count = 0
         self._status_metric_cache: dict[str, Any] | None = None
+        self._status_resource_cache: dict[str, Any] | None = None
+        self._status_resource_cache_at = 0.0
         self._last_recognition_service_at = 0.0
         self._status_thread = threading.Thread(
             target=self._run_status_publisher,
@@ -743,7 +748,7 @@ class ProductionEngine:
                 self.face_embedder,
                 mode="pose",
                 calibration=pose_calibration,
-                stream_index=SLOT_IDS.index(slot_id),
+                stream_index=SLOT_INDEX[slot_id],
             )
             recognition = RecognitionPipeline(
                 self.config,
@@ -905,7 +910,17 @@ class ProductionEngine:
                 continue
             self._inflight_packets = packets
             batch_started = time.perf_counter()
-            stream_indices = [SLOT_IDS.index(packet.slot_id) for packet in packets]
+            stream_indices = [SLOT_INDEX[packet.slot_id] for packet in packets]
+            frames = [packet.frame for packet in packets]
+            frame_indices = [packet.frame_index for packet in packets]
+            timestamps_ms = [packet.captured_at * 1000.0 for packet in packets]
+            detector_frames = [
+                packet.detector_frame if packet.detector_frame is not None else packet.frame
+                for packet in packets
+            ]
+            recognition_pipelines = [
+                self.streams[packet.slot_id].recognition for packet in packets
+            ]
             inference_enabled = [
                 True if self.streams[packet.slot_id].signal_gate is None
                 else self.streams[packet.slot_id].signal_gate.observe(packet.frame)
@@ -916,27 +931,24 @@ class ProductionEngine:
             # competes with fresh camera inference.
             manifest_started = time.perf_counter()
             self._last_model_batch_input_metadata = capture_model_batch_input_metadata(
-                frames=[packet.frame for packet in packets],
+                frames=frames,
                 stream_indices=stream_indices,
                 stream_order=[packet.slot_id for packet in packets],
-                frame_indices=[packet.frame_index for packet in packets],
-                timestamps_ms=[packet.captured_at * 1000.0 for packet in packets],
+                frame_indices=frame_indices,
+                timestamps_ms=timestamps_ms,
                 frame_rates=[self.scheduler.nominal_fps[packet.slot_id] for packet in packets],
             )
             manifest_ms = (time.perf_counter() - manifest_started) * 1000.0
             model_started = time.perf_counter()
             processed = process_model_batch(
                 self.tracker,
-                [packet.frame for packet in packets],
+                frames,
                 stream_indices,
-                [self.streams[packet.slot_id].recognition for packet in packets],
+                recognition_pipelines,
                 self.face_embedder,
-                [packet.frame_index for packet in packets],
-                [packet.captured_at * 1000.0 for packet in packets],
-                detector_frames=[
-                    packet.detector_frame if packet.detector_frame is not None else packet.frame
-                    for packet in packets
-                ],
+                frame_indices,
+                timestamps_ms,
+                detector_frames=detector_frames,
                 inference_enabled=inference_enabled,
             )
             model_ms = (time.perf_counter() - model_started) * 1000.0
@@ -962,6 +974,10 @@ class ProductionEngine:
             self.global_metrics.add(
                 "pose_postprocess_ms",
                 float(getattr(self.tracker, "last_topdown_pose_postprocess_ms", 0.0)),
+            )
+            self.global_metrics.add(
+                "pose_batch_size",
+                float(getattr(self.tracker, "last_topdown_pose_batch_size", 0)),
             )
             self.global_metrics.add(
                 "pose_fresh_count",
@@ -1014,10 +1030,17 @@ class ProductionEngine:
                 sum(lost for _active, lost in self.tracker.last_tracker_state_counts),
             )
             tracker_lifecycle_by_slot = {
-                packet.slot_id: tracker_lifecycle_snapshot(
-                    self.tracker.trackers[SLOT_IDS.index(packet.slot_id)]
+                packet.slot_id: {
+                    "active_track_ids": tuple(
+                        getattr(tracked_result, "tracker_active_ids", ())
+                    ),
+                    "lost_track_ids": tuple(
+                        getattr(tracked_result, "tracker_lost_ids", ())
+                    ),
+                }
+                for packet, tracked_result in zip(
+                    packets, processed.tracked, strict=True
                 )
-                for packet in packets
             }
             passage_ms = 0.0
             if self.passage is not None:
@@ -1094,15 +1117,9 @@ class ProductionEngine:
                 strict=True,
             ):
                 stream = self.streams[packet.slot_id]
-                stream.latest_auxiliary_detections = [
-                    {
-                        "bbox": [int(value) for value in auxiliary.bbox],
-                        "confidence": float(auxiliary.confidence),
-                        "class_id": int(auxiliary.class_id),
-                        "class_name": str(auxiliary.class_name),
-                    }
-                    for auxiliary in getattr(tracked_result, "auxiliary_detections", ())
-                ]
+                stream.latest_auxiliary_detections = tuple(
+                    getattr(tracked_result, "auxiliary_detections", ())
+                )
                 stream.stage_metrics.add("tracking_ms", tracking_ms)
                 # ``scrfd_ms`` is retained in the internal replay contract for
                 # compatibility, but in pose mode it measures cheap candidate
@@ -1143,6 +1160,7 @@ class ProductionEngine:
                     packet.frame,
                     snapshots,
                 )
+                snapshot_tuple = tuple(snapshots)
                 _sync_exposure_if_capture_changed(stream)
                 exposure_started = time.perf_counter()
                 stream.exposure.update(
@@ -1157,7 +1175,7 @@ class ProductionEngine:
                     exposure_ms,
                 )
                 batch_exposure_ms += exposure_ms
-                stream.latest_snapshots = snapshots
+                stream.latest_snapshots = snapshot_tuple
                 stream.latest_frame_index = packet.frame_index
                 stream.latest_captured_at = packet.captured_at
                 stream.latest_frame_size = (packet.frame.shape[1], packet.frame.shape[0])
@@ -1188,7 +1206,7 @@ class ProductionEngine:
                         frame_index=packet.frame_index,
                         captured_at=packet.captured_at,
                         frame=preview_frame,
-                        snapshots=tuple(snapshots),
+                        snapshots=snapshot_tuple,
                         annotation_scale=preview_scale,
                         lease=preview_lease,
                         copy_frame=preview_copy_frame,
@@ -1220,7 +1238,7 @@ class ProductionEngine:
                         captured_at=packet.captured_at,
                         frame=packet.frame if recording_available else None,
                         source_frame_size=(packet.frame.shape[1], packet.frame.shape[0]),
-                        snapshots=tuple(snapshots) if recording_available else (),
+                        snapshots=snapshot_tuple if recording_available else (),
                         engine_run_id=self.run_id,
                         dispatch_id=recording_dispatch_id,
                         recording_available=recording_available,
@@ -1494,6 +1512,20 @@ class ProductionEngine:
     def _publish_status_timed(self, state: str) -> None:
         self._request_status(state)
 
+    def _status_resources(self, now: float) -> dict[str, Any]:
+        if (
+            self._status_resource_cache is None
+            or now - self._status_resource_cache_at >= STATUS_RESOURCE_INTERVAL_SECONDS
+        ):
+            self._status_resource_cache = {
+                "memory": self._memory_snapshot(),
+                "power": jetson_power_snapshot(),
+                "thermal": jetson_thermal_snapshot(),
+                "clocks": jetson_clock_snapshot(),
+            }
+            self._status_resource_cache_at = now
+        return self._status_resource_cache
+
     def _publish_status(self, state: str, *, error: str | None = None) -> None:
         now = time.monotonic()
         if self.attendance is not None:
@@ -1578,9 +1610,15 @@ class ProductionEngine:
                     self._status_track_payload(slot_id, snapshot)
                     for snapshot in stream.latest_snapshots
                 ],
-                "anti_spoof_auxiliary_detections": list(
-                    stream.latest_auxiliary_detections
-                ),
+                "anti_spoof_auxiliary_detections": [
+                    {
+                        "bbox": [int(value) for value in auxiliary.bbox],
+                        "confidence": float(auxiliary.confidence),
+                        "class_id": int(auxiliary.class_id),
+                        "class_name": str(auxiliary.class_name),
+                    }
+                    for auxiliary in stream.latest_auxiliary_detections
+                ],
                 "frame_index": stream.latest_frame_index,
                 "frame_size": stream.latest_frame_size,
                 # Exposure metering stays on the current camera frame, but
@@ -1603,8 +1641,9 @@ class ProductionEngine:
                     else self.recording_preview.last_frame_indices[slot_id]
                 ),
             }
-        memory = self._memory_snapshot()
-        jetson_power = jetson_power_snapshot()
+        resources = self._status_resources(now)
+        memory = resources["memory"]
+        jetson_power = resources["power"]
         health = {
             "uptime_seconds": round(max(0.0, now - self.started_at), 3),
             "system_uptime_seconds": system_uptime_seconds(),
@@ -1752,8 +1791,8 @@ class ProductionEngine:
             "performance_gpu_profile": self.performance.initial_gpu_profile,
             "performance_oc3_fallback_mhz": self.performance.oc3_fallback_mhz,
             **memory,
-            **jetson_thermal_snapshot(),
-            **jetson_clock_snapshot(),
+            **resources["thermal"],
+            **resources["clocks"],
         }
         active_backend = (
             None

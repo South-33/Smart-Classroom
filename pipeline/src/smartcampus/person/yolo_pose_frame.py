@@ -150,6 +150,7 @@ class YoloPoseFrameRunner:
         model_path: str | Path,
         *,
         input_size: tuple[int, int] = CANONICAL_TOPDOWN_POSE_INPUT,
+        shared_graph_inputs: dict[tuple[int, ...], Any] | None = None,
     ) -> None:
         try:
             from ultralytics import YOLO
@@ -165,6 +166,7 @@ class YoloPoseFrameRunner:
         self.forensic_trace_enabled = False
         self.last_timeline: dict[str, dict[str, object]] | None = None
         self.last_preprocess_worker_timelines: list[dict[str, dict[str, object]]] = []
+        self._output_cpu = None
 
         # Warm the exact detector geometry once. The TensorRT engine is dynamic
         # for B1/B2, not so production can silently drift to arbitrary shapes.
@@ -179,7 +181,10 @@ class YoloPoseFrameRunner:
         )
         from ..tensorrt_graph import YoloCudaGraphs
 
-        self._cuda_graphs = YoloCudaGraphs.for_backend(self.model.predictor.model)
+        self._cuda_graphs = YoloCudaGraphs.for_backend(
+            self.model.predictor.model,
+            shared_inputs=shared_graph_inputs,
+        )
 
     @property
     def runtime_artifact(self) -> str:
@@ -270,7 +275,12 @@ class YoloPoseFrameRunner:
             if prediction is not None:
                 mark("pose_inference_end")
                 started = time.perf_counter()
-                rows_by_frame = prediction.detach().cpu().numpy()
+                from ..tensorrt_graph import copy_to_reusable_cpu
+
+                self._output_cpu, rows_by_frame = copy_to_reusable_cpu(
+                    prediction.detach(),
+                    getattr(self, "_output_cpu", None),
+                )
                 output = [decode_end2end_pose_rows(rows) for rows in rows_by_frame]
                 postprocess_ms += (time.perf_counter() - started) * 1000.0
                 mark("pose_postprocess_end")
