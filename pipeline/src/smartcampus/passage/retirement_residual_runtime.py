@@ -108,6 +108,7 @@ class PassageRetirementResidualRuntime(PassagePilotRuntime):
         self._scene_lifecycle_start_ms: float | None = None
         self._scene_lifecycle_start_primary_event_total = 0
         self._scene_lifecycle_start_primary_direction_totals = (0, 0)
+        self._scene_tracks_only_latched = False
         self._primary_event_total = 0
         self._primary_direction_totals = {"entry": 0, "exit": 0}
         self._scene_previous_primary_event_total = 0
@@ -425,6 +426,17 @@ class PassageRetirementResidualRuntime(PassagePilotRuntime):
     def _primary_busy(self) -> bool:
         return bool(self._tracks) or self._settler.pending_count > 0
 
+    def _scene_episode_has_deferred_single(self, now_ms: float) -> bool:
+        start_ms = self._scene_lifecycle_start_ms
+        if start_ms is None:
+            return False
+        return bool(self._pending_singles_for_episode(start_ms, now_ms))
+
+    def _scene_settlement_busy(self) -> bool:
+        if self._settler.pending_count > 0:
+            return True
+        return self.scene_boundary is not None and self.scene_boundary.pending_count > 0
+
     def _closed_episode_for(self, event: SettledEvent) -> _ClosedLifecycleEpisode | None:
         event_time = self._scene_event_time(event)
         for episode in reversed(self._scene_closed_episodes):
@@ -646,7 +658,14 @@ class PassageRetirementResidualRuntime(PassagePilotRuntime):
             return
         now_ms = float(timestamp_ms)
         busy = self._primary_busy()
-        if busy and self._scene_lifecycle_start_ms is None:
+        settlement_busy = self._scene_settlement_busy()
+        if not busy:
+            self._scene_tracks_only_latched = False
+        if (
+            busy
+            and self._scene_lifecycle_start_ms is None
+            and (not self._scene_tracks_only_latched or settlement_busy)
+        ):
             self._scene_lifecycle_start_ms = now_ms
             self._scene_lifecycle_start_primary_event_total = (
                 self._scene_previous_primary_event_total
@@ -655,7 +674,15 @@ class PassageRetirementResidualRuntime(PassagePilotRuntime):
                 self._scene_previous_primary_direction_totals[0],
                 self._scene_previous_primary_direction_totals[1],
             )
-        elif not busy and self._scene_lifecycle_start_ms is not None:
+        should_close = self._scene_lifecycle_start_ms is not None and (
+            not busy
+            or (
+                not settlement_busy
+                and self._scene_episode_has_deferred_single(now_ms)
+            )
+        )
+        if should_close:
+            close_with_tracks = busy
             base_entry_count = max(
                 0,
                 self._primary_direction_totals["entry"]
@@ -745,6 +772,7 @@ class PassageRetirementResidualRuntime(PassagePilotRuntime):
                 )
             )
             self._scene_lifecycle_start_ms = None
+            self._scene_tracks_only_latched = close_with_tracks
         self._flush_scene_pending(now_ms)
         self._scene_previous_primary_event_total = self._primary_event_total
         self._scene_previous_primary_direction_totals = (

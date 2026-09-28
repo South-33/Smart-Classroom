@@ -948,6 +948,29 @@ def test_scene_cardinality_vetoes_zero_event_scene_rescue_on_confident_zero(
     assert not fake_scene.evidence
 
 
+def test_scene_cardinality_settles_single_while_background_track_persists(
+    tmp_path: Path,
+) -> None:
+    runtime = _retirement_residual_runtime(tmp_path)
+    fake_scene = _FakeSceneBoundary()
+    _enable_fake_cardinality(fake_scene, counts=(1, 0), confidence=(0.99, 0.99))
+    runtime.scene_boundary = fake_scene  # type: ignore[assignment]
+    runtime._tracks[("A", 99)] = object()  # type: ignore[assignment]
+    runtime._update_scene_lifecycle(0.0)
+    runtime._remember_event_payload(
+        _primary_payload(direction="entry", timestamp_ms=1_000.0)
+    )
+
+    runtime._update_scene_lifecycle(4_000.0)
+
+    events = runtime.snapshot()["events"]
+    assert len(events) == 1
+    assert events[0]["direction"] == "entry"
+    assert events[0]["emitted_at_ms"] == pytest.approx(4_000.0)
+    assert not runtime._primary_pending_single_events
+    assert runtime._scene_lifecycle_start_ms is None
+
+
 def test_scene_cardinality_preserves_zero_event_scene_rescue_without_confident_zero(
     tmp_path: Path,
 ) -> None:

@@ -26,7 +26,8 @@ SAMPLE_HZ = 10.0
 ACTIVITY_PAD_TICKS = 5
 CONFIDENCE_THRESHOLD = 0.90
 FUSION = "geomean"
-CHECKPOINT_VERSION = "scene-cardinality-partial-lifecycle-v1"
+LEGACY_CHECKPOINT_VERSION = "scene-cardinality-partial-lifecycle-v1"
+CHECKPOINT_VERSION = "scene-cardinality-partial-lifecycle-v2"
 RESCUE_POLICY = "partial_lifecycle_cardinality"
 MIXED_PAIR_CHECKPOINT_VERSION = "scene-cardinality-mixed-pair-lifecycle-v2"
 MIXED_PAIR_RESCUE_POLICY = "partial_lifecycle_mixed_pair_cardinality"
@@ -35,14 +36,28 @@ TOTAL_RESCUE_POLICY = "partial_lifecycle_total_cardinality"
 HYBRID_CHECKPOINT_VERSION = "scene-cardinality-hybrid-lifecycle-v1"
 HYBRID_RESCUE_POLICY = "partial_lifecycle_hybrid_cardinality"
 DIRECTIONS = ("entry", "exit")
+LEGACY_TEMPORAL_NORMALIZATION = "groupnorm1"
+TEMPORAL_NORMALIZATION = "per_timestep_groupnorm1"
 
 
 class CausalConvBlock(nn.Module):
     """Exact temporal block used by the synthetic cardinality trainer."""
 
-    def __init__(self, channels: int, dilation: int) -> None:
+    def __init__(
+        self,
+        channels: int,
+        dilation: int,
+        *,
+        temporal_normalization: str = TEMPORAL_NORMALIZATION,
+    ) -> None:
         super().__init__()
+        if temporal_normalization not in {
+            LEGACY_TEMPORAL_NORMALIZATION,
+            TEMPORAL_NORMALIZATION,
+        }:
+            raise ValueError(f"unsupported temporal normalization: {temporal_normalization}")
         self.padding = 2 * dilation
+        self.temporal_normalization = temporal_normalization
         self.conv = nn.Conv1d(
             channels,
             channels,
@@ -55,14 +70,20 @@ class CausalConvBlock(nn.Module):
         residual = value
         value = F.pad(value, (self.padding, 0))
         value = self.conv(value)
-        value = self.norm(value)
+        if self.temporal_normalization == LEGACY_TEMPORAL_NORMALIZATION:
+            value = self.norm(value)
+        else:
+            batch, channels, steps = value.shape
+            value = value.transpose(1, 2).reshape(batch * steps, channels, 1)
+            value = self.norm(value)
+            value = value.reshape(batch, steps, channels).transpose(1, 2)
         return F.relu(value + residual)
 
 
 class SceneCardinalityModel(nn.Module):
     """Camera-local anonymous scene encoder for entry/exit counts 0..2."""
 
-    def __init__(self) -> None:
+    def __init__(self, *, temporal_normalization: str = TEMPORAL_NORMALIZATION) -> None:
         super().__init__()
         self.person = nn.Sequential(
             nn.Linear(PERSON_DIM, 64),
@@ -72,10 +93,10 @@ class SceneCardinalityModel(nn.Module):
         )
         self.frame = nn.Sequential(nn.Linear(32 * 3 + FRAME_META_DIM, 64), nn.ReLU())
         self.temporal = nn.Sequential(
-            CausalConvBlock(64, 1),
-            CausalConvBlock(64, 2),
-            CausalConvBlock(64, 4),
-            CausalConvBlock(64, 8),
+            CausalConvBlock(64, 1, temporal_normalization=temporal_normalization),
+            CausalConvBlock(64, 2, temporal_normalization=temporal_normalization),
+            CausalConvBlock(64, 4, temporal_normalization=temporal_normalization),
+            CausalConvBlock(64, 8, temporal_normalization=temporal_normalization),
         )
         self.head = nn.Sequential(
             nn.Linear(64 * 3, 96),
@@ -121,7 +142,7 @@ class SceneCardinalityModel(nn.Module):
 class SceneTotalCardinalityModel(nn.Module):
     """Camera-local anonymous encoder for total closed-episode count 0..2."""
 
-    def __init__(self) -> None:
+    def __init__(self, *, temporal_normalization: str = TEMPORAL_NORMALIZATION) -> None:
         super().__init__()
         self.person = nn.Sequential(
             nn.Linear(PERSON_DIM, 64),
@@ -131,10 +152,10 @@ class SceneTotalCardinalityModel(nn.Module):
         )
         self.frame = nn.Sequential(nn.Linear(32 * 3 + FRAME_META_DIM, 64), nn.ReLU())
         self.temporal = nn.Sequential(
-            CausalConvBlock(64, 1),
-            CausalConvBlock(64, 2),
-            CausalConvBlock(64, 4),
-            CausalConvBlock(64, 8),
+            CausalConvBlock(64, 1, temporal_normalization=temporal_normalization),
+            CausalConvBlock(64, 2, temporal_normalization=temporal_normalization),
+            CausalConvBlock(64, 4, temporal_normalization=temporal_normalization),
+            CausalConvBlock(64, 8, temporal_normalization=temporal_normalization),
         )
         self.head = nn.Sequential(
             nn.Linear(64 * 3, 96),
@@ -187,7 +208,7 @@ def _sha256(path: Path) -> str:
 def load_scene_cardinality_checkpoint(
     path: str | Path,
     *,
-    expected_checkpoint_version: str = CHECKPOINT_VERSION,
+    expected_checkpoint_version: str | None = None,
     expected_rescue_policy: str = RESCUE_POLICY,
 ) -> tuple[SceneCardinalityModel, dict[str, Any], str]:
     target = Path(path).expanduser().resolve()
@@ -197,6 +218,26 @@ def load_scene_cardinality_checkpoint(
     architecture = payload.get("architecture")
     if not isinstance(architecture, Mapping):
         raise ValueError("scene cardinality checkpoint is missing architecture metadata")
+    checkpoint_version = str(payload.get("checkpoint_version") or "")
+    if expected_checkpoint_version is None:
+        if checkpoint_version not in {LEGACY_CHECKPOINT_VERSION, CHECKPOINT_VERSION}:
+            raise ValueError(
+                "scene cardinality checkpoint contract mismatch: "
+                f"{{'checkpoint_version': {{'expected': "
+                f"[{LEGACY_CHECKPOINT_VERSION!r}, {CHECKPOINT_VERSION!r}], "
+                f"'actual': {checkpoint_version!r}}}}}"
+            )
+    elif checkpoint_version != expected_checkpoint_version:
+        raise ValueError(
+            "scene cardinality checkpoint contract mismatch: "
+            f"{{'checkpoint_version': {{'expected': {expected_checkpoint_version!r}, "
+            f"'actual': {checkpoint_version!r}}}}}"
+        )
+    temporal_normalization = (
+        TEMPORAL_NORMALIZATION
+        if checkpoint_version == CHECKPOINT_VERSION
+        else LEGACY_TEMPORAL_NORMALIZATION
+    )
     expected = {
         "camera_local": True,
         "anonymous_probability_fusion": True,
@@ -207,19 +248,13 @@ def load_scene_cardinality_checkpoint(
         "sample_hz": SAMPLE_HZ,
         "activity_pad_ticks": ACTIVITY_PAD_TICKS,
         "fusion": FUSION,
-        "temporal_normalization": "groupnorm1",
+        "temporal_normalization": temporal_normalization,
     }
     mismatches = {
         key: {"expected": value, "actual": architecture.get(key)}
         for key, value in expected.items()
         if architecture.get(key) != value
     }
-    checkpoint_version = str(payload.get("checkpoint_version") or "")
-    if checkpoint_version != expected_checkpoint_version:
-        mismatches["checkpoint_version"] = {
-            "expected": expected_checkpoint_version,
-            "actual": checkpoint_version,
-        }
     rescue_policy = str(payload.get("rescue_policy") or "")
     if rescue_policy != expected_rescue_policy:
         mismatches["rescue_policy"] = {
@@ -243,7 +278,7 @@ def load_scene_cardinality_checkpoint(
     state_dict = payload.get("state_dict")
     if not isinstance(state_dict, Mapping):
         raise ValueError("scene cardinality checkpoint is missing state_dict")
-    model = SceneCardinalityModel()
+    model = SceneCardinalityModel(temporal_normalization=temporal_normalization)
     model.load_state_dict(state_dict)
     model.eval()
     metadata = dict(payload)
@@ -317,7 +352,9 @@ def load_scene_total_cardinality_checkpoint(
     state_dict = payload.get("state_dict")
     if not isinstance(state_dict, Mapping):
         raise ValueError("scene total cardinality checkpoint is missing state_dict")
-    model = SceneTotalCardinalityModel()
+    model = SceneTotalCardinalityModel(
+        temporal_normalization=LEGACY_TEMPORAL_NORMALIZATION
+    )
     model.load_state_dict(state_dict)
     model.eval()
     metadata = dict(payload)
@@ -391,10 +428,14 @@ def load_scene_hybrid_cardinality_checkpoint(
         raise ValueError("scene hybrid cardinality checkpoint is missing directional_state_dict")
     if not isinstance(total_state, Mapping):
         raise ValueError("scene hybrid cardinality checkpoint is missing total_state_dict")
-    directional_model = SceneCardinalityModel()
+    directional_model = SceneCardinalityModel(
+        temporal_normalization=LEGACY_TEMPORAL_NORMALIZATION
+    )
     directional_model.load_state_dict(directional_state)
     directional_model.eval()
-    total_model = SceneTotalCardinalityModel()
+    total_model = SceneTotalCardinalityModel(
+        temporal_normalization=LEGACY_TEMPORAL_NORMALIZATION
+    )
     total_model.load_state_dict(total_state)
     total_model.eval()
     metadata = dict(payload)

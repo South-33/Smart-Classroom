@@ -14,10 +14,13 @@ from smartcampus.passage.scene_cardinality import (
     FUSION,
     HYBRID_CHECKPOINT_VERSION,
     HYBRID_RESCUE_POLICY,
+    LEGACY_CHECKPOINT_VERSION,
+    LEGACY_TEMPORAL_NORMALIZATION,
     MAX_PEOPLE,
     PERSON_DIM,
     RESCUE_POLICY,
     SAMPLE_HZ,
+    TEMPORAL_NORMALIZATION,
     TOTAL_CHECKPOINT_VERSION,
     TOTAL_RESCUE_POLICY,
     CausalConvBlock,
@@ -34,7 +37,7 @@ from smartcampus.passage.scene_cardinality import (
 def _cardinality_checkpoint(
     path: Path,
     *,
-    temporal_normalization: str = "groupnorm1",
+    temporal_normalization: str = TEMPORAL_NORMALIZATION,
 ) -> Path:
     model = SceneCardinalityModel()
     torch.save(
@@ -63,7 +66,9 @@ def _cardinality_checkpoint(
 
 
 def _total_cardinality_checkpoint(path: Path) -> Path:
-    model = SceneTotalCardinalityModel()
+    model = SceneTotalCardinalityModel(
+        temporal_normalization=LEGACY_TEMPORAL_NORMALIZATION
+    )
     torch.save(
         {
             "checkpoint_version": TOTAL_CHECKPOINT_VERSION,
@@ -93,8 +98,12 @@ def _total_cardinality_checkpoint(path: Path) -> Path:
 
 
 def _hybrid_cardinality_checkpoint(path: Path) -> Path:
-    directional = SceneCardinalityModel()
-    total = SceneTotalCardinalityModel()
+    directional = SceneCardinalityModel(
+        temporal_normalization=LEGACY_TEMPORAL_NORMALIZATION
+    )
+    total = SceneTotalCardinalityModel(
+        temporal_normalization=LEGACY_TEMPORAL_NORMALIZATION
+    )
     torch.save(
         {
             "checkpoint_version": HYBRID_CHECKPOINT_VERSION,
@@ -133,18 +142,82 @@ def test_scene_cardinality_checkpoint_binds_exact_temporal_architecture(tmp_path
         isinstance(block, CausalConvBlock) and isinstance(block.norm, torch.nn.GroupNorm)
         for block in model.temporal
     )
-    assert metadata["architecture"]["temporal_normalization"] == "groupnorm1"
+    assert metadata["architecture"]["temporal_normalization"] == TEMPORAL_NORMALIZATION
     assert len(sha256) == 64
 
 
 def test_scene_cardinality_checkpoint_rejects_normalization_skew(tmp_path: Path) -> None:
     path = _cardinality_checkpoint(
         tmp_path / "cardinality.pt",
-        temporal_normalization="per_timestep_layernorm",
+        temporal_normalization="groupnorm1",
     )
 
     with pytest.raises(ValueError, match="temporal_normalization"):
         load_scene_cardinality_checkpoint(path)
+
+
+def test_scene_cardinality_legacy_checkpoint_keeps_legacy_normalization(
+    tmp_path: Path,
+) -> None:
+    model = SceneCardinalityModel(
+        temporal_normalization=LEGACY_TEMPORAL_NORMALIZATION
+    )
+    path = tmp_path / "legacy-cardinality.pt"
+    torch.save(
+        {
+            "checkpoint_version": LEGACY_CHECKPOINT_VERSION,
+            "rescue_policy": RESCUE_POLICY,
+            "confidence_threshold": CONFIDENCE_THRESHOLD,
+            "architecture": {
+                "camera_local": True,
+                "anonymous_probability_fusion": True,
+                "person_dim": PERSON_DIM,
+                "max_people": MAX_PEOPLE,
+                "frame_meta_dim": FRAME_META_DIM,
+                "count_classes": COUNT_CLASSES,
+                "sample_hz": SAMPLE_HZ,
+                "activity_pad_ticks": ACTIVITY_PAD_TICKS,
+                "fusion": FUSION,
+                "temporal_normalization": LEGACY_TEMPORAL_NORMALIZATION,
+            },
+            "training": {"data_policy": "synthetic_only"},
+            "state_dict": model.state_dict(),
+        },
+        path,
+    )
+
+    loaded, metadata, _sha256 = load_scene_cardinality_checkpoint(path)
+
+    assert metadata["checkpoint_version"] == LEGACY_CHECKPOINT_VERSION
+    assert all(
+        block.temporal_normalization == LEGACY_TEMPORAL_NORMALIZATION
+        for block in loaded.temporal
+    )
+
+
+def test_scene_cardinality_logits_ignore_masked_trailing_padding() -> None:
+    torch.manual_seed(42)
+    model = SceneCardinalityModel().eval()
+    people = torch.rand(1, 20, MAX_PEOPLE, PERSON_DIM)
+    people_mask = torch.zeros(1, 20, MAX_PEOPLE, dtype=torch.bool)
+    people_mask[:, :, 0] = True
+    frame_meta = torch.rand(1, 20, FRAME_META_DIM)
+    valid = torch.ones(1, 20, dtype=torch.bool)
+    lengths = torch.tensor([20], dtype=torch.long)
+
+    with torch.inference_mode():
+        unpadded = model(people, people_mask, frame_meta, valid, lengths)
+        padded = model(
+            torch.cat((people, torch.zeros(1, 60, MAX_PEOPLE, PERSON_DIM)), dim=1),
+            torch.cat(
+                (people_mask, torch.zeros(1, 60, MAX_PEOPLE, dtype=torch.bool)), dim=1
+            ),
+            torch.cat((frame_meta, torch.zeros(1, 60, FRAME_META_DIM)), dim=1),
+            torch.cat((valid, torch.zeros(1, 60, dtype=torch.bool)), dim=1),
+            lengths,
+        )
+
+    assert torch.allclose(unpadded, padded, atol=1e-6, rtol=1e-6)
 
 
 def test_scene_cardinality_result_exposes_total_count_agreement_score() -> None:
