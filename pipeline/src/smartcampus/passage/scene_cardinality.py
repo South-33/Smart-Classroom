@@ -22,6 +22,7 @@ PERSON_DIM = 68
 MAX_PEOPLE = 8
 FRAME_META_DIM = 4
 COUNT_CLASSES = 3
+COUNT_SEMANTICS = ("0", "1", "2_plus")
 SAMPLE_HZ = 10.0
 ACTIVITY_PAD_TICKS = 5
 CONFIDENCE_THRESHOLD = 0.90
@@ -250,6 +251,8 @@ def load_scene_cardinality_checkpoint(
         "fusion": FUSION,
         "temporal_normalization": temporal_normalization,
     }
+    if checkpoint_version == CHECKPOINT_VERSION:
+        expected["count_semantics"] = list(COUNT_SEMANTICS)
     mismatches = {
         key: {"expected": value, "actual": architecture.get(key)}
         for key, value in expected.items()
@@ -498,7 +501,7 @@ class SceneCardinalityFrame:
     frame_meta: torch.Tensor
 
 
-def _activity_crop(
+def crop_cardinality_activity(
     frames: Sequence[SceneCardinalityFrame],
     *,
     pad_ticks: int,
@@ -551,6 +554,13 @@ class SceneCardinalityRuntime:
                 self.checkpoint_path
             )
         self.confidence_threshold = float(self.metadata["confidence_threshold"])
+        architecture = self.metadata.get("architecture")
+        self.directional_overflow_class = (
+            2
+            if isinstance(architecture, Mapping)
+            and list(architecture.get("count_semantics") or ()) == list(COUNT_SEMANTICS)
+            else None
+        )
         self.inference_count = 0
         self.inference_seconds = 0.0
 
@@ -560,7 +570,7 @@ class SceneCardinalityRuntime:
         camera_frames: Mapping[str, Sequence[SceneCardinalityFrame]],
     ) -> SceneCardinalityResult | SceneTotalCardinalityResult | SceneHybridCardinalityResult | None:
         streams = [
-            _activity_crop(frames, pad_ticks=ACTIVITY_PAD_TICKS)
+            crop_cardinality_activity(frames, pad_ticks=ACTIVITY_PAD_TICKS)
             for _camera_role, frames in sorted(camera_frames.items())
             if frames
         ]

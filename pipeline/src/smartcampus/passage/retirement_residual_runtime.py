@@ -109,6 +109,7 @@ class PassageRetirementResidualRuntime(PassagePilotRuntime):
         self._scene_lifecycle_start_primary_event_total = 0
         self._scene_lifecycle_start_primary_direction_totals = (0, 0)
         self._scene_tracks_only_latched = False
+        self._scene_lifecycle_close_total = 0
         self._primary_event_total = 0
         self._primary_direction_totals = {"entry": 0, "exit": 0}
         self._scene_previous_primary_event_total = 0
@@ -246,10 +247,22 @@ class PassageRetirementResidualRuntime(PassagePilotRuntime):
                     and float(cardinality_confidence[direction_index])
                     >= cardinality_runtime.confidence_threshold
                 ):
-                    allowance = max(
-                        0,
-                        int(cardinality_counts[direction_index]) - int(base_counts[direction_index]),
+                    predicted_count = int(cardinality_counts[direction_index])
+                    overflow_class = getattr(
+                        cardinality_runtime,
+                        "directional_overflow_class",
+                        None,
                     )
+                    if overflow_class is not None and predicted_count == int(overflow_class):
+                        # V2 class 2 means 2+, so it supplies a lower bound but no
+                        # upper event budget. Primary single evidence must not be
+                        # discarded merely because the count head cannot represent 3+.
+                        allowance = len(direction_payloads)
+                    else:
+                        allowance = max(
+                            0,
+                            predicted_count - int(base_counts[direction_index]),
+                        )
                 ranked = sorted(
                     direction_payloads,
                     key=lambda payload: (
@@ -771,6 +784,7 @@ class PassageRetirementResidualRuntime(PassagePilotRuntime):
                     cardinality_total_confidence=cardinality_total_confidence,
                 )
             )
+            self._scene_lifecycle_close_total += 1
             self._scene_lifecycle_start_ms = None
             self._scene_tracks_only_latched = close_with_tracks
         self._flush_scene_pending(now_ms)
@@ -888,6 +902,7 @@ class PassageRetirementResidualRuntime(PassagePilotRuntime):
                 ),
                 "buffered_scene_events": len(self._scene_pending_events),
                 "closed_lifecycle_episodes": len(self._scene_closed_episodes),
+                "lifecycle_close_total": self._scene_lifecycle_close_total,
                 "lifecycle_active": self._scene_lifecycle_start_ms is not None,
                 "buffered_primary_single_events": len(self._primary_pending_single_events),
                 "cardinality_single_veto_total": self._cardinality_single_veto_count,

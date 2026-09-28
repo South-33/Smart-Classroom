@@ -10,6 +10,7 @@ from smartcampus.passage.scene_cardinality import (
     CHECKPOINT_VERSION,
     CONFIDENCE_THRESHOLD,
     COUNT_CLASSES,
+    COUNT_SEMANTICS,
     FRAME_META_DIM,
     FUSION,
     HYBRID_CHECKPOINT_VERSION,
@@ -52,6 +53,7 @@ def _cardinality_checkpoint(
                 "max_people": MAX_PEOPLE,
                 "frame_meta_dim": FRAME_META_DIM,
                 "count_classes": COUNT_CLASSES,
+                "count_semantics": list(COUNT_SEMANTICS),
                 "sample_hz": SAMPLE_HZ,
                 "activity_pad_ticks": ACTIVITY_PAD_TICKS,
                 "fusion": FUSION,
@@ -143,6 +145,9 @@ def test_scene_cardinality_checkpoint_binds_exact_temporal_architecture(tmp_path
         for block in model.temporal
     )
     assert metadata["architecture"]["temporal_normalization"] == TEMPORAL_NORMALIZATION
+    assert metadata["architecture"]["count_semantics"] == list(COUNT_SEMANTICS)
+    runtime = SceneCardinalityRuntime(checkpoint_path=tmp_path / "cardinality.pt")
+    assert runtime.directional_overflow_class == 2
     assert len(sha256) == 64
 
 

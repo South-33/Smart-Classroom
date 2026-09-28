@@ -78,9 +78,11 @@ def _enable_fake_cardinality(
     *,
     counts: tuple[int, int] = (2, 0),
     confidence: tuple[float, float] = (0.99, 0.99),
+    overflow_class: int | None = None,
 ) -> None:
     fake_scene.cardinality = SimpleNamespace(
         confidence_threshold=0.90,
+        directional_overflow_class=overflow_class,
         inference_count=1,
         inference_seconds=0.001,
     )
@@ -1429,6 +1431,66 @@ def test_scene_cardinality_releases_single_when_count_has_room(tmp_path: Path) -
     assert runtime._primary_direction_totals["entry"] == 1
     assert runtime._cardinality_single_veto_count == 0
     assert runtime._cardinality_single_release_count == 1
+
+
+def test_scene_cardinality_v2_overflow_does_not_cap_three_pending_singles(
+    tmp_path: Path,
+) -> None:
+    runtime = _retirement_residual_runtime(tmp_path)
+    fake_scene = _FakeSceneBoundary()
+    _enable_fake_cardinality(
+        fake_scene,
+        counts=(2, 0),
+        confidence=(0.99, 0.99),
+        overflow_class=2,
+    )
+    runtime.scene_boundary = fake_scene  # type: ignore[assignment]
+    for timestamp_ms in (150.0, 160.0, 170.0):
+        runtime._remember_event_payload(
+            _primary_payload(direction="entry", timestamp_ms=timestamp_ms)
+        )
+
+    runtime._release_pending_singles(
+        start_ms=100.0,
+        close_ms=250.0,
+        base_counts=(0, 0),
+        cardinality_counts=(2, 0),
+        cardinality_confidence=(0.99, 0.99),
+    )
+
+    assert len(runtime.snapshot()["events"]) == 3
+    assert runtime._cardinality_single_release_count == 3
+    assert runtime._cardinality_single_veto_count == 0
+
+
+def test_scene_cardinality_v1_exact_two_still_caps_pending_singles(
+    tmp_path: Path,
+) -> None:
+    runtime = _retirement_residual_runtime(tmp_path)
+    fake_scene = _FakeSceneBoundary()
+    _enable_fake_cardinality(
+        fake_scene,
+        counts=(2, 0),
+        confidence=(0.99, 0.99),
+        overflow_class=None,
+    )
+    runtime.scene_boundary = fake_scene  # type: ignore[assignment]
+    for timestamp_ms in (150.0, 160.0, 170.0):
+        runtime._remember_event_payload(
+            _primary_payload(direction="entry", timestamp_ms=timestamp_ms)
+        )
+
+    runtime._release_pending_singles(
+        start_ms=100.0,
+        close_ms=250.0,
+        base_counts=(0, 0),
+        cardinality_counts=(2, 0),
+        cardinality_confidence=(0.99, 0.99),
+    )
+
+    assert len(runtime.snapshot()["events"]) == 2
+    assert runtime._cardinality_single_release_count == 2
+    assert runtime._cardinality_single_veto_count == 1
 
 
 def test_scene_cardinality_does_not_veto_single_on_low_count_confidence(tmp_path: Path) -> None:

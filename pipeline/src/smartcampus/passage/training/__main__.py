@@ -29,6 +29,10 @@ def main(argv: Sequence[str] | None = None) -> None:
         help="Train/evaluate the current bbox+pose Passage model",
     )
     actions.add_parser(
+        "train-cardinality", add_help=False,
+        help="Train scene cardinality on exact production-shaped synthetic windows",
+    )
+    actions.add_parser(
         "evaluate-synthetic", add_help=False,
         help="Score an existing checkpoint on independent synthetic worlds/families",
     )
@@ -73,6 +77,10 @@ def main(argv: Sequence[str] | None = None) -> None:
         from .train import main as train
 
         train(remaining)
+    elif args.action == "train-cardinality":
+        from .cardinality import main as train_cardinality
+
+        train_cardinality(remaining)
     elif args.action == "evaluate-synthetic":
         from .synthetic_evaluation import main as evaluate_synthetic
 

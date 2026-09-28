@@ -524,6 +524,25 @@ class SceneBoundaryResidual:
 
         if self.cardinality is None:
             return None
+        by_role = self.cardinality_frames(start_ms=start_ms, close_ms=close_ms)
+        if by_role is None:
+            return None
+        return self.cardinality.predict(by_role)
+
+    def cardinality_frames(
+        self,
+        *,
+        start_ms: float,
+        close_ms: float,
+    ) -> dict[str, list[SceneCardinalityFrame]] | None:
+        """Return the exact camera-local frame windows consumed by cardinality.
+
+        This is intentionally read-only. Synthetic training uses it after replaying
+        the real runtime so train and serve cannot drift in sampling or pre-roll.
+        """
+
+        if self.cardinality is None:
+            return None
         pad_ms = (
             (CARDINALITY_ACTIVITY_PAD_TICKS + 1)
             * (1_000.0 / CARDINALITY_SAMPLE_HZ)
@@ -548,7 +567,7 @@ class SceneBoundaryResidual:
                 by_role[state.camera_role] = selected
         if set(by_role) != {"inside", "outside"}:
             return None
-        return self.cardinality.predict(by_role)
+        return by_role
 
     def advance(self, timestamp_ms: float) -> tuple[SettledEvent, ...]:
         emitted: list[SettledEvent] = []

@@ -43,6 +43,7 @@ function Show-Help {
     Write-Host "      reconstruct --help             Turn one reviewed real failure into a synthetic-family work item"
     Write-Host "      curriculum --help              Inspect/generate synthetic world coverage without training"
     Write-Host "      train --help                   Train/evaluate bbox+pose Passage models"
+    Write-Host "      train-cardinality --help       Train cardinality on production-shaped synthetic windows"
     Write-Host "      evaluate-synthetic --help      Score a checkpoint on independent synthetic worlds/families"
     Write-Host "      replay-installed --help        Replay reviewed real recordings through the production observation path"
     Write-Host "      evaluate-installed --help      Score model probabilities on reviewed real lifecycle windows"
