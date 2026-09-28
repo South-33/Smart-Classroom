@@ -3,27 +3,11 @@
   "model": {
     "yolo_model": "pipeline/src/smartcampus/person/models/yolo26n.pt",
     "yolo_engine_path": "yolo26n.engine",
-    "yolo_task": "detect",
-    "tracker": "pipeline/src/smartcampus/person/sfsort.yaml",
     "person_confidence": 0.18,
     "detector_iou": 0.78,
-    "detector_max_side": 640,
-    "topdown_pose_backend": "yolo_pose_frame",
     "topdown_pose_model": "pipeline/src/smartcampus/person/models/yolo26n-pose.pt",
     "topdown_pose_engine_path": "yolo26n-pose.engine",
-    "topdown_pose_input": [
-      640,
-      384
-    ],
-    "topdown_detect_every": 1,
-    "topdown_pose_schedule": "all",
-    "topdown_pose_cache_frames": 2,
-    "topdown_adaptive_confirm": true,
     "face_backend": "adaface",
-    "face_det_size": [
-      320,
-      320
-    ],
     "face_providers": [
       "TensorrtExecutionProvider",
       "CUDAExecutionProvider",

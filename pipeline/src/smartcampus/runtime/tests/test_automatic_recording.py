@@ -36,9 +36,7 @@ from smartcampus.runtime.recording_sessions import (
 def _policy(tmp_path: Path, **overrides):
     values = {
         "root": tmp_path,
-        "background_budget_bytes": 10_000,
-        "context_budget_bytes": 10_000,
-        "minimum_free_bytes": 0,
+        "recording_reserve_bytes": 0,
         "health_suspend_seconds": 5.0,
     }
     values.update(overrides)
@@ -573,7 +571,7 @@ def test_recording_iteration_loads_manifests_lazily(tmp_path, monkeypatch):
     assert len(calls) == 2
 
 
-def test_retention_deletes_old_background_before_protected_classes(tmp_path):
+def test_retention_overwrites_oldest_completed_recording_to_restore_reserve(tmp_path, monkeypatch):
     old_background = _session(
         tmp_path,
         "old-background",
@@ -602,13 +600,16 @@ def test_retention_deletes_old_background_before_protected_classes(tmp_path):
         "2026-01-04T00:00:00+00:00",
         8_000,
     )
-    retention = RecordingRetention(
-        _policy(
-            tmp_path,
-            background_budget_bytes=9_000,
-            context_budget_bytes=9_000,
-        )
-    )
+    retention = RecordingRetention(_policy(tmp_path, recording_reserve_bytes=1))
+
+    class Disk:
+        total = 100_000
+
+        @property
+        def free(self):
+            return 0 if old_background.exists() else 10_000
+
+    monkeypatch.setattr("smartcampus.runtime.automatic_recording.shutil.disk_usage", lambda _path: Disk())
     result = retention.enforce()
 
     assert not old_background.exists()
@@ -618,7 +619,7 @@ def test_retention_deletes_old_background_before_protected_classes(tmp_path):
     assert "old-background" in result["deleted"]
 
 
-def test_retention_keeps_young_validation_audit_despite_background_budget(tmp_path):
+def test_retention_tries_recent_validation_audit_last(tmp_path, monkeypatch):
     audit = _session(
         tmp_path,
         "audit",
@@ -635,17 +636,30 @@ def test_retention_keeps_young_validation_audit_despite_background_budget(tmp_pa
         8_000,
     )
     retention = RecordingRetention(
-        _policy(tmp_path, background_budget_bytes=8_000, validation_audit_min_retention_seconds=7 * 24 * 60 * 60)
+        _policy(
+            tmp_path,
+            recording_reserve_bytes=1,
+            validation_audit_min_retention_seconds=7 * 24 * 60 * 60,
+        )
     )
+
+    class Disk:
+        total = 100_000
+
+        @property
+        def free(self):
+            return 0 if ordinary.exists() else 10_000
+
+    monkeypatch.setattr("smartcampus.runtime.automatic_recording.shutil.disk_usage", lambda _path: Disk())
 
     result = retention.enforce(now=datetime(2026, 9, 9, 0, 0, tzinfo=timezone.utc))
 
     assert audit.exists()
     assert not ordinary.exists()
-    assert result["audit_budget_protected"] == ["audit"]
+    assert result["deleted"] == ["ordinary"]
 
 
-def test_retention_allows_old_validation_audit_to_age_out_of_budget(tmp_path):
+def test_retention_allows_old_validation_audit_to_be_overwritten(tmp_path, monkeypatch):
     audit = _session(
         tmp_path,
         "old-audit",
@@ -655,15 +669,28 @@ def test_retention_allows_old_validation_audit_to_age_out_of_budget(tmp_path):
         validation_audit=True,
     )
     retention = RecordingRetention(
-        _policy(tmp_path, background_budget_bytes=1, validation_audit_min_retention_seconds=7 * 24 * 60 * 60)
+        _policy(
+            tmp_path,
+            recording_reserve_bytes=1,
+            validation_audit_min_retention_seconds=7 * 24 * 60 * 60,
+        )
     )
+
+    class Disk:
+        total = 100_000
+
+        @property
+        def free(self):
+            return 0 if audit.exists() else 10_000
+
+    monkeypatch.setattr("smartcampus.runtime.automatic_recording.shutil.disk_usage", lambda _path: Disk())
 
     retention.enforce(now=datetime(2026, 9, 9, 0, 0, tzinfo=timezone.utc))
 
     assert not audit.exists()
 
 
-def test_retention_never_auto_deletes_event_evidence(tmp_path, monkeypatch):
+def test_retention_overwrites_old_event_when_disk_reserve_is_low(tmp_path, monkeypatch):
     event = _session(
         tmp_path,
         "event-evidence",
@@ -674,20 +701,23 @@ def test_retention_never_auto_deletes_event_evidence(tmp_path, monkeypatch):
     retention = RecordingRetention(
         _policy(
             tmp_path,
-            minimum_free_bytes=1,
+            recording_reserve_bytes=1,
         )
     )
 
     class Disk:
-        free = 0
         total = 100_000
+
+        @property
+        def free(self):
+            return 0 if event.exists() else 10_000
 
     monkeypatch.setattr("smartcampus.runtime.automatic_recording.shutil.disk_usage", lambda _path: Disk())
     result = retention.enforce(now=datetime(2026, 9, 9, 0, 0, tzinfo=timezone.utc))
 
-    assert event.exists()
-    assert result["storage_pressure"] is True
-    assert result["deleted"] == []
+    assert not event.exists()
+    assert result["storage_pressure"] is False
+    assert result["deleted"] == ["event-evidence"]
 
 
 def test_low_disk_emergency_can_delete_young_validation_audit(tmp_path, monkeypatch):
@@ -702,15 +732,18 @@ def test_low_disk_emergency_can_delete_young_validation_audit(tmp_path, monkeypa
     retention = RecordingRetention(
         _policy(
             tmp_path,
-            background_budget_bytes=1,
-            minimum_free_bytes=1,
+            recording_reserve_bytes=1,
             validation_audit_min_retention_seconds=7 * 24 * 60 * 60,
         )
     )
 
     class Disk:
-        free = 0
         total = 100_000
+
+
+        @property
+        def free(self):
+            return 0 if audit.exists() else 10_000
 
     monkeypatch.setattr("smartcampus.runtime.automatic_recording.shutil.disk_usage", lambda _path: Disk())
     retention.enforce(now=datetime(2026, 9, 9, 0, 0, tzinfo=timezone.utc))
@@ -718,7 +751,7 @@ def test_low_disk_emergency_can_delete_young_validation_audit(tmp_path, monkeypa
     assert not audit.exists()
 
 
-def test_retention_never_deletes_an_active_session_for_budget(tmp_path):
+def test_retention_never_deletes_an_active_session(tmp_path, monkeypatch):
     active = _session(
         tmp_path,
         "active",
@@ -728,13 +761,18 @@ def test_retention_never_deletes_an_active_session_for_budget(tmp_path):
         state="recording",
     )
     retention = RecordingRetention(
-        _policy(tmp_path, background_budget_bytes=1)
+        _policy(tmp_path, recording_reserve_bytes=1)
     )
+    class Disk:
+        free = 0
+        total = 100_000
+
+    monkeypatch.setattr("smartcampus.runtime.automatic_recording.shutil.disk_usage", lambda _path: Disk())
     retention.enforce()
     assert active.exists()
 
 
-def test_retention_never_deletes_an_explicitly_protected_session(tmp_path):
+def test_retention_never_deletes_an_explicitly_protected_session(tmp_path, monkeypatch):
     protected = _session(
         tmp_path,
         "protected",
@@ -743,8 +781,14 @@ def test_retention_never_deletes_an_explicitly_protected_session(tmp_path):
         20_000,
     )
     retention = RecordingRetention(
-        _policy(tmp_path, background_budget_bytes=1)
+        _policy(tmp_path, recording_reserve_bytes=1)
     )
+
+    class Disk:
+        free = 0
+        total = 100_000
+
+    monkeypatch.setattr("smartcampus.runtime.automatic_recording.shutil.disk_usage", lambda _path: Disk())
 
     retention.enforce(protected_paths=(protected,))
 
@@ -771,7 +815,6 @@ def test_periodic_retention_runs_off_the_recorder_sampling_thread(tmp_path, monk
             "disk_free_bytes": 0,
             "disk_total_bytes": 0,
             "deleted": [],
-            "audit_budget_protected": [],
         }
 
     monkeypatch.setattr(recorder.retention, "enforce", slow_enforce)
@@ -901,7 +944,6 @@ def test_validation_audit_schedule_survives_recorder_restart_on_same_boot(tmp_pa
 
 
 def test_validation_audit_scope_environment_is_canonical_and_validated(tmp_path, monkeypatch):
-    monkeypatch.setenv("SMARTCAMPUS_RECORDING_ROOT", str(tmp_path / "recordings"))
     monkeypatch.setenv("SMARTCAMPUS_RECORDING_VALIDATION_AUDIT_LOCAL_UTC_OFFSET_MINUTES", "420")
     monkeypatch.setenv("SMARTCAMPUS_RECORDING_VALIDATION_AUDIT_WEEKDAYS", "5,1,3,2,4,1")
     monkeypatch.setenv(
@@ -1041,7 +1083,6 @@ def test_run_publishes_starting_status_before_archive_scan(tmp_path, monkeypatch
             "disk_free_bytes": 0,
             "disk_total_bytes": 0,
             "deleted": [],
-            "audit_budget_protected": [],
         },
     )
 

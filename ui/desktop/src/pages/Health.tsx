@@ -236,7 +236,7 @@ export function HealthPage({ status }: { status: SmartCampusStatus | null }) {
             bad={25}
             details={[
               { label: "Input prep", value: fmtMetric(yoloPre) },
-              { label: "TensorRT", value: fmtMetric(yoloInfer) },
+              { label: "Inference wall", value: fmtMetric(yoloInfer) },
               { label: "Decode", value: fmtMetric(yoloPost) },
             ]}
           />
@@ -245,7 +245,7 @@ export function HealthPage({ status }: { status: SmartCampusStatus | null }) {
             value={pose}
             details={[
               { label: "Preprocess", value: fmtMetric(posePre) },
-              { label: "TensorRT", value: fmtMetric(poseInfer) },
+              { label: "Inference wall", value: fmtMetric(poseInfer) },
               { label: "Decode", value: fmtMetric(posePost) },
             ]}
           />

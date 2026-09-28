@@ -24,6 +24,7 @@ if str(SRC_DIR) not in sys.path:
 
 from smartcampus.pipeline_contract import (  # noqa: E402
     CANONICAL_DETECTOR_SOURCE,
+    CANONICAL_YOLO_EXPORT_IMGSZ,
     CANONICAL_YOLO_TASK,
 )
 
@@ -153,7 +154,12 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument("--model", help="Source YOLO .pt model path. Defaults from --task.")
     parser.add_argument("--output", help="Destination .engine path. Defaults beside the source model.")
-    parser.add_argument("--imgsz", type=_positive_int, default=800, help="Export image size.")
+    parser.add_argument(
+        "--imgsz",
+        type=_positive_int,
+        default=CANONICAL_YOLO_EXPORT_IMGSZ,
+        help="Export image size. Defaults to the production detector size.",
+    )
     parser.add_argument("--batch", type=_positive_int, default=2, help="Maximum TensorRT batch size.")
     parser.add_argument("--workspace", type=float, default=2.0, help="TensorRT workspace size in GiB.")
     parser.add_argument("--static", dest="dynamic", action="store_false", help="Build a static-shape engine.")

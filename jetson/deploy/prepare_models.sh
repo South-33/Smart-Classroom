@@ -136,8 +136,6 @@ fi
 .venv/bin/python jetson/deploy/prepare_yolo_engine.py \
   --task pose \
   --model "$yolo_pose_model" \
-  --imgsz 640 \
-  --batch 2 \
   --output yolo26n-pose.engine
 
 trap - EXIT

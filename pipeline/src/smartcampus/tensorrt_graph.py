@@ -9,6 +9,7 @@ import numpy as np
 import torch
 
 from .jetson_performance import is_jetson
+from .pipeline_contract import CANONICAL_TOPDOWN_POSE_INPUT
 
 
 def _camera_shapes(engine: Any) -> tuple[tuple[int, ...], ...]:
@@ -17,7 +18,8 @@ def _camera_shapes(engine: Any) -> tuple[tuple[int, ...], ...]:
         engine.get_tensor_profile_shape("images", 0)
         if -1 in declared else (declared, declared, declared)
     )
-    spatial = (3, 384, 640)
+    width, height = CANONICAL_TOPDOWN_POSE_INPUT
+    spatial = (3, height, width)
     if len(optimum) != 4 or any(
         not low <= size <= high
         for low, size, high in zip(minimum[1:], spatial, maximum[1:], strict=True)

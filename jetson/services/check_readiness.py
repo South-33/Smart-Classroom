@@ -20,11 +20,13 @@ for path in (ROOT_DIR, SRC_DIR):
 from smartcampus.logging_config import preload_onnxruntime  # noqa: E402
 from smartcampus.pipeline_contract import (  # noqa: E402
     CANONICAL_ADAFACE_MODEL_SOURCE,
+    CANONICAL_DETECTOR_ENGINE,
     CANONICAL_DETECTOR_SOURCE,
     CANONICAL_TOPDOWN_POSE_ENGINE,
-    CANONICAL_TOPDOWN_POSE_ENGINE_BATCH,
-    CANONICAL_TOPDOWN_POSE_ENGINE_DYNAMIC,
     CANONICAL_TOPDOWN_POSE_MODEL_SOURCE,
+    CANONICAL_YOLO_ENGINE_BATCH,
+    CANONICAL_YOLO_ENGINE_DYNAMIC,
+    CANONICAL_YOLO_EXPORT_IMGSZ,
 )
 
 
@@ -114,7 +116,7 @@ def _jetson_release_info() -> dict[str, Any]:
     }
 
 
-def _pose_engine_file_info(path: Path) -> dict[str, Any]:
+def _yolo_engine_file_info(path: Path, *, task: str) -> dict[str, Any]:
     info: dict[str, Any] = {
         "exists": path.exists(),
         "path": str(path),
@@ -133,10 +135,10 @@ def _pose_engine_file_info(path: Path) -> dict[str, Any]:
         info["manifest_error"] = f"{type(exc).__name__}: {exc}"
         return info
     expected = {
-        "task": "pose",
-        "imgsz": 640,
-        "batch": CANONICAL_TOPDOWN_POSE_ENGINE_BATCH,
-        "dynamic": CANONICAL_TOPDOWN_POSE_ENGINE_DYNAMIC,
+        "task": task,
+        "imgsz": CANONICAL_YOLO_EXPORT_IMGSZ,
+        "batch": CANONICAL_YOLO_ENGINE_BATCH,
+        "dynamic": CANONICAL_YOLO_ENGINE_DYNAMIC,
     }
     info["manifest"] = {
         key: manifest.get(key)
@@ -149,6 +151,7 @@ def _pose_engine_file_info(path: Path) -> dict[str, Any]:
 def _model_file_info() -> dict[str, Any]:
     paths = {
         "canonical_yolo_detect": ROOT_DIR / CANONICAL_DETECTOR_SOURCE,
+        "canonical_yolo_detect_engine": ROOT_DIR / CANONICAL_DETECTOR_ENGINE,
         "canonical_yolo_pose": ROOT_DIR / CANONICAL_TOPDOWN_POSE_MODEL_SOURCE,
         "canonical_yolo_pose_engine": ROOT_DIR / CANONICAL_TOPDOWN_POSE_ENGINE,
         "adaface_ir101_webface12m": ROOT_DIR / CANONICAL_ADAFACE_MODEL_SOURCE,
@@ -161,8 +164,11 @@ def _model_file_info() -> dict[str, Any]:
         }
         for name, path in paths.items()
     }
-    info["canonical_yolo_pose_engine"] = _pose_engine_file_info(
-        paths["canonical_yolo_pose_engine"]
+    info["canonical_yolo_detect_engine"] = _yolo_engine_file_info(
+        paths["canonical_yolo_detect_engine"], task="detect"
+    )
+    info["canonical_yolo_pose_engine"] = _yolo_engine_file_info(
+        paths["canonical_yolo_pose_engine"], task="pose"
     )
     return info
 

@@ -41,7 +41,6 @@ RETENTION_BACKGROUND = "background"
 RETENTION_CONTEXT = "context"
 RETENTION_EVENT = "event"
 RETENTION_CLASSES = (RETENTION_BACKGROUND, RETENTION_CONTEXT, RETENTION_EVENT)
-DISPOSABLE_RETENTION_CLASSES = (RETENTION_BACKGROUND, RETENTION_CONTEXT)
 CONTINUITY_RESCUE_TRIGGER_REASON = "continuity_rescue_candidate"
 
 RECORDING_TRACK_FIELDS = (
@@ -215,18 +214,6 @@ def _int_env(name: str, default: int) -> int:
 
 
 def default_automatic_recordings_dir() -> Path:
-    explicit = os.environ.get("SMARTCAMPUS_RECORDING_ROOT", "").strip()
-    if explicit:
-        return Path(explicit).expanduser()
-
-    second_ssd_mount = Path("/mnt/smartcampus-recordings")
-    if (
-        second_ssd_mount.is_dir()
-        and os.path.ismount(second_ssd_mount)
-        and os.access(second_ssd_mount, os.W_OK)
-    ):
-        return second_ssd_mount / "automatic"
-
     return Path(__file__).resolve().parents[4] / "output" / "automatic_recordings"
 
 
@@ -310,9 +297,7 @@ class AutomaticRecordingPolicy:
     health_suspend_seconds: float = 30.0
     temperature_degrade_c: float = 65.0
     temperature_suspend_c: float = 70.0
-    background_budget_bytes: int = 16 * GIB
-    context_budget_bytes: int = 16 * GIB
-    minimum_free_bytes: int = 48 * GIB
+    recording_reserve_bytes: int = 64 * GIB
     enabled: bool = True
 
     def __post_init__(self) -> None:
@@ -410,17 +395,9 @@ class AutomaticRecordingPolicy:
                 5.0,
                 _float_env("SMARTCAMPUS_RECORDING_HEALTH_SUSPEND_SECONDS", 30.0),
             ),
-            background_budget_bytes=max(
+            recording_reserve_bytes=max(
                 0,
-                _int_env("SMARTCAMPUS_RECORDING_BACKGROUND_GIB", 16) * GIB,
-            ),
-            context_budget_bytes=max(
-                0,
-                _int_env("SMARTCAMPUS_RECORDING_CONTEXT_GIB", 16) * GIB,
-            ),
-            minimum_free_bytes=max(
-                0,
-                _int_env("SMARTCAMPUS_RECORDING_MIN_FREE_GIB", 48) * GIB,
+                _int_env("SMARTCAMPUS_RECORDING_RESERVE_GIB", 64) * GIB,
             ),
             enabled=_bool_env("SMARTCAMPUS_RECORDING_ENABLED", True),
         )
@@ -587,7 +564,7 @@ class RecordingRetention:
             "counts": counts,
             "disk_free_bytes": free_bytes,
             "disk_total_bytes": total_bytes,
-            "storage_pressure": free_bytes < self.policy.minimum_free_bytes,
+            "storage_pressure": free_bytes < self.policy.recording_reserve_bytes,
         }
 
     def enforce(
@@ -626,7 +603,6 @@ class RecordingRetention:
         sessions.sort(key=lambda item: item["started_at"])
 
         deleted: list[str] = []
-        audit_budget_protected: list[str] = []
 
         def younger_than(item: Mapping[str, Any], minimum_age: float) -> bool:
             if minimum_age <= 0.0:
@@ -641,56 +617,34 @@ class RecordingRetention:
             age_seconds = max(0.0, (current_time - started_at).total_seconds())
             return age_seconds < minimum_age
 
-        def budget_protects_validation_audit(item: Mapping[str, Any]) -> bool:
+        def reserve_protects_validation_audit(item: Mapping[str, Any]) -> bool:
             if not item.get("validation_audit"):
                 return False
             return younger_than(item, float(self.policy.validation_audit_min_retention_seconds))
 
-        budgets = {
-            RETENTION_BACKGROUND: self.policy.background_budget_bytes,
-            RETENTION_CONTEXT: self.policy.context_budget_bytes,
-        }
-        for retention_class in DISPOSABLE_RETENTION_CLASSES:
-            class_sessions = [item for item in sessions if item["class"] == retention_class]
-            total = sum(int(item["bytes"]) for item in class_sessions)
-            while class_sessions and total > budgets[retention_class]:
-                victim = class_sessions.pop(0)
-                if not Path(victim["path"]).exists():
-                    continue
-                if Path(victim["path"]) in protected:
-                    continue
-                if budget_protects_validation_audit(victim):
-                    audit_budget_protected.append(Path(victim["path"]).name)
-                    continue
-                shutil.rmtree(victim["path"], ignore_errors=False)
-                deleted.append(Path(victim["path"]).name)
-                total -= int(victim["bytes"])
-
-        remaining = [item for item in sessions if Path(item["path"]).exists()]
         try:
             free_bytes = int(shutil.disk_usage(root).free)
         except OSError:
             free_bytes = 0
-        # Free-space cleanup is allowed to discard cache-like footage only.
-        # Event clips are evidence: if deleting background/context still does
-        # not restore the reserve, stop recording instead of destroying them.
-        for retention_class in DISPOSABLE_RETENTION_CLASSES:
-            if free_bytes >= self.policy.minimum_free_bytes:
+        # One retention rule: keep the configured disk reserve by overwriting
+        # the oldest completed recording, regardless of recording class. Recent
+        # validation audits are tried last so their short review window remains
+        # useful, but they may also be removed if the reserve cannot otherwise
+        # be restored. Active and explicitly protected sessions are never touched.
+        ordinary = [item for item in sessions if not reserve_protects_validation_audit(item)]
+        recent_audits = [item for item in sessions if reserve_protects_validation_audit(item)]
+        for victim in [*ordinary, *recent_audits]:
+            if free_bytes >= self.policy.recording_reserve_bytes:
                 break
-            for victim in [item for item in remaining if item["class"] == retention_class]:
-                if free_bytes >= self.policy.minimum_free_bytes:
-                    break
-                path = Path(victim["path"])
-                if not path.exists():
-                    continue
-                if path in protected:
-                    continue
-                shutil.rmtree(path, ignore_errors=False)
-                deleted.append(path.name)
-                try:
-                    free_bytes = int(shutil.disk_usage(root).free)
-                except OSError:
-                    free_bytes += int(victim["bytes"])
+            path = Path(victim["path"])
+            if not path.exists() or path in protected:
+                continue
+            shutil.rmtree(path, ignore_errors=False)
+            deleted.append(path.name)
+            try:
+                free_bytes = int(shutil.disk_usage(root).free)
+            except OSError:
+                free_bytes += int(victim["bytes"])
 
         # ``all_sessions`` already contains the exact byte counts collected for
         # this enforcement pass. Re-walking every surviving recording just to
@@ -715,9 +669,8 @@ class RecordingRetention:
             "counts": counts,
             "disk_free_bytes": free_bytes,
             "disk_total_bytes": total_bytes,
-            "storage_pressure": free_bytes < self.policy.minimum_free_bytes,
+            "storage_pressure": free_bytes < self.policy.recording_reserve_bytes,
             "deleted": deleted,
-            "audit_budget_protected": audit_budget_protected,
         }
 
 
@@ -2059,14 +2012,11 @@ class AutomaticRecorder:
         payload = {
             key: value
             for key, value in retention.items()
-            if key not in {"deleted", "audit_budget_protected"}
+            if key != "deleted"
         }
         deleted = retention.get("deleted")
-        protected = retention.get("audit_budget_protected")
         if isinstance(deleted, list):
             payload["deleted_count"] = len(deleted)
-        if isinstance(protected, list):
-            payload["audit_budget_protected_count"] = len(protected)
         return payload
 
 

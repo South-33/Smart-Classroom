@@ -8,8 +8,12 @@ from typing import Any, Mapping
 
 CANONICAL_DETECTOR_MODEL_STEM = "yolo26n"
 CANONICAL_DETECTOR_SOURCE = "pipeline/src/smartcampus/person/models/yolo26n.pt"
+CANONICAL_DETECTOR_ENGINE = "yolo26n.engine"
 CANONICAL_YOLO_TASK = "detect"
 CANONICAL_DETECTOR_MAX_SIDE = 640
+CANONICAL_YOLO_EXPORT_IMGSZ = CANONICAL_DETECTOR_MAX_SIDE
+CANONICAL_YOLO_ENGINE_BATCH = 2
+CANONICAL_YOLO_ENGINE_DYNAMIC = True
 CANONICAL_TRACKER_CONFIG = "pipeline/src/smartcampus/person/sfsort.yaml"
 CANONICAL_TOPDOWN_POSE_BACKEND = "yolo_pose_frame"
 CANONICAL_TOPDOWN_POSE_MODEL_NAME = "yolo26n-pose.pt"
@@ -18,8 +22,6 @@ CANONICAL_TOPDOWN_POSE_MODEL_SOURCE = (
 )
 CANONICAL_TOPDOWN_POSE_ENGINE = "yolo26n-pose.engine"
 CANONICAL_TOPDOWN_POSE_INPUT = (640, 384)
-CANONICAL_TOPDOWN_POSE_ENGINE_BATCH = 2
-CANONICAL_TOPDOWN_POSE_ENGINE_DYNAMIC = True
 CANONICAL_TOPDOWN_DETECT_EVERY = 1
 CANONICAL_TOPDOWN_POSE_SCHEDULE = "all"
 CANONICAL_TOPDOWN_POSE_CACHE_FRAMES = 2
@@ -191,6 +193,7 @@ def contract_payload() -> dict[str, Any]:
         "detector": {
             "model_family": CANONICAL_DETECTOR_MODEL_STEM,
             "portable_model": CANONICAL_DETECTOR_SOURCE,
+            "engine": CANONICAL_DETECTOR_ENGINE,
             "task": CANONICAL_YOLO_TASK,
             "detector_max_side": CANONICAL_DETECTOR_MAX_SIDE,
         },
@@ -250,21 +253,38 @@ def check_config_payload(payload: Mapping[str, Any]) -> dict[str, Any]:
     anti_spoof = payload.get("anti_spoof") if isinstance(payload.get("anti_spoof"), Mapping) else {}
     passage = payload.get("passage") if isinstance(payload.get("passage"), Mapping) else {}
     face_path_mode = recognition.get("face_path_mode", CANONICAL_FACE_PATH_MODE)
+    effective_model = {
+        "yolo_model": model.get("yolo_model", CANONICAL_DETECTOR_SOURCE),
+        "yolo_task": model.get("yolo_task", CANONICAL_YOLO_TASK),
+        "detector_max_side": model.get("detector_max_side", CANONICAL_DETECTOR_MAX_SIDE),
+        "tracker": model.get("tracker", CANONICAL_TRACKER_CONFIG),
+        "topdown_pose_backend": model.get(
+            "topdown_pose_backend", CANONICAL_TOPDOWN_POSE_BACKEND
+        ),
+        "topdown_pose_model": model.get(
+            "topdown_pose_model", CANONICAL_TOPDOWN_POSE_MODEL_SOURCE
+        ),
+        "topdown_pose_engine_path": model.get(
+            "topdown_pose_engine_path", CANONICAL_TOPDOWN_POSE_ENGINE
+        ),
+        "topdown_pose_input": model.get("topdown_pose_input", CANONICAL_TOPDOWN_POSE_INPUT),
+        "topdown_detect_every": model.get(
+            "topdown_detect_every", CANONICAL_TOPDOWN_DETECT_EVERY
+        ),
+        "topdown_pose_schedule": model.get(
+            "topdown_pose_schedule", CANONICAL_TOPDOWN_POSE_SCHEDULE
+        ),
+        "topdown_pose_cache_frames": model.get(
+            "topdown_pose_cache_frames", CANONICAL_TOPDOWN_POSE_CACHE_FRAMES
+        ),
+        "topdown_adaptive_confirm": model.get(
+            "topdown_adaptive_confirm", CANONICAL_TOPDOWN_ADAPTIVE_CONFIRM
+        ),
+        "adaface_model_path": model.get("adaface_model_path", CANONICAL_ADAFACE_MODEL_SOURCE),
+        "face_det_size": model.get("face_det_size", CANONICAL_FACE_DET_SIZE),
+    }
     issues = canonical_pipeline_issues(
-        yolo_model=model.get("yolo_model"),
-        yolo_task=model.get("yolo_task"),
-        detector_max_side=model.get("detector_max_side"),
-        tracker=model.get("tracker"),
-        topdown_pose_backend=model.get("topdown_pose_backend"),
-        topdown_pose_model=model.get("topdown_pose_model"),
-        topdown_pose_engine_path=model.get("topdown_pose_engine_path"),
-        topdown_pose_input=model.get("topdown_pose_input"),
-        topdown_detect_every=model.get("topdown_detect_every"),
-        topdown_pose_schedule=model.get("topdown_pose_schedule"),
-        topdown_pose_cache_frames=model.get("topdown_pose_cache_frames"),
-        topdown_adaptive_confirm=model.get("topdown_adaptive_confirm"),
-        adaface_model_path=model.get("adaface_model_path"),
-        face_det_size=model.get("face_det_size"),
+        **effective_model,
         face_path_mode=face_path_mode,
     )
     issues.extend(canonical_anti_spoof_issues(anti_spoof))
@@ -287,20 +307,7 @@ def check_config_payload(payload: Mapping[str, Any]) -> dict[str, Any]:
         "canonical": not issues,
         "issues": issues,
         "effective": {
-            "yolo_model": model.get("yolo_model"),
-            "yolo_task": model.get("yolo_task"),
-            "detector_max_side": model.get("detector_max_side"),
-            "tracker": model.get("tracker"),
-            "topdown_pose_backend": model.get("topdown_pose_backend"),
-            "topdown_pose_model": model.get("topdown_pose_model"),
-            "topdown_pose_engine_path": model.get("topdown_pose_engine_path"),
-            "topdown_pose_input": model.get("topdown_pose_input"),
-            "topdown_detect_every": model.get("topdown_detect_every"),
-            "topdown_pose_schedule": model.get("topdown_pose_schedule"),
-            "topdown_pose_cache_frames": model.get("topdown_pose_cache_frames"),
-            "topdown_adaptive_confirm": model.get("topdown_adaptive_confirm"),
-            "adaface_model_path": model.get("adaface_model_path"),
-            "face_det_size": model.get("face_det_size"),
+            **effective_model,
             "face_path_mode": face_path_mode,
             "anti_spoof": dict(anti_spoof),
             "passage_enabled": bool(passage.get("enabled", False)),

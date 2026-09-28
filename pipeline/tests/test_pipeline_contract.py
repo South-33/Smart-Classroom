@@ -92,6 +92,8 @@ def test_repo_config_is_valid_shadow_passage() -> None:
     assert payload["passage"]["shadow"] is True
     assert result["canonical"] is True
     assert result["issues"] == []
+    assert result["effective"]["detector_max_side"] == CANONICAL_DETECTOR_MAX_SIDE
+    assert result["effective"]["topdown_pose_input"] == CANONICAL_TOPDOWN_POSE_INPUT
 
 
 def test_contract_accepts_retirement_residual_shadow() -> None:

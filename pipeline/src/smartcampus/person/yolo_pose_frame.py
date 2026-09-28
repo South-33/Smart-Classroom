@@ -7,6 +7,8 @@ from typing import Any, Sequence
 
 import numpy as np
 
+from ..pipeline_contract import CANONICAL_TOPDOWN_POSE_INPUT
+
 from .body_pose import PoseKeypoints
 from .ultralytics_tracker import detector_to_original_points, detector_to_original_xyxy
 from ..timing_trace import stage_marker
@@ -147,7 +149,7 @@ class YoloPoseFrameRunner:
         self,
         model_path: str | Path,
         *,
-        input_size: tuple[int, int] = (640, 384),
+        input_size: tuple[int, int] = CANONICAL_TOPDOWN_POSE_INPUT,
     ) -> None:
         try:
             from ultralytics import YOLO
