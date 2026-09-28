@@ -2085,6 +2085,7 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
     match_times = samples()
     predict_breakdowns = {name: samples() for name in ("preprocess", "inference", "postprocess")}
     pose_decode_times = samples()
+    pose_batch_sizes = samples()
     tracking_times = samples()
     candidates_by_stream = [0, 0]
     checks_by_stream = [0, 0]
@@ -2890,6 +2891,7 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
             for name, value in tracker.last_predict_breakdown_ms.items():
                 predict_breakdowns[name].append(float(value))
             pose_decode_times.append(float(tracker.last_pose_decode_ms))
+            pose_batch_sizes.append(float(getattr(tracker, "last_topdown_pose_batch_size", 0)))
             tracking_times.append(float(tracker.last_tracking_ms))
             for index, result in enumerate(tracked):
                 if result.person_tracks:
@@ -3070,6 +3072,9 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
                     for name, value in tracker.last_predict_breakdown_ms.items()
                 },
                 "pose_decode_ms": round(float(tracker.last_pose_decode_ms), 3),
+                "topdown_pose_batch_size": int(
+                    getattr(tracker, "last_topdown_pose_batch_size", 0)
+                ),
                 "topdown_pose_breakdown_ms": {
                     "preprocess": round(float(getattr(tracker, "last_topdown_pose_preprocess_ms", 0.0)), 3),
                     "inference": round(float(getattr(tracker, "last_topdown_pose_inference_ms", 0.0)), 3),
@@ -3527,6 +3532,7 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
         "tracker_call_ms": _summary(tracker_times),
         "predict_breakdown_ms": {name: _summary(values) for name, values in predict_breakdowns.items()},
         "pose_decode_ms": _summary(pose_decode_times),
+        "topdown_pose_batch_size": _summary(pose_batch_sizes),
         "tracking_ms": _summary(tracking_times),
         "recognition_prepare_ms": _summary(prepare_times),
         "scrfd_ms": _summary(scrfd_times),

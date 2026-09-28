@@ -74,11 +74,11 @@ Live model execution is serialized through the production engine. Avoid adding p
 
 The desktop metrics are wall-time accounting buckets, not CUDA kernel profiler numbers.
 
-`yolo_inference_ms` starts after the CPU-side detector input-prep call returns. The input conversion is queued on CUDA, then synchronous TensorRT execution completes that queued work. Some GPU conversion time therefore lands in the YOLO inference wall bucket.
+`yolo_inference_ms` starts after the CPU-side detector input-prep call returns. Input conversion is queued on CUDA, then TensorRT is launched asynchronously inside the captured CUDA graph. The graph runner waits for its private stream before returning, so some queued GPU conversion time lands in the YOLO inference wall bucket.
 
 `pose_inference_ms` reuses the detector's prepared GPU tensor and waits for the pose result. It does not pay the detector upload/color/layout/normalization work again.
 
-That means YOLO and pose inference-wall values are useful for pipeline accounting, but they are not directly comparable as pure TensorRT kernel times. Use Nsight or CUDA events around the engine execution if a kernel-only comparison is needed.
+That means YOLO and pose inference-wall values are useful for pipeline accounting, but they are not directly comparable as pure TensorRT kernel times. They are also only comparable to each other when the batch sizes match. Use Nsight or CUDA events around the engine execution if a kernel-only comparison is needed.
 
 For normal diagnostics, keep these boundaries:
 

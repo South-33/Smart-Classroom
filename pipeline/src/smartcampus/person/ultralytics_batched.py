@@ -427,9 +427,10 @@ class UltralyticsBatchedByteTracker:
         inference_ms = (inference_end_ns - inference_started_ns) / 1_000_000.0
         postprocess_ms = (postprocess_end_ns - postprocess_started_ns) / 1_000_000.0
         self.last_predict_ms = (postprocess_end_ns - predict_started_ns) / 1_000_000.0
-        # These are caller-wall buckets. TensorRT execute_v2 is synchronous, so
-        # any queued GPU input conversion is completed by the inference bucket
-        # without introducing extra diagnostic-only synchronize calls.
+        # These are caller-wall buckets. The production CUDA-graph runner uses
+        # an async TensorRT launch internally, then synchronizes its private
+        # stream before returning. Any queued GPU input conversion therefore
+        # lands in this inference bucket without an extra diagnostic barrier.
         self.last_predict_breakdown_ms = {
             "preprocess": preprocess_ms,
             "inference": inference_ms,

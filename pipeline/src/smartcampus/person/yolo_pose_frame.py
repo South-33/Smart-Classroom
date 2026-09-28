@@ -219,6 +219,7 @@ class YoloPoseFrameRunner:
             return None
         graphs = getattr(self, "_cuda_graphs", None)
         prediction = graphs.forward(model_input) if graphs is not None else None
+        graph_completed = prediction is not None
         if prediction is None:
             prediction = predictor.inference(model_input)
         if isinstance(prediction, (list, tuple)):
@@ -232,7 +233,11 @@ class YoloPoseFrameRunner:
             or prediction.shape[-1] < 7
         ):
             return None
-        torch.cuda.synchronize(prediction.device)
+        # CUDA-graph forwards already synchronize their private stream before
+        # returning. Keep the explicit device barrier only for the generic
+        # fallback so inference timing still means completed GPU work.
+        if not graph_completed:
+            torch.cuda.synchronize(prediction.device)
         return prediction
 
     def infer_frames(
