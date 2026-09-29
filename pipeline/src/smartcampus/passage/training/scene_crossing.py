@@ -9,6 +9,7 @@ from dataclasses import asdict, dataclass, replace
 import hashlib
 import inspect
 import json
+import math
 import os
 from pathlib import Path
 import random
@@ -61,8 +62,13 @@ from .train import (
 )
 
 EVENT_FOCAL_GAMMA = 2.0
-EXAMPLE_CACHE_SCHEMA_VERSION = 5
+EVENT_HEATMAP_NEGATIVE_BETA = 4.0
+EVENT_HEATMAP_SIGMA_MS = 75.0
+EVENT_HEATMAP_RADIUS_MS = 225.0
+HARD_NEGATIVE_SEQUENCE_WEIGHT = 2.0
+EXAMPLE_CACHE_SCHEMA_VERSION = 6
 _REPO_ROOT = Path(__file__).resolve().parents[5]
+_TRAIN_SOURCE_PATH = "pipeline/src/smartcampus/passage/training/train.py"
 _EXAMPLE_CACHE_SOURCE_PATHS = (
     "pipeline/src/smartcampus/passage/training/crowded_worlds.py",
     "pipeline/src/smartcampus/passage/training/curriculum.py",
@@ -73,7 +79,6 @@ _EXAMPLE_CACHE_SOURCE_PATHS = (
     "pipeline/src/smartcampus/passage/training/runtime_tape.py",
     "pipeline/src/smartcampus/passage/training/synthetic.py",
     "pipeline/src/smartcampus/passage/training/timing.py",
-    "pipeline/src/smartcampus/passage/training/train.py",
     "pipeline/src/smartcampus/passage/training/worlds.py",
     "pipeline/src/smartcampus/passage/scene_boundary.py",
     "pipeline/src/smartcampus/person/sfsort_adapter.py",
@@ -102,6 +107,23 @@ def _sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
+def _train_generation_contract_sha256() -> str:
+    """Hash only the train.py source that can affect scene feature generation.
+
+    Scene-crossing examples call ``samples_for_world`` directly. Event scoring,
+    reporting, calibration, and CLI code below ``build_dataset`` cannot change
+    the cached observation tensors, so those edits should not invalidate
+    multi-gigabyte feature caches.
+    """
+
+    source = (_REPO_ROOT / _TRAIN_SOURCE_PATH).read_text(encoding="utf-8")
+    marker = "\ndef build_dataset("
+    prefix, separator, _rest = source.partition(marker)
+    if not separator:
+        raise RuntimeError("could not locate train.py scene-generation cache boundary")
+    return hashlib.sha256(prefix.encode()).hexdigest()
+
+
 def _example_cache_binding(
     *,
     split: str,
@@ -119,6 +141,7 @@ def _example_cache_binding(
         "sample_policy": SAMPLE_POLICY,
         "person_dim": PERSON_DIM,
         "local_contract_sha256": hashlib.sha256(local_contract.encode()).hexdigest(),
+        "train_generation_contract_sha256": _train_generation_contract_sha256(),
         "source_sha256": {
             relative: _sha256_file(_REPO_ROOT / relative)
             for relative in _EXAMPLE_CACHE_SOURCE_PATHS
@@ -211,7 +234,7 @@ def _event_targets_for(
     timestamps_ms: torch.Tensor,
     truth_events: Sequence[TruthEvent],
 ) -> torch.Tensor:
-    """Place each event onto one of two reusable anonymous output lanes."""
+    """Render event centers as narrow temporal heatmaps on reusable lanes."""
 
     labels = torch.zeros(
         (len(timestamps_ms), len(DIRECTIONS), len(EVENT_LANES)),
@@ -248,6 +271,16 @@ def _event_targets_for(
                 lane_index = min(
                     range(len(EVENT_LANES)),
                     key=lambda candidate: last_target_ms[candidate],
+                )
+            center_ms = timestamps[index]
+            for heatmap_index, timestamp in enumerate(timestamps):
+                distance_ms = abs(timestamp - center_ms)
+                if distance_ms > EVENT_HEATMAP_RADIUS_MS + 1e-9:
+                    continue
+                value = math.exp(-0.5 * (distance_ms / EVENT_HEATMAP_SIGMA_MS) ** 2)
+                labels[heatmap_index, direction_index, lane_index] = max(
+                    float(labels[heatmap_index, direction_index, lane_index].item()),
+                    float(value),
                 )
             labels[index, direction_index, lane_index] = 1.0
             last_target_ms[lane_index] = target_ms
@@ -392,6 +425,7 @@ def _collate(batch: Sequence[SceneCrossingExample]):
         dtype=torch.float32,
     )
     valid = torch.zeros((batch_size, max_steps), dtype=torch.bool)
+    train_weights = torch.ones((batch_size, max_steps), dtype=torch.float32)
     for batch_index, example in enumerate(batch):
         length = len(example.timestamps_ms)
         people[batch_index, :length] = example.people
@@ -399,12 +433,15 @@ def _collate(batch: Sequence[SceneCrossingExample]):
         camera_meta[batch_index, :length] = example.camera_meta
         event_labels[batch_index, :length] = example.event_labels
         valid[batch_index, :length] = True
+        if not example.truth_events:
+            train_weights[batch_index, :length] = HARD_NEGATIVE_SEQUENCE_WEIGHT
     return (
         people,
         people_mask,
         camera_meta,
         event_labels,
         valid,
+        train_weights,
     )
 
 
@@ -427,22 +464,29 @@ def _event_focal_loss(
     targets: torch.Tensor,
     *,
     positive_weights: torch.Tensor,
+    sample_weights: torch.Tensor | None = None,
 ) -> torch.Tensor:
-    """Focus training on missed events and high-confidence false event ticks."""
+    """CenterNet-style temporal heatmap focal loss for event centers."""
 
     probabilities = torch.sigmoid(logits)
-    modulation = torch.where(
-        targets > 0.5,
-        (1.0 - probabilities).pow(EVENT_FOCAL_GAMMA),
-        probabilities.pow(EVENT_FOCAL_GAMMA),
+    positive = targets >= 1.0 - 1e-6
+    negative = ~positive
+    positive_loss = -(
+        torch.nn.functional.logsigmoid(logits)
+        * (1.0 - probabilities).pow(EVENT_FOCAL_GAMMA)
+        * positive.to(logits.dtype)
+        * positive_weights
     )
-    base = torch.nn.functional.binary_cross_entropy_with_logits(
-        logits,
-        targets,
-        pos_weight=positive_weights,
-        reduction="none",
+    negative_loss = -(
+        torch.nn.functional.logsigmoid(-logits)
+        * probabilities.pow(EVENT_FOCAL_GAMMA)
+        * (1.0 - targets).pow(EVENT_HEATMAP_NEGATIVE_BETA)
+        * negative.to(logits.dtype)
     )
-    return (base * modulation).mean()
+    loss = positive_loss + negative_loss
+    if sample_weights is not None:
+        loss = loss * sample_weights
+    return loss.mean()
 
 
 @torch.inference_mode()
@@ -463,7 +507,7 @@ def _dataset_focal_loss(
     )
     loss_sum = 0.0
     valid_sum = 0
-    for people, people_mask, camera_meta, event_labels, valid in loader:
+    for people, people_mask, camera_meta, event_labels, valid, _train_weights in loader:
         event_logits = model(
             people.to(device),
             people_mask.to(device),
@@ -536,6 +580,7 @@ def train_model(
             camera_meta,
             event_labels,
             valid,
+            train_weights,
         ) in loader:
             event_logits = model(
                 people.to(device),
@@ -544,10 +589,12 @@ def train_model(
             )
             event_labels = event_labels.to(device)
             valid = valid.to(device)
+            train_weights = train_weights.to(device)
             loss = _event_focal_loss(
                 event_logits[valid],
                 event_labels[valid],
                 positive_weights=positive_weights,
+                sample_weights=train_weights[valid, None, None],
             )
             optimizer.zero_grad(set_to_none=True)
             loss.backward()
@@ -715,7 +762,7 @@ def select_decoder(
     rows: list[dict[str, Any]] = []
     primary_options = (0.45, 0.55, 0.65, 0.75)
     overflow_options = (0.35, 0.45, 0.55, 0.65, 0.75)
-    prominence_options = (0.0, 0.05, 0.10)
+    prominence_options = (0.0, 0.05, 0.10, 0.15, 0.20, 0.25, 0.30)
 
     for primary_threshold in primary_options:
         for overflow_threshold in overflow_options:
@@ -781,7 +828,12 @@ def _summary(examples: Sequence[SceneCrossingExample]) -> dict[str, Any]:
         for lane_index, lane in enumerate(EVENT_LANES):
             for direction_index, direction in enumerate(DIRECTIONS):
                 peak_targets[lane][direction] += int(
-                    example.event_labels[:, direction_index, lane_index].sum().item()
+                    (
+                        example.event_labels[:, direction_index, lane_index]
+                        >= 1.0 - 1e-6
+                    )
+                    .sum()
+                    .item()
                 )
     return {
         "worlds": len(examples),
@@ -975,10 +1027,14 @@ def main(argv: Sequence[str] | None = None) -> None:
             "selected_dev_loss": selected_dev_loss,
             "batch_size": args.batch_size,
             "learning_rate": args.learning_rate,
-            "event_loss": "reusable_two_lane_binary_focal",
+            "event_loss": "reusable_two_lane_temporal_heatmap_focal_hard_negative_weighted",
             "event_lane_target_policy": "oldest_reusable_lane_then_oldest_lane",
             "event_lane_reuse_ms": EVENT_LANE_REUSE_MS,
             "event_focal_gamma": EVENT_FOCAL_GAMMA,
+            "event_heatmap_negative_beta": EVENT_HEATMAP_NEGATIVE_BETA,
+            "event_heatmap_sigma_ms": EVENT_HEATMAP_SIGMA_MS,
+            "event_heatmap_radius_ms": EVENT_HEATMAP_RADIUS_MS,
+            "hard_negative_sequence_weight": HARD_NEGATIVE_SEQUENCE_WEIGHT,
             "decoder_selection": "minimum_dev_fp_plus_fn_then_early_wrong_duplicate",
             "decoder_calibration_only": False,
         }

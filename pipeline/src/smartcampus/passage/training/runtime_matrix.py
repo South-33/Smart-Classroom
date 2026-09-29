@@ -132,7 +132,14 @@ def row_from_report(seed: int, payload: Mapping[str, Any]) -> dict[str, Any]:
         "duplicates": int(event.get("duplicates", 0)),
         "wrong_direction": int(event.get("wrong_direction", 0)),
         "truth_events": int(event.get("truth_events", 0)),
+        "observable_truth_events": int(event.get("observable_truth_events", 0)),
+        "unobservable_truth_events": int(event.get("unobservable_truth_events", 0)),
+        "unobservable_false_negatives": int(event.get("unobservable_false_negatives", 0)),
         "predicted_events": int(event.get("predicted_events", 0)),
+        "deadline_recall_ms": dict(event.get("deadline_recall_ms") or {}),
+        "observable_deadline_recall_ms": dict(
+            event.get("observable_deadline_recall_ms") or {}
+        ),
         "by_family": dict(event.get("by_family") or {}),
         "by_pattern": dict(event.get("by_pattern") or {}),
         "latency_ms": dict(latency),
@@ -167,6 +174,9 @@ def aggregate_rows(rows: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
             "duplicates",
             "wrong_direction",
             "truth_events",
+            "observable_truth_events",
+            "unobservable_truth_events",
+            "unobservable_false_negatives",
             "predicted_events",
         ):
             totals[key] += int(row.get(key, 0))
@@ -209,11 +219,40 @@ def aggregate_rows(rows: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
     precision = tp / max(1, tp + fp)
     recall = tp / max(1, tp + fn)
     f1 = 2.0 * precision * recall / max(1e-12, precision + recall)
+
+    def aggregate_deadlines(key: str) -> dict[str, dict[str, float | int]]:
+        deadline_totals: dict[str, Counter[str]] = defaultdict(Counter)
+        for row in rows:
+            values = row.get(key) or {}
+            if not isinstance(values, Mapping):
+                continue
+            for deadline_ms, metrics in values.items():
+                if not isinstance(metrics, Mapping):
+                    continue
+                deadline_totals[str(deadline_ms)]["tp"] += int(metrics.get("tp", 0))
+                deadline_totals[str(deadline_ms)]["truth_events"] += int(
+                    metrics.get("truth_events", 0)
+                )
+        return {
+            deadline_ms: {
+                "tp": values["tp"],
+                "truth_events": values["truth_events"],
+                "recall": values["tp"] / max(1, values["truth_events"]),
+            }
+            for deadline_ms, values in sorted(
+                deadline_totals.items(), key=lambda item: int(item[0])
+            )
+        }
+
     return {
         **dict(sorted(totals.items())),
         "precision": precision,
         "recall": recall,
         "f1": f1,
+        "deadline_recall_ms": aggregate_deadlines("deadline_recall_ms"),
+        "observable_deadline_recall_ms": aggregate_deadlines(
+            "observable_deadline_recall_ms"
+        ),
         "runtime_counters": dict(sorted(runtime_counters.items())),
         "runtime_state_maxima": dict(sorted(runtime_state_maxima.items())),
         "latency_ms": {

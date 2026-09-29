@@ -1,0 +1,244 @@
+{
+  "schema_version": 1,
+  "date": "2026-09-29",
+  "scope": "Synthetic-only Passage model-development review of the V44 representation ablation and V45 temporal-heatmap hard-negative candidate. Recorded-camera evidence was not used for training, epoch selection, threshold selection, seed selection, decoder calibration, or model comparison.",
+  "production_decision": {
+    "action": "keep_current_live_configuration",
+    "candidate_promoted": false,
+    "config_changed": false,
+    "reason": "V45 beats the configured retirement/cardinality stack on aggregate F1 and latency on two matched synthetic populations, but still has more duplicate and wrong-direction events, has only off-path Jetson benchmark evidence, and has not established real-camera crossing accuracy."
+  },
+  "runtime_contract": {
+    "checkpoint_version": "scene-crossing-continuous-v44",
+    "experiment_name": "v45-horizons-heatmap-hardneg",
+    "note": "V45 changes supervision and calibration, not the runtime architecture or checkpoint shape.",
+    "motion_horizons_ms": [250.0, 750.0, 1250.0],
+    "model_parameters": 209348,
+    "event_lanes_per_direction": 2,
+    "runtime_history": "bounded_camera_local_only",
+    "excluded_runtime_inputs": [
+      "pixels",
+      "face identity",
+      "ReID",
+      "cross-camera identity",
+      "synthetic truth"
+    ]
+  },
+  "v44_binary_ablation": {
+    "hypothesis": "If local track-history representation is the main V43 improvement, restoring V39 binary focal supervision should keep most recall gains while reducing heatmap false positives.",
+    "decision": "rejected_as_explanation",
+    "checkpoint": "output/passage/scene-crossing-v44-horizons.pt",
+    "checkpoint_sha256": "6c551a8f9f81d112b612ce1cf2d067b5712b04996e69896e0b2f62a68db3d23f",
+    "training_report": "output/passage/scene-crossing-v44-horizons-train.json",
+    "training_report_sha256": "a2a9239cea9fde37e0623284987a41061061eed51fbdd241f314243459c5b4c4",
+    "fresh_a_report": "output/passage/v44-horizons-fresh-matrix.json",
+    "fresh_a_report_sha256": "dc81ad0b4de8f31fea7b73859631e656ba7777ba2d943da5f1c9650c8d28f2bc",
+    "fresh_a": {
+      "tp": 1297,
+      "fp": 58,
+      "fn": 59,
+      "duplicates": 53,
+      "wrong_direction": 1,
+      "precision": 0.9571955719557196,
+      "recall": 0.9564896755162242,
+      "f1": 0.9568424935448173,
+      "deadline_recall_1s": 0.9432153392330384,
+      "deadline_recall_2s": 0.9564896755162242,
+      "deadline_recall_3s": 0.9564896755162242,
+      "unobservable_truth_events": 67,
+      "unobservable_false_negatives": 7
+    },
+    "finding": "V44 fell back near V39 recall and produced substantially more false positives and duplicates. The V43 heatmap/event-center supervision contributed materially; local trajectory history alone was not the main win."
+  },
+  "v45_training": {
+    "checkpoint": "output/passage/scene-crossing-v45-horizons-heatmap-hardneg.pt",
+    "checkpoint_sha256": "5aa6f04e05984bbea1d91204f524e7dc8991c89f90526893099a01a25460780f",
+    "training_report": "output/passage/scene-crossing-v45-horizons-heatmap-hardneg-train.json",
+    "training_report_sha256": "14303b76ce5e08309b4b1756ced08d780457832a359a89c7f30afaa2d2daa6fc",
+    "train_seed": 20271611,
+    "dev_seed": 20271612,
+    "train_worlds": 1312,
+    "dev_worlds": 490,
+    "epochs_requested": 20,
+    "selected_epoch": 10,
+    "selected_dev_loss": 0.00372790548586078,
+    "learning_rate": 0.0008,
+    "batch_size": 16,
+    "event_supervision": {
+      "type": "reusable_two_lane_temporal_heatmap_focal_hard_negative_weighted",
+      "heatmap_sigma_ms": 75.0,
+      "heatmap_radius_ms": 225.0,
+      "heatmap_negative_beta": 4.0,
+      "focal_gamma": 2.0,
+      "truth_free_sequence_weight": 2.0
+    },
+    "decoder": {
+      "primary_threshold": 0.45,
+      "overflow_threshold": 0.75,
+      "peak_prominence": 0.25
+    },
+    "selected_dev": {
+      "tp": 589,
+      "fp": 24,
+      "fn": 27,
+      "duplicates": 13,
+      "wrong_direction": 2,
+      "precision": 0.9608482871125612,
+      "recall": 0.9561688311688312,
+      "f1": 0.9585028478437755,
+      "p95_latency_ms": 876.7361449365217
+    }
+  },
+  "matched_fresh_runtime_comparisons": [
+    {
+      "name": "fresh-A",
+      "seeds": [20271620, 20271621, 20271622, 20271623],
+      "truth_events": 1356,
+      "candidate_report": "output/passage/v45-horizons-heatmap-hardneg-fresh-matrix.json",
+      "candidate_report_sha256": "1fb22e50e8d60c33f7eaecdff1b5a981edf1892893c28c794064614b0fbc6b7e",
+      "candidate": {
+        "tp": 1312,
+        "fp": 35,
+        "fn": 44,
+        "duplicates": 20,
+        "wrong_direction": 3,
+        "precision": 0.9740163325909429,
+        "recall": 0.967551622418879,
+        "f1": 0.9707732149463559,
+        "deadline_recall_1s": 0.9594395280235988,
+        "deadline_recall_2s": 0.9668141592920354,
+        "deadline_recall_3s": 0.967551622418879,
+        "observable_truth_events": 1289,
+        "unobservable_truth_events": 67,
+        "unobservable_false_negatives": 4,
+        "worst_seed_p95_latency_ms": 890.9301202266424
+      },
+      "v39_control": {
+        "report": "output/passage/v39-fresh-matrix.json",
+        "report_sha256": "bb4881c61be229f7995cccdbf33a5541ce78b2d166d99c8eba792b9e0a13a1e9",
+        "tp": 1288,
+        "fp": 35,
+        "fn": 68,
+        "duplicates": 29,
+        "wrong_direction": 0,
+        "f1": 0.9615528182157521
+      },
+      "configured_stack": {
+        "report": "output/passage/current-production-fresh-matrix.json",
+        "report_sha256": "7b696930c6274d1f7d83bac0b9dd3ba1d080f5eef48e2819ab2c07be2dd4f903",
+        "tp": 1299,
+        "fp": 35,
+        "fn": 57,
+        "duplicates": 6,
+        "wrong_direction": 1,
+        "f1": 0.9657992565055762,
+        "worst_seed_p95_latency_ms": 9898.674809062428
+      },
+      "candidate_by_family": {
+        "continuous_stream": {"tp": 64, "fp": 0, "fn": 0},
+        "handoff_robustness": {"tp": 54, "fp": 16, "fn": 6},
+        "local_multiplicity": {"tp": 310, "fp": 4, "fn": 10},
+        "ordinary": {"tp": 96, "fp": 3, "fn": 0},
+        "reverse_edge_negative": {"tp": 0, "fp": 0, "fn": 0},
+        "slow_out_and_back": {"tp": 113, "fp": 3, "fn": 7}
+      }
+    },
+    {
+      "name": "fresh-B",
+      "seeds": [20271720, 20271721, 20271722, 20271723],
+      "truth_events": 1356,
+      "candidate_report": "output/passage/v45-horizons-heatmap-hardneg-fresh-b-matrix.json",
+      "candidate_report_sha256": "32fb9b4e428a6404f29d60df707c3d2bc631013a15ca7ad8637c41924472a240",
+      "candidate": {
+        "tp": 1296,
+        "fp": 30,
+        "fn": 60,
+        "duplicates": 13,
+        "wrong_direction": 4,
+        "precision": 0.9773755656108597,
+        "recall": 0.9557522123893806,
+        "f1": 0.9664429530201343,
+        "deadline_recall_1s": 0.9476401179941003,
+        "deadline_recall_2s": 0.9557522123893806,
+        "deadline_recall_3s": 0.9557522123893806,
+        "observable_truth_events": 1280,
+        "unobservable_truth_events": 76,
+        "unobservable_false_negatives": 6,
+        "worst_seed_p95_latency_ms": 917.555803522213
+      },
+      "v39_control": {
+        "report": "output/passage/v39-full-fresh-runtime-matrix.json",
+        "report_sha256": "d9f399d3e28683372e7bd1cf1d718750e85bbeb15527b7d589236c5b670c4c0c",
+        "tp": 1285,
+        "fp": 41,
+        "fn": 71,
+        "duplicates": 32,
+        "wrong_direction": 3,
+        "f1": 0.9582401193139449
+      },
+      "configured_stack": {
+        "report": "output/passage/current-production-fresh-matrix-717.json",
+        "report_sha256": "dd6fbd5b21a13142ea4cdb8680259f77ec9dd925efcc865d0b0b03dc36bb0155",
+        "tp": 1290,
+        "fp": 31,
+        "fn": 66,
+        "duplicates": 6,
+        "wrong_direction": 1,
+        "f1": 0.9637654090399701,
+        "worst_seed_p95_latency_ms": 9851.45848668765
+      },
+      "candidate_by_family": {
+        "continuous_stream": {"tp": 63, "fp": 0, "fn": 1},
+        "handoff_robustness": {"tp": 57, "fp": 17, "fn": 3},
+        "local_multiplicity": {"tp": 309, "fp": 2, "fn": 11},
+        "ordinary": {"tp": 96, "fp": 1, "fn": 0},
+        "reverse_edge_negative": {"tp": 0, "fp": 0, "fn": 0},
+        "slow_out_and_back": {"tp": 112, "fp": 1, "fn": 8}
+      }
+    }
+  ],
+  "jetson_off_path_benchmark": {
+    "evidence_class": "benchmark_only_not_qualification",
+    "live_services_changed": false,
+    "base_seed": 20271820,
+    "worlds": 38,
+    "truth_events": 49,
+    "candidate_report": "output/passage/jetson/scene-crossing-v45-hw-20260929.json",
+    "candidate_report_sha256": "89bc4d29545665b0ba33a45bdc3929fadb7d72b135eea73557b4aba59552b2e3",
+    "candidate": {
+      "tp": 48,
+      "fp": 1,
+      "fn": 1,
+      "duplicates": 1,
+      "wrong_direction": 0,
+      "candidate_runtime_seconds": 51.30347862211056,
+      "inference_total": 6807,
+      "p95_latency_ms": 1046.6829404242508,
+      "deadline_recall_1s": 0.9183673469387755,
+      "deadline_recall_2s": 0.9795918367346939
+    },
+    "configured_stack_report": "output/passage/jetson/current-retirement-cardinality-hw-20260929.json",
+    "configured_stack_report_sha256": "4192ba0b9faeffb3139de3f86ccf3348d1889984d18bf335741eb4219260f6f9",
+    "configured_stack": {
+      "tp": 49,
+      "fp": 0,
+      "fn": 0,
+      "duplicates": 0,
+      "wrong_direction": 0,
+      "candidate_runtime_seconds": 45.734688703902066,
+      "p95_latency_ms": 9906.257322236492,
+      "deadline_recall_1s": 0.10204081632653061,
+      "deadline_recall_2s": 0.6122448979591837
+    },
+    "runtime_wall_time_delta_fraction": 0.12176293478812661
+  },
+  "remaining_failures": [
+    "Handoff robustness remains the largest false-positive family; inside-fragmentation negatives produced 10 fresh-A and 11 fresh-B false positives.",
+    "V45 has more wrong-direction events than the configured stack on both matched fresh populations.",
+    "Some close multi-crossing and mirrored crowded recall remains below the configured stack on fresh-B.",
+    "The exact V45 checkpoint has not established real-camera crossing accuracy."
+  ],
+  "next_model_question": "Replay the fixed V45 checkpoint on retained recordings for transfer diagnosis, then target synthetic camera-role asymmetry and fragmented-handoff negatives if the real mechanisms agree. Do not fit to recorded observations.",
+  "attendance_scope": "Anonymous Passage events remain separate from named attendance attribution. No nearest-in-time identity assignment is allowed.",
+  "field_accuracy_claim": null
+}

@@ -19,7 +19,20 @@ def test_runtime_matrix_aggregates_seed_and_family_metrics() -> None:
                 "duplicates": 1,
                 "wrong_direction": 0,
                 "truth_events": 12,
+                "observable_truth_events": 10,
+                "unobservable_truth_events": 2,
+                "unobservable_false_negatives": 1,
                 "predicted_events": 11,
+                "deadline_recall_ms": {
+                    "1000": {"tp": 8, "truth_events": 12, "recall": 8 / 12},
+                    "2000": {"tp": 10, "truth_events": 12, "recall": 10 / 12},
+                    "3000": {"tp": 10, "truth_events": 12, "recall": 10 / 12},
+                },
+                "observable_deadline_recall_ms": {
+                    "1000": {"tp": 8, "truth_events": 10, "recall": 0.8},
+                    "2000": {"tp": 9, "truth_events": 10, "recall": 0.9},
+                    "3000": {"tp": 9, "truth_events": 10, "recall": 0.9},
+                },
                 "runtime_counters": {"scene.rescue_total": 2},
                 "by_family": {"crowded": {"tp": 6, "fp": 1, "fn": 2}},
                 "by_pattern": {
@@ -33,7 +46,20 @@ def test_runtime_matrix_aggregates_seed_and_family_metrics() -> None:
                 "duplicates": 0,
                 "wrong_direction": 1,
                 "truth_events": 12,
+                "observable_truth_events": 11,
+                "unobservable_truth_events": 1,
+                "unobservable_false_negatives": 0,
                 "predicted_events": 11,
+                "deadline_recall_ms": {
+                    "1000": {"tp": 9, "truth_events": 12, "recall": 0.75},
+                    "2000": {"tp": 11, "truth_events": 12, "recall": 11 / 12},
+                    "3000": {"tp": 11, "truth_events": 12, "recall": 11 / 12},
+                },
+                "observable_deadline_recall_ms": {
+                    "1000": {"tp": 9, "truth_events": 11, "recall": 9 / 11},
+                    "2000": {"tp": 10, "truth_events": 11, "recall": 10 / 11},
+                    "3000": {"tp": 10, "truth_events": 11, "recall": 10 / 11},
+                },
                 "runtime_counters": {"scene.rescue_total": 3},
                 "by_family": {"crowded": {"tp": 7, "fp": 0, "fn": 1}},
                 "by_pattern": {
@@ -48,6 +74,16 @@ def test_runtime_matrix_aggregates_seed_and_family_metrics() -> None:
     assert result["fn"] == 3
     assert result["duplicates"] == 1
     assert result["wrong_direction"] == 1
+    assert result["observable_truth_events"] == 21
+    assert result["unobservable_truth_events"] == 3
+    assert result["unobservable_false_negatives"] == 1
+    assert result["deadline_recall_ms"]["1000"] == {
+        "tp": 17,
+        "truth_events": 24,
+        "recall": 17 / 24,
+    }
+    assert result["deadline_recall_ms"]["2000"]["recall"] == 21 / 24
+    assert result["observable_deadline_recall_ms"]["1000"]["recall"] == 17 / 21
     assert result["runtime_counters"]["scene.rescue_total"] == 5
     assert result["by_family"]["crowded"] == {"fn": 3, "fp": 1, "tp": 13}
     assert result["by_pattern"]["crowded"]["double_entry"] == {

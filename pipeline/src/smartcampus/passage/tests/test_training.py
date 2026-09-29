@@ -1001,6 +1001,11 @@ def test_event_metrics_settle_complementary_boundaries_without_actor_truth() -> 
     assert metrics["settlement_counts"] == {"paired": 1}
     assert metrics["latency_ms"]["early_predictions"] == 0
     assert metrics["latency_ms"]["min"] == 200.0
+    assert metrics["deadline_recall_ms"] == {
+        "1000": {"tp": 1, "truth_events": 1, "recall": 1.0},
+        "2000": {"tp": 1, "truth_events": 1, "recall": 1.0},
+        "3000": {"tp": 1, "truth_events": 1, "recall": 1.0},
+    }
 
 
 def test_offline_settlement_is_invariant_to_unrelated_synthetic_worlds() -> None:
@@ -1079,6 +1084,8 @@ def test_observable_recall_matches_observable_truth_independently() -> None:
     # Observable recall answers the separate question: did an emitted event
     # cover the subset the representation could honestly observe?
     assert metrics["observable_truth_events"] == 1
+    assert metrics["unobservable_truth_events"] == 1
+    assert metrics["unobservable_false_negatives"] == 0
     assert metrics["observable_recall"] == 1.0
     assert len(metrics["missed_truth_preview"]) == 1
     assert metrics["missed_truth_preview"][0]["crossing_event_ms"] == 1_100.0

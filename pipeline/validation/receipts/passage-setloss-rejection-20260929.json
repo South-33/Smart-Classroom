@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "date": "2026-09-29",
+  "scope": "Synthetic-only Passage supervision experiment. Recorded-camera evidence was not used for training, epoch selection, threshold selection, seed selection, or model comparison.",
+  "hypothesis": "Keep V39's two reusable output lanes but remove arbitrary lane assignment by training with a per-tick permutation-invariant two-slot focal loss.",
+  "decision": {
+    "action": "reject_candidate",
+    "candidate_promoted": false,
+    "reason": "The set loss improved precision and reduced duplicates but removed the lane-persistence behavior that lets close sequential crossings occupy different decoder lanes inside the 150 ms refractory window. Recall regressed materially, especially crowded/local multiplicity.",
+    "production_config_changed": false
+  },
+  "candidate": {
+    "checkpoint": "output/passage/scene-crossing-v41-setloss.pt",
+    "checkpoint_sha256": "e38f8df8a14d72517e2927d7eeced3e63010baca477e09c654642d2b7e6027ed",
+    "training_report": "output/passage/scene-crossing-v41-setloss-train.json",
+    "training_report_sha256": "ae6773ba379d927814f7e85bab2d54b12a0318dce3591e85662e2506c57db32f",
+    "fresh_runtime_report": "output/passage/v41-setloss-fresh-matrix.json",
+    "fresh_runtime_report_sha256": "72f60259a320740601dc0cf2f519388734d036e02a55539fa25297122bb8b4d5",
+    "selected_epoch": 7,
+    "selected_thresholds": [[0.55, 0.55], [0.35, 0.35]],
+    "selected_peak_prominence": 0.05,
+    "fresh_runtime": {
+      "seeds": [20271620, 20271621, 20271622, 20271623],
+      "truth_events": 1356,
+      "tp": 1238,
+      "fp": 32,
+      "fn": 118,
+      "duplicates": 25,
+      "wrong_direction": 0,
+      "precision": 0.9748031496062992,
+      "recall": 0.9129793510324484,
+      "f1": 0.942878903274943,
+      "worst_seed_p95_latency_ms": 906.1691691620908,
+      "max_latency_ms": 1143.821937461083,
+      "by_family": {
+        "crowded": {"tp": 185, "fp": 0, "fn": 31},
+        "local_multiplicity": {"tp": 271, "fp": 2, "fn": 49},
+        "multi_crossing": {"tp": 142, "fp": 1, "fn": 2},
+        "ordinary": {"tp": 94, "fp": 0, "fn": 2},
+        "handoff_robustness": {"tp": 53, "fp": 14, "fn": 7},
+        "slow_out_and_back": {"tp": 116, "fp": 12, "fn": 4}
+      }
+    }
+  },
+  "control_v39_fresh_a": {
+    "tp": 1288,
+    "fp": 35,
+    "fn": 68,
+    "duplicates": 29,
+    "precision": 0.9735449735449735,
+    "recall": 0.9498525073746312,
+    "f1": 0.9615528182157521
+  },
+  "duplicate_diagnostic": {
+    "v39_duplicate_worlds": 28,
+    "v39_duplicate_events": 29,
+    "finding": "Many duplicate predictions are 30-200 ms apart rather than exact simultaneous double-fires. A simple cross-lane time guard would therefore collide with genuine close crossings and is not the preferred fix."
+  },
+  "next_model_question": "Improve the per-person temporal representation so the model can separate true traversal from fragmentation/retreat without sacrificing the reusable-lane capacity that close crossings need."
+}

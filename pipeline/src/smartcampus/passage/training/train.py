@@ -1563,10 +1563,38 @@ def _score_settled_events(
         float(events[event_index].emitted_at_ms) - float(truth_events[truth_index].timestamp_ms)
         for event_index, truth_index in selected_pairs
     ]
+    observable_latencies_ms = [
+        float(events[event_index].emitted_at_ms)
+        - float(observable_truth_events[truth_index].timestamp_ms)
+        for event_index, truth_index in observable_pairs
+    ]
+    deadline_recall_ms = (1_000, 2_000, 3_000)
+
+    def deadline_rows(
+        latencies: Sequence[float],
+        truth_count: int,
+    ) -> dict[str, dict[str, float | int]]:
+        return {
+            str(deadline_ms): {
+                "tp": sum(latency <= deadline_ms for latency in latencies),
+                "truth_events": int(truth_count),
+                "recall": (
+                    sum(latency <= deadline_ms for latency in latencies) / truth_count
+                    if truth_count
+                    else 0.0
+                ),
+            }
+            for deadline_ms in deadline_recall_ms
+        }
 
     true_events = len(selected_pairs)
     false_events = len(events) - true_events
     false_negatives = len(truth_events) - true_events
+    unobservable_truth_events = len(truth_events) - len(observable_truth_events)
+    unobservable_false_negatives = sum(
+        truth.key not in observable_event_keys and truth_index not in matched_truth
+        for truth_index, truth in enumerate(truth_events)
+    )
     precision = true_events / len(events) if events else 0.0
     recall = true_events / len(truth_events) if truth_events else 0.0
     observable_recall = (
@@ -1678,6 +1706,8 @@ def _score_settled_events(
     return {
         "truth_events": len(truth_events),
         "observable_truth_events": len(observable_truth_events),
+        "unobservable_truth_events": unobservable_truth_events,
+        "unobservable_false_negatives": unobservable_false_negatives,
         "boundary_positive_predictions": boundary_positive_predictions,
         "predicted_events": len(events),
         "settlement_counts": dict(Counter(event.settlement for event in events)),
@@ -1687,6 +1717,11 @@ def _score_settled_events(
         "precision": precision,
         "recall": recall,
         "observable_recall": observable_recall,
+        "deadline_recall_ms": deadline_rows(latencies_ms, len(truth_events)),
+        "observable_deadline_recall_ms": deadline_rows(
+            observable_latencies_ms,
+            len(observable_truth_events),
+        ),
         "f1": f1,
         "latency_ms": {
             "p50": _quantile(latencies_ms, 0.50),

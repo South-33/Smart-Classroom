@@ -39,6 +39,10 @@ from smartcampus.passage.scene_crossing import (
     load_scene_crossing_checkpoint,
 )
 from smartcampus.passage.training.scene_crossing import (
+    EVENT_HEATMAP_RADIUS_MS,
+    HARD_NEGATIVE_SEQUENCE_WEIGHT,
+    SceneCrossingExample,
+    _collate,
     _event_targets_for,
     _labels_for,
 )
@@ -377,10 +381,10 @@ def test_scene_crossing_labels_keep_close_same_direction_crossings_on_distinct_t
     assert labels[_target_index(timestamps, 1_450.0), 0, 1].item() == 1
     assert labels[_target_index(timestamps, 1_100.0), 1, 0].item() == 1
     assert labels[_target_index(timestamps, 2_500.0), 0, 0].item() == 1
-    assert labels[:, 0, 0].sum().item() == 2
-    assert labels[:, 0, 1].sum().item() == 1
-    assert labels[:, 1, 0].sum().item() == 1
-    assert labels[:, 1, 1].sum().item() == 0
+    assert (labels[:, 0, 0] >= 1.0 - 1e-6).sum().item() == 2
+    assert (labels[:, 0, 1] >= 1.0 - 1e-6).sum().item() == 1
+    assert (labels[:, 1, 0] >= 1.0 - 1e-6).sum().item() == 1
+    assert (labels[:, 1, 1] >= 1.0 - 1e-6).sum().item() == 0
 
 
 def test_scene_crossing_targets_keep_eighty_ms_same_direction_gap_separate() -> None:
@@ -396,10 +400,10 @@ def test_scene_crossing_targets_keep_eighty_ms_same_direction_gap_separate() -> 
     first_index = _target_index(timestamps, 1_000.0)
     second_index = _target_index(timestamps, 1_080.0)
 
-    assert primary.sum().item() == 1
+    assert (primary >= 1.0 - 1e-6).sum().item() == 1
     assert primary[first_index].item() == 1
-    assert primary[second_index].item() == 0
-    assert overflow.sum().item() == 1
+    assert 0.0 < primary[second_index].item() < 1.0
+    assert (overflow >= 1.0 - 1e-6).sum().item() == 1
     assert overflow[second_index].item() == 1
 
 
@@ -413,9 +417,9 @@ def test_scene_crossing_targets_represent_same_tick_pair_with_overflow() -> None
     labels = _event_targets_for(timestamps, truth)
     target_index = _target_index(timestamps, 1_001.0)
 
-    assert labels[:, 0, 0].sum().item() == 1
+    assert (labels[:, 0, 0] >= 1.0 - 1e-6).sum().item() == 1
     assert labels[target_index, 0, 0].item() == 1
-    assert labels[:, 0, 1].sum().item() == 1
+    assert (labels[:, 0, 1] >= 1.0 - 1e-6).sum().item() == 1
     assert labels[target_index, 0, 1].item() == 1
 
 
@@ -428,8 +432,69 @@ def test_scene_crossing_targets_keep_close_opposite_directions_separate() -> Non
 
     labels = _event_targets_for(timestamps, truth)
 
-    assert labels[:, 0, 0].sum().item() == 1
-    assert labels[:, 1, 0].sum().item() == 1
+    assert (labels[:, 0, 0] >= 1.0 - 1e-6).sum().item() == 1
+    assert (labels[:, 1, 0] >= 1.0 - 1e-6).sum().item() == 1
     assert labels[:, :, 1].sum().item() == 0
     assert labels[_target_index(timestamps, 1_080.0), 0, 0].item() == 1
     assert labels[_target_index(timestamps, 1_000.0), 1, 0].item() == 1
+
+
+def test_scene_crossing_targets_use_bounded_soft_heatmap_around_event_center() -> None:
+    timestamps = torch.arange(0.0, 3_001.0, 50.0, dtype=torch.float64)
+    truth = (TruthEvent("world", "ordinary", "a", "entry", 1_000.0),)
+
+    labels = _event_targets_for(timestamps, truth)
+    center = _target_index(timestamps, 1_000.0)
+    tick_ms = float(timestamps[1] - timestamps[0])
+    inside_radius = center + int(EVENT_HEATMAP_RADIUS_MS // tick_ms)
+    outside_radius = inside_radius + 1
+
+    assert labels[center, 0, 0].item() == 1.0
+    assert 0.0 < labels[center + 1, 0, 0].item() < 1.0
+    assert labels[inside_radius, 0, 0].item() > 0.0
+    assert labels[outside_radius, 0, 0].item() == 0.0
+
+
+def test_scene_crossing_collate_upweights_truth_free_sequences() -> None:
+    timestamps = torch.tensor((0.0, 50.0), dtype=torch.float64)
+    people = torch.zeros(
+        (2, len(CAMERA_ROLES), MAX_PEOPLE, PERSON_DIM), dtype=torch.float32
+    )
+    people_mask = torch.zeros(
+        (2, len(CAMERA_ROLES), MAX_PEOPLE), dtype=torch.bool
+    )
+    camera_meta = torch.zeros(
+        (2, len(CAMERA_ROLES), CAMERA_META_DIM), dtype=torch.float32
+    )
+    event_labels = torch.zeros(
+        (2, len(DIRECTIONS), len(EVENT_LANES)), dtype=torch.float32
+    )
+    negative = SceneCrossingExample(
+        world_id="negative",
+        family="reverse_edge_negative",
+        timestamps_ms=timestamps,
+        people=people,
+        people_mask=people_mask,
+        camera_meta=camera_meta,
+        event_labels=event_labels,
+        truth_events=(),
+        observable_event_keys=frozenset(),
+    )
+    positive_truth = (TruthEvent("positive", "ordinary", "a", "entry", 0.0),)
+    positive = SceneCrossingExample(
+        world_id="positive",
+        family="ordinary",
+        timestamps_ms=timestamps,
+        people=people,
+        people_mask=people_mask,
+        camera_meta=camera_meta,
+        event_labels=event_labels,
+        truth_events=positive_truth,
+        observable_event_keys=frozenset(),
+    )
+
+    *_inputs, valid, train_weights = _collate((negative, positive))
+
+    assert valid.all()
+    assert torch.all(train_weights[0] == HARD_NEGATIVE_SEQUENCE_WEIGHT)
+    assert torch.all(train_weights[1] == 1.0)

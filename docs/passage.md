@@ -44,14 +44,35 @@ detector rather than another lifecycle owner. It uses the production 20 Hz
 phase-locked/latest-only feature clock, pools each camera independently, combines the
 inside/outside roles in a causal temporal model, and emits entry/exit pulses with no
 pending event ledger. Training, epoch selection and decoder calibration remain
-synthetic-only. V39 uses two reusable anonymous event lanes per direction. On two fresh
-matched four-seed runtime matrices it cut worst-seed p95 latency from about 9.9 s to
-about 0.9 s and removed pending lifecycle state, but it trailed the configured
-retirement/cardinality stack by roughly 0.4-0.6 F1 points and produced more duplicates.
-Increasing training from 1,312 to 2,044 synthetic worlds did not close that gap in
-those runs. This does not rule out better coverage, better supervision or more model
-capacity. V39 is not promoted. The detailed comparison is in
-`pipeline/validation/receipts/passage-continuous-scene-crossing-review-20260929.json`.
+synthetic-only. The current research candidate adds bounded camera-local track motion
+history at 250/750/1250 ms before scene pooling and keeps two reusable anonymous event
+lanes per direction. Its training target is a narrow temporal event-center heatmap, with
+truth-free synthetic sequences weighted 2x as hard negatives. The runtime architecture
+and checkpoint contract remain `scene-crossing-continuous-v44`; V45 names the training
+experiment, not a new runtime shape.
+
+V45 is the strongest continuous candidate measured so far. On fresh-A it scored
+`1312 TP / 35 FP / 44 FN`, 20 duplicates and 3 wrong-direction events, F1 `0.97077`.
+On independent fresh-B it scored `1296 / 30 / 60`, 13 duplicates and 4 wrong-direction
+events, F1 `0.96644`. The configured retirement/cardinality stack scored F1 `0.96580`
+and `0.96377` on those same populations, with fewer duplicates and direction errors but
+roughly 9.9 s worst-seed p95 latency instead of about 0.9 s. V45 is therefore a synthetic
+runtime win on aggregate F1 and latency, but it is not promoted to live ownership. There
+is no field-accuracy claim, and `config.json` is unchanged.
+
+The clean V44 binary-supervision ablation scored `1297 / 58 / 59`, 53 duplicates and
+F1 `0.95684` on fresh-A. That result rejects the idea that short local trajectory history
+alone explains V43's recall gain. Event-center supervision contributes materially. The
+hard-negative weighting in V45 recovers much of the heatmap recall gain without V43's
+ordinary/reverse-edge precision regression. The remaining synthetic weakness is mainly
+handoff fragmentation false positives plus some close multi-crossing and direction errors.
+
+An off-path Jetson comparison on the exact same 38-world synthetic workload measured
+51.30 s candidate runtime for V45 versus 45.73 s for the configured retirement/cardinality
+stack, about 12% more wall time. V45 p95 event latency was 1.05 s versus 9.91 s. This did
+not touch live services and is benchmark evidence, not deployment qualification. The
+detailed V44/V45 comparison and artifact hashes are in
+`pipeline/validation/receipts/passage-continuous-v45-hardneg-review-20260929.json`.
 
 ## Next development priorities
 
@@ -59,15 +80,17 @@ Continue the synthetic-train/real-failure loop. The next useful comparison is ti
 correct crossings on reviewed recordings and matching synthetic failure families, not
 another claim of being the best model from aggregate synthetic F1 alone.
 
-- V39's duplicate/event-lane errors are a strong starting hypothesis, not an exclusive
-  mandate. Inspect whether duplicate pulses come from labels, observation fragmentation,
-  learned predictions or decoding before changing the model. Preserve genuine close pairs.
-- Architecture, size, sampling and curriculum remain open to evidence. Train a larger
-  candidate if a controlled comparison suggests capacity is limiting; measure Jetson
-  cost. Avoid blind sweeps or extra specialist models that merely patch one recording.
-- Evaluate a synthetically selected checkpoint on real recordings now; it need not
-  first win every synthetic aggregate to reveal a transfer failure. Do not fit weights,
-  thresholds, calibration or epoch selection on recorded observations.
+- Inspect V45's handoff-fragmentation false positives and wrong-direction events before
+  changing model size. Use synthetic fitting only; reviewed recordings may identify the
+  failure mechanism but must not choose weights, thresholds, epochs or seeds.
+- Replay the fixed V45 checkpoint on the retained reviewed recordings to check transfer.
+  The important question is whether outside-camera clipping, weak pose and fragmented
+  camera-local tracks produce the same errors seen synthetically.
+- If the transfer evidence agrees, expand synthetic camera-role asymmetry: independent
+  inside/outside detector degradation, pose collapse, longer edge clipping and fragmented
+  handoffs. Do not replace this with a generic world-count increase.
+- Decoder calibration is still expensive. After the model question is settled, narrow
+  the synthetic-only search in stages rather than brute-forcing the full grid.
 - Separate anonymous crossing accuracy from named attendance. A better Passage score
   does not establish that attendance uses its events. The current integration and
   ownership boundary are documented in [engineering.md](engineering.md#attendance-and-passage).
