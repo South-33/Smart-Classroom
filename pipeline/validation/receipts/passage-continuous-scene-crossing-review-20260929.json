@@ -1,0 +1,249 @@
+{
+  "schema_version": 1,
+  "date": "2026-09-29",
+  "scope": "Senior review of the continuous anonymous two-camera Passage research pass. Training, epoch selection, threshold selection, and model comparison are synthetic-only. No real-camera accuracy claim is made.",
+  "production_decision": {
+    "action": "keep_current_retirement_residual_stack",
+    "candidate_promoted": false,
+    "reason": "The best continuous candidate materially improves latency, bounded state, and multi-crossing behavior, but it does not beat the current configured retirement/cardinality stack on aggregate matched fresh-seed F1 and it emits more duplicate events.",
+    "config_changed": false
+  },
+  "candidate": {
+    "checkpoint_version": "scene-crossing-continuous-v39",
+    "architecture": "anonymous per-camera person pooling -> causal dilated temporal model -> two reusable directional event lanes",
+    "inputs": [
+      "YOLO person boxes and confidence",
+      "full-frame pose confidence and missingness",
+      "camera-local SFSORT observations",
+      "camera role",
+      "timestamps"
+    ],
+    "excluded": [
+      "pixels",
+      "face identity",
+      "ReID",
+      "cross-camera identity",
+      "new tracker",
+      "new sensor"
+    ],
+    "sample_policy": "phase_locked_latest_only",
+    "sample_hz": 20.0,
+    "decision_delay_ms": 700.0,
+    "event_lane_reuse_ms": 600.0,
+    "pending_event_state": 0
+  },
+  "training_runs": [
+    {
+      "name": "v39-scaled",
+      "checkpoint": "output/passage/scene-crossing-v39-scaled.pt",
+      "checkpoint_sha256": "5bb253b43a72300ca3139ba8353a425ebd595006a29a5bcc929161f5d6ecce9a",
+      "report": "output/passage/scene-crossing-v39-scaled-train.json",
+      "report_sha256": "6573b1bf7e6dd886553ad7d996a41e3014cd0667f3b66a3680881f2c584e387c",
+      "train_seed": 20271611,
+      "dev_seed": 20271612,
+      "train_worlds": 1312,
+      "dev_worlds": 490,
+      "epochs_requested": 20,
+      "selected_epoch": 8,
+      "selected_thresholds": [
+        [
+          0.55,
+          0.55
+        ],
+        [
+          0.55,
+          0.55
+        ]
+      ],
+      "selected_peak_prominence": 0.1,
+      "selected_dev": {
+        "tp": 571,
+        "fp": 15,
+        "fn": 45,
+        "duplicates": 13,
+        "wrong_direction": 0,
+        "precision": 0.9744027303754266,
+        "recall": 0.926948051948052,
+        "f1": 0.9500831946755407,
+        "p95_latency_ms": 874.7152920754238
+      }
+    },
+    {
+      "name": "v39-full",
+      "checkpoint": "output/passage/scene-crossing-v39-full.pt",
+      "checkpoint_sha256": "a6ddc2248c7b9af750d3661bac515ba2a5e66dd53f2e31f70104ea71d6ce55d8",
+      "report": "output/passage/scene-crossing-v39-full-train.json",
+      "report_sha256": "da60731645a82558a01a6abd6202885731579be4253868276224afa1d6fd771d",
+      "train_seed": 20271711,
+      "dev_seed": 20271712,
+      "train_worlds": 2044,
+      "dev_worlds": 716,
+      "train_truth_events": 2530,
+      "dev_truth_events": 903,
+      "train_handoff_robustness_worlds": 300,
+      "dev_handoff_robustness_worlds": 100,
+      "epochs_requested": 16,
+      "selected_epoch": 11,
+      "selected_thresholds": [
+        [
+          0.55,
+          0.55
+        ],
+        [
+          0.55,
+          0.55
+        ]
+      ],
+      "selected_peak_prominence": 0.1
+    }
+  ],
+  "matched_fresh_runtime_comparisons": [
+    {
+      "name": "fresh-A",
+      "seeds": [
+        20271620,
+        20271621,
+        20271622,
+        20271623
+      ],
+      "population": {
+        "scale": 0.05,
+        "multi_crossing": 12,
+        "continuous_stream": 8,
+        "local_multiplicity": 60,
+        "handoff_robustness": 30,
+        "truth_events": 1356
+      },
+      "candidate_report": "output/passage/v39-fresh-matrix.json",
+      "candidate_report_sha256": "bb4881c61be229f7995cccdbf33a5541ce78b2d166d99c8eba792b9e0a13a1e9",
+      "candidate": {
+        "tp": 1288,
+        "fp": 35,
+        "fn": 68,
+        "duplicates": 29,
+        "wrong_direction": 0,
+        "precision": 0.9735449735449735,
+        "recall": 0.9498525073746312,
+        "f1": 0.9615528182157521,
+        "worst_seed_p95_latency_ms": 883.2549080036179,
+        "max_latency_ms": 1246.8004881613656,
+        "max_pending_event_items": 0,
+        "max_scene_lifecycle_age_ms": 0.0
+      },
+      "production_report": "output/passage/current-production-fresh-matrix.json",
+      "production_report_sha256": "7b696930c6274d1f7d83bac0b9dd3ba1d080f5eef48e2819ab2c07be2dd4f903",
+      "production": {
+        "tp": 1299,
+        "fp": 35,
+        "fn": 57,
+        "duplicates": 6,
+        "wrong_direction": 1,
+        "precision": 0.9737631184407796,
+        "recall": 0.9579646017699115,
+        "f1": 0.9657992565055762,
+        "worst_seed_p95_latency_ms": 9898.674809062428,
+        "max_latency_ms": 15029.99214230118,
+        "max_pending_event_items": 9,
+        "max_scene_lifecycle_age_ms": 26397.247573946075
+      },
+      "representative_pattern_delta": {
+        "multi_crossing": {
+          "candidate": {
+            "tp": 138,
+            "fp": 2,
+            "fn": 6
+          },
+          "production": {
+            "tp": 106,
+            "fp": 1,
+            "fn": 38
+          }
+        },
+        "handoff_robustness": {
+          "candidate": {
+            "tp": 52,
+            "fp": 9,
+            "fn": 8
+          },
+          "production": {
+            "tp": 58,
+            "fp": 30,
+            "fn": 2
+          }
+        },
+        "ordinary": {
+          "candidate": {
+            "tp": 92,
+            "fp": 6,
+            "fn": 4
+          },
+          "production": {
+            "tp": 96,
+            "fp": 0,
+            "fn": 0
+          }
+        }
+      }
+    },
+    {
+      "name": "fresh-B",
+      "seeds": [
+        20271720,
+        20271721,
+        20271722,
+        20271723
+      ],
+      "population": {
+        "scale": 0.05,
+        "multi_crossing": 12,
+        "continuous_stream": 8,
+        "local_multiplicity": 60,
+        "handoff_robustness": 30,
+        "truth_events": 1356
+      },
+      "candidate_report": "output/passage/v39-full-fresh-runtime-matrix.json",
+      "candidate_report_sha256": "d9f399d3e28683372e7bd1cf1d718750e85bbeb15527b7d589236c5b670c4c0c",
+      "candidate": {
+        "tp": 1285,
+        "fp": 41,
+        "fn": 71,
+        "duplicates": 32,
+        "wrong_direction": 3,
+        "precision": 0.969079939668175,
+        "recall": 0.9476401179941003,
+        "f1": 0.9582401193139449,
+        "worst_seed_p95_latency_ms": 902.798284742461,
+        "max_latency_ms": 1216.5663086576133,
+        "max_pending_event_items": 0,
+        "max_scene_lifecycle_age_ms": 0.0
+      },
+      "production_report": "output/passage/current-production-fresh-matrix-717.json",
+      "production_report_sha256": "dd6fbd5b21a13142ea4cdb8680259f77ec9dd925efcc865d0b0b03dc36bb0155",
+      "production": {
+        "tp": 1290,
+        "fp": 31,
+        "fn": 66,
+        "duplicates": 6,
+        "wrong_direction": 1,
+        "precision": 0.9765329295987888,
+        "recall": 0.9513274336283186,
+        "f1": 0.9637654090399701,
+        "worst_seed_p95_latency_ms": 9851.45848668765,
+        "max_latency_ms": 13158.112480904198,
+        "max_pending_event_items": 10,
+        "max_scene_lifecycle_age_ms": 26359.536478536014
+      }
+    }
+  ],
+  "findings": [
+    "The continuous architecture is operationally much simpler: it has no cross-camera identity, no event ownership lifecycle, and no pending event ledger.",
+    "Across both fresh matrices, candidate p95 latency is about 0.9 seconds versus about 9.9 seconds for the current retirement/cardinality stack.",
+    "The reusable two-lane output substantially fixes close and multi-crossing representation loss; on fresh-A multi-crossing it reduced false negatives from 38 to 6.",
+    "The remaining candidate gap is event precision and duplicate control, especially ordinary, slow out-and-back, handoff, and some local multiplicity cases.",
+    "Scaling synthetic training from 1312 to 2044 worlds with additional handoff coverage did not improve fresh-runtime aggregate accuracy. This is evidence against a simple more-data-only fix.",
+    "The current production stack remains the accuracy leader on both matched fresh populations, so the continuous candidate is not promoted."
+  ],
+  "next_model_question": "If Passage model work resumes, attack duplicate/event-capacity decoding directly rather than adding more data, another tracker, cross-camera identity, or another lifecycle heuristic.",
+  "real_recording_policy": "Real installed-camera recordings remain diagnostic-only and were not used for training, threshold selection, epoch selection, or calibration.",
+  "field_accuracy_claim": null
+}

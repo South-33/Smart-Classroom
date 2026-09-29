@@ -39,32 +39,30 @@ Its 60-second soak had the inside stream signal-suppressed; it proves service he
 not full two-camera load or crossing accuracy. Hardware evidence belongs to the exact
 source/model hashes in that receipt. Later ownership edits do not inherit it.
 
+The active model-development direction is now a continuous anonymous two-camera event
+detector rather than another lifecycle owner. It uses the production 20 Hz
+phase-locked/latest-only feature clock, pools each camera independently, combines the
+inside/outside roles in a causal temporal model, and emits entry/exit pulses with no
+pending event ledger. Training, epoch selection and decoder calibration remain
+synthetic-only. V39 uses two reusable anonymous event lanes per direction. On two fresh
+matched four-seed runtime matrices it cut worst-seed p95 latency from about 9.9 s to
+about 0.9 s and removed pending lifecycle state, but it trailed the configured
+retirement/cardinality stack by roughly 0.4-0.6 F1 points and produced more duplicates.
+Scaling training from 1,312 to 2,044 synthetic worlds did not close that gap, so V39 is
+not promoted. The detailed comparison is in
+`pipeline/validation/receipts/passage-continuous-scene-crossing-review-20260929.json`.
+
 ## Open correctness work
 
-Resolve these before further event-budget policy sweeps:
+Do not resume broad architecture or data-size sweeps from this point. If continuous
+Passage work resumes, attack duplicate/event-capacity decoding directly: V39 already
+shows that two lanes can recover multi-crossing events, while more synthetic data alone
+does not remove the extra-event cost. Keep the existing tracker/perception stack and
+avoid cross-camera identity.
 
-- **Bound event latency and retained state.** Deferred primary singles no longer wait
-  for unrelated tracks after settlement evidence is idle, and the persistent-background
-  regression now releases. That does not solve episode ownership as a whole: a fresh
-  four-seed runtime matrix with multi-crossing worlds still reached 9.84 s worst-seed
-  p95 latency, 11.56 s maximum latency and 26.27 s lifecycle age. Prefer removing the
-  long-lived episode dependency over adding more close conditions.
-- **Retrain/qualify the padding-independent cardinality contract if cardinality remains.**
-  v2/v3 directional cardinality normalizes each timestep independently, and v3 represents
-  `0 / 1 / 2 / 3+` per direction. The configured v1 artifact deliberately keeps its
-  original padding-sensitive GroupNorm semantics so old weights are never reinterpreted.
-  A widened count head is not sufficient by itself: fresh runtime multi-crossing evidence
-  still misses heavily because lifecycle ownership and event timing remain coupled.
-- **Cover long-stream truncation and repeated events.** Scene history still retains 60
-  seconds and lifecycle ownership can span several crossings. Exercise three-plus
-  crossings, overlaps, camera interruptions and repeated interactions without resetting
-  runtime state between small worlds.
-- **Verify transfer.** Review real events/non-events for the selected implementation.
-  More seeds from six existing synthetic families do not establish new physical coverage.
-
-Keep the next change focused: reproduce a correctness failure, fix its mechanism, train
-if needed, compare runtime errors and latency, then test real transfer. A new count head
-or heuristic must earn its complexity through that loop.
+Real installed-camera recordings remain the next transfer gate for any future selected
+candidate. They are diagnostic-only: do not fit weights, thresholds, calibration, or
+epoch selection on recorded observations.
 
 ## Runtime model
 

@@ -22,6 +22,9 @@ def test_runtime_matrix_aggregates_seed_and_family_metrics() -> None:
                 "predicted_events": 11,
                 "runtime_counters": {"scene.rescue_total": 2},
                 "by_family": {"crowded": {"tp": 6, "fp": 1, "fn": 2}},
+                "by_pattern": {
+                    "crowded": {"double_entry": {"tp": 4, "fp": 1, "fn": 2}}
+                },
             },
             {
                 "tp": 11,
@@ -33,6 +36,9 @@ def test_runtime_matrix_aggregates_seed_and_family_metrics() -> None:
                 "predicted_events": 11,
                 "runtime_counters": {"scene.rescue_total": 3},
                 "by_family": {"crowded": {"tp": 7, "fp": 0, "fn": 1}},
+                "by_pattern": {
+                    "crowded": {"double_entry": {"tp": 5, "fp": 0, "fn": 1}}
+                },
             },
         ]
     )
@@ -44,6 +50,11 @@ def test_runtime_matrix_aggregates_seed_and_family_metrics() -> None:
     assert result["wrong_direction"] == 1
     assert result["runtime_counters"]["scene.rescue_total"] == 5
     assert result["by_family"]["crowded"] == {"fn": 3, "fp": 1, "tp": 13}
+    assert result["by_pattern"]["crowded"]["double_entry"] == {
+        "fn": 3,
+        "fp": 1,
+        "tp": 9,
+    }
 
 
 @pytest.mark.parametrize(
@@ -70,9 +81,12 @@ def test_runtime_matrix_invalidates_cached_results_when_inputs_change(
     model = tmp_path / "model.pt"
     model.write_bytes(b"checkpoint fingerprint only")
     kwargs = dict(
-        seed=123, scale=0.1, dataset_workers=1, parent_model=model,
+        seed=123, scale=0.1, multi_crossing=0, continuous_stream=0,
+        local_multiplicity=0, handoff_robustness=0,
+        dataset_workers=1, parent_model=model,
         retirement_start_model=None, scene_boundary_model=None,
         scene_cardinality_model=None,
+        scene_crossing_model=None,
     )
     binding = runtime_matrix.build_binding(**kwargs)
     report = tmp_path / "report.json"

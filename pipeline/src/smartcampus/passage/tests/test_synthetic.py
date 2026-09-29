@@ -12,10 +12,82 @@ from smartcampus.passage.training.worlds import (
     Scene,
     _tracker_args,
     actor_state,
+    generate_continuous_stream_worlds,
     generate_crowded_detection_stream,
+    generate_handoff_robustness_worlds,
+    generate_local_multiplicity_worlds,
     installed_research_cameras,
+    synthetic_observation_stress,
     truth_for_crowded_world,
 )
+
+
+def test_continuous_stream_worlds_keep_background_active_across_repeated_events() -> None:
+    worlds = generate_continuous_stream_worlds(4, split="unit-continuous", base_seed=1234)
+
+    truth_counts = [len(truth_for_crowded_world(world)) for world in worlds]
+    assert truth_counts == [3, 3, 2, 0]
+    for world in worlds:
+        background = world.actors[0]
+        assert background.scenario in {"inside_edge_linger", "outside_edge_linger"}
+        assert background.start_ms <= 150.0
+        assert background.end_ms >= 18_000.0
+        midpoint = (background.start_ms + background.end_ms) * 0.5
+        assert actor_state(background, midpoint) is not None
+
+
+def test_handoff_robustness_balances_fragmentation_and_exit_handoffs() -> None:
+    worlds = generate_handoff_robustness_worlds(
+        8,
+        split="unit-handoff",
+        base_seed=4321,
+    )
+
+    negatives = [
+        world for world in worlds if world.pattern == "inside_fragmentation_negative"
+    ]
+    positives = [world for world in worlds if world.pattern == "sparse_exit_handoff"]
+    assert len(negatives) == len(positives) == 4
+    assert all(not truth_for_crowded_world(world) for world in negatives)
+    assert all(
+        [truth.direction for truth in truth_for_crowded_world(world)] == ["exit"]
+        for world in positives
+    )
+    assert all(len(world.actors) >= 2 for world in negatives)
+
+
+def test_detector_stress_is_seed_varied_and_synthetic_only() -> None:
+    first = synthetic_observation_stress(1001)
+    repeated = synthetic_observation_stress(1001)
+    second = synthetic_observation_stress(1002)
+
+    assert first == repeated
+    assert first != second
+    assert first.name == "synthetic_seed_varied_detector_stress_v1"
+
+
+def test_local_multiplicity_worlds_balance_doubles_and_two_person_confusers() -> None:
+    worlds = generate_local_multiplicity_worlds(
+        12,
+        split="unit-local-multiplicity",
+        base_seed=5678,
+    )
+
+    patterns = [world.pattern for world in worlds]
+    assert patterns[:6] == [
+        "local_double_entry",
+        "local_double_exit",
+        "local_entry_single_confuser",
+        "local_exit_single_confuser",
+        "local_opposite_crossings",
+        "local_dual_passby",
+    ]
+    truth_counts = [len(truth_for_crowded_world(world)) for world in worlds[:6]]
+    assert truth_counts == [2, 2, 1, 1, 2, 0]
+    for world in worlds:
+        assert len(world.actors) == 2
+        separation = abs(float(world.actors[0].x) - float(world.actors[1].x))
+        assert 0.45 <= separation <= 0.70
 from smartcampus.passage.training.motion import (
     MOTION_STRESS_STYLES,
     articulated_actor_frame,

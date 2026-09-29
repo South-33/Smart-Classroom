@@ -43,8 +43,9 @@ from .worlds import (
     Scene,
     World,
     _tracker_args,
-    calibrated_observation_stress_v2,
+    synthetic_observation_stress,
 )
+from .physical_worlds import SYNTHETIC_OBSERVATION_STRESS_PROFILE
 from .curriculum import (
     DEFAULT_COUNTS,
     CurriculumCounts,
@@ -221,6 +222,8 @@ def _zero_curriculum_counts() -> CurriculumCounts:
         near_jamb_transfer=0,
         inside_edge_entry_transfer=0,
         multi_crossing=0,
+        continuous_stream=0,
+        local_multiplicity=0,
     )
 
 
@@ -934,7 +937,10 @@ def samples_for_world(
         cameras=dict(cameras),
         scene=Scene(),
         fps=fps,
-        stress_profile=replace(calibrated_observation_stress_v2(), **options.get("detector", {})),
+        stress_profile=replace(
+            synthetic_observation_stress(world.seed),
+            **options.get("detector", {}),
+        ),
         pair_source_skew_ms=pair_skew,
         motion_styles={actor_id: styles[name] for actor_id, name in options.get("motion_styles", {}).items()} or None,
         visibility_profile=SyntheticVisibilityProfile(**options.get("visibility", {})),
@@ -2132,7 +2138,7 @@ def run_experiment(
             ),
         },
         "perception_simulation": {
-            "detector_observation_profile": calibrated_observation_stress_v2().name,
+            "detector_observation_profile": SYNTHETIC_OBSERVATION_STRESS_PROFILE,
             "detector_observation_provenance": (
                 "historical installed-camera detector/tracker traces; retained as bounded development evidence, not re-fit to activity-selected Sep-17 clips"
             ),

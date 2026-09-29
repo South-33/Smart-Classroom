@@ -46,6 +46,18 @@ CrowdPattern = Literal[
     "triple_exit_close",
     "two_entry_one_exit",
     "two_exit_one_entry",
+    "continuous_repeated_entry",
+    "continuous_counterflow",
+    "continuous_out_and_back",
+    "continuous_no_crossing",
+    "local_double_entry",
+    "local_double_exit",
+    "local_entry_single_confuser",
+    "local_exit_single_confuser",
+    "local_opposite_crossings",
+    "local_dual_passby",
+    "inside_fragmentation_negative",
+    "sparse_exit_handoff",
 ]
 
 
@@ -222,6 +234,103 @@ def generate_multi_crossing_worlds(
     return worlds
 
 
+def generate_continuous_stream_worlds(
+    count: int,
+    *,
+    split: str,
+    base_seed: int = 20260929,
+) -> list[CrowdedWorld]:
+    """Generate long interactions without resetting Passage runtime state.
+
+    Every world keeps at least one non-crossing actor visible for most of the
+    stream. Positive variants then place several independent crossings around
+    that background activity. This directly exercises the product condition
+    that a doorway event must settle even when the scene never becomes empty.
+    """
+
+    if count <= 0:
+        raise ValueError("count must be positive")
+    patterns: tuple[CrowdPattern, ...] = (
+        "continuous_repeated_entry",
+        "continuous_counterflow",
+        "continuous_out_and_back",
+        "continuous_no_crossing",
+    )
+    worlds: list[CrowdedWorld] = []
+    for index in range(count):
+        seed = _world_seed(base_seed, f"{split}:continuous", index)
+        rng = random.Random(seed)
+        pattern = patterns[index % len(patterns)]
+        duration_ms = rng.uniform(18_000.0, 24_000.0)
+        background_scenario = (
+            "inside_edge_linger" if index % 2 == 0 else "outside_edge_linger"
+        )
+        background = Actor(
+            actor_id=f"continuous-{index:04d}-background",
+            scenario=background_scenario,
+            x=(rng.uniform(1.44, 1.74) if background_scenario == "inside_edge_linger"
+               else rng.uniform(1.98, 2.62)),
+            height=rng.uniform(1.55, 1.93),
+            start_ms=150.0,
+            end_ms=duration_ms,
+        )
+
+        def crossing(suffix: str, scenario: str, start_ms: float) -> Actor:
+            return Actor(
+                actor_id=f"continuous-{index:04d}-{suffix}",
+                scenario=scenario,  # type: ignore[arg-type]
+                x=rng.uniform(1.95, 2.72),
+                height=rng.uniform(1.55, 1.94),
+                start_ms=start_ms,
+                end_ms=start_ms + rng.uniform(3400.0, 4400.0),
+            )
+
+        if pattern == "continuous_repeated_entry":
+            starts = (1_000.0, 7_000.0, 13_000.0)
+            actors = (background,) + tuple(
+                crossing(str(actor_index), "entry", start_ms + rng.uniform(-250.0, 250.0))
+                for actor_index, start_ms in enumerate(starts)
+            )
+        elif pattern == "continuous_counterflow":
+            actors = (
+                background,
+                crossing("entry-a", "entry", 1_000.0 + rng.uniform(-200.0, 200.0)),
+                crossing("exit", "exit", 7_000.0 + rng.uniform(-250.0, 250.0)),
+                crossing("entry-b", "entry", 13_000.0 + rng.uniform(-250.0, 250.0)),
+            )
+        elif pattern == "continuous_out_and_back":
+            start_ms = 900.0 + rng.uniform(-150.0, 150.0)
+            returner = Actor(
+                actor_id=f"continuous-{index:04d}-returner",
+                scenario="exit_return_entry",
+                x=rng.uniform(1.95, 2.72),
+                height=rng.uniform(1.55, 1.94),
+                start_ms=start_ms,
+                end_ms=min(duration_ms - 500.0, start_ms + rng.uniform(14_000.0, 18_000.0)),
+            )
+            actors = (background, returner)
+        else:
+            passby = Actor(
+                actor_id=f"continuous-{index:04d}-passby",
+                scenario=("hall_passby" if background_scenario == "inside_edge_linger" else "inside_passby"),
+                x=rng.uniform(1.8, 2.7),
+                height=rng.uniform(1.55, 1.94),
+                start_ms=7_000.0 + rng.uniform(-500.0, 500.0),
+                end_ms=12_000.0 + rng.uniform(-300.0, 700.0),
+            )
+            actors = (background, passby)
+        worlds.append(
+            CrowdedWorld(
+                world_id=f"{split}-{index:04d}",
+                split=split,
+                seed=seed,
+                pattern=pattern,
+                actors=actors,
+            )
+        )
+    return worlds
+
+
 def generate_mirrored_crowded_worlds(
     count: int,
     *,
@@ -314,6 +423,103 @@ def generate_mirrored_crowded_worlds(
     return worlds
 
 
+def generate_local_multiplicity_worlds(
+    count: int,
+    *,
+    split: str,
+    base_seed: int = 20260929,
+) -> list[CrowdedWorld]:
+    """Stress one-vs-two local crossing multiplicity with matched confusers.
+
+    Two genuine same-direction crossings can occur nearly together without any
+    cross-camera identity.  The companion one-crossing and no-crossing worlds
+    deliberately retain two people in the doorway region so a multiplicity
+    head cannot learn "two visible people means two events".
+    """
+
+    if count <= 0:
+        raise ValueError("count must be positive")
+    patterns: tuple[CrowdPattern, ...] = (
+        "local_double_entry",
+        "local_double_exit",
+        "local_entry_single_confuser",
+        "local_exit_single_confuser",
+        "local_opposite_crossings",
+        "local_dual_passby",
+    )
+    worlds: list[CrowdedWorld] = []
+    for index in range(count):
+        seed = _world_seed(base_seed, f"{split}:local-multiplicity", index)
+        rng = random.Random(seed)
+        pattern = patterns[index % len(patterns)]
+        first_x = rng.uniform(1.82, 2.18)
+        separation = rng.uniform(0.48, 0.68)
+        second_x = min(2.90, first_x + separation)
+        delay_ms = rng.uniform(40.0, 320.0)
+        first_start = rng.uniform(250.0, 550.0)
+        second_start = first_start + delay_ms
+        first_height = rng.uniform(1.55, 1.94)
+        second_height = rng.uniform(1.55, 1.94)
+
+        def actor(
+            suffix: str,
+            scenario: str,
+            x: float,
+            height: float,
+            start_ms: float,
+        ) -> Actor:
+            duration_ms = rng.uniform(3_600.0, 4_300.0)
+            return Actor(
+                actor_id=f"local-multiplicity-{index:04d}-{suffix}",
+                scenario=scenario,  # type: ignore[arg-type]
+                x=x,
+                height=height,
+                start_ms=start_ms,
+                end_ms=start_ms + duration_ms,
+            )
+
+        if pattern == "local_double_entry":
+            actors = (
+                actor("a", "entry", first_x, first_height, first_start),
+                actor("b", "entry", second_x, second_height, second_start),
+            )
+        elif pattern == "local_double_exit":
+            actors = (
+                actor("a", "exit", first_x, first_height, first_start),
+                actor("b", "exit", second_x, second_height, second_start),
+            )
+        elif pattern == "local_entry_single_confuser":
+            actors = (
+                actor("a", "entry", first_x, first_height, first_start),
+                actor("b", "hall_passby", second_x, second_height, second_start),
+            )
+        elif pattern == "local_exit_single_confuser":
+            actors = (
+                actor("a", "exit", first_x, first_height, first_start),
+                actor("b", "inside_passby", second_x, second_height, second_start),
+            )
+        elif pattern == "local_opposite_crossings":
+            actors = (
+                actor("a", "entry", first_x, first_height, first_start),
+                actor("b", "exit", second_x, second_height, second_start),
+            )
+        else:
+            actors = (
+                actor("a", "hall_passby", first_x, first_height, first_start),
+                actor("b", "inside_passby", second_x, second_height, second_start),
+            )
+        worlds.append(
+            CrowdedWorld(
+                world_id=f"{split}-{index:04d}",
+                split=split,
+                seed=seed,
+                pattern=pattern,
+                actors=actors,
+            )
+        )
+    return worlds
+
+
 def generate_reverse_edge_linger_worlds(
     count: int,
     *,
@@ -359,6 +565,84 @@ def generate_reverse_edge_linger_worlds(
                 seed=seed,
                 pattern="reverse_edge_linger_pair_negative",
                 actors=(outside, inside),
+            )
+        )
+    return worlds
+
+
+def generate_handoff_robustness_worlds(
+    count: int,
+    *,
+    split: str,
+    base_seed: int = 20260906,
+) -> list[CrowdedWorld]:
+    """Generate balanced inside-only fragmentation and positive exit handoffs."""
+
+    if count <= 0:
+        raise ValueError("count must be positive")
+    worlds: list[CrowdedWorld] = []
+    for index in range(count):
+        positive = index % 2 == 1
+        pattern: CrowdPattern = (
+            "sparse_exit_handoff" if positive else "inside_fragmentation_negative"
+        )
+        seed = _world_seed(base_seed, f"{split}:{pattern}", index)
+        rng = random.Random(seed)
+        actors: list[Actor] = []
+        if positive:
+            start_ms = rng.uniform(250.0, 1_100.0)
+            duration_ms = rng.uniform(1_700.0, 7_500.0)
+            actors.append(
+                Actor(
+                    actor_id=f"handoff-{index:04d}-exit",
+                    scenario=rng.choice(("exit", "near_jamb_exit")),
+                    x=rng.uniform(1.70, 3.00),
+                    height=rng.uniform(1.50, 1.98),
+                    start_ms=start_ms,
+                    end_ms=start_ms + duration_ms,
+                )
+            )
+            for background_index in range(rng.randint(0, 2)):
+                background_start = rng.uniform(100.0, start_ms + duration_ms)
+                actors.append(
+                    Actor(
+                        actor_id=f"handoff-{index:04d}-inside-{background_index}",
+                        scenario=rng.choice(
+                            ("inside_passby", "inside_retreat", "inside_edge_linger")
+                        ),
+                        x=rng.uniform(1.25, 3.35),
+                        height=rng.uniform(1.48, 2.00),
+                        start_ms=background_start,
+                        end_ms=background_start + rng.uniform(1_000.0, 4_800.0),
+                    )
+                )
+        else:
+            cursor_ms = rng.uniform(100.0, 500.0)
+            for actor_index in range(rng.randint(2, 4)):
+                duration_ms = rng.uniform(900.0, 4_500.0)
+                actors.append(
+                    Actor(
+                        actor_id=f"fragment-{index:04d}-{actor_index}",
+                        scenario=rng.choice(
+                            ("inside_edge_linger", "inside_retreat", "inside_passby")
+                        ),
+                        x=rng.uniform(1.25, 3.35),
+                        height=rng.uniform(1.48, 2.00),
+                        start_ms=cursor_ms,
+                        end_ms=cursor_ms + duration_ms,
+                    )
+                )
+                cursor_ms = max(
+                    100.0,
+                    cursor_ms + duration_ms + rng.uniform(-500.0, 1_300.0),
+                )
+        worlds.append(
+            CrowdedWorld(
+                world_id=f"{split}-{index:04d}",
+                split=split,
+                seed=seed,
+                pattern=pattern,
+                actors=tuple(actors),
             )
         )
     return worlds

@@ -21,6 +21,9 @@ from .worlds import (
     CrowdedWorld,
     generate_archive_failure_family_worlds,
     generate_crowded_worlds,
+    generate_continuous_stream_worlds,
+    generate_handoff_robustness_worlds,
+    generate_local_multiplicity_worlds,
     generate_mirrored_crowded_worlds,
     generate_multi_crossing_worlds,
     generate_reverse_edge_linger_worlds,
@@ -52,6 +55,9 @@ class CurriculumCounts:
     near_jamb_transfer: int = 0
     inside_edge_entry_transfer: int = 0
     multi_crossing: int = 0
+    continuous_stream: int = 0
+    local_multiplicity: int = 0
+    handoff_robustness: int = 0
 
     def scaled(self, factor: float) -> "CurriculumCounts":
         if factor <= 0.0:
@@ -74,6 +80,15 @@ class CurriculumCounts:
                 else scale(self.inside_edge_entry_transfer)
             ),
             multi_crossing=(0 if self.multi_crossing == 0 else scale(self.multi_crossing)),
+            continuous_stream=(
+                0 if self.continuous_stream == 0 else scale(self.continuous_stream)
+            ),
+            local_multiplicity=(
+                0 if self.local_multiplicity == 0 else scale(self.local_multiplicity)
+            ),
+            handoff_robustness=(
+                0 if self.handoff_robustness == 0 else scale(self.handoff_robustness)
+            ),
         )
 
 
@@ -194,6 +209,33 @@ def build_curriculum(
                 counts.multi_crossing,
                 split=_family_split(split, "multi-crossing"),
                 base_seed=base_seed + 71,
+            ),
+        )
+    if counts.continuous_stream:
+        add(
+            "continuous_stream",
+            generate_continuous_stream_worlds(
+                counts.continuous_stream,
+                split=_family_split(split, "continuous-stream"),
+                base_seed=base_seed + 73,
+            ),
+        )
+    if counts.local_multiplicity:
+        add(
+            "local_multiplicity",
+            generate_local_multiplicity_worlds(
+                counts.local_multiplicity,
+                split=_family_split(split, "local-multiplicity"),
+                base_seed=base_seed + 79,
+            ),
+        )
+    if counts.handoff_robustness:
+        add(
+            "handoff_robustness",
+            generate_handoff_robustness_worlds(
+                counts.handoff_robustness,
+                split=_family_split(split, "handoff-robustness"),
+                base_seed=base_seed + 83,
             ),
         )
 
@@ -318,11 +360,21 @@ def _counts_from_args(args: argparse.Namespace) -> CurriculumCounts:
         "near_jamb_transfer": args.near_jamb_transfer,
         "inside_edge_entry_transfer": args.inside_edge_entry_transfer,
         "multi_crossing": args.multi_crossing,
+        "continuous_stream": args.continuous_stream,
+        "local_multiplicity": args.local_multiplicity,
+        "handoff_robustness": args.handoff_robustness,
     }
     values = asdict(counts)
     for key, value in overrides.items():
         if value is not None:
-            if key in {"near_jamb_transfer", "inside_edge_entry_transfer", "multi_crossing"}:
+            if key in {
+                "near_jamb_transfer",
+                "inside_edge_entry_transfer",
+                "multi_crossing",
+                "continuous_stream",
+                "local_multiplicity",
+                "handoff_robustness",
+            }:
                 if value < 0:
                     raise SystemExit("--near-jamb-transfer must be non-negative")
             elif value <= 0:
@@ -344,6 +396,9 @@ def main(argv: Sequence[str] | None = None) -> None:
     parser.add_argument("--near-jamb-transfer", type=int)
     parser.add_argument("--inside-edge-entry-transfer", type=int)
     parser.add_argument("--multi-crossing", type=int)
+    parser.add_argument("--continuous-stream", type=int)
+    parser.add_argument("--local-multiplicity", type=int)
+    parser.add_argument("--handoff-robustness", type=int)
     parser.add_argument("--archive-failure-per-pattern", type=int)
     parser.add_argument("--output", type=Path)
     parser.add_argument("--family-spec", type=Path, action="append", default=[], help="reconstruction JSON or folder of accumulated regression families")

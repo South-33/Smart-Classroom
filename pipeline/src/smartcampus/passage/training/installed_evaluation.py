@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 from collections import Counter, defaultdict
+from copy import deepcopy
 import gzip
 import hashlib
 import json
@@ -21,6 +22,7 @@ from ..track_sequence import (
     pack_decision_context,
 )
 from ..pilot_runtime import load_track_checkpoint
+from ..scene_crossing import DECISION_DELAY_MS, SceneCrossingRuntime
 from .installed_replay import (
     _master_seconds_to_role_seconds,
     _role_seconds_to_master_seconds,
@@ -35,6 +37,7 @@ from .runtime_tape import (
     recorded_runtime_tape,
     settle_boundary_predictions,
 )
+from .runtime_replay import replay_runtime_tape, settled_events_from_snapshot
 
 CAMERA_ROLES = {"A": "inside", "B": "outside"}
 DEFAULT_SAMPLE_HZ = 10.0
@@ -679,6 +682,400 @@ def evaluate_installed_traces(
     }
 
 
+def _combined_recorded_runtime_tape(
+    *,
+    trace_dir: Path,
+    truth: Mapping[str, Any],
+    normalize_legacy_to_master: bool,
+) -> tuple[RuntimeTape, dict[str, Any]]:
+    observations = []
+    boundaries = []
+    censored_births: set[tuple[str, int]] = set()
+    camera_samples = []
+    bindings: dict[str, Any] = {}
+    for slot_id, role in CAMERA_ROLES.items():
+        trace_path = trace_dir / f"camera_{slot_id}.samples.jsonl.gz"
+        if not trace_path.is_file():
+            raise FileNotFoundError(f"missing installed Passage replay trace: {trace_path}")
+        rows = _load_jsonl(trace_path)
+        if normalize_legacy_to_master:
+            rows = _legacy_master_aligned_rows(
+                rows,
+                slot_id=slot_id,
+                role=role,
+                truth=truth,
+            )
+        tape = recorded_runtime_tape(rows, camera_roles={slot_id: role})
+        observations.extend(tape.observations)
+        boundaries.extend(tape.boundaries)
+        censored_births.update(tape.censored_births)
+        camera_samples.extend(tape.camera_samples)
+        bindings[slot_id] = {
+            "path": str(trace_path),
+            "sha256": _sha256(trace_path),
+            "rows": len(rows),
+            "timestamps_normalized_to_master": normalize_legacy_to_master,
+        }
+    return (
+        RuntimeTape(
+            observations=tuple(observations),
+            boundaries=tuple(boundaries),
+            censored_births=frozenset(censored_births),
+            camera_samples=tuple(camera_samples),
+        ),
+        bindings,
+    )
+
+
+def _legacy_master_aligned_rows(
+    rows: Sequence[Mapping[str, Any]],
+    *,
+    slot_id: str,
+    role: str,
+    truth: Mapping[str, Any],
+) -> list[dict[str, Any]]:
+    """Resample one legacy camera trace onto the reviewed inside-video clock.
+
+    Session4 was reviewed with normalized frame position, not a shared capture
+    clock.  Joint-scene diagnostics must therefore replay the exact same offline
+    alignment rather than merely relabel timestamps after source-frame batching.
+    This helper is intentionally used only by the explicit legacy diagnostic
+    path above.
+    """
+
+    source_by_frame: dict[int, Mapping[str, Any]] = {}
+    for ordinal, row in enumerate(rows):
+        track_root = row.get("tracks")
+        track_root = track_root if isinstance(track_root, Mapping) else {}
+        stream = track_root.get(slot_id)
+        stream = stream if isinstance(stream, Mapping) else {}
+        camera_root = row.get(slot_id)
+        camera_root = camera_root if isinstance(camera_root, Mapping) else {}
+        frame_index = int(
+            stream.get(
+                "frame_index",
+                camera_root.get("frame_index", row.get("sample_index", ordinal)),
+            )
+        )
+        source_by_frame[frame_index] = row
+
+    master = truth["source_videos"]["inside"]
+    source = truth["source_videos"][role]
+    master_frames = int(master["frames"])
+    master_fps = float(master["fps"])
+    source_fps = float(source["fps"])
+    output: list[dict[str, Any]] = []
+    for master_index in range(master_frames):
+        master_seconds = master_index / master_fps
+        source_seconds = _master_seconds_to_role_seconds(
+            master_seconds,
+            role=role,
+            truth=truth,
+        )
+        source_index = int(round(source_seconds * source_fps))
+        raw = source_by_frame.get(source_index)
+        if raw is None:
+            raise ValueError(
+                f"legacy Passage trace for camera {slot_id} is missing source frame "
+                f"{source_index} required by master frame {master_index}"
+            )
+
+        row = deepcopy(dict(raw))
+        timestamp_ms = master_seconds * 1_000.0
+        captured_at_ns = int(round(timestamp_ms * 1_000_000.0))
+        row["sample_index"] = master_index
+        row["recorded_at_monotonic_ns"] = captured_at_ns
+
+        camera_root = row.get(slot_id)
+        if isinstance(camera_root, dict):
+            camera_root["frame_index"] = master_index
+            camera_root["captured_at_ns"] = captured_at_ns
+
+        track_root = row.get("tracks")
+        if isinstance(track_root, dict):
+            stream = track_root.get(slot_id)
+            if isinstance(stream, dict):
+                stream["frame_index"] = master_index
+                tracks = stream.get("tracks")
+                if isinstance(tracks, list):
+                    for track in tracks:
+                        if not isinstance(track, dict):
+                            continue
+                        track["frame_index"] = master_index
+                        track["timestamp_ms"] = timestamp_ms
+        output.append(row)
+    return output
+
+
+def evaluate_installed_scene_crossing(
+    *,
+    trace_dir: Path,
+    ground_truth_path: Path,
+    model_path: Path,
+) -> dict[str, Any]:
+    truth = json.loads(ground_truth_path.read_text(encoding="utf-8"))
+    if not isinstance(truth, Mapping):
+        raise ValueError("installed Passage ground truth must be a JSON object")
+    timing = _timing_report(truth)
+    normalize_legacy = False
+    evidence_scope = "reviewed-real shared-clock evaluation"
+    if not timing.get("cross_camera_timing_usable"):
+        if str(timing.get("mode")) != "legacy_normalized_position":
+            raise ValueError(
+                "joint installed runtime evaluation requires usable cross-camera timing "
+                "or the explicit legacy normalized-position diagnostic contract"
+            )
+        normalize_legacy = True
+        evidence_scope = (
+            "development diagnostic only; legacy normalized frame position mapped to "
+            "the inside-video master timeline"
+        )
+    tape, trace_bindings = _combined_recorded_runtime_tape(
+        trace_dir=trace_dir,
+        truth=truth,
+        normalize_legacy_to_master=normalize_legacy,
+    )
+    runtime = SceneCrossingRuntime(
+        checkpoint_path=model_path,
+        run_id=str(truth.get("session_id", "installed-scene-crossing")),
+    )
+    score_trace: list[dict[str, Any]] = []
+    last_sample_total = -1
+
+    def capture_scores(_timestamp_ms: float, snapshot: Mapping[str, Any]) -> None:
+        nonlocal last_sample_total
+        sample_total = int(snapshot.get("sample_total", 0))
+        latest = snapshot.get("latest_scores")
+        if sample_total == last_sample_total or not isinstance(latest, Mapping):
+            return
+        last_sample_total = sample_total
+        score_trace.append(dict(latest))
+
+    snapshot = replay_runtime_tape(runtime, tape, on_advance=capture_scores)
+    events = settled_events_from_snapshot(
+        snapshot,
+        stream_id=str(truth.get("session_id", "installed-scene-crossing")),
+    )
+    return {
+        "schema_version": 1,
+        "purpose": "Evaluate complete anonymous joint-scene Passage runtime on reviewed installed traces",
+        "session_id": str(truth.get("session_id", "")),
+        "evidence_scope": evidence_scope,
+        "privacy": (
+            "camera-local SFSORT boxes/confidence, bbox-normalized pose/missingness, "
+            "association diagnostics, camera role and timing only"
+        ),
+        "timing": timing,
+        "bindings": {
+            "ground_truth": {
+                "path": str(ground_truth_path),
+                "sha256": _sha256(ground_truth_path),
+            },
+            "model": {"path": str(model_path), "sha256": _sha256(model_path)},
+            "traces": trace_bindings,
+        },
+        "runtime": {
+            "mode": snapshot.get("mode"),
+            "thresholds": snapshot.get("thresholds"),
+            "sample_total": snapshot.get("sample_total"),
+            "inference_total": snapshot.get("inference_total"),
+            "inference_seconds": snapshot.get("inference_seconds"),
+            "pending_boundary_evidence": snapshot.get("pending_boundary_evidence", 0),
+            "active_track_buffers": snapshot.get("active_track_buffers", 0),
+            "emitted_event_diagnostics": list(snapshot.get("events") or ()),
+        },
+        "metrics": _score_settled_events(events, truth),
+        "score_diagnostics": _scene_crossing_score_diagnostics(
+            score_trace,
+            truth=truth,
+            thresholds=runtime.thresholds,
+        ),
+        "observation_diagnostics": _scene_crossing_observation_diagnostics(
+            tape,
+            truth=truth,
+        ),
+        "limits": [
+            "Reviewed truth is joined only after the runtime emits anonymous events.",
+            "No seed, epoch, threshold or model weight is selected from this installed-camera result.",
+            (
+                "This session is diagnostic-only because the legacy camera pair is aligned by normalized frame position, not capture-time synchronization."
+                if normalize_legacy
+                else "The ground-truth timing receipt permits cross-camera event scoring."
+            ),
+            "Events outside reviewed positive or hard-negative intervals remain explicitly unlabelled.",
+        ],
+    }
+
+
+def _scene_crossing_score_diagnostics(
+    scores: Sequence[Mapping[str, Any]],
+    *,
+    truth: Mapping[str, Any],
+    thresholds: Sequence[float],
+) -> dict[str, Any]:
+    """Summarize fixed-checkpoint scores around reviewed real intervals."""
+
+    delay_ms = float(DECISION_DELAY_MS)
+
+    def peak(
+        *,
+        direction: str,
+        start_seconds: float,
+        end_seconds: float,
+    ) -> dict[str, Any] | None:
+        key = f"{direction}_probability"
+        start_ms = 1_000.0 * float(start_seconds) + delay_ms
+        end_ms = 1_000.0 * float(end_seconds) + delay_ms
+        candidates = [
+            row
+            for row in scores
+            if start_ms - 1e-9 <= float(row["timestamp_ms"]) <= end_ms + 1e-9
+        ]
+        if not candidates:
+            return None
+        winner = max(candidates, key=lambda row: float(row[key]))
+        return {
+            "score_timestamp_ms": float(winner["timestamp_ms"]),
+            "evidence_timestamp_ms": round(
+                float(winner["timestamp_ms"]) - delay_ms, 3
+            ),
+            "probability": float(winner[key]),
+            "threshold": float(thresholds[0 if direction == "entry" else 1]),
+            "inside_people": int(winner["inside_people"]),
+            "outside_people": int(winner["outside_people"]),
+        }
+
+    truth_rows = []
+    for event in truth.get("events", []):
+        direction = str(event["direction"])
+        truth_rows.append(
+            {
+                "event_id": str(event["event_id"]),
+                "direction": direction,
+                "peak": peak(
+                    direction=direction,
+                    start_seconds=float(event["start_seconds"]),
+                    end_seconds=float(event["end_seconds"]),
+                ),
+            }
+        )
+
+    negative_rows = []
+    for index, interval in enumerate(truth.get("hard_negative_intervals", [])):
+        negative_rows.append(
+            {
+                "interval_index": index,
+                "description": str(interval.get("description", "")),
+                "entry_peak": peak(
+                    direction="entry",
+                    start_seconds=float(interval["start_seconds"]),
+                    end_seconds=float(interval["end_seconds"]),
+                ),
+                "exit_peak": peak(
+                    direction="exit",
+                    start_seconds=float(interval["start_seconds"]),
+                    end_seconds=float(interval["end_seconds"]),
+                ),
+            }
+        )
+    return {
+        "evidence_scope": "diagnostic_only_fixed_checkpoint_scores",
+        "decision_delay_ms": delay_ms,
+        "truth_events": truth_rows,
+        "hard_negative_intervals": negative_rows,
+    }
+
+
+def _scene_crossing_observation_diagnostics(
+    tape: RuntimeTape,
+    *,
+    truth: Mapping[str, Any],
+) -> dict[str, Any]:
+    """Summarize anonymous person-stack observability around reviewed intervals."""
+
+    def summarize(start_ms: float, end_ms: float) -> dict[str, Any]:
+        result: dict[str, Any] = {}
+        for role in CAMERA_ROLES.values():
+            samples = [
+                sample
+                for sample in tape.camera_samples
+                if sample.camera_role == role
+                and start_ms - 1e-9 <= sample.timestamp_ms <= end_ms + 1e-9
+            ]
+            observations = [
+                row
+                for row in tape.observations
+                if str(row["camera_role"]) == role
+                and start_ms - 1e-9 <= float(row["timestamp_ms"]) <= end_ms + 1e-9
+            ]
+            occupied_frames = {
+                (str(row["slot_id"]), int(row["frame_index"])) for row in observations
+            }
+            counts: Counter[tuple[str, int]] = Counter(
+                (str(row["slot_id"]), int(row["frame_index"])) for row in observations
+            )
+            result[role] = {
+                "camera_samples": len(samples),
+                "samples_with_people": len(occupied_frames),
+                "max_people": max(counts.values(), default=0),
+                "distinct_local_track_ids": sorted(
+                    {int(row["local_track_id"]) for row in observations}
+                ),
+                "first_observation_ms": (
+                    round(min(float(row["timestamp_ms"]) for row in observations), 3)
+                    if observations
+                    else None
+                ),
+                "last_observation_ms": (
+                    round(max(float(row["timestamp_ms"]) for row in observations), 3)
+                    if observations
+                    else None
+                ),
+            }
+        return result
+
+    def interval_row(
+        *,
+        start_seconds: float,
+        end_seconds: float,
+    ) -> dict[str, Any]:
+        start_ms = 1_000.0 * float(start_seconds)
+        end_ms = 1_000.0 * float(end_seconds)
+        return {
+            "evidence_window": summarize(start_ms, end_ms),
+            "delayed_score_window": summarize(
+                start_ms + float(DECISION_DELAY_MS),
+                end_ms + float(DECISION_DELAY_MS),
+            ),
+        }
+
+    return {
+        "evidence_scope": "diagnostic_only_anonymous_person_stack",
+        "truth_events": [
+            {
+                "event_id": str(event["event_id"]),
+                "direction": str(event["direction"]),
+                **interval_row(
+                    start_seconds=float(event["start_seconds"]),
+                    end_seconds=float(event["end_seconds"]),
+                ),
+            }
+            for event in truth.get("events", [])
+        ],
+        "hard_negative_intervals": [
+            {
+                "interval_index": index,
+                "description": str(interval.get("description", "")),
+                **interval_row(
+                    start_seconds=float(interval["start_seconds"]),
+                    end_seconds=float(interval["end_seconds"]),
+                ),
+            }
+            for index, interval in enumerate(truth.get("hard_negative_intervals", []))
+        ],
+    }
+
+
 def main(argv: Sequence[str] | None = None) -> None:
     parser = argparse.ArgumentParser(
         prog="dev.ps1 validate passage evaluate-installed",
@@ -689,7 +1086,13 @@ def main(argv: Sequence[str] | None = None) -> None:
     )
     parser.add_argument("--trace-dir", type=Path, required=True)
     parser.add_argument("--ground-truth", type=Path, required=True)
-    parser.add_argument("--model", type=Path, required=True)
+    model_group = parser.add_mutually_exclusive_group(required=True)
+    model_group.add_argument("--model", type=Path)
+    model_group.add_argument(
+        "--scene-crossing-model",
+        type=Path,
+        help="evaluate a complete joint-scene runtime instead of lifecycle windows",
+    )
     parser.add_argument(
         "--start-observe-seconds",
         type=float,
@@ -700,12 +1103,23 @@ def main(argv: Sequence[str] | None = None) -> None:
     )
     parser.add_argument("--report", type=Path)
     args = parser.parse_args(argv)
-    report = evaluate_installed_traces(
-        trace_dir=args.trace_dir,
-        ground_truth_path=args.ground_truth,
-        model_path=args.model,
-        start_observe_seconds=args.start_observe_seconds,
-    )
+    if args.scene_crossing_model is not None:
+        if args.start_observe_seconds is not None:
+            parser.error("--start-observe-seconds applies only to --model lifecycle evaluation")
+        report = evaluate_installed_scene_crossing(
+            trace_dir=args.trace_dir,
+            ground_truth_path=args.ground_truth,
+            model_path=args.scene_crossing_model,
+        )
+    else:
+        if args.model is None:
+            raise RuntimeError("installed lifecycle model was not resolved")
+        report = evaluate_installed_traces(
+            trace_dir=args.trace_dir,
+            ground_truth_path=args.ground_truth,
+            model_path=args.model,
+            start_observe_seconds=args.start_observe_seconds,
+        )
     rendered = json.dumps(report, indent=2, sort_keys=True)
     print(rendered)
     if args.report is not None:

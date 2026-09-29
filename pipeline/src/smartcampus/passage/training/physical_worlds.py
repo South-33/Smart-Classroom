@@ -190,60 +190,42 @@ def modest_observation_stress() -> ObservationStressProfile:
     )
 
 
-def calibrated_observation_stress_v1() -> ObservationStressProfile:
-    """Return the detector-observation profile fitted to saved real traces.
+SYNTHETIC_OBSERVATION_STRESS_PROFILE = "synthetic_seed_varied_detector_stress_v1"
 
-    Calibration uses session4 plus the archived Aug-29 detector/tracker
-    captures. It intentionally changes only the research observation model;
-    candidate passage parameters and production tracking stay frozen.
+
+def synthetic_observation_stress(world_seed: int) -> ObservationStressProfile:
+    """Return a seed-varied detector stress envelope with synthetic provenance.
+
+    The ranges are deliberately broad and are not fitted to any installed
+    recording.  Every world receives an independent deterministic draw so the
+    learned model cannot rely on one fixed dropout, confidence, or jitter law.
     """
 
-    # Dropout probabilities are the legacy modest profile scaled by 0.30.
-    # On the 24-world calibration probe that produced 99.0% inside and 98.8%
-    # outside support, close to session4's 99.2% and 98.8% support.
-    #
-    # Confidence is a mixture rather than a box-height threshold.  Across the
-    # five saved camera/capture conditions with usable tracker support,
-    # 2/5 showed a difficult confidence regime (~24% low-tier rows) while the
-    # other 3/5 were ~3-6%.  Low-confidence runs had 1-2 frame medians and an
-    # observed maximum of 7 frames.  This mixture deliberately preserves the
-    # session4 counterexample where small boxes can still be high-confidence.
+    digest = hashlib.sha256(
+        f"{int(world_seed)}:{SYNTHETIC_OBSERVATION_STRESS_PROFILE}".encode("utf-8")
+    ).digest()
+    rng = random.Random(int.from_bytes(digest[:8], "big", signed=False))
+    severity = rng.random()
     return ObservationStressProfile(
-        name="real_detector_trace_calibrated_v1",
-        base_dropout_probability=0.0015,
-        visibility_dropout_weight=0.0105,
-        scale_dropout_weight=0.0105,
-        clipping_dropout_weight=0.0075,
-        max_burst_frames=1,
-        center_jitter_fraction=0.0025,
-        size_jitter_fraction=0.012,
-        maximum_confidence_penalty=0.0,
-        low_confidence_probability=0.02,
-        low_confidence_risk_weight=0.01,
-        low_confidence_minimum=0.06,
-        low_confidence_maximum=0.28,
-        difficult_confidence_regime_probability=0.40,
-        difficult_confidence_probability_boost=0.13,
-        difficult_confidence_scale=0.65,
-        low_confidence_max_burst_frames=7,
-        low_confidence_continue_probability=0.50,
-    )
-
-
-def calibrated_observation_stress_v2() -> ObservationStressProfile:
-    """Separate observable low-confidence episodes with one recovery frame.
-
-    The first frozen transfer of V1 exposed a 12-frame observable episode even
-    though each latent burst was capped at seven. Two independently sampled
-    bursts had landed back-to-back. The saved real traces had no episode longer
-    than seven frames, so V2 keeps every fitted probability unchanged and adds
-    one recovered-confidence frame before another episode may start.
-    """
-
-    return dataclasses.replace(
-        calibrated_observation_stress_v1(),
-        name="real_detector_trace_calibrated_v2",
-        low_confidence_recovery_frames=1,
+        name=SYNTHETIC_OBSERVATION_STRESS_PROFILE,
+        base_dropout_probability=rng.uniform(0.0, 0.012 + 0.018 * severity),
+        visibility_dropout_weight=rng.uniform(0.0, 0.035 + 0.055 * severity),
+        scale_dropout_weight=rng.uniform(0.0, 0.035 + 0.055 * severity),
+        clipping_dropout_weight=rng.uniform(0.0, 0.025 + 0.045 * severity),
+        max_burst_frames=rng.randint(1, 2 + int(round(5.0 * severity))),
+        center_jitter_fraction=rng.uniform(0.0005, 0.004 + 0.008 * severity),
+        size_jitter_fraction=rng.uniform(0.003, 0.018 + 0.045 * severity),
+        maximum_confidence_penalty=rng.uniform(0.0, 0.10 + 0.30 * severity),
+        low_confidence_probability=rng.uniform(0.0, 0.04 + 0.12 * severity),
+        low_confidence_risk_weight=rng.uniform(0.0, 0.025 + 0.075 * severity),
+        low_confidence_minimum=rng.uniform(0.03, 0.12),
+        low_confidence_maximum=rng.uniform(0.22, 0.45),
+        difficult_confidence_regime_probability=rng.uniform(0.0, 0.85),
+        difficult_confidence_probability_boost=rng.uniform(0.0, 0.08 + 0.24 * severity),
+        difficult_confidence_scale=rng.uniform(0.35, 0.90),
+        low_confidence_max_burst_frames=rng.randint(1, 3 + int(round(9.0 * severity))),
+        low_confidence_continue_probability=rng.uniform(0.10, 0.80),
+        low_confidence_recovery_frames=rng.randint(0, 2),
     )
 
 

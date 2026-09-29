@@ -29,6 +29,10 @@ def main(argv: Sequence[str] | None = None) -> None:
         help="Train/evaluate the current bbox+pose Passage model",
     )
     actions.add_parser(
+        "train-scene-crossing", add_help=False,
+        help="Train the continuous anonymous two-camera crossing candidate",
+    )
+    actions.add_parser(
         "train-cardinality", add_help=False,
         help="Train scene cardinality on exact production-shaped synthetic windows",
     )
@@ -77,6 +81,10 @@ def main(argv: Sequence[str] | None = None) -> None:
         from .train import main as train
 
         train(remaining)
+    elif args.action == "train-scene-crossing":
+        from .scene_crossing import main as train_scene_crossing
+
+        train_scene_crossing(remaining)
     elif args.action == "train-cardinality":
         from .cardinality import main as train_cardinality
 

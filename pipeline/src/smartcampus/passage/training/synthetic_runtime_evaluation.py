@@ -10,7 +10,7 @@ from __future__ import annotations
 import argparse
 from collections import Counter
 from concurrent.futures import ProcessPoolExecutor
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from functools import partial
 import json
 import math
@@ -22,6 +22,7 @@ from smartcampus.passage.pilot_runtime import PassagePilotRuntime, load_track_ch
 from smartcampus.passage.retirement_residual_runtime import (
     PassageRetirementResidualRuntime,
 )
+from smartcampus.passage.scene_crossing import SceneCrossingRuntime
 
 from .curriculum import DEFAULT_COUNTS, _truth, build_curriculum
 from .failure_reconstruction import load_family_specs
@@ -91,7 +92,10 @@ def _event_outcome_diagnostics(
 def _runtime_kind(
     *,
     retirement_start_model: Path | None,
+    scene_crossing_model: Path | None = None,
 ) -> str:
+    if scene_crossing_model is not None:
+        return "scene_crossing"
     return "retirement_residual" if retirement_start_model is not None else "pilot"
 
 
@@ -103,7 +107,12 @@ def _runtime_for_world(
     retirement_start_model: Path | None,
     scene_boundary_model: Path | None = None,
     scene_cardinality_model: Path | None = None,
+    scene_crossing_model: Path | None = None,
 ):
+    if kind == "scene_crossing":
+        if scene_crossing_model is None:
+            raise RuntimeError("scene crossing model artifact was not resolved")
+        return SceneCrossingRuntime(checkpoint_path=scene_crossing_model, run_id=world_id)
     if kind == "retirement_residual":
         if retirement_start_model is None:
             raise RuntimeError("retirement residual model artifact was not resolved")
@@ -187,14 +196,33 @@ def _evaluate_worlds(
     retirement_start_model: Path | None = None,
     scene_boundary_model: Path | None = None,
     scene_cardinality_model: Path | None = None,
-) -> tuple[dict[str, Any], dict[str, int], list[dict[str, Any]], dict[str, Any]]:
-    kind = _runtime_kind(retirement_start_model=retirement_start_model)
+    scene_crossing_model: Path | None = None,
+) -> tuple[
+    dict[str, Any],
+    dict[str, int],
+    dict[str, float | int],
+    list[dict[str, Any]],
+    dict[str, Any],
+]:
+    kind = _runtime_kind(
+        retirement_start_model=retirement_start_model,
+        scene_crossing_model=scene_crossing_model,
+    )
     all_events = []
     all_event_payloads: list[Mapping[str, Any]] = []
     all_truth: list[TruthEvent] = []
     observable_keys: set[tuple[str, str, str, float]] = set()
     family_by_stream: dict[str, str] = {}
+    pattern_totals: dict[str, dict[str, Counter[str]]] = {}
     runtime_counters: Counter[str] = Counter()
+    runtime_state_maxima: dict[str, float | int] = {
+        "primary_pending_boundary_evidence": 0,
+        "scene_pending_boundary_evidence": 0,
+        "buffered_primary_single_events": 0,
+        "buffered_scene_events": 0,
+        "combined_pending_event_items": 0,
+        "scene_lifecycle_age_ms": 0.0,
+    }
     failures: list[dict[str, Any]] = []
 
     for item, build in prepared_items:
@@ -206,14 +234,47 @@ def _evaluate_worlds(
             retirement_start_model=retirement_start_model,
             scene_boundary_model=scene_boundary_model,
             scene_cardinality_model=scene_cardinality_model,
+            scene_crossing_model=scene_crossing_model,
         )
-        snapshot = replay_runtime_tape(runtime, build.tape)
+
+        def observe_runtime_state(timestamp_ms: float, state: Mapping[str, Any]) -> None:
+            residual = state.get("retirement_residual_policy") or {}
+            scene = residual.get("scene_boundary") if isinstance(residual, Mapping) else None
+            scene = scene if isinstance(scene, Mapping) else {}
+            primary_pending = int(state.get("pending_boundary_evidence", 0) or 0)
+            scene_pending = int(scene.get("pending_boundary_evidence", 0) or 0)
+            buffered_singles = int(scene.get("buffered_primary_single_events", 0) or 0)
+            buffered_scene = int(scene.get("buffered_scene_events", 0) or 0)
+            pending = primary_pending + scene_pending + buffered_singles + buffered_scene
+            values = {
+                "primary_pending_boundary_evidence": primary_pending,
+                "scene_pending_boundary_evidence": scene_pending,
+                "buffered_primary_single_events": buffered_singles,
+                "buffered_scene_events": buffered_scene,
+                "combined_pending_event_items": pending,
+            }
+            for key, value in values.items():
+                runtime_state_maxima[key] = max(int(runtime_state_maxima[key]), int(value))
+            lifecycle_start = scene.get("lifecycle_start_ms")
+            if isinstance(lifecycle_start, (int, float)):
+                runtime_state_maxima["scene_lifecycle_age_ms"] = max(
+                    float(runtime_state_maxima["scene_lifecycle_age_ms"]),
+                    max(0.0, float(timestamp_ms) - float(lifecycle_start)),
+                )
+
+        snapshot = replay_runtime_tape(
+            runtime,
+            build.tape,
+            on_advance=observe_runtime_state,
+        )
         events = settled_events_from_snapshot(snapshot, stream_id=world_id)
         event_payloads = list(snapshot.get("events") or ())
         if len(events) != len(event_payloads):
             raise RuntimeError("runtime snapshot event conversion changed event cardinality")
         truth = _truth_events(item)
-        family_by_stream[world_id] = str(item.family)
+        family = str(item.family)
+        pattern = str(getattr(item.world, "pattern", family))
+        family_by_stream[world_id] = family
         all_events.extend(events)
         all_event_payloads.extend(event_payloads)
         all_truth.extend(truth)
@@ -228,6 +289,8 @@ def _evaluate_worlds(
             "suppressed_unpaired_outside_start_total",
             "suppressed_unpaired_outside_end_total",
             "event_history_total",
+            "inference_total",
+            "sample_total",
         ):
             runtime_counters[key] += int(snapshot.get(key, 0) or 0)
         for key, value in (snapshot.get("residual_counters") or {}).items():
@@ -238,6 +301,7 @@ def _evaluate_worlds(
             if isinstance(residual_policy, Mapping)
             else None
         )
+        cardinality_policy = None
         if isinstance(scene_policy, Mapping):
             for key in (
                 "rescue_total",
@@ -271,15 +335,22 @@ def _evaluate_worlds(
             events,
             truth_events=truth,
             observable_event_keys=build.observable_event_keys,
-            family_by_stream={world_id: str(item.family)},
+            family_by_stream={world_id: family},
             event_association_ms=DEFAULT_EVENT_ASSOCIATION_MS,
         )
         confusion = world_metrics["confusion"]
+        pattern_counter = pattern_totals.setdefault(family, {}).setdefault(
+            pattern,
+            Counter(),
+        )
+        for key in ("tp", "fp", "fn"):
+            pattern_counter[key] += int(confusion[key])
         if int(confusion["fp"]) or int(confusion["fn"]):
             failures.append(
                 {
                     "world_id": world_id,
-                    "family": str(item.family),
+                    "family": family,
+                    "pattern": pattern,
                     "confusion": confusion,
                     "duplicates": int(world_metrics["duplicates"]),
                     "wrong_direction": int(world_metrics["wrong_direction"]),
@@ -341,8 +412,22 @@ def _evaluate_worlds(
         family_by_stream=family_by_stream,
         event_association_ms=DEFAULT_EVENT_ASSOCIATION_MS,
     )
+    metrics = dict(metrics)
+    metrics["by_pattern"] = {
+        family: {
+            pattern: dict(sorted(values.items()))
+            for pattern, values in sorted(patterns.items())
+        }
+        for family, patterns in sorted(pattern_totals.items())
+    }
     diagnostics = _event_outcome_diagnostics(all_events, all_event_payloads, all_truth)
-    return metrics, dict(sorted(runtime_counters.items())), failures, diagnostics
+    return (
+        metrics,
+        dict(sorted(runtime_counters.items())),
+        runtime_state_maxima,
+        failures,
+        diagnostics,
+    )
 
 
 def main(argv: Sequence[str] | None = None) -> None:
@@ -360,6 +445,38 @@ def main(argv: Sequence[str] | None = None) -> None:
         help="also replay the parent-only pilot runtime on the exact same worlds",
     )
     parser.add_argument("--scale", type=float, default=0.02)
+    parser.add_argument(
+        "--multi-crossing",
+        type=int,
+        default=0,
+        help="add this many continuous multi-crossing worlds to the runtime population",
+    )
+    parser.add_argument(
+        "--continuous-stream",
+        type=int,
+        default=0,
+        help=(
+            "add this many long worlds with persistent background activity and repeated "
+            "interactions without resetting runtime state"
+        ),
+    )
+    parser.add_argument(
+        "--local-multiplicity",
+        type=int,
+        default=0,
+        help=(
+            "add this many tight same-direction pair and matched two-person confuser worlds"
+        ),
+    )
+    parser.add_argument(
+        "--handoff-robustness",
+        type=int,
+        default=0,
+        help=(
+            "add this many matched fragmented/pass-through handoff worlds that stress "
+            "camera-local track discontinuity without cross-camera identity"
+        ),
+    )
     parser.add_argument("--family-spec", type=Path, action="append", default=[])
     parser.add_argument("--family-count", type=int, default=100)
     parser.add_argument("--base-seed", type=int, default=20260917)
@@ -401,10 +518,33 @@ def main(argv: Sequence[str] | None = None) -> None:
             "paired scene-boundary residual"
         ),
     )
+    parser.add_argument(
+        "--scene-crossing-model",
+        type=Path,
+        help=(
+            "evaluate the continuous joint two-camera scene crossing runtime instead of "
+            "the lifecycle owner"
+        ),
+    )
     parser.add_argument("--report", type=Path)
     args = parser.parse_args(argv)
 
-    kind = _runtime_kind(retirement_start_model=args.retirement_start_model)
+    kind = _runtime_kind(
+        retirement_start_model=args.retirement_start_model,
+        scene_crossing_model=args.scene_crossing_model,
+    )
+    if args.scene_crossing_model is not None and any(
+        value is not None
+        for value in (
+            args.retirement_start_model,
+            args.scene_boundary_model,
+            args.scene_cardinality_model,
+        )
+    ):
+        parser.error(
+            "--scene-crossing-model is a complete runtime and cannot be combined with "
+            "retirement/scene residual models"
+        )
     if args.scene_boundary_model is not None and kind != "retirement_residual":
         parser.error("--scene-boundary-model requires --retirement-start-model")
     if args.scene_cardinality_model is not None and args.scene_boundary_model is None:
@@ -413,11 +553,29 @@ def main(argv: Sequence[str] | None = None) -> None:
         parser.error("--scale must be finite and non-negative")
     if args.family_count < 1:
         parser.error("--family-count must be positive")
+    if args.multi_crossing < 0:
+        parser.error("--multi-crossing must be non-negative")
+    if args.continuous_stream < 0:
+        parser.error("--continuous-stream must be non-negative")
+    if args.local_multiplicity < 0:
+        parser.error("--local-multiplicity must be non-negative")
+    if args.handoff_robustness < 0:
+        parser.error("--handoff-robustness must be non-negative")
     if args.dataset_workers < 1:
         parser.error("--dataset-workers must be positive")
     family_specs = load_family_specs(args.family_spec)
-    if args.scale == 0.0 and not family_specs:
-        parser.error("--scale 0 requires at least one usable --family-spec")
+    if (
+        args.scale == 0.0
+        and not family_specs
+        and args.multi_crossing == 0
+        and args.continuous_stream == 0
+        and args.local_multiplicity == 0
+        and args.handoff_robustness == 0
+    ):
+        parser.error(
+            "--scale 0 requires --family-spec, --multi-crossing, --continuous-stream "
+            "--local-multiplicity, or --handoff-robustness"
+        )
 
     # Validate the parent and bind its lifecycle horizon before generating worlds.
     _parent, parent_metadata, parent_sha = load_track_checkpoint(args.parent_model)
@@ -429,6 +587,14 @@ def main(argv: Sequence[str] | None = None) -> None:
         if args.scale == 0.0
         else DEFAULT_COUNTS.scaled(args.scale)
     )
+    if args.multi_crossing:
+        counts = replace(counts, multi_crossing=int(args.multi_crossing))
+    if args.continuous_stream:
+        counts = replace(counts, continuous_stream=int(args.continuous_stream))
+    if args.local_multiplicity:
+        counts = replace(counts, local_multiplicity=int(args.local_multiplicity))
+    if args.handoff_robustness:
+        counts = replace(counts, handoff_robustness=int(args.handoff_robustness))
     items = build_curriculum(
         split="production-runtime-synthetic-eval",
         counts=counts,
@@ -455,13 +621,20 @@ def main(argv: Sequence[str] | None = None) -> None:
     preparation_seconds = time.perf_counter() - phase
 
     started = time.perf_counter()
-    event_metrics, runtime_counters, failures, event_outcomes = _evaluate_worlds(
+    (
+        event_metrics,
+        runtime_counters,
+        runtime_state_maxima,
+        failures,
+        event_outcomes,
+    ) = _evaluate_worlds(
         prepared_items,
         parent_model=args.parent_model,
         start_observe_seconds=start_observe_seconds,
         retirement_start_model=args.retirement_start_model,
         scene_boundary_model=args.scene_boundary_model,
         scene_cardinality_model=args.scene_cardinality_model,
+        scene_crossing_model=args.scene_crossing_model,
     )
     candidate_seconds = time.perf_counter() - started
 
@@ -469,7 +642,13 @@ def main(argv: Sequence[str] | None = None) -> None:
     parent_baseline_seconds = 0.0
     if args.include_parent_baseline:
         phase = time.perf_counter()
-        baseline_metrics, baseline_counters, baseline_failures, baseline_outcomes = _evaluate_worlds(
+        (
+            baseline_metrics,
+            baseline_counters,
+            baseline_state_maxima,
+            baseline_failures,
+            baseline_outcomes,
+        ) = _evaluate_worlds(
             prepared_items,
             parent_model=args.parent_model,
             start_observe_seconds=start_observe_seconds,
@@ -481,6 +660,7 @@ def main(argv: Sequence[str] | None = None) -> None:
             "event": baseline_metrics,
             "event_outcomes": baseline_outcomes,
             "runtime_counters": baseline_counters,
+            "runtime_state_maxima": baseline_state_maxima,
             "failure_worlds": baseline_failures,
         }
 
@@ -500,6 +680,9 @@ def main(argv: Sequence[str] | None = None) -> None:
                 if args.scene_cardinality_model is None
                 else str(args.scene_cardinality_model)
             ),
+            "scene_crossing_model": (
+                None if args.scene_crossing_model is None else str(args.scene_crossing_model)
+            ),
             "parent_model": {
                 "path": str(args.parent_model),
                 "sha256": parent_sha,
@@ -513,6 +696,10 @@ def main(argv: Sequence[str] | None = None) -> None:
             "base_seed": args.base_seed,
             "family_specs": family_specs,
             "family_count": args.family_count if family_specs else 0,
+            "multi_crossing": int(args.multi_crossing),
+            "continuous_stream": int(args.continuous_stream),
+            "local_multiplicity": int(args.local_multiplicity),
+            "handoff_robustness": int(args.handoff_robustness),
             "start_observe_seconds": start_observe_seconds,
             "worlds": len(items),
             "world_filter": list(args.world_id),
@@ -527,6 +714,7 @@ def main(argv: Sequence[str] | None = None) -> None:
             "event": event_metrics,
             "event_outcomes": event_outcomes,
             "runtime_counters": runtime_counters,
+            "runtime_state_maxima": runtime_state_maxima,
             "failure_worlds": failures,
             "observable_recall_scope": (
                 "Observable keys use the parent lifecycle window contract. Total recall remains "

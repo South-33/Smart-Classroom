@@ -231,7 +231,7 @@ def generate_family(spec: Mapping[str, Any], *, count: int, split: str, base_see
         SyntheticPoseProfile,
         SyntheticVisibilityProfile,
     )
-    from .worlds import calibrated_observation_stress_v2
+    from .worlds import synthetic_observation_stress
     from .crowd_motion import GoalWalker, simulate_goal_walkers
 
     validate_family_specs([spec])
@@ -354,7 +354,7 @@ def generate_family(spec: Mapping[str, Any], *, count: int, split: str, base_see
                           ("visibility", SyntheticVisibilityProfile),
                           ("detector_artifacts", SyntheticDetectorArtifactProfile)):
             cls(**options[name])
-        replace(calibrated_observation_stress_v2(), **options["detector"])
+        replace(synthetic_observation_stress(seed), **options["detector"])
         for key, value in options["detector"].items():
             if isinstance(value, (float, int)) and (value < 0 or ("probability" in key and value > 1)):
                 raise ValueError(f"invalid detector stress parameter: {key}")

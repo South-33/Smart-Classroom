@@ -2,10 +2,13 @@ from __future__ import annotations
 
 import torch
 
+from smartcampus.passage.scene_crossing import DECISION_DELAY_MS
 from smartcampus.passage.training.installed_evaluation import (
     _boundary_predictions,
+    _legacy_master_aligned_rows,
     _label_window,
     _score_settled_events,
+    _scene_crossing_score_diagnostics,
     _score_windows,
     _window_feature_summary,
 )
@@ -207,3 +210,86 @@ def test_boundary_predictions_can_map_legacy_outside_clock_to_master() -> None:
 
     assert raw.evidence_timestamp_ms == 2200.0
     assert aligned.evidence_timestamp_ms != raw.evidence_timestamp_ms
+
+
+def test_legacy_joint_trace_resamples_source_frames_onto_master_clock() -> None:
+    truth = {
+        "source_videos": {
+            "inside": {"frames": 3, "fps": 1.0},
+            "outside": {"frames": 5, "fps": 1.0},
+        },
+        "timebase": {"mode": "legacy_normalized_position"},
+    }
+    rows = []
+    for index in range(5):
+        rows.append(
+            {
+                "sample_index": index,
+                "recorded_at_monotonic_ns": index * 1_000_000_000,
+                "source_marker": index,
+                "B": {
+                    "frame_index": index,
+                    "captured_at_ns": index * 1_000_000_000,
+                },
+                "tracks": {
+                    "B": {
+                        "frame_index": index,
+                        "tracks": [
+                            {
+                                "track_id": 7,
+                                "frame_index": index,
+                                "timestamp_ms": index * 1_000.0,
+                            }
+                        ],
+                    }
+                },
+            }
+        )
+
+    aligned = _legacy_master_aligned_rows(
+        rows,
+        slot_id="B",
+        role="outside",
+        truth=truth,
+    )
+
+    assert [row["source_marker"] for row in aligned] == [0, 2, 4]
+    assert [row["sample_index"] for row in aligned] == [0, 1, 2]
+    assert [row["B"]["frame_index"] for row in aligned] == [0, 1, 2]
+    assert [row["tracks"]["B"]["frame_index"] for row in aligned] == [0, 1, 2]
+    assert [row["tracks"]["B"]["tracks"][0]["timestamp_ms"] for row in aligned] == [
+        0.0,
+        1_000.0,
+        2_000.0,
+    ]
+
+
+def test_scene_crossing_score_diagnostics_aligns_scores_to_evidence_delay() -> None:
+    truth = _truth()
+    scores = [
+        {
+            "timestamp_ms": 2_000.0 + DECISION_DELAY_MS,
+            "entry_probability": 0.1,
+            "exit_probability": 0.8,
+            "inside_people": 1,
+            "outside_people": 0,
+        },
+        {
+            "timestamp_ms": 2_300.0 + DECISION_DELAY_MS,
+            "entry_probability": 0.2,
+            "exit_probability": 0.6,
+            "inside_people": 0,
+            "outside_people": 1,
+        },
+    ]
+
+    diagnostics = _scene_crossing_score_diagnostics(
+        scores,
+        truth=truth,
+        thresholds=(0.55, 0.35),
+    )
+
+    peak = diagnostics["truth_events"][0]["peak"]
+    assert peak["probability"] == 0.8
+    assert peak["evidence_timestamp_ms"] == 2_000.0
+    assert peak["inside_people"] == 1
