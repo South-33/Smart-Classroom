@@ -62,6 +62,26 @@ YOLO person boxes feed SFSORT. Pose decorates existing tracks with keypoints. Re
 
 Short-lived CPU appearance recovery is provisional only. Hard identity requires the normal face/association rules.
 
+### Attendance and Passage
+
+Named attendance currently comes from accepted face observations. The engine writes
+`seen_inside` / `seen_outside`; the attendance roster counts `seen_inside` and historical
+named `entered` records. An outside sighting alone does not establish classroom entry.
+Passage events are anonymous, and the configured Passage runtime is observational in
+shadow. There is currently no engine path that turns its crossing events into named
+attendance entries; changing only `shadow` does not add that integration.
+
+When investigating a late first-seen time, trace the exact recording through person
+detection, face opportunity/quality, PAD, identity acceptance, crossing evidence and the
+attendance consumer. A person recognized inside while leaving may have entered earlier;
+the late sighting alone cannot establish when. Check retained coverage before treating
+an absent recorded arrival as a missed event.
+
+Future named crossing attribution belongs after the anonymous classifier and must use
+unambiguous existing face-backed local evidence. Keep names out of model features. Do
+not assign a scene-level crossing to the nearest known person by time, silently add
+cross-camera identity, or mark hallway passers-by present to improve attendance recall.
+
 ### Recognition uses slack
 
 PAD and AdaFace are not allowed to make the detector wait for stale frames. Deferred recognition runs only when the scheduler has room. Enrollment can finish asynchronously.

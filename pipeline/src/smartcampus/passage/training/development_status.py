@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import asdict
 import json
+from pathlib import Path
 from typing import Sequence
 
 from .curriculum import DEFAULT_COUNTS
@@ -16,29 +17,35 @@ from .synthetic import (
 
 
 def build_status() -> dict[str, object]:
+    root = Path(__file__).resolve().parents[5]
+    configured = json.loads((root / "config.json").read_text(encoding="utf-8-sig"))["passage"]
     return {
         "schema_version": 1,
         "mode": "passage-model-development-status",
         "goal": {
             "inputs": [
                 "existing YOLO person boxes/confidence",
-                "existing YOLO/RTMPose keypoints/confidence/missingness",
+                "existing full-frame YOLO pose keypoints/confidence/missingness",
+                "camera-local SFSORT observations and lifecycle",
                 "existing camera role and source timing",
                 "both installed cameras",
             ],
-            "core_output": "crossing probability / no-crossing probability",
-            "direction": "derive from camera-side / boundary semantics outside the binary classifier when possible",
+            "core_output": "anonymous crossing events with entry/exit direction and confidence",
             "deployment": "Jetson",
             "training_data": "synthetic_only, including fine-tuning and learned calibration; real observations never enter fitting",
-            "current_model": "shared local GRU reference plus experimental data/capacity variants; none qualified",
-            "latency": "real-time preferred; small bounded delay is acceptable",
+            "current_model": "see docs/passage.md#current-state for candidate evidence; architecture and capacity remain mutable",
+            "latency": "roughly 1-3 seconds target; report deadline recall and eventual recall separately",
             "quality_target": "drive reviewed synthetic and real suites toward zero FN and zero FP; report exact denominators",
             "confidence_target": "high confidence on reliable cases, low confidence on uncertain/novel cases; measure calibration",
+        },
+        "configured_runtime": {
+            key: configured.get(key)
+            for key in ("enabled", "mode", "shadow", "candidate_id", "model_path")
         },
         "loop": [
             "generate broad deterministic synthetic bbox+pose worlds",
             "train one Passage model on generated synthetic observations only",
-            "regress on independent synthetic worlds",
+            "regress through the actual runtime on independent synthetic worlds and continuous streams",
             "inspect absolute FP/FN and endpoint failures; matching a weak baseline is not readiness",
             "replay reviewed real recordings and collect exact failures",
             "reconstruct each real failure as a parameterized synthetic family",
@@ -68,38 +75,9 @@ def build_status() -> dict[str, object]:
                 "camera cadence/skew and temporal-phase variation",
             ],
         },
-        "known_gaps": [
-            {
-                "priority": 1,
-                "gap": "broader close-camera data and hallway controls improve synthetic coverage, but reviewed-real misses remain seed-specific even when aggregate recall matches",
-                "next": "keep both seed receipts and inspect the disagreeing sequences; the interrupted 2x population is cached for a controlled scaling comparison, not a completed model result",
-            },
-            {
-                "priority": 2,
-                "gap": "adding hallway controls supplies outside negatives and reduces synthetic false events, but their start positions still fail to cover the reviewed far-right pass-by birth",
-                "next": "repair the missing physical trajectory/visibility envelope and verify joint sequence fidelity before scaling that case; endpoint counts alone do not prove coverage",
-            },
-            {
-                "priority": 3,
-                "gap": "aggregate context and pair rescue have not demonstrated stable real transfer; some source-end sequences remain locally ambiguous",
-                "next": "keep shared-model data/capacity results as controls before adding another component; any rescue audit must retain chronological causality and competing proposals, and Session-4 needs validated A/B timing for event claims",
-            },
-            {
-                "priority": 4,
-                "gap": "procedural motion and effective camera geometry still need real failure comparisons",
-                "next": "compare reconstructed bbox/pose/timing to reviewed failures; extend only the missing mechanism",
-            },
-            {
-                "priority": 5,
-                "gap": "parameter selection from real evidence remains manual; executable family generation is available",
-                "next": "import video inspect review.json with reconstruct --review/--finding; map generator parameters, then use curriculum/train --family-spec",
-            },
-            {
-                "priority": 6,
-                "gap": "Brier/ECE/reliability reports exist but calibration still needs broader synthetic failure coverage",
-                "next": "use high-confidence errors as reconstruction targets and fit calibration on synthetic only",
-            },
-        ],
+        # Keep changing experiment conclusions in the owning document, not a
+        # second handoff here that can send agents back to abandoned experiments.
+        "current_priorities": "docs/passage.md#next-development-priorities",
         "working_surface": {
             "read_first": "docs/passage.md",
             "active_code": "pipeline/src/smartcampus/passage/training/",
@@ -108,9 +86,12 @@ def build_status() -> dict[str, object]:
             "curriculum": "pipeline/src/smartcampus/passage/training/curriculum.py",
             "curriculum_manifest": "dev.ps1 validate passage curriculum --help",
             "motion": "pipeline/src/smartcampus/passage/training/motion.py",
-            "trainer": "pipeline/src/smartcampus/passage/training/train.py",
+            "track_trainer": "dev.ps1 validate passage train --help",
+            "scene_trainer": "dev.ps1 validate passage train-scene-crossing --help",
             "synthetic_evaluation": "dev.ps1 validate passage evaluate-synthetic --help",
-            "current_evidence": "docs/passage.md#current-evidence-and-next-experiment",
+            "runtime_evaluation": "dev.ps1 validate passage evaluate-runtime-matrix --help",
+            "current_evidence": "docs/passage.md#current-state",
+            "attendance_integration": "docs/engineering.md#attendance-and-passage",
             "real_replay": "dev.ps1 validate passage replay-installed --help",
             "real_evaluation": "dev.ps1 validate passage evaluate-installed --help",
             "real_video_inspection": "dev.ps1 validate video inspect --help",

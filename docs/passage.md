@@ -48,21 +48,36 @@ synthetic-only. V39 uses two reusable anonymous event lanes per direction. On tw
 matched four-seed runtime matrices it cut worst-seed p95 latency from about 9.9 s to
 about 0.9 s and removed pending lifecycle state, but it trailed the configured
 retirement/cardinality stack by roughly 0.4-0.6 F1 points and produced more duplicates.
-Scaling training from 1,312 to 2,044 synthetic worlds did not close that gap, so V39 is
-not promoted. The detailed comparison is in
+Increasing training from 1,312 to 2,044 synthetic worlds did not close that gap in
+those runs. This does not rule out better coverage, better supervision or more model
+capacity. V39 is not promoted. The detailed comparison is in
 `pipeline/validation/receipts/passage-continuous-scene-crossing-review-20260929.json`.
 
-## Open correctness work
+## Next development priorities
 
-Do not resume broad architecture or data-size sweeps from this point. If continuous
-Passage work resumes, attack duplicate/event-capacity decoding directly: V39 already
-shows that two lanes can recover multi-crossing events, while more synthetic data alone
-does not remove the extra-event cost. Keep the existing tracker/perception stack and
-avoid cross-camera identity.
+Continue the synthetic-train/real-failure loop. The next useful comparison is timely,
+correct crossings on reviewed recordings and matching synthetic failure families, not
+another claim of being the best model from aggregate synthetic F1 alone.
 
-Real installed-camera recordings remain the next transfer gate for any future selected
-candidate. They are diagnostic-only: do not fit weights, thresholds, calibration, or
-epoch selection on recorded observations.
+- V39's duplicate/event-lane errors are a strong starting hypothesis, not an exclusive
+  mandate. Inspect whether duplicate pulses come from labels, observation fragmentation,
+  learned predictions or decoding before changing the model. Preserve genuine close pairs.
+- Architecture, size, sampling and curriculum remain open to evidence. Train a larger
+  candidate if a controlled comparison suggests capacity is limiting; measure Jetson
+  cost. Avoid blind sweeps or extra specialist models that merely patch one recording.
+- Evaluate a synthetically selected checkpoint on real recordings now; it need not
+  first win every synthetic aggregate to reveal a transfer failure. Do not fit weights,
+  thresholds, calibration or epoch selection on recorded observations.
+- Separate anonymous crossing accuracy from named attendance. A better Passage score
+  does not establish that attendance uses its events. The current integration and
+  ownership boundary are documented in [engineering.md](engineering.md#attendance-and-passage).
+
+For the accepted roughly 1-3 second delay target, report deadline recall alongside
+eventual recall, FP, duplicates, direction errors and per-pattern results. Count a late
+correct event as correct eventually but late for the deadline metric. Do not trade
+seconds of extra delay for a small F1 gain without making that product tradeoff explicit.
+Keep broad stress and continuous streams, and report unobservable crossings in the
+end-to-end denominator as well as a separately labelled observable subset.
 
 ## Runtime model
 
@@ -140,6 +155,7 @@ Laptop/front door:
 
 ```powershell
 .\dev.ps1 validate passage train --help
+.\dev.ps1 validate passage train-scene-crossing --help
 .\dev.ps1 validate passage evaluate-runtime --help
 .\dev.ps1 validate passage evaluate-runtime-matrix --help
 .\dev.ps1 test pipeline/src/smartcampus/passage -q
@@ -174,6 +190,11 @@ justify the risk of the change, not a fixed ceremony. Normally that means:
 - Jetson throughput/resource health under the intended runtime
 - reviewed real events/non-events for the exact candidate hashes when the claim is
   about field accuracy
+
+An aggregate synthetic F1 lead alone does not establish the best deployable model.
+Compare timely recall, precision, difficult traffic, real transfer and Jetson cost.
+Service health and exact deployment hashes establish operational state, not recognition
+or crossing accuracy. Keep shadow evaluation distinct from useful attendance behavior.
 
 For a low-risk implementation or harness change, smaller evidence can be sufficient.
 For a model or policy that changes emitted events, use stronger evidence.
