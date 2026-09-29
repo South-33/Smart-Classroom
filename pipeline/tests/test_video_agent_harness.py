@@ -249,6 +249,31 @@ def test_agent_packet_cache_reuses_exact_sources_and_parameters(tmp_path: Path) 
     assert second["source_fingerprints"] == first["source_fingerprints"]
 
 
+def test_agent_packet_can_share_case_directory_with_other_evidence(tmp_path: Path) -> None:
+    session = tmp_path / "session"
+    session.mkdir()
+    _write_video(session / "camera_a.mp4", fps=10.0, frames=20, offset=0)
+    _write_video(session / "camera_b.mp4", fps=10.0, frames=20, offset=30)
+    output = tmp_path / "case"
+    output.mkdir()
+    evidence = output / "passage-evidence.json"
+    evidence.write_text('{"owner":"passage"}\n', encoding="utf-8")
+
+    result = packet(
+        session,
+        output,
+        mode="blind",
+        start_seconds=0.2,
+        end_seconds=1.0,
+        frame_budget=8,
+    )
+
+    assert result["reused"] is False
+    assert evidence.read_text(encoding="utf-8") == '{"owner":"passage"}\n'
+    assert (output / "index.json").is_file()
+    assert (output / "review.json").is_file()
+
+
 def test_agent_packet_cache_rebuilds_after_parameter_or_page_change(tmp_path: Path) -> None:
     session = tmp_path / "session"
     session.mkdir()

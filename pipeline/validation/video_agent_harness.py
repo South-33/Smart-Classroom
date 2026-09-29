@@ -114,9 +114,12 @@ def _reset_stale_packet_output(output_dir: Path, existing: Mapping[str, Any] | N
     if not output_dir.exists():
         return
     if existing is None:
-        if any(output_dir.iterdir()):
+        owned_names = {"index.json", "review.json", "overview", "focus"}
+        collisions = sorted(path.name for path in output_dir.iterdir() if path.name in owned_names)
+        if collisions:
             raise RuntimeError(
-                f"agent packet output directory is non-empty without a reusable index: {output_dir}"
+                "agent packet output is missing a reusable index but contains harness-owned "
+                f"paths {collisions}: {output_dir}"
             )
         return
     if existing.get("purpose") != "agentic coarse-to-fine local video packet":

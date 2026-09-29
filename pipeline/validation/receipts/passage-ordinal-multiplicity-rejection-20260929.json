@@ -1,0 +1,80 @@
+{
+  "schema_version": 1,
+  "date": "2026-09-29",
+  "scope": "Synthetic-only Passage experiment testing whether V39 duplicate errors were mainly caused by arbitrary reusable event-lane supervision. Real recordings were not used for training, epoch selection, threshold selection, seed selection, or model comparison.",
+  "hypothesis": "Replace reusable anonymous event lanes with stable ordinal same-tick multiplicity targets (one_or_more, two_or_more), while keeping the same feature encoder and causal temporal model.",
+  "decision": {
+    "action": "reject_candidate_and_restore_v39_contract",
+    "candidate_promoted": false,
+    "reason": "The ordinal target reduced supervision ambiguity but made the second multiplicity channel too sparse and materially reduced recall on close same-direction crossings. Fresh-runtime aggregate accuracy and duplicate count both regressed versus V39.",
+    "production_config_changed": false
+  },
+  "candidate": {
+    "checkpoint": "output/passage/scene-crossing-v40-ordinal.pt",
+    "checkpoint_sha256": "a5330bcb2e6f1882dbb13dc9edf490294057afa10ff1eacdd9bd199ca2e8ccfe",
+    "training_report": "output/passage/scene-crossing-v40-ordinal-train.json",
+    "training_report_sha256": "32cfc8b6b1e2d4c7884d4723f3a9e3ff688bfb1d2e4a3ea90b4f3f66d106c780",
+    "fresh_runtime_report": "output/passage/v40-ordinal-fresh-matrix.json",
+    "fresh_runtime_report_sha256": "490e6c51fc4d08c99ffcd512c6b6c57adf43b81b2de5d96ac5fa6dd4300a84b4",
+    "train_seed": 20271611,
+    "dev_seed": 20271612,
+    "selected_epoch": 8,
+    "selected_thresholds": [[0.45, 0.45], [0.35, 0.35]],
+    "selected_peak_prominence": 0.1,
+    "dev": {
+      "tp": 557,
+      "fp": 20,
+      "fn": 59,
+      "duplicates": 8,
+      "wrong_direction": 0,
+      "precision": 0.9653379549393414,
+      "recall": 0.9042207792207793,
+      "f1": 0.9337803855825649,
+      "p95_latency_ms": 875.6925971024275
+    },
+    "fresh_runtime": {
+      "seeds": [20271620, 20271621, 20271622, 20271623],
+      "truth_events": 1356,
+      "tp": 1233,
+      "fp": 56,
+      "fn": 123,
+      "duplicates": 42,
+      "wrong_direction": 1,
+      "precision": 0.95655546935609,
+      "recall": 0.9092920353982301,
+      "f1": 0.9323251417769376,
+      "worst_seed_p95_latency_ms": 878.8168587242144,
+      "max_latency_ms": 1608.3956443976977,
+      "by_family": {
+        "crowded": {"tp": 187, "fp": 1, "fn": 29},
+        "local_multiplicity": {"tp": 260, "fp": 1, "fn": 60},
+        "multi_crossing": {"tp": 144, "fp": 6, "fn": 0},
+        "ordinary": {"tp": 94, "fp": 11, "fn": 2},
+        "handoff_robustness": {"tp": 56, "fp": 15, "fn": 4},
+        "slow_out_and_back": {"tp": 117, "fp": 14, "fn": 3}
+      }
+    }
+  },
+  "control": {
+    "name": "V39 fresh-A",
+    "report": "output/passage/v39-fresh-matrix.json",
+    "tp": 1288,
+    "fp": 35,
+    "fn": 68,
+    "duplicates": 29,
+    "wrong_direction": 0,
+    "precision": 0.9735449735449735,
+    "recall": 0.9498525073746312,
+    "f1": 0.9615528182157521,
+    "worst_seed_p95_latency_ms": 883.2549080036179
+  },
+  "supervision_diagnostic": {
+    "train_worlds": 1312,
+    "train_truth_events": 1630,
+    "ordinal_one_or_more_targets": {"entry": 774, "exit": 847},
+    "ordinal_two_or_more_targets": {"entry": 5, "exit": 4},
+    "finding": "The old overflow lane represented many close sequential events, while true same-tick multiplicity was extremely rare. Removing lane history exposed that a sparse same-tick second channel cannot learn the close-crossing capacity V39 needs."
+  },
+  "next_model_question": "Keep the successful continuous V39 representation, but replace arbitrary lane ownership with a denser permutation-invariant event-set or count-over-short-window objective that preserves close sequential crossings without requiring persistent lane identity.",
+  "real_recording_policy": "Recorded sessions remain diagnostic-only and were not used to select this experiment or its thresholds."
+}
