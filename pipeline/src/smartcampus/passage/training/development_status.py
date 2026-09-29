@@ -2,21 +2,22 @@
 
 from __future__ import annotations
 
+import argparse
 from dataclasses import asdict
 import json
 from pathlib import Path
 from typing import Sequence
 
-from .curriculum import DEFAULT_COUNTS
-from .motion import MOTION_STRESS_STYLES, NORMAL_MOTION_STYLES
-from .synthetic import (
-    SyntheticCadenceProfile,
-    SyntheticDetectorArtifactProfile,
-    SyntheticPoseProfile,
-)
-
 
 def build_status() -> dict[str, object]:
+    from .curriculum import DEFAULT_COUNTS
+    from .motion import MOTION_STRESS_STYLES, NORMAL_MOTION_STYLES
+    from .synthetic import (
+        SyntheticCadenceProfile,
+        SyntheticDetectorArtifactProfile,
+        SyntheticPoseProfile,
+    )
+
     root = Path(__file__).resolve().parents[5]
     configured = json.loads((root / "config.json").read_text(encoding="utf-8-sig"))["passage"]
     return {
@@ -107,8 +108,10 @@ def build_status() -> dict[str, object]:
 
 
 def main(argv: Sequence[str] | None = None) -> None:
-    if argv:
-        raise SystemExit(f"passage status takes no arguments: {' '.join(argv)}")
+    argparse.ArgumentParser(
+        prog="dev.ps1 validate passage status",
+        description="Show the configured runtime, synthetic coverage and active development loop.",
+    ).parse_args(argv)
     print(json.dumps(build_status(), indent=2, sort_keys=False))
 
 

@@ -2,7 +2,7 @@
 
 **Real-time two-camera tracking and face recognition on a Jetson Orin Nano.**
 
-SmartCampus uses one camera inside a room and one outside. It tracks people in both views, recognizes enrolled faces when a good frame is available, and runs an anonymous Passage pilot that classifies camera-local bbox+pose lifecycles into crossing evidence. Learned Body ReID was retired from the active runtime; short-lived CPU appearance recovery remains inside recognition.
+SmartCampus uses one camera inside a room and one outside. It tracks people in both views, recognizes enrolled faces when a good frame is available, and develops anonymous doorway-crossing inference from the existing person and pose observations. Passage currently runs in shadow mode; named attendance comes from accepted face sightings.
 
 ```text
 Inside camera  ---\
@@ -14,7 +14,7 @@ Outside camera ---/
 
 - Tracks multiple people across two 1080p cameras at about 30 paired frames per second.
 - Uses SFSORT for ordinary same-camera continuity and a conservative CPU appearance cue for short-lived provisional recovery after rare tracker fragmentation or ambiguity.
-- Runs Passage from the existing SFSORT + pose stack without identity features or a second perception model. Historical PersonViT/V30/V32 research is archived and is not part of the live runtime.
+- Runs Passage from the existing SFSORT + pose stack without identity features or a second perception system.
 - Runs YOLO26n, SFSORT, YOLO26n-pose on the same detector-sized camera tensor, MiniFAS PAD, and AdaFace on the Jetson with TensorRT and CUDA.
 - Keeps face recognition off the critical path. AdaFace runs when there is GPU room instead of delaying fresh camera frames.
 - Runs passive presentation-attack detection (PAD) before identity acceptance; confirmed spoof evidence blocks recognition while ambiguous or unavailable PAD evidence fails open.
@@ -35,8 +35,6 @@ Outside camera ---/
 | Jetson Orin Nano Super | Edge inference |
 | Tauri + React | Desktop monitor and control client |
 | React + Convex | Web enrollment |
-
-PersonViT and the old V30/V32 Passage stack are historical research/replay work, not production runtime components. Historical snapshots live in Git history/tags rather than the active tree.
 
 ## Try it
 
@@ -61,10 +59,24 @@ Use `.\dev.ps1 verify` to run Python checks, both client test suites and builds,
 and the native Tauri check. This requires the Rust/Tauri development toolchain
 as well as the dependencies above; it does not replace Jetson qualification.
 
+For focused work, use these entry points; each domain owns its detailed command help:
+
+| Task | Command |
+| --- | --- |
+| Discover validation tools | `.\dev.ps1 validate --help` |
+| Passage development | `.\dev.ps1 validate passage --help` |
+| Review recorded footage | `.\dev.ps1 validate video inspect --help` |
+| Test one Python domain or file | `.\dev.ps1 test <path> -q` |
+| Jetson operations | `.\dev.ps1 jetson help` |
+
+The checkout stays on `main`. `output/` contains ignored datasets, recordings, models
+and experiment results; preserve evidence needed to reproduce a result. Generated
+caches/build output can be removed with `.\dev.ps1 clean`.
+
 ## More detail
 
 - [`docs/engineering.md`](docs/engineering.md) for shared engineering decisions and measured constraints.
-- [`docs/passage.md`](docs/passage.md) to start Passage work: product boundaries, harness repair, training, and Jetson acceptance.
+- [`docs/passage.md`](docs/passage.md) for Passage inputs, the synthetic training loop, real diagnostics and Jetson evaluation.
 - [`docs/cameras.md`](docs/cameras.md) for camera setup and exposure policy.
 - [`jetson/jetson.md`](jetson/jetson.md) for deployment, health checks, and recovery.
 - [`classroom-automation/classroom-automation.md`](classroom-automation/classroom-automation.md)

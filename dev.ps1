@@ -26,32 +26,29 @@ $venvPython = Join-Path $repoRoot ".venv\Scripts\python.exe"
 $src = Join-Path $repoRoot "pipeline\src"
 $env:PYTHONPATH = if ($env:PYTHONPATH) { "$src;$($env:PYTHONPATH)" } else { $src }
 
+# This catalog owns both validation dispatch and its help. Domain CLIs own
+# their subcommands, so adding a Passage action does not require editing here.
+$validationCommands = [ordered]@{
+    "passage" = @{ Args = @("-m", "smartcampus.passage.training"); Summary = "Passage training/evaluation; start with docs/passage.md" }
+    "video" = @{ Args = @("pipeline/validation/video_agent_harness.py"); Summary = "Adaptive recording review; start with video inspect --help" }
+    "replay" = @{ Args = @("pipeline/validation/run_production_replay.py"); Summary = "Replay recorded video through production inference" }
+    "profile" = @{ Args = @("pipeline/validation/run_workload_profile.py"); Summary = "Run a named workload regression profile" }
+    "capacity" = @{ Args = @("pipeline/validation/measure_pipeline_capacity.py"); Summary = "Measure synthetic pipeline capacity" }
+    "remote" = @{ Args = @("ui/remote/client.py"); Summary = "Exercise remote previews during a Jetson soak" }
+    "enrollment" = @{ Args = @("pipeline/src/smartcampus/face/validation/evaluate_enrollment_templates.py"); Summary = "Compare enrollment template strategies" }
+    "record" = @{ Args = @("pipeline/src/smartcampus/cameras/validation/record_dual_camera_dataset.py"); Summary = "Record synchronized doorway cameras" }
+    "inspect" = @{ Args = @("pipeline/validation/inspect_production_replay.py"); Summary = "Build the synchronized replay viewer" }
+    "passage-history" = @{ Args = @("pipeline/src/smartcampus/passage/validation/replay_passage_dataset.py"); Summary = "Read-only historical Passage replay" }
+}
+
 function Show-Help {
     Write-Host "SmartCampus developer helper"
     Write-Host ""
     Write-Host "  .\dev.ps1 setup [auto|gpu|cpu] Install/update the local Python environment; auto uses NVIDIA CUDA when available"
     Write-Host "  .\dev.ps1 doctor              Check the local development environment"
     Write-Host "  .\dev.ps1 check               Validate the canonical production pipeline"
-    Write-Host "  .\dev.ps1 validate replay ...     Replay recorded video through production inference"
-    Write-Host "  .\dev.ps1 validate profile ...    Run the named workload regression profile"
-    Write-Host "  .\dev.ps1 validate capacity ...   Measure synthetic pipeline capacity"
-    Write-Host "  .\dev.ps1 validate remote ...     Exercise both remote previews during a Jetson soak"
-    Write-Host "  .\dev.ps1 validate enrollment ... Compare enrollment template strategies"
-    Write-Host "  .\dev.ps1 validate record ...     Record synchronized doorway cameras"
-    Write-Host "  .\dev.ps1 validate passage ...    ACTIVE Passage model-development loop; start with docs/passage.md"
-    Write-Host "      status                         Show goal, loop, synthetic coverage, gaps, and working surface"
-    Write-Host "      reconstruct --help             Turn one reviewed real failure into a synthetic-family work item"
-    Write-Host "      curriculum --help              Inspect/generate synthetic world coverage without training"
-    Write-Host "      train --help                   Train/evaluate bbox+pose Passage models"
-    Write-Host "      train-scene-crossing --help    Train continuous joint two-camera crossing model"
-    Write-Host "      train-cardinality --help       Train cardinality on production-shaped synthetic windows"
-    Write-Host "      evaluate-synthetic --help      Score a checkpoint on independent synthetic worlds/families"
-    Write-Host "      replay-installed --help        Replay reviewed real recordings through the production observation path"
-    Write-Host "      evaluate-installed --help      Score model probabilities on reviewed real lifecycle windows"
-    Write-Host "      benchmark-installed --help     Compare one explicit installed-camera suite"
-    Write-Host "  .\dev.ps1 validate passage-history ...  Legacy retired replay only"
-    Write-Host "  .\dev.ps1 validate inspect ...    Build the synchronized replay viewer"
-    Write-Host "  .\dev.ps1 validate video inspect ... Fast adaptive recording investigation for agents; use --mode blind for holdouts"
+    Write-Host "  .\dev.ps1 validate --help     Discover validation, replay, recording and review tools"
+    Write-Host "  .\dev.ps1 validate passage --help  Passage model-development commands"
     Write-Host "  .\dev.ps1 desktop             Launch the Tauri desktop UI"
     Write-Host "  smartcampus                    Launch the configured Jetson desktop UI globally (after ui/remote/install_command.ps1)"
     Write-Host "  .\dev.ps1 desktop --remote <tailscale-ip-or-name>  Repo-local remote desktop UI"
@@ -77,6 +74,16 @@ function Show-Help {
     Write-Host "  .\dev.ps1 jetson capacity ... Run synthetic pipeline capacity checks"
     Write-Host "  .\dev.ps1 jetson verify-restarts  Verify engine/UI restart isolation"
     Write-Host "  .\dev.ps1 jetson help         Show all Jetson commands"
+}
+
+function Show-ValidationHelp {
+    Write-Host "Usage: .\dev.ps1 validate <command> [args]"
+    Write-Host ""
+    foreach ($entry in $validationCommands.GetEnumerator()) {
+        Write-Host ("  {0,-18} {1}" -f $entry.Key, $entry.Value.Summary)
+    }
+    Write-Host ""
+    Write-Host "Use '<command> --help' for options. No workload runs without an explicit command."
 }
 
 function Require-VenvPython {
@@ -535,33 +542,23 @@ try {
             Invoke-NativeChecked $venvPython @("-m", "smartcampus.pipeline_contract", "--config", "config.json") "Pipeline contract check failed"
         }
         "validate" {
+            $validationAction = if ($ActionArgs.Count) { $ActionArgs[0].ToLowerInvariant() } else { "help" }
+            if ($validationAction -in @("help", "--help", "-h")) {
+                Show-ValidationHelp
+                break
+            }
+            if (-not $validationCommands.Contains($validationAction)) {
+                throw "Unknown validation command '$validationAction'. Run '.\dev.ps1 validate --help'."
+            }
             Require-VenvPython
-            $validationAction = if ($ActionArgs.Count) { $ActionArgs[0].ToLowerInvariant() } else { "profile" }
             [string[]]$validationArgs = if ($ActionArgs.Count -gt 1) {
                 @($ActionArgs[1..($ActionArgs.Count - 1)] | ForEach-Object { [string]$_ })
             }
             else {
                 @()
             }
-            if ($validationAction -eq "passage") {
-                Invoke-NativeChecked $venvPython (@(
-                    "-m", "smartcampus.passage.training"
-                ) + $validationArgs) "Passage validation command failed"
-                break
-            }
-            $validationScript = switch ($validationAction) {
-                "replay" { "pipeline/validation/run_production_replay.py" }
-                "profile" { "pipeline/validation/run_workload_profile.py" }
-                "capacity" { "pipeline/validation/measure_pipeline_capacity.py" }
-                "remote" { "ui/remote/client.py" }
-                "enrollment" { "pipeline/src/smartcampus/face/validation/evaluate_enrollment_templates.py" }
-                "record" { "pipeline/src/smartcampus/cameras/validation/record_dual_camera_dataset.py" }
-                "passage-history" { "pipeline/src/smartcampus/passage/validation/replay_passage_dataset.py" }
-                "inspect" { "pipeline/validation/inspect_production_replay.py" }
-                "video" { "pipeline/validation/video_agent_harness.py" }
-                default { throw "Usage: .\dev.ps1 validate replay|profile|capacity|remote|enrollment|record|passage|passage-history|inspect|video [args]" }
-            }
-            Invoke-NativeChecked $venvPython (@($validationScript) + $validationArgs) "Validation command failed"
+            $commandArgs = $validationCommands[$validationAction].Args
+            Invoke-NativeChecked $venvPython (@($commandArgs) + $validationArgs) "Validation command failed"
         }
         "desktop" {
             $desktopLauncher = Join-Path $repoRoot "ui\desktop\launch.ps1"
