@@ -37,6 +37,8 @@ SCENARIOS = (
     "outside_wide_passby",
     "hall_passby", "hall_retreat",
     "inside_passby", "inside_retreat", "inside_edge_linger", "outside_edge_linger",
+    "hidden_entry_prefix_retreat", "inside_entry_suffix",
+    "hidden_exit_prefix_retreat", "outside_exit_suffix",
     "exit_return_entry",
     "goal_walk",
 )
@@ -158,7 +160,26 @@ def _numeric(value: Any, rng: random.Random) -> float:
 def _profile(values: Mapping[str, Any], rng: random.Random) -> dict[str, Any]:
     result = {}
     for key, value in values.items():
-        if key.endswith("_frames"):
+        if key == "forced_actor_blackout_progress":
+            if not isinstance(value, list):
+                raise ValueError("forced_actor_blackout_progress must be a list")
+            rows = []
+            for raw in value:
+                if not isinstance(raw, list) or len(raw) != 4:
+                    raise ValueError(
+                        "forced actor blackout rows must be [role, actor_id, start_progress, end_progress]"
+                    )
+                role, actor_id, start, end = raw
+                rows.append(
+                    (
+                        str(role),
+                        str(actor_id),
+                        _numeric(start, rng),
+                        _numeric(end, rng),
+                    )
+                )
+            result[key] = tuple(rows)
+        elif key.endswith("_frames"):
             bounds = value if isinstance(value, list) else [value, value]
             if len(bounds) != 2 or any(not math.isfinite(float(v)) or float(v) != int(v) for v in bounds):
                 raise ValueError(f"{key} requires integer frame counts")

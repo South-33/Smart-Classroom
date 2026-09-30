@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from smartcampus.passage.training import runtime_matrix
+from smartcampus.passage.training import runtime_matrix, source_binding
 from smartcampus.passage.training.runtime_matrix import aggregate_rows
 
 
@@ -152,3 +152,94 @@ def test_runtime_matrix_invalidates_cached_results_when_inputs_change(
         assert runtime_matrix._cached_report(
             report, runtime_matrix.build_binding(**kwargs)
         ) is None
+
+
+def test_runtime_matrix_rejects_source_change_during_seed(
+    tmp_path: Path, monkeypatch,
+) -> None:
+    monkeypatch.setattr(runtime_matrix, "ROOT", tmp_path)
+    (tmp_path / "config.json").write_text("{}", encoding="utf-8")
+    (tmp_path / "dev.ps1").write_text("# test entry point", encoding="utf-8")
+    source = tmp_path / "pipeline/src/smartcampus/passage/training/synthetic.py"
+    source.parent.mkdir(parents=True, exist_ok=True)
+    source.write_text("before", encoding="utf-8")
+    model = tmp_path / "model.pt"
+    model.write_bytes(b"checkpoint fingerprint only")
+    kwargs = dict(
+        seed=123,
+        scale=0.1,
+        multi_crossing=0,
+        continuous_stream=0,
+        local_multiplicity=0,
+        handoff_robustness=0,
+        dataset_workers=1,
+        parent_model=model,
+        retirement_start_model=None,
+        scene_boundary_model=None,
+        scene_cardinality_model=None,
+        scene_crossing_model=None,
+    )
+    binding = runtime_matrix.build_binding(**kwargs)
+
+    source.write_text("after", encoding="utf-8")
+
+    with pytest.raises(RuntimeError, match="inputs changed while the seed was running"):
+        runtime_matrix._require_stable_binding(binding, **kwargs)
+
+
+def test_shared_source_binding_rejects_runtime_source_change(tmp_path: Path) -> None:
+    (tmp_path / "config.json").write_text("{}", encoding="utf-8")
+    (tmp_path / "dev.ps1").write_text("# test entry point", encoding="utf-8")
+    source = tmp_path / "pipeline/src/smartcampus/passage/scene_crossing.py"
+    source.parent.mkdir(parents=True, exist_ok=True)
+    source.write_text("before", encoding="utf-8")
+
+    binding = source_binding.source_bindings(tmp_path)
+    source.write_text("after", encoding="utf-8")
+
+    with pytest.raises(
+        RuntimeError,
+        match=r"runtime source changed.*changed=pipeline/src/smartcampus/passage/scene_crossing.py",
+    ):
+        source_binding.require_stable_source_binding(binding, root=tmp_path)
+
+
+def test_runtime_matrix_rejects_nested_process_pools(tmp_path: Path) -> None:
+    with pytest.raises(SystemExit):
+        runtime_matrix.main(
+            [
+                "--parent-model",
+                str(tmp_path / "parent.pt"),
+                "--seeds",
+                "1",
+                "--dataset-workers",
+                "2",
+                "--parallelism",
+                "2",
+                "--report-dir",
+                str(tmp_path / "runs"),
+                "--report",
+                str(tmp_path / "matrix.json"),
+            ]
+        )
+
+
+def test_scene_matrix_does_not_require_legacy_parent(tmp_path: Path) -> None:
+    with pytest.raises(SystemExit) as error:
+        runtime_matrix.main(
+            [
+                "--scene-crossing-model",
+                str(tmp_path / "scene.pt"),
+                "--seeds",
+                "1",
+                "--dataset-workers",
+                "2",
+                "--parallelism",
+                "2",
+                "--report",
+                str(tmp_path / "matrix.json"),
+            ]
+        )
+    # Parsing reached the nested-pool guard, proving the parent is no longer
+    # required just to configure a scene-crossing benchmark.
+    assert error.value.code == 2

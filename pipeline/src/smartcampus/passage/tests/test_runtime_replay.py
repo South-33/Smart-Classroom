@@ -13,6 +13,10 @@ from smartcampus.passage.training.runtime_replay import (
 )
 from smartcampus.passage.training.runtime_tape import CameraSample, RuntimeTape
 from smartcampus.passage.training import synthetic_runtime_evaluation
+from smartcampus.passage.training.source_binding import (
+    artifact_bindings,
+    require_stable_artifact_bindings,
+)
 from smartcampus.passage.training.train import (
     _predict_runtime,
     _settle_predictions_by_stream,
@@ -227,3 +231,61 @@ def test_runtime_tape_replay_can_observe_post_advance_snapshots() -> None:
     )
 
     assert observed == [(0.0, 1), (110.0, 2), (6_210.0, 3)]
+
+
+def test_runtime_tape_replay_prefers_settlement_only_flush() -> None:
+    class RecordingRuntime:
+        settle_ms = 3_000.0
+
+        def __init__(self) -> None:
+            self.advance_count = 0
+            self.flush_timestamps: list[float] = []
+
+        def observe_stream(self, **_kwargs) -> None:
+            pass
+
+        def advance(self, timestamp_ms: float) -> None:
+            del timestamp_ms
+            self.advance_count += 1
+
+        def flush(self, timestamp_ms: float) -> None:
+            self.flush_timestamps.append(float(timestamp_ms))
+
+        def snapshot(self) -> dict:
+            return {
+                "advance_count": self.advance_count,
+                "flush_timestamps": list(self.flush_timestamps),
+            }
+
+    tape = RuntimeTape(
+        observations=(),
+        camera_samples=(
+            CameraSample("camera-a", "inside", 0.0, 0),
+            CameraSample("camera-b", "outside", 0.0, 0),
+        ),
+    )
+    runtime = RecordingRuntime()
+
+    snapshot = replay_runtime_tape(runtime, tape)
+
+    assert snapshot["advance_count"] == 1
+    assert snapshot["flush_timestamps"] == [6_100.0]
+
+
+def test_runtime_evaluation_artifact_binding_detects_model_change(
+    tmp_path: Path,
+) -> None:
+    model = tmp_path / "model.pt"
+    model.write_bytes(b"before")
+    bindings = artifact_bindings(
+        parent_model=model,
+        retirement_start_model=None,
+        scene_boundary_model=None,
+        scene_cardinality_model=None,
+        scene_crossing_model=None,
+    )
+
+    model.write_bytes(b"after")
+
+    with pytest.raises(RuntimeError, match="artifact changed"):
+        require_stable_artifact_bindings(bindings)

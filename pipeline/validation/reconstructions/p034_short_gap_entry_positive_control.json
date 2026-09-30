@@ -1,0 +1,102 @@
+{
+  "schema_version": 2,
+  "mode": "passage-real-failure-reconstruction",
+  "case_id": "p034-short-gap-entry-positive-control",
+  "real_evidence": {
+    "source": "pipeline/validation/ground_truth/passage_20260918_141559_90d3b065_blind.json",
+    "camera_role": "both",
+    "interval_ms": {
+      "start": 2800.0,
+      "end": 3400.0
+    },
+    "truth": "crossing",
+    "failure_type": "false_negative",
+    "notes": "Synthetic observability control for the qualified Sep18 count-preserving entry miss. Fixed actor parameters are deliberate so the paired no-crossing world can differ only in hidden continuity."
+  },
+  "observation_contract": {
+    "inspect": [
+      "person bbox/confidence",
+      "pose keypoints/confidence/missingness",
+      "local track lifecycle",
+      "camera role/source timing",
+      "model crossing probability"
+    ],
+    "runtime_inputs_must_not_include": [
+      "real truth label",
+      "synthetic actor id",
+      "person identity",
+      "hand-authored failure label"
+    ]
+  },
+  "synthetic_family": {
+    "status": "reproducing",
+    "mechanism": "true near-jamb entry with a short camera-local blind interval, synchronized with temporary loss of an unrelated inside-edge occupant",
+    "generator": {
+      "actors": [
+        {
+          "scenario": "near_jamb_entry",
+          "x": 2.83,
+          "height_m": 1.72,
+          "start_ms": 500.0,
+          "speed_m_s": 1.1,
+          "motion_style": "normal"
+        },
+        {
+          "scenario": "inside_edge_linger",
+          "x": 1.58,
+          "height_m": 1.72,
+          "start_ms": 100.0,
+          "speed_m_s": 0.05,
+          "motion_style": "normal"
+        }
+      ],
+      "pose": {
+        "full_dropout_probability": 0.0,
+        "track_confidence_jitter": 0.0,
+        "confidence_jitter": 0.0,
+        "overlap_confidence_penalty": 0.0
+      },
+      "cadence": {},
+      "camera": {},
+      "visibility": {
+        "forced_actor_blackout_progress": [
+          ["outside", "actor-0", 0.4375, 1.0],
+          ["inside", "actor-0", 0.0, 0.5625],
+          ["outside", "actor-1", 0.0, 1.0],
+          ["inside", "actor-1", 0.18, 0.48]
+        ]
+      },
+      "detector_artifacts": {},
+      "detector": {
+        "base_dropout_probability": 0.0,
+        "visibility_dropout_weight": 0.0,
+        "scale_dropout_weight": 0.0,
+        "clipping_dropout_weight": 0.0,
+        "max_burst_frames": 1,
+        "center_jitter_fraction": 0.0,
+        "size_jitter_fraction": 0.0,
+        "maximum_confidence_penalty": 0.0,
+        "low_confidence_probability": 0.0,
+        "low_confidence_risk_weight": 0.0,
+        "difficult_confidence_regime_probability": 0.0,
+        "difficult_confidence_probability_boost": 0.0,
+        "difficult_confidence_scale": 1.0,
+        "low_confidence_max_burst_frames": 1,
+        "low_confidence_continue_probability": 0.0,
+        "low_confidence_recovery_frames": 0
+      },
+      "fps": 15.0
+    },
+    "variation_axes": [
+      "camera domain seed"
+    ],
+    "acceptance": [
+      "truth contains exactly one entry",
+      "outside observations end before inside observations begin",
+      "paired negative has the same allowed visible observations apart from arbitrary local track identity"
+    ]
+  },
+  "next_steps": [
+    "compare the paired production-shaped observation tapes before any training"
+  ]
+}

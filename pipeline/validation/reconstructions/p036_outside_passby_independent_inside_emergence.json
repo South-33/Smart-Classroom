@@ -1,0 +1,111 @@
+{
+  "schema_version": 2,
+  "mode": "passage-real-failure-reconstruction",
+  "case_id": "p036-outside-passby-independent-inside-emergence",
+  "real_evidence": {
+    "source": "output/passage/p035-fresh-native-rate-qualification-summary.json",
+    "camera_role": "both",
+    "interval_ms": {
+      "start": 268500.0,
+      "end": 280500.0
+    },
+    "truth": "no_crossing",
+    "failure_type": "false_positive",
+    "notes": "Mechanism provenance only. Fresh native-rate review showed same-side outside corridor traffic while an independent person became visible inside. Synthetic parameters below vary physical motion and timing and do not copy recorded boxes or coordinates."
+  },
+  "observation_contract": {
+    "inspect": [
+      "person bbox/confidence",
+      "pose keypoints/confidence/missingness",
+      "camera-local multi-horizon motion",
+      "local track lifecycle",
+      "camera role/source timing",
+      "model crossing probability"
+    ],
+    "runtime_inputs_must_not_include": [
+      "real truth label",
+      "synthetic actor id",
+      "person identity",
+      "hand-authored failure label"
+    ]
+  },
+  "synthetic_family": {
+    "status": "ready",
+    "mechanism": "lateral outside same-side pass-by ends near an independently timed inside-only emergence while an unrelated inside occupant remains present; no actor crosses the partition",
+    "generator": {
+      "actors": [
+        {
+          "scenario": "outside_wide_passby",
+          "x": [2.2, 2.9],
+          "height_m": [1.5, 1.95],
+          "start_ms": [250.0, 750.0],
+          "speed_m_s": [0.9, 1.6],
+          "motion_style": ["normal", "wide_stride"],
+          "near_y_m": [-0.95, -0.55],
+          "sweep_width_m": [3.0, 4.3],
+          "sweep_depth_m": [0.05, 0.35]
+        },
+        {
+          "scenario": "inside_edge_linger",
+          "x": [1.3, 1.8],
+          "height_m": [1.5, 1.95],
+          "start_ms": [0.0, 200.0],
+          "speed_m_s": [0.04, 0.08],
+          "motion_style": "normal"
+        },
+        {
+          "scenario": "inside_entry_suffix",
+          "x": [2.6, 3.0],
+          "height_m": [1.5, 1.95],
+          "start_ms": [750.0, 1450.0],
+          "speed_m_s": [0.9, 1.5],
+          "motion_style": ["normal", "wide_stride"]
+        }
+      ],
+      "pose": {},
+      "cadence": {},
+      "camera": {
+        "inside_yaw_offset_deg": [-8.0, 8.0],
+        "inside_pitch_deg": [6.0, 14.0],
+        "inside_hfov_deg": [98.0, 112.0],
+        "outside_yaw_offset_deg": [-8.0, 8.0],
+        "outside_pitch_deg": [6.0, 14.0],
+        "outside_hfov_deg": [98.0, 112.0]
+      },
+      "visibility": {
+        "forced_actor_blackout_progress": [
+          ["inside", "actor-0", 0.0, 1.0],
+          ["outside", "actor-1", 0.0, 1.0],
+          ["outside", "actor-2", 0.0, 1.0],
+          ["inside", "actor-2", 0.0, 0.5625]
+        ]
+      },
+      "detector_artifacts": {},
+      "detector": {},
+      "fps": 15.0
+    },
+    "variation_axes": [
+      "outside lateral sweep width/depth",
+      "outside pass-by speed and timing",
+      "inside emergence speed and timing",
+      "person height and gait",
+      "persistent inside background position",
+      "camera source skew/cadence",
+      "camera geometry domain",
+      "detector confidence/drop/fragmentation",
+      "pose confidence/drop/corruption"
+    ],
+    "acceptance": [
+      "all generated worlds contain zero physical crossings",
+      "outside source motion remains same-side lateral traffic rather than a near-jamb entry prefix",
+      "inside destination activity comes from an independent inside-only actor",
+      "V46 produces entry false positives on an independently seeded subset before any training",
+      "the family remains observationally distinct from the exact P034 entry twin by source motion"
+    ]
+  },
+  "next_steps": [
+    "verify zero-crossing truth and endpoint timing over independently seeded worlds",
+    "require direction-matched V46 false positives before authorizing any synthetic-only training",
+    "if reproduced, train only with broad preservation and keep P034 exact twins as a non-separable control"
+  ]
+}

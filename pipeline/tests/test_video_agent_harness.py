@@ -11,6 +11,7 @@ from pipeline.validation.video_agent_harness import (
     packet,
     plan_from_pixels,
     plan_from_samples,
+    promote_passage_review,
     storyboard,
     zoom,
     _motion_sample_times,
@@ -47,6 +48,27 @@ def test_catalog_uses_compact_review_summary_without_video_decode(tmp_path: Path
     assert result["sessions"][0]["passage_event_count"] == 1
     assert result["summary"]["sessions_with_people"] == 1
 
+
+
+def test_catalog_can_filter_one_day_and_skip_quiet_sessions(tmp_path: Path) -> None:
+    rows = {
+        "20260929_090000_active": {"has_people": True, "peak_people": 2},
+        "20260929_100000_quiet": {"has_people": False, "peak_people": 0},
+        "20260928_090000_other": {"has_people": True, "peak_people": 1},
+    }
+    for name, summary in rows.items():
+        session = tmp_path / name
+        session.mkdir()
+        (session / "manifest.json").write_text(json.dumps({
+            "duration_seconds": 60,
+            "review_summary": summary | {"passage_events": []},
+        }), encoding="utf-8")
+
+    result = catalog(tmp_path, date="2026-09-29", interesting_only=True)
+
+    assert [row["session_id"] for row in result["sessions"]] == ["20260929_090000_active"]
+    assert result["summary"]["total_session_count"] == 2
+    assert result["summary"]["people_session_duration_seconds"] == 60.0
 
 def test_plan_from_samples_finds_pose_identity_and_in_clip_event(tmp_path: Path) -> None:
     path = tmp_path / "samples.jsonl"
@@ -336,6 +358,121 @@ def test_focused_inspect_has_unique_frame_refs_and_preserves_review(tmp_path: Pa
     review.write_text(json.dumps(saved))
     packet(session, output, mode="blind", start_seconds=0.0, end_seconds=1.4, frame_budget=12)
     assert json.loads(review.read_text())["findings"] == [{"case_id": "keep-my-review"}]
+
+
+def test_review_promotion_freezes_source_bound_passage_truth(tmp_path: Path) -> None:
+    session = tmp_path / "session-123"
+    session.mkdir()
+    _write_video(session / "camera_a.mp4", fps=10.0, frames=20)
+    _write_video(session / "camera_b.mp4", fps=10.0, frames=20, offset=30)
+    packet_result = packet(
+        session,
+        tmp_path / "review",
+        mode="blind",
+        start_seconds=0.2,
+        end_seconds=1.2,
+        frame_budget=8,
+    )
+    review_path = Path(packet_result["review_path"])
+    review = json.loads(review_path.read_text())
+    review["reviewed_intervals"] = [{"start_seconds": 0.3, "end_seconds": 0.9}]
+    review["findings"] = [
+        {
+            "case_id": "passby-1",
+            "status": "reviewed",
+            "start_seconds": 0.3,
+            "end_seconds": 0.9,
+            "camera_role": "both",
+            "truth": "no_crossing",
+            "failure_type": "hard_negative",
+            "notes": "outside pass-by, inside empty",
+        }
+    ]
+    review_path.write_text(json.dumps(review), encoding="utf-8")
+    output = tmp_path / "passage-truth.json"
+
+    truth = promote_passage_review(review_path, output)
+
+    assert output.is_file()
+    assert truth["session_id"] == "session-123"
+    assert truth["timebase"]["mode"] == "paired_media_time"
+    assert truth["events"] == []
+    assert truth["hard_negative_intervals"] == [
+        {
+            "start_seconds": 0.3,
+            "end_seconds": 0.9,
+            "description": "outside pass-by, inside empty",
+        }
+    ]
+    assert truth["source_videos"]["inside"]["frames"] == 20
+    assert truth["source_videos"]["outside"]["frames"] == 20
+
+
+def test_review_promotion_requires_explicit_crossing_direction(tmp_path: Path) -> None:
+    session = tmp_path / "session-123"
+    session.mkdir()
+    _write_video(session / "camera_a.mp4", fps=10.0, frames=20)
+    _write_video(session / "camera_b.mp4", fps=10.0, frames=20, offset=30)
+    packet_result = packet(
+        session,
+        tmp_path / "review",
+        mode="blind",
+        start_seconds=0.2,
+        end_seconds=1.2,
+        frame_budget=8,
+    )
+    review_path = Path(packet_result["review_path"])
+    review = json.loads(review_path.read_text())
+    review["reviewed_intervals"] = [{"start_seconds": 0.3, "end_seconds": 0.9}]
+    review["findings"] = [
+        {
+            "case_id": "crossing-1",
+            "status": "reviewed",
+            "start_seconds": 0.3,
+            "end_seconds": 0.9,
+            "camera_role": "both",
+            "truth": "crossing",
+            "direction": None,
+        }
+    ]
+    review_path.write_text(json.dumps(review), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="requires explicit direction"):
+        promote_passage_review(review_path, tmp_path / "passage-truth.json")
+
+
+def test_review_promotion_rejects_changed_source_bytes(tmp_path: Path) -> None:
+    session = tmp_path / "session-123"
+    session.mkdir()
+    _write_video(session / "camera_a.mp4", fps=10.0, frames=20)
+    _write_video(session / "camera_b.mp4", fps=10.0, frames=20, offset=30)
+    packet_result = packet(
+        session,
+        tmp_path / "review",
+        mode="blind",
+        start_seconds=0.2,
+        end_seconds=1.2,
+        frame_budget=8,
+    )
+    review_path = Path(packet_result["review_path"])
+    review = json.loads(review_path.read_text())
+    review["reviewed_intervals"] = [{"start_seconds": 0.3, "end_seconds": 0.9}]
+    review["findings"] = [
+        {
+            "case_id": "passby-1",
+            "status": "reviewed",
+            "start_seconds": 0.3,
+            "end_seconds": 0.9,
+            "camera_role": "both",
+            "truth": "no_crossing",
+        }
+    ]
+    review_path.write_text(json.dumps(review), encoding="utf-8")
+    with (session / "camera_a.mp4").open("ab") as handle:
+        handle.write(b"changed")
+
+    with pytest.raises(ValueError, match="source bytes changed"):
+        promote_passage_review(review_path, tmp_path / "passage-truth.json")
 
 
 def test_discovery_exports_only_sampled_numeric_evidence(tmp_path: Path) -> None:

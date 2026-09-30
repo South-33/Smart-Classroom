@@ -1,0 +1,58 @@
+{
+  "events": [],
+  "hard_negative_intervals": [
+    {
+      "description": "Outside pedestrian traffic approaches and passes close to the doorway while the inside room remains empty throughout the synchronized 5 FPS review. No doorway crossing is visible.",
+      "end_seconds": 214.5,
+      "start_seconds": 206.0
+    },
+    {
+      "description": "Multiple people traverse the outside corridor immediately beside the doorway while the inside room remains empty throughout the reviewed samples. No doorway crossing is visible.",
+      "end_seconds": 230.537,
+      "start_seconds": 222.0
+    },
+    {
+      "description": "A multi-person group passes the outside doorway while the inside room remains empty throughout the synchronized 5 FPS review. No doorway crossing is visible.",
+      "end_seconds": 249.0,
+      "start_seconds": 237.0
+    },
+    {
+      "description": "An outside pedestrian passes close to the doorway while the inside room remains empty throughout the synchronized 5 FPS review. No doorway crossing is visible.",
+      "end_seconds": 271.5,
+      "start_seconds": 263.5
+    },
+    {
+      "description": "Two people pass close to the outside doorway around 273-276 s while the inside room remains empty throughout the reviewed interval. No doorway crossing is visible.",
+      "end_seconds": 278.0,
+      "start_seconds": 271.0
+    }
+  ],
+  "review": {
+    "candidate_output_opened_before_truth": false,
+    "kind": "blind_field_review",
+    "limits": "Only the five labelled hard-negative intervals are certified. Unreviewed quiet spans are not claimed event-free.",
+    "pixel_review": "candidate-blind 5-minute pixel-activity overview followed by synchronized 5 FPS review of all five detected activity windows; manifest, samples, and candidate output remained unopened until review findings were frozen",
+    "reviewer": "not recorded",
+    "reviewer_kind": "legacy_review"
+  },
+  "schema_version": 1,
+  "session_id": "20260929_165235_3cb1b8fd",
+  "source_videos": {
+    "inside": {
+      "fps": 15.0,
+      "frames": 4492,
+      "sha256": "6c845b571006bf599a206387f441843eb867f159e9bd939bf58c05c9713ded98"
+    },
+    "outside": {
+      "fps": 15.0,
+      "frames": 4492,
+      "sha256": "3624457fd0280e55b696e19a81004e3a4c24fec5f31f693e3941f5e0b45e14bf"
+    }
+  },
+  "timebase": {
+    "master_camera": "inside",
+    "master_file": "camera_a.mp4",
+    "mode": "paired_media_time",
+    "note": "Paired 15 FPS recorder media. Truth is limited to the explicitly reviewed blind intervals below."
+  }
+}

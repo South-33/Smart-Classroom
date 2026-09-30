@@ -1,4 +1,6 @@
-﻿from __future__ import annotations
+from __future__ import annotations
+
+from types import SimpleNamespace
 
 import pytest
 
@@ -6,38 +8,25 @@ from smartcampus.passage.training import __main__ as cli
 
 
 def test_real_supervision_is_not_an_active_training_option():
-    from smartcampus.passage.training.train import main
+    from smartcampus.passage.training.scene_crossing import main
 
     with pytest.raises(SystemExit) as error:
         main(["--installed-development-manifest", "real.json"])
     assert error.value.code == 2
 
 
-@pytest.mark.parametrize("args", [[], ["--help"]])
-def test_command_discovery_does_not_load_models(monkeypatch, capsys, args):
-    def unexpected_import(*args, **kwargs):
-        pytest.fail("Command discovery must not import a training/evaluation module")
-
-    monkeypatch.setattr(cli, "import_module", unexpected_import)
-    if args:
-        with pytest.raises(SystemExit) as error:
-            cli.main(args)
-        assert error.value.code == 0
-    else:
-        cli.main(args)
+def test_public_passage_cli_is_small_and_product_oriented(capsys):
+    with pytest.raises(SystemExit) as error:
+        cli.main(["--help"])
+    assert error.value.code == 0
     output = capsys.readouterr().out
-    assert "train-scene-crossing" in output
-    assert "evaluate-runtime-matrix" in output
+    for command in ("status", "review", "label", "bench", "train"):
+        assert command in output
+    for retired in ("research", "authorize-train", "reconstruct", "train-cardinality"):
+        assert retired not in output
 
 
-@pytest.mark.parametrize("action", cli.COMMANDS)
-def test_domain_arguments_are_forwarded_to_only_the_requested_command(monkeypatch, action):
-    from importlib.util import find_spec
-    from types import SimpleNamespace
-
-    module_name, _ = cli.COMMANDS[action]
-    package = "smartcampus.passage.training"
-    assert find_spec(f"{package}.{module_name}") is not None
+def test_bench_and_train_lazy_import_only_requested_module(monkeypatch):
     calls = []
     forwarded = []
 
@@ -46,19 +35,26 @@ def test_domain_arguments_are_forwarded_to_only_the_requested_command(monkeypatc
         return SimpleNamespace(main=forwarded.append)
 
     monkeypatch.setattr(cli, "import_module", load)
-    arguments = ["--help", "--report", "output/a path/report.json"]
-    cli.main([action, *arguments])
-    assert calls == [(f".{module_name}", package)]
-    assert forwarded == [arguments]
+    cli.main(["bench", "--audit"])
+    cli.main(["train", "--help"])
+    assert calls == [
+        (".installed_benchmark", "smartcampus.passage.training"),
+        (".scene_crossing", "smartcampus.passage.training"),
+    ]
+    assert forwarded == [["--audit"], ["--help"]]
 
 
-def test_status_help_does_not_build_the_synthetic_status(monkeypatch):
-    from smartcampus.passage.training import development_status
+def test_review_and_label_use_video_harness_without_model_import(monkeypatch):
+    imported = []
+    video_calls = []
+    monkeypatch.setattr(cli, "import_module", lambda *args, **kwargs: imported.append((args, kwargs)))
+    monkeypatch.setattr(cli, "_run_video", video_calls.append)
 
-    def unexpected_build():
-        pytest.fail("Status help must not load the synthetic generator")
+    cli.main(["review", "catalog", "--root", "recordings"])
+    cli.main(["label", "--review", "r.json", "--output", "truth.json"])
 
-    monkeypatch.setattr(development_status, "build_status", unexpected_build)
-    with pytest.raises(SystemExit) as error:
-        cli.main(["status", "--help"])
-    assert error.value.code == 0
+    assert imported == []
+    assert video_calls == [
+        ["catalog", "--root", "recordings"],
+        ["promote-passage", "--review", "r.json", "--output", "truth.json"],
+    ]

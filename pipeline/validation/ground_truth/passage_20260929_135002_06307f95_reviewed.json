@@ -1,0 +1,38 @@
+{
+  "events": [],
+  "hard_negative_intervals": [
+    {
+      "description": "Blind pixel review at 2 fps shows several people approaching and lingering near the outside doorway while the inside doorway view remains empty. No person transfers between camera sides in the reviewed interval.",
+      "end_seconds": 13.0,
+      "start_seconds": 6.0
+    }
+  ],
+  "review": {
+    "candidate_output_opened_before_truth": false,
+    "kind": "video_agent_review",
+    "limits": "Only promoted reviewed findings are certified. Unreviewed spans are not claimed event-free.",
+    "reviewer": "ChatGPT agent",
+    "reviewer_kind": "agent_visual_review",
+    "source_review": "D:\\Project\\SmartCampus2\\output\\passage\\p031-review-135002\\review.json"
+  },
+  "schema_version": 1,
+  "session_id": "20260929_135002_06307f95",
+  "source_videos": {
+    "inside": {
+      "fps": 15.0,
+      "frames": 310,
+      "sha256": "49835ecf72b0a0e7bce5cbb11c2c6d4d6cbf798dd239cfd528fc9a304b133b3d"
+    },
+    "outside": {
+      "fps": 15.0,
+      "frames": 310,
+      "sha256": "f08ddd8aacffa84ad84f9d3d32577d160c40f20fa2f9f99e7b5a08b36a66b991"
+    }
+  },
+  "timebase": {
+    "master_camera": "inside",
+    "master_file": "camera_a.mp4",
+    "mode": "paired_media_time",
+    "note": "Paired recorder media. Truth is limited to explicitly reviewed findings promoted from video review."
+  }
+}

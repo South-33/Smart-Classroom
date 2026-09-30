@@ -144,7 +144,11 @@ def replay_runtime_tape(
         if resolved_flush_ms < 0.0:
             raise ValueError("runtime tape flush duration must be non-negative")
         flush_timestamp_ms = last_timestamp_ms + resolved_flush_ms
-        runtime.advance(flush_timestamp_ms)
+        flush = getattr(runtime, "flush", None)
+        if callable(flush):
+            flush(flush_timestamp_ms)
+        else:
+            runtime.advance(flush_timestamp_ms)
         if on_advance is not None:
             on_advance(flush_timestamp_ms, runtime.snapshot())
     return runtime.snapshot()

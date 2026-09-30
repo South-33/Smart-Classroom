@@ -1,0 +1,157 @@
+{
+  "schema_version": 2,
+  "mode": "passage-real-failure-reconstruction",
+  "case_id": "long-blind-zone-source-motion-matched-unrelated-control",
+  "real_evidence": {
+    "source": "synthetic source-motion-matched hard control for sep29-long-blind-zone-exit",
+    "camera_role": "both",
+    "interval_ms": {
+      "start": 91000.0,
+      "end": 94500.0
+    },
+    "truth": "no_crossing",
+    "failure_type": "false_positive",
+    "notes": "No-crossing control derived from P023. The inside retreat is slowed by the retreat-to-exit path-length ratio so its pre-disappearance image motion overlaps the true exit family; the unrelated outside appearance is delayed by the same amount to preserve the multi-second lifecycle gap."
+  },
+  "observation_contract": {
+    "inspect": [
+      "person bbox/confidence",
+      "pose keypoints/confidence/missingness",
+      "local track lifecycle",
+      "camera role/source timing",
+      "model crossing probability"
+    ],
+    "runtime_inputs_must_not_include": [
+      "real truth label",
+      "synthetic actor id",
+      "person identity",
+      "hand-authored failure label"
+    ]
+  },
+  "synthetic_family": {
+    "status": "reproducing",
+    "mechanism": "inside retreat disappears with exit-like source dynamics while an unrelated outside doorway-edge lingerer first appears later, creating a source-motion/timing/geometry-matched anonymous handoff without physical transfer",
+    "generator": {
+      "actors": [
+        {
+          "scenario": "inside_retreat",
+          "x": [
+            2.1,
+            2.42
+          ],
+          "height_m": [
+            1.58,
+            1.9
+          ],
+          "start_ms": [
+            650.0,
+            950.0
+          ],
+          "speed_m_s": [
+            0.36,
+            0.49
+          ],
+          "motion_style": "normal"
+        },
+        {
+          "scenario": "outside_edge_linger",
+          "x": [
+            2.1,
+            2.42
+          ],
+          "height_m": [
+            1.58,
+            1.9
+          ],
+          "start_ms": [
+            4100.0,
+            4900.0
+          ],
+          "speed_m_s": [
+            0.06,
+            0.1
+          ],
+          "motion_style": "normal"
+        }
+      ],
+      "pose": {},
+      "cadence": {},
+      "camera": {},
+      "visibility": {
+        "forced_actor_blackout_progress": [
+          [
+            "inside",
+            "actor-0",
+            [
+              0.16,
+              0.2
+            ],
+            1.0
+          ],
+          [
+            "outside",
+            "actor-0",
+            0.0,
+            1.0
+          ],
+          [
+            "inside",
+            "actor-1",
+            0.0,
+            1.0
+          ],
+          [
+            "outside",
+            "actor-1",
+            0.0,
+            [
+              0.4,
+              0.6
+            ]
+          ]
+        ]
+      },
+      "detector_artifacts": {},
+      "detector": {
+        "base_dropout_probability": 0.0,
+        "visibility_dropout_weight": 0.0,
+        "scale_dropout_weight": 0.0,
+        "clipping_dropout_weight": 0.0,
+        "max_burst_frames": 1,
+        "center_jitter_fraction": 0.0,
+        "size_jitter_fraction": 0.0,
+        "maximum_confidence_penalty": 0.0,
+        "low_confidence_probability": 0.0,
+        "low_confidence_risk_weight": 0.0,
+        "difficult_confidence_regime_probability": 0.0,
+        "difficult_confidence_probability_boost": 0.0,
+        "difficult_confidence_scale": 1.0,
+        "low_confidence_max_burst_frames": 1,
+        "low_confidence_continue_probability": 0.0,
+        "low_confidence_recovery_frames": 0
+      },
+      "fps": 15.0
+    },
+    "variation_axes": [
+      "source retreat timing and disappearance",
+      "source pre-disappearance image motion",
+      "unrelated outside doorway-edge appearance timing",
+      "doorway position",
+      "person height",
+      "outside linger duration",
+      "camera cadence"
+    ],
+    "acceptance": [
+      "production tracker source-loss to unrelated outside birth gaps overlap the roughly 3-5 s positive regime",
+      "camera-invariant source lifecycle dynamics overlap the long-blind-zone exit family",
+      "destination birth geometry remains matched without absolute-coordinate model inputs",
+      "truth remains no_crossing in every world",
+      "candidate coverage remains near-complete on independent seeds"
+    ]
+  },
+  "next_steps": [
+    "audit production-tracker lifecycle candidates on independent seeds before any model training",
+    "reject this control if a single camera-invariant lifecycle feature remains a trivial separator",
+    "only use the family for model research after the control-quality gate passes"
+  ]
+}

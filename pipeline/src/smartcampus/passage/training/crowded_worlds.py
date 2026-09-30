@@ -20,7 +20,6 @@ from .physical_worlds import (
     Scene,
     _StressState,
     _world_seed,
-    actor_state,
     articulated_body_points,
     ideal_detection,
     project_body,
@@ -58,6 +57,12 @@ CrowdPattern = Literal[
     "local_dual_passby",
     "inside_fragmentation_negative",
     "sparse_exit_handoff",
+    "inside_reacquisition_negative",
+    "sparse_exit_reacquisition",
+    "inside_extreme_edge_churn_negative",
+    "sparse_exit_extreme_edge_churn",
+    "inside_fragmented_retreat_negative",
+    "fragmented_exit_handoff",
 ]
 
 
@@ -78,6 +83,24 @@ class _ProjectedActor:
     confidence: float
     appearance_occluder_actor_id: str | None = None
     appearance_overlap_fraction: float = 0.0
+
+
+def _active_actor_state(
+    actor: Actor,
+    timestamp_ms: float,
+) -> tuple[tuple[float, float, float], tuple[float, float]] | None:
+    """Use the active reconstruction motion model for crowded observations.
+
+    ``worlds`` re-exports this module's generators, so importing its actor-state
+    wrapper at module import time would create a cycle.  Resolve it lazily at
+    generation time instead.  This keeps crowded detections and crossing truth
+    on the same trajectory for reconstruction-only scenarios such as
+    ``fragmented_jamb_exit`` while preserving historical scenarios unchanged.
+    """
+
+    from .worlds import actor_state
+
+    return actor_state(actor, timestamp_ms)
 
 
 def generate_crowded_worlds(
@@ -576,21 +599,92 @@ def generate_handoff_robustness_worlds(
     split: str,
     base_seed: int = 20260906,
 ) -> list[CrowdedWorld]:
-    """Generate balanced inside-only fragmentation and positive exit handoffs."""
+    """Generate matched same-side churn negatives and sparse-exit positives.
+
+    The first three matched pairs contain the same long-lived inside-side
+    wanderer. The fourth pair targets a different failure mode: the subject
+    actor itself fragments immediately before the doorway, either completing a
+    real exit or retreating without crossing. This prevents both shortcuts
+    "tracker churn means no crossing" and "a respawned source track means exit".
+    """
 
     if count <= 0:
         raise ValueError("count must be positive")
     worlds: list[CrowdedWorld] = []
     for index in range(count):
-        positive = index % 2 == 1
+        variant = index % 8
+        positive = variant in {1, 3, 5, 7}
         pattern: CrowdPattern = (
-            "sparse_exit_handoff" if positive else "inside_fragmentation_negative"
-        )
+            "inside_fragmentation_negative",
+            "sparse_exit_handoff",
+            "inside_reacquisition_negative",
+            "sparse_exit_reacquisition",
+            "inside_extreme_edge_churn_negative",
+            "sparse_exit_extreme_edge_churn",
+            "inside_fragmented_retreat_negative",
+            "fragmented_exit_handoff",
+        )[variant]
         seed = _world_seed(base_seed, f"{split}:{pattern}", index)
         rng = random.Random(seed)
-        actors: list[Actor] = []
+        if pattern in {
+            "inside_fragmented_retreat_negative",
+            "fragmented_exit_handoff",
+        }:
+            # Session4's first real exit exposed a distinct positive-side
+            # failure: the crossing person was nearly full-frame, vanished
+            # long enough for SFSORT to retire the track, then reappeared as a
+            # short partial new ID immediately before the handoff. Keep this
+            # subject inside the overlap corridor of the two installed camera
+            # models. ``fragmented_jamb_exit`` keeps the source actor visible
+            # near Camera A until the doorway, then continues outward promptly
+            # enough for Camera B to observe the handoff. This is deliberately
+            # different from ``inside_edge_exit_left``, whose geometry can
+            # leave Camera A before the forced blackout and therefore fail to
+            # exercise a retirement/respawn at all.
+            start_ms = rng.uniform(300.0, 700.0)
+            duration_ms = rng.uniform(8_500.0, 9_500.0)
+            subject = Actor(
+                actor_id=f"handoff-{index:04d}-subject",
+                scenario=("fragmented_jamb_exit" if positive else "inside_retreat"),
+                x=rng.uniform(2.15, 2.55),
+                height=rng.uniform(1.62, 1.99),
+                start_ms=start_ms,
+                end_ms=start_ms + duration_ms,
+            )
+            worlds.append(
+                CrowdedWorld(
+                    world_id=f"{split}-{index:04d}",
+                    split=split,
+                    seed=seed,
+                    pattern=pattern,
+                    actors=(subject,),
+                )
+            )
+            continue
+
+        churn_start_ms = rng.uniform(100.0, 500.0)
+        churn_duration_ms = rng.uniform(15_000.0, 19_000.0)
+        extreme_geometry = pattern in {
+            "inside_extreme_edge_churn_negative",
+            "sparse_exit_extreme_edge_churn",
+        }
+        churn_actor = Actor(
+            actor_id=f"handoff-{index:04d}-churn",
+            scenario=(
+                "inside_extreme_edge_wander"
+                if extreme_geometry
+                else "inside_edge_wander"
+            ),
+            x=(rng.uniform(-0.12, 0.12) if extreme_geometry else rng.uniform(2.20, 2.50)),
+            height=rng.uniform(1.48, 2.00),
+            start_ms=churn_start_ms,
+            end_ms=churn_start_ms + churn_duration_ms,
+        )
+        actors: list[Actor] = [churn_actor]
         if positive:
-            start_ms = rng.uniform(250.0, 1_100.0)
+            # Put the true transfer inside the same churn context rather than
+            # making positives visually cleaner than negatives.
+            start_ms = churn_start_ms + churn_duration_ms * rng.uniform(0.28, 0.48)
             duration_ms = rng.uniform(1_700.0, 7_500.0)
             actors.append(
                 Actor(
@@ -602,40 +696,6 @@ def generate_handoff_robustness_worlds(
                     end_ms=start_ms + duration_ms,
                 )
             )
-            for background_index in range(rng.randint(0, 2)):
-                background_start = rng.uniform(100.0, start_ms + duration_ms)
-                actors.append(
-                    Actor(
-                        actor_id=f"handoff-{index:04d}-inside-{background_index}",
-                        scenario=rng.choice(
-                            ("inside_passby", "inside_retreat", "inside_edge_linger")
-                        ),
-                        x=rng.uniform(1.25, 3.35),
-                        height=rng.uniform(1.48, 2.00),
-                        start_ms=background_start,
-                        end_ms=background_start + rng.uniform(1_000.0, 4_800.0),
-                    )
-                )
-        else:
-            cursor_ms = rng.uniform(100.0, 500.0)
-            for actor_index in range(rng.randint(2, 4)):
-                duration_ms = rng.uniform(900.0, 4_500.0)
-                actors.append(
-                    Actor(
-                        actor_id=f"fragment-{index:04d}-{actor_index}",
-                        scenario=rng.choice(
-                            ("inside_edge_linger", "inside_retreat", "inside_passby")
-                        ),
-                        x=rng.uniform(1.25, 3.35),
-                        height=rng.uniform(1.48, 2.00),
-                        start_ms=cursor_ms,
-                        end_ms=cursor_ms + duration_ms,
-                    )
-                )
-                cursor_ms = max(
-                    100.0,
-                    cursor_ms + duration_ms + rng.uniform(-500.0, 1_300.0),
-                )
         worlds.append(
             CrowdedWorld(
                 world_id=f"{split}-{index:04d}",
@@ -839,7 +899,7 @@ def generate_crowded_detection_stream(
                 role_timestamp_ms += (0.5 if role == "inside" else -0.5) * signed_skew_ms
             projected: list[_ProjectedActor] = []
             for actor in world.actors:
-                state = actor_state(actor, role_timestamp_ms)
+                state = _active_actor_state(actor, role_timestamp_ms)
                 if state is None:
                     continue
                 center, heading = state

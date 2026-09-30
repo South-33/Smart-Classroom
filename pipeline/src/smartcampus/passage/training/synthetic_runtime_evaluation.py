@@ -27,6 +27,12 @@ from smartcampus.passage.scene_crossing import SceneCrossingRuntime
 from .curriculum import DEFAULT_COUNTS, _truth, build_curriculum
 from .failure_reconstruction import load_family_specs
 from .runtime_replay import replay_runtime_tape, settled_events_from_snapshot
+from .source_binding import (
+    artifact_bindings,
+    require_stable_source_binding,
+    require_stable_artifact_bindings,
+    source_bindings,
+)
 from .timing import DEFAULT_TEMPORAL_PHASE_PROFILE, apply_temporal_phase
 from .train import (
     DEFAULT_EVENT_ASSOCIATION_MS,
@@ -102,7 +108,7 @@ def _runtime_kind(
 def _runtime_for_world(
     *,
     kind: str,
-    parent_model: Path,
+    parent_model: Path | None,
     world_id: str,
     retirement_start_model: Path | None,
     scene_boundary_model: Path | None = None,
@@ -113,6 +119,8 @@ def _runtime_for_world(
         if scene_crossing_model is None:
             raise RuntimeError("scene crossing model artifact was not resolved")
         return SceneCrossingRuntime(checkpoint_path=scene_crossing_model, run_id=world_id)
+    if parent_model is None:
+        raise RuntimeError(f"{kind} runtime requires a parent lifecycle model")
     if kind == "retirement_residual":
         if retirement_start_model is None:
             raise RuntimeError("retirement residual model artifact was not resolved")
@@ -141,6 +149,10 @@ def _truth_events(item) -> tuple[TruthEvent, ...]:
         )
         for event in _truth(prepared.world)
     )
+
+
+FRAGMENTED_HANDOFF_MAX_SOURCE_GAP_MS = 700.0
+FRAGMENTED_HANDOFF_MAX_DESTINATION_DELAY_MS = 1_500.0
 
 
 def _event_payload(event: Mapping[str, Any]) -> dict[str, Any]:
@@ -181,6 +193,81 @@ def _prepare_worlds(
         for item, build in zip(items, builds, strict=True):
             if build.tape is None:
                 raise RuntimeError("synthetic world did not retain its runtime tape")
+            world = getattr(item, "world", None)
+            pattern = getattr(world, "pattern", None)
+            if pattern in {
+                "inside_fragmented_retreat_negative",
+                "fragmented_exit_handoff",
+            }:
+                if world is None or len(world.actors) != 1:
+                    raise RuntimeError(
+                        "subject-fragmentation benchmark must contain one actor"
+                    )
+                actor_id = str(world.actors[0].actor_id)
+                if ("inside", actor_id) not in build.fragmented_actor_camera_roles:
+                    raise RuntimeError(
+                        "subject-fragmentation benchmark did not split the actor "
+                        "across multiple production SFSORT inside-camera IDs: "
+                        f"world={world.world_id} pattern={pattern}"
+                    )
+            if pattern == "fragmented_exit_handoff":
+                truth = _truth_events(item)
+                if len(truth) != 1 or truth[0].direction != "exit":
+                    raise RuntimeError(
+                        "fragmented_exit_handoff must contain exactly one exit truth"
+                    )
+                truth_ms = float(truth[0].timestamp_ms)
+                inside_ids_before_truth = {
+                    int(row["local_track_id"])
+                    for row in build.tape.observations
+                    if str(row["camera_role"]) == "inside"
+                    and float(row["timestamp_ms"]) <= truth_ms + 1e-9
+                }
+                if len(inside_ids_before_truth) < 2:
+                    raise RuntimeError(
+                        "fragmented_exit_handoff did not respawn the inside actor "
+                        "before truth: "
+                        f"world={world.world_id} ids={sorted(inside_ids_before_truth)}"
+                    )
+                inside_times_before_truth = [
+                    float(row["timestamp_ms"])
+                    for row in build.tape.observations
+                    if str(row["camera_role"]) == "inside"
+                    and float(row["timestamp_ms"]) <= truth_ms + 1e-9
+                ]
+                if not inside_times_before_truth:
+                    raise RuntimeError(
+                        "fragmented_exit_handoff produced no inside-camera evidence "
+                        f"before truth: world={world.world_id}"
+                    )
+                source_gap_ms = truth_ms - max(inside_times_before_truth)
+                if source_gap_ms > FRAGMENTED_HANDOFF_MAX_SOURCE_GAP_MS + 1e-9:
+                    raise RuntimeError(
+                        "fragmented_exit_handoff source fragment ended too early: "
+                        f"world={world.world_id} gap_ms={source_gap_ms:.1f} "
+                        f"max_ms={FRAGMENTED_HANDOFF_MAX_SOURCE_GAP_MS:.1f}"
+                    )
+                outside_times = [
+                    float(row["timestamp_ms"])
+                    for row in build.tape.observations
+                    if str(row["camera_role"]) == "outside"
+                    and float(row["timestamp_ms"]) >= truth_ms - 300.0
+                ]
+                if not outside_times:
+                    raise RuntimeError(
+                        "fragmented_exit_handoff produced no outside-camera evidence: "
+                        f"world={world.world_id}"
+                    )
+                outside_delay_ms = min(outside_times) - truth_ms
+                if (
+                    outside_delay_ms
+                    > FRAGMENTED_HANDOFF_MAX_DESTINATION_DELAY_MS + 1e-9
+                ):
+                    raise RuntimeError(
+                        "fragmented_exit_handoff outside evidence arrives too late: "
+                        f"world={world.world_id} delay_ms={outside_delay_ms:.1f} "
+                        f"max_ms={FRAGMENTED_HANDOFF_MAX_DESTINATION_DELAY_MS:.1f}"
+                    )
             prepared.append((item, build))
         return prepared
     finally:
@@ -191,7 +278,7 @@ def _prepare_worlds(
 def _evaluate_worlds(
     prepared_items,
     *,
-    parent_model: Path,
+    parent_model: Path | None,
     start_observe_seconds: float,
     retirement_start_model: Path | None = None,
     scene_boundary_model: Path | None = None,
@@ -289,6 +376,10 @@ def _evaluate_worlds(
             "suppressed_unpaired_outside_start_total",
             "suppressed_unpaired_outside_end_total",
             "event_history_total",
+            "support_deferred_total",
+            "support_confirmed_total",
+            "support_expired_total",
+            "counterflow_confirmed_total",
             "inference_total",
             "sample_total",
         ):
@@ -364,7 +455,23 @@ def _evaluate_worlds(
                         for row in truth
                     ],
                     "events": [_event_payload(row) for row in snapshot.get("events") or ()],
+                    "support_counters": {
+                        key: int(snapshot.get(key, 0) or 0)
+                        for key in (
+                            "support_deferred_total",
+                            "support_confirmed_total",
+                            "support_expired_total",
+                            "counterflow_confirmed_total",
+                            "pending_boundary_evidence",
+                        )
+                    },
                     "recent_decisions": list(snapshot.get("recent_decisions") or ()),
+                    "recent_support_decisions": list(
+                        snapshot.get("recent_support_decisions") or ()
+                    ),
+                    "recent_support_edges": list(
+                        snapshot.get("recent_support_edges") or ()
+                    ),
                     "residual_counters": dict(snapshot.get("residual_counters") or {}),
                     "scene_lifecycle_episodes": (
                         list(scene_policy.get("recent_lifecycle_episodes") or ())
@@ -438,7 +545,11 @@ def main(argv: Sequence[str] | None = None) -> None:
             "Passage runtime. Supply --retirement-start-model to evaluate retirement_residual."
         ),
     )
-    parser.add_argument("--parent-model", type=Path, required=True)
+    parser.add_argument(
+        "--parent-model",
+        type=Path,
+        help="legacy lifecycle parent; not needed for --scene-crossing-model",
+    )
     parser.add_argument(
         "--include-parent-baseline",
         action="store_true",
@@ -533,6 +644,10 @@ def main(argv: Sequence[str] | None = None) -> None:
         retirement_start_model=args.retirement_start_model,
         scene_crossing_model=args.scene_crossing_model,
     )
+    if kind != "scene_crossing" and args.parent_model is None:
+        parser.error("--parent-model is required for pilot/retirement-residual evaluation")
+    if args.include_parent_baseline and args.parent_model is None:
+        parser.error("--include-parent-baseline requires --parent-model")
     if args.scene_crossing_model is not None and any(
         value is not None
         for value in (
@@ -577,11 +692,30 @@ def main(argv: Sequence[str] | None = None) -> None:
             "--local-multiplicity, or --handoff-robustness"
         )
 
-    # Validate the parent and bind its lifecycle horizon before generating worlds.
-    _parent, parent_metadata, parent_sha = load_track_checkpoint(args.parent_model)
-    start_observe_seconds = float(
-        parent_metadata.get("start_observe_seconds", DEFAULT_START_OBSERVE_SECONDS)
+    # Bind source and model artifacts before doing any expensive work. Re-check
+    # them before report emission so mixed-source results fail closed.
+    runtime_source_sha256 = source_bindings()
+    artifact_sha256 = artifact_bindings(
+        parent_model=args.parent_model,
+        retirement_start_model=args.retirement_start_model,
+        scene_boundary_model=args.scene_boundary_model,
+        scene_cardinality_model=args.scene_cardinality_model,
+        scene_crossing_model=args.scene_crossing_model,
     )
+
+    # Scene crossing has always trained/replayed from the fixed one-second
+    # observation boundary and does not depend on the legacy parent checkpoint.
+    parent_sha: str | None = None
+    if kind == "scene_crossing":
+        start_observe_seconds = DEFAULT_START_OBSERVE_SECONDS
+        if args.parent_model is not None:
+            _parent, _parent_metadata, parent_sha = load_track_checkpoint(args.parent_model)
+    else:
+        assert args.parent_model is not None
+        _parent, parent_metadata, parent_sha = load_track_checkpoint(args.parent_model)
+        start_observe_seconds = float(
+            parent_metadata.get("start_observe_seconds", DEFAULT_START_OBSERVE_SECONDS)
+        )
     counts = (
         _zero_curriculum_counts()
         if args.scale == 0.0
@@ -667,6 +801,10 @@ def main(argv: Sequence[str] | None = None) -> None:
     report = {
         "schema_version": 1,
         "mode": "passage-production-runtime-synthetic-evaluation",
+        "bindings": {
+            "runtime_source_sha256": runtime_source_sha256,
+            "artifacts": artifact_sha256,
+        },
         "runtime": {
             "kind": kind,
             "retirement_start_model": (
@@ -683,10 +821,11 @@ def main(argv: Sequence[str] | None = None) -> None:
             "scene_crossing_model": (
                 None if args.scene_crossing_model is None else str(args.scene_crossing_model)
             ),
-            "parent_model": {
-                "path": str(args.parent_model),
-                "sha256": parent_sha,
-            },
+            "parent_model": (
+                None
+                if args.parent_model is None
+                else {"path": str(args.parent_model), "sha256": parent_sha}
+            ),
         },
         "dataset": {
             "data_origin": "synthetic_only",
@@ -729,6 +868,8 @@ def main(argv: Sequence[str] | None = None) -> None:
             "total": time.perf_counter() - total_started,
         },
     }
+    require_stable_source_binding(runtime_source_sha256)
+    require_stable_artifact_bindings(artifact_sha256)
     rendered = json.dumps(report, indent=2, sort_keys=True)
     if args.report is None:
         print(rendered)

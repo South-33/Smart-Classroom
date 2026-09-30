@@ -500,7 +500,17 @@ class UltralyticsBatchedByteTracker:
             raise ValueError("saved_detections must match frames length")
         if detector_frames is not None and len(detector_frames) != len(frames):
             raise ValueError("detector_frames must match frames length")
-        detector_imgszs = [detector_imgsz_for_shape(frame.shape, self.detector_max_side) for frame in frames]
+        detector_imgszs = (
+            [
+                tuple(int(value) for value in frame.shape[:2])
+                for frame in detector_frames
+            ]
+            if detector_frames is not None
+            else [
+                detector_imgsz_for_shape(frame.shape, self.detector_max_side)
+                for frame in frames
+            ]
+        )
         predict_kwargs: dict[str, Any] = {
             "conf": float(getattr(self, "tracking_confidence", self.confidence)),
             "classes": [0],

@@ -39,8 +39,21 @@ def prepare_detector_frame(frame: np.ndarray, max_side: int | None) -> np.ndarra
     target = detector_imgsz_for_shape(frame.shape, max_side)
     if target is None or tuple(frame.shape[:2]) == tuple(target):
         return frame
+    return prepare_detector_frame_for_shape(frame, target)
+
+
+def prepare_detector_frame_for_shape(
+    frame: np.ndarray,
+    target_shape: tuple[int, int],
+) -> np.ndarray:
+    """Letterbox one BGR frame onto an explicit detector canvas."""
+
+    target_height, target_width = (int(value) for value in target_shape)
+    if target_height <= 0 or target_width <= 0:
+        raise ValueError("detector target shape must be positive")
+    if tuple(frame.shape[:2]) == (target_height, target_width):
+        return frame
     source_height, source_width = (int(value) for value in frame.shape[:2])
-    target_height, target_width = (int(value) for value in target)
     gain = min(target_height / source_height, target_width / source_width)
     resized_width = int(round(source_width * gain))
     resized_height = int(round(source_height * gain))

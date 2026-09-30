@@ -1,0 +1,256 @@
+{
+  "schema_version": 1,
+  "purpose": "Current runnable Passage real-data development benchmark. All sessions remain real-evaluation-only; once inspected, failures may guide synthetic reconstruction but never fit model parameters or thresholds directly.",
+  "sessions": [
+    {
+      "session_id": "doorway_session4_20260730_180318",
+      "split": "development",
+      "trace_dir": "output/passage/transfer/installed_session4_current",
+      "ground_truth": "pipeline/validation/ground_truth/doorway_session4.json",
+      "source_tags": [
+        "legacy",
+        "four_crossings",
+        "hard_negatives",
+        "spent_development"
+      ]
+    },
+    {
+      "session_id": "20260926_103146_a2f5d2ee",
+      "split": "development",
+      "trace_dir": "output/passage/replays/20260926_103146_a2f5d2ee",
+      "ground_truth": "pipeline/validation/ground_truth/passage_20260926_103146_a2f5d2ee_posthoc.json",
+      "source_tags": [
+        "field",
+        "exit",
+        "posthoc_review"
+      ],
+      "source_dir": "output/pilot_review_inputs/20260926_103146_a2f5d2ee"
+    },
+    {
+      "session_id": "20260926_110442_f4b60b4f",
+      "split": "diagnostic",
+      "trace_dir": "output/passage/replays/20260926_110442_f4b60b4f",
+      "ground_truth": "pipeline/validation/ground_truth/passage_20260926_110442_f4b60b4f_blind.json",
+      "source_tags": [
+        "field",
+        "entry",
+        "blind_review"
+      ],
+      "source_dir": "output/pilot_blind_inputs/20260926_110442_f4b60b4f"
+    },
+    {
+      "session_id": "20260926_120949_d2392550",
+      "split": "diagnostic",
+      "trace_dir": "output/passage/replays/20260926_120949_d2392550",
+      "ground_truth": "pipeline/validation/ground_truth/passage_20260926_120949_d2392550_blind.json",
+      "source_tags": [
+        "field",
+        "hard_negative",
+        "blind_review",
+        "outside_only"
+      ],
+      "source_dir": "output/pilot_blind_inputs/20260926_120949_d2392550"
+    },
+    {
+      "session_id": "20260918_141559_90d3b065",
+      "split": "diagnostic",
+      "trace_dir": "output/passage/replays/20260918_141559_90d3b065",
+      "ground_truth": "pipeline/validation/ground_truth/passage_20260918_141559_90d3b065_triaged.json",
+      "source_tags": [
+        "field",
+        "entry",
+        "reviewed",
+        "destination_replacement",
+        "known_observability_limit",
+        "p034_exact_twin_class"
+      ],
+      "source_dir": "output/passage/attendance-review-clips/20260918_141559_90d3b065"
+    },
+    {
+      "session_id": "20260928_152835_778c690d",
+      "split": "diagnostic",
+      "trace_dir": "output/passage/replays/20260928_152835_778c690d",
+      "ground_truth": "pipeline/validation/ground_truth/passage_20260928_152835_778c690d_blind.json",
+      "source_tags": [
+        "field",
+        "exit",
+        "hard_negatives",
+        "blind_review",
+        "native_rate",
+        "spent_evaluation",
+        "p035_passby_false_positive"
+      ],
+      "source_dir": "output/passage/attendance-review-clips/20260928_152835_778c690d"
+    },
+    {
+      "session_id": "20260928_155202_c41bad36",
+      "split": "diagnostic",
+      "trace_dir": "output/passage/replays/20260928_155202_c41bad36",
+      "ground_truth": "pipeline/validation/ground_truth/passage_20260928_155202_c41bad36_blind.json",
+      "source_tags": [
+        "field",
+        "exit",
+        "blind_review",
+        "fresh",
+        "multi_person"
+      ],
+      "source_dir": "output/passage/fresh_blind_sep28/20260928_155202_c41bad36"
+    },
+    {
+      "session_id": "20260929_165235_3cb1b8fd",
+      "split": "diagnostic",
+      "trace_dir": "output/passage/replays/20260929_165235_3cb1b8fd",
+      "ground_truth": "pipeline/validation/ground_truth/passage_20260929_165235_3cb1b8fd_blind.json",
+      "source_tags": [
+        "field",
+        "hard_negative",
+        "blind_review",
+        "fresh",
+        "outside_only",
+        "crowded"
+      ],
+      "source_dir": "output/passage/fresh_blind_sep29/20260929_165235_3cb1b8fd"
+    },
+    {
+      "session_id": "20260929_065632_ace1eb7e",
+      "split": "diagnostic",
+      "trace_dir": "output/passage/replays/20260929_065632_ace1eb7e",
+      "ground_truth": "pipeline/validation/ground_truth/passage_20260929_065632_ace1eb7e_blind.json",
+      "source_tags": [
+        "field",
+        "entry",
+        "blind_review",
+        "native_rate",
+        "spent_evaluation",
+        "p031_fresh_qualification"
+      ],
+      "source_dir": "output/passage/fresh_blind_sep29/20260929_065632_ace1eb7e"
+    },
+    {
+      "session_id": "20260929_134622_30e4d0cd",
+      "split": "diagnostic",
+      "trace_dir": "output/passage/replays/20260929_134622_30e4d0cd",
+      "ground_truth": "pipeline/validation/ground_truth/passage_20260929_134622_30e4d0cd_blind.json",
+      "aggregate_metrics": false,
+      "aggregation_note": "The reviewed exit is valid real evidence, but the saved context media are only 2 FPS and pixel re-tracking is not production-equivalent. Keep this session visible as a diagnostic stress case until a production-rate Passage trace is available.",
+      "source_tags": [
+        "field",
+        "exit",
+        "blind_review",
+        "fresh",
+        "long_blind_zone"
+      ],
+      "source_dir": "output/passage/fresh_blind_sep29/20260929_134622_30e4d0cd"
+    },
+    {
+      "session_id": "20260929_152147_93a628bf",
+      "split": "diagnostic",
+      "trace_dir": "output/passage/replays/20260929_152147_93a628bf",
+      "ground_truth": "pipeline/validation/ground_truth/passage_20260929_152147_93a628bf_blind.json",
+      "source_tags": [
+        "field",
+        "hard_negative",
+        "blind_review",
+        "fresh",
+        "outside_only",
+        "crowded"
+      ],
+      "source_dir": "output/passage/fresh_blind_sep29_short/20260929_152147_93a628bf"
+    },
+    {
+      "session_id": "20260926_101050_3958a246",
+      "split": "diagnostic",
+      "trace_dir": "output/passage/p038-replay-101050",
+      "ground_truth": "pipeline/validation/ground_truth/passage_20260926_101050_3958a246_blind.json",
+      "source_tags": [
+        "field",
+        "exit",
+        "blind_review",
+        "native_rate",
+        "spent_evaluation",
+        "p038_post_p037_fresh"
+      ],
+      "source_dir": "output/pilot_review_inputs/20260926_101050_3958a246"
+    },
+    {
+      "session_id": "20260926_105505_77a9f2c7",
+      "split": "diagnostic",
+      "trace_dir": "output/passage/p039-replay-105505",
+      "ground_truth": "pipeline/validation/ground_truth/passage_20260926_105505_77a9f2c7_blind.json",
+      "source_tags": [
+        "field",
+        "hard_negative",
+        "blind_review",
+        "native_rate",
+        "spent_evaluation",
+        "outside_only",
+        "same_side",
+        "p039_post_p037_fresh"
+      ],
+      "source_dir": "output/pilot_blind_inputs/20260926_105505_77a9f2c7"
+    },
+    {
+      "session_id": "20260926_112800_da39dfaa",
+      "split": "diagnostic",
+      "trace_dir": "output/passage/p040-replay-112800",
+      "ground_truth": "pipeline/validation/ground_truth/passage_20260926_112800_da39dfaa_blind.json",
+      "source_tags": [
+        "field",
+        "hard_negative",
+        "blind_review",
+        "native_rate",
+        "spent_evaluation",
+        "outside_only",
+        "crowded",
+        "tracker_churn",
+        "p040_post_p037_fresh"
+      ],
+      "source_dir": "output/pilot_blind_inputs/20260926_112800_da39dfaa"
+    },
+    {
+      "session_id": "20260921_141635_d133a035",
+      "split": "diagnostic",
+      "source_dir": "output/passage/attendance-review-clips/20260921_141635_d133a035",
+      "trace_dir": "output/passage/replays/20260921_141635_d133a035",
+      "ground_truth": "pipeline/validation/ground_truth/passage_20260921_141635_d133a035_blind.json",
+      "source_tags": [
+        "field",
+        "entry",
+        "blind_review",
+        "native_rate",
+        "multi_minute",
+        "hard_negatives"
+      ]
+    },
+    {
+      "session_id": "20260929_135002_06307f95",
+      "split": "diagnostic",
+      "source_dir": "output/passage/p031-unseen/20260929_135002_06307f95",
+      "trace_dir": "output/passage/replays/20260929_135002_06307f95",
+      "ground_truth": "pipeline/validation/ground_truth/passage_20260929_135002_06307f95_reviewed.json",
+      "source_tags": [
+        "field",
+        "hard_negative",
+        "blind_review",
+        "native_rate",
+        "outside_only",
+        "near_door"
+      ]
+    },
+    {
+      "session_id": "20260929_155200_6da8b444",
+      "split": "diagnostic",
+      "source_dir": "output/passage/p031-unseen/20260929_155200_6da8b444",
+      "trace_dir": "output/passage/replays/20260929_155200_6da8b444",
+      "ground_truth": "pipeline/validation/ground_truth/passage_20260929_155200_6da8b444_reviewed.json",
+      "source_tags": [
+        "field",
+        "hard_negative",
+        "blind_review",
+        "native_rate",
+        "outside_only",
+        "near_door"
+      ]
+    }
+  ]
+}

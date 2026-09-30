@@ -1,0 +1,51 @@
+{
+  "events": [
+    {
+      "description": "Candidate-blind synchronized review. At 9.0 s the foreground person is still at the inside edge; by about 9.25 s the person appears at the outside doorway edge and remains outside afterward. The reviewed camera order is inside then outside, so this is one exit crossing.",
+      "direction": "exit",
+      "end_seconds": 10.5,
+      "event_id": "sep26-fresh15-exit-101050",
+      "start_seconds": 9.0
+    }
+  ],
+  "hard_negative_intervals": [
+    {
+      "description": "Candidate-blind overview and focused review. Foreground activity remains inside while the outside view is empty; no cross-camera doorway transfer occurs in this interval.",
+      "end_seconds": 8.5,
+      "start_seconds": 0.0
+    },
+    {
+      "description": "Candidate-blind overview after the reviewed exit. The outside foreground has cleared and the remaining visible occupants stay inside; no additional doorway transfer is visible.",
+      "end_seconds": 23.0,
+      "start_seconds": 14.0
+    }
+  ],
+  "review": {
+    "candidate_output_opened_before_truth": false,
+    "kind": "video_agent_review",
+    "limits": "Only promoted reviewed findings are certified. Unreviewed spans are not claimed event-free.",
+    "reviewer": "ChatGPT agent",
+    "reviewer_kind": "agent_visual_review",
+    "source_review": "D:\\Project\\SmartCampus2\\output\\passage\\p038-fresh-blind-101050\\review.json"
+  },
+  "schema_version": 1,
+  "session_id": "20260926_101050_3958a246",
+  "source_videos": {
+    "inside": {
+      "fps": 15.0,
+      "frames": 354,
+      "sha256": "a198750710392e547bf96dd929710c2f37240327aa950a8885095303285270b8"
+    },
+    "outside": {
+      "fps": 15.0,
+      "frames": 354,
+      "sha256": "7db80bc810f459fe88827b8136d468a10f2942d7ec6ffdb3bdb08c9074cad774"
+    }
+  },
+  "timebase": {
+    "master_camera": "inside",
+    "master_file": "camera_a.mp4",
+    "mode": "paired_media_time",
+    "note": "Paired recorder media. Truth is limited to explicitly reviewed findings promoted from video review."
+  }
+}

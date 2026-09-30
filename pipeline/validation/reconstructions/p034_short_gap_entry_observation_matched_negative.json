@@ -1,0 +1,113 @@
+{
+  "schema_version": 2,
+  "mode": "passage-real-failure-reconstruction",
+  "case_id": "p034-short-gap-entry-observation-matched-negative",
+  "real_evidence": {
+    "source": "pipeline/validation/ground_truth/passage_20260918_141559_90d3b065_blind.json",
+    "camera_role": "both",
+    "interval_ms": {
+      "start": 2800.0,
+      "end": 3400.0
+    },
+    "truth": "no_crossing",
+    "failure_type": "false_positive",
+    "notes": "Counterfactual control. An outside-only actor matches the visible source prefix and retreats after blackout; a separate inside-only actor matches the visible destination suffix. The unrelated inside replacement is identical to the positive control."
+  },
+  "observation_contract": {
+    "inspect": [
+      "person bbox/confidence",
+      "pose keypoints/confidence/missingness",
+      "local track lifecycle",
+      "camera role/source timing",
+      "model crossing probability"
+    ],
+    "runtime_inputs_must_not_include": [
+      "real truth label",
+      "synthetic actor id",
+      "person identity",
+      "hand-authored failure label"
+    ]
+  },
+  "synthetic_family": {
+    "status": "reproducing",
+    "mechanism": "observation-matched short-gap entry counterfactual with independent source and destination actors and no physical transfer",
+    "generator": {
+      "actors": [
+        {
+          "scenario": "hidden_entry_prefix_retreat",
+          "x": 2.83,
+          "height_m": 1.72,
+          "start_ms": 500.0,
+          "speed_m_s": 1.1,
+          "motion_style": "normal"
+        },
+        {
+          "scenario": "inside_edge_linger",
+          "x": 1.58,
+          "height_m": 1.72,
+          "start_ms": 100.0,
+          "speed_m_s": 0.05,
+          "motion_style": "normal"
+        },
+        {
+          "scenario": "inside_entry_suffix",
+          "x": 2.83,
+          "height_m": 1.72,
+          "start_ms": 500.0,
+          "speed_m_s": 1.1,
+          "motion_style": "normal"
+        }
+      ],
+      "pose": {
+        "full_dropout_probability": 0.0,
+        "track_confidence_jitter": 0.0,
+        "confidence_jitter": 0.0,
+        "overlap_confidence_penalty": 0.0
+      },
+      "cadence": {},
+      "camera": {},
+      "visibility": {
+        "forced_actor_blackout_progress": [
+          ["outside", "actor-0", 0.4375, 1.0],
+          ["inside", "actor-0", 0.0, 1.0],
+          ["outside", "actor-1", 0.0, 1.0],
+          ["inside", "actor-1", 0.18, 0.48],
+          ["outside", "actor-2", 0.0, 1.0],
+          ["inside", "actor-2", 0.0, 0.5625]
+        ]
+      },
+      "detector_artifacts": {},
+      "detector": {
+        "base_dropout_probability": 0.0,
+        "visibility_dropout_weight": 0.0,
+        "scale_dropout_weight": 0.0,
+        "clipping_dropout_weight": 0.0,
+        "max_burst_frames": 1,
+        "center_jitter_fraction": 0.0,
+        "size_jitter_fraction": 0.0,
+        "maximum_confidence_penalty": 0.0,
+        "low_confidence_probability": 0.0,
+        "low_confidence_risk_weight": 0.0,
+        "difficult_confidence_regime_probability": 0.0,
+        "difficult_confidence_probability_boost": 0.0,
+        "difficult_confidence_scale": 1.0,
+        "low_confidence_max_burst_frames": 1,
+        "low_confidence_continue_probability": 0.0,
+        "low_confidence_recovery_frames": 0
+      },
+      "fps": 15.0
+    },
+    "variation_axes": [
+      "camera domain seed"
+    ],
+    "acceptance": [
+      "truth contains zero crossings",
+      "source and destination visible paths match the positive control at equal timestamps",
+      "the same inside replacement lifecycle is retained",
+      "current anonymous production features cannot reliably separate the pair"
+    ]
+  },
+  "next_steps": [
+    "compare the paired production-shaped observation tapes before any training"
+  ]
+}

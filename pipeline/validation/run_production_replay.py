@@ -27,7 +27,7 @@ import sys
 import threading
 import time
 import traceback
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -59,6 +59,7 @@ from smartcampus.face.pose_face_crop import (  # noqa: E402
     PoseKeypointFaceEmbedder,
     ThreePointScrfdFaceEmbedder,
 )
+from smartcampus.person.ultralytics_batched import UltralyticsBatchedByteTracker  # noqa: E402
 from smartcampus.person.ultralytics_tracker import prepare_detector_frame  # noqa: E402
 from smartcampus.config import (  # noqa: E402
     available_runtime_artifact,
@@ -1426,6 +1427,20 @@ def _serialize_tracker_track(track: Any) -> dict[str, object]:
     }
 
 
+def _serialize_raw_person_detections(records: Sequence[Sequence[float]]) -> list[dict[str, object]]:
+    """Persist anonymous pre-tracker person boxes for tracker-boundary diagnosis."""
+
+    return [
+        {
+            "bbox": [int(round(float(value))) for value in row[:4]],
+            "confidence": round(float(row[4]), 5),
+            "class_id": int(round(float(row[5]))),
+        }
+        for row in records
+        if len(row) >= 6 and int(round(float(row[5]))) == 0
+    ]
+
+
 def _assert_engine_stopped() -> None:
     """Prevent a second CUDA/model owner from exhausting Jetson memory."""
     if not Path("/run/systemd/system").exists():
@@ -1853,6 +1868,37 @@ def _resolve_face_path(
     return str(production_config.recognition.face_path_mode)
 
 
+def _create_replay_person_tracker(
+    config: Any,
+    *,
+    frame_rates: list[float],
+):
+    """Build the requested replay tracker without weakening production invariants.
+
+    Production requires top-down pose, so ``create_person_tracker`` correctly
+    rejects a missing pose model. Replay intentionally exposes pose-free
+    diagnostics (``--no-topdown-pose`` and scene probes), which need the same
+    detector/SFSORT base without pretending that configuration is deployable.
+    """
+
+    if config.model.topdown_pose_model is not None:
+        return create_person_tracker(config, frame_rates=frame_rates)
+    rates = [float(rate) if rate is not None else 30.0 for rate in frame_rates]
+    return UltralyticsBatchedByteTracker(
+        model_name=preferred_runtime_artifact(
+            config.model.yolo_model,
+            config.model.yolo_engine_path,
+        ),
+        tracker_name=config.model.tracker,
+        confidence=config.model.person_confidence,
+        task=config.model.yolo_task,
+        detector_max_side=config.model.detector_max_side,
+        detector_iou=config.model.detector_iou,
+        stream_count=len(rates),
+        frame_rates=rates,
+    )
+
+
 def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
     _assert_engine_stopped()
     started_wall_time = time.time()
@@ -1958,7 +2004,7 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
         if args.sample_fps <= 0.0
         else [effective_sample_fps, effective_sample_fps]
     )
-    tracker = create_person_tracker(
+    tracker = _create_replay_person_tracker(
         config,
         frame_rates=tracker_frame_rates,
     )
@@ -3138,6 +3184,13 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
                             tracker.last_detection_counts[index]
                             if index < len(tracker.last_detection_counts)
                             else None
+                        ),
+                        "raw_person_detections": _serialize_raw_person_detections(
+                            (
+                                tracker.last_detection_records[index]
+                                if index < len(tracker.last_detection_records)
+                                else ()
+                            )
                         ),
                         "track_count": len(result.person_tracks),
                         "anti_spoof_auxiliary_detections": [

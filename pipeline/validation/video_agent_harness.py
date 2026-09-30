@@ -35,7 +35,10 @@ REVIEW_VERSION = 4
 
 
 def _json(path: Path) -> dict[str, Any]:
-    return json.loads(path.read_text(encoding="utf-8"))
+    # Windows PowerShell may preserve/write a UTF-8 BOM when an agent updates a
+    # review file. Treat that as normal UTF-8 rather than making reviewed truth
+    # promotion depend on the editor used to freeze the findings.
+    return json.loads(path.read_text(encoding="utf-8-sig"))
 
 
 def _write(path: Path, value: Mapping[str, Any]) -> None:
@@ -204,6 +207,7 @@ def catalog(
     mode: str = "discovery",
     interesting_only: bool = False,
     limit: int | None = None,
+    date: str | None = None,
 ) -> dict[str, Any]:
     """Fast many-recording inventory; discovery mode uses compact manifests only."""
     if mode not in {"discovery", "blind"}:
@@ -211,8 +215,15 @@ def catalog(
     if limit is not None and limit <= 0:
         raise ValueError("limit must be positive")
     root = root.resolve()
+    date_key = None
+    if date is not None:
+        date_key = date.replace("-", "").strip()
+        if len(date_key) != 8 or not date_key.isdigit():
+            raise ValueError("date must be YYYY-MM-DD")
     sessions: list[dict[str, Any]] = []
     for session in sorted(path for path in root.iterdir() if path.is_dir()):
+        if date_key is not None and not session.name.startswith(date_key):
+            continue
         manifest_path = session / "manifest.json"
         samples_path = _samples_path(session)
         summary: Mapping[str, Any] = {}
@@ -241,6 +252,7 @@ def catalog(
             "known_labels": list(summary.get("known_labels") or []),
             "known_count": int(summary.get("known_count") or 0),
             "passage_event_count": len(in_clip_events),
+            "duration_seconds": None if duration is None else float(duration),
             "first_person_at_seconds": summary.get("first_person_at_seconds"),
             "last_person_at_seconds": summary.get("last_person_at_seconds"),
         })
@@ -263,12 +275,15 @@ def catalog(
         "root": str(root),
         "mode": mode,
         "metadata_policy": "manifest_review_summary_opened" if mode == "discovery" else "candidate_output_metadata_not_opened",
+        "date": date,
         "summary": {
             "total_session_count": total_sessions,
             "returned_session_count": len(sessions),
             "session_count": len(sessions),
             "sessions_with_people": sum(bool(row["has_people"]) for row in sessions),
             "sessions_with_in_clip_passage_events": sum(bool(row["passage_event_count"]) for row in sessions),
+            "total_duration_seconds": round(sum(float(row.get("duration_seconds") or 0.0) for row in sessions), 3),
+            "people_session_duration_seconds": round(sum(float(row.get("duration_seconds") or 0.0) for row in sessions if row["has_people"]), 3),
         },
         "sessions": sessions,
     }
@@ -785,10 +800,157 @@ def _review_draft(output_dir: Path, session: Path, fingerprints: Sequence[Mappin
         "reviewed_intervals": [], "findings": [],
         "finding_template": {"case_id": "replace-me", "status": "unreviewed",
                              "start_seconds": None, "end_seconds": None, "camera_role": "both",
-                             "truth": None, "failure_type": None, "notes": "record visible evidence and remaining ambiguity"},
-        "instructions": "Review images and zoom ambiguous spans. Add findings with status reviewed only after visual inspection; truth is crossing or no_crossing. Times are media seconds. Use passage reconstruct --review this-file --finding case_id. Sparse review never proves absence across unseen intervals.",
+                             "truth": None, "direction": None, "failure_type": None,
+                             "notes": "record visible evidence and remaining ambiguity"},
+        "instructions": "Review images and zoom ambiguous spans. Add findings with status reviewed only after visual inspection; truth is crossing or no_crossing. Crossing findings must set direction to entry or exit before Passage truth promotion. Times are media seconds. Use passage reconstruct --review this-file --finding case_id for failure reconstruction, or video promote-passage --review this-file to freeze reviewed Passage truth. Sparse review never proves absence across unseen intervals.",
     })
     return str(path.resolve())
+
+
+def _review_interval_covers(
+    intervals: Sequence[Mapping[str, Any]],
+    *,
+    start_seconds: float,
+    end_seconds: float,
+) -> bool:
+    return any(
+        float(row.get("start_seconds", math.inf)) <= start_seconds
+        and float(row.get("end_seconds", -math.inf)) >= end_seconds
+        for row in intervals
+    )
+
+
+def promote_passage_review(review_path: Path, output_path: Path) -> dict[str, Any]:
+    """Freeze reviewed video-harness findings into source-bound Passage truth.
+
+    The review remains the authority for labels. This helper only validates the
+    already-reviewed intervals, binds them to the exact paired video bytes, and
+    converts the small common schema into Passage's installed-evaluation schema.
+    It never infers direction or expands sparse review into whole-session truth.
+    """
+
+    review = _json(review_path)
+    session_raw = str(review.get("session") or "").strip()
+    if not session_raw:
+        raise ValueError("review.json is missing session")
+    session = Path(session_raw).expanduser().resolve()
+    if not session.is_dir():
+        raise FileNotFoundError(f"review session is missing: {session}")
+
+    expected_fingerprints = review.get("source_fingerprints")
+    if not isinstance(expected_fingerprints, list) or not expected_fingerprints:
+        raise ValueError("review.json is missing source_fingerprints")
+    actual_fingerprints = _packet_source_fingerprints(session, mode="blind")
+    if expected_fingerprints != actual_fingerprints:
+        raise ValueError("review source bytes changed; rebuild/review before Passage promotion")
+
+    videos = _session_videos(session)
+    by_role = {
+        ("inside" if "INSIDE" in label else "outside"): path
+        for label, path in videos
+    }
+    if set(by_role) != {"inside", "outside"}:
+        raise ValueError("Passage promotion requires one inside and one outside video")
+    probes = {role: _probe(path) for role, path in by_role.items()}
+    if probes["inside"]["frame_count"] != probes["outside"]["frame_count"]:
+        raise ValueError("Passage promotion requires paired videos with equal frame count")
+    if abs(float(probes["inside"]["fps"]) - float(probes["outside"]["fps"])) > 1e-6:
+        raise ValueError("Passage promotion requires paired videos with equal FPS")
+
+    reviewed_intervals = review.get("reviewed_intervals") or []
+    if not isinstance(reviewed_intervals, list):
+        raise ValueError("reviewed_intervals must be a list")
+    findings = review.get("findings") or []
+    if not isinstance(findings, list):
+        raise ValueError("findings must be a list")
+    reviewed = [row for row in findings if isinstance(row, Mapping) and row.get("status") == "reviewed"]
+    if not reviewed:
+        raise ValueError("Passage promotion requires at least one status=reviewed finding")
+
+    event_ids: set[str] = set()
+    events: list[dict[str, Any]] = []
+    hard_negatives: list[dict[str, Any]] = []
+    for row in reviewed:
+        case_id = str(row.get("case_id") or "").strip()
+        if not case_id:
+            raise ValueError("reviewed finding is missing case_id")
+        if case_id in event_ids:
+            raise ValueError(f"duplicate reviewed case_id: {case_id}")
+        event_ids.add(case_id)
+        if str(row.get("camera_role") or "both") != "both":
+            raise ValueError(
+                f"Passage promotion requires both-camera review: case_id={case_id}"
+            )
+        start = float(row.get("start_seconds"))
+        end = float(row.get("end_seconds"))
+        if not math.isfinite(start) or not math.isfinite(end) or start < 0 or end <= start:
+            raise ValueError(f"invalid reviewed interval: case_id={case_id}")
+        if not _review_interval_covers(reviewed_intervals, start_seconds=start, end_seconds=end):
+            raise ValueError(
+                f"reviewed finding is not covered by reviewed_intervals: case_id={case_id}"
+            )
+        truth = str(row.get("truth") or "")
+        notes = str(row.get("notes") or "").strip()
+        if truth == "no_crossing":
+            hard_negatives.append(
+                {
+                    "start_seconds": start,
+                    "end_seconds": end,
+                    "description": notes or case_id,
+                }
+            )
+            continue
+        if truth != "crossing":
+            raise ValueError(f"unknown reviewed truth for {case_id}: {truth!r}")
+        direction = str(row.get("direction") or "")
+        if direction not in {"entry", "exit"}:
+            raise ValueError(
+                f"crossing finding requires explicit direction entry|exit: case_id={case_id}"
+            )
+        events.append(
+            {
+                "event_id": case_id,
+                "direction": direction,
+                "start_seconds": start,
+                "end_seconds": end,
+                **({"description": notes} if notes else {}),
+            }
+        )
+
+    truth = {
+        "schema_version": 1,
+        "session_id": session.name,
+        "timebase": {
+            "mode": "paired_media_time",
+            "master_camera": "inside",
+            "master_file": by_role["inside"].name,
+            "note": "Paired recorder media. Truth is limited to explicitly reviewed findings promoted from video review.",
+        },
+        "review": {
+            "kind": "video_agent_review",
+            "source_review": str(review_path.resolve()),
+            "limits": "Only promoted reviewed findings are certified. Unreviewed spans are not claimed event-free.",
+        },
+        "source_videos": {
+            role: {
+                "frames": int(probes[role]["frame_count"]),
+                "fps": float(probes[role]["fps"]),
+                "sha256": _sha256(by_role[role]),
+            }
+            for role in ("inside", "outside")
+        },
+        "events": events,
+        "hard_negative_intervals": hard_negatives,
+    }
+    if output_path.exists():
+        existing = _json(output_path)
+        if existing != truth:
+            raise FileExistsError(
+                f"refusing to overwrite different Passage ground truth: {output_path}"
+            )
+        return truth
+    _write(output_path, truth)
+    return truth
 
 
 def adaptive_sample_times(
@@ -1192,6 +1354,8 @@ def _compact_cli_result(command: str, result: Mapping[str, Any]) -> dict[str, An
             "signals": result.get("signals"),
             "windows": result.get("windows"),
         }
+    if command == "promote-passage":
+        return dict(result)
     if command in {"storyboard", "zoom"}:
         return {
             "session": result.get("session"),
@@ -1234,20 +1398,23 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Fast coarse-to-fine video investigation for agents")
     sub = parser.add_subparsers(dest="command", required=True)
     p = sub.add_parser("catalog", help="rank many recording sessions using compact metadata")
-    p.add_argument("--root", type=Path, required=True); p.add_argument("--mode", choices=("discovery","blind"), default="discovery"); p.add_argument("--interesting-only", action="store_true"); p.add_argument("--top", type=int); p.add_argument("--output", type=Path)
+    p.add_argument("--root", type=Path, required=True); p.add_argument("--mode", choices=("discovery","blind"), default="discovery"); p.add_argument("--interesting-only", action="store_true"); p.add_argument("--date", help="limit to one recording day, YYYY-MM-DD"); p.add_argument("--top", type=int); p.add_argument("--output", type=Path)
     p = sub.add_parser("plan", help="stream one samples.jsonl and find high-value temporal windows")
     p.add_argument("--session", type=Path, required=True); p.add_argument("--signals", default="pose,event,id,track"); p.add_argument("--max-windows", type=int, default=8); p.add_argument("--output", type=Path)
     p = sub.add_parser("storyboard", help="inspect one time window at an explicit FPS")
     p.add_argument("--session", type=Path, required=True); p.add_argument("--start", type=float, required=True); p.add_argument("--end", type=float, required=True); p.add_argument("--fps", type=float, required=True); p.add_argument("--output-dir", type=Path, required=True); p.add_argument("--camera-width", type=int, default=300); p.add_argument("--tiles-per-page", type=int, default=24); p.add_argument("--columns", type=int, default=4)
     p = sub.add_parser("zoom", help="render a bounded adaptive contact sheet around one candidate")
     p.add_argument("--session", type=Path, required=True); p.add_argument("--start", type=float, required=True); p.add_argument("--end", type=float, required=True); p.add_argument("--center", type=float); p.add_argument("--frames", type=int, default=16); p.add_argument("--focus-seconds", type=float, default=2.0); p.add_argument("--camera-width", type=int, default=420); p.add_argument("--columns", type=int, default=4); p.add_argument("--output-dir", type=Path, required=True)
+    p = sub.add_parser("promote-passage", help="freeze reviewed findings as source-bound Passage ground truth")
+    p.add_argument("--review", type=Path, required=True)
+    p.add_argument("--output", type=Path, required=True)
     for name, help_text in (
         ("inspect", "build the normal bounded coarse-to-fine agent review packet"),
         ("packet", "compatibility alias for inspect"),
     ):
         p = sub.add_parser(name, help=help_text)
         p.add_argument("--session", type=Path, required=True)
-        p.add_argument("--output-dir", type=Path, required=True)
+        p.add_argument("--output-dir", type=Path, help="defaults to output/passage/reviews/<session-id>")
         p.add_argument("--mode", choices=("discovery", "blind"), default="discovery")
         p.add_argument("--signals", default="pose,event,id,track")
         p.add_argument("--overview-fps", type=float)
@@ -1267,7 +1434,7 @@ def main() -> None:
         p.add_argument("--segments", type=Path, help='JSON list: {"seconds":[12,18],"camera":"outside","fps":2,"max_frames":16}, or {"frame_range":[1,15]}; frames are 1-based inclusive')
     args = parser.parse_args()
     if args.command == "catalog":
-        result = catalog(args.root, mode=args.mode, interesting_only=args.interesting_only, limit=args.top)
+        result = catalog(args.root, mode=args.mode, interesting_only=args.interesting_only, limit=args.top, date=args.date)
         if args.output: _write(args.output, result)
     elif args.command == "plan":
         result = plan_from_samples(_samples_path(args.session), signals=[v.strip() for v in args.signals.split(",") if v.strip()], max_windows=args.max_windows)
@@ -1295,10 +1462,13 @@ def main() -> None:
             camera_width=args.camera_width,
             columns=args.columns,
         )
+    elif args.command == "promote-passage":
+        result = promote_passage_review(args.review, args.output)
     else:
+        output_dir = args.output_dir or (_REPO_ROOT / "output" / "passage" / "reviews" / args.session.name)
         result = packet(
             args.session,
-            args.output_dir,
+            output_dir,
             mode=args.mode,
             signals=[v.strip() for v in args.signals.split(",") if v.strip()],
             overview_fps=args.overview_fps,

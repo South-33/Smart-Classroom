@@ -1,46 +1,93 @@
-"""Passage development commands; no work starts without an explicit action."""
+"""One front door for Passage development and evaluation."""
 
 from __future__ import annotations
 
 import argparse
 from importlib import import_module
+import json
+from pathlib import Path
+import subprocess
+import sys
 from typing import Sequence
 
+_REPO_ROOT = Path(__file__).resolve().parents[5]
+_VIDEO_HARNESS = _REPO_ROOT / "pipeline" / "validation" / "video_agent_harness.py"
+_CURRENT_MANIFEST = _REPO_ROOT / "pipeline" / "validation" / "ground_truth" / "passage_current_real_benchmark.json"
+_CURRENT_REFERENCE = _REPO_ROOT / "output" / "passage" / "scene-crossing-v46-lost-tracklets.pt"
 
-# One catalog for help and lazy dispatch. Listing commands never imports models.
 COMMANDS = {
-    "status": ("development_status", "Show the goal, configured runtime and development loop"),
-    "reconstruct": ("failure_reconstruction", "Turn a reviewed real failure into a synthetic family"),
-    "curriculum": ("curriculum", "Inspect/generate synthetic world coverage without training"),
-    "train": ("train", "Train/evaluate camera-local bbox+pose models"),
-    "train-scene-crossing": ("scene_crossing", "Train continuous anonymous two-camera crossing inference"),
-    "train-cardinality": ("cardinality", "Train cardinality on production-shaped synthetic windows"),
-    "evaluate-synthetic": ("synthetic_evaluation", "Score a checkpoint on independent synthetic worlds"),
-    "evaluate-runtime": ("synthetic_runtime_evaluation", "Replay synthetic worlds through the actual runtime"),
-    "evaluate-runtime-matrix": ("runtime_matrix", "Compare seeds with source-bound resumable runtime scoring"),
-    "evidence": ("recording_evidence", "Summarize bounded installed-camera recording evidence"),
-    "replay-installed": ("installed_replay", "Replay recordings through the production person stack"),
-    "evaluate-installed": ("installed_evaluation", "Score saved real lifecycle traces with an explicit checkpoint"),
-    "benchmark-installed": ("installed_benchmark", "Compare one explicit installed-camera suite"),
+    "status": (None, "Show the current reference, deployment mode, and benchmark inventory"),
+    "review": (None, "Catalog and visually review recordings with the adaptive video harness"),
+    "label": (None, "Freeze one reviewed packet into source-bound Passage ground truth"),
+    "bench": ("installed_benchmark", "Audit or score the canonical reviewed-real benchmark"),
+    "train": ("scene_crossing", "Train the current model from synthetic data only"),
 }
 
 
+def _run_video(args: list[str]) -> None:
+    completed = subprocess.run([sys.executable, str(_VIDEO_HARNESS), *args], check=False)
+    if completed.returncode:
+        raise SystemExit(completed.returncode)
+
+
+def _status() -> None:
+    config = json.loads((_REPO_ROOT / "config.json").read_text(encoding="utf-8-sig"))
+    passage = config.get("passage") or {}
+    manifest = json.loads(_CURRENT_MANIFEST.read_text(encoding="utf-8-sig")) if _CURRENT_MANIFEST.is_file() else {"sessions": []}
+    sessions = manifest.get("sessions") or []
+    aggregate = [row for row in sessions if row.get("aggregate_metrics", True)]
+    print(json.dumps({
+        "branch_contract": "main",
+        "reference_model": str(_CURRENT_REFERENCE.relative_to(_REPO_ROOT)),
+        "reference_model_present": _CURRENT_REFERENCE.is_file(),
+        "production": {
+            "enabled": passage.get("enabled"),
+            "mode": passage.get("mode"),
+            "candidate_id": passage.get("candidate_id"),
+            "shadow": passage.get("shadow"),
+            "model_path": passage.get("model_path"),
+        },
+        "real_benchmark": {
+            "manifest": str(_CURRENT_MANIFEST.relative_to(_REPO_ROOT)),
+            "session_count": len(sessions),
+            "aggregate_session_count": len(aggregate),
+        },
+        "workflow": ["review", "label", "bench", "train", "jetson deploy"],
+    }, indent=2))
+
+
 def main(argv: Sequence[str] | None = None) -> None:
+    argv = list(sys.argv[1:] if argv is None else argv)
     parser = argparse.ArgumentParser(
         prog="dev.ps1 validate passage",
-        description="Passage development. Read docs/passage.md before training or changing the harness.",
+        description="Passage workflow: review real recordings, freeze truth, benchmark, then train synthetic-only candidates.",
     )
     actions = parser.add_subparsers(dest="action")
     for name, (_, description) in COMMANDS.items():
         actions.add_parser(name, add_help=False, help=description)
     args, remaining = parser.parse_known_args(argv)
-    if args.action is not None:
-        module_name, _ = COMMANDS[args.action]
-        import_module(f".{module_name}", package=__package__).main(remaining)
-    elif remaining:
-        parser.error(f"unrecognized arguments: {' '.join(remaining)}")
-    else:
+    if args.action is None:
+        if remaining:
+            parser.error(f"unrecognized arguments: {' '.join(remaining)}")
         parser.print_help()
+        return
+
+    if args.action == "status":
+        if remaining and remaining != ["--help"]:
+            parser.error("status takes no arguments")
+        _status()
+        return
+    if args.action == "review":
+        _run_video(remaining or ["--help"])
+        return
+    if args.action == "label":
+        _run_video(["promote-passage", *(remaining or ["--help"])])
+        return
+
+    module_name, _ = COMMANDS[args.action]
+    if module_name is None:
+        raise RuntimeError(f"no dispatch target for {args.action}")
+    import_module(f".{module_name}", package=__package__).main(remaining)
 
 
 if __name__ == "__main__":

@@ -26,6 +26,7 @@ from smartcampus.person.sfsort_adapter import SFSORTTracker
 from smartcampus.person.yolo_pose_frame import PoseFrameDetections, match_pose_to_tracks
 
 from .worlds import (
+    Actor,
     Camera,
     CrowdedWorld,
     ObservationStressProfile,
@@ -181,6 +182,9 @@ class SyntheticVisibilityProfile:
     inside_max_center_y_m: float | None = None
     outside_min_center_y_m: float | None = None
     outside_max_center_y_m: float | None = None
+    forced_actor_blackout_progress: tuple[
+        tuple[str, str, float, float], ...
+    ] = ()
 
     def __post_init__(self) -> None:
         for role in ("inside", "outside"):
@@ -191,16 +195,56 @@ class SyntheticVisibilityProfile:
                     raise ValueError("synthetic visibility bounds must be finite")
             if lower is not None and upper is not None and float(lower) > float(upper):
                 raise ValueError("synthetic visibility minimum must be <= maximum")
+        for raw in self.forced_actor_blackout_progress:
+            if len(raw) != 4:
+                raise ValueError(
+                    "forced actor blackout rows must be (role, actor_id, start_progress, end_progress)"
+                )
+            role, actor_id, start, end = raw
+            if str(role) not in {"inside", "outside"}:
+                raise ValueError(f"unsupported synthetic blackout role: {role!r}")
+            if not str(actor_id):
+                raise ValueError("synthetic blackout actor id must not be empty")
+            if not all(math.isfinite(float(value)) for value in (start, end)):
+                raise ValueError("synthetic blackout progress must be finite")
+            if not 0.0 <= float(start) < float(end) <= 1.0:
+                raise ValueError("synthetic blackout progress must satisfy 0 <= start < end <= 1")
 
-    def allows(self, role: str, center_y_m: float) -> bool:
+    def allows(
+        self,
+        role: str,
+        center_y_m: float,
+        *,
+        actor_id: str | None = None,
+        actor_progress: float | None = None,
+    ) -> bool:
         if role not in {"inside", "outside"}:
             raise ValueError(f"unsupported synthetic camera role: {role!r}")
         lower = getattr(self, f"{role}_min_center_y_m")
         upper = getattr(self, f"{role}_max_center_y_m")
-        return not (
+        if (
             (lower is not None and float(center_y_m) < float(lower))
             or (upper is not None and float(center_y_m) > float(upper))
-        )
+        ):
+            return False
+        if actor_id is None or actor_progress is None:
+            return True
+        for blackout_role, blackout_actor, start, end in self.forced_actor_blackout_progress:
+            if (
+                str(blackout_role) == str(role)
+                and str(blackout_actor) == str(actor_id)
+                and float(start) <= float(actor_progress) <= float(end)
+            ):
+                return False
+        return True
+
+
+def _actor_progress(actor: Actor, timestamp_ms: float) -> float:
+    duration_ms = max(1e-6, float(actor.end_ms) - float(actor.start_ms))
+    return max(
+        0.0,
+        min(1.0, (float(timestamp_ms) - float(actor.start_ms)) / duration_ms),
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -376,7 +420,8 @@ def camera_domain_variants(
     """
 
     output = dict(cameras)
-    if world_seed is not None:
+    randomize_geometry = bool(float(values.get("randomize_geometry", 1.0)))
+    if world_seed is not None and randomize_geometry:
         rng = random.Random(_derived_seed(world_seed, "passage-camera-mount:v1"))
         shift_x, shift_y = rng.uniform(-0.02, 0.02), rng.uniform(-0.005, 0.005)
         shift_z, spacing_scale = rng.uniform(-0.08, 0.08), rng.uniform(0.8, 1.2)
@@ -392,7 +437,7 @@ def camera_domain_variants(
     for role in ("inside", "outside"):
         prefix = role + "_"
         role_values = {}
-        if world_seed is not None:
+        if world_seed is not None and randomize_geometry:
             rng = random.Random(_derived_seed(world_seed, f"passage-camera-optics:v1:{role}"))
             camera = cameras[role]
             pitch = math.degrees(math.asin(max(-1.0, min(1.0, camera.forward[2]))))
@@ -515,7 +560,12 @@ class SyntheticPoseObserver:
         )
         if frame is None:
             return [[0.0, 0.0, 0.0] for _ in COCO_KEYPOINT_NAMES]
-        if not self.visibility.allows(str(role), float(frame.center[1])):
+        if not self.visibility.allows(
+            str(role),
+            float(frame.center[1]),
+            actor_id=actor.actor_id,
+            actor_progress=_actor_progress(actor, timestamp_ms),
+        ):
             return [[0.0, 0.0, 0.0] for _ in COCO_KEYPOINT_NAMES]
         world_points = frame.keypoints
 
@@ -643,7 +693,12 @@ class SyntheticPoseObserver:
         )
         if frame is None:
             return None
-        if not self.visibility.allows(str(role), float(frame.center[1])):
+        if not self.visibility.allows(
+            str(role),
+            float(frame.center[1]),
+            actor_id=actor.actor_id,
+            actor_progress=_actor_progress(actor, timestamp_ms),
+        ):
             return None
         projected = project_visible_body(camera, frame.surface_points, self.scene)
         if projected is None:
@@ -825,7 +880,12 @@ def generate_passage_detection_stream(
                 )
                 if body is None:
                     continue
-                if not visibility.allows(role_name, float(body.center[1])):
+                if not visibility.allows(
+                    role_name,
+                    float(body.center[1]),
+                    actor_id=actor.actor_id,
+                    actor_progress=_actor_progress(actor, timestamp_ms),
+                ):
                     visibility_drops[role_name] += 1
                     continue
                 projected = project_visible_body(camera, body.surface_points, scene)

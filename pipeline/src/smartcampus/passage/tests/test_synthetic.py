@@ -1,11 +1,15 @@
 from __future__ import annotations
 
 import math
+from collections import Counter
 from pathlib import Path
 
 import numpy as np
 import pytest
 
+from smartcampus.passage.training.curriculum import CurriculumCounts, build_curriculum
+from smartcampus.passage.training.timing import apply_temporal_phase
+from smartcampus.passage.training.train import samples_for_world
 from smartcampus.passage.training.worlds import (
     Actor,
     CrowdedWorld,
@@ -38,22 +42,523 @@ def test_continuous_stream_worlds_keep_background_active_across_repeated_events(
 
 def test_handoff_robustness_balances_fragmentation_and_exit_handoffs() -> None:
     worlds = generate_handoff_robustness_worlds(
-        8,
+        16,
         split="unit-handoff",
         base_seed=4321,
     )
 
     negatives = [
-        world for world in worlds if world.pattern == "inside_fragmentation_negative"
+        world
+        for world in worlds
+        if world.pattern
+        in {
+            "inside_fragmentation_negative",
+            "inside_reacquisition_negative",
+            "inside_extreme_edge_churn_negative",
+            "inside_fragmented_retreat_negative",
+        }
     ]
-    positives = [world for world in worlds if world.pattern == "sparse_exit_handoff"]
-    assert len(negatives) == len(positives) == 4
+    positives = [
+        world
+        for world in worlds
+        if world.pattern
+        in {
+            "sparse_exit_handoff",
+            "sparse_exit_reacquisition",
+            "sparse_exit_extreme_edge_churn",
+            "fragmented_exit_handoff",
+        }
+    ]
+    assert len(negatives) == len(positives) == 8
+    assert Counter(world.pattern for world in worlds) == {
+        "inside_fragmentation_negative": 2,
+        "sparse_exit_handoff": 2,
+        "inside_reacquisition_negative": 2,
+        "sparse_exit_reacquisition": 2,
+        "inside_extreme_edge_churn_negative": 2,
+        "sparse_exit_extreme_edge_churn": 2,
+        "inside_fragmented_retreat_negative": 2,
+        "fragmented_exit_handoff": 2,
+    }
     assert all(not truth_for_crowded_world(world) for world in negatives)
     assert all(
         [truth.direction for truth in truth_for_crowded_world(world)] == ["exit"]
         for world in positives
     )
-    assert all(len(world.actors) >= 2 for world in negatives)
+    assert all(len(world.actors) == 1 for world in negatives)
+    churn_negatives = [
+        world
+        for world in negatives
+        if world.pattern != "inside_fragmented_retreat_negative"
+    ]
+    assert all(
+        world.actors[0].scenario in {"inside_edge_wander", "inside_extreme_edge_wander"}
+        for world in churn_negatives
+    )
+    subject_negative = next(
+        world
+        for world in negatives
+        if world.pattern == "inside_fragmented_retreat_negative"
+    )
+    assert subject_negative.actors[0].scenario == "inside_retreat"
+    churn_positives = [
+        world for world in positives if world.pattern != "fragmented_exit_handoff"
+    ]
+    assert all(len(world.actors) == 2 for world in churn_positives)
+    assert all(
+        sum(
+            actor.scenario in {"inside_edge_wander", "inside_extreme_edge_wander"}
+            for actor in world.actors
+        ) == 1
+        for world in churn_positives
+    )
+    assert all(
+        sum(actor.scenario in {"exit", "near_jamb_exit"} for actor in world.actors)
+        == 1
+        for world in churn_positives
+    )
+    subject_positive = next(
+        world for world in positives if world.pattern == "fragmented_exit_handoff"
+    )
+    assert len(subject_positive.actors) == 1
+    assert subject_positive.actors[0].scenario == "fragmented_jamb_exit"
+    assert 2.15 <= float(subject_positive.actors[0].x) <= 2.55
+    assert all(
+        float(world.actors[0].end_ms) - float(world.actors[0].start_ms) >= 15_000.0
+        for world in negatives
+        if world.pattern != "inside_fragmented_retreat_negative"
+    )
+
+
+def test_fragmented_exit_handoff_splits_true_crossing_actor_before_transfer() -> None:
+    counts = CurriculumCounts(
+        ordinary=0,
+        crowded=0,
+        mirrored_crowded=0,
+        reverse_edge_negative=0,
+        slow_out_and_back=0,
+        archive_failure_per_pattern=0,
+        near_jamb_transfer=0,
+        inside_edge_entry_transfer=0,
+        multi_crossing=0,
+        continuous_stream=0,
+        local_multiplicity=0,
+        handoff_robustness=8,
+    )
+    items = build_curriculum(
+        split="unit-subject-fragmentation",
+        counts=counts,
+        base_seed=20272411,
+    )
+    positive = next(
+        item for item in items if item.world.pattern == "fragmented_exit_handoff"
+    )
+    negative = next(
+        item
+        for item in items
+        if item.world.pattern == "inside_fragmented_retreat_negative"
+    )
+
+    positive_actor = positive.world.actors[0]
+    positive_blackouts = tuple(
+        dict((positive.observation_options or {}).get("visibility") or {}).get(
+            "forced_actor_blackout_progress"
+        )
+        or ()
+    )
+    positive_detector = dict(
+        (positive.observation_options or {}).get("detector") or {}
+    )
+    assert positive_detector["base_dropout_probability"] == 0.0
+    assert positive_detector["visibility_dropout_weight"] == 0.0
+    assert positive_detector["low_confidence_probability"] == 0.0
+    assert len(positive_blackouts) == 1
+    assert positive_blackouts[0][0] == "inside"
+    assert positive_blackouts[0][1] == positive_actor.actor_id
+    positive_blackout_ms = (
+        float(positive_blackouts[0][3]) - float(positive_blackouts[0][2])
+    ) * (float(positive_actor.end_ms) - float(positive_actor.start_ms))
+    assert 1_700.0 <= positive_blackout_ms <= 1_900.0
+    positive_truth = truth_for_crowded_world(positive.world)
+    assert [truth.direction for truth in positive_truth] == ["exit"]
+    positive_blackout_end_ms = float(positive_actor.start_ms) + float(
+        positive_blackouts[0][3]
+    ) * (float(positive_actor.end_ms) - float(positive_actor.start_ms))
+    assert 1_450.0 <= float(positive_truth[0].timestamp_ms) - positive_blackout_end_ms <= 1_550.0
+
+    positive_build = samples_for_world(positive, include_pose=False)
+    assert ("inside", positive_actor.actor_id) in positive_build.fragmented_actor_camera_roles
+    assert positive_build.tape is not None
+    runtime_positive = apply_temporal_phase(positive)
+    runtime_positive_truth = truth_for_crowded_world(runtime_positive.world)
+    assert [truth.direction for truth in runtime_positive_truth] == ["exit"]
+    truth_ms = float(runtime_positive_truth[0].timestamp_ms)
+    inside_rows = sorted(
+        (
+            row
+            for row in positive_build.tape.observations
+            if row["camera_role"] == "inside"
+        ),
+        key=lambda row: float(row["timestamp_ms"]),
+    )
+    outside_rows = sorted(
+        (
+            row
+            for row in positive_build.tape.observations
+            if row["camera_role"] == "outside"
+        ),
+        key=lambda row: float(row["timestamp_ms"]),
+    )
+    inside_before_truth = [
+        row for row in inside_rows if float(row["timestamp_ms"]) <= truth_ms
+    ]
+    assert inside_before_truth
+    final_source_id = int(inside_before_truth[-1]["local_track_id"])
+    final_source_rows = [
+        row
+        for row in inside_rows
+        if int(row["local_track_id"]) == final_source_id
+    ]
+    earlier_source_rows = [
+        row
+        for row in inside_rows
+        if int(row["local_track_id"]) != final_source_id
+        and float(row["timestamp_ms"]) < min(
+            float(value["timestamp_ms"]) for value in final_source_rows
+        )
+    ]
+    assert earlier_source_rows
+    tracker_id_gap_ms = min(
+        float(row["timestamp_ms"]) for row in final_source_rows
+    ) - max(float(row["timestamp_ms"]) for row in earlier_source_rows)
+    assert 1_500.0 <= tracker_id_gap_ms <= 2_200.0
+    assert truth_ms - float(inside_before_truth[-1]["timestamp_ms"]) <= 700.0
+    first_destination_ms = min(
+        float(row["timestamp_ms"])
+        for row in outside_rows
+        if float(row["timestamp_ms"]) >= truth_ms - 300.0
+    )
+    assert first_destination_ms - truth_ms <= 1_500.0
+
+    negative_actor = negative.world.actors[0]
+    negative_blackouts = tuple(
+        dict((negative.observation_options or {}).get("visibility") or {}).get(
+            "forced_actor_blackout_progress"
+        )
+        or ()
+    )
+    assert dict((negative.observation_options or {}).get("detector") or {}) == (
+        positive_detector
+    )
+    assert ("outside", negative_actor.actor_id, 0.0, 1.0) in negative_blackouts
+    inside_negative = [row for row in negative_blackouts if row[0] == "inside"]
+    assert len(inside_negative) == 1
+    negative_blackout_ms = (
+        float(inside_negative[0][3]) - float(inside_negative[0][2])
+    ) * (float(negative_actor.end_ms) - float(negative_actor.start_ms))
+    assert 1_700.0 <= negative_blackout_ms <= 1_900.0
+    negative_anchor_ms = float(negative_actor.start_ms) + 0.5 * (
+        float(negative_actor.end_ms) - float(negative_actor.start_ms)
+    )
+    negative_blackout_end_ms = float(negative_actor.start_ms) + float(
+        inside_negative[0][3]
+    ) * (float(negative_actor.end_ms) - float(negative_actor.start_ms))
+    assert 1_450.0 <= negative_anchor_ms - negative_blackout_end_ms <= 1_550.0
+    assert not truth_for_crowded_world(negative.world)
+
+    negative_build = samples_for_world(negative, include_pose=False)
+    assert ("inside", negative_actor.actor_id) in negative_build.fragmented_actor_camera_roles
+
+
+def test_handoff_fragmentation_curriculum_forces_real_tracker_id_breaks() -> None:
+    counts = CurriculumCounts(
+        ordinary=0,
+        crowded=0,
+        mirrored_crowded=0,
+        reverse_edge_negative=0,
+        slow_out_and_back=0,
+        archive_failure_per_pattern=0,
+        near_jamb_transfer=0,
+        inside_edge_entry_transfer=0,
+        multi_crossing=0,
+        continuous_stream=0,
+        local_multiplicity=0,
+        handoff_robustness=2,
+    )
+    items = build_curriculum(
+        split="unit-real-fragmentation",
+        counts=counts,
+        base_seed=8765,
+    )
+    negative = next(
+        item
+        for item in items
+        if item.world.pattern == "inside_fragmentation_negative"
+    )
+    actor = negative.world.actors[0]
+    options = dict(negative.observation_options or {})
+    visibility = dict(options.get("visibility") or {})
+    blackouts = tuple(visibility.get("forced_actor_blackout_progress") or ())
+
+    assert len(blackouts) == 5
+    inside_blackouts = [row for row in blackouts if row[0] == "inside"]
+    outside_blackouts = [row for row in blackouts if row[0] == "outside"]
+    assert len(inside_blackouts) == 4
+    assert outside_blackouts == [("outside", actor.actor_id, 0.0, 1.0)]
+    assert all(row[1] == actor.actor_id for row in inside_blackouts)
+    assert all(float(row[3]) - float(row[2]) >= 0.104 for row in inside_blackouts)
+
+    build = samples_for_world(negative, include_pose=False)
+    assert build.fragmented_actor_role_pairs >= 1
+    assert build.max_track_ids_per_actor_role >= 4
+    assert not truth_for_crowded_world(negative.world)
+
+
+def test_sparse_exit_handoff_uses_same_churn_observation_stress_as_negative() -> None:
+    counts = CurriculumCounts(
+        ordinary=0,
+        crowded=0,
+        mirrored_crowded=0,
+        reverse_edge_negative=0,
+        slow_out_and_back=0,
+        archive_failure_per_pattern=0,
+        near_jamb_transfer=0,
+        inside_edge_entry_transfer=0,
+        multi_crossing=0,
+        continuous_stream=0,
+        local_multiplicity=0,
+        handoff_robustness=2,
+    )
+    items = build_curriculum(
+        split="unit-matched-handoff",
+        counts=counts,
+        base_seed=8766,
+    )
+    positive = next(
+        item for item in items if item.world.pattern == "sparse_exit_handoff"
+    )
+    churn_actor = next(
+        actor for actor in positive.world.actors if actor.scenario == "inside_edge_wander"
+    )
+    blackouts = tuple(
+        dict((positive.observation_options or {}).get("visibility") or {}).get(
+            "forced_actor_blackout_progress"
+        )
+        or ()
+    )
+    assert len(blackouts) == 5
+    assert all(
+        row[1] == churn_actor.actor_id
+        for row in blackouts
+    )
+    assert [truth.direction for truth in truth_for_crowded_world(positive.world)] == [
+        "exit"
+    ]
+
+
+def test_handoff_reacquisition_curriculum_forces_same_track_reappearance() -> None:
+    counts = CurriculumCounts(
+        ordinary=0,
+        crowded=0,
+        mirrored_crowded=0,
+        reverse_edge_negative=0,
+        slow_out_and_back=0,
+        archive_failure_per_pattern=0,
+        near_jamb_transfer=0,
+        inside_edge_entry_transfer=0,
+        multi_crossing=0,
+        continuous_stream=0,
+        local_multiplicity=0,
+        handoff_robustness=4,
+    )
+    items = build_curriculum(
+        split="unit-same-track-reacquisition",
+        counts=counts,
+        base_seed=9876,
+    )
+    negative = next(
+        item
+        for item in items
+        if item.world.pattern == "inside_reacquisition_negative"
+    )
+    actor = negative.world.actors[0]
+    visibility = dict((negative.observation_options or {}).get("visibility") or {})
+    blackouts = tuple(visibility.get("forced_actor_blackout_progress") or ())
+    inside_blackouts = [row for row in blackouts if row[0] == "inside"]
+
+    assert len(inside_blackouts) == 4
+    widths = [float(row[3]) - float(row[2]) for row in inside_blackouts]
+    assert sum(width < 0.08 for width in widths) == 3
+    assert sum(width >= 0.104 for width in widths) == 1
+    assert all(row[1] == actor.actor_id for row in inside_blackouts)
+
+    build = samples_for_world(negative, include_pose=False)
+    assert build.reacquired_actor_role_pairs >= 1
+    assert build.max_same_track_gap_ms >= 500.0
+    assert build.fragmented_actor_role_pairs >= 1
+    assert build.max_track_ids_per_actor_role >= 2
+    assert not truth_for_crowded_world(negative.world)
+
+
+def test_extreme_edge_churn_uses_wide_same_side_geometry() -> None:
+    counts = CurriculumCounts(
+        ordinary=0,
+        crowded=0,
+        mirrored_crowded=0,
+        reverse_edge_negative=0,
+        slow_out_and_back=0,
+        archive_failure_per_pattern=0,
+        near_jamb_transfer=0,
+        inside_edge_entry_transfer=0,
+        multi_crossing=0,
+        continuous_stream=0,
+        local_multiplicity=0,
+        handoff_robustness=6,
+    )
+    items = build_curriculum(
+        split="unit-extreme-edge-churn",
+        counts=counts,
+        base_seed=20272044,
+    )
+    negative = next(
+        item
+        for item in items
+        if item.world.pattern == "inside_extreme_edge_churn_negative"
+    )
+    assert negative.world.actors[0].scenario == "inside_extreme_edge_wander"
+    assert "detector_artifacts" not in (negative.observation_options or {})
+    assert not truth_for_crowded_world(negative.world)
+
+    build = samples_for_world(negative, include_pose=False)
+    assert build.fragmented_actor_role_pairs >= 1
+    rows = [
+        row
+        for row in build.tape.observations
+        if row["camera_role"] == "inside" and row.get("bbox")
+    ]
+    centers = []
+    heights = []
+    for row in rows:
+        frame_width, frame_height = row["frame_size"]
+        x1, y1, x2, y2 = row["bbox"]
+        centers.append((float(x1) + float(x2)) * 0.5 / float(frame_width))
+        heights.append((float(y2) - float(y1)) / float(frame_height))
+    assert min(centers) <= 0.12
+    assert min(heights) <= 0.30
+    assert max(heights) >= 0.30
+
+
+def test_sparse_exit_extreme_edge_churn_keeps_real_exit_in_same_stress() -> None:
+    counts = CurriculumCounts(
+        ordinary=0,
+        crowded=0,
+        mirrored_crowded=0,
+        reverse_edge_negative=0,
+        slow_out_and_back=0,
+        archive_failure_per_pattern=0,
+        near_jamb_transfer=0,
+        inside_edge_entry_transfer=0,
+        multi_crossing=0,
+        continuous_stream=0,
+        local_multiplicity=0,
+        handoff_robustness=6,
+    )
+    items = build_curriculum(
+        split="unit-extreme-edge-churn-positive",
+        counts=counts,
+        base_seed=20272045,
+    )
+    positive = next(
+        item for item in items if item.world.pattern == "sparse_exit_extreme_edge_churn"
+    )
+    churn_actor = next(
+        actor
+        for actor in positive.world.actors
+        if actor.scenario == "inside_extreme_edge_wander"
+    )
+    assert churn_actor is not None
+    assert "detector_artifacts" not in (positive.observation_options or {})
+    assert [truth.direction for truth in truth_for_crowded_world(positive.world)] == [
+        "exit"
+    ]
+
+
+def test_sparse_exit_reacquisition_matches_negative_churn_stress() -> None:
+    counts = CurriculumCounts(
+        ordinary=0,
+        crowded=0,
+        mirrored_crowded=0,
+        reverse_edge_negative=0,
+        slow_out_and_back=0,
+        archive_failure_per_pattern=0,
+        near_jamb_transfer=0,
+        inside_edge_entry_transfer=0,
+        multi_crossing=0,
+        continuous_stream=0,
+        local_multiplicity=0,
+        handoff_robustness=4,
+    )
+    items = build_curriculum(
+        split="unit-matched-reacquisition",
+        counts=counts,
+        base_seed=9877,
+    )
+    negative = next(
+        item
+        for item in items
+        if item.world.pattern == "inside_reacquisition_negative"
+    )
+    positive = next(
+        item
+        for item in items
+        if item.world.pattern == "sparse_exit_reacquisition"
+    )
+    negative_windows = tuple(
+        dict((negative.observation_options or {}).get("visibility") or {}).get(
+            "forced_actor_blackout_progress"
+        )
+        or ()
+    )
+    positive_windows = tuple(
+        dict((positive.observation_options or {}).get("visibility") or {}).get(
+            "forced_actor_blackout_progress"
+        )
+        or ()
+    )
+
+    assert len(negative_windows) == len(positive_windows) == 5
+    assert [round(row[3] - row[2], 3) for row in negative_windows[1:]] == pytest.approx(
+        [round(row[3] - row[2], 3) for row in positive_windows[1:]],
+        abs=0.02,
+    )
+    assert [truth.direction for truth in truth_for_crowded_world(positive.world)] == [
+        "exit"
+    ]
+
+
+def test_visibility_profile_actor_blackout_uses_progress_not_absolute_time() -> None:
+    profile = SyntheticVisibilityProfile(
+        forced_actor_blackout_progress=(("inside", "actor-1", 0.25, 0.40),)
+    )
+
+    assert profile.allows(
+        "inside",
+        0.9,
+        actor_id="actor-1",
+        actor_progress=0.20,
+    )
+    assert not profile.allows(
+        "inside",
+        0.9,
+        actor_id="actor-1",
+        actor_progress=0.30,
+    )
+    assert profile.allows(
+        "inside",
+        0.9,
+        actor_id="actor-2",
+        actor_progress=0.30,
+    )
 
 
 def test_detector_stress_is_seed_varied_and_synthetic_only() -> None:

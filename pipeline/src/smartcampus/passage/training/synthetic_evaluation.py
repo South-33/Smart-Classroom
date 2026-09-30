@@ -15,6 +15,7 @@ import torch
 from .curriculum import DEFAULT_COUNTS, CurriculumCounts
 from .failure_reconstruction import load_family_specs, validate_family_specs
 from .installed_evaluation import _load_checkpoint, _window_feature_summary
+from .source_binding import sha256_file
 from .train import (
     DEFAULT_DATASET_WORKERS,
     DEFAULT_HISTORY_SECONDS,
@@ -26,7 +27,6 @@ from .train import (
     _model_logits,
     _predict_runtime,
     _sample_metrics,
-    _sha256_file,
     _zero_curriculum_counts,
 )
 
@@ -85,7 +85,7 @@ def _load_dataset_recipe(path: Path) -> tuple[dict[str, object], dict[str, objec
             raise ValueError("dataset recipe counts must be non-negative integers")
     receipt = {
         "path": str(path.resolve()),
-        "sha256": _sha256_file(path),
+        "sha256": sha256_file(path),
         "base_seed": recipe["base_seed"],
         "cache_sha256": recipe.get("cache", {}).get("sha256"),
         "counts_source": "embedded" if "counts" in recipe else "current_defaults_legacy_report",
@@ -304,7 +304,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         comparison = {
             "baseline_model": {
                 "path": str(args.baseline_model),
-                "sha256": _sha256_file(args.baseline_model),
+                "sha256": sha256_file(args.baseline_model),
                 "metadata": baseline_metadata,
             },
             "baseline_lifecycle_sample": baseline_sample_metrics,
@@ -318,7 +318,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         "mode": "passage-synthetic-checkpoint-evaluation",
         "model": {
             "path": str(args.model),
-            "sha256": _sha256_file(args.model),
+            "sha256": sha256_file(args.model),
             "metadata": metadata,
             "device": str(device),
             "torch_version": torch.__version__,

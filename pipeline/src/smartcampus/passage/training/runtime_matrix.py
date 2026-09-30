@@ -12,7 +12,6 @@ from __future__ import annotations
 import argparse
 from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor, as_completed
-import hashlib
 import json
 import os
 from pathlib import Path
@@ -20,44 +19,21 @@ import subprocess
 import sys
 from typing import Any, Mapping, Sequence
 
+from .source_binding import (
+    artifact_binding,
+    binding_sidecar_path,
+    load_bound_report,
+    source_bindings,
+    write_binding_sidecar,
+)
+
 
 ROOT = Path(__file__).resolve().parents[5]
 BINDING_SCHEMA_VERSION = 7
 
 
-def _source_bindings() -> dict[str, str]:
-    # This outer cache bypasses dataset generation entirely on a hit. Bind the
-    # simulator, labels, features, tracker and settlement too, not just the six
-    # orchestration/runtime files: any of them can change the scored population.
-    # Discover files on every call so additions and removals also invalidate it.
-    package = ROOT / "pipeline/src/smartcampus"
-    paths = {
-        path
-        for path in package.rglob("*")
-        if path.is_file()
-        and path.suffix in {".py", ".yaml", ".yml"}
-        and "tests" not in path.relative_to(package).parts
-    }
-    paths.update(ROOT / name for name in ("config.json", "dev.ps1"))
-    return {
-        path.relative_to(ROOT).as_posix(): _sha256_file(path)
-        for path in sorted(paths)
-    }
-
-
-def _sha256_file(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as handle:
-        for block in iter(lambda: handle.read(1024 * 1024), b""):
-            digest.update(block)
-    return digest.hexdigest()
-
-
 def _model_binding(path: Path | None) -> dict[str, str] | None:
-    if path is None:
-        return None
-    resolved = path.expanduser().resolve()
-    return {"path": str(resolved), "sha256": _sha256_file(resolved)}
+    return artifact_binding(path)
 
 
 def build_binding(
@@ -69,7 +45,7 @@ def build_binding(
     local_multiplicity: int,
     handoff_robustness: int,
     dataset_workers: int,
-    parent_model: Path,
+    parent_model: Path | None,
     retirement_start_model: Path | None,
     scene_boundary_model: Path | None,
     scene_cardinality_model: Path | None,
@@ -91,30 +67,30 @@ def build_binding(
             "scene_cardinality": _model_binding(scene_cardinality_model),
             "scene_crossing": _model_binding(scene_crossing_model),
         },
-        "source_sha256": _source_bindings(),
+        "source_sha256": source_bindings(ROOT),
     }
 
 
-def _binding_path(report_path: Path) -> Path:
-    return report_path.with_suffix(report_path.suffix + ".binding.json")
+def _require_stable_binding(
+    expected: Mapping[str, Any],
+    **binding_kwargs: Any,
+) -> None:
+    """Refuse to stamp a report if its inputs changed while the seed was running."""
+
+    actual = build_binding(**binding_kwargs)
+    if actual != expected:
+        raise RuntimeError(
+            "runtime evaluation inputs changed while the seed was running; "
+            "discarding the mixed-source result and requiring a clean rerun"
+        )
 
 
 def _cached_report(report_path: Path, binding: Mapping[str, Any]) -> dict[str, Any] | None:
-    binding_path = _binding_path(report_path)
-    if not report_path.exists() or not binding_path.exists():
-        return None
-    try:
-        stored_binding = json.loads(binding_path.read_text(encoding="utf-8"))
-        if stored_binding != binding:
-            return None
-        return json.loads(report_path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
-        return None
+    return load_bound_report(report_path, binding)
 
 
 def _write_binding(report_path: Path, binding: Mapping[str, Any]) -> None:
-    path = _binding_path(report_path)
-    path.write_text(json.dumps(binding, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    write_binding_sidecar(report_path, binding)
 
 
 def row_from_report(seed: int, payload: Mapping[str, Any]) -> dict[str, Any]:
@@ -282,7 +258,7 @@ def _evaluate_seed(
     local_multiplicity: int,
     handoff_robustness: int,
     dataset_workers: int,
-    parent_model: Path,
+    parent_model: Path | None,
     retirement_start_model: Path | None,
     scene_boundary_model: Path | None,
     scene_cardinality_model: Path | None,
@@ -290,7 +266,7 @@ def _evaluate_seed(
     report_path: Path,
     reuse_existing: bool,
 ) -> tuple[dict[str, Any], bool]:
-    binding = build_binding(
+    binding_kwargs = dict(
         seed=seed,
         scale=scale,
         multi_crossing=multi_crossing,
@@ -304,6 +280,7 @@ def _evaluate_seed(
         scene_cardinality_model=scene_cardinality_model,
         scene_crossing_model=scene_crossing_model,
     )
+    binding = build_binding(**binding_kwargs)
     cached = _cached_report(report_path, binding) if reuse_existing else None
     if cached is not None:
         return row_from_report(seed, cached), True
@@ -312,8 +289,6 @@ def _evaluate_seed(
         sys.executable,
         "-m",
         "smartcampus.passage.training.synthetic_runtime_evaluation",
-        "--parent-model",
-        str(parent_model),
         "--scale",
         str(scale),
         "--multi-crossing",
@@ -331,6 +306,8 @@ def _evaluate_seed(
         "--report",
         str(report_path),
     ]
+    if parent_model is not None:
+        command.extend(("--parent-model", str(parent_model)))
     optional = (
         ("--retirement-start-model", retirement_start_model),
         ("--scene-boundary-model", scene_boundary_model),
@@ -358,6 +335,12 @@ def _evaluate_seed(
         raise RuntimeError(
             f"runtime evaluation failed for seed {seed}\n{completed.stdout}\n{completed.stderr}"
         )
+    try:
+        _require_stable_binding(binding, **binding_kwargs)
+    except RuntimeError:
+        report_path.unlink(missing_ok=True)
+        binding_sidecar_path(report_path).unlink(missing_ok=True)
+        raise
     payload = json.loads(report_path.read_text(encoding="utf-8"))
     _write_binding(report_path, binding)
     return row_from_report(seed, payload), False
@@ -365,9 +348,14 @@ def _evaluate_seed(
 
 def main(argv: Sequence[str] | None = None) -> None:
     parser = argparse.ArgumentParser(
+        prog="dev.ps1 validate passage bench",
         description="Run and aggregate independent Passage production-runtime seed evaluations."
     )
-    parser.add_argument("--parent-model", type=Path, required=True)
+    parser.add_argument(
+        "--parent-model",
+        type=Path,
+        help="legacy lifecycle parent; not needed for --scene-crossing-model",
+    )
     parser.add_argument("--retirement-start-model", type=Path)
     parser.add_argument("--scene-boundary-model", type=Path)
     parser.add_argument("--scene-cardinality-model", type=Path)
@@ -380,12 +368,29 @@ def main(argv: Sequence[str] | None = None) -> None:
     parser.add_argument("--handoff-robustness", type=int, default=0)
     parser.add_argument("--dataset-workers", type=int, default=1)
     parser.add_argument("--parallelism", type=int, default=4)
-    parser.add_argument("--report-dir", type=Path, required=True)
+    parser.add_argument(
+        "--report-dir",
+        type=Path,
+        help="per-seed cache directory; defaults beside --report",
+    )
     parser.add_argument("--report", type=Path, required=True)
-    parser.add_argument("--reuse-existing", action="store_true")
+    parser.add_argument(
+        "--fresh",
+        action="store_true",
+        help="ignore exact source/model-bound seed caches and rerun every seed",
+    )
+    parser.add_argument("--reuse-existing", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
+    if args.scene_crossing_model is None and args.parent_model is None:
+        parser.error("--parent-model is required unless --scene-crossing-model is supplied")
     if args.parallelism < 1:
         raise ValueError("parallelism must be positive")
+    if args.parallelism > 1 and args.dataset_workers > 1:
+        parser.error(
+            "avoid nested multiprocessing: when --parallelism is greater than 1, "
+            "set --dataset-workers 1; alternatively use --parallelism 1 with "
+            "multiple dataset workers"
+        )
     if args.multi_crossing < 0:
         raise ValueError("multi-crossing must be non-negative")
     if args.continuous_stream < 0:
@@ -398,12 +403,15 @@ def main(argv: Sequence[str] | None = None) -> None:
     if not seeds:
         raise ValueError("at least one seed is required")
 
+    report_dir = args.report_dir or (
+        args.report.parent / f"{args.report.stem}-seeds"
+    )
     rows: list[dict[str, Any]] = []
     cache_hits = 0
     with ThreadPoolExecutor(max_workers=args.parallelism) as pool:
         futures = {}
         for seed in seeds:
-            report_path = args.report_dir / f"seed-{seed}.json"
+            report_path = report_dir / f"seed-{seed}.json"
             future = pool.submit(
                 _evaluate_seed,
                 seed=seed,
@@ -419,7 +427,7 @@ def main(argv: Sequence[str] | None = None) -> None:
                 scene_cardinality_model=args.scene_cardinality_model,
                 scene_crossing_model=args.scene_crossing_model,
                 report_path=report_path,
-                reuse_existing=args.reuse_existing,
+                reuse_existing=not args.fresh,
             )
             futures[future] = seed
         for future in as_completed(futures):

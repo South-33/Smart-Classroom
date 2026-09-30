@@ -2,13 +2,16 @@ from __future__ import annotations
 
 
 from smartcampus.passage.training.installed_replay import (
+    REPLAY_DETECTOR_SHAPE,
     _camera_sample,
     _event_lifecycle_diagnostics,
     _master_seconds_to_role_seconds,
     _role_seconds_to_master_seconds,
+    _recording_session_media,
     _source_only_contract,
     _timing_report,
 )
+from smartcampus.person.ultralytics_tracker import prepare_detector_frame_for_shape
 from smartcampus.passage.training.runtime_tape import lifecycle_windows, recorded_runtime_tape
 from smartcampus.types import PersonTrack
 
@@ -57,6 +60,49 @@ def test_shared_frame_index_timebase_keeps_paired_recorder_clock() -> None:
     assert timing["mode"] == "shared_frame_index"
 
 
+def test_paired_media_time_keeps_reviewed_shared_clock() -> None:
+    truth = {
+        "timebase": {"mode": "paired_media_time"},
+        "source_videos": {
+            "inside": {"frames": 153, "fps": 15.0},
+            "outside": {"frames": 153, "fps": 15.0},
+        },
+    }
+
+    assert _master_seconds_to_role_seconds(5.0, role="outside", truth=truth) == 5.0
+    assert _role_seconds_to_master_seconds(5.0, role="outside", truth=truth) == 5.0
+    timing = _timing_report(truth)
+    assert timing["cross_camera_timing_usable"] is True
+    assert timing["mode"] == "paired_media_time"
+
+
+def test_paired_media_time_is_a_usable_shared_clock() -> None:
+    truth = {
+        "timebase": {"mode": "paired_media_time"},
+        "source_videos": {
+            "inside": {"frames": 153, "fps": 15.0},
+            "outside": {"frames": 153, "fps": 15.0},
+        },
+    }
+
+    assert _master_seconds_to_role_seconds(4.7, role="outside", truth=truth) == 4.7
+    assert _role_seconds_to_master_seconds(4.7, role="outside", truth=truth) == 4.7
+    timing = _timing_report(truth)
+    assert timing["cross_camera_timing_usable"] is True
+    assert timing["mode"] == "paired_media_time"
+
+
+def test_low_resolution_replay_uses_production_detector_canvas() -> None:
+    frame = np.full((270, 480, 3), 17, dtype=np.uint8)
+
+    prepared = prepare_detector_frame_for_shape(frame, REPLAY_DETECTOR_SHAPE)
+
+    assert prepared.shape == (384, 640, 3)
+    assert tuple(prepared[11, 320]) == (114, 114, 114)
+    assert tuple(prepared[12, 320]) == (17, 17, 17)
+    assert tuple(prepared[191, 320]) == (17, 17, 17)
+
+
 def test_legacy_normalized_timebase_round_trips_within_one_master_frame() -> None:
     truth = {
         "source_videos": {
@@ -100,6 +146,40 @@ def test_source_only_contract_binds_paired_media_without_inventing_labels(tmp_pa
     assert contract["hard_negative_intervals"] == []
     assert contract["timebase"]["mode"] == "shared_frame_index"
     assert sources["inside"]["frames"] == sources["outside"]["frames"] == 12
+
+
+def test_recording_session_media_uses_manifest_as_single_front_door(tmp_path: Path) -> None:
+    inside = tmp_path / "camera_a.mp4"
+    outside = tmp_path / "camera_b.mp4"
+    inside.write_bytes(b"inside")
+    outside.write_bytes(b"outside")
+    (tmp_path / "manifest.json").write_text(
+        '{"session_id":"session-123","videos":{"A":"camera_a.mp4","B":"camera_b.mp4"}}',
+        encoding="utf-8",
+    )
+
+    resolved_inside, resolved_outside, session_id = _recording_session_media(tmp_path)
+
+    assert resolved_inside == inside.resolve()
+    assert resolved_outside == outside.resolve()
+    assert session_id == "session-123"
+
+
+def test_recording_session_media_accepts_pulled_video_pair_without_manifest(
+    tmp_path: Path,
+) -> None:
+    session = tmp_path / "session-456"
+    session.mkdir()
+    inside = session / "camera_a.mp4"
+    outside = session / "camera_b.mp4"
+    inside.write_bytes(b"inside")
+    outside.write_bytes(b"outside")
+
+    resolved_inside, resolved_outside, session_id = _recording_session_media(session)
+
+    assert resolved_inside == inside.resolve()
+    assert resolved_outside == outside.resolve()
+    assert session_id == "session-456"
 
 
 def test_camera_sample_contains_only_anonymous_passage_inputs_and_tracker_state() -> None:

@@ -1,0 +1,61 @@
+{
+  "events": [
+    {
+      "description": "Candidate-blind 10 FPS split-camera review. The same backpacked person is visible outside through roughly 111.0 s and begins appearing inside immediately afterward, establishing an outside-to-inside entry.",
+      "direction": "entry",
+      "end_seconds": 112.5,
+      "event_id": "sep21-fresh15-entry-111",
+      "start_seconds": 109.5
+    }
+  ],
+  "hard_negative_intervals": [
+    {
+      "description": "Candidate-blind synchronized review. One person traverses only the outside corridor while the inside camera stays empty; no doorway transfer is visible.",
+      "end_seconds": 28.0,
+      "start_seconds": 20.5
+    },
+    {
+      "description": "Candidate-blind synchronized review. The visible person remains on the outside camera and exits the outside field of view without appearing inside.",
+      "end_seconds": 45.0,
+      "start_seconds": 40.5
+    },
+    {
+      "description": "Candidate-blind synchronized review. A person moves and then remains inside while the outside camera stays empty throughout the reviewed interval; no crossing is visible.",
+      "end_seconds": 196.5,
+      "start_seconds": 178.5
+    },
+    {
+      "description": "Candidate-blind 5 FPS split-camera review. One person remains inside while an independent backpacked passer traverses only the outside camera and leaves; no cross-camera transfer is visible.",
+      "end_seconds": 280.1,
+      "start_seconds": 275.5
+    }
+  ],
+  "review": {
+    "candidate_output_opened_before_truth": false,
+    "kind": "video_agent_review",
+    "limits": "Only promoted reviewed findings are certified. Unreviewed spans are not claimed event-free.",
+    "reviewer": "ChatGPT agent",
+    "reviewer_kind": "agent_visual_review",
+    "source_review": "D:\\Project\\SmartCampus2\\output\\passage\\p038-blind-141635\\review.json"
+  },
+  "schema_version": 1,
+  "session_id": "20260921_141635_d133a035",
+  "source_videos": {
+    "inside": {
+      "fps": 15.0,
+      "frames": 4468,
+      "sha256": "e012acece63f3cf4fc568da9d6a95c3479c2b967ae86c12e4396dca69614f3dd"
+    },
+    "outside": {
+      "fps": 15.0,
+      "frames": 4468,
+      "sha256": "e76af8c4b6a530592f1cd46ae06774c7c5c9a9d20d90652d8daa09382185e816"
+    }
+  },
+  "timebase": {
+    "master_camera": "inside",
+    "master_file": "camera_a.mp4",
+    "mode": "paired_media_time",
+    "note": "Paired recorder media. Truth is limited to explicitly reviewed findings promoted from video review."
+  }
+}

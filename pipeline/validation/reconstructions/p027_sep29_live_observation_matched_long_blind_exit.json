@@ -1,0 +1,116 @@
+{
+  "schema_version": 2,
+  "mode": "passage-real-failure-reconstruction",
+  "case_id": "sep29-live-observation-matched-long-blind-exit",
+  "real_evidence": {
+    "source": "output/passage/fresh_blind_sep29/20260929_134622_30e4d0cd/samples.jsonl",
+    "camera_role": "both",
+    "interval_ms": {
+      "start": 91000.0,
+      "end": 95000.0
+    },
+    "truth": "crossing",
+    "failure_type": "false_negative",
+    "notes": "Blind-reviewed Sep29 exit. Live sidecar source loss is 91.052 s and outside birth is 94.533 s. The first sampled outside track is heavily edge-clipped with confidence 0.316, normalized x-center about 0.87 and normalized box height about 0.22 before confidence rises on later samples."
+  },
+  "observation_contract": {
+    "inspect": [
+      "person bbox/confidence",
+      "pose keypoints/confidence/missingness",
+      "local track lifecycle",
+      "camera role/source timing",
+      "model crossing probability"
+    ],
+    "runtime_inputs_must_not_include": [
+      "real truth label",
+      "synthetic actor id",
+      "person identity",
+      "hand-authored failure label"
+    ]
+  },
+  "synthetic_family": {
+    "status": "reproducing",
+    "mechanism": "true exit with an early inside-camera disappearance followed by a weak clipped outside-camera edge observation several seconds later",
+    "generator": {
+      "actors": [
+        {
+          "scenario": "exit",
+          "x": [
+            2.58,
+            2.66
+          ],
+          "height_m": [
+            1.58,
+            1.9
+          ],
+          "start_ms": [
+            650.0,
+            950.0
+          ],
+          "speed_m_s": [
+            0.48,
+            0.65
+          ],
+          "motion_style": "normal"
+        }
+      ],
+      "pose": {},
+      "cadence": {},
+      "camera": {},
+      "visibility": {
+        "inside_min_center_y_m": [
+          1.38,
+          1.50
+        ],
+        "outside_max_center_y_m": [
+          -1.08,
+          -0.98
+        ]
+      },
+      "detector_artifacts": {},
+      "detector": {
+        "base_dropout_probability": 0.0,
+        "visibility_dropout_weight": 0.0,
+        "scale_dropout_weight": 0.0,
+        "clipping_dropout_weight": 0.0,
+        "max_burst_frames": 1,
+        "center_jitter_fraction": 0.0,
+        "size_jitter_fraction": 0.0,
+        "maximum_confidence_penalty": 0.0,
+        "low_confidence_probability": 0.0,
+        "low_confidence_risk_weight": 0.0,
+        "difficult_confidence_regime_probability": 1.0,
+        "difficult_confidence_probability_boost": 0.0,
+        "difficult_confidence_scale": [
+          0.42,
+          0.60
+        ],
+        "low_confidence_max_burst_frames": 1,
+        "low_confidence_continue_probability": 0.0,
+        "low_confidence_recovery_frames": 0
+      },
+      "fps": 15.0
+    },
+    "variation_axes": [
+      "crossing speed and duration",
+      "world-space source visibility cutoff",
+      "world-space destination visibility onset",
+      "doorway lane",
+      "person height",
+      "bounded difficult-confidence scale",
+      "camera cadence"
+    ],
+    "acceptance": [
+      "production-tracker source-loss to destination-birth gaps remain near the observed multi-second regime on independent seeds",
+      "destination births are weak edge observations rather than clean 0.98-confidence detections",
+      "destination birth geometry broadly overlaps the live sidecar without exposing absolute coordinates to the lifecycle adapter",
+      "V46 remains systematically under-detecting before any model changes",
+      "a matched no-crossing control can reproduce the same observable onset envelope"
+    ]
+  },
+  "next_steps": [
+    "audit production-tracker lifecycle gaps and first destination birth geometry/confidence on independent seeds",
+    "verify V46 still misses the repaired positive family",
+    "build a matched no-crossing control only after the positive reproducer passes"
+  ]
+}

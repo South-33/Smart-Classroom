@@ -1,8 +1,9 @@
 from __future__ import annotations
 
 from copy import deepcopy
-from dataclasses import asdict
+from dataclasses import asdict, replace
 import json
+from pathlib import Path
 
 import pytest
 
@@ -96,6 +97,184 @@ def test_speed_changes_traversal_and_truth_consistently():
         (_truth(slow.world)[0].timestamp_ms - a.start_ms) / 2)
 
 
+def test_hidden_exit_prefix_retreat_matches_visible_exit_without_crossing():
+    from smartcampus.passage.training.curriculum import _truth
+    from smartcampus.passage.training.failure_reconstruction import actor_at_speed
+    from smartcampus.passage.training.worlds import Actor, CrowdedWorld, actor_state
+
+    base = dict(actor_id="actor-0", x=2.35, height=1.72, start_ms=700.0)
+    exit_actor = actor_at_speed(Actor(scenario="exit", **base), 0.58)
+    retreat_actor = actor_at_speed(
+        Actor(scenario="hidden_exit_prefix_retreat", **base),
+        0.58,
+    )
+
+    assert retreat_actor.end_ms == pytest.approx(exit_actor.end_ms, abs=0.1)
+    duration = exit_actor.end_ms - exit_actor.start_ms
+    for fraction in (0.0, 0.08, 0.16, 0.20, 0.25):
+        timestamp_ms = exit_actor.start_ms + fraction * duration
+        exit_state = actor_state(exit_actor, timestamp_ms)
+        retreat_state = actor_state(retreat_actor, timestamp_ms)
+        assert exit_state is not None and retreat_state is not None
+        assert retreat_state[0] == pytest.approx(exit_state[0], abs=1e-8)
+
+    for fraction in (0.25, 0.50, 0.75, 1.0):
+        timestamp_ms = retreat_actor.start_ms + fraction * (
+            retreat_actor.end_ms - retreat_actor.start_ms
+        )
+        state = actor_state(retreat_actor, timestamp_ms)
+        assert state is not None
+        assert state[0][1] > 0.0
+
+    world = CrowdedWorld(
+        world_id="hidden-prefix",
+        split="unit",
+        seed=1,
+        pattern="reconstruction",
+        actors=(retreat_actor,),
+    )
+    assert _truth(world) == []
+
+
+def test_hidden_entry_prefix_retreat_matches_visible_near_jamb_entry_without_crossing():
+    from smartcampus.passage.training.curriculum import _truth
+    from smartcampus.passage.training.failure_reconstruction import actor_at_speed
+    from smartcampus.passage.training.worlds import Actor, CrowdedWorld, actor_state
+
+    base = dict(actor_id="actor-0", x=2.83, height=1.72, start_ms=500.0)
+    entry_actor = actor_at_speed(Actor(scenario="near_jamb_entry", **base), 1.1)
+    retreat_actor = actor_at_speed(
+        Actor(scenario="hidden_entry_prefix_retreat", **base),
+        1.1,
+    )
+
+    assert retreat_actor.end_ms == pytest.approx(entry_actor.end_ms, abs=0.1)
+    duration = entry_actor.end_ms - entry_actor.start_ms
+    for fraction in (0.0, 0.20, 0.40, 0.4375):
+        timestamp_ms = entry_actor.start_ms + fraction * duration
+        entry_state = actor_state(entry_actor, timestamp_ms)
+        retreat_state = actor_state(retreat_actor, timestamp_ms)
+        assert entry_state is not None and retreat_state is not None
+        assert retreat_state[0] == pytest.approx(entry_state[0], abs=1e-8)
+
+    for fraction in (0.0, 0.4375, 0.50, 0.75, 1.0):
+        timestamp_ms = retreat_actor.start_ms + fraction * (
+            retreat_actor.end_ms - retreat_actor.start_ms
+        )
+        state = actor_state(retreat_actor, timestamp_ms)
+        assert state is not None
+        assert state[0][1] < 0.0
+
+    world = CrowdedWorld(
+        world_id="hidden-entry-prefix",
+        split="unit",
+        seed=1,
+        pattern="reconstruction",
+        actors=(retreat_actor,),
+    )
+    assert _truth(world) == []
+
+
+def test_inside_entry_suffix_matches_visible_near_jamb_entry_without_crossing():
+    from smartcampus.passage.training.curriculum import _truth
+    from smartcampus.passage.training.failure_reconstruction import actor_at_speed
+    from smartcampus.passage.training.worlds import Actor, CrowdedWorld, actor_state
+
+    base = dict(actor_id="actor-0", x=2.83, height=1.72, start_ms=500.0)
+    entry_actor = actor_at_speed(Actor(scenario="near_jamb_entry", **base), 1.1)
+    suffix_actor = actor_at_speed(Actor(scenario="inside_entry_suffix", **base), 1.1)
+
+    assert suffix_actor.end_ms == pytest.approx(entry_actor.end_ms, abs=0.1)
+    duration = entry_actor.end_ms - entry_actor.start_ms
+    for fraction in (0.5625, 0.60, 0.80, 1.0):
+        timestamp_ms = entry_actor.start_ms + fraction * duration
+        entry_state = actor_state(entry_actor, timestamp_ms)
+        suffix_state = actor_state(suffix_actor, timestamp_ms)
+        assert entry_state is not None and suffix_state is not None
+        assert suffix_state[0] == pytest.approx(entry_state[0], abs=1e-8)
+
+    for fraction in (0.0, 0.25, 0.50, 0.5625, 0.75, 1.0):
+        timestamp_ms = suffix_actor.start_ms + fraction * (
+            suffix_actor.end_ms - suffix_actor.start_ms
+        )
+        state = actor_state(suffix_actor, timestamp_ms)
+        assert state is not None
+        assert state[0][1] > 0.0
+
+    world = CrowdedWorld(
+        world_id="inside-entry-suffix",
+        split="unit",
+        seed=1,
+        pattern="reconstruction",
+        actors=(suffix_actor,),
+    )
+    assert _truth(world) == []
+
+
+def test_short_gap_entry_counterfactual_is_runtime_observation_equivalent():
+    from smartcampus.passage.training.train import samples_for_world
+    from smartcampus.passage.training.worlds import truth_for_crowded_world
+
+    positive_spec = json.loads(
+        Path("pipeline/validation/reconstructions/p034_short_gap_entry_positive_control.json")
+        .read_text(encoding="utf-8")
+    )
+    negative_spec = json.loads(
+        Path(
+            "pipeline/validation/reconstructions/"
+            "p034_short_gap_entry_observation_matched_negative.json"
+        ).read_text(encoding="utf-8")
+    )
+    positive = next(generate_family(positive_spec, count=1, split="p034-unit-pos", base_seed=20272360))
+    negative = next(generate_family(negative_spec, count=1, split="p034-unit-neg", base_seed=20272360))
+    negative = replace(negative, world=replace(negative.world, seed=positive.world.seed))
+
+    assert len(truth_for_crowded_world(positive.world)) == 1
+    assert truth_for_crowded_world(negative.world) == []
+
+    positive_build = samples_for_world(positive, include_pose=True)
+    negative_build = samples_for_world(negative, include_pose=True)
+    assert positive_build.tape is not None
+    assert negative_build.tape is not None
+    assert positive_build.tape == negative_build.tape
+
+
+def test_outside_exit_suffix_matches_real_exit_suffix_without_crossing():
+    from smartcampus.passage.training.curriculum import _truth
+    from smartcampus.passage.training.failure_reconstruction import actor_at_speed
+    from smartcampus.passage.training.worlds import Actor, CrowdedWorld, actor_state
+
+    base = dict(actor_id="actor-0", x=2.35, height=1.72, start_ms=700.0)
+    exit_actor = actor_at_speed(Actor(scenario="exit", **base), 0.58)
+    suffix_actor = actor_at_speed(
+        Actor(scenario="outside_exit_suffix", **base),
+        0.58,
+    )
+
+    for suffix_fraction in (0.0, 0.25, 0.50, 0.75, 1.0):
+        exit_fraction = 0.80 + 0.20 * suffix_fraction
+        exit_timestamp = exit_actor.start_ms + exit_fraction * (
+            exit_actor.end_ms - exit_actor.start_ms
+        )
+        suffix_timestamp = suffix_actor.start_ms + suffix_fraction * (
+            suffix_actor.end_ms - suffix_actor.start_ms
+        )
+        exit_state = actor_state(exit_actor, exit_timestamp)
+        suffix_state = actor_state(suffix_actor, suffix_timestamp)
+        assert exit_state is not None and suffix_state is not None
+        assert suffix_state[0] == pytest.approx(exit_state[0], abs=1e-8)
+        assert suffix_state[0][1] < 0.0
+
+    world = CrowdedWorld(
+        world_id="outside-suffix",
+        split="unit",
+        seed=1,
+        pattern="reconstruction",
+        actors=(suffix_actor,),
+    )
+    assert _truth(world) == []
+
+
 def test_generated_family_runs_through_production_tracker_and_pose_matching():
     from smartcampus.passage.training.train import samples_for_world
 
@@ -146,6 +325,25 @@ def test_reconstruction_family_can_vary_near_camera_path_and_effective_camera_do
     }
     assert -0.30 <= item.observation_options["visibility"]["outside_max_center_y_m"] <= -0.10
     assert samples_for_world(item).runtime_samples
+
+
+def test_reconstruction_family_supports_actor_specific_visibility_blackouts():
+    spec = _spec()
+    spec["synthetic_family"]["generator"]["visibility"] = {
+        "forced_actor_blackout_progress": [
+            ["inside", "actor-0", [0.24, 0.28], [0.36, 0.40]],
+        ],
+    }
+
+    item = next(generate_family(spec, count=1, split="blackout", base_seed=31))
+    blackouts = item.observation_options["visibility"]["forced_actor_blackout_progress"]
+
+    assert len(blackouts) == 1
+    role, actor_id, start, end = blackouts[0]
+    assert role == "inside"
+    assert actor_id == "actor-0"
+    assert 0.24 <= start <= 0.28
+    assert 0.36 <= end <= 0.40
 
 
 def test_reconstruction_family_supports_approach_then_exit_continuation():

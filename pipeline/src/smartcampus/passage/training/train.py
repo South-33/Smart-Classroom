@@ -82,6 +82,7 @@ from .runtime_tape import (
     predicted_direction,
     settle_boundary_predictions,
 )
+from .source_binding import sha256_file
 from .timing import (
     DEFAULT_CAMERA_TIMING_PROFILE,
     DEFAULT_TEMPORAL_PHASE_PROFILE,
@@ -179,6 +180,8 @@ class WorldSampleBuild:
     samples: list[TrackSample]
     runtime_samples: list[RuntimeDecisionSample]
     mixed_actor_tracks: int
+    fragmented_actor_role_pairs: int
+    max_track_ids_per_actor_role: int
     insufficient_observation_tracks: int
     ambiguous_scorer_windows: int
     redundant_event_endpoint_labels: int
@@ -188,6 +191,11 @@ class WorldSampleBuild:
     observable_event_keys: set[tuple[str, str, str, float]]
     sequence_omitted_event_keys: set[tuple[str, str, str, float]]
     tape: RuntimeTape | None = None
+    reacquired_actor_role_pairs: int = 0
+    max_same_track_gap_ms: float = 0.0
+    concurrent_actor_role_pairs: int = 0
+    max_concurrent_track_ids_per_actor_role: int = 0
+    fragmented_actor_camera_roles: frozenset[tuple[str, str]] = frozenset()
 
 
 @dataclass(slots=True)
@@ -196,6 +204,8 @@ class DatasetBuild:
     runtime_samples: list[RuntimeDecisionSample]
     worlds: int
     mixed_actor_tracks: int
+    fragmented_actor_role_pairs: int
+    max_track_ids_per_actor_role: int
     insufficient_observation_tracks: int
     ambiguous_scorer_windows: int
     redundant_event_endpoint_labels: int
@@ -209,6 +219,10 @@ class DatasetBuild:
     observable_event_keys: frozenset[tuple[str, str, str, float]]
     unobservable_truth_preview: list[dict[str, Any]]
     sequence_omitted_truth_preview: list[dict[str, Any]]
+    reacquired_actor_role_pairs: int = 0
+    max_same_track_gap_ms: float = 0.0
+    concurrent_actor_role_pairs: int = 0
+    max_concurrent_track_ids_per_actor_role: int = 0
 
 
 def _zero_curriculum_counts() -> CurriculumCounts:
@@ -247,6 +261,27 @@ def _merge_dataset_builds(*parts: DatasetBuild) -> DatasetBuild:
         runtime_samples=runtime_samples,
         worlds=sum(part.worlds for part in parts),
         mixed_actor_tracks=sum(part.mixed_actor_tracks for part in parts),
+        fragmented_actor_role_pairs=sum(
+            part.fragmented_actor_role_pairs for part in parts
+        ),
+        max_track_ids_per_actor_role=max(
+            (part.max_track_ids_per_actor_role for part in parts),
+            default=0,
+        ),
+        reacquired_actor_role_pairs=sum(
+            part.reacquired_actor_role_pairs for part in parts
+        ),
+        max_same_track_gap_ms=max(
+            (part.max_same_track_gap_ms for part in parts),
+            default=0.0,
+        ),
+        concurrent_actor_role_pairs=sum(
+            part.concurrent_actor_role_pairs for part in parts
+        ),
+        max_concurrent_track_ids_per_actor_role=max(
+            (part.max_concurrent_track_ids_per_actor_role for part in parts),
+            default=0,
+        ),
         insufficient_observation_tracks=sum(part.insufficient_observation_tracks for part in parts),
         ambiguous_scorer_windows=sum(part.ambiguous_scorer_windows for part in parts),
         redundant_event_endpoint_labels=sum(part.redundant_event_endpoint_labels for part in parts),
@@ -439,14 +474,6 @@ def _build_or_load_population(
     }
 
 
-def _sha256_file(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as handle:
-        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
-
-
 def _dataset_cache_binding(
     *,
     split: str,
@@ -465,7 +492,7 @@ def _dataset_cache_binding(
     except ValueError:
         tracker_identifier = str(tracker)
     source_hashes = {
-        relative: _sha256_file(_REPO_ROOT / relative)
+        relative: sha256_file(_REPO_ROOT / relative)
         for relative in _DATASET_CACHE_SOURCE_PATHS
     }
     local_contract_source = "\n\n".join(
@@ -510,7 +537,7 @@ def _dataset_cache_binding(
         "family_count": family_count if family_specs else 0,
         "base_seed": int(base_seed),
         "tracker_path": tracker_identifier,
-        "tracker_sha256": _sha256_file(tracker),
+        "tracker_sha256": sha256_file(tracker),
         "camera_pitch_sensitivity": bool(camera_pitch_sensitivity),
         "start_observe_seconds": float(start_observe_seconds),
         "camera_geometry_profile": ACTIVE_CAMERA_GEOMETRY_PROFILE,
@@ -575,7 +602,7 @@ def _build_or_load_dataset(
         return dataset, {
             "path": str(cache_path),
             "loaded": True,
-            "sha256": _sha256_file(cache_path),
+            "sha256": sha256_file(cache_path),
         }
 
     cached = load_existing()
@@ -624,7 +651,7 @@ def _build_or_load_dataset(
         return dataset, {
             "path": str(cache_path),
             "loaded": False,
-            "sha256": _sha256_file(cache_path),
+            "sha256": sha256_file(cache_path),
         }
 
 
@@ -769,6 +796,16 @@ def _label_lifecycle_windows(
 
     sources_by_key: dict[tuple[str, int, int], tuple[str, ...]] = {}
     actors_by_track: dict[tuple[str, int], set[str]] = defaultdict(set)
+    track_ids_by_actor_role: dict[tuple[str, str], set[int]] = defaultdict(set)
+    track_ids_by_actor_camera_role: dict[
+        tuple[str, str], set[int]
+    ] = defaultdict(set)
+    observation_times_by_actor_track: dict[
+        tuple[str, str, int], list[float]
+    ] = defaultdict(list)
+    track_ids_by_actor_role_frame: dict[
+        tuple[str, str, int], set[int]
+    ] = defaultdict(set)
     for label in scorer_labels:
         key = (
             str(label["slot_id"]),
@@ -778,6 +815,36 @@ def _label_lifecycle_windows(
         sources = _scorer_sources(label)
         sources_by_key[key] = sources
         actors_by_track[(key[0], key[1])].update(sources)
+        for actor_id in sources:
+            track_ids_by_actor_role[(key[0], actor_id)].add(key[1])
+            track_ids_by_actor_camera_role[
+                (str(label["camera_role"]), actor_id)
+            ].add(key[1])
+            track_ids_by_actor_role_frame[(key[0], actor_id, key[2])].add(key[1])
+            if label.get("timestamp_ms") is not None:
+                observation_times_by_actor_track[(key[0], actor_id, key[1])].append(
+                    float(label["timestamp_ms"])
+                )
+
+    reacquired_actor_roles: set[tuple[str, str]] = set()
+    max_same_track_gap_ms = 0.0
+    for (slot_id, actor_id, _track_id), timestamps in observation_times_by_actor_track.items():
+        ordered = sorted(timestamps)
+        for left, right in zip(ordered, ordered[1:], strict=False):
+            gap_ms = float(right) - float(left)
+            max_same_track_gap_ms = max(max_same_track_gap_ms, gap_ms)
+            if gap_ms >= 500.0:
+                reacquired_actor_roles.add((slot_id, actor_id))
+
+    concurrent_actor_roles = {
+        (slot_id, actor_id)
+        for (slot_id, actor_id, _frame_index), track_ids in track_ids_by_actor_role_frame.items()
+        if len(track_ids) > 1
+    }
+    max_concurrent_track_ids_per_actor_role = max(
+        (len(track_ids) for track_ids in track_ids_by_actor_role_frame.values()),
+        default=0,
+    )
 
     runtime_samples = [
         RuntimeDecisionSample(
@@ -888,6 +955,22 @@ def _label_lifecycle_windows(
         samples=samples,
         runtime_samples=runtime_samples,
         mixed_actor_tracks=sum(len(actors) > 1 for actors in actors_by_track.values()),
+        fragmented_actor_role_pairs=sum(
+            len(track_ids) > 1 for track_ids in track_ids_by_actor_role.values()
+        ),
+        max_track_ids_per_actor_role=max(
+            (len(track_ids) for track_ids in track_ids_by_actor_role.values()),
+            default=0,
+        ),
+        reacquired_actor_role_pairs=len(reacquired_actor_roles),
+        max_same_track_gap_ms=max_same_track_gap_ms,
+        concurrent_actor_role_pairs=len(concurrent_actor_roles),
+        max_concurrent_track_ids_per_actor_role=max_concurrent_track_ids_per_actor_role,
+        fragmented_actor_camera_roles=frozenset(
+            key
+            for key, track_ids in track_ids_by_actor_camera_role.items()
+            if len(track_ids) > 1
+        ),
         insufficient_observation_tracks=int(lifecycle_counters.get("tracks_without_windows", 0)),
         ambiguous_scorer_windows=ambiguous_scorer_windows,
         redundant_event_endpoint_labels=redundant_event_endpoint_labels,
@@ -1019,6 +1102,12 @@ def build_dataset(
     samples: list[TrackSample] = []
     runtime_samples: list[RuntimeDecisionSample] = []
     mixed_actor_tracks = 0
+    fragmented_actor_role_pairs = 0
+    max_track_ids_per_actor_role = 0
+    reacquired_actor_role_pairs = 0
+    max_same_track_gap_ms = 0.0
+    concurrent_actor_role_pairs = 0
+    max_concurrent_track_ids_per_actor_role = 0
     insufficient_observation_tracks = 0
     ambiguous_scorer_windows = 0
     redundant_event_endpoint_labels = 0
@@ -1055,6 +1144,21 @@ def build_dataset(
             samples.extend(world_build.samples)
             runtime_samples.extend(world_build.runtime_samples)
             mixed_actor_tracks += world_build.mixed_actor_tracks
+            fragmented_actor_role_pairs += world_build.fragmented_actor_role_pairs
+            max_track_ids_per_actor_role = max(
+                max_track_ids_per_actor_role,
+                world_build.max_track_ids_per_actor_role,
+            )
+            reacquired_actor_role_pairs += world_build.reacquired_actor_role_pairs
+            max_same_track_gap_ms = max(
+                max_same_track_gap_ms,
+                world_build.max_same_track_gap_ms,
+            )
+            concurrent_actor_role_pairs += world_build.concurrent_actor_role_pairs
+            max_concurrent_track_ids_per_actor_role = max(
+                max_concurrent_track_ids_per_actor_role,
+                world_build.max_concurrent_track_ids_per_actor_role,
+            )
             insufficient_observation_tracks += world_build.insufficient_observation_tracks
             ambiguous_scorer_windows += world_build.ambiguous_scorer_windows
             redundant_event_endpoint_labels += world_build.redundant_event_endpoint_labels
@@ -1095,6 +1199,12 @@ def build_dataset(
         runtime_samples=runtime_samples,
         worlds=len(items),
         mixed_actor_tracks=mixed_actor_tracks,
+        fragmented_actor_role_pairs=fragmented_actor_role_pairs,
+        max_track_ids_per_actor_role=max_track_ids_per_actor_role,
+        reacquired_actor_role_pairs=reacquired_actor_role_pairs,
+        max_same_track_gap_ms=max_same_track_gap_ms,
+        concurrent_actor_role_pairs=concurrent_actor_role_pairs,
+        max_concurrent_track_ids_per_actor_role=max_concurrent_track_ids_per_actor_role,
         insufficient_observation_tracks=insufficient_observation_tracks,
         ambiguous_scorer_windows=ambiguous_scorer_windows,
         redundant_event_endpoint_labels=redundant_event_endpoint_labels,
@@ -2258,6 +2368,14 @@ def run_experiment(
             "dataset_cache": train_cache_receipt,
             "train_label_counts": dict(Counter(sample.label for sample in training_samples)),
             "train_mixed_actor_tracks_observed": train.mixed_actor_tracks,
+            "train_fragmented_actor_role_pairs": train.fragmented_actor_role_pairs,
+            "train_max_track_ids_per_actor_role": train.max_track_ids_per_actor_role,
+            "train_reacquired_actor_role_pairs": train.reacquired_actor_role_pairs,
+            "train_max_same_track_gap_ms": train.max_same_track_gap_ms,
+            "train_concurrent_actor_role_pairs": train.concurrent_actor_role_pairs,
+            "train_max_concurrent_track_ids_per_actor_role": (
+                train.max_concurrent_track_ids_per_actor_role
+            ),
             "train_insufficient_observation_tracks": train.insufficient_observation_tracks,
             "train_ambiguous_scorer_windows": train.ambiguous_scorer_windows,
             "train_redundant_event_endpoint_labels": train.redundant_event_endpoint_labels,
@@ -2274,6 +2392,14 @@ def run_experiment(
             "labelled_samples": len(evaluation.samples),
             "label_counts": dict(Counter(sample.label for sample in evaluation.samples)),
             "mixed_actor_tracks_observed": evaluation.mixed_actor_tracks,
+            "fragmented_actor_role_pairs": evaluation.fragmented_actor_role_pairs,
+            "max_track_ids_per_actor_role": evaluation.max_track_ids_per_actor_role,
+            "reacquired_actor_role_pairs": evaluation.reacquired_actor_role_pairs,
+            "max_same_track_gap_ms": evaluation.max_same_track_gap_ms,
+            "concurrent_actor_role_pairs": evaluation.concurrent_actor_role_pairs,
+            "max_concurrent_track_ids_per_actor_role": (
+                evaluation.max_concurrent_track_ids_per_actor_role
+            ),
             "insufficient_observation_tracks": evaluation.insufficient_observation_tracks,
             "ambiguous_scorer_windows": evaluation.ambiguous_scorer_windows,
             "redundant_event_endpoint_labels": evaluation.redundant_event_endpoint_labels,

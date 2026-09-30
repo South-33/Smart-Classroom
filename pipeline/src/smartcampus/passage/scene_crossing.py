@@ -26,6 +26,8 @@ from .scene_boundary import scene_person_features
 
 SAMPLE_HZ = 20.0
 SAMPLE_PERIOD_MS = 1_000.0 / SAMPLE_HZ
+TEMPORAL_DILATIONS = (1, 2, 4, 8, 16, 32)
+TEMPORAL_RECEPTIVE_SPAN_MS = 2.0 * sum(TEMPORAL_DILATIONS) * SAMPLE_PERIOD_MS
 SAMPLE_POLICY = "phase_locked_latest_only"
 MAX_CAMERA_AGE_MS = 300.0
 MAX_PEOPLE = 8
@@ -36,6 +38,11 @@ MOTION_DIM = 7 + 6 * len(MOTION_HORIZONS_MS)
 PERSON_DIM = BASE_PERSON_DIM + MOTION_DIM
 MOTION_MAX_GAP_MS = 1_500.0
 MAX_TRACK_STATES_PER_SLOT = 32
+LOST_TRACKLET_MAX_AGE_MS = MOTION_MAX_GAP_MS
+RETIRED_TRACKLET_MAX_AGE_MS = 2_500.0
+V46_LOST_TRACKLET_POLICY = "recent_lost_sfsort_tokens_motion_marker"
+LOST_TRACKLET_POLICY = V46_LOST_TRACKLET_POLICY
+RETIRED_MEMORY_TRACKLET_POLICY = "recent_lost_and_retired_sfsort_tokens_motion_markers"
 CAMERA_META_DIM = 4
 CAMERA_EMBED_DIM = 64
 PERSON_EMBED_DIM = 32
@@ -45,14 +52,83 @@ DIRECTIONS = ("entry", "exit")
 EVENT_LANES = ("primary", "overflow")
 CAMERA_ROLES = ("inside", "outside")
 DECISION_DELAY_MS = 700.0
+EVENT_SUPPORT_MAX_DELAY_MS = 3_000.0
+EVENT_SUPPORT_LOOKBACK_MS = TEMPORAL_RECEPTIVE_SPAN_MS
+EVENT_SUPPORT_ROLE_SLACK_MS = 300.0
+EVENT_SUPPORT_EXTENDED_SOURCE_STABILITY_MS = EVENT_SUPPORT_MAX_DELAY_MS
+EVENT_SUPPORT_COUNTERFLOW_PAIR_MAX_GAP_MS = EVENT_SUPPORT_ROLE_SLACK_MS
+EVENT_SUPPORT_ENDPOINT_MAX_AGE_MS = MAX_CAMERA_AGE_MS + SAMPLE_PERIOD_MS
+# P037 synthetic-only calibration over 96 broad-camera near-jamb entries and
+# 96 varied same-side pass-by negatives found this conservative boundary
+# rejected 0/96 true-entry source candidates while rejecting 26/52 negatives
+# that produced an anonymous outside-loss -> inside-birth pair. This is an
+# entry-source settlement veto only. It does not alter V46 logits, exits,
+# ambiguous/multi-person count edges, or support without a causal endpoint.
+EVENT_SUPPORT_ENTRY_SOURCE_MAX_ABS_NORMALIZED_VX = 1.5
+# The model can legitimately place a decoded peak well after source-camera
+# disappearance because its causal receptive span is 6.3 s. Keep future
+# settlement bounded at 3 s, but retain source-side support for the same causal
+# history the model was allowed to use. Long-range bridges are more ambiguous,
+# so an old source departure is usable only when that source camera did not
+# already produce another departure during the ordinary 3 s support horizon.
+# This rejects repeated source-side churn without requiring the destination
+# track to stay continuously visible after a genuine blind-zone transfer.
+EVENT_SUPPORT_POLICY = (
+    "directional_count_edges_entry_source_motion_qualified_plus_balanced_counterflow"
+)
 EVENT_LANE_REUSE_MS = 600.0
 PEAK_REFRACTORY_MS = 150.0
 PEAK_PROMINENCE = 0.20
-CHECKPOINT_VERSION = "scene-crossing-continuous-v44"
+LEGACY_CHECKPOINT_VERSION = "scene-crossing-continuous-v44"
+V46_CHECKPOINT_VERSION = "scene-crossing-continuous-v46"
+RETIRED_MEMORY_CHECKPOINT_VERSION = "scene-crossing-continuous-v56"
+ENDPOINT_FALLBACK_CHECKPOINT_VERSION = "scene-crossing-continuous-v46-endpoint-residual-v1"
+CHECKPOINT_VERSION = V46_CHECKPOINT_VERSION
 TEMPORAL_NORMALIZATION = "per_timestep_layernorm"
 OUTPUT_CONTRACT = "directional_reusable_two_lane_binary_logits"
 DECODER_POLICY = "independent_lane_sigmoid_local_peak_with_min_peak_prominence"
 PERSON_POOLING = "sum_mean_max_plus_learned_set_slots"
+RESIDUAL_ADAPTER_KIND = "frozen_v46_hidden_mlp_v1"
+TURNOVER_RESIDUAL_ADAPTER_KIND = "frozen_v46_hidden_turnover_mlp_v1"
+TEMPORAL_TURNOVER_RESIDUAL_ADAPTER_KIND = "frozen_v46_temporal_turnover_tcn_v1"
+CONTEXT_GATED_TEMPORAL_FLOW_ADAPTER_KIND = (
+    "frozen_v46_hidden_temporal_turnover_fusion_mlp_v1"
+)
+LIFECYCLE_EVENT_RESIDUAL_ADAPTER_KIND = "frozen_v46_rich_lifecycle_event_tcn_v1"
+RESIDUAL_ADAPTER_KINDS = (
+    RESIDUAL_ADAPTER_KIND,
+    TURNOVER_RESIDUAL_ADAPTER_KIND,
+    TEMPORAL_TURNOVER_RESIDUAL_ADAPTER_KIND,
+    CONTEXT_GATED_TEMPORAL_FLOW_ADAPTER_KIND,
+    LIFECYCLE_EVENT_RESIDUAL_ADAPTER_KIND,
+)
+DEFAULT_RESIDUAL_ADAPTER_HIDDEN = 16
+TURNOVER_FEATURES_PER_CAMERA = 3
+TURNOVER_FEATURE_DIM = len(CAMERA_ROLES) * TURNOVER_FEATURES_PER_CAMERA
+LIFECYCLE_EVENT_KINDS = ("birth", "loss")
+LIFECYCLE_EVENT_FEATURE_NAMES = (
+    "count",
+    "confidence",
+    "association_cost",
+    "association_margin",
+    "normalized_vx_750",
+    "vh_750",
+)
+LIFECYCLE_EVENT_FEATURES_PER_BUCKET = len(LIFECYCLE_EVENT_FEATURE_NAMES)
+LIFECYCLE_EVENT_DIM = (
+    len(CAMERA_ROLES) * len(LIFECYCLE_EVENT_KINDS) * LIFECYCLE_EVENT_FEATURES_PER_BUCKET
+)
+ENDPOINT_FALLBACK_POLICY = "anonymous_lifecycle_endpoint_residual_v1"
+ENDPOINT_FALLBACK_FEATURES = (
+    "src_assoc_cost",
+    "dst_conf_delta_700",
+    "src_assoc_margin",
+    "src_norm_vx_750",
+    "dst_norm_dy_700",
+    "dst_assoc_margin",
+    "src_vh_750",
+    "dst_dec_conf",
+)
 
 
 def _sha256(path: Path) -> str:
@@ -111,12 +187,13 @@ class AnonymousSetPool(nn.Module):
 @dataclass(slots=True)
 class SceneCrossingStepState:
     block_inputs: tuple[deque[torch.Tensor], ...]
+    adapter_block_inputs: tuple[deque[torch.Tensor], ...] = ()
 
 
 class SceneCrossingModel(nn.Module):
     """Joint anonymous two-camera causal crossing-event model."""
 
-    DILATIONS = (1, 2, 4, 8, 16, 32)
+    DILATIONS = TEMPORAL_DILATIONS
 
     def __init__(self) -> None:
         super().__init__()
@@ -178,16 +255,28 @@ class SceneCrossingModel(nn.Module):
         people: torch.Tensor,
         people_mask: torch.Tensor,
         camera_meta: torch.Tensor,
+        lifecycle_events: torch.Tensor | None = None,
     ) -> torch.Tensor:
         """Return causal primary/overflow entry/exit logits per timestep."""
+
+        del lifecycle_events
+        hidden = self._forward_hidden(people, people_mask, camera_meta)
+        logits = self.head(hidden)
+        return logits.reshape(*logits.shape[:-1], len(DIRECTIONS), len(EVENT_LANES))
+
+    def _forward_hidden(
+        self,
+        people: torch.Tensor,
+        people_mask: torch.Tensor,
+        camera_meta: torch.Tensor,
+    ) -> torch.Tensor:
+        """Return the final causal hidden state before the event readout."""
 
         frame = self._pool_frame(self.person(people), people_mask, camera_meta)
         hidden = frame.transpose(1, 2)
         for block in self.temporal:
             hidden = block(hidden)
-        hidden = hidden.transpose(1, 2)
-        logits = self.head(hidden)
-        return logits.reshape(*logits.shape[:-1], len(DIRECTIONS), len(EVENT_LANES))
+        return hidden.transpose(1, 2)
 
     def new_step_state(self) -> SceneCrossingStepState:
         return SceneCrossingStepState(
@@ -202,8 +291,23 @@ class SceneCrossingModel(nn.Module):
         people_mask: torch.Tensor,
         camera_meta: torch.Tensor,
         state: SceneCrossingStepState,
+        lifecycle_events: torch.Tensor | None = None,
     ) -> torch.Tensor:
         """Evaluate one timestep exactly without replaying the full history."""
+
+        del lifecycle_events
+        value = self._forward_hidden_step(people, people_mask, camera_meta, state)
+        logits = self.head(value)
+        return logits.reshape(len(DIRECTIONS), len(EVENT_LANES))
+
+    def _forward_hidden_step(
+        self,
+        people: torch.Tensor,
+        people_mask: torch.Tensor,
+        camera_meta: torch.Tensor,
+        state: SceneCrossingStepState,
+    ) -> torch.Tensor:
+        """Return one final causal hidden state with exact incremental parity."""
 
         value = self._pool_frame(
             self.person(people).unsqueeze(0),
@@ -229,7 +333,299 @@ class SceneCrossingModel(nn.Module):
                 current = current + F.linear(previous_two, weight[:, :, 0], None)
             history.append(value.detach())
             value = F.relu(block.norm(current) + residual)
-        logits = self.head(value)
+        return value
+
+
+class SceneCrossingResidualModel(SceneCrossingModel):
+    """Frozen-V46-compatible scene model with a tiny additive event adapter."""
+
+    def __init__(
+        self,
+        *,
+        adapter_hidden: int = DEFAULT_RESIDUAL_ADAPTER_HIDDEN,
+        adapter_kind: str = RESIDUAL_ADAPTER_KIND,
+    ) -> None:
+        super().__init__()
+        if adapter_hidden < 1:
+            raise ValueError("scene crossing residual adapter hidden size must be positive")
+        if adapter_kind not in RESIDUAL_ADAPTER_KINDS:
+            raise ValueError(f"unsupported scene crossing residual adapter kind: {adapter_kind!r}")
+        self.adapter_hidden = int(adapter_hidden)
+        self.adapter_kind = str(adapter_kind)
+        if self.adapter_kind == LIFECYCLE_EVENT_RESIDUAL_ADAPTER_KIND:
+            self.lifecycle_input = nn.Sequential(
+                nn.Linear(LIFECYCLE_EVENT_DIM, self.adapter_hidden),
+                nn.ReLU(),
+            )
+            self.lifecycle_temporal = nn.ModuleList(
+                CausalConvBlock(self.adapter_hidden, dilation)
+                for dilation in TEMPORAL_DILATIONS
+            )
+            self.residual_head = nn.Linear(
+                self.adapter_hidden,
+                len(DIRECTIONS) * len(EVENT_LANES),
+            )
+            final = self.residual_head
+        elif self.adapter_kind in {
+            TEMPORAL_TURNOVER_RESIDUAL_ADAPTER_KIND,
+            CONTEXT_GATED_TEMPORAL_FLOW_ADAPTER_KIND,
+        }:
+            self.turnover_input = nn.Sequential(
+                nn.Linear(TURNOVER_FEATURE_DIM, self.adapter_hidden),
+                nn.ReLU(),
+            )
+            self.turnover_temporal = nn.ModuleList(
+                CausalConvBlock(self.adapter_hidden, dilation)
+                for dilation in TEMPORAL_DILATIONS
+            )
+            if self.adapter_kind == CONTEXT_GATED_TEMPORAL_FLOW_ADAPTER_KIND:
+                self.residual_head = nn.Sequential(
+                    nn.Linear(JOINT_DIM + self.adapter_hidden, self.adapter_hidden),
+                    nn.ReLU(),
+                    nn.Linear(
+                        self.adapter_hidden,
+                        len(DIRECTIONS) * len(EVENT_LANES),
+                    ),
+                )
+                final = self.residual_head[-1]
+                assert isinstance(final, nn.Linear)
+            else:
+                self.residual_head = nn.Linear(
+                    self.adapter_hidden,
+                    len(DIRECTIONS) * len(EVENT_LANES),
+                )
+                final = self.residual_head
+        else:
+            adapter_input_dim = JOINT_DIM + (
+                TURNOVER_FEATURE_DIM
+                if self.adapter_kind == TURNOVER_RESIDUAL_ADAPTER_KIND
+                else 0
+            )
+            self.residual_head = nn.Sequential(
+                nn.Linear(adapter_input_dim, self.adapter_hidden),
+                nn.ReLU(),
+                nn.Linear(
+                    self.adapter_hidden,
+                    len(DIRECTIONS) * len(EVENT_LANES),
+                ),
+            )
+            final = self.residual_head[-1]
+            assert isinstance(final, nn.Linear)
+        nn.init.zeros_(final.weight)
+        nn.init.zeros_(final.bias)
+
+    def freeze_base(self) -> None:
+        """Freeze every V46 parameter while leaving only residual capacity trainable."""
+
+        adapter_prefixes = ("residual_head.",)
+        if self.adapter_kind == LIFECYCLE_EVENT_RESIDUAL_ADAPTER_KIND:
+            adapter_prefixes = (
+                "residual_head.",
+                "lifecycle_input.",
+                "lifecycle_temporal.",
+            )
+        elif self.adapter_kind in {
+            TEMPORAL_TURNOVER_RESIDUAL_ADAPTER_KIND,
+            CONTEXT_GATED_TEMPORAL_FLOW_ADAPTER_KIND,
+        }:
+            adapter_prefixes = (
+                "residual_head.",
+                "turnover_input.",
+                "turnover_temporal.",
+            )
+        for name, parameter in self.named_parameters():
+            parameter.requires_grad_(name.startswith(adapter_prefixes))
+
+    @staticmethod
+    def anonymous_turnover_features(
+        people: torch.Tensor,
+        people_mask: torch.Tensor,
+        camera_meta: torch.Tensor,
+    ) -> torch.Tensor:
+        """Summarize camera-local anonymous lifecycle state without identity matching."""
+
+        marker = people[..., BASE_PERSON_DIM]
+        mask = people_mask.to(marker.dtype)
+        no_history_active = ((marker == 0.0).to(marker.dtype) * mask).sum(dim=-1)
+        retained_lost = ((marker < 0.0).to(marker.dtype) * mask).sum(dim=-1)
+        scale = float(MAX_PEOPLE)
+        turnover = torch.stack(
+            (
+                camera_meta[..., 3],
+                no_history_active / scale,
+                retained_lost / scale,
+            ),
+            dim=-1,
+        )
+        return turnover.flatten(start_dim=-2)
+
+    def _adapter_input(
+        self,
+        hidden: torch.Tensor,
+        people: torch.Tensor,
+        people_mask: torch.Tensor,
+        camera_meta: torch.Tensor,
+    ) -> torch.Tensor:
+        if self.adapter_kind == RESIDUAL_ADAPTER_KIND:
+            return hidden
+        turnover = self.anonymous_turnover_features(people, people_mask, camera_meta)
+        return torch.cat((hidden, turnover), dim=-1)
+
+    def _temporal_turnover(
+        self,
+        people: torch.Tensor,
+        people_mask: torch.Tensor,
+        camera_meta: torch.Tensor,
+    ) -> torch.Tensor:
+        turnover = self.anonymous_turnover_features(people, people_mask, camera_meta)
+        value = self.turnover_input(turnover).transpose(1, 2)
+        for block in self.turnover_temporal:
+            value = block(value)
+        return value.transpose(1, 2)
+
+    def _temporal_lifecycle(
+        self,
+        lifecycle_events: torch.Tensor | None,
+        *,
+        reference: torch.Tensor,
+    ) -> torch.Tensor:
+        if lifecycle_events is None:
+            lifecycle_events = torch.zeros(
+                (*reference.shape[:2], LIFECYCLE_EVENT_DIM),
+                dtype=reference.dtype,
+                device=reference.device,
+            )
+        if lifecycle_events.shape != (*reference.shape[:2], LIFECYCLE_EVENT_DIM):
+            raise ValueError("scene crossing lifecycle event tensor shape changed")
+        value = self.lifecycle_input(lifecycle_events).transpose(1, 2)
+        for block in self.lifecycle_temporal:
+            value = block(value)
+        return value.transpose(1, 2)
+
+    def new_step_state(self) -> SceneCrossingStepState:
+        state = super().new_step_state()
+        if self.adapter_kind == LIFECYCLE_EVENT_RESIDUAL_ADAPTER_KIND:
+            temporal = self.lifecycle_temporal
+        elif self.adapter_kind in {
+            TEMPORAL_TURNOVER_RESIDUAL_ADAPTER_KIND,
+            CONTEXT_GATED_TEMPORAL_FLOW_ADAPTER_KIND,
+        }:
+            temporal = self.turnover_temporal
+        else:
+            return state
+        return SceneCrossingStepState(
+            block_inputs=state.block_inputs,
+            adapter_block_inputs=tuple(
+                deque(maxlen=2 * block.dilation) for block in temporal
+            ),
+        )
+
+    def forward(
+        self,
+        people: torch.Tensor,
+        people_mask: torch.Tensor,
+        camera_meta: torch.Tensor,
+        lifecycle_events: torch.Tensor | None = None,
+    ) -> torch.Tensor:
+        hidden = self._forward_hidden(people, people_mask, camera_meta)
+        if self.adapter_kind == LIFECYCLE_EVENT_RESIDUAL_ADAPTER_KIND:
+            lifecycle_hidden = self._temporal_lifecycle(
+                lifecycle_events,
+                reference=hidden,
+            )
+            residual = self.residual_head(lifecycle_hidden)
+        elif self.adapter_kind in {
+            TEMPORAL_TURNOVER_RESIDUAL_ADAPTER_KIND,
+            CONTEXT_GATED_TEMPORAL_FLOW_ADAPTER_KIND,
+        }:
+            flow_hidden = self._temporal_turnover(people, people_mask, camera_meta)
+            adapter_input = (
+                torch.cat((hidden, flow_hidden), dim=-1)
+                if self.adapter_kind == CONTEXT_GATED_TEMPORAL_FLOW_ADAPTER_KIND
+                else flow_hidden
+            )
+            residual = self.residual_head(adapter_input)
+        else:
+            adapter_input = self._adapter_input(hidden, people, people_mask, camera_meta)
+            residual = self.residual_head(adapter_input)
+        logits = self.head(hidden) + residual
+        return logits.reshape(*logits.shape[:-1], len(DIRECTIONS), len(EVENT_LANES))
+
+    def forward_step(
+        self,
+        people: torch.Tensor,
+        people_mask: torch.Tensor,
+        camera_meta: torch.Tensor,
+        state: SceneCrossingStepState,
+        lifecycle_events: torch.Tensor | None = None,
+    ) -> torch.Tensor:
+        hidden = self._forward_hidden_step(people, people_mask, camera_meta, state)
+        if self.adapter_kind == LIFECYCLE_EVENT_RESIDUAL_ADAPTER_KIND:
+            if len(state.adapter_block_inputs) != len(self.lifecycle_temporal):
+                raise ValueError("scene crossing adapter step state does not match temporal depth")
+            if lifecycle_events is None:
+                lifecycle_events = torch.zeros(
+                    LIFECYCLE_EVENT_DIM,
+                    dtype=hidden.dtype,
+                    device=hidden.device,
+                )
+            if lifecycle_events.shape != (LIFECYCLE_EVENT_DIM,):
+                raise ValueError("scene crossing lifecycle event step tensor shape changed")
+            value = self.lifecycle_input(lifecycle_events)
+            temporal = self.lifecycle_temporal
+        elif self.adapter_kind in {
+            TEMPORAL_TURNOVER_RESIDUAL_ADAPTER_KIND,
+            CONTEXT_GATED_TEMPORAL_FLOW_ADAPTER_KIND,
+        }:
+            if len(state.adapter_block_inputs) != len(self.turnover_temporal):
+                raise ValueError("scene crossing adapter step state does not match temporal depth")
+            turnover = self.anonymous_turnover_features(people, people_mask, camera_meta)
+            value = self.turnover_input(turnover)
+            temporal = self.turnover_temporal
+        else:
+            adapter_input = self._adapter_input(hidden, people, people_mask, camera_meta)
+            adapter_residual = self.residual_head(adapter_input)
+            logits = self.head(hidden) + adapter_residual
+            return logits.reshape(len(DIRECTIONS), len(EVENT_LANES))
+
+        for block, history in zip(
+                temporal,
+                state.adapter_block_inputs,
+                strict=True,
+            ):
+                residual = value
+                previous_one = (
+                    history[-block.dilation]
+                    if len(history) >= block.dilation
+                    else None
+                )
+                previous_two = (
+                    history[-2 * block.dilation]
+                    if len(history) >= 2 * block.dilation
+                    else None
+                )
+                weight = block.conv.weight
+                bias = block.conv.bias
+                current = F.linear(value, weight[:, :, 2], bias)
+                if previous_one is not None:
+                    current = current + F.linear(previous_one, weight[:, :, 1], None)
+                if previous_two is not None:
+                    current = current + F.linear(previous_two, weight[:, :, 0], None)
+                history.append(value.detach())
+                value = F.relu(block.norm(current) + residual)
+        if self.adapter_kind in {
+            TEMPORAL_TURNOVER_RESIDUAL_ADAPTER_KIND,
+            CONTEXT_GATED_TEMPORAL_FLOW_ADAPTER_KIND,
+        }:
+            adapter_input = (
+                torch.cat((hidden, value), dim=-1)
+                if self.adapter_kind == CONTEXT_GATED_TEMPORAL_FLOW_ADAPTER_KIND
+                else value
+            )
+        else:
+            adapter_input = value
+        adapter_residual = self.residual_head(adapter_input)
+        logits = self.head(hidden) + adapter_residual
         return logits.reshape(len(DIRECTIONS), len(EVENT_LANES))
 
 
@@ -239,6 +635,7 @@ class SceneCrossingFrame:
     people: torch.Tensor
     people_mask: torch.Tensor
     camera_meta: torch.Tensor
+    lifecycle_events: torch.Tensor | None = None
 
 
 @dataclass(slots=True)
@@ -247,6 +644,7 @@ class _LatestCamera:
     timestamp_ms: float
     people: torch.Tensor
     people_mask: torch.Tensor
+    active_people: int
     last_emitted_source_ms: float | None = None
 
 
@@ -258,17 +656,61 @@ class _TrackMotionState:
     width: float
     height: float
     confidence: float
+    association_cost: float | None
+    association_margin: float | None
+
+
+@dataclass(frozen=True, slots=True)
+class _EndpointTrackSnapshot:
+    timestamp_ms: float
+    cx: float
+    cy: float
+    height: float
+    confidence: float
+    association_cost: float | None
+    association_margin: float | None
+    vx_750: float
+    vh_750: float
+
+
+@dataclass(frozen=True, slots=True)
+class _EndpointLifecycleEdge:
+    kind: str
+    slot_id: str
+    camera_role: str
+    local_track_id: int
+    timestamp_ms: float
+    snapshot: _EndpointTrackSnapshot
 
 
 class SceneCrossingFeatureStream:
     """Exact bounded feature clock shared by training replay and production runtime."""
 
-    def __init__(self) -> None:
+    def __init__(
+        self,
+        *,
+        retain_lost_tracklets: bool = True,
+        retain_retired_tracklets: bool = False,
+        capture_endpoint_lifecycle: bool = False,
+        lost_tracklet_max_age_ms: float = LOST_TRACKLET_MAX_AGE_MS,
+        retired_tracklet_max_age_ms: float = RETIRED_TRACKLET_MAX_AGE_MS,
+    ) -> None:
+        self.retain_lost_tracklets = bool(retain_lost_tracklets)
+        self.retain_retired_tracklets = bool(retain_retired_tracklets)
+        self.capture_endpoint_lifecycle = bool(capture_endpoint_lifecycle)
+        self.lost_tracklet_max_age_ms = float(lost_tracklet_max_age_ms)
+        self.retired_tracklet_max_age_ms = float(retired_tracklet_max_age_ms)
         self._latest: dict[str, _LatestCamera] = {}
         self._next_sample_ms: float | None = None
         self._track_motion: dict[
             tuple[str, int], deque[_TrackMotionState]
         ] = {}
+        self._track_last_token: dict[tuple[str, int], torch.Tensor] = {}
+        self._track_seen_lost: set[tuple[str, int]] = set()
+        self._endpoint_initialized_slots: set[str] = set()
+        self._endpoint_seen_active: dict[str, set[int]] = {}
+        self._endpoint_previous_active: dict[str, set[int]] = {}
+        self._pending_endpoint_lifecycle: deque[_EndpointLifecycleEdge] = deque(maxlen=128)
 
     @staticmethod
     def _box_state(
@@ -376,8 +818,175 @@ class SceneCrossingFeatureStream:
             width=width,
             height=height,
             confidence=float(track.confidence),
+            association_cost=(
+                None
+                if track.association_cost is None
+                else float(track.association_cost)
+            ),
+            association_margin=(
+                None
+                if track.association_margin is None
+                else float(track.association_margin)
+            ),
         )
         return features, state
+
+    def endpoint_snapshot(
+        self,
+        *,
+        slot_id: str,
+        local_track_id: int,
+        at_or_before_ms: float | None = None,
+    ) -> _EndpointTrackSnapshot | None:
+        """Return one anonymous local endpoint summary from existing motion history."""
+
+        history = self._track_motion.get((str(slot_id), int(local_track_id)))
+        if not history:
+            return None
+        if at_or_before_ms is None:
+            eligible = tuple(history)
+        else:
+            upper_ms = float(at_or_before_ms)
+            eligible = tuple(
+                state for state in history if state.timestamp_ms <= upper_ms + 1e-9
+            )
+        if not eligible:
+            return None
+        latest = eligible[-1]
+        target_ms = latest.timestamp_ms - 750.0
+        reference = next(
+            (
+                state
+                for state in reversed(eligible[:-1])
+                if state.timestamp_ms <= target_ms + 1e-9
+            ),
+            eligible[0],
+        )
+        dt_s = max(0.0, latest.timestamp_ms - reference.timestamp_ms) / 1_000.0
+        if dt_s <= 1e-9:
+            vx_750 = 0.0
+            vh_750 = 0.0
+        else:
+            vx_750 = (latest.cx - reference.cx) / dt_s
+            vh_750 = math.log(
+                max(latest.height, 1e-6) / max(reference.height, 1e-6)
+            ) / dt_s
+        return _EndpointTrackSnapshot(
+            timestamp_ms=latest.timestamp_ms,
+            cx=latest.cx,
+            cy=latest.cy,
+            height=latest.height,
+            confidence=latest.confidence,
+            association_cost=latest.association_cost,
+            association_margin=latest.association_margin,
+            vx_750=vx_750,
+            vh_750=vh_750,
+        )
+
+    @staticmethod
+    def _lifecycle_ids(
+        tracker_lifecycle: Mapping[str, Any] | None,
+    ) -> tuple[set[int], set[int]]:
+        lifecycle = tracker_lifecycle if isinstance(tracker_lifecycle, Mapping) else {}
+        active_ids: set[int] = set()
+        lost_ids: set[int] = set()
+        for name, target in (
+            ("active_track_ids", active_ids),
+            ("lost_track_ids", lost_ids),
+        ):
+            values = lifecycle.get(name)
+            if isinstance(values, Sequence) and not isinstance(values, (str, bytes)):
+                target.update(int(value) for value in values)
+        return active_ids, lost_ids
+
+    def _endpoint_lifecycle_edges(
+        self,
+        *,
+        slot_id: str,
+        camera_role: str,
+        timestamp_ms: float,
+        tracker_lifecycle: Mapping[str, Any] | None,
+    ) -> tuple[_EndpointLifecycleEdge, ...]:
+        if not self.capture_endpoint_lifecycle:
+            return ()
+        slot = str(slot_id)
+        active_ids, lost_ids = self._lifecycle_ids(tracker_lifecycle)
+        if slot not in self._endpoint_initialized_slots:
+            self._endpoint_initialized_slots.add(slot)
+            self._endpoint_seen_active[slot] = set(active_ids)
+            self._endpoint_previous_active[slot] = set(active_ids)
+            return ()
+
+        seen = self._endpoint_seen_active.setdefault(slot, set())
+        previous_active = self._endpoint_previous_active.setdefault(slot, set())
+        events: list[_EndpointLifecycleEdge] = []
+        for kind, track_ids in (
+            ("birth", sorted(active_ids - seen)),
+            ("loss", sorted(lost_ids & previous_active)),
+        ):
+            for track_id in track_ids:
+                snapshot = self.endpoint_snapshot(
+                    slot_id=slot,
+                    local_track_id=track_id,
+                    at_or_before_ms=timestamp_ms,
+                )
+                if snapshot is None:
+                    continue
+                events.append(
+                    _EndpointLifecycleEdge(
+                        kind=kind,
+                        slot_id=slot,
+                        camera_role=str(camera_role),
+                        local_track_id=int(track_id),
+                        timestamp_ms=float(timestamp_ms),
+                        snapshot=snapshot,
+                    )
+                )
+        seen.update(active_ids)
+        self._endpoint_previous_active[slot] = set(active_ids)
+        return tuple(events)
+
+    def _pack_endpoint_lifecycle(self, timestamp_ms: float) -> torch.Tensor:
+        """Pack sparse local lifecycle edges onto one anonymous causal feature tick."""
+
+        output = torch.zeros(
+            (
+                len(CAMERA_ROLES),
+                len(LIFECYCLE_EVENT_KINDS),
+                LIFECYCLE_EVENT_FEATURES_PER_BUCKET,
+            ),
+            dtype=torch.float32,
+        )
+        grouped: dict[tuple[int, int], list[_EndpointTrackSnapshot]] = {}
+        retained: deque[_EndpointLifecycleEdge] = deque(maxlen=128)
+        while self._pending_endpoint_lifecycle:
+            edge = self._pending_endpoint_lifecycle.popleft()
+            if edge.timestamp_ms > float(timestamp_ms) + 1e-9:
+                retained.append(edge)
+                continue
+            role_index = CAMERA_ROLES.index(edge.camera_role)
+            kind_index = LIFECYCLE_EVENT_KINDS.index(edge.kind)
+            grouped.setdefault((role_index, kind_index), []).append(edge.snapshot)
+        self._pending_endpoint_lifecycle = retained
+
+        for (role_index, kind_index), snapshots in grouped.items():
+            count = len(snapshots)
+            features = []
+            for snapshot in snapshots:
+                normalized_vx = snapshot.vx_750 / max(float(snapshot.height), 0.05)
+                features.append(
+                    (
+                        float(snapshot.confidence),
+                        math.tanh(float(snapshot.association_cost or 0.0)),
+                        math.tanh(float(snapshot.association_margin or 0.0)),
+                        math.tanh(normalized_vx),
+                        math.tanh(float(snapshot.vh_750)),
+                    )
+                )
+            means = torch.tensor(features, dtype=torch.float32).mean(dim=0)
+            output[role_index, kind_index, 0] = min(1.0, count / float(MAX_PEOPLE))
+            output[role_index, kind_index, 1:] = means
+        return output.flatten()
 
     def _pack_people(
         self,
@@ -387,7 +996,26 @@ class SceneCrossingFeatureStream:
         person_tracks: Sequence[PersonTrack],
         frame_size: tuple[int, int],
         tracker_lifecycle: Mapping[str, Any] | None,
-    ) -> tuple[torch.Tensor, torch.Tensor]:
+    ) -> tuple[torch.Tensor, torch.Tensor, int]:
+        lifecycle = tracker_lifecycle if isinstance(tracker_lifecycle, Mapping) else {}
+        active_ids: set[int] = set()
+        lost_ids: set[int] = set()
+        for name, target in (
+            ("active_track_ids", active_ids),
+            ("lost_track_ids", lost_ids),
+        ):
+            values = lifecycle.get(name)
+            if isinstance(values, Sequence) and not isinstance(values, (str, bytes)):
+                target.update(int(value) for value in values)
+        known_ids = active_ids | lost_ids
+        slot = str(slot_id)
+        if self.retain_retired_tracklets:
+            live_keys = {(slot, int(track.track_id)) for track in person_tracks}
+            for key in live_keys:
+                self._track_seen_lost.discard(key)
+            for track_id in lost_ids:
+                self._track_seen_lost.add((slot, int(track_id)))
+
         ranked = sorted(
             person_tracks,
             key=lambda track: (
@@ -401,6 +1029,7 @@ class SceneCrossingFeatureStream:
         people = torch.zeros((MAX_PEOPLE, PERSON_DIM), dtype=torch.float32)
         people_mask = torch.zeros(MAX_PEOPLE, dtype=torch.bool)
         motion_by_track: dict[int, list[float]] = {}
+        token_by_track: dict[int, torch.Tensor] = {}
         for track in person_tracks:
             motion, state = self._motion_features(
                 slot_id=slot_id,
@@ -415,36 +1044,145 @@ class SceneCrossingFeatureStream:
                 history = deque(maxlen=MOTION_HISTORY_MAX_STATES)
                 self._track_motion[key] = history
             history.append(state)
-        for index, track in enumerate(ranked):
             base = scene_person_features(track, frame_size)
             if len(base) != BASE_PERSON_DIM:
                 raise RuntimeError(
                     f"scene person feature contract changed: {len(base)} != {BASE_PERSON_DIM}"
                 )
-            people[index] = torch.tensor(
-                [*base, *motion_by_track[int(track.track_id)]],
+            token = torch.tensor(
+                [*base, *motion],
                 dtype=torch.float32,
             )
+            token_by_track[int(track.track_id)] = token
+            self._track_last_token[key] = token.clone()
+        for index, track in enumerate(ranked):
+            people[index] = token_by_track[int(track.track_id)]
             people_mask[index] = True
-        lifecycle = tracker_lifecycle if isinstance(tracker_lifecycle, Mapping) else {}
-        known_ids: set[int] = set()
-        for name in ("active_track_ids", "lost_track_ids"):
-            values = lifecycle.get(name)
-            if isinstance(values, Sequence) and not isinstance(values, (str, bytes)):
-                known_ids.update(int(value) for value in values)
+        active_people = len(ranked)
+
+        # V44/V46 checkpoints were trained before retired-fragment memory
+        # existed. Keep their feature path byte-for-byte equivalent in meaning
+        # instead of routing them through the newer generalized retention code.
+        # This is a checkpoint compatibility boundary, not an ablation switch.
+        if not self.retain_retired_tracklets:
+            if self.retain_lost_tracklets and len(ranked) < MAX_PEOPLE and lost_ids:
+                lost_candidates: list[tuple[float, tuple[str, int]]] = []
+                for track_id in lost_ids:
+                    key = (str(slot_id), int(track_id))
+                    history = self._track_motion.get(key)
+                    if not history or key not in self._track_last_token:
+                        continue
+                    missing_age_ms = max(
+                        0.0, float(timestamp_ms) - history[-1].timestamp_ms
+                    )
+                    if missing_age_ms <= self.lost_tracklet_max_age_ms + 1e-9:
+                        lost_candidates.append((missing_age_ms, key))
+                lost_candidates.sort(key=lambda row: (row[0], row[1][1]))
+                for missing_age_ms, key in lost_candidates[
+                    : MAX_PEOPLE - len(ranked)
+                ]:
+                    token = self._track_last_token[key].clone()
+                    token[BASE_PERSON_DIM] = -1.0
+                    token[BASE_PERSON_DIM + 1] = min(
+                        2.0, missing_age_ms / 250.0
+                    )
+                    index = int(people_mask.sum().item())
+                    people[index] = token
+                    people_mask[index] = True
+
+            slot_keys = [
+                key for key in self._track_motion if key[0] == str(slot_id)
+            ]
+            if known_ids:
+                for key in slot_keys:
+                    if key[1] not in known_ids:
+                        self._track_motion.pop(key, None)
+                        self._track_last_token.pop(key, None)
+            else:
+                for key in slot_keys:
+                    history = self._track_motion[key]
+                    if (
+                        not history
+                        or float(timestamp_ms) - history[-1].timestamp_ms
+                        > MOTION_MAX_GAP_MS
+                    ):
+                        self._track_motion.pop(key, None)
+                        self._track_last_token.pop(key, None)
+            slot_keys = [
+                key for key in self._track_motion if key[0] == str(slot_id)
+            ]
+            if len(slot_keys) > MAX_TRACK_STATES_PER_SLOT:
+                oldest = sorted(
+                    slot_keys,
+                    key=lambda key: self._track_motion[key][-1].timestamp_ms,
+                )[: len(slot_keys) - MAX_TRACK_STATES_PER_SLOT]
+                for key in oldest:
+                    self._track_motion.pop(key, None)
+                    self._track_last_token.pop(key, None)
+            return people, people_mask, active_people
+
+        retained_candidates: list[
+            tuple[float, tuple[str, int], float]
+        ] = []
+        if self.retain_lost_tracklets and lost_ids:
+            for track_id in lost_ids:
+                key = (str(slot_id), int(track_id))
+                history = self._track_motion.get(key)
+                if not history or key not in self._track_last_token:
+                    continue
+                missing_age_ms = max(0.0, float(timestamp_ms) - history[-1].timestamp_ms)
+                if missing_age_ms <= self.lost_tracklet_max_age_ms + 1e-9:
+                    retained_candidates.append((missing_age_ms, key, -1.0))
+        if self.retain_retired_tracklets:
+            for key in tuple(self._track_seen_lost):
+                if key[0] != slot or key[1] in known_ids:
+                    continue
+                history = self._track_motion.get(key)
+                if not history or key not in self._track_last_token:
+                    self._track_seen_lost.discard(key)
+                    continue
+                missing_age_ms = max(0.0, float(timestamp_ms) - history[-1].timestamp_ms)
+                if missing_age_ms <= self.retired_tracklet_max_age_ms + 1e-9:
+                    retained_candidates.append((missing_age_ms, key, -2.0))
+                else:
+                    self._track_seen_lost.discard(key)
+        retained_candidates.sort(key=lambda row: (row[0], row[1][1], row[2]))
+        retained_keys: set[tuple[str, int]] = set()
+        if len(ranked) < MAX_PEOPLE:
+            for missing_age_ms, key, marker in retained_candidates[
+                : MAX_PEOPLE - len(ranked)
+            ]:
+                token = self._track_last_token[key].clone()
+                # Live motion usability is 0/1. Reserve -1 for tracker-lost
+                # tokens and -2 for a recently retired local fragment. This
+                # preserves anonymous continuity without widening the model.
+                token[BASE_PERSON_DIM] = marker
+                token[BASE_PERSON_DIM + 1] = min(2.0, missing_age_ms / 250.0)
+                index = int(people_mask.sum().item())
+                people[index] = token
+                people_mask[index] = True
+                retained_keys.add(key)
+
         slot_keys = [key for key in self._track_motion if key[0] == str(slot_id)]
         if known_ids:
             for key in slot_keys:
-                if key[1] not in known_ids:
+                if key[1] not in known_ids and key not in retained_keys:
                     self._track_motion.pop(key, None)
+                    self._track_last_token.pop(key, None)
+                    self._track_seen_lost.discard(key)
         else:
             for key in slot_keys:
                 history = self._track_motion[key]
                 if (
+                    key not in retained_keys
+                    and
                     not history
-                    or float(timestamp_ms) - history[-1].timestamp_ms > MOTION_MAX_GAP_MS
+                    or key not in retained_keys
+                    and float(timestamp_ms) - history[-1].timestamp_ms > MOTION_MAX_GAP_MS
                 ):
                     self._track_motion.pop(key, None)
+                    self._track_last_token.pop(key, None)
+                    self._track_seen_lost.discard(key)
         slot_keys = [key for key in self._track_motion if key[0] == str(slot_id)]
         if len(slot_keys) > MAX_TRACK_STATES_PER_SLOT:
             oldest = sorted(
@@ -453,7 +1191,9 @@ class SceneCrossingFeatureStream:
             )[: len(slot_keys) - MAX_TRACK_STATES_PER_SLOT]
             for key in oldest:
                 self._track_motion.pop(key, None)
-        return people, people_mask
+                self._track_last_token.pop(key, None)
+                self._track_seen_lost.discard(key)
+        return people, people_mask, active_people
 
     def observe_stream(
         self,
@@ -464,13 +1204,13 @@ class SceneCrossingFeatureStream:
         frame_size: tuple[int, int],
         person_tracks: Sequence[PersonTrack],
         tracker_lifecycle: Mapping[str, Any] | None = None,
-    ) -> None:
+    ) -> tuple[_EndpointLifecycleEdge, ...]:
         if camera_role not in CAMERA_ROLES:
             raise ValueError(f"unsupported scene crossing camera role: {camera_role!r}")
         existing = self._latest.get(camera_role)
         if existing is not None and existing.slot_id != slot_id:
             raise ValueError(f"scene crossing role {camera_role!r} changed slots")
-        people, people_mask = self._pack_people(
+        people, people_mask, active_people = self._pack_people(
             slot_id=slot_id,
             timestamp_ms=timestamp_ms,
             person_tracks=person_tracks,
@@ -483,8 +1223,17 @@ class SceneCrossingFeatureStream:
             timestamp_ms=float(timestamp_ms),
             people=people,
             people_mask=people_mask,
+            active_people=active_people,
             last_emitted_source_ms=last_emitted,
         )
+        lifecycle_edges = self._endpoint_lifecycle_edges(
+            slot_id=slot_id,
+            camera_role=camera_role,
+            timestamp_ms=timestamp_ms,
+            tracker_lifecycle=tracker_lifecycle,
+        )
+        self._pending_endpoint_lifecycle.extend(lifecycle_edges)
+        return lifecycle_edges
 
     def advance(self, timestamp_ms: float) -> SceneCrossingFrame | None:
         now_ms = float(timestamp_ms)
@@ -531,7 +1280,7 @@ class SceneCrossingFeatureStream:
                     float(available),
                     float(fresh),
                     min(2.0, age_ms / MAX_CAMERA_AGE_MS),
-                    float(latest.people_mask.sum().item()) / float(MAX_PEOPLE)
+                    float(latest.active_people) / float(MAX_PEOPLE)
                     if available
                     else 0.0,
                 ],
@@ -544,6 +1293,11 @@ class SceneCrossingFeatureStream:
             people=people,
             people_mask=people_mask,
             camera_meta=camera_meta,
+            lifecycle_events=(
+                self._pack_endpoint_lifecycle(now_ms)
+                if self.capture_endpoint_lifecycle
+                else torch.zeros(LIFECYCLE_EVENT_DIM, dtype=torch.float32)
+            ),
         )
 
 
@@ -564,7 +1318,9 @@ class SceneCrossingDecoder:
     ) -> None:
         self.threshold = threshold
         self.peak_prominence = float(peak_prominence)
-        self.probabilities: deque[tuple[float, torch.Tensor]] = deque(maxlen=3)
+        self.probabilities: deque[
+            tuple[float, torch.Tensor, float | tuple[float, float]]
+        ] = deque(maxlen=3)
         self.last_peak_ms = [-float("inf")] * len(DIRECTIONS)
         self.last_peak_score: list[float | None] = [None] * len(DIRECTIONS)
         self.valley_score = [float("inf")] * len(DIRECTIONS)
@@ -573,18 +1329,21 @@ class SceneCrossingDecoder:
         self,
         timestamp_ms: float,
         event_logits: torch.Tensor,
+        *,
+        threshold_override: float | tuple[float, float] | None = None,
     ) -> tuple[DecodedCrossing, ...]:
         probabilities = torch.sigmoid(event_logits.detach().cpu())
-        self.probabilities.append((float(timestamp_ms), probabilities))
+        threshold_value = self.threshold if threshold_override is None else threshold_override
+        self.probabilities.append((float(timestamp_ms), probabilities, threshold_value))
         if len(self.probabilities) < 3:
             return ()
         left, middle, right = self.probabilities
         output: list[DecodedCrossing] = []
         for direction_index, direction in enumerate(DIRECTIONS):
             threshold = (
-                float(self.threshold)
-                if isinstance(self.threshold, (int, float))
-                else float(self.threshold[direction_index])
+                float(middle[2])
+                if isinstance(middle[2], (int, float))
+                else float(middle[2][direction_index])
             )
             right_score = float(right[1][direction_index].item())
             left_score = float(left[1][direction_index].item())
@@ -637,6 +1396,7 @@ def load_scene_crossing_checkpoint(
     architecture = payload.get("architecture")
     if not isinstance(architecture, Mapping):
         raise ValueError("scene crossing checkpoint is missing architecture metadata")
+    checkpoint_version = payload.get("checkpoint_version")
     expected = {
         "camera_roles": list(CAMERA_ROLES),
         "base_person_dim": BASE_PERSON_DIM,
@@ -663,6 +1423,17 @@ def load_scene_crossing_checkpoint(
         "peak_refractory_ms": PEAK_REFRACTORY_MS,
         "dilations": list(SceneCrossingModel.DILATIONS),
     }
+    if checkpoint_version == V46_CHECKPOINT_VERSION:
+        expected.update({
+            "lost_tracklet_policy": V46_LOST_TRACKLET_POLICY,
+            "lost_tracklet_max_age_ms": LOST_TRACKLET_MAX_AGE_MS,
+        })
+    elif checkpoint_version == RETIRED_MEMORY_CHECKPOINT_VERSION:
+        expected.update({
+            "lost_tracklet_policy": RETIRED_MEMORY_TRACKLET_POLICY,
+            "lost_tracklet_max_age_ms": LOST_TRACKLET_MAX_AGE_MS,
+            "retired_tracklet_max_age_ms": RETIRED_TRACKLET_MAX_AGE_MS,
+        })
     mismatches = {
         key: {"expected": value, "actual": architecture.get(key)}
         for key, value in expected.items()
@@ -678,10 +1449,18 @@ def load_scene_crossing_checkpoint(
             "expected": "finite 0..1",
             "actual": peak_prominence,
         }
-    if payload.get("checkpoint_version") != CHECKPOINT_VERSION:
+    if checkpoint_version not in {
+        V46_CHECKPOINT_VERSION,
+        RETIRED_MEMORY_CHECKPOINT_VERSION,
+        LEGACY_CHECKPOINT_VERSION,
+    }:
         mismatches["checkpoint_version"] = {
-            "expected": CHECKPOINT_VERSION,
-            "actual": payload.get("checkpoint_version"),
+            "expected": [
+                LEGACY_CHECKPOINT_VERSION,
+                V46_CHECKPOINT_VERSION,
+                RETIRED_MEMORY_CHECKPOINT_VERSION,
+            ],
+            "actual": checkpoint_version,
         }
     training = payload.get("training")
     if not isinstance(training, Mapping) or training.get("data_policy") != "synthetic_only":
@@ -724,7 +1503,37 @@ def load_scene_crossing_checkpoint(
     state_dict = payload.get("state_dict")
     if not isinstance(state_dict, Mapping):
         raise ValueError("scene crossing checkpoint is missing state_dict")
-    model = SceneCrossingModel()
+    adapter_kind = architecture.get("residual_adapter_kind")
+    if adapter_kind is None:
+        model = SceneCrossingModel()
+    elif adapter_kind in RESIDUAL_ADAPTER_KINDS:
+        if adapter_kind == LIFECYCLE_EVENT_RESIDUAL_ADAPTER_KIND:
+            if architecture.get("lifecycle_event_dim") != LIFECYCLE_EVENT_DIM:
+                raise ValueError(
+                    "scene crossing lifecycle residual checkpoint has incompatible "
+                    "lifecycle_event_dim"
+                )
+            if architecture.get("lifecycle_event_features") != list(
+                LIFECYCLE_EVENT_FEATURE_NAMES
+            ):
+                raise ValueError(
+                    "scene crossing lifecycle residual checkpoint has incompatible "
+                    "lifecycle_event_features"
+                )
+        adapter_hidden = architecture.get("residual_adapter_hidden")
+        if not isinstance(adapter_hidden, int) or adapter_hidden < 1:
+            raise ValueError(
+                "scene crossing residual checkpoint requires a positive "
+                "residual_adapter_hidden"
+            )
+        model = SceneCrossingResidualModel(
+            adapter_hidden=adapter_hidden,
+            adapter_kind=str(adapter_kind),
+        )
+    else:
+        raise ValueError(
+            f"unsupported scene crossing residual adapter kind: {adapter_kind!r}"
+        )
     model.load_state_dict(state_dict)
     model.eval()
     metadata = dict(payload)
@@ -740,7 +1549,7 @@ def load_scene_crossing_checkpoint(
 class SceneCrossingRuntime:
     """Bounded continuous runtime for one anonymous two-camera event model."""
 
-    settle_ms = 0.0
+    settle_ms = EVENT_SUPPORT_MAX_DELAY_MS
 
     def __init__(self, *, checkpoint_path: str | Path, run_id: str) -> None:
         self.checkpoint_path = Path(checkpoint_path).expanduser().resolve()
@@ -753,7 +1562,30 @@ class SceneCrossingRuntime:
             for row in self.metadata["thresholds"]
         )
         self.peak_prominence = float(self.metadata["architecture"]["peak_prominence"])
-        self.features = SceneCrossingFeatureStream()
+        checkpoint_version = self.metadata["checkpoint_version"]
+        architecture = self.metadata["architecture"]
+        self.features = SceneCrossingFeatureStream(
+            retain_lost_tracklets=checkpoint_version in {
+                V46_CHECKPOINT_VERSION,
+                RETIRED_MEMORY_CHECKPOINT_VERSION,
+            },
+            retain_retired_tracklets=(
+                checkpoint_version == RETIRED_MEMORY_CHECKPOINT_VERSION
+            ),
+            lost_tracklet_max_age_ms=float(
+                architecture.get("lost_tracklet_max_age_ms", LOST_TRACKLET_MAX_AGE_MS)
+            ),
+            retired_tracklet_max_age_ms=float(
+                architecture.get(
+                    "retired_tracklet_max_age_ms", RETIRED_TRACKLET_MAX_AGE_MS
+                )
+            ),
+            # Base V46 ignores lifecycle_events in forward_step, so endpoint
+            # capture can safely feed settlement metadata without changing the
+            # learned model input/output contract. Lifecycle residual models
+            # already consume the same tensor.
+            capture_endpoint_lifecycle=True,
+        )
         self.model_state = self.model.new_step_state()
         self.decoders = tuple(
             SceneCrossingDecoder(
@@ -763,11 +1595,556 @@ class SceneCrossingRuntime:
             for thresholds in self.thresholds
         )
         self._events: deque[dict[str, Any]] = deque(maxlen=256)
+        self._last_live_count = [0] * len(CAMERA_ROLES)
+        self._next_support_edge_id = 0
+        self._support_arrival_edges: list[deque[tuple[int, float, int]]] = [
+            deque(maxlen=128) for _ in CAMERA_ROLES
+        ]
+        self._support_departure_edges: list[deque[tuple[int, float, int]]] = [
+            deque(maxlen=128) for _ in CAMERA_ROLES
+        ]
+        self._pending_support_endpoint_edges: dict[
+            tuple[int, str], deque[_EndpointLifecycleEdge]
+        ] = {
+            (role_index, kind): deque(maxlen=64)
+            for role_index in range(len(CAMERA_ROLES))
+            for kind in ("arrival", "departure")
+        }
+        self._support_edge_endpoint: dict[int, _EndpointTrackSnapshot] = {}
+        self._support_edge_history: deque[dict[str, Any]] = deque(maxlen=64)
+        self._consumed_support_edge_count = [dict() for _ in DIRECTIONS]
+        self._pending_support_events: deque[tuple[int, DecodedCrossing]] = deque()
+        self._support_deferred_total = 0
+        self._support_confirmed_total = 0
+        self._support_expired_total = 0
+        self._counterflow_confirmed_total = 0
+        self._support_decision_history: deque[dict[str, Any]] = deque(maxlen=32)
         self._event_count = 0
         self.inference_count = 0
         self.inference_seconds = 0.0
         self.sample_count = 0
         self._latest_scores: dict[str, Any] | None = None
+
+    def _append_support_edge(
+        self,
+        *,
+        role_index: int,
+        kind: str,
+        timestamp_ms: float,
+        capacity: int,
+        endpoint_snapshot: _EndpointTrackSnapshot | None = None,
+    ) -> None:
+        if capacity <= 0:
+            return
+        if kind == "arrival":
+            edges = self._support_arrival_edges[role_index]
+        elif kind == "departure":
+            edges = self._support_departure_edges[role_index]
+        else:
+            raise ValueError(f"unsupported support edge kind: {kind!r}")
+
+        stale_edge_id = edges[0][0] if len(edges) == edges.maxlen else None
+        edge_id = self._next_support_edge_id
+        self._next_support_edge_id += 1
+        edges.append((edge_id, float(timestamp_ms), int(capacity)))
+        row: dict[str, Any] = {
+            "edge_id": int(edge_id),
+            "role": CAMERA_ROLES[int(role_index)],
+            "kind": str(kind),
+            "timestamp_ms": round(float(timestamp_ms), 3),
+            "capacity": int(capacity),
+        }
+        if endpoint_snapshot is not None:
+            self._support_edge_endpoint[int(edge_id)] = endpoint_snapshot
+            row["endpoint_abs_normalized_vx_750"] = round(
+                abs(float(endpoint_snapshot.vx_750))
+                / max(float(endpoint_snapshot.height), 0.05),
+                6,
+            )
+            row["endpoint_vh_750"] = round(float(endpoint_snapshot.vh_750), 6)
+        self._support_edge_history.append(row)
+        if stale_edge_id is not None:
+            self._support_edge_endpoint.pop(int(stale_edge_id), None)
+            for consumed in self._consumed_support_edge_count:
+                consumed.pop(int(stale_edge_id), None)
+
+    def _record_support_endpoint_lifecycle(
+        self,
+        edges: Sequence[_EndpointLifecycleEdge],
+    ) -> None:
+        for edge in edges:
+            role_index = CAMERA_ROLES.index(edge.camera_role)
+            if edge.kind == "birth":
+                kind = "arrival"
+            elif edge.kind == "loss":
+                kind = "departure"
+            else:
+                continue
+            self._pending_support_endpoint_edges[(role_index, kind)].append(edge)
+
+    def _drain_support_endpoint_lifecycle(
+        self,
+        *,
+        role_index: int,
+        timestamp_ms: float,
+    ) -> tuple[tuple[_EndpointLifecycleEdge, ...], tuple[_EndpointLifecycleEdge, ...]]:
+        """Consume local lifecycle edges reflected by one sampled live count.
+
+        Count support remains anonymous. Endpoint motion is attached only when
+        a sampled count delta has one unambiguous matching local transition.
+        Older/multi-transition cases intentionally fall back to count-only
+        support instead of guessing which local track caused the delta.
+        """
+
+        upper_ms = float(timestamp_ms)
+        lower_ms = upper_ms - EVENT_SUPPORT_ENDPOINT_MAX_AGE_MS
+        drained: dict[str, tuple[_EndpointLifecycleEdge, ...]] = {}
+        for kind in ("arrival", "departure"):
+            queue = self._pending_support_endpoint_edges[(int(role_index), kind)]
+            eligible: list[_EndpointLifecycleEdge] = []
+            retained: deque[_EndpointLifecycleEdge] = deque(maxlen=queue.maxlen)
+            while queue:
+                edge = queue.popleft()
+                if edge.timestamp_ms > upper_ms + 1e-9:
+                    retained.append(edge)
+                elif edge.timestamp_ms >= lower_ms - 1e-9:
+                    eligible.append(edge)
+                # Older causal edges cannot explain this sampled count delta.
+            queue.extend(retained)
+            drained[kind] = tuple(eligible)
+        return drained["arrival"], drained["departure"]
+
+    @staticmethod
+    def _unambiguous_support_endpoint(
+        *,
+        capacity: int,
+        matching: Sequence[_EndpointLifecycleEdge],
+        opposing: Sequence[_EndpointLifecycleEdge],
+    ) -> _EndpointTrackSnapshot | None:
+        if int(capacity) != 1 or len(matching) != 1 or opposing:
+            return None
+        return matching[0].snapshot
+
+    def _record_support(self, frame: SceneCrossingFrame) -> None:
+        """Record anonymous live-count transitions, not persistent occupancy.
+
+        A crossing settlement needs a source-camera departure and a
+        destination-camera arrival. Persistent occupancy is intentionally not
+        reusable support: after one person exits while another person remains
+        inside, the outside person merely staying visible cannot later confirm
+        a false entry when the unrelated inside track reacquires.
+        """
+
+        timestamp_ms = float(frame.timestamp_ms)
+        for role_index in range(len(CAMERA_ROLES)):
+            arrivals, departures = self._drain_support_endpoint_lifecycle(
+                role_index=role_index,
+                timestamp_ms=timestamp_ms,
+            )
+            live_count = int(
+                round(float(frame.camera_meta[role_index, 3].item()) * MAX_PEOPLE)
+            )
+            previous_count = int(self._last_live_count[role_index])
+            delta = live_count - previous_count
+            if delta > 0:
+                self._append_support_edge(
+                    role_index=role_index,
+                    kind="arrival",
+                    timestamp_ms=timestamp_ms,
+                    capacity=delta,
+                    endpoint_snapshot=self._unambiguous_support_endpoint(
+                        capacity=delta,
+                        matching=arrivals,
+                        opposing=departures,
+                    ),
+                )
+            elif delta < 0:
+                self._append_support_edge(
+                    role_index=role_index,
+                    kind="departure",
+                    timestamp_ms=timestamp_ms,
+                    capacity=-delta,
+                    endpoint_snapshot=self._unambiguous_support_endpoint(
+                        capacity=-delta,
+                        matching=departures,
+                        opposing=arrivals,
+                    ),
+                )
+            self._last_live_count[role_index] = live_count
+
+    def _source_support_motion_compatible(
+        self,
+        *,
+        direction: str,
+        source_edge_id: int,
+    ) -> bool:
+        if direction != "entry":
+            return True
+        endpoint = self._support_edge_endpoint.get(int(source_edge_id))
+        if endpoint is None:
+            return True
+        abs_normalized_vx = abs(float(endpoint.vx_750)) / max(
+            float(endpoint.height), 0.05
+        )
+        return (
+            abs_normalized_vx
+            < EVENT_SUPPORT_ENTRY_SOURCE_MAX_ABS_NORMALIZED_VX - 1e-9
+        )
+
+    @staticmethod
+    def _support_roles(direction: str) -> tuple[int, int]:
+        if direction == "entry":
+            return 1, 0
+        if direction == "exit":
+            return 0, 1
+        raise ValueError(f"unsupported scene crossing direction: {direction!r}")
+
+    def _cross_camera_support_pair(
+        self,
+        *,
+        direction: str,
+        evidence_timestamp_ms: float,
+        now_ms: float,
+    ) -> tuple[float, int, float, int] | None:
+        start_ms = float(evidence_timestamp_ms) - EVENT_SUPPORT_LOOKBACK_MS
+        end_ms = float(evidence_timestamp_ms) + EVENT_SUPPORT_MAX_DELAY_MS
+        if now_ms > end_ms + 1e-9:
+            return None
+        source_role, destination_role = self._support_roles(direction)
+        upper_ms = min(float(now_ms), end_ms)
+        source_upper_ms = min(
+            upper_ms,
+            float(evidence_timestamp_ms) + EVENT_SUPPORT_ROLE_SLACK_MS,
+        )
+        destination_lower_ms = max(
+            start_ms,
+            float(evidence_timestamp_ms) - EVENT_SUPPORT_ROLE_SLACK_MS,
+        )
+        direction_index = DIRECTIONS.index(direction)
+
+        consumed = self._consumed_support_edge_count[direction_index]
+
+        def available_edges(
+            edges: Sequence[tuple[int, float, int]],
+            *,
+            lower_ms: float,
+            upper_ms: float,
+        ) -> list[tuple[float, int]]:
+            available: list[tuple[float, int]] = []
+            for edge_id, timestamp_ms, capacity in edges:
+                if not (lower_ms - 1e-9 <= timestamp_ms <= upper_ms + 1e-9):
+                    continue
+                remaining = int(capacity) - int(consumed.get(int(edge_id), 0))
+                if remaining > 0:
+                    available.append((float(timestamp_ms), int(edge_id)))
+            return available
+
+        source_events = available_edges(
+            self._support_departure_edges[source_role],
+            lower_ms=start_ms,
+            upper_ms=source_upper_ms,
+        )
+        destination_events = available_edges(
+            self._support_arrival_edges[destination_role],
+            lower_ms=destination_lower_ms,
+            upper_ms=upper_ms,
+        )
+        if not source_events or not destination_events:
+            return None
+        # Direction supplies the only ordering assumption. The latest
+        # source-camera count departure before the earliest usable
+        # destination-camera count arrival forms one anonymous support pair,
+        # without cross-camera identity.
+        for destination_ms, destination_edge_id in destination_events:
+            eligible_sources = [
+                (source_ms, source_edge_id)
+                for source_ms, source_edge_id in source_events
+                if source_ms <= destination_ms + 1e-9
+            ]
+            if eligible_sources:
+                source_ms, source_edge_id = max(
+                    eligible_sources, key=lambda event: event[0]
+                )
+                if not self._source_support_motion_compatible(
+                    direction=direction,
+                    source_edge_id=source_edge_id,
+                ):
+                    # Do not reach behind a newer lateral source departure to
+                    # an older count edge. A later destination may pair with a
+                    # genuinely newer compatible source departure instead.
+                    continue
+                if (
+                    float(evidence_timestamp_ms) - source_ms
+                    > EVENT_SUPPORT_MAX_DELAY_MS + 1e-9
+                ):
+                    prior_source_departure = any(
+                        int(edge_id) != int(source_edge_id)
+                        and source_ms - EVENT_SUPPORT_EXTENDED_SOURCE_STABILITY_MS - 1e-9
+                        <= departure_ms
+                        < source_ms - 1e-9
+                        for edge_id, departure_ms, _capacity in self._support_departure_edges[
+                            source_role
+                        ]
+                    )
+                    if prior_source_departure:
+                        # An old source edge is too ambiguous after repeated
+                        # source-camera disappearances. Keep the normal 3 s path
+                        # unchanged. Reject this candidate, but keep searching:
+                        # a later destination arrival can legitimately have a
+                        # newer source departure that was not yet temporally
+                        # eligible for the current destination edge.
+                        continue
+                return (
+                    source_ms,
+                    source_edge_id,
+                    destination_ms,
+                    destination_edge_id,
+                )
+        return None
+
+    def _consume_support_pair(
+        self,
+        *,
+        direction: str,
+        source_ms: float,
+        source_edge_id: int,
+        destination_ms: float,
+        destination_edge_id: int,
+    ) -> None:
+        direction_index = DIRECTIONS.index(direction)
+        del source_ms, destination_ms
+        consumed = self._consumed_support_edge_count[direction_index]
+        for edge_id in (int(source_edge_id), int(destination_edge_id)):
+            consumed[edge_id] = int(consumed.get(edge_id, 0)) + 1
+
+    def _emit_decoded(
+        self,
+        *,
+        lane_index: int,
+        decoded: DecodedCrossing,
+        emitted_at_ms: float,
+    ) -> None:
+        payload = {
+            "event_id": f"passage:{self.run_id}:{self._event_count}",
+            "revision": 1,
+            "direction": decoded.direction,
+            "status": "confirmed",
+            "timestamp_ms": round(decoded.evidence_timestamp_ms, 3),
+            "emitted_at_ms": round(float(emitted_at_ms), 3),
+            "identity_label": None,
+            "confidence": round(decoded.confidence, 6),
+            "reason": "joint_scene_crossing",
+            "settlement": "joint_scene",
+            "corroborating_evidence_ids": [],
+            "source": None,
+            "arrival": None,
+            "evidence_ids": [
+                f"{self.run_id}:joint-scene:{EVENT_LANES[lane_index]}:"
+                f"{self._event_count}:0"
+            ],
+        }
+        self._events.append(payload)
+        self._event_count += 1
+
+    def _record_support_decision(
+        self,
+        *,
+        status: str,
+        lane_index: int,
+        decoded: DecodedCrossing,
+        now_ms: float,
+        support_pair: tuple[float, int, float, int] | None = None,
+    ) -> None:
+        row: dict[str, Any] = {
+            "status": str(status),
+            "lane": EVENT_LANES[int(lane_index)],
+            "direction": decoded.direction,
+            "confidence": round(float(decoded.confidence), 6),
+            "evidence_timestamp_ms": round(float(decoded.evidence_timestamp_ms), 3),
+            "decision_timestamp_ms": round(float(decoded.decision_timestamp_ms), 3),
+            "observed_at_ms": round(float(now_ms), 3),
+        }
+        if support_pair is not None:
+            source_gap_ms = max(
+                0.0,
+                float(decoded.evidence_timestamp_ms) - float(support_pair[0]),
+            )
+            row["source_departure_ms"] = round(float(support_pair[0]), 3)
+            row["destination_arrival_ms"] = round(float(support_pair[2]), 3)
+            row["source_to_evidence_gap_ms"] = round(source_gap_ms, 3)
+            row["extended_source_history"] = (
+                source_gap_ms > EVENT_SUPPORT_MAX_DELAY_MS + 1e-9
+            )
+        self._support_decision_history.append(row)
+
+    def _settle_pending_support(self, now_ms: float) -> None:
+        if not self._pending_support_events:
+            return
+        retained: deque[tuple[int, DecodedCrossing]] = deque()
+        while self._pending_support_events:
+            lane_index, decoded = self._pending_support_events.popleft()
+            deadline_ms = decoded.evidence_timestamp_ms + EVENT_SUPPORT_MAX_DELAY_MS
+            if now_ms > deadline_ms + 1e-9:
+                self._support_expired_total += 1
+                self._record_support_decision(
+                    status="expired",
+                    lane_index=lane_index,
+                    decoded=decoded,
+                    now_ms=now_ms,
+                )
+                continue
+            support_pair = self._cross_camera_support_pair(
+                direction=decoded.direction,
+                evidence_timestamp_ms=decoded.evidence_timestamp_ms,
+                now_ms=now_ms,
+            )
+            if support_pair is not None:
+                self._emit_decoded(
+                    lane_index=lane_index,
+                    decoded=decoded,
+                    emitted_at_ms=now_ms,
+                )
+                self._consume_support_pair(
+                    direction=decoded.direction,
+                    source_ms=support_pair[0],
+                    source_edge_id=support_pair[1],
+                    destination_ms=support_pair[2],
+                    destination_edge_id=support_pair[3],
+                )
+                self._support_confirmed_total += 1
+                self._record_support_decision(
+                    status="confirmed_after_defer",
+                    lane_index=lane_index,
+                    decoded=decoded,
+                    now_ms=now_ms,
+                    support_pair=support_pair,
+                )
+                continue
+            retained.append((lane_index, decoded))
+        self._pending_support_events = retained
+
+    def _pop_counterflow_peer(
+        self,
+        *,
+        lane_index: int,
+        decoded: DecodedCrossing,
+        now_ms: float,
+    ) -> DecodedCrossing | None:
+        """Consume one unsupported opposite peak representing net-zero flow.
+
+        Count edges encode occupancy change. They are intentionally absent when
+        one anonymous person enters while another exits and camera occupancy is
+        conserved. In that specific case, near-simultaneous opposite decoded
+        peaks can corroborate each other without introducing identity.
+        """
+
+        retained: deque[tuple[int, DecodedCrossing]] = deque()
+        peer: DecodedCrossing | None = None
+        while self._pending_support_events:
+            pending_lane, pending = self._pending_support_events.popleft()
+            is_candidate = (
+                peer is None
+                and int(pending_lane) == int(lane_index)
+                and pending.direction != decoded.direction
+                and abs(
+                    float(pending.evidence_timestamp_ms)
+                    - float(decoded.evidence_timestamp_ms)
+                )
+                <= EVENT_SUPPORT_COUNTERFLOW_PAIR_MAX_GAP_MS + 1e-9
+            )
+            if is_candidate:
+                pending_support = self._cross_camera_support_pair(
+                    direction=pending.direction,
+                    evidence_timestamp_ms=pending.evidence_timestamp_ms,
+                    now_ms=now_ms,
+                )
+                if pending_support is None:
+                    peer = pending
+                    continue
+            retained.append((pending_lane, pending))
+        self._pending_support_events = retained
+        return peer
+
+    def _emit_counterflow_pair(
+        self,
+        *,
+        lane_index: int,
+        first: DecodedCrossing,
+        second: DecodedCrossing,
+        now_ms: float,
+    ) -> None:
+        for decoded, status in (
+            (first, "confirmed_counterflow_after_defer"),
+            (second, "confirmed_counterflow_pair"),
+        ):
+            self._emit_decoded(
+                lane_index=lane_index,
+                decoded=decoded,
+                emitted_at_ms=now_ms,
+            )
+            self._record_support_decision(
+                status=status,
+                lane_index=lane_index,
+                decoded=decoded,
+                now_ms=now_ms,
+            )
+        self._counterflow_confirmed_total += 2
+
+    def _accept_or_defer(
+        self,
+        *,
+        lane_index: int,
+        decoded: DecodedCrossing,
+        now_ms: float,
+    ) -> None:
+        support_pair = self._cross_camera_support_pair(
+            direction=decoded.direction,
+            evidence_timestamp_ms=decoded.evidence_timestamp_ms,
+            now_ms=now_ms,
+        )
+        if support_pair is not None:
+            self._emit_decoded(
+                lane_index=lane_index,
+                decoded=decoded,
+                emitted_at_ms=decoded.decision_timestamp_ms,
+            )
+            self._consume_support_pair(
+                direction=decoded.direction,
+                source_ms=support_pair[0],
+                source_edge_id=support_pair[1],
+                destination_ms=support_pair[2],
+                destination_edge_id=support_pair[3],
+            )
+            self._support_confirmed_total += 1
+            self._record_support_decision(
+                status="confirmed",
+                lane_index=lane_index,
+                decoded=decoded,
+                now_ms=now_ms,
+                support_pair=support_pair,
+            )
+            return
+        peer = self._pop_counterflow_peer(
+            lane_index=lane_index,
+            decoded=decoded,
+            now_ms=now_ms,
+        )
+        if peer is not None:
+            self._emit_counterflow_pair(
+                lane_index=lane_index,
+                first=peer,
+                second=decoded,
+                now_ms=now_ms,
+            )
+            return
+        self._pending_support_events.append((lane_index, decoded))
+        self._support_deferred_total += 1
+        self._record_support_decision(
+            status="deferred",
+            lane_index=lane_index,
+            decoded=decoded,
+            now_ms=now_ms,
+        )
 
     def observe_stream(
         self,
@@ -781,7 +2158,7 @@ class SceneCrossingRuntime:
         tracker_lifecycle: Mapping[str, Any],
     ) -> None:
         del frame_index
-        self.features.observe_stream(
+        lifecycle_edges = self.features.observe_stream(
             slot_id=slot_id,
             camera_role=camera_role,
             timestamp_ms=timestamp_ms,
@@ -789,6 +2166,7 @@ class SceneCrossingRuntime:
             person_tracks=person_tracks,
             tracker_lifecycle=tracker_lifecycle,
         )
+        self._record_support_endpoint_lifecycle(lifecycle_edges)
 
     @torch.inference_mode()
     def advance(self, timestamp_ms: float) -> None:
@@ -796,12 +2174,15 @@ class SceneCrossingRuntime:
         if frame is None:
             return
         self.sample_count += 1
+        self._record_support(frame)
+        self._settle_pending_support(float(frame.timestamp_ms))
         started = time.perf_counter()
         event_logits = self.model.forward_step(
             frame.people,
             frame.people_mask,
             frame.camera_meta,
             self.model_state,
+            frame.lifecycle_events,
         )
         self.inference_seconds += time.perf_counter() - started
         self.inference_count += 1
@@ -816,8 +2197,14 @@ class SceneCrossingRuntime:
             "exit_overflow_probability": round(
                 float(event_probabilities[1, 1].item()), 6
             ),
-            "inside_people": int(frame.people_mask[0].sum().item()),
-            "outside_people": int(frame.people_mask[1].sum().item()),
+            "inside_people": int(
+                round(float(frame.camera_meta[0, 3].item()) * MAX_PEOPLE)
+            ),
+            "outside_people": int(
+                round(float(frame.camera_meta[1, 3].item()) * MAX_PEOPLE)
+            ),
+            "inside_tokens": int(frame.people_mask[0].sum().item()),
+            "outside_tokens": int(frame.people_mask[1].sum().item()),
             "inside_available": bool(frame.camera_meta[0, 0].item()),
             "outside_available": bool(frame.camera_meta[1, 0].item()),
         }
@@ -826,27 +2213,16 @@ class SceneCrossingRuntime:
                 frame.timestamp_ms,
                 event_logits[:, lane_index],
             ):
-                payload = {
-                    "event_id": f"passage:{self.run_id}:{self._event_count}",
-                    "revision": 1,
-                    "direction": decoded.direction,
-                    "status": "confirmed",
-                    "timestamp_ms": round(decoded.evidence_timestamp_ms, 3),
-                    "emitted_at_ms": round(decoded.decision_timestamp_ms, 3),
-                    "identity_label": None,
-                    "confidence": round(decoded.confidence, 6),
-                    "reason": "joint_scene_crossing",
-                    "settlement": "joint_scene",
-                    "corroborating_evidence_ids": [],
-                    "source": None,
-                    "arrival": None,
-                    "evidence_ids": [
-                        f"{self.run_id}:joint-scene:{EVENT_LANES[lane_index]}:"
-                        f"{self._event_count}:0"
-                    ],
-                }
-                self._events.append(payload)
-                self._event_count += 1
+                self._accept_or_defer(
+                    lane_index=lane_index,
+                    decoded=decoded,
+                    now_ms=float(frame.timestamp_ms),
+                )
+
+    def flush(self, timestamp_ms: float) -> None:
+        """Advance bounded settlement state without fabricating a model frame."""
+
+        self._settle_pending_support(float(timestamp_ms))
 
     def snapshot(self) -> dict[str, Any]:
         return {
@@ -854,12 +2230,32 @@ class SceneCrossingRuntime:
             "model_sha256": self.model_sha256,
             "thresholds": [list(row) for row in self.thresholds],
             "peak_prominence": self.peak_prominence,
+            "event_support_policy": EVENT_SUPPORT_POLICY,
+            "event_support_lookback_ms": EVENT_SUPPORT_LOOKBACK_MS,
+            "event_support_max_delay_ms": EVENT_SUPPORT_MAX_DELAY_MS,
+            "event_support_role_slack_ms": EVENT_SUPPORT_ROLE_SLACK_MS,
+            "event_support_extended_source_stability_ms": (
+                EVENT_SUPPORT_EXTENDED_SOURCE_STABILITY_MS
+            ),
+            "event_support_counterflow_pair_max_gap_ms": (
+                EVENT_SUPPORT_COUNTERFLOW_PAIR_MAX_GAP_MS
+            ),
+            "event_support_endpoint_max_age_ms": EVENT_SUPPORT_ENDPOINT_MAX_AGE_MS,
+            "event_support_entry_source_max_abs_normalized_vx": (
+                EVENT_SUPPORT_ENTRY_SOURCE_MAX_ABS_NORMALIZED_VX
+            ),
             "events": list(self._events),
             "event_history_total": self._event_count,
+            "support_deferred_total": self._support_deferred_total,
+            "support_confirmed_total": self._support_confirmed_total,
+            "support_expired_total": self._support_expired_total,
+            "counterflow_confirmed_total": self._counterflow_confirmed_total,
+            "recent_support_decisions": list(self._support_decision_history),
+            "recent_support_edges": list(self._support_edge_history),
             "inference_total": self.inference_count,
             "inference_seconds": self.inference_seconds,
             "sample_total": self.sample_count,
             "active_track_buffers": 0,
-            "pending_boundary_evidence": 0,
+            "pending_boundary_evidence": len(self._pending_support_events),
             "latest_scores": self._latest_scores,
         }

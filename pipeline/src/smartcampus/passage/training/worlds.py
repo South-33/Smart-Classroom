@@ -81,10 +81,17 @@ _INSIDE_EDGE_ENTRY_SCENARIOS = {
 _NO_CROSS_RECONSTRUCTION_SCENARIOS = {
     "inside_camera_sweep_retreat_left",
     "inside_camera_approach_return_left",
+    "hidden_entry_prefix_retreat",
+    "inside_entry_suffix",
+    "hidden_exit_prefix_retreat",
+    "outside_exit_suffix",
     "outside_wide_passby",
 }
 _APPROACH_THEN_EXIT_SCENARIOS = {
     "inside_camera_approach_then_exit_left",
+}
+_FRAGMENTED_HANDOFF_SCENARIOS = {
+    "fragmented_jamb_exit",
 }
 _CROSSING_SCENARIOS = {
     "entry",
@@ -96,6 +103,7 @@ _CROSSING_SCENARIOS = {
     "inside_edge_exit_left",
     "inside_edge_exit_right",
     "inside_camera_approach_then_exit_left",
+    "fragmented_jamb_exit",
     "exit_return_entry",
 }
 
@@ -143,6 +151,7 @@ def actor_state(
         | _INSIDE_EDGE_EXIT_SCENARIOS
         | _NO_CROSS_RECONSTRUCTION_SCENARIOS
         | _APPROACH_THEN_EXIT_SCENARIOS
+        | _FRAGMENTED_HANDOFF_SCENARIOS
     ):
         return _legacy_actor_state(actor, timestamp_ms)
     if timestamp_ms < actor.start_ms or timestamp_ms > actor.end_ms:
@@ -150,6 +159,96 @@ def actor_state(
     progress = (float(timestamp_ms) - actor.start_ms) / max(
         1.0, float(actor.end_ms - actor.start_ms)
     )
+    if scenario == "fragmented_jamb_exit":
+        # Purpose-built reconstruction of Session4's first exit. Keep the
+        # actor very close to the inside camera before the doorway so a
+        # post-retirement fragment can respawn as a large/clipped box, then
+        # continue outward immediately after the crossing. The historical
+        # near-jamb primitive lingers near the partition on both sides; over a
+        # long retirement-stress trajectory that can delay Camera B beyond the
+        # bounded settlement horizon and tests a different failure mechanism.
+        shelf_y = max(0.30, float(getattr(actor, "near_y_m", 0.36)))
+        pre_cross_y = max(0.24, shelf_y - 0.08)
+        if progress <= 0.42:
+            # Camera A's synthetic lens front is at y ~= 0.22 m. Approach a
+            # near-camera shelf without passing behind the lens before the
+            # forced retirement gap ends.
+            local = _smoothstep(progress / 0.42)
+            y = 1.35 + (shelf_y - 1.35) * local
+        elif progress <= 0.47:
+            local = _smoothstep((progress - 0.42) / 0.05)
+            y = shelf_y + (pre_cross_y - shelf_y) * local
+        elif progress <= 0.5:
+            # Cross only in the final short leg. This leaves roughly the same
+            # bottom-clipped source fragment seen immediately before the real
+            # Session4 exit, instead of making the synthetic actor invisible
+            # behind Camera A for the last half-second.
+            local = _smoothstep((progress - 0.47) / 0.03)
+            y = pre_cross_y * (1.0 - local)
+        else:
+            outward = min(1.0, max(0.0, 2.0 * progress - 1.0))
+            # The handoff reconstruction should enter Camera B promptly after
+            # crossing.  A smoothstep here keeps the actor near the partition
+            # for several seconds on the long retirement-stress trajectory,
+            # which creates an evidence desert unlike Session4.  A square-root
+            # ramp clears the near-partition blind region early while remaining
+            # monotonic and ending at the same physical point.
+            y = -1.45 * math.sqrt(outward)
+        x = float(actor.x) - 0.012 * math.sin(progress * math.pi)
+        return ((x, y, 0.0), (0.0, -1.0))
+    if scenario == "hidden_exit_prefix_retreat":
+        # Counterfactual hard negative for anonymous long-gap transfer. Match
+        # the ordinary exit path exactly through the visible source prefix.
+        # After a quarter of the trajectory, which is later than the P019/P028
+        # forced source blackout, mirror the remaining exit path back into the
+        # room. Mirroring preserves arc length, so actor_at_speed gives the
+        # same duration and visible time parameterization as an equal-speed exit.
+        exit_y = 1.60 - 3.05 * _smoothstep(progress)
+        exit_x = float(actor.x) - 0.05 * math.sin(progress * math.pi)
+        turn_progress = 0.25
+        turn_y = 1.60 - 3.05 * _smoothstep(turn_progress)
+        if progress <= turn_progress:
+            return ((exit_x, exit_y, 0.0), (0.0, -1.0))
+        return ((exit_x, 2.0 * turn_y - exit_y, 0.0), (0.0, 1.0))
+    if scenario in {"hidden_entry_prefix_retreat", "inside_entry_suffix"}:
+        # Short-gap entry counterfactuals. Both use the exact near-jamb entry
+        # trajectory while it is visible, then reflect only the hidden portion
+        # across a fixed y plane. Reflection preserves path length, so an equal
+        # speed gives the same duration and visible time parameterization as a
+        # true near_jamb_entry without either counterfactual crossing y=0.
+        if progress <= 0.5:
+            normalized = 1.0 - 2.0 * progress
+            entry_y = -1.45 * normalized * normalized
+        else:
+            normalized = 2.0 * progress - 1.0
+            entry_y = 1.60 * normalized * normalized
+        entry_x = float(actor.x) + 0.012 * math.sin(progress * math.pi)
+        # Align the two hidden turn points to actor_at_speed's 1/256 arc-length
+        # integration grid. This makes the reflected path numerically identical
+        # in total length to the true entry, not merely analytically equivalent.
+        turn_progress = 0.4375 if scenario == "hidden_entry_prefix_retreat" else 0.5625
+        if turn_progress <= 0.5:
+            normalized = 1.0 - 2.0 * turn_progress
+            turn_y = -1.45 * normalized * normalized
+        else:
+            normalized = 2.0 * turn_progress - 1.0
+            turn_y = 1.60 * normalized * normalized
+        if scenario == "hidden_entry_prefix_retreat":
+            if progress <= turn_progress:
+                return ((entry_x, entry_y, 0.0), (0.0, 1.0))
+            return ((entry_x, 2.0 * turn_y - entry_y, 0.0), (0.0, -1.0))
+        if progress < turn_progress:
+            return ((entry_x, 2.0 * turn_y - entry_y, 0.0), (0.0, -1.0))
+        return ((entry_x, entry_y, 0.0), (0.0, 1.0))
+    if scenario == "outside_exit_suffix":
+        # Independent outside-only actor that reproduces the visible suffix of
+        # an ordinary exit without ever occupying the inside half-plane. This
+        # is a counterfactual destination for testing whether anonymous local
+        # observations can distinguish a real transfer from unrelated activity.
+        exit_progress = 0.80 + 0.20 * progress
+        y = 1.60 - 3.05 * _smoothstep(exit_progress)
+        x = float(actor.x) - 0.05 * math.sin(exit_progress * math.pi)
+        return ((x, y, 0.0), (0.0, -1.0))
     if scenario in _INSIDE_EDGE_ENTRY_SCENARIOS:
         # The reviewed near-camera entry reaches Camera A immediately after the
         # doorway crossing, while the actor is still very large in-frame, then

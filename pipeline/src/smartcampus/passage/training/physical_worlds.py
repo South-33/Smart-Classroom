@@ -31,6 +31,8 @@ Scenario = Literal[
     "inside_passby",
     "inside_retreat",
     "inside_edge_linger",
+    "inside_edge_wander",
+    "inside_extreme_edge_wander",
     "outside_edge_linger",
     "exit_return_entry",
 ]
@@ -100,6 +102,19 @@ class Actor:
     height: float
     start_ms: float = 300.0
     end_ms: float = 4200.0
+    # Reconstruction trajectory controls are shared with the active worlds
+    # layer so crowded generators do not silently lose geometry when they use
+    # the historical Actor type. Historical scenarios ignore these defaults.
+    near_offset_x_m: float = 0.55
+    near_y_m: float = 0.36
+    sweep_width_m: float = 0.28
+    sweep_depth_m: float = 0.06
+    exit_crossing_offset_x_m: float = 0.0
+    retreat_x_m: float = 1.65
+    retreat_y_m: float = 1.20
+    entry_excursion_x_m: float = 0.0
+    entry_excursion_y_m: float = 0.0
+    floor_trajectory: tuple[tuple[float, float, float], ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -558,6 +573,42 @@ def actor_state(actor: Actor, timestamp_ms: float) -> tuple[tuple[float, float, 
         x = actor.x + 0.035 * math.sin(progress * math.tau)
         y = 0.90 + 0.035 * math.sin(progress * math.tau * 1.7)
         heading = (1.0, 0.0)
+    elif scenario == "inside_edge_wander":
+        # Same-side hard negative with the geometry that makes real tracker
+        # fragmentation dangerous: broad lateral sweeps, large scale changes,
+        # and repeated visits near the doorway/camera without crossing y=0.
+        # Two cycles give forced detector blackouts multiple distinct motion
+        # contexts instead of teaching a single stationary disappearance cue.
+        phase = progress * math.tau * 2.0
+        x = actor.x + 1.28 * math.sin(phase)
+        y = 0.20 + 1.15 * (0.5 + 0.5 * math.cos(phase + 0.55))
+        dx = 1.28 * math.cos(phase)
+        dy = -0.575 * math.sin(phase + 0.55)
+        heading = (dx, dy)
+    elif scenario == "inside_extreme_edge_wander":
+        # Same-side perspective stress. The normal wanderer stays near the
+        # doorway center and therefore under-covers the extreme clipped boxes
+        # seen when a person moves close to the inside camera and far across
+        # its lateral field. Traverse a wide, strictly-inside loop that visits
+        # both near-partition image edges and a deeper-room point without ever
+        # crossing y=0. ``actor.x`` is a small per-world lateral offset.
+        waypoints = (
+            (-2.75 + actor.x, 0.12),
+            (2.95 + actor.x, 0.12),
+            (0.35 + actor.x, 3.45),
+            (-2.65 + actor.x, 0.14),
+            (2.85 + actor.x, 0.10),
+        )
+        segment_count = len(waypoints) - 1
+        scaled = min(float(segment_count) - 1e-9, progress * segment_count)
+        segment = min(segment_count - 1, int(scaled))
+        local = scaled - segment
+        eased = _smoothstep(local)
+        start_x, start_y = waypoints[segment]
+        end_x, end_y = waypoints[segment + 1]
+        x = start_x + (end_x - start_x) * eased
+        y = start_y + (end_y - start_y) * eased
+        heading = (end_x - start_x, end_y - start_y)
     elif scenario == "outside_edge_linger":
         # Independent outside-side person. Used with inside_edge_linger to
         # exercise invented cross-camera handoffs when both sides contain people.

@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import json
+
+import pytest
 import torch
 
 from smartcampus.passage.scene_crossing import DECISION_DELAY_MS
@@ -7,6 +10,8 @@ from smartcampus.passage.training.installed_evaluation import (
     _boundary_predictions,
     _legacy_master_aligned_rows,
     _label_window,
+    _require_complete_source_trace,
+    _require_replay_report_binding,
     _score_settled_events,
     _scene_crossing_score_diagnostics,
     _score_windows,
@@ -151,6 +156,24 @@ def test_settled_event_scoring_keeps_unreviewed_events_out_of_precision() -> Non
     assert metrics["precision_on_reviewed_event_coverage"] == 0.5
 
 
+def test_settled_event_scoring_allows_one_review_frame_at_positive_edges() -> None:
+    truth = _truth()
+    event = SettledEvent(
+        stream_id="session",
+        direction="exit",
+        emitted_at_ms=2050.0,
+        evidence_ids=("a",),
+        evidence_timestamps_ms=(1980.0,),
+        settlement="single",
+    )
+
+    metrics = _score_settled_events([event], truth)
+
+    assert metrics["tp"] == 1
+    assert metrics["fn"] == 0
+    assert metrics["review_edge_tolerance_ms"] == 33.333333
+
+
 def test_settled_event_scoring_counts_duplicate_and_wrong_direction() -> None:
     truth = _truth()
     events = [
@@ -264,6 +287,104 @@ def test_legacy_joint_trace_resamples_source_frames_onto_master_clock() -> None:
     ]
 
 
+def test_source_bound_trace_rejects_interrupted_replay(tmp_path) -> None:
+    truth = {
+        "source_videos": {
+            "inside": {"frames": 3, "fps": 15.0},
+            "outside": {"frames": 3, "fps": 15.0},
+        }
+    }
+    rows = [
+        {"sample_index": 0, "A": {"frame_index": 0}},
+        {"sample_index": 1, "A": {"frame_index": 1}},
+    ]
+
+    with pytest.raises(ValueError, match="replay trace is incomplete"):
+        _require_complete_source_trace(
+            rows,
+            truth=truth,
+            slot_id="A",
+            role="inside",
+            trace_path=tmp_path / "camera_A.samples.jsonl.gz",
+        )
+
+
+def test_source_bound_trace_rejects_noncontiguous_frames(tmp_path) -> None:
+    truth = {
+        "source_videos": {
+            "inside": {"frames": 3, "fps": 15.0},
+            "outside": {"frames": 3, "fps": 15.0},
+        }
+    }
+    rows = [
+        {"sample_index": 0, "A": {"frame_index": 0}},
+        {"sample_index": 1, "A": {"frame_index": 2}},
+        {"sample_index": 2, "A": {"frame_index": 2}},
+    ]
+
+    with pytest.raises(ValueError, match="replay trace is not contiguous"):
+        _require_complete_source_trace(
+            rows,
+            truth=truth,
+            slot_id="A",
+            role="inside",
+            trace_path=tmp_path / "camera_A.samples.jsonl.gz",
+        )
+
+
+def test_replay_receipt_binds_frozen_source_hashes(tmp_path) -> None:
+    truth = {
+        "session_id": "session-1",
+        "source_videos": {
+            "inside": {"frames": 3, "fps": 15.0, "sha256": "inside-sha"},
+            "outside": {"frames": 3, "fps": 15.0, "sha256": "outside-sha"},
+        },
+    }
+    report = {
+        "session_id": "session-1",
+        "sources": {
+            "inside": {"frames": 3, "fps": 15.0, "sha256": "inside-sha"},
+            "outside": {"frames": 3, "fps": 15.0, "sha256": "outside-sha"},
+        },
+        "cameras": {
+            "A": {"source_frames": 3, "trace_file": "camera_A.samples.jsonl.gz"},
+            "B": {"source_frames": 3, "trace_file": "camera_B.samples.jsonl.gz"},
+        },
+    }
+    report_path = tmp_path / "report.json"
+    report_path.write_text(json.dumps(report), encoding="utf-8")
+
+    binding = _require_replay_report_binding(trace_dir=tmp_path, truth=truth)
+
+    assert binding["path"] == str(report_path)
+    assert len(binding["sha256"]) == 64
+
+
+def test_replay_receipt_rejects_source_hash_mismatch(tmp_path) -> None:
+    truth = {
+        "session_id": "session-1",
+        "source_videos": {
+            "inside": {"frames": 3, "fps": 15.0, "sha256": "inside-sha"},
+            "outside": {"frames": 3, "fps": 15.0, "sha256": "outside-sha"},
+        },
+    }
+    report = {
+        "session_id": "session-1",
+        "sources": {
+            "inside": {"frames": 3, "fps": 15.0, "sha256": "wrong"},
+            "outside": {"frames": 3, "fps": 15.0, "sha256": "outside-sha"},
+        },
+        "cameras": {
+            "A": {"source_frames": 3, "trace_file": "camera_A.samples.jsonl.gz"},
+            "B": {"source_frames": 3, "trace_file": "camera_B.samples.jsonl.gz"},
+        },
+    }
+    (tmp_path / "report.json").write_text(json.dumps(report), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="source hash mismatch"):
+        _require_replay_report_binding(trace_dir=tmp_path, truth=truth)
+
+
 def test_scene_crossing_score_diagnostics_aligns_scores_to_evidence_delay() -> None:
     truth = _truth()
     scores = [
@@ -271,6 +392,8 @@ def test_scene_crossing_score_diagnostics_aligns_scores_to_evidence_delay() -> N
             "timestamp_ms": 2_000.0 + DECISION_DELAY_MS,
             "entry_probability": 0.1,
             "exit_probability": 0.8,
+            "entry_overflow_probability": 0.3,
+            "exit_overflow_probability": 0.4,
             "inside_people": 1,
             "outside_people": 0,
         },
@@ -278,6 +401,8 @@ def test_scene_crossing_score_diagnostics_aligns_scores_to_evidence_delay() -> N
             "timestamp_ms": 2_300.0 + DECISION_DELAY_MS,
             "entry_probability": 0.2,
             "exit_probability": 0.6,
+            "entry_overflow_probability": 0.1,
+            "exit_overflow_probability": 0.7,
             "inside_people": 0,
             "outside_people": 1,
         },
@@ -286,10 +411,14 @@ def test_scene_crossing_score_diagnostics_aligns_scores_to_evidence_delay() -> N
     diagnostics = _scene_crossing_score_diagnostics(
         scores,
         truth=truth,
-        thresholds=(0.55, 0.35),
+        thresholds=((0.55, 0.35), (0.75, 0.65)),
     )
 
     peak = diagnostics["truth_events"][0]["peak"]
     assert peak["probability"] == 0.8
+    assert peak["threshold"] == 0.35
     assert peak["evidence_timestamp_ms"] == 2_000.0
     assert peak["inside_people"] == 1
+    assert peak["overflow_peak"]["probability"] == 0.7
+    assert peak["overflow_peak"]["threshold"] == 0.65
+    assert peak["overflow_peak"]["evidence_timestamp_ms"] == 2_300.0

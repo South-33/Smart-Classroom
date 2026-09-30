@@ -15,6 +15,7 @@ from collections import Counter
 from dataclasses import asdict, dataclass, fields
 import json
 from pathlib import Path
+import random
 from typing import Any, Mapping, Sequence
 
 from .worlds import (
@@ -40,6 +41,31 @@ from .worlds import (
 
 
 WorldLike = World | CrowdedWorld
+
+
+_ISOLATED_FRAGMENTATION_DETECTOR: dict[str, float | int] = {
+    # This matched pair already injects a deterministic 1.75-1.90 s detector
+    # blackout to force production SFSORT retirement. Stacking the generic
+    # random detector-stress envelope on top can erase the entire intended
+    # post-retirement source fragment, changing the mechanism under test from
+    # "retire then respawn before handoff" to "camera never observed handoff".
+    "base_dropout_probability": 0.0,
+    "visibility_dropout_weight": 0.0,
+    "scale_dropout_weight": 0.0,
+    "clipping_dropout_weight": 0.0,
+    "max_burst_frames": 1,
+    "center_jitter_fraction": 0.0,
+    "size_jitter_fraction": 0.0,
+    "maximum_confidence_penalty": 0.0,
+    "low_confidence_probability": 0.0,
+    "low_confidence_risk_weight": 0.0,
+    "difficult_confidence_regime_probability": 0.0,
+    "difficult_confidence_probability_boost": 0.0,
+    "difficult_confidence_scale": 1.0,
+    "low_confidence_max_burst_frames": 1,
+    "low_confidence_continue_probability": 0.0,
+    "low_confidence_recovery_frames": 0,
+}
 
 
 @dataclass(frozen=True, slots=True)
@@ -230,14 +256,177 @@ def build_curriculum(
             ),
         )
     if counts.handoff_robustness:
-        add(
-            "handoff_robustness",
-            generate_handoff_robustness_worlds(
-                counts.handoff_robustness,
-                split=_family_split(split, "handoff-robustness"),
-                base_seed=base_seed + 83,
-            ),
+        handoff_worlds = generate_handoff_robustness_worlds(
+            counts.handoff_robustness,
+            split=_family_split(split, "handoff-robustness"),
+            base_seed=base_seed + 83,
         )
+        for world in handoff_worlds:
+            observation_options = None
+            if world.pattern in {
+                "inside_fragmentation_negative",
+                "sparse_exit_handoff",
+                "inside_reacquisition_negative",
+                "sparse_exit_reacquisition",
+                "inside_extreme_edge_churn_negative",
+                "sparse_exit_extreme_edge_churn",
+            }:
+                churn_actors = [
+                    actor
+                    for actor in world.actors
+                    if actor.scenario in {"inside_edge_wander", "inside_extreme_edge_wander"}
+                ]
+                if len(churn_actors) != 1:
+                    raise RuntimeError(
+                        "handoff robustness benchmark must contain one inside churn actor"
+                    )
+                actor = churn_actors[0]
+                rng = random.Random(int(world.seed) ^ 0xF12A6)
+                if world.pattern in {
+                    "inside_reacquisition_negative",
+                    "sparse_exit_reacquisition",
+                    "inside_extreme_edge_churn_negative",
+                    "sparse_exit_extreme_edge_churn",
+                }:
+                    # A second real failure mode happens before retirement:
+                    # SFSORT can mark a track lost for roughly a second and
+                    # then reacquire the same local ID. Mix three sub-timeout
+                    # gaps with one retirement gap so the benchmark requires
+                    # both same-ID reacquisition and local-ID fragmentation.
+                    # Put recoverable gaps around the wanderer's lateral
+                    # turning points. That keeps displacement small enough for
+                    # SFSORT to reacquire the same local ID after roughly
+                    # 0.55-0.85 s, while the middle gap still exceeds the
+                    # retirement timeout and forces a later ID respawn.
+                    gap_specs = (
+                        (0.107, 0.036, 0.044),
+                        (0.355, 0.115, 0.125),
+                        (0.607, 0.036, 0.044),
+                        (0.857, 0.036, 0.044),
+                    )
+                    blackout_windows = tuple(
+                        (
+                            "inside",
+                            actor.actor_id,
+                            start := base + rng.uniform(-0.004, 0.004),
+                            start + rng.uniform(min_width, max_width),
+                        )
+                        for base, min_width, max_width in gap_specs
+                    )
+                else:
+                    # Repeated blackouts exceed the 45-frame / 1.5 s production
+                    # SFSORT timeout even at the minimum 15 s actor duration.
+                    blackout_windows = tuple(
+                        (
+                            "inside",
+                            actor.actor_id,
+                            base + rng.uniform(-0.004, 0.004),
+                            base + rng.uniform(0.108, 0.116),
+                        )
+                        for base in (0.078, 0.288, 0.578, 0.788)
+                    )
+                observation_options = {
+                    "visibility": {
+                        "forced_actor_blackout_progress": (
+                            (
+                                "outside",
+                                actor.actor_id,
+                                0.0,
+                                1.0,
+                            ),
+                            *blackout_windows,
+                        )
+                    }
+                }
+            elif world.pattern in {
+                "inside_fragmented_retreat_negative",
+                "fragmented_exit_handoff",
+            }:
+                if len(world.actors) != 1:
+                    raise RuntimeError(
+                        "subject-fragmentation handoff benchmark must contain one actor"
+                    )
+                actor = world.actors[0]
+                rng = random.Random(int(world.seed) ^ 0xA17E5)
+                # Anchor the corruption to the physical handoff, not a fixed
+                # world-progress fraction. Session4's first exit has a long
+                # enough disappearance to retire the old SFSORT ID, followed
+                # by roughly half a second of source-side evidence from the
+                # respawned fragment before the transfer. A fixed 0.50..0.70
+                # blackout accidentally started at the positive crossing and
+                # extended after it, so some "positive" worlds could never
+                # exercise the intended pre-crossing fragmentation contract.
+                duration_ms = float(actor.end_ms - actor.start_ms)
+                if world.pattern == "fragmented_exit_handoff":
+                    truth = truth_for_crowded_world(world)
+                    if len(truth) != 1 or str(truth[0].direction) != "exit":
+                        raise RuntimeError(
+                            "fragmented exit benchmark must contain one exit truth event"
+                        )
+                    anchor_ms = float(truth[0].timestamp_ms)
+                else:
+                    # ``inside_retreat`` reaches its closest doorway point at
+                    # progress 0.5. Use the same pseudo-handoff anchor so the
+                    # positive and negative differ by crossing, not corruption
+                    # timing.
+                    anchor_ms = float(actor.start_ms) + 0.5 * duration_ms
+                # Production SFSORT can keep a predicted track alive for part
+                # of a detector blackout.  A ~1.5 s post-blackout observation
+                # window is therefore needed for the *realized* tracker state
+                # to match Session4: old ID retired, ~1.8 s ID-to-ID gap, then
+                # a fresh source ID established before the transfer.  Shorter
+                # 0.55..0.70 s windows made half the synthetic positives spawn
+                # the new ID only after the physical crossing, so the family
+                # did not actually test the mechanism its name claimed.
+                visible_fragment_ms = rng.uniform(1450.0, 1550.0)
+                retirement_blackout_ms = rng.uniform(1750.0, 1900.0)
+                blackout_end_ms = anchor_ms - visible_fragment_ms
+                blackout_start_ms = blackout_end_ms - retirement_blackout_ms
+                blackout_start = (
+                    blackout_start_ms - float(actor.start_ms)
+                ) / duration_ms
+                blackout_end = (
+                    blackout_end_ms - float(actor.start_ms)
+                ) / duration_ms
+                anchor_progress = (
+                    anchor_ms - float(actor.start_ms)
+                ) / duration_ms
+                if not (
+                    0.0
+                    < blackout_start
+                    < blackout_end
+                    < anchor_progress
+                    < 1.0
+                ):
+                    raise RuntimeError(
+                        "subject-fragmentation blackout escaped the pre-handoff interval"
+                    )
+                blackouts: tuple[tuple[str, str, float, float], ...] = (
+                    ("inside", actor.actor_id, blackout_start, blackout_end),
+                )
+                if world.pattern == "inside_fragmented_retreat_negative":
+                    blackouts = (
+                        ("outside", actor.actor_id, 0.0, 1.0),
+                        *blackouts,
+                    )
+                observation_options = {
+                    # This matched pair is a causal tracker-retirement probe.
+                    # Broad camera mount/optics variation is covered elsewhere
+                    # in the curriculum and can make the forced respawn itself
+                    # disappear from one camera, defeating this invariant.
+                    "camera": {"randomize_geometry": 0.0},
+                    "detector": dict(_ISOLATED_FRAGMENTATION_DETECTOR),
+                    "visibility": {
+                        "forced_actor_blackout_progress": blackouts,
+                    }
+                }
+            items.append(
+                CurriculumWorld(
+                    family="handoff_robustness",
+                    world=world,
+                    observation_options=observation_options,
+                )
+            )
 
     from .failure_reconstruction import generate_family
 

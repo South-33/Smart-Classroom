@@ -156,6 +156,7 @@ def _effective_timestamp(actor: Actor, timestamp_ms: float, style: MotionStyle) 
         "inside_passby",
         "inside_retreat",
         "inside_edge_linger",
+        "inside_edge_wander",
         "outside_edge_linger",
     }:
         return float(timestamp_ms)

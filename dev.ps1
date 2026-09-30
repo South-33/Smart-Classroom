@@ -29,7 +29,7 @@ $env:PYTHONPATH = if ($env:PYTHONPATH) { "$src;$($env:PYTHONPATH)" } else { $src
 # This catalog owns both validation dispatch and its help. Domain CLIs own
 # their subcommands, so adding a Passage action does not require editing here.
 $validationCommands = [ordered]@{
-    "passage" = @{ Args = @("-m", "smartcampus.passage.training"); Summary = "Passage training/evaluation; start with docs/passage.md" }
+    "passage" = @{ Args = @("-m", "smartcampus.passage.training"); Summary = "Passage review, label, benchmark and synthetic-train workflow" }
     "video" = @{ Args = @("pipeline/validation/video_agent_harness.py"); Summary = "Adaptive recording review; start with video inspect --help" }
     "replay" = @{ Args = @("pipeline/validation/run_production_replay.py"); Summary = "Replay recorded video through production inference" }
     "profile" = @{ Args = @("pipeline/validation/run_workload_profile.py"); Summary = "Run a named workload regression profile" }

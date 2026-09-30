@@ -56,6 +56,8 @@ def _empty_dataset_build() -> DatasetBuild:
         runtime_samples=[],
         worlds=0,
         mixed_actor_tracks=0,
+        fragmented_actor_role_pairs=0,
+        max_track_ids_per_actor_role=0,
         insufficient_observation_tracks=0,
         ambiguous_scorer_windows=0,
         redundant_event_endpoint_labels=0,
@@ -849,7 +851,7 @@ def test_evaluation_replays_saved_recipe_without_reading_mutable_family_files(
     monkeypatch.setattr(evaluator, "_sample_metrics", lambda *a, **k: ({}, []))
     monkeypatch.setattr(evaluator, "_predict_runtime", lambda *a, **k: [])
     monkeypatch.setattr(evaluator, "_negative_probability_diagnostics", lambda *a, **k: {})
-    monkeypatch.setattr(evaluator, "_sha256_file", lambda _: "test-sha")
+    monkeypatch.setattr(evaluator, "sha256_file", lambda _: "test-sha")
     args = ["--model", "candidate.pt", "--dataset-from-report", str(recipe_path), "--device", "cpu"]
     if new_seed is not None:
         args.extend(["--base-seed", str(new_seed)])
@@ -1133,6 +1135,8 @@ def test_labelled_window_oracle_does_not_repair_ambiguous_runtime_inputs() -> No
         runtime_samples=[end, start, ambiguous],
         worlds=1,
         mixed_actor_tracks=1,
+        fragmented_actor_role_pairs=0,
+        max_track_ids_per_actor_role=1,
         insufficient_observation_tracks=0,
         ambiguous_scorer_windows=1,
         redundant_event_endpoint_labels=0,

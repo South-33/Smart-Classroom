@@ -1,0 +1,132 @@
+{
+  "schema_version": 2,
+  "mode": "passage-real-failure-reconstruction",
+  "case_id": "sep18-entry-inside-replacement",
+  "real_evidence": {
+    "source": "output\\passage\\p002-balanced-sep18-141559-triaged.json",
+    "camera_role": "both",
+    "interval_ms": {
+      "start": 2650.0,
+      "end": 3350.0
+    },
+    "truth": "crossing",
+    "failure_type": "false_negative",
+    "notes": "Reviewed entry with outside departure followed by entrant appearance inside while unrelated inside track becomes lost and live inside count remains unchanged."
+  },
+  "observation_contract": {
+    "inspect": [
+      "person bbox/confidence",
+      "pose keypoints/confidence/missingness",
+      "local track lifecycle",
+      "camera role/source timing",
+      "model crossing probability"
+    ],
+    "runtime_inputs_must_not_include": [
+      "real truth label",
+      "synthetic actor id",
+      "person identity",
+      "hand-authored failure label"
+    ]
+  },
+  "synthetic_family": {
+    "status": "reproduced",
+    "mechanism": "true entry synchronized with one unrelated inside-side track disappearance, under otherwise calm sensing",
+    "generator": {
+      "actors": [
+        {
+          "scenario": "entry",
+          "x": [
+            2.12,
+            2.38
+          ],
+          "height_m": [
+            1.62,
+            1.88
+          ],
+          "start_ms": [
+            700.0,
+            900.0
+          ],
+          "speed_m_s": [
+            0.76,
+            0.84
+          ],
+          "motion_style": "normal"
+        },
+        {
+          "scenario": "inside_passby",
+          "x": 2.3,
+          "height_m": [
+            1.58,
+            1.86
+          ],
+          "start_ms": [
+            100.0,
+            220.0
+          ],
+          "speed_m_s": [
+            0.98,
+            1.06
+          ],
+          "motion_style": "normal"
+        }
+      ],
+      "pose": {},
+      "cadence": {},
+      "camera": {},
+      "visibility": {},
+      "detector_artifacts": {},
+      "detector": {
+        "base_dropout_probability": 0.0,
+        "visibility_dropout_weight": 0.0,
+        "scale_dropout_weight": 0.0,
+        "clipping_dropout_weight": 0.0,
+        "max_burst_frames": 1,
+        "center_jitter_fraction": 0.0,
+        "size_jitter_fraction": 0.0,
+        "maximum_confidence_penalty": 0.0,
+        "low_confidence_probability": 0.0,
+        "low_confidence_risk_weight": 0.0,
+        "difficult_confidence_regime_probability": 0.0,
+        "difficult_confidence_probability_boost": 0.0,
+        "difficult_confidence_scale": 1.0,
+        "low_confidence_max_burst_frames": 1,
+        "low_confidence_continue_probability": 0.0,
+        "low_confidence_recovery_frames": 0
+      },
+      "fps": 15.0
+    },
+    "variation_axes": [
+      "height_m",
+      "speed_m_s",
+      "motion_style/gait",
+      "trajectory/doorway position",
+      "actor timing and spacing",
+      "occlusion/crowding",
+      "camera source skew/cadence",
+      "detector confidence/drop/duplicate/merge",
+      "pose confidence/drop/corruption"
+    ],
+    "acceptance": [
+      "at least one deterministic synthetic seed reproduces the real failure mechanism before retraining",
+      "the family expands around the base case instead of encoding one exact recording",
+      "retrained model fixes the real case",
+      "independent synthetic and reviewed-real regressions do not worsen"
+    ],
+    "acceptance_evidence": {
+      "v46_probe_a": "output/passage/p003-entry-inside-replacement-clean-v46-probe.json",
+      "v46_probe_b": "output/passage/p003-entry-inside-replacement-clean-v46-probe-b.json",
+      "entry_only_control": "output/passage/p003-entry-only-control-v46.json",
+      "dual_passby_control": "output/passage/p003-dual-passby-control-v46.json",
+      "result": "replacement family 18/0/6 on each of two independent 24-world seeds; matched entry-only 24/0/0; matched no-crossing dual-passby 0 emitted events"
+    }
+  },
+  "next_steps": [
+    "inspect the bounded real interval with dev.ps1 validate video inspect/zoom",
+    "describe the mechanism from bbox+pose+timing evidence",
+    "fill generator.actors scenario and ranges; add actors for crowding and supported perception profile overrides",
+    "use curriculum/train --family-spec with independent split seeds; real evidence is provenance only",
+    "prove the pre-training model fails on that synthetic family",
+    "expand variation axes, retrain, and rerun real plus synthetic regressions"
+  ]
+}

@@ -5,7 +5,9 @@ from __future__ import annotations
 import argparse
 from collections import Counter
 from concurrent.futures import ProcessPoolExecutor
+from copy import deepcopy
 from dataclasses import asdict, dataclass, replace
+from functools import partial
 import hashlib
 import inspect
 import json
@@ -28,9 +30,18 @@ from smartcampus.passage.scene_crossing import (
     DECISION_DELAY_MS,
     DIRECTIONS,
     EVENT_LANES,
+    EVENT_SUPPORT_LOOKBACK_MS,
+    EVENT_SUPPORT_MAX_DELAY_MS,
+    EVENT_SUPPORT_POLICY,
+    EVENT_SUPPORT_ROLE_SLACK_MS,
     MAX_CAMERA_AGE_MS,
     MAX_PEOPLE,
     MAX_TRACK_STATES_PER_SLOT,
+    LOST_TRACKLET_MAX_AGE_MS,
+    LOST_TRACKLET_POLICY,
+    LIFECYCLE_EVENT_DIM,
+    LIFECYCLE_EVENT_FEATURE_NAMES,
+    LIFECYCLE_EVENT_RESIDUAL_ADAPTER_KIND,
     MOTION_DIM,
     MOTION_HORIZONS_MS,
     MOTION_HISTORY_MAX_STATES,
@@ -42,17 +53,22 @@ from smartcampus.passage.scene_crossing import (
     PERSON_DIM,
     PERSON_POOLING,
     PERSON_SET_SLOTS,
+    RESIDUAL_ADAPTER_KIND,
+    RESIDUAL_ADAPTER_KINDS,
     SAMPLE_HZ,
     SAMPLE_POLICY,
     TEMPORAL_NORMALIZATION,
     SceneCrossingDecoder,
     SceneCrossingFeatureStream,
     SceneCrossingModel,
+    SceneCrossingResidualModel,
 )
 from smartcampus.passage.settlement import SettledEvent
 
 from .curriculum import DEFAULT_COUNTS, CurriculumCounts, build_curriculum
+from .failure_reconstruction import load_family_specs
 from .runtime_replay import replay_runtime_tape
+from .source_binding import sha256_file
 from .synthetic_runtime_evaluation import _truth_events
 from .train import (
     DEFAULT_EVENT_ASSOCIATION_MS,
@@ -66,7 +82,14 @@ EVENT_HEATMAP_NEGATIVE_BETA = 4.0
 EVENT_HEATMAP_SIGMA_MS = 75.0
 EVENT_HEATMAP_RADIUS_MS = 225.0
 HARD_NEGATIVE_SEQUENCE_WEIGHT = 2.0
-EXAMPLE_CACHE_SCHEMA_VERSION = 6
+SUPERVISION_PHYSICAL_TRUTH = "physical_truth_fixed_delay"
+SUPERVISION_CAUSAL_SUPPORT = "causal_cross_camera_support_adaptive"
+SUPERVISION_POLICIES = (
+    SUPERVISION_PHYSICAL_TRUTH,
+    SUPERVISION_CAUSAL_SUPPORT,
+)
+DEFAULT_SUPERVISION_POLICY = SUPERVISION_PHYSICAL_TRUTH
+EXAMPLE_CACHE_SCHEMA_VERSION = 7
 _REPO_ROOT = Path(__file__).resolve().parents[5]
 _TRAIN_SOURCE_PATH = "pipeline/src/smartcampus/passage/training/train.py"
 _EXAMPLE_CACHE_SOURCE_PATHS = (
@@ -95,16 +118,10 @@ class SceneCrossingExample:
     people_mask: torch.Tensor
     camera_meta: torch.Tensor
     event_labels: torch.Tensor
+    event_supervision_mask: torch.Tensor
     truth_events: tuple[TruthEvent, ...]
     observable_event_keys: frozenset[tuple[str, str, str, float]]
-
-
-def _sha256_file(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as handle:
-        for block in iter(lambda: handle.read(1024 * 1024), b""):
-            digest.update(block)
-    return digest.hexdigest()
+    lifecycle_events: torch.Tensor | None = None
 
 
 def _train_generation_contract_sha256() -> str:
@@ -129,9 +146,11 @@ def _example_cache_binding(
     split: str,
     counts: CurriculumCounts,
     seed: int,
+    family_specs: Sequence[Mapping[str, Any]] = (),
+    family_count: int = 100,
 ) -> dict[str, Any]:
     local_contract = inspect.getsource(SceneCrossingFeatureStream)
-    return {
+    binding: dict[str, Any] = {
         "schema_version": EXAMPLE_CACHE_SCHEMA_VERSION,
         "split": str(split),
         "counts": asdict(counts),
@@ -143,10 +162,22 @@ def _example_cache_binding(
         "local_contract_sha256": hashlib.sha256(local_contract.encode()).hexdigest(),
         "train_generation_contract_sha256": _train_generation_contract_sha256(),
         "source_sha256": {
-            relative: _sha256_file(_REPO_ROOT / relative)
+            relative: sha256_file(_REPO_ROOT / relative)
             for relative in _EXAMPLE_CACHE_SOURCE_PATHS
         },
     }
+    if family_specs:
+        canonical_specs = json.dumps(list(family_specs), sort_keys=True, separators=(",", ":"))
+        binding["reconstruction"] = {
+            "family_count": int(family_count),
+            "case_ids": [str(spec["case_id"]) for spec in family_specs],
+            "specs_sha256": hashlib.sha256(canonical_specs.encode()).hexdigest(),
+            "generator_sha256": sha256_file(
+                _REPO_ROOT
+                / "pipeline/src/smartcampus/passage/training/failure_reconstruction.py"
+            ),
+        }
+    return binding
 
 
 def _example_cache_path(binding: Mapping[str, Any]) -> Path:
@@ -162,6 +193,7 @@ def _example_to_cache(example: SceneCrossingExample) -> dict[str, Any]:
         "people": example.people,
         "people_mask": example.people_mask,
         "camera_meta": example.camera_meta,
+        "lifecycle_events": example.lifecycle_events,
         "truth_events": [
             (
                 event.world_id,
@@ -176,8 +208,21 @@ def _example_to_cache(example: SceneCrossingExample) -> dict[str, Any]:
     }
 
 
-def _example_from_cache(row: Mapping[str, Any]) -> SceneCrossingExample:
+def _example_from_cache(
+    row: Mapping[str, Any],
+    *,
+    supervision_policy: str = DEFAULT_SUPERVISION_POLICY,
+) -> SceneCrossingExample:
     truth_events = tuple(TruthEvent(*values) for values in row["truth_events"])
+    observable_event_keys = frozenset(
+        tuple(key) for key in row["observable_event_keys"]
+    )
+    event_labels, event_supervision_mask = _supervision_for(
+        row["timestamps_ms"],
+        row["camera_meta"],
+        truth_events,
+        policy=supervision_policy,
+    )
     return SceneCrossingExample(
         world_id=str(row["world_id"]),
         family=str(row["family"]),
@@ -185,9 +230,11 @@ def _example_from_cache(row: Mapping[str, Any]) -> SceneCrossingExample:
         people=row["people"],
         people_mask=row["people_mask"],
         camera_meta=row["camera_meta"],
-        event_labels=_event_targets_for(row["timestamps_ms"], truth_events),
+        lifecycle_events=row["lifecycle_events"],
+        event_labels=event_labels,
+        event_supervision_mask=event_supervision_mask,
         truth_events=truth_events,
-        observable_event_keys=frozenset(tuple(key) for key in row["observable_event_keys"]),
+        observable_event_keys=observable_event_keys,
     )
 
 
@@ -197,7 +244,7 @@ class _FeatureCollector:
     settle_ms = 0.0
 
     def __init__(self) -> None:
-        self.features = SceneCrossingFeatureStream()
+        self.features = SceneCrossingFeatureStream(capture_endpoint_lifecycle=True)
         self.frames = []
 
     def observe_stream(
@@ -233,6 +280,8 @@ class _FeatureCollector:
 def _event_targets_for(
     timestamps_ms: torch.Tensor,
     truth_events: Sequence[TruthEvent],
+    *,
+    target_ms_by_key: Mapping[tuple[str, str, str, float], float] | None = None,
 ) -> torch.Tensor:
     """Render event centers as narrow temporal heatmaps on reusable lanes."""
 
@@ -249,7 +298,11 @@ def _event_targets_for(
         last_target_ms = [-float("inf")] * len(EVENT_LANES)
         for truth in direction_truth:
             truth_ms = float(truth.timestamp_ms)
-            target_ms = truth_ms + DECISION_DELAY_MS
+            target_ms = (
+                truth_ms + DECISION_DELAY_MS
+                if target_ms_by_key is None
+                else float(target_ms_by_key[truth.key])
+            )
             index = next(
                 (
                     i
@@ -294,10 +347,157 @@ def _labels_for(
     return _event_targets_for(timestamps_ms, truth_events)
 
 
-def _example_for_item(item) -> SceneCrossingExample:
+def _supervision_for(
+    timestamps_ms: torch.Tensor,
+    camera_meta: torch.Tensor,
+    truth_events: Sequence[TruthEvent],
+    *,
+    policy: str = DEFAULT_SUPERVISION_POLICY,
+) -> tuple[torch.Tensor, torch.Tensor]:
+    """Supervise only crossings supported by anonymous cross-camera evidence.
+
+    Physical truth remains in evaluation even when detector/tracker stress removes
+    usable evidence from one side. Training those events as positives teaches the
+    model to hallucinate crossings from ambiguous one-camera disappearances. The
+    support test uses the same anonymous live-person camera metadata the model sees,
+    not synthetic actor identity or the older lifecycle model's window contract.
+    """
+
+    if policy not in SUPERVISION_POLICIES:
+        raise ValueError(f"unsupported scene crossing supervision policy: {policy!r}")
+    if policy == SUPERVISION_PHYSICAL_TRUTH:
+        labels = _event_targets_for(timestamps_ms, truth_events)
+        return labels, torch.ones_like(labels)
+
+    if camera_meta.shape[:2] != (len(timestamps_ms), len(CAMERA_ROLES)):
+        raise ValueError("scene crossing supervision camera metadata shape changed")
+    timestamps = [float(value) for value in timestamps_ms.tolist()]
+    role_indices = {role: index for index, role in enumerate(CAMERA_ROLES)}
+
+    def support_roles(direction: str) -> tuple[int, int]:
+        if direction == "entry":
+            return role_indices["outside"], role_indices["inside"]
+        if direction == "exit":
+            return role_indices["inside"], role_indices["outside"]
+        raise ValueError(f"unsupported crossing direction: {direction!r}")
+
+    def supported_target_ms(truth: TruthEvent) -> float | None:
+        truth_ms = float(truth.timestamp_ms)
+        earliest_target_ms = truth_ms + DECISION_DELAY_MS
+        latest_target_ms = truth_ms + EVENT_SUPPORT_MAX_DELAY_MS
+        source_role, destination_role = support_roles(str(truth.direction))
+        source_live_ms = [
+            timestamp
+            for index, timestamp in enumerate(timestamps)
+            if float(camera_meta[index, source_role, 3].item()) > 0.0
+        ]
+        destination_live_ms = [
+            timestamp
+            for index, timestamp in enumerate(timestamps)
+            if float(camera_meta[index, destination_role, 3].item()) > 0.0
+        ]
+        for target_ms in timestamps:
+            if target_ms < earliest_target_ms - 1e-9:
+                continue
+            if target_ms > latest_target_ms + 1e-9:
+                break
+            source_start_ms = target_ms - EVENT_SUPPORT_LOOKBACK_MS
+            destination_start_ms = target_ms - EVENT_SUPPORT_ROLE_SLACK_MS
+            source_candidates = [
+                timestamp
+                for timestamp in source_live_ms
+                if source_start_ms - 1e-9 <= timestamp <= target_ms + 1e-9
+            ]
+            destination_candidates = [
+                timestamp
+                for timestamp in destination_live_ms
+                if destination_start_ms - 1e-9 <= timestamp <= target_ms + 1e-9
+            ]
+            if any(
+                source_ms <= destination_ms + 1e-9
+                for destination_ms in destination_candidates
+                for source_ms in source_candidates
+            ):
+                return float(target_ms)
+        return None
+
+    target_ms_by_key = {
+        truth.key: target_ms
+        for truth in truth_events
+        if (target_ms := supported_target_ms(truth)) is not None
+    }
+    supervised_truth = tuple(
+        truth for truth in truth_events if truth.key in target_ms_by_key
+    )
+    labels = _event_targets_for(
+        timestamps_ms,
+        supervised_truth,
+        target_ms_by_key=target_ms_by_key,
+    )
+    mask = torch.ones_like(labels)
+    direction_indices = {
+        direction: index for index, direction in enumerate(DIRECTIONS)
+    }
+    for truth in truth_events:
+        if truth.key in target_ms_by_key:
+            continue
+        mask_start_ms = float(truth.timestamp_ms) + DECISION_DELAY_MS - EVENT_HEATMAP_RADIUS_MS
+        mask_end_ms = float(truth.timestamp_ms) + EVENT_SUPPORT_MAX_DELAY_MS + EVENT_HEATMAP_RADIUS_MS
+        direction_index = direction_indices[str(truth.direction)]
+        for index, timestamp in enumerate(timestamps):
+            if mask_start_ms - 1e-9 <= timestamp <= mask_end_ms + 1e-9:
+                mask[index, direction_index, :] = 0.0
+
+    # Nearby unsupported truth must never erase a valid observable heatmap.
+    mask = torch.where(labels > 0.0, torch.ones_like(mask), mask)
+    return labels, mask
+
+
+def _example_for_item(
+    item,
+    *,
+    supervision_policy: str = DEFAULT_SUPERVISION_POLICY,
+) -> SceneCrossingExample:
     build = samples_for_world(item, start_observe_seconds=1.0)
     if build.tape is None:
         raise RuntimeError("scene crossing training world did not retain runtime tape")
+    if getattr(item.world, "pattern", None) == "inside_fragmentation_negative":
+        if (
+            build.fragmented_actor_role_pairs < 1
+            or build.max_track_ids_per_actor_role < 2
+        ):
+            raise RuntimeError(
+                "inside_fragmentation_negative did not produce one actor across "
+                "at least two production SFSORT local track IDs"
+            )
+    if getattr(item.world, "pattern", None) == "inside_reacquisition_negative":
+        if (
+            build.reacquired_actor_role_pairs < 1
+            or build.max_same_track_gap_ms < 500.0
+            or build.fragmented_actor_role_pairs < 1
+        ):
+            raise RuntimeError(
+                "inside_reacquisition_negative did not produce both same-ID "
+                "SFSORT reacquisition and local-ID fragmentation: "
+                f"world={item.world.world_id} seed={item.world.seed} "
+                f"reacquired_pairs={build.reacquired_actor_role_pairs} "
+                f"max_same_track_gap_ms={build.max_same_track_gap_ms:.1f} "
+                f"fragmented_pairs={build.fragmented_actor_role_pairs} "
+                f"max_track_ids={build.max_track_ids_per_actor_role}"
+            )
+    if getattr(item.world, "pattern", None) in {
+        "inside_fragmented_retreat_negative",
+        "fragmented_exit_handoff",
+    }:
+        if len(item.world.actors) != 1:
+            raise RuntimeError("subject-fragmentation world must contain one actor")
+        actor_id = str(item.world.actors[0].actor_id)
+        if ("inside", actor_id) not in build.fragmented_actor_camera_roles:
+            raise RuntimeError(
+                "subject-fragmentation world did not split the subject across "
+                "multiple production SFSORT inside-camera IDs: "
+                f"world={item.world.world_id} seed={item.world.seed} actor={actor_id}"
+            )
     collector = _FeatureCollector()
     replay_runtime_tape(collector, build.tape, flush_ms=0.0)
     if not collector.frames:
@@ -308,8 +508,22 @@ def _example_for_item(item) -> SceneCrossingExample:
     people = torch.stack([frame.people for frame in collector.frames])
     people_mask = torch.stack([frame.people_mask for frame in collector.frames])
     camera_meta = torch.stack([frame.camera_meta for frame in collector.frames])
+    lifecycle_events = torch.stack(
+        [
+            frame.lifecycle_events
+            if frame.lifecycle_events is not None
+            else torch.zeros(LIFECYCLE_EVENT_DIM, dtype=torch.float32)
+            for frame in collector.frames
+        ]
+    )
     truth = _truth_events(item)
-    event_labels = _event_targets_for(timestamps, truth)
+    observable_event_keys = frozenset(build.observable_event_keys)
+    event_labels, event_supervision_mask = _supervision_for(
+        timestamps,
+        camera_meta,
+        truth,
+        policy=supervision_policy,
+    )
     return SceneCrossingExample(
         world_id=str(item.world.world_id),
         family=str(item.family),
@@ -317,9 +531,11 @@ def _example_for_item(item) -> SceneCrossingExample:
         people=people,
         people_mask=people_mask,
         camera_meta=camera_meta,
+        lifecycle_events=lifecycle_events,
         event_labels=event_labels,
+        event_supervision_mask=event_supervision_mask,
         truth_events=truth,
-        observable_event_keys=frozenset(build.observable_event_keys),
+        observable_event_keys=observable_event_keys,
     )
 
 
@@ -333,7 +549,14 @@ def build_examples(
     local_multiplicity: int,
     handoff_robustness: int,
     dataset_workers: int,
+    supervision_policy: str = DEFAULT_SUPERVISION_POLICY,
+    family_specs: Sequence[Mapping[str, Any]] = (),
+    family_count: int = 100,
 ) -> list[SceneCrossingExample]:
+    if supervision_policy not in SUPERVISION_POLICIES:
+        raise ValueError(
+            f"unsupported scene crossing supervision policy: {supervision_policy!r}"
+        )
     counts: CurriculumCounts = DEFAULT_COUNTS.scaled(scale)
     if multi_crossing:
         counts = replace(counts, multi_crossing=int(multi_crossing))
@@ -345,15 +568,26 @@ def build_examples(
         counts = replace(counts, handoff_robustness=int(handoff_robustness))
     if dataset_workers < 1:
         raise ValueError("dataset_workers must be positive")
+    if family_specs and family_count < 1:
+        raise ValueError("family_count must be positive when reconstruction families are used")
     started = time.perf_counter()
-    binding = _example_cache_binding(split=split, counts=counts, seed=seed)
+    binding = _example_cache_binding(
+        split=split,
+        counts=counts,
+        seed=seed,
+        family_specs=family_specs,
+        family_count=family_count,
+    )
     cache_path = _example_cache_path(binding)
     if cache_path.exists():
         payload = torch.load(cache_path, map_location="cpu", weights_only=True)
         if isinstance(payload, Mapping) and payload.get("binding") == binding:
             rows = payload.get("examples")
             if isinstance(rows, Sequence):
-                examples = [_example_from_cache(row) for row in rows]
+                examples = [
+                    _example_from_cache(row, supervision_policy=supervision_policy)
+                    for row in rows
+                ]
                 print(
                     json.dumps(
                         {
@@ -367,12 +601,57 @@ def build_examples(
                     flush=True,
                 )
                 return examples
-    items = build_curriculum(split=split, counts=counts, base_seed=seed)
-    if dataset_workers > 1 and len(items) > 1:
-        with ProcessPoolExecutor(max_workers=dataset_workers) as executor:
-            examples = list(executor.map(_example_for_item, items, chunksize=1))
+    build_example = partial(
+        _example_for_item,
+        supervision_policy=supervision_policy,
+    )
+
+    def build_items(items: Sequence[Any]) -> list[SceneCrossingExample]:
+        if dataset_workers > 1 and len(items) > 1:
+            with ProcessPoolExecutor(max_workers=dataset_workers) as executor:
+                return list(executor.map(build_example, items, chunksize=1))
+        return [build_example(item) for item in items]
+
+    if family_specs:
+        # Reconstruction training is intentionally additive. Reuse the exact
+        # base-population cache and build only the real-failure-derived synthetic
+        # shard, rather than invalidating expensive base features whenever a new
+        # family is appended.
+        base_examples = build_examples(
+            split=split,
+            scale=scale,
+            seed=seed,
+            multi_crossing=multi_crossing,
+            continuous_stream=continuous_stream,
+            local_multiplicity=local_multiplicity,
+            handoff_robustness=handoff_robustness,
+            dataset_workers=dataset_workers,
+            supervision_policy=supervision_policy,
+        )
+        zero_counts = replace(counts, **{name: 0 for name in asdict(counts)})
+        reconstruction_items = build_curriculum(
+            split=split,
+            counts=zero_counts,
+            base_seed=seed,
+            family_specs=family_specs,
+            family_count=family_count,
+        )
+        examples = [*base_examples, *build_items(reconstruction_items)]
     else:
-        examples = [_example_for_item(item) for item in items]
+        items = build_curriculum(split=split, counts=counts, base_seed=seed)
+        examples = build_items(items)
+    final_binding = _example_cache_binding(
+        split=split,
+        counts=counts,
+        seed=seed,
+        family_specs=family_specs,
+        family_count=family_count,
+    )
+    if final_binding != binding:
+        raise RuntimeError(
+            "scene-crossing dataset source changed while examples were being built; "
+            "discarding the mixed-source result and requiring a clean rerun"
+        )
     cache_path.parent.mkdir(parents=True, exist_ok=True)
     torch.save(
         {
@@ -407,6 +686,11 @@ class _SequenceDataset(Dataset):
         return self.examples[index]
 
 
+SOURCE_PRESERVATION_NONE = 0
+SOURCE_PRESERVATION_FULL = 1
+SOURCE_PRESERVATION_NOINCREASE = 2
+
+
 def _collate(batch: Sequence[SceneCrossingExample]):
     max_steps = max(len(example.timestamps_ms) for example in batch)
     batch_size = len(batch)
@@ -420,28 +704,43 @@ def _collate(batch: Sequence[SceneCrossingExample]):
     camera_meta = torch.zeros(
         (batch_size, max_steps, len(CAMERA_ROLES), CAMERA_META_DIM), dtype=torch.float32
     )
+    lifecycle_events = torch.zeros(
+        (batch_size, max_steps, LIFECYCLE_EVENT_DIM), dtype=torch.float32
+    )
     event_labels = torch.zeros(
         (batch_size, max_steps, len(DIRECTIONS), len(EVENT_LANES)),
         dtype=torch.float32,
     )
+    event_supervision_mask = torch.zeros_like(event_labels)
     valid = torch.zeros((batch_size, max_steps), dtype=torch.bool)
     train_weights = torch.ones((batch_size, max_steps), dtype=torch.float32)
+    source_preservation_mode = torch.zeros((batch_size, max_steps), dtype=torch.uint8)
     for batch_index, example in enumerate(batch):
         length = len(example.timestamps_ms)
         people[batch_index, :length] = example.people
         people_mask[batch_index, :length] = example.people_mask
         camera_meta[batch_index, :length] = example.camera_meta
+        if example.lifecycle_events is not None:
+            lifecycle_events[batch_index, :length] = example.lifecycle_events
         event_labels[batch_index, :length] = example.event_labels
+        event_supervision_mask[batch_index, :length] = example.event_supervision_mask
         valid[batch_index, :length] = True
         if not example.truth_events:
             train_weights[batch_index, :length] = HARD_NEGATIVE_SEQUENCE_WEIGHT
+        if not example.family.startswith("reconstruction:"):
+            source_preservation_mode[batch_index, :length] = SOURCE_PRESERVATION_FULL
+        elif not example.truth_events:
+            source_preservation_mode[batch_index, :length] = SOURCE_PRESERVATION_NOINCREASE
     return (
         people,
         people_mask,
         camera_meta,
+        lifecycle_events,
         event_labels,
+        event_supervision_mask,
         valid,
         train_weights,
+        source_preservation_mode,
     )
 
 
@@ -451,11 +750,11 @@ def _event_positive_weights(
     positives = torch.ones(
         (len(DIRECTIONS), len(EVENT_LANES)), dtype=torch.float64
     )
-    total_ticks = 2.0
+    supervised_values = torch.full_like(positives, 2.0)
     for example in examples:
         positives += example.event_labels.sum(dim=0, dtype=torch.float64)
-        total_ticks += float(len(example.event_labels))
-    negatives = torch.full_like(positives, total_ticks) - positives
+        supervised_values += example.event_supervision_mask.sum(dim=0, dtype=torch.float64)
+    negatives = supervised_values - positives
     return torch.sqrt(negatives / positives).clamp(min=1.0, max=18.0).to(torch.float32)
 
 
@@ -465,6 +764,7 @@ def _event_focal_loss(
     *,
     positive_weights: torch.Tensor,
     sample_weights: torch.Tensor | None = None,
+    supervision_mask: torch.Tensor | None = None,
 ) -> torch.Tensor:
     """CenterNet-style temporal heatmap focal loss for event centers."""
 
@@ -486,7 +786,66 @@ def _event_focal_loss(
     loss = positive_loss + negative_loss
     if sample_weights is not None:
         loss = loss * sample_weights
-    return loss.mean()
+    if supervision_mask is None:
+        return loss.mean()
+    loss = loss * supervision_mask
+    return loss.sum() / supervision_mask.sum().clamp(min=1.0)
+
+
+def _source_preservation_kl(
+    student_logits: torch.Tensor,
+    teacher_logits: torch.Tensor,
+    *,
+    preservation_mode: torch.Tensor,
+) -> torch.Tensor:
+    """Preserve a frozen source model with full or one-sided Bernoulli KL.
+
+    Existing source families use full KL. Positive reconstruction families are
+    intentionally unconstrained so a reproduced source-model miss can move.
+    No-crossing reconstruction controls use one-sided preservation: the student
+    may lower source-model event evidence but is penalized for increasing it.
+    The loss is exactly zero when student and teacher logits match, which keeps
+    the initialization checkpoint a meaningful stability baseline.
+    """
+
+    if student_logits.shape != teacher_logits.shape:
+        raise ValueError("student/teacher scene-crossing logits must have the same shape")
+    if preservation_mode.shape != student_logits.shape[:2]:
+        raise ValueError("source preservation mode must match batch/time logits dimensions")
+    valid_modes = (
+        (preservation_mode == SOURCE_PRESERVATION_NONE)
+        | (preservation_mode == SOURCE_PRESERVATION_FULL)
+        | (preservation_mode == SOURCE_PRESERVATION_NOINCREASE)
+    )
+    if not bool(valid_modes.all().item()):
+        raise ValueError("source preservation mode contains an unsupported value")
+    if not bool((preservation_mode != SOURCE_PRESERVATION_NONE).any().item()):
+        return student_logits.sum() * 0.0
+    teacher_probabilities = torch.sigmoid(teacher_logits.detach()).clamp(1e-6, 1.0 - 1e-6)
+    kl = (
+        teacher_probabilities
+        * (teacher_probabilities.log() - torch.nn.functional.logsigmoid(student_logits))
+        + (1.0 - teacher_probabilities)
+        * (
+            torch.log1p(-teacher_probabilities)
+            - torch.nn.functional.logsigmoid(-student_logits)
+        )
+    )
+    full_mask = preservation_mode == SOURCE_PRESERVATION_FULL
+    nonincrease_mask = preservation_mode == SOURCE_PRESERVATION_NOINCREASE
+    expanded_full = full_mask[..., None, None]
+    expanded_nonincrease = nonincrease_mask[..., None, None]
+    # Negative reconstruction controls should be allowed to correct an existing
+    # source-model false positive, but never invent stronger event evidence.  A
+    # one-sided KL keeps the same probability-space scale as full preservation
+    # while zeroing gradients whenever the student is already no higher than
+    # the frozen source model.
+    nonincrease_violation = expanded_nonincrease & (student_logits > teacher_logits.detach())
+    constrained = expanded_full | nonincrease_violation
+    numerator = (kl * constrained.to(kl.dtype)).sum()
+    constrained_steps = (full_mask | nonincrease_mask).sum()
+    denominator = constrained_steps * student_logits.shape[-2] * student_logits.shape[-1]
+    return numerator / denominator.clamp(min=1.0)
 
 
 @torch.inference_mode()
@@ -507,23 +866,84 @@ def _dataset_focal_loss(
     )
     loss_sum = 0.0
     valid_sum = 0
-    for people, people_mask, camera_meta, event_labels, valid, _train_weights in loader:
+    for (
+        people,
+        people_mask,
+        camera_meta,
+        lifecycle_events,
+        event_labels,
+        event_supervision_mask,
+        valid,
+        _train_weights,
+        _source_preservation_mode,
+    ) in loader:
         event_logits = model(
             people.to(device),
             people_mask.to(device),
             camera_meta.to(device),
+            lifecycle_events.to(device),
         )
         event_labels = event_labels.to(device)
+        event_supervision_mask = event_supervision_mask.to(device)
         valid = valid.to(device)
         focal_loss = _event_focal_loss(
             event_logits[valid],
             event_labels[valid],
             positive_weights=positive_weights,
+            supervision_mask=event_supervision_mask[valid],
         )
-        count = int(valid.sum().item())
+        count = int(event_supervision_mask[valid].sum().item())
         loss_sum += float(focal_loss.item()) * count
         valid_sum += count
     return loss_sum / max(1, valid_sum)
+
+
+@torch.inference_mode()
+def _dataset_source_preservation_kl(
+    model: SceneCrossingModel,
+    teacher: SceneCrossingModel,
+    examples: Sequence[SceneCrossingExample],
+    *,
+    batch_size: int,
+    device: torch.device,
+) -> float:
+    model.eval()
+    teacher.eval()
+    loader = DataLoader(
+        _SequenceDataset(examples),
+        batch_size=batch_size,
+        shuffle=False,
+        collate_fn=_collate,
+    )
+    loss_sum = 0.0
+    preserved_steps = 0
+    for (
+        people,
+        people_mask,
+        camera_meta,
+        lifecycle_events,
+        _event_labels,
+        _event_supervision_mask,
+        _valid,
+        _train_weights,
+        source_preservation_mode,
+    ) in loader:
+        people = people.to(device)
+        people_mask = people_mask.to(device)
+        camera_meta = camera_meta.to(device)
+        lifecycle_events = lifecycle_events.to(device)
+        source_preservation_mode = source_preservation_mode.to(device)
+        student_logits = model(people, people_mask, camera_meta, lifecycle_events)
+        teacher_logits = teacher(people, people_mask, camera_meta, lifecycle_events)
+        loss = _source_preservation_kl(
+            student_logits,
+            teacher_logits,
+            preservation_mode=source_preservation_mode,
+        )
+        count = int((source_preservation_mode != SOURCE_PRESERVATION_NONE).sum().item())
+        loss_sum += float(loss.item()) * count
+        preserved_steps += count
+    return loss_sum / max(1, preserved_steps)
 
 
 def train_model(
@@ -535,6 +955,10 @@ def train_model(
     batch_size: int,
     learning_rate: float,
     device: torch.device,
+    initial_model: SceneCrossingModel | None = None,
+    source_preservation_weight: float = 0.0,
+    residual_adapter_hidden: int | None = None,
+    residual_adapter_kind: str = RESIDUAL_ADAPTER_KIND,
 ) -> tuple[SceneCrossingModel, int, float, list[dict[str, float | int]]]:
     os.environ.setdefault("CUBLAS_WORKSPACE_CONFIG", ":4096:8")
     torch.manual_seed(model_seed)
@@ -544,7 +968,46 @@ def train_model(
         torch.backends.cudnn.benchmark = False
         torch.backends.cudnn.deterministic = True
     torch.use_deterministic_algorithms(True)
-    model = SceneCrossingModel().to(device)
+    if not math.isfinite(float(source_preservation_weight)) or source_preservation_weight < 0.0:
+        raise ValueError("source_preservation_weight must be finite and non-negative")
+    if source_preservation_weight > 0.0 and initial_model is None:
+        raise ValueError("source function preservation requires an initial model")
+    if residual_adapter_hidden is not None:
+        if residual_adapter_hidden < 1:
+            raise ValueError("residual adapter hidden size must be positive")
+        if residual_adapter_kind not in RESIDUAL_ADAPTER_KINDS:
+            raise ValueError(
+                f"unsupported residual adapter kind: {residual_adapter_kind!r}"
+            )
+        if initial_model is None:
+            raise ValueError("residual adapter training requires an initial model")
+        model = SceneCrossingResidualModel(
+            adapter_hidden=residual_adapter_hidden,
+            adapter_kind=residual_adapter_kind,
+        )
+        incompatible = model.load_state_dict(initial_model.state_dict(), strict=False)
+        adapter_prefixes = (
+            "residual_head.",
+            "turnover_input.",
+            "turnover_temporal.",
+            "lifecycle_input.",
+            "lifecycle_temporal.",
+        )
+        if incompatible.unexpected_keys or any(
+            not key.startswith(adapter_prefixes) for key in incompatible.missing_keys
+        ):
+            raise ValueError(
+                "residual adapter source state does not match V46 base: "
+                f"missing={incompatible.missing_keys} unexpected={incompatible.unexpected_keys}"
+            )
+        model.freeze_base()
+    else:
+        model = SceneCrossingModel() if initial_model is None else initial_model
+    model = model.to(device)
+    source_teacher = None
+    if source_preservation_weight > 0.0:
+        source_teacher = deepcopy(initial_model if initial_model is not None else model).to(device).eval()
+        source_teacher.requires_grad_(False)
     positive_weights = _event_positive_weights(examples).to(device)
     loader = DataLoader(
         _SequenceDataset(examples),
@@ -553,15 +1016,20 @@ def train_model(
         collate_fn=_collate,
         generator=torch.Generator().manual_seed(model_seed),
     )
-    optimizer = torch.optim.AdamW(model.parameters(), lr=learning_rate, weight_decay=1e-4)
+    trainable_parameters = [parameter for parameter in model.parameters() if parameter.requires_grad]
+    if not trainable_parameters:
+        raise ValueError("scene crossing training has no trainable parameters")
+    optimizer = torch.optim.AdamW(trainable_parameters, lr=learning_rate, weight_decay=1e-4)
     print(
         json.dumps(
             {
                 "phase": "train_setup",
                 "examples": len(examples),
                 "parameters": sum(parameter.numel() for parameter in model.parameters()),
+                "trainable_parameters": sum(parameter.numel() for parameter in trainable_parameters),
                 "positive_weights": positive_weights.cpu().tolist(),
                 "model_seed": model_seed,
+                "source_preservation_weight": source_preservation_weight,
             }
         ),
         flush=True,
@@ -570,6 +1038,48 @@ def train_model(
     best_dev_loss = float("inf")
     best_state: dict[str, torch.Tensor] | None = None
     epoch_metrics: list[dict[str, float | int]] = []
+    if initial_model is not None:
+        initial_dev_focal_loss = _dataset_focal_loss(
+            model,
+            dev_examples,
+            positive_weights=positive_weights,
+            batch_size=batch_size,
+            device=device,
+        )
+        initial_dev_preservation_kl = (
+            0.0
+            if source_teacher is None
+            else _dataset_source_preservation_kl(
+                model,
+                source_teacher,
+                dev_examples,
+                batch_size=batch_size,
+                device=device,
+            )
+        )
+        initial_dev_loss = (
+            initial_dev_focal_loss
+            + source_preservation_weight * initial_dev_preservation_kl
+        )
+        best_dev_loss = initial_dev_loss
+        best_state = {
+            name: value.detach().cpu().clone()
+            for name, value in model.state_dict().items()
+        }
+        print(
+            json.dumps(
+                {
+                    "phase": "train_initial",
+                    "epoch": 0,
+                    "dev_loss": initial_dev_loss,
+                    "dev_focal_loss": initial_dev_focal_loss,
+                    "dev_source_preservation_kl": initial_dev_preservation_kl,
+                    "best_epoch": 0,
+                    "best_dev_loss": initial_dev_loss,
+                }
+            ),
+            flush=True,
+        )
     for epoch in range(1, epochs + 1):
         model.train()
         loss_sum = 0.0
@@ -578,43 +1088,75 @@ def train_model(
             people,
             people_mask,
             camera_meta,
+            lifecycle_events,
             event_labels,
+            event_supervision_mask,
             valid,
             train_weights,
+            source_preservation_mode,
         ) in loader:
-            event_logits = model(
-                people.to(device),
-                people_mask.to(device),
-                camera_meta.to(device),
-            )
+            people = people.to(device)
+            people_mask = people_mask.to(device)
+            camera_meta = camera_meta.to(device)
+            lifecycle_events = lifecycle_events.to(device)
+            event_logits = model(people, people_mask, camera_meta, lifecycle_events)
             event_labels = event_labels.to(device)
+            event_supervision_mask = event_supervision_mask.to(device)
             valid = valid.to(device)
             train_weights = train_weights.to(device)
-            loss = _event_focal_loss(
+            source_preservation_mode = source_preservation_mode.to(device)
+            focal_loss = _event_focal_loss(
                 event_logits[valid],
                 event_labels[valid],
                 positive_weights=positive_weights,
                 sample_weights=train_weights[valid, None, None],
+                supervision_mask=event_supervision_mask[valid],
             )
+            preservation_kl = event_logits.sum() * 0.0
+            if source_teacher is not None:
+                with torch.inference_mode():
+                    teacher_logits = source_teacher(
+                        people, people_mask, camera_meta, lifecycle_events
+                    )
+                preservation_kl = _source_preservation_kl(
+                    event_logits,
+                    teacher_logits,
+                    preservation_mode=source_preservation_mode,
+                )
+            loss = focal_loss + source_preservation_weight * preservation_kl
             optimizer.zero_grad(set_to_none=True)
             loss.backward()
-            torch.nn.utils.clip_grad_norm_(model.parameters(), 2.0)
+            torch.nn.utils.clip_grad_norm_(trainable_parameters, 2.0)
             optimizer.step()
-            count = int(valid.sum().item())
+            count = int(event_supervision_mask[valid].sum().item())
             loss_sum += float(loss.item()) * count
             valid_sum += count
         train_loss = loss_sum / max(1, valid_sum)
-        dev_loss = _dataset_focal_loss(
+        dev_focal_loss = _dataset_focal_loss(
             model,
             dev_examples,
             positive_weights=positive_weights,
             batch_size=batch_size,
             device=device,
         )
+        dev_preservation_kl = (
+            0.0
+            if source_teacher is None
+            else _dataset_source_preservation_kl(
+                model,
+                source_teacher,
+                dev_examples,
+                batch_size=batch_size,
+                device=device,
+            )
+        )
+        dev_loss = dev_focal_loss + source_preservation_weight * dev_preservation_kl
         epoch_row: dict[str, float | int] = {
             "epoch": epoch,
             "train_loss": train_loss,
             "dev_loss": dev_loss,
+            "dev_focal_loss": dev_focal_loss,
+            "dev_source_preservation_kl": dev_preservation_kl,
         }
         epoch_metrics.append(epoch_row)
         if dev_loss < best_dev_loss - 1e-12:
@@ -631,6 +1173,8 @@ def train_model(
                     "epoch": epoch,
                     "train_loss": train_loss,
                     "dev_loss": dev_loss,
+                    "dev_focal_loss": dev_focal_loss,
+                    "dev_source_preservation_kl": dev_preservation_kl,
                     "best_epoch": best_epoch,
                     "best_dev_loss": best_dev_loss,
                 }
@@ -835,10 +1379,33 @@ def _summary(examples: Sequence[SceneCrossingExample]) -> dict[str, Any]:
                     .sum()
                     .item()
                 )
+    observable_truth_events = sum(
+        sum(truth.key in example.observable_event_keys for truth in example.truth_events)
+        for example in examples
+    )
+    truth_events = sum(len(example.truth_events) for example in examples)
+    supervised_truth_events = sum(
+        int((example.event_labels >= 1.0 - 1e-6).sum().item())
+        for example in examples
+    )
+    unobservable_by_family = Counter()
+    for example in examples:
+        for truth in example.truth_events:
+            if truth.key not in example.observable_event_keys:
+                unobservable_by_family[example.family] += 1
     return {
         "worlds": len(examples),
         "ticks": sum(len(example.timestamps_ms) for example in examples),
-        "truth_events": sum(len(example.truth_events) for example in examples),
+        "truth_events": truth_events,
+        "supervised_truth_events": supervised_truth_events,
+        "unsupervised_truth_events": truth_events - supervised_truth_events,
+        "observable_truth_events": observable_truth_events,
+        "unobservable_truth_events": truth_events - observable_truth_events,
+        "unobservable_truth_by_family": dict(sorted(unobservable_by_family.items())),
+        "ignored_supervision_values": sum(
+            int((example.event_supervision_mask <= 0.0).sum().item())
+            for example in examples
+        ),
         "families": dict(sorted(family_counts.items())),
         "peak_targets": peak_targets,
     }
@@ -890,15 +1457,60 @@ def _load_weights_for_decoder_recalibration(
     state_dict = payload.get("state_dict")
     if not isinstance(state_dict, Mapping):
         raise ValueError("scene crossing recalibration source is missing state_dict")
-    model = SceneCrossingModel()
+    adapter_kind = architecture.get("residual_adapter_kind")
+    if adapter_kind is None:
+        model = SceneCrossingModel()
+    elif adapter_kind in RESIDUAL_ADAPTER_KINDS:
+        adapter_hidden = architecture.get("residual_adapter_hidden")
+        if not isinstance(adapter_hidden, int) or adapter_hidden < 1:
+            raise ValueError(
+                "scene crossing residual checkpoint requires a positive "
+                "residual_adapter_hidden"
+            )
+        model = SceneCrossingResidualModel(
+            adapter_hidden=adapter_hidden,
+            adapter_kind=str(adapter_kind),
+        )
+    else:
+        raise ValueError(
+            f"unsupported scene crossing residual adapter kind: {adapter_kind!r}"
+        )
     model.load_state_dict(state_dict)
     model.eval()
     return model, dict(payload)
 
 
+def _decoder_settings_from_checkpoint(
+    path: Path,
+) -> tuple[tuple[tuple[float, float], ...], float]:
+    """Reuse a known decoder for fast weight-quality experiments.
+
+    Full decoder search is intentionally expensive. Early model iterations can
+    borrow a compatible synthetic-only checkpoint's decoder, run the meaningful
+    synthetic/installed gates, then pay for recalibration only if the weights
+    survive those gates.
+    """
+
+    _model, payload = _load_weights_for_decoder_recalibration(path)
+    raw_thresholds = payload.get("thresholds")
+    if not isinstance(raw_thresholds, Sequence) or len(raw_thresholds) != len(EVENT_LANES):
+        raise ValueError("scene crossing decoder source has invalid threshold lanes")
+    thresholds = tuple(
+        tuple(float(value) for value in lane)
+        for lane in raw_thresholds
+    )
+    if any(len(lane) != len(DIRECTIONS) for lane in thresholds):
+        raise ValueError("scene crossing decoder source has invalid direction thresholds")
+    architecture = payload.get("architecture")
+    if not isinstance(architecture, Mapping):
+        raise ValueError("scene crossing decoder source is missing architecture metadata")
+    peak_prominence = float(architecture.get("peak_prominence", 0.0))
+    return thresholds, peak_prominence
+
+
 def main(argv: Sequence[str] | None = None) -> None:
     parser = argparse.ArgumentParser(
-        prog="dev.ps1 validate passage train-scene-crossing",
+        prog="dev.ps1 validate passage train",
         description=(
             "Train a continuous anonymous two-camera crossing detector on production-shaped "
             "synthetic SFSORT/pose observations only."
@@ -916,10 +1528,65 @@ def main(argv: Sequence[str] | None = None) -> None:
     parser.add_argument("--dev-local-multiplicity", type=int, default=0)
     parser.add_argument("--train-handoff-robustness", type=int, default=0)
     parser.add_argument("--dev-handoff-robustness", type=int, default=0)
+    parser.add_argument(
+        "--family-spec",
+        type=Path,
+        action="append",
+        default=[],
+        help="reconstruction JSON or folder; generated synthetically for both train and dev seeds",
+    )
+    parser.add_argument(
+        "--train-family-count",
+        type=int,
+        default=100,
+        help="training worlds per reconstructed family",
+    )
+    parser.add_argument(
+        "--dev-family-count",
+        type=int,
+        default=40,
+        help="independently seeded dev worlds per reconstructed family",
+    )
     parser.add_argument("--epochs", type=int, default=12)
     parser.add_argument("--batch-size", type=int, default=16)
     parser.add_argument("--learning-rate", type=float, default=8e-4)
+    parser.add_argument(
+        "--source-preservation-weight",
+        type=float,
+        default=0.0,
+        help=(
+            "frozen-source preservation weight: full Bernoulli KL on pre-existing "
+            "synthetic families plus one-sided no-increase preservation on no-crossing "
+            "reconstruction controls; requires --init-model"
+        ),
+    )
+    parser.add_argument(
+        "--residual-adapter-hidden",
+        type=int,
+        help=(
+            "freeze the initialized V46-compatible model and train only a zero-initialized "
+            "residual event MLP with this hidden width"
+        ),
+    )
+    parser.add_argument(
+        "--residual-adapter-kind",
+        choices=RESIDUAL_ADAPTER_KINDS,
+        default=RESIDUAL_ADAPTER_KIND,
+        help=(
+            "residual adapter input representation; hidden-only is the P005 ablation, "
+            "hidden-turnover adds anonymous lifecycle summaries derived from V46 tokens"
+        ),
+    )
     parser.add_argument("--dataset-workers", type=int, default=4)
+    parser.add_argument(
+        "--supervision-policy",
+        choices=SUPERVISION_POLICIES,
+        default=DEFAULT_SUPERVISION_POLICY,
+        help=(
+            "training target policy; causal cross-camera support remains an explicit "
+            "experimental option until it beats the fixed-delay physical-truth baseline"
+        ),
+    )
     parser.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
     parser.add_argument(
         "--load-model",
@@ -929,9 +1596,34 @@ def main(argv: Sequence[str] | None = None) -> None:
             "checkpoint on the requested synthetic dev population"
         ),
     )
+    parser.add_argument(
+        "--init-model",
+        type=Path,
+        help=(
+            "initialize weight training from a compatible synthetic-only checkpoint; "
+            "epoch 0 remains eligible for selection so fine-tuning cannot silently "
+            "replace the source with a higher-dev-loss model"
+        ),
+    )
+    parser.add_argument(
+        "--reuse-decoder-from",
+        type=Path,
+        help=(
+            "skip decoder grid search and reuse thresholds/prominence from a compatible "
+            "synthetic-only scene-crossing checkpoint; useful for fast weight gating"
+        ),
+    )
     parser.add_argument("--checkpoint", type=Path, required=True)
-    parser.add_argument("--report", type=Path, required=True)
+    parser.add_argument(
+        "--report",
+        type=Path,
+        help="training report; defaults to <checkpoint-stem>-train.json",
+    )
     args = parser.parse_args(argv)
+    if args.report is None:
+        args.report = args.checkpoint.with_name(f"{args.checkpoint.stem}-train.json")
+    if args.load_model is not None and args.init_model is not None:
+        parser.error("--load-model and --init-model are mutually exclusive")
     if args.train_scale <= 0.0 or args.dev_scale <= 0.0:
         parser.error("train/dev scale must be positive")
     if min(args.train_multi_crossing, args.dev_multi_crossing) < 0:
@@ -942,16 +1634,41 @@ def main(argv: Sequence[str] | None = None) -> None:
         parser.error("local-multiplicity counts must be non-negative")
     if min(args.train_handoff_robustness, args.dev_handoff_robustness) < 0:
         parser.error("handoff-robustness counts must be non-negative")
+    if args.family_spec and min(args.train_family_count, args.dev_family_count) < 1:
+        parser.error("reconstruction family counts must be positive")
     if args.epochs < 1 or args.batch_size < 1 or args.dataset_workers < 1:
         parser.error("epochs, batch-size and dataset-workers must be positive")
+    if not math.isfinite(args.source_preservation_weight) or args.source_preservation_weight < 0.0:
+        parser.error("--source-preservation-weight must be finite and non-negative")
+    if args.source_preservation_weight > 0.0 and args.init_model is None:
+        parser.error("--source-preservation-weight requires --init-model")
+    if args.residual_adapter_hidden is not None:
+        if args.residual_adapter_hidden < 1:
+            parser.error("--residual-adapter-hidden must be positive")
+        if args.init_model is None:
+            parser.error("--residual-adapter-hidden requires --init-model")
+        if args.source_preservation_weight <= 0.0:
+            parser.error(
+                "--residual-adapter-hidden requires positive --source-preservation-weight "
+                "so old synthetic families explicitly preserve the source function"
+            )
+    family_specs = load_family_specs(args.family_spec)
     device = torch.device(args.device)
     started = time.perf_counter()
     train_examples: list[SceneCrossingExample] = []
     source_training: dict[str, Any] | None = None
+    initialization_source: str | None = None
+    initial_model: SceneCrossingModel | None = None
     selected_epoch: int | None = None
     selected_dev_loss: float | None = None
     epoch_metrics: list[dict[str, float | int]] = []
     if args.load_model is None:
+        if args.init_model is not None:
+            initial_model, initial_metadata = _load_weights_for_decoder_recalibration(
+                args.init_model
+            )
+            source_training = dict(initial_metadata.get("training") or {})
+            initialization_source = str(args.init_model)
         train_examples = build_examples(
             split="scene-crossing-train",
             scale=args.train_scale,
@@ -961,6 +1678,9 @@ def main(argv: Sequence[str] | None = None) -> None:
             local_multiplicity=args.train_local_multiplicity,
             handoff_robustness=args.train_handoff_robustness,
             dataset_workers=args.dataset_workers,
+            supervision_policy=args.supervision_policy,
+            family_specs=family_specs,
+            family_count=args.train_family_count,
         )
     dev_examples = build_examples(
         split="scene-crossing-dev",
@@ -971,6 +1691,9 @@ def main(argv: Sequence[str] | None = None) -> None:
         local_multiplicity=args.dev_local_multiplicity,
         handoff_robustness=args.dev_handoff_robustness,
         dataset_workers=args.dataset_workers,
+        supervision_policy=args.supervision_policy,
+        family_specs=family_specs,
+        family_count=args.dev_family_count,
     )
     print(
         json.dumps(
@@ -992,22 +1715,50 @@ def main(argv: Sequence[str] | None = None) -> None:
             batch_size=args.batch_size,
             learning_rate=args.learning_rate,
             device=device,
+            initial_model=initial_model,
+            source_preservation_weight=args.source_preservation_weight,
+            residual_adapter_hidden=args.residual_adapter_hidden,
+            residual_adapter_kind=args.residual_adapter_kind,
         )
     else:
         model, source_metadata = _load_weights_for_decoder_recalibration(args.load_model)
         source_training = dict(source_metadata.get("training") or {})
         model = model.to(device)
-    thresholds, peak_prominence, threshold_rows = select_decoder(
-        model,
-        dev_examples,
-        device=device,
-    )
+    if args.reuse_decoder_from is None:
+        thresholds, peak_prominence, threshold_rows = select_decoder(
+            model,
+            dev_examples,
+            device=device,
+        )
+        decoder_selection = "minimum_dev_fp_plus_fn_then_early_wrong_duplicate"
+    else:
+        thresholds, peak_prominence = _decoder_settings_from_checkpoint(
+            args.reuse_decoder_from
+        )
+        threshold_rows = []
+        decoder_selection = f"reused_from:{args.reuse_decoder_from}"
+        print(
+            json.dumps(
+                {
+                    "phase": "decoder_reused",
+                    "source": str(args.reuse_decoder_from),
+                    "thresholds": list(thresholds),
+                    "peak_prominence": peak_prominence,
+                }
+            ),
+            flush=True,
+        )
     if args.load_model is None:
         training_metadata: dict[str, Any] = {
             "data_policy": "synthetic_only",
             "window_policy": "production_joint_feature_clock",
-            "source_model": None,
-            "source_training": None,
+            "source_model": initialization_source,
+            "source_training": source_training,
+            "initialization_policy": (
+                "compatible_checkpoint_epoch0_preserved"
+                if initialization_source is not None
+                else "deterministic_random"
+            ),
             "train_seed": args.train_seed,
             "dev_seed": args.dev_seed,
             "train_scale": args.train_scale,
@@ -1020,14 +1771,60 @@ def main(argv: Sequence[str] | None = None) -> None:
             "dev_local_multiplicity": args.dev_local_multiplicity,
             "train_handoff_robustness": args.train_handoff_robustness,
             "dev_handoff_robustness": args.dev_handoff_robustness,
+            "reconstruction_case_ids": [str(spec["case_id"]) for spec in family_specs],
+            "train_reconstruction_worlds_per_family": (
+                args.train_family_count if family_specs else 0
+            ),
+            "dev_reconstruction_worlds_per_family": (
+                args.dev_family_count if family_specs else 0
+            ),
+            "reconstruction_specs_sha256": {
+                str(spec["case_id"]): hashlib.sha256(
+                    json.dumps(spec, sort_keys=True, separators=(",", ":")).encode()
+                ).hexdigest()
+                for spec in family_specs
+            },
             "epochs": args.epochs,
             "model_seed": args.train_seed,
-            "epoch_selection": "minimum_synthetic_dev_focal_loss",
+            "epoch_selection": (
+                "minimum_synthetic_dev_focal_plus_source_preservation"
+                if args.source_preservation_weight > 0.0
+                else "minimum_synthetic_dev_focal_loss"
+            ),
             "selected_epoch": selected_epoch,
             "selected_dev_loss": selected_dev_loss,
             "batch_size": args.batch_size,
             "learning_rate": args.learning_rate,
+            "source_function_preservation": {
+                "policy": (
+                    "frozen_source_full_kl_plus_negative_reconstruction_noincrease"
+                    if args.source_preservation_weight > 0.0
+                    else "disabled"
+                ),
+                "weight": args.source_preservation_weight,
+                "source_model": initialization_source,
+            },
+            "adaptation": {
+                "kind": (
+                    args.residual_adapter_kind
+                    if args.residual_adapter_hidden is not None
+                    else "shared_parameter_finetune"
+                ),
+                "residual_adapter_hidden": args.residual_adapter_hidden,
+                "base_frozen": args.residual_adapter_hidden is not None,
+            },
             "event_loss": "reusable_two_lane_temporal_heatmap_focal_hard_negative_weighted",
+            "event_supervision_policy": args.supervision_policy,
+            "event_observability_contract": (
+                "anonymous_live_person_support_on_both_camera_roles"
+                if args.supervision_policy == SUPERVISION_CAUSAL_SUPPORT
+                else "physical_truth"
+            ),
+            "event_runtime_support_policy": EVENT_SUPPORT_POLICY,
+            "event_support_lookback_ms": EVENT_SUPPORT_LOOKBACK_MS,
+            "event_support_max_delay_ms": EVENT_SUPPORT_MAX_DELAY_MS,
+            "event_support_role_slack_ms": EVENT_SUPPORT_ROLE_SLACK_MS,
+            "event_target_min_delay_ms": DECISION_DELAY_MS,
             "event_lane_target_policy": "oldest_reusable_lane_then_oldest_lane",
             "event_lane_reuse_ms": EVENT_LANE_REUSE_MS,
             "event_focal_gamma": EVENT_FOCAL_GAMMA,
@@ -1035,7 +1832,7 @@ def main(argv: Sequence[str] | None = None) -> None:
             "event_heatmap_sigma_ms": EVENT_HEATMAP_SIGMA_MS,
             "event_heatmap_radius_ms": EVENT_HEATMAP_RADIUS_MS,
             "hard_negative_sequence_weight": HARD_NEGATIVE_SEQUENCE_WEIGHT,
-            "decoder_selection": "minimum_dev_fp_plus_fn_then_early_wrong_duplicate",
+            "decoder_selection": decoder_selection,
             "decoder_calibration_only": False,
         }
     else:
@@ -1047,13 +1844,25 @@ def main(argv: Sequence[str] | None = None) -> None:
             "source_model": str(args.load_model),
             "source_training": source_training,
             "decoder_calibration_only": True,
+            "event_supervision_policy": str(
+                source_training.get(
+                    "event_supervision_policy",
+                    "legacy_all_physical_truth_positive",
+                )
+            ),
             "decoder_calibration_dev_seed": args.dev_seed,
             "decoder_calibration_dev_scale": args.dev_scale,
             "decoder_calibration_dev_multi_crossing": args.dev_multi_crossing,
             "decoder_calibration_dev_continuous_stream": args.dev_continuous_stream,
             "decoder_calibration_dev_local_multiplicity": args.dev_local_multiplicity,
             "decoder_calibration_dev_handoff_robustness": args.dev_handoff_robustness,
-            "decoder_selection": "minimum_dev_fp_plus_fn_then_early_wrong_duplicate",
+            "decoder_calibration_reconstruction_case_ids": [
+                str(spec["case_id"]) for spec in family_specs
+            ],
+            "decoder_calibration_dev_reconstruction_worlds_per_family": (
+                args.dev_family_count if family_specs else 0
+            ),
+            "decoder_selection": decoder_selection,
         }
     checkpoint = {
         "checkpoint_version": CHECKPOINT_VERSION,
@@ -1082,11 +1891,36 @@ def main(argv: Sequence[str] | None = None) -> None:
             "decoder_policy": DECODER_POLICY,
             "motion_max_gap_ms": MOTION_MAX_GAP_MS,
             "max_track_states_per_slot": MAX_TRACK_STATES_PER_SLOT,
+            "lost_tracklet_policy": LOST_TRACKLET_POLICY,
+            "lost_tracklet_max_age_ms": LOST_TRACKLET_MAX_AGE_MS,
             "peak_refractory_ms": PEAK_REFRACTORY_MS,
             "peak_prominence": peak_prominence,
             "dilations": list(SceneCrossingModel.DILATIONS),
+            **(
+                {
+                    "residual_adapter_kind": args.residual_adapter_kind,
+                    "residual_adapter_hidden": int(args.residual_adapter_hidden),
+                    **(
+                        {
+                            "lifecycle_event_dim": LIFECYCLE_EVENT_DIM,
+                            "lifecycle_event_features": list(
+                                LIFECYCLE_EVENT_FEATURE_NAMES
+                            ),
+                            "lifecycle_event_pooling": (
+                                "camera_role_x_birth_loss_count_plus_mean_endpoint_dynamics"
+                            ),
+                        }
+                        if args.residual_adapter_kind
+                        == LIFECYCLE_EVENT_RESIDUAL_ADAPTER_KIND
+                        else {}
+                    ),
+                }
+                if args.residual_adapter_hidden is not None
+                else {}
+            ),
         },
         "training": training_metadata,
+        "training_data_policy": "synthetic_only",
     }
     args.checkpoint.parent.mkdir(parents=True, exist_ok=True)
     torch.save(checkpoint, args.checkpoint)
@@ -1095,7 +1929,11 @@ def main(argv: Sequence[str] | None = None) -> None:
         "checkpoint": str(args.checkpoint),
         "architecture": checkpoint["architecture"],
         "training": checkpoint["training"],
+        "training_data_policy": "synthetic_only",
         "parameters": sum(parameter.numel() for parameter in model.parameters()),
+        "trainable_parameters": sum(
+            parameter.numel() for parameter in model.parameters() if parameter.requires_grad
+        ),
         "train": None if not train_examples else _summary(train_examples),
         "dev": _summary(dev_examples),
         "selected_thresholds": list(thresholds),

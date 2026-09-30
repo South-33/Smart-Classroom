@@ -72,6 +72,49 @@ def test_production_replay_uses_the_exact_deployed_face_path() -> None:
     assert REPLAY._resolve_face_path("hybrid", production_config) == "hybrid"
 
 
+def test_pose_free_replay_uses_detector_sfsort_base_without_weakening_production(
+    monkeypatch,
+) -> None:
+    captured: dict[str, object] = {}
+
+    def fake_tracker(**kwargs):
+        captured.update(kwargs)
+        return "base-tracker"
+
+    monkeypatch.setattr(REPLAY, "UltralyticsBatchedByteTracker", fake_tracker)
+    monkeypatch.setattr(
+        REPLAY,
+        "preferred_runtime_artifact",
+        lambda model, engine: f"resolved:{model}:{engine}",
+    )
+    config = SimpleNamespace(
+        model=SimpleNamespace(
+            topdown_pose_model=None,
+            yolo_model="detector.pt",
+            yolo_engine_path="detector.engine",
+            tracker="sfsort.yaml",
+            person_confidence=0.18,
+            yolo_task="detect",
+            detector_max_side=640,
+            detector_iou=0.78,
+        )
+    )
+
+    tracker = REPLAY._create_replay_person_tracker(config, frame_rates=[15.0, 12.5])
+
+    assert tracker == "base-tracker"
+    assert captured == {
+        "model_name": "resolved:detector.pt:detector.engine",
+        "tracker_name": "sfsort.yaml",
+        "confidence": 0.18,
+        "task": "detect",
+        "detector_max_side": 640,
+        "detector_iou": 0.78,
+        "stream_count": 2,
+        "frame_rates": [15.0, 12.5],
+    }
+
+
 
 def test_pair_log_tracker_rows_preserve_sfsort_association_evidence() -> None:
     track = SimpleNamespace(
@@ -99,6 +142,23 @@ def test_pair_log_tracker_rows_preserve_sfsort_association_evidence() -> None:
         "association_margin": 0.31,
         "association_reciprocal": True,
     }
+
+
+def test_pair_log_raw_person_rows_preserve_pretracker_boxes_only() -> None:
+    serialized = REPLAY._serialize_raw_person_detections(
+        (
+            (10.2, 20.4, 110.6, 220.8, 0.348876, 0.0),
+            (1.0, 2.0, 3.0, 4.0, 0.91, 67.0),
+        )
+    )
+
+    assert serialized == [
+        {
+            "bbox": [10, 20, 111, 221],
+            "confidence": 0.34888,
+            "class_id": 0,
+        }
+    ]
 
 
 def test_timing_reservoir_is_bounded_and_reproducible() -> None:

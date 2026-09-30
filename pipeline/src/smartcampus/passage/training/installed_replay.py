@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import argparse
 import gzip
-import hashlib
 import json
 import math
 from pathlib import Path
@@ -11,21 +10,44 @@ from typing import Any, Mapping, Sequence
 import cv2
 
 from ...config import load_production_config
-from ...person.ultralytics_tracker import prepare_detector_frame
+from ...person.ultralytics_tracker import prepare_detector_frame_for_shape
+from ...pipeline_contract import CANONICAL_TOPDOWN_POSE_INPUT
 from ...runtime.backends import create_person_tracker
 from ...types import PersonTrack
 from ...runtime.recording_publish import tracker_lifecycle_snapshot
 from .runtime_tape import LifecycleWindow, lifecycle_windows, recorded_runtime_tape
+from .source_binding import sha256_file
 
 CAMERA_ROLES = {"A": "inside", "B": "outside"}
+REPLAY_DETECTOR_SHAPE = (
+    CANONICAL_TOPDOWN_POSE_INPUT[1],
+    CANONICAL_TOPDOWN_POSE_INPUT[0],
+)
 
 
-def _sha256(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as handle:
-        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
+def _recording_session_media(session_dir: Path) -> tuple[Path, Path, str]:
+    """Resolve paired recorder media and session id from one pulled recording."""
+
+    root = session_dir.expanduser().resolve()
+    manifest_path = root / "manifest.json"
+    session_id = root.name
+    inside_name = "camera_a.mp4"
+    outside_name = "camera_b.mp4"
+    if manifest_path.is_file():
+        payload = json.loads(manifest_path.read_text(encoding="utf-8-sig"))
+        if not isinstance(payload, Mapping):
+            raise ValueError(f"recording manifest must be an object: {manifest_path}")
+        session_id = str(payload.get("session_id") or root.name).strip()
+        videos = payload.get("videos")
+        if isinstance(videos, Mapping):
+            inside_name = str(videos.get("A") or inside_name).strip()
+            outside_name = str(videos.get("B") or outside_name).strip()
+    inside = root / inside_name
+    outside = root / outside_name
+    missing = [str(path) for path in (inside, outside) if not path.is_file()]
+    if missing:
+        raise FileNotFoundError(f"recording session is missing video files: {missing}")
+    return inside, outside, session_id
 
 
 def _video_metadata(path: Path) -> dict[str, Any]:
@@ -51,7 +73,7 @@ def _verify_source(
 ) -> dict[str, Any]:
     expected = truth["source_videos"][role]
     metadata = _video_metadata(path)
-    digest = _sha256(path)
+    digest = sha256_file(path)
     if digest != str(expected["sha256"]):
         raise ValueError(
             f"{role} replay video hash mismatch: expected {expected['sha256']}, got {digest}"
@@ -83,8 +105,8 @@ def _source_only_contract(
     resolved_session_id = str(session_id).strip()
     if not resolved_session_id:
         raise ValueError("source-only replay requires a non-empty session_id")
-    inside = _video_metadata(inside_video) | {"sha256": _sha256(inside_video), "path": str(inside_video)}
-    outside = _video_metadata(outside_video) | {"sha256": _sha256(outside_video), "path": str(outside_video)}
+    inside = _video_metadata(inside_video) | {"sha256": sha256_file(inside_video), "path": str(inside_video)}
+    outside = _video_metadata(outside_video) | {"sha256": sha256_file(outside_video), "path": str(outside_video)}
     if (
         int(inside["frames"]) != int(outside["frames"])
         or not math.isclose(float(inside["fps"]), float(outside["fps"]), rel_tol=0.0, abs_tol=1e-6)
@@ -187,7 +209,9 @@ def _master_seconds_to_role_seconds(
     )
     master_index = int(round(float(seconds) * float(inside["fps"])))
     master_index = max(0, min(int(inside["frames"]) - 1, master_index))
-    if mode == "shared_frame_index":
+    if mode == "paired_media_time":
+        return float(seconds)
+    if mode in {"shared_frame_index", "paired_media_time"}:
         outside_index = max(0, min(int(outside["frames"]) - 1, master_index))
         return outside_index / float(outside["fps"])
     if mode != "legacy_normalized_position":
@@ -227,7 +251,9 @@ def _role_seconds_to_master_seconds(
     )
     outside_index = int(round(float(seconds) * float(outside["fps"])))
     outside_index = max(0, min(int(outside["frames"]) - 1, outside_index))
-    if mode == "shared_frame_index":
+    if mode == "paired_media_time":
+        return float(seconds)
+    if mode in {"shared_frame_index", "paired_media_time"}:
         master_index = max(0, min(int(inside["frames"]) - 1, outside_index))
         return master_index / float(inside["fps"])
     if mode != "legacy_normalized_position":
@@ -246,7 +272,7 @@ def _timing_report(truth: Mapping[str, Any]) -> dict[str, Any]:
     timebase = truth.get("timebase")
     raw = dict(timebase) if isinstance(timebase, Mapping) else {}
     mode = str(raw.get("mode") or "legacy_normalized_position")
-    if mode == "shared_frame_index":
+    if mode == "paired_media_time":
         inside = truth["source_videos"]["inside"]
         outside = truth["source_videos"]["outside"]
         usable = (
@@ -260,14 +286,47 @@ def _timing_report(truth: Mapping[str, Any]) -> dict[str, Any]:
         )
         return {
             "mode": mode,
-            "source": "paired recorder frame index",
+            "source": "paired recorder media time",
+            "cross_camera_timing_usable": usable,
+            "cross_camera_settlement_performed": False,
+            "reason": (
+                "A/B media were reviewed on one paired media timeline with equal frame "
+                "count and FPS"
+                if usable
+                else "paired-media-time truth requires equal A/B frame count and FPS"
+            ),
+            "note": raw.get("note"),
+        }
+    if mode in {"shared_frame_index", "paired_media_time"}:
+        inside = truth["source_videos"]["inside"]
+        outside = truth["source_videos"]["outside"]
+        usable = (
+            int(inside["frames"]) == int(outside["frames"])
+            and math.isclose(
+                float(inside["fps"]),
+                float(outside["fps"]),
+                rel_tol=0.0,
+                abs_tol=1e-6,
+            )
+        )
+        return {
+            "mode": mode,
+            "source": (
+                "paired recorder media timeline"
+                if mode == "paired_media_time"
+                else "paired recorder frame index"
+            ),
             "cross_camera_timing_usable": usable,
             "cross_camera_settlement_performed": False,
             "reason": (
                 "A/B files have equal frame count and FPS from one paired recorder session; "
-                "frame index is a shared offline replay clock"
+                + (
+                    "reviewed media seconds share one offline replay timeline"
+                    if mode == "paired_media_time"
+                    else "frame index is a shared offline replay clock"
+                )
                 if usable
-                else "shared-frame-index truth requires equal A/B frame count and FPS"
+                else f"{mode} truth requires equal A/B frame count and FPS"
             ),
             "note": raw.get("note"),
         }
@@ -460,11 +519,16 @@ def replay_installed_session(
         "A": output_dir / "camera_A.samples.jsonl.gz",
         "B": output_dir / "camera_B.samples.jsonl.gz",
     }
-    trace_handles = {
-        slot_id: gzip.open(path, "wt", encoding="utf-8")
+    partial_trace_paths = {
+        slot_id: path.with_name(path.name + ".partial")
         for slot_id, path in trace_paths.items()
     }
-    rows_by_slot: dict[str, list[dict[str, Any]]] = {"A": [], "B": []}
+    for path in partial_trace_paths.values():
+        path.unlink(missing_ok=True)
+    trace_handles = {
+        slot_id: gzip.open(partial_trace_paths[slot_id], "wt", encoding="utf-8")
+        for slot_id in trace_paths
+    }
     frame_indices = {"A": 0, "B": 0}
     run_ids = {"A": "installed-replay-A", "B": "installed-replay-B"}
     try:
@@ -481,7 +545,7 @@ def replay_installed_session(
             if not frames:
                 break
             detector_frames = [
-                prepare_detector_frame(frame, app.model.detector_max_side)
+                prepare_detector_frame_for_shape(frame, REPLAY_DETECTOR_SHAPE)
                 for frame in frames
             ]
             tracked = tracker.track_frames(
@@ -507,7 +571,6 @@ def replay_installed_session(
                     tracker_state=tracker_lifecycle_snapshot(tracker.trackers[stream_index]),
                     run_id=run_ids[slot_id],
                 )
-                rows_by_slot[slot_id].append(sample)
                 trace_handles[slot_id].write(json.dumps(sample, separators=(",", ":")) + "\n")
                 frame_indices[slot_id] += 1
     finally:
@@ -524,11 +587,15 @@ def replay_installed_session(
         raise RuntimeError(
             f"replay decoded unexpected frame counts: expected {expected_counts}, got {frame_indices}"
         )
+    for slot_id, path in trace_paths.items():
+        partial_trace_paths[slot_id].replace(path)
 
     windows_by_role: dict[str, tuple[LifecycleWindow, ...]] = {}
     camera_reports: dict[str, Any] = {}
     for slot_id, role in CAMERA_ROLES.items():
-        tape = recorded_runtime_tape(rows_by_slot[slot_id], camera_roles={slot_id: role})
+        with gzip.open(trace_paths[slot_id], "rt", encoding="utf-8") as handle:
+            rows = [json.loads(line) for line in handle if line.strip()]
+        tape = recorded_runtime_tape(rows, camera_roles={slot_id: role})
         windows, counters = lifecycle_windows(
             tape,
             sample_hz=10.0,
@@ -555,6 +622,7 @@ def replay_installed_session(
             "counters": counters,
             "trace_file": trace_paths[slot_id].name,
         }
+        del rows, tape
 
     report = {
         "schema_version": 1,
@@ -598,30 +666,58 @@ def replay_installed_session(
 
 def main(argv: Sequence[str] | None = None) -> None:
     parser = argparse.ArgumentParser(
-        prog="dev.ps1 validate passage replay-installed",
+        prog="dev.ps1 validate passage replay-real",
         description=(
             "Replay hash-bound installed-camera video through the production person stack "
             "and preserve anonymous SFSORT lifecycle evidence."
         ),
     )
     parser.add_argument("--config", type=Path, default=Path("config.json"))
-    parser.add_argument("--inside-video", type=Path, required=True)
-    parser.add_argument("--outside-video", type=Path, required=True)
-    source = parser.add_mutually_exclusive_group(required=True)
+    parser.add_argument(
+        "--session",
+        type=Path,
+        help="pulled recorder session directory; infers camera videos and session id",
+    )
+    parser.add_argument("--inside-video", type=Path)
+    parser.add_argument("--outside-video", type=Path)
+    source = parser.add_mutually_exclusive_group()
     source.add_argument("--ground-truth", type=Path)
     source.add_argument(
         "--source-only-session-id",
         help="development-only replay of equal-frame paired media without asserting human truth",
     )
-    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument(
+        "--output",
+        type=Path,
+        help="trace directory; with --session defaults to output/passage/replays/<session-id>",
+    )
     args = parser.parse_args(argv)
+    if args.session is not None:
+        if args.inside_video is not None or args.outside_video is not None:
+            parser.error("--session cannot be combined with --inside-video/--outside-video")
+        inside_video, outside_video, session_id = _recording_session_media(args.session)
+        source_only_session_id = args.source_only_session_id or (
+            None if args.ground_truth is not None else session_id
+        )
+        output = args.output or Path("output/passage/replays") / session_id
+    else:
+        if args.inside_video is None or args.outside_video is None:
+            parser.error("use --session or provide both --inside-video and --outside-video")
+        if args.ground_truth is None and args.source_only_session_id is None:
+            parser.error("raw video paths require --ground-truth or --source-only-session-id")
+        inside_video = args.inside_video
+        outside_video = args.outside_video
+        source_only_session_id = args.source_only_session_id
+        if args.output is None:
+            parser.error("--output is required when replaying explicit video paths")
+        output = args.output
     report = replay_installed_session(
         config_path=args.config,
-        inside_video=args.inside_video,
-        outside_video=args.outside_video,
+        inside_video=inside_video,
+        outside_video=outside_video,
         ground_truth_path=args.ground_truth,
-        output_dir=args.output,
-        source_only_session_id=args.source_only_session_id,
+        output_dir=output,
+        source_only_session_id=source_only_session_id,
     )
     print(json.dumps(report, indent=2, sort_keys=True))
 

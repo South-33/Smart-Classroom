@@ -1,0 +1,192 @@
+{
+  "schema_version": 2,
+  "mode": "passage-real-failure-reconstruction",
+  "case_id": "p033-relative-geometry-matched-replacement-control",
+  "real_evidence": {
+    "source": "output\\passage\\p002-balanced-sep18-141559-triaged.json",
+    "camera_role": "both",
+    "interval_ms": {
+      "start": 2800.0,
+      "end": 3200.0
+    },
+      "truth": "crossing",
+      "failure_type": "false_negative",
+      "notes": "Provenance only. This synthetic negative is constructed to match Sep-18's anonymous destination replacement lifecycle while remaining physically no-crossing."
+  },
+  "observation_contract": {
+    "inspect": [
+      "person bbox/confidence",
+      "pose keypoints/confidence/missingness",
+      "local track lifecycle",
+      "camera role/source timing",
+      "model crossing probability"
+    ],
+    "runtime_inputs_must_not_include": [
+      "real truth label",
+      "synthetic actor id",
+      "person identity",
+      "hand-authored failure label"
+    ]
+  },
+  "synthetic_family": {
+    "status": "ready",
+    "mechanism": "outside passby plus unrelated inside-edge loss synchronized with a separate large inside-only arrival, matching destination replacement without physical transfer",
+    "generator": {
+      "actors": [
+        {
+          "scenario": "hall_passby",
+          "x": [
+            2.78,
+            2.88
+          ],
+          "height_m": [
+            1.55,
+            1.92
+          ],
+          "start_ms": [
+            300.0,
+            700.0
+          ],
+          "speed_m_s": [
+            0.9,
+            1.3
+          ],
+          "motion_style": [
+            "normal",
+            "wide_stride"
+          ]
+        },
+        {
+          "scenario": "inside_edge_linger",
+          "x": [
+            1.45,
+            1.7
+          ],
+          "height_m": [
+            1.55,
+            1.92
+          ],
+          "start_ms": [
+            0.0,
+            200.0
+          ],
+          "speed_m_s": [
+            0.04,
+            0.06
+          ],
+          "motion_style": "normal"
+        },
+        {
+          "scenario": "inside_camera_approach_return_left",
+          "x": [
+            2.78,
+            2.88
+          ],
+          "height_m": [
+            1.55,
+            1.92
+          ],
+          "start_ms": [
+            300.0,
+            700.0
+          ],
+          "speed_m_s": [
+            0.9,
+            1.3
+          ],
+          "motion_style": [
+            "normal",
+            "wide_stride"
+          ],
+          "near_y_m": [
+            0.24,
+            0.42
+          ],
+          "retreat_y_m": [
+            0.7,
+            1.0
+          ],
+          "sweep_width_m": [
+            0.6,
+            0.9
+          ],
+          "retreat_x_m": [
+            0.32,
+            0.5
+          ]
+        }
+      ],
+      "pose": {},
+      "cadence": {},
+      "camera": {},
+      "visibility": {
+        "forced_actor_blackout_progress": [
+          [
+            "outside",
+            "actor-1",
+            0.0,
+            1.0
+          ],
+          [
+            "inside",
+            "actor-1",
+            [
+              0.18,
+              0.22
+            ],
+            [
+              0.46,
+              0.5
+            ]
+          ],
+          [
+            "outside",
+            "actor-2",
+            0.0,
+            1.0
+          ],
+          [
+            "inside",
+            "actor-2",
+            0.0,
+            [
+              0.34,
+              0.44
+            ]
+          ]
+        ]
+      },
+      "detector_artifacts": {},
+      "detector": {},
+      "fps": [
+        15.0,
+        15.0
+      ]
+    },
+    "variation_axes": [
+      "height_m",
+      "speed_m_s",
+      "motion_style/gait",
+      "trajectory/doorway position",
+      "actor timing and spacing",
+      "occlusion/crowding",
+      "camera source skew/cadence",
+      "detector confidence/drop/duplicate/merge",
+      "pose confidence/drop/corruption"
+    ],
+    "acceptance": [
+      "at least one deterministic synthetic seed reproduces the real failure mechanism before retraining",
+      "the family expands around the base case instead of encoding one exact recording",
+      "retrained model fixes the real case",
+      "independent synthetic and reviewed-real regressions do not worsen"
+    ]
+  },
+  "next_steps": [
+    "inspect the bounded real interval with dev.ps1 validate video inspect/zoom",
+    "describe the mechanism from bbox+pose+timing evidence",
+    "fill generator.actors scenario and ranges; add actors for crowding and supported perception profile overrides",
+    "use curriculum/train --family-spec with independent split seeds; real evidence is provenance only",
+    "prove the pre-training model fails on that synthetic family",
+    "expand variation axes, retrain, and rerun real plus synthetic regressions"
+  ]
+}

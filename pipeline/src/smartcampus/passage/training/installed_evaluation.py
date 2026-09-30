@@ -4,8 +4,8 @@ import argparse
 from collections import Counter, defaultdict
 from copy import deepcopy
 import gzip
-import hashlib
 import json
+import math
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 
@@ -38,6 +38,7 @@ from .runtime_tape import (
     settle_boundary_predictions,
 )
 from .runtime_replay import replay_runtime_tape, settled_events_from_snapshot
+from .source_binding import require_stable_source_binding, sha256_file, source_bindings
 
 CAMERA_ROLES = {"A": "inside", "B": "outside"}
 DEFAULT_SAMPLE_HZ = 10.0
@@ -47,14 +48,6 @@ DEFAULT_MIN_SEQUENCE_STEPS = 2
 DEFAULT_EVENT_SETTLEMENT_MS = 3_000.0
 
 _FEATURE_INDEX = {name: index for index, name in enumerate(TRACK_STEP_FEATURES)}
-
-
-def _sha256(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as handle:
-        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
 
 
 def _load_jsonl(path: Path) -> list[dict[str, Any]]:
@@ -270,6 +263,20 @@ def _score_windows(
     return rows
 
 
+def _review_edge_tolerance_seconds(truth: Mapping[str, Any]) -> float:
+    source_videos = truth.get("source_videos")
+    if not isinstance(source_videos, Mapping):
+        return 0.0
+    frame_seconds = []
+    for source in source_videos.values():
+        if not isinstance(source, Mapping):
+            continue
+        fps = float(source.get("fps") or 0.0)
+        if math.isfinite(fps) and fps > 0.0:
+            frame_seconds.append(1.0 / fps)
+    return max(frame_seconds, default=0.0)
+
+
 def _settled_event_truth_status(
     event: SettledEvent,
     truth: Mapping[str, Any],
@@ -282,11 +289,12 @@ def _settled_event_truth_status(
     """
 
     evidence_seconds = [float(value) / 1000.0 for value in event.evidence_timestamps_ms]
+    review_edge_tolerance_s = _review_edge_tolerance_seconds(truth)
     positive_matches: list[str] = []
     wrong_direction_matches: list[str] = []
     for truth_event in truth.get("events", []):
-        start_s = float(truth_event["start_seconds"])
-        end_s = float(truth_event["end_seconds"])
+        start_s = float(truth_event["start_seconds"]) - review_edge_tolerance_s
+        end_s = float(truth_event["end_seconds"]) + review_edge_tolerance_s
         if not any(start_s <= value <= end_s for value in evidence_seconds):
             continue
         event_id = str(truth_event["event_id"])
@@ -317,6 +325,7 @@ def _settled_event_truth_status(
         "positive_matches": positive_matches,
         "wrong_direction_matches": wrong_direction_matches,
         "negative_matches": negative_matches,
+        "review_edge_tolerance_ms": round(review_edge_tolerance_s * 1000.0, 6),
     }
 
 
@@ -410,6 +419,10 @@ def _score_settled_events(
         "fn": fn,
         "duplicates": len(duplicate_indices),
         "wrong_direction": len(wrong_direction_indices),
+        "review_edge_tolerance_ms": round(
+            _review_edge_tolerance_seconds(truth) * 1000.0,
+            6,
+        ),
         "precision_on_reviewed_event_coverage": (
             round(tp / scored_emitted, 6) if scored_emitted else None
         ),
@@ -497,6 +510,7 @@ def evaluate_installed_traces(
     model_path: Path,
     start_observe_seconds: float | None = None,
 ) -> dict[str, Any]:
+    runtime_source_sha256 = source_bindings()
     model, checkpoint_metadata = _load_checkpoint(model_path)
     checkpoint_start_observe_seconds = float(
         checkpoint_metadata.get("start_observe_seconds", DEFAULT_START_OBSERVE_SECONDS)
@@ -513,6 +527,10 @@ def evaluate_installed_traces(
     truth = json.loads(ground_truth_path.read_text(encoding="utf-8"))
     if not isinstance(truth, Mapping):
         raise ValueError("installed Passage ground truth must be a JSON object")
+    replay_report_binding = _require_replay_report_binding(
+        trace_dir=trace_dir,
+        truth=truth,
+    )
 
     windows: list[LifecycleWindow] = []
     tapes: list[RuntimeTape] = []
@@ -523,6 +541,13 @@ def evaluate_installed_traces(
         if not trace_path.is_file():
             raise FileNotFoundError(f"missing installed Passage replay trace: {trace_path}")
         rows = _load_jsonl(trace_path)
+        _require_complete_source_trace(
+            rows,
+            truth=truth,
+            slot_id=slot_id,
+            role=role,
+            trace_path=trace_path,
+        )
         tape = recorded_runtime_tape(rows, camera_roles={slot_id: role})
         tapes.append(tape)
         slot_windows, counters = lifecycle_windows(
@@ -536,7 +561,7 @@ def evaluate_installed_traces(
         lifecycle_counters[slot_id] = counters
         trace_bindings[slot_id] = {
             "path": str(trace_path),
-            "sha256": _sha256(trace_path),
+            "sha256": sha256_file(trace_path),
             "rows": len(rows),
             "windows": len(slot_windows),
         }
@@ -620,6 +645,7 @@ def evaluate_installed_traces(
             "metrics": _score_settled_events(aligned_events, truth),
         }
 
+    require_stable_source_binding(runtime_source_sha256)
     return {
         "schema_version": 1,
         "purpose": "Score reviewed installed-camera Passage lifecycle windows with an explicit model checkpoint",
@@ -630,14 +656,16 @@ def evaluate_installed_traces(
         "bindings": {
             "ground_truth": {
                 "path": str(ground_truth_path),
-                "sha256": _sha256(ground_truth_path),
+                "sha256": sha256_file(ground_truth_path),
             },
             "model": {
                 "path": str(model_path),
-                "sha256": _sha256(model_path),
+                "sha256": sha256_file(model_path),
                 "metadata": checkpoint_metadata,
             },
+            "replay_report": replay_report_binding,
             "traces": trace_bindings,
+            "runtime_source_sha256": runtime_source_sha256,
         },
         "window_policy": {
             "sample_hz": DEFAULT_SAMPLE_HZ,
@@ -682,6 +710,120 @@ def evaluate_installed_traces(
     }
 
 
+def _require_complete_source_trace(
+    rows: Sequence[Mapping[str, Any]],
+    *,
+    truth: Mapping[str, Any],
+    slot_id: str,
+    role: str,
+    trace_path: Path,
+) -> None:
+    """Reject interrupted or non-contiguous replay traces before real scoring."""
+
+    source_videos = truth.get("source_videos")
+    source = source_videos.get(role) if isinstance(source_videos, Mapping) else None
+    if not isinstance(source, Mapping) or source.get("frames") is None:
+        raise ValueError(
+            f"installed Passage ground truth is missing source_videos.{role}.frames"
+        )
+    expected_frames = int(source["frames"])
+    if len(rows) != expected_frames:
+        raise ValueError(
+            "installed Passage replay trace is incomplete: "
+            f"camera={slot_id} role={role} expected_rows={expected_frames} "
+            f"actual_rows={len(rows)} path={trace_path}"
+        )
+    for expected_index, row in enumerate(rows):
+        camera_root = row.get(slot_id)
+        camera_root = camera_root if isinstance(camera_root, Mapping) else {}
+        actual_index = int(camera_root.get("frame_index", row.get("sample_index", -1)))
+        if actual_index != expected_index:
+            raise ValueError(
+                "installed Passage replay trace is not contiguous: "
+                f"camera={slot_id} role={role} expected_frame={expected_index} "
+                f"actual_frame={actual_index} path={trace_path}"
+            )
+
+
+def _require_replay_report_binding(
+    *,
+    trace_dir: Path,
+    truth: Mapping[str, Any],
+) -> dict[str, str]:
+    """Bind real scoring to the replay receipt and its exact reviewed sources."""
+
+    report_path = trace_dir / "report.json"
+    if not report_path.is_file():
+        raise FileNotFoundError(
+            f"missing installed Passage replay receipt: {report_path}"
+        )
+    report = json.loads(report_path.read_text(encoding="utf-8"))
+    if not isinstance(report, Mapping):
+        raise ValueError(f"installed Passage replay receipt must be a JSON object: {report_path}")
+
+    truth_session_id = str(truth.get("session_id") or "")
+    report_session_id = str(report.get("session_id") or "")
+    if truth_session_id and report_session_id != truth_session_id:
+        raise ValueError(
+            "installed Passage replay receipt session mismatch: "
+            f"truth={truth_session_id!r} receipt={report_session_id!r} path={report_path}"
+        )
+
+    truth_sources = truth.get("source_videos")
+    report_sources = report.get("sources")
+    if not isinstance(truth_sources, Mapping) or not isinstance(report_sources, Mapping):
+        raise ValueError(
+            f"installed Passage replay receipt is missing source bindings: {report_path}"
+        )
+    cameras = report.get("cameras")
+    cameras = cameras if isinstance(cameras, Mapping) else {}
+    for slot_id, role in CAMERA_ROLES.items():
+        expected = truth_sources.get(role)
+        actual = report_sources.get(role)
+        if not isinstance(expected, Mapping) or not isinstance(actual, Mapping):
+            raise ValueError(
+                f"installed Passage replay receipt is missing {role} source binding: {report_path}"
+            )
+        expected_frames = int(expected.get("frames", -1))
+        actual_frames = int(actual.get("frames", -1))
+        if expected_frames < 0 or actual_frames != expected_frames:
+            raise ValueError(
+                "installed Passage replay receipt frame binding mismatch: "
+                f"role={role} truth={expected_frames} receipt={actual_frames} path={report_path}"
+            )
+        expected_fps = float(expected.get("fps", 0.0))
+        actual_fps = float(actual.get("fps", 0.0))
+        if expected_fps <= 0.0 or not math.isclose(actual_fps, expected_fps, rel_tol=0.0, abs_tol=1e-6):
+            raise ValueError(
+                "installed Passage replay receipt FPS binding mismatch: "
+                f"role={role} truth={expected_fps} receipt={actual_fps} path={report_path}"
+            )
+        expected_sha256 = str(expected.get("sha256") or "")
+        actual_sha256 = str(actual.get("sha256") or "")
+        if not expected_sha256 or actual_sha256 != expected_sha256:
+            raise ValueError(
+                "installed Passage replay receipt source hash mismatch: "
+                f"role={role} path={report_path}"
+            )
+        camera = cameras.get(slot_id)
+        if not isinstance(camera, Mapping):
+            raise ValueError(
+                f"installed Passage replay receipt is missing camera {slot_id}: {report_path}"
+            )
+        if int(camera.get("source_frames", -1)) != expected_frames:
+            raise ValueError(
+                "installed Passage replay receipt camera frame mismatch: "
+                f"camera={slot_id} expected={expected_frames} path={report_path}"
+            )
+        if str(camera.get("trace_file") or "") != f"camera_{slot_id}.samples.jsonl.gz":
+            raise ValueError(
+                "installed Passage replay receipt trace binding mismatch: "
+                f"camera={slot_id} path={report_path}"
+            )
+
+    return {"path": str(report_path), "sha256": sha256_file(report_path)}
+
+
 def _combined_recorded_runtime_tape(
     *,
     trace_dir: Path,
@@ -698,6 +840,13 @@ def _combined_recorded_runtime_tape(
         if not trace_path.is_file():
             raise FileNotFoundError(f"missing installed Passage replay trace: {trace_path}")
         rows = _load_jsonl(trace_path)
+        _require_complete_source_trace(
+            rows,
+            truth=truth,
+            slot_id=slot_id,
+            role=role,
+            trace_path=trace_path,
+        )
         if normalize_legacy_to_master:
             rows = _legacy_master_aligned_rows(
                 rows,
@@ -712,7 +861,7 @@ def _combined_recorded_runtime_tape(
         camera_samples.extend(tape.camera_samples)
         bindings[slot_id] = {
             "path": str(trace_path),
-            "sha256": _sha256(trace_path),
+            "sha256": sha256_file(trace_path),
             "rows": len(rows),
             "timestamps_normalized_to_master": normalize_legacy_to_master,
         }
@@ -813,9 +962,14 @@ def evaluate_installed_scene_crossing(
     ground_truth_path: Path,
     model_path: Path,
 ) -> dict[str, Any]:
+    runtime_source_sha256 = source_bindings()
     truth = json.loads(ground_truth_path.read_text(encoding="utf-8"))
     if not isinstance(truth, Mapping):
         raise ValueError("installed Passage ground truth must be a JSON object")
+    replay_report_binding = _require_replay_report_binding(
+        trace_dir=trace_dir,
+        truth=truth,
+    )
     timing = _timing_report(truth)
     normalize_legacy = False
     evidence_scope = "reviewed-real shared-clock evaluation"
@@ -856,6 +1010,7 @@ def evaluate_installed_scene_crossing(
         snapshot,
         stream_id=str(truth.get("session_id", "installed-scene-crossing")),
     )
+    require_stable_source_binding(runtime_source_sha256)
     return {
         "schema_version": 1,
         "purpose": "Evaluate complete anonymous joint-scene Passage runtime on reviewed installed traces",
@@ -869,10 +1024,12 @@ def evaluate_installed_scene_crossing(
         "bindings": {
             "ground_truth": {
                 "path": str(ground_truth_path),
-                "sha256": _sha256(ground_truth_path),
+                "sha256": sha256_file(ground_truth_path),
             },
-            "model": {"path": str(model_path), "sha256": _sha256(model_path)},
+            "model": {"path": str(model_path), "sha256": sha256_file(model_path)},
+            "replay_report": replay_report_binding,
             "traces": trace_bindings,
+            "runtime_source_sha256": runtime_source_sha256,
         },
         "runtime": {
             "mode": snapshot.get("mode"),
@@ -881,6 +1038,15 @@ def evaluate_installed_scene_crossing(
             "inference_total": snapshot.get("inference_total"),
             "inference_seconds": snapshot.get("inference_seconds"),
             "pending_boundary_evidence": snapshot.get("pending_boundary_evidence", 0),
+            "event_support_policy": snapshot.get("event_support_policy"),
+            "support_deferred_total": snapshot.get("support_deferred_total", 0),
+            "support_confirmed_total": snapshot.get("support_confirmed_total", 0),
+            "support_expired_total": snapshot.get("support_expired_total", 0),
+            "counterflow_confirmed_total": snapshot.get("counterflow_confirmed_total", 0),
+            "recent_support_decisions": list(
+                snapshot.get("recent_support_decisions") or ()
+            ),
+            "recent_support_edges": list(snapshot.get("recent_support_edges") or ()),
             "active_track_buffers": snapshot.get("active_track_buffers", 0),
             "emitted_event_diagnostics": list(snapshot.get("events") or ()),
         },
@@ -911,11 +1077,20 @@ def _scene_crossing_score_diagnostics(
     scores: Sequence[Mapping[str, Any]],
     *,
     truth: Mapping[str, Any],
-    thresholds: Sequence[float],
+    thresholds: Sequence[Any],
 ) -> dict[str, Any]:
     """Summarize fixed-checkpoint scores around reviewed real intervals."""
 
     delay_ms = float(DECISION_DELAY_MS)
+
+    def threshold(*, lane_index: int, direction: str) -> float:
+        direction_index = 0 if direction == "entry" else 1
+        if thresholds and isinstance(thresholds[0], Sequence) and not isinstance(
+            thresholds[0], (str, bytes)
+        ):
+            return float(thresholds[lane_index][direction_index])
+        # Legacy single-lane diagnostics used one threshold per direction.
+        return float(thresholds[direction_index])
 
     def peak(
         *,
@@ -934,16 +1109,34 @@ def _scene_crossing_score_diagnostics(
         if not candidates:
             return None
         winner = max(candidates, key=lambda row: float(row[key]))
-        return {
+        result = {
             "score_timestamp_ms": float(winner["timestamp_ms"]),
             "evidence_timestamp_ms": round(
                 float(winner["timestamp_ms"]) - delay_ms, 3
             ),
             "probability": float(winner[key]),
-            "threshold": float(thresholds[0 if direction == "entry" else 1]),
+            "threshold": threshold(lane_index=0, direction=direction),
             "inside_people": int(winner["inside_people"]),
             "outside_people": int(winner["outside_people"]),
         }
+        overflow_key = f"{direction}_overflow_probability"
+        overflow_candidates = [row for row in candidates if overflow_key in row]
+        if overflow_candidates:
+            overflow_winner = max(
+                overflow_candidates,
+                key=lambda row: float(row[overflow_key]),
+            )
+            result["overflow_peak"] = {
+                "score_timestamp_ms": float(overflow_winner["timestamp_ms"]),
+                "evidence_timestamp_ms": round(
+                    float(overflow_winner["timestamp_ms"]) - delay_ms, 3
+                ),
+                "probability": float(overflow_winner[overflow_key]),
+                "threshold": threshold(lane_index=1, direction=direction),
+                "inside_people": int(overflow_winner["inside_people"]),
+                "outside_people": int(overflow_winner["outside_people"]),
+            }
+        return result
 
     truth_rows = []
     for event in truth.get("events", []):
@@ -1078,7 +1271,7 @@ def _scene_crossing_observation_diagnostics(
 
 def main(argv: Sequence[str] | None = None) -> None:
     parser = argparse.ArgumentParser(
-        prog="dev.ps1 validate passage evaluate-installed",
+        prog="dev.ps1 validate passage score-real",
         description=(
             "Score saved installed-camera lifecycle traces with an explicit Passage model checkpoint. "
             "Ground truth is joined only after runtime windows are reconstructed."
