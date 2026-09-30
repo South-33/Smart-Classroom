@@ -1,0 +1,41 @@
+{
+  "events": [],
+  "hard_negative_intervals": [
+    {
+      "description": "Several people move only on the outside camera with tracker births/losses and ambiguity; the inside camera remains empty throughout the native 15 FPS review. No transfer between camera sides is visible.",
+      "end_seconds": 17.5,
+      "start_seconds": 0.0
+    }
+  ],
+  "review": {
+    "candidate_output_opened_before_truth": false,
+    "coverage": "every_saved_frame_reviewed",
+    "coverage_artifact": "D:\\Project\\SmartCampus2\\output\\passage\\reviews\\20260926_113006_cb398051-native15-audit\\index.json",
+    "kind": "video_agent_review",
+    "limits": "Only promoted reviewed findings are certified. Unreviewed spans are not claimed event-free.",
+    "reviewer": "ChatGPT agent",
+    "reviewer_kind": "agent_visual_review",
+    "selection_integrity": "selected from candidate-blind coverage queue after blind-catalog leak fix",
+    "source_review": "D:\\Project\\SmartCampus2\\output\\passage\\reviews\\20260926_113006_cb398051-certified\\review.json"
+  },
+  "schema_version": 1,
+  "session_id": "20260926_113006_cb398051",
+  "source_videos": {
+    "inside": {
+      "fps": 15.0,
+      "frames": 264,
+      "sha256": "d10fc9539f947589347375939157277b16f7c46544c1dfa0983ef3faaa953173"
+    },
+    "outside": {
+      "fps": 15.0,
+      "frames": 264,
+      "sha256": "b54cced37b4063e9f44b118ec321a7d0f4c21816633c127db8be168b0b0751da"
+    }
+  },
+  "timebase": {
+    "master_camera": "inside",
+    "master_file": "camera_a.mp4",
+    "mode": "paired_media_time",
+    "note": "Paired recorder media. Truth is limited to explicitly reviewed findings promoted from video review."
+  }
+}

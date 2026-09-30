@@ -1,0 +1,41 @@
+{
+  "events": [],
+  "hard_negative_intervals": [
+    {
+      "description": "Multiple people remain on their respective camera sides while anonymous birth/loss cues fire in both directions; native-rate synchronized pixels show no completed camera-side transfer.",
+      "end_seconds": 31.2,
+      "start_seconds": 27.2
+    }
+  ],
+  "review": {
+    "candidate_output_opened_before_truth": false,
+    "coverage": "reviewed_intervals_every_saved_frame",
+    "coverage_artifact": "D:\\Project\\SmartCampus2\\output\\passage\\reviews\\20260926_083023_a5788f50-certified\\focus\\W001\\index.json",
+    "kind": "video_agent_review",
+    "limits": "Only promoted reviewed findings are certified. Unreviewed spans are not claimed event-free.",
+    "reviewer": "ChatGPT agent",
+    "reviewer_kind": "agent_visual_review",
+    "selection_integrity": "selected from candidate-blind coverage queue, then ranked by safe YOLO/pose/SFSORT/timing triage only",
+    "source_review": "D:\\Project\\SmartCampus2\\output\\passage\\reviews\\20260926_083023_a5788f50-certified\\review.json"
+  },
+  "schema_version": 1,
+  "session_id": "20260926_083023_a5788f50",
+  "source_videos": {
+    "inside": {
+      "fps": 15.0,
+      "frames": 807,
+      "sha256": "240834a90465e1920bf3cae9c4a50a8765557f46bbc2bdb30669913089da687d"
+    },
+    "outside": {
+      "fps": 15.0,
+      "frames": 807,
+      "sha256": "6b9c1d9802dc56e535ef9e39cbd57729a8fe63f9f2811e97bcef11860b6393e7"
+    }
+  },
+  "timebase": {
+    "master_camera": "inside",
+    "master_file": "camera_a.mp4",
+    "mode": "paired_media_time",
+    "note": "Paired recorder media. Truth is limited to explicitly reviewed findings promoted from video review."
+  }
+}

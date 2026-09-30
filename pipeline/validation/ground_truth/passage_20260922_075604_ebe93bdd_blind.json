@@ -1,0 +1,47 @@
+{
+  "events": [
+    {
+      "description": "Visible outside-to-inside doorway transit: the doorway subject leaves the outside view and appears inside immediately afterward, continuing deeper into the room in the dense camera-specific review.",
+      "direction": "entry",
+      "end_seconds": 5.6,
+      "event_id": "entry-1",
+      "start_seconds": 4.0
+    }
+  ],
+  "hard_negative_intervals": [
+    {
+      "description": "After the entry settles, the outside camera is empty while the inside crowd continues moving. Full 8 FPS paired review shows no further transfer.",
+      "end_seconds": 18.9,
+      "start_seconds": 7.0
+    }
+  ],
+  "review": {
+    "candidate_output_opened_before_truth": false,
+    "kind": "video_agent_review",
+    "limits": "Only promoted reviewed findings are certified. Unreviewed spans are not claimed event-free.",
+    "reviewer": "ChatGPT agent",
+    "reviewer_kind": "agent_visual_review",
+    "selection_integrity": "selected from candidate-blind coverage queue, then ranked by safe YOLO/pose/SFSORT/timing triage only",
+    "source_review": "D:\\Project\\SmartCampus2\\output\\passage\\reviews\\20260922_075604_ebe93bdd-certified\\review.json"
+  },
+  "schema_version": 1,
+  "session_id": "20260922_075604_ebe93bdd",
+  "source_videos": {
+    "inside": {
+      "fps": 15.0,
+      "frames": 285,
+      "sha256": "ae792a6ef35bc63dce7ee8ea1facba92e0fb8dcaa325815435c1dce73ec99c91"
+    },
+    "outside": {
+      "fps": 15.0,
+      "frames": 285,
+      "sha256": "109e19f24cb9bf7e5e5bf2dd7a876d99414b59acca095322a3ed97161b4181c2"
+    }
+  },
+  "timebase": {
+    "master_camera": "inside",
+    "master_file": "camera_a.mp4",
+    "mode": "paired_media_time",
+    "note": "Paired recorder media. Truth is limited to explicitly reviewed findings promoted from video review."
+  }
+}

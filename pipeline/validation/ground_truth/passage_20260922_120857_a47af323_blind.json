@@ -1,0 +1,41 @@
+{
+  "events": [
+    {
+      "description": "Inside classroom camera shows the close doorway subject at ~3.4 s and empty room by ~3.7 s. Outside corridor shows only the pre-existing man at 3.7 s, then the close foreground doorway subject by ~4.0-4.3 s. Direction is inside-to-outside.",
+      "direction": "exit",
+      "end_seconds": 4.3,
+      "event_id": "exit-1",
+      "start_seconds": 3.3
+    }
+  ],
+  "hard_negative_intervals": [],
+  "review": {
+    "candidate_output_opened_before_truth": false,
+    "kind": "video_agent_review",
+    "limits": "Only promoted reviewed findings are certified. Unreviewed spans are not claimed event-free.",
+    "reviewer": "ChatGPT agent",
+    "reviewer_kind": "agent_visual_review",
+    "selection_integrity": "selected from candidate-blind coverage queue; safe YOLO/pose/SFSORT/timing triage only; final truth from synchronized native-rate pixels",
+    "source_review": "D:\\Project\\SmartCampus2\\output\\passage\\reviews\\20260922_120857_a47af323-certified\\review.json"
+  },
+  "schema_version": 1,
+  "session_id": "20260922_120857_a47af323",
+  "source_videos": {
+    "inside": {
+      "fps": 15.0,
+      "frames": 888,
+      "sha256": "15a1dd3fac40ad752a456a1df987ccba0b4c0b96e48ab9c00cdd233d8730b76c"
+    },
+    "outside": {
+      "fps": 15.0,
+      "frames": 888,
+      "sha256": "c178a27f5feb987db534b734ed80991281571f2af32512c752b78467155c2ca8"
+    }
+  },
+  "timebase": {
+    "master_camera": "inside",
+    "master_file": "camera_a.mp4",
+    "mode": "paired_media_time",
+    "note": "Paired recorder media. Truth is limited to explicitly reviewed findings promoted from video review."
+  }
+}

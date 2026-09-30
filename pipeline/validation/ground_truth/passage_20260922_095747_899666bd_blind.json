@@ -1,0 +1,41 @@
+{
+  "events": [],
+  "hard_negative_intervals": [
+    {
+      "description": "One outside person traverses laterally across the outside camera from about 0-3.3 s and leaves that view while a dense inside crowd remains unrelated. Outside is then empty; no camera-side transfer is visible anywhere in the reviewed paired media.",
+      "end_seconds": 12.1,
+      "start_seconds": 0.0
+    }
+  ],
+  "review": {
+    "candidate_output_opened_before_truth": false,
+    "coverage": "every_saved_frame_reviewed",
+    "coverage_artifact": "D:\\Project\\SmartCampus2\\output\\passage\\reviews\\20260922_095747_899666bd-native15-audit\\index.json",
+    "kind": "video_agent_review",
+    "limits": "Only promoted reviewed findings are certified. Unreviewed spans are not claimed event-free.",
+    "reviewer": "ChatGPT agent",
+    "reviewer_kind": "agent_visual_review",
+    "selection_integrity": "selected from candidate-blind coverage queue after blind-catalog leak fix",
+    "source_review": "D:\\Project\\SmartCampus2\\output\\passage\\reviews\\20260922_095747_899666bd-certified\\review.json"
+  },
+  "schema_version": 1,
+  "session_id": "20260922_095747_899666bd",
+  "source_videos": {
+    "inside": {
+      "fps": 15.0,
+      "frames": 182,
+      "sha256": "39b95b79a891f970a9c829a40fa9b8ffb2ebf6f39c5d8b202a4715792dfa4363"
+    },
+    "outside": {
+      "fps": 15.0,
+      "frames": 182,
+      "sha256": "459dd03fb7af0379b29fa824e8e0fc04295793d885aa37c1b6ba5aeaa626ee6f"
+    }
+  },
+  "timebase": {
+    "master_camera": "inside",
+    "master_file": "camera_a.mp4",
+    "mode": "paired_media_time",
+    "note": "Paired recorder media. Truth is limited to explicitly reviewed findings promoted from video review."
+  }
+}

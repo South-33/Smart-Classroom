@@ -1,0 +1,41 @@
+{
+  "events": [],
+  "hard_negative_intervals": [
+    {
+      "description": "Native 15 FPS review after startup: heavy crowded activity and tracker churn are visible, but no person completes a transfer between inside and outside camera views.",
+      "end_seconds": 15.8,
+      "start_seconds": 2.0
+    }
+  ],
+  "review": {
+    "candidate_output_opened_before_truth": false,
+    "coverage": "every_saved_frame_reviewed",
+    "coverage_artifact": "D:\\Project\\SmartCampus2\\output\\passage\\reviews\\20260923_083353_8a514ddc-native15-audit\\index.json",
+    "kind": "video_agent_review",
+    "limits": "Only promoted reviewed findings are certified. Unreviewed spans are not claimed event-free.",
+    "reviewer": "ChatGPT agent",
+    "reviewer_kind": "agent_visual_review",
+    "selection_integrity": "selected from candidate-blind coverage queue after blind-catalog leak fix",
+    "source_review": "D:\\Project\\SmartCampus2\\output\\passage\\reviews\\20260923_083353_8a514ddc-certified\\review.json"
+  },
+  "schema_version": 1,
+  "session_id": "20260923_083353_8a514ddc",
+  "source_videos": {
+    "inside": {
+      "fps": 15.0,
+      "frames": 237,
+      "sha256": "90a57eb9f7a9bf9fc95efb774f2440e1da0f94af4ae107464708b103ee54a417"
+    },
+    "outside": {
+      "fps": 15.0,
+      "frames": 237,
+      "sha256": "e67c1aa5709e3f349cac28aa799bb195cf1380ffa0aafccfcb78c4d58f6b7e41"
+    }
+  },
+  "timebase": {
+    "master_camera": "inside",
+    "master_file": "camera_a.mp4",
+    "mode": "paired_media_time",
+    "note": "Paired recorder media. Truth is limited to explicitly reviewed findings promoted from video review."
+  }
+}

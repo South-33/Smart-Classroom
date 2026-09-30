@@ -104,21 +104,22 @@ Current inventory after the October 1 cleanup:
 
 | Item | Count |
 | --- | ---: |
-| sessions | 17 |
-| aggregate sessions | 16 |
-| labelled crossing events, all | 13 |
-| labelled crossing events in headline metric | 12 |
-| reviewed hard-negative intervals | 31 |
-| video-agent reviewed sessions | 11 |
+| sessions | 29 |
+| aggregate sessions | 27 |
+| labelled crossing events, all | 24 |
+| labelled crossing events in aggregate metrics | 18 |
+| reviewed hard-negative intervals, all | 48 |
+| reviewed hard-negative intervals in aggregate metrics | 42 |
+| video-agent reviewed sessions | 23 |
 | older reviews whose reviewer identity was not recorded | 6 |
 
-All 17 current benchmark sessions have frozen source hashes; the audit verifies all locally materialized source recordings and replay traces against those hashes. The benchmark audit currently reports no provenance errors.
+All 29 current benchmark sessions have frozen source hashes; the audit verifies all locally materialized source recordings and replay traces against those hashes. The benchmark audit currently reports no provenance errors.
 
-One Sep-29 long-gap session is intentionally non-aggregate because only 2 FPS saved context is available for pixel re-tracking. It remains visible as diagnostic evidence but does not affect headline metrics.
+Two Sep-29 sessions are intentionally non-aggregate: one has only 2 FPS saved context for pixel re-tracking, and one crowded multi-crossing session is retained as diagnostic-only because candidate metadata had already been seen during earlier review. Both remain visible as diagnostic evidence without affecting aggregate metrics.
 
-The current V46+P037 reference scores **11 TP / 0 FP / 1 FN** on the 12 aggregate truth events, with no duplicate or wrong-direction events. That result describes this reviewed set only; it is not a claim that production recall is exactly 90.9%.
+The latest expanded scoring run of `scene-crossing-v46-lost-tracklets.pt` on the 18 aggregate truth events reports **13 TP / 2 FP / 5 FN**, plus one wrong-direction candidate and four emitted events outside labelled coverage. This is evaluation evidence only; it is not a reason to fit the model to these real sessions.
 
-The benchmark should grow substantially. The important next dataset task is to review more dates/hours from the retained archive, especially diverse entries/exits and hard negatives, rather than repeatedly transforming the same 14 sessions.
+The benchmark should still grow substantially. The important next dataset task is to review more dates/hours from the retained archive, especially clean low-crowd positives, entry/exit balance, crowded multi-person cases, simultaneous distinct people across cameras, near-door same-side behavior, tracker churn, partial-body/occlusion, and lighting/timing gaps.
 
 ## Benchmark validity contract
 

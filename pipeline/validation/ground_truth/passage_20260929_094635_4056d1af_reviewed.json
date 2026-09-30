@@ -1,0 +1,100 @@
+{
+  "events": [
+    {
+      "description": "Dense 10 FPS paired review: gray-haired person leaves inside foreground and then appears outside; another unrelated person is already outside.",
+      "direction": "exit",
+      "end_seconds": 26.0,
+      "event_id": "exit-1",
+      "start_seconds": 24.8
+    },
+    {
+      "description": "Dense 10 FPS paired review: person remains outside through about 64.4 s, then appears inside close to the doorway by about 65.4 s.",
+      "direction": "entry",
+      "end_seconds": 65.6,
+      "event_id": "entry-1",
+      "start_seconds": 64.0
+    },
+    {
+      "description": "Dense 10 FPS paired review: outside person reaches doorway and then appears inside while another person is already present inside.",
+      "direction": "entry",
+      "end_seconds": 119.3,
+      "event_id": "entry-2",
+      "start_seconds": 117.8
+    },
+    {
+      "description": "15 FPS high-resolution review: person moves out of the inside doorway region and emerges outside at the doorway, then continues across the outside view.",
+      "direction": "exit",
+      "end_seconds": 207.2,
+      "event_id": "exit-2",
+      "start_seconds": 206.1
+    },
+    {
+      "description": "15 FPS high-resolution review: inside foreground departure is followed by the same visible person emerging outside at the doorway and moving away.",
+      "direction": "exit",
+      "end_seconds": 273.4,
+      "event_id": "exit-3",
+      "start_seconds": 272.2
+    }
+  ],
+  "hard_negative_intervals": [
+    {
+      "description": "Crowded inside activity plus an unrelated outside person before the reviewed exit begins; no transfer visible in this interval.",
+      "end_seconds": 24.7,
+      "start_seconds": 24.0
+    },
+    {
+      "description": "Outside approach before the entry transition; no completed camera-side transfer visible yet.",
+      "end_seconds": 63.8,
+      "start_seconds": 62.0
+    },
+    {
+      "description": "Existing inside occupants with no camera-side transfer before the outside entrant reaches the doorway.",
+      "end_seconds": 116.5,
+      "start_seconds": 115.5
+    },
+    {
+      "description": "15 FPS high-resolution review: outside person remains continuously outside while the crowded inside scene continues; no transfer between camera sides is visible.",
+      "end_seconds": 193.8,
+      "start_seconds": 190.5
+    },
+    {
+      "description": "Crowded inside activity before the later exit; outside doorway remains clear and no transfer is visible.",
+      "end_seconds": 205.8,
+      "start_seconds": 202.5
+    },
+    {
+      "description": "Crowded inside scene immediately before the exit transition; outside doorway is still clear.",
+      "end_seconds": 272.1,
+      "start_seconds": 271.8
+    }
+  ],
+  "review": {
+    "candidate_output_opened_before_truth": true,
+    "kind": "video_agent_review",
+    "limits": "Only promoted reviewed findings are certified. Unreviewed spans are not claimed event-free. Session selection is not blind because an earlier discovery catalog exposed Passage event count before the blind-catalog leak was fixed.",
+    "reviewer": "ChatGPT agent",
+    "reviewer_kind": "agent_visual_review",
+    "selection_integrity": "diagnostic_only_candidate_metadata_was_visible_during_initial_archive_discovery",
+    "source_review": "D:\\Project\\SmartCampus2\\output\\passage\\reviews\\20260929_094635_4056d1af-v2\\review.json"
+  },
+  "schema_version": 1,
+  "session_id": "20260929_094635_4056d1af",
+  "source_videos": {
+    "inside": {
+      "fps": 15.0,
+      "frames": 4438,
+      "sha256": "f41832f337c79a33e06a54020cf81403a4bdc898c879517cb80d26c2270fe488"
+    },
+    "outside": {
+      "fps": 15.0,
+      "frames": 4438,
+      "sha256": "d84e79bffaf91c62c01b39b89f3f2a34937445b32851a2cb1e628794287a0f61"
+    }
+  },
+  "timebase": {
+    "master_camera": "inside",
+    "master_file": "camera_a.mp4",
+    "mode": "paired_media_time",
+    "note": "Paired recorder media. Truth is limited to explicitly reviewed findings promoted from video review."
+  }
+}
