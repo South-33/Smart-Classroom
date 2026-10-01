@@ -4414,15 +4414,6 @@ def batch_first_look(
         if not session_id or session_id in seen_sessions:
             continue
         seen_sessions.add(session_id)
-        claim = _claim_review_session(
-            review_root,
-            session_id=session_id,
-            owner=owner,
-            ttl_seconds=claim_ttl_seconds,
-        )
-        if claim is None:
-            continue
-
         suggested = dict(candidate.get("suggested_inspect") or {})
         session = Path(str(suggested.get("session") or candidate.get("session") or ""))
         mode = str(suggested.get("mode") or "blind")
@@ -4440,6 +4431,14 @@ def batch_first_look(
             and planned_source_bytes + source_bytes > max_source_bytes
         ):
             skipped_source_budget_count += 1
+            continue
+        claim = _claim_review_session(
+            review_root,
+            session_id=session_id,
+            owner=owner,
+            ttl_seconds=claim_ttl_seconds,
+        )
+        if claim is None:
             continue
         # A bounded first look is always an aligned timeline. Whole-session
         # no-event candidates still use auto so safe metadata can reduce them.
@@ -4955,6 +4954,9 @@ def _compact_cli_result(command: str, result: Mapping[str, Any]) -> dict[str, An
             "batch_dir": result.get("batch_dir"),
             "requested_count": result.get("requested_count"),
             "workers": result.get("workers"),
+            "max_source_bytes": result.get("max_source_bytes"),
+            "planned_source_bytes": result.get("planned_source_bytes"),
+            "skipped_source_budget_count": result.get("skipped_source_budget_count"),
             "rendered_count": result.get("rendered_count"),
             "error_count": result.get("error_count"),
             "mosaic_pages": result.get("mosaic_pages"),

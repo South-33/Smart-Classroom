@@ -55,10 +55,12 @@ The recording archive is much larger than the benchmark. Do not watch it linearl
 The normal agent workflow has three commands: `day`, `inspect`, and `label`. For high-throughput agent review, prefer **batched first looks** so SSH/SCP setup is amortized across several independent sessions:
 
 ```powershell
-.\dev.ps1 jetson passage-review batch --date 2026-09-22 --count 8 --frames 8
+.\dev.ps1 jetson passage-review batch --date 2026-09-22 --count 4 --frames 8
 ```
 
-One batch claims distinct sessions, renders their normal first-look timelines in one Jetson process, and mirrors one **lean transport bundle** under `output/passage/jetson_review_batches/<batch-id>`. Only review/index state plus agent-visible images are copied into that disposable bundle; large internal evidence JSON remains beside the archive on the Jetson. The normal per-session `output/passage/reviews/<session-id>` directories remain authoritative. Four sessions is the low-latency interactive batch; eight is the practical throughput batch and current default upper sweet spot. Measured on retained Sep-22 footage, four first looks took about 4.9 s end-to-end and eight with four bounded workers took about 8.15 s, versus about 2.9 s for one first look through the old one-at-a-time remote loop.
+One batch claims distinct sessions, renders their normal first-look timelines in one Jetson process, builds a compact mosaic for batch triage, and mirrors one **lean transport bundle** under `output/passage/jetson_review_batches/<batch-id>`. Only review/index state plus agent-visible images are copied into that disposable bundle; large internal evidence JSON remains beside the archive on the Jetson. The normal per-session `output/passage/reviews/<session-id>` directories remain authoritative. The measured default is **four sessions with four bounded workers**: a fresh four-session Sep-25 batch took about **7.4 s end-to-end** (~1.85 s/case), versus about 2.9 s for one first look through the old one-at-a-time remote loop. A fresh eight-session Sep-23 batch took about **14.1 s** and produced two mosaic pages; per-case throughput was similar, but latency and visual load doubled. Four is therefore the better interactive default, while larger batches remain an explicit throughput option.
+
+First-look batching also has a default **96 MiB source-work budget**. Candidate video sizes are checked before leases are acquired; sessions that would push the batch over the budget are skipped for that batch and remain available to other agents. This prevents a batch containing several 50–60 MiB recordings from creating avoidable disk/hash contention or hiding skipped work behind leases. The first candidate is still allowed even when it alone exceeds the budget, so large sessions cannot starve forever. Batch stdout reports planned source bytes and the number of candidates skipped by this budget.
 
 After inspecting a first-look batch locally, escalate only the ambiguous subset in one remote call instead of one session at a time:
 
@@ -68,7 +70,13 @@ After inspecting a first-look batch locally, escalate only the ambiguous subset 
 
 `refine` inherits and renews the source batch leases, renders the selected dense sheets concurrently (four workers by default), and mirrors one new refinement bundle. Unknown session IDs fail loudly instead of producing an empty success. Dense pages stay JPEG because a WebP experiment cut transfer bytes substantially but increased Jetson encode latency enough to make the end-to-end refine slower; the lean transport bundle was the better optimization.
 
-When a batch is intentionally abandoned or all useful cases have been handled, release its remaining leases without deleting review state: `.\dev.ps1 jetson passage-review release --batch <batch-id>`. Successful final labels already release their own session lease automatically.
+After visually reviewing exact intervals, write several decisions in one round trip instead of one SSH call per label. The local JSON may be an array or `{ "decisions": [...] }`; each decision contains `session_id`, `truth`, `start_seconds`, `end_seconds`, optional `case_id`/`notes`, and optional `camera_role`:
+
+```powershell
+.\dev.ps1 jetson passage-review label-batch --batch <batch-id> --decisions decisions.json
+```
+
+`label-batch` uses the existing idempotent per-session label writer. Successful sessions update their authoritative `review.json`, release only their own source-batch lease, and are mirrored back in one receipt bundle. A failed session remains claimed for correction rather than silently losing work. When a batch is intentionally abandoned or all useful cases have been handled, release any remaining leases without deleting review state: `.\dev.ps1 jetson passage-review release --batch <batch-id>`.
 
 If several first looks need the same dense escalation, refine the batch instead of issuing one remote inspect per session:
 
@@ -77,6 +85,8 @@ If several first looks need the same dense escalation, refine the batch instead 
 ```
 
 Use `--sessions id1,id2` to refine only ambiguous members. This reuses the original selected ranges and provenance, keeps the same per-session review state/leases, and mirrors the dense sheets in one transfer. Do **not** use dense refinement as an automatic truth step: the LLM still opens only the pages around the suspected handoff. Native saved FPS remains a targeted per-session proof step for the few intervals still ambiguous or for explicit no-crossing certification.
+
+Review packets keep a stat-validated SHA-256 cache beside each review to avoid re-reading large immutable MP4s on every timeline→refine→native revisit. The cache is keyed by resolved path, byte size, and nanosecond mtime and is invalidated when those stats change. This cache is **not** accepted as final benchmark provenance: `freeze` recomputes source fingerprints and hashes the actual videos again. On a measured 63 MiB session, the same review revisit fell from about 6.8 s when populating the hash cache to about 1.9 s on a cache hit, including SSH and evidence mirroring.
 
 The retained production archive lives on the Jetson. **Do not mirror whole recording sessions to the workstation by default.** Run inventory, sidecar triage and video rendering beside the archive, then mirror only the generated evidence packet. This keeps latency predictable even when one retained MP4 is unexpectedly large. The normal archive workflow is:
 

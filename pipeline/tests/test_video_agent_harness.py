@@ -12,6 +12,7 @@ from pipeline.validation.video_agent_harness import (
     catalog,
     day_plan,
     exhaustive_review,
+    label_review_batch,
     label_review,
     metadata_inspect,
     packet,
@@ -394,8 +395,29 @@ def test_batch_first_look_claims_distinct_sessions_and_stages_transport(tmp_path
     renewed = json.loads(claim_path.read_text(encoding="utf-8"))
     assert renewed["expires_at_unix"] > time.time() + 1000.0
 
+    labeled = label_review_batch(
+        batch_root / "batch-test" / "batch.json",
+        decisions=[{
+            "session_id": selected,
+            "truth": "no_crossing",
+            "start_seconds": 0.25,
+            "end_seconds": 0.75,
+            "case_id": "batch-neg-1",
+            "notes": "test reviewed no crossing",
+        }],
+        output_batch_id="batch-test-label",
+        batch_root=batch_root,
+    )
+    assert labeled["completed_session_count"] == 1
+    assert labeled["error_count"] == 0
+    assert labeled["entries"][0]["claim_released"] is True
+    assert (batch_root / "batch-test-label" / selected / "review.json").is_file()
+    authoritative = json.loads((review_root / selected / "review.json").read_text(encoding="utf-8"))
+    assert any(row.get("case_id") == "batch-neg-1" for row in authoritative["findings"])
+    assert not (review_root / ".claims" / selected).exists()
+
     released = release_review_claims_by_owner(review_root, owner="agent-batch")
-    assert released["released_count"] == 2
+    assert released["released_count"] == 1
     assert released["review_state_deleted"] is False
     assert not (review_root / ".claims" / selected).exists()
     assert (review_root / selected / "review.json").is_file()
@@ -409,6 +431,55 @@ def test_batch_first_look_claims_distinct_sessions_and_stages_transport(tmp_path
             frame_budget=16,
             session_ids=["missing-session"],
         )
+
+
+def test_batch_first_look_respects_source_byte_budget(tmp_path: Path) -> None:
+    root = tmp_path / "recordings"
+    review_root = tmp_path / "reviews"
+    batch_root = tmp_path / "batches"
+    root.mkdir()
+    sessions = []
+    for index in range(3):
+        session = root / f"20260922_1{index}0000_budget{index}"
+        session.mkdir()
+        _write_video(session / "camera_a.mp4", fps=10.0, frames=20)
+        _write_video(session / "camera_b.mp4", fps=10.0, frames=20, offset=30)
+        (session / "manifest.json").write_text(json.dumps({
+            "duration_seconds": 2.0,
+            "review_summary": {
+                "has_people": True,
+                "peak_people": 1,
+                "passage_events": [{
+                    "event_id": f"budget-event-{index}",
+                    "at_seconds": 0.8,
+                    "confidence": 0.99 - index * 0.01,
+                    "direction": "entry",
+                    "status": "confirmed",
+                }],
+            },
+        }), encoding="utf-8")
+        sessions.append(session)
+    one_session_bytes = sum(
+        path.stat().st_size
+        for path in (sessions[0] / "camera_a.mp4", sessions[0] / "camera_b.mp4")
+    )
+
+    result = batch_first_look(
+        root,
+        date="2026-09-22",
+        batch_id="budget-test",
+        claim_owner="budget-agent",
+        count=3,
+        review_root=review_root,
+        batch_root=batch_root,
+        frame_budget=8,
+        max_source_bytes=one_session_bytes + 1,
+    )
+
+    assert result["rendered_count"] == 1
+    assert result["planned_source_bytes"] <= one_session_bytes + 1
+    assert result["skipped_source_budget_count"] >= 2
+    assert len(list((review_root / ".claims").glob("*/claim.json"))) == 1
 
 
 def test_day_plan_reuses_navigation_cache_for_deep_no_event_scan(tmp_path: Path) -> None:
