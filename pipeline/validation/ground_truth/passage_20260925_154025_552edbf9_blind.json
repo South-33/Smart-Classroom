@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "session_id": "20260925_154025_552edbf9",
+  "timebase": {
+    "mode": "paired_media_time",
+    "master_camera": "inside",
+    "master_file": "camera_a.mp4",
+    "note": "Paired recorder media. Truth is limited to explicitly reviewed findings promoted from video review."
+  },
+  "review": {
+    "kind": "video_agent_review",
+    "source_review": "/home/jetsonnum/SmartCampus2/output/passage/reviews/20260925_154025_552edbf9/review.json",
+    "limits": "Only promoted reviewed findings are certified. Unreviewed spans are not claimed event-free.",
+    "reviewer": "ChatGPT agent",
+    "reviewer_kind": "agent_visual_review",
+    "candidate_output_opened_before_truth": false,
+    "selection_integrity": "candidate_blind_navigation"
+  },
+  "source_videos": {
+    "inside": {
+      "frames": 140,
+      "fps": 15.0,
+      "sha256": "7c14e4b46e2ccb2e20530a2779dd84e638bed2e778bbc2379a272f30484c5654"
+    },
+    "outside": {
+      "frames": 140,
+      "fps": 15.0,
+      "sha256": "b289e431ffc7e911bb0c7e51dbf1ab2ba6962a714a1c3361b5088f464765af5f"
+    }
+  },
+  "events": [],
+  "hard_negative_intervals": [
+    {
+      "start_seconds": 0.0,
+      "end_seconds": 5.2,
+      "description": "Every saved frame at 15 FPS reviewed. One person remains seated inside while a distinct person stays outside and then leaves the outside view; no cross-camera transfer occurs."
+    }
+  ]
+}

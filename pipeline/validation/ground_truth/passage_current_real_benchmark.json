@@ -497,6 +497,64 @@
         "simultaneous_distinct_people",
         "diagnostic_only"
       ]
+    },
+    {
+      "session_id": "20260925_113950_211bde38",
+      "split": "diagnostic",
+      "aggregate_metrics": true,
+      "source_dir": "output/passage/benchmark_sources/20260925_113950_211bde38",
+      "trace_dir": "output/passage/replays/20260925_113950_211bde38",
+      "ground_truth": "pipeline/validation/ground_truth/passage_20260925_113950_211bde38_blind.json",
+      "source_tags": [
+        "field",
+        "blind_review",
+        "native_rate",
+        "reviewed_intervals_every_saved_frame",
+        "pair",
+        "exit",
+        "candidate_output_hidden",
+        "safe_sidecar_triage",
+        "timestamp_only_selection"
+      ]
+    },
+    {
+      "session_id": "20260925_134519_cd526b2b",
+      "split": "diagnostic",
+      "aggregate_metrics": true,
+      "source_dir": "output/passage/benchmark_sources/20260925_134519_cd526b2b",
+      "trace_dir": "output/passage/replays/20260925_134519_cd526b2b",
+      "ground_truth": "pipeline/validation/ground_truth/passage_20260925_134519_cd526b2b_blind.json",
+      "source_tags": [
+        "field",
+        "blind_review",
+        "native_rate",
+        "reviewed_intervals_every_saved_frame",
+        "solo",
+        "entry",
+        "candidate_output_hidden",
+        "safe_sidecar_triage",
+        "timestamp_only_selection"
+      ]
+    },
+    {
+      "session_id": "20260925_154025_552edbf9",
+      "split": "diagnostic",
+      "aggregate_metrics": true,
+      "source_dir": "output/passage/benchmark_sources/20260925_154025_552edbf9",
+      "trace_dir": "output/passage/replays/20260925_154025_552edbf9",
+      "ground_truth": "pipeline/validation/ground_truth/passage_20260925_154025_552edbf9_blind.json",
+      "source_tags": [
+        "field",
+        "blind_review",
+        "native_rate",
+        "reviewed_intervals_every_saved_frame",
+        "pair",
+        "hard_negative",
+        "simultaneous_distinct_people",
+        "candidate_output_hidden",
+        "safe_sidecar_triage",
+        "timestamp_only_selection"
+      ]
     }
   ]
 }

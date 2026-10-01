@@ -187,24 +187,24 @@ Audit it without loading a model:
 
 The audit validates the manifest, ground-truth schema, source video hashes, review provenance and replay-source hash binding. It also reports what the benchmark actually contains.
 
-Current inventory after the October 1 cleanup:
+Current inventory after the October 1 benchmark expansion:
 
 | Item | Count |
 | --- | ---: |
-| sessions | 29 |
-| aggregate sessions | 27 |
-| labelled crossing events, all | 24 |
-| labelled crossing events in aggregate metrics | 18 |
-| reviewed hard-negative intervals, all | 48 |
-| reviewed hard-negative intervals in aggregate metrics | 42 |
-| video-agent reviewed sessions | 23 |
+| sessions | 33 |
+| aggregate sessions | 30 |
+| labelled crossing events, all | 27 |
+| labelled crossing events in aggregate metrics | 20 |
+| reviewed hard-negative intervals, all | 50 |
+| reviewed hard-negative intervals in aggregate metrics | 43 |
+| video-agent reviewed sessions | 27 |
 | older reviews whose reviewer identity was not recorded | 6 |
 
-All 29 current benchmark sessions have frozen source hashes; the audit verifies all locally materialized source recordings and replay traces against those hashes. The benchmark audit currently reports no provenance errors.
+All 33 current benchmark sessions have frozen source hashes; the audit verifies all locally materialized source recordings and replay traces against those hashes. The benchmark audit currently reports no provenance errors or warnings.
 
-Two Sep-29 sessions are intentionally non-aggregate: one has only 2 FPS saved context for pixel re-tracking, and one crowded multi-crossing session is retained as diagnostic-only because candidate metadata had already been seen during earlier review. Both remain visible as diagnostic evidence without affecting aggregate metrics.
+Three sessions are intentionally non-aggregate. Two Sep-29 sessions are diagnostic-only because one has only 2 FPS saved context for pixel re-tracking and one crowded multi-crossing session had candidate metadata seen during earlier review. A Sep-22 live-audit session is also diagnostic-only because deployed Passage output selected its review window before truth. All remain visible for diagnosis without affecting aggregate metrics.
 
-The latest expanded scoring run of `scene-crossing-v46-lost-tracklets.pt` on the 18 aggregate truth events reports **13 TP / 2 FP / 5 FN**, plus one wrong-direction candidate and four emitted events outside labelled coverage. This is evaluation evidence only; it is not a reason to fit the model to these real sessions.
+The latest expanded scoring run of `scene-crossing-v46-lost-tracklets.pt` on the 20 aggregate truth events reports **14 TP / 2 FP / 6 FN**, plus one wrong-direction candidate and four emitted events outside labelled coverage. The new Sep-25 additions include one correctly detected exit, one missed entry, and one clean simultaneous-distinct-people hard negative. This is evaluation evidence only; it is not a reason to fit the model to these real sessions.
 
 The benchmark should still grow substantially. The important next dataset task is to review more dates/hours from the retained archive, especially clean low-crowd positives, entry/exit balance, crowded multi-person cases, simultaneous distinct people across cameras, near-door same-side behavior, tracker churn, partial-body/occlusion, and lighting/timing gaps.
 

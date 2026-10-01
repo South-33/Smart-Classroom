@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "session_id": "20260925_134519_cd526b2b",
+  "timebase": {
+    "mode": "paired_media_time",
+    "master_camera": "inside",
+    "master_file": "camera_a.mp4",
+    "note": "Paired recorder media. Truth is limited to explicitly reviewed findings promoted from video review."
+  },
+  "review": {
+    "kind": "video_agent_review",
+    "source_review": "/home/jetsonnum/SmartCampus2/output/passage/reviews/20260925_134519_cd526b2b/review.json",
+    "limits": "Only promoted reviewed findings are certified. Unreviewed spans are not claimed event-free.",
+    "reviewer": "ChatGPT agent",
+    "reviewer_kind": "agent_visual_review",
+    "candidate_output_opened_before_truth": false,
+    "selection_integrity": "candidate_blind_navigation"
+  },
+  "source_videos": {
+    "inside": {
+      "frames": 198,
+      "fps": 15.0,
+      "sha256": "fafed468cecfafa5e4f306f1af47140621135c6134c5388c7a76932946c5f846"
+    },
+    "outside": {
+      "frames": 198,
+      "fps": 15.0,
+      "sha256": "50ff1406b50e4f009cebdbe74ea262fd8c2bfdfe352c5d02a69fa9050dd4234a"
+    }
+  },
+  "events": [
+    {
+      "event_id": "entry-00000000-00003400",
+      "direction": "entry",
+      "start_seconds": 0.0,
+      "end_seconds": 3.4,
+      "description": "Every saved frame at 15 FPS reviewed. A person leaves the outside camera, appears immediately inside, and continues deeper into the room; synchronized pixels confirm outside-to-inside crossing."
+    }
+  ],
+  "hard_negative_intervals": []
+}
