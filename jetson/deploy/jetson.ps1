@@ -21,7 +21,7 @@ powershell -ExecutionPolicy Bypass -File jetson\deploy\jetson.ps1 plan
 #>
 param(
     [Parameter(Position = 0)]
-    [ValidateSet("deploy", "alignment", "passage-benchmark", "engine-deploy", "recorder-deploy", "recorder-audit-policy", "recorder-audit-from-policy", "continuity-replay", "check", "doctor", "calibrate", "health", "diagnose", "soak", "profile", "capacity", "verify-restarts", "shell", "plan", "sync", "pull", "exec", "script", "run", "readiness", "help")]
+    [ValidateSet("deploy", "alignment", "passage-benchmark", "passage-review", "engine-deploy", "recorder-deploy", "recorder-audit-policy", "recorder-audit-from-policy", "continuity-replay", "check", "doctor", "calibrate", "health", "diagnose", "soak", "profile", "capacity", "verify-restarts", "shell", "plan", "sync", "pull", "exec", "script", "run", "readiness", "help")]
     [string]$Action = "help",
 
     [Parameter(Position = 1, ValueFromRemainingArguments = $true)]
@@ -106,6 +106,62 @@ exec(compile(source, script, "exec"), namespace)
     }
 }
 
+function Sync-JetsonReviewMirror {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$RemoteRelative,
+        [Parameter(Mandatory = $true)]
+        [string]$SessionId
+    )
+    . $PSScriptRoot\jetson_env.ps1
+    Assert-JetsonClientTools -NeedsScp
+    $remote = $RemoteRelative.Replace("\", "/").TrimStart("./")
+    if (-not $remote -or [System.IO.Path]::IsPathRooted($remote) -or @($remote.Split("/") | Where-Object { $_ -eq ".." }).Count) {
+        throw "Remote review output must stay relative to the SmartCampus repository: $RemoteRelative"
+    }
+    if ($SessionId -notmatch '^[A-Za-z0-9_.-]+$') {
+        throw "Unsafe review session id: $SessionId"
+    }
+    $localRoot = Join-Path $repoRoot.Path "output\passage\jetson_reviews"
+    New-Item -ItemType Directory -Force -Path $localRoot | Out-Null
+    $localFinal = Join-Path $localRoot $SessionId
+    $localTemp = "$localFinal.incoming-$PID"
+    if (Test-Path -LiteralPath $localTemp) {
+        Remove-Item -LiteralPath $localTemp -Recurse -Force
+    }
+    $remotePath = $JetsonDefaults.RemotePath.TrimEnd("/") + "/" + $remote
+    Invoke-JetsonNative "scp" @(
+        "-r",
+        "-i", $JetsonDefaults.KeyPath,
+        "-o", "ConnectTimeout=7",
+        "-o", "StrictHostKeyChecking=accept-new",
+        "$($JetsonDefaults.User)@$($JetsonDefaults.HostName)`:$remotePath",
+        $localTemp
+    ) "Could not mirror Jetson review evidence"
+    if (Test-Path -LiteralPath $localFinal) {
+        Remove-Item -LiteralPath $localFinal -Recurse -Force
+    }
+    Move-Item -LiteralPath $localTemp -Destination $localFinal
+    Write-Host "Evidence mirror: output/passage/jetson_reviews/$SessionId"
+    $evidenceFiles = @(
+        Get-ChildItem -LiteralPath $localFinal -Recurse -File |
+            Where-Object { $_.Extension -in @(".jpg", ".jpeg", ".png") -or $_.Name -eq "metadata.json" } |
+            Sort-Object FullName
+    )
+    foreach ($file in @($evidenceFiles | Select-Object -First 12)) {
+        $relative = $file.FullName
+        $repoPrefix = $repoRoot.Path.TrimEnd("\", "/") + [System.IO.Path]::DirectorySeparatorChar
+        if ($relative.StartsWith($repoPrefix, [System.StringComparison]::OrdinalIgnoreCase)) {
+            $relative = $relative.Substring($repoPrefix.Length)
+        }
+        $relative = $relative.Replace("\", "/")
+        Write-Host "Local evidence: $relative"
+    }
+    if ($evidenceFiles.Count -gt 12) {
+        Write-Host "Local evidence: ... $($evidenceFiles.Count - 12) more files under output/passage/jetson_reviews/$SessionId"
+    }
+}
+
 function Get-LocalCommit {
     $value = ((& git -C $repoRoot rev-parse HEAD) | Out-String).Trim()
     if ($LASTEXITCODE -ne 0 -or -not $value) {
@@ -125,6 +181,7 @@ function Show-Help {
     Write-Host "  .\dev.ps1 jetson deploy       Sync, verify hardware, and reload the full service stack"
     Write-Host "  .\dev.ps1 jetson alignment    Verify the exact deployed payload hashes"
     Write-Host "  .\dev.ps1 jetson passage-benchmark ...  Benchmark current Passage bytes in /tmp without deployment"
+    Write-Host "  .\dev.ps1 jetson passage-review day|inspect|label ...  Review retained Passage footage in-place and mirror only evidence"
     Write-Host "  .\dev.ps1 jetson engine-deploy <paths...>    Sync engine-owned Python only and restart only the engine"
     Write-Host "  .\dev.ps1 jetson recorder-deploy <paths...>  Sync recorder Python only and restart only the recorder"
     Write-Host "  .\dev.ps1 jetson recorder-audit-policy <seconds|pause|drain-pause>  Change audit duration or pause independent audits"
@@ -299,6 +356,113 @@ trap - EXIT
     }
     "passage-benchmark" {
         Invoke-Helper "passage_benchmark.ps1" $ForwardArgs
+    }
+    "passage-review" {
+        if (-not $ForwardArgs -or $ForwardArgs.Count -eq 0 -or ([string]$ForwardArgs[0]).ToLowerInvariant() -in @("help", "--help", "-h")) {
+            Write-Host "Jetson Passage review (archive stays on Jetson; only evidence is mirrored locally)"
+            Write-Host "  .\dev.ps1 jetson passage-review day --date YYYY-MM-DD [--deep] [--peek]  # claims next session unless --peek"
+            Write-Host "  .\dev.ps1 jetson passage-review inspect --session SESSION_ID [--from S --to S] [--fps 8|native] [--view ...]"
+            Write-Host "  .\dev.ps1 jetson passage-review label --session SESSION_ID --truth entry|exit|no_crossing --start S --end S [--notes ...]"
+            Write-Host "  .\dev.ps1 jetson passage-review freeze --session SESSION_ID   # expert: re-hash source bytes and freeze reviewed truth"
+            Write-Host "Local evidence mirror: output/passage/jetson_reviews/<session-id>"
+            break
+        }
+        $reviewAction = ([string]$ForwardArgs[0]).ToLowerInvariant()
+        if ($reviewAction -notin @("day", "inspect", "label", "freeze")) {
+            throw "passage-review supports day, inspect, label, or freeze"
+        }
+        $reviewArgs = [System.Collections.Generic.List[string]]::new()
+        foreach ($value in @($ForwardArgs | Select-Object -Skip 1)) {
+            [void]$reviewArgs.Add([string]$value)
+        }
+        if ($reviewAction -eq "day") {
+            $peekOnly = $reviewArgs.Remove("--peek")
+            if (
+                $reviewArgs.Contains("--review-root") -or
+                $reviewArgs.Contains("--benchmark-manifest") -or
+                $reviewArgs.Contains("--benchmark-sha256") -or
+                $reviewArgs.Contains("--claim-next") -or
+                $reviewArgs.Contains("--claim-owner") -or
+                $reviewArgs.Contains("--claim-ttl-seconds")
+            ) {
+                throw "Remote day review owns --review-root and canonical benchmark selection so inventory tracking cannot drift."
+            }
+            $benchmark = Join-Path $repoRoot.Path "pipeline\validation\ground_truth\passage_current_real_benchmark.json"
+            if (-not (Test-Path -LiteralPath $benchmark -PathType Leaf)) {
+                throw "Canonical Passage benchmark manifest is missing: $benchmark"
+            }
+            $benchmarkSha = (Get-FileHash -LiteralPath $benchmark -Algorithm SHA256).Hash.ToLowerInvariant()
+            [void]$reviewArgs.Add("--review-root")
+            [void]$reviewArgs.Add("output/passage/reviews")
+            [void]$reviewArgs.Add("--benchmark-sha256")
+            [void]$reviewArgs.Add($benchmarkSha)
+            if (-not $peekOnly) {
+                [void]$reviewArgs.Add("--claim-next")
+                [void]$reviewArgs.Add("--claim-owner")
+                [void]$reviewArgs.Add(("remote-agent-" + [guid]::NewGuid().ToString("N")))
+                [void]$reviewArgs.Add("--claim-ttl-seconds")
+                [void]$reviewArgs.Add("1200")
+            }
+            Invoke-CurrentRemotePython "pipeline/validation/video_agent_harness.py" (@("day") + $reviewArgs.ToArray())
+            break
+        }
+
+        $sessionIndex = $reviewArgs.IndexOf("--session")
+        if ($sessionIndex -lt 0 -or $sessionIndex + 1 -ge $reviewArgs.Count) {
+            throw "Remote $reviewAction requires --session <recording-session-id>."
+        }
+        $sessionValue = ([string]$reviewArgs[$sessionIndex + 1]).Replace("\", "/").TrimEnd("/")
+        if (-not $sessionValue -or $sessionValue.Contains("..") -or [System.IO.Path]::IsPathRooted($sessionValue)) {
+            throw "Remote review session must be a recording id or repo-relative output/automatic_recordings path."
+        }
+        $remoteSession = if ($sessionValue.Contains("/")) { $sessionValue } else { "output/automatic_recordings/$sessionValue" }
+        if (-not $remoteSession.StartsWith("output/automatic_recordings/", [System.StringComparison]::Ordinal)) {
+            throw "Remote review sessions must live under output/automatic_recordings."
+        }
+        $sessionId = ($remoteSession -split "/")[-1]
+        if ($sessionId -notmatch '^[A-Za-z0-9_.-]+$') {
+            throw "Unsafe recording session id: $sessionId"
+        }
+        $remoteReviewDir = "output/passage/reviews/$sessionId"
+
+        if ($reviewAction -eq "inspect") {
+            if ($reviewArgs.Contains("--output-dir")) {
+                throw "Remote inspect owns --output-dir so all agents share one resumable Jetson review state."
+            }
+            $reviewArgs[$sessionIndex + 1] = $remoteSession
+            [void]$reviewArgs.Add("--output-dir")
+            [void]$reviewArgs.Add($remoteReviewDir)
+            Invoke-CurrentRemotePython "pipeline/validation/video_agent_harness.py" (@("inspect") + $reviewArgs.ToArray())
+            Sync-JetsonReviewMirror -RemoteRelative $remoteReviewDir -SessionId $sessionId
+            break
+        }
+
+        if ($reviewAction -eq "freeze") {
+            if ($reviewArgs.Count -ne 2) {
+                throw "Remote freeze accepts only --session <recording-session-id>."
+            }
+            $remoteTruth = "$remoteReviewDir/frozen_truth.json"
+            Invoke-CurrentRemotePython "pipeline/validation/video_agent_harness.py" @(
+                "promote-passage",
+                "--review", "$remoteReviewDir/review.json",
+                "--output", $remoteTruth,
+                "--require-provenance"
+            )
+            Sync-JetsonReviewMirror -RemoteRelative $remoteReviewDir -SessionId $sessionId
+            Write-Host "Frozen truth mirror: output/passage/jetson_reviews/$sessionId/frozen_truth.json"
+            break
+        }
+
+        if ($reviewArgs.Contains("--review")) {
+            throw "Use --session with remote label; the wrapper owns the Jetson review path."
+        }
+        $reviewArgs.RemoveAt($sessionIndex + 1)
+        $reviewArgs.RemoveAt($sessionIndex)
+        [void]$reviewArgs.Add("--review")
+        [void]$reviewArgs.Add("$remoteReviewDir/review.json")
+        [void]$reviewArgs.Add("--release-claim")
+        Invoke-CurrentRemotePython "pipeline/validation/video_agent_harness.py" (@("label") + $reviewArgs.ToArray())
+        Sync-JetsonReviewMirror -RemoteRelative $remoteReviewDir -SessionId $sessionId
     }
     "engine-deploy" {
         if (-not $ForwardArgs -or $ForwardArgs.Count -eq 0) {

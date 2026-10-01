@@ -19,6 +19,7 @@ from dataclasses import dataclass
 from pathlib import Path
 import shutil
 import sys
+import time
 from typing import Any, Mapping, Sequence
 
 import cv2
@@ -43,6 +44,32 @@ def _json(path: Path) -> dict[str, Any]:
     return json.loads(path.read_text(encoding="utf-8-sig"))
 
 
+def _loads_blind_safe_sample(line: str) -> dict[str, Any]:
+    """Decode one recorder row without materializing the forbidden Passage payload.
+
+    Retained recorder rows can devote ~95% of their JSON text to
+    ``tracks.passage``. Blind review does not read that field. Replace only its
+    recorder-tail member before decoding so the safe planner is both faster and
+    structurally unable to consume candidate Passage output.
+
+    Current recorder rows serialize ``tracks`` last and ``tracks.passage`` last
+    inside it. The guarded suffix cut uses C-level string search/slicing and is
+    much cheaper than decoding the large nested Passage object. If the recorder
+    schema/order ever changes, the guards fail and the normal decoder is used.
+    """
+    text = line.rstrip()
+    tracks_pos = text.find('"tracks"')
+    passage_pos = text.find('"passage":', tracks_pos + 8) if tracks_pos >= 0 else -1
+    if passage_pos < 0 or not text.endswith("}}}"):
+        return json.loads(line)
+    comma_pos = text.rfind(",", tracks_pos, passage_pos)
+    if comma_pos < 0 or text[comma_pos + 1:passage_pos].strip():
+        return json.loads(line)
+    # Remove `, "passage": {...}` and restore only the closing braces for the
+    # parent `tracks` object and the root row object.
+    return json.loads(text[:comma_pos] + "}}")
+
+
 def _write(path: Path, value: Mapping[str, Any]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(value, indent=2, sort_keys=True) + "\n", encoding="utf-8")
@@ -54,6 +81,17 @@ def _sha256(path: Path) -> str:
         for chunk in iter(lambda: handle.read(1024 * 1024), b""):
             digest.update(chunk)
     return digest.hexdigest()
+
+
+def _require_sha256(path: Path, expected_sha256: str, *, label: str) -> None:
+    """Fail closed when a remote/local inventory dependency has drifted."""
+    expected = str(expected_sha256).strip().lower()
+    actual = _sha256(path).lower() if path.is_file() else "missing"
+    if actual != expected:
+        raise RuntimeError(
+            f"{label} mismatch; sync the canonical dependency before planning review "
+            f"(expected {expected}, found {actual})"
+        )
 
 
 def _file_fingerprint(path: Path) -> dict[str, Any]:
@@ -442,6 +480,100 @@ def _cached_safe_plan(
     return plan, False
 
 
+def _active_review_claims(
+    review_root: Path,
+    *,
+    now_seconds: float | None = None,
+    orphan_ttl_seconds: float = 1200.0,
+) -> dict[str, dict[str, Any]]:
+    """Load non-expired session leases and clean stale claim directories."""
+    now = time.time() if now_seconds is None else float(now_seconds)
+    claims_root = review_root / ".claims"
+    if not claims_root.is_dir():
+        return {}
+    active: dict[str, dict[str, Any]] = {}
+    for claim_dir in claims_root.iterdir():
+        if not claim_dir.is_dir():
+            continue
+        claim_path = claim_dir / "claim.json"
+        try:
+            claim = _json(claim_path) if claim_path.is_file() else {}
+        except (OSError, ValueError, TypeError):
+            claim = {}
+        expires = claim.get("expires_at_unix")
+        if not isinstance(expires, (int, float)):
+            try:
+                expires = claim_dir.stat().st_mtime + orphan_ttl_seconds
+            except OSError:
+                continue
+        if float(expires) <= now:
+            shutil.rmtree(claim_dir, ignore_errors=True)
+            continue
+        session_id = str(claim.get("session_id") or claim_dir.name).strip()
+        if session_id:
+            active[session_id] = {
+                **claim,
+                "session_id": session_id,
+                "expires_at_unix": float(expires),
+            }
+    return active
+
+
+def _claim_review_session(
+    review_root: Path,
+    *,
+    session_id: str,
+    owner: str,
+    ttl_seconds: float,
+    now_seconds: float | None = None,
+) -> dict[str, Any] | None:
+    """Atomically lease one recording session; None means another agent won."""
+    if not session_id or any(
+        char not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.-"
+        for char in session_id
+    ):
+        raise ValueError(f"unsafe review claim session id: {session_id!r}")
+    owner = str(owner).strip()
+    if not owner:
+        raise ValueError("review claim owner must not be empty")
+    if not math.isfinite(ttl_seconds) or ttl_seconds <= 0:
+        raise ValueError("review claim TTL must be positive")
+    now = time.time() if now_seconds is None else float(now_seconds)
+    claims_root = review_root / ".claims"
+    claims_root.mkdir(parents=True, exist_ok=True)
+    claim_dir = claims_root / session_id
+    try:
+        claim_dir.mkdir()
+    except FileExistsError:
+        return None
+    claim = {
+        "schema_version": 1,
+        "session_id": session_id,
+        "owner": owner,
+        "claimed_at_unix": now,
+        "expires_at_unix": now + float(ttl_seconds),
+        "purpose": "short-lived agent review lease; review.json remains authoritative",
+    }
+    try:
+        _write(claim_dir / "claim.json", claim)
+    except Exception:
+        shutil.rmtree(claim_dir, ignore_errors=True)
+        raise
+    return claim
+
+
+def _release_review_claim(review_path: Path) -> bool:
+    """Release the session lease associated with a canonical review path."""
+    review_path = review_path.resolve()
+    session_id = review_path.parent.name
+    review_root = review_path.parent.parent
+    claim_dir = review_root / ".claims" / session_id
+    if not claim_dir.is_dir():
+        return False
+    shutil.rmtree(claim_dir)
+    return True
+
+
 def day_plan(
     root: Path,
     *,
@@ -453,6 +585,9 @@ def day_plan(
     event_context_after: float = 4.0,
     event_merge_gap_seconds: float = 2.0,
     max_event_window_seconds: float = 10.0,
+    claim_next: bool = False,
+    claim_owner: str | None = None,
+    claim_ttl_seconds: float = 1200.0,
 ) -> dict[str, Any]:
     """Build the simplest useful review inventory for one recording day.
 
@@ -671,6 +806,66 @@ def day_plan(
         str(row["session_id"]),
         float(row["start_seconds"]),
     ))
+    total_actionable_candidate_count = len(candidates)
+    total_pending_passage_window_count = sum(
+        row["kind"] == "passage_event" for row in candidates
+    )
+    active_claims = _active_review_claims(
+        review_root,
+        orphan_ttl_seconds=claim_ttl_seconds,
+    )
+    day_session_ids = {str(row["session_id"]) for row in sessions}
+    excluded_claimed_candidates = 0
+    available_candidates: list[dict[str, Any]] = []
+    for candidate in candidates:
+        claim = active_claims.get(str(candidate["session_id"]))
+        if claim is not None and str(claim.get("owner") or "") != str(claim_owner or ""):
+            excluded_claimed_candidates += 1
+            continue
+        available_candidates.append(candidate)
+    candidates = available_candidates
+
+    if claim_next:
+        owner = str(claim_owner or "").strip()
+        if not owner:
+            raise ValueError("claim_next requires claim_owner")
+        blocked_sessions: set[str] = set()
+        selected: dict[str, Any] | None = None
+        for candidate in candidates:
+            session_id = str(candidate["session_id"])
+            if session_id in blocked_sessions:
+                continue
+            existing = active_claims.get(session_id)
+            if existing is not None:
+                if str(existing.get("owner") or "") == owner:
+                    candidate["claim"] = existing
+                    selected = candidate
+                    break
+                blocked_sessions.add(session_id)
+                continue
+            claim = _claim_review_session(
+                review_root,
+                session_id=session_id,
+                owner=owner,
+                ttl_seconds=claim_ttl_seconds,
+            )
+            if claim is None:
+                blocked_sessions.add(session_id)
+                continue
+            candidate["claim"] = claim
+            active_claims[session_id] = claim
+            selected = candidate
+            break
+        if blocked_sessions:
+            candidates = [
+                row for row in candidates
+                if str(row["session_id"]) not in blocked_sessions
+            ]
+            excluded_claimed_candidates += sum(
+                str(row["session_id"]) in blocked_sessions for row in available_candidates
+            )
+        if selected is not None and (not candidates or candidates[0] is not selected):
+            candidates = [selected, *[row for row in candidates if row is not selected]]
     for candidate in candidates:
         passage_selected = candidate["kind"] == "passage_event"
         candidate["selection_integrity"] = (
@@ -718,21 +913,27 @@ def day_plan(
             "passage_event_window_count": sum(
                 int(row.get("passage_event_window_count") or 0) for row in sessions
             ),
-            "pending_passage_event_window_count": sum(
-                row["kind"] == "passage_event" for row in candidates
-            ),
+            "pending_passage_event_window_count": total_pending_passage_window_count,
             "certified_session_count": sum(row["review_status"] == "certified" for row in sessions),
             "review_started_session_count": sum(row["review_status"] == "review_started" for row in sessions),
             "unreviewed_person_session_count": sum(
                 row["review_status"] == "unreviewed" and bool(row.get("has_people")) for row in sessions
             ),
-            "actionable_candidate_count": len(candidates),
+            "actionable_candidate_count": total_actionable_candidate_count,
+            "available_actionable_candidate_count": len(candidates),
+            "available_passage_event_window_count": sum(
+                row["kind"] == "passage_event" for row in candidates
+            ),
             "metadata_activity_candidate_count": sum(
                 row["kind"] == "metadata_activity" for row in candidates
             ),
             "metadata_mode": "deep_sidecar" if deep_metadata else "fast_manifest",
             "metadata_cache_hits": metadata_cache_hits,
             "metadata_cache_misses": metadata_cache_misses,
+            "active_claimed_session_count": sum(
+                session_id in day_session_ids for session_id in active_claims
+            ),
+            "excluded_claimed_candidate_count": excluded_claimed_candidates,
         },
         "sessions": sessions,
         "candidates": candidates,
@@ -742,6 +943,7 @@ def day_plan(
                 **dict(next_candidate["suggested_inspect"]),
                 "candidate_kind": next_candidate["kind"],
                 "selection_integrity": next_candidate["selection_integrity"],
+                **({"claim": next_candidate["claim"]} if next_candidate.get("claim") else {}),
             }
             if next_candidate is not None
             else {"action": "none", "reason": "no pending candidates for this day"}
@@ -1538,7 +1740,7 @@ def plan_from_safe_samples(
         for line in handle:
             if not line.strip():
                 continue
-            row = json.loads(line)
+            row = _loads_blind_safe_sample(line)
             ns = row.get("recorded_at_monotonic_ns")
             if not isinstance(ns, int):
                 continue
@@ -2017,7 +2219,7 @@ def metadata_inspect(
                 for line in handle:
                     if not line.strip():
                         continue
-                    row = json.loads(line)
+                    row = _loads_blind_safe_sample(line) if mode == "blind" else json.loads(line)
                     ns = row.get("recorded_at_monotonic_ns")
                     if not isinstance(ns, int):
                         continue
@@ -2884,6 +3086,7 @@ def label_review(
     case_id: str | None = None,
     notes: str = "",
     camera_role: str = "both",
+    release_claim: bool = False,
 ) -> dict[str, Any]:
     """Record one visual decision without hand-editing review.json.
 
@@ -2942,12 +3145,14 @@ def label_review(
         comparable = {key: existing.get(key) for key in finding}
         if comparable != finding:
             raise ValueError(f"case_id already exists with different content: {case_id}")
+        claim_released = _release_review_claim(review_path) if release_claim else False
         return {
             "review_path": str(review_path),
             "case_id": case_id,
             "truth": normalized_truth,
             "reused": True,
             "finding": finding,
+            "claim_released": claim_released,
         }
 
     findings.append(finding)
@@ -2971,6 +3176,7 @@ def label_review(
         merged.append(dict(interval))
     review["reviewed_intervals"] = merged
     _write(review_path, review)
+    claim_released = _release_review_claim(review_path) if release_claim else False
     return {
         "review_path": str(review_path),
         "case_id": case_id,
@@ -2982,6 +3188,7 @@ def label_review(
             isinstance(row, Mapping) and row.get("status") == "reviewed"
             for row in findings
         ),
+        "claim_released": claim_released,
     }
 
 
@@ -2998,7 +3205,12 @@ def _review_interval_covers(
     )
 
 
-def promote_passage_review(review_path: Path, output_path: Path) -> dict[str, Any]:
+def promote_passage_review(
+    review_path: Path,
+    output_path: Path,
+    *,
+    require_provenance: bool = False,
+) -> dict[str, Any]:
     """Freeze reviewed video-harness findings into source-bound Passage truth.
 
     The review remains the authority for labels. This helper only validates the
@@ -3008,6 +3220,20 @@ def promote_passage_review(review_path: Path, output_path: Path) -> dict[str, An
     """
 
     review = _json(review_path)
+    review_provenance = review.get("review") if isinstance(review.get("review"), Mapping) else {}
+    if require_provenance:
+        missing = [
+            key for key in ("reviewer_kind", "candidate_output_opened_before_truth", "selection_integrity")
+            if key not in review_provenance
+        ]
+        if missing:
+            raise ValueError(
+                "Passage promotion requires explicit review provenance; missing: " + ", ".join(missing)
+            )
+        if not str(review_provenance.get("reviewer_kind") or "").strip():
+            raise ValueError("Passage promotion requires a non-empty reviewer_kind")
+        if not str(review_provenance.get("selection_integrity") or "").strip():
+            raise ValueError("Passage promotion requires a non-empty selection_integrity")
     session_raw = str(review.get("session") or "").strip()
     if not session_raw:
         raise ValueError("review.json is missing session")
@@ -3095,7 +3321,6 @@ def promote_passage_review(review_path: Path, output_path: Path) -> dict[str, An
             }
         )
 
-    review_provenance = review.get("review") if isinstance(review.get("review"), Mapping) else {}
     truth_review = {
         "kind": "video_agent_review",
         "source_review": str(review_path.resolve()),
@@ -3912,12 +4137,23 @@ def _compact_cli_result(command: str, result: Mapping[str, Any]) -> dict[str, An
                  if key in row} for row in rows]
     if command == "day":
         candidates = list(result.get("candidates") or [])
+        visible = []
+        for row in candidates[:8]:
+            visible.append({
+                key: row[key]
+                for key in (
+                    "kind", "priority", "session_id", "start_seconds", "end_seconds",
+                    "event_count", "passage_confidence_max", "review_status",
+                    "selection_integrity", "needs_deep_metadata", "reasons", "proximity",
+                )
+                if key in row
+            })
         return {
             "date": result.get("date"),
             "summary": result.get("summary"),
             "next_action": result.get("next_action"),
-            "candidates": candidates[:30],
-            "stdout_truncated": len(candidates) > 30,
+            "candidates": visible,
+            "stdout_truncated": len(candidates) > len(visible),
             "policy": result.get("policy"),
         }
     if result.get("purpose") == "agent metadata introspection":
@@ -4052,7 +4288,11 @@ def main() -> None:
     )
     p.add_argument("--date", required=True, help="recording day, YYYY-MM-DD")
     p.add_argument("--benchmark-manifest", type=Path, default=_REPO_ROOT / "pipeline" / "validation" / "ground_truth" / "passage_current_real_benchmark.json")
+    p.add_argument("--benchmark-sha256", help=argparse.SUPPRESS)
     p.add_argument("--review-root", type=Path)
+    p.add_argument("--claim-next", action="store_true", help=argparse.SUPPRESS)
+    p.add_argument("--claim-owner", help=argparse.SUPPRESS)
+    p.add_argument("--claim-ttl-seconds", type=float, default=1200.0, help=argparse.SUPPRESS)
     p.add_argument("--deep", action="store_true", help="also rank active no-event footage from safe YOLO/pose/SFSORT sidecars")
     p.add_argument("--output", type=Path)
     p.add_argument("--full", action="store_true", help="print the complete machine-readable day inventory instead of the bounded summary")
@@ -4064,6 +4304,7 @@ def main() -> None:
     p.add_argument("--case-id")
     p.add_argument("--notes", default="")
     p.add_argument("--camera-role", choices=("both", "inside", "outside"), default="both")
+    p.add_argument("--release-claim", action="store_true", help=argparse.SUPPRESS)
     p = sub.add_parser("catalog")
     p.add_argument("--root", type=Path, required=True); p.add_argument("--mode", choices=("discovery","blind"), default="discovery"); p.add_argument("--interesting-only", action="store_true"); p.add_argument("--date", help="limit to one recording day, YYYY-MM-DD"); p.add_argument("--top", type=int); p.add_argument("--output", type=Path)
     p = sub.add_parser("queue")
@@ -4083,6 +4324,7 @@ def main() -> None:
     p = sub.add_parser("promote-passage")
     p.add_argument("--review", type=Path, required=True)
     p.add_argument("--output", type=Path, required=True)
+    p.add_argument("--require-provenance", action="store_true", help=argparse.SUPPRESS)
     p = sub.add_parser("inspect", help="build the normal bounded coarse-to-fine agent review packet")
     p.add_argument("--session", type=Path, required=True)
     p.add_argument("--output-dir", type=Path, help="defaults to output/passage/reviews/<session-id>")
@@ -4111,12 +4353,17 @@ def main() -> None:
     p.add_argument("--segments", type=Path, help='JSON list: {"seconds":[12,18],"camera":"outside","fps":2,"max_frames":16}, or {"frame_range":[1,15]}; frames are 1-based inclusive')
     args = parser.parse_args()
     if args.command == "day":
+        if args.benchmark_sha256:
+            _require_sha256(args.benchmark_manifest, args.benchmark_sha256, label="benchmark manifest")
         result = day_plan(
             args.root,
             date=args.date,
             benchmark_manifest=args.benchmark_manifest,
             review_root=args.review_root,
             deep_metadata=args.deep,
+            claim_next=args.claim_next,
+            claim_owner=args.claim_owner,
+            claim_ttl_seconds=args.claim_ttl_seconds,
         )
         if args.output:
             _write(args.output, result)
@@ -4129,6 +4376,7 @@ def main() -> None:
             case_id=args.case_id,
             notes=args.notes,
             camera_role=args.camera_role,
+            release_claim=args.release_claim,
         )
     elif args.command == "catalog":
         result = catalog(args.root, mode=args.mode, interesting_only=args.interesting_only, limit=args.top, date=args.date)
@@ -4198,7 +4446,11 @@ def main() -> None:
             camera=args.camera,
         )
     elif args.command == "promote-passage":
-        result = promote_passage_review(args.review, args.output)
+        result = promote_passage_review(
+            args.review,
+            args.output,
+            require_provenance=args.require_provenance,
+        )
     else:
         output_dir = args.output_dir or (_REPO_ROOT / "output" / "passage" / "reviews" / args.session.name)
         signals = [v.strip() for v in args.signals.split(",") if v.strip()]

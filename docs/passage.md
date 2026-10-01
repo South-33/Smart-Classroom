@@ -54,7 +54,27 @@ The recording archive is much larger than the benchmark. Do not watch it linearl
 
 The normal agent workflow has three commands: `day`, `inspect`, and `label`.
 
-Start with one day. The default archive root is `output/automatic_recordings`:
+The retained production archive lives on the Jetson. **Do not mirror whole recording sessions to the workstation by default.** Run inventory, sidecar triage and video rendering beside the archive, then mirror only the generated evidence packet. This keeps latency predictable even when one retained MP4 is unexpectedly large. The normal archive workflow is:
+
+```powershell
+.\dev.ps1 jetson passage-review day --date 2026-09-22
+.\dev.ps1 jetson passage-review inspect --session <session-id> --from <start> --to <end>
+.\dev.ps1 jetson passage-review label --session <session-id> --truth entry --start <start> --end <end>
+```
+
+`passage-review` sends the current local harness source over SSH without deploying or restarting services. The Jetson keeps the authoritative generated review state at `output/passage/reviews/<session-id>`, so another agent can resume without redoing reviewed work. Remote `day` also takes a short **session-level lease** on the returned work item; simultaneous agents therefore receive different recording sessions and cannot race on the same `review.json`. The lease expires automatically after 20 minutes if an agent disappears. Use `day --peek` for a read-only inventory that does not reserve work. Inventory reports distinguish total pending work from work currently available after active leases. After `inspect` or `label`, only that small review/evidence directory is mirrored to `output/passage/jetson_reviews/<session-id>` on the workstation. The day planner also receives the local canonical benchmark SHA-256 and fails closed if the Jetson benchmark manifest has drifted, rather than silently re-offering already-certified work.
+
+The measured transport pattern on retained footage is intentionally evidence-first: an 8-moment first-look timeline is typically a few hundred KiB, a short 8 FPS ambiguity sheet stays under about 1 MiB in the tested case, while complete recording sessions varied from about 6 MiB to 116 MiB. A 116 MiB no-Passage session was triaged in place into three four-second windows and mirrored as about 1.35 MiB of evidence instead of transferring the raw recording. Pull raw MP4 only for an explicit exceptional investigation.
+
+When reviewed truth is ready for benchmark promotion, keep provisional review separate from frozen truth. The expert remote step re-hashes the source videos on the Jetson before producing the source-bound candidate:
+
+```powershell
+.\dev.ps1 jetson passage-review freeze --session <session-id>
+```
+
+The frozen candidate is mirrored as `output/passage/jetson_reviews/<session-id>/frozen_truth.json`; adding it to the canonical benchmark remains an explicit reviewed-data change. `freeze` is not part of the normal first-look loop.
+
+For recordings already materialized locally, the same harness remains available directly. Start with one day; the default local archive root is `output/automatic_recordings`:
 
 ```powershell
 .\dev.ps1 validate passage review day --date 2026-09-22

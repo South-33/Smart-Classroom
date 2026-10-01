@@ -258,6 +258,59 @@ def test_day_plan_does_not_repeat_already_reviewed_passage_events(tmp_path: Path
     assert [event["event_id"] for event in event_candidates[0]["events"]] == ["p2"]
 
 
+def test_day_plan_session_leases_keep_fresh_agents_off_same_work(tmp_path: Path) -> None:
+    root = tmp_path / "recordings"
+    review_root = tmp_path / "reviews"
+    root.mkdir()
+    for index, confidence in enumerate((0.95, 0.85), 1):
+        session = root / f"20260924_0{index}0000_session{index}"
+        session.mkdir()
+        (session / "manifest.json").write_text(json.dumps({
+            "duration_seconds": 20.0,
+            "review_summary": {
+                "has_people": True,
+                "peak_people": 1,
+                "passage_events": [{
+                    "event_id": f"event-{index}",
+                    "at_seconds": 5.0,
+                    "confidence": confidence,
+                    "direction": "entry",
+                    "status": "confirmed",
+                }],
+            },
+        }), encoding="utf-8")
+
+    first = day_plan(
+        root,
+        date="2026-09-24",
+        review_root=review_root,
+        claim_next=True,
+        claim_owner="agent-a",
+        claim_ttl_seconds=1200.0,
+    )
+    second = day_plan(
+        root,
+        date="2026-09-24",
+        review_root=review_root,
+        claim_next=True,
+        claim_owner="agent-b",
+        claim_ttl_seconds=1200.0,
+    )
+
+    first_session = Path(first["next_action"]["session"]).name
+    second_session = Path(second["next_action"]["session"]).name
+    assert first_session != second_session
+    assert first["next_action"]["claim"]["owner"] == "agent-a"
+    assert second["next_action"]["claim"]["owner"] == "agent-b"
+    assert (review_root / ".claims" / first_session / "claim.json").is_file()
+    assert (review_root / ".claims" / second_session / "claim.json").is_file()
+
+    peek = day_plan(root, date="2026-09-24", review_root=review_root)
+    assert peek["summary"]["active_claimed_session_count"] == 2
+    assert peek["summary"]["actionable_candidate_count"] == 2
+    assert peek["summary"]["available_actionable_candidate_count"] == 0
+
+
 def test_day_plan_reuses_navigation_cache_for_deep_no_event_scan(tmp_path: Path) -> None:
     root = tmp_path / "recordings"
     session = root / "20260924_120000_active"
@@ -1128,6 +1181,41 @@ def test_review_promotion_freezes_source_bound_passage_truth(tmp_path: Path) -> 
     assert truth["source_videos"]["outside"]["frames"] == 20
 
 
+def test_review_promotion_can_require_explicit_provenance(tmp_path: Path) -> None:
+    session = tmp_path / "session-123"
+    session.mkdir()
+    _write_video(session / "camera_a.mp4", fps=10.0, frames=20)
+    _write_video(session / "camera_b.mp4", fps=10.0, frames=20, offset=30)
+    packet_result = packet(
+        session,
+        tmp_path / "review",
+        mode="blind",
+        start_seconds=0.2,
+        end_seconds=1.2,
+        frame_budget=8,
+    )
+    review_path = Path(packet_result["review_path"])
+    review = json.loads(review_path.read_text(encoding="utf-8"))
+    review.pop("review")
+    review["reviewed_intervals"] = [{"start_seconds": 0.3, "end_seconds": 0.9}]
+    review["findings"] = [{
+        "case_id": "passby-1",
+        "status": "reviewed",
+        "start_seconds": 0.3,
+        "end_seconds": 0.9,
+        "camera_role": "both",
+        "truth": "no_crossing",
+    }]
+    review_path.write_text(json.dumps(review), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="explicit review provenance"):
+        promote_passage_review(
+            review_path,
+            tmp_path / "passage-truth.json",
+            require_provenance=True,
+        )
+
+
 def test_label_review_records_idempotent_agent_decision(tmp_path: Path) -> None:
     session = tmp_path / "session"
     session.mkdir()
@@ -1142,6 +1230,13 @@ def test_label_review_records_idempotent_agent_decision(tmp_path: Path) -> None:
         frame_budget=8,
     )
     review_path = Path(result["review_path"])
+    claim_dir = review_path.parent.parent / ".claims" / review_path.parent.name
+    claim_dir.mkdir(parents=True)
+    (claim_dir / "claim.json").write_text(json.dumps({
+        "session_id": review_path.parent.name,
+        "owner": "agent-a",
+        "expires_at_unix": 9_999_999_999.0,
+    }), encoding="utf-8")
 
     first = label_review(
         review_path,
@@ -1150,7 +1245,16 @@ def test_label_review_records_idempotent_agent_decision(tmp_path: Path) -> None:
         end_seconds=0.9,
         case_id="entry-1",
         notes="visible outside to inside transfer",
+        release_claim=True,
     )
+    assert first["claim_released"] is True
+    assert not claim_dir.exists()
+    claim_dir.mkdir(parents=True)
+    (claim_dir / "claim.json").write_text(json.dumps({
+        "session_id": review_path.parent.name,
+        "owner": "agent-b",
+        "expires_at_unix": 9_999_999_999.0,
+    }), encoding="utf-8")
     second = label_review(
         review_path,
         truth="entry",
@@ -1158,11 +1262,14 @@ def test_label_review_records_idempotent_agent_decision(tmp_path: Path) -> None:
         end_seconds=0.9,
         case_id="entry-1",
         notes="visible outside to inside transfer",
+        release_claim=True,
     )
 
     saved = json.loads(review_path.read_text(encoding="utf-8"))
     assert first["reused"] is False
     assert second["reused"] is True
+    assert second["claim_released"] is True
+    assert not claim_dir.exists()
     assert len(saved["findings"]) == 1
     assert saved["findings"][0]["truth"] == "crossing"
     assert saved["findings"][0]["direction"] == "entry"
@@ -1485,6 +1592,74 @@ def test_parallel_camera_sampler_preserves_camera_order_and_pixels(tmp_path: Pat
             np.array_equal(left, right)
             for left, right in zip(parallel_camera, sequential_camera, strict=True)
         )
+
+
+def test_blind_safe_sample_loader_strips_only_nested_passage_payload() -> None:
+    import pipeline.validation.video_agent_harness as harness
+
+    row = {
+        "sample_index": 3,
+        "recorded_at_monotonic_ns": 123,
+        "A": {"detector_signal": {"usable": True}},
+        "tracks": {
+            "A": {"frame_size": [100, 100], "tracks": [{"track_id": 7, "bbox": [1, 2, 3, 99]}]},
+            "B": {"frame_size": [100, 100], "tracks": []},
+            "passage": {
+                "events": [{"reason": "nested { braces } and \\\"quotes\\\"", "scores": [1, 2, {"x": 3}]}],
+                "huge": "x" * 5000,
+            },
+        },
+    }
+    decoded = harness._loads_blind_safe_sample(json.dumps(row))
+
+    assert decoded["sample_index"] == 3
+    assert decoded["tracks"]["A"]["tracks"][0]["bbox"] == [1, 2, 3, 99]
+    assert "passage" not in decoded["tracks"]
+
+
+def test_compact_day_stdout_is_bounded_and_drops_nested_event_payloads() -> None:
+    candidates = [
+        {
+            "kind": "passage_event",
+            "priority": 100,
+            "session_id": f"session-{index}",
+            "start_seconds": float(index),
+            "end_seconds": float(index + 1),
+            "event_count": 1,
+            "passage_confidence_max": 0.9,
+            "review_status": "unreviewed",
+            "selection_integrity": "passage_output_selected_audit",
+            "events": [{"event_id": f"event-{index}", "reason": "large nested payload"}],
+        }
+        for index in range(20)
+    ]
+    compact = _compact_cli_result(
+        "day",
+        {
+            "date": "2026-09-22",
+            "summary": {"actionable_candidate_count": len(candidates)},
+            "next_action": {"action": "inspect"},
+            "candidates": candidates,
+            "policy": "test",
+        },
+    )
+
+    assert len(compact["candidates"]) == 8
+    assert compact["stdout_truncated"] is True
+    assert all("events" not in row for row in compact["candidates"])
+
+
+def test_require_sha256_fails_closed_on_manifest_drift(tmp_path: Path) -> None:
+    import hashlib
+    import pipeline.validation.video_agent_harness as harness
+
+    path = tmp_path / "benchmark.json"
+    path.write_text('{"sessions": []}\n', encoding="utf-8")
+    expected = hashlib.sha256(path.read_bytes()).hexdigest()
+
+    harness._require_sha256(path, expected, label="benchmark manifest")
+    with pytest.raises(RuntimeError, match="benchmark manifest mismatch"):
+        harness._require_sha256(path, "0" * 64, label="benchmark manifest")
 
 
 def test_blind_metadata_inspect_allows_deep_safe_drilldown_without_passage_leak(tmp_path: Path) -> None:
