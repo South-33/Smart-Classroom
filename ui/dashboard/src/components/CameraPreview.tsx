@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { previewFrame } from "../api";
-import { acceptsPreviewPacket, previewCursor, type PreviewCursor } from "../lib/preview";
+import { streamPreview } from "../api";
+
+function revokePreviewUrl(value: string | null): void {
+  if (value?.startsWith("blob:")) URL.revokeObjectURL(value);
+}
 
 export function CameraPreview({
   slot,
@@ -27,56 +30,54 @@ export function CameraPreview({
   const [error, setError] = useState<string | null>(null);
   const [unavailable, setUnavailable] = useState(false);
   const [sourceAgeMs, setSourceAgeMs] = useState<number | null>(null);
-  const cursor = useRef<PreviewCursor>({});
+  const liveUrl = useRef<string | null>(null);
   const supplied = suppliedSrc !== undefined;
 
   useEffect(() => {
-    const reset = () => {
-      cursor.current = {};
+    const clearFrame = () => {
+      revokePreviewUrl(liveUrl.current);
+      liveUrl.current = null;
       setSrc(null);
       setError(null);
       setUnavailable(false);
       setSourceAgeMs(null);
     };
-    if (supplied) {
-      reset();
-      return;
-    }
-    if (!active) {
-      reset();
-      return;
-    }
-    reset();
+    clearFrame();
+    if (supplied || !active) return clearFrame;
+
+    const controller = new AbortController();
     let cancelled = false;
-    async function loop() {
+    const delay = (ms: number) => new Promise((resolve) => window.setTimeout(resolve, ms));
+
+    async function run() {
       while (!cancelled) {
         try {
-          const packet = await previewFrame(slot, cursor.current.sequence, cursor.current.generation);
-          if (cancelled) return;
-          if (packet) {
-            if (!acceptsPreviewPacket(cursor.current, packet)) continue;
-            cursor.current = previewCursor(packet);
+          await streamPreview(slot, controller.signal, (packet) => {
+            if (cancelled) {
+              revokePreviewUrl(packet.dataUrl);
+              return;
+            }
+            revokePreviewUrl(liveUrl.current);
+            liveUrl.current = packet.dataUrl;
             setSrc(packet.dataUrl);
             setUnavailable(false);
             setSourceAgeMs(packet.sourceAgeMs);
             setError(null);
-          } else {
-            setUnavailable(true);
-            setSourceAgeMs(null);
-            await new Promise((resolve) => setTimeout(resolve, 150));
-          }
+          });
         } catch (reason) {
-          if (cancelled) return;
+          if (cancelled || controller.signal.aborted) return;
           setUnavailable(true);
           setSourceAgeMs(null);
           setError(reason instanceof Error ? reason.message : String(reason));
-          await new Promise((resolve) => setTimeout(resolve, 700));
+          await delay(700);
         }
       }
     }
-    void loop();
+    void run();
     return () => {
       cancelled = true;
+      controller.abort();
+      clearFrame();
     };
   }, [active, slot, supplied, resetKey]);
 

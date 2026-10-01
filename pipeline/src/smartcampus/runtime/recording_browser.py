@@ -319,9 +319,9 @@ class RecordingLibrary:
 
     @staticmethod
     def compact_review_catalog(payload: Mapping[str, Any]) -> dict[str, Any]:
-        """Project a day catalog to the fields the desktop evidence viewer needs.
+        """Project a day catalog to the fields the dashboard evidence viewer needs.
 
-        Full manifests stay on the Jetson.  The desktop recording viewer only
+        Full manifests stay on the Jetson. The dashboard recording viewer only
         needs coverage, playable camera availability, Passage events, and the
         small amount of recorder-health context used to explain gaps.  Keeping
         this projection at the API boundary avoids repeatedly shipping review
@@ -549,7 +549,7 @@ class RecordingLibrary:
         if not snapshot.root_available:
             # A missing/unmounted recording root is different from a valid
             # recording store that simply has no footage for this day.  The
-            # desktop can still use the authoritative attendance journal, but
+            # dashboard can still use the authoritative attendance journal, but
             # must not interpret an unavailable sparse fallback as an empty
             # observation set.
             return {
@@ -704,7 +704,7 @@ class RecordingLibrary:
         so old-day recovery only opens those JSONL files. Within each session we
         keep the first and last accepted sighting for each identity/camera pair.
         That is enough to estimate presence without sending per-frame metadata
-        to the desktop.
+        to the dashboard.
         """
 
         review = manifest.get("review_summary")

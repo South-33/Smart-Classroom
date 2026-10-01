@@ -19,8 +19,8 @@ Outside camera ---/
 - Keeps face recognition off the critical path. AdaFace runs when there is GPU room instead of delaying fresh camera frames.
 - Runs passive presentation-attack detection (PAD) before identity acceptance; confirmed spoof evidence blocks recognition while ambiguous or unavailable PAD evidence fails open.
 - Supports guided browser enrollment with React, Convex, SCRFD, and AdaFace.
-- Controls the classroom's verified front/back light circuits and IR air conditioner from the remote desktop, with Jetson-side open, recognized-only, or hosted-guest room power policy.
-- Keeps one production inference implementation. The terminal UI, recorder, desktop UI, remote viewer, and replay tools reuse it instead of growing separate pipelines.
+- Controls the classroom's verified front/back light circuits and IR air conditioner from the browser dashboard, with Jetson-side open, recognized-only, or hosted-guest room power policy.
+- Keeps one production inference implementation. The terminal UI, recorder, browser dashboard, remote validation client, and replay tools reuse it instead of growing separate pipelines.
 
 ## Stack
 
@@ -33,7 +33,9 @@ Outside camera ---/
 | AdaFace IR101 | Face recognition |
 | SCRFD | Enrollment face detection |
 | Jetson Orin Nano Super | Edge inference |
-| Tauri + React | Desktop monitor and control client |
+| React + TypeScript + Vite | Multi-user monitoring and control dashboard |
+| Starlette + Uvicorn | Same-origin dashboard/API and live preview transport |
+| Tauri 2 (thin shell only) | Native SmartCampus window on operator laptops |
 | React + Convex | Web enrollment |
 
 ## Try it
@@ -41,7 +43,7 @@ Outside camera ---/
 ```powershell
 .\dev.ps1 setup
 pnpm --dir web install
-pnpm --dir ui/desktop install
+pnpm --dir ui/dashboard install
 .\dev.ps1 doctor
 .\dev.ps1 test
 ```
@@ -52,12 +54,16 @@ CPU-only local environment. `doctor` warns when CPU PyTorch is used despite an
 available NVIDIA GPU, and reports unusable CUDA installations as errors. These
 Windows wheel pins do not replace the Jetson's platform-specific PyTorch build.
 
-Run `.\dev.ps1 desktop --remote <jetson-host>` for the desktop client. Run
-`.\dev.ps1 help` for validation, web builds, and Jetson commands.
+Run `.\dev.ps1 dashboard` or `smartcampus` to open the configured Jetson in
+the native SmartCampus window. The shell contains no dashboard networking or
+camera logic; it only hosts the same browser-compatible dashboard. For local UI
+development, set `SMARTCAMPUS_REMOTE_URL` to the Jetson URL and run
+`pnpm --dir ui/dashboard dev`.
 
-Use `.\dev.ps1 verify` to run Python checks, both client test suites and builds,
-and the native Tauri check. This requires the Rust/Tauri development toolchain
-as well as the dependencies above; it does not replace Jetson qualification.
+Use `.\dev.ps1 verify` to run Python checks plus both web test/build suites.
+The Jetson serves the compiled dashboard directly, so the Jetson does not need
+Node, Rust, or a separate frontend service. Rust is only used on operator
+laptops to build the tiny native window.
 
 For focused work, use these entry points; each domain owns its detailed command help:
 

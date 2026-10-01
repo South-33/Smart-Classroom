@@ -1,21 +1,28 @@
 from __future__ import annotations
 
 import argparse
+import asyncio
 from dataclasses import dataclass
 import hmac
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import ipaddress
 import json
 import os
 from pathlib import Path
+import socket
 import subprocess
 import threading
 import time
 from typing import Any
-from urllib.parse import parse_qs, urlsplit
 from uuid import uuid4
 
 import cv2
+from starlette.applications import Starlette
+from starlette.concurrency import run_in_threadpool
+from starlette.requests import Request
+from starlette.responses import JSONResponse, Response, StreamingResponse
+from starlette.routing import Mount, Route
+from starlette.staticfiles import StaticFiles
+import uvicorn
 
 from .ipc_contracts import MAX_CONTROL_MESSAGE_BYTES, ControlRequest, ControlResponse
 from .attendance import default_attendance_path, read_attendance_events
@@ -34,7 +41,7 @@ from jetson.services.door_access import DoorAccess, LogicalDoorActuator
 
 
 DEFAULT_PORT = 8765
-DEFAULT_PREVIEW_FPS = 30.0
+DEFAULT_PREVIEW_FPS = 15.0
 DEFAULT_JPEG_QUALITY = 72
 DEFAULT_PREVIEW_MAX_AGE_SECONDS = 1.0
 ENGINE_SERVICE = "smartcampus-engine.service"
@@ -227,6 +234,15 @@ class RemotePreviewEncoder:
             self._stop.wait(poll_seconds if not encoded_any else min(0.002, poll_seconds))
 
 
+class _ServerHandle:
+    def __init__(self, owner: "RemoteServer", server_port: int) -> None:
+        self._owner = owner
+        self.server_port = int(server_port)
+
+    def shutdown(self) -> None:
+        self._owner.shutdown(force=True)
+
+
 class RemoteServer:
     def __init__(
         self,
@@ -245,6 +261,7 @@ class RemoteServer:
         door_actuator: Any | None = None,
         room_controller: Any = AUTO_ROOM_CONTROLLER,
         recordings_root: Path | None = None,
+        dashboard_dir: Path | None = None,
     ) -> None:
         self.host = host
         self.port = int(port)
@@ -255,6 +272,7 @@ class RemoteServer:
         self.attendance_path = (
             default_attendance_path() if attendance_path is None else Path(attendance_path)
         )
+        self.dashboard_dir = Path(dashboard_dir or "ui/dashboard/dist")
         self.room_error = ""
         if room_controller is AUTO_ROOM_CONTROLLER:
             try:
@@ -303,412 +321,430 @@ class RemoteServer:
         )
         self.resources = HostResourceSampler()
         self.attendance_calendar = AttendanceCalendar(self.recordings, self.attendance_path)
-        self.httpd = ThreadingHTTPServer((self.host, self.port), self._handler_type())
-        self.httpd.daemon_threads = True
+        self._shutdown_requested = threading.Event()
+        self._uvicorn: uvicorn.Server | None = None
+        self._socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        self._socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        self._socket.bind((self.host, self.port))
+        self._socket.listen(128)
+        self.httpd = _ServerHandle(self, self._socket.getsockname()[1])
+        self.app = Starlette(routes=self._routes())
 
-    def _handler_type(self) -> type[BaseHTTPRequestHandler]:
-        owner = self
+    def _routes(self) -> list[Any]:
+        return [
+            Route("/api/v1/ping", self._ping, methods=["GET"]),
+            Route("/api/v1/status", self._status, methods=["GET"]),
+            Route("/api/v1/room", self._room, methods=["GET"]),
+            Route("/api/v1/attendance/calendar", self._attendance_calendar, methods=["GET"]),
+            Route("/api/v1/attendance", self._attendance, methods=["GET"]),
+            Route("/api/v1/recordings", self._recordings, methods=["GET"]),
+            Route(
+                "/api/v1/recordings/{session_id:str}/frame/{slot_id:str}",
+                self._recording_frame,
+                methods=["GET"],
+            ),
+            Route("/api/v1/stream/{slot_id:str}", self._preview_stream, methods=["GET"]),
+            Route("/api/v1/control", self._control, methods=["POST"]),
+            Route("/api/v1/room/control", self._room_control, methods=["POST"]),
+            Route("/api/v1/room/automation", self._room_automation_update, methods=["POST"]),
+            Route("/api/v1/room/door", self._door_update, methods=["POST"]),
+            Route("/api/v1/recordings/identity", self._recording_identity, methods=["POST"]),
+            Route("/api/v1/service", self._service, methods=["POST"]),
+            Route("/api/v1/{path:path}", self._api_not_found),
+            Mount(
+                "/",
+                app=StaticFiles(directory=str(self.dashboard_dir), html=True, check_dir=False),
+                name="dashboard",
+            ),
+        ]
 
-        class Handler(BaseHTTPRequestHandler):
-            protocol_version = "HTTP/1.1"
+    async def _ping(self, request: Request) -> Response:
+        if error := self._auth_error(request):
+            return error
+        return self._json({"ok": True})
 
-            def log_message(self, format: str, *args: Any) -> None:
-                return
+    async def _api_not_found(self, request: Request) -> Response:
+        if error := self._auth_error(request):
+            return error
+        return self._json({"error": "not found"}, status_code=404)
 
-            def _authorized(self) -> bool:
-                if not owner.token:
-                    return True
-                supplied = self.headers.get("Authorization", "")
-                expected = f"Bearer {owner.token}"
-                return hmac.compare_digest(supplied, expected)
+    def _authorized(self, request: Request) -> bool:
+        if not self.token:
+            return True
+        return hmac.compare_digest(
+            request.headers.get("authorization", ""),
+            f"Bearer {self.token}",
+        )
 
-            def _require_authorized(self) -> bool:
-                if self._authorized():
-                    return True
-                self._send_json(401, {"error": "unauthorized"})
-                return False
+    def _auth_error(self, request: Request) -> JSONResponse | None:
+        if self._authorized(request):
+            return None
+        return self._json({"error": "unauthorized"}, status_code=401)
 
-            def _send_json(self, status: int, payload: dict[str, Any]) -> None:
-                body = json.dumps(payload, separators=(",", ":"), ensure_ascii=True).encode("utf-8")
-                self.send_response(status)
-                self.send_header("Content-Type", "application/json; charset=utf-8")
-                self.send_header("Cache-Control", "no-store")
-                self.send_header("Content-Length", str(len(body)))
-                self.end_headers()
-                self.wfile.write(body)
+    @staticmethod
+    def _json(payload: dict[str, Any], *, status_code: int = 200) -> JSONResponse:
+        return JSONResponse(
+            payload,
+            status_code=status_code,
+            headers={"Cache-Control": "no-store"},
+        )
 
-            def _read_json(self) -> dict[str, Any]:
-                try:
-                    length = int(self.headers.get("Content-Length") or 0)
-                except ValueError as exc:
-                    raise ValueError("invalid Content-Length") from exc
-                if length <= 0 or length > MAX_CONTROL_MESSAGE_BYTES:
-                    raise ValueError("request body size is invalid")
-                body = self.rfile.read(length)
-                payload = json.loads(body.decode("utf-8"))
-                if not isinstance(payload, dict):
-                    raise ValueError("request body must be an object")
-                return payload
+    async def _payload(self, request: Request) -> dict[str, Any]:
+        raw_length = request.headers.get("content-length")
+        if raw_length:
+            try:
+                length = int(raw_length)
+            except ValueError as exc:
+                raise ValueError("invalid Content-Length") from exc
+            if length <= 0 or length > MAX_CONTROL_MESSAGE_BYTES:
+                raise ValueError("request body size is invalid")
+        body = await request.body()
+        if not body or len(body) > MAX_CONTROL_MESSAGE_BYTES:
+            raise ValueError("request body size is invalid")
+        payload = json.loads(body.decode("utf-8"))
+        if not isinstance(payload, dict):
+            raise ValueError("request body must be an object")
+        return payload
 
-            def do_GET(self) -> None:  # noqa: N802
-                if not self._require_authorized():
-                    return
-                parsed = urlsplit(self.path)
-                if parsed.path == "/api/v1/status":
-                    status = read_status(ipc_dir=owner.ipc_dir, max_age_seconds=3.0)
-                    if status is None:
-                        self._send_json(503, {"error": "engine status unavailable or stale"})
-                    else:
-                        # Desktop-only host telemetry is sampled in this
-                        # low-priority bridge, never in the inference engine.
-                        status = dict(status)
-                        status["host_resources"] = owner.resources.snapshot()
-                        status["remote_transport"] = owner.previews.metrics_snapshot()
-                        recorder = read_recorder_status(
-                            path=owner.recorder_status_path,
-                            max_age_seconds=5.0,
-                        )
-                        if recorder is not None:
-                            status["recorder"] = recorder
-                        self._send_json(200, status)
-                    return
-                if parsed.path == "/api/v1/room":
-                    if owner.room_controller is None:
-                        room = {
-                            "available": False,
-                            "error": owner.room_error or "room control is not configured",
-                            "ac": {},
-                            "lights": {},
-                            "lights_online": False,
-                        }
-                    else:
-                        try:
-                            room = owner.room_controller.status()
-                        except Exception as exc:
-                            room = {
-                                "available": False,
-                                "error": str(exc),
-                                "ac": {},
-                                "lights": {},
-                                "lights_online": False,
-                            }
-                    room["automation"] = (
-                        None
-                        if owner.room_automation is None
-                        else owner.room_automation.snapshot()
-                    )
-                    room["door"] = owner.door_access.snapshot()
-                    self._send_json(200, room)
-                    return
-                if parsed.path == "/api/v1/attendance/calendar":
-                    query = parse_qs(parsed.query)
-                    try:
-                        self._send_json(200, owner.attendance_calendar.month(str(query.get("month", [time.strftime("%Y-%m")])[0])))
-                    except ValueError as exc:
-                        self._send_json(400, {"error": str(exc)})
-                    return
-                if parsed.path == "/api/v1/attendance":
-                    query = parse_qs(parsed.query)
-                    day = str(query.get("date", [time.strftime("%Y-%m-%d")])[0]).strip()
-                    try:
-                        day = owner.recordings._validate_day(day)
-                        start_epoch, end_epoch = owner.recordings.day_bounds(day)
-                        journal = read_attendance_events(
-                            path=owner.attendance_path,
-                            start_epoch=start_epoch,
-                            end_epoch=end_epoch,
-                            limit=20_000,
-                        )
-                        recording = owner.recordings.attendance_evidence(day)
-                    except ValueError as exc:
-                        self._send_json(400, {"error": str(exc)})
-                        return
-                    available = bool(journal.get("available", True)) or bool(recording.get("available", False))
-                    errors = [
-                        str(payload.get("error") or "").strip()
-                        for payload in (journal, recording)
-                        if payload.get("available") is False and str(payload.get("error") or "").strip()
-                    ]
-                    self._send_json(200, {
-                        "available": available,
-                        "date": day,
-                        "journal": journal,
-                        "recording": recording,
-                        **({"error": "; ".join(errors)} if errors and not available else {}),
-                    })
-                    return
-                if parsed.path == "/api/v1/recordings":
-                    query = parse_qs(parsed.query)
-                    day = str(query.get("date", [time.strftime("%Y-%m-%d")])[0])
-                    requested_revision = str(query.get("revision", [""])[0]).strip()
-                    try:
-                        payload = owner.recordings.list_day(
-                            day,
-                            include_days=str(query.get("include_days", ["true"])[0]).lower() != "false",
-                        )
-                        if str(query.get("view", [""])[0]).strip().casefold() == "review":
-                            payload = owner.recordings.compact_review_catalog(payload)
-                        if requested_revision and requested_revision == str(payload.get("revision") or ""):
-                            payload = {
-                                "available": True,
-                                "date": payload.get("date"),
-                                "revision": payload.get("revision"),
-                                "unchanged": True,
-                                "recorder": payload.get("recorder"),
-                            }
-                        self._send_json(200, payload)
-                    except ValueError as exc:
-                        self._send_json(400, {"error": str(exc)})
-                    return
-                if parsed.path.startswith("/api/v1/recordings/"):
-                    parts = parsed.path.strip("/").split("/")
-                    if len(parts) == 6 and parts[:3] == ["api", "v1", "recordings"] and parts[4] == "frame":
-                        session_id = parts[3]
-                        slot_id = parts[5]
-                        query = parse_qs(parsed.query)
-                        try:
-                            at_seconds = float(query.get("at", ["0"])[0])
-                        except ValueError:
-                            self._send_json(400, {"error": "recording time must be numeric"})
-                            return
-                        def query_flag(name: str) -> bool:
-                            return str(query.get(name, ["0"])[0]).strip().casefold() in {
-                                "1",
-                                "true",
-                                "yes",
-                                "on",
-                            }
-                        try:
-                            item = owner.recordings.frame(
-                                session_id,
-                                slot_id,
-                                at_seconds=at_seconds,
-                                show_boxes=query_flag("boxes"),
-                                show_pose=query_flag("pose"),
-                                show_labels=query_flag("labels"),
-                            )
-                        except ValueError as exc:
-                            self._send_json(400, {"error": str(exc)})
-                            return
-                        except FileNotFoundError as exc:
-                            self._send_json(404, {"error": str(exc)})
-                            return
-                        except RuntimeError as exc:
-                            self._send_json(422, {"error": str(exc)})
-                            return
-                        self.send_response(200)
-                        self.send_header("Content-Type", "image/jpeg")
-                        self.send_header("Cache-Control", "no-store")
-                        self.send_header("Content-Length", str(len(item.jpeg)))
-                        self.send_header("X-SmartCampus-At-Seconds", f"{item.at_seconds:.6f}")
-                        self.send_header("X-SmartCampus-Duration-Seconds", f"{item.duration_seconds:.6f}")
-                        self.send_header("X-SmartCampus-Source-Fps", f"{item.source_fps:.6f}")
-                        self.send_header("X-SmartCampus-Width", str(item.width))
-                        self.send_header("X-SmartCampus-Height", str(item.height))
-                        self.send_header("X-SmartCampus-Track-Count", str(item.track_count))
-                        self.send_header("X-SmartCampus-Sample-Index", str(item.sample_index))
-                        self.send_header("X-SmartCampus-Encoded-At-Seconds", f"{item.encoded_at_seconds:.6f}")
-                        if item.camera_at_seconds is not None:
-                            self.send_header("X-SmartCampus-Camera-At-Seconds", f"{item.camera_at_seconds:.6f}")
-                        if item.pair_skew_ms is not None:
-                            self.send_header("X-SmartCampus-Pair-Skew-Ms", f"{item.pair_skew_ms:.3f}")
-                        self.send_header("X-SmartCampus-Timing-Quality", item.timing_quality)
-                        self.end_headers()
-                        self.wfile.write(item.jpeg)
-                        return
-                if parsed.path.startswith("/api/v1/stream/"):
-                    slot_id = parsed.path.rsplit("/", 1)[-1].upper()
-                    if slot_id not in owner.previews.slot_ids:
-                        self._send_json(404, {"error": "unknown preview slot"})
-                        return
-                    first_item: EncodedPreview | None = None
-                    while first_item is None:
-                        first_item = owner.previews.snapshot(slot_id, wait_seconds=1.0)
-                    self.send_response(200)
-                    self.send_header("Content-Type", "application/x-smartcampus-preview")
-                    self.send_header("Cache-Control", "no-store")
-                    self.send_header("Connection", "close")
-                    self.send_header("X-SmartCampus-Generation", first_item.generation_key)
-                    self.end_headers()
-                    sequence: int | None = None
-                    generation = first_item.generation_key
-                    item: EncodedPreview | None = first_item
-                    try:
-                        while True:
-                            if item is None:
-                                item = owner.previews.snapshot(
-                                    slot_id,
-                                    after_sequence=sequence,
-                                    after_generation=generation,
-                                    wait_seconds=1.0,
-                                )
-                                continue
-                            if item.generation_key != generation:
-                                break
-                            source_age_ns = max(0, time.monotonic_ns() - item.captured_at_ns)
-                            header = STREAM_HEADER.pack(
-                                STREAM_MAGIC,
-                                STREAM_VERSION,
-                                item.sequence,
-                                item.frame_index,
-                                item.captured_at_ns,
-                                item.published_at_ns,
-                                source_age_ns,
-                                len(item.jpeg),
-                            )
-                            self.wfile.write(header)
-                            self.wfile.write(item.jpeg)
-                            self.wfile.flush()
-                            sequence = item.sequence
-                            item = None
-                    except (BrokenPipeError, ConnectionResetError, OSError):
-                        pass
-                    finally:
-                        self.close_connection = True
-                    return
-                if parsed.path.startswith("/api/v1/preview/"):
-                    slot_id = parsed.path.rsplit("/", 1)[-1].upper()
-                    if slot_id not in owner.previews.slot_ids:
-                        self._send_json(404, {"error": "unknown preview slot"})
-                        return
-                    query = parse_qs(parsed.query)
-                    after: int | None = None
-                    after_generation = str(query.get("generation", [""])[0]).strip() or None
-                    if query.get("after"):
-                        try:
-                            after = int(query["after"][0])
-                        except (TypeError, ValueError):
-                            self._send_json(400, {"error": "after must be an integer"})
-                            return
-                    try:
-                        wait_seconds = float(query.get("wait", ["0"])[0])
-                    except ValueError:
-                        self._send_json(400, {"error": "wait must be numeric"})
-                        return
-                    item = owner.previews.snapshot(
+    async def _status(self, request: Request) -> Response:
+        if error := self._auth_error(request):
+            return error
+        status = await run_in_threadpool(
+            read_status,
+            ipc_dir=self.ipc_dir,
+            max_age_seconds=3.0,
+        )
+        if status is None:
+            return self._json({"error": "engine status unavailable or stale"}, status_code=503)
+        status = dict(status)
+        status["host_resources"] = await run_in_threadpool(self.resources.snapshot)
+        status["remote_transport"] = self.previews.metrics_snapshot()
+        recorder = await run_in_threadpool(
+            read_recorder_status,
+            path=self.recorder_status_path,
+            max_age_seconds=5.0,
+        )
+        if recorder is not None:
+            status["recorder"] = recorder
+        return self._json(status)
+
+    async def _room(self, request: Request) -> Response:
+        if error := self._auth_error(request):
+            return error
+        if self.room_controller is None:
+            room = {
+                "available": False,
+                "error": self.room_error or "room control is not configured",
+                "ac": {},
+                "lights": {},
+                "lights_online": False,
+            }
+        else:
+            try:
+                room = await run_in_threadpool(self.room_controller.status)
+            except Exception as exc:
+                room = {
+                    "available": False,
+                    "error": str(exc),
+                    "ac": {},
+                    "lights": {},
+                    "lights_online": False,
+                }
+        room["automation"] = (
+            None
+            if self.room_automation is None
+            else await run_in_threadpool(self.room_automation.snapshot)
+        )
+        room["door"] = await run_in_threadpool(self.door_access.snapshot)
+        return self._json(room)
+
+    async def _attendance_calendar(self, request: Request) -> Response:
+        if error := self._auth_error(request):
+            return error
+        month = str(request.query_params.get("month") or time.strftime("%Y-%m"))
+        try:
+            payload = await run_in_threadpool(self.attendance_calendar.month, month)
+        except ValueError as exc:
+            return self._json({"error": str(exc)}, status_code=400)
+        return self._json(payload)
+
+    async def _attendance(self, request: Request) -> Response:
+        if error := self._auth_error(request):
+            return error
+        day = str(request.query_params.get("date") or time.strftime("%Y-%m-%d")).strip()
+        try:
+            day = self.recordings._validate_day(day)
+            start_epoch, end_epoch = self.recordings.day_bounds(day)
+            journal, recording = await asyncio.gather(
+                run_in_threadpool(
+                    read_attendance_events,
+                    path=self.attendance_path,
+                    start_epoch=start_epoch,
+                    end_epoch=end_epoch,
+                    limit=20_000,
+                ),
+                run_in_threadpool(self.recordings.attendance_evidence, day),
+            )
+        except ValueError as exc:
+            return self._json({"error": str(exc)}, status_code=400)
+        available = bool(journal.get("available", True)) or bool(recording.get("available", False))
+        errors = [
+            str(payload.get("error") or "").strip()
+            for payload in (journal, recording)
+            if payload.get("available") is False and str(payload.get("error") or "").strip()
+        ]
+        return self._json({
+            "available": available,
+            "date": day,
+            "journal": journal,
+            "recording": recording,
+            **({"error": "; ".join(errors)} if errors and not available else {}),
+        })
+
+    async def _recordings(self, request: Request) -> Response:
+        if error := self._auth_error(request):
+            return error
+        day = str(request.query_params.get("date") or time.strftime("%Y-%m-%d"))
+        requested_revision = str(request.query_params.get("revision") or "").strip()
+        include_days = str(request.query_params.get("include_days") or "true").lower() != "false"
+        try:
+            payload = await run_in_threadpool(
+                self.recordings.list_day,
+                day,
+                include_days=include_days,
+            )
+            if str(request.query_params.get("view") or "").strip().casefold() == "review":
+                payload = self.recordings.compact_review_catalog(payload)
+            if requested_revision and requested_revision == str(payload.get("revision") or ""):
+                payload = {
+                    "available": True,
+                    "date": payload.get("date"),
+                    "revision": payload.get("revision"),
+                    "unchanged": True,
+                    "recorder": payload.get("recorder"),
+                }
+        except ValueError as exc:
+            return self._json({"error": str(exc)}, status_code=400)
+        return self._json(payload)
+
+    async def _recording_frame(self, request: Request) -> Response:
+        if error := self._auth_error(request):
+            return error
+        session_id = str(request.path_params["session_id"])
+        slot_id = str(request.path_params["slot_id"])
+        try:
+            at_seconds = float(request.query_params.get("at") or "0")
+        except ValueError:
+            return self._json({"error": "recording time must be numeric"}, status_code=400)
+
+        def query_flag(name: str) -> bool:
+            return str(request.query_params.get(name) or "0").strip().casefold() in {
+                "1", "true", "yes", "on",
+            }
+
+        try:
+            item = await run_in_threadpool(
+                self.recordings.frame,
+                session_id,
+                slot_id,
+                at_seconds=at_seconds,
+                show_boxes=query_flag("boxes"),
+                show_pose=query_flag("pose"),
+                show_labels=query_flag("labels"),
+            )
+        except ValueError as exc:
+            return self._json({"error": str(exc)}, status_code=400)
+        except FileNotFoundError as exc:
+            return self._json({"error": str(exc)}, status_code=404)
+        except RuntimeError as exc:
+            return self._json({"error": str(exc)}, status_code=422)
+
+        headers = {
+            "Cache-Control": "no-store",
+            "X-SmartCampus-At-Seconds": f"{item.at_seconds:.6f}",
+            "X-SmartCampus-Duration-Seconds": f"{item.duration_seconds:.6f}",
+            "X-SmartCampus-Source-Fps": f"{item.source_fps:.6f}",
+            "X-SmartCampus-Width": str(item.width),
+            "X-SmartCampus-Height": str(item.height),
+            "X-SmartCampus-Track-Count": str(item.track_count),
+            "X-SmartCampus-Sample-Index": str(item.sample_index),
+            "X-SmartCampus-Encoded-At-Seconds": f"{item.encoded_at_seconds:.6f}",
+            "X-SmartCampus-Timing-Quality": item.timing_quality,
+        }
+        if item.camera_at_seconds is not None:
+            headers["X-SmartCampus-Camera-At-Seconds"] = f"{item.camera_at_seconds:.6f}"
+        if item.pair_skew_ms is not None:
+            headers["X-SmartCampus-Pair-Skew-Ms"] = f"{item.pair_skew_ms:.3f}"
+        return Response(item.jpeg, media_type="image/jpeg", headers=headers)
+
+    async def _preview_stream(self, request: Request) -> Response:
+        if error := self._auth_error(request):
+            return error
+        slot_id = str(request.path_params["slot_id"]).upper()
+        if slot_id not in self.previews.slot_ids:
+            return self._json({"error": "unknown preview slot"}, status_code=404)
+        first_item: EncodedPreview | None = None
+        while first_item is None:
+            first_item = await run_in_threadpool(
+                self.previews.snapshot,
+                slot_id,
+                wait_seconds=1.0,
+            )
+            if await request.is_disconnected():
+                return Response(status_code=499)
+        generation = first_item.generation_key
+
+        def frames():
+            sequence: int | None = None
+            item: EncodedPreview | None = first_item
+            while True:
+                if item is None:
+                    item = self.previews.snapshot(
                         slot_id,
-                        after_sequence=after,
-                        after_generation=after_generation,
-                        wait_seconds=wait_seconds,
+                        after_sequence=sequence,
+                        after_generation=generation,
+                        wait_seconds=1.0,
                     )
-                    if item is None:
-                        self.send_response(204)
-                        self.send_header("Cache-Control", "no-store")
-                        self.send_header("Content-Length", "0")
-                        self.end_headers()
-                        return
-                    self.send_response(200)
-                    self.send_header("Content-Type", "image/jpeg")
-                    self.send_header("Cache-Control", "no-store")
-                    self.send_header("Content-Length", str(len(item.jpeg)))
-                    self.send_header("X-SmartCampus-Sequence", str(item.sequence))
-                    self.send_header("X-SmartCampus-Generation", item.generation_key)
-                    self.send_header("X-SmartCampus-Frame-Index", str(item.frame_index))
-                    self.send_header("X-SmartCampus-Captured-Ns", str(item.captured_at_ns))
-                    self.send_header("X-SmartCampus-Published-Ns", str(item.published_at_ns))
-                    source_age_ms = max(
-                        0.0,
-                        (time.monotonic_ns() - item.captured_at_ns) / 1_000_000.0,
-                    )
-                    self.send_header("X-SmartCampus-Source-Age-Ms", f"{source_age_ms:.3f}")
-                    self.end_headers()
-                    self.wfile.write(item.jpeg)
+                    continue
+                if item.generation_key != generation:
                     return
-                self._send_json(404, {"error": "not found"})
+                source_age_ns = max(0, time.monotonic_ns() - item.captured_at_ns)
+                yield STREAM_HEADER.pack(
+                    STREAM_MAGIC,
+                    STREAM_VERSION,
+                    item.sequence,
+                    item.frame_index,
+                    item.captured_at_ns,
+                    item.published_at_ns,
+                    source_age_ns,
+                    len(item.jpeg),
+                )
+                yield item.jpeg
+                sequence = item.sequence
+                item = None
 
-            def do_POST(self) -> None:  # noqa: N802
-                if not self._require_authorized():
-                    return
-                parsed = urlsplit(self.path)
-                try:
-                    payload = self._read_json()
-                    if parsed.path == "/api/v1/control":
-                        request = ControlRequest.from_payload(payload)
-                        try:
-                            response = send_control_request(
-                                owner.control_path,
-                                request,
-                                timeout=35.0 if request.action.startswith("identity.") else 8.0,
-                            )
-                        except (FileNotFoundError, ConnectionRefusedError):
-                            # The engine recreates control.sock during restarts. Live
-                            # preview/status can already be healthy while this tiny
-                            # channel is still reconnecting, so return a protocol-level
-                            # transient failure instead of leaking raw errno text.
-                            response = ControlResponse.failure(
-                                request.request_id,
-                                "Engine control channel is reconnecting",
-                            )
-                        self._send_json(200, response.payload())
-                        return
-                    if parsed.path == "/api/v1/room/control":
-                        if owner.room_controller is None:
-                            self._send_json(
-                                503,
-                                {"error": owner.room_error or "room control is not configured"},
-                            )
-                            return
-                        result = (
-                            owner.room_automation.control_manual(payload)
-                            if owner.room_automation is not None
-                            else owner.room_controller.control(payload)
-                        )
-                        self._send_json(200, result)
-                        return
-                    if parsed.path == "/api/v1/room/automation":
-                        if owner.room_automation is None:
-                            self._send_json(503, {"error": "room automation is not configured"})
-                            return
-                        self._send_json(200, owner.room_automation.update_policy(payload))
-                        return
-                    if parsed.path == "/api/v1/room/door":
-                        self._send_json(200, owner.door_access.update_policy(payload))
-                        return
-                    if parsed.path == "/api/v1/recordings/identity":
-                        session_id = str(payload.get("session_id") or "").strip()
-                        event_id = str(payload.get("event_id") or "").strip()
-                        raw_label = payload.get("identity_label")
-                        identity_label = None if raw_label is None else str(raw_label).strip()
-                        if not session_id:
-                            raise ValueError("session_id is required")
-                        if not event_id:
-                            raise ValueError("event_id is required")
-                        status = read_status(ipc_dir=owner.ipc_dir, max_age_seconds=5.0)
-                        enrollment = status.get("enrollment") if isinstance(status, dict) else None
-                        enrollment = enrollment if isinstance(enrollment, dict) else {}
-                        states = enrollment.get("identity_states")
-                        enrolled_labels = {
-                            str(item.get("label") or "").strip()
-                            for item in states
-                            if isinstance(item, dict) and str(item.get("label") or "").strip()
-                        } if isinstance(states, list) else {
-                            str(value).strip()
-                            for value in (enrollment.get("identities") or [])
-                            if str(value).strip()
-                        }
-                        self._send_json(
-                            200,
-                            owner.recordings.set_manual_passage_identity(
-                                session_id,
-                                event_id,
-                                identity_label,
-                                allowed_labels=enrolled_labels,
-                            ),
-                        )
-                        return
-                    if parsed.path == "/api/v1/service":
-                        action = str(payload.get("action") or "").strip().lower()
-                        self._send_json(200, _service_action(action))
-                        return
-                    self._send_json(404, {"error": "not found"})
-                except Exception as exc:
-                    self._send_json(400, {"error": str(exc)})
+        return StreamingResponse(
+            frames(),
+            media_type="application/x-smartcampus-preview",
+            headers={
+                "Cache-Control": "no-store",
+                "X-SmartCampus-Generation": generation,
+            },
+        )
 
-        return Handler
+    async def _control(self, request: Request) -> Response:
+        if error := self._auth_error(request):
+            return error
+        try:
+            payload = await self._payload(request)
+            control_request = ControlRequest.from_payload(payload)
+            try:
+                response = await run_in_threadpool(
+                    send_control_request,
+                    self.control_path,
+                    control_request,
+                    timeout=35.0 if control_request.action.startswith("identity.") else 8.0,
+                )
+            except (FileNotFoundError, ConnectionRefusedError):
+                response = ControlResponse.failure(
+                    control_request.request_id,
+                    "Engine control channel is reconnecting",
+                )
+            return self._json(response.payload())
+        except Exception as exc:
+            return self._json({"error": str(exc)}, status_code=400)
+
+    async def _room_control(self, request: Request) -> Response:
+        if error := self._auth_error(request):
+            return error
+        try:
+            payload = await self._payload(request)
+            if self.room_controller is None:
+                return self._json(
+                    {"error": self.room_error or "room control is not configured"},
+                    status_code=503,
+                )
+            handler = (
+                self.room_automation.control_manual
+                if self.room_automation is not None
+                else self.room_controller.control
+            )
+            return self._json(await run_in_threadpool(handler, payload))
+        except Exception as exc:
+            return self._json({"error": str(exc)}, status_code=400)
+
+    async def _room_automation_update(self, request: Request) -> Response:
+        if error := self._auth_error(request):
+            return error
+        if self.room_automation is None:
+            return self._json({"error": "room automation is not configured"}, status_code=503)
+        try:
+            payload = await self._payload(request)
+            return self._json(await run_in_threadpool(self.room_automation.update_policy, payload))
+        except Exception as exc:
+            return self._json({"error": str(exc)}, status_code=400)
+
+    async def _door_update(self, request: Request) -> Response:
+        if error := self._auth_error(request):
+            return error
+        try:
+            payload = await self._payload(request)
+            return self._json(await run_in_threadpool(self.door_access.update_policy, payload))
+        except Exception as exc:
+            return self._json({"error": str(exc)}, status_code=400)
+
+    async def _recording_identity(self, request: Request) -> Response:
+        if error := self._auth_error(request):
+            return error
+        try:
+            payload = await self._payload(request)
+            session_id = str(payload.get("session_id") or "").strip()
+            event_id = str(payload.get("event_id") or "").strip()
+            raw_label = payload.get("identity_label")
+            identity_label = None if raw_label is None else str(raw_label).strip()
+            if not session_id:
+                raise ValueError("session_id is required")
+            if not event_id:
+                raise ValueError("event_id is required")
+            status = await run_in_threadpool(
+                read_status,
+                ipc_dir=self.ipc_dir,
+                max_age_seconds=5.0,
+            )
+            enrollment = status.get("enrollment") if isinstance(status, dict) else None
+            enrollment = enrollment if isinstance(enrollment, dict) else {}
+            states = enrollment.get("identity_states")
+            enrolled_labels = {
+                str(item.get("label") or "").strip()
+                for item in states
+                if isinstance(item, dict) and str(item.get("label") or "").strip()
+            } if isinstance(states, list) else {
+                str(value).strip()
+                for value in (enrollment.get("identities") or [])
+                if str(value).strip()
+            }
+            result = await run_in_threadpool(
+                self.recordings.set_manual_passage_identity,
+                session_id,
+                event_id,
+                identity_label,
+                allowed_labels=enrolled_labels,
+            )
+            return self._json(result)
+        except Exception as exc:
+            return self._json({"error": str(exc)}, status_code=400)
+
+    async def _service(self, request: Request) -> Response:
+        if error := self._auth_error(request):
+            return error
+        try:
+            payload = await self._payload(request)
+            action = str(payload.get("action") or "").strip().lower()
+            return self._json(await run_in_threadpool(_service_action, action))
+        except Exception as exc:
+            return self._json({"error": str(exc)}, status_code=400)
 
     def _warm_recording_metadata(self) -> None:
-        """Populate the tiny current-day/month caches without delaying server startup."""
-
         day = time.strftime("%Y-%m-%d")
         month = day[:7]
         try:
@@ -716,11 +752,17 @@ class RemoteServer:
             self.recordings.attendance_evidence(day)
             self.attendance_calendar.month(month)
         except Exception:
-            # Warmup is opportunistic. The request path remains the authoritative
-            # error surface and can rebuild the cache later.
             return
 
+    def shutdown(self, *, force: bool = False) -> None:
+        self._shutdown_requested.set()
+        if self._uvicorn is not None:
+            self._uvicorn.should_exit = True
+            if force:
+                self._uvicorn.force_exit = True
+
     def serve_forever(self, *, poll_interval: float = 0.5) -> None:
+        del poll_interval
         self.previews.start()
         self.door_access.start()
         if self.room_automation is not None:
@@ -730,10 +772,26 @@ class RemoteServer:
             name="recording-metadata-warmup",
             daemon=True,
         ).start()
+        config = uvicorn.Config(
+            self.app,
+            log_level="warning",
+            access_log=False,
+            lifespan="off",
+            timeout_keep_alive=5,
+            timeout_graceful_shutdown=2,
+        )
+        server = uvicorn.Server(config)
+        self._uvicorn = server
+        if self._shutdown_requested.is_set():
+            server.should_exit = True
         try:
-            self.httpd.serve_forever(poll_interval=max(0.01, float(poll_interval)))
+            server.run(sockets=[self._socket])
         finally:
-            self.httpd.server_close()
+            self._uvicorn = None
+            try:
+                self._socket.close()
+            except OSError:
+                pass
             self.previews.close()
             self.recordings.close()
             self.door_access.close()
@@ -785,7 +843,7 @@ def resolve_bind_host(value: str) -> str:
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Expose SmartCampus UI IPC over the Jetson Tailscale interface."
+        description="Serve the SmartCampus dashboard and API over the Jetson Tailscale interface."
     )
     parser.add_argument("--host", default="tailscale")
     parser.add_argument("--port", type=int, default=DEFAULT_PORT)
@@ -832,7 +890,7 @@ def main() -> int:
         door_access_path=args.door_access_path.expanduser(),
     )
     print(
-        f"SmartCampus remote bridge listening on http://{host}:{args.port} "
+        f"SmartCampus dashboard listening on http://{host}:{args.port} "
         f"({args.preview_fps:g} fps, JPEG {args.jpeg_quality})",
         flush=True,
     )

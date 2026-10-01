@@ -30,7 +30,26 @@ Outside camera ---/             |
                                              +-> face/PAD opportunities -> AdaFace
 ```
 
-The engine owns cameras, live inference, tracking state, recognition state, and the live status snapshot. The recorder, desktop bridge, terminal UI, and telemetry are clients. They must not open cameras or load a second copy of the live models.
+The engine owns cameras, live inference, tracking state, recognition state, and the live status snapshot. The recorder, dashboard service, terminal UI, and telemetry are clients. They must not open cameras or load a second copy of the live models.
+
+### Dashboard boundary
+
+The dashboard is one React/Vite browser-compatible app served from the existing
+Jetson remote service. Starlette owns routing/static files and Uvicorn owns the
+HTTP server. The Jetson does not run Node, Rust/Tauri, a second frontend
+process, or cross-origin API plumbing.
+
+Operator laptops may wrap that same URL in `ui/shell`, a deliberately thin
+Tauri window. The shell owns no API calls, auth, camera transport, application
+state, or frontend assets. It exists only so `smartcampus` behaves as a native
+application instead of opening the user's browser.
+
+Live camera previews stay encode-once on the Jetson. Each slot is JPEG-encoded
+at 15 FPS and the same encoded frames can be streamed to multiple viewers.
+Browsers parse the existing framed HTTP byte stream with Fetch/ReadableStream,
+so adding a viewer increases network/socket work but does not add another model
+owner or JPEG encoder. Status remains a cheap serial 1 Hz request and hidden
+pages stop their page-specific polling.
 
 ## Hot-path rules
 
@@ -92,7 +111,7 @@ Live model execution is serialized through the production engine. Avoid adding p
 
 ## Timing semantics
 
-The desktop metrics are wall-time accounting buckets, not CUDA kernel profiler numbers.
+The dashboard metrics are wall-time accounting buckets, not CUDA kernel profiler numbers.
 
 `yolo_inference_ms` starts after the CPU-side detector input-prep call returns. Input conversion is queued on CUDA, then TensorRT is launched asynchronously inside the captured CUDA graph. The graph runner waits for its private stream before returning, so some queued GPU conversion time lands in the YOLO inference wall bucket.
 

@@ -17,7 +17,7 @@ from .layout import (
 
 
 class TerminalView(QWidget):
-    """Shared lightweight portrait view used by the LCD and desktop mirror."""
+    """Shared lightweight portrait view used by the LCD and dashboard mirror."""
 
     def __init__(self, *, width: int, height: int, parent: QWidget | None = None) -> None:
         super().__init__(parent)

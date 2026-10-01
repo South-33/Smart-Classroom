@@ -31,7 +31,7 @@ This is the project's AGENTS.md
 
 ## Ownership that must stay singular
 
-- `pipeline/` owns inference/shared validation; `ui/` owns desktop, terminal and remote clients; `jetson/` owns hardware/deployment; `web/` owns enrollment. `operator` and `kiosk` are retired UI product names, not new commands, services or migration aliases.
+- `pipeline/` owns inference/shared validation; `ui/dashboard/` owns the browser-compatible dashboard, `ui/shell/` the thin native window, `ui/terminal/` the physical terminal, and `ui/remote/` validation transport/launching; `jetson/` owns hardware/deployment; `web/` owns enrollment. `operator` and `kiosk` are retired UI product names, not new commands, services or migration aliases.
 - Root `config.json` is the single production policy. Device-specific TensorRT artifacts are allowed; a second production config is not. Replay and validation must reuse `pipeline/src/smartcampus/` when claiming production equivalence.
 - The engine is the sole camera/model owner. `status.presence` owns the live inside-room snapshot; Attendance owns persisted known-person history; recording sidecars own exact-frame evidence. Disabled Passage is not an occupancy source, and clients must not derive competing ledgers.
 - Keep camera processing latest-only and bounded. Do not wait across ticks to fill a batch. Keep BLAS/OMP at one thread unless Jetson evidence proves a change worthwhile.

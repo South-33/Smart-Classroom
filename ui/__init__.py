@@ -1,1 +1,1 @@
-"""SmartCampus desktop, terminal, and remote UI entrypoints."""
+"""SmartCampus dashboard, terminal, and remote UI entrypoints."""

@@ -1147,7 +1147,7 @@ def test_day_only_catalog_never_scans_archive_days(tmp_path, monkeypatch):
     _make_recording(tmp_path)
     library = RecordingLibrary(root=tmp_path)
     def forbidden_scan():
-        raise AssertionError("Desktop day loads must not scan the whole archive")
+        raise AssertionError("Dashboard day loads must not scan the whole archive")
     monkeypatch.setattr(library, "list_days", forbidden_scan)
     try:
         cold = library.list_day("2026-08-25", include_days=False)

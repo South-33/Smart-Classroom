@@ -6,14 +6,14 @@ SmartCampus developer entry point for Windows.
 .\dev.ps1 doctor
 
 .EXAMPLE
-.\dev.ps1 desktop
+.\dev.ps1 dashboard
 
 .EXAMPLE
 .\dev.ps1 jetson doctor
 #>
 param(
     [Parameter(Position = 0)]
-    [ValidateSet("help", "setup", "doctor", "check", "validate", "desktop", "test", "verify", "web-build", "clean", "link", "jetson")]
+    [ValidateSet("help", "setup", "doctor", "check", "validate", "dashboard", "test", "verify", "web-build", "clean", "link", "jetson")]
     [string]$Action = "help",
 
     [Parameter(Position = 1, ValueFromRemainingArguments = $true)]
@@ -49,12 +49,11 @@ function Show-Help {
     Write-Host "  .\dev.ps1 check               Validate the canonical production pipeline"
     Write-Host "  .\dev.ps1 validate --help     Discover validation, replay, recording and review tools"
     Write-Host "  .\dev.ps1 validate passage --help  Passage model-development commands"
-    Write-Host "  .\dev.ps1 desktop             Launch the Tauri desktop UI"
-    Write-Host "  smartcampus                    Launch the configured Jetson desktop UI globally (after ui/remote/install_command.ps1)"
-    Write-Host "  .\dev.ps1 desktop --remote <tailscale-ip-or-name>  Repo-local remote desktop UI"
+    Write-Host "  .\dev.ps1 dashboard           Open the configured Jetson in the native SmartCampus window"
+    Write-Host "  smartcampus                    Open the native SmartCampus app globally (after ui/remote/install_command.ps1)"
     Write-Host "  .\dev.ps1 test [pytest args]   Run tests in the repo virtual environment"
     Write-Host "      Example: .\dev.ps1 test pipeline/tests/test_production_replay.py -q"
-    Write-Host "  .\dev.ps1 verify              Check Python, web, desktop, and native Tauri code"
+    Write-Host "  .\dev.ps1 verify              Check Python, both web frontends, and the native shell"
     Write-Host "  .\dev.ps1 web-build           Build the hosted enrollment web app"
     Write-Host "  .\dev.ps1 clean               Remove disposable caches and build output"
     Write-Host "  .\dev.ps1 link status         Show offline Jetson link adapters"
@@ -151,7 +150,7 @@ function Invoke-LocalSetup {
     }
 
     Write-Host "Installing SmartCampus local dependencies..."
-    Invoke-NativeChecked $venvPython @("-m", "pip", "install", "--disable-pip-version-check", "-e", ".[prototype,desktop,test]") "SmartCampus dependency install failed"
+    Invoke-NativeChecked $venvPython @("-m", "pip", "install", "--disable-pip-version-check", "-e", ".[prototype,terminal,test]") "SmartCampus dependency install failed"
     Invoke-NativeChecked $venvPython @("-m", "pip", "check", "--disable-pip-version-check") "Python dependency consistency check failed"
 
     Invoke-NativeChecked $venvPython @(
@@ -290,7 +289,7 @@ function Invoke-Verify {
     if ($ActionArgs.Count) { throw "Usage: .\dev.ps1 verify (use test for targeted pytest arguments)" }
     Require-VenvPython
 
-    # Python, web, desktop, and Rust are independent verification domains. A
+    # Python and the two browser frontends are independent verification domains. A
     # failure in one should not hide the others and force another full slow run
     # just to discover the next problem. Keep every gate fail-closed, but report
     # all failures together at the end.
@@ -315,10 +314,10 @@ function Invoke-Verify {
 
     $hasPnpm = Test-ExternalCommand "pnpm"
     if (-not $hasPnpm) {
-        $failures.Add("JavaScript: pnpm is required for web and desktop verification")
+        $failures.Add("JavaScript: pnpm is required for web verification")
     }
     else {
-        foreach ($project in @("web", "ui/desktop")) {
+        foreach ($project in @("web", "ui/dashboard")) {
             Write-Host "Checking $project tests and build (including typechecks)..."
             & $runStep "$project tests" {
                 Invoke-NativeChecked "pnpm" @("--dir", $project, "test") "$project tests failed"
@@ -330,12 +329,17 @@ function Invoke-Verify {
     }
 
     if (-not (Test-ExternalCommand "cargo")) {
-        $failures.Add("Native Tauri: cargo is required for native verification")
+        $failures.Add("Native shell: cargo is required for native shell verification")
     }
     else {
-        Write-Host "Checking native Tauri code..."
-        & $runStep "Native Tauri" {
-            Invoke-NativeChecked "cargo" @("check", "--locked", "--manifest-path", "ui/desktop/src-tauri/Cargo.toml") "Native Tauri check failed"
+        Write-Host "Checking native SmartCampus shell..."
+        & $runStep "Native shell" {
+            Invoke-NativeChecked "cargo" @(
+                "check",
+                "--locked",
+                "--manifest-path",
+                "ui/shell/Cargo.toml"
+            ) "Native SmartCampus shell check failed"
         }
     }
 
@@ -413,7 +417,7 @@ function Invoke-Doctor {
 
 function Remove-DisposableCaches {
     $targets = [System.Collections.Generic.List[string]]::new()
-    foreach ($relative in @(".pytest_cache", "tmp", "web\dist", "ui\desktop\dist", "ui\desktop\src-tauri\target")) {
+    foreach ($relative in @(".pytest_cache", "tmp", "web\dist", "ui\dashboard\dist", "ui\shell\target")) {
         $path = Join-Path $repoRoot $relative
         if (Test-Path -LiteralPath $path) { $targets.Add($path) }
     }
@@ -560,10 +564,10 @@ try {
             $commandArgs = $validationCommands[$validationAction].Args
             Invoke-NativeChecked $venvPython (@($commandArgs) + $validationArgs) "Validation command failed"
         }
-        "desktop" {
-            $desktopLauncher = Join-Path $repoRoot "ui\desktop\launch.ps1"
-            & $desktopLauncher @ActionArgs
-            if ($LASTEXITCODE -ne 0) { throw "Desktop UI failed with exit code $LASTEXITCODE" }
+        "dashboard" {
+            $dashboardLauncher = Join-Path $repoRoot "ui\remote\launch.ps1"
+            & $dashboardLauncher @ActionArgs
+            if ($LASTEXITCODE -ne 0) { throw "Dashboard launch failed with exit code $LASTEXITCODE" }
         }
         "test" {
             Invoke-PythonTests -PytestArgs $ActionArgs

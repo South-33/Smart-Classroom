@@ -7,8 +7,8 @@ and ignored credentials.
 ## System boundary
 
 ```text
-Desktop Room tab
-  -> authenticated SmartCampus remote bridge on the Jetson
+Dashboard Room tab
+  -> authenticated SmartCampus dashboard/API service on the Jetson
   -> Jetson-side room controller and automation policy
   -> Tuya Singapore cloud
        -> GW006 Zigbee gateway -> F3 Pro -> wired front/back lights
@@ -44,7 +44,7 @@ status has been observed to trail it by roughly three seconds. Do not diagnose
 the circuit with short on/off pulses or treat one immediate stale refresh as a
 failed command.
 
-IR has no physical readback. The AC state shown in the desktop is the last
+IR has no physical readback. The AC state shown in the dashboard is the last
 virtual state accepted by Tuya, not proof that the indoor unit received the IR
 signal. Keep IR 5 powered with line of sight to the AC.
 
@@ -58,7 +58,7 @@ an offline GW006 cannot delay an AC shutdown.
 
 Current room presence has one live source: the engine publishes
 `status.presence`, a stateless projection of usable current `inside_cam` tracks.
-The LCD, desktop, and room automation consume that same projection instead of
+The LCD, dashboard, and room automation consume that same projection instead of
 building separate occupancy ledgers. If the engine/inside camera is stale,
 uninitialized, dark-gated, or otherwise unavailable, presence is unavailable
 and automation pauses; unavailable never means empty. Passage is currently
@@ -69,7 +69,7 @@ Door egress uses that same live presence snapshot; outside authorization still
 uses current outside-track pose geometry plus accepted identity because it must
 resolve the frontmost person requesting access.
 
-The Desktop exposes three room power modes:
+The dashboard exposes three room power modes:
 
 | Mode | Power remains active while |
 | --- | --- |

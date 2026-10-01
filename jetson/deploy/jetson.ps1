@@ -370,6 +370,13 @@ switch ($Action) {
         Write-Host "[1/$phaseCount] Checking the Jetson connection"
         Invoke-TimedStep "Jetson connection" { Invoke-Doctor }
         Write-Host "[2/$phaseCount] Syncing the safe default code payload"
+        if (-not (Get-Command pnpm -ErrorAction SilentlyContinue)) {
+            throw "pnpm is required to build the dashboard before deployment."
+        }
+        & pnpm --dir (Join-Path $repoRoot "ui\dashboard") build
+        if ($LASTEXITCODE -ne 0) {
+            throw "Dashboard build failed."
+        }
         # Model weights are device-local and protected by the sync script. Keep
         # the normal deploy small; pass -WithModels explicitly when a new
         # Jetson needs the large checkpoint payload.
@@ -387,7 +394,7 @@ restore_engine() {
 trap restore_engine EXIT
 echo '[3/$phaseCount] Refreshing qualified project metadata'
 .venv/bin/python -m pip uninstall --disable-pip-version-check --quiet --yes smartcampus-doorway >/dev/null 2>&1 || true
-.venv/bin/python -m pip install --disable-pip-version-check --quiet --only-binary=:all: convex==0.7.0
+.venv/bin/python -m pip install --disable-pip-version-check --quiet --only-binary=:all: convex==0.7.0 starlette==1.7.0 uvicorn==0.54.0
 .venv/bin/python -m pip install --disable-pip-version-check --quiet --no-build-isolation --no-deps --editable .
 echo '[4/$phaseCount] Preparing device-local runtime artifacts from config.json'
 # Prepare the canonical detector, top-down pose, and face runtime artifacts.

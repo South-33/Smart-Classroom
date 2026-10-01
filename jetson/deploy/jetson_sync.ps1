@@ -5,8 +5,9 @@ Sync the SmartCampus checkout from this Windows laptop to the Jetson runner.
 .DESCRIPTION
 Creates a local tarball, copies it over SSH, and applies it on the Jetson with
 rsync --delete. Runtime-heavy and local-only folders are excluded by default.
-The hosted web and laptop-only desktop trees are also excluded because the
-Jetson runs the Python engine and clients. Use -PlanOnly before large
+The hosted enrollment web tree is excluded. The dashboard source is small and
+its locally built dist/ payload is included so the Jetson can serve it without
+Node or a second web service. Use -PlanOnly before large
 syncs; use -WithDataModels or related switches when the Jetson needs generated
 data assets. Active detector and face weights stay device-local and are
 preserved by the normal deploy wrapper.
@@ -110,6 +111,10 @@ function Test-SyncSourceAllowed {
     param([string]$RelativePath)
     $path = Convert-ToSyncPath $RelativePath
     if ($trackedPaths.Contains($path)) { return $true }
+    # Dashboard dist is a controlled generated deployment artifact. It is the
+    # one ignored tree allowed into a normal payload so the Jetson never needs
+    # Node/pnpm just to serve static UI bytes.
+    if ($path.StartsWith("ui/dashboard/dist/")) { return $true }
     if (
         $IncludeUntracked -and
         $Only -and
@@ -173,6 +178,15 @@ function Test-SyncExcluded {
     if (-not $WithTests -and ($path -match '(^|/)tests?(/|$)' -or $path -match '(^|/)test_[^/]+\.py$')) {
         return $true
     }
+    # The Jetson only needs the prebuilt dashboard. Keep TypeScript, package
+    # metadata, and frontend tests on the development machine.
+    if (
+        $dirPath.StartsWith("ui/dashboard/") -and
+        $dirPath -ne "ui/dashboard/" -and
+        -not $dirPath.StartsWith("ui/dashboard/dist/")
+    ) {
+        return $true
+    }
 
     $alwaysExcludedPrefixes = @(
         ".agent/",
@@ -181,7 +195,6 @@ function Test-SyncExcluded {
         ".pytest_cache/",
         ".vercel/",
         ".venv/",
-        "ui/desktop/",
         "web/",
         "classroom-automation/private/",
         "classroom-automation/reference/",

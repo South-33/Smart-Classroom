@@ -1,0 +1,373 @@
+export type JsonObject = Record<string, unknown>;
+
+export interface LaunchConfig {
+  remoteUrl: string;
+  token: string;
+}
+
+export interface PreviewPacket {
+  dataUrl: string;
+  generation: string;
+  sequence: number;
+  frameIndex: number;
+  capturedAtNs: string;
+  publishedAtNs: string;
+  sourceAgeMs: number;
+  requestMs: number;
+}
+
+interface RecordingFramePacket {
+  dataUrl: string;
+  atSeconds: number;
+  durationSeconds: number;
+  sourceFps: number;
+  width: number;
+  height: number;
+  trackCount: number;
+  sampleIndex: number;
+  encodedAtSeconds: number;
+  cameraAtSeconds: number | null;
+  pairSkewMs: number | null;
+  timingQuality: string;
+}
+
+export interface RecordingFramePairPacket {
+  cameraA: RecordingFramePacket | null;
+  cameraB: RecordingFramePacket | null;
+  atSeconds: number;
+  durationSeconds: number;
+  sampleIndex: number | null;
+}
+
+export interface RecordingOverlayOptions {
+  boxes: boolean;
+  pose: boolean;
+  labels: boolean;
+}
+
+const TOKEN_KEY = "smartcampus.remoteToken";
+const PREVIEW_HEADER_BYTES = 52;
+const PREVIEW_MAGIC = [0x53, 0x43, 0x4a, 0x46];
+const PREVIEW_VERSION = 2;
+const MAX_PREVIEW_JPEG_BYTES = 4 * 1024 * 1024;
+
+let token = window.localStorage.getItem(TOKEN_KEY) ?? "";
+const pendingGets = new Map<string, Promise<unknown>>();
+
+export async function getLaunchConfig(): Promise<LaunchConfig> {
+  return { remoteUrl: window.location.origin, token };
+}
+
+export async function setConnection(remoteUrl: string, nextToken: string): Promise<LaunchConfig> {
+  const requested = new URL(remoteUrl || window.location.origin, window.location.href);
+  if (requested.origin !== window.location.origin) {
+    throw new Error("Open the dashboard from the Jetson you want to control.");
+  }
+  const previousToken = token;
+  const candidate = nextToken.trim();
+  token = candidate;
+  pendingGets.clear();
+  try {
+    await request("/api/v1/ping");
+    if (candidate) window.localStorage.setItem(TOKEN_KEY, candidate);
+    else window.localStorage.removeItem(TOKEN_KEY);
+    return { remoteUrl: window.location.origin, token: candidate };
+  } catch (error) {
+    token = previousToken;
+    pendingGets.clear();
+    throw error;
+  }
+}
+
+function authHeaders(headers?: HeadersInit): Headers {
+  const result = new Headers(headers);
+  result.set("Accept", result.get("Accept") || "application/json");
+  if (token) result.set("Authorization", `Bearer ${token}`);
+  return result;
+}
+
+class HttpError extends Error {
+  readonly status: number;
+
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
+async function responseError(response: Response): Promise<HttpError> {
+  let detail = "";
+  try {
+    const payload = await response.json() as { error?: unknown };
+    detail = typeof payload.error === "string" ? payload.error : "";
+  } catch {
+    detail = "";
+  }
+  return new HttpError(response.status, detail || `Request failed (${response.status})`);
+}
+
+async function request(path: string, init: RequestInit = {}): Promise<Response> {
+  if (!path.startsWith("/api/v1/")) throw new Error("Dashboard API paths must stay under /api/v1/");
+  const response = await fetch(path, {
+    ...init,
+    cache: "no-store",
+    headers: authHeaders(init.headers),
+  });
+  if (!response.ok) throw await responseError(response);
+  return response;
+}
+
+export async function apiGet<T = JsonObject>(path: string): Promise<T> {
+  let current = pendingGets.get(path);
+  if (!current) {
+    current = request(path).then((response) => response.json() as Promise<T>);
+    pendingGets.set(path, current);
+    const ownedRequest = current;
+    void current.finally(() => {
+      if (pendingGets.get(path) === ownedRequest) pendingGets.delete(path);
+    }).catch(() => undefined);
+  }
+  return current as Promise<T>;
+}
+
+async function apiPost<T = JsonObject>(path: string, payload: unknown): Promise<T> {
+  const response = await request(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  return response.json() as Promise<T>;
+}
+
+class StreamBytes {
+  private readonly reader: ReadableStreamDefaultReader<Uint8Array>;
+  private chunks: Uint8Array[] = [];
+  private headOffset = 0;
+  private available = 0;
+
+  constructor(body: ReadableStream<Uint8Array>) {
+    this.reader = body.getReader();
+  }
+
+  async read(size: number): Promise<Uint8Array> {
+    while (this.available < size) {
+      const { done, value } = await this.reader.read();
+      if (done) throw new Error("Preview stream ended");
+      if (value?.byteLength) {
+        this.chunks.push(value);
+        this.available += value.byteLength;
+      }
+    }
+
+    const output = new Uint8Array(size);
+    let written = 0;
+    while (written < size) {
+      const chunk = this.chunks[0]!;
+      const remaining = chunk.byteLength - this.headOffset;
+      const take = Math.min(size - written, remaining);
+      output.set(chunk.subarray(this.headOffset, this.headOffset + take), written);
+      written += take;
+      this.headOffset += take;
+      this.available -= take;
+      if (this.headOffset === chunk.byteLength) {
+        this.chunks.shift();
+        this.headOffset = 0;
+      }
+    }
+    return output;
+  }
+
+  cancel(): void {
+    void this.reader.cancel().catch(() => undefined);
+  }
+}
+
+function u64(view: DataView, offset: number): number {
+  return Number(view.getBigUint64(offset, false));
+}
+
+export async function streamPreview(
+  slot: "A" | "B",
+  signal: AbortSignal,
+  onFrame: (packet: PreviewPacket) => void,
+): Promise<void> {
+  const response = await request(`/api/v1/stream/${slot}`, {
+    signal,
+    headers: { Accept: "application/x-smartcampus-preview" },
+  });
+  const generation = response.headers.get("X-SmartCampus-Generation") ?? "";
+  if (!generation || !/^[0-9a-f]+$/i.test(generation)) {
+    throw new Error("Preview stream returned an invalid generation");
+  }
+  if (!response.body) throw new Error("Preview streaming is unavailable in this browser");
+
+  const bytes = new StreamBytes(response.body);
+  const started = performance.now();
+  try {
+    while (!signal.aborted) {
+      const header = await bytes.read(PREVIEW_HEADER_BYTES);
+      if (
+        PREVIEW_MAGIC.some((value, index) => header[index] !== value)
+        || header[4] !== PREVIEW_VERSION
+      ) {
+        throw new Error("Preview stream returned an invalid frame header");
+      }
+      const view = new DataView(header.buffer, header.byteOffset, header.byteLength);
+      const sequence = u64(view, 8);
+      const frameIndex = u64(view, 16);
+      const capturedAtNs = u64(view, 24);
+      const publishedAtNs = u64(view, 32);
+      const sourceAgeNs = u64(view, 40);
+      const jpegBytes = view.getUint32(48, false);
+      if (!sequence || !capturedAtNs || !publishedAtNs || jpegBytes <= 0 || jpegBytes > MAX_PREVIEW_JPEG_BYTES) {
+        throw new Error("Preview stream returned invalid frame metadata");
+      }
+      const jpeg = await bytes.read(jpegBytes);
+      onFrame({
+        dataUrl: URL.createObjectURL(new Blob([Uint8Array.from(jpeg).buffer], { type: "image/jpeg" })),
+        generation,
+        sequence,
+        frameIndex,
+        capturedAtNs: String(capturedAtNs),
+        publishedAtNs: String(publishedAtNs),
+        sourceAgeMs: sourceAgeNs / 1_000_000,
+        requestMs: performance.now() - started,
+      });
+    }
+  } finally {
+    bytes.cancel();
+  }
+}
+
+function numberHeader(response: Response, name: string, fallback = 0): number {
+  const value = Number(response.headers.get(name));
+  return Number.isFinite(value) ? value : fallback;
+}
+
+async function blobDataUrl(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(reader.error ?? new Error("Could not decode recording frame"));
+    reader.onload = () => resolve(String(reader.result));
+    reader.readAsDataURL(blob);
+  });
+}
+
+async function recordingFrame(
+  sessionId: string,
+  slot: "A" | "B",
+  atSeconds: number,
+  overlays: RecordingOverlayOptions,
+): Promise<RecordingFramePacket | null> {
+  const query = new URLSearchParams({
+    at: String(atSeconds),
+    boxes: overlays.boxes ? "1" : "0",
+    pose: overlays.pose ? "1" : "0",
+    labels: overlays.labels ? "1" : "0",
+  });
+  try {
+    const response = await request(
+      `/api/v1/recordings/${encodeURIComponent(sessionId)}/frame/${slot}?${query}`,
+      { headers: { Accept: "image/jpeg" } },
+    );
+    return {
+      dataUrl: await blobDataUrl(await response.blob()),
+      atSeconds: numberHeader(response, "X-SmartCampus-At-Seconds", atSeconds),
+      durationSeconds: numberHeader(response, "X-SmartCampus-Duration-Seconds"),
+      sourceFps: numberHeader(response, "X-SmartCampus-Source-Fps"),
+      width: numberHeader(response, "X-SmartCampus-Width"),
+      height: numberHeader(response, "X-SmartCampus-Height"),
+      trackCount: numberHeader(response, "X-SmartCampus-Track-Count"),
+      sampleIndex: numberHeader(response, "X-SmartCampus-Sample-Index"),
+      encodedAtSeconds: numberHeader(response, "X-SmartCampus-Encoded-At-Seconds"),
+      cameraAtSeconds: response.headers.has("X-SmartCampus-Camera-At-Seconds")
+        ? numberHeader(response, "X-SmartCampus-Camera-At-Seconds")
+        : null,
+      pairSkewMs: response.headers.has("X-SmartCampus-Pair-Skew-Ms")
+        ? numberHeader(response, "X-SmartCampus-Pair-Skew-Ms")
+        : null,
+      timingQuality: response.headers.get("X-SmartCampus-Timing-Quality") ?? "",
+    };
+  } catch (error) {
+    if (error instanceof HttpError && (error.status === 404 || error.status === 422)) return null;
+    throw error;
+  }
+}
+
+export async function recordingFramePair(
+  sessionId: string,
+  atSeconds: number,
+  includeA: boolean,
+  includeB: boolean,
+  overlays: RecordingOverlayOptions,
+): Promise<RecordingFramePairPacket> {
+  const [cameraA, cameraB] = await Promise.all([
+    includeA ? recordingFrame(sessionId, "A", atSeconds, overlays) : Promise.resolve(null),
+    includeB ? recordingFrame(sessionId, "B", atSeconds, overlays) : Promise.resolve(null),
+  ]);
+  const reference = cameraA ?? cameraB;
+  return {
+    cameraA,
+    cameraB,
+    atSeconds: reference?.atSeconds ?? atSeconds,
+    durationSeconds: reference?.durationSeconds ?? 0,
+    sampleIndex: reference?.sampleIndex ?? null,
+  };
+}
+
+function requestId(): string {
+  return globalThis.crypto?.randomUUID?.().replaceAll("-", "") ?? `${Date.now()}${Math.random()}`.replace(".", "");
+}
+
+export async function sendControl<T = JsonObject>(action: string, params: JsonObject = {}): Promise<T> {
+  const id = requestId();
+  const response = await apiPost<{
+    version: number;
+    request_id: string;
+    ok: boolean;
+    result?: T;
+    error?: string;
+  }>("/api/v1/control", {
+    version: 1,
+    request_id: id,
+    action,
+    params,
+  });
+  if (response.request_id !== id) throw new Error("Control response did not match request");
+  if (!response.ok) throw new Error(response.error || "Control request failed");
+  return response.result ?? ({} as T);
+}
+
+export const serviceAction = (action: "start" | "stop" | "restart") =>
+  apiPost<JsonObject>("/api/v1/service", { action });
+
+export const roomControl = (payload: unknown) =>
+  apiPost<JsonObject>("/api/v1/room/control", payload);
+
+export const setRoomAutomation = (payload: unknown) =>
+  apiPost<JsonObject>("/api/v1/room/automation", payload);
+
+export const setDoorAccess = (payload: unknown) =>
+  apiPost<JsonObject>("/api/v1/room/door", payload);
+
+export const setRecordingPassageIdentity = (
+  sessionId: string,
+  eventId: string,
+  identityLabel: string | null,
+) => apiPost<{
+  session_id: string;
+  event_id: string;
+  identity_label?: string | null;
+  identity_source?: string | null;
+  identity_labeled_at?: string | null;
+}>("/api/v1/recordings/identity", {
+  session_id: sessionId,
+  event_id: eventId,
+  identity_label: identityLabel,
+});
+
+export async function openLcdWindow(): Promise<void> {
+  const url = new URL(window.location.href);
+  url.searchParams.set("window", "lcd");
+  window.open(url.toString(), "smartcampus_lcd", "width=600,height=1024,resizable=no,scrollbars=no");
+}

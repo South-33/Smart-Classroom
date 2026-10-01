@@ -1,1 +1,1 @@
-"""Remote desktop client transport."""
+"""Remote validation client transport."""

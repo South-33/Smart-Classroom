@@ -129,7 +129,7 @@ def test_remote_ui_bridge_replaced_vnc_entirely() -> None:
     assert "smartcampus-remote.service" in installer
     assert "smartcampus.runtime.remote_server" in installer
     assert "SMARTCAMPUS_REMOTE_HOST=tailscale" in installer
-    assert "SMARTCAMPUS_REMOTE_PREVIEW_FPS=30" in installer
+    assert "SMARTCAMPUS_REMOTE_PREVIEW_FPS=15" in installer
     assert "SMARTCAMPUS_TERMINAL_REFRESH_FPS=30" in installer
     assert "MemoryMax=256M" in installer
     assert "CPUQuota=100%" in installer

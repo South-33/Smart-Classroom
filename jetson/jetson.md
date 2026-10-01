@@ -1,4 +1,4 @@
-﻿# Jetson operations
+# Jetson operations
 
 This is the operational runbook for the SmartCampus Jetson. Keep it short. Architecture belongs in [`../docs/engineering.md`](../docs/engineering.md), camera behavior in [`../docs/cameras.md`](../docs/cameras.md), and Passage work in [`../docs/passage.md`](../docs/passage.md).
 
@@ -44,7 +44,7 @@ The appliance normally runs:
 | --- | --- |
 | `smartcampus-engine.service` | cameras, live models, tracking/recognition state, IPC |
 | `smartcampus-recorder.service` | automatic recording from engine IPC |
-| `smartcampus-remote.service` | Tailscale desktop bridge and room-control API |
+| `smartcampus-remote.service` | Tailscale dashboard, API, preview transport, and room control |
 | `smartcampus-terminal.service` | physical terminal UI |
 | `smartcampus-telemetry.service` | bounded engine health history |
 

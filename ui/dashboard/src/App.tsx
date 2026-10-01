@@ -67,12 +67,9 @@ export default function App() {
     let cancelled = false;
     async function initialize() {
       const launch = await getLaunchConfig();
-      const storedUrl = window.localStorage.getItem("smartcampus.remoteUrl");
-      const usesDefaultLocal = launch.remoteUrl === "http://127.0.0.1:8765" || launch.remoteUrl === "127.0.0.1";
-      const remoteUrl = usesDefaultLocal && storedUrl ? storedUrl : launch.remoteUrl;
       if (cancelled) return;
       try {
-        const normalized = await setConnection(remoteUrl, launch.token);
+        const normalized = await setConnection(launch.remoteUrl, launch.token);
         if (cancelled) return;
         connectionGeneration.current += 1;
         setConnectionForm({ remoteUrl: normalized.remoteUrl, token: launch.token });
@@ -80,7 +77,7 @@ export default function App() {
         setConnectionReady(true);
       } catch (error) {
         setConnectionError(error instanceof Error ? error.message : String(error));
-        setConnectionForm({ remoteUrl, token: launch.token });
+        setConnectionForm(launch);
         setConnectionOpen(true);
       }
     }
@@ -147,7 +144,6 @@ export default function App() {
     try {
       const normalized = await setConnection(connection.remoteUrl, connection.token);
       setConnectionForm({ remoteUrl: normalized.remoteUrl, token: connection.token });
-      window.localStorage.setItem("smartcampus.remoteUrl", normalized.remoteUrl);
       setConnectionReady(true);
       setConnectionOpen(false);
       setConnectionError(null);
@@ -156,9 +152,8 @@ export default function App() {
     } catch (error) {
       setConnectionError(error instanceof Error ? error.message : String(error));
     } finally {
-      // Restart polling after either a successful switch or a rejected edit.
-      // The generation bump above makes any old-device response stale before
-      // the Tauri connection mutation completes.
+      // Restart polling after either an accepted token update or a rejected edit.
+      // The generation bump above makes any earlier response stale.
       setConnectionRevision((value) => value + 1);
     }
   }
@@ -300,8 +295,8 @@ export default function App() {
         <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && connectionReady) setConnectionOpen(false); }}>
           <form className="connection-modal" onSubmit={(event) => void saveConnection(event)}>
             <h2>Connect to SmartCampus</h2>
-            <label><span>Jetson address</span><input autoFocus value={connection.remoteUrl} placeholder="jetson-host:8765" onChange={(event) => setConnectionForm((value) => ({ ...value, remoteUrl: event.target.value }))} /></label>
-            <label><span>Access token <small>optional</small></span><input type="password" value={connection.token} placeholder="Bearer token" onChange={(event) => setConnectionForm((value) => ({ ...value, token: event.target.value }))} /></label>
+            <label><span>Jetson address</span><input value={connection.remoteUrl} readOnly /></label>
+            <label><span>Access token <small>optional</small></span><input autoFocus type="password" value={connection.token} placeholder="Bearer token" onChange={(event) => setConnectionForm((value) => ({ ...value, token: event.target.value }))} /></label>
             {connectionError && <div className="connection-error">{connectionError}</div>}
             <div className="modal-actions">{connectionReady && <button type="button" className="secondary-button" onClick={() => setConnectionOpen(false)}>Cancel</button>}<button className="primary-button" type="submit">Connect</button></div>
           </form>

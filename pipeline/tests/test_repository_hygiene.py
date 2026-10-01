@@ -54,7 +54,7 @@ def test_runtime_and_private_workspaces_are_not_tracked() -> None:
 
 
 
-def test_desktop_and_terminal_ui_do_not_import_the_ai_runtime() -> None:
+def test_dashboard_transport_and_terminal_ui_do_not_import_the_ai_runtime() -> None:
     ui_files = (
         PROJECT_ROOT / "ui" / "terminal" / "app.py",
         PROJECT_ROOT / "ui" / "terminal" / "view.py",

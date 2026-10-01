@@ -1,7 +1,7 @@
-"""Shared, low-cost renderer for the physical terminal and its desktop mirror.
+"""Shared, low-cost renderer for the physical terminal and dashboard mirror.
 
 The engine never imports this module. Both display clients consume the same
-already-annotated shared preview frames and status snapshot, so the desktop UI
+already-annotated shared preview frames and status snapshot, so the dashboard
 mirror cannot affect capture or inference.
 """
 from __future__ import annotations

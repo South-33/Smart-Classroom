@@ -147,8 +147,45 @@ def test_remote_bridge_token_is_enforced(tmp_path) -> None:
         server_thread.start()
         base_url = f"http://127.0.0.1:{server.httpd.server_port}"
         assert RemoteClient(base_url, token="secret-token").get_status() is not None
+        connection = http.client.HTTPConnection("127.0.0.1", server.httpd.server_port, timeout=3.0)
+        connection.request("GET", "/api/v1/ping", headers={"Authorization": "Bearer secret-token"})
+        response = connection.getresponse()
+        assert response.status == 200
+        assert json.loads(response.read().decode("utf-8")) == {"ok": True}
+        connection.close()
         with pytest.raises(RuntimeError, match="unauthorized"):
             RemoteClient(base_url, token="wrong-token").get_status()
+    finally:
+        if server_thread.ident is not None:
+            server.httpd.shutdown()
+            server_thread.join(timeout=3.0)
+
+
+def test_remote_bridge_serves_compiled_dashboard(tmp_path) -> None:
+    dashboard = tmp_path / "dashboard"
+    dashboard.mkdir()
+    (dashboard / "index.html").write_text(
+        "<!doctype html><title>SmartCampus</title><div id=\"root\">dashboard</div>",
+        encoding="utf-8",
+    )
+    server = RemoteServer(
+        host="127.0.0.1",
+        port=0,
+        ipc_dir=tmp_path / "ipc",
+        dashboard_dir=dashboard,
+        room_controller=None,
+    )
+    server_thread = _server_thread(server)
+    try:
+        server_thread.start()
+        connection = http.client.HTTPConnection("127.0.0.1", server.httpd.server_port, timeout=3.0)
+        connection.request("GET", "/")
+        response = connection.getresponse()
+        body = response.read().decode("utf-8")
+        connection.close()
+        assert response.status == 200
+        assert response.getheader("Content-Type", "").startswith("text/html")
+        assert "SmartCampus" in body
     finally:
         if server_thread.ident is not None:
             server.httpd.shutdown()
