@@ -166,7 +166,12 @@ def _packet_cache_valid(
     return True
 
 
-def _reset_stale_packet_output(output_dir: Path, existing: Mapping[str, Any] | None) -> None:
+def _reset_stale_packet_output(
+    output_dir: Path,
+    existing: Mapping[str, Any] | None,
+    *,
+    preserve_review: bool = False,
+) -> None:
     """Remove only files owned by this harness before rebuilding a stale packet."""
 
     if not output_dir.exists():
@@ -174,13 +179,14 @@ def _reset_stale_packet_output(output_dir: Path, existing: Mapping[str, Any] | N
     if existing is None:
         owned_names = {"index.json", "review.json", "safe_evidence.json", "overview", "focus", "contrast"}
         collisions = sorted(path.name for path in output_dir.iterdir() if path.name in owned_names)
-        if collisions:
+        if collisions and not preserve_review:
             raise RuntimeError(
                 "agent packet output is missing a reusable index but contains harness-owned "
                 f"paths {collisions}: {output_dir}"
             )
-        return
-    if existing.get("purpose") != "agentic coarse-to-fine local video packet":
+        if not collisions:
+            return
+    elif existing.get("purpose") != "agentic coarse-to-fine local video packet":
         raise RuntimeError(
             f"refusing to replace output not owned by the agent video harness: {output_dir}"
         )
@@ -3046,26 +3052,49 @@ def _review_draft(
     fingerprints: Sequence[Mapping[str, Any]],
     *,
     mode: str | None = None,
+    selection_integrity: str | None = None,
 ) -> str:
     path = output_dir / "review.json"
+    explicit_selection = str(selection_integrity or "").strip() or None
+    default_selection = (
+        "candidate_blind_review_packet"
+        if mode == "blind"
+        else "development_review_candidate_metadata_available"
+        if mode == "discovery"
+        else "not_recorded"
+    )
+    desired_selection = explicit_selection or default_selection
+    candidate_opened = (
+        False if mode == "blind"
+        else True if desired_selection == "passage_output_selected_audit"
+        else None
+    )
     if path.exists():
         prior = _json(path)
         if prior.get("source_fingerprints") != list(fingerprints) or prior.get("session") != str(session.resolve()):
             raise ValueError("review.json belongs to different source bytes; use another output directory")
+        if explicit_selection:
+            review_meta = prior.get("review") if isinstance(prior.get("review"), Mapping) else {}
+            current_selection = str(review_meta.get("selection_integrity") or "").strip()
+            if current_selection != explicit_selection:
+                if prior.get("findings") or prior.get("reviewed_intervals"):
+                    raise ValueError(
+                        "cannot change selection provenance after reviewed findings exist; use another output directory"
+                    )
+                review_meta = dict(review_meta)
+                review_meta["reviewer_kind"] = str(review_meta.get("reviewer_kind") or "agent_visual_review")
+                review_meta["candidate_output_opened_before_truth"] = candidate_opened
+                review_meta["selection_integrity"] = explicit_selection
+                prior["review"] = review_meta
+                _write(path, prior)
         return str(path.resolve())
     _write(path, {
         "schema_version": 1, "session": str(session.resolve()), "source_fingerprints": list(fingerprints),
         "purpose": "agent-authored reviewed findings; empty means unreviewed, never zero crossings",
         "review": {
             "reviewer_kind": "agent_visual_review",
-            "candidate_output_opened_before_truth": False if mode == "blind" else None,
-            "selection_integrity": (
-                "candidate_blind_review_packet"
-                if mode == "blind"
-                else "development_review_candidate_metadata_available"
-                if mode == "discovery"
-                else "not_recorded"
-            ),
+            "candidate_output_opened_before_truth": candidate_opened,
+            "selection_integrity": desired_selection,
         },
         "reviewed_intervals": [], "findings": [],
         "finding_template": {"case_id": "replace-me", "status": "unreviewed",
@@ -3735,6 +3764,7 @@ def packet(
     columns: int = 0,
     view: str = "auto",
     segments: Sequence[Mapping[str, Any]] | None = None,
+    selection_integrity: str | None = None,
 ) -> dict[str, Any]:
     """Build one bounded coarse-to-fine packet for an agent.
 
@@ -3760,6 +3790,8 @@ def packet(
         raise ValueError("overview_frames must be positive")
     if not 2 <= max_focus_frames <= 64:
         raise ValueError("max_focus_frames must be between 2 and 64")
+    if not 2 <= frame_budget <= 64:
+        raise ValueError("frame_budget must be between 2 and 64")
     if (start_seconds is None) != (end_seconds is None):
         raise ValueError("supply both --start and --end for focused inspection")
     if sample_fps is not None and start_seconds is None and segments is None:
@@ -3788,6 +3820,7 @@ def packet(
         "center_seconds": center_seconds, "frame_budget": frame_budget, "focus_seconds": focus_seconds,
         "sample_fps": sample_fps,
         "native_fps": native_requested,
+        "selection_integrity": selection_integrity,
         "camera": camera, "camera_width": camera_width, "columns": columns, "view": view, "segments": segments,
     }
     source_fingerprints = _packet_source_fingerprints(session, mode=mode)
@@ -3796,8 +3829,15 @@ def packet(
     )
     index_path = output_dir / "index.json"
     existing: Mapping[str, Any] | None = None
-    if (output_dir / "review.json").exists():
-        _review_draft(output_dir, session, source_fingerprints, mode=mode)
+    review_exists = (output_dir / "review.json").exists()
+    if review_exists:
+        _review_draft(
+            output_dir,
+            session,
+            source_fingerprints,
+            mode=mode,
+            selection_integrity=selection_integrity,
+        )
     if index_path.is_file():
         existing = _json(index_path)
         if _packet_cache_valid(
@@ -3806,8 +3846,18 @@ def packet(
             source_fingerprints=source_fingerprints,
             navigation_fingerprints=navigation_fingerprints,
         ):
-            return {**existing, "review_path": _review_draft(output_dir, session, source_fingerprints, mode=mode), "reused": True}
-    _reset_stale_packet_output(output_dir, existing)
+            return {
+                **existing,
+                "review_path": _review_draft(
+                    output_dir,
+                    session,
+                    source_fingerprints,
+                    mode=mode,
+                    selection_integrity=selection_integrity,
+                ),
+                "reused": True,
+            }
+    _reset_stale_packet_output(output_dir, existing, preserve_review=review_exists)
     if ranges:
         focus = []
         for index, settings in enumerate(ranges, 1):
@@ -3896,7 +3946,13 @@ def packet(
             "session": str(session), "request": request, "source_fingerprints": source_fingerprints,
             "navigation_fingerprints": navigation_fingerprints,
             "overview": {}, "focus_windows": focus,
-            "review_path": _review_draft(output_dir, session, source_fingerprints, mode=mode),
+            "review_path": _review_draft(
+                output_dir,
+                session,
+                source_fingerprints,
+                mode=mode,
+                selection_integrity=selection_integrity,
+            ),
             "index_path": str(index_path), "reused": False,
             "next_action": _focused_next_action(focus),
         }
@@ -4120,7 +4176,13 @@ def packet(
         "focus_windows": focus,
         "contrast_windows": contrast,
         "index_path": str(index_path),
-        "review_path": _review_draft(output_dir, session, source_fingerprints, mode=mode),
+        "review_path": _review_draft(
+            output_dir,
+            session,
+            source_fingerprints,
+            mode=mode,
+            selection_integrity=selection_integrity,
+        ),
         "next_action": _focused_next_action(focus),
         "evidence_warning": "Person-stack metadata and coarse sampling are locators, not proof of event absence. Blind labels remain grounded in synchronized pixels; Passage and identity outputs stay hidden.",
         "reused": False,
@@ -4348,6 +4410,7 @@ def main() -> None:
     p.add_argument("--camera-width", type=int, default=420, help="rendered width per camera tile")
     p.add_argument("--columns", type=int, default=0, help="0 chooses a near-square contact-sheet grid automatically")
     p.add_argument("--view", choices=("auto", "timeline", "sheet", "trail", "both", "meta"), default="auto", help="auto uses aligned timelines; sheet is dense chronology, trail is motion-only localization, meta renders no pixels")
+    p.add_argument("--selection-integrity", help="selection provenance from the day plan, e.g. passage_output_selected_audit")
     p.add_argument("--meta-bin", type=float, default=1.0, help="seconds per metadata timeline bin for --view meta; lower values give deeper temporal detail")
     p.add_argument("--full", action="store_true", help="print the complete packet/metadata JSON instead of the compact agent summary")
     p.add_argument("--segments", type=Path, help='JSON list: {"seconds":[12,18],"camera":"outside","fps":2,"max_frames":16}, or {"frame_range":[1,15]}; frames are 1-based inclusive')
@@ -4492,6 +4555,7 @@ def main() -> None:
                 columns=args.columns,
                 view=args.view,
                 segments=json.loads(args.segments.read_text(encoding="utf-8")) if args.segments else None,
+                selection_integrity=args.selection_integrity,
             )
     full_stdout = bool(getattr(args, "full", False))
     print(json.dumps(result if full_stdout else _compact_cli_result(args.command, result), indent=2))

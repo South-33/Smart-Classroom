@@ -1130,6 +1130,96 @@ def test_focused_inspect_has_unique_frame_refs_and_preserves_review(tmp_path: Pa
     assert json.loads(review.read_text())["findings"] == [{"case_id": "keep-my-review"}]
 
 
+def test_focused_inspect_recovers_when_review_survives_missing_index(tmp_path: Path) -> None:
+    session = tmp_path / "session"
+    session.mkdir()
+    _write_video(session / "camera_a.mp4", fps=5, frames=10)
+    _write_video(session / "camera_b.mp4", fps=5, frames=10)
+    output = tmp_path / "review"
+    result = packet(session, output, mode="blind", start_seconds=0.2, end_seconds=0.8, frame_budget=8)
+    review_path = Path(result["review_path"])
+    review = json.loads(review_path.read_text(encoding="utf-8"))
+    review["findings"] = [{"case_id": "keep-after-render-failure"}]
+    review_path.write_text(json.dumps(review), encoding="utf-8")
+    Path(result["index_path"]).unlink()
+
+    repaired = packet(
+        session,
+        output,
+        mode="blind",
+        start_seconds=0.2,
+        end_seconds=0.8,
+        frame_budget=8,
+    )
+
+    assert repaired["reused"] is False
+    assert Path(repaired["index_path"]).is_file()
+    assert json.loads(review_path.read_text(encoding="utf-8"))["findings"] == [
+        {"case_id": "keep-after-render-failure"}
+    ]
+
+
+def test_focused_inspect_rejects_bad_frame_budget_before_touching_cached_packet(tmp_path: Path) -> None:
+    session = tmp_path / "session"
+    session.mkdir()
+    _write_video(session / "camera_a.mp4", fps=5, frames=10)
+    _write_video(session / "camera_b.mp4", fps=5, frames=10)
+    output = tmp_path / "review"
+    result = packet(session, output, mode="blind", start_seconds=0.2, end_seconds=0.8, frame_budget=8)
+    index_path = Path(result["index_path"])
+    before = index_path.read_bytes()
+
+    with pytest.raises(ValueError, match="frame_budget must be between 2 and 64"):
+        packet(session, output, mode="blind", start_seconds=0.2, end_seconds=0.8, frame_budget=65)
+
+    assert index_path.read_bytes() == before
+
+
+def test_passage_selected_inspect_records_explicit_selection_provenance(tmp_path: Path) -> None:
+    session = tmp_path / "session"
+    session.mkdir()
+    _write_video(session / "camera_a.mp4", fps=5, frames=10)
+    _write_video(session / "camera_b.mp4", fps=5, frames=10)
+    output = tmp_path / "review"
+
+    packet(
+        session,
+        output,
+        mode="discovery",
+        start_seconds=0.2,
+        end_seconds=0.8,
+        frame_budget=8,
+        selection_integrity="passage_output_selected_audit",
+    )
+
+    review = json.loads((output / "review.json").read_text(encoding="utf-8"))
+    assert review["review"]["selection_integrity"] == "passage_output_selected_audit"
+    assert review["review"]["candidate_output_opened_before_truth"] is True
+
+
+def test_empty_review_can_upgrade_to_more_specific_selection_provenance(tmp_path: Path) -> None:
+    session = tmp_path / "session"
+    session.mkdir()
+    _write_video(session / "camera_a.mp4", fps=5, frames=10)
+    _write_video(session / "camera_b.mp4", fps=5, frames=10)
+    output = tmp_path / "review"
+    packet(session, output, mode="discovery", start_seconds=0.2, end_seconds=0.8, frame_budget=8)
+
+    packet(
+        session,
+        output,
+        mode="discovery",
+        start_seconds=0.2,
+        end_seconds=0.8,
+        frame_budget=8,
+        selection_integrity="passage_output_selected_audit",
+    )
+
+    review = json.loads((output / "review.json").read_text(encoding="utf-8"))
+    assert review["review"]["selection_integrity"] == "passage_output_selected_audit"
+    assert review["review"]["candidate_output_opened_before_truth"] is True
+
+
 def test_review_promotion_freezes_source_bound_passage_truth(tmp_path: Path) -> None:
     session = tmp_path / "session-123"
     session.mkdir()

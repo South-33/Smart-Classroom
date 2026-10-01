@@ -362,7 +362,7 @@ trap - EXIT
             Write-Host "Jetson Passage review (archive stays on Jetson; only evidence is mirrored locally)"
             Write-Host "  .\dev.ps1 jetson passage-review day --date YYYY-MM-DD [--deep] [--peek]  # claims next session unless --peek"
             Write-Host "  .\dev.ps1 jetson passage-review inspect --session SESSION_ID [--from S --to S] [--fps 8|native] [--view ...]"
-            Write-Host "  .\dev.ps1 jetson passage-review label --session SESSION_ID --truth entry|exit|no_crossing --start S --end S [--notes ...]"
+            Write-Host "  .\dev.ps1 jetson passage-review label --session SESSION_ID --truth entry|exit|no_crossing --start S --end S [--notes ...] [--keep-claim]"
             Write-Host "  .\dev.ps1 jetson passage-review freeze --session SESSION_ID   # expert: re-hash source bytes and freeze reviewed truth"
             Write-Host "Local evidence mirror: output/passage/jetson_reviews/<session-id>"
             break
@@ -456,11 +456,14 @@ trap - EXIT
         if ($reviewArgs.Contains("--review")) {
             throw "Use --session with remote label; the wrapper owns the Jetson review path."
         }
+        $keepClaim = $reviewArgs.Remove("--keep-claim")
         $reviewArgs.RemoveAt($sessionIndex + 1)
         $reviewArgs.RemoveAt($sessionIndex)
         [void]$reviewArgs.Add("--review")
         [void]$reviewArgs.Add("$remoteReviewDir/review.json")
-        [void]$reviewArgs.Add("--release-claim")
+        if (-not $keepClaim) {
+            [void]$reviewArgs.Add("--release-claim")
+        }
         Invoke-CurrentRemotePython "pipeline/validation/video_agent_harness.py" (@("label") + $reviewArgs.ToArray())
         Sync-JetsonReviewMirror -RemoteRelative $remoteReviewDir -SessionId $sessionId
     }
