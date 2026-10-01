@@ -1,0 +1,228 @@
+from __future__ import annotations
+
+import json
+from pathlib import Path
+import shutil
+import time
+
+import cv2
+import numpy as np
+import pytest
+
+from pipeline.validation.video_review_harness import (
+    agent_prompt,
+    clean_packages,
+    map_refinement_time,
+    map_video_time,
+    package_inventory,
+    prepare_review_video,
+    refine_review_video,
+    stage_agent_workspace,
+)
+
+
+pytestmark = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg is required")
+
+
+def _write_video(path: Path, *, fps: float = 10.0, frames: int = 20, offset: int = 0) -> None:
+    writer = cv2.VideoWriter(
+        str(path),
+        cv2.VideoWriter_fourcc(*"mp4v"),
+        fps,
+        (96, 54),
+    )
+    assert writer.isOpened()
+    try:
+        for index in range(frames):
+            frame = np.zeros((54, 96, 3), dtype=np.uint8)
+            frame[:, :, 0] = (offset + index * 7) % 255
+            cv2.rectangle(frame, (10 + index % 20, 12), (25 + index % 20, 38), (0, 220, 0), -1)
+            writer.write(frame)
+    finally:
+        writer.release()
+
+
+def _write_timing(path: Path, *, frames: int = 20, fps: float = 10.0) -> None:
+    rows = []
+    for index in range(frames):
+        rows.append(
+            {
+                "sample_index": index,
+                "video_index": index,
+                "encoded_at_seconds": round(index / fps, 6),
+                "pair_source_offset_ms": round(index * 125.0, 3),
+                "pair_skew_ms": 5.0 + index / 10.0,
+            }
+        )
+    path.write_text(
+        "".join(json.dumps(row, separators=(",", ":")) + "\n" for row in rows),
+        encoding="utf-8",
+    )
+
+
+def test_prepare_review_video_preserves_motion_and_source_binding(tmp_path: Path) -> None:
+    session = tmp_path / "20261002_010203_abcd1234"
+    session.mkdir()
+    _write_video(session / "camera_a.mp4")
+    _write_video(session / "camera_b.mp4", offset=40)
+    _write_timing(session / "timing.jsonl")
+    output = tmp_path / "package"
+
+    package = prepare_review_video(
+        session,
+        output,
+        crf=24,
+        preset="veryfast",
+        selection_integrity="candidate_blind_navigation",
+    )
+
+    assert package["kind"] == "passage_video_native_review_package"
+    assert package["session_id"] == session.name
+    assert package["selection_integrity"] == "candidate_blind_navigation"
+    assert package["review_contract"]["candidate_output_included"] is False
+    assert package["timing"]["mode"] == "paired_media_time"
+    assert package["timing"]["player_seconds_are_truth_seconds"] is True
+    assert package["timing"]["source_timing_index_present"] is True
+    assert package["timing"]["max_pair_skew_ms"] > 0.0
+    assert package["review_contract"]["label_timebase"] == (
+        "review.mp4 player seconds (paired_media_time)"
+    )
+    assert package["agent_controls"]["inspection_fps_default"] == 8.0
+    assert package["agent_controls"]["inspection_fps_min"] == 2.0
+    assert package["agent_controls"]["inspection_fps_max"] == 30.0
+    assert package["agent_controls"]["refinement_optional"] is True
+    video = output / package["video"]["path"]
+    assert video.is_file()
+    cap = cv2.VideoCapture(str(video))
+    try:
+        assert int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)) == 192
+        assert int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT)) == 54
+        assert int(cap.get(cv2.CAP_PROP_FRAME_COUNT)) == 20
+        assert float(cap.get(cv2.CAP_PROP_FPS)) == pytest.approx(10.0, abs=0.1)
+    finally:
+        cap.release()
+    assert (output / "package.json").is_file()
+    assert sorted(path.name for path in output.iterdir()) == ["package.json", "review.mp4"]
+
+
+def test_prepare_reuses_matching_cached_package(tmp_path: Path) -> None:
+    session = tmp_path / "session"
+    session.mkdir()
+    _write_video(session / "camera_a.mp4")
+    _write_video(session / "camera_b.mp4", offset=20)
+    output = tmp_path / "package"
+
+    first = prepare_review_video(session, output)
+    first_mtime = (output / first["video"]["path"]).stat().st_mtime_ns
+    second = prepare_review_video(session, output)
+
+    assert second["cache_reused"] is True
+    assert second["last_used_unix"] >= first["last_used_unix"]
+    assert (output / second["video"]["path"]).stat().st_mtime_ns == first_mtime
+
+
+def test_map_video_time_preserves_paired_media_seconds(tmp_path: Path) -> None:
+    session = tmp_path / "session"
+    session.mkdir()
+    _write_video(session / "camera_a.mp4", fps=10.0, frames=20)
+    _write_video(session / "camera_b.mp4", fps=10.0, frames=20, offset=20)
+    _write_timing(session / "timing.jsonl", frames=20, fps=10.0)
+    output = tmp_path / "package"
+    prepare_review_video(session, output)
+
+    mapped = map_video_time(output, 0.15)
+
+    assert mapped["video_seconds"] == pytest.approx(0.15)
+    assert mapped["session_seconds"] == pytest.approx(0.15, abs=1e-6)
+    assert mapped["timing_quality"] == "paired_media_time"
+    assert mapped["source_timing_index_present"] is True
+
+
+def test_refine_review_video_slows_short_window_for_dense_static_sampling(tmp_path: Path) -> None:
+    session = tmp_path / "session"
+    session.mkdir()
+    _write_video(session / "camera_a.mp4", fps=10.0, frames=40)
+    _write_video(session / "camera_b.mp4", fps=10.0, frames=40, offset=20)
+    _write_timing(session / "timing.jsonl", frames=40, fps=10.0)
+    package_dir = tmp_path / "package"
+    prepare_review_video(session, package_dir)
+
+    refinement = refine_review_video(
+        package_dir,
+        start_seconds=1.0,
+        end_seconds=2.0,
+        inspection_fps=8.0,
+    )
+
+    path = Path(refinement["path"])
+    assert path.is_file()
+    assert refinement["slowdown_factor"] == 8.0
+    assert 7.0 <= refinement["refined_duration_seconds"] <= 8.5
+    mapped = map_refinement_time(path, 4.0)
+    assert mapped["overview_video_seconds"] == pytest.approx(1.5, abs=1e-6)
+    assert mapped["session_seconds"] == pytest.approx(1.5, abs=1e-6)
+
+
+def test_refine_review_video_rejects_unbounded_slow_output(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="exceed 120 seconds"):
+        refine_review_video(
+            tmp_path,
+            start_seconds=0.0,
+            end_seconds=20.0,
+            inspection_fps=8.0,
+        )
+
+
+def test_clean_packages_only_removes_marked_disposable_packages(tmp_path: Path) -> None:
+    root = tmp_path / "video_reviews"
+    session = tmp_path / "session"
+    session.mkdir()
+    _write_video(session / "camera_a.mp4")
+    _write_video(session / "camera_b.mp4", offset=20)
+    package_dir = root / "old"
+    prepare_review_video(session, package_dir)
+    package_path = package_dir / "package.json"
+    package = json.loads(package_path.read_text(encoding="utf-8"))
+    package["created_unix"] = time.time() - 72 * 3600
+    package["last_used_unix"] = time.time() - 72 * 3600
+    package_path.write_text(json.dumps(package), encoding="utf-8")
+    unrelated = root / "keep-me"
+    unrelated.mkdir(parents=True)
+    (unrelated / "notes.txt").write_text("not a package", encoding="utf-8")
+
+    dry = clean_packages(root, max_age_hours=48.0, dry_run=True)
+    assert dry["removed_count"] == 1
+    assert package_dir.is_dir()
+
+    result = clean_packages(root, max_age_hours=48.0)
+
+    assert result["removed_count"] == 1
+    assert not package_dir.exists()
+    assert unrelated.is_dir()
+    assert package_inventory(root)["package_count"] == 0
+
+
+def test_stage_agent_workspace_exposes_only_video(tmp_path: Path) -> None:
+    session = tmp_path / "session"
+    session.mkdir()
+    _write_video(session / "camera_a.mp4")
+    _write_video(session / "camera_b.mp4", offset=20)
+    package_dir = tmp_path / "package"
+    prepare_review_video(session, package_dir)
+    workspace = tmp_path / "agent-workspace"
+
+    result = stage_agent_workspace(package_dir, workspace)
+
+    assert result["visible_files"] == ["review.mp4"]
+    assert sorted(path.name for path in workspace.iterdir()) == ["review.mp4"]
+    assert (package_dir / "package.json").is_file()
+    assert sorted(path.name for path in package_dir.iterdir()) == ["package.json", "review.mp4"]
+
+
+def test_agent_prompt_preserves_agent_choice_with_measured_defaults() -> None:
+    prompt = agent_prompt()
+
+    assert "decide for yourself" in prompt
+    assert "2 to 30" in prompt
+    assert "8 FPS is only the measured default" in prompt
+    assert "UNKNOWN/deferred" in prompt

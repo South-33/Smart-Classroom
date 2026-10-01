@@ -20,7 +20,7 @@ def test_public_passage_cli_is_small_and_product_oriented(capsys):
         cli.main(["--help"])
     assert error.value.code == 0
     output = capsys.readouterr().out
-    for command in ("status", "review", "label", "bench", "train"):
+    for command in ("status", "review", "video", "label", "bench", "train"):
         assert command in output
     for retired in ("research", "authorize-train", "reconstruct", "train-cardinality"):
         assert retired not in output
@@ -58,3 +58,15 @@ def test_review_and_label_use_video_harness_without_model_import(monkeypatch):
         ["catalog", "--root", "recordings"],
         ["promote-passage", "--review", "r.json", "--output", "truth.json"],
     ]
+
+
+def test_video_uses_video_native_harness_without_model_import(monkeypatch):
+    imported = []
+    calls = []
+    monkeypatch.setattr(cli, "import_module", lambda *args, **kwargs: imported.append((args, kwargs)))
+    monkeypatch.setattr(cli, "_run_video_native", calls.append)
+
+    cli.main(["video", "inventory", "--root", "output/passage/video_reviews"])
+
+    assert imported == []
+    assert calls == [["inventory", "--root", "output/passage/video_reviews"]]

@@ -33,6 +33,7 @@ The active commands are intentionally limited to:
 ```text
 status   show model/deployment/benchmark state
 review   catalog and inspect retained recordings
+video    prepare/manage whole-video review packages for video-capable agents
 label    freeze one visual review into source-bound ground truth
 bench    audit or score the reviewed-real benchmark
 train    train the synthetic-only Passage model
@@ -52,7 +53,89 @@ Generated contact sheets, replay traces, reports and model experiments belong un
 
 The recording archive is much larger than the benchmark. Do not watch it linearly.
 
-The normal agent workflow has three commands: `day`, `inspect`, and `label`. For high-throughput agent review, prefer **batched first looks** so SSH/SCP setup is amortized across several independent sessions:
+There are now **two evidence transports over the same authoritative review state**:
+
+- **image-only agents** use the existing adaptive timeline/sheet/refine harness;
+- **video-capable agents** use the whole-video transport below, then write decisions with the exact same `passage-review label|apply|freeze` commands.
+
+Do not fork truth or review state by model capability. A session reviewed by a video-capable agent must remain resumable by an image-only agent and vice versa.
+
+### Video-capable agents
+
+For an agent that can inspect video directly, keep the workflow simple: claim with the normal planner, pull one compact paired overview, let the agent watch it with its normal media/file tool, and let the **agent decide** whether any interval needs another look, what interval to inspect, and what temporal density is useful. Then write decisions through the normal review API.
+
+```powershell
+.\dev.ps1 jetson passage-review day --date 2026-09-30
+.\dev.ps1 jetson passage-video prepare --session <session-id> --selection-integrity candidate_blind_navigation
+```
+
+The second command renders a single H.264 MP4 with **INSIDE on the left and OUTSIDE on the right**, preserving the saved video frame rate while capping each camera at **480 px wide by default**. It writes `review.mp4` plus a small `package.json` under `output/passage/video_reviews/<session-id>/`. The package binds both source MP4 SHA-256 hashes, records pair-skew/source-timing diagnostics, and contains no Passage candidate output. The Jetson transport directory is deleted immediately after the package is pulled; the recording archive and authoritative `output/passage/reviews/<session-id>` state are untouched.
+
+This is intentionally analogous to Google's agentic-video pattern, but it does **not** require Gemini API integration. Google's current Gemini video documentation says normal static video processing samples about **1 FPS**, while agentic processing dynamically navigates the timeline and adjusts frame rate/resolution around relevant segments. Antigravity's `view_file(review.mp4)` path was verified as the native media-ingestion step through CLI `stream-json` traces. Treat `review.mp4` as a fast **overview**, not guaranteed every-frame proof.
+
+If a possible crossing, false transfer or doorway disappearance could change interpretation between one-second samples, refine that short window before deciding:
+
+```powershell
+.\dev.ps1 validate passage video refine `
+  --package output/passage/video_reviews/<session-id> `
+  --start 204 --end 207 --inspection-fps 8
+```
+
+`refine` does not make an image sheet. It samples the selected overview interval at the requested inspection rate and spaces those unique source frames one second apart in a normal MP4. A media reader that samples about one frame/second therefore sees roughly 8 original temporal samples/second when `--inspection-fps 8` is used. **Eight is a measured default, not a rule.** The agent may choose any supported rate from **2 to 30 FPS**, use no refinement at all, refine more than one genuinely ambiguous window, or switch to the image/native-frame harness when that is the better proof. Keep each source window focused: the harness refuses refinements whose slowed output would exceed two minutes. The goal is enough evidence for a conservative decision, not mechanically maximizing FPS.
+
+When the reviewer quotes a timestamp from the slowed refinement, map that clock too:
+
+```powershell
+.\dev.ps1 validate passage video map-refine-time `
+  --refinement output/passage/video_reviews/<session-id>/refinements/<refine>.mp4 `
+  --refine-time 10 --refine-end 14
+```
+
+Measured Antigravity/Gemini 3.8 Flash Medium runs support **480 px per camera as a strong default overview**, not a mandatory resolution. In final-schema checks, a two-crossing clip completed in **28.9 s / 30.4k input tokens** with 2/2 certified crossings found, and a pure hard-negative clip completed in **25.5 s / 29.8k tokens** with zero crossing violations. A longer crossing-plus-hard-negative clip completed in **46.3 s / 47.0k tokens** and found the correct event/negative, but its overview crossing interval was coarse. An 8 FPS refinement of the 0.2-second certified transfer completed in **31.0 s / 30.4k tokens** and reduced midpoint error from about **2.0 s to 0.25 s**. A 15 FPS refinement took slightly longer/more tokens and produced a less useful interval **on that case**. That result justifies the 8 FPS default; it does not ban 15 FPS or other rates when an agent judges them useful. Earlier full-width runs of similar material exceeded the 90-second headless timeout with much higher token use. Use measured defaults to start cheaply, then let the reviewer choose the evidence it needs.
+
+The harness can print the concise agent operating prompt directly:
+
+```powershell
+.\dev.ps1 validate passage video prompt
+```
+
+That prompt intentionally describes the available evidence/tools and conservative truth rules without prescribing a fixed sequence of refinements. The model owns the review strategy inside those safety/provenance boundaries.
+
+The paired transport is also much smaller than pulling both source videos. On a measured five-minute 15 FPS Campus recording, the two source MP4s were **13.66 MiB** total and the default CRF-24 side-by-side package was **2.16 MiB**, about **6.3x smaller**, while retaining the full encoded 15 FPS motion sequence. Do not lower quality further just to save bytes unless a real transfer measurement shows it is necessary.
+
+For coding agents such as Antigravity, do not place truth, package metadata or old answers beside the review MP4 before the visual decision. Use an isolated workspace when practical:
+
+```powershell
+.\dev.ps1 validate passage video stage `
+  --package output/passage/video_reviews/<session-id> `
+  --workspace output/passage/video_workspaces/<session-id>
+```
+
+`stage` exposes only `review.mp4`; package/provenance metadata remain outside the agent-visible workspace until after the visual decision. This prevents a smart coding agent from accidentally "reviewing" metadata or a previous answer instead of pixels.
+
+For the video-native path, **`review.mp4` player seconds are the Passage label clock**. Recorder source timing remains audit metadata only. `map-time` is therefore a validator/bounds check, not a second clock conversion:
+
+```powershell
+.\dev.ps1 validate passage video map-time `
+  --package output/passage/video_reviews/<session-id> `
+  --video-time 120.0 --video-end 121.0
+```
+
+The command returns the same player/session seconds plus the nearest encoded frame and pair-skew diagnostics. Only slowed refinement clips have a different player clock; convert those with `map-refine-time` before labeling.
+
+The local video packages are a **disposable cache**, not evidence authority. Keep storage bounded with:
+
+```powershell
+.\dev.ps1 validate passage video inventory --root output/passage/video_reviews
+.\dev.ps1 validate passage video clean --root output/passage/video_reviews --max-age-hours 48 --max-total-gb 4 --dry-run
+.\dev.ps1 validate passage video clean --root output/passage/video_reviews --max-age-hours 48 --max-total-gb 4
+```
+
+`clean` deletes only directories carrying the explicit `passage_video_native_review_package` + `disposable_review_cache` marker. It never deletes the Jetson recording archive, canonical truth, or authoritative review state.
+
+### Image-only agents
+
+For image-only models, the normal workflow remains `day`, `inspect`, and `label`. For high-throughput image review, prefer **batched first looks** so SSH/SCP setup is amortized across several independent sessions:
 
 ```powershell
 .\dev.ps1 jetson passage-review batch --date 2026-09-22 --count 4 --frames 8

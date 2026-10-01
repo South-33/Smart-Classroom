@@ -1,0 +1,670 @@
+"""Video-native Passage review transport for multimodal agents.
+
+The image review harness remains the universal fallback.  This sibling only
+prepares compact paired video evidence for agents that can inspect MP4s
+directly.  It never calls a model and never writes Passage truth.
+
+Authoritative review state stays in the existing Passage review workflow.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import math
+from pathlib import Path
+import shutil
+import subprocess
+import time
+from typing import Any, Mapping
+
+import cv2
+
+
+PACKAGE_FILENAME = "package.json"
+VIDEO_FILENAME = "review.mp4"
+PACKAGE_SCHEMA_VERSION = 4
+REFINEMENT_SCHEMA_VERSION = 1
+
+
+def _write_json(path: Path, payload: Mapping[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_name(path.name + ".tmp")
+    temporary.write_text(
+        json.dumps(dict(payload), indent=2, sort_keys=True) + "\n",
+        encoding="utf-8",
+    )
+    temporary.replace(path)
+
+
+def _sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _session_videos(session: Path) -> tuple[Path, Path]:
+    result: list[Path] = []
+    for names in (("camera_a.mp4", "cam_A.mp4"), ("camera_b.mp4", "cam_B.mp4")):
+        found = next((session / name for name in names if (session / name).is_file()), None)
+        if found is None:
+            raise FileNotFoundError(f"paired Passage videos are incomplete in {session}")
+        result.append(found)
+    return result[0], result[1]
+
+
+def _probe(path: Path) -> dict[str, Any]:
+    capture = cv2.VideoCapture(str(path))
+    if not capture.isOpened():
+        capture.release()
+        raise RuntimeError(f"could not open video: {path}")
+    try:
+        fps = float(capture.get(cv2.CAP_PROP_FPS))
+        frames = int(capture.get(cv2.CAP_PROP_FRAME_COUNT))
+        width = int(capture.get(cv2.CAP_PROP_FRAME_WIDTH))
+        height = int(capture.get(cv2.CAP_PROP_FRAME_HEIGHT))
+    finally:
+        capture.release()
+    if fps <= 0 or frames <= 0 or width <= 0 or height <= 0:
+        raise RuntimeError(f"invalid video metadata: {path}")
+    return {
+        "path": str(path.resolve()),
+        "fps": round(fps, 6),
+        "frame_count": frames,
+        "duration_seconds": round(frames / fps, 6),
+        "width": width,
+        "height": height,
+        "bytes": path.stat().st_size,
+        "sha256": _sha256(path),
+    }
+
+
+def _timing_rows(session: Path) -> list[dict[str, Any]]:
+    path = session / "timing.jsonl"
+    if not path.is_file():
+        return []
+    rows: list[dict[str, Any]] = []
+    with path.open("r", encoding="utf-8") as handle:
+        for line in handle:
+            raw = line.strip()
+            if not raw:
+                continue
+            try:
+                value = json.loads(raw)
+            except json.JSONDecodeError:
+                continue
+            if isinstance(value, dict):
+                rows.append(value)
+    return rows
+
+
+def _timing_summary(session: Path) -> dict[str, Any]:
+    """Record source-timing diagnostics while keeping labels on media time."""
+    raw_rows = _timing_rows(session)
+    skews: list[float] = []
+    encoded: list[float] = []
+    for row in raw_rows:
+        try:
+            skews.append(abs(float(row["pair_skew_ms"])))
+        except (KeyError, TypeError, ValueError):
+            pass
+        try:
+            encoded.append(float(row["encoded_at_seconds"]))
+        except (KeyError, TypeError, ValueError):
+            pass
+    skews.sort()
+    p95 = None
+    if skews:
+        p95 = skews[min(len(skews) - 1, math.ceil(0.95 * len(skews)) - 1)]
+    return {
+        "mode": "paired_media_time",
+        "master_camera": "inside",
+        "player_seconds_are_truth_seconds": True,
+        "source_timing_index_present": bool(raw_rows),
+        "source_timing_row_count": len(raw_rows),
+        "max_pair_skew_ms": None if not skews else round(max(skews), 6),
+        "p95_pair_skew_ms": None if p95 is None else round(p95, 6),
+        "last_encoded_at_seconds": None if not encoded else round(max(encoded), 6),
+        "note": (
+            "Recorder timing is audit metadata only. Passage review labels use review.mp4 "
+            "player seconds on the shared paired-media timeline."
+        ),
+    }
+
+
+def _ffmpeg() -> str:
+    value = shutil.which("ffmpeg")
+    if not value:
+        raise RuntimeError("ffmpeg is required for video-native review packages")
+    return value
+
+
+def prepare_review_video(
+    session: Path,
+    output_dir: Path,
+    *,
+    camera_width: int = 480,
+    crf: int = 24,
+    preset: str = "veryfast",
+    overwrite: bool = False,
+    selection_integrity: str | None = None,
+) -> dict[str, Any]:
+    if camera_width < 160:
+        raise ValueError("camera_width must be at least 160")
+    if not 0 <= crf <= 51:
+        raise ValueError("crf must be between 0 and 51")
+    allowed_presets = {"ultrafast", "superfast", "veryfast", "faster", "fast", "medium", "slow"}
+    if preset not in allowed_presets:
+        raise ValueError("unsupported x264 preset")
+    session = session.resolve()
+    output_dir = output_dir.resolve()
+    if not session.is_dir():
+        raise FileNotFoundError(f"recording session does not exist: {session}")
+    inside, outside = _session_videos(session)
+    inside_meta = _probe(inside)
+    outside_meta = _probe(outside)
+    if abs(float(inside_meta["fps"]) - float(outside_meta["fps"])) > 0.01:
+        raise ValueError("paired cameras have different encoded frame rates")
+    if int(inside_meta["frame_count"]) != int(outside_meta["frame_count"]):
+        raise ValueError("paired cameras have different encoded frame counts")
+    target_width = min(camera_width, int(inside_meta["width"]), int(outside_meta["width"]))
+    timing = _timing_summary(session)
+
+    package_path = output_dir / PACKAGE_FILENAME
+    video_path = output_dir / VIDEO_FILENAME
+    if not overwrite and package_path.is_file() and video_path.is_file():
+        try:
+            prior = json.loads(package_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError, TypeError):
+            prior = None
+        if isinstance(prior, dict) and prior.get("schema_version") == PACKAGE_SCHEMA_VERSION:
+            sources = prior.get("sources") or {}
+            encode = prior.get("encode") or {}
+            if (
+                (sources.get("inside") or {}).get("sha256") == inside_meta["sha256"]
+                and (sources.get("outside") or {}).get("sha256") == outside_meta["sha256"]
+                and int(encode.get("camera_width", -1)) == target_width
+                and int(encode.get("crf", -1)) == crf
+                and str(encode.get("preset") or "") == preset
+            ):
+                prior["cache_reused"] = True
+                prior["last_used_unix"] = time.time()
+                _write_json(package_path, prior)
+                return prior
+
+    output_dir.mkdir(parents=True, exist_ok=True)
+    temporary = video_path.with_name("review.tmp.mp4")
+    filter_graph = (
+        f"[0:v]scale={target_width}:-2[inside];"
+        f"[1:v]scale={target_width}:-2[outside];"
+        "[inside][outside]hstack=inputs=2[v]"
+    )
+    command = [
+        _ffmpeg(), "-y", "-hide_banner", "-loglevel", "error",
+        "-i", str(inside), "-i", str(outside),
+        "-filter_complex", filter_graph, "-map", "[v]", "-an",
+        "-c:v", "libx264", "-preset", preset, "-crf", str(crf),
+        "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(temporary),
+    ]
+    completed = subprocess.run(command, check=False, capture_output=True, text=True)
+    if completed.returncode:
+        temporary.unlink(missing_ok=True)
+        raise RuntimeError(f"ffmpeg review encode failed: {completed.stderr.strip()}")
+    temporary.replace(video_path)
+    review_meta = _probe(video_path)
+    now = time.time()
+    package = {
+        "schema_version": PACKAGE_SCHEMA_VERSION,
+        "kind": "passage_video_native_review_package",
+        "session_id": session.name,
+        "created_unix": now,
+        "last_used_unix": now,
+        "disposable_review_cache": True,
+        "source_session": str(session),
+        "selection_integrity": selection_integrity,
+        "sources": {"inside": inside_meta, "outside": outside_meta},
+        "video": {
+            **review_meta,
+            "path": VIDEO_FILENAME,
+            "sha256": _sha256(video_path),
+            "layout": "left=inside,right=outside",
+        },
+        "encode": {
+            "codec": "h264/libx264",
+            "crf": crf,
+            "preset": preset,
+            "camera_width": target_width,
+            "source_bytes": int(inside_meta["bytes"]) + int(outside_meta["bytes"]),
+            "transport_bytes": int(review_meta["bytes"]),
+            "compression_ratio": round(
+                (int(inside_meta["bytes"]) + int(outside_meta["bytes"]))
+                / max(1, int(review_meta["bytes"])),
+                3,
+            ),
+        },
+        "timing": timing,
+        "review_contract": {
+            "pixels_decide_truth": True,
+            "candidate_output_included": False,
+            "whole_video_first": True,
+            "label_timebase": "review.mp4 player seconds (paired_media_time)",
+            "crossing_requires": "coherent source-to-destination threshold traversal supported by both views",
+            "brief_simultaneous_visibility_allowed": "camera fields can overlap and saved frames can be slightly skewed",
+            "insufficient_alone": [
+                "one-sided appearance/disappearance",
+                "visual resemblance without motion continuity",
+            ],
+            "negative_truth_requires_reviewed_coverage": True,
+            "ambiguous_or_unusable_evidence": "UNKNOWN/defer",
+        },
+        "agent_controls": {
+            "refinement_optional": True,
+            "inspection_fps_default": 8.0,
+            "inspection_fps_min": 2.0,
+            "inspection_fps_max": 30.0,
+            "camera_width_default": 480,
+            "camera_width_is_overrideable_at_prepare": True,
+            "note": (
+                "Defaults are measured starting points, not review policy. The reviewing agent "
+                "chooses whether to refine, which window to inspect, and what temporal density is useful."
+            ),
+        },
+        "cache_reused": False,
+    }
+    _write_json(package_path, package)
+    return package
+
+
+def _load_package(package_path: Path) -> tuple[Path, dict[str, Any]]:
+    path = package_path.resolve()
+    if path.is_dir():
+        path = path / PACKAGE_FILENAME
+    package = json.loads(path.read_text(encoding="utf-8-sig"))
+    if package.get("kind") != "passage_video_native_review_package":
+        raise ValueError("not a Passage video-native review package")
+    return path, package
+
+
+def map_video_time(package_path: Path, video_seconds: float) -> dict[str, Any]:
+    if not math.isfinite(video_seconds) or video_seconds < 0:
+        raise ValueError("video_seconds must be a non-negative finite number")
+    _package_file, package = _load_package(package_path)
+    video = package.get("video") or {}
+    duration = float(video.get("duration_seconds") or 0.0)
+    fps = float(video.get("fps") or 0.0)
+    tolerance = 1.0 / fps if fps > 0 else 0.001
+    if duration > 0 and video_seconds > duration + tolerance:
+        raise ValueError(f"video_seconds {video_seconds:.6f} exceeds review duration {duration:.6f}")
+    nearest_frame = None
+    if fps > 0:
+        frame_count = int(video.get("frame_count") or 0)
+        nearest_frame = max(0, int(round(video_seconds * fps)))
+        if frame_count > 0:
+            nearest_frame = min(frame_count - 1, nearest_frame)
+    timing = package.get("timing") or {}
+    return {
+        "session_id": package.get("session_id"),
+        "video_seconds": round(video_seconds, 6),
+        "session_seconds": round(video_seconds, 6),
+        "timing_quality": "paired_media_time",
+        "nearest_frame": nearest_frame,
+        "source_timing_index_present": timing.get("source_timing_index_present"),
+        "max_pair_skew_ms": timing.get("max_pair_skew_ms"),
+    }
+
+
+def refine_review_video(
+    package_path: Path,
+    *,
+    start_seconds: float,
+    end_seconds: float,
+    inspection_fps: float = 8.0,
+    output_path: Path | None = None,
+    overwrite: bool = False,
+) -> dict[str, Any]:
+    """Slow one short overview window for denser temporal inspection."""
+    if not math.isfinite(start_seconds) or start_seconds < 0:
+        raise ValueError("start_seconds must be a non-negative finite number")
+    if not math.isfinite(end_seconds) or end_seconds <= start_seconds:
+        raise ValueError("end_seconds must be greater than start_seconds")
+    if not math.isfinite(inspection_fps) or not 2 <= inspection_fps <= 30:
+        raise ValueError("inspection_fps must be between 2 and 30")
+    if (end_seconds - start_seconds) * inspection_fps > 120:
+        raise ValueError("refined output would exceed 120 seconds; narrow the source window")
+    package_file, package = _load_package(package_path)
+    package["last_used_unix"] = time.time()
+    _write_json(package_file, package)
+    source_video = package_file.parent / str((package.get("video") or {}).get("path") or VIDEO_FILENAME)
+    source_meta = _probe(source_video)
+    duration = float(source_meta["duration_seconds"])
+    if start_seconds >= duration:
+        raise ValueError("refinement start is outside the review video")
+    end_seconds = min(end_seconds, duration)
+    if output_path is None:
+        token = f"{start_seconds:.3f}-{end_seconds:.3f}-{inspection_fps:g}x".replace(".", "p")
+        output_path = package_file.parent / "refinements" / f"refine-{token}.mp4"
+    else:
+        output_path = output_path.resolve()
+    metadata_path = output_path.with_suffix(".json")
+    if output_path.is_file() and metadata_path.is_file() and not overwrite:
+        prior = json.loads(metadata_path.read_text(encoding="utf-8-sig"))
+        if (
+            prior.get("kind") == "passage_video_refinement"
+            and prior.get("source_video_sha256") == source_meta["sha256"]
+            and float(prior.get("start_seconds", -1)) == start_seconds
+            and float(prior.get("end_seconds", -1)) == end_seconds
+            and float(prior.get("inspection_fps", -1)) == inspection_fps
+        ):
+            prior["cache_reused"] = True
+            return prior
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = output_path.with_name(output_path.stem + ".tmp.mp4")
+    source_duration = end_seconds - start_seconds
+    command = [
+        _ffmpeg(), "-y", "-hide_banner", "-loglevel", "error",
+        "-ss", f"{start_seconds:.6f}", "-i", str(source_video), "-an",
+        "-vf", (
+            f"trim=duration={source_duration:.6f},"
+            f"setpts=PTS-STARTPTS,fps={inspection_fps:g},"
+            "setpts=N/(1*TB)"
+        ),
+        "-fps_mode", "vfr",
+        "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
+        "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(temporary),
+    ]
+    completed = subprocess.run(command, check=False, capture_output=True, text=True)
+    if completed.returncode:
+        temporary.unlink(missing_ok=True)
+        raise RuntimeError(f"ffmpeg refinement encode failed: {completed.stderr.strip()}")
+    temporary.replace(output_path)
+    refined_meta = _probe(output_path)
+    canonical_start = map_video_time(package_file, start_seconds)
+    canonical_end = map_video_time(package_file, end_seconds)
+    result = {
+        "schema_version": REFINEMENT_SCHEMA_VERSION,
+        "kind": "passage_video_refinement",
+        "session_id": package.get("session_id"),
+        "source_package": str(package_file),
+        "source_video_sha256": source_meta["sha256"],
+        "path": str(output_path),
+        "sha256": _sha256(output_path),
+        "start_seconds": start_seconds,
+        "end_seconds": end_seconds,
+        "inspection_fps": inspection_fps,
+        "slowdown_factor": inspection_fps,
+        "refined_duration_seconds": refined_meta["duration_seconds"],
+        "refined_bytes": refined_meta["bytes"],
+        "mapping": {
+            "overview_video_seconds_formula": f"{start_seconds:.6f} + refine_seconds / {inspection_fps:g}",
+            "canonical_session_start_seconds": canonical_start["session_seconds"],
+            "canonical_session_end_seconds": canonical_end["session_seconds"],
+            "timing_quality": canonical_start["timing_quality"],
+        },
+        "cache_reused": False,
+    }
+    _write_json(metadata_path, result)
+    return result
+
+
+def map_refinement_time(refinement_path: Path, refine_seconds: float) -> dict[str, Any]:
+    if not math.isfinite(refine_seconds) or refine_seconds < 0:
+        raise ValueError("refine_seconds must be a non-negative finite number")
+    metadata_path = refinement_path.resolve()
+    if metadata_path.suffix.lower() == ".mp4":
+        metadata_path = metadata_path.with_suffix(".json")
+    refinement = json.loads(metadata_path.read_text(encoding="utf-8-sig"))
+    if refinement.get("kind") != "passage_video_refinement":
+        raise ValueError("not a Passage video refinement")
+    factor = float(refinement["slowdown_factor"])
+    overview_seconds = float(refinement["start_seconds"]) + refine_seconds / factor
+    overview_seconds = min(overview_seconds, float(refinement["end_seconds"]))
+    mapped = map_video_time(Path(str(refinement["source_package"])), overview_seconds)
+    return {
+        "session_id": refinement.get("session_id"),
+        "refine_seconds": round(refine_seconds, 6),
+        "overview_video_seconds": round(overview_seconds, 6),
+        "session_seconds": mapped["session_seconds"],
+        "timing_quality": mapped["timing_quality"],
+        "nearest_frame": mapped["nearest_frame"],
+    }
+
+
+def _directory_bytes(path: Path) -> int:
+    return sum(item.stat().st_size for item in path.rglob("*") if item.is_file())
+
+
+def package_inventory(root: Path) -> dict[str, Any]:
+    root = root.resolve()
+    rows: list[dict[str, Any]] = []
+    if root.is_dir():
+        for package_path in sorted(root.rglob(PACKAGE_FILENAME)):
+            try:
+                package = json.loads(package_path.read_text(encoding="utf-8-sig"))
+            except (OSError, ValueError, TypeError):
+                continue
+            if package.get("kind") != "passage_video_native_review_package":
+                continue
+            directory = package_path.parent
+            last_used = float(package.get("last_used_unix") or package.get("created_unix") or 0.0)
+            rows.append(
+                {
+                    "session_id": package.get("session_id"),
+                    "package_dir": str(directory),
+                    "created_unix": float(package.get("created_unix") or 0.0),
+                    "last_used_unix": last_used,
+                    "age_hours": round(max(0.0, time.time() - last_used) / 3600.0, 3),
+                    "bytes": _directory_bytes(directory),
+                    "video_present": (directory / VIDEO_FILENAME).is_file(),
+                    "timebase": (package.get("timing") or {}).get("mode"),
+                }
+            )
+    return {
+        "root": str(root),
+        "package_count": len(rows),
+        "total_bytes": sum(int(row["bytes"]) for row in rows),
+        "packages": rows,
+    }
+
+
+def stage_agent_workspace(package_path: Path, workspace: Path, *, overwrite: bool = False) -> dict[str, Any]:
+    package_file, package = _load_package(package_path)
+    source_video = package_file.parent / str((package.get("video") or {}).get("path") or VIDEO_FILENAME)
+    workspace = workspace.resolve()
+    if workspace.exists() and any(workspace.iterdir()) and not overwrite:
+        raise ValueError(f"review workspace is not empty: {workspace}")
+    if overwrite and workspace.exists():
+        shutil.rmtree(workspace)
+    workspace.mkdir(parents=True, exist_ok=True)
+    target = workspace / VIDEO_FILENAME
+    try:
+        target.hardlink_to(source_video)
+        transport = "hardlink"
+    except OSError:
+        shutil.copy2(source_video, target)
+        transport = "copy"
+    return {
+        "session_id": package.get("session_id"),
+        "workspace": str(workspace),
+        "video": str(target),
+        "bytes": target.stat().st_size,
+        "transport": transport,
+        "visible_files": [VIDEO_FILENAME],
+        "package": str(package_file),
+    }
+
+
+def clean_packages(
+    root: Path,
+    *,
+    max_age_hours: float = 48.0,
+    max_total_bytes: int = 4 * 1024 * 1024 * 1024,
+    dry_run: bool = False,
+) -> dict[str, Any]:
+    if max_age_hours < 0 or max_total_bytes < 0:
+        raise ValueError("cache limits must be non-negative")
+    inventory = package_inventory(root)
+    rows = sorted(inventory["packages"], key=lambda row: (float(row["last_used_unix"]), str(row["package_dir"])))
+    total = sum(int(row["bytes"]) for row in rows)
+    now = time.time()
+    victims: list[dict[str, Any]] = []
+    for row in rows:
+        age = max(0.0, now - float(row["last_used_unix"])) / 3600.0
+        if age > max_age_hours or total > max_total_bytes:
+            victims.append(row)
+            total -= int(row["bytes"])
+    removed: list[str] = []
+    removed_bytes = 0
+    for row in victims:
+        directory = Path(str(row["package_dir"]))
+        package_path = directory / PACKAGE_FILENAME
+        try:
+            package = json.loads(package_path.read_text(encoding="utf-8-sig"))
+        except (OSError, ValueError, TypeError):
+            continue
+        if package.get("kind") != "passage_video_native_review_package" or package.get("disposable_review_cache") is not True:
+            continue
+        removed.append(str(directory))
+        removed_bytes += int(row["bytes"])
+        if not dry_run:
+            shutil.rmtree(directory)
+    return {
+        "root": str(Path(root).resolve()),
+        "dry_run": dry_run,
+        "removed_count": len(removed),
+        "removed_bytes": removed_bytes,
+        "remaining_bytes": total,
+        "removed": removed,
+    }
+
+
+def _compact_prepare(package: Mapping[str, Any]) -> dict[str, Any]:
+    timing = package.get("timing") or {}
+    return {
+        "session_id": package.get("session_id"),
+        "video": (package.get("video") or {}).get("path"),
+        "video_bytes": (package.get("video") or {}).get("bytes"),
+        "compression_ratio": (package.get("encode") or {}).get("compression_ratio"),
+        "camera_width": (package.get("encode") or {}).get("camera_width"),
+        "timebase": timing.get("mode"),
+        "player_seconds_are_truth_seconds": timing.get("player_seconds_are_truth_seconds"),
+        "max_pair_skew_ms": timing.get("max_pair_skew_ms"),
+        "source_timing_index_present": timing.get("source_timing_index_present"),
+        "package": PACKAGE_FILENAME,
+        "cache_reused": package.get("cache_reused"),
+    }
+
+
+def agent_prompt() -> str:
+    return (
+        "Review Passage from pixels. In review.mp4, LEFT=inside and RIGHT=outside. "
+        "Start with the whole-video overview, but decide for yourself whether any interval needs "
+        "denser temporal inspection. If useful, call `.\\dev.ps1 validate passage video refine` on the interval and "
+        "choose `--inspection-fps` anywhere from 2 to 30; 8 FPS is only the measured default, "
+        "not a requirement. Lower or higher density is allowed when the evidence calls for it. "
+        "A crossing needs coherent threshold traversal supported across the paired views; "
+        "one-sided appearance/disappearance or visual resemblance alone is insufficient. "
+        "Ambiguous or unusable evidence stays UNKNOWN/deferred. Overview player seconds are the "
+        "truth clock; map slowed-refinement timestamps with `.\\dev.ps1 validate passage video map-refine-time` before "
+        "labeling. Do not inspect candidate output or frozen truth before a candidate-blind visual "
+        "decision. Keep tooling feedback short and concrete when something is slow, confusing, or missing."
+    )
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Prepare Passage video evidence for video-capable review agents.")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    p = sub.add_parser("prepare", help="build/reuse one compact side-by-side review video")
+    p.add_argument("--session", type=Path, required=True)
+    p.add_argument("--output-dir", type=Path, required=True)
+    p.add_argument("--camera-width", type=int, default=480)
+    p.add_argument("--crf", type=int, default=24)
+    p.add_argument("--preset", default="veryfast")
+    p.add_argument("--overwrite", action="store_true")
+    p.add_argument("--selection-integrity")
+    p.add_argument("--full", action="store_true")
+
+    p = sub.add_parser("map-time", help="validate review-player seconds on the paired-media truth clock")
+    p.add_argument("--package", type=Path, required=True)
+    p.add_argument("--video-time", type=float, required=True)
+    p.add_argument("--video-end", type=float)
+
+    p = sub.add_parser("refine", help="slow one short suspicious overview window for denser inspection")
+    p.add_argument("--package", type=Path, required=True)
+    p.add_argument("--start", type=float, required=True)
+    p.add_argument("--end", type=float, required=True)
+    p.add_argument("--inspection-fps", type=float, default=8.0)
+    p.add_argument("--output", type=Path)
+    p.add_argument("--overwrite", action="store_true")
+
+    p = sub.add_parser("map-refine-time", help="map slowed-refinement time back to canonical session time")
+    p.add_argument("--refinement", type=Path, required=True)
+    p.add_argument("--refine-time", type=float, required=True)
+    p.add_argument("--refine-end", type=float)
+
+    p = sub.add_parser("inventory", help="show local disposable video-review cache")
+    p.add_argument("--root", type=Path, required=True)
+
+    p = sub.add_parser("stage", help="create an agent workspace containing only review.mp4")
+    p.add_argument("--package", type=Path, required=True)
+    p.add_argument("--workspace", type=Path, required=True)
+    p.add_argument("--overwrite", action="store_true")
+
+    sub.add_parser("prompt", help="print concise operating guidance for a video-capable review agent")
+
+    p = sub.add_parser("clean", help="delete only marked disposable video-review packages")
+    p.add_argument("--root", type=Path, required=True)
+    p.add_argument("--max-age-hours", type=float, default=48.0)
+    p.add_argument("--max-total-gb", type=float, default=4.0)
+    p.add_argument("--dry-run", action="store_true")
+
+    args = parser.parse_args()
+    if args.command == "prepare":
+        result = prepare_review_video(
+            args.session,
+            args.output_dir,
+            camera_width=args.camera_width,
+            crf=args.crf,
+            preset=args.preset,
+            overwrite=args.overwrite,
+            selection_integrity=args.selection_integrity,
+        )
+        print(json.dumps(result if args.full else _compact_prepare(result), indent=2))
+    elif args.command == "map-time":
+        result: dict[str, Any] = {"start": map_video_time(args.package, args.video_time)}
+        if args.video_end is not None:
+            result["end"] = map_video_time(args.package, args.video_end)
+        print(json.dumps(result, indent=2))
+    elif args.command == "refine":
+        print(json.dumps(refine_review_video(
+            args.package,
+            start_seconds=args.start,
+            end_seconds=args.end,
+            inspection_fps=args.inspection_fps,
+            output_path=args.output,
+            overwrite=args.overwrite,
+        ), indent=2))
+    elif args.command == "map-refine-time":
+        result = {"start": map_refinement_time(args.refinement, args.refine_time)}
+        if args.refine_end is not None:
+            result["end"] = map_refinement_time(args.refinement, args.refine_end)
+        print(json.dumps(result, indent=2))
+    elif args.command == "inventory":
+        print(json.dumps(package_inventory(args.root), indent=2))
+    elif args.command == "stage":
+        print(json.dumps(stage_agent_workspace(args.package, args.workspace, overwrite=args.overwrite), indent=2))
+    elif args.command == "prompt":
+        print(agent_prompt())
+    else:
+        print(json.dumps(clean_packages(
+            args.root,
+            max_age_hours=args.max_age_hours,
+            max_total_bytes=int(max(0.0, args.max_total_gb) * 1024 * 1024 * 1024),
+            dry_run=args.dry_run,
+        ), indent=2))
+
+
+if __name__ == "__main__":
+    main()

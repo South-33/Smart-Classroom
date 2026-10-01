@@ -387,6 +387,18 @@ def test_passage_review_planner_streams_current_benchmark_without_syncing_checko
     assert 'Command = "rm -f $(Quote-BashArgument $remoteTemp)"' in front_door
 
 
+def test_passage_video_transport_is_temporary_and_separate_from_review_truth() -> None:
+    front_door = (ROOT / "jetson/deploy/jetson.ps1").read_text(encoding="utf-8")
+
+    assert '"passage-video"' in front_door
+    assert "function Sync-JetsonVideoReviewPackage" in front_door
+    assert 'Invoke-CurrentRemotePython "pipeline/validation/video_review_harness.py"' in front_door
+    assert '"output/passage/video_transports/$sessionId-' in front_door
+    assert 'Command = "rm -rf $(Quote-BashArgument $remoteTransport)"' in front_door
+    assert '"output\\passage\\video_reviews"' in front_door
+    assert "Video review package: output/passage/video_reviews/$SessionId/review.mp4" in front_door
+
+
 def test_model_preparation_has_exclusive_cuda_ownership_and_restores_engine() -> None:
     prepare = (ROOT / "jetson/deploy/prepare_models.sh").read_text(
         encoding="utf-8"

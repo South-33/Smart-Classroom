@@ -21,7 +21,7 @@ powershell -ExecutionPolicy Bypass -File jetson\deploy\jetson.ps1 plan
 #>
 param(
     [Parameter(Position = 0)]
-    [ValidateSet("deploy", "alignment", "passage-benchmark", "passage-review", "engine-deploy", "recorder-deploy", "recorder-audit-policy", "recorder-audit-from-policy", "continuity-replay", "check", "doctor", "calibrate", "health", "diagnose", "soak", "profile", "capacity", "verify-restarts", "shell", "plan", "sync", "pull", "exec", "script", "run", "readiness", "help")]
+    [ValidateSet("deploy", "alignment", "passage-benchmark", "passage-review", "passage-video", "engine-deploy", "recorder-deploy", "recorder-audit-policy", "recorder-audit-from-policy", "continuity-replay", "check", "doctor", "calibrate", "health", "diagnose", "soak", "profile", "capacity", "verify-restarts", "shell", "plan", "sync", "pull", "exec", "script", "run", "readiness", "help")]
     [string]$Action = "help",
 
     [Parameter(Position = 1, ValueFromRemainingArguments = $true)]
@@ -207,6 +207,51 @@ function Sync-JetsonReviewMirror {
     }
 }
 
+function Sync-JetsonVideoReviewPackage {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$RemoteRelative,
+        [Parameter(Mandatory = $true)]
+        [string]$SessionId
+    )
+    . $PSScriptRoot\jetson_env.ps1
+    Assert-JetsonClientTools -NeedsScp
+    $remote = $RemoteRelative.Replace("\", "/").TrimStart("./")
+    if (-not $remote -or [System.IO.Path]::IsPathRooted($remote) -or @($remote.Split("/") | Where-Object { $_ -eq ".." }).Count) {
+        throw "Remote video package must stay relative to the SmartCampus repository: $RemoteRelative"
+    }
+    if ($SessionId -notmatch '^[A-Za-z0-9_.-]+$') {
+        throw "Unsafe review session id: $SessionId"
+    }
+    $localRoot = Join-Path $repoRoot.Path "output\passage\video_reviews"
+    New-Item -ItemType Directory -Force -Path $localRoot | Out-Null
+    $localFinal = Join-Path $localRoot $SessionId
+    $localTemp = "$localFinal.incoming-$PID"
+    if (Test-Path -LiteralPath $localTemp) {
+        Remove-Item -LiteralPath $localTemp -Recurse -Force
+    }
+    $remotePath = $JetsonDefaults.RemotePath.TrimEnd("/") + "/" + $remote
+    $transfer = [System.Diagnostics.Stopwatch]::StartNew()
+    Invoke-JetsonNative "scp" @(
+        "-r",
+        "-i", $JetsonDefaults.KeyPath,
+        "-o", "ConnectTimeout=7",
+        "-o", "StrictHostKeyChecking=accept-new",
+        "$($JetsonDefaults.User)@$($JetsonDefaults.HostName)`:$remotePath",
+        $localTemp
+    ) "Could not pull Jetson video review package"
+    $transfer.Stop()
+    $bytes = (Get-ChildItem -LiteralPath $localTemp -Recurse -File | Measure-Object -Property Length -Sum).Sum
+    if ($null -eq $bytes) { $bytes = 0 }
+    if (Test-Path -LiteralPath $localFinal) {
+        Remove-Item -LiteralPath $localFinal -Recurse -Force
+    }
+    Move-Item -LiteralPath $localTemp -Destination $localFinal
+    Write-Host ("Video review transfer: {0:N2} MiB in {1:N2}s" -f ($bytes / 1MB), $transfer.Elapsed.TotalSeconds)
+    Write-Host "Video review package: output/passage/video_reviews/$SessionId/review.mp4"
+    Write-Host "Package metadata: output/passage/video_reviews/$SessionId/package.json"
+}
+
 function Merge-ReviewTransportDirectory {
     param(
         [Parameter(Mandatory = $true)]
@@ -363,6 +408,7 @@ function Show-Help {
     Write-Host "  .\dev.ps1 jetson alignment    Verify the exact deployed payload hashes"
     Write-Host "  .\dev.ps1 jetson passage-benchmark ...  Benchmark current Passage bytes in /tmp without deployment"
     Write-Host "  .\dev.ps1 jetson passage-review day|inspect|label ...  Review retained Passage footage in-place and mirror only evidence"
+    Write-Host "  .\dev.ps1 jetson passage-video prepare --session SESSION_ID  Prepare/pull one compact whole-video package for video-capable agents"
     Write-Host "  .\dev.ps1 jetson engine-deploy <paths...>    Sync engine-owned Python only and restart only the engine"
     Write-Host "  .\dev.ps1 jetson recorder-deploy <paths...>  Sync recorder Python only and restart only the recorder"
     Write-Host "  .\dev.ps1 jetson recorder-audit-policy <seconds|pause|drain-pause>  Change audit duration or pause independent audits"
@@ -544,6 +590,56 @@ trap - EXIT
     }
     "passage-benchmark" {
         Invoke-Helper "passage_benchmark.ps1" $ForwardArgs
+    }
+    "passage-video" {
+        if (-not $ForwardArgs -or $ForwardArgs.Count -eq 0 -or ([string]$ForwardArgs[0]).ToLowerInvariant() -in @("help", "--help", "-h")) {
+            Write-Host "Jetson Passage video-native review transport"
+            Write-Host "  .\dev.ps1 jetson passage-video prepare --session SESSION_ID [--camera-width 480] [--crf 24] [--selection-integrity candidate_blind_navigation]"
+            Write-Host "  Creates one temporary side-by-side MP4 on Jetson, pulls it to output/passage/video_reviews/<session-id>, then deletes the Jetson transport."
+            Write-Host "  Local tools: .\dev.ps1 validate passage video prompt|refine|map-time|map-refine-time|stage|inventory|clean ..."
+            break
+        }
+        $videoAction = ([string]$ForwardArgs[0]).ToLowerInvariant()
+        if ($videoAction -ne "prepare") {
+            throw "passage-video supports only prepare; use the local Passage video CLI for inventory, clean, and map-time"
+        }
+        $videoArgs = [System.Collections.Generic.List[string]]::new()
+        foreach ($value in @($ForwardArgs | Select-Object -Skip 1)) {
+            [void]$videoArgs.Add([string]$value)
+        }
+        $sessionIndex = $videoArgs.IndexOf("--session")
+        if ($sessionIndex -lt 0 -or $sessionIndex + 1 -ge $videoArgs.Count) {
+            throw "Remote Passage video prepare requires --session <recording-session-id>."
+        }
+        if ($videoArgs.Contains("--output-dir")) {
+            throw "Remote Passage video prepare owns --output-dir."
+        }
+        $sessionValue = ([string]$videoArgs[$sessionIndex + 1]).Replace("\", "/").TrimEnd("/")
+        if (-not $sessionValue -or $sessionValue.Contains("..") -or [System.IO.Path]::IsPathRooted($sessionValue)) {
+            throw "Remote Passage video session must be a recording id or repo-relative output/automatic_recordings path."
+        }
+        $remoteSession = if ($sessionValue.Contains("/")) { $sessionValue } else { "output/automatic_recordings/$sessionValue" }
+        if (-not $remoteSession.StartsWith("output/automatic_recordings/", [System.StringComparison]::Ordinal)) {
+            throw "Remote Passage video sessions must live under output/automatic_recordings."
+        }
+        $sessionId = ($remoteSession -split "/")[-1]
+        if ($sessionId -notmatch '^[A-Za-z0-9_.-]+$') {
+            throw "Unsafe recording session id: $sessionId"
+        }
+        $videoArgs[$sessionIndex + 1] = $remoteSession
+        $remoteTransport = "output/passage/video_transports/$sessionId-$PID-$([guid]::NewGuid().ToString('N'))"
+        [void]$videoArgs.Add("--output-dir")
+        [void]$videoArgs.Add($remoteTransport)
+        try {
+            Invoke-CurrentRemotePython "pipeline/validation/video_review_harness.py" (@("prepare") + $videoArgs.ToArray())
+            Sync-JetsonVideoReviewPackage -RemoteRelative $remoteTransport -SessionId $sessionId
+        }
+        finally {
+            Invoke-HelperDirect "jetson_exec.ps1" @{
+                Command = "rm -rf $(Quote-BashArgument $remoteTransport)"
+            }
+        }
+        break
     }
     "passage-review" {
         if (-not $ForwardArgs -or $ForwardArgs.Count -eq 0 -or ([string]$ForwardArgs[0]).ToLowerInvariant() -in @("help", "--help", "-h")) {
