@@ -234,7 +234,7 @@ def contract_payload() -> dict[str, Any]:
         },
         "optional_perception": {
             "passage_enabled": True,
-            "passage_modes": ["pilot", "retirement_residual"],
+            "passage_modes": ["pilot", "retirement_residual", "scene_crossing"],
             "note": "Passage may run live or in shadow; mode selects the implementation and shadow selects ownership.",
         },
     }
@@ -294,6 +294,7 @@ def check_config_payload(payload: Mapping[str, Any]) -> dict[str, Any]:
     required_fields = {
         "pilot": ("model_path",),
         "retirement_residual": ("model_path", "retirement_start_model_path"),
+        "scene_crossing": ("model_path",),
     }.get(mode)
     if required_fields is None:
         issues.append(f"unsupported passage.mode: {mode!r}")

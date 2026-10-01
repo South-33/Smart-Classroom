@@ -620,6 +620,14 @@ class ProductionEngine:
                     run_id=self.run_id,
                     candidate_id=passage_policy.candidate_id,
                 )
+            elif passage_policy.mode == "scene_crossing":
+                from ..passage.scene_crossing import SceneCrossingRuntime
+
+                passage_runtime = SceneCrossingRuntime(
+                    checkpoint_path=passage_policy.model_path,
+                    run_id=self.run_id,
+                    candidate_id=passage_policy.candidate_id,
+                )
             else:
                 from ..passage.pilot_runtime import PassagePilotRuntime
 

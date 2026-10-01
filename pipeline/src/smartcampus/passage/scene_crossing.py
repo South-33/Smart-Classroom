@@ -1551,12 +1551,21 @@ class SceneCrossingRuntime:
 
     settle_ms = EVENT_SUPPORT_MAX_DELAY_MS
 
-    def __init__(self, *, checkpoint_path: str | Path, run_id: str) -> None:
+    def __init__(
+        self,
+        *,
+        checkpoint_path: str | Path,
+        run_id: str,
+        candidate_id: str | None = None,
+    ) -> None:
         self.checkpoint_path = Path(checkpoint_path).expanduser().resolve()
         self.model, self.metadata, self.model_sha256 = load_scene_crossing_checkpoint(
             self.checkpoint_path
         )
         self.run_id = str(run_id)
+        self.candidate_id = str(
+            candidate_id or f"scene-crossing-{self.model_sha256[:12]}"
+        )
         self.thresholds = tuple(
             tuple(float(value) for value in row)
             for row in self.metadata["thresholds"]
@@ -1923,13 +1932,19 @@ class SceneCrossingRuntime:
         lane_index: int,
         decoded: DecodedCrossing,
         emitted_at_ms: float,
+        event_timestamp_ms: float | None = None,
     ) -> None:
+        resolved_timestamp_ms = (
+            float(decoded.evidence_timestamp_ms)
+            if event_timestamp_ms is None
+            else float(event_timestamp_ms)
+        )
         payload = {
             "event_id": f"passage:{self.run_id}:{self._event_count}",
             "revision": 1,
             "direction": decoded.direction,
             "status": "confirmed",
-            "timestamp_ms": round(decoded.evidence_timestamp_ms, 3),
+            "timestamp_ms": round(resolved_timestamp_ms, 3),
             "emitted_at_ms": round(float(emitted_at_ms), 3),
             "identity_label": None,
             "confidence": round(decoded.confidence, 6),
@@ -1945,6 +1960,22 @@ class SceneCrossingRuntime:
         }
         self._events.append(payload)
         self._event_count += 1
+
+    @staticmethod
+    def _support_event_timestamp_ms(
+        decoded: DecodedCrossing,
+        support_pair: tuple[float, int, float, int],
+    ) -> float:
+        """Keep a plausible neural time, otherwise place it inside the handoff."""
+
+        source_ms = float(support_pair[0])
+        destination_ms = float(support_pair[2])
+        lower_ms = min(source_ms, destination_ms)
+        upper_ms = max(source_ms, destination_ms)
+        evidence_ms = float(decoded.evidence_timestamp_ms)
+        if lower_ms - 1e-9 <= evidence_ms <= upper_ms + 1e-9:
+            return evidence_ms
+        return 0.5 * (source_ms + destination_ms)
 
     def _record_support_decision(
         self,
@@ -2003,6 +2034,9 @@ class SceneCrossingRuntime:
                     lane_index=lane_index,
                     decoded=decoded,
                     emitted_at_ms=now_ms,
+                    event_timestamp_ms=self._support_event_timestamp_ms(
+                        decoded, support_pair
+                    ),
                 )
                 self._consume_support_pair(
                     direction=decoded.direction,
@@ -2226,8 +2260,11 @@ class SceneCrossingRuntime:
 
     def snapshot(self) -> dict[str, Any]:
         return {
+            "enabled": True,
             "mode": "scene_crossing",
+            "candidate_id": self.candidate_id,
             "model_sha256": self.model_sha256,
+            "run_id": self.run_id,
             "thresholds": [list(row) for row in self.thresholds],
             "peak_prominence": self.peak_prominence,
             "event_support_policy": EVENT_SUPPORT_POLICY,

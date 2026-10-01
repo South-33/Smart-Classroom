@@ -143,7 +143,7 @@ def evaluate_runtime(
     if passage.get("enabled") is not True:
         failures.append("Passage must be enabled in production")
     passage_mode = str(passage.get("mode") or "").strip().lower()
-    if passage_mode not in {"pilot", "retirement_residual"}:
+    if passage_mode not in {"pilot", "retirement_residual", "scene_crossing"}:
         failures.append(f"Unsupported Passage mode: {passage.get('mode')!r}")
     if not str(passage.get("candidate_id") or "").strip():
         failures.append("Passage candidate_id is missing")

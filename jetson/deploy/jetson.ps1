@@ -718,6 +718,8 @@ trap - EXIT
             "pipeline/src/smartcampus/passage/track_sequence.py",
             "pipeline/src/smartcampus/passage/settlement.py",
             "pipeline/src/smartcampus/passage/pilot_runtime.py",
+            "pipeline/src/smartcampus/passage/scene_crossing.py",
+            "pipeline/src/smartcampus/passage/scene_crossing_p043_dense_crowd_mixed_cadence.pt",
               "pipeline/src/smartcampus/passage/retirement_residual_runtime.py",
               "pipeline/src/smartcampus/passage/scene_boundary.py",
               "pipeline/src/smartcampus/passage/scene_cardinality.py",
@@ -828,7 +830,7 @@ if not status:
 config = load_production_config('config.json')
 passage = status.get('passage') or {}
 if config.passage.enabled:
-    if config.passage.mode not in {'pilot', 'retirement_residual'}:
+    if config.passage.mode not in {'pilot', 'retirement_residual', 'scene_crossing'}:
         raise SystemExit(f'Unsupported configured Passage mode: {config.passage.mode!r}')
     if not bool(passage.get('enabled')) or passage.get('mode') != config.passage.mode:
         raise SystemExit('Live engine Passage mode does not match tracked config')

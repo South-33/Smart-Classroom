@@ -433,20 +433,13 @@ def test_production_config_projection_excludes_experiment_sections(tmp_path: Pat
     assert config.anti_spoof.max_batch_size == 6
     assert config.anti_spoof.confirm_spoof_hits == 2
     assert config.passage.enabled is True
-    assert config.passage.mode == "retirement_residual"
+    assert config.passage.mode == "scene_crossing"
     assert config.passage.model_path is not None
-    assert config.passage.model_path.endswith("retirement_parent_seed20270421.pt")
-    assert config.passage.retirement_start_model_path is not None
-    assert config.passage.retirement_start_model_path.endswith("retirement_short_start_seed20270421.pt")
-    assert config.passage.scene_boundary_model_path is not None
-    assert config.passage.scene_boundary_model_path.endswith(
-        "retirement_scene_boundary_lifecycle_v1_seed20261120.pt"
-    )
-    assert config.passage.scene_cardinality_model_path is not None
-    assert config.passage.scene_cardinality_model_path.endswith(
-        "retirement_scene_cardinality_partial_v1_seed20261120.pt"
-    )
-    assert config.passage.candidate_id == "retirement-residual-scene-cardinality-v1-s1120"
+    assert config.passage.model_path.endswith("scene_crossing_p043_dense_crowd_mixed_cadence.pt")
+    assert config.passage.retirement_start_model_path is None
+    assert config.passage.scene_boundary_model_path is None
+    assert config.passage.scene_cardinality_model_path is None
+    assert config.passage.candidate_id == "scene-crossing-p043-dense-crowd-mixed-cadence-shadow"
     assert config.passage.shadow is True
 
 
@@ -727,7 +720,15 @@ def test_production_config_rejects_scene_cardinality_model_on_pilot(tmp_path: Pa
 
 def test_production_config_scene_cardinality_requires_scene_boundary(tmp_path: Path) -> None:
     payload = _production_payload()
-    payload["passage"].pop("scene_boundary_model_path", None)
+    payload["passage"] = {
+        "enabled": True,
+        "mode": "retirement_residual",
+        "model_path": "models/passage-parent.pt",
+        "retirement_start_model_path": "models/passage-short-start.pt",
+        "scene_cardinality_model_path": "models/passage-scene-cardinality.pt",
+        "candidate_id": "retirement-cardinality-without-boundary",
+        "shadow": True,
+    }
     path = tmp_path / "production.json"
     path.write_text(json.dumps(payload), encoding="utf-8")
 

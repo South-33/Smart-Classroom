@@ -832,17 +832,26 @@ def test_scene_crossing_feature_stream_legacy_mode_drops_lost_tracklet() -> None
 def test_scene_crossing_checkpoint_binds_synthetic_contract(tmp_path: Path) -> None:
     path = _checkpoint(tmp_path / "scene-crossing.pt")
     model, metadata, sha256 = load_scene_crossing_checkpoint(path)
-    runtime = SceneCrossingRuntime(checkpoint_path=path, run_id="test")
+    runtime = SceneCrossingRuntime(
+        checkpoint_path=path,
+        run_id="test",
+        candidate_id="scene-crossing-test-candidate",
+    )
 
     assert isinstance(model, SceneCrossingModel)
     assert metadata["checkpoint_version"] == CHECKPOINT_VERSION
     assert metadata["thresholds"] == [[0.8, 0.8], [0.8, 0.8]]
-    assert runtime.snapshot()["mode"] == "scene_crossing"
-    assert runtime.snapshot()["thresholds"] == [[0.8, 0.8], [0.8, 0.8]]
+    snapshot = runtime.snapshot()
+    assert snapshot["enabled"] is True
+    assert snapshot["mode"] == "scene_crossing"
+    assert snapshot["candidate_id"] == "scene-crossing-test-candidate"
+    assert snapshot["run_id"] == "test"
+    assert snapshot["model_sha256"] == sha256
+    assert snapshot["thresholds"] == [[0.8, 0.8], [0.8, 0.8]]
     assert runtime.features.retain_lost_tracklets is True
     assert runtime.features.retain_retired_tracklets is False
     assert (
-        runtime.snapshot()["event_support_policy"]
+        snapshot["event_support_policy"]
         == "directional_count_edges_entry_source_motion_qualified_plus_balanced_counterflow"
     )
     assert runtime.features.capture_endpoint_lifecycle is True
@@ -948,6 +957,25 @@ def test_scene_crossing_runtime_defers_until_cross_camera_support(tmp_path: Path
 
     runtime._settle_pending_support(2_000.0)
     assert len(runtime.snapshot()["events"]) == 1
+
+
+def test_scene_crossing_support_timestamp_only_corrects_out_of_handoff_peak() -> None:
+    inside = DecodedCrossing(
+        direction="entry",
+        evidence_timestamp_ms=1_300.0,
+        decision_timestamp_ms=2_000.0,
+        confidence=0.9,
+    )
+    early = DecodedCrossing(
+        direction="entry",
+        evidence_timestamp_ms=900.0,
+        decision_timestamp_ms=2_000.0,
+        confidence=0.9,
+    )
+    support_pair = (1_200.0, 7, 1_800.0, 8)
+
+    assert SceneCrossingRuntime._support_event_timestamp_ms(inside, support_pair) == 1_300.0
+    assert SceneCrossingRuntime._support_event_timestamp_ms(early, support_pair) == 1_500.0
 
 
 def _record_motion_qualified_entry_support(

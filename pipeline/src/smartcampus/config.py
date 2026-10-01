@@ -873,10 +873,10 @@ class PassagePolicy:
     shadow: bool = False
 
     def __post_init__(self) -> None:
-        if self.mode not in {"pilot", "retirement_residual"}:
+        if self.mode not in {"pilot", "retirement_residual", "scene_crossing"}:
             raise ValueError(
-                "passage.mode must be 'pilot' or 'retirement_residual'; retired "
-                "Passage modes are not supported"
+                "passage.mode must be 'pilot', 'retirement_residual', or "
+                "'scene_crossing'; retired Passage modes are not supported"
             )
         if self.enabled and not self.model_path:
             raise ValueError("enabled passage runtime requires passage.model_path")
@@ -886,12 +886,18 @@ class PassagePolicy:
                     "retirement_residual passage requires "
                     "passage.retirement_start_model_path"
                 )
-        if self.mode == "pilot" and self.retirement_start_model_path:
-            raise ValueError("pilot passage must not configure retirement_start_model_path")
-        if self.mode == "pilot" and self.scene_boundary_model_path:
-            raise ValueError("pilot passage must not configure scene_boundary_model_path")
-        if self.mode == "pilot" and self.scene_cardinality_model_path:
-            raise ValueError("pilot passage must not configure scene_cardinality_model_path")
+        if self.mode in {"pilot", "scene_crossing"} and self.retirement_start_model_path:
+            raise ValueError(
+                f"{self.mode} passage must not configure retirement_start_model_path"
+            )
+        if self.mode in {"pilot", "scene_crossing"} and self.scene_boundary_model_path:
+            raise ValueError(
+                f"{self.mode} passage must not configure scene_boundary_model_path"
+            )
+        if self.mode in {"pilot", "scene_crossing"} and self.scene_cardinality_model_path:
+            raise ValueError(
+                f"{self.mode} passage must not configure scene_cardinality_model_path"
+            )
         if self.scene_boundary_model_path and self.mode != "retirement_residual":
             raise ValueError("scene_boundary_model_path requires retirement_residual passage")
         if self.scene_cardinality_model_path and self.mode != "retirement_residual":

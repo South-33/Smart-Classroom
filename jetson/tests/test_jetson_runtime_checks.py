@@ -122,6 +122,26 @@ def test_production_runtime_accepts_complete_retirement_residual_shadow() -> Non
     assert report["failures"] == []
 
 
+def test_production_runtime_accepts_scene_crossing_shadow() -> None:
+    status = _healthy_status()
+    status["passage"].update(
+        {
+            "mode": "scene_crossing",
+            "shadow": True,
+            "shadow_worker": {
+                "state": "running",
+                "dropped_batches": 0,
+                "error": None,
+            },
+        }
+    )
+
+    report = evaluate_runtime(status, _healthy_recorder())
+
+    assert report["status"] == "ok"
+    assert report["failures"] == []
+
+
 def test_production_runtime_rejects_incomplete_retirement_residual_shadow() -> None:
     status = _healthy_status()
     status["passage"].update(

@@ -88,7 +88,7 @@ def test_repo_config_is_valid_shadow_passage() -> None:
     payload = json.loads((root / "config.json").read_text(encoding="utf-8"))
     result = check_config_payload(payload)
 
-    assert payload["passage"]["mode"] == "retirement_residual"
+    assert payload["passage"]["mode"] == "scene_crossing"
     assert payload["passage"]["shadow"] is True
     assert result["canonical"] is True
     assert result["issues"] == []
@@ -105,6 +105,22 @@ def test_contract_accepts_retirement_residual_shadow() -> None:
         "model_path": "models/passage-parent.pt",
         "retirement_start_model_path": "models/passage-short-start.pt",
         "candidate_id": "retirement-residual-h512-h025",
+        "shadow": True,
+    }
+
+    result = check_config_payload(payload)
+    assert result["canonical"] is True
+    assert result["issues"] == []
+
+
+def test_contract_accepts_scene_crossing_shadow() -> None:
+    root = Path(__file__).resolve().parents[2]
+    payload = json.loads((root / "config.json").read_text(encoding="utf-8"))
+    payload["passage"] = {
+        "enabled": True,
+        "mode": "scene_crossing",
+        "model_path": "models/scene-crossing.pt",
+        "candidate_id": "scene-crossing-v46",
         "shadow": True,
     }
 
