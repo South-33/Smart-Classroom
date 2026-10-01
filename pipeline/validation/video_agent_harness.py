@@ -4599,6 +4599,8 @@ def batch_first_look(
     oversized_fallback: dict[str, Any] | None = None
     batch_selection_integrity: str | None = None
     skipped_selection_integrity_count = 0
+    batch_review_status: str | None = None
+    skipped_review_status_count = 0
 
     def build_unclaimed_job(
         *,
@@ -4647,6 +4649,12 @@ def batch_first_look(
             batch_selection_integrity = selection_integrity
         elif selection_integrity != batch_selection_integrity:
             skipped_selection_integrity_count += 1
+            continue
+        review_status = str(candidate.get("review_status") or "unreviewed").strip() or "unreviewed"
+        if batch_review_status is None:
+            batch_review_status = review_status
+        elif review_status != batch_review_status:
+            skipped_review_status_count += 1
             continue
         suggested = dict(candidate.get("suggested_inspect") or {})
         session = Path(str(suggested.get("session") or candidate.get("session") or ""))
@@ -4848,6 +4856,8 @@ def batch_first_look(
         "oversized_singleton": oversized_singleton,
         "selection_integrity": batch_selection_integrity,
         "skipped_selection_integrity_count": skipped_selection_integrity_count,
+        "review_status": batch_review_status,
+        "skipped_review_status_count": skipped_review_status_count,
         "source_budget_unfilled_slots": source_budget_unfilled_slots,
         "source_budget_underfilled": source_budget_underfilled,
         "rendered_count": len(entries),
@@ -5303,6 +5313,8 @@ def _compact_cli_result(command: str, result: Mapping[str, Any]) -> dict[str, An
                 "oversized_singleton": result.get("oversized_singleton"),
                 "selection_integrity": result.get("selection_integrity"),
                 "skipped_selection_integrity_count": result.get("skipped_selection_integrity_count"),
+                "review_status": result.get("review_status"),
+                "skipped_review_status_count": result.get("skipped_review_status_count"),
                 "source_budget_unfilled_slots": result.get("source_budget_unfilled_slots"),
                 "source_budget_underfilled": result.get("source_budget_underfilled"),
             })

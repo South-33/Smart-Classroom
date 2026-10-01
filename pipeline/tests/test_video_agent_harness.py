@@ -843,6 +843,94 @@ def test_batch_first_look_defers_oversized_leader_to_fill_smaller_work(tmp_path:
     assert not (review_root / ".claims" / large.name).exists()
 
 
+def test_batch_first_look_keeps_fresh_tier_ahead_of_started_smaller_work(tmp_path: Path) -> None:
+    root = tmp_path / "recordings"
+    review_root = tmp_path / "reviews"
+    batch_root = tmp_path / "batches"
+    root.mkdir()
+
+    fresh = root / "20260922_080000_fresh_large"
+    fresh.mkdir()
+    _write_video(fresh / "camera_a.mp4", fps=10.0, frames=200)
+    _write_video(fresh / "camera_b.mp4", fps=10.0, frames=200, offset=30)
+    (fresh / "manifest.json").write_text(json.dumps({
+        "duration_seconds": 20.0,
+        "review_summary": {
+            "has_people": True,
+            "peak_people": 1,
+            "passage_events": [{
+                "event_id": "fresh-large-event",
+                "at_seconds": 5.0,
+                "confidence": 0.999,
+                "direction": "entry",
+                "status": "confirmed",
+            }],
+        },
+    }), encoding="utf-8")
+
+    started = root / "20260922_090000_started_small"
+    started.mkdir()
+    _write_video(started / "camera_a.mp4", fps=10.0, frames=20)
+    _write_video(started / "camera_b.mp4", fps=10.0, frames=20, offset=40)
+    (started / "manifest.json").write_text(json.dumps({
+        "duration_seconds": 2.0,
+        "review_summary": {
+            "has_people": True,
+            "peak_people": 1,
+            "passage_events": [{
+                "event_id": "started-small-event",
+                "at_seconds": 0.8,
+                "confidence": 0.90,
+                "direction": "entry",
+                "status": "confirmed",
+            }],
+        },
+    }), encoding="utf-8")
+    started_review = review_root / started.name / "review.json"
+    started_review.parent.mkdir(parents=True)
+    started_review.write_text(json.dumps({
+        "schema_version": 1,
+        "session": str(started.resolve()),
+        "review": {
+            "reviewer_kind": "agent_visual_review",
+            "candidate_output_opened_before_truth": True,
+            "selection_integrity": "passage_output_selected_audit",
+        },
+        "findings": [],
+        "reviewed_intervals": [],
+    }), encoding="utf-8")
+
+    small_bytes = sum(
+        path.stat().st_size
+        for path in (started / "camera_a.mp4", started / "camera_b.mp4")
+    )
+    fresh_bytes = sum(
+        path.stat().st_size
+        for path in (fresh / "camera_a.mp4", fresh / "camera_b.mp4")
+    )
+    budget = small_bytes + 1024
+    assert fresh_bytes > budget
+
+    result = batch_first_look(
+        root,
+        date="2026-09-22",
+        batch_id="fresh-tier-test",
+        claim_owner="fresh-tier-agent",
+        count=2,
+        review_root=review_root,
+        batch_root=batch_root,
+        frame_budget=8,
+        max_source_bytes=budget,
+    )
+
+    assert result["rendered_count"] == 1
+    assert result["oversized_singleton"] is True
+    assert result["review_status"] == "unreviewed"
+    assert result["skipped_review_status_count"] >= 1
+    assert [row["session_id"] for row in result["entries"]] == [fresh.name]
+    assert not (review_root / ".claims" / started.name).exists()
+
+
 def test_batch_first_look_uses_oversized_singleton_when_nothing_smaller_fits(tmp_path: Path) -> None:
     root = tmp_path / "recordings"
     review_root = tmp_path / "reviews"
