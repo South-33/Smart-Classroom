@@ -228,6 +228,48 @@ def test_compact_review_catalog_keeps_playback_and_passage_fields_only(tmp_path)
     assert compact["recorder"] == full["recorder"]
 
 
+def test_footage_links_are_strict_about_source_coverage(tmp_path) -> None:
+    session = _make_recording(tmp_path)
+    _add_source_timing(
+        session,
+        offsets_ms=[2_000.0, 2_250.0, 4_000.0, 4_250.0],
+        coverage_started_at="2026-08-25T05:00:02.000+00:00",
+    )
+    base = datetime.fromisoformat("2026-08-25T05:00:02+00:00").timestamp()
+    library = RecordingLibrary(root=tmp_path)
+    try:
+        links = library.footage_links(
+            "2026-08-25",
+            [base + 0.1, base + 1.0, base + 2.1],
+        )
+    finally:
+        library.close()
+
+    assert links[0] == {
+        "session_id": session.name,
+        "at_seconds": pytest.approx(0.1),
+        "timing_quality": "source_indexed",
+    }
+    assert links[1] is None
+    assert links[2] == {
+        "session_id": session.name,
+        "at_seconds": pytest.approx(2.1),
+        "timing_quality": "source_indexed",
+    }
+
+
+def test_footage_links_do_not_claim_legacy_recorder_time_is_exact(tmp_path) -> None:
+    _make_recording(tmp_path)
+    base = datetime.fromisoformat("2026-08-25T05:00:00+00:00").timestamp()
+    library = RecordingLibrary(root=tmp_path)
+    try:
+        links = library.footage_links("2026-08-25", [base + 0.75])
+    finally:
+        library.close()
+
+    assert links == [None]
+
+
 def test_source_indexed_catalog_uses_actual_footage_start_duration_and_gaps(tmp_path) -> None:
     session = _make_recording(tmp_path)
     _add_source_timing(

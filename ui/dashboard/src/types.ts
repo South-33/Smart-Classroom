@@ -49,6 +49,9 @@ export interface AttendanceEvent extends UnknownRecord {
   passage_event_id?: string | null;
   detail?: string | null;
   historical_source?: string | null;
+  recording_session_id?: string | null;
+  recording_at_seconds?: number | null;
+  recording_timing_quality?: string | null;
 }
 
 export interface AttendancePayload extends UnknownRecord {
@@ -73,6 +76,7 @@ export interface AttendancePayload extends UnknownRecord {
     confidence?: number | null;
     reason?: string | null;
     session_id?: string;
+    at_seconds?: number | null;
   }>;
   error?: string;
 }
@@ -216,4 +220,6 @@ export interface RecordingOpenRequest {
   id: number;
   atMs: number;
   person?: string;
+  sessionId?: string;
+  atSeconds?: number;
 }

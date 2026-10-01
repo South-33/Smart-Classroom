@@ -95,7 +95,13 @@ it("opens attendance evidence at its exact wall-clock time instead of a nearby r
       showBoxes={false}
       showLabels={false}
       showPose={false}
-      openRequest={{ id: 1, person: "Visal", atMs: evidenceTime }}
+      openRequest={{
+        id: 1,
+        person: "Visal",
+        atMs: evidenceTime,
+        sessionId: "20260925_141635_test",
+        atSeconds: (evidenceTime - recordingStart) / 1000,
+      }}
     />,
   ));
 
@@ -103,6 +109,37 @@ it("opens attendance evidence at its exact wall-clock time instead of a nearby r
   const [, atSeconds] = vi.mocked(recordingFramePair).mock.calls.at(-1)!;
   expect(atSeconds).toBeCloseTo((evidenceTime - recordingStart) / 1000, 3);
   expect(atSeconds).toBeCloseTo(74.155, 3);
+});
+
+it("does not snap an uncovered attendance timestamp to the nearest recording", async () => {
+  const recordingStart = new Date("2026-09-25T14:21:57.697+07:00").getTime();
+  const evidenceTime = new Date("2026-09-25T14:17:49.352+07:00").getTime();
+  vi.mocked(apiGet).mockResolvedValue({
+    available: true,
+    date: "2026-09-25",
+    revision: "test-gap",
+    recordings: [{
+      session_id: "20260925_142157_test",
+      started_at: new Date(recordingStart).toISOString(),
+      duration_seconds: 180,
+      target_fps: 4,
+      playable: true,
+      videos: { A: true, B: true },
+    }],
+  });
+
+  await act(async () => root.render(
+    <RecordingsPage
+      active
+      status={null}
+      showBoxes={false}
+      showLabels={false}
+      showPose={false}
+      openRequest={{ id: 1, person: "Visal", atMs: evidenceTime }}
+    />,
+  ));
+
+  expect(recordingFramePair).not.toHaveBeenCalled();
 });
 
 it("does not poll room devices while their page is hidden", async () => {

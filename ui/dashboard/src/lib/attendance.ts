@@ -282,26 +282,26 @@ export function mergeAttendanceEvents(
       })
       .filter(Boolean),
   );
-  const recordedPresence = new Map<string, Set<string>>();
-  for (const event of historical) {
-    const kind = text(event.kind);
-    if (kind !== "seen_inside" && kind !== "seen_outside") continue;
-    const subject = text(event.subject_id);
-    const kinds = recordedPresence.get(subject) ?? new Set<string>();
-    kinds.add(kind);
-    recordedPresence.set(subject, kinds);
-  }
   const merged = journal.filter((event) => {
     const kind = text(event.kind);
-    const subject = text(event.subject_id);
     const passageId = text(event.passage_event_id).trim();
     if (passageId && recordedPassages.has(`${text(event.identity_label)}:${kind}:${passageId}`)) return false;
-    const recordedKinds = recordedPresence.get(subject);
-    if (recordedKinds?.has(kind)) return false;
-    if (recordedKinds?.size && (kind === "entry_unconfirmed" || kind === "exit_unconfirmed")) return false;
     return true;
   });
-  merged.push(...historical);
+  for (const event of historical) {
+    const kind = text(event.kind);
+    if (kind === "seen_inside" || kind === "seen_outside") {
+      const subject = text(event.subject_id);
+      const occurred = number(event.occurred_at);
+      const duplicate = merged.some((existing) => (
+        text(existing.subject_id) === subject
+        && text(existing.kind) === kind
+        && Math.abs(number(existing.occurred_at) - occurred) <= 2
+      ));
+      if (duplicate) continue;
+    }
+    merged.push(event);
+  }
   return merged.sort((a, b) => number(a.occurred_at) - number(b.occurred_at));
 }
 

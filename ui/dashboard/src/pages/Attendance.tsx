@@ -36,6 +36,18 @@ interface AttendanceRosterRow {
   statusLabel: string;
 }
 
+interface RecordingLink {
+  sessionId: string;
+  atSeconds: number;
+}
+
+function recordingLink(event: AttendanceEvent): RecordingLink | null {
+  const sessionId = String(event.recording_session_id ?? "").trim();
+  const atSeconds = Number(event.recording_at_seconds);
+  if (!sessionId || !Number.isFinite(atSeconds) || atSeconds < 0) return null;
+  return { sessionId, atSeconds };
+}
+
 function monthCells(month: string): Array<{ day: string | null; date: number | null }> {
   const [year, monthNumber] = month.split("-").map(Number);
   if (!year || !monthNumber) return [];
@@ -135,7 +147,11 @@ export function AttendancePage({
 }: {
   status: SmartCampusStatus | null;
   active?: boolean;
-  onOpenRecording?: (person: string, occurredAt: number) => void;
+  onOpenRecording?: (
+    person: string,
+    occurredAt: number,
+    recording?: { sessionId?: string | null; atSeconds?: number | null },
+  ) => void;
 }) {
   const initialMonth = monthValue(localDayKey(Date.now() / 1000));
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -318,8 +334,19 @@ export function AttendancePage({
             {reviewEvents.map((event) => {
               const occurredAt = number(event.occurred_at);
               const direction = String(event.direction || "crossing");
+              const sessionId = String(event.session_id || "").trim();
+              const atSeconds = Number(event.at_seconds);
+              const link = sessionId && Number.isFinite(atSeconds) && atSeconds >= 0
+                ? { sessionId, atSeconds }
+                : null;
               return (
-                <button type="button" key={event.event_id || occurredAt} onClick={() => occurredAt > 0 && onOpenRecording?.("", occurredAt)}>
+                <button
+                  type="button"
+                  key={event.event_id || occurredAt}
+                  disabled={!link || occurredAt <= 0}
+                  title={link ? "Open exact recording" : "Footage for this event is no longer retained"}
+                  onClick={() => link && occurredAt > 0 && onOpenRecording?.("", occurredAt, link)}
+                >
                   <span>{direction === "entry" ? "Entry" : direction === "exit" ? "Exit" : "Crossing"}</span>
                   <time>{occurredAt > 0 ? clock(occurredAt) : "--"}</time>
                 </button>
@@ -379,6 +406,7 @@ export function AttendancePage({
                       {selectedTimeline.map((moment, index) => {
                         const { event, title } = moment;
                         const isEntry = moment.side === "inside";
+                        const link = recordingLink(event);
                         const children = moment.events.slice(1);
                         const expanded = expandedTimelineMoment === moment.id;
                         return (
@@ -387,11 +415,11 @@ export function AttendancePage({
                               <time>{clock(moment.startAt)}</time>
                               <div className={`timeline-marker ${isEntry ? "is-entry" : "is-exit"}`} />
                               <div className="timeline-copy">
-                                {number(event.occurred_at) > 0 ? (
-                                  <button type="button" className="timeline-title-link" onClick={() => onOpenRecording?.(selected.label, number(event.occurred_at))} title="Open recording">
+                                {number(event.occurred_at) > 0 && link ? (
+                                  <button type="button" className="timeline-title-link" onClick={() => onOpenRecording?.(selected.label, number(event.occurred_at), link)} title="Open exact recording">
                                     <strong className={isEntry ? "entry-text" : "exit-text"}>{title}</strong>
                                   </button>
-                                ) : <strong className={isEntry ? "entry-text" : "exit-text"}>{title}</strong>}
+                                ) : <strong className={isEntry ? "entry-text" : "exit-text"} title={number(event.occurred_at) > 0 ? "Footage for this moment is no longer retained" : undefined}>{title}</strong>}
                                 {children.length ? (
                                   <button type="button" className={`timeline-branch-toggle ${expanded ? "active" : ""}`} aria-expanded={expanded} onClick={() => setExpandedTimelineMoment(expanded ? null : moment.id)}>
                                     <span>+{children.length}</span>
@@ -404,10 +432,18 @@ export function AttendancePage({
                               <div className="timeline-sub-list">
                                 {children.map((child, childIndex) => {
                                   const childIsEntry = child.kind === "seen_inside" || child.kind === "entered";
+                                  const childLink = recordingLink(child);
+                                  const childTitle = attendanceTimelineChildTitle(child, moment.events[childIndex]);
                                   return (
                                     <div className="timeline-sub-row" key={child.event_id ?? `${child.kind}-${child.occurred_at}-${childIndex}`}>
                                       <time>{clock(child.occurred_at)}</time><div className="timeline-sub-marker"><span className="timeline-sub-dot" /></div>
-                                      <div className="timeline-sub-copy"><button type="button" className="timeline-sub-link" onClick={() => onOpenRecording?.(selected.label, number(child.occurred_at))} title="Open recording"><strong className={childIsEntry ? "entry-text" : "exit-text"}>{attendanceTimelineChildTitle(child, moment.events[childIndex])}</strong></button></div>
+                                      <div className="timeline-sub-copy">
+                                        {childLink ? (
+                                          <button type="button" className="timeline-sub-link" onClick={() => onOpenRecording?.(selected.label, number(child.occurred_at), childLink)} title="Open exact recording"><strong className={childIsEntry ? "entry-text" : "exit-text"}>{childTitle}</strong></button>
+                                        ) : (
+                                          <strong className={childIsEntry ? "entry-text" : "exit-text"} title="Footage for this moment is no longer retained">{childTitle}</strong>
+                                        )}
+                                      </div>
                                     </div>
                                   );
                                 })}

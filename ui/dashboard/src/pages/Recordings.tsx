@@ -40,6 +40,7 @@ const REVIEW_FPS_CAP = 8;
 const FRAME_CACHE_SIZE = 24;
 const CATALOG_CACHE_SIZE = 4;
 const PLAYBACK_SPEEDS: PlaybackSpeed[] = [1, 2, 4];
+const ATTENDANCE_FOOTAGE_UNAVAILABLE = "Footage for this attendance event is no longer retained.";
 
 function formatClockMinute(value?: string | number): string {
   if (value === undefined || value === null || value === "") return "--";
@@ -420,13 +421,29 @@ export function RecordingsPage({
 
   const showAt = useCallback(async (
     requestedMs: number,
-    direction: "nearest" | "forward" = "nearest",
+    direction: "nearest" | "forward" | "exact" = "nearest",
     stopPlaybackOnError = true,
+    preferredSessionId?: string,
   ): Promise<{ segment: TimelineSegment; timeMs: number } | null> => {
     const currentSegments = segmentsRef.current;
-    const gap = timelineGapAt(currentSegments, requestedMs);
-    const resolved = resolveTimelineTime(currentSegments, requestedMs, direction);
-    if (!resolved) return null;
+    const gap = direction === "exact" ? null : timelineGapAt(currentSegments, requestedMs);
+    const exactSegment = direction === "exact"
+      ? currentSegments.find((segment) => (
+        (!preferredSessionId || segment.item.session_id === preferredSessionId)
+        && requestedMs >= segment.startMs
+        && requestedMs <= segment.endMs
+      ))
+      : null;
+    const resolved = direction === "exact"
+      ? (exactSegment ? { segment: exactSegment, timeMs: requestedMs } : null)
+      : resolveTimelineTime(currentSegments, requestedMs, direction);
+    if (!resolved) {
+      if (direction === "exact") {
+        setViewerError(ATTENDANCE_FOOTAGE_UNAVAILABLE);
+        setPlaying(false);
+      }
+      return null;
+    }
     if (gap) {
       const previous = [...currentSegments].reverse().find((segment) => segment.endMs <= gap.startMs + 1);
       setGapNotice({
@@ -494,7 +511,7 @@ export function RecordingsPage({
   }, [showBoxes, showLabels, showPose]);
 
   useEffect(() => {
-    if (!active || !viewerError || playing || seeking) return;
+    if (!active || !viewerError || viewerError === ATTENDANCE_FOOTAGE_UNAVAILABLE || playing || seeking) return;
     const stop = startSerialPoll(async () => {
       await showAt(positionRef.current || segmentsRef.current[0]?.startMs || 0, "nearest", false);
     }, 1500);
@@ -580,15 +597,34 @@ export function RecordingsPage({
     if (payload?.date !== requestDate) return;
 
     handledOpenRequest.current = openRequest.id;
-    if (!segments.length) return;
+    if (!segments.length) {
+      setViewerError(ATTENDANCE_FOOTAGE_UNAVAILABLE);
+      return;
+    }
     setSelectedEventId("");
-    positionRef.current = openRequest.atMs;
-    setPositionMs(openRequest.atMs);
-    // Attendance already gives us the exact evidence wall-clock timestamp.
-    // Seek that timestamp directly instead of snapping to a nearby recording
-    // group/person marker, which previously turned e.g. 14:18 into 14:16.
-    void showAt(openRequest.atMs, "nearest");
-  }, [active, date, openRequest, payload?.date, segments, showAt]);
+    let targetMs = openRequest.atMs;
+    let preferredSessionId: string | undefined;
+    if (openRequest.sessionId && Number.isFinite(openRequest.atSeconds)) {
+      const item = recordings.find((recording) => recording.session_id === openRequest.sessionId);
+      if (!item) {
+        setViewerError(ATTENDANCE_FOOTAGE_UNAVAILABLE);
+        return;
+      }
+      const startMs = recordingStartMs(item);
+      if (startMs === null) {
+        setViewerError(ATTENDANCE_FOOTAGE_UNAVAILABLE);
+        return;
+      }
+      targetMs = startMs + Math.max(0, Number(openRequest.atSeconds)) * 1000;
+      preferredSessionId = item.session_id;
+    }
+    positionRef.current = targetMs;
+    setPositionMs(targetMs);
+    // Attendance links are proof of exact retained coverage. Never turn one
+    // into a nearby clip if retention removed that source moment in the
+    // meantime.
+    void showAt(targetMs, "exact", true, preferredSessionId);
+  }, [active, date, openRequest, payload?.date, recordings, segments, showAt]);
 
   useEffect(() => {
     if (!selectedEventId) return;

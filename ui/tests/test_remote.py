@@ -242,7 +242,7 @@ def test_remote_bridge_exposes_room_control_without_sharing_credentials(tmp_path
             server_thread.join(timeout=3.0)
 
 
-def test_remote_bridge_exposes_day_attendance_with_recording_evidence(tmp_path) -> None:
+def test_remote_bridge_exposes_day_attendance_with_exact_recording_links(tmp_path, monkeypatch) -> None:
     attendance_path = tmp_path / "attendance.sqlite3"
     store = AttendanceStore(attendance_path, run_id="remote-test")
     store.record_presence(
@@ -259,6 +259,18 @@ def test_remote_bridge_exposes_day_attendance_with_recording_evidence(tmp_path) 
         ipc_dir=tmp_path / "ipc",
         attendance_path=attendance_path,
     )
+    monkeypatch.setattr(
+        server.recordings,
+        "footage_links",
+        lambda _day, occurred_at: [
+            {
+                "session_id": "20261001_120000_test",
+                "at_seconds": 12.5,
+                "timing_quality": "source_indexed",
+            }
+            for _ in occurred_at
+        ],
+    )
     server_thread = _server_thread(server)
     try:
         server_thread.start()
@@ -272,6 +284,9 @@ def test_remote_bridge_exposes_day_attendance_with_recording_evidence(tmp_path) 
         assert len(payload["journal"]["events"]) == 1
         assert payload["journal"]["events"][0]["subject_id"] == "known:Alice"
         assert payload["journal"]["events"][0]["kind"] == "seen_inside"
+        assert payload["journal"]["events"][0]["recording_session_id"] == "20261001_120000_test"
+        assert payload["journal"]["events"][0]["recording_at_seconds"] == 12.5
+        assert payload["journal"]["events"][0]["recording_timing_quality"] == "source_indexed"
         assert payload["recording"]["events"] == []
     finally:
         if server_thread.ident is not None:

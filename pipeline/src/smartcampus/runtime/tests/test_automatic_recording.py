@@ -619,6 +619,38 @@ def test_retention_overwrites_oldest_completed_recording_to_restore_reserve(tmp_
     assert "old-background" in result["deleted"]
 
 
+def test_retention_prefers_background_over_older_event_evidence(tmp_path, monkeypatch):
+    old_event = _session(
+        tmp_path,
+        "old-event",
+        RETENTION_EVENT,
+        "2026-01-01T00:00:00+00:00",
+        8_000,
+    )
+    newer_background = _session(
+        tmp_path,
+        "newer-background",
+        RETENTION_BACKGROUND,
+        "2026-01-02T00:00:00+00:00",
+        8_000,
+    )
+    retention = RecordingRetention(_policy(tmp_path, recording_reserve_bytes=1))
+
+    class Disk:
+        total = 100_000
+
+        @property
+        def free(self):
+            return 0 if newer_background.exists() else 10_000
+
+    monkeypatch.setattr("smartcampus.runtime.automatic_recording.shutil.disk_usage", lambda _path: Disk())
+    result = retention.enforce()
+
+    assert not newer_background.exists()
+    assert old_event.exists()
+    assert result["deleted"] == ["newer-background"]
+
+
 def test_retention_tries_recent_validation_audit_last(tmp_path, monkeypatch):
     audit = _session(
         tmp_path,
@@ -834,6 +866,11 @@ def test_periodic_retention_runs_off_the_recorder_sampling_thread(tmp_path, monk
         # so adding/subtracting 100 ms can round a few picoseconds above 0.1.
         assert recorder._seconds_until_next_work() <= 0.1 + 1e-6
     finally:
+        # Stop scheduling before unblocking the in-flight pass. With the
+        # production start-to-start cadence, a pass that runs longer than this
+        # test's 20 ms interval is immediately due again; releasing first makes
+        # a second run race the shutdown assertion.
+        recorder._retention_stop_event.set()
         release.set()
         deadline = time.monotonic() + 1.0
         while recorder._retention_running and time.monotonic() < deadline:

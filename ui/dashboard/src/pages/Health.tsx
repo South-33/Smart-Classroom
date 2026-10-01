@@ -213,6 +213,10 @@ export function HealthPage({ status }: { status: SmartCampusStatus | null }) {
   const retentionBytes = record(retention.bytes);
   const diskFree = finiteNumber(retention.disk_free_bytes);
   const diskTotal = finiteNumber(retention.disk_total_bytes);
+  const diskReserve = finiteNumber(retention.reserve_bytes);
+  const recordingHeadroom = diskFree != null && diskReserve != null
+    ? Math.max(0, diskFree - diskReserve)
+    : null;
   const diskUsedPct = diskTotal != null && diskTotal > 0 && diskFree != null
     ? (diskTotal - diskFree) / diskTotal * 100
     : null;
@@ -435,11 +439,18 @@ export function HealthPage({ status }: { status: SmartCampusStatus | null }) {
           />
           <Resource
             label="Storage"
-            value={diskFree == null ? "--" : `${bytes(diskFree)} free`}
-            detail={diskUsedPct == null ? undefined : `${diskUsedPct.toFixed(0)}% used`}
+            value={recordingHeadroom != null
+              ? `${bytes(recordingHeadroom)} headroom`
+              : diskFree == null ? "--" : `${bytes(diskFree)} free`}
+            detail={diskFree != null && diskReserve != null
+              ? `${bytes(diskFree)} free · ${bytes(diskReserve)} reserve`
+              : diskUsedPct == null ? undefined : `${diskUsedPct.toFixed(0)}% used`}
             state={retention.storage_pressure === true ? "bad" : diskUsedPct != null && diskUsedPct >= 90 ? "warn" : ""}
             details={[
               { label: "Disk total", value: bytes(diskTotal) },
+              { label: "Disk free", value: bytes(diskFree) },
+              { label: "Protected reserve", value: bytes(diskReserve) },
+              { label: "Recorder headroom", value: bytes(recordingHeadroom) },
               { label: "Background recordings", value: bytes(retentionBytes.background) },
               { label: "Context recordings", value: bytes(retentionBytes.context) },
               { label: "Event recordings", value: bytes(retentionBytes.event) },

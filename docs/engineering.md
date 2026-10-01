@@ -139,6 +139,10 @@ The recorder has its own strict service limits and must stay weaker than inferen
 
 Recording uses the engine's recording IPC. Metadata travels with the exact frame and must not be reconstructed from the slower `status.json` stream.
 
+The Jetson is also the authority for recorded wall time. Attendance events carry one epoch timestamp, while saved footage maps that timestamp to media through `timing.coverage_started_at`, source-indexed coverage intervals, and `timing.jsonl`. Cross-surface navigation is strict: Attendance links to footage only when that exact timestamp is still retained. Missing 14:16 footage must stay unavailable rather than opening a nearby 14:18 clip.
+
+`samples.jsonl` is evidence, not a second clock. It preserves the saved per-frame detector/tracker/pose/identity state used by review overlays and offline validation. Media alignment comes from the timing index; clients must not reconstruct wall time from encoded frame number when source timing exists.
+
 Automatic recordings have one production root: `output/automatic_recordings`. Retention has one rule: when free space falls below the configured reserve, delete the oldest completed recording until the reserve is restored. Never delete the active writer.
 
 Recent validation-audit recordings are tried after ordinary recordings, but they are not allowed to fill the appliance permanently.

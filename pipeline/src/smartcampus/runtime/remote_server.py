@@ -485,6 +485,27 @@ class RemoteServer:
                 ),
                 run_in_threadpool(self.recordings.attendance_evidence, day),
             )
+            journal_events = journal.get("events")
+            if isinstance(journal_events, list) and journal_events:
+                links = await run_in_threadpool(
+                    self.recordings.footage_links,
+                    day,
+                    [
+                        event.get("occurred_at") if isinstance(event, dict) else None
+                        for event in journal_events
+                    ],
+                )
+                enriched: list[Any] = []
+                for raw_event, link in zip(journal_events, links, strict=True):
+                    if not isinstance(raw_event, dict) or link is None:
+                        enriched.append(raw_event)
+                        continue
+                    event = dict(raw_event)
+                    event["recording_session_id"] = link["session_id"]
+                    event["recording_at_seconds"] = link["at_seconds"]
+                    event["recording_timing_quality"] = link["timing_quality"]
+                    enriched.append(event)
+                journal = {**journal, "events": enriched}
         except ValueError as exc:
             return self._json({"error": str(exc)}, status_code=400)
         available = bool(journal.get("available", True)) or bool(recording.get("available", False))

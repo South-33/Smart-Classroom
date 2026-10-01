@@ -5,11 +5,12 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import re
 import threading
-from typing import Any, BinaryIO, Mapping
+from typing import Any, BinaryIO, Mapping, Sequence
 
 import cv2
 
@@ -640,6 +641,9 @@ class RecordingLibrary:
                         if event.get("identity_source") == "manual"
                         else "recording"
                     ),
+                    "recording_session_id": session_dir.name,
+                    "recording_at_seconds": max(0.0, occurred_at - started_at),
+                    "recording_timing_quality": self._timing_quality(manifest),
                 }
             )
         events.sort(key=lambda item: float(item["occurred_at"]))
@@ -655,6 +659,7 @@ class RecordingLibrary:
                 elif direction == "exit":
                     exits += 1
                 continue
+            review_started_at = self._epoch_from_iso(self._coverage_started_at(_manifest))
             review_events.append(
                 {
                     "event_id": event_id,
@@ -664,6 +669,11 @@ class RecordingLibrary:
                     "confidence": event.get("confidence"),
                     "reason": event.get("reason"),
                     "session_id": session_dir.name,
+                    "at_seconds": (
+                        max(0.0, occurred_at - review_started_at)
+                        if review_started_at is not None
+                        else None
+                    ),
                 }
             )
         review_events.sort(key=lambda item: float(item["occurred_at"]))
@@ -690,6 +700,86 @@ class RecordingLibrary:
             while len(self._attendance_cache) > ATTENDANCE_CACHE_SIZE:
                 self._attendance_cache.popitem(last=False)
         return payload
+
+    def footage_links(
+        self,
+        day: str,
+        occurred_at: Sequence[float | int | None],
+    ) -> list[dict[str, Any] | None]:
+        """Resolve exact wall-clock observations to retained recording coverage.
+
+        This is intentionally strict. A timestamp outside saved coverage has no
+        recording link; callers must not snap it to a nearby clip.
+        """
+
+        normalized_day = self._validate_day(day)
+        snapshot = self._day_snapshot(normalized_day)
+        windows: list[tuple[float, float, int, int, float, str, float, str]] = []
+        priority = {"background": 0, "context": 1, "event": 2}
+        for session_dir, manifest in snapshot.manifests:
+            if self._source_timing(manifest) is None:
+                # Legacy manifests only know recorder lifetime. They remain
+                # useful for manual review, but cannot prove that an arbitrary
+                # Attendance epoch maps to an exact saved source frame.
+                continue
+            started_at = self._epoch_from_iso(self._coverage_started_at(manifest))
+            if started_at is None:
+                continue
+            metadata = manifest.get("metadata")
+            metadata = metadata if isinstance(metadata, Mapping) else {}
+            retention_class = str(metadata.get("retention_class") or "background")
+            class_priority = priority.get(retention_class, 0)
+            fps = max(0.0, _number(manifest.get("target_fps"), 0.0))
+            quality = self._timing_quality(manifest)
+            quality_priority = 1 if quality == "source_indexed" else 0
+            for interval in self._coverage_intervals(manifest):
+                start = started_at + max(0.0, float(interval["start_seconds"]))
+                end = started_at + max(0.0, float(interval["end_seconds"]))
+                if end <= start:
+                    continue
+                windows.append(
+                    (
+                        start,
+                        end,
+                        quality_priority,
+                        class_priority,
+                        fps,
+                        session_dir.name,
+                        started_at,
+                        quality,
+                    )
+                )
+
+        links: list[dict[str, Any] | None] = []
+        for raw in occurred_at:
+            try:
+                epoch = float(raw) if raw is not None else float("nan")
+            except (TypeError, ValueError):
+                epoch = float("nan")
+            if not math.isfinite(epoch):
+                links.append(None)
+                continue
+            candidates = [
+                window
+                for window in windows
+                if window[0] <= epoch <= window[1]
+            ]
+            if not candidates:
+                links.append(None)
+                continue
+            selected = max(
+                candidates,
+                key=lambda item: (item[2], item[3], item[4]),
+            )
+            _, _, _, _, _, session_id, started_at, quality = selected
+            links.append(
+                {
+                    "session_id": session_id,
+                    "at_seconds": max(0.0, epoch - started_at),
+                    "timing_quality": quality,
+                }
+            )
+        return links
 
     @staticmethod
     def _recording_presence_evidence(
@@ -735,6 +825,7 @@ class RecordingLibrary:
         compact_presence = compact_presence if isinstance(compact_presence, list) else []
         if int(review.get("version") or 0) >= 3 and compact_presence:
             session_id = str(manifest.get("session_id") or session_dir.name)
+            timing_quality = RecordingLibrary._timing_quality(manifest)
             recovered: list[dict[str, Any]] = []
             for raw_presence in compact_presence:
                 if not isinstance(raw_presence, Mapping):
@@ -770,6 +861,9 @@ class RecordingLibrary:
                             "passage_event_id": None,
                             "detail": "Accepted identity recovered from compact recording metadata",
                             "historical_source": "recording_presence",
+                            "recording_session_id": session_id,
+                            "recording_at_seconds": max(0.0, at_seconds),
+                            "recording_timing_quality": timing_quality,
                         }
                     )
             return recovered
@@ -783,6 +877,7 @@ class RecordingLibrary:
         fps = _number(manifest.get("target_fps"), 0.0)
         timing_rows = load_timing_rows(session_dir, manifest)
         session_id = str(manifest.get("session_id") or session_dir.name)
+        timing_quality = RecordingLibrary._timing_quality(manifest)
         endpoints: dict[tuple[str, str], dict[str, Any]] = {}
 
         try:
@@ -879,6 +974,9 @@ class RecordingLibrary:
                         "passage_event_id": None,
                         "detail": "Accepted identity recovered from saved recording metadata",
                         "historical_source": "recording_presence",
+                        "recording_session_id": session_id,
+                        "recording_at_seconds": max(0.0, occurred_at - started_at),
+                        "recording_timing_quality": timing_quality,
                     }
                 )
         return recovered

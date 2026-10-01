@@ -564,6 +564,7 @@ class RecordingRetention:
             "counts": counts,
             "disk_free_bytes": free_bytes,
             "disk_total_bytes": total_bytes,
+            "reserve_bytes": int(self.policy.recording_reserve_bytes),
             "storage_pressure": free_bytes < self.policy.recording_reserve_bytes,
         }
 
@@ -600,7 +601,6 @@ class RecordingRetention:
                 }
             )
         sessions = [item for item in all_sessions if not item["active"]]
-        sessions.sort(key=lambda item: item["started_at"])
 
         deleted: list[str] = []
 
@@ -626,13 +626,26 @@ class RecordingRetention:
             free_bytes = int(shutil.disk_usage(root).free)
         except OSError:
             free_bytes = 0
-        # One retention rule: keep the configured disk reserve by overwriting
-        # the oldest completed recording, regardless of recording class. Recent
-        # validation audits are tried last so their short review window remains
-        # useful, but they may also be removed if the reserve cannot otherwise
-        # be restored. Active and explicitly protected sessions are never touched.
+        # Keep one disk reserve, but spend it on the most useful evidence.
+        # Background is cheap continuous context and expires first, context
+        # expires second, and high-rate event footage expires last. Within each
+        # class we still overwrite oldest-first. Recent validation audits are
+        # deferred to the very end, while active and explicitly protected
+        # sessions are never touched.
+        class_priority = {
+            RETENTION_BACKGROUND: 0,
+            RETENTION_CONTEXT: 1,
+            RETENTION_EVENT: 2,
+        }
         ordinary = [item for item in sessions if not reserve_protects_validation_audit(item)]
         recent_audits = [item for item in sessions if reserve_protects_validation_audit(item)]
+        ordinary.sort(
+            key=lambda item: (
+                class_priority.get(str(item["class"]), len(class_priority)),
+                str(item["started_at"]),
+            )
+        )
+        recent_audits.sort(key=lambda item: str(item["started_at"]))
         for victim in [*ordinary, *recent_audits]:
             if free_bytes >= self.policy.recording_reserve_bytes:
                 break
@@ -669,6 +682,7 @@ class RecordingRetention:
             "counts": counts,
             "disk_free_bytes": free_bytes,
             "disk_total_bytes": total_bytes,
+            "reserve_bytes": int(self.policy.recording_reserve_bytes),
             "storage_pressure": free_bytes < self.policy.recording_reserve_bytes,
             "deleted": deleted,
         }

@@ -223,7 +223,7 @@ describe("attendance state", () => {
     expect(mergeAttendanceEvents(journal, historical)).toEqual(historical);
   });
 
-  it("uses recorded sightings instead of duplicate journal sightings and unconfirmed noise", () => {
+  it("keeps independent journal and recording sightings instead of replacing one clock with another", () => {
     const base = new Date(2026, 7, 24, 9, 0, 0).getTime() / 1000;
     const journal = [event("seen_inside", base), event("exit_unconfirmed", base + 2)];
     const historical: AttendanceEvent[] = [{
@@ -232,7 +232,23 @@ describe("attendance state", () => {
       historical_source: "recording_presence",
     }];
 
-    expect(mergeAttendanceEvents(journal, historical)).toEqual(historical);
+    expect(mergeAttendanceEvents(journal, historical)).toEqual([
+      journal[0],
+      journal[1],
+      historical[0],
+    ]);
+  });
+
+  it("deduplicates only genuinely coincident presence evidence", () => {
+    const base = new Date(2026, 7, 24, 9, 0, 0).getTime() / 1000;
+    const journal = [event("seen_inside", base)];
+    const historical: AttendanceEvent[] = [{
+      ...event("seen_inside", base + 1),
+      event_id: "recording-presence:alice",
+      historical_source: "recording_presence",
+    }];
+
+    expect(mergeAttendanceEvents(journal, historical)).toEqual(journal);
   });
 
   it("does not turn repeated entries with a missed exit into one exact long visit", () => {

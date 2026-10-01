@@ -118,3 +118,28 @@ it("shows recognition timing once an active person track exists", async () => {
   const recognition = pipelineCard("Recognition");
   expect(recognition.querySelector(":scope > strong")?.textContent).toBe("0.10 ms");
 });
+
+it("shows recorder headroom above the protected storage reserve", async () => {
+  const status = statusWithTracks(0);
+  status.recorder = {
+    retention: {
+      disk_free_bytes: 70 * 1024 ** 3,
+      disk_total_bytes: 256 * 1024 ** 3,
+      reserve_bytes: 64 * 1024 ** 3,
+      storage_pressure: false,
+      bytes: {
+        background: 32 * 1024 ** 3,
+        context: 2 * 1024 ** 3,
+        event: 80 * 1024 ** 3,
+      },
+    },
+  };
+  await act(async () => root.render(<HealthPage status={status} />));
+
+  const storage = [...host.querySelectorAll<HTMLElement>(".resource-stat")]
+    .find((candidate) => candidate.querySelector(":scope > span")?.textContent === "Storage");
+  expect(storage).toBeTruthy();
+  expect(storage?.querySelector(":scope > strong")?.textContent).toContain("6.0");
+  expect(storage?.textContent).toContain("headroom");
+  expect(storage?.textContent).toContain("Protected reserve");
+});

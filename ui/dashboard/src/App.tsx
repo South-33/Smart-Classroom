@@ -184,10 +184,20 @@ export default function App() {
     }
   }
 
-  function openAttendanceFootage(person: string, occurredAt: number) {
+  function openAttendanceFootage(
+    person: string,
+    occurredAt: number,
+    recording?: { sessionId?: string | null; atSeconds?: number | null },
+  ) {
     if (!Number.isFinite(occurredAt) || occurredAt <= 0) return;
     recordingRequestId.current += 1;
-    setRecordingOpenRequest({ id: recordingRequestId.current, person, atMs: occurredAt * 1000 });
+    setRecordingOpenRequest({
+      id: recordingRequestId.current,
+      person,
+      atMs: occurredAt * 1000,
+      sessionId: recording?.sessionId || undefined,
+      atSeconds: recording?.atSeconds ?? undefined,
+    });
     setPage("recordings");
   }
 
