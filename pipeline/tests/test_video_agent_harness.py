@@ -65,6 +65,47 @@ def _write_moving_video(path: Path, *, fps: float = 10.0, frames: int = 30, reve
         writer.release()
 
 
+def _write_flat_video(
+    path: Path,
+    *,
+    fps: float = 10.0,
+    frames: int = 30,
+    value: tuple[int, int, int] = (18, 35, 48),
+) -> None:
+    writer = cv2.VideoWriter(str(path), cv2.VideoWriter_fourcc(*"mp4v"), fps, (160, 90))
+    assert writer.isOpened()
+    try:
+        image = np.zeros((90, 160, 3), dtype=np.uint8)
+        image[:, :, :] = value
+        for _ in range(frames):
+            writer.write(image)
+    finally:
+        writer.release()
+
+
+def test_timeline_flags_sustained_low_texture_camera_for_triage_only(tmp_path: Path) -> None:
+    session = tmp_path / "session"
+    session.mkdir()
+    _write_flat_video(session / "camera_a.mp4", fps=10.0, frames=30)
+    _write_moving_video(session / "camera_b.mp4", fps=10.0, frames=30)
+
+    result = timeline_strip(
+        session,
+        tmp_path / "timeline",
+        start_seconds=0.0,
+        end_seconds=2.0,
+        frame_budget=8,
+        camera_width=220,
+    )
+
+    summary = result["summary"]
+    assert "possible_low_texture_occlusion:inside" in summary["quality_flags"]
+    assert "possible_low_texture_occlusion:outside" not in summary["quality_flags"]
+    assert summary["camera_quality"]["inside"]["possible_low_texture_occlusion"] is True
+    assert summary["camera_quality"]["outside"]["possible_low_texture_occlusion"] is False
+    assert "triage-only" in summary["quality_note"]
+
+
 def test_exhaustive_review_chunks_full_clip_without_sidecars(tmp_path: Path) -> None:
     session = tmp_path / "session"
     session.mkdir()
@@ -484,6 +525,49 @@ def test_batch_first_look_claims_distinct_sessions_and_stages_transport(tmp_path
             frame_budget=16,
             session_ids=["missing-session"],
         )
+
+
+def test_batch_first_look_exposes_low_texture_quality_flags(tmp_path: Path) -> None:
+    root = tmp_path / "recordings"
+    review_root = tmp_path / "reviews"
+    batch_root = tmp_path / "batches"
+    root.mkdir()
+    session = root / "20260922_080000_quality"
+    session.mkdir()
+    _write_flat_video(session / "camera_a.mp4", fps=10.0, frames=30)
+    _write_moving_video(session / "camera_b.mp4", fps=10.0, frames=30)
+    (session / "manifest.json").write_text(json.dumps({
+        "duration_seconds": 3.0,
+        "review_summary": {
+            "has_people": True,
+            "peak_people": 1,
+            "passage_events": [{
+                "event_id": "quality-event",
+                "at_seconds": 1.5,
+                "confidence": 0.99,
+                "direction": "entry",
+                "status": "confirmed",
+            }],
+        },
+    }), encoding="utf-8")
+
+    result = batch_first_look(
+        root,
+        date="2026-09-22",
+        batch_id="quality-batch",
+        claim_owner="quality-agent",
+        count=1,
+        review_root=review_root,
+        batch_root=batch_root,
+        frame_budget=8,
+    )
+
+    assert result["rendered_count"] == 1
+    row = result["entries"][0]
+    assert row["quality_flags"] == ["possible_low_texture_occlusion:inside"]
+    assert row["camera_quality"]["inside"]["possible_low_texture_occlusion"] is True
+    compact = _compact_cli_result("batch", result)
+    assert compact["entries"][0]["quality_flags"] == ["possible_low_texture_occlusion:inside"]
 
 
 def test_batch_first_look_respects_source_byte_budget(tmp_path: Path) -> None:

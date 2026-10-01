@@ -35,7 +35,7 @@ from smartcampus.runtime.recording_sidecars import open_jsonl_text
 
 VIDEO_NAMES = ("camera_a.mp4", "camera_b.mp4")
 DEFAULT_SIGNALS = ("pose", "event", "id", "track")
-REVIEW_VERSION = 10
+REVIEW_VERSION = 11
 
 
 def _json(path: Path) -> dict[str, Any]:
@@ -2911,6 +2911,37 @@ def timeline_strip(
             },
         })
     camera_frames = _sample_camera_frames(videos, times, camera_width)
+    camera_quality: dict[str, dict[str, Any]] = {}
+    quality_flags: list[str] = []
+    for (label, _), frames in zip(videos, camera_frames, strict=True):
+        role = "outside" if "OUTSIDE" in label else "inside" if "INSIDE" in label else label.lower()
+        per_frame: list[dict[str, float]] = []
+        low_texture_frames = 0
+        for frame in frames:
+            gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+            std = float(np.std(gray))
+            p05, p95 = np.percentile(gray, (5, 95))
+            dynamic_range = float(p95 - p05)
+            edge_fraction = float(np.mean(cv2.Canny(gray, 50, 150) > 0))
+            low_texture = std < 20.0 and dynamic_range < 35.0 and edge_fraction < 0.015
+            low_texture_frames += int(low_texture)
+            per_frame.append({
+                "stddev": std,
+                "dynamic_range_p05_p95": dynamic_range,
+                "edge_fraction": edge_fraction,
+            })
+        fraction = low_texture_frames / max(1, len(per_frame))
+        summary = {
+            "sample_count": len(per_frame),
+            "median_stddev": round(float(np.median([row["stddev"] for row in per_frame])), 4),
+            "median_dynamic_range_p05_p95": round(float(np.median([row["dynamic_range_p05_p95"] for row in per_frame])), 4),
+            "median_edge_fraction": round(float(np.median([row["edge_fraction"] for row in per_frame])), 6),
+            "low_texture_fraction": round(fraction, 4),
+            "possible_low_texture_occlusion": fraction >= 0.8,
+        }
+        camera_quality[role] = summary
+        if summary["possible_low_texture_occlusion"]:
+            quality_flags.append(f"possible_low_texture_occlusion:{role}")
     evidence_path = _frame_evidence(session, output_dir, frame_refs) if include_metadata else None
     image_h = max(frame.shape[0] for rows in camera_frames for frame in rows)
     left_w = 104
@@ -2987,6 +3018,9 @@ def timeline_strip(
             "columns": columns,
             "visual_kind": "aligned_camera_timeline",
             "effective_fps": round((len(times) - 1) / max(1e-6, end_seconds - start_seconds), 6),
+            "camera_quality": camera_quality,
+            "quality_flags": quality_flags,
+            "quality_note": "Quality flags are triage-only pixel cues. They must never create or suppress crossing truth without visual review.",
         },
         "pages": [page],
         "index_path": str((output_dir / "index.json").resolve()),
@@ -4496,6 +4530,17 @@ def batch_first_look(
             for path in staged_dir.rglob("*")
             if path.is_file() and path.suffix.lower() in _TRANSPORT_IMAGE_SUFFIXES
         )
+        focus_windows = list(rendered.get("focus_windows") or [])
+        first_storyboard = (
+            focus_windows[0].get("storyboard")
+            if focus_windows and isinstance(focus_windows[0], Mapping)
+            else {}
+        )
+        storyboard_summary = (
+            first_storyboard.get("summary")
+            if isinstance(first_storyboard, Mapping)
+            else {}
+        )
         return "entry", {
             "session_id": session_id,
             "candidate_kind": candidate.get("kind"),
@@ -4509,6 +4554,8 @@ def batch_first_look(
             "review_dir": str(review_dir),
             "staged_dir": str(staged_dir),
             "source_bytes": job.get("source_bytes"),
+            "quality_flags": list((storyboard_summary or {}).get("quality_flags") or []),
+            "camera_quality": dict((storyboard_summary or {}).get("camera_quality") or {}),
             "images": staged_images,
             "next_action": rendered.get("next_action"),
         }
@@ -4551,6 +4598,9 @@ def batch_first_look(
                     if row.get("start_seconds") is not None and row.get("end_seconds") is not None
                     else str(row["session_id"])
                 )
+                flags = list(row.get("quality_flags") or [])
+                if flags:
+                    label += "  Q:" + ",".join(flag.split(":", 1)[-1] for flag in flags)
                 cv2.putText(
                     header,
                     label,
@@ -4991,22 +5041,16 @@ def _compact_cli_result(command: str, result: Mapping[str, Any]) -> dict[str, An
                 key: row[key]
                 for key in (
                     "session_id", "candidate_kind", "priority", "start_seconds",
-                    "end_seconds", "mode", "view", "selection_integrity",
+                    "end_seconds", "mode", "view", "selection_integrity", "quality_flags",
                 )
                 if key in row
             } | ({"image": preferred_image} if preferred_image else {}))
-        return {
+        compact = {
             "date": result.get("date"),
             "batch_id": result.get("batch_id"),
             "batch_dir": result.get("batch_dir"),
             "requested_count": result.get("requested_count"),
-            "planned_count": result.get("planned_count"),
             "workers": result.get("workers"),
-            "max_source_bytes": result.get("max_source_bytes"),
-            "planned_source_bytes": result.get("planned_source_bytes"),
-            "skipped_source_budget_count": result.get("skipped_source_budget_count"),
-            "source_budget_unfilled_slots": result.get("source_budget_unfilled_slots"),
-            "source_budget_underfilled": result.get("source_budget_underfilled"),
             "rendered_count": result.get("rendered_count"),
             "error_count": result.get("error_count"),
             "mosaic_pages": result.get("mosaic_pages"),
@@ -5014,6 +5058,16 @@ def _compact_cli_result(command: str, result: Mapping[str, Any]) -> dict[str, An
             "errors": result.get("errors"),
             "note": result.get("note"),
         }
+        if command == "batch":
+            compact.update({
+                "planned_count": result.get("planned_count"),
+                "max_source_bytes": result.get("max_source_bytes"),
+                "planned_source_bytes": result.get("planned_source_bytes"),
+                "skipped_source_budget_count": result.get("skipped_source_budget_count"),
+                "source_budget_unfilled_slots": result.get("source_budget_unfilled_slots"),
+                "source_budget_underfilled": result.get("source_budget_underfilled"),
+            })
+        return compact
     if command == "label-batch":
         return dict(result)
     if command == "release-claims":
