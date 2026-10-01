@@ -532,6 +532,10 @@ def _cached_safe_plan(
     signature = _navigation_stat_signature(samples_path)
     parameters = {
         "review_version": REVIEW_VERSION,
+        # Keep this separate from review.json schema/versioning. Changing how
+        # unavailable camera evidence affects navigation must invalidate only
+        # the stat-keyed safe-plan cache, not existing human review state.
+        "availability_contract": 2,
         "media_fps": media_fps,
         "max_windows": max_windows,
         "max_contrast_windows": max_contrast_windows,
@@ -1495,6 +1499,7 @@ def plan_from_samples(
     first_ms: float | None = None
     previous_tracks = {"A": set(), "B": set()}
     previous_pose = {"A": set(), "B": set()}
+    lifecycle_suspended = {"A": False, "B": False}
     previous_labels: set[str] = set()
     seen_event_revision: dict[str, int] = {}
     sample_count = 0
@@ -1522,18 +1527,25 @@ def plan_from_samples(
             tracks_root = row.get("tracks") or {}
             all_tracks: list[Mapping[str, Any]] = []
             for side in ("A", "B"):
+                if _camera_evidence_unavailable(row, side):
+                    previous_tracks[side] = set()
+                    previous_pose[side] = set()
+                    lifecycle_suspended[side] = True
+                    continue
                 side_tracks = ((tracks_root.get(side) or {}).get("tracks") or []) if isinstance(tracks_root, Mapping) else []
                 side_tracks = [track for track in side_tracks if isinstance(track, Mapping)]
                 all_tracks.extend(side_tracks)
                 ids = _track_ids(side_tracks)
                 pose = _pose_ids(side_tracks)
-                if "pose" in wanted and pose != previous_pose[side]:
+                recovering = lifecycle_suspended[side]
+                lifecycle_suspended[side] = False
+                if not recovering and "pose" in wanted and pose != previous_pose[side]:
                     added, removed = pose - previous_pose[side], previous_pose[side] - pose
                     if added:
                         cues.append(Cue(t, f"pose:{side}:appeared", 90 if side == "A" else 75, f"tracks={sorted(added)}"))
                     if removed:
                         cues.append(Cue(t, f"pose:{side}:ended", 82 if side == "A" else 68, f"tracks={sorted(removed)}"))
-                if "track" in wanted and ids != previous_tracks[side]:
+                if not recovering and "track" in wanted and ids != previous_tracks[side]:
                     added, removed = ids - previous_tracks[side], previous_tracks[side] - ids
                     if added or removed:
                         cues.append(Cue(t, f"track:{side}:change", 25, f"+{sorted(added)} -{sorted(removed)}"))
@@ -1672,6 +1684,40 @@ def _safe_side_tracks(row: Mapping[str, Any], side: str) -> list[Mapping[str, An
     return [track for track in tracks if isinstance(track, Mapping)]
 
 
+_SAFE_DETECTOR_SIGNAL_FIELDS = (
+    "usable",
+    "luma",
+    "luma_percentile",
+    "reject_below",
+    "resume_above",
+    "consecutive_frames",
+)
+
+
+def _safe_detector_signal(row: Mapping[str, Any], side: str) -> dict[str, Any] | None:
+    """Return only candidate-independent detector-availability diagnostics."""
+
+    camera = row.get(side)
+    if not isinstance(camera, Mapping):
+        return None
+    signal = camera.get("detector_signal")
+    if not isinstance(signal, Mapping):
+        return None
+    return {key: signal[key] for key in _SAFE_DETECTOR_SIGNAL_FIELDS if key in signal}
+
+
+def _camera_evidence_unavailable(row: Mapping[str, Any], side: str) -> bool:
+    """Treat explicit camera/model unavailability as unknown evidence, never absence."""
+
+    camera = row.get(side)
+    if not isinstance(camera, Mapping):
+        return False
+    if camera.get("recording_available") is False:
+        return True
+    signal = camera.get("detector_signal")
+    return isinstance(signal, Mapping) and signal.get("usable") is False
+
+
 def _safe_person_like_track(track: Mapping[str, Any], frame_size: Any) -> bool:
     """Conservative navigation filter for plausible person tracks.
 
@@ -1787,11 +1833,19 @@ def _contrast_review_candidates(
             continue
         if any(abs(center - float(t)) <= guard_seconds for t in transfer_times):
             continue
-        samples = max(1, int(row.get("samples") or 1))
-        unusable = int(row.get("A_signal_unusable_samples") or 0) + int(
-            row.get("B_signal_unusable_samples") or 0
+        # A hard-negative review candidate requires usable evidence from both
+        # cameras throughout this bin. Any explicit blackout/unavailable sample
+        # makes the interval unknown rather than negative evidence.
+        unavailable = sum(
+            int(
+                row.get(f"{side}_evidence_unavailable_samples")
+                if f"{side}_evidence_unavailable_samples" in row
+                else row.get(f"{side}_signal_unusable_samples")
+                or 0
+            )
+            for side in ("A", "B")
         )
-        if unusable >= samples:
+        if unavailable > 0:
             continue
         churn = sum(
             int(row.get(key) or 0)
@@ -1916,6 +1970,7 @@ def plan_from_safe_samples(
     previous_ids = {"A": set(), "B": set()}
     previous_ambiguous = {"A": 0, "B": 0}
     previous_centers: dict[str, dict[int, tuple[float, float]]] = {"A": {}, "B": {}}
+    lifecycle_suspended = {"A": False, "B": False}
     bottom_touch_runs = {"A": 0, "B": 0}
     last_bottom_touch_run_at: dict[str, float | None] = {"A": None, "B": None}
     track_endpoints: dict[str, dict[int, dict[str, Any]]] = {"A": {}, "B": {}}
@@ -1977,12 +2032,54 @@ def plan_from_safe_samples(
                 "max_capture_skew_ms": 0.0,
                 "A_signal_unusable_samples": 0,
                 "B_signal_unusable_samples": 0,
+                "A_recording_unavailable_samples": 0,
+                "B_recording_unavailable_samples": 0,
+                "A_evidence_unavailable_samples": 0,
+                "B_evidence_unavailable_samples": 0,
+                "A_luma_min": None,
+                "A_luma_max": None,
+                "B_luma_min": None,
+                "B_luma_max": None,
             })
             bucket["samples"] += 1
             bucket["max_capture_skew_ms"] = round(max(float(bucket["max_capture_skew_ms"]), capture_skew), 3)
 
             sample_changes: list[tuple[str, str, int]] = []
             for side in ("A", "B"):
+                side_root = row.get(side) if isinstance(row.get(side), Mapping) else {}
+                signal = _safe_detector_signal(row, side)
+                if isinstance(signal, Mapping):
+                    if signal.get("usable") is False:
+                        bucket[f"{side}_signal_unusable_samples"] += 1
+                    luma = signal.get("luma")
+                    if isinstance(luma, (int, float)) and math.isfinite(float(luma)):
+                        for suffix, reducer in (("min", min), ("max", max)):
+                            key = f"{side}_luma_{suffix}"
+                            prior = bucket.get(key)
+                            bucket[key] = round(
+                                float(luma)
+                                if not isinstance(prior, (int, float))
+                                else reducer(float(prior), float(luma)),
+                                3,
+                            )
+                if side_root.get("recording_available") is False:
+                    bucket[f"{side}_recording_unavailable_samples"] += 1
+                evidence_unavailable = _camera_evidence_unavailable(row, side)
+                if evidence_unavailable:
+                    bucket[f"{side}_evidence_unavailable_samples"] += 1
+                    # A blackout is an observation gap, not a track loss. Break
+                    # temporal continuity without manufacturing lifecycle cues;
+                    # the first usable frame after recovery establishes a new
+                    # baseline instead of appearing as a mass birth.
+                    previous_ids[side] = set()
+                    previous_ambiguous[side] = 0
+                    previous_centers[side] = {}
+                    bottom_touch_runs[side] = 0
+                    last_bottom_touch_run_at[side] = None
+                    recent_changes = [item for item in recent_changes if item[1] != side]
+                    lifecycle_suspended[side] = True
+                    continue
+
                 side_tracks = _safe_side_tracks(row, side)
                 raw_ids = _track_ids(side_tracks)
                 frame_root = (row.get("tracks") or {}).get(side) if isinstance(row.get("tracks"), Mapping) else {}
@@ -2012,8 +2109,13 @@ def plan_from_safe_samples(
                     endpoint["sample_count"] = int(endpoint["sample_count"]) + 1
                     if track.get("pose_keypoints"):
                         endpoint["pose_sample_count"] = int(endpoint["pose_sample_count"]) + 1
-                added = ids - previous_ids[side]
-                removed = previous_ids[side] - ids
+                if lifecycle_suspended[side]:
+                    added: set[int] = set()
+                    removed: set[int] = set()
+                    lifecycle_suspended[side] = False
+                else:
+                    added = ids - previous_ids[side]
+                    removed = previous_ids[side] - ids
                 bucket[f"{side}_max_tracks"] = max(int(bucket[f"{side}_max_tracks"]), len(raw_ids))
                 bucket.setdefault(f"{side}_max_review_tracks", 0)
                 bucket[f"{side}_max_review_tracks"] = max(int(bucket[f"{side}_max_review_tracks"]), len(ids))
@@ -2056,10 +2158,6 @@ def plan_from_safe_samples(
                     int(bucket[f"{side}_max_ambiguous_tracks"]), ambiguous_count
                 )
 
-                side_root = row.get(side) if isinstance(row.get(side), Mapping) else {}
-                signal = side_root.get("detector_signal") if isinstance(side_root, Mapping) else None
-                if isinstance(signal, Mapping) and signal.get("usable") is False:
-                    bucket[f"{side}_signal_unusable_samples"] += 1
 
                 centers: dict[int, tuple[float, float]] = {}
                 width = float(frame_size[0]) if isinstance(frame_size, list) and len(frame_size) >= 2 else 1.0
@@ -2338,6 +2436,11 @@ def plan_from_safe_samples(
     for window in contrast_candidates:
         add_proximity_summary(window)
 
+    unavailable_samples = {
+        side: sum(int(row.get(f"{side}_evidence_unavailable_samples") or 0) for row in timeline_rows)
+        for side in ("A", "B")
+    }
+
     return {
         "schema_version": 2,
         "purpose": "candidate-blind person-stack review index",
@@ -2351,12 +2454,17 @@ def plan_from_safe_samples(
             "timeline_bin_seconds": timeline_bin_seconds,
             "duration_seconds": round(last_time, 3),
             "max_capture_skew_ms": round(max_capture_skew_ms, 3),
+            "evidence_unavailable_samples": unavailable_samples,
+            "evidence_unavailable_fraction": {
+                side: round(count / max(1, sample_count), 6)
+                for side, count in unavailable_samples.items()
+            },
         },
         "windows": windows,
         "contrast_candidates": contrast_candidates,
         "timeline": timeline_rows,
         "evidence_boundary": (
-            "Counts, camera-local track endpoints/lifecycle, pose presence, association ambiguity, detector signal, motion and timing are navigation cues only. "
+            "Counts, camera-local track endpoints/lifecycle, pose presence, association ambiguity, detector signal, motion and timing are navigation cues only. Explicit recording/detector unavailability is unknown evidence and never a track loss, hard negative, or no-crossing cue. "
             "Track IDs are camera-local evidence handles, never cross-camera identity. No Passage event/score/reason or identity/recognition field is read. Pixels decide labels."
         ),
     }
@@ -2442,13 +2550,11 @@ def metadata_inspect(
                             else {}
                         )
                         detector = row.get(side)
-                        detector_signal = (
-                            detector.get("detector_signal")
-                            if isinstance(detector, Mapping)
-                            else None
-                        )
+                        detector_signal = _safe_detector_signal(row, side)
+                        evidence_unavailable = _camera_evidence_unavailable(row, side)
                         tracks = []
-                        for track in _safe_side_tracks(row, side):
+                        source_tracks = _safe_side_tracks(row, side)
+                        for track in (() if evidence_unavailable else source_tracks):
                             safe_track = {
                                 key: track[key]
                                 for key in allowed_track_fields
@@ -2457,8 +2563,15 @@ def metadata_inspect(
                             tracks.append(safe_track)
                         sample["cameras"][side] = {
                             "frame_size": frame_root.get("frame_size") if isinstance(frame_root, Mapping) else None,
+                            "recording_available": (
+                                detector.get("recording_available")
+                                if isinstance(detector, Mapping)
+                                else None
+                            ),
+                            "evidence_available": not evidence_unavailable,
                             "detector_signal": detector_signal,
                             "tracks": tracks,
+                            "ignored_track_count": len(source_tracks) if evidence_unavailable else 0,
                         }
                     raw_samples.append(sample)
                     if len(raw_samples) >= 64:
@@ -2509,6 +2622,7 @@ def metadata_inspect(
         "raw_samples": raw_samples,
         "evidence_boundary": (
             "Blind metadata view exposes candidate-independent YOLO/pose/SFSORT/timing navigation only; "
+            "explicit recording/detector unavailability is unknown evidence and any tracks in such a row are ignored; "
             "Passage and identity/recognition output stays hidden. Discovery mode may expose saved candidate metadata."
         ),
     }
@@ -5550,7 +5664,7 @@ def main() -> None:
     p.add_argument("--focus-fps", type=float, default=5.0, help="automatic refinement ceiling; quiet spans use fewer images")
     p.add_argument("--max-focus-frames", type=int, default=24)
     p.add_argument("--max-windows", type=int, default=8)
-    p.add_argument("--max-contrast-windows", type=int, default=3, help="candidate-blind person-active spans for visual hard-negative review; never auto-labeled")
+    p.add_argument("--max-contrast-windows", type=int, default=3, help="candidate-blind person-active spans with usable evidence from both cameras for visual hard-negative review; never auto-labeled")
     p.add_argument("--blind-activity-fps", type=float, default=2.0)
     p.add_argument("--blind-activity-threshold", type=float, default=0.035)
     p.add_argument("--start", "--from", dest="start", type=float, help="focus on a known interval without scanning the whole clip")
@@ -5562,7 +5676,7 @@ def main() -> None:
     p.add_argument("--camera", choices=("inside", "outside", "both"), default="both")
     p.add_argument("--camera-width", type=int, default=420, help="rendered width per camera tile")
     p.add_argument("--columns", type=int, default=0, help="0 chooses a near-square contact-sheet grid automatically")
-    p.add_argument("--view", choices=("auto", "timeline", "sheet", "trail", "both", "meta"), default="auto", help="auto uses aligned timelines; sheet is dense chronology, trail is motion-only localization, meta renders no pixels")
+    p.add_argument("--view", choices=("auto", "timeline", "sheet", "trail", "both", "meta"), default="auto", help="auto uses aligned timelines; sheet is dense chronology, trail is motion-only localization, meta renders no pixels and exposes camera/detector availability diagnostics")
     p.add_argument("--selection-integrity", help="selection provenance from the day plan, e.g. passage_output_selected_audit")
     p.add_argument("--meta-bin", type=float, default=1.0, help="seconds per metadata timeline bin for --view meta; lower values give deeper temporal detail")
     p.add_argument("--full", action="store_true", help="print the complete packet/metadata JSON instead of the compact agent summary")
