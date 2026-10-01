@@ -1,0 +1,46 @@
+{
+  "events": [
+    {
+      "description": "Synchronized pixels: close outside doorway person leaves outside view by about 3.1s; an entrant appears in the inside doorway view from about 3.36s. Direction is outside-to-inside.",
+      "direction": "entry",
+      "end_seconds": 3.614,
+      "event_id": "agent-entry-002611-003614",
+      "start_seconds": 2.611
+    }
+  ],
+  "hard_negative_intervals": [
+    {
+      "description": "Native saved-frame review of both cameras. The blue-striped person remains outside throughout while a backpacked person is already inside; no doorway transfer occurs in any saved frame of this interval.",
+      "end_seconds": 8.488,
+      "start_seconds": 5.621
+    }
+  ],
+  "review": {
+    "candidate_output_opened_before_truth": true,
+    "kind": "video_agent_review",
+    "limits": "Only promoted reviewed findings are certified. Unreviewed spans are not claimed event-free.",
+    "reviewer_kind": "agent_visual_review",
+    "selection_integrity": "passage_output_selected_audit",
+    "source_review": "/home/jetsonnum/SmartCampus2/output/passage/reviews/20260922_075434_acfb509d/review.json"
+  },
+  "schema_version": 1,
+  "session_id": "20260922_075434_acfb509d",
+  "source_videos": {
+    "inside": {
+      "fps": 15.0,
+      "frames": 397,
+      "sha256": "69f73397effa95484b79586436dc405d3010abfa907e835b953eb9170378003a"
+    },
+    "outside": {
+      "fps": 15.0,
+      "frames": 397,
+      "sha256": "664163f90828a6046e749e8c05334b1a4442280d9f7c7caf60eef83931d3c128"
+    }
+  },
+  "timebase": {
+    "master_camera": "inside",
+    "master_file": "camera_a.mp4",
+    "mode": "paired_media_time",
+    "note": "Paired recorder media. Truth is limited to explicitly reviewed findings promoted from video review."
+  }
+}

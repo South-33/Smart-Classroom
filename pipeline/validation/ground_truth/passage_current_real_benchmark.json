@@ -477,6 +477,26 @@
         "candidate_output_hidden",
         "post_cleanup_queue"
       ]
+    },
+    {
+      "session_id": "20260922_075434_acfb509d",
+      "split": "diagnostic",
+      "aggregate_metrics": false,
+      "aggregation_note": "Valid source-hash-bound agent visual truth, but deployed Passage output selected the review window before truth. Keep visible for audit and failure diagnosis; exclude from candidate-blind aggregate metrics.",
+      "source_dir": "output/passage/benchmark_sources/20260922_075434_acfb509d",
+      "trace_dir": "output/passage/replays/20260922_075434_acfb509d",
+      "ground_truth": "pipeline/validation/ground_truth/passage_20260922_075434_acfb509d_passage_audit.json",
+      "source_tags": [
+        "field",
+        "native_rate",
+        "entry",
+        "hard_negative",
+        "agent_visual_review",
+        "passage_output_selected_audit",
+        "candidate_output_seen",
+        "simultaneous_distinct_people",
+        "diagnostic_only"
+      ]
     }
   ]
 }
