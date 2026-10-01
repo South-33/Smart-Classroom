@@ -145,7 +145,7 @@ function Sync-JetsonReviewMirror {
     Write-Host "Evidence mirror: output/passage/jetson_reviews/$SessionId"
     $evidenceFiles = @(
         Get-ChildItem -LiteralPath $localFinal -Recurse -File |
-            Where-Object { $_.Extension -in @(".jpg", ".jpeg", ".png") -or $_.Name -eq "metadata.json" } |
+            Where-Object { $_.Extension -in @(".jpg", ".jpeg", ".png", ".webp") -or $_.Name -eq "metadata.json" } |
             Sort-Object FullName
     )
     foreach ($file in @($evidenceFiles | Select-Object -First 12)) {
@@ -226,7 +226,7 @@ function Sync-JetsonReviewBatch {
         }
         Copy-Item -LiteralPath $staged -Destination $canonical -Recurse
         $image = Get-ChildItem -LiteralPath $staged -Recurse -File |
-            Where-Object { $_.Extension -in @(".jpg", ".jpeg", ".png") } |
+            Where-Object { $_.Extension -in @(".jpg", ".jpeg", ".png", ".webp") } |
             Sort-Object FullName |
             Select-Object -First 1
         if ($null -ne $image) {
@@ -440,7 +440,9 @@ trap - EXIT
         if (-not $ForwardArgs -or $ForwardArgs.Count -eq 0 -or ([string]$ForwardArgs[0]).ToLowerInvariant() -in @("help", "--help", "-h")) {
             Write-Host "Jetson Passage review (archive stays on Jetson; only evidence is mirrored locally)"
             Write-Host "  .\dev.ps1 jetson passage-review day --date YYYY-MM-DD [--deep] [--peek]  # claims next session unless --peek"
-            Write-Host "  .\dev.ps1 jetson passage-review batch --date YYYY-MM-DD [--count 8] [--frames 8] [--deep]  # claim/render many first looks in one round trip"
+            Write-Host "  .\dev.ps1 jetson passage-review batch --date YYYY-MM-DD [--count 4] [--frames 8] [--deep]  # claim/render a small first-look batch"
+            Write-Host "  .\dev.ps1 jetson passage-review refine --batch BATCH_ID [--fps 8] [--frames 64] [--sessions id1,id2]  # dense escalation in one round trip"
+            Write-Host "  .\dev.ps1 jetson passage-review release --batch BATCH_ID   # release remaining leases; keep cached evidence"
             Write-Host "  .\dev.ps1 jetson passage-review inspect --session SESSION_ID [--from S --to S] [--fps 8|native] [--view ...]"
             Write-Host "  .\dev.ps1 jetson passage-review label --session SESSION_ID --truth entry|exit|no_crossing --start S --end S [--notes ...] [--keep-claim]"
             Write-Host "  .\dev.ps1 jetson passage-review freeze --session SESSION_ID   # expert: re-hash source bytes and freeze reviewed truth"
@@ -448,8 +450,8 @@ trap - EXIT
             break
         }
         $reviewAction = ([string]$ForwardArgs[0]).ToLowerInvariant()
-        if ($reviewAction -notin @("day", "batch", "inspect", "label", "freeze")) {
-            throw "passage-review supports day, batch, inspect, label, or freeze"
+        if ($reviewAction -notin @("day", "batch", "refine", "release", "inspect", "label", "freeze")) {
+            throw "passage-review supports day, batch, refine, release, inspect, label, or freeze"
         }
         $reviewArgs = [System.Collections.Generic.List[string]]::new()
         foreach ($value in @($ForwardArgs | Select-Object -Skip 1)) {
@@ -527,6 +529,80 @@ trap - EXIT
             [void]$reviewArgs.Add($benchmarkSha)
             Invoke-CurrentRemotePython "pipeline/validation/video_agent_harness.py" (@("batch") + $reviewArgs.ToArray())
             Sync-JetsonReviewBatch -RemoteRelative "output/passage/review_batches/$batchId" -BatchId $batchId
+            break
+        }
+
+        if ($reviewAction -eq "refine") {
+            $batchIndex = $reviewArgs.IndexOf("--batch")
+            if ($batchIndex -lt 0 -or $batchIndex + 1 -ge $reviewArgs.Count) {
+                throw "Remote refine requires --batch <batch-id>."
+            }
+            if (
+                $reviewArgs.Contains("--source-batch") -or
+                $reviewArgs.Contains("--output-batch-id") -or
+                $reviewArgs.Contains("--batch-root") -or
+                $reviewArgs.Contains("--claim-ttl-seconds")
+            ) {
+                throw "Remote refine owns source/output batch paths and claim TTL."
+            }
+            $sourceBatch = [string]$reviewArgs[$batchIndex + 1]
+            if ($sourceBatch -notmatch '^[A-Za-z0-9_.-]+$') {
+                throw "Unsafe source review batch id: $sourceBatch"
+            }
+            $reviewArgs.RemoveAt($batchIndex + 1)
+            $reviewArgs.RemoveAt($batchIndex)
+
+            $sessionsIndex = $reviewArgs.IndexOf("--sessions")
+            if ($sessionsIndex -ge 0) {
+                $rawSessionTokens = [System.Collections.Generic.List[string]]::new()
+                $cursor = $sessionsIndex + 1
+                while ($cursor -lt $reviewArgs.Count -and -not ([string]$reviewArgs[$cursor]).StartsWith("--")) {
+                    [void]$rawSessionTokens.Add([string]$reviewArgs[$cursor])
+                    $reviewArgs.RemoveAt($cursor)
+                }
+                if ($rawSessionTokens.Count -eq 0) {
+                    throw "Remote refine --sessions requires one or more session ids."
+                }
+                $normalizedSessions = @(
+                    (($rawSessionTokens.ToArray() -join " ") -split '[,;\s]+') |
+                        Where-Object { $_ -and $_.Trim() } |
+                        ForEach-Object { $_.Trim() }
+                )
+                foreach ($sessionId in $normalizedSessions) {
+                    if ($sessionId -notmatch '^[A-Za-z0-9_.-]+$') {
+                        throw "Unsafe session id in remote refine: $sessionId"
+                    }
+                }
+                $reviewArgs.Insert($sessionsIndex + 1, ($normalizedSessions -join ","))
+            }
+            $refineId = $sourceBatch + "-r" + [guid]::NewGuid().ToString("N").Substring(0, 8)
+            [void]$reviewArgs.Add("--source-batch")
+            [void]$reviewArgs.Add("output/passage/review_batches/$sourceBatch/batch.json")
+            [void]$reviewArgs.Add("--output-batch-id")
+            [void]$reviewArgs.Add($refineId)
+            [void]$reviewArgs.Add("--batch-root")
+            [void]$reviewArgs.Add("output/passage/review_batches")
+            [void]$reviewArgs.Add("--claim-ttl-seconds")
+            [void]$reviewArgs.Add("1200")
+            Invoke-CurrentRemotePython "pipeline/validation/video_agent_harness.py" (@("refine") + $reviewArgs.ToArray())
+            Sync-JetsonReviewBatch -RemoteRelative "output/passage/review_batches/$refineId" -BatchId $refineId
+            break
+        }
+
+        if ($reviewAction -eq "release") {
+            $batchIndex = $reviewArgs.IndexOf("--batch")
+            if ($batchIndex -lt 0 -or $batchIndex + 1 -ge $reviewArgs.Count -or $reviewArgs.Count -ne 2) {
+                throw "Remote release requires exactly --batch <batch-id>."
+            }
+            $batchId = [string]$reviewArgs[$batchIndex + 1]
+            if ($batchId -notmatch '^[A-Za-z0-9_.-]+$') {
+                throw "Unsafe review batch id: $batchId"
+            }
+            Invoke-CurrentRemotePython "pipeline/validation/video_agent_harness.py" @(
+                "release-claims",
+                "--review-root", "output/passage/reviews",
+                "--owner", "remote-batch-$batchId"
+            )
             break
         }
 

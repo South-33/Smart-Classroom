@@ -58,7 +58,23 @@ The normal agent workflow has three commands: `day`, `inspect`, and `label`. For
 .\dev.ps1 jetson passage-review batch --date 2026-09-22 --count 8 --frames 8
 ```
 
-One batch claims distinct sessions, renders their normal first-look timelines in one Jetson process, and mirrors the whole evidence bundle in one transfer under `output/passage/jetson_review_batches/<batch-id>`. The normal per-session `output/passage/reviews/<session-id>` directories remain authoritative; the batch directory is disposable transport/cache only. Eight sessions is the default sweet spot: large enough to amortize the remote handshake, small enough for an LLM to inspect all first looks together without losing case boundaries.
+One batch claims distinct sessions, renders their normal first-look timelines in one Jetson process, and mirrors one **lean transport bundle** under `output/passage/jetson_review_batches/<batch-id>`. Only review/index state plus agent-visible images are copied into that disposable bundle; large internal evidence JSON remains beside the archive on the Jetson. The normal per-session `output/passage/reviews/<session-id>` directories remain authoritative. Four sessions is the low-latency interactive batch; eight is the practical throughput batch and current default upper sweet spot. Measured on retained Sep-22 footage, four first looks took about 4.9 s end-to-end and eight with four bounded workers took about 8.15 s, versus about 2.9 s for one first look through the old one-at-a-time remote loop.
+
+After inspecting a first-look batch locally, escalate only the ambiguous subset in one remote call instead of one session at a time:
+
+```powershell
+.\dev.ps1 jetson passage-review refine --batch <batch-id> --fps 8 --frames 64 --sessions <id1>,<id2>
+```
+
+`refine` inherits and renews the source batch leases, renders the selected dense sheets concurrently (four workers by default), and mirrors one new refinement bundle. Unknown session IDs fail loudly instead of producing an empty success. Dense sheet pages use WebP quality 80: in a real 1680x1056 page this reduced about 300 KiB of JPEG to about 138 KiB while preserving the same pixel dimensions and review-visible detail. Timeline and trail images remain JPEG.
+
+If several first looks need the same dense escalation, refine the batch instead of issuing one remote inspect per session:
+
+```powershell
+.\dev.ps1 jetson passage-review refine --batch <batch-id> --fps 8 --frames 64
+```
+
+Use `--sessions id1,id2` to refine only ambiguous members. This reuses the original selected ranges and provenance, keeps the same per-session review state/leases, and mirrors the dense sheets in one transfer. Do **not** use dense refinement as an automatic truth step: the LLM still opens only the pages around the suspected handoff. Native saved FPS remains a targeted per-session proof step for the few intervals still ambiguous or for explicit no-crossing certification.
 
 The retained production archive lives on the Jetson. **Do not mirror whole recording sessions to the workstation by default.** Run inventory, sidecar triage and video rendering beside the archive, then mirror only the generated evidence packet. This keeps latency predictable even when one retained MP4 is unexpectedly large. The normal archive workflow is:
 
@@ -72,7 +88,7 @@ The retained production archive lives on the Jetson. **Do not mirror whole recor
 
 Carry `next_action.selection_integrity` from `day` into `inspect --selection-integrity ...` when the queue used candidate output for selection. In particular, Passage-fired audit windows must remain `passage_output_selected_audit`; they must never be rewritten as candidate-blind truth. For sessions where one visual packet yields multiple reviewed findings, use `label --keep-claim` on intermediate findings and let the final label release the session lease.
 
-The measured transport pattern on retained footage is intentionally evidence-first: an 8-moment first-look timeline is typically a few hundred KiB, a short 8 FPS ambiguity sheet stays under about 1 MiB in the tested case, while complete recording sessions varied from about 6 MiB to 116 MiB. A 116 MiB no-Passage session was triaged in place into three four-second windows and mirrored as about 1.35 MiB of evidence instead of transferring the raw recording. Pull raw MP4 only for an explicit exceptional investigation.
+The measured transport pattern on retained footage is intentionally evidence-first: an 8-moment first-look timeline is typically a few hundred KiB, while complete recording sessions varied from about 6 MiB to 116 MiB. A 116 MiB no-Passage session was triaged in place into three four-second windows and mirrored as about 1.35 MiB of evidence instead of transferring the raw recording. Dense refinement is deliberately selective: inspect the sparse batch first, then request 8 FPS/native evidence only for unresolved sessions. Pull raw MP4 only for an explicit exceptional investigation or later reproducible benchmark materialization.
 
 Do not materialize source video or run the installed-person-stack replay after every visual decision. Review and freeze several sessions first; then promote only the useful/diverse benchmark candidates at a checkpoint. Source pulling and replay are reproducibility/bookkeeping work for benchmark inclusion, not part of the latency-sensitive review loop. Passage-selected audit cases stay diagnostic/non-aggregate unless a separate candidate-blind review supports aggregate use.
 

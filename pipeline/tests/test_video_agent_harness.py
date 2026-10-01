@@ -1,5 +1,6 @@
 import json
 from pathlib import Path
+import time
 
 import cv2
 import numpy as np
@@ -18,6 +19,7 @@ from pipeline.validation.video_agent_harness import (
     plan_from_samples,
     plan_from_safe_samples,
     promote_passage_review,
+    refine_review_batch,
     review_queue,
     triage_review_queue,
     storyboard,
@@ -362,6 +364,44 @@ def test_batch_first_look_claims_distinct_sessions_and_stages_transport(tmp_path
         assert row["selection_integrity"] == "passage_output_selected_audit"
         assert row["images"]
         assert any(path.endswith("timeline.jpg") for path in row["images"])
+
+    selected = result["entries"][0]["session_id"]
+    claim_path = review_root / ".claims" / selected / "claim.json"
+    claim = json.loads(claim_path.read_text(encoding="utf-8"))
+    claim["expires_at_unix"] = time.time() + 1.0
+    claim_path.write_text(json.dumps(claim), encoding="utf-8")
+    refined = refine_review_batch(
+        batch_root / "batch-test" / "batch.json",
+        output_batch_id="batch-test-refine",
+        batch_root=batch_root,
+        sample_fps=8.0,
+        frame_budget=16,
+        session_ids=[selected],
+    )
+    assert refined["rendered_count"] == 1
+    assert refined["error_count"] == 0
+    assert refined["workers"] == 4
+    assert refined["entries"][0]["session_id"] == selected
+    assert refined["entries"][0]["view"] == "sheet"
+    assert refined["entries"][0]["images"]
+    assert (batch_root / "batch-test-refine" / "batch.json").is_file()
+    assert any(
+        path.endswith(".webp")
+        for path in refined["entries"][0]["images"]
+    )
+    assert not list((batch_root / "batch-test-refine").rglob("evidence.json"))
+    renewed = json.loads(claim_path.read_text(encoding="utf-8"))
+    assert renewed["expires_at_unix"] > time.time() + 1000.0
+
+    with pytest.raises(ValueError, match="not in the source batch"):
+        refine_review_batch(
+            batch_root / "batch-test" / "batch.json",
+            output_batch_id="batch-test-missing",
+            batch_root=batch_root,
+            sample_fps=8.0,
+            frame_budget=16,
+            session_ids=["missing-session"],
+        )
 
 
 def test_day_plan_reuses_navigation_cache_for_deep_no_event_scan(tmp_path: Path) -> None:
@@ -1092,6 +1132,55 @@ def test_agent_packet_cache_reuses_exact_sources_and_parameters(tmp_path: Path) 
     assert first["reused"] is False
     assert second["reused"] is True
     assert second["source_fingerprints"] == first["source_fingerprints"]
+
+
+def test_review_source_hash_cache_reuses_stable_files_but_invalidates_on_stat_change(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import pipeline.validation.video_agent_harness as harness
+
+    session = tmp_path / "session"
+    session.mkdir()
+    (session / "camera_a.mp4").write_bytes(b"a" * 4096)
+    (session / "camera_b.mp4").write_bytes(b"b" * 4096)
+    cache_dir = tmp_path / "review"
+    original_sha256 = harness._sha256
+    calls: list[str] = []
+
+    def counted(path: Path) -> str:
+        calls.append(Path(path).name)
+        return original_sha256(Path(path))
+
+    monkeypatch.setattr(harness, "_sha256", counted)
+    first = harness._packet_source_fingerprints(
+        session,
+        mode="blind",
+        cache_dir=cache_dir,
+    )
+    assert calls == ["camera_a.mp4", "camera_b.mp4"]
+
+    second = harness._packet_source_fingerprints(
+        session,
+        mode="blind",
+        cache_dir=cache_dir,
+    )
+    assert second == first
+    assert calls == ["camera_a.mp4", "camera_b.mp4"]
+
+    with (session / "camera_a.mp4").open("ab") as handle:
+        handle.write(b"changed")
+    third = harness._packet_source_fingerprints(
+        session,
+        mode="blind",
+        cache_dir=cache_dir,
+    )
+    assert calls == ["camera_a.mp4", "camera_b.mp4", "camera_a.mp4"]
+    assert third[0] != first[0]
+    assert third[1] == first[1]
+
+    harness._packet_source_fingerprints(session, mode="blind")
+    assert calls[-2:] == ["camera_a.mp4", "camera_b.mp4"]
 
 
 def test_agent_packet_can_share_case_directory_with_other_evidence(tmp_path: Path) -> None:

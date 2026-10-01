@@ -102,11 +102,71 @@ def _file_fingerprint(path: Path) -> dict[str, Any]:
     }
 
 
-def _packet_source_fingerprints(session: Path, *, mode: str) -> list[dict[str, Any]]:
+def _cached_file_fingerprint(
+    path: Path,
+    *,
+    cache: dict[str, Any],
+) -> tuple[dict[str, Any], bool]:
+    """Return a stat-validated SHA fingerprint for review-time reuse.
+
+    The cache is only a latency optimization for review packets.  Certified
+    truth still re-hashes source bytes directly during promotion/freeze.
+    """
+    path = path.resolve()
+    stat = path.stat()
+    key = str(path)
+    files = cache.setdefault("files", {})
+    prior = files.get(key) if isinstance(files, dict) else None
+    if (
+        isinstance(prior, Mapping)
+        and int(prior.get("bytes", -1)) == int(stat.st_size)
+        and int(prior.get("mtime_ns", -1)) == int(stat.st_mtime_ns)
+        and isinstance(prior.get("sha256"), str)
+        and len(str(prior.get("sha256"))) == 64
+    ):
+        return {
+            "path": key,
+            "bytes": int(stat.st_size),
+            "sha256": str(prior["sha256"]),
+        }, True
+    sha256 = _sha256(path)
+    if not isinstance(files, dict):
+        files = {}
+        cache["files"] = files
+    files[key] = {
+        "bytes": int(stat.st_size),
+        "mtime_ns": int(stat.st_mtime_ns),
+        "sha256": sha256,
+    }
+    return {"path": key, "bytes": int(stat.st_size), "sha256": sha256}, False
+
+
+def _packet_source_fingerprints(
+    session: Path,
+    *,
+    mode: str,
+    cache_dir: Path | None = None,
+) -> list[dict[str, Any]]:
     # Truth/review provenance is always bound to pixels only. Sidecars are
     # navigation evidence and get a separate cache fingerprint below.
     del mode
-    return [_file_fingerprint(path) for _, path in _session_videos(session)]
+    videos = _session_videos(session)
+    if cache_dir is None:
+        return [_file_fingerprint(path) for _, path in videos]
+    cache_path = cache_dir.resolve() / ".source_hash_cache.json"
+    try:
+        cache = _json(cache_path) if cache_path.is_file() else {"schema_version": 1, "files": {}}
+    except (OSError, ValueError, TypeError):
+        cache = {"schema_version": 1, "files": {}}
+    fingerprints: list[dict[str, Any]] = []
+    changed = False
+    for _, path in videos:
+        fingerprint, reused = _cached_file_fingerprint(path, cache=cache)
+        fingerprints.append(fingerprint)
+        changed = changed or not reused
+    if changed or not cache_path.is_file():
+        _write(cache_path, cache)
+    return fingerprints
 
 
 def _navigation_fingerprints(session: Path, *, mode: str) -> list[dict[str, Any]]:
@@ -136,6 +196,26 @@ def _packet_page_rows(packet: Mapping[str, Any]) -> list[Mapping[str, Any]]:
             trail_result = window.get("trail") or {}
             rows.extend(row for row in trail_result.get("pages") or [] if isinstance(row, Mapping))
     return rows
+
+
+_TRANSPORT_IMAGE_SUFFIXES = {".jpg", ".jpeg", ".png", ".webp"}
+
+
+def _stage_review_transport(review_dir: Path, staged_dir: Path) -> None:
+    """Copy only agent-useful review state and visuals into a disposable batch."""
+    if staged_dir.exists():
+        shutil.rmtree(staged_dir)
+    staged_dir.mkdir(parents=True, exist_ok=False)
+    for name in ("review.json", "index.json", "metadata.json"):
+        source = review_dir / name
+        if source.is_file():
+            shutil.copy2(source, staged_dir / name)
+    for source in review_dir.rglob("*"):
+        if not source.is_file() or source.suffix.lower() not in _TRANSPORT_IMAGE_SUFFIXES:
+            continue
+        target = staged_dir / source.relative_to(review_dir)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(source, target)
 
 
 def _packet_cache_valid(
@@ -568,6 +648,37 @@ def _claim_review_session(
     return claim
 
 
+def _renew_review_claim(
+    review_root: Path,
+    *,
+    session_id: str,
+    owner: str,
+    ttl_seconds: float,
+    now_seconds: float | None = None,
+) -> dict[str, Any] | None:
+    """Renew an owned session lease or reacquire it if it expired and is free."""
+    now = time.time() if now_seconds is None else float(now_seconds)
+    active = _active_review_claims(
+        review_root,
+        now_seconds=now,
+        orphan_ttl_seconds=ttl_seconds,
+    ).get(session_id)
+    if active is None:
+        return _claim_review_session(
+            review_root,
+            session_id=session_id,
+            owner=owner,
+            ttl_seconds=ttl_seconds,
+            now_seconds=now,
+        )
+    if str(active.get("owner") or "") != str(owner):
+        return None
+    claim = dict(active)
+    claim["expires_at_unix"] = now + float(ttl_seconds)
+    _write(review_root / ".claims" / session_id / "claim.json", claim)
+    return claim
+
+
 def _release_review_claim(review_path: Path) -> bool:
     """Release the session lease associated with a canonical review path."""
     review_path = review_path.resolve()
@@ -578,6 +689,33 @@ def _release_review_claim(review_path: Path) -> bool:
         return False
     shutil.rmtree(claim_dir)
     return True
+
+
+def release_review_claims_by_owner(
+    review_root: Path,
+    *,
+    owner: str,
+) -> dict[str, Any]:
+    """Release all active leases owned by one agent/batch without deleting review state."""
+    owner = str(owner).strip()
+    if not owner:
+        raise ValueError("claim owner must not be empty")
+    review_root = review_root.resolve()
+    active = _active_review_claims(review_root)
+    released: list[str] = []
+    for session_id, claim in active.items():
+        if str(claim.get("owner") or "") != owner:
+            continue
+        claim_dir = review_root / ".claims" / session_id
+        if claim_dir.is_dir():
+            shutil.rmtree(claim_dir)
+            released.append(session_id)
+    return {
+        "owner": owner,
+        "released_count": len(released),
+        "released_sessions": sorted(released),
+        "review_state_deleted": False,
+    }
 
 
 def day_plan(
@@ -2669,8 +2807,8 @@ def storyboard(
             r,c = divmod(local, page_columns)
             sheet[r*tile_h:(r+1)*tile_h, c*tile_w:(c+1)*tile_w] = tile
         page_no = len(pages)+1
-        page_path = output_dir / f"page_{page_no:03d}.jpg"
-        if not cv2.imwrite(str(page_path), sheet, [cv2.IMWRITE_JPEG_QUALITY, 88]):
+        page_path = output_dir / f"page_{page_no:03d}.webp"
+        if not cv2.imwrite(str(page_path), sheet, [cv2.IMWRITE_WEBP_QUALITY, 80]):
             raise RuntimeError(f"could not write {page_path}")
         page_times = times[page_start:page_start + len(page_tiles)]
         pages.append({
@@ -3616,7 +3754,11 @@ def exhaustive_review(
     duration = min(float(row["duration_seconds"]) for row in probes)
     if duration <= 0:
         raise RuntimeError(f"session has no usable duration: {session}")
-    source_fingerprints = _packet_source_fingerprints(session, mode="blind")
+    source_fingerprints = _packet_source_fingerprints(
+        session,
+        mode="blind",
+        cache_dir=output_dir,
+    )
     chunk_span = max(1.0 / sample_fps, (max_frames_per_chunk - 1) / sample_fps)
     chunks: list[dict[str, Any]] = []
     start = 0.0
@@ -3824,7 +3966,11 @@ def packet(
         "selection_integrity": selection_integrity,
         "camera": camera, "camera_width": camera_width, "columns": columns, "view": view, "segments": segments,
     }
-    source_fingerprints = _packet_source_fingerprints(session, mode=mode)
+    source_fingerprints = _packet_source_fingerprints(
+        session,
+        mode=mode,
+        cache_dir=output_dir,
+    )
     navigation_fingerprints = (
         [] if (mode == "blind" and ranges) else _navigation_fingerprints(session, mode=mode)
     )
@@ -4198,7 +4344,7 @@ def batch_first_look(
     date: str,
     batch_id: str,
     claim_owner: str,
-    count: int = 8,
+    count: int = 4,
     benchmark_manifest: Path | None = None,
     review_root: Path | None = None,
     batch_root: Path | None = None,
@@ -4324,11 +4470,11 @@ def batch_first_look(
             }
 
         staged_dir = batch_dir / session_id
-        shutil.copytree(review_dir, staged_dir)
+        _stage_review_transport(review_dir, staged_dir)
         staged_images = sorted(
             str(path.relative_to(batch_dir)).replace("\\", "/")
             for path in staged_dir.rglob("*")
-            if path.is_file() and path.suffix.lower() in {".jpg", ".jpeg", ".png"}
+            if path.is_file() and path.suffix.lower() in _TRANSPORT_IMAGE_SUFFIXES
         )
         return "entry", {
             "session_id": session_id,
@@ -4429,6 +4575,176 @@ def batch_first_look(
     return result
 
 
+def refine_review_batch(
+    source_batch: Path,
+    *,
+    output_batch_id: str,
+    batch_root: Path | None = None,
+    sample_fps: float = 8.0,
+    frame_budget: int = 64,
+    session_ids: Sequence[str] | None = None,
+    claim_ttl_seconds: float = 1200.0,
+    workers: int = 4,
+) -> dict[str, Any]:
+    """Escalate an existing first-look batch without replanning the day queue."""
+    if not math.isfinite(sample_fps) or sample_fps <= 0:
+        raise ValueError("refine sample_fps must be positive")
+    if not 2 <= frame_budget <= 64:
+        raise ValueError("refine frame_budget must be between 2 and 64")
+    if not 1 <= workers <= 8:
+        raise ValueError("refine workers must be between 1 and 8")
+    if not output_batch_id or any(
+        char not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.-"
+        for char in output_batch_id
+    ):
+        raise ValueError(f"unsafe output batch id: {output_batch_id!r}")
+
+    source_batch = source_batch.resolve()
+    source = _json(source_batch)
+    if source.get("purpose") != "batched first-look Passage review transport":
+        raise ValueError(f"not a first-look review batch: {source_batch}")
+    source_entries = list(source.get("entries") or [])
+    if not source_entries:
+        raise ValueError("source review batch has no entries")
+    owner = str(source.get("claim_owner") or "").strip()
+    if not owner:
+        raise ValueError("source review batch is missing claim_owner")
+    selected_ids = {str(value).strip() for value in (session_ids or []) if str(value).strip()}
+    source_ids = {
+        str(row.get("session_id") or "").strip()
+        for row in source_entries
+        if isinstance(row, Mapping) and str(row.get("session_id") or "").strip()
+    }
+    unknown_ids = sorted(selected_ids - source_ids)
+    if unknown_ids:
+        raise ValueError(
+            "refine session ids are not in the source batch: " + ", ".join(unknown_ids)
+        )
+
+    first_review_dir = Path(str(source_entries[0].get("review_dir") or ""))
+    review_root = first_review_dir.parent.resolve()
+    batch_root = (
+        batch_root.resolve()
+        if batch_root is not None
+        else (_REPO_ROOT / "output" / "passage" / "review_batches").resolve()
+    )
+    output_dir = batch_root / output_batch_id
+    if output_dir.exists():
+        raise ValueError(f"refine batch output already exists: {output_dir}")
+    output_dir.mkdir(parents=True, exist_ok=False)
+
+    jobs: list[dict[str, Any]] = []
+    errors: list[dict[str, Any]] = []
+    for row in source_entries:
+        session_id = str(row.get("session_id") or "").strip()
+        if not session_id or (selected_ids and session_id not in selected_ids):
+            continue
+        claim = _renew_review_claim(
+            review_root,
+            session_id=session_id,
+            owner=owner,
+            ttl_seconds=claim_ttl_seconds,
+        )
+        if claim is None:
+            errors.append({
+                "session_id": session_id,
+                "error_type": "ClaimConflict",
+                "error": "session lease is currently owned by another agent",
+            })
+            continue
+        review_dir = review_root / session_id
+        review_path = review_dir / "review.json"
+        if not review_path.is_file():
+            errors.append({
+                "session_id": session_id,
+                "error_type": "MissingReview",
+                "error": f"missing review state: {review_path}",
+            })
+            continue
+        review = _json(review_path)
+        jobs.append({
+            "source_entry": row,
+            "session_id": session_id,
+            "session": Path(str(review.get("session") or "")),
+            "review_dir": review_dir,
+            "claim": claim,
+        })
+
+    def render_job(job: Mapping[str, Any]) -> tuple[str, dict[str, Any]]:
+        row = job["source_entry"]
+        session_id = str(job["session_id"])
+        review_dir = Path(job["review_dir"])
+        try:
+            rendered = packet(
+                Path(job["session"]),
+                review_dir,
+                mode=str(row.get("mode") or "blind"),
+                start_seconds=float(row["start_seconds"]),
+                end_seconds=float(row["end_seconds"]),
+                sample_fps=sample_fps,
+                frame_budget=frame_budget,
+                view="sheet",
+                selection_integrity=str(row.get("selection_integrity") or "") or None,
+            )
+        except Exception as exc:
+            return "error", {
+                "session_id": session_id,
+                "error_type": type(exc).__name__,
+                "error": str(exc),
+            }
+        staged_dir = output_dir / session_id
+        _stage_review_transport(review_dir, staged_dir)
+        staged_images = sorted(
+            str(path.relative_to(output_dir)).replace("\\", "/")
+            for path in staged_dir.rglob("*")
+            if path.is_file() and path.suffix.lower() in _TRANSPORT_IMAGE_SUFFIXES
+        )
+        return "entry", {
+            "session_id": session_id,
+            "candidate_kind": row.get("candidate_kind"),
+            "priority": row.get("priority"),
+            "start_seconds": row.get("start_seconds"),
+            "end_seconds": row.get("end_seconds"),
+            "mode": row.get("mode"),
+            "view": "sheet",
+            "sample_fps": sample_fps,
+            "selection_integrity": row.get("selection_integrity"),
+            "review_dir": str(review_dir),
+            "staged_dir": str(staged_dir),
+            "claim": job.get("claim"),
+            "images": staged_images,
+            "next_action": rendered.get("next_action"),
+        }
+
+    entries: list[dict[str, Any]] = []
+    if jobs:
+        with ThreadPoolExecutor(max_workers=min(workers, len(jobs))) as executor:
+            for kind, row in executor.map(render_job, jobs):
+                (entries if kind == "entry" else errors).append(row)
+    result = {
+        "schema_version": 1,
+        "purpose": "batched Passage review refinement transport",
+        "date": source.get("date"),
+        "source_batch": str(source_batch),
+        "source_batch_id": source.get("batch_id"),
+        "batch_id": output_batch_id,
+        "batch_dir": str(output_dir),
+        "claim_owner": owner,
+        "requested_count": len(jobs),
+        "workers": workers,
+        "sample_fps": sample_fps,
+        "frame_budget": frame_budget,
+        "rendered_count": len(entries),
+        "error_count": len(errors),
+        "entries": entries,
+        "mosaic_pages": [],
+        "errors": errors,
+        "note": "Dense refinement only; individual review.json files remain authoritative.",
+    }
+    _write(output_dir / "batch.json", result)
+    return result
+
+
 
 def _compact_cli_result(command: str, result: Mapping[str, Any]) -> dict[str, Any]:
     """Keep agent stdout bounded; full packet/index data stays on disk."""
@@ -4456,7 +4772,7 @@ def _compact_cli_result(command: str, result: Mapping[str, Any]) -> dict[str, An
             "stdout_truncated": len(candidates) > len(visible),
             "policy": result.get("policy"),
         }
-    if command == "batch":
+    if command in {"batch", "refine"}:
         visible_entries = []
         for row in list(result.get("entries") or []):
             images = list(row.get("images") or [])
@@ -4481,6 +4797,8 @@ def _compact_cli_result(command: str, result: Mapping[str, Any]) -> dict[str, An
             "errors": result.get("errors"),
             "note": result.get("note"),
         }
+    if command == "release-claims":
+        return dict(result)
     if result.get("purpose") == "agent metadata introspection":
         plan = result.get("plan") or {}
         timeline = list(plan.get("timeline") or [])
@@ -4637,7 +4955,7 @@ def main() -> None:
         default=_REPO_ROOT / "output" / "automatic_recordings",
     )
     p.add_argument("--date", required=True)
-    p.add_argument("--count", type=int, default=8)
+    p.add_argument("--count", type=int, default=4)
     p.add_argument("--frames", type=int, default=8)
     p.add_argument("--workers", type=int, default=4)
     p.add_argument("--batch-id", required=True)
@@ -4649,6 +4967,19 @@ def main() -> None:
     p.add_argument("--batch-root", type=Path)
     p.add_argument("--deep", action="store_true")
     p.add_argument("--full", action="store_true")
+    p = sub.add_parser("refine")
+    p.add_argument("--source-batch", type=Path, required=True)
+    p.add_argument("--output-batch-id", required=True)
+    p.add_argument("--batch-root", type=Path)
+    p.add_argument("--fps", type=float, default=8.0)
+    p.add_argument("--frames", type=int, default=64)
+    p.add_argument("--sessions", help="optional comma-separated session ids from the source batch")
+    p.add_argument("--claim-ttl-seconds", type=float, default=1200.0)
+    p.add_argument("--workers", type=int, default=4)
+    p.add_argument("--full", action="store_true")
+    p = sub.add_parser("release-claims")
+    p.add_argument("--review-root", type=Path, required=True)
+    p.add_argument("--owner", required=True)
     p = sub.add_parser("catalog")
     p.add_argument("--root", type=Path, required=True); p.add_argument("--mode", choices=("discovery","blind"), default="discovery"); p.add_argument("--interesting-only", action="store_true"); p.add_argument("--date", help="limit to one recording day, YYYY-MM-DD"); p.add_argument("--top", type=int); p.add_argument("--output", type=Path)
     p = sub.add_parser("queue")
@@ -4739,6 +5070,25 @@ def main() -> None:
             deep_metadata=args.deep,
             frame_budget=args.frames,
             workers=args.workers,
+        )
+    elif args.command == "refine":
+        result = refine_review_batch(
+            args.source_batch,
+            output_batch_id=args.output_batch_id,
+            batch_root=args.batch_root,
+            sample_fps=args.fps,
+            frame_budget=args.frames,
+            session_ids=(
+                [value.strip() for value in args.sessions.split(",") if value.strip()]
+                if args.sessions else None
+            ),
+            claim_ttl_seconds=args.claim_ttl_seconds,
+            workers=args.workers,
+        )
+    elif args.command == "release-claims":
+        result = release_review_claims_by_owner(
+            args.review_root,
+            owner=args.owner,
         )
     elif args.command == "catalog":
         result = catalog(args.root, mode=args.mode, interesting_only=args.interesting_only, limit=args.top, date=args.date)
