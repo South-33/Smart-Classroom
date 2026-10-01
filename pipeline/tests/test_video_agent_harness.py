@@ -1,5 +1,8 @@
+import base64
 import json
 from pathlib import Path
+import subprocess
+import sys
 import time
 
 import cv2
@@ -263,6 +266,52 @@ def test_day_plan_does_not_repeat_already_reviewed_passage_events(tmp_path: Path
     assert [event["event_id"] for event in event_candidates[0]["events"]] == ["p2"]
 
 
+def test_day_plan_prefers_fresh_session_over_started_session_at_same_priority(tmp_path: Path) -> None:
+    root = tmp_path / "recordings"
+    review_root = tmp_path / "reviews"
+    root.mkdir()
+    for session_id in ("20260924_080000_started", "20260924_081000_fresh"):
+        session = root / session_id
+        session.mkdir()
+        (session / "manifest.json").write_text(json.dumps({
+            "duration_seconds": 12.0,
+            "review_summary": {
+                "has_people": True,
+                "peak_people": 1,
+                "passage_events": [{
+                    "event_id": session_id,
+                    "at_seconds": 5.0,
+                    "confidence": 0.99,
+                    "direction": "entry",
+                    "status": "confirmed",
+                }],
+            },
+        }), encoding="utf-8")
+
+    started_review = review_root / "20260924_080000_started" / "review.json"
+    started_review.parent.mkdir(parents=True)
+    started_review.write_text(json.dumps({
+        "schema_version": 1,
+        "session": str((root / "20260924_080000_started").resolve()),
+        "source_fingerprints": [],
+        "review": {
+            "reviewer_kind": "agent_visual_review",
+            "candidate_output_opened_before_truth": True,
+            "selection_integrity": "passage_output_selected_audit",
+        },
+        "findings": [],
+        "reviewed_intervals": [],
+    }), encoding="utf-8")
+
+    plan = day_plan(root, date="2026-09-24", review_root=review_root)
+    passage = [row for row in plan["candidates"] if row["kind"] == "passage_event"]
+
+    assert passage[0]["session_id"] == "20260924_081000_fresh"
+    assert passage[0]["review_status"] == "unreviewed"
+    assert passage[1]["session_id"] == "20260924_080000_started"
+    assert passage[1]["review_status"] == "review_started"
+
+
 def test_day_plan_session_leases_keep_fresh_agents_off_same_work(tmp_path: Path) -> None:
     root = tmp_path / "recordings"
     review_root = tmp_path / "reviews"
@@ -411,6 +460,7 @@ def test_batch_first_look_claims_distinct_sessions_and_stages_transport(tmp_path
     assert labeled["completed_session_count"] == 1
     assert labeled["error_count"] == 0
     assert labeled["entries"][0]["claim_released"] is True
+    assert labeled["entries"][0]["claim_status"] == "released"
     assert (batch_root / "batch-test-label" / selected / "review.json").is_file()
     authoritative = json.loads((review_root / selected / "review.json").read_text(encoding="utf-8"))
     assert any(row.get("case_id") == "batch-neg-1" for row in authoritative["findings"])
@@ -480,6 +530,71 @@ def test_batch_first_look_respects_source_byte_budget(tmp_path: Path) -> None:
     assert result["planned_source_bytes"] <= one_session_bytes + 1
     assert result["skipped_source_budget_count"] >= 2
     assert len(list((review_root / ".claims").glob("*/claim.json"))) == 1
+
+
+def test_label_batch_cli_accepts_base64_decisions(tmp_path: Path) -> None:
+    root = tmp_path / "recordings"
+    review_root = tmp_path / "reviews"
+    batch_root = tmp_path / "batches"
+    root.mkdir()
+    session = root / "20260922_130000_cli"
+    session.mkdir()
+    _write_video(session / "camera_a.mp4", fps=10.0, frames=20)
+    _write_video(session / "camera_b.mp4", fps=10.0, frames=20, offset=30)
+    (session / "manifest.json").write_text(json.dumps({
+        "duration_seconds": 2.0,
+        "review_summary": {
+            "has_people": True,
+            "peak_people": 1,
+            "passage_events": [{
+                "event_id": "cli-event",
+                "at_seconds": 0.8,
+                "confidence": 0.99,
+                "direction": "entry",
+                "status": "confirmed",
+            }],
+        },
+    }), encoding="utf-8")
+    batch = batch_first_look(
+        root,
+        date="2026-09-22",
+        batch_id="cli-source",
+        claim_owner="cli-owner",
+        count=1,
+        review_root=review_root,
+        batch_root=batch_root,
+    )
+    sid = batch["entries"][0]["session_id"]
+    payload = base64.b64encode(json.dumps({
+        "decisions": [{
+            "session_id": sid,
+            "truth": "no_crossing",
+            "start_seconds": 0.2,
+            "end_seconds": 0.6,
+            "case_id": "cli-neg",
+        }],
+    }).encode("utf-8")).decode("ascii")
+
+    completed = subprocess.run(
+        [
+            sys.executable,
+            "pipeline/validation/video_agent_harness.py",
+            "label-batch",
+            "--source-batch", str(batch_root / "cli-source" / "batch.json"),
+            "--decisions-base64", payload,
+            "--output-batch-id", "cli-label",
+            "--batch-root", str(batch_root),
+        ],
+        cwd=Path(__file__).resolve().parents[2],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert completed.returncode == 0, completed.stderr
+    assert (batch_root / "cli-label" / "batch.json").is_file()
+    review = json.loads((review_root / sid / "review.json").read_text(encoding="utf-8"))
+    assert any(row.get("case_id") == "cli-neg" for row in review["findings"])
 
 
 def test_day_plan_reuses_navigation_cache_for_deep_no_event_scan(tmp_path: Path) -> None:

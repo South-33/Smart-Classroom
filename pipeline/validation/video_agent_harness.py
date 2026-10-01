@@ -11,6 +11,7 @@ event is absent.
 from __future__ import annotations
 
 import argparse
+import base64
 from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
@@ -943,9 +944,10 @@ def day_plan(
                 "needs_deep_metadata": bool(samples_path.is_file()),
             })
 
+    review_status_rank = {"unreviewed": 0, "review_started": 1, "certified": 2}
     candidates.sort(key=lambda row: (
-        int(row["review_status"] == "certified"),
         -int(row["priority"]),
+        review_status_rank.get(str(row.get("review_status") or ""), 1),
         -float(row.get("passage_confidence_max") or 0.0),
         str(row["session_id"]),
         float(row["start_seconds"]),
@@ -4716,6 +4718,31 @@ def refine_review_batch(
             }
         staged_dir = output_dir / session_id
         _stage_review_transport(review_dir, staged_dir)
+        sheet_pages = sorted(staged_dir.rglob("sheet/page_*.jpg"))
+        overview_rel: str | None = None
+        if len(sheet_pages) > 1:
+            tiles: list[np.ndarray] = []
+            for page_path in sheet_pages:
+                image = cv2.imread(str(page_path))
+                if image is None:
+                    continue
+                tile_width = min(840, image.shape[1])
+                tile_height = max(1, int(round(image.shape[0] * tile_width / image.shape[1])))
+                tiles.append(cv2.resize(image, (tile_width, tile_height), interpolation=cv2.INTER_AREA))
+            if tiles:
+                columns = 2 if len(tiles) > 1 else 1
+                rows = math.ceil(len(tiles) / columns)
+                cell_w = max(tile.shape[1] for tile in tiles)
+                cell_h = max(tile.shape[0] for tile in tiles)
+                canvas = np.zeros((rows * cell_h, columns * cell_w, 3), dtype=np.uint8)
+                for index, tile in enumerate(tiles):
+                    row_index, column_index = divmod(index, columns)
+                    y0 = row_index * cell_h
+                    x0 = column_index * cell_w
+                    canvas[y0:y0 + tile.shape[0], x0:x0 + tile.shape[1]] = tile
+                overview_path = staged_dir / "dense_overview.jpg"
+                cv2.imwrite(str(overview_path), canvas, [cv2.IMWRITE_JPEG_QUALITY, 88])
+                overview_rel = str(overview_path.relative_to(output_dir)).replace("\\", "/")
         staged_images = sorted(
             str(path.relative_to(output_dir)).replace("\\", "/")
             for path in staged_dir.rglob("*")
@@ -4734,6 +4761,7 @@ def refine_review_batch(
             "review_dir": str(review_dir),
             "staged_dir": str(staged_dir),
             "claim": job.get("claim"),
+            "overview_image": overview_rel,
             "images": staged_images,
             "next_action": rendered.get("next_action"),
         }
@@ -4869,13 +4897,20 @@ def label_review_batch(
                 break
 
         claim_released = False
+        claim_status = "not_active"
         if not session_failed:
             active = _active_review_claims(review_root).get(session_id)
-            if active is not None and str(active.get("owner") or "") == owner:
-                claim_dir = review_root / ".claims" / session_id
-                if claim_dir.is_dir():
-                    shutil.rmtree(claim_dir)
-                    claim_released = True
+            if active is not None:
+                if str(active.get("owner") or "") == owner:
+                    claim_dir = review_root / ".claims" / session_id
+                    if claim_dir.is_dir():
+                        shutil.rmtree(claim_dir)
+                        claim_released = True
+                        claim_status = "released"
+                    else:
+                        claim_status = "not_active"
+                else:
+                    claim_status = "owned_by_other"
             staged_dir = output_dir / session_id
             shutil.copytree(review_dir, staged_dir)
             entries.append({
@@ -4883,6 +4918,7 @@ def label_review_batch(
                 "decision_count": len(session_results),
                 "reused_count": sum(bool(row.get("reused")) for row in session_results),
                 "claim_released": claim_released,
+                "claim_status": claim_status,
                 "review_dir": str(review_dir),
                 "staged_dir": str(staged_dir),
             })
@@ -4901,7 +4937,8 @@ def label_review_batch(
         "entries": entries,
         "errors": errors,
         "note": (
-            "Successful sessions are written to their authoritative review.json and have their batch lease released. "
+            "Successful sessions are written to their authoritative review.json. Their batch lease is released when still active; "
+            "claim_status=not_active means it had already expired or been released. "
             "Failed sessions remain claimed for correction."
         ),
     }
@@ -4940,6 +4977,7 @@ def _compact_cli_result(command: str, result: Mapping[str, Any]) -> dict[str, An
         visible_entries = []
         for row in list(result.get("entries") or []):
             images = list(row.get("images") or [])
+            preferred_image = row.get("overview_image") or (images[0] if images else None)
             visible_entries.append({
                 key: row[key]
                 for key in (
@@ -4947,7 +4985,7 @@ def _compact_cli_result(command: str, result: Mapping[str, Any]) -> dict[str, An
                     "end_seconds", "mode", "view", "selection_integrity",
                 )
                 if key in row
-            } | ({"image": images[0]} if images else {}))
+            } | ({"image": preferred_image} if preferred_image else {}))
         return {
             "date": result.get("date"),
             "batch_id": result.get("batch_id"),

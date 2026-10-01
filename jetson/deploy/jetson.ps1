@@ -208,7 +208,7 @@ function Sync-JetsonReviewBatch {
     $reviewMirrorRoot = Join-Path $repoRoot.Path "output\passage\jetson_reviews"
     New-Item -ItemType Directory -Force -Path $reviewMirrorRoot | Out-Null
     Write-Host "Batch mirror: output/passage/jetson_review_batches/$BatchId"
-    foreach ($mosaic in @($batch.mosaic_pages)) {
+    foreach ($mosaic in @($batch.mosaic_pages | Where-Object { $_ -and ([string]$_).Trim() })) {
         Write-Host "Batch mosaic: output/passage/jetson_review_batches/$BatchId/$mosaic"
     }
     foreach ($entry in @($batch.entries)) {
