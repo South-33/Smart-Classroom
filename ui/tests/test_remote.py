@@ -281,13 +281,15 @@ def test_remote_bridge_exposes_day_attendance_with_exact_recording_links(tmp_pat
         connection.close()
         assert response.status == 200
         assert payload["available"] is True
-        assert len(payload["journal"]["events"]) == 1
-        assert payload["journal"]["events"][0]["subject_id"] == "known:Alice"
-        assert payload["journal"]["events"][0]["kind"] == "seen_inside"
-        assert payload["journal"]["events"][0]["recording_session_id"] == "20261001_120000_test"
-        assert payload["journal"]["events"][0]["recording_at_seconds"] == 12.5
-        assert payload["journal"]["events"][0]["recording_timing_quality"] == "source_indexed"
-        assert payload["recording"]["events"] == []
+        assert payload["journal_available"] is True
+        assert payload["journal_complete"] is True
+        assert payload["recording_available"] is True
+        assert len(payload["events"]) == 1
+        assert payload["events"][0]["subject_id"] == "known:Alice"
+        assert payload["events"][0]["kind"] == "seen_inside"
+        assert payload["events"][0]["recording_session_id"] == "20261001_120000_test"
+        assert payload["events"][0]["recording_at_seconds"] == 12.5
+        assert payload["events"][0]["recording_timing_quality"] == "source_indexed"
     finally:
         if server_thread.ident is not None:
             server.httpd.shutdown()

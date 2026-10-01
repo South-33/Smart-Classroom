@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from bisect import bisect_left, insort
 import hashlib
 import itertools
 import json
@@ -8,7 +9,7 @@ from pathlib import Path
 import sqlite3
 import threading
 import time
-from typing import Any
+from typing import Any, Mapping, Sequence
 
 
 ATTENDANCE_SCHEMA_VERSION = 2
@@ -22,6 +23,87 @@ def default_attendance_path() -> Path:
     if configured:
         return Path(configured).expanduser()
     return Path.home() / ".local" / "state" / "smartcampus" / "attendance.sqlite3"
+
+
+def merge_attendance_evidence(
+    journal_events: Sequence[Mapping[str, Any]],
+    recording_events: Sequence[Mapping[str, Any]],
+) -> list[dict[str, Any]]:
+    """Build one attendance timeline with the journal as the primary truth.
+
+    Recording evidence fills gaps. It never replaces a journal timestamp merely
+    because the same fact was also recovered from retained footage. Coincident
+    presence observations are collapsed because they describe the same accepted
+    identity sighting from two persistence paths.
+    """
+
+    journal = [dict(event) for event in journal_events]
+    journal_passages = {
+        (
+            str(event.get("identity_label") or ""),
+            str(event.get("kind") or ""),
+            str(event.get("passage_event_id") or "").strip(),
+        )
+        for event in journal
+        if str(event.get("passage_event_id") or "").strip()
+    }
+    presence_times: dict[tuple[str, str], list[float]] = {}
+    for event in journal:
+        kind = str(event.get("kind") or "")
+        if kind not in {"seen_inside", "seen_outside"}:
+            continue
+        occurred_at = _event_time(event)
+        if occurred_at is None:
+            continue
+        key = (str(event.get("subject_id") or ""), kind)
+        presence_times.setdefault(key, []).append(occurred_at)
+    for times in presence_times.values():
+        times.sort()
+
+    merged = list(journal)
+    for raw_event in recording_events:
+        event = dict(raw_event)
+        kind = str(event.get("kind") or "")
+        passage_id = str(event.get("passage_event_id") or "").strip()
+        if passage_id:
+            passage_key = (
+                str(event.get("identity_label") or ""),
+                kind,
+                passage_id,
+            )
+            if passage_key in journal_passages:
+                continue
+        if kind in {"seen_inside", "seen_outside"}:
+            subject_id = str(event.get("subject_id") or "")
+            occurred_at = _event_time(event)
+            if occurred_at is not None:
+                key = (subject_id, kind)
+                times = presence_times.setdefault(key, [])
+                position = bisect_left(times, occurred_at)
+                previous = times[position - 1] if position > 0 else None
+                following = times[position] if position < len(times) else None
+                if (
+                    (previous is not None and occurred_at - previous <= 2.0)
+                    or (following is not None and following - occurred_at <= 2.0)
+                ):
+                    continue
+                insort(times, occurred_at)
+        merged.append(event)
+    return sorted(merged, key=_event_sort_key)
+
+
+def _event_time(event: Mapping[str, Any]) -> float | None:
+    try:
+        return float(event.get("occurred_at"))
+    except (TypeError, ValueError):
+        return None
+
+
+def _event_sort_key(event: Mapping[str, Any]) -> tuple[float, str]:
+    occurred_at = _event_time(event)
+    if occurred_at is None:
+        occurred_at = float("inf")
+    return occurred_at, str(event.get("event_id") or "")
 
 
 class AttendanceStore:

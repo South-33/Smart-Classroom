@@ -24,4 +24,8 @@ def open_jsonl_binary(path: Path) -> BinaryIO:
     path = Path(path)
     if path.suffix.casefold() == ".gz":
         return gzip.open(path, "rb")
-    return path.open("rb", buffering=0)
+    # Offset discovery walks many short JSONL rows. The default buffered reader
+    # keeps those readline() calls in userspace while preserving exact tell/seek
+    # byte offsets. An unbuffered stream turns random overlay seeks into hundreds
+    # of tiny file reads on the Jetson.
+    return path.open("rb")

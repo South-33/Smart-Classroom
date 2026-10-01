@@ -12,7 +12,6 @@ import {
   deriveAttendanceSubjects,
   eventsForDay,
   localDayKey,
-  mergeAttendanceEvents,
   subjectStatus,
   timeline,
 } from "./attendance";
@@ -193,9 +192,8 @@ describe("attendance state", () => {
       { ...event("entered", base), identity_label: "Alice", passage_event_id: "p1", historical_source: "recording" },
       { ...event("exited", base + 600), identity_label: "Alice", passage_event_id: "p2", historical_source: "recording" },
     ];
-    const merged = mergeAttendanceEvents([], historical);
     const [subject] = deriveAttendanceSubjects(
-      merged,
+      historical,
       { enrollment: { identities: ["Alice"] }, passage: { occupancy: { named: [], uncertain: [] } } } as SmartCampusStatus,
     );
 
@@ -203,52 +201,6 @@ describe("attendance state", () => {
     expect(attendanceVisits(subject.events)[0].trackedSeconds).toBe(600);
     expect(subject.state).toBe("outside");
     expect(subject.review).toBe(false);
-  });
-
-  it("prefers recorded passage timing over a duplicate journal passage", () => {
-    const base = new Date(2026, 7, 24, 9, 0, 0).getTime() / 1000;
-    const journal: AttendanceEvent[] = [{
-      ...event("entered", base),
-      identity_label: "Alice",
-      passage_event_id: "p1",
-    }];
-    const historical: AttendanceEvent[] = [{
-      ...event("entered", base + 1),
-      event_id: "recording:p1",
-      identity_label: "Alice",
-      passage_event_id: "p1",
-      historical_source: "recording",
-    }];
-
-    expect(mergeAttendanceEvents(journal, historical)).toEqual(historical);
-  });
-
-  it("keeps independent journal and recording sightings instead of replacing one clock with another", () => {
-    const base = new Date(2026, 7, 24, 9, 0, 0).getTime() / 1000;
-    const journal = [event("seen_inside", base), event("exit_unconfirmed", base + 2)];
-    const historical: AttendanceEvent[] = [{
-      ...event("seen_inside", base + 30 * 60),
-      event_id: "recording-presence:alice",
-      historical_source: "recording_presence",
-    }];
-
-    expect(mergeAttendanceEvents(journal, historical)).toEqual([
-      journal[0],
-      journal[1],
-      historical[0],
-    ]);
-  });
-
-  it("deduplicates only genuinely coincident presence evidence", () => {
-    const base = new Date(2026, 7, 24, 9, 0, 0).getTime() / 1000;
-    const journal = [event("seen_inside", base)];
-    const historical: AttendanceEvent[] = [{
-      ...event("seen_inside", base + 1),
-      event_id: "recording-presence:alice",
-      historical_source: "recording_presence",
-    }];
-
-    expect(mergeAttendanceEvents(journal, historical)).toEqual(journal);
   });
 
   it("does not turn repeated entries with a missed exit into one exact long visit", () => {

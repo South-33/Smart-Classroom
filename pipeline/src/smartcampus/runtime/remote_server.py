@@ -25,7 +25,7 @@ from starlette.staticfiles import StaticFiles
 import uvicorn
 
 from .ipc_contracts import MAX_CONTROL_MESSAGE_BYTES, ControlRequest, ControlResponse
-from .attendance import default_attendance_path, read_attendance_events
+from .attendance import default_attendance_path, merge_attendance_evidence, read_attendance_events
 from .attendance_calendar import AttendanceCalendar
 from .control_ipc import send_control_request
 from .runtime_metrics import MetricSet, RollingRate
@@ -508,7 +508,22 @@ class RemoteServer:
                 journal = {**journal, "events": enriched}
         except ValueError as exc:
             return self._json({"error": str(exc)}, status_code=400)
-        available = bool(journal.get("available", True)) or bool(recording.get("available", False))
+        journal_available = bool(journal.get("available", True))
+        journal_complete = journal_available and bool(journal.get("complete", True))
+        recording_available = bool(recording.get("available", False))
+        recording_events = [
+            event
+            for key in ("events", "presence_events")
+            for event in (recording.get(key) if isinstance(recording.get(key), list) else [])
+            if isinstance(event, dict)
+        ]
+        journal_events = [
+            event
+            for event in (journal.get("events") if isinstance(journal.get("events"), list) else [])
+            if isinstance(event, dict)
+        ]
+        events = merge_attendance_evidence(journal_events, recording_events)
+        available = journal_available or recording_available
         errors = [
             str(payload.get("error") or "").strip()
             for payload in (journal, recording)
@@ -517,8 +532,16 @@ class RemoteServer:
         return self._json({
             "available": available,
             "date": day,
-            "journal": journal,
-            "recording": recording,
+            "journal_available": journal_available,
+            "journal_complete": journal_complete,
+            "recording_available": recording_available,
+            "events": events,
+            "movement_summary": recording.get("movement_summary") or {
+                "entries": 0,
+                "exits": 0,
+                "needs_review": 0,
+            },
+            "review_events": recording.get("review_events") or [],
             **({"error": "; ".join(errors)} if errors and not available else {}),
         })
 

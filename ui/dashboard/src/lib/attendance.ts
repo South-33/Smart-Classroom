@@ -269,42 +269,6 @@ export function eventsForDay(events: AttendanceEvent[], day: string): Attendance
   return events.filter((event) => localDayKey(number(event.occurred_at)) === day);
 }
 
-export function mergeAttendanceEvents(
-  journal: AttendanceEvent[],
-  historical: AttendanceEvent[],
-): AttendanceEvent[] {
-  const recordedPassages = new Set(
-    historical
-      .map((event) => {
-        const passageId = text(event.passage_event_id).trim();
-        if (!passageId) return "";
-        return `${text(event.identity_label)}:${text(event.kind)}:${passageId}`;
-      })
-      .filter(Boolean),
-  );
-  const merged = journal.filter((event) => {
-    const kind = text(event.kind);
-    const passageId = text(event.passage_event_id).trim();
-    if (passageId && recordedPassages.has(`${text(event.identity_label)}:${kind}:${passageId}`)) return false;
-    return true;
-  });
-  for (const event of historical) {
-    const kind = text(event.kind);
-    if (kind === "seen_inside" || kind === "seen_outside") {
-      const subject = text(event.subject_id);
-      const occurred = number(event.occurred_at);
-      const duplicate = merged.some((existing) => (
-        text(existing.subject_id) === subject
-        && text(existing.kind) === kind
-        && Math.abs(number(existing.occurred_at) - occurred) <= 2
-      ));
-      if (duplicate) continue;
-    }
-    merged.push(event);
-  }
-  return merged.sort((a, b) => number(a.occurred_at) - number(b.occurred_at));
-}
-
 function attendanceGroups(
   events: AttendanceEvent[],
   status: SmartCampusStatus | null,

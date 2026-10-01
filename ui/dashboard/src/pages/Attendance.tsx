@@ -9,7 +9,6 @@ import {
   deriveAttendanceSubjects,
   eventsForDay,
   localDayKey,
-  mergeAttendanceEvents,
 } from "../lib/attendance";
 import { clock, number, record } from "../lib/data";
 import type { IdentityRole } from "../lib/identityRoles";
@@ -17,7 +16,6 @@ import { useRemoteQuery } from "../lib/useRemoteQuery";
 import type {
   AttendanceEvent,
   AttendanceDayPayload,
-  AttendancePayload,
   AttendanceCalendarPayload,
   SmartCampusStatus,
 } from "../types";
@@ -93,13 +91,6 @@ function sameLabels(left: Set<string>, right: Set<string>): boolean {
   return true;
 }
 
-function savedEvidence(payload: AttendancePayload): AttendanceEvent[] {
-  return [
-    ...(Array.isArray(payload.events) ? payload.events : []),
-    ...(Array.isArray(payload.presence_events) ? payload.presence_events : []),
-  ].sort((a, b) => number(a.occurred_at) - number(b.occurred_at));
-}
-
 function attendanceError(error: unknown): { hidden: boolean; message: string } {
   const raw = error instanceof Error ? error.message : String(error);
   const lower = raw.toLowerCase();
@@ -126,8 +117,10 @@ async function fetchDay(path: string): Promise<AttendanceDayPayload> {
       return {
         available: false,
         date: "",
-        journal: { available: false, events: [] },
-        recording: { available: false, events: [], presence_events: [] },
+        journal_available: false,
+        journal_complete: false,
+        recording_available: false,
+        events: [],
       };
     }
     throw new Error(state.message);
@@ -166,18 +159,12 @@ export function AttendancePage({
     `/api/v1/attendance/calendar?month=${selectedMonth}`, fetchCalendar,
     { active, intervalMs: 30000, cacheSize: 6 },
   );
-  const journal = day.data?.journal;
-  const recording = day.data?.recording;
-  const journalEvents = useMemo(() => journal?.events ?? [], [journal]);
-  const recordingEvidence = useMemo(() => recording ? savedEvidence(recording) : [], [recording]);
-  const historySupported = journal ? journal.available !== false && journal.complete !== false : day.error ? false : null;
-  const recordingEvidenceAvailable = recording ? recording.available !== false : day.error ? false : null;
+  const historySupported = day.data
+    ? day.data.journal_available !== false && day.data.journal_complete !== false
+    : day.error ? false : null;
+  const recordingEvidenceAvailable = day.data ? day.data.recording_available !== false : day.error ? false : null;
   const overviewDays = useMemo(() => (calendar.data?.days ?? []).filter((day) => day.date.startsWith(selectedMonth)), [calendar.data, selectedMonth]);
-
-  const events = useMemo(
-    () => mergeAttendanceEvents(journalEvents, recordingEvidence),
-    [journalEvents, recordingEvidence],
-  );
+  const events = useMemo(() => day.data?.events ?? [], [day.data?.events]);
   const liveStudentLabels = useMemo(() => studentLabelsFrom(status), [status]);
   const [studentLabels, setStudentLabels] = useState<Set<string>>(() => new Set());
 
@@ -236,10 +223,10 @@ export function AttendancePage({
     [selectedRow?.events],
   );
   const presentCount = rosterRows.filter((row) => row.seen).length;
-  const movement = recording?.movement_summary;
+  const movement = day.data?.movement_summary;
   const entries = movement ? number(movement.entries) : rosterRows.reduce((sum, row) => sum + row.entries, 0);
   const exits = movement ? number(movement.exits) : rosterRows.reduce((sum, row) => sum + row.exits, 0);
-  const reviewEvents = recording?.review_events ?? [];
+  const reviewEvents = day.data?.review_events ?? [];
   const reviewCount = movement ? number(movement.needs_review) : reviewEvents.length;
   const monthStudentCounts = useMemo(() => {
     const labelsByDay = new Map<string, Set<string>>();
@@ -252,14 +239,14 @@ export function AttendancePage({
     for (const day of overviewDays) {
       for (const label of day.labels) add(day.date, label);
     }
-    for (const event of journalEvents) {
+    for (const event of events) {
       if (event.kind !== "entered" && event.kind !== "seen_inside") continue;
       const label = String(event.identity_label ?? "").trim();
       if (!label) continue;
       add(localDayKey(number(event.occurred_at)), label);
     }
     return new Map([...labelsByDay].map(([day, labels]) => [day, labels.size]));
-  }, [journalEvents, overviewDays, selectedMonth, studentLabels]);
+  }, [events, overviewDays, selectedMonth, studentLabels]);
 
   const changeSelectedDay = (nextDay: string) => {
     if (!nextDay || nextDay > today) return;

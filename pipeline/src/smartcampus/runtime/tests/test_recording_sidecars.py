@@ -22,12 +22,13 @@ def test_jsonl_openers_accept_plain_and_gzip(tmp_path: Path) -> None:
     with open_jsonl_text(compressed) as handle:
         assert handle.read() == payload
 
-    with open_jsonl_binary(compressed) as handle:
-        offsets = []
-        while True:
-            offsets.append(handle.tell())
-            line = handle.readline()
-            if not line:
-                break
-        handle.seek(offsets[1])
-        assert handle.readline().decode("utf-8").strip() == '{"sample_index":1}'
+    for path in (plain, compressed):
+        with open_jsonl_binary(path) as handle:
+            offsets = []
+            while True:
+                offsets.append(handle.tell())
+                line = handle.readline()
+                if not line:
+                    break
+            handle.seek(offsets[1])
+            assert handle.readline().decode("utf-8").strip() == '{"sample_index":1}'

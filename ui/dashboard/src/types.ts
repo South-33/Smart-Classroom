@@ -54,15 +54,13 @@ export interface AttendanceEvent extends UnknownRecord {
   recording_timing_quality?: string | null;
 }
 
-export interface AttendancePayload extends UnknownRecord {
-  available?: boolean;
-  complete?: boolean;
-  revision?: string;
-  generated_at?: number;
-  range_start?: number | null;
-  range_end?: number | null;
+export interface AttendanceDayPayload extends UnknownRecord {
+  available: boolean;
+  date: string;
+  journal_available: boolean;
+  journal_complete: boolean;
+  recording_available: boolean;
   events?: AttendanceEvent[];
-  presence_events?: AttendanceEvent[];
   movement_summary?: {
     entries?: number;
     exits?: number;
@@ -78,14 +76,6 @@ export interface AttendancePayload extends UnknownRecord {
     session_id?: string;
     at_seconds?: number | null;
   }>;
-  error?: string;
-}
-
-export interface AttendanceDayPayload extends UnknownRecord {
-  available: boolean;
-  date: string;
-  journal: AttendancePayload;
-  recording: AttendancePayload;
   error?: string;
 }
 

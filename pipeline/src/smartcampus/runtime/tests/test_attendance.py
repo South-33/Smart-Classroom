@@ -3,7 +3,52 @@ from __future__ import annotations
 import sqlite3
 import time
 
-from smartcampus.runtime.attendance import AttendanceStore, read_attendance_events
+from smartcampus.runtime.attendance import (
+    AttendanceStore,
+    merge_attendance_evidence,
+    read_attendance_events,
+)
+
+
+def _event(kind: str, occurred_at: float, *, event_id: str, passage_id: str | None = None) -> dict:
+    return {
+        "event_id": event_id,
+        "occurred_at": occurred_at,
+        "kind": kind,
+        "subject_id": "known:Alice",
+        "identity_label": "Alice",
+        "passage_event_id": passage_id,
+    }
+
+
+def test_attendance_merge_keeps_journal_time_for_duplicate_passage() -> None:
+    journal = [_event("entered", 100.0, event_id="journal:p1", passage_id="p1")]
+    recording = [_event("entered", 101.0, event_id="recording:p1", passage_id="p1")]
+
+    assert merge_attendance_evidence(journal, recording) == journal
+
+
+def test_attendance_merge_keeps_independent_recording_sighting() -> None:
+    journal = [_event("seen_inside", 100.0, event_id="journal:inside")]
+    recording = [_event("seen_inside", 1_900.0, event_id="recording:inside")]
+
+    assert merge_attendance_evidence(journal, recording) == [journal[0], recording[0]]
+
+
+def test_attendance_merge_deduplicates_coincident_recording_presence() -> None:
+    journal = [_event("seen_inside", 100.0, event_id="journal:inside")]
+    recording = [_event("seen_inside", 101.0, event_id="recording:inside")]
+
+    assert merge_attendance_evidence(journal, recording) == journal
+
+
+def test_attendance_merge_uses_recording_when_journal_has_no_fact() -> None:
+    recording = [
+        _event("entered", 100.0, event_id="recording:p1", passage_id="p1"),
+        _event("exited", 700.0, event_id="recording:p2", passage_id="p2"),
+    ]
+
+    assert merge_attendance_evidence([], recording) == recording
 
 
 def test_attendance_presence_is_throttled_but_side_changes_are_kept(tmp_path) -> None:
