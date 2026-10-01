@@ -188,6 +188,14 @@ def test_identity_can_be_student_and_admin_at_the_same_time(tmp_path) -> None:
     assert reloaded.identity_states()[0]["roles"] == ["student", "admin"]
 
 
+def test_identity_supports_staff_role() -> None:
+    store = EnrollmentStore([], embedding_backend="adaface-test")
+    store.add("alice", [np.array([1.0], dtype=np.float32)], "adaface-test")
+
+    assert store.set_roles("alice", ["staff", "admin"]) is True
+    assert store.identity_states()[0]["roles"] == ["staff", "admin"]
+
+
 def test_identity_role_rejects_unknown_values() -> None:
     store = EnrollmentStore([], embedding_backend="adaface-test")
     store.add("alice", [np.array([1.0], dtype=np.float32)], "adaface-test")

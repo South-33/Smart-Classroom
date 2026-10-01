@@ -18,8 +18,8 @@ from ..utils import json_ready_float_list
 
 EMBEDDING_ENROLLMENT_PIPELINE_VERSION = "enrollment-source-backed-v1"
 EMBEDDING_ALIGNMENT_VERSION = "arcface-112-v1-padding-0"
-IDENTITY_ROLES = frozenset({"student", "teacher", "admin", "cleaner"})
-IDENTITY_ROLE_ORDER = ("student", "teacher", "admin", "cleaner")
+IDENTITY_ROLES = frozenset({"student", "teacher", "staff", "admin", "cleaner"})
+IDENTITY_ROLE_ORDER = ("student", "teacher", "staff", "admin", "cleaner")
 
 
 def normalize_identity_role(value: object) -> str | None:

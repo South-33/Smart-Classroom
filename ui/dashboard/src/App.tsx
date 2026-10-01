@@ -10,15 +10,13 @@ import { EnrollmentPage } from "./pages/Enrollment";
 import { HealthPage } from "./pages/Health";
 import { RecordingsPage } from "./pages/Recordings";
 import { RoomPage } from "./pages/Room";
-import { TracePage } from "./pages/Trace";
 import type { RecordingOpenRequest, SmartCampusStatus } from "./types";
 
-type Page = "health" | "attendance" | "room" | "cameras" | "recordings" | "enrollment" | "trace";
+type Page = "health" | "attendance" | "room" | "cameras" | "recordings" | "enrollment";
 type OverlayName = "boxes" | "pose" | "labels";
 
 const nav: Array<{ page: Page; label: string }> = [
   { page: "health", label: "Health" },
-  { page: "trace", label: "Trace" },
   { page: "cameras", label: "Cameras" },
   { page: "room", label: "Room" },
   { page: "attendance", label: "Attendance" },
@@ -34,8 +32,6 @@ interface ConnectionForm {
 export default function App() {
   const [page, setPage] = useState<Page>("health");
   const [visible, setVisible] = useState(() => document.visibilityState !== "hidden");
-  const statusPollDelay = useRef(1000);
-  statusPollDelay.current = page === "trace" ? 700 : 1000;
   const [status, setStatus] = useState<SmartCampusStatus | null>(null);
   const [statusError, setStatusError] = useState<string | null>(null);
   const [connectionError, setConnectionError] = useState<string | null>(null);
@@ -99,7 +95,7 @@ export default function App() {
         setStatus(null);
         setStatusError(error instanceof Error ? error.message : String(error));
       }
-    }, () => statusPollDelay.current);
+    }, 1000);
     return stop;
   }, [connectionReady, connectionRevision, visible]);
 
@@ -282,9 +278,6 @@ export default function App() {
               </div>
               <div className={`page-pane ${page === "enrollment" ? "active" : ""}`} aria-hidden={page !== "enrollment"}>
                 <EnrollmentPage key={`enrollment-${connectionRevision}`} status={status} />
-              </div>
-              <div className={`page-pane ${page === "trace" ? "active" : ""}`} aria-hidden={page !== "trace"}>
-                {page === "trace" && <TracePage status={status} />}
               </div>
             </>
           )}

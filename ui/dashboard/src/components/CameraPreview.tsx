@@ -29,7 +29,6 @@ export function CameraPreview({
   const [src, setSrc] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [unavailable, setUnavailable] = useState(false);
-  const [sourceAgeMs, setSourceAgeMs] = useState<number | null>(null);
   const liveUrl = useRef<string | null>(null);
   const supplied = suppliedSrc !== undefined;
 
@@ -40,7 +39,6 @@ export function CameraPreview({
       setSrc(null);
       setError(null);
       setUnavailable(false);
-      setSourceAgeMs(null);
     };
     clearFrame();
     if (supplied || !active) return clearFrame;
@@ -61,13 +59,11 @@ export function CameraPreview({
             liveUrl.current = packet.dataUrl;
             setSrc(packet.dataUrl);
             setUnavailable(false);
-            setSourceAgeMs(packet.sourceAgeMs);
             setError(null);
           });
         } catch (reason) {
           if (cancelled || controller.signal.aborted) return;
           setUnavailable(true);
-          setSourceAgeMs(null);
           setError(reason instanceof Error ? reason.message : String(reason));
           await delay(700);
         }
@@ -86,10 +82,8 @@ export function CameraPreview({
   const displayStatus = statusLabel ?? (
     active
       ? unavailable
-        ? src ? "Last frame · reconnecting" : "Preview unavailable"
-        : sourceAgeMs === null
-          ? liveRole
-          : `${liveRole} · ${Math.round(sourceAgeMs)} ms old`
+        ? src ? "Last frame - reconnecting" : "Preview unavailable"
+        : liveRole
       : "Paused"
   );
   const displayEmpty = emptyLabel ?? (
@@ -100,7 +94,7 @@ export function CameraPreview({
     <figure className={`camera-preview ${className}`.trim()}>
       <div className="camera-image-wrap">
         {displaySrc ? <img src={displaySrc} alt={`Camera ${slot} preview`} /> : <div className="camera-empty">{displayEmpty}</div>}
-        {!supplied && displaySrc && unavailable && <div className="camera-stale" role="status">Reconnecting · showing last frame</div>}
+        {!supplied && displaySrc && unavailable && <div className="camera-stale" role="status">Reconnecting - showing last frame</div>}
       </div>
       {showCaption && (
         <figcaption>

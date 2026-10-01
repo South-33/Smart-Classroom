@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { apiGet, roomControl, setDoorAccess, setRoomAutomation } from "../api";
 import { Switch } from "../components/Controls";
 import { number, record, text } from "../lib/data";
+import { IDENTITY_ROLES, identityRoleGroupLabels, isIdentityRole, type IdentityRole } from "../lib/identityRoles";
 import { startSerialPoll } from "../lib/serialPoll";
 import type { UnknownRecord } from "../types";
 
@@ -28,20 +29,11 @@ interface AcDraft {
   fan: string;
 }
 
-type IdentityRole = "student" | "teacher" | "admin" | "cleaner";
-
 interface DoorDraft {
   enabled: boolean;
   allowed_roles: IdentityRole[];
   relock_seconds: number;
 }
-
-const roleLabels: Record<IdentityRole, string> = {
-  student: "Students",
-  teacher: "Teachers",
-  admin: "Admins",
-  cleaner: "Cleaners",
-};
 
 const accessModes: Array<{ value: AutomationDraft["access_mode"]; label: string; hint: string }> = [
   { value: "open", label: "Anyone", hint: "Any occupied room keeps power active." },
@@ -132,7 +124,7 @@ export function RoomPage({ active = true }: { active?: boolean }) {
       const doorPolicy = record(record(next.door).policy);
       if (!doorDirtyRef.current) {
         const allowed = Array.isArray(doorPolicy.allowed_roles)
-          ? doorPolicy.allowed_roles.filter((role): role is IdentityRole => typeof role === "string" && role in roleLabels)
+          ? doorPolicy.allowed_roles.filter(isIdentityRole)
           : [];
         setDoorDraft({
           enabled: Boolean(doorPolicy.enabled),
@@ -691,7 +683,7 @@ export function RoomPage({ active = true }: { active?: boolean }) {
             <div className="room-card-section">
               <span className="card-sub-label">Allowed from outside</span>
               <div className="door-role-pills">
-                {(Object.keys(roleLabels) as IdentityRole[]).map((role) => (
+                {IDENTITY_ROLES.map((role) => (
                   <button
                     key={role}
                     type="button"
@@ -699,7 +691,7 @@ export function RoomPage({ active = true }: { active?: boolean }) {
                     className={`door-role-pill ${doorDraft.allowed_roles.includes(role) ? "selected" : ""}`}
                     onClick={() => toggleDoorRole(role)}
                   >
-                    {roleLabels[role]}
+                    {identityRoleGroupLabels[role]}
                   </button>
                 ))}
               </div>

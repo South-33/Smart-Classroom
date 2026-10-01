@@ -1,4 +1,4 @@
-﻿// @vitest-environment jsdom
+// @vitest-environment jsdom
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it } from "vitest";
@@ -72,7 +72,7 @@ it("shows zero recognition work when there are no person tracks or face candidat
   expect(recognition.textContent).toContain("0.00 ms");
 });
 
-it("restores Passage beside Recognition and shows its live timing", async () => {
+it("keeps Passage beside Recognition without leaking internal implementation IDs", async () => {
   await act(async () => root.render(<HealthPage status={statusWithTracks(0)} />));
 
   const cards = [...host.querySelectorAll<HTMLElement>(".pipeline-metric")];
@@ -82,8 +82,34 @@ it("restores Passage beside Recognition and shows its live timing", async () => 
 
   const passage = pipelineCard("Passage");
   expect(passage.querySelector(":scope > strong")?.textContent).toBe("0.14 ms");
-  expect(passage.textContent).toContain("active_residual");
-  expect(passage.textContent).toContain("active-residual-h025-s421");
+  expect(passage.textContent).not.toContain("active_residual");
+  expect(passage.textContent).not.toContain("active-residual-h025-s421");
+  expect(passage.textContent).toContain("Pending evidence");
+});
+
+it("shows actual Passage worker compute when the runtime is shadowed", async () => {
+  const status = statusWithTracks(0);
+  status.passage = {
+    ...status.passage,
+    shadow: true,
+    shadow_worker: {
+      state: "running",
+      queue_depth: 0,
+      queue_capacity: 8,
+      dropped_batches: 0,
+      compute_ms: { current_2s: 4.08, p50_30s: 1.21, p95_30s: 10.58 },
+      lag_ms: { current_2s: 4.75, p50_30s: 3.89, p95_30s: 10.88 },
+    },
+  };
+  await act(async () => root.render(<HealthPage status={status} />));
+
+  const passage = pipelineCard("Passage");
+  expect(passage.querySelector(":scope > strong")?.textContent).toBe("4.08 ms");
+  expect(passage.querySelector(":scope > small")?.textContent).toBe("p95 10.6 ms");
+  expect(passage.textContent).toContain("Execution");
+  expect(passage.textContent).toContain("shadow worker");
+  expect(passage.textContent).toContain("Dropped batches");
+  expect(passage.textContent).toContain("Lag p95 / 30s");
 });
 
 it("shows recognition timing once an active person track exists", async () => {

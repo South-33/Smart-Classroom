@@ -10,6 +10,7 @@ const MAX_EMBEDDING_KEY_LENGTH = 256;
 const identityRole = v.union(
   v.literal("student"),
   v.literal("teacher"),
+  v.literal("staff"),
   v.literal("admin"),
   v.literal("cleaner"),
 );
@@ -537,7 +538,7 @@ export const setRolesForWorker = mutation({
     const embeddingBackend = args.embeddingBackend.trim();
     const label = args.label.trim();
     if (!embeddingBackend || !label) throw new ConvexError("Backend and label are required");
-    const roleOrder = ["student", "teacher", "admin", "cleaner"] as const;
+    const roleOrder = ["student", "teacher", "staff", "admin", "cleaner"] as const;
     const requested = new Set(args.roles);
     const roles = roleOrder.filter((role) => requested.has(role));
     const existing = await ctx.db

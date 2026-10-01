@@ -15,12 +15,6 @@ export function metric(status: SmartCampusStatus | null, name: string): MetricWi
   return record(stages[name]) as MetricWindow;
 }
 
-export function streamMetric(status: SmartCampusStatus | null, slot: "A" | "B", name: string): MetricWindow {
-  const stream = record(record(status?.streams)[slot]);
-  const stages = record(stream.stages);
-  return record(stages[name]) as MetricWindow;
-}
-
 export function captureMetric(status: SmartCampusStatus | null, slot: "A" | "B", name: string): MetricWindow {
   const stream = record(record(status?.streams)[slot]);
   const capture = record(stream.capture_health);

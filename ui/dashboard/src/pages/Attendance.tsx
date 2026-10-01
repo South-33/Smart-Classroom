@@ -12,6 +12,7 @@ import {
   mergeAttendanceEvents,
 } from "../lib/attendance";
 import { clock, number, record } from "../lib/data";
+import type { IdentityRole } from "../lib/identityRoles";
 import { useRemoteQuery } from "../lib/useRemoteQuery";
 import type {
   AttendanceEvent,
@@ -20,8 +21,6 @@ import type {
   AttendanceCalendarPayload,
   SmartCampusStatus,
 } from "../types";
-
-type IdentityRole = "student" | "teacher" | "admin" | "cleaner";
 
 interface AttendanceRosterRow {
   subject: AttendanceSubject;

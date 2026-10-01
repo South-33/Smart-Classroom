@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { sendControl } from "../api";
 import { Switch } from "../components/Controls";
 import { number, record, text } from "../lib/data";
+import { IDENTITY_ROLES, identityRoleLabels, type IdentityRole } from "../lib/identityRoles";
 import type { SmartCampusStatus, UnknownRecord } from "../types";
 
 interface IdentityRow {
@@ -10,18 +11,9 @@ interface IdentityRow {
   roles: IdentityRole[];
 }
 
-type IdentityRole = "student" | "teacher" | "admin" | "cleaner";
-
-const roleLabels: Record<IdentityRole, string> = {
-  student: "Student",
-  teacher: "Teacher",
-  admin: "Admin",
-  cleaner: "Cleaner",
-};
-
 function identityRoles(value: unknown, legacyRole?: unknown): IdentityRole[] {
   const raw = Array.isArray(value) ? value : legacyRole ? [legacyRole] : [];
-  return (Object.keys(roleLabels) as IdentityRole[]).filter((role) => raw.includes(role));
+  return IDENTITY_ROLES.filter((role) => raw.includes(role));
 }
 
 function sameRoles(a: IdentityRole[], b: IdentityRole[]): boolean {
@@ -126,7 +118,7 @@ export function EnrollmentPage({ status }: { status: SmartCampusStatus | null })
     const current = rows.find((row) => row.label === label)?.roles ?? [];
     const next = current.includes(role)
       ? current.filter((value) => value !== role)
-      : (Object.keys(roleLabels) as IdentityRole[]).filter((value) => value === role || current.includes(value));
+      : IDENTITY_ROLES.filter((value) => value === role || current.includes(value));
     void setRoles(label, next);
   }
 
@@ -208,7 +200,7 @@ export function EnrollmentPage({ status }: { status: SmartCampusStatus | null })
                 tabIndex={0}
                 onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") setSelected(row.label); }}
               >
-                <span className="identity-name">{row.label}<small>{row.roles.length ? row.roles.map((role) => roleLabels[role]).join(" · ") : "Unassigned"}</small></span>
+                <span className="identity-name">{row.label}<small>{row.roles.length ? row.roles.map((role) => identityRoleLabels[role]).join(" · ") : "Unassigned"}</small></span>
                 <div className="identity-switch-wrap" onClick={(event) => event.stopPropagation()}>
                   <Switch
                     checked={row.enabled}
@@ -237,10 +229,10 @@ export function EnrollmentPage({ status }: { status: SmartCampusStatus | null })
                 />
               </div>
 
-              <div className="identity-setting-row">
+              <div className="identity-setting-row identity-roles-setting">
                 <div><strong>Roles</strong><small>Student counts in attendance. Access roles can be combined.</small></div>
                 <div className="identity-role-pills" aria-label="Identity roles">
-                  {(Object.keys(roleLabels) as IdentityRole[]).map((role) => (
+                  {IDENTITY_ROLES.map((role) => (
                     <button
                       type="button"
                       key={role}
@@ -249,7 +241,7 @@ export function EnrollmentPage({ status }: { status: SmartCampusStatus | null })
                       aria-pressed={selectedRow.roles.includes(role)}
                       onClick={() => toggleRole(selectedRow.label, role)}
                     >
-                      {roleLabels[role]}
+                      {identityRoleLabels[role]}
                     </button>
                   ))}
                 </div>

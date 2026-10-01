@@ -206,3 +206,10 @@ def test_policy_is_validated_and_persisted(tmp_path) -> None:
 
     with pytest.raises(ValueError, match="guest"):
         _validated_policy({"allowed_roles": ["guest"]})
+
+
+def test_policy_accepts_staff_role() -> None:
+    policy = _validated_policy({"enabled": True, "allowed_roles": ["staff"]})
+
+    assert policy.enabled is True
+    assert policy.allowed_roles == ("staff",)

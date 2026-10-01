@@ -153,12 +153,14 @@ export default defineSchema({
     role: v.optional(v.union(
       v.literal("student"),
       v.literal("teacher"),
+      v.literal("staff"),
       v.literal("admin"),
       v.literal("cleaner"),
     )),
     roles: v.optional(v.array(v.union(
       v.literal("student"),
       v.literal("teacher"),
+      v.literal("staff"),
       v.literal("admin"),
       v.literal("cleaner"),
     ))),
