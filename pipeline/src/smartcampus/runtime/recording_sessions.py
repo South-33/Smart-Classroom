@@ -32,6 +32,7 @@ DEFAULT_RECORDING_FPS = 10.0
 RECORDING_COMPLETE_MARKER = "recording.complete"
 VALIDATION_AUDIT_MARKER = "validation_audit.marker"
 VALIDATION_AUDIT_COMPLETE_MARKER = "validation_audit.complete"
+REVIEW_LEASE_MARKER = ".review_lease.json"
 RecordableFrame = PreviewFrame | RecordingFrame
 
 

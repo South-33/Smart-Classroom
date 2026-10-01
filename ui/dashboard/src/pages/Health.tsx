@@ -222,6 +222,8 @@ export function HealthPage({ status }: { status: SmartCampusStatus | null }) {
     : null;
   const recorderFps = finiteNumber(recorder.effective_fps);
   const writerDrops = finiteNumber(recorder.writer_drops);
+  const recorderMode = text(recorder.mode, "--");
+  const recorderModeLabel = recorderMode === "background" ? "pre-roll" : recorderMode;
 
   const remote = record(status?.remote_transport);
   const remoteOutput = record(remote.output_fps);
@@ -421,7 +423,7 @@ export function HealthPage({ status }: { status: SmartCampusStatus | null }) {
           <Resource
             label="Recorder"
             value={recorder.health_allowed === false ? "Blocked" : recorderFps == null ? "--" : `${recorderFps.toFixed(1)} FPS`}
-            detail={text(recorder.mode, "--")}
+            detail={recorderModeLabel}
             state={recorder.health_allowed === false || Boolean(recorder.last_error) ? "bad" : writerDrops != null && writerDrops > 0 ? "warn" : ""}
             details={[
               { label: "Health", value: recorder.health_allowed === true ? "allowed" : recorder.health_allowed === false ? "blocked" : "--" },
@@ -451,9 +453,15 @@ export function HealthPage({ status }: { status: SmartCampusStatus | null }) {
               { label: "Disk free", value: bytes(diskFree) },
               { label: "Protected reserve", value: bytes(diskReserve) },
               { label: "Recorder headroom", value: bytes(recordingHeadroom) },
-              { label: "Background recordings", value: bytes(retentionBytes.background) },
-              { label: "Context recordings", value: bytes(retentionBytes.context) },
-              { label: "Event recordings", value: bytes(retentionBytes.event) },
+              { label: "Pre-roll buffer", value: bytes(retentionBytes.background) },
+              {
+                label: "Pre-roll policy",
+                value: finiteNumber(retention.pre_roll_chunks) != null && finiteNumber(retention.pre_roll_chunk_seconds) != null
+                  ? `${finiteNumber(retention.pre_roll_chunks)} × ${finiteNumber(retention.pre_roll_chunk_seconds)}s @ ${fmt(retention.pre_roll_fps, 1)} FPS`
+                  : "--",
+              },
+              { label: "Saved context", value: bytes(retentionBytes.context) },
+              { label: "Event footage", value: bytes(retentionBytes.event) },
               { label: "Storage pressure", value: retention.storage_pressure === true ? "yes" : retention.storage_pressure === false ? "no" : "--" },
             ]}
           />

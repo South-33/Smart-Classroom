@@ -27,6 +27,7 @@ from smartcampus.runtime.doorway import recording_doorway_relevant
 from smartcampus.runtime.recording_ipc import RecordingFrame
 from smartcampus.runtime.recording_sessions import (
     RECORDING_COMPLETE_MARKER,
+    REVIEW_LEASE_MARKER,
     VALIDATION_AUDIT_COMPLETE_MARKER,
     VALIDATION_AUDIT_MARKER,
     iter_recordings,
@@ -619,6 +620,52 @@ def test_retention_overwrites_oldest_completed_recording_to_restore_reserve(tmp_
     assert "old-background" in result["deleted"]
 
 
+def test_retention_bounds_idle_pre_roll_without_storage_pressure(tmp_path, monkeypatch):
+    oldest = _session(
+        tmp_path,
+        "pre-roll-oldest",
+        RETENTION_BACKGROUND,
+        "2026-01-01T00:00:00+00:00",
+        8_000,
+    )
+    middle = _session(
+        tmp_path,
+        "pre-roll-middle",
+        RETENTION_BACKGROUND,
+        "2026-01-02T00:00:00+00:00",
+        8_000,
+    )
+    newest = _session(
+        tmp_path,
+        "pre-roll-newest",
+        RETENTION_BACKGROUND,
+        "2026-01-03T00:00:00+00:00",
+        8_000,
+    )
+    retention = RecordingRetention(
+        _policy(
+            tmp_path,
+            recording_reserve_bytes=0,
+            pre_roll_chunks=2,
+        )
+    )
+
+    class Disk:
+        total = 100_000
+        free = 50_000
+
+    monkeypatch.setattr("smartcampus.runtime.automatic_recording.shutil.disk_usage", lambda _path: Disk())
+    result = retention.enforce()
+
+    assert not oldest.exists()
+    assert middle.exists()
+    assert newest.exists()
+    assert result["deleted"] == ["pre-roll-oldest"]
+    assert result["counts"][RETENTION_BACKGROUND] == 2
+    assert result["pre_roll_chunks"] == 2
+    assert result["pre_roll_chunk_seconds"] == 30.0
+
+
 def test_retention_prefers_background_over_older_event_evidence(tmp_path, monkeypatch):
     old_event = _session(
         tmp_path,
@@ -827,6 +874,64 @@ def test_retention_never_deletes_an_explicitly_protected_session(tmp_path, monke
     assert protected.exists()
 
 
+def test_retention_never_deletes_session_with_active_review_lease(tmp_path, monkeypatch):
+    protected = _session(
+        tmp_path,
+        "review-protected",
+        RETENTION_BACKGROUND,
+        "2026-01-01T00:00:00+00:00",
+        20_000,
+    )
+    (protected / REVIEW_LEASE_MARKER).write_text(json.dumps({
+        "schema_version": 1,
+        "session_id": protected.name,
+        "owner": "review-agent",
+        "expires_at_unix": datetime(2026, 9, 9, 1, 0, tzinfo=timezone.utc).timestamp(),
+    }), encoding="utf-8")
+    retention = RecordingRetention(
+        _policy(tmp_path, recording_reserve_bytes=1)
+    )
+
+    class Disk:
+        free = 0
+        total = 100_000
+
+    monkeypatch.setattr("smartcampus.runtime.automatic_recording.shutil.disk_usage", lambda _path: Disk())
+    retention.enforce(now=datetime(2026, 9, 9, 0, 0, tzinfo=timezone.utc))
+
+    assert protected.exists()
+    assert (protected / REVIEW_LEASE_MARKER).is_file()
+
+
+def test_retention_expires_stale_review_lease_marker(tmp_path, monkeypatch):
+    session = _session(
+        tmp_path,
+        "expired-review-protection",
+        RETENTION_BACKGROUND,
+        "2026-01-01T00:00:00+00:00",
+        20_000,
+    )
+    (session / REVIEW_LEASE_MARKER).write_text(json.dumps({
+        "schema_version": 1,
+        "session_id": session.name,
+        "owner": "review-agent",
+        "expires_at_unix": datetime(2026, 9, 8, 23, 0, tzinfo=timezone.utc).timestamp(),
+    }), encoding="utf-8")
+    retention = RecordingRetention(
+        _policy(tmp_path, recording_reserve_bytes=1)
+    )
+
+    class Disk:
+        free = 0
+        total = 100_000
+
+    monkeypatch.setattr("smartcampus.runtime.automatic_recording.shutil.disk_usage", lambda _path: Disk())
+    retention.enforce(now=datetime(2026, 9, 9, 0, 0, tzinfo=timezone.utc))
+
+    assert not (session / REVIEW_LEASE_MARKER).exists()
+    assert not session.exists()
+
+
 def test_periodic_retention_runs_off_the_recorder_sampling_thread(tmp_path, monkeypatch):
     recorder = AutomaticRecorder(
         _policy(tmp_path / "recordings", retention_check_seconds=0.02),
@@ -884,7 +989,7 @@ def test_periodic_retention_runs_off_the_recorder_sampling_thread(tmp_path, monk
 
 
 def test_event_promotes_recent_context_without_attaching_later_passages_to_old_footage(tmp_path):
-    policy = _policy(tmp_path / "recordings")
+    policy = _policy(tmp_path / "recordings", pre_roll_chunks=2)
     recorder = AutomaticRecorder(
         policy,
         ipc_dir=tmp_path / "ipc",
@@ -903,15 +1008,18 @@ def test_event_promotes_recent_context_without_attaching_later_passages_to_old_f
     recorder._enter_event(70.0)
     event = recorder.current_session
     assert first is not None and second is not None and third is not None and event is not None
-    assert load_json(first)["metadata"]["retention_class"] == RETENTION_BACKGROUND
-    assert load_json(second)["metadata"]["retention_class"] == RETENTION_BACKGROUND
+    assert not first.exists()
+    assert load_json(second)["metadata"]["retention_class"] == RETENTION_CONTEXT
     assert load_json(third)["metadata"]["retention_class"] == RETENTION_CONTEXT
 
     recorder._enter_background(85.0)
 
-    context_metadata = load_json(third)["metadata"]
-    assert context_metadata["event_group_id"] == load_json(event)["metadata"]["event_group_id"]
-    assert context_metadata["trigger_reasons"] == ["continuity_rescue_candidate"]
+    second_context = load_json(second)["metadata"]
+    third_context = load_json(third)["metadata"]
+    assert second_context["event_group_id"] == load_json(event)["metadata"]["event_group_id"]
+    assert third_context["event_group_id"] == load_json(event)["metadata"]["event_group_id"]
+    assert second_context["trigger_reasons"] == ["continuity_rescue_candidate"]
+    assert third_context["trigger_reasons"] == ["continuity_rescue_candidate"]
     event_metadata = load_json(event)["metadata"]
     assert "continuity_rescue_candidate" in event_metadata["trigger_reasons"]
     assert "linked_event_ids" not in event_metadata
@@ -2147,3 +2255,13 @@ def test_validation_audit_output_size_environment_is_bound_as_a_pair(monkeypatch
     monkeypatch.setenv("SMARTCAMPUS_RECORDING_VALIDATION_AUDIT_OUTPUT_HEIGHT", "0")
     with pytest.raises(ValueError, match="must both be zero or both be set"):
         AutomaticRecordingPolicy.from_environment()
+
+
+def test_pre_roll_environment_defaults_are_bounded(monkeypatch):
+    monkeypatch.delenv("SMARTCAMPUS_RECORDING_BACKGROUND_CHUNK_SECONDS", raising=False)
+    monkeypatch.delenv("SMARTCAMPUS_RECORDING_PRE_ROLL_CHUNKS", raising=False)
+
+    policy = AutomaticRecordingPolicy.from_environment()
+
+    assert policy.background_chunk_seconds == 30.0
+    assert policy.pre_roll_chunks == 2

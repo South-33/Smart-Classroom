@@ -117,6 +117,8 @@ def test_automatic_recorder_is_low_priority_and_resource_bounded() -> None:
     assert "MemorySwapMax=0" in installer
     assert "TasksMax=32" in installer
     assert "SMARTCAMPUS_RECORDING_EVENT_FPS=15" in installer
+    assert "SMARTCAMPUS_RECORDING_BACKGROUND_CHUNK_SECONDS=30" in installer
+    assert "SMARTCAMPUS_RECORDING_PRE_ROLL_CHUNKS=2" in installer
     assert "SMARTCAMPUS_RECORDING_EVENT_CHUNK_SECONDS=60" in installer
     assert "SMARTCAMPUS_RECORDING_RETENTION_CHECK_SECONDS=1800" in installer
 

@@ -24,6 +24,7 @@ from .recorder_status import default_recorder_status_path
 from .recording_sessions import (
     DualPreviewRecorder,
     RECORDING_COMPLETE_MARKER,
+    REVIEW_LEASE_MARKER,
     VALIDATION_AUDIT_COMPLETE_MARKER,
     VALIDATION_AUDIT_MARKER,
     build_recording_review_summary,
@@ -42,6 +43,23 @@ RETENTION_CONTEXT = "context"
 RETENTION_EVENT = "event"
 RETENTION_CLASSES = (RETENTION_BACKGROUND, RETENTION_CONTEXT, RETENTION_EVENT)
 CONTINUITY_RESCUE_TRIGGER_REASON = "continuity_rescue_candidate"
+
+
+def _review_lease_protected(session_dir: Path, *, now_unix: float) -> bool:
+    """Honor short-lived review leases without pinning recordings forever."""
+    marker = session_dir / REVIEW_LEASE_MARKER
+    if not marker.is_file():
+        return False
+    try:
+        payload = json.loads(marker.read_text(encoding="utf-8"))
+        expires_at = float(payload.get("expires_at_unix"))
+    except (OSError, ValueError, TypeError, json.JSONDecodeError):
+        marker.unlink(missing_ok=True)
+        return False
+    if expires_at <= float(now_unix):
+        marker.unlink(missing_ok=True)
+        return False
+    return True
 
 RECORDING_TRACK_FIELDS = (
     "track_id",
@@ -275,7 +293,8 @@ class AutomaticRecordingPolicy:
     background_fps: float = 2.0
     event_fps: float = 15.0
     degraded_event_fps: float = 5.0
-    background_chunk_seconds: float = 300.0
+    background_chunk_seconds: float = 30.0
+    pre_roll_chunks: int = 2
     event_chunk_seconds: float = 60.0
     event_post_roll_seconds: float = 10.0
     validation_audit_interval_seconds: float = 900.0
@@ -317,6 +336,8 @@ class AutomaticRecordingPolicy:
             raise ValueError("validation audit weekdays must be unique ISO weekdays 1..7")
         for window in self.validation_audit_local_windows:
             _validation_audit_window_bounds(window)
+        if int(self.pre_roll_chunks) < 1:
+            raise ValueError("pre-roll chunks must be at least one")
 
     @classmethod
     def from_environment(cls) -> "AutomaticRecordingPolicy":
@@ -338,7 +359,11 @@ class AutomaticRecordingPolicy:
             ),
             background_chunk_seconds=max(
                 10.0,
-                _float_env("SMARTCAMPUS_RECORDING_BACKGROUND_CHUNK_SECONDS", 300.0),
+                _float_env("SMARTCAMPUS_RECORDING_BACKGROUND_CHUNK_SECONDS", 30.0),
+            ),
+            pre_roll_chunks=max(
+                1,
+                _int_env("SMARTCAMPUS_RECORDING_PRE_ROLL_CHUNKS", 2),
             ),
             event_chunk_seconds=max(
                 30.0,
@@ -565,6 +590,9 @@ class RecordingRetention:
             "disk_free_bytes": free_bytes,
             "disk_total_bytes": total_bytes,
             "reserve_bytes": int(self.policy.recording_reserve_bytes),
+            "pre_roll_fps": float(self.policy.background_fps),
+            "pre_roll_chunk_seconds": float(self.policy.background_chunk_seconds),
+            "pre_roll_chunks": int(self.policy.pre_roll_chunks),
             "storage_pressure": free_bytes < self.policy.recording_reserve_bytes,
         }
 
@@ -579,6 +607,7 @@ class RecordingRetention:
         if current_time.tzinfo is None:
             raise ValueError("retention enforcement requires a timezone-aware current time")
         protected = {Path(path) for path in protected_paths}
+        now_unix = current_time.timestamp()
         root.mkdir(parents=True, exist_ok=True)
         all_sessions: list[dict[str, Any]] = []
         for session_dir, manifest in iter_recordings(root):
@@ -598,6 +627,10 @@ class RecordingRetention:
                     ),
                     "active": manifest.get("state") == "recording",
                     "validation_audit": (session_dir / VALIDATION_AUDIT_MARKER).is_file(),
+                    "review_lease_protected": _review_lease_protected(
+                        session_dir,
+                        now_unix=now_unix,
+                    ),
                 }
             )
         sessions = [item for item in all_sessions if not item["active"]]
@@ -626,9 +659,42 @@ class RecordingRetention:
             free_bytes = int(shutil.disk_usage(root).free)
         except OSError:
             free_bytes = 0
+        def remove_session(item: Mapping[str, Any]) -> bool:
+            nonlocal free_bytes
+            path = Path(item["path"])
+            if (
+                not path.exists()
+                or path in protected
+                or bool(item.get("review_lease_protected"))
+            ):
+                return False
+            shutil.rmtree(path, ignore_errors=False)
+            deleted.append(path.name)
+            try:
+                free_bytes = int(shutil.disk_usage(root).free)
+            except OSError:
+                free_bytes += int(item["bytes"])
+            return True
+
+        # Background is not historical evidence anymore. It is a bounded
+        # on-disk pre-roll ring. Keep only the newest completed chunks even
+        # when storage is otherwise healthy. Validation audits and actively
+        # reviewed clips are separate evidence and are not part of this ring.
+        pre_roll = [
+            item
+            for item in sessions
+            if item["class"] == RETENTION_BACKGROUND
+            and not item.get("validation_audit")
+            and not item.get("review_lease_protected")
+            and Path(item["path"]) not in protected
+        ]
+        pre_roll.sort(key=lambda item: str(item["started_at"]), reverse=True)
+        for stale in pre_roll[int(self.policy.pre_roll_chunks):]:
+            remove_session(stale)
+
         # Keep one disk reserve, but spend it on the most useful evidence.
-        # Background is cheap continuous context and expires first, context
-        # expires second, and high-rate event footage expires last. Within each
+        # Any surviving background/pre-roll expires first, context expires
+        # second, and high-rate event footage expires last. Within each
         # class we still overwrite oldest-first. Recent validation audits are
         # deferred to the very end, while active and explicitly protected
         # sessions are never touched.
@@ -649,15 +715,7 @@ class RecordingRetention:
         for victim in [*ordinary, *recent_audits]:
             if free_bytes >= self.policy.recording_reserve_bytes:
                 break
-            path = Path(victim["path"])
-            if not path.exists() or path in protected:
-                continue
-            shutil.rmtree(path, ignore_errors=False)
-            deleted.append(path.name)
-            try:
-                free_bytes = int(shutil.disk_usage(root).free)
-            except OSError:
-                free_bytes += int(victim["bytes"])
+            remove_session(victim)
 
         # ``all_sessions`` already contains the exact byte counts collected for
         # this enforcement pass. Re-walking every surviving recording just to
@@ -683,6 +741,9 @@ class RecordingRetention:
             "disk_free_bytes": free_bytes,
             "disk_total_bytes": total_bytes,
             "reserve_bytes": int(self.policy.recording_reserve_bytes),
+            "pre_roll_fps": float(self.policy.background_fps),
+            "pre_roll_chunk_seconds": float(self.policy.background_chunk_seconds),
+            "pre_roll_chunks": int(self.policy.pre_roll_chunks),
             "storage_pressure": free_bytes < self.policy.recording_reserve_bytes,
             "deleted": deleted,
         }
@@ -782,7 +843,7 @@ class AutomaticRecorder:
         self.validation_audit_until = 0.0
         self.event_until = 0.0
         self.event_reasons: set[str] = set()
-        self._background_history: deque[Path] = deque(maxlen=1)
+        self._background_history: deque[Path] = deque()
         self._event_group_id: str | None = None
         self._session_validation_audit = False
         self._audit_random = random.SystemRandom()
@@ -900,10 +961,13 @@ class AutomaticRecorder:
         # begins, surface that failure instead of silently running on. Only
         # later periodic maintenance is isolated from the sampling clock.
         self._run_retention_once(raise_on_error=True)
+        self._restore_pre_roll_history()
         self._start_retention_worker()
         print(
             "automatic recorder started "
-            f"root={self.policy.root} background={self.policy.background_fps:g}fps "
+            f"root={self.policy.root} preroll={self.policy.background_fps:g}fps "
+            f"{self.policy.background_chunk_seconds:g}s"
+            f"x{self.policy.pre_roll_chunks} "
             f"event={self.policy.event_fps:g}fps "
             f"validation_audit={self.policy.validation_audit_duration_seconds:g}s/"
             f"{self.policy.validation_audit_interval_seconds:g}s",
@@ -1539,7 +1603,7 @@ class AutomaticRecorder:
     ) -> None:
         closed = self._close_session()
         if closed is not None and _retention_class(load_manifest(closed)) == RETENTION_BACKGROUND:
-            self._background_history.append(closed)
+            self._remember_pre_roll(closed)
         if self._event_group_id is None:
             self._event_group_id = uuid4().hex
             contexts = [context for context in self._background_history if context.exists()]
@@ -1581,13 +1645,55 @@ class AutomaticRecorder:
     ) -> None:
         closed = self._close_session()
         if closed is not None:
-            self._background_history.append(closed)
+            self._remember_pre_roll(closed)
         self._start_session(
             now,
             RETENTION_BACKGROUND,
             fps=fps,
             validation_audit=validation_audit,
         )
+
+    def _remember_pre_roll(self, session_dir: Path) -> None:
+        if not session_dir.exists():
+            return
+        try:
+            manifest = load_manifest(session_dir)
+        except (OSError, ValueError, TypeError):
+            return
+        if _retention_class(manifest) != RETENTION_BACKGROUND:
+            return
+        if (session_dir / VALIDATION_AUDIT_MARKER).is_file():
+            return
+        self._background_history.append(session_dir)
+        while len(self._background_history) > int(self.policy.pre_roll_chunks):
+            stale = self._background_history.popleft()
+            if not stale.exists():
+                continue
+            if _review_lease_protected(stale, now_unix=time.time()):
+                continue
+            try:
+                stale_manifest = load_manifest(stale)
+                if _retention_class(stale_manifest) == RETENTION_BACKGROUND:
+                    shutil.rmtree(stale, ignore_errors=False)
+            except (OSError, ValueError, TypeError):
+                # Periodic retention will retry. Recording must never stall on
+                # best-effort pre-roll cleanup.
+                continue
+
+    def _restore_pre_roll_history(self) -> None:
+        candidates: list[tuple[str, Path]] = []
+        for session_dir, manifest in iter_recordings(self.policy.root):
+            if manifest.get("state") == "recording":
+                continue
+            if _retention_class(manifest) != RETENTION_BACKGROUND:
+                continue
+            if (session_dir / VALIDATION_AUDIT_MARKER).is_file():
+                continue
+            candidates.append((str(manifest.get("started_at") or ""), session_dir))
+        candidates.sort(key=lambda item: item[0])
+        self._background_history.clear()
+        for _started_at, session_dir in candidates[-int(self.policy.pre_roll_chunks):]:
+            self._background_history.append(session_dir)
 
     def _rotate_event(
         self,

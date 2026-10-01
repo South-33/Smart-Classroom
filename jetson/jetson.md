@@ -90,13 +90,15 @@ Production storage is intentionally simple:
 
 - one root: `output/automatic_recordings`
 - one reserve: `SMARTCAMPUS_RECORDING_RESERVE_GIB`, default 64 GiB
-- one cleanup rule: restore the reserve by expiring completed background footage first, then context, then event footage; within each class delete oldest first
+- idle recording is only a bounded pre-roll ring: 2 FPS, 30-second chunks, newest two completed chunks retained
+- when an event starts, the newest pre-roll chunks are promoted to context; ordinary pre-roll older than the ring is deleted even without disk pressure
+- one cleanup rule for retained evidence: restore the reserve by expiring any remaining pre-roll first, then context, then event footage; within each class delete oldest first
 - never delete the active recording
 - recent validation-audit recordings are tried after ordinary recordings, but can still age out under real storage pressure
 
 The Jetson has one NVMe filesystem, so automatic mount selection and separate background/context/event storage budgets are not part of the production path.
 
-The recorder still changes capture rate by purpose: low-rate background context, higher-rate event capture, post-roll, and marked validation-audit windows. Those behavior settings live in `~/.config/smartcampus/recorder.env`. There are no separate storage quotas: the class order only decides what is least valuable when the one shared reserve must be restored.
+The recorder still changes capture rate by purpose: low-rate pre-roll, higher-rate event capture, post-roll, and marked validation-audit windows. Those behavior settings live in `~/.config/smartcampus/recorder.env`. There are no separate storage quotas. Pre-roll is bounded independently; the class order only decides what retained evidence is least valuable when the one shared reserve must be restored.
 
 Check recorder state with:
 
