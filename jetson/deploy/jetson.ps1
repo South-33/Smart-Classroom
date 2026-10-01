@@ -442,6 +442,7 @@ trap - EXIT
             Write-Host "  .\dev.ps1 jetson passage-review day --date YYYY-MM-DD [--deep] [--peek]  # claims next session unless --peek"
             Write-Host "  .\dev.ps1 jetson passage-review batch --date YYYY-MM-DD [--count 4] [--frames 8] [--deep]  # claim/render a small first-look batch"
             Write-Host "  .\dev.ps1 jetson passage-review refine --batch BATCH_ID [--fps 8] [--frames 64] [--sessions id1,id2]  # dense escalation in one round trip"
+            Write-Host "  .\dev.ps1 jetson passage-review label-batch --batch BATCH_ID --decisions decisions.json  # write several reviewed findings in one round trip"
             Write-Host "  .\dev.ps1 jetson passage-review release --batch BATCH_ID   # release remaining leases; keep cached evidence"
             Write-Host "  .\dev.ps1 jetson passage-review inspect --session SESSION_ID [--from S --to S] [--fps 8|native] [--view ...]"
             Write-Host "  .\dev.ps1 jetson passage-review label --session SESSION_ID --truth entry|exit|no_crossing --start S --end S [--notes ...] [--keep-claim]"
@@ -450,8 +451,8 @@ trap - EXIT
             break
         }
         $reviewAction = ([string]$ForwardArgs[0]).ToLowerInvariant()
-        if ($reviewAction -notin @("day", "batch", "refine", "release", "inspect", "label", "freeze")) {
-            throw "passage-review supports day, batch, refine, release, inspect, label, or freeze"
+        if ($reviewAction -notin @("day", "batch", "refine", "label-batch", "release", "inspect", "label", "freeze")) {
+            throw "passage-review supports day, batch, refine, label-batch, release, inspect, label, or freeze"
         }
         $reviewArgs = [System.Collections.Generic.List[string]]::new()
         foreach ($value in @($ForwardArgs | Select-Object -Skip 1)) {
@@ -586,6 +587,39 @@ trap - EXIT
             [void]$reviewArgs.Add("1200")
             Invoke-CurrentRemotePython "pipeline/validation/video_agent_harness.py" (@("refine") + $reviewArgs.ToArray())
             Sync-JetsonReviewBatch -RemoteRelative "output/passage/review_batches/$refineId" -BatchId $refineId
+            break
+        }
+
+        if ($reviewAction -eq "label-batch") {
+            $batchIndex = $reviewArgs.IndexOf("--batch")
+            $decisionsIndex = $reviewArgs.IndexOf("--decisions")
+            if (
+                $batchIndex -lt 0 -or $batchIndex + 1 -ge $reviewArgs.Count -or
+                $decisionsIndex -lt 0 -or $decisionsIndex + 1 -ge $reviewArgs.Count -or
+                $reviewArgs.Count -ne 4
+            ) {
+                throw "Remote label-batch requires exactly --batch <batch-id> --decisions <local-json-file>."
+            }
+            $batchId = [string]$reviewArgs[$batchIndex + 1]
+            if ($batchId -notmatch '^[A-Za-z0-9_.-]+$') {
+                throw "Unsafe review batch id: $batchId"
+            }
+            $decisionsPath = Resolve-Path -LiteralPath ([string]$reviewArgs[$decisionsIndex + 1]) -ErrorAction Stop
+            if (-not (Test-Path -LiteralPath $decisionsPath -PathType Leaf)) {
+                throw "Batch decisions file is missing: $decisionsPath"
+            }
+            $decisionObject = Get-Content -LiteralPath $decisionsPath -Raw -Encoding UTF8 | ConvertFrom-Json
+            $decisionJson = ConvertTo-Json -InputObject $decisionObject -Compress -Depth 20
+            $decisionBase64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($decisionJson))
+            $receiptId = $batchId + "-l" + [guid]::NewGuid().ToString("N").Substring(0, 8)
+            Invoke-CurrentRemotePython "pipeline/validation/video_agent_harness.py" @(
+                "label-batch",
+                "--source-batch", "output/passage/review_batches/$batchId/batch.json",
+                "--decisions-base64", $decisionBase64,
+                "--output-batch-id", $receiptId,
+                "--batch-root", "output/passage/review_batches"
+            )
+            Sync-JetsonReviewBatch -RemoteRelative "output/passage/review_batches/$receiptId" -BatchId $receiptId
             break
         }
 

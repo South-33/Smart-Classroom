@@ -34,7 +34,7 @@ from smartcampus.runtime.recording_sidecars import open_jsonl_text
 
 VIDEO_NAMES = ("camera_a.mp4", "camera_b.mp4")
 DEFAULT_SIGNALS = ("pose", "event", "id", "track")
-REVIEW_VERSION = 8
+REVIEW_VERSION = 10
 
 
 def _json(path: Path) -> dict[str, Any]:
@@ -2807,8 +2807,8 @@ def storyboard(
             r,c = divmod(local, page_columns)
             sheet[r*tile_h:(r+1)*tile_h, c*tile_w:(c+1)*tile_w] = tile
         page_no = len(pages)+1
-        page_path = output_dir / f"page_{page_no:03d}.webp"
-        if not cv2.imwrite(str(page_path), sheet, [cv2.IMWRITE_WEBP_QUALITY, 80]):
+        page_path = output_dir / f"page_{page_no:03d}.jpg"
+        if not cv2.imwrite(str(page_path), sheet, [cv2.IMWRITE_JPEG_QUALITY, 88]):
             raise RuntimeError(f"could not write {page_path}")
         page_times = times[page_start:page_start + len(page_tiles)]
         pages.append({
@@ -4352,6 +4352,7 @@ def batch_first_look(
     deep_metadata: bool = False,
     frame_budget: int = 8,
     workers: int = 4,
+    max_source_bytes: int | None = 96 * 1024 * 1024,
 ) -> dict[str, Any]:
     """Claim distinct sessions and render their first looks in one process.
 
@@ -4365,6 +4366,8 @@ def batch_first_look(
         raise ValueError("batch frame_budget must be between 2 and 16")
     if not 1 <= workers <= 8:
         raise ValueError("batch workers must be between 1 and 8")
+    if max_source_bytes is not None and max_source_bytes <= 0:
+        raise ValueError("batch max_source_bytes must be positive when provided")
     if not batch_id or any(
         char not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.-"
         for char in batch_id
@@ -4401,6 +4404,8 @@ def batch_first_look(
     )
     jobs: list[dict[str, Any]] = []
     seen_sessions: set[str] = set()
+    planned_source_bytes = 0
+    skipped_source_budget_count = 0
 
     for candidate in plan.get("candidates") or []:
         if len(jobs) >= count:
@@ -4424,6 +4429,18 @@ def batch_first_look(
         requested_view = str(suggested.get("view") or "auto")
         start_seconds = suggested.get("start_seconds")
         end_seconds = suggested.get("end_seconds")
+        source_bytes = sum(
+            path.stat().st_size
+            for path in (session / VIDEO_NAMES[0], session / VIDEO_NAMES[1])
+            if path.is_file()
+        )
+        if (
+            max_source_bytes is not None
+            and jobs
+            and planned_source_bytes + source_bytes > max_source_bytes
+        ):
+            skipped_source_budget_count += 1
+            continue
         # A bounded first look is always an aligned timeline. Whole-session
         # no-event candidates still use auto so safe metadata can reduce them.
         view = "timeline" if start_seconds is not None and end_seconds is not None else requested_view
@@ -4438,7 +4455,9 @@ def batch_first_look(
             "start_seconds": start_seconds,
             "end_seconds": end_seconds,
             "review_dir": review_dir,
+            "source_bytes": source_bytes,
         })
+        planned_source_bytes += source_bytes
 
     def render_job(job: Mapping[str, Any]) -> tuple[str, dict[str, Any]]:
         candidate = job["candidate"]
@@ -4488,6 +4507,7 @@ def batch_first_look(
             "claim": job.get("claim"),
             "review_dir": str(review_dir),
             "staged_dir": str(staged_dir),
+            "source_bytes": job.get("source_bytes"),
             "images": staged_images,
             "next_action": rendered.get("next_action"),
         }
@@ -4560,6 +4580,9 @@ def batch_first_look(
         "claim_owner": owner,
         "requested_count": count,
         "workers": workers,
+        "max_source_bytes": max_source_bytes,
+        "planned_source_bytes": planned_source_bytes,
+        "skipped_source_budget_count": skipped_source_budget_count,
         "rendered_count": len(entries),
         "error_count": len(errors),
         "entries": entries,
@@ -4745,6 +4768,148 @@ def refine_review_batch(
     return result
 
 
+def label_review_batch(
+    source_batch: Path,
+    *,
+    decisions: Sequence[Mapping[str, Any]],
+    output_batch_id: str,
+    batch_root: Path | None = None,
+) -> dict[str, Any]:
+    """Record reviewed decisions for a claimed first-look batch in one process."""
+    if not output_batch_id or any(
+        char not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.-"
+        for char in output_batch_id
+    ):
+        raise ValueError(f"unsafe output batch id: {output_batch_id!r}")
+    source_batch = source_batch.resolve()
+    source = _json(source_batch)
+    if source.get("purpose") != "batched first-look Passage review transport":
+        raise ValueError(f"not a first-look review batch: {source_batch}")
+    source_entries = list(source.get("entries") or [])
+    if not source_entries:
+        raise ValueError("source review batch has no entries")
+    owner = str(source.get("claim_owner") or "").strip()
+    if not owner:
+        raise ValueError("source review batch is missing claim_owner")
+    first_review_dir = Path(str(source_entries[0].get("review_dir") or ""))
+    review_root = first_review_dir.parent.resolve()
+    allowed_sessions = {
+        str(row.get("session_id") or "").strip()
+        for row in source_entries
+        if str(row.get("session_id") or "").strip()
+    }
+    if not decisions:
+        raise ValueError("label batch requires at least one decision")
+
+    normalized: list[dict[str, Any]] = []
+    for index, raw in enumerate(decisions, 1):
+        if not isinstance(raw, Mapping):
+            raise ValueError(f"decision {index} must be an object")
+        session_id = str(raw.get("session_id") or "").strip()
+        if session_id not in allowed_sessions:
+            raise ValueError(f"decision {index} references a session outside the source batch: {session_id!r}")
+        truth = str(raw.get("truth") or "").strip().replace("-", "_")
+        if truth not in {"entry", "exit", "no_crossing"}:
+            raise ValueError(f"decision {index} has invalid truth: {truth!r}")
+        start = float(raw.get("start_seconds"))
+        end = float(raw.get("end_seconds"))
+        if not math.isfinite(start) or not math.isfinite(end) or start < 0 or end <= start:
+            raise ValueError(f"decision {index} has invalid interval")
+        normalized.append({
+            "session_id": session_id,
+            "truth": truth,
+            "start_seconds": start,
+            "end_seconds": end,
+            "case_id": str(raw.get("case_id") or "").strip() or None,
+            "notes": str(raw.get("notes") or ""),
+            "camera_role": str(raw.get("camera_role") or "both"),
+        })
+
+    grouped: dict[str, list[dict[str, Any]]] = {}
+    for row in normalized:
+        grouped.setdefault(str(row["session_id"]), []).append(row)
+
+    batch_root = (
+        batch_root.resolve()
+        if batch_root is not None
+        else (_REPO_ROOT / "output" / "passage" / "review_batches").resolve()
+    )
+    output_dir = batch_root / output_batch_id
+    if output_dir.exists():
+        raise ValueError(f"label batch output already exists: {output_dir}")
+    output_dir.mkdir(parents=True, exist_ok=False)
+
+    entries: list[dict[str, Any]] = []
+    errors: list[dict[str, Any]] = []
+    for session_id, rows in grouped.items():
+        review_dir = review_root / session_id
+        review_path = review_dir / "review.json"
+        session_results: list[dict[str, Any]] = []
+        session_failed = False
+        for row in rows:
+            try:
+                receipt = label_review(
+                    review_path,
+                    truth=str(row["truth"]),
+                    start_seconds=float(row["start_seconds"]),
+                    end_seconds=float(row["end_seconds"]),
+                    case_id=row.get("case_id"),
+                    notes=str(row.get("notes") or ""),
+                    camera_role=str(row.get("camera_role") or "both"),
+                    release_claim=False,
+                )
+                session_results.append(receipt)
+            except Exception as exc:
+                session_failed = True
+                errors.append({
+                    "session_id": session_id,
+                    "case_id": row.get("case_id"),
+                    "error_type": type(exc).__name__,
+                    "error": str(exc),
+                })
+                break
+
+        claim_released = False
+        if not session_failed:
+            active = _active_review_claims(review_root).get(session_id)
+            if active is not None and str(active.get("owner") or "") == owner:
+                claim_dir = review_root / ".claims" / session_id
+                if claim_dir.is_dir():
+                    shutil.rmtree(claim_dir)
+                    claim_released = True
+            staged_dir = output_dir / session_id
+            shutil.copytree(review_dir, staged_dir)
+            entries.append({
+                "session_id": session_id,
+                "decision_count": len(session_results),
+                "reused_count": sum(bool(row.get("reused")) for row in session_results),
+                "claim_released": claim_released,
+                "review_dir": str(review_dir),
+                "staged_dir": str(staged_dir),
+            })
+
+    result = {
+        "schema_version": 1,
+        "purpose": "batched Passage label receipt",
+        "source_batch": str(source_batch),
+        "source_batch_id": source.get("batch_id"),
+        "batch_id": output_batch_id,
+        "batch_dir": str(output_dir),
+        "claim_owner": owner,
+        "requested_decision_count": len(normalized),
+        "completed_session_count": len(entries),
+        "error_count": len(errors),
+        "entries": entries,
+        "errors": errors,
+        "note": (
+            "Successful sessions are written to their authoritative review.json and have their batch lease released. "
+            "Failed sessions remain claimed for correction."
+        ),
+    }
+    _write(output_dir / "batch.json", result)
+    return result
+
+
 
 def _compact_cli_result(command: str, result: Mapping[str, Any]) -> dict[str, Any]:
     """Keep agent stdout bounded; full packet/index data stays on disk."""
@@ -4797,6 +4962,8 @@ def _compact_cli_result(command: str, result: Mapping[str, Any]) -> dict[str, An
             "errors": result.get("errors"),
             "note": result.get("note"),
         }
+    if command == "label-batch":
+        return dict(result)
     if command == "release-claims":
         return dict(result)
     if result.get("purpose") == "agent metadata introspection":
@@ -4958,6 +5125,7 @@ def main() -> None:
     p.add_argument("--count", type=int, default=4)
     p.add_argument("--frames", type=int, default=8)
     p.add_argument("--workers", type=int, default=4)
+    p.add_argument("--max-source-mb", type=float, default=96.0)
     p.add_argument("--batch-id", required=True)
     p.add_argument("--claim-owner", required=True)
     p.add_argument("--claim-ttl-seconds", type=float, default=1200.0)
@@ -4976,6 +5144,12 @@ def main() -> None:
     p.add_argument("--sessions", help="optional comma-separated session ids from the source batch")
     p.add_argument("--claim-ttl-seconds", type=float, default=1200.0)
     p.add_argument("--workers", type=int, default=4)
+    p.add_argument("--full", action="store_true")
+    p = sub.add_parser("label-batch")
+    p.add_argument("--source-batch", type=Path, required=True)
+    p.add_argument("--decisions-base64", required=True)
+    p.add_argument("--output-batch-id", required=True)
+    p.add_argument("--batch-root", type=Path)
     p.add_argument("--full", action="store_true")
     p = sub.add_parser("release-claims")
     p.add_argument("--review-root", type=Path, required=True)
@@ -5070,6 +5244,10 @@ def main() -> None:
             deep_metadata=args.deep,
             frame_budget=args.frames,
             workers=args.workers,
+            max_source_bytes=(
+                None if args.max_source_mb <= 0
+                else int(args.max_source_mb * 1024 * 1024)
+            ),
         )
     elif args.command == "refine":
         result = refine_review_batch(
@@ -5084,6 +5262,21 @@ def main() -> None:
             ),
             claim_ttl_seconds=args.claim_ttl_seconds,
             workers=args.workers,
+        )
+    elif args.command == "label-batch":
+        try:
+            decoded = base64.b64decode(args.decisions_base64, validate=True).decode("utf-8")
+            decision_payload = json.loads(decoded)
+        except Exception as exc:
+            raise ValueError("label-batch decisions must be valid base64-encoded UTF-8 JSON") from exc
+        decisions = decision_payload.get("decisions") if isinstance(decision_payload, Mapping) else decision_payload
+        if not isinstance(decisions, list):
+            raise ValueError("label-batch JSON must be an array or an object with a decisions array")
+        result = label_review_batch(
+            args.source_batch,
+            decisions=decisions,
+            output_batch_id=args.output_batch_id,
+            batch_root=args.batch_root,
         )
     elif args.command == "release-claims":
         result = release_review_claims_by_owner(

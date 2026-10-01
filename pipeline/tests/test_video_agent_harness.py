@@ -20,6 +20,7 @@ from pipeline.validation.video_agent_harness import (
     plan_from_safe_samples,
     promote_passage_review,
     refine_review_batch,
+    release_review_claims_by_owner,
     review_queue,
     triage_review_queue,
     storyboard,
@@ -386,12 +387,18 @@ def test_batch_first_look_claims_distinct_sessions_and_stages_transport(tmp_path
     assert refined["entries"][0]["images"]
     assert (batch_root / "batch-test-refine" / "batch.json").is_file()
     assert any(
-        path.endswith(".webp")
+        path.endswith(".jpg")
         for path in refined["entries"][0]["images"]
     )
     assert not list((batch_root / "batch-test-refine").rglob("evidence.json"))
     renewed = json.loads(claim_path.read_text(encoding="utf-8"))
     assert renewed["expires_at_unix"] > time.time() + 1000.0
+
+    released = release_review_claims_by_owner(review_root, owner="agent-batch")
+    assert released["released_count"] == 2
+    assert released["review_state_deleted"] is False
+    assert not (review_root / ".claims" / selected).exists()
+    assert (review_root / selected / "review.json").is_file()
 
     with pytest.raises(ValueError, match="not in the source batch"):
         refine_review_batch(

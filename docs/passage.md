@@ -66,7 +66,9 @@ After inspecting a first-look batch locally, escalate only the ambiguous subset 
 .\dev.ps1 jetson passage-review refine --batch <batch-id> --fps 8 --frames 64 --sessions <id1>,<id2>
 ```
 
-`refine` inherits and renews the source batch leases, renders the selected dense sheets concurrently (four workers by default), and mirrors one new refinement bundle. Unknown session IDs fail loudly instead of producing an empty success. Dense sheet pages use WebP quality 80: in a real 1680x1056 page this reduced about 300 KiB of JPEG to about 138 KiB while preserving the same pixel dimensions and review-visible detail. Timeline and trail images remain JPEG.
+`refine` inherits and renews the source batch leases, renders the selected dense sheets concurrently (four workers by default), and mirrors one new refinement bundle. Unknown session IDs fail loudly instead of producing an empty success. Dense pages stay JPEG because a WebP experiment cut transfer bytes substantially but increased Jetson encode latency enough to make the end-to-end refine slower; the lean transport bundle was the better optimization.
+
+When a batch is intentionally abandoned or all useful cases have been handled, release its remaining leases without deleting review state: `.\dev.ps1 jetson passage-review release --batch <batch-id>`. Successful final labels already release their own session lease automatically.
 
 If several first looks need the same dense escalation, refine the batch instead of issuing one remote inspect per session:
 
