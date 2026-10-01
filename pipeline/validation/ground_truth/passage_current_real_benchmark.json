@@ -5,6 +5,7 @@
     {
       "session_id": "doorway_session4_20260730_180318",
       "split": "development",
+      "aggregate_metrics": false,
       "trace_dir": "output/passage/transfer/installed_session4_current",
       "ground_truth": "pipeline/validation/ground_truth/doorway_session4.json",
       "source_tags": [
@@ -17,6 +18,7 @@
     {
       "session_id": "20260926_103146_a2f5d2ee",
       "split": "development",
+      "aggregate_metrics": false,
       "trace_dir": "output/passage/replays/20260926_103146_a2f5d2ee",
       "ground_truth": "pipeline/validation/ground_truth/passage_20260926_103146_a2f5d2ee_posthoc.json",
       "source_tags": [
@@ -41,6 +43,7 @@
     {
       "session_id": "20260926_120949_d2392550",
       "split": "diagnostic",
+      "aggregate_metrics": false,
       "trace_dir": "output/passage/replays/20260926_120949_d2392550",
       "ground_truth": "pipeline/validation/ground_truth/passage_20260926_120949_d2392550_blind.json",
       "source_tags": [
@@ -54,6 +57,8 @@
     {
       "session_id": "20260918_141559_90d3b065",
       "split": "diagnostic",
+      "aggregate_metrics": false,
+      "aggregation_note": "Historical Passage-event count was used to triage this session before pixel truth was frozen, so retain it for diagnostic replay only and exclude it from aggregate benchmark metrics.",
       "trace_dir": "output/passage/replays/20260918_141559_90d3b065",
       "ground_truth": "pipeline/validation/ground_truth/passage_20260918_141559_90d3b065_triaged.json",
       "source_tags": [
@@ -518,6 +523,26 @@
       ]
     },
     {
+      "session_id": "20260925_114149_dd541aaa",
+      "split": "diagnostic",
+      "aggregate_metrics": true,
+      "source_dir": "output/passage/benchmark_sources/20260925_114149_dd541aaa",
+      "trace_dir": "output/passage/replays/20260925_114149_dd541aaa",
+      "ground_truth": "pipeline/validation/ground_truth/passage_20260925_114149_dd541aaa_blind.json",
+      "source_tags": [
+        "field",
+        "blind_review",
+        "native_rate_source",
+        "reviewed_intervals_every_saved_frame",
+        "pair",
+        "exit",
+        "sequential_exits",
+        "candidate_output_hidden",
+        "safe_sidecar_triage",
+        "sep25_archive_expansion"
+      ]
+    },
+    {
       "session_id": "20260925_134519_cd526b2b",
       "split": "diagnostic",
       "aggregate_metrics": true,
@@ -554,6 +579,292 @@
         "candidate_output_hidden",
         "safe_sidecar_triage",
         "timestamp_only_selection"
+      ]
+    },
+    {
+      "session_id": "20260930_065943_a7974f40",
+      "split": "diagnostic",
+      "aggregate_metrics": true,
+      "source_dir": "output/passage/benchmark_sources/20260930_065943_a7974f40",
+      "trace_dir": "output/passage/replays/20260930_065943_a7974f40",
+      "ground_truth": "pipeline/validation/ground_truth/passage_20260930_065943_a7974f40_blind.json",
+      "source_tags": [
+        "field",
+        "blind_review",
+        "native_rate_source",
+        "focused_8fps_review",
+        "entry",
+        "near_door",
+        "candidate_output_hidden",
+        "safe_sidecar_triage",
+        "sep30_archive_expansion"
+      ]
+    },
+    {
+      "session_id": "20260930_072638_08797036",
+      "split": "diagnostic",
+      "aggregate_metrics": true,
+      "source_dir": "output/passage/benchmark_sources/20260930_072638_08797036",
+      "trace_dir": "output/passage/replays/20260930_072638_08797036",
+      "ground_truth": "pipeline/validation/ground_truth/passage_20260930_072638_08797036_blind.json",
+      "source_tags": [
+        "field",
+        "blind_review",
+        "native_rate_source",
+        "reviewed_intervals_every_saved_frame",
+        "entry",
+        "near_door",
+        "candidate_output_hidden",
+        "safe_sidecar_triage",
+        "sep30_archive_expansion"
+      ]
+    },
+    {
+      "session_id": "20260930_073205_fd5aabf4",
+      "split": "diagnostic",
+      "aggregate_metrics": true,
+      "source_dir": "output/passage/benchmark_sources/20260930_073205_fd5aabf4",
+      "trace_dir": "output/passage/replays/20260930_073205_fd5aabf4",
+      "ground_truth": "pipeline/validation/ground_truth/passage_20260930_073205_fd5aabf4_blind.json",
+      "source_tags": [
+        "field",
+        "blind_review",
+        "native_rate_source",
+        "reviewed_intervals_every_saved_frame",
+        "hard_negative",
+        "bidirectional_lifecycle_churn",
+        "outside_passer",
+        "persistent_inside_people",
+        "candidate_output_hidden",
+        "safe_sidecar_triage",
+        "sep30_archive_expansion"
+      ]
+    },
+    {
+      "session_id": "20260930_073437_d7d1d2bf",
+      "split": "diagnostic",
+      "aggregate_metrics": true,
+      "source_dir": "output/passage/benchmark_sources/20260930_073437_d7d1d2bf",
+      "trace_dir": "output/passage/replays/20260930_073437_d7d1d2bf",
+      "ground_truth": "pipeline/validation/ground_truth/passage_20260930_073437_d7d1d2bf_blind.json",
+      "source_tags": [
+        "field",
+        "blind_review",
+        "native_rate_source",
+        "reviewed_intervals_every_saved_frame",
+        "crowd",
+        "hard_negative",
+        "false_transfer_cue",
+        "inside_activity",
+        "outside_persistent_person",
+        "candidate_output_hidden",
+        "safe_sidecar_triage",
+        "sep30_archive_expansion"
+      ]
+    },
+    {
+      "session_id": "20260930_074047_f094943c",
+      "split": "diagnostic",
+      "aggregate_metrics": true,
+      "source_dir": "output/passage/benchmark_sources/20260930_074047_f094943c",
+      "trace_dir": "output/passage/replays/20260930_074047_f094943c",
+      "ground_truth": "pipeline/validation/ground_truth/passage_20260930_074047_f094943c_blind.json",
+      "source_tags": [
+        "field",
+        "blind_review",
+        "native_rate_source",
+        "reviewed_intervals_every_saved_frame",
+        "hard_negative",
+        "bidirectional_lifecycle_churn",
+        "outside_activity",
+        "persistent_inside_people",
+        "candidate_output_hidden",
+        "safe_sidecar_triage",
+        "sep30_archive_expansion"
+      ]
+    },
+    {
+      "session_id": "20260930_085835_5de6c168",
+      "split": "diagnostic",
+      "aggregate_metrics": true,
+      "source_dir": "output/passage/benchmark_sources/20260930_085835_5de6c168",
+      "trace_dir": "output/passage/replays/20260930_085835_5de6c168",
+      "ground_truth": "pipeline/validation/ground_truth/passage_20260930_085835_5de6c168_blind.json",
+      "source_tags": [
+        "field",
+        "blind_review",
+        "native_rate_source",
+        "reviewed_intervals_every_saved_frame",
+        "exit",
+        "hard_negative",
+        "false_transfer_cue",
+        "multi_person",
+        "candidate_output_hidden",
+        "safe_sidecar_triage",
+        "sep30_archive_expansion"
+      ]
+    },
+    {
+      "session_id": "20260930_095735_ab7965ce",
+      "split": "diagnostic",
+      "aggregate_metrics": true,
+      "source_dir": "output/passage/benchmark_sources/20260930_095735_ab7965ce",
+      "trace_dir": "output/passage/replays/20260930_095735_ab7965ce",
+      "ground_truth": "pipeline/validation/ground_truth/passage_20260930_095735_ab7965ce_blind.json",
+      "source_tags": [
+        "field",
+        "blind_review",
+        "native_rate_source",
+        "reviewed_intervals_every_saved_frame",
+        "exit",
+        "multi_person",
+        "persistent_outside_person",
+        "candidate_output_hidden",
+        "safe_sidecar_triage",
+        "sep30_archive_expansion"
+      ]
+    },
+    {
+      "session_id": "20261001_072441_0b491fda",
+      "split": "diagnostic",
+      "aggregate_metrics": false,
+      "source_dir": "output/passage/benchmark_sources/20261001_072441_0b491fda",
+      "trace_dir": "output/passage/replays/20261001_072441_0b491fda",
+      "ground_truth": "pipeline/validation/ground_truth/passage_20261001_072441_0b491fda_blind.json",
+      "source_tags": [
+        "field",
+        "blind_review",
+        "low_rate_source",
+        "reviewed_intervals_every_saved_frame",
+        "hard_negative",
+        "simultaneous_distinct_people",
+        "candidate_output_hidden",
+        "safe_sidecar_triage",
+        "oct01_archive_expansion"
+      ]
+    },
+    {
+      "session_id": "20261001_073012_609c24ff",
+      "split": "diagnostic",
+      "aggregate_metrics": true,
+      "source_dir": "output/passage/benchmark_sources/20261001_073012_609c24ff",
+      "trace_dir": "output/passage/replays/20261001_073012_609c24ff",
+      "ground_truth": "pipeline/validation/ground_truth/passage_20261001_073012_609c24ff_blind.json",
+      "source_tags": [
+        "field",
+        "blind_review",
+        "native_rate_source",
+        "reviewed_intervals_every_saved_frame",
+        "entry",
+        "simultaneous_distinct_people",
+        "candidate_output_hidden",
+        "safe_sidecar_triage",
+        "oct01_archive_expansion"
+      ]
+    },
+    {
+      "session_id": "20261001_110151_418c5fed",
+      "split": "diagnostic",
+      "aggregate_metrics": true,
+      "source_dir": "output/passage/benchmark_sources/20261001_110151_418c5fed",
+      "trace_dir": "output/passage/replays/20261001_110151_418c5fed",
+      "ground_truth": "pipeline/validation/ground_truth/passage_20261001_110151_418c5fed_blind.json",
+      "source_tags": [
+        "field",
+        "blind_review",
+        "native_rate_source",
+        "exit",
+        "small_group",
+        "simultaneous_people",
+        "candidate_output_hidden",
+        "safe_sidecar_triage",
+        "oct01_archive_expansion"
+      ]
+    },
+    {
+      "session_id": "20261001_105906_5c390c1c",
+      "split": "diagnostic",
+      "aggregate_metrics": true,
+      "source_dir": "output/passage/benchmark_sources/20261001_105906_5c390c1c",
+      "trace_dir": "output/passage/replays/20261001_105906_5c390c1c",
+      "ground_truth": "pipeline/validation/ground_truth/passage_20261001_105906_5c390c1c_blind.json",
+      "source_tags": [
+        "field",
+        "blind_review",
+        "native_rate_source",
+        "focused_8fps_review",
+        "crowd",
+        "hard_negative",
+        "false_transfer_cue",
+        "tracker_churn",
+        "simultaneous_distinct_people",
+        "candidate_output_hidden",
+        "safe_sidecar_triage",
+        "oct01_archive_expansion"
+      ]
+    },
+    {
+      "session_id": "20261001_073644_b7ed812c",
+      "split": "diagnostic",
+      "aggregate_metrics": true,
+      "source_dir": "output/passage/benchmark_sources/20261001_073644_b7ed812c",
+      "trace_dir": "output/passage/replays/20261001_073644_b7ed812c",
+      "ground_truth": "pipeline/validation/ground_truth/passage_20261001_073644_b7ed812c_blind.json",
+      "source_tags": [
+        "field",
+        "blind_review",
+        "native_rate_source",
+        "reviewed_intervals_every_saved_frame",
+        "hard_negative",
+        "simultaneous_distinct_people",
+        "outside_departure",
+        "inside_persistent_person",
+        "candidate_output_hidden",
+        "safe_sidecar_triage",
+        "oct01_archive_expansion"
+      ]
+    },
+    {
+      "session_id": "20260922_083416_d433a588",
+      "split": "diagnostic",
+      "aggregate_metrics": true,
+      "source_dir": "output/passage/benchmark_sources/20260922_083416_d433a588",
+      "trace_dir": "output/passage/replays/20260922_083416_d433a588",
+      "ground_truth": "pipeline/validation/ground_truth/passage_20260922_083416_d433a588_blind.json",
+      "source_tags": [
+        "field",
+        "blind_review",
+        "native_rate_source",
+        "focused_8fps_review",
+        "crowd",
+        "hard_negative",
+        "inside_activity_only",
+        "candidate_output_hidden",
+        "safe_sidecar_triage",
+        "archive_expansion"
+      ]
+    },
+    {
+      "session_id": "20261001_090435_bb92036c",
+      "split": "diagnostic",
+      "aggregate_metrics": true,
+      "source_dir": "output/passage/benchmark_sources/20261001_090435_bb92036c",
+      "trace_dir": "output/passage/replays/20261001_090435_bb92036c",
+      "ground_truth": "pipeline/validation/ground_truth/passage_20261001_090435_bb92036c_blind.json",
+      "source_tags": [
+        "field",
+        "blind_review",
+        "native_rate_source",
+        "reviewed_intervals_every_saved_frame",
+        "crowd",
+        "hard_negative",
+        "false_transfer_cue",
+        "simultaneous_distinct_people",
+        "outside_passers",
+        "inside_persistent_group",
+        "candidate_output_hidden",
+        "safe_sidecar_triage",
+        "oct01_archive_expansion"
       ]
     }
   ]

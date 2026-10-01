@@ -12,7 +12,7 @@ Use it when you want Jetson evidence without changing the live pilot. Its output
 off-path benchmark evidence, not a live-service result.
 
 .EXAMPLE
-.\dev.ps1 jetson passage-benchmark -Output output/passage/jetson/candidate.json --parent-model pipeline/src/smartcampus/passage/model.pt --scale 0.02
+.\dev.ps1 jetson passage-benchmark -Output output/passage/jetson/candidate.json --scene-crossing-model pipeline/src/smartcampus/passage/scene_crossing_p043_dense_crowd_mixed_cadence.pt --scale 0.02
 #>
 param(
     [string]$Output,
@@ -31,8 +31,15 @@ Assert-JetsonClientTools -NeedsScp -NeedsTar
 if ($EvaluationArgs -contains "--report") {
     throw "Do not pass --report directly. Use -Output so the helper can pull the remote report safely."
 }
+if ($EvaluationArgs.Count -eq 1 -and $EvaluationArgs[0] -in @("help", "--help", "-h")) {
+    Write-Host "Jetson off-path Passage benchmark"
+    Write-Host "  .\\dev.ps1 jetson passage-benchmark -Output output/passage/jetson/candidate.json --scene-crossing-model <model> [synthetic evaluator args]"
+    Write-Host "  Internally stages smartcampus.passage.training.synthetic_runtime_evaluation; it is not a separate public Passage command."
+    Write-Host "  Current source is staged under /tmp; live checkout and services are untouched."
+    return
+}
 if (-not $EvaluationArgs -or $EvaluationArgs.Count -eq 0) {
-    throw "Pass the same arguments accepted by: .\dev.ps1 validate passage evaluate-runtime --help"
+    throw "Pass synthetic evaluator arguments, for example --scene-crossing-model <model> --scale 0.02"
 }
 
 if (-not $Output) {
@@ -69,7 +76,9 @@ try {
             --exclude="pipeline/src/smartcampus/face/models" `
             --exclude="pipeline/src/smartcampus/person/models" `
             --exclude="*/__pycache__" `
-            pipeline/src/smartcampus
+            pipeline/src/smartcampus `
+            config.json `
+            dev.ps1
         if ($LASTEXITCODE -ne 0) {
             throw "Could not package the current Passage benchmark source."
         }

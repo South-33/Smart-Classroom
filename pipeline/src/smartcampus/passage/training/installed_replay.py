@@ -666,7 +666,7 @@ def replay_installed_session(
 
 def main(argv: Sequence[str] | None = None) -> None:
     parser = argparse.ArgumentParser(
-        prog="dev.ps1 validate passage replay-real",
+        prog="python -m smartcampus.passage.training.installed_replay",
         description=(
             "Replay hash-bound installed-camera video through the production person stack "
             "and preserve anonymous SFSORT lifecycle evidence."

@@ -81,9 +81,11 @@ PEAK_REFRACTORY_MS = 150.0
 PEAK_PROMINENCE = 0.20
 LEGACY_CHECKPOINT_VERSION = "scene-crossing-continuous-v44"
 V46_CHECKPOINT_VERSION = "scene-crossing-continuous-v46"
+TIME_AWARE_CHECKPOINT_VERSION = "scene-crossing-continuous-v46-wallclock-taps-v1"
 RETIRED_MEMORY_CHECKPOINT_VERSION = "scene-crossing-continuous-v56"
 ENDPOINT_FALLBACK_CHECKPOINT_VERSION = "scene-crossing-continuous-v46-endpoint-residual-v1"
 CHECKPOINT_VERSION = V46_CHECKPOINT_VERSION
+TIME_AWARE_TEMPORAL_INDEXING = "wall_clock_interpolated_v1"
 TEMPORAL_NORMALIZATION = "per_timestep_layernorm"
 OUTPUT_CONTRACT = "directional_reusable_two_lane_binary_logits"
 DECODER_POLICY = "independent_lane_sigmoid_local_peak_with_min_peak_prominence"
@@ -95,12 +97,16 @@ CONTEXT_GATED_TEMPORAL_FLOW_ADAPTER_KIND = (
     "frozen_v46_hidden_temporal_turnover_fusion_mlp_v1"
 )
 LIFECYCLE_EVENT_RESIDUAL_ADAPTER_KIND = "frozen_v46_rich_lifecycle_event_tcn_v1"
+PAIR_INTERACTION_RESIDUAL_ADAPTER_KIND = (
+    "frozen_v46_hidden_cross_camera_pair_mlp_v1"
+)
 RESIDUAL_ADAPTER_KINDS = (
     RESIDUAL_ADAPTER_KIND,
     TURNOVER_RESIDUAL_ADAPTER_KIND,
     TEMPORAL_TURNOVER_RESIDUAL_ADAPTER_KIND,
     CONTEXT_GATED_TEMPORAL_FLOW_ADAPTER_KIND,
     LIFECYCLE_EVENT_RESIDUAL_ADAPTER_KIND,
+    PAIR_INTERACTION_RESIDUAL_ADAPTER_KIND,
 )
 DEFAULT_RESIDUAL_ADAPTER_HIDDEN = 16
 TURNOVER_FEATURES_PER_CAMERA = 3
@@ -188,6 +194,7 @@ class AnonymousSetPool(nn.Module):
 class SceneCrossingStepState:
     block_inputs: tuple[deque[torch.Tensor], ...]
     adapter_block_inputs: tuple[deque[torch.Tensor], ...] = ()
+    timed_block_inputs: tuple[deque[tuple[float, torch.Tensor]], ...] = ()
 
 
 class SceneCrossingModel(nn.Module):
@@ -292,11 +299,19 @@ class SceneCrossingModel(nn.Module):
         camera_meta: torch.Tensor,
         state: SceneCrossingStepState,
         lifecycle_events: torch.Tensor | None = None,
+        *,
+        timestamp_ms: float | None = None,
     ) -> torch.Tensor:
         """Evaluate one timestep exactly without replaying the full history."""
 
         del lifecycle_events
-        value = self._forward_hidden_step(people, people_mask, camera_meta, state)
+        value = self._forward_hidden_step(
+            people,
+            people_mask,
+            camera_meta,
+            state,
+            timestamp_ms=timestamp_ms,
+        )
         logits = self.head(value)
         return logits.reshape(len(DIRECTIONS), len(EVENT_LANES))
 
@@ -306,8 +321,12 @@ class SceneCrossingModel(nn.Module):
         people_mask: torch.Tensor,
         camera_meta: torch.Tensor,
         state: SceneCrossingStepState,
+        *,
+        timestamp_ms: float | None = None,
     ) -> torch.Tensor:
         """Return one final causal hidden state with exact incremental parity."""
+
+        del timestamp_ms
 
         value = self._pool_frame(
             self.person(people).unsqueeze(0),
@@ -336,6 +355,100 @@ class SceneCrossingModel(nn.Module):
         return value
 
 
+class SceneCrossingWallClockModel(SceneCrossingModel):
+    """V46 weights with temporal convolution taps indexed by elapsed time.
+
+    V46 learned each dilated kernel on an approximately 20 Hz feature stream.
+    Camera arrivals can be slower or irregular in production, however, so a
+    fixed number of previous *steps* no longer represents the same physical
+    duration. This variant keeps every learned parameter unchanged and samples
+    each historical kernel tap at its intended wall-clock offset instead.
+    """
+
+    @staticmethod
+    def _interpolate_history(
+        history: deque[tuple[float, torch.Tensor]],
+        *,
+        target_ms: float,
+        now_ms: float,
+        current: torch.Tensor,
+    ) -> torch.Tensor:
+        if not history or target_ms < history[0][0] - 1e-9:
+            return torch.zeros_like(current)
+        left_time: float | None = None
+        left_value: torch.Tensor | None = None
+        right_time = float(now_ms)
+        right_value = current
+        for sample_time, sample_value in history:
+            if sample_time <= target_ms + 1e-9:
+                left_time = float(sample_time)
+                left_value = sample_value
+                continue
+            right_time = float(sample_time)
+            right_value = sample_value
+            break
+        if left_value is None or left_time is None:
+            return torch.zeros_like(current)
+        if abs(target_ms - left_time) <= 1e-9:
+            return left_value
+        if right_time <= left_time + 1e-9:
+            return left_value
+        alpha = min(1.0, max(0.0, (target_ms - left_time) / (right_time - left_time)))
+        return left_value * (1.0 - alpha) + right_value * alpha
+
+    def new_step_state(self) -> SceneCrossingStepState:
+        return SceneCrossingStepState(
+            block_inputs=(),
+            timed_block_inputs=tuple(
+                deque(maxlen=2 * block.dilation + 4) for block in self.temporal
+            ),
+        )
+
+    def _forward_hidden_step(
+        self,
+        people: torch.Tensor,
+        people_mask: torch.Tensor,
+        camera_meta: torch.Tensor,
+        state: SceneCrossingStepState,
+        *,
+        timestamp_ms: float | None = None,
+    ) -> torch.Tensor:
+        if timestamp_ms is None or not math.isfinite(float(timestamp_ms)):
+            raise ValueError("wall-clock scene crossing requires a finite timestamp_ms")
+        if len(state.timed_block_inputs) != len(self.temporal):
+            raise ValueError("wall-clock scene crossing step state does not match model depth")
+        now_ms = float(timestamp_ms)
+        value = self._pool_frame(
+            self.person(people).unsqueeze(0),
+            people_mask.unsqueeze(0),
+            camera_meta.unsqueeze(0),
+        )[0]
+        for block, history in zip(
+            self.temporal, state.timed_block_inputs, strict=True
+        ):
+            residual = value
+            previous_one = self._interpolate_history(
+                history,
+                target_ms=now_ms - float(block.dilation) * SAMPLE_PERIOD_MS,
+                now_ms=now_ms,
+                current=value,
+            )
+            previous_two = self._interpolate_history(
+                history,
+                target_ms=now_ms - 2.0 * float(block.dilation) * SAMPLE_PERIOD_MS,
+                now_ms=now_ms,
+                current=value,
+            )
+            weight = block.conv.weight
+            bias = block.conv.bias
+            current = F.linear(value, weight[:, :, 2], bias)
+            current = current + F.linear(previous_one, weight[:, :, 1], None)
+            current = current + F.linear(previous_two, weight[:, :, 0], None)
+            history.append((now_ms, value.detach()))
+            value = F.relu(block.norm(current) + residual)
+        return value
+
+
 class SceneCrossingResidualModel(SceneCrossingModel):
     """Frozen-V46-compatible scene model with a tiny additive event adapter."""
 
@@ -352,7 +465,25 @@ class SceneCrossingResidualModel(SceneCrossingModel):
             raise ValueError(f"unsupported scene crossing residual adapter kind: {adapter_kind!r}")
         self.adapter_hidden = int(adapter_hidden)
         self.adapter_kind = str(adapter_kind)
-        if self.adapter_kind == LIFECYCLE_EVENT_RESIDUAL_ADAPTER_KIND:
+        if self.adapter_kind == PAIR_INTERACTION_RESIDUAL_ADAPTER_KIND:
+            self.pair_input = nn.Sequential(
+                nn.Linear(PERSON_EMBED_DIM * 4, self.adapter_hidden),
+                nn.ReLU(),
+            )
+            self.residual_head = nn.Sequential(
+                nn.Linear(
+                    JOINT_DIM + 3 * self.adapter_hidden,
+                    self.adapter_hidden,
+                ),
+                nn.ReLU(),
+                nn.Linear(
+                    self.adapter_hidden,
+                    len(DIRECTIONS) * len(EVENT_LANES),
+                ),
+            )
+            final = self.residual_head[-1]
+            assert isinstance(final, nn.Linear)
+        elif self.adapter_kind == LIFECYCLE_EVENT_RESIDUAL_ADAPTER_KIND:
             self.lifecycle_input = nn.Sequential(
                 nn.Linear(LIFECYCLE_EVENT_DIM, self.adapter_hidden),
                 nn.ReLU(),
@@ -418,7 +549,12 @@ class SceneCrossingResidualModel(SceneCrossingModel):
         """Freeze every V46 parameter while leaving only residual capacity trainable."""
 
         adapter_prefixes = ("residual_head.",)
-        if self.adapter_kind == LIFECYCLE_EVENT_RESIDUAL_ADAPTER_KIND:
+        if self.adapter_kind == PAIR_INTERACTION_RESIDUAL_ADAPTER_KIND:
+            adapter_prefixes = (
+                "residual_head.",
+                "pair_input.",
+            )
+        elif self.adapter_kind == LIFECYCLE_EVENT_RESIDUAL_ADAPTER_KIND:
             adapter_prefixes = (
                 "residual_head.",
                 "lifecycle_input.",
@@ -459,6 +595,57 @@ class SceneCrossingResidualModel(SceneCrossingModel):
         )
         return turnover.flatten(start_dim=-2)
 
+    def anonymous_pair_features(
+        self,
+        people: torch.Tensor,
+        people_mask: torch.Tensor,
+    ) -> torch.Tensor:
+        """Pool anonymous inside/outside person-pair compatibility features.
+
+        No identity or track-id correspondence crosses cameras. Every valid
+        inside token is paired with every valid outside token, then the pair set
+        is pooled permutation-invariantly. Retained lost-tracklet markers remain
+        part of each token, so a source-side lost fragment can be compared with
+        a live destination candidate without asserting that they are the same
+        person.
+        """
+
+        encoded = self.person(people)
+        inside = encoded[..., 0, :, :]
+        outside = encoded[..., 1, :, :]
+        inside_expanded = inside.unsqueeze(-2).expand(
+            *inside.shape[:-2], MAX_PEOPLE, MAX_PEOPLE, PERSON_EMBED_DIM
+        )
+        outside_expanded = outside.unsqueeze(-3).expand(
+            *outside.shape[:-2], MAX_PEOPLE, MAX_PEOPLE, PERSON_EMBED_DIM
+        )
+        pair = torch.cat(
+            (
+                inside_expanded,
+                outside_expanded,
+                (inside_expanded - outside_expanded).abs(),
+                inside_expanded * outside_expanded,
+            ),
+            dim=-1,
+        )
+        pair_hidden = self.pair_input(pair)
+        pair_mask = (
+            people_mask[..., 0, :].unsqueeze(-1)
+            & people_mask[..., 1, :].unsqueeze(-2)
+        )
+        mask = pair_mask.unsqueeze(-1)
+        masked = pair_hidden * mask
+        summed = masked.sum(dim=(-3, -2))
+        count = pair_mask.sum(dim=(-2, -1), keepdim=False).clamp(min=1)
+        mean = summed / count.unsqueeze(-1).to(summed.dtype)
+        maximum = pair_hidden.masked_fill(~mask, -1e4).amax(dim=(-3, -2))
+        maximum = torch.where(
+            pair_mask.any(dim=(-2, -1)).unsqueeze(-1),
+            maximum,
+            torch.zeros_like(maximum),
+        )
+        return torch.cat((summed, mean, maximum), dim=-1)
+
     def _adapter_input(
         self,
         hidden: torch.Tensor,
@@ -468,6 +655,9 @@ class SceneCrossingResidualModel(SceneCrossingModel):
     ) -> torch.Tensor:
         if self.adapter_kind == RESIDUAL_ADAPTER_KIND:
             return hidden
+        if self.adapter_kind == PAIR_INTERACTION_RESIDUAL_ADAPTER_KIND:
+            pair = self.anonymous_pair_features(people, people_mask)
+            return torch.cat((hidden, pair), dim=-1)
         turnover = self.anonymous_turnover_features(people, people_mask, camera_meta)
         return torch.cat((hidden, turnover), dim=-1)
 
@@ -518,6 +708,7 @@ class SceneCrossingResidualModel(SceneCrossingModel):
             adapter_block_inputs=tuple(
                 deque(maxlen=2 * block.dilation) for block in temporal
             ),
+            timed_block_inputs=state.timed_block_inputs,
         )
 
     def forward(
@@ -558,8 +749,16 @@ class SceneCrossingResidualModel(SceneCrossingModel):
         camera_meta: torch.Tensor,
         state: SceneCrossingStepState,
         lifecycle_events: torch.Tensor | None = None,
+        *,
+        timestamp_ms: float | None = None,
     ) -> torch.Tensor:
-        hidden = self._forward_hidden_step(people, people_mask, camera_meta, state)
+        hidden = self._forward_hidden_step(
+            people,
+            people_mask,
+            camera_meta,
+            state,
+            timestamp_ms=timestamp_ms,
+        )
         if self.adapter_kind == LIFECYCLE_EVENT_RESIDUAL_ADAPTER_KIND:
             if len(state.adapter_block_inputs) != len(self.lifecycle_temporal):
                 raise ValueError("scene crossing adapter step state does not match temporal depth")
@@ -1423,11 +1622,13 @@ def load_scene_crossing_checkpoint(
         "peak_refractory_ms": PEAK_REFRACTORY_MS,
         "dilations": list(SceneCrossingModel.DILATIONS),
     }
-    if checkpoint_version == V46_CHECKPOINT_VERSION:
+    if checkpoint_version in {V46_CHECKPOINT_VERSION, TIME_AWARE_CHECKPOINT_VERSION}:
         expected.update({
             "lost_tracklet_policy": V46_LOST_TRACKLET_POLICY,
             "lost_tracklet_max_age_ms": LOST_TRACKLET_MAX_AGE_MS,
         })
+        if checkpoint_version == TIME_AWARE_CHECKPOINT_VERSION:
+            expected["temporal_indexing"] = TIME_AWARE_TEMPORAL_INDEXING
     elif checkpoint_version == RETIRED_MEMORY_CHECKPOINT_VERSION:
         expected.update({
             "lost_tracklet_policy": RETIRED_MEMORY_TRACKLET_POLICY,
@@ -1451,6 +1652,7 @@ def load_scene_crossing_checkpoint(
         }
     if checkpoint_version not in {
         V46_CHECKPOINT_VERSION,
+        TIME_AWARE_CHECKPOINT_VERSION,
         RETIRED_MEMORY_CHECKPOINT_VERSION,
         LEGACY_CHECKPOINT_VERSION,
     }:
@@ -1458,6 +1660,7 @@ def load_scene_crossing_checkpoint(
             "expected": [
                 LEGACY_CHECKPOINT_VERSION,
                 V46_CHECKPOINT_VERSION,
+                TIME_AWARE_CHECKPOINT_VERSION,
                 RETIRED_MEMORY_CHECKPOINT_VERSION,
             ],
             "actual": checkpoint_version,
@@ -1505,7 +1708,11 @@ def load_scene_crossing_checkpoint(
         raise ValueError("scene crossing checkpoint is missing state_dict")
     adapter_kind = architecture.get("residual_adapter_kind")
     if adapter_kind is None:
-        model = SceneCrossingModel()
+        model = (
+            SceneCrossingWallClockModel()
+            if checkpoint_version == TIME_AWARE_CHECKPOINT_VERSION
+            else SceneCrossingModel()
+        )
     elif adapter_kind in RESIDUAL_ADAPTER_KINDS:
         if adapter_kind == LIFECYCLE_EVENT_RESIDUAL_ADAPTER_KIND:
             if architecture.get("lifecycle_event_dim") != LIFECYCLE_EVENT_DIM:
@@ -1576,6 +1783,7 @@ class SceneCrossingRuntime:
         self.features = SceneCrossingFeatureStream(
             retain_lost_tracklets=checkpoint_version in {
                 V46_CHECKPOINT_VERSION,
+                TIME_AWARE_CHECKPOINT_VERSION,
                 RETIRED_MEMORY_CHECKPOINT_VERSION,
             },
             retain_retired_tracklets=(
@@ -1612,6 +1820,15 @@ class SceneCrossingRuntime:
         self._support_departure_edges: list[deque[tuple[int, float, int]]] = [
             deque(maxlen=128) for _ in CAMERA_ROLES
         ]
+        # A one-for-one local replacement can hide a real source departure
+        # from the net live-count delta. Keep those anonymous departures in a
+        # separate bounded lane. They are fallback source support only; a
+        # destination still needs an ordinary count-arrival edge, so local
+        # lifecycle churn cannot confirm a crossing by itself.
+        self._masked_replacement_departure_edges: list[
+            deque[tuple[int, float, int]]
+        ] = [deque(maxlen=128) for _ in CAMERA_ROLES]
+        self._masked_replacement_edge_ids: set[int] = set()
         self._pending_support_endpoint_edges: dict[
             tuple[int, str], deque[_EndpointLifecycleEdge]
         ] = {
@@ -1642,10 +1859,15 @@ class SceneCrossingRuntime:
         timestamp_ms: float,
         capacity: int,
         endpoint_snapshot: _EndpointTrackSnapshot | None = None,
+        masked_replacement: bool = False,
     ) -> None:
         if capacity <= 0:
             return
-        if kind == "arrival":
+        if masked_replacement:
+            if kind != "departure":
+                raise ValueError("masked replacement support is source-departure only")
+            edges = self._masked_replacement_departure_edges[role_index]
+        elif kind == "arrival":
             edges = self._support_arrival_edges[role_index]
         elif kind == "departure":
             edges = self._support_departure_edges[role_index]
@@ -1663,6 +1885,9 @@ class SceneCrossingRuntime:
             "timestamp_ms": round(float(timestamp_ms), 3),
             "capacity": int(capacity),
         }
+        if masked_replacement:
+            self._masked_replacement_edge_ids.add(int(edge_id))
+            row["origin"] = "masked_one_for_one_local_replacement"
         if endpoint_snapshot is not None:
             self._support_edge_endpoint[int(edge_id)] = endpoint_snapshot
             row["endpoint_abs_normalized_vx_750"] = round(
@@ -1673,6 +1898,7 @@ class SceneCrossingRuntime:
             row["endpoint_vh_750"] = round(float(endpoint_snapshot.vh_750), 6)
         self._support_edge_history.append(row)
         if stale_edge_id is not None:
+            self._masked_replacement_edge_ids.discard(int(stale_edge_id))
             self._support_edge_endpoint.pop(int(stale_edge_id), None)
             for consumed in self._consumed_support_edge_count:
                 consumed.pop(int(stale_edge_id), None)
@@ -1779,6 +2005,22 @@ class SceneCrossingRuntime:
                         opposing=arrivals,
                     ),
                 )
+            elif len(arrivals) == 1 and len(departures) == 1:
+                # SFSORT can lose one anonymous local track in the same sample
+                # that a different local track is born. Net occupancy then
+                # stays unchanged even though the source-side departure is
+                # causally real. Preserve only that hidden departure as a
+                # fallback support edge. The opposing birth is deliberately
+                # not promoted: fallback settlement still requires an
+                # ordinary destination count-arrival on the other camera.
+                self._append_support_edge(
+                    role_index=role_index,
+                    kind="departure",
+                    timestamp_ms=timestamp_ms,
+                    capacity=1,
+                    endpoint_snapshot=departures[0].snapshot,
+                    masked_replacement=True,
+                )
             self._last_live_count[role_index] = live_count
 
     def _source_support_motion_compatible(
@@ -1858,7 +2100,15 @@ class SceneCrossingRuntime:
             lower_ms=destination_lower_ms,
             upper_ms=upper_ms,
         )
-        if not source_events or not destination_events:
+        if not destination_events:
+            return None
+        if not source_events:
+            source_events = available_edges(
+                self._masked_replacement_departure_edges[source_role],
+                lower_ms=start_ms,
+                upper_ms=source_upper_ms,
+            )
+        if not source_events:
             return None
         # Direction supplies the only ordering assumption. The latest
         # source-camera count departure before the earliest usable
@@ -1966,7 +2216,14 @@ class SceneCrossingRuntime:
         decoded: DecodedCrossing,
         support_pair: tuple[float, int, float, int],
     ) -> float:
-        """Keep a plausible neural time, otherwise place it inside the handoff."""
+        """Keep a plausible neural time, otherwise place it inside the handoff.
+
+        A deferred neural peak can precede the physical handoff because it is
+        allowed to wait for later corroborating camera-local count edges. If its
+        timestamp already falls between the observed source departure and
+        destination arrival, preserve it. Otherwise use the handoff midpoint so
+        the final confirmed event cannot predate or postdate its physical support.
+        """
 
         source_ms = float(support_pair[0])
         destination_ms = float(support_pair[2])
@@ -2006,6 +2263,8 @@ class SceneCrossingRuntime:
             row["extended_source_history"] = (
                 source_gap_ms > EVENT_SUPPORT_MAX_DELAY_MS + 1e-9
             )
+            if int(support_pair[1]) in self._masked_replacement_edge_ids:
+                row["support_origin"] = "masked_one_for_one_local_replacement_source"
         self._support_decision_history.append(row)
 
     def _settle_pending_support(self, now_ms: float) -> None:
@@ -2217,6 +2476,7 @@ class SceneCrossingRuntime:
             frame.camera_meta,
             self.model_state,
             frame.lifecycle_events,
+            timestamp_ms=float(frame.timestamp_ms),
         )
         self.inference_seconds += time.perf_counter() - started
         self.inference_count += 1

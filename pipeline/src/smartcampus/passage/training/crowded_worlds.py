@@ -63,6 +63,12 @@ CrowdPattern = Literal[
     "sparse_exit_extreme_edge_churn",
     "inside_fragmented_retreat_negative",
     "fragmented_exit_handoff",
+    "dense_entry",
+    "dense_exit",
+    "dense_double_entry",
+    "dense_double_exit",
+    "dense_counterflow",
+    "dense_no_crossing",
 ]
 
 
@@ -252,6 +258,133 @@ def generate_multi_crossing_worlds(
                 seed=seed,
                 pattern=pattern,
                 actors=actors,
+            )
+        )
+    return worlds
+
+
+def generate_dense_crowd_worlds(
+    count: int,
+    *,
+    split: str,
+    base_seed: int = 20261001,
+) -> list[CrowdedWorld]:
+    """Generate 6-8 person doorway scenes with crossings embedded in crowd context.
+
+    Historical crowded families top out at two or three actors. This family is
+    deliberately generic rather than reconstructed from one real clip. It
+    makes high scene occupancy a nuisance variable by pairing entry/exit and
+    repeated-crossing positives with matched no-crossing linger/pass-by scenes.
+    """
+
+    if count <= 0:
+        raise ValueError("count must be positive")
+    patterns: tuple[CrowdPattern, ...] = (
+        "dense_entry",
+        "dense_exit",
+        "dense_double_entry",
+        "dense_double_exit",
+        "dense_counterflow",
+        "dense_no_crossing",
+    )
+    worlds: list[CrowdedWorld] = []
+    for index in range(count):
+        pattern = patterns[index % len(patterns)]
+        seed = _world_seed(base_seed, f"{split}:{pattern}", index)
+        rng = random.Random(seed)
+        actor_count = rng.randint(6, 8)
+        duration_ms = rng.uniform(10_000.0, 13_000.0)
+
+        crossing_scenarios: tuple[str, ...]
+        if pattern == "dense_entry":
+            crossing_scenarios = ("entry",)
+        elif pattern == "dense_exit":
+            crossing_scenarios = ("exit",)
+        elif pattern == "dense_double_entry":
+            crossing_scenarios = ("entry", "entry")
+        elif pattern == "dense_double_exit":
+            crossing_scenarios = ("exit", "exit")
+        elif pattern == "dense_counterflow":
+            crossing_scenarios = ("entry", "exit")
+        else:
+            crossing_scenarios = ()
+
+        actors: list[Actor] = []
+        crossing_starts = (
+            rng.uniform(1_200.0, 2_000.0),
+            rng.uniform(5_000.0, 6_400.0),
+        )
+        for crossing_index, scenario in enumerate(crossing_scenarios):
+            start_ms = crossing_starts[crossing_index]
+            actors.append(
+                Actor(
+                    actor_id=f"dense-{index:04d}-cross-{crossing_index}",
+                    scenario=scenario,  # type: ignore[arg-type]
+                    x=rng.uniform(1.92, 2.78),
+                    height=rng.uniform(1.52, 1.98),
+                    start_ms=start_ms,
+                    end_ms=start_ms + rng.uniform(3_500.0, 4_500.0),
+                )
+            )
+
+        if pattern in {"dense_entry", "dense_double_entry"}:
+            crowd_role = "inside"
+        elif pattern in {"dense_exit", "dense_double_exit"}:
+            crowd_role = "outside"
+        else:
+            # Counterflow and no-crossing controls alternate the saturated
+            # side across independently seeded worlds.  This keeps high scene
+            # occupancy from becoming a direction shortcut.
+            crowd_role = "inside" if (index // len(patterns)) % 2 == 0 else "outside"
+        # A crossing should happen *into or out of an already crowded view*.
+        # Six same-side background actors is the minimum needed to reproduce
+        # the 5-8 active-track regime in reviewed misses before the crossing
+        # itself changes the count. Keep the total bounded by MAX_PEOPLE=8.
+        actor_count = min(8, max(actor_count, len(crossing_scenarios) + 6))
+        confuser_count = actor_count - len(crossing_scenarios)
+        if crowd_role == "inside":
+            # Camera A is angled across a broad inside-room field. Spread
+            # long-lived same-side people across that field so the *observed*
+            # SFSORT population, not merely the simulator actor count, reaches
+            # the 6-8 person saturation seen in reviewed recordings.
+            low_x, high_x = -1.40, 3.35
+            confuser_scenario = "inside_edge_linger"
+        else:
+            # Camera B looks outward from x~=3.16. Its useful near-door FOV is
+            # much narrower in world x, so pack the crowd into the measured
+            # visible corridor without stacking boxes on top of each other.
+            low_x, high_x = 2.15, 3.85
+            confuser_scenario = "outside_edge_linger"
+        if confuser_count == 1:
+            confuser_xs = ((low_x + high_x) * 0.5,)
+        else:
+            step_x = (high_x - low_x) / float(confuser_count - 1)
+            confuser_xs = tuple(
+                low_x
+                + step_x * confuser_index
+                + rng.uniform(-0.06, 0.06) * min(1.0, step_x / 0.4)
+                for confuser_index in range(confuser_count)
+            )
+        while len(actors) < actor_count:
+            confuser_index = len(actors) - len(crossing_scenarios)
+            actors.append(
+                Actor(
+                    actor_id=f"dense-{index:04d}-conf-{confuser_index}",
+                    scenario=confuser_scenario,  # type: ignore[arg-type]
+                    x=confuser_xs[confuser_index],
+                    height=rng.uniform(1.48, 2.02),
+                    start_ms=rng.uniform(100.0, 550.0),
+                    end_ms=duration_ms - rng.uniform(100.0, 550.0),
+                )
+            )
+
+        worlds.append(
+            CrowdedWorld(
+                world_id=f"{split}-{index:04d}",
+                split=split,
+                seed=seed,
+                pattern=pattern,
+                actors=tuple(actors),
             )
         )
     return worlds

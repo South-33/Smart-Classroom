@@ -1,0 +1,38 @@
+{
+  "events": [],
+  "hard_negative_intervals": [
+    {
+      "description": "Candidate-blind native saved-frame review: outside person appears near the doorway while a distinct person remains visible inside throughout the overlap; no cross-camera transfer is visible.",
+      "end_seconds": 8.5,
+      "start_seconds": 2.0
+    }
+  ],
+  "review": {
+    "candidate_output_opened_before_truth": false,
+    "kind": "video_agent_review",
+    "limits": "Only promoted reviewed findings are certified. Unreviewed spans are not claimed event-free.",
+    "reviewer_kind": "agent_visual_review",
+    "selection_integrity": "candidate_blind_navigation",
+    "source_review": "/home/jetsonnum/SmartCampus2/output/passage/reviews/20261001_072441_0b491fda/review.json"
+  },
+  "schema_version": 1,
+  "session_id": "20261001_072441_0b491fda",
+  "source_videos": {
+    "inside": {
+      "fps": 2.0,
+      "frames": 18,
+      "sha256": "1b20a40f33f4b4d51fb91b3c6887a136a9e5a6942cdd7dbed25600e10ad5ae0c"
+    },
+    "outside": {
+      "fps": 2.0,
+      "frames": 18,
+      "sha256": "b8fbd746f198688b97dac25d05e7f2349fa03fde965ee41947c41502859b490a"
+    }
+  },
+  "timebase": {
+    "master_camera": "inside",
+    "master_file": "camera_a.mp4",
+    "mode": "paired_media_time",
+    "note": "Paired recorder media. Truth is limited to explicitly reviewed findings promoted from video review."
+  }
+}

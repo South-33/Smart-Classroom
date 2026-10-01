@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 from collections import defaultdict
 import json
+import math
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 
@@ -334,6 +335,7 @@ def benchmark_installed_scene_crossing_suite(
     manifest_path: Path,
     model_path: Path,
     max_sessions: int = 16,
+    fixed_feature_hz: float | None = None,
 ) -> dict[str, Any]:
     """Score one explicit real-camera suite with the complete joint-scene runtime."""
     if max_sessions <= 0 or max_sessions > 4096:
@@ -380,6 +382,7 @@ def benchmark_installed_scene_crossing_suite(
             trace_dir=trace_dir,
             ground_truth_path=ground_truth,
             model_path=model_path,
+            fixed_feature_hz=fixed_feature_hz,
         )
         metrics = dict(report.get("metrics") or {})
         counts = {key: int(metrics.get(key) or 0) for key in count_keys}
@@ -450,6 +453,7 @@ def benchmark_installed_scene_crossing_suite(
         "evidence_scope": "explicit reviewed-real development/heldout/diagnostic suite",
         "manifest": {"path": str(manifest_path), "sha256": sha256_file(manifest_path)},
         "model": {"path": str(model_path), "sha256": sha256_file(model_path)},
+        "fixed_feature_hz": fixed_feature_hz,
         "session_count": len(sessions),
         "aggregate_session_count": sum(
             1 for session in sessions if session["aggregate_metrics"]
@@ -503,6 +507,8 @@ def audit_installed_suite(
     all_negative_intervals = 0
     review_kinds: defaultdict[str, int] = defaultdict(int)
     reviewer_counts: defaultdict[str, int] = defaultdict(int)
+    quality_tiers: defaultdict[str, int] = defaultdict(int)
+    aggregate_quality_issue_count = 0
 
     for raw in raw_sessions:
         if not isinstance(raw, Mapping):
@@ -544,6 +550,8 @@ def audit_installed_suite(
         review = truth.get("review") if isinstance(truth.get("review"), Mapping) else {}
         review_kind = str(review.get("kind") or "unrecorded")
         reviewer = str(review.get("reviewer") or review.get("reviewer_kind") or "unrecorded")
+        candidate_output_opened = review.get("candidate_output_opened_before_truth")
+        selection_integrity = str(review.get("selection_integrity") or "").strip() or None
         review_kinds[review_kind] += 1
         reviewer_counts[reviewer] += 1
         if review_kind == "unrecorded":
@@ -551,6 +559,8 @@ def audit_installed_suite(
 
         source_videos = truth.get("source_videos") if isinstance(truth.get("source_videos"), Mapping) else {}
         expected_hashes: dict[str, str] = {}
+        source_fps_values: list[float] = []
+        source_duration_values: list[float] = []
         for role in ("inside", "outside"):
             meta = source_videos.get(role) if isinstance(source_videos.get(role), Mapping) else {}
             sha = str(meta.get("sha256") or "")
@@ -560,6 +570,104 @@ def audit_installed_suite(
                 expected_hashes[role] = sha
             if not meta.get("fps") or not meta.get("frames"):
                 warnings.append(f"{session_id}: {role} source fps/frame count incomplete")
+            else:
+                fps = float(meta["fps"])
+                frames = int(meta["frames"])
+                source_fps_values.append(fps)
+                if fps > 0 and frames > 0:
+                    source_duration_values.append(frames / fps)
+
+        source_duration = min(source_duration_values) if source_duration_values else None
+        event_intervals: list[tuple[float, float, str]] = []
+        event_ids: set[str] = set()
+        for index, event in enumerate(events, start=1):
+            if not isinstance(event, Mapping):
+                errors.append(f"{session_id}: event {index} is not an object")
+                continue
+            event_id = str(event.get("event_id") or "").strip()
+            if not event_id:
+                errors.append(f"{session_id}: event {index} missing event_id")
+            elif event_id in event_ids:
+                errors.append(f"{session_id}: duplicate event_id {event_id!r}")
+            else:
+                event_ids.add(event_id)
+            direction = str(event.get("direction") or "").strip().lower()
+            if direction not in {"entry", "exit"}:
+                errors.append(f"{session_id}: event {event_id or index} has invalid direction {direction!r}")
+            try:
+                start = float(event.get("start_seconds"))
+                end = float(event.get("end_seconds"))
+            except (TypeError, ValueError):
+                errors.append(f"{session_id}: event {event_id or index} has invalid interval")
+                continue
+            if not math.isfinite(start) or not math.isfinite(end) or start < 0 or end <= start:
+                errors.append(f"{session_id}: event {event_id or index} has invalid interval {start}-{end}")
+                continue
+            if source_duration is not None and end > source_duration + 1.0 / max(source_fps_values):
+                errors.append(
+                    f"{session_id}: event {event_id or index} ends outside source duration "
+                    f"({end:.3f}s > {source_duration:.3f}s)"
+                )
+            event_intervals.append((start, end, event_id or f"event-{index}"))
+
+        negative_intervals: list[tuple[float, float, int]] = []
+        for index, negative in enumerate(negatives, start=1):
+            if not isinstance(negative, Mapping):
+                errors.append(f"{session_id}: hard-negative interval {index} is not an object")
+                continue
+            try:
+                start = float(negative.get("start_seconds"))
+                end = float(negative.get("end_seconds"))
+            except (TypeError, ValueError):
+                errors.append(f"{session_id}: hard-negative interval {index} is invalid")
+                continue
+            if not math.isfinite(start) or not math.isfinite(end) or start < 0 or end <= start:
+                errors.append(f"{session_id}: hard-negative interval {index} is invalid: {start}-{end}")
+                continue
+            if source_duration is not None and end > source_duration + 1.0 / max(source_fps_values):
+                errors.append(
+                    f"{session_id}: hard-negative interval {index} ends outside source duration "
+                    f"({end:.3f}s > {source_duration:.3f}s)"
+                )
+            negative_intervals.append((start, end, index))
+
+        for neg_start, neg_end, neg_index in negative_intervals:
+            for event_start, event_end, event_id in event_intervals:
+                if max(neg_start, event_start) < min(neg_end, event_end):
+                    errors.append(
+                        f"{session_id}: hard-negative interval {neg_index} overlaps crossing {event_id}"
+                    )
+
+        minimum_source_fps = min(source_fps_values) if source_fps_values else None
+        tags = {str(tag) for tag in (raw.get("source_tags") or [])}
+        if candidate_output_opened is False and selection_integrity:
+            quality_tier = "explicit_candidate_hidden"
+        elif candidate_output_opened is False and (
+            "blind_review" in tags or review_kind == "blind_field_review"
+        ):
+            quality_tier = "legacy_candidate_hidden"
+        elif candidate_output_opened is False:
+            quality_tier = "candidate_hidden_legacy_selection"
+        elif candidate_output_opened is True:
+            quality_tier = "candidate_seen"
+        else:
+            quality_tier = "candidate_blinding_unknown"
+        quality_tiers[quality_tier] += 1
+
+        aggregate_quality_issues: list[str] = []
+        if aggregate_metrics:
+            if candidate_output_opened is not False:
+                aggregate_quality_issues.append("candidate_output_not_confirmed_hidden")
+            if quality_tier == "candidate_hidden_legacy_selection":
+                aggregate_quality_issues.append("selection_not_confirmed_candidate_blind")
+            if minimum_source_fps is not None and minimum_source_fps < 10.0:
+                aggregate_quality_issues.append("source_rate_below_10_fps")
+            if aggregate_quality_issues:
+                aggregate_quality_issue_count += 1
+                errors.append(
+                    f"{session_id}: aggregate benchmark quality contract failed: "
+                    + ", ".join(aggregate_quality_issues)
+                )
 
         source_dir_value = str(raw.get("source_dir") or "").strip()
         source_status = "unrecorded"
@@ -613,6 +721,12 @@ def audit_installed_suite(
             "hard_negative_intervals": len(negatives),
             "review_kind": review_kind,
             "reviewer": reviewer,
+            "candidate_output_opened_before_truth": candidate_output_opened,
+            "selection_integrity": selection_integrity,
+            "quality_tier": quality_tier,
+            "aggregate_quality_eligible": not aggregate_quality_issues,
+            "aggregate_quality_issues": aggregate_quality_issues,
+            "minimum_source_fps": minimum_source_fps,
             "ground_truth": str(ground_truth),
             "ground_truth_sha256": sha256_file(ground_truth),
             "source_hashes_present": len(expected_hashes) == 2,
@@ -636,6 +750,8 @@ def audit_installed_suite(
         "aggregate_hard_negative_intervals": aggregate_negative_intervals,
         "review_kinds": dict(sorted(review_kinds.items())),
         "reviewers": dict(sorted(reviewer_counts.items())),
+        "quality_tiers": dict(sorted(quality_tiers.items())),
+        "aggregate_quality_issue_count": aggregate_quality_issue_count,
         "errors": errors,
         "warnings": warnings,
         "sessions": rows,
@@ -665,6 +781,11 @@ def main(argv: Sequence[str] | None = None) -> None:
         help="joint-scene model; this is the normal Passage benchmark path",
     )
     parser.add_argument("--max-sessions", type=int, default=4096)
+    parser.add_argument(
+        "--fixed-feature-hz",
+        type=float,
+        help="evaluation-only fixed wall-clock advance rate for joint-scene replay",
+    )
     parser.add_argument(
         "--report",
         type=Path,
@@ -697,8 +818,11 @@ def main(argv: Sequence[str] | None = None) -> None:
             manifest_path=args.manifest,
             model_path=args.scene_crossing_model,
             max_sessions=args.max_sessions,
+            fixed_feature_hz=args.fixed_feature_hz,
         )
     else:
+        if args.fixed_feature_hz is not None:
+            parser.error("--fixed-feature-hz applies only to --scene-crossing-model")
         result = benchmark_installed_suite(
             manifest_path=args.manifest,
             model_path=args.model,

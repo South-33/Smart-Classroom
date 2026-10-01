@@ -55,18 +55,37 @@ def require_stable_artifact_bindings(
             )
 
 
-def source_bindings(root: Path = ROOT) -> dict[str, str]:
-    """Hash production Passage dependencies that can change scored behavior."""
+def source_bindings(
+    root: Path = ROOT,
+    *,
+    scored_runtime_only: bool = False,
+) -> dict[str, str]:
+    """Hash source that can change the requested Passage validation behavior."""
 
-    package = root / "pipeline/src/smartcampus"
-    paths = {
-        path
-        for path in package.rglob("*")
-        if path.is_file()
-        and path.suffix in {".py", ".yaml", ".yml"}
-        and "tests" not in path.relative_to(package).parts
-    }
-    paths.update(root / name for name in ("config.json", "dev.ps1"))
+    smartcampus = root / "pipeline/src/smartcampus"
+    if scored_runtime_only:
+        roots = (smartcampus / "passage", smartcampus / "person")
+        paths = {
+            path
+            for source_root in roots
+            if source_root.exists()
+            for path in source_root.rglob("*")
+            if path.is_file()
+            and path.suffix in {".py", ".yaml", ".yml"}
+            and "tests" not in path.relative_to(source_root).parts
+        }
+        shared_types = smartcampus / "types.py"
+        if shared_types.is_file():
+            paths.add(shared_types)
+    else:
+        paths = {
+            path
+            for path in smartcampus.rglob("*")
+            if path.is_file()
+            and path.suffix in {".py", ".yaml", ".yml"}
+            and "tests" not in path.relative_to(smartcampus).parts
+        }
+        paths.update(root / name for name in ("config.json", "dev.ps1"))
     return {
         path.relative_to(root).as_posix(): sha256_file(path)
         for path in sorted(paths)
@@ -77,10 +96,11 @@ def require_stable_source_binding(
     expected: Mapping[str, str],
     *,
     root: Path = ROOT,
+    scored_runtime_only: bool = False,
 ) -> None:
     """Fail rather than stamp a mixed-source validation report."""
 
-    actual = source_bindings(root)
+    actual = source_bindings(root, scored_runtime_only=scored_runtime_only)
     if dict(expected) != actual:
         expected_keys = set(expected)
         actual_keys = set(actual)

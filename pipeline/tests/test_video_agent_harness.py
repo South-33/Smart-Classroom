@@ -11,6 +11,9 @@ import pytest
 
 from pipeline.validation.video_agent_harness import (
     adaptive_sample_times,
+    apply_review_decisions,
+    audit_review_state,
+    benchmark_label_audit_packet,
     batch_first_look,
     catalog,
     day_plan,
@@ -26,6 +29,9 @@ from pipeline.validation.video_agent_harness import (
     promote_passage_review,
     refine_review_batch,
     release_review_claims_by_owner,
+    resolve_deferred_by_reason,
+    resolve_defer_review,
+    retract_review,
     review_queue,
     triage_review_queue,
     storyboard,
@@ -34,8 +40,160 @@ from pipeline.validation.video_agent_harness import (
     zoom,
     _motion_sample_times,
     _localized_motion,
+    _build_dense_overviews,
     _compact_cli_result,
 )
+from smartcampus.runtime.recording_sessions import REVIEW_LEASE_MARKER
+
+
+def test_dense_overviews_chunk_long_native_sequences(tmp_path: Path) -> None:
+    sheet_dir = tmp_path / "sheet"
+    sheet_dir.mkdir()
+    pages = []
+    for index in range(5):
+        page = sheet_dir / f"page_{index + 1:03d}.jpg"
+        assert cv2.imwrite(str(page), np.full((100, 160, 3), index * 20, dtype=np.uint8))
+        pages.append(page)
+
+    overviews = _build_dense_overviews(pages, tmp_path, "session", pages_per_overview=4)
+
+    assert [path.name for path in overviews] == [
+        "dense_overview_session_001.jpg",
+        "dense_overview_session_002.jpg",
+    ]
+    first = cv2.imread(str(overviews[0]))
+    second = cv2.imread(str(overviews[1]))
+    assert first is not None and first.shape[0] < 500
+    assert second is not None and second.shape[0] < 250
+
+
+def test_benchmark_label_audit_packet_renders_frozen_intervals(tmp_path: Path) -> None:
+    session = tmp_path / "20261002_010203_abcd1234"
+    session.mkdir()
+    _write_video(session / "camera_a.mp4", fps=10.0, frames=40)
+    _write_video(session / "camera_b.mp4", fps=10.0, frames=40, offset=20)
+    truth = tmp_path / "truth.json"
+    truth.write_text(json.dumps({
+        "session_id": session.name,
+        "review": {
+            "kind": "video_agent_review",
+            "reviewer_kind": "agent_visual_review",
+            "candidate_output_opened_before_truth": False,
+            "selection_integrity": "candidate_blind_navigation",
+        },
+        "source_videos": {
+            "inside": {"sha256": "a" * 64, "fps": 10.0, "frames": 40},
+            "outside": {"sha256": "b" * 64, "fps": 10.0, "frames": 40},
+        },
+        "events": [{
+            "event_id": "entry-1",
+            "direction": "entry",
+            "start_seconds": 0.8,
+            "end_seconds": 1.4,
+        }],
+        "hard_negative_intervals": [{
+            "start_seconds": 2.0,
+            "end_seconds": 2.8,
+        }],
+    }), encoding="utf-8")
+    manifest = tmp_path / "benchmark.json"
+    manifest.write_text(json.dumps({
+        "sessions": [{
+            "session_id": session.name,
+            "split": "diagnostic",
+            "aggregate_metrics": True,
+            "source_dir": str(session),
+            "ground_truth": str(truth),
+        }],
+    }), encoding="utf-8")
+    output_dir = tmp_path / "audit"
+
+    result = benchmark_label_audit_packet(
+        manifest,
+        output_dir,
+        frames_per_interval=4,
+        camera_width=160,
+        intervals_per_page=2,
+        workers=1,
+    )
+
+    assert result["summary"] == {
+        "session_count": 1,
+        "source_ready_session_count": 1,
+        "source_unavailable_session_count": 0,
+        "interval_count": 2,
+        "page_count": 1,
+    }
+    row = result["sessions"][0]
+    assert row["status"] == "ready"
+    assert row["candidate_output_opened_before_truth"] is False
+    assert row["selection_integrity"] == "candidate_blind_navigation"
+    assert row["minimum_source_fps"] == 10.0
+    assert [interval["kind"] for interval in row["intervals"]] == ["crossing", "hard_negative"]
+    page = Path(row["pages"][0]["path"])
+    assert page.is_file()
+    assert cv2.imread(str(page)) is not None
+    assert (output_dir / "index.json").is_file()
+
+
+def test_benchmark_label_audit_packet_rejects_unknown_session_filter(tmp_path: Path) -> None:
+    manifest = tmp_path / "benchmark.json"
+    manifest.write_text(json.dumps({
+        "sessions": [{
+            "session_id": "known",
+            "ground_truth": str(tmp_path / "missing.json"),
+        }],
+    }), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="benchmark session ids not found"):
+        benchmark_label_audit_packet(
+            manifest,
+            tmp_path / "audit",
+            session_ids=["unknown"],
+        )
+
+
+def test_benchmark_label_audit_packet_keeps_labels_when_source_is_unavailable(tmp_path: Path) -> None:
+    truth = tmp_path / "truth.json"
+    truth.write_text(json.dumps({
+        "session_id": "legacy",
+        "review": {"kind": "legacy_manual_review"},
+        "source_videos": {
+            "inside": {"sha256": "a" * 64, "fps": 30.0, "frames": 90},
+            "outside": {"sha256": "b" * 64, "fps": 30.0, "frames": 90},
+        },
+        "events": [{
+            "event_id": "exit-1",
+            "direction": "exit",
+            "start_seconds": 1.0,
+            "end_seconds": 1.5,
+        }],
+        "hard_negative_intervals": [{
+            "start_seconds": 0.0,
+            "end_seconds": 0.8,
+        }],
+    }), encoding="utf-8")
+    manifest = tmp_path / "benchmark.json"
+    manifest.write_text(json.dumps({
+        "sessions": [{
+            "session_id": "legacy",
+            "split": "diagnostic",
+            "aggregate_metrics": False,
+            "ground_truth": str(truth),
+        }],
+    }), encoding="utf-8")
+
+    result = benchmark_label_audit_packet(manifest, tmp_path / "audit", workers=1)
+
+    assert result["summary"]["interval_count"] == 2
+    assert result["summary"]["source_unavailable_session_count"] == 1
+    row = result["sessions"][0]
+    assert row["status"] == "source_unavailable"
+    assert [interval["status"] for interval in row["intervals"]] == [
+        "source_unavailable",
+        "source_unavailable",
+    ]
+    assert row["pages"] == []
 
 
 def _write_video(path: Path, *, fps: float = 10.0, frames: int = 20, offset: int = 0) -> None:
@@ -49,6 +207,139 @@ def _write_video(path: Path, *, fps: float = 10.0, frames: int = 20, offset: int
             writer.write(image)
     finally:
         writer.release()
+
+
+def test_resolve_deferred_by_reason_filters_exact_reason_and_prefix(tmp_path: Path) -> None:
+    review_root = tmp_path / "reviews"
+    rows = (
+        ("20260922_a", "camera_occluded", "defer-a"),
+        ("20260922_b", "needs_native", "defer-b"),
+        ("20260923_c", "camera_occluded", "defer-c"),
+    )
+    for session_id, reason, defer_id in rows:
+        review_dir = review_root / session_id
+        review_dir.mkdir(parents=True)
+        (review_dir / "review.json").write_text(json.dumps({
+            "deferred_intervals": [{
+                "defer_id": defer_id,
+                "status": "deferred",
+                "start_seconds": 1.0,
+                "end_seconds": 2.0,
+                "reason": reason,
+            }],
+            "findings": [],
+            "reviewed_intervals": [],
+        }), encoding="utf-8")
+
+    dry = resolve_deferred_by_reason(
+        review_root,
+        reason="camera_occluded",
+        resolution_reason="terminal unknown",
+        session_prefix="20260922_",
+        dry_run=True,
+    )
+    assert dry["matched_count"] == 1
+    assert dry["resolved_count"] == 0
+    assert json.loads((review_root / "20260922_a" / "review.json").read_text(encoding="utf-8"))[
+        "deferred_intervals"
+    ][0]["status"] == "deferred"
+
+    applied = resolve_deferred_by_reason(
+        review_root,
+        reason="camera_occluded",
+        resolution_reason="terminal unknown",
+        session_prefix="20260922_",
+    )
+    assert applied["matched_count"] == 1
+    assert applied["resolved_count"] == 1
+    assert applied["matched_session_count"] == 1
+    assert json.loads((review_root / "20260922_a" / "review.json").read_text(encoding="utf-8"))[
+        "deferred_intervals"
+    ][0]["status"] == "resolved"
+    assert json.loads((review_root / "20260922_b" / "review.json").read_text(encoding="utf-8"))[
+        "deferred_intervals"
+    ][0]["status"] == "deferred"
+    assert json.loads((review_root / "20260923_c" / "review.json").read_text(encoding="utf-8"))[
+        "deferred_intervals"
+    ][0]["status"] == "deferred"
+
+
+def test_audit_review_state_ignores_scratch_and_reports_incomplete_state(tmp_path: Path) -> None:
+    review_root = tmp_path / "reviews"
+    reviewed = review_root / "20260922_010203_abcd1234"
+    terminal = review_root / "20260922_020304_1234abcd"
+    zero = review_root / "20260922_030405_deadbeef"
+    active_defer = review_root / "20260922_040506_cafebabe"
+    legacy_certified = review_root / "20260922_045607_facefeed"
+    scratch = review_root / "20260922_050607_abcdef12_scratch"
+    for path in (reviewed, terminal, zero, active_defer, legacy_certified, scratch):
+        path.mkdir(parents=True)
+
+    reviewed.joinpath("review.json").write_text(json.dumps({
+        "review": {"selection_integrity": "candidate_blind_navigation"},
+        "findings": [{"status": "reviewed"}],
+        "reviewed_intervals": [{"start_seconds": 1.0, "end_seconds": 2.0}],
+        "deferred_intervals": [],
+    }), encoding="utf-8")
+    terminal.joinpath("review.json").write_text(json.dumps({
+        "review": {"selection_integrity": "passage_output_selected_audit"},
+        "findings": [],
+        "reviewed_intervals": [],
+        "deferred_intervals": [{
+            "status": "resolved",
+            "reason": "source_unavailable",
+            "resolution_reason": "terminal UNKNOWN: source expired",
+        }],
+    }), encoding="utf-8")
+    zero.joinpath("review.json").write_text(json.dumps({
+        "review": {"selection_integrity": "candidate_blind_navigation"},
+        "findings": [],
+        "reviewed_intervals": [],
+        "deferred_intervals": [],
+    }), encoding="utf-8")
+    active_defer.joinpath("review.json").write_text(json.dumps({
+        "review": {"selection_integrity": "candidate_blind_navigation"},
+        "findings": [],
+        "reviewed_intervals": [],
+        "deferred_intervals": [{"status": "deferred", "reason": "needs_native"}],
+    }), encoding="utf-8")
+    legacy_certified.joinpath("review.json").write_text(json.dumps({
+        "findings": [{"status": "reviewed"}],
+        "reviewed_intervals": [{"start_seconds": 2.0, "end_seconds": 3.0}],
+        "deferred_intervals": [],
+    }), encoding="utf-8")
+    scratch.joinpath("review.json").write_text("{}", encoding="utf-8")
+
+    benchmark_manifest = tmp_path / "benchmark.json"
+    benchmark_manifest.write_text(json.dumps({
+        "sessions": [{"session_id": legacy_certified.name}],
+    }), encoding="utf-8")
+
+    claim_dir = review_root / ".claims" / reviewed.name
+    claim_dir.mkdir(parents=True)
+    claim_dir.joinpath("claim.json").write_text(json.dumps({
+        "session_id": reviewed.name,
+        "owner": "audit-test",
+        "expires_at_unix": time.time() + 60.0,
+    }), encoding="utf-8")
+
+    result = audit_review_state(
+        review_root,
+        date="2026-09-22",
+        benchmark_manifest=benchmark_manifest,
+    )
+
+    assert result["canonical_session_count"] == 5
+    assert result["complete"] is False
+    assert result["zero_state_session_ids"] == [zero.name]
+    assert result["active_deferrals"] == [{"session_id": active_defer.name, "count": 1}]
+    assert [row["session_id"] for row in result["active_claims"]] == [reviewed.name]
+    assert result["certified_legacy_provenance_session_ids"] == [legacy_certified.name]
+    assert result["missing_provenance_session_ids"] == []
+    terminal_row = next(row for row in result["rows"] if row["session_id"] == terminal.name)
+    assert terminal_row["state"] == "terminalized"
+    assert terminal_row["terminal_source_unavailable_count"] == 1
+    assert scratch.name not in {row["session_id"] for row in result["rows"]}
 
 
 def _write_moving_video(path: Path, *, fps: float = 10.0, frames: int = 30, reverse: bool = False) -> None:
@@ -308,6 +599,119 @@ def test_day_plan_does_not_repeat_already_reviewed_passage_events(tmp_path: Path
     assert [event["event_id"] for event in event_candidates[0]["events"]] == ["p2"]
 
 
+def test_day_plan_can_filter_to_candidate_blind_navigation(tmp_path: Path) -> None:
+    root = tmp_path / "recordings"
+    event = root / "20260924_090000_event"
+    active = root / "20260924_100000_active"
+    for session in (event, active):
+        session.mkdir(parents=True)
+    (event / "manifest.json").write_text(json.dumps({
+        "duration_seconds": 20,
+        "review_summary": {
+            "has_people": True,
+            "peak_people": 1,
+            "passage_events": [
+                {"event_id": "p1", "at_seconds": 9, "direction": "entry", "confidence": 0.9},
+            ],
+        },
+    }), encoding="utf-8")
+    (active / "manifest.json").write_text(json.dumps({
+        "duration_seconds": 20,
+        "review_summary": {
+            "has_people": True,
+            "peak_people": 1,
+            "first_person_at_seconds": 2,
+            "last_person_at_seconds": 12,
+            "passage_events": [],
+        },
+    }), encoding="utf-8")
+
+    result = day_plan(
+        root,
+        date="2026-09-24",
+        benchmark_manifest=None,
+        review_root=tmp_path / "reviews",
+        selection_integrity="candidate_blind_navigation",
+    )
+
+    assert result["summary"]["actionable_candidate_count"] == 2
+    assert result["summary"]["selection_integrity_filter"] == "candidate_blind_navigation"
+    assert result["summary"]["matching_selection_candidate_count"] == 2
+    assert [row["kind"] for row in result["candidates"]] == [
+        "person_activity_without_passage",
+        "person_activity_without_passage"
+    ]
+    assert result["next_action"]["selection_integrity"] == "candidate_blind_navigation"
+    assert "passage_event_count" not in result["summary"]
+    assert all("passage_events" not in row for row in result["sessions"])
+    assert "p1" not in json.dumps(result, sort_keys=True)
+
+
+def test_day_plan_candidate_blind_deep_metadata_ignores_passage_output(tmp_path: Path) -> None:
+    root = tmp_path / "recordings"
+    session = root / "20260924_090000_event"
+    session.mkdir(parents=True)
+    (session / "manifest.json").write_text(json.dumps({
+        "duration_seconds": 1.0,
+        "target_fps": 10.0,
+        "review_summary": {
+            "has_people": True,
+            "peak_people": 1,
+            "passage_events": [
+                {"event_id": "MUST_NOT_LEAK", "at_seconds": 0.5, "direction": "entry", "confidence": 0.99},
+            ],
+        },
+    }), encoding="utf-8")
+    rows = []
+    first_ns = 10_000_000_000
+    for index in range(8):
+        a_tracks = [] if index >= 3 else [{
+            "track_id": 11,
+            "bbox": [10, 10, 30, 100],
+            "confidence": 0.8,
+            "pose_keypoints": [[1, 2, 0.9], [2, 3, 0.8], [3, 4, 0.7]],
+        }]
+        b_tracks = [{
+            "track_id": 22,
+            "bbox": [20, 10, 40, 100],
+            "confidence": 0.8,
+            "pose_keypoints": [[1, 2, 0.9], [2, 3, 0.8], [3, 4, 0.7]],
+        }] if index >= 5 else []
+        rows.append({
+            "sample_index": index,
+            "recorded_at_monotonic_ns": first_ns + index * 100_000_000,
+            "capture_skew_ms": 5.0,
+            "A": {"detector_signal": {"usable": True}},
+            "B": {"detector_signal": {"usable": True}},
+            "tracks": {
+                "A": {"frame_size": [100, 100], "tracks": a_tracks},
+                "B": {"frame_size": [100, 100], "tracks": b_tracks},
+                "passage": {"events": [{"event_id": "SIDECAR_MUST_NOT_LEAK"}]},
+            },
+        })
+    (session / "samples.jsonl").write_text(
+        "".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8"
+    )
+
+    result = day_plan(
+        root,
+        date="2026-09-24",
+        benchmark_manifest=None,
+        review_root=tmp_path / "reviews",
+        deep_metadata=True,
+        selection_integrity="candidate_blind_navigation",
+    )
+    rendered = json.dumps(result, sort_keys=True)
+
+    assert any(
+        reason.startswith("safe_transfer_like:")
+        for candidate in result["candidates"]
+        for reason in candidate.get("reasons", [])
+    )
+    assert "MUST_NOT_LEAK" not in rendered
+    assert "SIDECAR_MUST_NOT_LEAK" not in rendered
+
+
 def test_day_plan_crossing_review_tolerance_prevents_nearby_event_requeue(tmp_path: Path) -> None:
     root = tmp_path / "recordings"
     session = root / "20260924_091500_event"
@@ -523,11 +927,22 @@ def test_day_plan_session_leases_keep_fresh_agents_off_same_work(tmp_path: Path)
     assert second["next_action"]["claim"]["owner"] == "agent-b"
     assert (review_root / ".claims" / first_session / "claim.json").is_file()
     assert (review_root / ".claims" / second_session / "claim.json").is_file()
+    first_marker = root / first_session / REVIEW_LEASE_MARKER
+    second_marker = root / second_session / REVIEW_LEASE_MARKER
+    assert first_marker.is_file()
+    assert second_marker.is_file()
+    assert json.loads(first_marker.read_text(encoding="utf-8"))["owner"] == "agent-a"
+    assert json.loads(second_marker.read_text(encoding="utf-8"))["owner"] == "agent-b"
 
     peek = day_plan(root, date="2026-09-24", review_root=review_root)
     assert peek["summary"]["active_claimed_session_count"] == 2
     assert peek["summary"]["actionable_candidate_count"] == 2
     assert peek["summary"]["available_actionable_candidate_count"] == 0
+
+    released = release_review_claims_by_owner(review_root, owner="agent-a")
+    assert released["released_sessions"] == [first_session]
+    assert not first_marker.exists()
+    assert second_marker.is_file()
 
 
 def test_batch_first_look_claims_distinct_sessions_and_stages_transport(tmp_path: Path) -> None:
@@ -568,6 +983,8 @@ def test_batch_first_look_claims_distinct_sessions_and_stages_transport(tmp_path
 
     assert result["rendered_count"] == 2
     assert result["error_count"] == 0
+    assert result["elapsed_seconds"] >= 0.0
+    assert result["staged_bytes"] > 0
     assert result["mosaic_pages"] == ["mosaics/page_001.jpg"]
     assert (batch_root / "batch-test" / "mosaics" / "page_001.jpg").is_file()
     assert len({row["session_id"] for row in result["entries"]}) == 2
@@ -575,9 +992,18 @@ def test_batch_first_look_claims_distinct_sessions_and_stages_transport(tmp_path
     for row in result["entries"]:
         sid = row["session_id"]
         assert (review_root / ".claims" / sid / "claim.json").is_file()
+        claim = json.loads((review_root / ".claims" / sid / "claim.json").read_text(encoding="utf-8"))
+        assert Path(claim["session_path"]) == (root / sid).resolve()
+        marker = root / sid / REVIEW_LEASE_MARKER
+        assert marker.is_file()
+        marker_payload = json.loads(marker.read_text(encoding="utf-8"))
+        assert marker_payload["owner"] == "agent-batch"
+        assert marker_payload["expires_at_unix"] == pytest.approx(claim["expires_at_unix"])
         assert (review_root / sid / "review.json").is_file()
         assert (batch_root / "batch-test" / sid / "review.json").is_file()
         assert row["selection_integrity"] == "passage_output_selected_audit"
+        assert row["render_seconds"] >= 0.0
+        assert row["staged_bytes"] > 0
         assert row["images"]
         assert any(path.endswith("timeline.jpg") for path in row["images"])
 
@@ -596,10 +1022,16 @@ def test_batch_first_look_claims_distinct_sessions_and_stages_transport(tmp_path
     )
     assert refined["rendered_count"] == 1
     assert refined["error_count"] == 0
+    assert refined["elapsed_seconds"] >= 0.0
+    assert refined["staged_bytes"] > 0
     assert refined["workers"] == 4
     assert refined["entries"][0]["session_id"] == selected
     assert refined["entries"][0]["view"] == "sheet"
     assert refined["entries"][0]["images"]
+    assert refined["entries"][0]["sheet_page_count"] >= 1
+    assert refined["entries"][0]["render_seconds"] >= 0.0
+    assert refined["entries"][0]["staged_bytes"] > 0
+    assert refined["entries"][0]["overview_images"]
     assert refined["entries"][0]["overview_image"].endswith(f"/dense_overview_{selected}.jpg")
     assert (batch_root / "batch-test-refine" / selected / f"dense_overview_{selected}.jpg").is_file()
     assert refined["entries"][0]["overview_image"] in refined["entries"][0]["images"]
@@ -608,9 +1040,59 @@ def test_batch_first_look_claims_distinct_sessions_and_stages_transport(tmp_path
         path.endswith(".jpg")
         for path in refined["entries"][0]["images"]
     )
+    assert not any(
+        path.endswith("timeline.jpg")
+        for path in refined["entries"][0]["images"]
+    )
     assert not list((batch_root / "batch-test-refine").rglob("evidence.json"))
     renewed = json.loads(claim_path.read_text(encoding="utf-8"))
     assert renewed["expires_at_unix"] > time.time() + 1000.0
+    renewed_marker = json.loads((root / selected / REVIEW_LEASE_MARKER).read_text(encoding="utf-8"))
+    assert renewed_marker["expires_at_unix"] == pytest.approx(renewed["expires_at_unix"])
+
+    whole_session_source = json.loads(
+        (batch_root / "batch-test" / "batch.json").read_text(encoding="utf-8")
+    )
+    for row in whole_session_source["entries"]:
+        if row["session_id"] == selected:
+            row["start_seconds"] = None
+            row["end_seconds"] = None
+    whole_session_batch = batch_root / "batch-test-whole-session"
+    whole_session_batch.mkdir()
+    (whole_session_batch / "batch.json").write_text(
+        json.dumps(whole_session_source),
+        encoding="utf-8",
+    )
+    whole_session_refined = refine_review_batch(
+        whole_session_batch / "batch.json",
+        output_batch_id="batch-test-whole-session-refine",
+        batch_root=batch_root,
+        sample_fps=8.0,
+        frame_budget=16,
+        session_ids=[selected],
+    )
+    assert whole_session_refined["rendered_count"] == 1
+    assert whole_session_refined["error_count"] == 0
+    assert whole_session_refined["entries"][0]["start_seconds"] == 0.0
+    assert whole_session_refined["entries"][0]["end_seconds"] > 0.0
+
+    native_refined = refine_review_batch(
+        batch_root / "batch-test" / "batch.json",
+        output_batch_id="batch-test-native-refine",
+        batch_root=batch_root,
+        sample_fps=-1.0,
+        frame_budget=64,
+        session_ids=[selected],
+    )
+    assert native_refined["rendered_count"] == 1
+    assert native_refined["error_count"] == 0
+    assert native_refined["sample_fps"] == -1.0
+    native_focus = list(
+        (review_root / selected / "focus").glob("*_native_both/sheet/index.json")
+    )
+    assert native_focus
+    native_evidence = json.loads(native_focus[-1].read_text(encoding="utf-8"))
+    assert native_evidence["adaptive_sampling"]["method"] == "native_saved_frames"
 
     labeled = label_review_batch(
         batch_root / "batch-test" / "batch.json",
@@ -645,6 +1127,28 @@ def test_batch_first_look_claims_distinct_sessions_and_stages_transport(tmp_path
     authoritative = json.loads((review_root / selected / "review.json").read_text(encoding="utf-8"))
     assert any(row.get("case_id") == "batch-neg-1" for row in authoritative["findings"])
     assert not (review_root / ".claims" / selected).exists()
+    assert not (root / selected / REVIEW_LEASE_MARKER).exists()
+
+    corrected = label_review_batch(
+        batch_root / "batch-test" / "batch.json",
+        decisions=[{
+            "session_id": selected,
+            "action": "retract",
+            "case_id": "batch-neg-1",
+            "reason": "denser review no longer supports the negative",
+        }],
+        output_batch_id="batch-test-retract",
+        batch_root=batch_root,
+    )
+    assert corrected["completed_session_count"] == 1
+    assert corrected["error_count"] == 0
+    assert corrected["entries"][0]["label_count"] == 0
+    assert corrected["entries"][0]["defer_count"] == 0
+    assert corrected["entries"][0]["retract_count"] == 1
+    authoritative = json.loads((review_root / selected / "review.json").read_text(encoding="utf-8"))
+    assert not any(row.get("case_id") == "batch-neg-1" for row in authoritative["findings"])
+    assert authoritative["reviewed_intervals"] == []
+    assert authoritative["retractions"][0]["case_id"] == "batch-neg-1"
 
     deferred_session = result["entries"][1]["session_id"]
     deferred_review = json.loads((review_root / deferred_session / "review.json").read_text(encoding="utf-8"))
@@ -653,6 +1157,136 @@ def test_batch_first_look_claims_distinct_sessions_and_stages_transport(tmp_path
     assert deferred_review["deferred_intervals"][0]["defer_id"] == "batch-defer-1"
     assert deferred_review["deferred_intervals"][0]["reason"] == "camera_occluded"
     assert not (review_root / ".claims" / deferred_session).exists()
+    assert not (root / deferred_session / REVIEW_LEASE_MARKER).exists()
+
+    resolved = label_review_batch(
+        batch_root / "batch-test" / "batch.json",
+        decisions=[{
+            "session_id": deferred_session,
+            "action": "resolve_defer",
+            "defer_id": "batch-defer-1",
+            "reason": "native review resolved the interval",
+        }],
+        output_batch_id="batch-test-resolve-defer",
+        batch_root=batch_root,
+    )
+    assert resolved["completed_session_count"] == 1
+    assert resolved["error_count"] == 0
+    assert resolved["entries"][0]["resolved_defer_count"] == 1
+    deferred_review = json.loads((review_root / deferred_session / "review.json").read_text(encoding="utf-8"))
+    assert deferred_review["deferred_intervals"][0]["status"] == "resolved"
+    assert deferred_review["deferred_intervals"][0]["resolution_reason"] == "native review resolved the interval"
+    resolved_again = resolve_defer_review(
+        review_root / deferred_session / "review.json",
+        defer_id="batch-defer-1",
+        reason="another worker reached a newer conclusion",
+    )
+    assert resolved_again["reused"] is True
+    assert resolved_again["reason_mismatch"] is True
+    assert resolved_again["existing_resolution_reason"] == "native review resolved the interval"
+    assert resolved_again["requested_resolution_reason"] == "another worker reached a newer conclusion"
+    deferred_review = json.loads((review_root / deferred_session / "review.json").read_text(encoding="utf-8"))
+    assert deferred_review["deferred_intervals"][0]["resolution_reason"] == "native review resolved the interval"
+    source_unavailable = defer_review(
+        review_root / deferred_session / "review.json",
+        start_seconds=1.7,
+        end_seconds=1.9,
+        reason="source_unavailable",
+        defer_id="source-unavailable-defer",
+    )
+    assert source_unavailable["deferred_interval"]["reason"] == "source_unavailable"
+    resolve_defer_review(
+        review_root / deferred_session / "review.json",
+        defer_id="source-unavailable-defer",
+        reason="terminal unknown",
+    )
+    applied = apply_review_decisions(
+        review_root / deferred_session / "review.json",
+        decisions=[
+            {
+                "truth": "no_crossing",
+                "start_seconds": 0.1,
+                "end_seconds": 0.2,
+                "case_id": "apply-review-neg",
+                "notes": "single-process apply test",
+            },
+            {
+                "action": "defer",
+                "start_seconds": 1.2,
+                "end_seconds": 1.6,
+                "reason": "needs_native",
+                "defer_id": "apply-review-defer",
+            },
+            {
+                "action": "resolve_defer",
+                "defer_id": "apply-review-defer",
+                "reason": "resolved in the same apply call",
+            },
+        ],
+    )
+    assert applied["decision_count"] == 3
+    assert applied["reused_count"] == 0
+    assert _compact_cli_result("apply-review", applied)["decision_count"] == 3
+    deferred_review = json.loads((review_root / deferred_session / "review.json").read_text(encoding="utf-8"))
+    assert any(row.get("case_id") == "apply-review-neg" for row in deferred_review["findings"])
+    assert any(
+        row.get("defer_id") == "apply-review-defer" and row.get("status") == "resolved"
+        for row in deferred_review["deferred_intervals"]
+    )
+
+    legacy_review_path = review_root / "legacy-empty" / "review.json"
+    legacy_review_path.parent.mkdir(parents=True)
+    legacy_review_path.write_text(json.dumps({
+        "schema_version": 1,
+        "session": str((root / "legacy-empty").resolve()),
+        "source_fingerprints": [{"path": "camera_a.mp4", "sha256": "a" * 64, "bytes": 1}],
+        "reviewed_intervals": [],
+        "findings": [],
+    }), encoding="utf-8")
+    adopted = apply_review_decisions(
+        legacy_review_path,
+        selection_integrity="candidate_blind_navigation",
+        decisions=[{
+            "action": "defer",
+            "start_seconds": 0.0,
+            "end_seconds": 1.0,
+            "reason": "source_unavailable",
+            "defer_id": "legacy-terminal-unknown",
+        }],
+    )
+    assert adopted["selection_integrity"] == "candidate_blind_navigation"
+    legacy_review = json.loads(legacy_review_path.read_text(encoding="utf-8"))
+    assert legacy_review["review"] == {
+        "reviewer_kind": "agent_visual_review",
+        "candidate_output_opened_before_truth": False,
+        "selection_integrity": "candidate_blind_navigation",
+    }
+    with pytest.raises(ValueError, match="cannot change selection provenance"):
+        apply_review_decisions(
+            legacy_review_path,
+            selection_integrity="passage_output_selected_audit",
+            decisions=[{
+                "action": "defer",
+                "start_seconds": 1.0,
+                "end_seconds": 2.0,
+                "reason": "source_unavailable",
+            }],
+        )
+    resolved_plan = day_plan(
+        root,
+        date="2026-09-22",
+        review_root=review_root,
+        include_deferred=True,
+    )
+    assert not any(
+        row["kind"] == "passage_event" and row["session_id"] == deferred_session
+        for row in resolved_plan["candidates"]
+    )
+    resolved_session = next(
+        row for row in resolved_plan["sessions"] if row["session_id"] == deferred_session
+    )
+    assert resolved_session["resolved_deferred_interval_count"] == 3
+    assert resolved_session["resolved_deferred_passage_event_count"] == 1
 
     released = release_review_claims_by_owner(review_root, owner="agent-batch")
     assert released["released_count"] == 0
@@ -669,6 +1303,63 @@ def test_batch_first_look_claims_distinct_sessions_and_stages_transport(tmp_path
             frame_budget=16,
             session_ids=["missing-session"],
         )
+
+
+def test_refine_releases_claim_when_source_disappears(tmp_path: Path) -> None:
+    root = tmp_path / "recordings"
+    review_root = tmp_path / "reviews"
+    batch_root = tmp_path / "batches"
+    root.mkdir()
+    session = root / "20260922_090000_expiring_source"
+    session.mkdir()
+    _write_video(session / "camera_a.mp4", fps=10.0, frames=20)
+    _write_video(session / "camera_b.mp4", fps=10.0, frames=20, offset=20)
+    (session / "manifest.json").write_text(json.dumps({
+        "duration_seconds": 2.0,
+        "review_summary": {
+            "has_people": True,
+            "peak_people": 1,
+            "passage_events": [{
+                "event_id": "event-expiring",
+                "at_seconds": 0.8,
+                "confidence": 0.9,
+                "direction": "entry",
+                "status": "confirmed",
+            }],
+        },
+    }), encoding="utf-8")
+    batch = batch_first_look(
+        root,
+        date="2026-09-22",
+        batch_id="expiring-source-batch",
+        claim_owner="expiring-source-agent",
+        count=1,
+        review_root=review_root,
+        batch_root=batch_root,
+        frame_budget=8,
+    )
+    assert batch["rendered_count"] == 1
+    session_id = batch["entries"][0]["session_id"]
+    claim_path = review_root / ".claims" / session_id / "claim.json"
+    assert claim_path.is_file()
+    (session / "camera_a.mp4").unlink()
+    (session / "camera_b.mp4").unlink()
+
+    refined = refine_review_batch(
+        batch_root / "expiring-source-batch" / "batch.json",
+        output_batch_id="expiring-source-refine",
+        batch_root=batch_root,
+        sample_fps=-1.0,
+        frame_budget=64,
+        session_ids=[session_id],
+    )
+
+    assert refined["rendered_count"] == 0
+    assert refined["error_count"] == 1
+    assert refined["errors"][0]["error_type"] == "SourceUnavailable"
+    assert refined["errors"][0]["terminal"] is True
+    assert refined["errors"][0]["claim_released"] is True
+    assert not claim_path.exists()
 
 
 def test_batch_first_look_exposes_low_texture_quality_flags(tmp_path: Path) -> None:
@@ -764,6 +1455,101 @@ def test_batch_first_look_respects_source_byte_budget(tmp_path: Path) -> None:
     assert result["source_budget_unfilled_slots"] == 2
     assert result["source_budget_underfilled"] is True
     assert len(list((review_root / ".claims").glob("*/claim.json"))) == 1
+
+
+def test_batch_first_look_doubles_budget_for_started_cleanup(tmp_path: Path) -> None:
+    root = tmp_path / "recordings"
+    review_root = tmp_path / "reviews"
+    batch_root = tmp_path / "batches"
+    root.mkdir()
+    sessions = []
+    for index in range(2):
+        session = root / f"20260922_1{index}0000_started_budget{index}"
+        session.mkdir()
+        _write_video(session / "camera_a.mp4", fps=10.0, frames=20)
+        _write_video(session / "camera_b.mp4", fps=10.0, frames=20, offset=30)
+        (session / "manifest.json").write_text(json.dumps({
+            "duration_seconds": 2.0,
+            "review_summary": {
+                "has_people": True,
+                "peak_people": 1,
+                "passage_events": [{
+                    "event_id": f"started-budget-event-{index}",
+                    "at_seconds": 0.8,
+                    "confidence": 0.99 - index * 0.01,
+                    "direction": "entry",
+                    "status": "confirmed",
+                }],
+            },
+        }), encoding="utf-8")
+        packet(
+            session,
+            review_root / session.name,
+            mode="discovery",
+            start_seconds=1.5,
+            end_seconds=1.9,
+            frame_budget=2,
+            selection_integrity="passage_output_selected_audit",
+        )
+        sessions.append(session)
+
+    one_session_bytes = sum(
+        path.stat().st_size
+        for path in (sessions[0] / "camera_a.mp4", sessions[0] / "camera_b.mp4")
+    )
+    result = batch_first_look(
+        root,
+        date="2026-09-22",
+        batch_id="started-budget-test",
+        claim_owner="started-budget-agent",
+        count=2,
+        review_root=review_root,
+        batch_root=batch_root,
+        frame_budget=8,
+        max_source_bytes=one_session_bytes + 1,
+    )
+
+    assert result["review_status"] == "review_started"
+    assert result["max_source_bytes"] == one_session_bytes + 1
+    assert result["effective_max_source_bytes"] == (one_session_bytes + 1) * 2
+    assert result["rendered_count"] == 2
+    assert result["source_budget_unfilled_slots"] == 0
+
+
+def test_batch_first_look_raises_default_budget_for_candidate_blind(tmp_path: Path) -> None:
+    root = tmp_path / "recordings"
+    review_root = tmp_path / "reviews"
+    batch_root = tmp_path / "batches"
+    root.mkdir()
+    session = root / "20260922_120000_blind_budget"
+    session.mkdir()
+    _write_video(session / "camera_a.mp4", fps=10.0, frames=20)
+    _write_video(session / "camera_b.mp4", fps=10.0, frames=20, offset=30)
+    (session / "manifest.json").write_text(json.dumps({
+        "duration_seconds": 2.0,
+        "review_summary": {
+            "has_people": True,
+            "peak_people": 1,
+            "first_person_at_seconds": 0.2,
+            "last_person_at_seconds": 1.8,
+            "passage_events": [],
+        },
+    }), encoding="utf-8")
+
+    result = batch_first_look(
+        root,
+        date="2026-09-22",
+        batch_id="blind-default-budget-test",
+        claim_owner="blind-budget-agent",
+        count=1,
+        review_root=review_root,
+        batch_root=batch_root,
+        frame_budget=8,
+    )
+
+    assert result["selection_integrity"] == "candidate_blind_navigation"
+    assert result["max_source_bytes"] == 96 * 1024 * 1024
+    assert result["effective_max_source_bytes"] == 384 * 1024 * 1024
 
 
 def test_batch_first_look_defers_oversized_leader_to_fill_smaller_work(tmp_path: Path) -> None:
@@ -1041,6 +1827,104 @@ def test_batch_first_look_does_not_mix_audit_and_blind_provenance(tmp_path: Path
     assert not (review_root / ".claims" / blind.name).exists()
 
 
+def test_batch_first_look_skips_existing_review_provenance_conflicts_before_claim(tmp_path: Path) -> None:
+    root = tmp_path / "recordings"
+    review_root = tmp_path / "reviews"
+    batch_root = tmp_path / "batches"
+    root.mkdir()
+
+    sessions = []
+    for name, confidence in (
+        ("20260922_100000_conflict", 0.99),
+        ("20260922_101000_eligible", 0.98),
+    ):
+        session = root / name
+        session.mkdir()
+        _write_video(session / "camera_a.mp4", fps=10.0, frames=30)
+        _write_video(session / "camera_b.mp4", fps=10.0, frames=30, offset=30)
+        (session / "manifest.json").write_text(json.dumps({
+            "duration_seconds": 3.0,
+            "review_summary": {
+                "has_people": True,
+                "peak_people": 1,
+                "passage_events": [{
+                    "event_id": f"event-{name}",
+                    "at_seconds": 1.0,
+                    "confidence": confidence,
+                    "direction": "entry",
+                    "status": "confirmed",
+                }],
+            },
+        }), encoding="utf-8")
+        sessions.append(session)
+
+    conflict_review = review_root / sessions[0].name / "review.json"
+    conflict_review.parent.mkdir(parents=True)
+    conflict_review.write_text(json.dumps({
+        "schema_version": 1,
+        "session": str(sessions[0].resolve()),
+        "review": {
+            "reviewer_kind": "agent_visual_review",
+            "candidate_output_opened_before_truth": False,
+            "selection_integrity": "candidate_blind_navigation",
+        },
+        "findings": [],
+        "reviewed_intervals": [],
+        "deferred_intervals": [{
+            "defer_id": "blind-defer",
+            "status": "deferred",
+            "start_seconds": 1.5,
+            "end_seconds": 1.8,
+        }],
+    }), encoding="utf-8")
+
+    packet(
+        sessions[1],
+        review_root / sessions[1].name,
+        mode="discovery",
+        start_seconds=0.0,
+        end_seconds=2.0,
+        frame_budget=8,
+        selection_integrity="passage_output_selected_audit",
+    )
+
+    planned = day_plan(
+        root,
+        date="2026-09-22",
+        review_root=review_root,
+    )
+    assert planned["summary"]["provenance_conflict_candidate_count"] == 1
+    assert [
+        row["session_id"] for row in planned["provenance_conflicts"]
+    ] == [sessions[0].name]
+    assert planned["provenance_conflicts"][0]["selection_integrity"] == "passage_output_selected_audit"
+    assert planned["provenance_conflicts"][0]["existing_selection_integrities"] == [
+        "candidate_blind_navigation"
+    ]
+    assert all(
+        row["session_id"] != sessions[0].name
+        for row in planned["candidates"]
+    )
+    assert planned["next_action"]["session"].endswith(sessions[1].name)
+
+    result = batch_first_look(
+        root,
+        date="2026-09-22",
+        batch_id="existing-provenance-filter-test",
+        claim_owner="provenance-filter-agent",
+        count=1,
+        review_root=review_root,
+        batch_root=batch_root,
+        frame_budget=8,
+    )
+
+    assert result["rendered_count"] == 1
+    assert result["error_count"] == 0
+    assert result["skipped_existing_provenance_count"] == 0
+    assert result["entries"][0]["session_id"] == sessions[1].name
+    assert not (review_root / ".claims" / sessions[0].name).exists()
+
+
 def test_label_batch_cli_accepts_base64_decisions(tmp_path: Path) -> None:
     root = tmp_path / "recordings"
     review_root = tmp_path / "reviews"
@@ -1104,6 +1988,56 @@ def test_label_batch_cli_accepts_base64_decisions(tmp_path: Path) -> None:
     assert (batch_root / "cli-label" / "batch.json").is_file()
     review = json.loads((review_root / sid / "review.json").read_text(encoding="utf-8"))
     assert any(row.get("case_id") == "cli-neg" for row in review["findings"])
+
+
+def test_inspect_cli_transport_dir_stages_only_current_packet(tmp_path: Path) -> None:
+    root = tmp_path / "recordings"
+    session = root / "20260922_131000_transport"
+    review_dir = tmp_path / "review"
+    transport_dir = tmp_path / "transport"
+    session.mkdir(parents=True)
+    review_dir.mkdir()
+    _write_video(session / "camera_a.mp4", fps=10.0, frames=20)
+    _write_video(session / "camera_b.mp4", fps=10.0, frames=20, offset=30)
+    (session / "manifest.json").write_text(json.dumps({
+        "duration_seconds": 2.0,
+        "target_fps": 10.0,
+        "review_summary": {
+            "has_people": True,
+            "peak_people": 1,
+            "passage_events": [],
+        },
+    }), encoding="utf-8")
+    stale = review_dir / "stale_old_evidence.jpg"
+    assert cv2.imwrite(str(stale), np.full((50, 50, 3), 80, dtype=np.uint8))
+
+    completed = subprocess.run(
+        [
+            sys.executable,
+            "pipeline/validation/video_agent_harness.py",
+            "inspect",
+            "--session", str(session),
+            "--output-dir", str(review_dir),
+            "--transport-dir", str(transport_dir),
+            "--mode", "blind",
+            "--from", "0.0",
+            "--to", "1.0",
+            "--fps", "8",
+            "--frames", "8",
+            "--view", "sheet",
+        ],
+        cwd=Path(__file__).resolve().parents[2],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert completed.returncode == 0, completed.stderr
+    assert (transport_dir / "review.json").is_file()
+    transported_images = list(transport_dir.rglob("*.jpg"))
+    assert transported_images
+    assert not (transport_dir / stale.name).exists()
+    assert stale.is_file()
 
 
 def test_day_plan_reuses_navigation_cache_for_deep_no_event_scan(tmp_path: Path) -> None:
@@ -1974,6 +2908,45 @@ def test_focused_inspect_has_unique_frame_refs_and_preserves_review(tmp_path: Pa
     assert json.loads(review.read_text())["findings"] == [{"case_id": "keep-my-review"}]
 
 
+def test_focused_inspect_preserves_prior_range_evidence(tmp_path: Path) -> None:
+    session = tmp_path / "session"
+    session.mkdir()
+    _write_video(session / "camera_a.mp4", fps=10, frames=30)
+    _write_video(session / "camera_b.mp4", fps=10, frames=30, offset=30)
+    output = tmp_path / "review"
+
+    first = packet(
+        session,
+        output,
+        mode="blind",
+        start_seconds=0.4,
+        end_seconds=1.0,
+        frame_budget=8,
+        sample_fps=-1.0,
+        view="sheet",
+    )
+    first_page = Path(first["focus_windows"][0]["storyboard"]["pages"][0]["path"])
+    first_bytes = first_page.read_bytes()
+    first_window_id = first["focus_windows"][0]["window_id"]
+
+    second = packet(
+        session,
+        output,
+        mode="blind",
+        start_seconds=1.6,
+        end_seconds=2.2,
+        frame_budget=8,
+        sample_fps=8.0,
+        view="sheet",
+    )
+    second_page = Path(second["focus_windows"][0]["storyboard"]["pages"][0]["path"])
+
+    assert first_window_id != second["focus_windows"][0]["window_id"]
+    assert first_page != second_page
+    assert first_page.is_file()
+    assert first_page.read_bytes() == first_bytes
+
+
 def test_focused_inspect_recovers_when_review_survives_missing_index(tmp_path: Path) -> None:
     session = tmp_path / "session"
     session.mkdir()
@@ -2195,13 +3168,16 @@ def test_label_review_records_idempotent_agent_decision(tmp_path: Path) -> None:
         start_seconds=0.4,
         end_seconds=0.9,
         case_id="entry-1",
-        notes="visible outside to inside transfer",
+        notes="same crossing, independently reviewed wording",
         release_claim=True,
     )
 
     saved = json.loads(review_path.read_text(encoding="utf-8"))
     assert first["reused"] is False
     assert second["reused"] is True
+    assert second["note_mismatch"] is True
+    assert second["existing_notes"] == "visible outside to inside transfer"
+    assert second["requested_notes"] == "same crossing, independently reviewed wording"
     assert second["claim_released"] is True
     assert not claim_dir.exists()
     assert len(saved["findings"]) == 1
@@ -2213,6 +3189,72 @@ def test_label_review_records_idempotent_agent_decision(tmp_path: Path) -> None:
         "camera_role": "both",
         "notes": "visible outside to inside transfer",
     }]
+    with pytest.raises(ValueError, match="case_id already exists with different content"):
+        label_review(
+            review_path,
+            truth="exit",
+            start_seconds=0.4,
+            end_seconds=0.9,
+            case_id="entry-1",
+            notes="conflicting direction must not reuse",
+        )
+
+
+def test_retract_review_preserves_audit_history_and_rebuilds_coverage(tmp_path: Path) -> None:
+    session = tmp_path / "session"
+    session.mkdir()
+    _write_video(session / "camera_a.mp4", fps=10.0, frames=20)
+    _write_video(session / "camera_b.mp4", fps=10.0, frames=20, offset=30)
+    result = packet(
+        session,
+        tmp_path / "review",
+        mode="blind",
+        start_seconds=0.2,
+        end_seconds=1.8,
+        frame_budget=8,
+    )
+    review_path = Path(result["review_path"])
+    label_review(
+        review_path,
+        truth="no_crossing",
+        start_seconds=0.4,
+        end_seconds=0.9,
+        case_id="wrong-neg",
+        notes="initial decision",
+    )
+    label_review(
+        review_path,
+        truth="entry",
+        start_seconds=1.1,
+        end_seconds=1.5,
+        case_id="keep-entry",
+        notes="confirmed transfer",
+    )
+
+    first = retract_review(
+        review_path,
+        case_id="wrong-neg",
+        reason="denser review is ambiguous; keep unknown",
+    )
+    second = retract_review(
+        review_path,
+        case_id="wrong-neg",
+        reason="same retry is idempotent",
+    )
+
+    saved = json.loads(review_path.read_text(encoding="utf-8"))
+    assert first["reused"] is False
+    assert second["reused"] is True
+    assert [row["case_id"] for row in saved["findings"]] == ["keep-entry"]
+    assert saved["reviewed_intervals"] == [{
+        "start_seconds": 1.1,
+        "end_seconds": 1.5,
+        "camera_role": "both",
+        "notes": "confirmed transfer",
+    }]
+    assert len(saved["retractions"]) == 1
+    assert saved["retractions"][0]["case_id"] == "wrong-neg"
+    assert saved["retractions"][0]["finding"]["truth"] == "no_crossing"
 
 
 def test_review_promotion_requires_explicit_crossing_direction(tmp_path: Path) -> None:

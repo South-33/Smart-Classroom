@@ -1,0 +1,38 @@
+{
+  "events": [],
+  "hard_negative_intervals": [
+    {
+      "description": "Candidate-blind focused review: three inside occupants remain present across the interval while a separate person appears and moves through the outside doorway view; the A-loss/B-birth sidecar cue is tracker churn plus unrelated outside activity, not a crossing.",
+      "end_seconds": 17.5,
+      "start_seconds": 15.5
+    }
+  ],
+  "review": {
+    "candidate_output_opened_before_truth": false,
+    "kind": "video_agent_review",
+    "limits": "Only promoted reviewed findings are certified. Unreviewed spans are not claimed event-free.",
+    "reviewer_kind": "agent_visual_review",
+    "selection_integrity": "candidate_blind_navigation",
+    "source_review": "/home/jetsonnum/SmartCampus2/output/passage/reviews/20261001_105906_5c390c1c/review.json"
+  },
+  "schema_version": 1,
+  "session_id": "20261001_105906_5c390c1c",
+  "source_videos": {
+    "inside": {
+      "fps": 15.0,
+      "frames": 424,
+      "sha256": "c7c275679a380c4bcf802b5f4f947f974d67cf3e8b6c28158078f02d5499abf2"
+    },
+    "outside": {
+      "fps": 15.0,
+      "frames": 424,
+      "sha256": "0adf8872f42a9ede49590c8a9ada2a0ff45a96fec50467691a147cdd277264d2"
+    }
+  },
+  "timebase": {
+    "master_camera": "inside",
+    "master_file": "camera_a.mp4",
+    "mode": "paired_media_time",
+    "note": "Paired recorder media. Truth is limited to explicitly reviewed findings promoted from video review."
+  }
+}

@@ -22,6 +22,7 @@ from .worlds import (
     CrowdedWorld,
     generate_archive_failure_family_worlds,
     generate_crowded_worlds,
+    generate_dense_crowd_worlds,
     generate_continuous_stream_worlds,
     generate_handoff_robustness_worlds,
     generate_local_multiplicity_worlds,
@@ -84,6 +85,7 @@ class CurriculumCounts:
     continuous_stream: int = 0
     local_multiplicity: int = 0
     handoff_robustness: int = 0
+    dense_crowd: int = 0
 
     def scaled(self, factor: float) -> "CurriculumCounts":
         if factor <= 0.0:
@@ -115,6 +117,7 @@ class CurriculumCounts:
             handoff_robustness=(
                 0 if self.handoff_robustness == 0 else scale(self.handoff_robustness)
             ),
+            dense_crowd=(0 if self.dense_crowd == 0 else scale(self.dense_crowd)),
         )
 
 
@@ -427,6 +430,15 @@ def build_curriculum(
                     observation_options=observation_options,
                 )
             )
+    if counts.dense_crowd:
+        add(
+            "dense_crowd",
+            generate_dense_crowd_worlds(
+                counts.dense_crowd,
+                split=_family_split(split, "dense-crowd"),
+                base_seed=base_seed + 89,
+            ),
+        )
 
     from .failure_reconstruction import generate_family
 

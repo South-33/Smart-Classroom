@@ -1,0 +1,38 @@
+{
+  "events": [],
+  "hard_negative_intervals": [
+    {
+      "description": "Candidate-blind native review: the outside person exits the outside camera to the right while a distinct seated person remains continuously visible inside; no cross-camera transfer occurs.",
+      "end_seconds": 2.933,
+      "start_seconds": 0.0
+    }
+  ],
+  "review": {
+    "candidate_output_opened_before_truth": false,
+    "kind": "video_agent_review",
+    "limits": "Only promoted reviewed findings are certified. Unreviewed spans are not claimed event-free.",
+    "reviewer_kind": "agent_visual_review",
+    "selection_integrity": "candidate_blind_navigation",
+    "source_review": "/home/jetsonnum/SmartCampus2/output/passage/reviews/20261001_073644_b7ed812c/review.json"
+  },
+  "schema_version": 1,
+  "session_id": "20261001_073644_b7ed812c",
+  "source_videos": {
+    "inside": {
+      "fps": 15.0,
+      "frames": 160,
+      "sha256": "371968094c2c6f250aeb95236f6c791e06cf5c9b1726a84f67cbdccb9fed8d5b"
+    },
+    "outside": {
+      "fps": 15.0,
+      "frames": 160,
+      "sha256": "0a63546b9077df19e55040d68621f51370db63e8651531f32cf1c55610813640"
+    }
+  },
+  "timebase": {
+    "master_camera": "inside",
+    "master_file": "camera_a.mp4",
+    "mode": "paired_media_time",
+    "note": "Paired recorder media. Truth is limited to explicitly reviewed findings promoted from video review."
+  }
+}

@@ -21,6 +21,8 @@ from typing import Any, Mapping, Sequence
 import torch
 from torch.utils.data import DataLoader, Dataset
 
+from .resource_policy import initialize_cpu_worker, recommended_dataset_workers
+
 from smartcampus.passage.scene_crossing import (
     BASE_PERSON_DIM,
     CAMERA_META_DIM,
@@ -53,6 +55,7 @@ from smartcampus.passage.scene_crossing import (
     PERSON_DIM,
     PERSON_POOLING,
     PERSON_SET_SLOTS,
+    PAIR_INTERACTION_RESIDUAL_ADAPTER_KIND,
     RESIDUAL_ADAPTER_KIND,
     RESIDUAL_ADAPTER_KINDS,
     SAMPLE_HZ,
@@ -146,6 +149,7 @@ def _example_cache_binding(
     split: str,
     counts: CurriculumCounts,
     seed: int,
+    source_fps_values: Sequence[float] = (),
     family_specs: Sequence[Mapping[str, Any]] = (),
     family_count: int = 100,
 ) -> dict[str, Any]:
@@ -166,6 +170,10 @@ def _example_cache_binding(
             for relative in _EXAMPLE_CACHE_SOURCE_PATHS
         },
     }
+    if source_fps_values:
+        binding["source_fps_domain_randomization"] = [
+            float(value) for value in source_fps_values
+        ]
     if family_specs:
         canonical_specs = json.dumps(list(family_specs), sort_keys=True, separators=(",", ":"))
         binding["reconstruction"] = {
@@ -178,6 +186,38 @@ def _example_cache_binding(
             ),
         }
     return binding
+
+
+def _apply_source_fps_domain_randomization(
+    item,
+    source_fps_values: Sequence[float],
+):
+    """Assign one deterministic synthetic source FPS unless a family set one.
+
+    The choice depends only on world identity and the ordered FPS support.  This
+    keeps train/dev generation reproducible while making camera cadence a
+    nuisance variable instead of a fixed 30 FPS simulator assumption.
+    """
+
+    values = tuple(float(value) for value in source_fps_values)
+    if not values:
+        return item
+    if any(not math.isfinite(value) or value <= 0.0 for value in values):
+        raise ValueError("source FPS values must be finite and positive")
+    # Authored observation options often define a mechanism-specific synthetic
+    # probe (forced blackout, detector stress, camera geometry, reconstructed
+    # failure, etc.).  Changing source cadence can destroy the mechanism itself,
+    # as the handoff-fragmentation family demonstrates.  Domain-randomize only
+    # unconstrained base worlds; authored stress families keep their contract.
+    if item.observation_options:
+        return item
+    options: dict[str, Any] = {}
+    digest = hashlib.sha256(
+        f"{item.world.world_id}|scene-crossing-source-fps-v1".encode()
+    ).digest()
+    choice = int.from_bytes(digest[:8], "big") % len(values)
+    options["fps"] = values[choice]
+    return replace(item, observation_options=options)
 
 
 def _example_cache_path(binding: Mapping[str, Any]) -> Path:
@@ -549,6 +589,8 @@ def build_examples(
     local_multiplicity: int,
     handoff_robustness: int,
     dataset_workers: int,
+    dense_crowd: int = 0,
+    source_fps_values: Sequence[float] = (),
     supervision_policy: str = DEFAULT_SUPERVISION_POLICY,
     family_specs: Sequence[Mapping[str, Any]] = (),
     family_count: int = 100,
@@ -566,15 +608,24 @@ def build_examples(
         counts = replace(counts, local_multiplicity=int(local_multiplicity))
     if handoff_robustness:
         counts = replace(counts, handoff_robustness=int(handoff_robustness))
+    if dense_crowd:
+        counts = replace(counts, dense_crowd=int(dense_crowd))
     if dataset_workers < 1:
         raise ValueError("dataset_workers must be positive")
     if family_specs and family_count < 1:
         raise ValueError("family_count must be positive when reconstruction families are used")
+    resolved_source_fps_values = tuple(float(value) for value in source_fps_values)
+    if any(
+        not math.isfinite(value) or value <= 0.0
+        for value in resolved_source_fps_values
+    ):
+        raise ValueError("source FPS values must be finite and positive")
     started = time.perf_counter()
     binding = _example_cache_binding(
         split=split,
         counts=counts,
         seed=seed,
+        source_fps_values=resolved_source_fps_values,
         family_specs=family_specs,
         family_count=family_count,
     )
@@ -607,8 +658,15 @@ def build_examples(
     )
 
     def build_items(items: Sequence[Any]) -> list[SceneCrossingExample]:
+        items = tuple(
+            _apply_source_fps_domain_randomization(item, resolved_source_fps_values)
+            for item in items
+        )
         if dataset_workers > 1 and len(items) > 1:
-            with ProcessPoolExecutor(max_workers=dataset_workers) as executor:
+            with ProcessPoolExecutor(
+                max_workers=dataset_workers,
+                initializer=initialize_cpu_worker,
+            ) as executor:
                 return list(executor.map(build_example, items, chunksize=1))
         return [build_example(item) for item in items]
 
@@ -626,6 +684,8 @@ def build_examples(
             local_multiplicity=local_multiplicity,
             handoff_robustness=handoff_robustness,
             dataset_workers=dataset_workers,
+            dense_crowd=dense_crowd,
+            source_fps_values=resolved_source_fps_values,
             supervision_policy=supervision_policy,
         )
         zero_counts = replace(counts, **{name: 0 for name in asdict(counts)})
@@ -644,6 +704,7 @@ def build_examples(
         split=split,
         counts=counts,
         seed=seed,
+        source_fps_values=resolved_source_fps_values,
         family_specs=family_specs,
         family_count=family_count,
     )
@@ -863,7 +924,9 @@ def _dataset_focal_loss(
         batch_size=batch_size,
         shuffle=False,
         collate_fn=_collate,
+        pin_memory=device.type == "cuda",
     )
+    non_blocking = device.type == "cuda"
     loss_sum = 0.0
     valid_sum = 0
     for (
@@ -878,14 +941,16 @@ def _dataset_focal_loss(
         _source_preservation_mode,
     ) in loader:
         event_logits = model(
-            people.to(device),
-            people_mask.to(device),
-            camera_meta.to(device),
-            lifecycle_events.to(device),
+            people.to(device, non_blocking=non_blocking),
+            people_mask.to(device, non_blocking=non_blocking),
+            camera_meta.to(device, non_blocking=non_blocking),
+            lifecycle_events.to(device, non_blocking=non_blocking),
         )
-        event_labels = event_labels.to(device)
-        event_supervision_mask = event_supervision_mask.to(device)
-        valid = valid.to(device)
+        event_labels = event_labels.to(device, non_blocking=non_blocking)
+        event_supervision_mask = event_supervision_mask.to(
+            device, non_blocking=non_blocking
+        )
+        valid = valid.to(device, non_blocking=non_blocking)
         focal_loss = _event_focal_loss(
             event_logits[valid],
             event_labels[valid],
@@ -914,7 +979,9 @@ def _dataset_source_preservation_kl(
         batch_size=batch_size,
         shuffle=False,
         collate_fn=_collate,
+        pin_memory=device.type == "cuda",
     )
+    non_blocking = device.type == "cuda"
     loss_sum = 0.0
     preserved_steps = 0
     for (
@@ -928,11 +995,13 @@ def _dataset_source_preservation_kl(
         _train_weights,
         source_preservation_mode,
     ) in loader:
-        people = people.to(device)
-        people_mask = people_mask.to(device)
-        camera_meta = camera_meta.to(device)
-        lifecycle_events = lifecycle_events.to(device)
-        source_preservation_mode = source_preservation_mode.to(device)
+        people = people.to(device, non_blocking=non_blocking)
+        people_mask = people_mask.to(device, non_blocking=non_blocking)
+        camera_meta = camera_meta.to(device, non_blocking=non_blocking)
+        lifecycle_events = lifecycle_events.to(device, non_blocking=non_blocking)
+        source_preservation_mode = source_preservation_mode.to(
+            device, non_blocking=non_blocking
+        )
         student_logits = model(people, people_mask, camera_meta, lifecycle_events)
         teacher_logits = teacher(people, people_mask, camera_meta, lifecycle_events)
         loss = _source_preservation_kl(
@@ -988,6 +1057,7 @@ def train_model(
         incompatible = model.load_state_dict(initial_model.state_dict(), strict=False)
         adapter_prefixes = (
             "residual_head.",
+            "pair_input.",
             "turnover_input.",
             "turnover_temporal.",
             "lifecycle_input.",
@@ -1015,7 +1085,9 @@ def train_model(
         shuffle=True,
         collate_fn=_collate,
         generator=torch.Generator().manual_seed(model_seed),
+        pin_memory=device.type == "cuda",
     )
+    non_blocking = device.type == "cuda"
     trainable_parameters = [parameter for parameter in model.parameters() if parameter.requires_grad]
     if not trainable_parameters:
         raise ValueError("scene crossing training has no trainable parameters")
@@ -1095,16 +1167,20 @@ def train_model(
             train_weights,
             source_preservation_mode,
         ) in loader:
-            people = people.to(device)
-            people_mask = people_mask.to(device)
-            camera_meta = camera_meta.to(device)
-            lifecycle_events = lifecycle_events.to(device)
+            people = people.to(device, non_blocking=non_blocking)
+            people_mask = people_mask.to(device, non_blocking=non_blocking)
+            camera_meta = camera_meta.to(device, non_blocking=non_blocking)
+            lifecycle_events = lifecycle_events.to(device, non_blocking=non_blocking)
             event_logits = model(people, people_mask, camera_meta, lifecycle_events)
-            event_labels = event_labels.to(device)
-            event_supervision_mask = event_supervision_mask.to(device)
-            valid = valid.to(device)
-            train_weights = train_weights.to(device)
-            source_preservation_mode = source_preservation_mode.to(device)
+            event_labels = event_labels.to(device, non_blocking=non_blocking)
+            event_supervision_mask = event_supervision_mask.to(
+                device, non_blocking=non_blocking
+            )
+            valid = valid.to(device, non_blocking=non_blocking)
+            train_weights = train_weights.to(device, non_blocking=non_blocking)
+            source_preservation_mode = source_preservation_mode.to(
+                device, non_blocking=non_blocking
+            )
             focal_loss = _event_focal_loss(
                 event_logits[valid],
                 event_labels[valid],
@@ -1528,6 +1604,19 @@ def main(argv: Sequence[str] | None = None) -> None:
     parser.add_argument("--dev-local-multiplicity", type=int, default=0)
     parser.add_argument("--train-handoff-robustness", type=int, default=0)
     parser.add_argument("--dev-handoff-robustness", type=int, default=0)
+    parser.add_argument("--train-dense-crowd", type=int, default=0)
+    parser.add_argument("--dev-dense-crowd", type=int, default=0)
+    parser.add_argument(
+        "--source-fps",
+        type=float,
+        nargs="+",
+        default=[],
+        help=(
+            "synthetic source-camera FPS support; when provided, base curriculum worlds "
+            "are deterministically assigned one value unless a reconstruction family "
+            "already specifies its own FPS"
+        ),
+    )
     parser.add_argument(
         "--family-spec",
         type=Path,
@@ -1577,7 +1666,11 @@ def main(argv: Sequence[str] | None = None) -> None:
             "hidden-turnover adds anonymous lifecycle summaries derived from V46 tokens"
         ),
     )
-    parser.add_argument("--dataset-workers", type=int, default=4)
+    parser.add_argument(
+        "--dataset-workers",
+        type=int,
+        default=recommended_dataset_workers(),
+    )
     parser.add_argument(
         "--supervision-policy",
         choices=SUPERVISION_POLICIES,
@@ -1634,6 +1727,10 @@ def main(argv: Sequence[str] | None = None) -> None:
         parser.error("local-multiplicity counts must be non-negative")
     if min(args.train_handoff_robustness, args.dev_handoff_robustness) < 0:
         parser.error("handoff-robustness counts must be non-negative")
+    if min(args.train_dense_crowd, args.dev_dense_crowd) < 0:
+        parser.error("dense-crowd counts must be non-negative")
+    if any(not math.isfinite(value) or value <= 0.0 for value in args.source_fps):
+        parser.error("--source-fps values must be finite and positive")
     if args.family_spec and min(args.train_family_count, args.dev_family_count) < 1:
         parser.error("reconstruction family counts must be positive")
     if args.epochs < 1 or args.batch_size < 1 or args.dataset_workers < 1:
@@ -1678,6 +1775,8 @@ def main(argv: Sequence[str] | None = None) -> None:
             local_multiplicity=args.train_local_multiplicity,
             handoff_robustness=args.train_handoff_robustness,
             dataset_workers=args.dataset_workers,
+            dense_crowd=args.train_dense_crowd,
+            source_fps_values=args.source_fps,
             supervision_policy=args.supervision_policy,
             family_specs=family_specs,
             family_count=args.train_family_count,
@@ -1691,6 +1790,8 @@ def main(argv: Sequence[str] | None = None) -> None:
         local_multiplicity=args.dev_local_multiplicity,
         handoff_robustness=args.dev_handoff_robustness,
         dataset_workers=args.dataset_workers,
+        dense_crowd=args.dev_dense_crowd,
+        source_fps_values=args.source_fps,
         supervision_policy=args.supervision_policy,
         family_specs=family_specs,
         family_count=args.dev_family_count,
@@ -1771,6 +1872,17 @@ def main(argv: Sequence[str] | None = None) -> None:
             "dev_local_multiplicity": args.dev_local_multiplicity,
             "train_handoff_robustness": args.train_handoff_robustness,
             "dev_handoff_robustness": args.dev_handoff_robustness,
+            "train_dense_crowd": args.train_dense_crowd,
+            "dev_dense_crowd": args.dev_dense_crowd,
+            "source_fps_domain_randomization": {
+                "policy": (
+                    "deterministic_world_assignment_v1"
+                    if args.source_fps
+                    else "disabled"
+                ),
+                "values": [float(value) for value in args.source_fps],
+                "explicit_family_fps_preserved": True,
+            },
             "reconstruction_case_ids": [str(spec["case_id"]) for spec in family_specs],
             "train_reconstruction_worlds_per_family": (
                 args.train_family_count if family_specs else 0
@@ -1856,6 +1968,10 @@ def main(argv: Sequence[str] | None = None) -> None:
             "decoder_calibration_dev_continuous_stream": args.dev_continuous_stream,
             "decoder_calibration_dev_local_multiplicity": args.dev_local_multiplicity,
             "decoder_calibration_dev_handoff_robustness": args.dev_handoff_robustness,
+            "decoder_calibration_dev_dense_crowd": args.dev_dense_crowd,
+            "decoder_calibration_source_fps": [
+                float(value) for value in args.source_fps
+            ],
             "decoder_calibration_reconstruction_case_ids": [
                 str(spec["case_id"]) for spec in family_specs
             ],
@@ -1900,6 +2016,19 @@ def main(argv: Sequence[str] | None = None) -> None:
                 {
                     "residual_adapter_kind": args.residual_adapter_kind,
                     "residual_adapter_hidden": int(args.residual_adapter_hidden),
+                    **(
+                        {
+                            "pair_interaction_policy": (
+                                "all_inside_x_outside_pairs_sum_mean_max_no_identity"
+                            ),
+                            "pair_interaction_features": (
+                                "encoded_inside_encoded_outside_abs_difference_product"
+                            ),
+                        }
+                        if args.residual_adapter_kind
+                        == PAIR_INTERACTION_RESIDUAL_ADAPTER_KIND
+                        else {}
+                    ),
                     **(
                         {
                             "lifecycle_event_dim": LIFECYCLE_EVENT_DIM,

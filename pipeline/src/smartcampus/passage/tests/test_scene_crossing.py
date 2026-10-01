@@ -44,6 +44,8 @@ from smartcampus.passage.scene_crossing import (
     SAMPLE_POLICY,
     TEMPORAL_TURNOVER_RESIDUAL_ADAPTER_KIND,
     TEMPORAL_NORMALIZATION,
+    TIME_AWARE_CHECKPOINT_VERSION,
+    TIME_AWARE_TEMPORAL_INDEXING,
     TURNOVER_RESIDUAL_ADAPTER_KIND,
     SceneCrossingFeatureStream,
     SceneCrossingFrame,
@@ -51,6 +53,9 @@ from smartcampus.passage.scene_crossing import (
     SceneCrossingModel,
     SceneCrossingResidualModel,
     SceneCrossingRuntime,
+    SceneCrossingWallClockModel,
+    _EndpointLifecycleEdge,
+    _EndpointTrackSnapshot,
     load_scene_crossing_checkpoint,
 )
 from smartcampus.passage.training.scene_crossing import (
@@ -181,6 +186,33 @@ def _record_runtime_support(
             people_mask=people_mask,
             camera_meta=camera_meta,
         )
+    )
+
+
+def _endpoint_lifecycle_edge(
+    *,
+    kind: str,
+    camera_role: str,
+    track_id: int,
+    timestamp_ms: float,
+) -> _EndpointLifecycleEdge:
+    return _EndpointLifecycleEdge(
+        kind=kind,
+        slot_id="A" if camera_role == "inside" else "B",
+        camera_role=camera_role,
+        local_track_id=track_id,
+        timestamp_ms=timestamp_ms,
+        snapshot=_EndpointTrackSnapshot(
+            timestamp_ms=timestamp_ms,
+            cx=0.5,
+            cy=0.5,
+            height=0.5,
+            confidence=0.9,
+            association_cost=0.1,
+            association_margin=0.5,
+            vx_750=0.0,
+            vh_750=0.0,
+        ),
     )
 
 
@@ -480,6 +512,64 @@ def test_scene_crossing_incremental_inference_matches_full_model() -> None:
         )
 
     assert torch.allclose(full_event[0], stepped_event, atol=1e-5, rtol=1e-5)
+
+
+def test_scene_crossing_wall_clock_matches_v46_at_regular_20hz() -> None:
+    torch.manual_seed(2301)
+    base = SceneCrossingModel().eval()
+    wall_clock = SceneCrossingWallClockModel().eval()
+    wall_clock.load_state_dict(base.state_dict())
+    people, people_mask, camera_meta = _random_inputs(96)
+
+    with torch.inference_mode():
+        base_state = base.new_step_state()
+        wall_state = wall_clock.new_step_state()
+        base_logits = []
+        wall_logits = []
+        for index in range(96):
+            timestamp_ms = 50.0 * index
+            base_logits.append(
+                base.forward_step(
+                    people[0, index],
+                    people_mask[0, index],
+                    camera_meta[0, index],
+                    base_state,
+                    timestamp_ms=timestamp_ms,
+                )
+            )
+            wall_logits.append(
+                wall_clock.forward_step(
+                    people[0, index],
+                    people_mask[0, index],
+                    camera_meta[0, index],
+                    wall_state,
+                    timestamp_ms=timestamp_ms,
+                )
+            )
+
+    assert torch.allclose(
+        torch.stack(base_logits),
+        torch.stack(wall_logits),
+        atol=1e-5,
+        rtol=1e-5,
+    )
+
+
+def test_scene_crossing_wall_clock_checkpoint_loads_without_new_weights(
+    tmp_path: Path,
+) -> None:
+    path = _checkpoint(tmp_path / "scene-crossing-wallclock.pt")
+    payload = torch.load(path, map_location="cpu", weights_only=True)
+    payload["checkpoint_version"] = TIME_AWARE_CHECKPOINT_VERSION
+    payload["architecture"] = dict(payload["architecture"])
+    payload["architecture"]["temporal_indexing"] = TIME_AWARE_TEMPORAL_INDEXING
+    torch.save(payload, path)
+
+    model, metadata, _sha256 = load_scene_crossing_checkpoint(path)
+
+    assert isinstance(model, SceneCrossingWallClockModel)
+    assert metadata["checkpoint_version"] == TIME_AWARE_CHECKPOINT_VERSION
+    assert metadata["architecture"]["temporal_indexing"] == TIME_AWARE_TEMPORAL_INDEXING
 
 
 def test_scene_crossing_feature_stream_distinguishes_empty_from_missing() -> None:
@@ -1439,6 +1529,102 @@ def test_scene_crossing_runtime_requires_directional_support_order(tmp_path: Pat
     runtime._accept_or_defer(lane_index=0, decoded=decoded, now_ms=1_800.0)
 
     snapshot = runtime.snapshot()
+    assert snapshot["events"] == []
+    assert snapshot["pending_boundary_evidence"] == 1
+
+
+def test_scene_crossing_runtime_uses_one_for_one_masked_source_departure(
+    tmp_path: Path,
+) -> None:
+    runtime = SceneCrossingRuntime(
+        checkpoint_path=_checkpoint(tmp_path / "scene-crossing.pt"),
+        run_id="masked-source-replacement",
+    )
+    decoded = DecodedCrossing(
+        direction="exit",
+        evidence_timestamp_ms=1_500.0,
+        decision_timestamp_ms=2_200.0,
+        confidence=0.8,
+    )
+
+    # Establish one inside person without creating a source departure.
+    _record_runtime_support(
+        runtime, 1_400.0, inside_people=1, outside_people=0
+    )
+    # One local inside track is lost exactly as another is born. Net occupancy
+    # remains one, so ordinary count-edge settlement has no source departure.
+    runtime._record_support_endpoint_lifecycle(
+        (
+            _endpoint_lifecycle_edge(
+                kind="loss",
+                camera_role="inside",
+                track_id=10,
+                timestamp_ms=1_500.0,
+            ),
+            _endpoint_lifecycle_edge(
+                kind="birth",
+                camera_role="inside",
+                track_id=11,
+                timestamp_ms=1_500.0,
+            ),
+        )
+    )
+    _record_runtime_support(
+        runtime, 1_500.0, inside_people=1, outside_people=0
+    )
+    # Destination still requires an ordinary count arrival.
+    _record_runtime_support(
+        runtime, 2_000.0, inside_people=1, outside_people=1
+    )
+
+    runtime._accept_or_defer(lane_index=0, decoded=decoded, now_ms=2_200.0)
+    snapshot = runtime.snapshot()
+
+    assert [event["direction"] for event in snapshot["events"]] == ["exit"]
+    assert snapshot["pending_boundary_evidence"] == 0
+    assert snapshot["recent_support_decisions"][-1]["support_origin"] == (
+        "masked_one_for_one_local_replacement_source"
+    )
+
+
+def test_scene_crossing_runtime_does_not_use_isolated_lifecycle_loss_as_support(
+    tmp_path: Path,
+) -> None:
+    runtime = SceneCrossingRuntime(
+        checkpoint_path=_checkpoint(tmp_path / "scene-crossing.pt"),
+        run_id="isolated-lifecycle-loss",
+    )
+    decoded = DecodedCrossing(
+        direction="exit",
+        evidence_timestamp_ms=1_500.0,
+        decision_timestamp_ms=2_200.0,
+        confidence=0.8,
+    )
+    _record_runtime_support(
+        runtime, 1_400.0, inside_people=1, outside_people=0
+    )
+    runtime._record_support_endpoint_lifecycle(
+        (
+            _endpoint_lifecycle_edge(
+                kind="loss",
+                camera_role="inside",
+                track_id=10,
+                timestamp_ms=1_500.0,
+            ),
+        )
+    )
+    # No net count change and no opposing local birth: this is ordinary churn,
+    # not the one-for-one replacement pattern allowed by the fallback.
+    _record_runtime_support(
+        runtime, 1_500.0, inside_people=1, outside_people=0
+    )
+    _record_runtime_support(
+        runtime, 2_000.0, inside_people=1, outside_people=1
+    )
+
+    runtime._accept_or_defer(lane_index=0, decoded=decoded, now_ms=2_200.0)
+    snapshot = runtime.snapshot()
+
     assert snapshot["events"] == []
     assert snapshot["pending_boundary_evidence"] == 1
 

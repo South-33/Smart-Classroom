@@ -239,6 +239,10 @@ def test_passage_benchmark_is_off_path_and_does_not_require_alignment() -> None:
     assert "Invoke-DeploymentAlignment" not in block
     assert 'Invoke-Helper "passage_benchmark.ps1"' in block
     assert '"/tmp/smartcampus-passage-current-' in helper
+    assert '            config.json `' in helper
+    assert '            dev.ps1' in helper
+    assert '$EvaluationArgs.Count -eq 1' in helper
+    assert '@("help", "--help", "-h")' in helper
     assert "systemctl" not in helper
     assert "jetson_sync.ps1" not in helper
     assert "Evidence class:         benchmark only, not qualification" in helper
@@ -371,6 +375,16 @@ def test_remote_diagnostics_stream_current_local_driver_without_syncing_checkout
     assert 'Invoke-CurrentRemotePython "pipeline/validation/measure_pipeline_capacity.py"' in front_door
     assert 'Invoke-CurrentRemotePython "jetson/services/check_readiness.py"' in front_door
     assert "Invoke-RemotePython" not in front_door
+
+
+def test_passage_review_planner_streams_current_benchmark_without_syncing_checkout() -> None:
+    front_door = (ROOT / "jetson/deploy/jetson.ps1").read_text(encoding="utf-8")
+
+    assert "function Invoke-CurrentPassageReviewPlanner" in front_door
+    assert '"/tmp/smartcampus-passage-review-benchmark-' in front_door
+    assert '$Arguments + @("--benchmark-manifest", $remoteTemp)' in front_door
+    assert 'Invoke-CurrentPassageReviewPlanner `' in front_door
+    assert 'Command = "rm -f $(Quote-BashArgument $remoteTemp)"' in front_door
 
 
 def test_model_preparation_has_exclusive_cuda_ownership_and_restores_engine() -> None:

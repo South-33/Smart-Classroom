@@ -27,6 +27,7 @@ from smartcampus.passage.scene_crossing import SceneCrossingRuntime
 from .curriculum import DEFAULT_COUNTS, _truth, build_curriculum
 from .failure_reconstruction import load_family_specs
 from .runtime_replay import replay_runtime_tape, settled_events_from_snapshot
+from .resource_policy import initialize_cpu_worker, recommended_dataset_workers
 from .source_binding import (
     artifact_bindings,
     require_stable_source_binding,
@@ -182,7 +183,10 @@ def _prepare_worlds(
     owned_executor: ProcessPoolExecutor | None = None
     active_executor = executor
     if active_executor is None and dataset_workers > 1 and len(items) > 1:
-        owned_executor = ProcessPoolExecutor(max_workers=dataset_workers)
+        owned_executor = ProcessPoolExecutor(
+            max_workers=dataset_workers,
+            initializer=initialize_cpu_worker,
+        )
         active_executor = owned_executor
     if active_executor is not None and len(items) > 1:
         builds = active_executor.map(worker, items, chunksize=1)
@@ -539,7 +543,7 @@ def _evaluate_worlds(
 
 def main(argv: Sequence[str] | None = None) -> None:
     parser = argparse.ArgumentParser(
-        prog="dev.ps1 validate passage evaluate-runtime",
+        prog="python -m smartcampus.passage.training.synthetic_runtime_evaluation",
         description=(
             "Replay independent generated synthetic worlds through the actual production "
             "Passage runtime. Supply --retirement-start-model to evaluate retirement_residual."
@@ -602,7 +606,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     parser.add_argument(
         "--dataset-workers",
         type=int,
-        default=1,
+        default=recommended_dataset_workers(),
         help="parallel workers for deterministic tracker/pose tape preparation",
     )
     parser.add_argument(

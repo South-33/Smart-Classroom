@@ -10,6 +10,7 @@ from .crowded_worlds import (
     generate_archive_failure_family_worlds,
     generate_crowded_detection_stream,
     generate_crowded_worlds,
+    generate_dense_crowd_worlds,
     generate_continuous_stream_worlds,
     generate_handoff_robustness_worlds,
     generate_local_multiplicity_worlds,
@@ -66,6 +67,10 @@ class Actor:
     retreat_y_m: float = 1.20
     entry_excursion_x_m: float = 0.0
     entry_excursion_y_m: float = 0.0
+    # Reconstruction-only source-side depth for edge-entry paths. The default
+    # preserves the historical trajectory exactly; failure families may opt in
+    # to a closer outside-side start without changing shared camera geometry.
+    entry_source_y_m: float = -1.45
     # Relative time keeps source-clock phase shifts independent of motion.
     floor_trajectory: tuple[tuple[float, float, float], ...] = ()
 
@@ -256,7 +261,10 @@ def actor_state(
         # started the lateral fan before the partition, which moved the actor
         # away from Camera A too early and produced the opposite scale trend.
         side = -1.0 if scenario.endswith("_left") else 1.0
-        near_y = max(0.26, float(getattr(actor, "near_y_m", 0.36)))
+        source_y = float(getattr(actor, "entry_source_y_m", -1.45))
+        source_depth_is_overridden = source_y > -1.45 + 1e-9
+        near_y_floor = 0.12 if source_depth_is_overridden else 0.26
+        near_y = max(near_y_floor, float(getattr(actor, "near_y_m", 0.36)))
         fan_width = max(0.20, float(getattr(actor, "sweep_width_m", 0.28)))
         raw_retreat_x = float(getattr(actor, "retreat_x_m", 1.65))
         raw_retreat_y = float(getattr(actor, "retreat_y_m", 1.20))
@@ -274,7 +282,7 @@ def actor_state(
             retreat_y = max(0.35, raw_retreat_y)
             shoulder_y = max(excursion_y + max(0.05, float(actor.sweep_depth_m)), retreat_y)
             points = (
-                (base_x, -1.45),
+                (base_x, source_y),
                 (base_x, 0.0),
                 (base_x + side * 0.05, near_y),
                 (base_x - side * excursion_x, excursion_y),
@@ -290,7 +298,7 @@ def actor_state(
             retreat_x = max(0.80, raw_retreat_x)
             retreat_y = max(0.85, raw_retreat_y)
             points = (
-                (base_x, -1.45),
+                (base_x, source_y),
                 (base_x, 0.0),
                 (base_x + side * 0.05, near_y),
                 (base_x + side * fan_width, near_y + 0.24),
@@ -555,6 +563,7 @@ __all__ = [
     "generate_archive_failure_family_worlds",
     "generate_crowded_detection_stream",
     "generate_crowded_worlds",
+    "generate_dense_crowd_worlds",
     "generate_continuous_stream_worlds",
     "generate_handoff_robustness_worlds",
     "generate_local_multiplicity_worlds",

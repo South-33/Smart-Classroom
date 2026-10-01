@@ -25,6 +25,8 @@ from filelock import FileLock
 import torch
 from torch.nn.utils.rnn import pad_sequence
 
+from .resource_policy import initialize_cpu_worker, recommended_dataset_workers
+
 from smartcampus.passage import track_sequence as track_sequence_module
 from smartcampus.passage.track_sequence import (
     DECISION_CONTEXT_DIM,
@@ -100,7 +102,7 @@ DEFAULT_START_OBSERVE_SECONDS = 1.0
 DEFAULT_MIN_SEQUENCE_STEPS = 2
 DEFAULT_SEED = 917
 SUPPORTED_CLASS_WEIGHTING = ("inverse_frequency", "base_prior", "none")
-DEFAULT_DATASET_WORKERS = 4
+DEFAULT_DATASET_WORKERS = recommended_dataset_workers()
 ACTIVE_CAMERA_GEOMETRY_PROFILE = CAMERA_GEOMETRY_PROFILE
 DATASET_CACHE_SCHEMA_VERSION = 2
 DATASET_CACHE_LOCK_TIMEOUT_SECONDS = 1800
@@ -1125,7 +1127,10 @@ def build_dataset(
     )
     executor: ProcessPoolExecutor | None = None
     if dataset_workers > 1 and len(items) > 1:
-        executor = ProcessPoolExecutor(max_workers=dataset_workers)
+        executor = ProcessPoolExecutor(
+            max_workers=dataset_workers,
+            initializer=initialize_cpu_worker,
+        )
         world_builds: Iterable[WorldSampleBuild] = executor.map(worker, items, chunksize=1)
     else:
         world_builds = map(worker, items)

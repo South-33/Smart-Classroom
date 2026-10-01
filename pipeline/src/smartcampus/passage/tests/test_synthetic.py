@@ -18,12 +18,75 @@ from smartcampus.passage.training.worlds import (
     actor_state,
     generate_continuous_stream_worlds,
     generate_crowded_detection_stream,
+    generate_dense_crowd_worlds,
     generate_handoff_robustness_worlds,
     generate_local_multiplicity_worlds,
     installed_research_cameras,
     synthetic_observation_stress,
     truth_for_crowded_world,
 )
+
+
+def test_dense_crowd_worlds_reach_model_capacity_and_include_controls() -> None:
+    worlds = generate_dense_crowd_worlds(12, split="unit-dense", base_seed=2468)
+
+    assert all(6 <= len(world.actors) <= 8 for world in worlds)
+    assert Counter(world.pattern for world in worlds) == {
+        "dense_entry": 2,
+        "dense_exit": 2,
+        "dense_double_entry": 2,
+        "dense_double_exit": 2,
+        "dense_counterflow": 2,
+        "dense_no_crossing": 2,
+    }
+    truth_by_pattern = {
+        pattern: [
+            [truth.direction for truth in truth_for_crowded_world(world)]
+            for world in worlds
+            if world.pattern == pattern
+        ]
+        for pattern in Counter(world.pattern for world in worlds)
+    }
+    assert all(row == ["entry"] for row in truth_by_pattern["dense_entry"])
+    assert all(row == ["exit"] for row in truth_by_pattern["dense_exit"])
+    assert all(row == ["entry", "entry"] for row in truth_by_pattern["dense_double_entry"])
+    assert all(row == ["exit", "exit"] for row in truth_by_pattern["dense_double_exit"])
+    assert all(sorted(row) == ["entry", "exit"] for row in truth_by_pattern["dense_counterflow"])
+    assert all(row == [] for row in truth_by_pattern["dense_no_crossing"])
+
+
+def test_dense_crowd_worlds_reach_high_observed_tracker_occupancy() -> None:
+    counts = CurriculumCounts(
+        ordinary=0,
+        crowded=0,
+        mirrored_crowded=0,
+        slow_out_and_back=0,
+        archive_failure_per_pattern=0,
+        reverse_edge_negative=0,
+        multi_crossing=0,
+        continuous_stream=0,
+        local_multiplicity=0,
+        handoff_robustness=0,
+        dense_crowd=12,
+    )
+    items = build_curriculum(split="unit-dense-observed", counts=counts, base_seed=3579)
+    dense_entry = next(item for item in items if item.world.pattern == "dense_entry")
+    dense_exit = next(item for item in items if item.world.pattern == "dense_exit")
+
+    def peak_tracks(item, role: str) -> int:
+        build = samples_for_world(item, include_pose=False)
+        assert build.tape is not None
+        by_timestamp: dict[float, set[int]] = {}
+        for row in build.tape.observations:
+            if row["camera_role"] != role:
+                continue
+            by_timestamp.setdefault(float(row["timestamp_ms"]), set()).add(
+                int(row["local_track_id"])
+            )
+        return max((len(track_ids) for track_ids in by_timestamp.values()), default=0)
+
+    assert peak_tracks(dense_entry, "inside") >= 6
+    assert peak_tracks(dense_exit, "outside") >= 6
 
 
 def test_continuous_stream_worlds_keep_background_active_across_repeated_events() -> None:
@@ -805,6 +868,52 @@ def test_inside_edge_entry_can_excursion_center_before_left_return() -> None:
     assert shoulder[0][1] == pytest.approx(1.17)
     assert returned[0][:2] == pytest.approx((1.90, 0.72))
     assert end[0][:2] == pytest.approx((1.55, 1.17))
+
+
+def test_inside_edge_entry_source_depth_is_opt_in_and_preserves_default() -> None:
+    default = Actor(
+        actor_id="default-entry",
+        scenario="inside_edge_entry_left",
+        x=2.70,
+        height=1.75,
+        start_ms=1000.0,
+        end_ms=5000.0,
+        near_y_m=0.14,
+    )
+    near_lens = Actor(
+        actor_id="near-lens-entry",
+        scenario="inside_edge_entry_left",
+        x=2.70,
+        height=1.75,
+        start_ms=1000.0,
+        end_ms=5000.0,
+        near_y_m=0.14,
+        entry_source_y_m=-0.24,
+    )
+
+    default_start = actor_state(default, default.start_ms)
+    near_lens_start = actor_state(near_lens, near_lens.start_ms)
+    assert default_start is not None
+    assert near_lens_start is not None
+    assert default_start[0][1] == pytest.approx(-1.45)
+    assert near_lens_start[0][1] == pytest.approx(-0.24)
+
+    crossing_ms = near_lens.start_ms + 0.42 * (near_lens.end_ms - near_lens.start_ms)
+    crossing = actor_state(near_lens, crossing_ms)
+    assert crossing is not None
+    assert crossing[0][1] == pytest.approx(0.0)
+
+    # Existing worlds keep the historical 0.26 m destination floor. An
+    # explicit source-depth reconstruction may exercise the closer 0.12 m
+    # inside shelf without changing historical defaults.
+    default_near_ms = default.start_ms + 0.56 * (default.end_ms - default.start_ms)
+    custom_near_ms = near_lens.start_ms + 0.56 * (near_lens.end_ms - near_lens.start_ms)
+    default_near = actor_state(default, default_near_ms)
+    custom_near = actor_state(near_lens, custom_near_ms)
+    assert default_near is not None
+    assert custom_near is not None
+    assert default_near[0][1] == pytest.approx(0.26)
+    assert custom_near[0][1] == pytest.approx(0.14)
 
 
 def test_visibility_profile_defaults_open_and_supports_camera_half_spaces() -> None:

@@ -9,6 +9,7 @@ runtime state machine instead of reimplementing it in a research harness.
 from __future__ import annotations
 
 from collections import defaultdict
+import math
 from typing import Any, Callable, Mapping, Protocol, Sequence
 
 from smartcampus.types import PersonTrack
@@ -62,6 +63,7 @@ def replay_runtime_tape(
     *,
     flush_ms: float | None = None,
     on_advance: Callable[[float, Mapping[str, Any]], None] | None = None,
+    advance_period_ms: float | None = None,
 ) -> dict[str, Any]:
     """Replay one isolated synthetic world with production engine call ordering.
 
@@ -70,6 +72,11 @@ def replay_runtime_tape(
     the lost set causally from observations and retirements; do not invent a
     retirement for censored recordings.
     """
+
+    if advance_period_ms is not None and (
+        not math.isfinite(float(advance_period_ms)) or advance_period_ms <= 0.0
+    ):
+        raise ValueError("advance_period_ms must be finite and positive")
 
     observations: dict[tuple[str, int], list[Mapping[str, Any]]] = defaultdict(list)
     boundaries: dict[tuple[str, int], list[Any]] = defaultdict(list)
@@ -97,8 +104,20 @@ def replay_runtime_tape(
 
     known_ids: dict[str, set[int]] = defaultdict(set)
     last_timestamp_ms = 0.0
+    next_advance_ms: float | None = None
+
+    def advance_once(timestamp_ms: float) -> None:
+        runtime.advance(float(timestamp_ms))
+        if on_advance is not None:
+            on_advance(float(timestamp_ms), runtime.snapshot())
+
     for frame_index in frame_order:
         batch = samples_by_frame[frame_index]
+        batch_timestamp_ms = max(float(sample.timestamp_ms) for sample in batch)
+        if advance_period_ms is not None and next_advance_ms is not None:
+            while next_advance_ms < batch_timestamp_ms - 1e-9:
+                advance_once(next_advance_ms)
+                next_advance_ms += float(advance_period_ms)
         for sample in batch:
             slot_id = str(sample.slot_id)
             key = (slot_id, frame_index)
@@ -130,10 +149,14 @@ def replay_runtime_tape(
                 },
             )
             last_timestamp_ms = max(last_timestamp_ms, float(sample.timestamp_ms))
-        batch_timestamp_ms = max(float(sample.timestamp_ms) for sample in batch)
-        runtime.advance(batch_timestamp_ms)
-        if on_advance is not None:
-            on_advance(batch_timestamp_ms, runtime.snapshot())
+        if advance_period_ms is None:
+            advance_once(batch_timestamp_ms)
+        elif next_advance_ms is None:
+            advance_once(batch_timestamp_ms)
+            next_advance_ms = batch_timestamp_ms + float(advance_period_ms)
+        elif next_advance_ms <= batch_timestamp_ms + 1e-9:
+            advance_once(next_advance_ms)
+            next_advance_ms += float(advance_period_ms)
 
     if frame_order:
         resolved_flush_ms = (

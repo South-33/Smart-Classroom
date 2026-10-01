@@ -1,0 +1,38 @@
+{
+  "events": [],
+  "hard_negative_intervals": [
+    {
+      "description": "candidate-blind native-rate review: outside person remains present at the doorway while multiple people move/change inside; no visible inside-to-outside or outside-to-inside transfer",
+      "end_seconds": 4.2,
+      "start_seconds": 0.0
+    }
+  ],
+  "review": {
+    "candidate_output_opened_before_truth": false,
+    "kind": "video_agent_review",
+    "limits": "Only promoted reviewed findings are certified. Unreviewed spans are not claimed event-free.",
+    "reviewer_kind": "agent_visual_review",
+    "selection_integrity": "candidate_blind_navigation",
+    "source_review": "/home/jetsonnum/SmartCampus2/output/passage/reviews/20260930_073437_d7d1d2bf/review.json"
+  },
+  "schema_version": 1,
+  "session_id": "20260930_073437_d7d1d2bf",
+  "source_videos": {
+    "inside": {
+      "fps": 15.0,
+      "frames": 402,
+      "sha256": "edd6967da6511552b64832c277c0d3248ba449303d8fb020114e4896f338cc73"
+    },
+    "outside": {
+      "fps": 15.0,
+      "frames": 402,
+      "sha256": "48067ab00e502bc7837b03fa57fd1db401390f2383b3249377b6dd27cfca86da"
+    }
+  },
+  "timebase": {
+    "master_camera": "inside",
+    "master_file": "camera_a.mp4",
+    "mode": "paired_media_time",
+    "note": "Paired recorder media. Truth is limited to explicitly reviewed findings promoted from video review."
+  }
+}

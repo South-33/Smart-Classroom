@@ -233,6 +233,41 @@ def test_runtime_tape_replay_can_observe_post_advance_snapshots() -> None:
     assert observed == [(0.0, 1), (110.0, 2), (6_210.0, 3)]
 
 
+def test_runtime_tape_replay_can_advance_on_fixed_wall_clock() -> None:
+    class RecordingRuntime:
+        settle_ms = 0.0
+
+        def __init__(self) -> None:
+            self.advances: list[float] = []
+
+        def observe_stream(self, **_kwargs) -> None:
+            pass
+
+        def advance(self, timestamp_ms: float) -> None:
+            self.advances.append(float(timestamp_ms))
+
+        def flush(self, _timestamp_ms: float) -> None:
+            pass
+
+        def snapshot(self) -> dict:
+            return {"advances": list(self.advances)}
+
+    tape = RuntimeTape(
+        observations=(),
+        camera_samples=(
+            CameraSample("camera-a", "inside", 0.0, 0),
+            CameraSample("camera-b", "outside", 0.0, 0),
+            CameraSample("camera-a", "inside", 100.0, 1),
+            CameraSample("camera-b", "outside", 110.0, 1),
+        ),
+    )
+    runtime = RecordingRuntime()
+
+    replay_runtime_tape(runtime, tape, advance_period_ms=50.0)
+
+    assert runtime.advances == pytest.approx([0.0, 50.0, 100.0])
+
+
 def test_runtime_tape_replay_prefers_settlement_only_flush() -> None:
     class RecordingRuntime:
         settle_ms = 3_000.0

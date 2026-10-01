@@ -510,7 +510,7 @@ def evaluate_installed_traces(
     model_path: Path,
     start_observe_seconds: float | None = None,
 ) -> dict[str, Any]:
-    runtime_source_sha256 = source_bindings()
+    runtime_source_sha256 = source_bindings(scored_runtime_only=True)
     model, checkpoint_metadata = _load_checkpoint(model_path)
     checkpoint_start_observe_seconds = float(
         checkpoint_metadata.get("start_observe_seconds", DEFAULT_START_OBSERVE_SECONDS)
@@ -645,7 +645,7 @@ def evaluate_installed_traces(
             "metrics": _score_settled_events(aligned_events, truth),
         }
 
-    require_stable_source_binding(runtime_source_sha256)
+    require_stable_source_binding(runtime_source_sha256, scored_runtime_only=True)
     return {
         "schema_version": 1,
         "purpose": "Score reviewed installed-camera Passage lifecycle windows with an explicit model checkpoint",
@@ -961,8 +961,9 @@ def evaluate_installed_scene_crossing(
     trace_dir: Path,
     ground_truth_path: Path,
     model_path: Path,
+    fixed_feature_hz: float | None = None,
 ) -> dict[str, Any]:
-    runtime_source_sha256 = source_bindings()
+    runtime_source_sha256 = source_bindings(scored_runtime_only=True)
     truth = json.loads(ground_truth_path.read_text(encoding="utf-8"))
     if not isinstance(truth, Mapping):
         raise ValueError("installed Passage ground truth must be a JSON object")
@@ -1005,12 +1006,20 @@ def evaluate_installed_scene_crossing(
         last_sample_total = sample_total
         score_trace.append(dict(latest))
 
-    snapshot = replay_runtime_tape(runtime, tape, on_advance=capture_scores)
+    advance_period_ms = (
+        None if fixed_feature_hz is None else 1_000.0 / float(fixed_feature_hz)
+    )
+    snapshot = replay_runtime_tape(
+        runtime,
+        tape,
+        on_advance=capture_scores,
+        advance_period_ms=advance_period_ms,
+    )
     events = settled_events_from_snapshot(
         snapshot,
         stream_id=str(truth.get("session_id", "installed-scene-crossing")),
     )
-    require_stable_source_binding(runtime_source_sha256)
+    require_stable_source_binding(runtime_source_sha256, scored_runtime_only=True)
     return {
         "schema_version": 1,
         "purpose": "Evaluate complete anonymous joint-scene Passage runtime on reviewed installed traces",
@@ -1033,6 +1042,7 @@ def evaluate_installed_scene_crossing(
         },
         "runtime": {
             "mode": snapshot.get("mode"),
+            "fixed_feature_hz": fixed_feature_hz,
             "thresholds": snapshot.get("thresholds"),
             "sample_total": snapshot.get("sample_total"),
             "inference_total": snapshot.get("inference_total"),
@@ -1294,6 +1304,11 @@ def main(argv: Sequence[str] | None = None) -> None:
             "decision; omitted uses checkpoint timing (legacy checkpoints imply 1.0 s)"
         ),
     )
+    parser.add_argument(
+        "--fixed-feature-hz",
+        type=float,
+        help="evaluation-only fixed wall-clock advance rate for joint-scene replay",
+    )
     parser.add_argument("--report", type=Path)
     args = parser.parse_args(argv)
     if args.scene_crossing_model is not None:
@@ -1303,8 +1318,11 @@ def main(argv: Sequence[str] | None = None) -> None:
             trace_dir=args.trace_dir,
             ground_truth_path=args.ground_truth,
             model_path=args.scene_crossing_model,
+            fixed_feature_hz=args.fixed_feature_hz,
         )
     else:
+        if args.fixed_feature_hz is not None:
+            parser.error("--fixed-feature-hz applies only to --scene-crossing-model")
         if args.model is None:
             raise RuntimeError("installed lifecycle model was not resolved")
         report = evaluate_installed_traces(

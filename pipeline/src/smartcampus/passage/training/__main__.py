@@ -10,10 +10,23 @@ import subprocess
 import sys
 from typing import Sequence
 
+from .resource_policy import (
+    configure_development_environment,
+    exclusive_heavy_job,
+    lower_current_process_priority,
+    print_resource_summary,
+    with_default_dataset_workers,
+)
+
 _REPO_ROOT = Path(__file__).resolve().parents[5]
 _VIDEO_HARNESS = _REPO_ROOT / "pipeline" / "validation" / "video_agent_harness.py"
 _CURRENT_MANIFEST = _REPO_ROOT / "pipeline" / "validation" / "ground_truth" / "passage_current_real_benchmark.json"
-_CURRENT_REFERENCE = _REPO_ROOT / "output" / "passage" / "scene-crossing-v46-lost-tracklets.pt"
+_CURRENT_REFERENCE = (
+    _REPO_ROOT
+    / "output"
+    / "passage"
+    / "scene-crossing-p043-dense-crowd-mixed-cadence.pt"
+)
 
 COMMANDS = {
     "status": (None, "Show the current reference, deployment mode, and benchmark inventory"),
@@ -87,7 +100,16 @@ def main(argv: Sequence[str] | None = None) -> None:
     module_name, _ = COMMANDS[args.action]
     if module_name is None:
         raise RuntimeError(f"no dispatch target for {args.action}")
-    import_module(f".{module_name}", package=__package__).main(remaining)
+    if remaining in (["--help"], ["-h"]):
+        import_module(f".{module_name}", package=__package__).main(remaining)
+        return
+    configure_development_environment()
+    lower_current_process_priority()
+    print_resource_summary()
+    if args.action == "train":
+        remaining = with_default_dataset_workers(remaining)
+    with exclusive_heavy_job(_REPO_ROOT, action=args.action):
+        import_module(f".{module_name}", package=__package__).main(remaining)
 
 
 if __name__ == "__main__":

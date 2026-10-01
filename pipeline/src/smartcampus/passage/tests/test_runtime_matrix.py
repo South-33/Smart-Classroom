@@ -204,6 +204,29 @@ def test_shared_source_binding_rejects_runtime_source_change(tmp_path: Path) -> 
         source_binding.require_stable_source_binding(binding, root=tmp_path)
 
 
+def test_shared_source_binding_ignores_unrelated_runtime_and_launcher_changes(
+    tmp_path: Path,
+) -> None:
+    passage = tmp_path / "pipeline/src/smartcampus/passage/scene_crossing.py"
+    passage.parent.mkdir(parents=True, exist_ok=True)
+    passage.write_text("stable", encoding="utf-8")
+    remote = tmp_path / "pipeline/src/smartcampus/runtime/remote_server.py"
+    remote.parent.mkdir(parents=True, exist_ok=True)
+    remote.write_text("before", encoding="utf-8")
+    launcher = tmp_path / "dev.ps1"
+    launcher.write_text("before", encoding="utf-8")
+
+    binding = source_binding.source_bindings(tmp_path, scored_runtime_only=True)
+    remote.write_text("after", encoding="utf-8")
+    launcher.write_text("after", encoding="utf-8")
+
+    source_binding.require_stable_source_binding(
+        binding,
+        root=tmp_path,
+        scored_runtime_only=True,
+    )
+
+
 def test_runtime_matrix_rejects_nested_process_pools(tmp_path: Path) -> None:
     with pytest.raises(SystemExit):
         runtime_matrix.main(

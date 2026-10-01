@@ -90,6 +90,12 @@ Passage events are anonymous, and the configured Passage runtime is observationa
 shadow. There is currently no engine path that turns its crossing events into named
 attendance entries; changing only `shadow` does not add that integration.
 
+Attendance history has one resolved event stream. Journal observations are primary;
+recording-derived evidence may fill gaps but must not replace a journal timestamp for
+the same fact. The remote server owns that precedence and exact-footage enrichment.
+Dashboard clients render the returned events instead of maintaining a second merge
+policy in the browser.
+
 When investigating a late first-seen time, trace the exact recording through person
 detection, face opportunity/quality, PAD, identity acceptance, crossing evidence and the
 attendance consumer. A person recognized inside while leaving may have entered earlier;
@@ -144,6 +150,12 @@ The Jetson is also the authority for recorded wall time. Attendance events carry
 The host clock is disciplined by the operating system, not by SmartCampus. Keep the Jetson timezone at `Asia/Phnom_Penh` and systemd NTP enabled/synchronized; do not add a second application cron or clock-correction loop. Recording timestamps use the Jetson clock plus monotonic/source timing so NTP corrections do not rewrite media order.
 
 `samples.jsonl` is evidence, not a second clock. It preserves the saved per-frame detector/tracker/pose/identity state used by review overlays and offline validation. Media alignment comes from the timing index; clients must not reconstruct wall time from encoded frame number when source timing exists.
+
+Recording review uses source-indexed still-frame requests because the UI needs exact
+wall-clock seeking, paired-camera alignment, and overlays from saved evidence. The day
+catalog has a compact review view plus revision checks so paused polling does not resend
+unchanged catalogs. Do not replace this with approximate encoded-video seeking unless
+the replacement preserves the same exact source-timing contract.
 
 Automatic recordings have one production root: `output/automatic_recordings`. Each session directory is self-contained: `manifest.json` is the session/catalog summary, `timing.jsonl` owns exact wall/source/media alignment, `samples.jsonl` owns saved model/tracker/identity evidence, and the paired camera media files own pixels. Keep those roles separate; do not add a second recording database or reconstruct timing from filenames/frame numbers.
 

@@ -279,6 +279,7 @@ def generate_family(spec: Mapping[str, Any], *, count: int, split: str, base_see
                 "near_offset_x_m", "near_y_m", "sweep_width_m", "sweep_depth_m",
                 "exit_crossing_offset_x_m", "retreat_x_m", "retreat_y_m",
                 "entry_excursion_x_m", "entry_excursion_y_m",
+                "entry_source_y_m",
                 "start_y_m", "goal_x_m", "goal_y_m", "body_radius_m",
             }:
                 raise ValueError("unknown actor fields; recorded boxes/poses are not synthetic parameters")
@@ -307,11 +308,19 @@ def generate_family(spec: Mapping[str, Any], *, count: int, split: str, base_see
                 retreat_y_m=_numeric(params.get("retreat_y_m", 1.20), rng),
                 entry_excursion_x_m=_numeric(params.get("entry_excursion_x_m", 0.0), rng),
                 entry_excursion_y_m=_numeric(params.get("entry_excursion_y_m", 0.0), rng),
+                entry_source_y_m=_numeric(params.get("entry_source_y_m", -1.45), rng),
             )
             if actor.sweep_width_m <= 0.0:
                 raise ValueError("synthetic sweep_width_m must be positive")
             if actor.entry_excursion_x_m < 0.0 or actor.entry_excursion_y_m < 0.0:
                 raise ValueError("synthetic entry excursion distances must be non-negative")
+            if scenario in {"inside_edge_entry_left", "inside_edge_entry_right"} and not (
+                -1.45 <= actor.entry_source_y_m < 0.0
+            ):
+                raise ValueError(
+                    "synthetic edge-entry source depth must remain outside the partition "
+                    "within -1.45 <= entry_source_y_m < 0"
+                )
             if scenario in {
                 "inside_edge_exit_left",
                 "inside_edge_exit_right",

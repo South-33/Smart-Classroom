@@ -19,6 +19,8 @@ import subprocess
 import sys
 from typing import Any, Mapping, Sequence
 
+from .resource_policy import recommended_dataset_workers
+
 from .source_binding import (
     artifact_binding,
     binding_sidecar_path,
@@ -367,7 +369,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     parser.add_argument("--local-multiplicity", type=int, default=0)
     parser.add_argument("--handoff-robustness", type=int, default=0)
     parser.add_argument("--dataset-workers", type=int, default=1)
-    parser.add_argument("--parallelism", type=int, default=4)
+    parser.add_argument("--parallelism", type=int, default=recommended_dataset_workers())
     parser.add_argument(
         "--report-dir",
         type=Path,

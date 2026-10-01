@@ -62,9 +62,9 @@ One batch claims distinct sessions, renders their normal first-look timelines in
 
 First-look timelines also report a conservative pixel-only `possible_low_texture_occlusion:<camera>` quality flag when at least 80% of sampled frames have very little structure/contrast. This exists only to save review time on cases such as a lens being physically covered: it may justify **skipping dense refinement or leaving the interval UNKNOWN**, but it must never create `no_crossing` truth or suppress visual inspection by itself. A real Sep-22 covered inside camera measured 100% low-texture with p05-p95 range ~6, while a dim-but-usable classroom measured ~123 and was not flagged.
 
-First-look batching also has a default **96 MiB source-work budget**. Candidate video sizes are checked before leases are acquired; sessions that would push the batch over the budget are skipped for that batch and remain available to other agents. A single candidate larger than the whole budget is **deferred while smaller fresh sessions can fill the batch**, instead of monopolizing the first slot. If nothing smaller can be packed, the highest-ranked oversized candidate is still rendered as an explicit singleton fallback, so large sessions cannot starve forever. This prevents a run of 100+ MiB clips from turning a breadth-first sweep into repeated one-session batches. Batch stdout distinguishes `oversized_source_candidate_count` (all oversized candidates encountered) from `skipped_oversized_source_candidate_count` (oversized candidates actually left out), reports whether an oversized singleton fallback was used, and exposes `source_budget_underfilled` / `source_budget_unfilled_slots` when the requested batch size could not be packed under the cap. On a live Sep-22 check the packer skipped two oversized candidates, still filled all four requested slots under the cap, and completed in about **5.7 s**.
+First-look batching also has a default **96 MiB source-work budget** for fresh Passage-selected breadth-first work. Candidate video sizes are checked before leases are acquired; sessions that would push the batch over the budget are skipped for that batch and remain available to other agents. A single candidate larger than the whole budget is **deferred while smaller fresh sessions can fill the batch**, instead of monopolizing the first slot. If nothing smaller can be packed, the highest-ranked oversized candidate is still rendered as an explicit singleton fallback, so large sessions cannot starve forever. Once a homogeneous batch is in the `review_started` cleanup tier, the effective budget automatically doubles to **192 MiB**. Candidate-blind no-Passage breadth-first batches use **384 MiB** when the caller keeps the default budget; those recordings are often longer, and a live Sep-22 check filled 4/4 blind slots in about 10 seconds instead of letting one roughly 95 MiB recording force a singleton. An explicit `--max-source-mb` remains an explicit override. Batch stdout reports the base/effective budgets, packing/underfill counters, elapsed render time and staged transport bytes so future tuning is measured rather than guessed.
 
-Each first-look batch is also **homogeneous in provenance and review tier**. Once the first selected candidate establishes `selection_integrity`, candidates from another selection regime are skipped rather than mixed into the same transport/review batch. Likewise, a batch that starts from `unreviewed` work does not backfill remaining slots with `review_started` cleanup just because those sessions are smaller and fit the byte budget; partially reviewed work waits for its own later batch. In particular, Passage-selected audit windows and candidate-blind discovery work cannot silently share one batch receipt. The skipped provenance/review-status counts are surfaced in stdout so filtering is visible rather than implicit.
+Each first-look batch is also **homogeneous in provenance and review tier**. Once the first selected candidate establishes `selection_integrity`, candidates from another selection regime are skipped rather than mixed into the same transport/review batch. A session that already has meaningful review state under a different provenance is also skipped **before a lease is taken**, instead of failing later during render and wasting a batch slot. Likewise, a batch that starts from `unreviewed` work does not backfill remaining slots with `review_started` cleanup just because those sessions are smaller and fit the byte budget; partially reviewed work waits for its own later batch. In particular, Passage-selected audit windows and candidate-blind discovery work cannot silently share one batch receipt. The skipped provenance/review-status counts are surfaced in stdout so filtering is visible rather than implicit.
 
 After inspecting a first-look batch locally, escalate only the ambiguous subset in one remote call instead of one session at a time:
 
@@ -72,15 +72,15 @@ After inspecting a first-look batch locally, escalate only the ambiguous subset 
 .\dev.ps1 jetson passage-review refine --batch <batch-id> --fps 8 --frames 64 --sessions <id1>,<id2>
 ```
 
-`refine` inherits and renews the source batch leases, renders the selected dense sheets concurrently (four workers by default), and mirrors one new refinement bundle. Unknown session IDs fail loudly instead of producing an empty success. Each refined session also gets one uniquely named `dense_overview_<session-id>.jpg` made from the original sheet pages; this is a fast LLM visual index, not replacement evidence. Open an individual sheet page only when the overview shows a handoff that needs closer timing. Dense pages stay JPEG because a WebP experiment cut transfer bytes substantially but increased Jetson encode latency enough to make the end-to-end refine slower; the lean transport bundle was the better optimization.
+`refine` inherits and renews the source batch leases, renders the selected dense sheets concurrently (four workers by default), and mirrors one new refinement bundle. Unknown session IDs fail loudly instead of producing an empty success. Dense/native visual indexes are bounded to **four sheet pages per overview image**; short refinements retain the familiar `dense_overview_<session-id>.jpg`, while long native runs produce numbered overview chunks. This avoids turning 20+ native pages into one unreadably tall image while preserving every original sheet page for exact timing checks. Open individual pages only around a transition that needs tighter timing. Dense pages stay JPEG because a WebP experiment cut transfer bytes substantially but increased Jetson encode latency enough to make the end-to-end refine slower; the lean transport bundle was the better optimization. Refinement receipts include sheet-page count, render seconds and staged bytes.
 
-After visually reviewing exact intervals, write several decisions in one round trip instead of one SSH call per label. The local JSON may be an array or `{ "decisions": [...] }`. A normal truth decision contains `session_id`, `truth`, `start_seconds`, `end_seconds`, optional `case_id`/`notes`, and optional `camera_role`. When a window has genuinely been inspected but remains unresolved, use `action: "defer"` with the same interval plus `reason` (`ambiguous`, `camera_occluded`, `insufficient_evidence`, `needs_native`, or `other`) instead of inventing truth:
+After visually reviewing exact intervals, write several decisions in one round trip instead of one SSH call per label. The local JSON may be an array or `{ "decisions": [...] }`. For a legacy empty review whose evidence packet predates review-level provenance, the object form may also carry `"selection_integrity": "candidate_blind_navigation"` or `"passage_output_selected_audit"`; `apply` records it only before any findings, reviewed intervals, deferrals, or retractions exist and refuses later provenance changes. A normal truth decision contains `session_id`, `truth`, `start_seconds`, `end_seconds`, optional `case_id`/`notes`, and optional `camera_role`. When a window has genuinely been inspected but remains unresolved, use `action: "defer"` with the same interval plus `reason` (`ambiguous`, `camera_occluded`, `insufficient_evidence`, `needs_native`, `source_unavailable`, or `other`) instead of inventing truth. If later review shows an existing finding was wrong, use `action: "retract"` with its `case_id` and a `reason`; the finding is removed from active truth, its original content is retained in `retractions`, and reviewed coverage is rebuilt from the remaining active findings:
 
 ```powershell
 .\dev.ps1 jetson passage-review label-batch --batch <batch-id> --decisions decisions.json
 ```
 
-`label-batch` uses the existing idempotent per-session label writer and the same authoritative `review.json` for non-truth deferrals. Deferred spans are stored under `deferred_intervals`; they are **not** added to `findings` or `reviewed_intervals`, never promote as benchmark truth, and never imply `no_crossing`. Successful labels/deferrals release only their own source-batch lease and are mirrored back in one receipt bundle. A failed session remains claimed for correction rather than silently losing work. When a batch is intentionally abandoned or all useful cases have been handled, release any remaining leases without deleting review state: `.\dev.ps1 jetson passage-review release --batch <batch-id>`.
+`label-batch` uses the existing idempotent per-session label writer and the same authoritative `review.json` for non-truth deferrals and audited retractions. Deferred spans are stored under `deferred_intervals`; they are **not** added to `findings` or `reviewed_intervals`, never promote as benchmark truth, and never imply `no_crossing`. Retractions stay in `retractions` for audit but are ignored by queue de-duplication and promotion. Successful labels/deferrals/retractions release only their own source-batch lease and are mirrored back in one receipt bundle. A failed session remains claimed for correction rather than silently losing work. When a batch is intentionally abandoned or all useful cases have been handled, release any remaining leases without deleting review state: `.\dev.ps1 jetson passage-review release --batch <batch-id>`.
 
 The normal `day`/`batch` sweep skips Passage emissions inside deferred spans so ambiguous or camera-occluded windows do not cycle forever through the low-hanging-fruit pass. The day summary reports `deferred_interval_count` and `deferred_passage_event_count` separately from reviewed truth. Use `--include-deferred` on `day` or `batch` for an explicit later cleanup/native pass; the defer records remain visible in the summary even when included again.
 
@@ -102,7 +102,9 @@ The retained production archive lives on the Jetson. **Do not mirror whole recor
 .\dev.ps1 jetson passage-review label --session <session-id> --truth entry --start <start> --end <end>
 ```
 
-`passage-review` sends the current local harness source over SSH without deploying or restarting services. The Jetson keeps the authoritative generated review state at `output/passage/reviews/<session-id>`, so another agent can resume without redoing reviewed work. Remote `day` also takes a short **session-level lease** on the returned work item; simultaneous agents therefore receive different recording sessions and cannot race on the same `review.json`. The lease expires automatically after 20 minutes if an agent disappears. Use `day --peek` for a read-only inventory that does not reserve work. Inventory reports distinguish total pending work from work currently available after active leases. After `inspect` or `label`, only that small review/evidence directory is mirrored to `output/passage/jetson_reviews/<session-id>` on the workstation. The day planner also receives the local canonical benchmark SHA-256 and fails closed if the Jetson benchmark manifest has drifted, rather than silently re-offering already-certified work.
+When source retention has already removed a day's recordings, audit completion from canonical review state instead of trusting source-backed `day --peek` counts: `.\dev.ps1 jetson passage-review audit --date YYYY-MM-DD`. The audit ignores scratch directories, cleans expired claims, and reports zero-state canonical reviews, active deferrals, active claims, unresolved missing provenance, and invalid review JSON. Legacy review copies already represented in the canonical benchmark are reported separately, while benchmark audit remains the provenance authority for their frozen truth. A day is review-state complete only when the unresolved sets are empty; this does not imply that unknown spans became negative truth.
+
+`passage-review` sends the current local harness source over SSH without deploying or restarting services. The Jetson keeps the authoritative generated review state at `output/passage/reviews/<session-id>`, so another agent can resume without redoing reviewed work. Remote `day` also takes a short **session-level lease** on the returned work item; simultaneous agents therefore receive different recording sessions and cannot race on the same `review.json`. A lease also writes an expiring marker beside the source recording, allowing recorder retention to protect a clip while it is actively being reviewed; renewal extends the same deadline and release/expiry removes the protection, so review cannot pin archive footage indefinitely. Use `day --peek` for a read-only inventory that does not reserve work. Inventory reports distinguish total pending work from work currently available after active leases. Batched/refined workstation mirrors **merge interval-keyed evidence** into the existing session mirror instead of deleting earlier evidence, while newer same-path state such as `review.json` still overwrites the old copy. Single-session `inspect` uses the same idea but stages only the newly rendered packet plus current state before transfer, so an old native review tree is not downloaded again on every refinement. State-only actions such as `label`, `retract`, `resolve-defer`, and `apply` mirror only `review.json`. Full-directory mirroring is reserved for explicit `sync` and freeze workflows. This matters when raw source later expires and keeps transfer cost proportional to new work rather than review history. The wrapper also reports transfer MiB and seconds. The day planner receives the local canonical benchmark SHA-256 and fails closed if the Jetson benchmark manifest has drifted, rather than silently re-offering already-certified work.
 
 Carry `next_action.selection_integrity` from `day` into `inspect --selection-integrity ...` when the queue used candidate output for selection. In particular, Passage-fired audit windows must remain `passage_output_selected_audit`; they must never be rewritten as candidate-blind truth. For sessions where one visual packet yields multiple reviewed findings, use `label --keep-claim` on intermediate findings and let the final label release the session lease.
 
@@ -142,7 +144,7 @@ The tested visual policy is:
 - **trail** - optional motion-localization diagnostic. It is useful for "where did motion occur?", but long/large-person trails smear actions together and it is not final truth evidence. In local real-clip tests it was also several times slower to render than the aligned timeline;
 - **meta** - zero-pixel expert drill-down into the same navigation metadata the harness uses. In blind mode it exposes safe YOLO/pose/SFSORT/timing summaries plus explicit recording/detector availability and dark-gate luma diagnostics. An unavailable sample is an observation gap: the harness does not turn it into a track loss/birth, hard-negative candidate, or `no_crossing` cue. Use `--meta-bin 0.25` or `0.1` for finer temporal detail. With a bounded `--from/--to` range, `--full` also includes up to 64 sanitized per-sample rows with bbox/pose/track/timing fields; Passage and identity fields stay hidden.
 
-Focused cadence should escalate rather than start dense. Around **2 FPS is too sparse for reliable direction** on short crossings. **4-6 FPS** is a good normal focused view, **8 FPS** is the ambiguity escalation, and **native saved FPS** is the final every-saved-frame proof mode. `--fps native` means native; it is not silently reduced to the `--frames` budget. Native pages are presentation chunks only.
+Focused cadence should escalate rather than start dense. Around **2 FPS is too sparse for reliable direction** on short crossings. **4-6 FPS** is a good normal focused view, **8 FPS** is the ambiguity escalation, and **native saved FPS** is the final every-saved-frame proof mode. `--fps native` means native; it is not silently reduced to the `--frames` budget. Native pages are presentation chunks only. Explicit focused ranges use range/cadence-specific evidence directories so tightening one subspan no longer overwrites a different focused review from the same session.
 
 The main expert controls stay on the same command: `--from/--to` (aliases for `--start/--end`), `--fps <number>|native`, `--frames`, `--camera inside|outside|both`, `--view auto|timeline|sheet|trail|both|meta`, `--camera-width`, grid columns and explicit mixed `--segments`. A segment recipe may also use `"fps": "native"`. Generated/rendered frames are not called reviewed until the reviewer actually inspects them.
 
@@ -185,26 +187,36 @@ Audit it without loading a model:
 .\dev.ps1 validate passage bench --audit
 ```
 
-The audit validates the manifest, ground-truth schema, source video hashes, review provenance and replay-source hash binding. It also reports what the benchmark actually contains.
+The audit validates the manifest, ground-truth schema, source video hashes, review provenance and replay-source hash binding. It also reports what the benchmark actually contains. Aggregate sessions must additionally have candidate output confirmed hidden before truth, candidate-blind selection provenance (explicitly recorded or preserved by a legacy `blind_review` record), and at least 10 FPS source evidence. Candidate-seen, nonblind-selected, legacy-unknown, and lower-rate material may remain in the manifest for diagnosis but must be `aggregate_metrics: false`.
 
-Current inventory after the October 1 benchmark expansion:
+For a label-centered pixel challenge of the frozen benchmark itself, use:
+
+```powershell
+.\dev.ps1 validate video audit-benchmark-labels --output-dir output/passage/benchmark_label_audit
+```
+
+This command renders synchronized inside/outside pixels around every frozen crossing and hard-negative interval without opening Passage candidate output. It is a **re-audit surface**, not new candidate-blind discovery: the windows are selected from already-frozen truth so an agent can challenge existing labels quickly. Missing source material remains in the inventory as `source_unavailable` instead of silently disappearing.
+
+Current inventory after the October 2 quality re-audit:
 
 | Item | Count |
 | --- | ---: |
-| sessions | 33 |
-| aggregate sessions | 30 |
-| labelled crossing events, all | 27 |
-| labelled crossing events in aggregate metrics | 20 |
-| reviewed hard-negative intervals, all | 50 |
-| reviewed hard-negative intervals in aggregate metrics | 43 |
-| video-agent reviewed sessions | 27 |
+| sessions | 48 |
+| aggregate sessions | 40 |
+| labelled crossing events, all | 36 |
+| labelled crossing events in aggregate metrics | 23 |
+| reviewed hard-negative intervals, all | 59 |
+| reviewed hard-negative intervals in aggregate metrics | 45 |
+| video-agent reviewed sessions | 42 |
 | older reviews whose reviewer identity was not recorded | 6 |
 
-All 33 current benchmark sessions have frozen source hashes; the audit verifies all locally materialized source recordings and replay traces against those hashes. The benchmark audit currently reports no provenance errors or warnings.
+All 48 current benchmark sessions have frozen source hashes and all 48 replay traces bind back to those hashes. Source recordings are currently materialized for 47/48 sessions; the old July legacy source is no longer materialized locally. The October 2 label-centered re-audit accounted for all **95 frozen labelled intervals**: 87 intervals across those 47 source-ready sessions were re-rendered into 54 compact synchronized audit pages and visually challenged, with no obvious crossing/direction contradiction or hard-negative transfer found. The remaining eight frozen intervals belong to the source-unavailable July legacy session, which is diagnostic-only. This re-audit is a consistency challenge on top of the original dense/native visual reviews; it does not turn sparse challenge pages into new no-crossing truth.
 
-Three sessions are intentionally non-aggregate. Two Sep-29 sessions are diagnostic-only because one has only 2 FPS saved context for pixel re-tracking and one crowded multi-crossing session had candidate metadata seen during earlier review. A Sep-22 live-audit session is also diagnostic-only because deployed Passage output selected its review window before truth. All remain visible for diagnosis without affecting aggregate metrics.
+The current aggregate set contains **28 explicitly provenance-tagged candidate-hidden sessions** and **12 older candidate-hidden `blind_review` sessions**. The latter retain older-format provenance but explicitly record candidate output as unopened and a blind review path/tag; they remain aggregate-eligible without inventing retroactive `selection_integrity`. The benchmark audit currently reports no quality-contract failures, provenance errors or source/replay hash errors.
 
-The latest expanded scoring run of `scene-crossing-v46-lost-tracklets.pt` on the 20 aggregate truth events reports **14 TP / 2 FP / 6 FN**, plus one wrong-direction candidate and four emitted events outside labelled coverage. The new Sep-25 additions include one correctly detected exit, one missed entry, and one clean simultaneous-distinct-people hard negative. This is evaluation evidence only; it is not a reason to fit the model to these real sessions.
+Eight sessions are intentionally non-aggregate. The legacy four-crossing session remains diagnostic because candidate blinding was not recorded; the Sep-26 post-hoc exit remains diagnostic because candidate output was already seen; and the Sep-26 `20260926_120949_d2392550`, Sep-29 `20260929_134622_30e4d0cd`, and October 1 `20261001_072441_0b491fda` sources are below the aggregate source-rate floor. The crowded Sep-29 multi-crossing session remains diagnostic because candidate metadata was seen during its earlier review, and the Sep-22 live-audit session remains diagnostic because deployed Passage output selected its review window before truth. The Sep-18 `20260918_141559_90d3b065` truth is visually valid, but its own provenance states that a historical Passage-event count selected the session for review, so it is diagnostic rather than candidate-blind aggregate evidence. All eight remain useful for diagnosis without affecting aggregate metrics.
+
+The current development reference, `scene-crossing-p043-dense-crowd-mixed-cadence.pt`, reports **19 TP / 2 FP / 4 FN** on the 23 quality-eligible aggregate truth events, with no wrong-direction or duplicate event. That is **0.905 reviewed-coverage precision, 0.826 recall and 0.864 F1**. The four false negatives are the Sep-25 small-group exit (`20260925_151035_8665c90a`), the second exit in the Sep-25 sequential-exit session (`20260925_114149_dd541aaa`), the candidate-blind Sep-30 crowded exit (`20260930_085835_5de6c168`), and the October 1 simultaneous-people entry (`20261001_073012_609c24ff`). The Sep-30 miss is especially useful because its reviewed hard-negative immediately before the crossing contains multiple people without a transfer; P043 stays quiet there, then peaks only around **0.413** on the true exit against its **0.45** event threshold. Do not tune that threshold from real data. The two reviewed false positives are `20260923_083353_8a514ddc` and `20260923_071725_e6362a98`. The candidate-blind Sep-30 two-exit sequence (`20260930_095735_ab7965ce`) is detected cleanly at 2 TP / 0 FP / 0 FN despite another person already being outside. The October 1 false-transfer hard negative (`20261001_090435_bb92036c`) remains especially informative: its P043 neural entry peak reaches **0.622** against the **0.45** threshold, yet runtime support suppresses the event. These real recordings remain evaluation-only; no reviewed real labels entered training, epoch selection, decoder selection or thresholds.
 
 The benchmark should still grow substantially. The important next dataset task is to review more dates/hours from the retained archive, especially clean low-crowd positives, entry/exit balance, crowded multi-person cases, simultaneous distinct people across cameras, near-door same-side behavior, tracker churn, partial-body/occlusion, and lighting/timing gaps.
 
@@ -236,6 +248,37 @@ After a real failure is understood, reproduce the situation synthetically and ch
 
 No separate research-state authorization file is required. The guardrail is simpler: **real data never enters the optimizer**.
 
+### Developer laptop performance profile
+
+The main Windows development laptop currently has a Ryzen 5 7640HS (6C/12T),
+about 15.2 GiB usable RAM, and an RTX 4060 Laptop GPU with 8 GiB VRAM. Passage
+development should use the host resource policy in
+`smartcampus.passage.training.resource_policy` rather than launching unconstrained
+Python pools.
+
+Measured October 1, 2026 settings for this host:
+
+- synthetic generation: **2 process workers**, one compute thread per worker,
+  chunksize 1, below-normal process priority;
+- neural training: CUDA, deterministic float32, **batch size 16**;
+- CUDA batches: pinned host memory plus non-blocking host-to-device transfers;
+- only one heavy Passage `train` or `bench` command at a time.
+
+A representative 28-world synthetic build took 20.6 s with the old worker setup,
+and the tuned two-worker/single-thread setup completed the same-size representative
+build in 16.3 s. Three or four workers were slower and drove system memory into the
+94-97% range. On the current 130-example GPU throughput probe, pinned/non-blocking
+batch-16 training improved from about 49.9k to 67.2k valid temporal steps/s. Batch
+32 was no faster and batch 64 was substantially slower. TF32 was roughly 11% faster
+in the isolated GPU loop, but is not the default because the total workflow is
+CPU-generation dominated and preserving comparable deterministic float32 training
+is more valuable than that small end-to-end gain.
+
+The front door auto-selects the host worker count. Override only when needed with
+`SMARTCAMPUS_PASSAGE_DATASET_WORKERS`; set it to `1` for a quieter low-CPU run.
+Concurrent heavy jobs are rejected unless
+`SMARTCAMPUS_PASSAGE_ALLOW_CONCURRENT=1` is set deliberately.
+
 ## Model input contract
 
 The future single model may consume causal information already emitted by the production person stack:
@@ -255,13 +298,15 @@ The training target should ultimately let the neural model own the crossing deci
 
 The best validated development reference today is:
 
-`output/passage/scene-crossing-v46-lost-tracklets.pt`
+`output/passage/scene-crossing-p043-dense-crowd-mixed-cadence.pt`
 
-It is a ~209k-parameter continuous joint-scene model using anonymous camera-local people/track history. P037 adds motion-qualified anonymous settlement around the V46 logits. P037 materially reduced the reproduced same-side pass-by false-positive family and removed the motivating Sep-28 real false positive without reducing the paired synthetic true positives.
+P043 keeps the same compact continuous joint-scene architecture and anonymous camera-local person/track inputs as V46. Its weights were first fine-tuned on a synthetic dense-crowd curriculum and then on synthetic 15/20/30 FPS domain variation. The runtime keeps motion-qualified anonymous support around the neural logits. A confirmed event whose neural evidence time falls outside its later observed source-departure/destination-arrival support pair is timestamped at that pair's midpoint; evidence already inside the physical handoff interval is left unchanged. This conditional timing rule preserves P043's current **0.864 F1** quality-clean benchmark result while restoring the fresh two-entry qualification from 1/2 to 2/2.
 
 This is an **interim reference**, not the desired final architecture, because crossing settlement still contains hand-coded logic outside the neural network.
 
-Production deployment is a separate fact. At this cleanup point, root `config.json` still selects the older `retirement_residual` Passage candidate in shadow. Do not describe V46+P037 as deployed until `config.json`, Jetson payload alignment and Jetson runtime checks prove it.
+October 1-2 architecture probes still do not justify replacing P043, but camera-local per-track temporalization is now the strongest neural direction rather than a rejected idea. The pilot uses local SFSORT IDs only to route recurrent state, never as numeric features or cross-camera identity. It exactly reproduces P043 at epoch 0 and improves an untouched 211-world synthetic holdout from **252 TP / 7 FP / 8 FN** to **255 / 6 / 5**. The previously recorded direct-neural real comparison (**20 TP / 8 FP / 3 FN** to **21 TP / 6 FP / 2 FN**) used the pre-October-2 aggregate boundary and is retained only as a historical experiment result, not as the current canonical benchmark score. It recovered the October 1 simultaneous-people entry, but still emitted too many reviewed false positives to replace the supported P043 runtime. Synthetic camera-wise counterfactual mixing provides a valid no-crossing failure family and reproduces crossing-like false scores without real labels, but counterfactual fine-tunes, live-only recurrence, live/lost partitioning, gated partitioning, anonymous all-pairs relational pooling, role-conditioned pooling, and synthetic-only decoder recalibration all traded away useful recall or failed their promotion gate. The higher-value next step is broader quality-eligible candidate-blind benchmark coverage before another architecture redesign; the next design should be driven by repeated real mechanisms rather than another suppressive residual around the same synthetic set.
+
+P043 is now the shadow candidate in both root `config.json` and the live Jetson runtime. The live Jetson model SHA-256 (`92ebb90958fa36b263039b2a3f5fc910b27bbe8471f589dd04f0671064618ac9`) matches the validated development checkpoint exactly. A 98-world off-path Jetson runtime replay and the identical laptop seed produced the same five failure worlds and the same **122 TP / 1 FP / 4 FN**, one duplicate, zero wrong-direction result (**0.980 F1**). The Jetson core-service health check is passing with zero service restarts. This is still **shadow deployment**, not an authoritative Passage decision path. The older live checkout currently lacks `output/deploy/source_manifest.json`, so the normal deployment-alignment helper cannot yet attest the whole checkout even though the live Passage config/model bytes were verified directly.
 
 Check this at any time:
 
@@ -288,5 +333,7 @@ Keep the active surface small:
 - one current model-training path.
 
 Old experiment results belong in Git history or generated receipts, not in active state machines or duplicate benchmark manifests. Delete dead helpers when their useful behavior has moved into the active path.
+
+Treat `output/passage/` as a working set, not a museum. Preserve source/replay roots referenced by the canonical benchmark, authoritative `reviews/` and `jetson_reviews/` state, and the current reference model/report. Synthetic dataset caches, temporary review transport batches, rejected checkpoints, probe scripts and old reports are disposable once their useful conclusion is captured in this document or Git history. Never apply that cleanup rule to the Jetson recording archive itself.
 
 Before committing a Passage change, run the focused tests for the touched runtime/harness, `passage bench --audit`, and `git diff --check`. Before a deployment claim, also run the Jetson alignment/performance checks.

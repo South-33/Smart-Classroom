@@ -16,6 +16,7 @@ from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
 import math
+import re
 from dataclasses import dataclass
 from pathlib import Path
 import shutil
@@ -32,10 +33,63 @@ if str(_PIPELINE_SRC) not in sys.path:
     sys.path.insert(0, str(_PIPELINE_SRC))
 
 from smartcampus.runtime.recording_sidecars import open_jsonl_text
+try:
+    from smartcampus.runtime.recording_sessions import REVIEW_LEASE_MARKER
+except ImportError:
+    # The review harness is streamed to Jetsons independently of the runtime
+    # checkout. Keep review-only lease bookkeeping compatible with older
+    # deployed recording_sessions modules while a runtime change is in flight.
+    REVIEW_LEASE_MARKER = ".review_lease.json"
 
 VIDEO_NAMES = ("camera_a.mp4", "camera_b.mp4")
+DEFAULT_BATCH_SOURCE_BYTES = 96 * 1024 * 1024
+CANDIDATE_BLIND_BATCH_SOURCE_BYTES = 384 * 1024 * 1024
 DEFAULT_SIGNALS = ("pose", "event", "id", "track")
 REVIEW_VERSION = 11
+CANONICAL_REVIEW_SESSION_RE = re.compile(r"^\d{8}_\d{6}_[0-9A-Fa-f]{8}$")
+
+
+def _review_lease_marker(session_path: Path) -> Path:
+    return session_path.resolve() / REVIEW_LEASE_MARKER
+
+
+def _write_review_lease_marker(session_path: Path, claim: Mapping[str, Any]) -> None:
+    session_path = session_path.resolve()
+    if not session_path.is_dir():
+        return
+    marker = _review_lease_marker(session_path)
+    payload = {
+        "schema_version": 1,
+        "session_id": str(claim.get("session_id") or session_path.name),
+        "owner": str(claim.get("owner") or ""),
+        "expires_at_unix": float(claim.get("expires_at_unix") or 0.0),
+        "purpose": "protect source bytes while an agent review lease is active",
+    }
+    temporary = marker.with_name(marker.name + ".tmp")
+    temporary.write_text(
+        json.dumps(payload, indent=2, sort_keys=True) + "\n",
+        encoding="utf-8",
+    )
+    temporary.replace(marker)
+
+
+def _remove_review_lease_marker(claim: Mapping[str, Any]) -> None:
+    raw_session = str(claim.get("session_path") or "").strip()
+    if not raw_session:
+        return
+    session_path = Path(raw_session)
+    marker = _review_lease_marker(session_path)
+    if not marker.is_file():
+        return
+    try:
+        marker_payload = _json(marker)
+    except (OSError, ValueError, TypeError):
+        marker.unlink(missing_ok=True)
+        return
+    marker_owner = str(marker_payload.get("owner") or "")
+    claim_owner = str(claim.get("owner") or "")
+    if not marker_owner or marker_owner == claim_owner:
+        marker.unlink(missing_ok=True)
 
 
 def _json(path: Path) -> dict[str, Any]:
@@ -202,8 +256,13 @@ def _packet_page_rows(packet: Mapping[str, Any]) -> list[Mapping[str, Any]]:
 _TRANSPORT_IMAGE_SUFFIXES = {".jpg", ".jpeg", ".png", ".webp"}
 
 
-def _stage_review_transport(review_dir: Path, staged_dir: Path) -> None:
-    """Copy only agent-useful review state and visuals into a disposable batch."""
+def _stage_review_transport(
+    review_dir: Path,
+    staged_dir: Path,
+    *,
+    image_paths: Sequence[Path] | None = None,
+) -> None:
+    """Copy agent-useful review state plus only the requested packet visuals."""
     if staged_dir.exists():
         shutil.rmtree(staged_dir)
     staged_dir.mkdir(parents=True, exist_ok=False)
@@ -211,12 +270,80 @@ def _stage_review_transport(review_dir: Path, staged_dir: Path) -> None:
         source = review_dir / name
         if source.is_file():
             shutil.copy2(source, staged_dir / name)
-    for source in review_dir.rglob("*"):
+    sources = image_paths if image_paths is not None else review_dir.rglob("*")
+    for raw_source in sources:
+        source = Path(raw_source).resolve()
         if not source.is_file() or source.suffix.lower() not in _TRANSPORT_IMAGE_SUFFIXES:
             continue
-        target = staged_dir / source.relative_to(review_dir)
+        try:
+            relative = source.relative_to(review_dir.resolve())
+        except ValueError as exc:
+            raise ValueError(f"transport image is outside review directory: {source}") from exc
+        target = staged_dir / relative
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(source, target)
+
+
+def _build_dense_overviews(
+    sheet_pages: Sequence[Path],
+    staged_dir: Path,
+    session_id: str,
+    *,
+    pages_per_overview: int = 4,
+) -> list[Path]:
+    """Build small readable indexes over dense sheet pages.
+
+    One giant native-FPS overview becomes too tall to inspect reliably. Keep
+    each index bounded to a 2x2 group while leaving the original pages intact.
+    """
+    if pages_per_overview < 1:
+        raise ValueError("pages_per_overview must be positive")
+    pages = [Path(path) for path in sheet_pages]
+    if len(pages) <= 1:
+        return []
+    overview_paths: list[Path] = []
+    chunks = [
+        pages[index:index + pages_per_overview]
+        for index in range(0, len(pages), pages_per_overview)
+    ]
+    for chunk_index, chunk in enumerate(chunks, 1):
+        tiles: list[np.ndarray] = []
+        for page_path in chunk:
+            image = cv2.imread(str(page_path))
+            if image is None:
+                continue
+            tile_width = min(840, image.shape[1])
+            tile_height = max(1, int(round(image.shape[0] * tile_width / image.shape[1])))
+            image = cv2.resize(image, (tile_width, tile_height), interpolation=cv2.INTER_AREA)
+            header = np.zeros((36, tile_width, 3), dtype=np.uint8)
+            cv2.putText(
+                header,
+                page_path.stem,
+                (10, 25),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.6,
+                (255, 255, 255),
+                1,
+                cv2.LINE_AA,
+            )
+            tiles.append(np.vstack([header, image]))
+        if not tiles:
+            continue
+        columns = min(2, len(tiles))
+        rows = math.ceil(len(tiles) / columns)
+        cell_w = max(tile.shape[1] for tile in tiles)
+        cell_h = max(tile.shape[0] for tile in tiles)
+        canvas = np.zeros((rows * cell_h, columns * cell_w, 3), dtype=np.uint8)
+        for index, tile in enumerate(tiles):
+            row_index, column_index = divmod(index, columns)
+            y0 = row_index * cell_h
+            x0 = column_index * cell_w
+            canvas[y0:y0 + tile.shape[0], x0:x0 + tile.shape[1]] = tile
+        suffix = "" if len(chunks) == 1 else f"_{chunk_index:03d}"
+        overview_path = staged_dir / f"dense_overview_{session_id}{suffix}.jpg"
+        cv2.imwrite(str(overview_path), canvas, [cv2.IMWRITE_JPEG_QUALITY, 88])
+        overview_paths.append(overview_path)
+    return overview_paths
 
 
 def _packet_cache_valid(
@@ -252,6 +379,7 @@ def _reset_stale_packet_output(
     existing: Mapping[str, Any] | None,
     *,
     preserve_review: bool = False,
+    preserve_focus: bool = False,
 ) -> None:
     """Remove only files owned by this harness before rebuilding a stale packet."""
 
@@ -272,6 +400,8 @@ def _reset_stale_packet_output(
             f"refusing to replace output not owned by the agent video harness: {output_dir}"
         )
     for name in ("overview", "focus", "contrast"):
+        if name == "focus" and preserve_focus:
+            continue
         path = output_dir / name
         if path.exists():
             if path.is_symlink() or path.resolve().parent != output_dir.resolve():
@@ -283,6 +413,20 @@ def _reset_stale_packet_output(
     index_path = output_dir / "index.json"
     if index_path.exists():
         index_path.unlink()
+
+
+def _focused_window_id(index: int, settings: Mapping[str, Any]) -> str:
+    """Stable evidence directory for one explicit review range/cadence."""
+    start_ms = int(round(float(settings["start_seconds"]) * 1000))
+    end_ms = int(round(float(settings["end_seconds"]) * 1000))
+    if settings.get("native_fps"):
+        cadence = "native"
+    elif isinstance(settings.get("sample_fps"), (int, float)):
+        cadence = f"f{int(round(float(settings['sample_fps']) * 1000)):06d}"
+    else:
+        cadence = "auto"
+    camera = str(settings.get("camera") or "both").replace("/", "_").replace("\\", "_")
+    return f"W{index:03d}_{start_ms:08d}_{end_ms:08d}_{cadence}_{camera}"
 
 
 def _samples_path(session: Path) -> Path:
@@ -598,6 +742,7 @@ def _active_review_claims(
             except OSError:
                 continue
         if float(expires) <= now:
+            _remove_review_lease_marker(claim)
             shutil.rmtree(claim_dir, ignore_errors=True)
             continue
         session_id = str(claim.get("session_id") or claim_dir.name).strip()
@@ -617,6 +762,7 @@ def _claim_review_session(
     owner: str,
     ttl_seconds: float,
     now_seconds: float | None = None,
+    session_path: Path | None = None,
 ) -> dict[str, Any] | None:
     """Atomically lease one recording session; None means another agent won."""
     if not session_id or any(
@@ -645,9 +791,14 @@ def _claim_review_session(
         "expires_at_unix": now + float(ttl_seconds),
         "purpose": "short-lived agent review lease; review.json remains authoritative",
     }
+    if session_path is not None:
+        claim["session_path"] = str(session_path.resolve())
     try:
         _write(claim_dir / "claim.json", claim)
+        if session_path is not None:
+            _write_review_lease_marker(session_path, claim)
     except Exception:
+        _remove_review_lease_marker(claim)
         shutil.rmtree(claim_dir, ignore_errors=True)
         raise
     return claim
@@ -660,6 +811,7 @@ def _renew_review_claim(
     owner: str,
     ttl_seconds: float,
     now_seconds: float | None = None,
+    session_path: Path | None = None,
 ) -> dict[str, Any] | None:
     """Renew an owned session lease or reacquire it if it expired and is free."""
     now = time.time() if now_seconds is None else float(now_seconds)
@@ -675,12 +827,18 @@ def _renew_review_claim(
             owner=owner,
             ttl_seconds=ttl_seconds,
             now_seconds=now,
+            session_path=session_path,
         )
     if str(active.get("owner") or "") != str(owner):
         return None
     claim = dict(active)
     claim["expires_at_unix"] = now + float(ttl_seconds)
+    if session_path is not None:
+        claim["session_path"] = str(session_path.resolve())
     _write(review_root / ".claims" / session_id / "claim.json", claim)
+    raw_session = str(claim.get("session_path") or "").strip()
+    if raw_session:
+        _write_review_lease_marker(Path(raw_session), claim)
     return claim
 
 
@@ -692,6 +850,12 @@ def _release_review_claim(review_path: Path) -> bool:
     claim_dir = review_root / ".claims" / session_id
     if not claim_dir.is_dir():
         return False
+    claim_path = claim_dir / "claim.json"
+    try:
+        claim = _json(claim_path) if claim_path.is_file() else {}
+    except (OSError, ValueError, TypeError):
+        claim = {}
+    _remove_review_lease_marker(claim)
     shutil.rmtree(claim_dir)
     return True
 
@@ -713,6 +877,7 @@ def release_review_claims_by_owner(
             continue
         claim_dir = review_root / ".claims" / session_id
         if claim_dir.is_dir():
+            _remove_review_lease_marker(claim)
             shutil.rmtree(claim_dir)
             released.append(session_id)
     return {
@@ -731,6 +896,7 @@ def day_plan(
     review_root: Path | None = None,
     deep_metadata: bool = False,
     include_deferred: bool = False,
+    selection_integrity: str | None = None,
     event_context_before: float = 3.0,
     event_context_after: float = 4.0,
     event_merge_gap_seconds: float = 2.0,
@@ -750,6 +916,13 @@ def day_plan(
         raise ValueError("event context must be non-negative")
     if event_merge_gap_seconds < 0 or max_event_window_seconds <= 0:
         raise ValueError("event merge gap must be non-negative and max event window positive")
+    if selection_integrity not in {
+        None,
+        "candidate_blind_navigation",
+        "passage_output_selected_audit",
+    }:
+        raise ValueError(f"unsupported selection_integrity filter: {selection_integrity!r}")
+    blind_navigation = selection_integrity == "candidate_blind_navigation"
     root = root.resolve()
     catalog_result = catalog(root, mode="discovery", date=date)
     certified: set[str] = set()
@@ -765,6 +938,7 @@ def day_plan(
 
     sessions: list[dict[str, Any]] = []
     candidates: list[dict[str, Any]] = []
+    review_selection_integrities: dict[str, set[str]] = {}
     seen_event_ids: set[str] = set()
     metadata_cache_hits = 0
     metadata_cache_misses = 0
@@ -792,15 +966,35 @@ def day_plan(
         reviewed_finding_count = 0
         reviewed_findings: list[Mapping[str, Any]] = []
         deferred_intervals: list[Mapping[str, Any]] = []
+        resolved_deferred_intervals: list[Mapping[str, Any]] = []
         for review_file in review_files:
             try:
                 saved_review = _json(review_file)
             except (OSError, ValueError, TypeError):
                 continue
             reviewed_interval_count += len(saved_review.get("reviewed_intervals") or [])
+            has_review_state = bool(
+                saved_review.get("findings")
+                or saved_review.get("reviewed_intervals")
+                or saved_review.get("deferred_intervals")
+                or saved_review.get("retractions")
+            )
+            if has_review_state:
+                review_meta = (
+                    saved_review.get("review")
+                    if isinstance(saved_review.get("review"), Mapping)
+                    else {}
+                )
+                existing_selection = str(review_meta.get("selection_integrity") or "").strip()
+                if existing_selection:
+                    review_selection_integrities.setdefault(session_id, set()).add(existing_selection)
             for interval in saved_review.get("deferred_intervals") or []:
-                if isinstance(interval, Mapping) and interval.get("status") == "deferred":
+                if not isinstance(interval, Mapping):
+                    continue
+                if interval.get("status") == "deferred":
                     deferred_intervals.append(interval)
+                elif interval.get("status") == "resolved":
+                    resolved_deferred_intervals.append(interval)
             for finding in saved_review.get("findings") or []:
                 if not isinstance(finding, Mapping) or finding.get("status") != "reviewed":
                     continue
@@ -846,15 +1040,31 @@ def day_plan(
                 for row in deferred_intervals
             )
 
+        def passage_event_resolved_defer(event: Mapping[str, Any]) -> bool:
+            at = float(event.get("at_seconds") or 0.0)
+            return any(
+                isinstance(row.get("start_seconds"), (int, float))
+                and isinstance(row.get("end_seconds"), (int, float))
+                and float(row["start_seconds"]) <= at <= float(row["end_seconds"])
+                for row in resolved_deferred_intervals
+            )
+
         reviewed_passage_event_count = sum(passage_event_already_reviewed(event) for event in events)
+        resolved_deferred_passage_event_count = sum(
+            not passage_event_already_reviewed(event) and passage_event_resolved_defer(event)
+            for event in events
+        )
         deferred_passage_event_count = sum(
-            not passage_event_already_reviewed(event) and passage_event_deferred(event)
+            not passage_event_already_reviewed(event)
+            and not passage_event_resolved_defer(event)
+            and passage_event_deferred(event)
             for event in events
         )
         pending_passage_event_count = max(
             0,
             len(events)
             - reviewed_passage_event_count
+            - resolved_deferred_passage_event_count
             - (0 if include_deferred else deferred_passage_event_count),
         )
         session_row = {
@@ -866,6 +1076,8 @@ def day_plan(
             "reviewed_passage_event_count": reviewed_passage_event_count,
             "deferred_interval_count": len(deferred_intervals),
             "deferred_passage_event_count": deferred_passage_event_count,
+            "resolved_deferred_interval_count": len(resolved_deferred_intervals),
+            "resolved_deferred_passage_event_count": resolved_deferred_passage_event_count,
             "pending_passage_event_count": pending_passage_event_count,
             "passage_events": events,
         }
@@ -901,6 +1113,7 @@ def day_plan(
             pending_events = [
                 event for event in event_window["events"]
                 if not passage_event_already_reviewed(event)
+                and not passage_event_resolved_defer(event)
                 and (include_deferred or not passage_event_deferred(event))
             ]
             if not pending_events:
@@ -927,7 +1140,7 @@ def day_plan(
         if (
             deep_metadata
             and row.get("has_people")
-            and pending_passage_event_count == 0
+            and (blind_navigation or pending_passage_event_count == 0)
             and samples_path.is_file()
         ):
             try:
@@ -949,7 +1162,7 @@ def day_plan(
                     end = float(safe.get("end_seconds") or start)
                     if end <= start:
                         continue
-                    if any(
+                    if not blind_navigation and any(
                         start < float(event_window["end_seconds"])
                         and end > float(event_window["start_seconds"])
                         for event_window in event_windows
@@ -976,10 +1189,14 @@ def day_plan(
                 session_row["safe_metadata_candidate_count"] = safe_candidate_count
             except (OSError, ValueError, RuntimeError, json.JSONDecodeError) as exc:
                 session_row["safe_metadata_error"] = f"{type(exc).__name__}: {exc}"
-        elif deep_metadata and pending_passage_event_count > 0:
+        elif deep_metadata and pending_passage_event_count > 0 and not blind_navigation:
             session_row["safe_metadata_deferred"] = "pending_passage_event_audit"
 
-        if row.get("has_people") and pending_passage_event_count == 0 and safe_candidate_count == 0:
+        if (
+            row.get("has_people")
+            and (blind_navigation or pending_passage_event_count == 0)
+            and safe_candidate_count == 0
+        ):
             start = float(row.get("first_person_at_seconds") or 0.0)
             end = float(row.get("last_person_at_seconds") or duration)
             if end <= start:
@@ -1003,10 +1220,45 @@ def day_plan(
         str(row["session_id"]),
         float(row["start_seconds"]),
     ))
+    for candidate in candidates:
+        candidate["selection_integrity"] = (
+            "passage_output_selected_audit"
+            if candidate["kind"] == "passage_event"
+            else "candidate_blind_navigation"
+        )
     total_actionable_candidate_count = len(candidates)
     total_pending_passage_window_count = sum(
         row["kind"] == "passage_event" for row in candidates
     )
+    provenance_compatible_candidates: list[dict[str, Any]] = []
+    provenance_conflicts: list[dict[str, Any]] = []
+    provenance_conflict_candidate_count = 0
+    for candidate in candidates:
+        existing_selections = review_selection_integrities.get(str(candidate["session_id"]), set())
+        if existing_selections and any(
+            existing != candidate["selection_integrity"]
+            for existing in existing_selections
+        ):
+            provenance_conflict_candidate_count += 1
+            provenance_conflicts.append({
+                **candidate,
+                "existing_selection_integrities": sorted(existing_selections),
+            })
+            continue
+        provenance_compatible_candidates.append(candidate)
+    candidates = provenance_compatible_candidates
+    if selection_integrity is not None:
+        candidates = [
+            row
+            for row in candidates
+            if row["selection_integrity"] == selection_integrity
+        ]
+        provenance_conflicts = [
+            row
+            for row in provenance_conflicts
+            if row["selection_integrity"] == selection_integrity
+        ]
+    matching_selection_candidate_count = len(candidates)
     active_claims = _active_review_claims(
         review_root,
         orphan_ttl_seconds=claim_ttl_seconds,
@@ -1045,6 +1297,16 @@ def day_plan(
                 session_id=session_id,
                 owner=owner,
                 ttl_seconds=claim_ttl_seconds,
+                session_path=(
+                    Path(str(candidate.get("session")))
+                    if candidate.get("session")
+                    else (
+                        Path(str((candidate.get("suggested_inspect") or {}).get("session")))
+                        if isinstance(candidate.get("suggested_inspect"), Mapping)
+                        and (candidate.get("suggested_inspect") or {}).get("session")
+                        else None
+                    )
+                ),
             )
             if claim is None:
                 blocked_sessions.add(session_id)
@@ -1065,9 +1327,6 @@ def day_plan(
             candidates = [selected, *[row for row in candidates if row is not selected]]
     for candidate in candidates:
         passage_selected = candidate["kind"] == "passage_event"
-        candidate["selection_integrity"] = (
-            "passage_output_selected_audit" if passage_selected else "candidate_blind_navigation"
-        )
         if passage_selected:
             candidate["suggested_inspect"] = {
                 "session": candidate["session"],
@@ -1093,6 +1352,34 @@ def day_plan(
                 "view": "auto",
             }
     next_candidate = candidates[0] if candidates else None
+    visible_sessions = sessions
+    visible_catalog_summary = dict(catalog_result["summary"])
+    if blind_navigation:
+        visible_sessions = [
+            {key: value for key, value in row.items() if "passage" not in key}
+            for row in sessions
+        ]
+        visible_catalog_summary = {
+            key: value
+            for key, value in visible_catalog_summary.items()
+            if "passage" not in key
+        }
+    passage_summary = {} if blind_navigation else {
+        "passage_event_count": sum(len(row["passage_events"]) for row in sessions),
+        "reviewed_passage_event_count": sum(
+            int(row.get("reviewed_passage_event_count") or 0) for row in sessions
+        ),
+        "deferred_passage_event_count": sum(
+            int(row.get("deferred_passage_event_count") or 0) for row in sessions
+        ),
+        "resolved_deferred_passage_event_count": sum(
+            int(row.get("resolved_deferred_passage_event_count") or 0) for row in sessions
+        ),
+        "passage_event_window_count": sum(
+            int(row.get("passage_event_window_count") or 0) for row in sessions
+        ),
+        "pending_passage_event_window_count": total_pending_passage_window_count,
+    }
     return {
         "schema_version": 1,
         "purpose": "one-day Passage review inventory and candidate queue",
@@ -1101,28 +1388,26 @@ def day_plan(
         "benchmark_manifest": None if benchmark_manifest is None else str(benchmark_manifest.resolve()),
         "review_root": str(review_root),
         "summary": {
-            **catalog_result["summary"],
+            **visible_catalog_summary,
             "quiet_session_count": sum(not bool(row.get("has_people")) for row in sessions),
-            "passage_event_count": sum(len(row["passage_events"]) for row in sessions),
-            "reviewed_passage_event_count": sum(
-                int(row.get("reviewed_passage_event_count") or 0) for row in sessions
-            ),
+            **passage_summary,
             "deferred_interval_count": sum(
                 int(row.get("deferred_interval_count") or 0) for row in sessions
             ),
-            "deferred_passage_event_count": sum(
-                int(row.get("deferred_passage_event_count") or 0) for row in sessions
+            "resolved_deferred_interval_count": sum(
+                int(row.get("resolved_deferred_interval_count") or 0) for row in sessions
             ),
-            "passage_event_window_count": sum(
-                int(row.get("passage_event_window_count") or 0) for row in sessions
-            ),
-            "pending_passage_event_window_count": total_pending_passage_window_count,
             "certified_session_count": sum(row["review_status"] == "certified" for row in sessions),
             "review_started_session_count": sum(row["review_status"] == "review_started" for row in sessions),
             "unreviewed_person_session_count": sum(
                 row["review_status"] == "unreviewed" and bool(row.get("has_people")) for row in sessions
             ),
-            "actionable_candidate_count": total_actionable_candidate_count,
+            "actionable_candidate_count": (
+                matching_selection_candidate_count if blind_navigation else total_actionable_candidate_count
+            ),
+            "provenance_conflict_candidate_count": provenance_conflict_candidate_count,
+            "selection_integrity_filter": selection_integrity,
+            "matching_selection_candidate_count": matching_selection_candidate_count,
             "available_actionable_candidate_count": len(candidates),
             "available_passage_event_window_count": sum(
                 row["kind"] == "passage_event" for row in candidates
@@ -1138,8 +1423,9 @@ def day_plan(
             ),
             "excluded_claimed_candidate_count": excluded_claimed_candidates,
         },
-        "sessions": sessions,
+        "sessions": visible_sessions,
         "candidates": candidates,
+        "provenance_conflicts": provenance_conflicts,
         "next_action": (
             {
                 "action": "inspect",
@@ -1152,11 +1438,15 @@ def day_plan(
             else {"action": "none", "reason": "no pending candidates for this day"}
         ),
         "policy": (
-            "Passage output is used only to find low-hanging review windows. "
+            (
+                "Candidate-blind navigation is ranked only from person-stack metadata; Passage output is not used to gate, rank, or describe candidates. "
+                if blind_navigation
+                else "Passage output is used only to find low-hanging review windows. "
+            )
             + (
                 "Safe person-stack sidecars narrowed active windows without deciding truth. "
                 if deep_metadata
-                else "The default pass is manifest-only for low latency; inspect a no-event session or use --deep when sidecar ranking is worth the cost. "
+                else "The default pass is manifest-only for low latency; use --deep when sidecar ranking is worth the cost. "
             )
             + "Certified sessions are inventory-only to avoid duplicate work. Pixels decide labels."
         ),
@@ -2157,7 +2447,6 @@ def plan_from_safe_samples(
                 bucket[f"{side}_max_ambiguous_tracks"] = max(
                     int(bucket[f"{side}_max_ambiguous_tracks"]), ambiguous_count
                 )
-
 
                 centers: dict[int, tuple[float, float]] = {}
                 width = float(frame_size[0]) if isinstance(frame_size, list) and len(frame_size) >= 2 else 1.0
@@ -3198,6 +3487,237 @@ def timeline_strip(
     return payload
 
 
+def benchmark_label_audit_packet(
+    benchmark_manifest: Path,
+    output_dir: Path,
+    *,
+    frames_per_interval: int = 8,
+    camera_width: int = 240,
+    intervals_per_page: int = 3,
+    workers: int = 2,
+    session_ids: Sequence[str] | None = None,
+) -> dict[str, Any]:
+    """Render compact synchronized proof pages around every frozen benchmark label.
+
+    This is a truth-quality re-audit surface, not a blind discovery surface. It
+    deliberately selects windows from already-frozen ground truth so an agent can
+    challenge those labels without opening candidate Passage output. The packet
+    never creates or changes truth by itself.
+    """
+    if not 4 <= frames_per_interval <= 24:
+        raise ValueError("frames_per_interval must be between 4 and 24")
+    if camera_width < 160:
+        raise ValueError("camera_width must be at least 160")
+    if not 1 <= intervals_per_page <= 6:
+        raise ValueError("intervals_per_page must be between 1 and 6")
+    if not 1 <= workers <= 8:
+        raise ValueError("workers must be between 1 and 8")
+
+    benchmark_manifest = benchmark_manifest.resolve()
+    output_dir = output_dir.resolve()
+    manifest = _json(benchmark_manifest)
+    raw_sessions = manifest.get("sessions") or []
+    if not isinstance(raw_sessions, list):
+        raise ValueError("benchmark manifest sessions must be a list")
+    requested = {str(value).strip() for value in (session_ids or []) if str(value).strip()}
+    rows = [
+        row for row in raw_sessions
+        if isinstance(row, Mapping)
+        and (not requested or str(row.get("session_id") or "") in requested)
+    ]
+    if requested:
+        found = {str(row.get("session_id") or "") for row in rows}
+        missing = sorted(requested - found)
+        if missing:
+            raise ValueError(f"benchmark session ids not found: {', '.join(missing)}")
+
+    def resolve_repo_path(raw: Any) -> Path:
+        value = Path(str(raw or ""))
+        return value if value.is_absolute() else (_REPO_ROOT / value)
+
+    def render_session(raw: Mapping[str, Any]) -> dict[str, Any]:
+        session_id = str(raw.get("session_id") or "").strip()
+        if not session_id:
+            raise ValueError("benchmark session row missing session_id")
+        ground_truth_path = resolve_repo_path(raw.get("ground_truth"))
+        if not ground_truth_path.is_file():
+            return {
+                "session_id": session_id,
+                "status": "ground_truth_missing",
+                "ground_truth": str(ground_truth_path),
+                "pages": [],
+            }
+        truth = _json(ground_truth_path)
+        review = truth.get("review") if isinstance(truth.get("review"), Mapping) else {}
+        source_dir_raw = str(raw.get("source_dir") or "").strip()
+        source_dir = resolve_repo_path(source_dir_raw) if source_dir_raw else None
+        aggregate_metrics = bool(raw.get("aggregate_metrics", True))
+        source_videos = truth.get("source_videos") if isinstance(truth.get("source_videos"), Mapping) else {}
+        fps_values = [
+            float(meta.get("fps"))
+            for role in ("inside", "outside")
+            if isinstance((meta := source_videos.get(role)), Mapping) and meta.get("fps")
+        ]
+        base = {
+            "session_id": session_id,
+            "aggregate_metrics": aggregate_metrics,
+            "review_kind": str(review.get("kind") or "unrecorded"),
+            "candidate_output_opened_before_truth": review.get("candidate_output_opened_before_truth"),
+            "selection_integrity": str(review.get("selection_integrity") or "").strip() or None,
+            "minimum_source_fps": min(fps_values) if fps_values else None,
+            "ground_truth": str(ground_truth_path),
+            "source_dir": None if source_dir is None else str(source_dir),
+        }
+        interval_rows: list[dict[str, Any]] = []
+        for index, event in enumerate(truth.get("events") or [], start=1):
+            if not isinstance(event, Mapping):
+                continue
+            interval_rows.append({
+                "interval_id": str(event.get("event_id") or f"event-{index:03d}"),
+                "kind": "crossing",
+                "direction": str(event.get("direction") or "").strip() or None,
+                "start_seconds": float(event.get("start_seconds") or 0.0),
+                "end_seconds": float(event.get("end_seconds") or 0.0),
+            })
+        for index, negative in enumerate(truth.get("hard_negative_intervals") or [], start=1):
+            if not isinstance(negative, Mapping):
+                continue
+            interval_rows.append({
+                "interval_id": str(negative.get("case_id") or f"hard-negative-{index:03d}"),
+                "kind": "hard_negative",
+                "direction": None,
+                "start_seconds": float(negative.get("start_seconds") or 0.0),
+                "end_seconds": float(negative.get("end_seconds") or 0.0),
+            })
+        interval_rows.sort(key=lambda row: (row["start_seconds"], row["end_seconds"], row["kind"]))
+        if source_dir is None or not source_dir.is_dir():
+            return {
+                **base,
+                "status": "source_unavailable",
+                "intervals": [{**row, "status": "source_unavailable"} for row in interval_rows],
+                "pages": [],
+            }
+        session_output = output_dir / session_id
+        rendered: list[dict[str, Any]] = []
+        for index, interval in enumerate(interval_rows, start=1):
+            start_seconds = float(interval["start_seconds"])
+            end_seconds = float(interval["end_seconds"])
+            if end_seconds <= start_seconds:
+                rendered.append({**interval, "status": "invalid_interval"})
+                continue
+            pad = 0.5 if interval["kind"] == "crossing" else 0.0
+            view_start = max(0.0, start_seconds - pad)
+            view_end = end_seconds + pad
+            interval_output = session_output / f"interval_{index:03d}"
+            try:
+                packet = timeline_strip(
+                    source_dir,
+                    interval_output,
+                    start_seconds=view_start,
+                    end_seconds=view_end,
+                    frame_budget=frames_per_interval,
+                    camera_width=camera_width,
+                    camera="both",
+                    columns=4,
+                    include_metadata=False,
+                )
+                image_path = Path(packet["pages"][0]["path"])
+                rendered.append({
+                    **interval,
+                    "status": "ready",
+                    "view_start_seconds": round(view_start, 3),
+                    "view_end_seconds": round(float(packet["window"]["end_seconds"]), 3),
+                    "image": str(image_path),
+                    "image_sha256": _sha256(image_path),
+                    "sample_times_seconds": packet["pages"][0]["sample_times_seconds"],
+                    "quality_flags": packet["summary"].get("quality_flags") or [],
+                })
+            except (OSError, RuntimeError, ValueError) as exc:
+                rendered.append({**interval, "status": "render_failed", "error": str(exc)})
+
+        ready = [row for row in rendered if row.get("status") == "ready"]
+        pages: list[dict[str, Any]] = []
+        for page_index, page_start in enumerate(range(0, len(ready), intervals_per_page), start=1):
+            page_rows = ready[page_start:page_start + intervals_per_page]
+            sections: list[np.ndarray] = []
+            width = 0
+            for row in page_rows:
+                image = cv2.imread(str(row["image"]), cv2.IMREAD_COLOR)
+                if image is None:
+                    continue
+                header_h = 42
+                section = np.zeros((header_h + image.shape[0], image.shape[1], 3), dtype=np.uint8)
+                label = row["kind"]
+                if row.get("direction"):
+                    label += f"/{row['direction']}"
+                cv2.putText(
+                    section,
+                    f"{row['interval_id']}  {label}  {row['start_seconds']:.3f}-{row['end_seconds']:.3f}s",
+                    (8, 27),
+                    cv2.FONT_HERSHEY_SIMPLEX,
+                    0.58,
+                    (255, 255, 255),
+                    1,
+                    cv2.LINE_AA,
+                )
+                section[header_h:, :image.shape[1]] = image
+                sections.append(section)
+                width = max(width, section.shape[1])
+            if not sections:
+                continue
+            total_height = sum(section.shape[0] for section in sections) + 8 * (len(sections) - 1)
+            page = np.zeros((total_height, width, 3), dtype=np.uint8)
+            y = 0
+            for section in sections:
+                page[y:y + section.shape[0], :section.shape[1]] = section
+                y += section.shape[0] + 8
+            session_output.mkdir(parents=True, exist_ok=True)
+            page_path = session_output / f"audit_page_{page_index:03d}.jpg"
+            if not cv2.imwrite(str(page_path), page, [cv2.IMWRITE_JPEG_QUALITY, 90]):
+                raise RuntimeError(f"could not write {page_path}")
+            pages.append({
+                "path": str(page_path),
+                "sha256": _sha256(page_path),
+                "interval_ids": [str(row["interval_id"]) for row in page_rows],
+            })
+        result = {
+            **base,
+            "status": "ready" if not any(row.get("status") == "render_failed" for row in rendered) else "partial",
+            "intervals": rendered,
+            "pages": pages,
+        }
+        _write(session_output / "index.json", result)
+        return result
+
+    output_dir.mkdir(parents=True, exist_ok=True)
+    if workers == 1 or len(rows) <= 1:
+        session_rows = [render_session(row) for row in rows]
+    else:
+        with ThreadPoolExecutor(max_workers=min(workers, len(rows))) as executor:
+            session_rows = list(executor.map(render_session, rows))
+    session_rows.sort(key=lambda row: row["session_id"])
+    payload = {
+        "schema_version": 1,
+        "purpose": "label-centered Passage benchmark visual re-audit packet",
+        "benchmark_manifest": str(benchmark_manifest),
+        "benchmark_manifest_sha256": _sha256(benchmark_manifest),
+        "summary": {
+            "session_count": len(session_rows),
+            "source_ready_session_count": sum(row.get("status") in {"ready", "partial"} for row in session_rows),
+            "source_unavailable_session_count": sum(row.get("status") == "source_unavailable" for row in session_rows),
+            "interval_count": sum(len(row.get("intervals") or []) for row in session_rows),
+            "page_count": sum(len(row.get("pages") or []) for row in session_rows),
+        },
+        "sessions": session_rows,
+        "warning": (
+            "This packet is selected from already-frozen truth for quality re-audit. "
+            "It is not candidate-blind discovery evidence and never changes truth automatically."
+        ),
+    }
+    _write(output_dir / "index.json", payload)
+    return payload
+
+
 def _timeline_budget(start_seconds: float, end_seconds: float, *, ceiling: int = 12) -> int:
     """Choose a small visual budget from span length for first-look timelines."""
     duration = max(1e-6, float(end_seconds) - float(start_seconds))
@@ -3419,7 +3939,12 @@ def _review_draft(
             review_meta = prior.get("review") if isinstance(prior.get("review"), Mapping) else {}
             current_selection = str(review_meta.get("selection_integrity") or "").strip()
             if current_selection != explicit_selection:
-                if prior.get("findings") or prior.get("reviewed_intervals") or prior.get("deferred_intervals"):
+                if (
+                    prior.get("findings")
+                    or prior.get("reviewed_intervals")
+                    or prior.get("deferred_intervals")
+                    or prior.get("retractions")
+                ):
                     raise ValueError(
                         "cannot change selection provenance after reviewed findings exist; use another output directory"
                     )
@@ -3438,7 +3963,7 @@ def _review_draft(
             "candidate_output_opened_before_truth": candidate_opened,
             "selection_integrity": desired_selection,
         },
-        "reviewed_intervals": [], "deferred_intervals": [], "findings": [],
+        "reviewed_intervals": [], "deferred_intervals": [], "findings": [], "retractions": [],
         "finding_template": {"case_id": "replace-me", "status": "unreviewed",
                              "start_seconds": None, "end_seconds": None, "camera_role": "both",
                              "truth": None, "direction": None, "failure_type": None,
@@ -3513,16 +4038,32 @@ def label_review(
         None,
     )
     if existing is not None:
-        comparable = {key: existing.get(key) for key in finding}
-        if comparable != finding:
+        identity_keys = (
+            "case_id",
+            "status",
+            "start_seconds",
+            "end_seconds",
+            "camera_role",
+            "truth",
+            "direction",
+            "failure_type",
+        )
+        existing_identity = {key: existing.get(key) for key in identity_keys}
+        requested_identity = {key: finding.get(key) for key in identity_keys}
+        if existing_identity != requested_identity:
             raise ValueError(f"case_id already exists with different content: {case_id}")
+        existing_notes = str(existing.get("notes") or "")
+        requested_notes = str(finding.get("notes") or "")
         claim_released = _release_review_claim(review_path) if release_claim else False
         return {
             "review_path": str(review_path),
             "case_id": case_id,
             "truth": normalized_truth,
             "reused": True,
-            "finding": finding,
+            "note_mismatch": existing_notes != requested_notes,
+            "existing_notes": existing_notes,
+            "requested_notes": requested_notes,
+            "finding": dict(existing),
             "claim_released": claim_released,
         }
 
@@ -3563,6 +4104,122 @@ def label_review(
     }
 
 
+def _reviewed_intervals_from_findings(findings: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
+    """Rebuild conservative reviewed coverage from active reviewed findings only."""
+    intervals: list[dict[str, Any]] = []
+    for finding in findings:
+        if not isinstance(finding, Mapping) or finding.get("status") != "reviewed":
+            continue
+        start = finding.get("start_seconds")
+        end = finding.get("end_seconds")
+        if not isinstance(start, (int, float)) or not isinstance(end, (int, float)):
+            continue
+        role = str(finding.get("camera_role") or "both")
+        intervals.append({
+            "start_seconds": round(float(start), 6),
+            "end_seconds": round(float(end), 6),
+            "camera_role": role,
+            "notes": str(finding.get("notes") or "").strip()
+            or f"reviewed for {str(finding.get('case_id') or '').strip()}",
+        })
+    intervals.sort(key=lambda row: (float(row["start_seconds"]), float(row["end_seconds"])))
+    merged: list[dict[str, Any]] = []
+    for interval in intervals:
+        if (
+            merged
+            and interval["camera_role"] == merged[-1]["camera_role"]
+            and float(interval["start_seconds"]) <= float(merged[-1]["end_seconds"]) + 1e-6
+        ):
+            merged[-1]["end_seconds"] = round(
+                max(float(merged[-1]["end_seconds"]), float(interval["end_seconds"])), 6
+            )
+            continue
+        merged.append(dict(interval))
+    return merged
+
+
+def retract_review(
+    review_path: Path,
+    *,
+    case_id: str,
+    reason: str,
+    release_claim: bool = False,
+) -> dict[str, Any]:
+    """Retract one active reviewed finding while preserving an audit trail."""
+    review_path = review_path.resolve()
+    if not review_path.is_file():
+        raise FileNotFoundError(f"review file does not exist: {review_path}")
+    case_id = str(case_id or "").strip()
+    if not case_id:
+        raise ValueError("case_id must not be empty")
+    reason = str(reason or "").strip()
+    if not reason:
+        raise ValueError("retraction reason must not be empty")
+
+    review = _json(review_path)
+    findings = review.setdefault("findings", [])
+    retractions = review.setdefault("retractions", [])
+    if not isinstance(findings, list) or not isinstance(retractions, list):
+        raise ValueError("review findings/retractions must be lists")
+
+    prior_retraction = next(
+        (
+            row for row in retractions
+            if isinstance(row, Mapping) and str(row.get("case_id") or "") == case_id
+        ),
+        None,
+    )
+    active_index = next(
+        (
+            index for index, row in enumerate(findings)
+            if isinstance(row, Mapping)
+            and row.get("status") == "reviewed"
+            and str(row.get("case_id") or "") == case_id
+        ),
+        None,
+    )
+    if active_index is None:
+        if prior_retraction is None:
+            raise ValueError(f"reviewed case_id does not exist: {case_id}")
+        claim_released = _release_review_claim(review_path) if release_claim else False
+        return {
+            "review_path": str(review_path),
+            "case_id": case_id,
+            "action": "retract",
+            "reused": True,
+            "retraction": dict(prior_retraction),
+            "claim_released": claim_released,
+        }
+
+    original = dict(findings.pop(active_index))
+    retraction = {
+        "case_id": case_id,
+        "status": "retracted",
+        "reason": reason,
+        "created_at_unix": round(time.time(), 3),
+        "finding": original,
+    }
+    retractions.append(retraction)
+    review["reviewed_intervals"] = _reviewed_intervals_from_findings(
+        [row for row in findings if isinstance(row, Mapping)]
+    )
+    _write(review_path, review)
+    claim_released = _release_review_claim(review_path) if release_claim else False
+    return {
+        "review_path": str(review_path),
+        "case_id": case_id,
+        "action": "retract",
+        "reused": False,
+        "retraction": retraction,
+        "reviewed_interval_count": len(review["reviewed_intervals"]),
+        "reviewed_finding_count": sum(
+            isinstance(row, Mapping) and row.get("status") == "reviewed"
+            for row in findings
+        ),
+        "claim_released": claim_released,
+    }
+
+
 def defer_review(
     review_path: Path,
     *,
@@ -3590,10 +4247,12 @@ def defer_review(
         "camera_occluded",
         "insufficient_evidence",
         "needs_native",
+        "source_unavailable",
         "other",
     }:
         raise ValueError(
-            "defer reason must be ambiguous, camera_occluded, insufficient_evidence, needs_native, or other"
+            "defer reason must be ambiguous, camera_occluded, insufficient_evidence, "
+            "needs_native, source_unavailable, or other"
         )
 
     review = _json(review_path)
@@ -3658,6 +4317,410 @@ def defer_review(
         "reused": False,
         "deferred_interval": row,
         "claim_released": claim_released,
+    }
+
+
+def resolve_defer_review(
+    review_path: Path,
+    *,
+    defer_id: str,
+    reason: str,
+    release_claim: bool = False,
+) -> dict[str, Any]:
+    """Resolve one active deferred interval while preserving its audit trail."""
+    review_path = review_path.resolve()
+    if not review_path.is_file():
+        raise FileNotFoundError(f"review file does not exist: {review_path}")
+    defer_id = str(defer_id or "").strip()
+    if not defer_id:
+        raise ValueError("defer_id must not be empty")
+    reason = str(reason or "").strip()
+    if not reason:
+        raise ValueError("defer resolution reason must not be empty")
+
+    review = _json(review_path)
+    deferred = review.setdefault("deferred_intervals", [])
+    if not isinstance(deferred, list):
+        raise ValueError("review deferred_intervals must be a list")
+    match = next(
+        (
+            row for row in deferred
+            if isinstance(row, Mapping) and str(row.get("defer_id") or "") == defer_id
+        ),
+        None,
+    )
+    if match is None:
+        raise ValueError(f"defer_id does not exist: {defer_id}")
+    if str(match.get("status") or "") == "resolved":
+        existing_reason = str(match.get("resolution_reason") or "").strip()
+        reason_mismatch = bool(existing_reason and existing_reason != reason)
+        claim_released = _release_review_claim(review_path) if release_claim else False
+        return {
+            "review_path": str(review_path),
+            "defer_id": defer_id,
+            "action": "resolve_defer",
+            "reused": True,
+            "reason_mismatch": reason_mismatch,
+            "existing_resolution_reason": existing_reason or None,
+            "requested_resolution_reason": reason,
+            "deferred_interval": dict(match),
+            "claim_released": claim_released,
+        }
+    if str(match.get("status") or "") != "deferred":
+        raise ValueError(f"defer_id is not active: {defer_id}")
+
+    match["status"] = "resolved"
+    match["resolution_reason"] = reason
+    match["resolved_at_unix"] = round(time.time(), 3)
+    _write(review_path, review)
+    claim_released = _release_review_claim(review_path) if release_claim else False
+    return {
+        "review_path": str(review_path),
+        "defer_id": defer_id,
+        "action": "resolve_defer",
+        "reused": False,
+        "reason_mismatch": False,
+        "deferred_interval": dict(match),
+        "claim_released": claim_released,
+    }
+
+
+def apply_review_decisions(
+    review_path: Path,
+    *,
+    decisions: Sequence[Mapping[str, Any]],
+    selection_integrity: str | None = None,
+    release_claim: bool = False,
+) -> dict[str, Any]:
+    """Apply several decisions to one authoritative review in one process."""
+    if not decisions:
+        raise ValueError("apply-review requires at least one decision")
+    normalized_selection = str(selection_integrity or "").strip() or None
+    if normalized_selection is not None:
+        if normalized_selection not in {
+            "candidate_blind_navigation",
+            "passage_output_selected_audit",
+        }:
+            raise ValueError(f"unsupported selection_integrity: {normalized_selection!r}")
+        resolved_review_path = review_path.resolve()
+        review = _json(resolved_review_path)
+        review_meta = review.get("review") if isinstance(review.get("review"), Mapping) else {}
+        current_selection = str(review_meta.get("selection_integrity") or "").strip()
+        has_review_state = any(
+            bool(review.get(key))
+            for key in ("findings", "reviewed_intervals", "deferred_intervals", "retractions")
+        )
+        if current_selection and current_selection != normalized_selection:
+            raise ValueError(
+                "cannot change selection provenance after it has been recorded; use another review directory"
+            )
+        if not current_selection:
+            if has_review_state:
+                raise ValueError(
+                    "cannot add selection provenance after reviewed state exists; provenance must be recorded first"
+                )
+            review_meta = dict(review_meta)
+            review_meta["reviewer_kind"] = str(review_meta.get("reviewer_kind") or "agent_visual_review")
+            review_meta["candidate_output_opened_before_truth"] = (
+                normalized_selection != "candidate_blind_navigation"
+            )
+            review_meta["selection_integrity"] = normalized_selection
+            review["review"] = review_meta
+            _write(resolved_review_path, review)
+    receipts: list[dict[str, Any]] = []
+    for index, raw in enumerate(decisions, 1):
+        if not isinstance(raw, Mapping):
+            raise ValueError(f"decision {index} must be an object")
+        action = str(raw.get("action") or "label").strip().lower().replace("-", "_")
+        if action == "label":
+            truth = str(raw.get("truth") or "").strip().replace("-", "_")
+            if truth not in {"entry", "exit", "no_crossing"}:
+                raise ValueError(f"decision {index} has invalid truth: {truth!r}")
+            receipt = label_review(
+                review_path,
+                truth=truth,
+                start_seconds=float(raw.get("start_seconds")),
+                end_seconds=float(raw.get("end_seconds")),
+                case_id=str(raw.get("case_id") or "").strip() or None,
+                notes=str(raw.get("notes") or ""),
+                camera_role=str(raw.get("camera_role") or "both"),
+                release_claim=False,
+            )
+        elif action == "defer":
+            receipt = defer_review(
+                review_path,
+                start_seconds=float(raw.get("start_seconds")),
+                end_seconds=float(raw.get("end_seconds")),
+                reason=str(raw.get("reason") or ""),
+                notes=str(raw.get("notes") or ""),
+                camera_role=str(raw.get("camera_role") or "both"),
+                defer_id=str(raw.get("defer_id") or "").strip() or None,
+                release_claim=False,
+            )
+        elif action == "retract":
+            receipt = retract_review(
+                review_path,
+                case_id=str(raw.get("case_id") or ""),
+                reason=str(raw.get("reason") or ""),
+                release_claim=False,
+            )
+        elif action == "resolve_defer":
+            receipt = resolve_defer_review(
+                review_path,
+                defer_id=str(raw.get("defer_id") or ""),
+                reason=str(raw.get("reason") or ""),
+                release_claim=False,
+            )
+        else:
+            raise ValueError(f"decision {index} has invalid action: {action!r}")
+        receipts.append(receipt)
+    claim_released = _release_review_claim(review_path.resolve()) if release_claim else False
+    return {
+        "review_path": str(review_path.resolve()),
+        "action": "apply_review",
+        "selection_integrity": normalized_selection,
+        "decision_count": len(receipts),
+        "reused_count": sum(bool(row.get("reused")) for row in receipts),
+        "receipts": receipts,
+        "claim_released": claim_released,
+    }
+
+
+def resolve_deferred_by_reason(
+    review_root: Path,
+    *,
+    reason: str,
+    resolution_reason: str,
+    session_prefix: str = "",
+    dry_run: bool = False,
+) -> dict[str, Any]:
+    """Resolve active deferred intervals with one exact reason across a review root."""
+    review_root = review_root.resolve()
+    if not review_root.is_dir():
+        raise FileNotFoundError(f"review root does not exist: {review_root}")
+    reason = str(reason or "").strip()
+    if not reason:
+        raise ValueError("deferred reason must not be empty")
+    resolution_reason = str(resolution_reason or "").strip()
+    if not resolution_reason:
+        raise ValueError("deferred resolution reason must not be empty")
+    session_prefix = str(session_prefix or "").strip()
+    if session_prefix and any(char not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.-" for char in session_prefix):
+        raise ValueError(f"unsafe session prefix: {session_prefix!r}")
+
+    matches: list[dict[str, Any]] = []
+    for review_path in sorted(review_root.glob("*/review.json")):
+        session_id = review_path.parent.name
+        if session_prefix and not session_id.startswith(session_prefix):
+            continue
+        review = _json(review_path)
+        for row in review.get("deferred_intervals") or []:
+            if not isinstance(row, Mapping):
+                continue
+            if str(row.get("status") or "") != "deferred":
+                continue
+            if str(row.get("reason") or "") != reason:
+                continue
+            matches.append({
+                "session_id": session_id,
+                "review_path": str(review_path.resolve()),
+                "defer_id": str(row.get("defer_id") or ""),
+                "start_seconds": row.get("start_seconds"),
+                "end_seconds": row.get("end_seconds"),
+                "reason": reason,
+            })
+
+    receipts: list[dict[str, Any]] = []
+    if not dry_run:
+        for row in matches:
+            receipt = resolve_defer_review(
+                Path(str(row["review_path"])),
+                defer_id=str(row["defer_id"]),
+                reason=resolution_reason,
+                release_claim=False,
+            )
+            receipts.append({
+                "session_id": row["session_id"],
+                "defer_id": row["defer_id"],
+                "reused": bool(receipt.get("reused")),
+                "reason_mismatch": bool(receipt.get("reason_mismatch")),
+            })
+
+    return {
+        "review_root": str(review_root),
+        "action": "resolve_deferred_by_reason",
+        "reason": reason,
+        "resolution_reason": resolution_reason,
+        "session_prefix": session_prefix or None,
+        "dry_run": bool(dry_run),
+        "matched_count": len(matches),
+        "matched_session_count": len({row["session_id"] for row in matches}),
+        "resolved_count": 0 if dry_run else len(receipts),
+        "reused_count": sum(bool(row.get("reused")) for row in receipts),
+        "matches": matches,
+        "receipts": receipts,
+    }
+
+
+def audit_review_state(
+    review_root: Path,
+    *,
+    date: str | None = None,
+    benchmark_manifest: Path | None = None,
+) -> dict[str, Any]:
+    """Audit canonical review state without depending on retained source recordings."""
+    review_root = review_root.resolve()
+    if not review_root.is_dir():
+        raise FileNotFoundError(f"review root does not exist: {review_root}")
+    date_prefix: str | None = None
+    if date is not None:
+        try:
+            time.strptime(date, "%Y-%m-%d")
+        except ValueError as exc:
+            raise ValueError("date must use YYYY-MM-DD") from exc
+        date_prefix = date.replace("-", "") + "_"
+
+    certified_session_ids: set[str] = set()
+    if benchmark_manifest is not None:
+        benchmark_manifest = benchmark_manifest.resolve()
+        if not benchmark_manifest.is_file():
+            raise FileNotFoundError(f"benchmark manifest does not exist: {benchmark_manifest}")
+        manifest = _json(benchmark_manifest)
+        certified_session_ids = {
+            str(row.get("session_id") or "").strip()
+            for row in (manifest.get("sessions") or [])
+            if isinstance(row, Mapping) and str(row.get("session_id") or "").strip()
+        }
+
+    active_claims = _active_review_claims(review_root)
+    rows: list[dict[str, Any]] = []
+    for session_dir in sorted(review_root.iterdir(), key=lambda path: path.name):
+        session_id = session_dir.name
+        if not session_dir.is_dir() or CANONICAL_REVIEW_SESSION_RE.fullmatch(session_id) is None:
+            continue
+        if date_prefix and not session_id.startswith(date_prefix):
+            continue
+        review_path = session_dir / "review.json"
+        if not review_path.is_file():
+            rows.append({
+                "session_id": session_id,
+                "state": "missing_review_json",
+                "zero_state": True,
+                "active_defer_count": 0,
+                "active_claim": session_id in active_claims,
+                "selection_integrity": None,
+            })
+            continue
+        try:
+            review = _json(review_path)
+        except (OSError, ValueError, TypeError) as exc:
+            rows.append({
+                "session_id": session_id,
+                "state": "invalid_review_json",
+                "error": str(exc),
+                "zero_state": True,
+                "active_defer_count": 0,
+                "active_claim": session_id in active_claims,
+                "selection_integrity": None,
+            })
+            continue
+
+        findings = [
+            row for row in (review.get("findings") or [])
+            if isinstance(row, Mapping) and row.get("status") == "reviewed"
+        ]
+        reviewed_intervals = [
+            row for row in (review.get("reviewed_intervals") or [])
+            if isinstance(row, Mapping)
+        ]
+        deferred = [
+            row for row in (review.get("deferred_intervals") or [])
+            if isinstance(row, Mapping)
+        ]
+        active_deferred = [row for row in deferred if row.get("status") == "deferred"]
+        resolved_deferred = [row for row in deferred if row.get("status") == "resolved"]
+        retractions = [
+            row for row in (review.get("retractions") or [])
+            if isinstance(row, Mapping)
+        ]
+        review_meta = review.get("review") if isinstance(review.get("review"), Mapping) else {}
+        selection_integrity = str(review_meta.get("selection_integrity") or "").strip() or None
+        zero_state = not findings and not reviewed_intervals and not deferred and not retractions
+        state = (
+            "zero_state" if zero_state
+            else "active_deferred" if active_deferred
+            else "reviewed" if findings or reviewed_intervals
+            else "terminalized"
+        )
+        rows.append({
+            "session_id": session_id,
+            "state": state,
+            "finding_count": len(findings),
+            "reviewed_interval_count": len(reviewed_intervals),
+            "active_defer_count": len(active_deferred),
+            "resolved_defer_count": len(resolved_deferred),
+            "terminal_source_unavailable_count": sum(
+                row.get("reason") == "source_unavailable"
+                and "terminal unknown" in str(row.get("resolution_reason") or "").lower()
+                for row in resolved_deferred
+            ),
+            "retraction_count": len(retractions),
+            "selection_integrity": selection_integrity,
+            "zero_state": zero_state,
+            "active_claim": session_id in active_claims,
+        })
+
+    session_ids = {row["session_id"] for row in rows}
+    claims = [
+        {
+            "session_id": session_id,
+            "owner": str(claim.get("owner") or ""),
+            "expires_at_unix": float(claim.get("expires_at_unix") or 0.0),
+        }
+        for session_id, claim in sorted(active_claims.items())
+        if session_id in session_ids
+    ]
+    zero_state = [row["session_id"] for row in rows if row.get("zero_state")]
+    active_deferrals = [
+        {"session_id": row["session_id"], "count": row["active_defer_count"]}
+        for row in rows if row.get("active_defer_count")
+    ]
+    certified_legacy_provenance = [
+        row["session_id"] for row in rows
+        if not row.get("selection_integrity")
+        and row.get("state") not in {"missing_review_json", "invalid_review_json"}
+        and row["session_id"] in certified_session_ids
+    ]
+    missing_provenance = [
+        row["session_id"] for row in rows
+        if not row.get("selection_integrity")
+        and row.get("state") not in {"missing_review_json", "invalid_review_json"}
+        and row["session_id"] not in certified_session_ids
+    ]
+    invalid = [
+        row["session_id"] for row in rows
+        if row.get("state") in {"missing_review_json", "invalid_review_json"}
+    ]
+    incomplete = sorted(set(
+        zero_state
+        + [row["session_id"] for row in active_deferrals]
+        + [row["session_id"] for row in claims]
+        + missing_provenance
+        + invalid
+    ))
+    return {
+        "review_root": str(review_root),
+        "date": date,
+        "canonical_session_count": len(rows),
+        "zero_state_session_ids": zero_state,
+        "active_deferrals": active_deferrals,
+        "active_claims": claims,
+        "certified_legacy_provenance_session_ids": certified_legacy_provenance,
+        "missing_provenance_session_ids": missing_provenance,
+        "invalid_session_ids": invalid,
+        "incomplete_session_ids": incomplete,
+        "complete": not incomplete,
+        "rows": rows,
     }
 
 
@@ -4305,11 +5368,16 @@ def packet(
                 ),
                 "reused": True,
             }
-    _reset_stale_packet_output(output_dir, existing, preserve_review=review_exists)
+    _reset_stale_packet_output(
+        output_dir,
+        existing,
+        preserve_review=review_exists,
+        preserve_focus=bool(ranges and review_exists),
+    )
     if ranges:
         focus = []
         for index, settings in enumerate(ranges, 1):
-            window_id = f"W{index:03d}"
+            window_id = _focused_window_id(index, settings)
             selected_view = (
                 "timeline" if settings.get("sample_fps") is None else "sheet"
             ) if view == "auto" else view
@@ -4654,7 +5722,7 @@ def batch_first_look(
     include_deferred: bool = False,
     frame_budget: int = 8,
     workers: int = 4,
-    max_source_bytes: int | None = 96 * 1024 * 1024,
+    max_source_bytes: int | None = DEFAULT_BATCH_SOURCE_BYTES,
 ) -> dict[str, Any]:
     """Claim distinct sessions and render their first looks in one process.
 
@@ -4662,6 +5730,7 @@ def batch_first_look(
     directory is only a disposable transport bundle so remote agents can pay
     SSH/SCP setup once for several independent cases.
     """
+    batch_started = time.perf_counter()
     if not 1 <= count <= 32:
         raise ValueError("batch count must be between 1 and 32")
     if not 2 <= frame_budget <= 16:
@@ -4708,12 +5777,14 @@ def batch_first_look(
     jobs: list[dict[str, Any]] = []
     seen_sessions: set[str] = set()
     planned_source_bytes = 0
+    effective_max_source_bytes = max_source_bytes
     skipped_source_budget_count = 0
     oversized_source_candidate_count = 0
     skipped_oversized_source_candidate_count = 0
     oversized_fallback: dict[str, Any] | None = None
     batch_selection_integrity: str | None = None
     skipped_selection_integrity_count = 0
+    skipped_existing_provenance_count = 0
     batch_review_status: str | None = None
     skipped_review_status_count = 0
 
@@ -4747,6 +5818,7 @@ def batch_first_look(
             session_id=str(job["session_id"]),
             owner=owner,
             ttl_seconds=claim_ttl_seconds,
+            session_path=Path(job["session"]),
         )
         if claim is None:
             return None
@@ -4760,14 +5832,46 @@ def batch_first_look(
             continue
         seen_sessions.add(session_id)
         selection_integrity = str(candidate.get("selection_integrity") or "").strip()
+        review_path = review_root / session_id / "review.json"
+        if review_path.is_file():
+            try:
+                saved_review = _json(review_path)
+            except (OSError, ValueError, TypeError):
+                saved_review = {}
+            review_meta = (
+                saved_review.get("review")
+                if isinstance(saved_review.get("review"), Mapping)
+                else {}
+            )
+            existing_selection = str(review_meta.get("selection_integrity") or "").strip()
+            has_review_state = bool(
+                saved_review.get("findings")
+                or saved_review.get("reviewed_intervals")
+                or saved_review.get("deferred_intervals")
+                or saved_review.get("retractions")
+            )
+            if has_review_state and existing_selection != selection_integrity:
+                skipped_existing_provenance_count += 1
+                continue
         if batch_selection_integrity is None:
             batch_selection_integrity = selection_integrity
+            if (
+                max_source_bytes == DEFAULT_BATCH_SOURCE_BYTES
+                and selection_integrity == "candidate_blind_navigation"
+            ):
+                effective_max_source_bytes = CANDIDATE_BLIND_BATCH_SOURCE_BYTES
         elif selection_integrity != batch_selection_integrity:
             skipped_selection_integrity_count += 1
             continue
         review_status = str(candidate.get("review_status") or "unreviewed").strip() or "unreviewed"
         if batch_review_status is None:
             batch_review_status = review_status
+            if max_source_bytes is not None and review_status == "review_started":
+                effective_max_source_bytes = (
+                    None
+                    if effective_max_source_bytes is None
+                    else effective_max_source_bytes * 2
+                )
         elif review_status != batch_review_status:
             skipped_review_status_count += 1
             continue
@@ -4792,14 +5896,14 @@ def batch_first_look(
             end_seconds=end_seconds,
             source_bytes=source_bytes,
         )
-        if max_source_bytes is not None and source_bytes > max_source_bytes:
+        if effective_max_source_bytes is not None and source_bytes > effective_max_source_bytes:
             oversized_source_candidate_count += 1
             if oversized_fallback is None:
                 oversized_fallback = unclaimed_job
             continue
         if (
-            max_source_bytes is not None
-            and planned_source_bytes + source_bytes > max_source_bytes
+            effective_max_source_bytes is not None
+            and planned_source_bytes + source_bytes > effective_max_source_bytes
         ):
             skipped_source_budget_count += 1
             continue
@@ -4824,6 +5928,7 @@ def batch_first_look(
     skipped_source_budget_count += skipped_oversized_source_candidate_count
 
     def render_job(job: Mapping[str, Any]) -> tuple[str, dict[str, Any]]:
+        render_started = time.perf_counter()
         candidate = job["candidate"]
         session_id = str(job["session_id"])
         review_dir = Path(job["review_dir"])
@@ -4853,11 +5958,21 @@ def batch_first_look(
             }
 
         staged_dir = batch_dir / session_id
-        _stage_review_transport(review_dir, staged_dir)
+        rendered_images = [
+            Path(str(page.get("path") or ""))
+            for page in _packet_page_rows(rendered)
+            if str(page.get("path") or "").strip()
+        ]
+        _stage_review_transport(review_dir, staged_dir, image_paths=rendered_images)
         staged_images = sorted(
             str(path.relative_to(batch_dir)).replace("\\", "/")
             for path in staged_dir.rglob("*")
             if path.is_file() and path.suffix.lower() in _TRANSPORT_IMAGE_SUFFIXES
+        )
+        staged_bytes = sum(
+            path.stat().st_size
+            for path in staged_dir.rglob("*")
+            if path.is_file()
         )
         focus_windows = list(rendered.get("focus_windows") or [])
         first_storyboard = (
@@ -4886,6 +6001,8 @@ def batch_first_look(
             "quality_flags": list((storyboard_summary or {}).get("quality_flags") or []),
             "camera_quality": dict((storyboard_summary or {}).get("camera_quality") or {}),
             "images": staged_images,
+            "staged_bytes": staged_bytes,
+            "render_seconds": round(max(0.0, time.perf_counter() - render_started), 3),
             "next_action": rendered.get("next_action"),
         }
 
@@ -4969,6 +6086,7 @@ def batch_first_look(
         "planned_count": planned_count,
         "workers": workers,
         "max_source_bytes": max_source_bytes,
+        "effective_max_source_bytes": effective_max_source_bytes,
         "planned_source_bytes": planned_source_bytes,
         "skipped_source_budget_count": skipped_source_budget_count,
         "oversized_source_candidate_count": oversized_source_candidate_count,
@@ -4976,10 +6094,13 @@ def batch_first_look(
         "oversized_singleton": oversized_singleton,
         "selection_integrity": batch_selection_integrity,
         "skipped_selection_integrity_count": skipped_selection_integrity_count,
+        "skipped_existing_provenance_count": skipped_existing_provenance_count,
         "review_status": batch_review_status,
         "skipped_review_status_count": skipped_review_status_count,
         "source_budget_unfilled_slots": source_budget_unfilled_slots,
         "source_budget_underfilled": source_budget_underfilled,
+        "staged_bytes": sum(int(row.get("staged_bytes") or 0) for row in entries),
+        "elapsed_seconds": round(max(0.0, time.perf_counter() - batch_started), 3),
         "rendered_count": len(entries),
         "error_count": len(errors),
         "entries": entries,
@@ -5007,8 +6128,10 @@ def refine_review_batch(
     workers: int = 4,
 ) -> dict[str, Any]:
     """Escalate an existing first-look batch without replanning the day queue."""
-    if not math.isfinite(sample_fps) or sample_fps <= 0:
-        raise ValueError("refine sample_fps must be positive")
+    batch_started = time.perf_counter()
+    native_requested = sample_fps == -1.0
+    if not native_requested and (not math.isfinite(sample_fps) or sample_fps <= 0):
+        raise ValueError("refine sample_fps must be positive or -1 for native")
     if not 2 <= frame_budget <= 64:
         raise ValueError("refine frame_budget must be between 2 and 64")
     if not 1 <= workers <= 8:
@@ -5059,19 +6182,6 @@ def refine_review_batch(
         session_id = str(row.get("session_id") or "").strip()
         if not session_id or (selected_ids and session_id not in selected_ids):
             continue
-        claim = _renew_review_claim(
-            review_root,
-            session_id=session_id,
-            owner=owner,
-            ttl_seconds=claim_ttl_seconds,
-        )
-        if claim is None:
-            errors.append({
-                "session_id": session_id,
-                "error_type": "ClaimConflict",
-                "error": "session lease is currently owned by another agent",
-            })
-            continue
         review_dir = review_root / session_id
         review_path = review_dir / "review.json"
         if not review_path.is_file():
@@ -5082,30 +6192,67 @@ def refine_review_batch(
             })
             continue
         review = _json(review_path)
+        session_path = Path(str(review.get("session") or ""))
+        claim = _renew_review_claim(
+            review_root,
+            session_id=session_id,
+            owner=owner,
+            ttl_seconds=claim_ttl_seconds,
+            session_path=session_path,
+        )
+        if claim is None:
+            errors.append({
+                "session_id": session_id,
+                "error_type": "ClaimConflict",
+                "error": "session lease is currently owned by another agent",
+            })
+            continue
         jobs.append({
             "source_entry": row,
             "session_id": session_id,
-            "session": Path(str(review.get("session") or "")),
+            "session": session_path,
             "review_dir": review_dir,
             "claim": claim,
         })
 
     def render_job(job: Mapping[str, Any]) -> tuple[str, dict[str, Any]]:
+        render_started = time.perf_counter()
         row = job["source_entry"]
         session_id = str(job["session_id"])
         review_dir = Path(job["review_dir"])
         try:
+            raw_start = row.get("start_seconds")
+            raw_end = row.get("end_seconds")
+            if raw_start is None and raw_end is None:
+                session_path = Path(job["session"])
+                effective_start = 0.0
+                effective_end = min(
+                    float(_probe(path)["duration_seconds"])
+                    for _, path in _session_videos(session_path, "both")
+                )
+            else:
+                effective_start = float(raw_start)
+                effective_end = float(raw_end)
             rendered = packet(
                 Path(job["session"]),
                 review_dir,
                 mode=str(row.get("mode") or "blind"),
-                start_seconds=float(row["start_seconds"]),
-                end_seconds=float(row["end_seconds"]),
+                start_seconds=effective_start,
+                end_seconds=effective_end,
                 sample_fps=sample_fps,
                 frame_budget=frame_budget,
                 view="sheet",
                 selection_integrity=str(row.get("selection_integrity") or "") or None,
             )
+        except FileNotFoundError as exc:
+            claim_released = _release_review_claim(review_dir / "review.json")
+            return "error", {
+                "session_id": session_id,
+                "error_type": "SourceUnavailable",
+                "error": str(exc),
+                "terminal": True,
+                "claim_released": claim_released,
+            }
         except Exception as exc:
             return "error", {
                 "session_id": session_id,
@@ -5113,43 +6260,35 @@ def refine_review_batch(
                 "error": str(exc),
             }
         staged_dir = output_dir / session_id
-        _stage_review_transport(review_dir, staged_dir)
+        rendered_images = [
+            Path(str(page.get("path") or ""))
+            for page in _packet_page_rows(rendered)
+            if str(page.get("path") or "").strip()
+        ]
+        _stage_review_transport(review_dir, staged_dir, image_paths=rendered_images)
         sheet_pages = sorted(staged_dir.rglob("sheet/page_*.jpg"))
-        overview_rel: str | None = None
-        if len(sheet_pages) > 1:
-            tiles: list[np.ndarray] = []
-            for page_path in sheet_pages:
-                image = cv2.imread(str(page_path))
-                if image is None:
-                    continue
-                tile_width = min(840, image.shape[1])
-                tile_height = max(1, int(round(image.shape[0] * tile_width / image.shape[1])))
-                tiles.append(cv2.resize(image, (tile_width, tile_height), interpolation=cv2.INTER_AREA))
-            if tiles:
-                columns = 2 if len(tiles) > 1 else 1
-                rows = math.ceil(len(tiles) / columns)
-                cell_w = max(tile.shape[1] for tile in tiles)
-                cell_h = max(tile.shape[0] for tile in tiles)
-                canvas = np.zeros((rows * cell_h, columns * cell_w, 3), dtype=np.uint8)
-                for index, tile in enumerate(tiles):
-                    row_index, column_index = divmod(index, columns)
-                    y0 = row_index * cell_h
-                    x0 = column_index * cell_w
-                    canvas[y0:y0 + tile.shape[0], x0:x0 + tile.shape[1]] = tile
-                overview_path = staged_dir / f"dense_overview_{session_id}.jpg"
-                cv2.imwrite(str(overview_path), canvas, [cv2.IMWRITE_JPEG_QUALITY, 88])
-                overview_rel = str(overview_path.relative_to(output_dir)).replace("\\", "/")
+        overview_paths = _build_dense_overviews(sheet_pages, staged_dir, session_id)
+        overview_images = [
+            str(path.relative_to(output_dir)).replace("\\", "/")
+            for path in overview_paths
+        ]
+        overview_rel = overview_images[0] if overview_images else None
         staged_images = sorted(
             str(path.relative_to(output_dir)).replace("\\", "/")
             for path in staged_dir.rglob("*")
             if path.is_file() and path.suffix.lower() in _TRANSPORT_IMAGE_SUFFIXES
         )
+        staged_bytes = sum(
+            path.stat().st_size
+            for path in staged_dir.rglob("*")
+            if path.is_file()
+        )
         return "entry", {
             "session_id": session_id,
             "candidate_kind": row.get("candidate_kind"),
             "priority": row.get("priority"),
-            "start_seconds": row.get("start_seconds"),
-            "end_seconds": row.get("end_seconds"),
+            "start_seconds": effective_start,
+            "end_seconds": effective_end,
             "mode": row.get("mode"),
             "view": "sheet",
             "sample_fps": sample_fps,
@@ -5158,7 +6297,11 @@ def refine_review_batch(
             "staged_dir": str(staged_dir),
             "claim": job.get("claim"),
             "overview_image": overview_rel,
+            "overview_images": overview_images,
             "images": staged_images,
+            "sheet_page_count": len(sheet_pages),
+            "staged_bytes": staged_bytes,
+            "render_seconds": round(max(0.0, time.perf_counter() - render_started), 3),
             "next_action": rendered.get("next_action"),
         }
 
@@ -5180,6 +6323,8 @@ def refine_review_batch(
         "workers": workers,
         "sample_fps": sample_fps,
         "frame_budget": frame_budget,
+        "staged_bytes": sum(int(row.get("staged_bytes") or 0) for row in entries),
+        "elapsed_seconds": round(max(0.0, time.perf_counter() - batch_started), 3),
         "rendered_count": len(entries),
         "error_count": len(errors),
         "entries": entries,
@@ -5232,27 +6377,46 @@ def label_review_batch(
         if session_id not in allowed_sessions:
             raise ValueError(f"decision {index} references a session outside the source batch: {session_id!r}")
         action = str(raw.get("action") or "label").strip().lower().replace("-", "_")
-        if action not in {"label", "defer"}:
+        if action not in {"label", "defer", "retract", "resolve_defer"}:
             raise ValueError(f"decision {index} has invalid action: {action!r}")
-        start = float(raw.get("start_seconds"))
-        end = float(raw.get("end_seconds"))
-        if not math.isfinite(start) or not math.isfinite(end) or start < 0 or end <= start:
-            raise ValueError(f"decision {index} has invalid interval")
         row = {
             "session_id": session_id,
             "action": action,
-            "start_seconds": start,
-            "end_seconds": end,
-            "notes": str(raw.get("notes") or ""),
-            "camera_role": str(raw.get("camera_role") or "both"),
         }
+        if action == "retract":
+            case_id = str(raw.get("case_id") or "").strip()
+            reason = str(raw.get("reason") or "").strip()
+            if not case_id:
+                raise ValueError(f"decision {index} retract action requires case_id")
+            if not reason:
+                raise ValueError(f"decision {index} retract action requires reason")
+            row["case_id"] = case_id
+            row["reason"] = reason
+        elif action == "resolve_defer":
+            defer_id = str(raw.get("defer_id") or "").strip()
+            reason = str(raw.get("reason") or "").strip()
+            if not defer_id:
+                raise ValueError(f"decision {index} resolve_defer action requires defer_id")
+            if not reason:
+                raise ValueError(f"decision {index} resolve_defer action requires reason")
+            row["defer_id"] = defer_id
+            row["reason"] = reason
+        else:
+            start = float(raw.get("start_seconds"))
+            end = float(raw.get("end_seconds"))
+            if not math.isfinite(start) or not math.isfinite(end) or start < 0 or end <= start:
+                raise ValueError(f"decision {index} has invalid interval")
+            row["start_seconds"] = start
+            row["end_seconds"] = end
+            row["notes"] = str(raw.get("notes") or "")
+            row["camera_role"] = str(raw.get("camera_role") or "both")
         if action == "label":
             truth = str(raw.get("truth") or "").strip().replace("-", "_")
             if truth not in {"entry", "exit", "no_crossing"}:
                 raise ValueError(f"decision {index} has invalid truth: {truth!r}")
             row["truth"] = truth
             row["case_id"] = str(raw.get("case_id") or "").strip() or None
-        else:
+        elif action == "defer":
             reason = str(raw.get("reason") or "").strip()
             if not reason:
                 raise ValueError(f"decision {index} defer action requires reason")
@@ -5294,6 +6458,20 @@ def label_review_batch(
                         defer_id=row.get("defer_id"),
                         release_claim=False,
                     )
+                elif row["action"] == "retract":
+                    receipt = retract_review(
+                        review_path,
+                        case_id=str(row["case_id"]),
+                        reason=str(row["reason"]),
+                        release_claim=False,
+                    )
+                elif row["action"] == "resolve_defer":
+                    receipt = resolve_defer_review(
+                        review_path,
+                        defer_id=str(row["defer_id"]),
+                        reason=str(row["reason"]),
+                        release_claim=False,
+                    )
                 else:
                     receipt = label_review(
                         review_path,
@@ -5323,13 +6501,8 @@ def label_review_batch(
             active = _active_review_claims(review_root).get(session_id)
             if active is not None:
                 if str(active.get("owner") or "") == owner:
-                    claim_dir = review_root / ".claims" / session_id
-                    if claim_dir.is_dir():
-                        shutil.rmtree(claim_dir)
-                        claim_released = True
-                        claim_status = "released"
-                    else:
-                        claim_status = "not_active"
+                    claim_released = _release_review_claim(review_path)
+                    claim_status = "released" if claim_released else "not_active"
                 else:
                     claim_status = "owned_by_other"
             staged_dir = output_dir / session_id
@@ -5337,8 +6510,15 @@ def label_review_batch(
             entries.append({
                 "session_id": session_id,
                 "decision_count": len(session_results),
-                "label_count": sum(row.get("action") != "defer" for row in session_results),
+                "label_count": sum(
+                    row.get("action") not in {"defer", "retract", "resolve_defer"}
+                    for row in session_results
+                ),
                 "defer_count": sum(row.get("action") == "defer" for row in session_results),
+                "retract_count": sum(row.get("action") == "retract" for row in session_results),
+                "resolved_defer_count": sum(
+                    row.get("action") == "resolve_defer" for row in session_results
+                ),
                 "reused_count": sum(bool(row.get("reused")) for row in session_results),
                 "claim_released": claim_released,
                 "claim_status": claim_status,
@@ -5360,7 +6540,7 @@ def label_review_batch(
         "entries": entries,
         "errors": errors,
         "note": (
-            "Successful labels and deferrals are written to authoritative review.json. Deferred intervals are queue state, not truth. "
+            "Successful labels, deferrals, and retractions are written to authoritative review.json. Deferred intervals are queue state, not truth. "
             "Their batch lease is released when still active; "
             "claim_status=not_active means it had already expired or been released. "
             "Failed sessions remain claimed for correction."
@@ -5378,6 +6558,7 @@ def _compact_cli_result(command: str, result: Mapping[str, Any]) -> dict[str, An
                  if key in row} for row in rows]
     if command == "day":
         candidates = list(result.get("candidates") or [])
+        provenance_conflicts = list(result.get("provenance_conflicts") or [])
         visible = []
         for row in candidates[:8]:
             visible.append({
@@ -5389,12 +6570,25 @@ def _compact_cli_result(command: str, result: Mapping[str, Any]) -> dict[str, An
                 )
                 if key in row
             })
+        visible_conflicts = []
+        for row in provenance_conflicts[:8]:
+            visible_conflicts.append({
+                key: row[key]
+                for key in (
+                    "kind", "priority", "session_id", "start_seconds", "end_seconds",
+                    "event_count", "passage_confidence_max", "review_status",
+                    "selection_integrity", "existing_selection_integrities",
+                )
+                if key in row
+            })
         return {
             "date": result.get("date"),
             "summary": result.get("summary"),
             "next_action": result.get("next_action"),
             "candidates": visible,
+            "provenance_conflicts": visible_conflicts,
             "stdout_truncated": len(candidates) > len(visible),
+            "provenance_conflicts_truncated": len(provenance_conflicts) > len(visible_conflicts),
             "policy": result.get("policy"),
         }
     if command in {"batch", "refine"}:
@@ -5407,6 +6601,7 @@ def _compact_cli_result(command: str, result: Mapping[str, Any]) -> dict[str, An
                 for key in (
                     "session_id", "candidate_kind", "priority", "start_seconds",
                     "end_seconds", "mode", "view", "selection_integrity", "quality_flags",
+                    "overview_images", "sheet_page_count", "staged_bytes", "render_seconds",
                 )
                 if key in row
             } | ({"image": preferred_image} if preferred_image else {}))
@@ -5419,6 +6614,8 @@ def _compact_cli_result(command: str, result: Mapping[str, Any]) -> dict[str, An
             "rendered_count": result.get("rendered_count"),
             "error_count": result.get("error_count"),
             "mosaic_pages": result.get("mosaic_pages"),
+            "staged_bytes": result.get("staged_bytes"),
+            "elapsed_seconds": result.get("elapsed_seconds"),
             "entries": visible_entries,
             "errors": result.get("errors"),
             "note": result.get("note"),
@@ -5427,6 +6624,7 @@ def _compact_cli_result(command: str, result: Mapping[str, Any]) -> dict[str, An
             compact.update({
                 "planned_count": result.get("planned_count"),
                 "max_source_bytes": result.get("max_source_bytes"),
+                "effective_max_source_bytes": result.get("effective_max_source_bytes"),
                 "planned_source_bytes": result.get("planned_source_bytes"),
                 "skipped_source_budget_count": result.get("skipped_source_budget_count"),
                 "oversized_source_candidate_count": result.get("oversized_source_candidate_count"),
@@ -5434,6 +6632,7 @@ def _compact_cli_result(command: str, result: Mapping[str, Any]) -> dict[str, An
                 "oversized_singleton": result.get("oversized_singleton"),
                 "selection_integrity": result.get("selection_integrity"),
                 "skipped_selection_integrity_count": result.get("skipped_selection_integrity_count"),
+                "skipped_existing_provenance_count": result.get("skipped_existing_provenance_count"),
                 "review_status": result.get("review_status"),
                 "skipped_review_status_count": result.get("skipped_review_status_count"),
                 "source_budget_unfilled_slots": result.get("source_budget_unfilled_slots"),
@@ -5481,7 +6680,59 @@ def _compact_cli_result(command: str, result: Mapping[str, Any]) -> dict[str, An
         }
     if command == "promote-passage":
         return dict(result)
-    if command == "label":
+    if command == "audit-reviews":
+        rows = list(result.get("rows") or [])
+        return {
+            "date": result.get("date"),
+            "canonical_session_count": result.get("canonical_session_count"),
+            "complete": result.get("complete"),
+            "zero_state_session_ids": result.get("zero_state_session_ids"),
+            "active_deferrals": result.get("active_deferrals"),
+            "active_claims": result.get("active_claims"),
+            "certified_legacy_provenance_session_ids": result.get("certified_legacy_provenance_session_ids"),
+            "missing_provenance_session_ids": result.get("missing_provenance_session_ids"),
+            "invalid_session_ids": result.get("invalid_session_ids"),
+            "incomplete_session_ids": result.get("incomplete_session_ids"),
+            "terminal_source_unavailable_session_count": sum(
+                bool(row.get("terminal_source_unavailable_count")) for row in rows
+            ),
+        }
+    if command == "audit-benchmark-labels":
+        sessions = list(result.get("sessions") or [])
+        visible = [
+            {
+                key: row.get(key)
+                for key in (
+                    "session_id",
+                    "status",
+                    "aggregate_metrics",
+                    "review_kind",
+                    "candidate_output_opened_before_truth",
+                    "selection_integrity",
+                    "minimum_source_fps",
+                )
+            }
+            | {
+                "interval_count": len(row.get("intervals") or []),
+                "pages": [page.get("path") for page in (row.get("pages") or [])],
+            }
+            for row in sessions[:20]
+        ]
+        return {
+            "benchmark_manifest": result.get("benchmark_manifest"),
+            "benchmark_manifest_sha256": result.get("benchmark_manifest_sha256"),
+            "summary": result.get("summary"),
+            "sessions": visible,
+            "stdout_truncated": len(sessions) > len(visible),
+            "warning": result.get("warning"),
+        }
+    if command in {
+        "label",
+        "retract",
+        "resolve-defer",
+        "apply-review",
+        "resolve-deferred-by-reason",
+    }:
         return dict(result)
     if command == "exhaustive":
         return {
@@ -5566,7 +6817,36 @@ def _parse_fps_cli(value: str) -> float:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Fast coarse-to-fine video investigation for agents")
-    sub = parser.add_subparsers(dest="command", required=True, metavar="{day,inspect,label}")
+    sub = parser.add_subparsers(
+        dest="command",
+        required=True,
+        metavar="{day,audit-reviews,audit-benchmark-labels,inspect,label,retract,resolve-defer,apply-review,resolve-deferred-by-reason}",
+    )
+    p = sub.add_parser("audit-reviews", help="audit canonical review state without requiring retained source recordings")
+    p.add_argument("--review-root", type=Path, required=True)
+    p.add_argument("--date", help="optional recording day, YYYY-MM-DD")
+    p.add_argument("--benchmark-manifest", type=Path)
+    p.add_argument("--benchmark-sha256", help=argparse.SUPPRESS)
+    p = sub.add_parser(
+        "audit-benchmark-labels",
+        help="render label-centered synchronized pixels for benchmark truth re-audit",
+    )
+    p.add_argument(
+        "--benchmark-manifest",
+        type=Path,
+        default=_REPO_ROOT / "pipeline" / "validation" / "ground_truth" / "passage_current_real_benchmark.json",
+    )
+    p.add_argument(
+        "--output-dir",
+        type=Path,
+        default=_REPO_ROOT / "output" / "passage" / "benchmark_label_audit",
+    )
+    p.add_argument("--frames", type=int, default=8, help="synchronized pixel samples per frozen interval")
+    p.add_argument("--camera-width", type=int, default=240)
+    p.add_argument("--intervals-per-page", type=int, default=3)
+    p.add_argument("--workers", type=int, default=2)
+    p.add_argument("--sessions", help="optional comma-separated benchmark session ids")
+    p.add_argument("--full", action="store_true")
     p = sub.add_parser("day", help="plan one recording day from metadata and review state")
     p.add_argument(
         "--root",
@@ -5583,6 +6863,11 @@ def main() -> None:
     p.add_argument("--claim-ttl-seconds", type=float, default=1200.0, help=argparse.SUPPRESS)
     p.add_argument("--deep", action="store_true", help="also rank active no-event footage from safe YOLO/pose/SFSORT sidecars")
     p.add_argument("--include-deferred", action="store_true", help="include previously deferred intervals for a cleanup/revisit pass")
+    p.add_argument(
+        "--selection-integrity",
+        choices=("candidate_blind_navigation", "passage_output_selected_audit"),
+        help="limit the day queue before claiming/ranking the next action",
+    )
     p.add_argument("--output", type=Path)
     p.add_argument("--full", action="store_true", help="print the complete machine-readable day inventory instead of the bounded summary")
     p = sub.add_parser("label", help="record one reviewed entry, exit, or no-crossing decision")
@@ -5594,6 +6879,29 @@ def main() -> None:
     p.add_argument("--notes", default="")
     p.add_argument("--camera-role", choices=("both", "inside", "outside"), default="both")
     p.add_argument("--release-claim", action="store_true", help=argparse.SUPPRESS)
+    p = sub.add_parser("retract", help="retract one reviewed finding while preserving audit history")
+    p.add_argument("--review", type=Path, required=True)
+    p.add_argument("--case-id", required=True)
+    p.add_argument("--reason", required=True)
+    p.add_argument("--release-claim", action="store_true", help=argparse.SUPPRESS)
+    p = sub.add_parser("resolve-defer", help="resolve one active deferred interval while preserving audit history")
+    p.add_argument("--review", type=Path, required=True)
+    p.add_argument("--defer-id", required=True)
+    p.add_argument("--reason", required=True)
+    p.add_argument("--release-claim", action="store_true", help=argparse.SUPPRESS)
+    p = sub.add_parser("apply-review", help="apply several decisions to one review in one process")
+    p.add_argument("--review", type=Path, required=True)
+    p.add_argument("--decisions-base64", required=True)
+    p.add_argument("--release-claim", action="store_true", help=argparse.SUPPRESS)
+    p = sub.add_parser(
+        "resolve-deferred-by-reason",
+        help="resolve active deferred intervals with one exact reason across a review root",
+    )
+    p.add_argument("--review-root", type=Path, required=True)
+    p.add_argument("--reason", required=True)
+    p.add_argument("--resolution-reason", required=True)
+    p.add_argument("--session-prefix", default="")
+    p.add_argument("--dry-run", action="store_true")
     p = sub.add_parser("batch")
     p.add_argument(
         "--root",
@@ -5619,7 +6927,12 @@ def main() -> None:
     p.add_argument("--source-batch", type=Path, required=True)
     p.add_argument("--output-batch-id", required=True)
     p.add_argument("--batch-root", type=Path)
-    p.add_argument("--fps", type=float, default=8.0)
+    p.add_argument(
+        "--fps",
+        type=_parse_fps_cli,
+        default=8.0,
+        help="refinement cadence: positive number or 'native' for every saved frame",
+    )
     p.add_argument("--frames", type=int, default=64)
     p.add_argument("--sessions", help="optional comma-separated session ids from the source batch")
     p.add_argument("--claim-ttl-seconds", type=float, default=1200.0)
@@ -5657,6 +6970,7 @@ def main() -> None:
     p = sub.add_parser("inspect", help="build the normal bounded coarse-to-fine agent review packet")
     p.add_argument("--session", type=Path, required=True)
     p.add_argument("--output-dir", type=Path, help="defaults to output/passage/reviews/<session-id>")
+    p.add_argument("--transport-dir", type=Path, help=argparse.SUPPRESS)
     p.add_argument("--mode", choices=("discovery", "blind"), default="blind")
     p.add_argument("--signals", default="pose,event,id,track")
     p.add_argument("--overview-fps", type=float)
@@ -5692,6 +7006,7 @@ def main() -> None:
             review_root=args.review_root,
             deep_metadata=args.deep,
             include_deferred=args.include_deferred,
+            selection_integrity=args.selection_integrity,
             claim_next=args.claim_next,
             claim_owner=args.claim_owner,
             claim_ttl_seconds=args.claim_ttl_seconds,
@@ -5708,6 +7023,69 @@ def main() -> None:
             notes=args.notes,
             camera_role=args.camera_role,
             release_claim=args.release_claim,
+        )
+    elif args.command == "retract":
+        result = retract_review(
+            args.review,
+            case_id=args.case_id,
+            reason=args.reason,
+            release_claim=args.release_claim,
+        )
+    elif args.command == "resolve-defer":
+        result = resolve_defer_review(
+            args.review,
+            defer_id=args.defer_id,
+            reason=args.reason,
+            release_claim=args.release_claim,
+        )
+    elif args.command == "apply-review":
+        try:
+            decoded = base64.b64decode(args.decisions_base64, validate=True).decode("utf-8")
+            decision_payload = json.loads(decoded)
+        except Exception as exc:
+            raise ValueError("apply-review decisions must be valid base64-encoded UTF-8 JSON") from exc
+        decisions = decision_payload.get("decisions") if isinstance(decision_payload, Mapping) else decision_payload
+        if not isinstance(decisions, list):
+            raise ValueError("apply-review JSON must be an array or an object with a decisions array")
+        selection_integrity = (
+            str(decision_payload.get("selection_integrity") or "").strip() or None
+            if isinstance(decision_payload, Mapping)
+            else None
+        )
+        result = apply_review_decisions(
+            args.review,
+            decisions=decisions,
+            selection_integrity=selection_integrity,
+            release_claim=args.release_claim,
+        )
+    elif args.command == "audit-reviews":
+        if args.benchmark_sha256:
+            _require_sha256(args.benchmark_manifest, args.benchmark_sha256, label="benchmark manifest")
+        result = audit_review_state(
+            args.review_root,
+            date=args.date,
+            benchmark_manifest=args.benchmark_manifest,
+        )
+    elif args.command == "audit-benchmark-labels":
+        result = benchmark_label_audit_packet(
+            args.benchmark_manifest,
+            args.output_dir,
+            frames_per_interval=args.frames,
+            camera_width=args.camera_width,
+            intervals_per_page=args.intervals_per_page,
+            workers=args.workers,
+            session_ids=(
+                [value.strip() for value in args.sessions.split(",") if value.strip()]
+                if args.sessions else None
+            ),
+        )
+    elif args.command == "resolve-deferred-by-reason":
+        result = resolve_deferred_by_reason(
+            args.review_root,
+            reason=args.reason,
+            resolution_reason=args.resolution_reason,
+            session_prefix=args.session_prefix,
+            dry_run=args.dry_run,
         )
     elif args.command == "batch":
         if args.benchmark_sha256:
@@ -5881,6 +7259,18 @@ def main() -> None:
                 segments=json.loads(args.segments.read_text(encoding="utf-8")) if args.segments else None,
                 selection_integrity=args.selection_integrity,
             )
+        if args.transport_dir is not None:
+            image_paths = [
+                Path(str(page.get("path") or ""))
+                for page in _packet_page_rows(result)
+                if str(page.get("path") or "").strip()
+            ]
+            _stage_review_transport(
+                output_dir,
+                args.transport_dir,
+                image_paths=image_paths,
+            )
+            result["transport_dir"] = str(args.transport_dir.resolve())
     full_stdout = bool(getattr(args, "full", False))
     print(json.dumps(result if full_stdout else _compact_cli_result(args.command, result), indent=2))
 

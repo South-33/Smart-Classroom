@@ -1,0 +1,38 @@
+{
+  "events": [],
+  "hard_negative_intervals": [
+    {
+      "description": "candidate-blind native-rate review: two inside people remain seated throughout while a separate outside passer leaves the doorway view; bidirectional lifecycle cues do not correspond to a physical transfer",
+      "end_seconds": 8.0,
+      "start_seconds": 0.0
+    }
+  ],
+  "review": {
+    "candidate_output_opened_before_truth": false,
+    "kind": "video_agent_review",
+    "limits": "Only promoted reviewed findings are certified. Unreviewed spans are not claimed event-free.",
+    "reviewer_kind": "agent_visual_review",
+    "selection_integrity": "candidate_blind_navigation",
+    "source_review": "/home/jetsonnum/SmartCampus2/output/passage/reviews/20260930_073205_fd5aabf4/review.json"
+  },
+  "schema_version": 1,
+  "session_id": "20260930_073205_fd5aabf4",
+  "source_videos": {
+    "inside": {
+      "fps": 15.0,
+      "frames": 166,
+      "sha256": "f2f99ddea78815533590c2475c581be3aae52d91b1183c16f793e50244cb7ade"
+    },
+    "outside": {
+      "fps": 15.0,
+      "frames": 166,
+      "sha256": "fceb56985a96f86d5eb7922badebccae7f5fe72fbcd2ce38f8993a80e8a54b3d"
+    }
+  },
+  "timebase": {
+    "master_camera": "inside",
+    "master_file": "camera_a.mp4",
+    "mode": "paired_media_time",
+    "note": "Paired recorder media. Truth is limited to explicitly reviewed findings promoted from video review."
+  }
+}

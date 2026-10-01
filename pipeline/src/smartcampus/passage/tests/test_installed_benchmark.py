@@ -353,7 +353,12 @@ def test_benchmark_audit_validates_review_and_replay_source_binding(tmp_path: Pa
         "session_id": "session-1",
         "events": [{"event_id": "entry-1", "direction": "entry", "start_seconds": 1, "end_seconds": 2}],
         "hard_negative_intervals": [{"start_seconds": 3, "end_seconds": 4}],
-        "review": {"kind": "video_agent_review", "reviewer": "ChatGPT agent"},
+        "review": {
+            "kind": "video_agent_review",
+            "reviewer": "ChatGPT agent",
+            "candidate_output_opened_before_truth": False,
+            "selection_integrity": "candidate_blind_navigation",
+        },
         "source_videos": {
             "inside": {"sha256": inside_sha, "fps": 15, "frames": 100},
             "outside": {"sha256": outside_sha, "fps": 15, "frames": 100},
@@ -380,6 +385,210 @@ def test_benchmark_audit_validates_review_and_replay_source_binding(tmp_path: Pa
     assert result["aggregate_truth_events"] == 1
     assert result["aggregate_hard_negative_intervals"] == 1
     assert result["sessions"][0]["trace_source_hash_match"] is True
+    assert result["sessions"][0]["quality_tier"] == "explicit_candidate_hidden"
+    assert result["aggregate_quality_issue_count"] == 0
+
+
+def test_benchmark_audit_rejects_candidate_seen_or_low_rate_from_aggregate(tmp_path: Path) -> None:
+    rows = []
+    for session_id, candidate_opened, fps in (
+        ("candidate-seen", True, 15.0),
+        ("low-rate", False, 2.0),
+    ):
+        trace = tmp_path / f"trace-{session_id}"
+        trace.mkdir()
+        inside_sha = ("a" if session_id == "candidate-seen" else "c") * 64
+        outside_sha = ("b" if session_id == "candidate-seen" else "d") * 64
+        truth = tmp_path / f"truth-{session_id}.json"
+        truth.write_text(json.dumps({
+            "session_id": session_id,
+            "events": [],
+            "hard_negative_intervals": [{"start_seconds": 0.0, "end_seconds": 1.0}],
+            "review": {
+                "kind": "video_agent_review",
+                "reviewer_kind": "agent_visual_review",
+                "candidate_output_opened_before_truth": candidate_opened,
+                "selection_integrity": (
+                    "passage_output_selected_audit"
+                    if candidate_opened
+                    else "candidate_blind_navigation"
+                ),
+            },
+            "source_videos": {
+                "inside": {"sha256": inside_sha, "fps": fps, "frames": 10},
+                "outside": {"sha256": outside_sha, "fps": fps, "frames": 10},
+            },
+        }), encoding="utf-8")
+        (trace / "report.json").write_text(json.dumps({
+            "session_id": session_id,
+            "sources": {
+                "inside": {"sha256": inside_sha},
+                "outside": {"sha256": outside_sha},
+            },
+        }), encoding="utf-8")
+        rows.append({
+            "session_id": session_id,
+            "split": "diagnostic",
+            "trace_dir": str(trace),
+            "ground_truth": str(truth),
+        })
+    manifest = _write_manifest(tmp_path, rows)
+
+    result = audit_installed_suite(manifest_path=manifest)
+
+    assert result["valid"] is False
+    assert result["aggregate_quality_issue_count"] == 2
+    by_id = {row["session_id"]: row for row in result["sessions"]}
+    assert by_id["candidate-seen"]["aggregate_quality_issues"] == [
+        "candidate_output_not_confirmed_hidden"
+    ]
+    assert by_id["low-rate"]["aggregate_quality_issues"] == [
+        "source_rate_below_10_fps"
+    ]
+
+
+def test_benchmark_audit_allows_same_quality_limits_when_diagnostic_only(tmp_path: Path) -> None:
+    trace = tmp_path / "trace"
+    trace.mkdir()
+    truth = tmp_path / "truth.json"
+    truth.write_text(json.dumps({
+        "session_id": "diagnostic",
+        "events": [],
+        "hard_negative_intervals": [{"start_seconds": 0.0, "end_seconds": 1.0}],
+        "review": {
+            "kind": "posthoc_field_review",
+            "candidate_output_opened_before_truth": True,
+        },
+        "source_videos": {
+            "inside": {"sha256": "a" * 64, "fps": 2.0, "frames": 10},
+            "outside": {"sha256": "b" * 64, "fps": 2.0, "frames": 10},
+        },
+    }), encoding="utf-8")
+    (trace / "report.json").write_text(json.dumps({
+        "session_id": "diagnostic",
+        "sources": {
+            "inside": {"sha256": "a" * 64},
+            "outside": {"sha256": "b" * 64},
+        },
+    }), encoding="utf-8")
+    manifest = _write_manifest(tmp_path, [{
+        "session_id": "diagnostic",
+        "split": "diagnostic",
+        "aggregate_metrics": False,
+        "trace_dir": str(trace),
+        "ground_truth": str(truth),
+    }])
+
+    result = audit_installed_suite(manifest_path=manifest)
+
+    assert result["valid"] is True
+    assert result["aggregate_quality_issue_count"] == 0
+    assert result["sessions"][0]["quality_tier"] == "candidate_seen"
+
+
+def test_benchmark_audit_rejects_nonblind_legacy_selection_from_aggregate(tmp_path: Path) -> None:
+    trace = tmp_path / "trace"
+    trace.mkdir()
+    truth = tmp_path / "truth.json"
+    truth.write_text(json.dumps({
+        "session_id": "legacy-selection",
+        "events": [{
+            "event_id": "entry-1",
+            "direction": "entry",
+            "start_seconds": 1.0,
+            "end_seconds": 2.0,
+        }],
+        "hard_negative_intervals": [],
+        "review": {
+            "kind": "historical_signal_triaged_field_review",
+            "candidate_output_opened_before_truth": False,
+        },
+        "source_videos": {
+            "inside": {"sha256": "a" * 64, "fps": 15.0, "frames": 30},
+            "outside": {"sha256": "b" * 64, "fps": 15.0, "frames": 30},
+        },
+    }), encoding="utf-8")
+    (trace / "report.json").write_text(json.dumps({
+        "session_id": "legacy-selection",
+        "sources": {
+            "inside": {"sha256": "a" * 64},
+            "outside": {"sha256": "b" * 64},
+        },
+    }), encoding="utf-8")
+    manifest = _write_manifest(tmp_path, [{
+        "session_id": "legacy-selection",
+        "split": "diagnostic",
+        "trace_dir": str(trace),
+        "ground_truth": str(truth),
+        "source_tags": ["field", "reviewed"],
+    }])
+
+    result = audit_installed_suite(manifest_path=manifest)
+
+    assert result["valid"] is False
+    assert result["aggregate_quality_issue_count"] == 1
+    assert result["sessions"][0]["quality_tier"] == "candidate_hidden_legacy_selection"
+    assert result["sessions"][0]["aggregate_quality_issues"] == [
+        "selection_not_confirmed_candidate_blind"
+    ]
+
+
+def test_benchmark_audit_rejects_structurally_invalid_truth(tmp_path: Path) -> None:
+    trace = tmp_path / "trace"
+    trace.mkdir()
+    truth = tmp_path / "truth.json"
+    truth.write_text(json.dumps({
+        "session_id": "bad-truth",
+        "events": [
+            {
+                "event_id": "duplicate",
+                "direction": "sideways",
+                "start_seconds": 0.5,
+                "end_seconds": 1.5,
+            },
+            {
+                "event_id": "duplicate",
+                "direction": "entry",
+                "start_seconds": 2.5,
+                "end_seconds": 4.5,
+            },
+        ],
+        "hard_negative_intervals": [
+            {"start_seconds": 1.0, "end_seconds": 2.0},
+            {"start_seconds": -1.0, "end_seconds": 0.0},
+        ],
+        "review": {
+            "kind": "video_agent_review",
+            "candidate_output_opened_before_truth": False,
+            "selection_integrity": "candidate_blind_navigation",
+        },
+        "source_videos": {
+            "inside": {"sha256": "a" * 64, "fps": 10.0, "frames": 40},
+            "outside": {"sha256": "b" * 64, "fps": 10.0, "frames": 40},
+        },
+    }), encoding="utf-8")
+    (trace / "report.json").write_text(json.dumps({
+        "session_id": "bad-truth",
+        "sources": {
+            "inside": {"sha256": "a" * 64},
+            "outside": {"sha256": "b" * 64},
+        },
+    }), encoding="utf-8")
+    manifest = _write_manifest(tmp_path, [{
+        "session_id": "bad-truth",
+        "split": "diagnostic",
+        "trace_dir": str(trace),
+        "ground_truth": str(truth),
+    }])
+
+    result = audit_installed_suite(manifest_path=manifest)
+
+    assert result["valid"] is False
+    assert any("invalid direction" in error for error in result["errors"])
+    assert any("duplicate event_id" in error for error in result["errors"])
+    assert any("ends outside source duration" in error for error in result["errors"])
+    assert any("hard-negative interval 2 is invalid" in error for error in result["errors"])
+    assert any("hard-negative interval 1 overlaps crossing duplicate" in error for error in result["errors"])
 
 
 def test_benchmark_audit_rejects_replay_source_hash_mismatch(tmp_path: Path) -> None:
