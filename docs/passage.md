@@ -60,7 +60,7 @@ Start with one day. The default archive root is `output/automatic_recordings`:
 .\dev.ps1 validate passage review day --date 2026-09-22
 ```
 
-`day` is intentionally cheap. It reads recorder manifests, skips already-certified work, skips already-reviewed Passage events inside partially reviewed sessions, merges nearby Passage emissions into short review windows, and returns the next useful action. Passage-fired windows are an audit queue, not candidate-blind benchmark discovery. Person-active recordings with no Passage event remain in the inventory for false-negative search. Use `day --deep` only when it is worth streaming safe YOLO/pose/SFSORT sidecars for those no-event recordings.
+`day` is intentionally cheap. It reads recorder manifests, skips already-certified work, skips already-reviewed Passage events inside partially reviewed sessions, merges nearby Passage emissions into short review windows, and returns the next useful action. Passage-fired windows are an audit queue, not candidate-blind benchmark discovery. Person-active recordings with no Passage event remain in the inventory for false-negative search. Use `day --deep` only when it is worth streaming safe YOLO/pose/SFSORT sidecars. Deep navigation plans are cached under generated `output/` state and reused while the sidecar size/mtime signature is unchanged; this cache never replaces exact-SHA source binding for truth.
 
 Then inspect the suggested session/window:
 
@@ -69,9 +69,20 @@ Then inspect the suggested session/window:
   --session <recording-session>
 ```
 
-Blind `inspect` may use candidate-independent YOLO/pose/SFSORT/timing metadata to find useful spans, but it never reads Passage or identity output. Whole active/no-event recordings are reduced to a small set of visual windows first. Temporal motion trails are cheap locators; synchronized contact sheets are the normal truth evidence. The bottom edge of a person box is used only as a camera-proximity cue: sustained bottom-edge contact raises priority, verified person boxes that stay far from the edge can lower priority, and missing/filtered person boxes remain unknown. None of those metadata cues decide crossing truth.
+Blind `inspect` may use candidate-independent YOLO/pose/SFSORT/timing metadata to find useful spans, but it never reads Passage or identity output. Whole active/no-event recordings are reduced to a small set of visual windows first. The default visual is an **aligned camera timeline**: chronological timestamps run left-to-right, with OUTSIDE and INSIDE rows aligned at each time. Four timestamps are shown across each block, so the first eight moments fit in one roughly landscape image without shrinking the person into dozens of tiny tiles. This has been clearer and faster for the agent than either a generic contact-sheet grid or a motion trail on clean entry/exit and same-side negative examples.
 
-`inspect` defaults to an automatic near-square layout and keeps expert controls for `--start`, `--end`, `--fps`, `--frames`, `--camera inside|outside|both`, `--view auto|trail|sheet|both`, camera width and explicit mixed segments. For an ambiguous final decision, raise the requested cadence up to the native saved FPS. Generated/rendered frames are not called reviewed until the reviewer actually inspects them.
+The tested visual policy is:
+
+- **timeline / auto** - first look. Target about 3 visual samples/second, clamped to 6-12 moments, with 8 as the normal focused default. Best for clean single-person transfer, same-side behavior and deciding whether deeper review is worth the image budget;
+- **sheet** - dense chronology when body state, occlusion or multiple people make the timeline ambiguous. Pages default to at most 8 paired timestamps. In reviewed examples, 8-12 timestamps/page was the useful range; larger pages made people unnecessarily small;
+- **trail** - optional motion-localization diagnostic. It is useful for "where did motion occur?", but long/large-person trails smear actions together and it is not final truth evidence. In local real-clip tests it was also several times slower to render than the aligned timeline;
+- **meta** - zero-pixel expert drill-down into the same navigation metadata the harness uses. In blind mode it exposes safe YOLO/pose/SFSORT/timing summaries only. Use `--meta-bin 0.25` or `0.1` for finer temporal detail. With a bounded `--from/--to` range, `--full` also includes up to 64 sanitized per-sample rows with bbox/pose/track/timing fields; Passage and identity fields stay hidden.
+
+Focused cadence should escalate rather than start dense. Around **2 FPS is too sparse for reliable direction** on short crossings. **4-6 FPS** is a good normal focused view, **8 FPS** is the ambiguity escalation, and **native saved FPS** is the final every-saved-frame proof mode. `--fps native` means native; it is not silently reduced to the `--frames` budget. Native pages are presentation chunks only.
+
+The main expert controls stay on the same command: `--from/--to` (aliases for `--start/--end`), `--fps <number>|native`, `--frames`, `--camera inside|outside|both`, `--view auto|timeline|sheet|trail|both|meta`, `--camera-width`, grid columns and explicit mixed `--segments`. A segment recipe may also use `"fps": "native"`. Generated/rendered frames are not called reviewed until the reviewer actually inspects them.
+
+The bottom edge of a person box is only a camera-proximity cue: sustained bottom-edge contact raises priority, verified person boxes that stay far from the edge can lower priority, and missing/filtered person boxes remain unknown. None of those metadata cues decide crossing truth. Camera-close people who do not cross are valuable hard negatives after pixel review.
 
 After inspecting pixels, record the decision without editing JSON by hand:
 

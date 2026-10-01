@@ -11,6 +11,7 @@ from pipeline.validation.video_agent_harness import (
     day_plan,
     exhaustive_review,
     label_review,
+    metadata_inspect,
     packet,
     plan_from_pixels,
     plan_from_samples,
@@ -19,6 +20,7 @@ from pipeline.validation.video_agent_harness import (
     review_queue,
     triage_review_queue,
     storyboard,
+    timeline_strip,
     trail,
     zoom,
     _motion_sample_times,
@@ -254,6 +256,57 @@ def test_day_plan_does_not_repeat_already_reviewed_passage_events(tmp_path: Path
     event_candidates = [row for row in result["candidates"] if row["kind"] == "passage_event"]
     assert len(event_candidates) == 1
     assert [event["event_id"] for event in event_candidates[0]["events"]] == ["p2"]
+
+
+def test_day_plan_reuses_navigation_cache_for_deep_no_event_scan(tmp_path: Path) -> None:
+    root = tmp_path / "recordings"
+    session = root / "20260924_120000_active"
+    session.mkdir(parents=True)
+    (session / "manifest.json").write_text(json.dumps({
+        "duration_seconds": 2.0,
+        "target_fps": 10.0,
+        "review_summary": {
+            "has_people": True,
+            "peak_people": 1,
+            "first_person_at_seconds": 0.0,
+            "last_person_at_seconds": 1.9,
+            "passage_events": [],
+        },
+    }), encoding="utf-8")
+    first_ns = 10_000_000_000
+    rows = []
+    for index in range(20):
+        track = {
+            "track_id": 7,
+            "bbox": [10, 10, 40, 100 if 6 <= index <= 10 else 75],
+            "confidence": 0.9,
+            "pose_keypoints": [[1, 2, 0.9], [2, 3, 0.9], [3, 4, 0.9]],
+        }
+        rows.append({
+            "sample_index": index,
+            "recorded_at_monotonic_ns": first_ns + index * 100_000_000,
+            "capture_skew_ms": 2.0,
+            "A": {"detector_signal": {"usable": True}},
+            "B": {"detector_signal": {"usable": True}},
+            "tracks": {
+                "A": {"frame_size": [100, 100], "tracks": [track]},
+                "B": {"frame_size": [100, 100], "tracks": [track]},
+            },
+        })
+    (session / "samples.jsonl").write_text(
+        "".join(json.dumps(row) + "\n" for row in rows),
+        encoding="utf-8",
+    )
+    reviews = tmp_path / "reviews"
+
+    first = day_plan(root, date="2026-09-24", benchmark_manifest=None, review_root=reviews, deep_metadata=True)
+    second = day_plan(root, date="2026-09-24", benchmark_manifest=None, review_root=reviews, deep_metadata=True)
+
+    assert first["summary"]["metadata_cache_misses"] == 1
+    assert first["summary"]["metadata_cache_hits"] == 0
+    assert second["summary"]["metadata_cache_hits"] == 1
+    assert second["summary"]["metadata_cache_misses"] == 0
+    assert any(row["kind"] == "metadata_activity" for row in second["candidates"])
 
 def test_review_queue_stratifies_days_and_excludes_benchmark_sessions(tmp_path: Path) -> None:
     root = tmp_path / "recordings"
@@ -1323,3 +1376,142 @@ def test_single_camera_inspect_accepts_canonical_replay_names(tmp_path: Path):
 
     assert inside["focus_windows"][0]["storyboard"]["videos"][0]["label"] == "A / INSIDE"
     assert outside["focus_windows"][0]["storyboard"]["videos"][0]["label"] == "B / OUTSIDE"
+
+
+def test_auto_focused_inspect_uses_compact_aligned_timeline(tmp_path: Path) -> None:
+    session = tmp_path / "session"
+    session.mkdir()
+    _write_video(session / "camera_a.mp4", fps=10.0, frames=40)
+    _write_video(session / "camera_b.mp4", fps=10.0, frames=40, offset=30)
+
+    result = packet(
+        session,
+        tmp_path / "review",
+        mode="blind",
+        start_seconds=0.5,
+        end_seconds=3.0,
+    )
+    window = result["focus_windows"][0]
+    story = window["storyboard"]
+    image = cv2.imread(story["pages"][0]["path"])
+
+    assert window["visual_kind"] == "timeline"
+    assert story["summary"]["visual_kind"] == "aligned_camera_timeline"
+    assert story["summary"]["sample_count"] == 8
+    assert image is not None
+    assert image.shape[1] / image.shape[0] < 2.5
+
+
+def test_native_focused_inspect_renders_contiguous_saved_frames(tmp_path: Path) -> None:
+    session = tmp_path / "session"
+    session.mkdir()
+    _write_video(session / "camera_a.mp4", fps=15.0, frames=90)
+    _write_video(session / "camera_b.mp4", fps=15.0, frames=90, offset=30)
+
+    result = packet(
+        session,
+        tmp_path / "review",
+        mode="blind",
+        start_seconds=0.5,
+        end_seconds=1.2,
+        sample_fps=-1.0,
+    )
+    window = result["focus_windows"][0]
+    story = window["storyboard"]
+    refs = [frame for page in story["pages"] for frame in page["frames"]]
+    indexes = [int(frame["cameras"]["A"]["frame_index"]) for frame in refs]
+
+    assert window["visual_kind"] == "sheet"
+    assert story["adaptive_sampling"]["method"] == "native_saved_frames"
+    assert story["adaptive_sampling"]["requested_fps"] == "native"
+    assert indexes == list(range(indexes[0], indexes[-1] + 1))
+    assert result["next_action"].startswith("Native saved-frame evidence")
+
+
+def test_segment_recipe_accepts_native_and_renders_all_saved_frames(tmp_path: Path) -> None:
+    session = tmp_path / "session"
+    session.mkdir()
+    _write_video(session / "camera_a.mp4", fps=10.0, frames=50)
+    _write_video(session / "camera_b.mp4", fps=10.0, frames=50, offset=30)
+
+    result = packet(
+        session,
+        tmp_path / "review",
+        mode="blind",
+        segments=[{"seconds": [1.0, 1.5], "fps": "native", "max_frames": 4}],
+    )
+    window = result["focus_windows"][0]
+    story = window["storyboard"]
+    refs = [frame for page in story["pages"] for frame in page["frames"]]
+    indexes = [int(frame["cameras"]["A"]["frame_index"]) for frame in refs]
+
+    assert window["visual_kind"] == "sheet"
+    assert story["adaptive_sampling"]["method"] == "native_saved_frames"
+    assert indexes == list(range(indexes[0], indexes[-1] + 1))
+    assert len(indexes) > 4  # native ignores the presentation/frame budget
+
+
+def test_sparse_frame_sampler_matches_deterministic_sequential_pixels(tmp_path: Path) -> None:
+    import pipeline.validation.video_agent_harness as harness
+
+    path = tmp_path / "camera.mp4"
+    _write_video(path, fps=10.0, frames=100)
+    times = [0.0, 3.0, 6.0, 9.0]
+
+    sparse = harness._sample_frames_auto(path, times, 160)
+    sequential = harness._sample_frames_sequential(path, times, 160)
+
+    assert len(sparse) == len(sequential) == len(times)
+    assert all(np.array_equal(left, right) for left, right in zip(sparse, sequential, strict=True))
+
+
+def test_blind_metadata_inspect_allows_deep_safe_drilldown_without_passage_leak(tmp_path: Path) -> None:
+    session = tmp_path / "session"
+    session.mkdir()
+    _write_video(session / "camera_a.mp4", fps=10.0, frames=30)
+    _write_video(session / "camera_b.mp4", fps=10.0, frames=30, offset=30)
+    rows = []
+    first_ns = 50_000_000_000
+    for index in range(20):
+        touching = 5 <= index <= 9
+        tracks = [{
+            "track_id": 10,
+            "bbox": [20, 20, 45, 90 if not touching else 100],
+            "confidence": 0.9,
+            "pose_keypoints": [[1, 2, 0.9], [2, 3, 0.8], [3, 4, 0.7]],
+        }]
+        rows.append({
+            "sample_index": index,
+            "recorded_at_monotonic_ns": first_ns + index * 100_000_000,
+            "capture_skew_ms": 4.0,
+            "A": {"detector_signal": {"usable": True}},
+            "B": {"detector_signal": {"usable": True}},
+            "tracks": {
+                "A": {"frame_size": [100, 100], "tracks": tracks},
+                "B": {"frame_size": [100, 100], "tracks": tracks},
+                "passage": {"events": [{"event_id": "MUST_NOT_READ"}]},
+            },
+        })
+    (session / "samples.jsonl").write_text(
+        "".join(json.dumps(row) + "\n" for row in rows),
+        encoding="utf-8",
+    )
+
+    result = metadata_inspect(
+        session,
+        mode="blind",
+        start_seconds=0.3,
+        end_seconds=1.2,
+        timeline_bin_seconds=0.2,
+    )
+    serialized = json.dumps(result, sort_keys=True)
+
+    assert result["samples_path"].endswith("samples.jsonl")
+    assert result["plan"]["timeline"]
+    assert any(
+        window.get("proximity", {}).get("geometry") == "near_both"
+        for window in result["plan"].get("windows", [])
+    )
+    assert result["raw_samples"]
+    assert result["raw_samples"][0]["cameras"]["A"]["tracks"][0]["bbox"]
+    assert "MUST_NOT_READ" not in serialized

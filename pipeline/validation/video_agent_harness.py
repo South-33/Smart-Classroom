@@ -11,6 +11,7 @@ event is absent.
 from __future__ import annotations
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
 import math
@@ -384,6 +385,63 @@ def _in_clip_passage_events(manifest: Mapping[str, Any]) -> list[dict[str, Any]]
     return rows
 
 
+def _navigation_stat_signature(path: Path) -> dict[str, Any]:
+    stat = path.stat()
+    return {
+        "path": str(path.resolve()),
+        "bytes": int(stat.st_size),
+        "mtime_ns": int(stat.st_mtime_ns),
+    }
+
+
+def _cached_safe_plan(
+    session: Path,
+    samples_path: Path,
+    *,
+    media_fps: float | None,
+    cache_root: Path,
+    max_windows: int = 6,
+    max_contrast_windows: int = 2,
+) -> tuple[dict[str, Any], bool]:
+    """Cache safe navigation analysis; truth still binds exact reviewed video SHA."""
+    signature = _navigation_stat_signature(samples_path)
+    parameters = {
+        "review_version": REVIEW_VERSION,
+        "media_fps": media_fps,
+        "max_windows": max_windows,
+        "max_contrast_windows": max_contrast_windows,
+    }
+    cache_path = cache_root / f"{session.name}.safe-plan.json"
+    if cache_path.is_file():
+        try:
+            cached = _json(cache_path)
+            if (
+                cached.get("input_signature") == signature
+                and cached.get("parameters") == parameters
+                and isinstance(cached.get("plan"), Mapping)
+            ):
+                return dict(cached["plan"]), True
+        except (OSError, ValueError, TypeError):
+            pass
+    plan = plan_from_safe_samples(
+        samples_path,
+        max_windows=max_windows,
+        max_contrast_windows=max_contrast_windows,
+        media_fps=media_fps,
+    )
+    cache_root.mkdir(parents=True, exist_ok=True)
+    _write(cache_path, {
+        "schema_version": 1,
+        "purpose": "navigation-only safe sidecar cache",
+        "session_id": session.name,
+        "input_signature": signature,
+        "parameters": parameters,
+        "plan": plan,
+        "warning": "Stat-keyed cache is navigation only. Benchmark truth remains pixel-reviewed and exact-SHA-bound.",
+    })
+    return plan, False
+
+
 def day_plan(
     root: Path,
     *,
@@ -418,10 +476,13 @@ def day_plan(
             if isinstance(row, Mapping) and row.get("session_id")
         }
     review_root = (review_root or (_REPO_ROOT / "output" / "passage" / "reviews")).resolve()
+    navigation_cache_root = review_root.parent / "review_cache"
 
     sessions: list[dict[str, Any]] = []
     candidates: list[dict[str, Any]] = []
     seen_event_ids: set[str] = set()
+    metadata_cache_hits = 0
+    metadata_cache_misses = 0
     for row in catalog_result["sessions"]:
         session = Path(str(row["path"]))
         recorder_manifest = _json(session / "manifest.json") if (session / "manifest.json").is_file() else {}
@@ -467,6 +528,7 @@ def day_plan(
             )
 
         reviewed_passage_event_count = sum(passage_event_already_reviewed(event) for event in events)
+        pending_passage_event_count = max(0, len(events) - reviewed_passage_event_count)
         session_row = {
             **row,
             "review_status": review_status,
@@ -474,6 +536,7 @@ def day_plan(
             "reviewed_interval_count": reviewed_interval_count,
             "reviewed_finding_count": reviewed_finding_count,
             "reviewed_passage_event_count": reviewed_passage_event_count,
+            "pending_passage_event_count": pending_passage_event_count,
             "passage_events": events,
         }
         sessions.append(session_row)
@@ -530,15 +593,23 @@ def day_plan(
 
         safe_candidate_count = 0
         samples_path = _samples_path(session)
-        if deep_metadata and row.get("has_people") and not events and samples_path.is_file():
+        if (
+            deep_metadata
+            and row.get("has_people")
+            and pending_passage_event_count == 0
+            and samples_path.is_file()
+        ):
             try:
                 media_fps = float(row.get("target_fps") or 0.0) or None
-                safe_plan = plan_from_safe_samples(
+                safe_plan, cache_hit = _cached_safe_plan(
+                    session,
                     samples_path,
-                    max_windows=6,
-                    max_contrast_windows=2,
                     media_fps=media_fps,
+                    cache_root=navigation_cache_root,
                 )
+                metadata_cache_hits += int(cache_hit)
+                metadata_cache_misses += int(not cache_hit)
+                session_row["safe_metadata_cache_hit"] = cache_hit
                 safe_rows = list(safe_plan.get("windows") or []) + list(
                     safe_plan.get("contrast_candidates") or []
                 )
@@ -574,8 +645,10 @@ def day_plan(
                 session_row["safe_metadata_candidate_count"] = safe_candidate_count
             except (OSError, ValueError, RuntimeError, json.JSONDecodeError) as exc:
                 session_row["safe_metadata_error"] = f"{type(exc).__name__}: {exc}"
+        elif deep_metadata and pending_passage_event_count > 0:
+            session_row["safe_metadata_deferred"] = "pending_passage_event_audit"
 
-        if row.get("has_people") and not events and safe_candidate_count == 0:
+        if row.get("has_people") and pending_passage_event_count == 0 and safe_candidate_count == 0:
             start = float(row.get("first_person_at_seconds") or 0.0)
             end = float(row.get("last_person_at_seconds") or duration)
             if end <= start:
@@ -609,7 +682,7 @@ def day_plan(
                 "start_seconds": candidate["start_seconds"],
                 "end_seconds": candidate["end_seconds"],
                 "mode": "discovery",
-                "view": "sheet",
+                "view": "timeline",
             }
         elif candidate["kind"] == "metadata_activity":
             candidate["suggested_inspect"] = {
@@ -617,7 +690,7 @@ def day_plan(
                 "start_seconds": candidate["start_seconds"],
                 "end_seconds": candidate["end_seconds"],
                 "mode": "blind",
-                "view": "trail",
+                "view": "timeline",
             }
         else:
             # For a whole active/no-event session, let safe metadata choose a
@@ -658,6 +731,8 @@ def day_plan(
                 row["kind"] == "metadata_activity" for row in candidates
             ),
             "metadata_mode": "deep_sidecar" if deep_metadata else "fast_manifest",
+            "metadata_cache_hits": metadata_cache_hits,
+            "metadata_cache_misses": metadata_cache_misses,
         },
         "sessions": sessions,
         "candidates": candidates,
@@ -1885,6 +1960,158 @@ def plan_from_safe_samples(
         ),
     }
 
+
+def metadata_inspect(
+    session: Path,
+    *,
+    mode: str = "blind",
+    start_seconds: float | None = None,
+    end_seconds: float | None = None,
+    timeline_bin_seconds: float = 1.0,
+    max_windows: int = 8,
+    max_contrast_windows: int = 3,
+    signals: Sequence[str] = DEFAULT_SIGNALS,
+) -> dict[str, Any]:
+    """Expose the same navigation metadata the agent harness uses, without pixels."""
+    if mode not in {"blind", "discovery"}:
+        raise ValueError("mode must be blind or discovery")
+    if timeline_bin_seconds <= 0 or not math.isfinite(timeline_bin_seconds):
+        raise ValueError("meta bin must be finite and positive")
+    if (start_seconds is None) != (end_seconds is None):
+        raise ValueError("metadata range requires both start and end")
+    if start_seconds is not None and (start_seconds < 0 or end_seconds <= start_seconds):
+        raise ValueError("invalid metadata range")
+    session = session.resolve()
+    samples = _samples_path(session)
+    videos = _session_videos(session, "both")
+    source_fps = min(float(_probe(path)["fps"]) for _, path in videos)
+    raw_samples: list[dict[str, Any]] = []
+    if samples.is_file():
+        if mode == "blind":
+            plan = plan_from_safe_samples(
+                samples,
+                max_windows=max_windows,
+                max_contrast_windows=max_contrast_windows,
+                timeline_bin_seconds=timeline_bin_seconds,
+                media_fps=source_fps,
+            )
+        else:
+            plan = plan_from_samples(
+                samples,
+                signals=signals,
+                max_windows=max_windows,
+                media_fps=source_fps,
+            )
+
+        # Full metadata drill-down is most useful on a bounded range. Keep it
+        # deterministic and capped so an agent can inspect actual safe rows
+        # without dumping an entire recording or leaking Passage/identity data.
+        if start_seconds is not None:
+            first_ns: int | None = None
+            allowed_track_fields = (
+                "track_id", "bbox", "confidence", "timestamp_ms",
+                "pose_keypoints", "pose_confidence", "pose_timestamp_ms",
+                "age", "hits", "missed_frames", "lost_frames", "state",
+            )
+            with open_jsonl_text(samples) as handle:
+                for line in handle:
+                    if not line.strip():
+                        continue
+                    row = json.loads(line)
+                    ns = row.get("recorded_at_monotonic_ns")
+                    if not isinstance(ns, int):
+                        continue
+                    if first_ns is None:
+                        first_ns = ns
+                    seconds = max(0.0, (ns - first_ns) / 1e9)
+                    if seconds < float(start_seconds):
+                        continue
+                    if seconds > float(end_seconds):
+                        break
+                    sample: dict[str, Any] = {
+                        "sample_index": row.get("sample_index"),
+                        "time_seconds": round(seconds, 6),
+                        "capture_skew_ms": row.get("capture_skew_ms"),
+                        "cameras": {},
+                    }
+                    for side in ("A", "B"):
+                        frame_root = (
+                            (row.get("tracks") or {}).get(side)
+                            if isinstance(row.get("tracks"), Mapping)
+                            else {}
+                        )
+                        detector = row.get(side)
+                        detector_signal = (
+                            detector.get("detector_signal")
+                            if isinstance(detector, Mapping)
+                            else None
+                        )
+                        tracks = []
+                        for track in _safe_side_tracks(row, side):
+                            safe_track = {
+                                key: track[key]
+                                for key in allowed_track_fields
+                                if key in track
+                            }
+                            tracks.append(safe_track)
+                        sample["cameras"][side] = {
+                            "frame_size": frame_root.get("frame_size") if isinstance(frame_root, Mapping) else None,
+                            "detector_signal": detector_signal,
+                            "tracks": tracks,
+                        }
+                    raw_samples.append(sample)
+                    if len(raw_samples) >= 64:
+                        break
+    else:
+        plan = {
+            "schema_version": 1,
+            "purpose": "metadata-only inspection",
+            "metadata_policy": "sidecar_missing",
+            "summary": {"window_count": 0},
+            "windows": [],
+            "timeline": [],
+            "note": "No samples sidecar exists. Use normal inspect for pixel fallback.",
+        }
+
+    if start_seconds is not None:
+        start = float(start_seconds)
+        end = float(end_seconds)
+        if isinstance(plan.get("timeline"), list):
+            plan["timeline"] = [
+                row for row in plan["timeline"]
+                if isinstance(row, Mapping)
+                and float(row.get("end_seconds") or row.get("start_seconds") or 0.0) >= start
+                and float(row.get("start_seconds") or 0.0) <= end
+            ]
+        for key in ("windows", "contrast_candidates"):
+            if isinstance(plan.get(key), list):
+                plan[key] = [
+                    row for row in plan[key]
+                    if isinstance(row, Mapping)
+                    and float(row.get("end_seconds") or row.get("start_seconds") or 0.0) >= start
+                    and float(row.get("start_seconds") or 0.0) <= end
+                ]
+
+    return {
+        "schema_version": 1,
+        "purpose": "agent metadata introspection",
+        "session": str(session),
+        "mode": mode,
+        "range": None if start_seconds is None else {
+            "start_seconds": round(float(start_seconds), 6),
+            "end_seconds": round(float(end_seconds), 6),
+        },
+        "samples_path": str(samples.resolve()) if samples.is_file() else None,
+        "source_fps": source_fps,
+        "session_facts": _safe_session_facts(session),
+        "plan": plan,
+        "raw_samples": raw_samples,
+        "evidence_boundary": (
+            "Blind metadata view exposes candidate-independent YOLO/pose/SFSORT/timing navigation only; "
+            "Passage and identity/recognition output stays hidden. Discovery mode may expose saved candidate metadata."
+        ),
+    }
+
 def _localized_motion(previous: np.ndarray | None, current: np.ndarray) -> float:
     """Score local visual change without letting the static background dominate."""
 
@@ -1936,7 +2163,7 @@ def plan_from_pixels(
         raise RuntimeError(f"session has no usable duration: {session}")
     step = 1.0 / sample_fps
     times = np.arange(0.0, duration + step * 0.2, step).tolist()
-    sampled = [_sample_frames_sequential(path, times, analysis_width) for _, path in videos]
+    sampled = [_sample_frames_auto(path, times, analysis_width) for _, path in videos]
 
     previous: list[np.ndarray | None] = [None] * len(videos)
     traces: list[dict[str, Any]] = []
@@ -2053,6 +2280,68 @@ def _sample_frames_sequential(path: Path, times: Sequence[float], width: int) ->
     return frames
 
 
+def _sample_frames_sparse_seek(path: Path, times: Sequence[float], width: int) -> list[np.ndarray]:
+    """Read widely separated saved frames without decoding everything between them."""
+    probe = _probe(path)
+    fps = float(probe["fps"])
+    count = int(probe["frame_count"])
+    targets = [max(0, min(count - 1, int(math.floor(t * fps + 1e-9)))) for t in times]
+    cap = cv2.VideoCapture(str(path))
+    if not cap.isOpened():
+        cap.release()
+        raise RuntimeError(f"could not open {path}")
+    cache: dict[int, np.ndarray] = {}
+    fallback = False
+    try:
+        for frame_index in dict.fromkeys(targets):
+            cap.set(cv2.CAP_PROP_POS_FRAMES, frame_index)
+            ok, frame = cap.read()
+            landed = int(round(cap.get(cv2.CAP_PROP_POS_FRAMES))) - 1
+            if not ok or frame is None or landed != frame_index:
+                # Some codecs/backends do not honor exact random seeks. Fall
+                # back to the deterministic sequential path rather than risk
+                # attaching the wrong pixels to a requested timestamp.
+                fallback = True
+                break
+            h, w = frame.shape[:2]
+            out_h = max(90, int(round(h * width / w)))
+            cache[frame_index] = cv2.resize(frame, (width, out_h), interpolation=cv2.INTER_AREA)
+    finally:
+        cap.release()
+    if fallback:
+        return _sample_frames_sequential(path, times, width)
+    return [cache[index].copy() for index in targets]
+
+
+def _sample_frames_auto(path: Path, times: Sequence[float], width: int) -> list[np.ndarray]:
+    """Choose sparse seeks or sequential decode from requested-frame density."""
+    if not times:
+        return []
+    probe = _probe(path)
+    fps = float(probe["fps"])
+    count = int(probe["frame_count"])
+    targets = [max(0, min(count - 1, int(math.floor(t * fps + 1e-9)))) for t in times]
+    unique_count = len(set(targets))
+    span_frames = max(targets) - min(targets) + 1
+    # Jetson profiling on retained H.264/MP4 clips showed sparse seeking wins
+    # strongly for broad overviews (e.g. 8 samples across ~900 frames), while
+    # sequential decode wins for focused/native spans. Keep a conservative
+    # crossover so correctness/performance do not depend on a single clip.
+    if unique_count <= 24 and span_frames >= max(48, unique_count * 12):
+        return _sample_frames_sparse_seek(path, times, width)
+    return _sample_frames_sequential(path, times, width)
+
+
+def _sample_camera_frames(
+    videos: Sequence[tuple[str, Path]], times: Sequence[float], width: int
+) -> list[list[np.ndarray]]:
+    """Decode independent camera files concurrently, preserving camera order."""
+    if len(videos) <= 1:
+        return [_sample_frames_auto(videos[0][1], times, width)] if videos else []
+    with ThreadPoolExecutor(max_workers=min(2, len(videos))) as executor:
+        return list(executor.map(lambda row: _sample_frames_auto(row[1], times, width), videos))
+
+
 def _square_contact_columns(*, tile_width: int, tile_height: int, tile_count: int) -> int:
     """Choose a compact grid whose rendered page is close to square."""
     if min(tile_width, tile_height, tile_count) <= 0:
@@ -2127,7 +2416,7 @@ def storyboard(
             for (label, _), probe, index in zip(videos, probes, pair, strict=True)
         }})
     times = unique_times
-    camera_frames = [_sample_frames_sequential(path, times, camera_width) for _, path in videos]
+    camera_frames = [_sample_frames_auto(path, times, camera_width) for _, path in videos]
     evidence_path = None
     if include_metadata:
         evidence_path = _frame_evidence(session, output_dir, frame_refs)
@@ -2211,6 +2500,160 @@ def storyboard(
     return payload
 
 
+def timeline_strip(
+    session: Path,
+    output_dir: Path,
+    *,
+    start_seconds: float,
+    end_seconds: float,
+    frame_budget: int = 8,
+    camera_width: int = 300,
+    camera: str = "both",
+    columns: int = 4,
+    include_metadata: bool = False,
+) -> dict[str, Any]:
+    """Render an LLM-first synchronized timeline with cameras aligned by time.
+
+    Chronology runs left-to-right in blocks. With both Passage cameras the
+    outside row is above the inside row, making transfer direction readable
+    without repeating two-camera labels inside every tiny grid tile.
+    """
+    if start_seconds < 0 or end_seconds <= start_seconds:
+        raise ValueError("invalid timeline window")
+    if not 2 <= frame_budget <= 32:
+        raise ValueError("frame_budget must be between 2 and 32")
+    if camera_width < 160 or not 2 <= columns <= 6:
+        raise ValueError("timeline camera_width must be >=160 and columns within 2..6")
+    session = session.resolve()
+    output_dir = output_dir.resolve()
+    videos = _session_videos(session, camera)
+    if len(videos) == 2:
+        videos = sorted(videos, key=lambda row: 0 if "OUTSIDE" in row[0] else 1)
+    probes = [_probe(path) for _, path in videos]
+    duration = min(float(row["duration_seconds"]) for row in probes)
+    end_seconds = min(end_seconds, duration)
+    if end_seconds <= start_seconds:
+        raise ValueError("timeline window is outside video duration")
+
+    requested = np.linspace(start_seconds, end_seconds, frame_budget).tolist()
+    times: list[float] = []
+    frame_refs: list[dict[str, Any]] = []
+    seen: set[tuple[int, ...]] = set()
+    for seconds in requested:
+        pair = tuple(
+            min(
+                int(probe["frame_count"]) - 1,
+                max(0, int(math.floor(seconds * float(probe["fps"]) + 1e-9))),
+            )
+            for probe in probes
+        )
+        if pair in seen:
+            continue
+        seen.add(pair)
+        times.append(seconds)
+        frame_refs.append({
+            "requested_seconds": round(seconds, 6),
+            "cameras": {
+                label[0]: {
+                    "frame_index": index,
+                    "media_seconds": round(index / float(probe["fps"]), 6),
+                }
+                for (label, _), probe, index in zip(videos, probes, pair, strict=True)
+            },
+        })
+    camera_frames = [_sample_frames_auto(path, times, camera_width) for _, path in videos]
+    evidence_path = _frame_evidence(session, output_dir, frame_refs) if include_metadata else None
+    image_h = max(frame.shape[0] for rows in camera_frames for frame in rows)
+    left_w = 104
+    time_h = 28
+    gap_h = 8
+    blocks = math.ceil(len(times) / columns)
+    block_h = time_h + len(videos) * image_h + gap_h
+    canvas = np.zeros((blocks * block_h - gap_h, left_w + columns * camera_width, 3), dtype=np.uint8)
+
+    for block in range(blocks):
+        y0 = block * block_h
+        indexes = list(range(block * columns, min(len(times), (block + 1) * columns)))
+        for local, index in enumerate(indexes):
+            x = left_w + local * camera_width
+            cv2.putText(
+                canvas,
+                f"{times[index]:.2f}s",
+                (x + 5, y0 + 19),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.48,
+                (255, 255, 255),
+                1,
+                cv2.LINE_AA,
+            )
+            if local:
+                cv2.line(canvas, (x, y0), (x, y0 + time_h + len(videos) * image_h - 1), (72, 72, 72), 1)
+        for row_index, ((label, _), frames) in enumerate(zip(videos, camera_frames, strict=True)):
+            y = y0 + time_h + row_index * image_h
+            role = "OUTSIDE" if "OUTSIDE" in label else "INSIDE" if "INSIDE" in label else label
+            cv2.putText(
+                canvas,
+                role,
+                (5, y + 26),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.47,
+                (255, 255, 255),
+                1,
+                cv2.LINE_AA,
+            )
+            for local, index in enumerate(indexes):
+                frame = frames[index]
+                x = left_w + local * camera_width
+                yy = y + (image_h - frame.shape[0]) // 2
+                canvas[yy:yy + frame.shape[0], x:x + camera_width] = frame
+        if block < blocks - 1:
+            divider_y = y0 + block_h - gap_h // 2
+            cv2.line(canvas, (0, divider_y), (canvas.shape[1] - 1, divider_y), (180, 180, 180), 2)
+
+    output_dir.mkdir(parents=True, exist_ok=True)
+    image_path = output_dir / "timeline.jpg"
+    if not cv2.imwrite(str(image_path), canvas, [cv2.IMWRITE_JPEG_QUALITY, 90]):
+        raise RuntimeError(f"could not write {image_path}")
+    page = {
+        "path": str(image_path.resolve()),
+        "sha256": _sha256(image_path),
+        "first_time_seconds": round(times[0], 3),
+        "last_time_seconds": round(times[-1], 3),
+        "sample_count": len(times),
+        "sample_times_seconds": [round(value, 6) for value in times],
+        "frames": frame_refs,
+    }
+    payload = {
+        "schema_version": 1,
+        "purpose": "agent synchronized camera timeline",
+        "session": str(session),
+        "window": {
+            "start_seconds": round(start_seconds, 3),
+            "end_seconds": round(end_seconds, 3),
+        },
+        "videos": [{"label": label, **probe} for (label, _), probe in zip(videos, probes, strict=True)],
+        "summary": {
+            "sample_count": len(times),
+            "page_count": 1,
+            "columns": columns,
+            "visual_kind": "aligned_camera_timeline",
+            "effective_fps": round((len(times) - 1) / max(1e-6, end_seconds - start_seconds), 6),
+        },
+        "pages": [page],
+        "index_path": str((output_dir / "index.json").resolve()),
+        "evidence_path": evidence_path,
+        "evidence_warning": "Timeline is sparse synchronized navigation. Escalate ambiguity to a dense sheet/native saved FPS before final truth.",
+    }
+    _write(output_dir / "index.json", payload)
+    return payload
+
+
+def _timeline_budget(start_seconds: float, end_seconds: float, *, ceiling: int = 12) -> int:
+    """Choose a small visual budget from span length for first-look timelines."""
+    duration = max(1e-6, float(end_seconds) - float(start_seconds))
+    return min(max(6, int(round(duration * 3.0)) + 1), max(6, ceiling))
+
+
 def trail(
     session: Path,
     output_dir: Path,
@@ -2261,7 +2704,7 @@ def trail(
         seen.add(pair)
         unique_times.append(seconds)
     times = unique_times
-    camera_frames = [_sample_frames_sequential(path, times, camera_width) for _, path in videos]
+    camera_frames = [_sample_frames_auto(path, times, camera_width) for _, path in videos]
 
     panels: list[np.ndarray] = []
     for (label, _), frames in zip(videos, camera_frames, strict=True):
@@ -2781,7 +3224,7 @@ def zoom(
         # absence. It costs decoding time but no image tokens in the agent.
         coarse = np.linspace(start_seconds, end_seconds,
                              min(frame_budget, max(2, math.ceil(duration) + 1))).tolist()
-        frames = [_sample_frames_sequential(path, coarse, 160) for _, path in videos]
+        frames = [_sample_frames_auto(path, coarse, 160) for _, path in videos]
         scores = [max(_localized_motion(camera[i - 1], camera[i]) for camera in frames)
                   for i in range(1, len(coarse))]
         times, sampling = _motion_sample_times(coarse, scores, frame_budget=frame_budget,
@@ -2794,7 +3237,7 @@ def zoom(
         end_seconds=end_seconds,
         sample_fps=1.0,
         sample_times=times,
-        tiles_per_page=min(12, frame_budget),
+        tiles_per_page=min(8, frame_budget),
         columns=columns,
         camera_width=camera_width,
         include_metadata=include_metadata,
@@ -2880,10 +3323,15 @@ def _inspection_ranges(
         if not isinstance(budget, int) or not 2 <= budget <= 64:
             raise ValueError("max_frames must be an integer within 2..64")
         fps = row.get("fps", sample_fps)
+        native_fps = (
+            isinstance(fps, str) and fps.strip().lower() == "native"
+        ) or fps == -1.0
+        if native_fps:
+            fps = float(reference["fps"])
         if fps is not None and (not isinstance(fps, (float, int)) or not math.isfinite(fps) or fps <= 0):
-            raise ValueError("fps must be positive or null for automatic sparse review")
+            raise ValueError("fps must be positive, 'native', or null for automatic sparse review")
         result.append({"start_seconds": start, "end_seconds": end, "camera": selected_camera,
-                       "sample_fps": fps, "frame_budget": budget})
+                       "sample_fps": fps, "frame_budget": budget, "native_fps": native_fps})
     return result
 
 
@@ -3004,6 +3452,39 @@ def exhaustive_review(
     _write(output_dir / "index.json", result)
     return result
 
+
+def _focused_next_action(focus: Sequence[Mapping[str, Any]]) -> str:
+    if any(bool(row.get("native_fps")) for row in focus):
+        return (
+            "Native saved-frame evidence is rendered. If the synchronized pixels are decisive, label only the inspected interval. "
+            "If not, tighten the time range or isolate one camera before adding more evidence."
+        )
+    if any(str(row.get("visual_kind")) == "trail" for row in focus):
+        return (
+            "Trail is for motion localization. Once the interesting seconds are known, rerun that short range with auto/timeline; "
+            "use --fps 8 for ambiguity and --fps native only for final proof."
+        )
+    dense_fps = [
+        float(row["sample_fps"])
+        for row in focus
+        if str(row.get("visual_kind")) == "sheet"
+        and isinstance(row.get("sample_fps"), (int, float))
+    ]
+    if dense_fps and max(dense_fps) >= 8.0:
+        return (
+            "Dense chronology is rendered. If the crossing/no-crossing decision is clear, label it. "
+            "Escalate only the remaining ambiguous subspan to --fps native."
+        )
+    if dense_fps:
+        return (
+            "Focused chronology is rendered. If ambiguity remains, rerun only that subspan with --fps 8; "
+            "reserve --fps native for the final unresolved transition."
+        )
+    return (
+        "Timeline is the first look. If ambiguity remains, rerun the same range with --fps 8; "
+        "for final every-saved-frame proof use --fps native. Record only the interval actually inspected."
+    )
+
 def packet(
     session: Path,
     output_dir: Path,
@@ -3011,7 +3492,7 @@ def packet(
     mode: str = "discovery",
     signals: Sequence[str] = DEFAULT_SIGNALS,
     overview_fps: float | None = None,
-    overview_frames: int = 24,
+    overview_frames: int = 8,
     focus_fps: float = 5.0,
     max_windows: int = 8,
     max_contrast_windows: int = 3,
@@ -3021,13 +3502,13 @@ def packet(
     start_seconds: float | None = None,
     end_seconds: float | None = None,
     center_seconds: float | None = None,
-    frame_budget: int = 16,
+    frame_budget: int = 8,
     focus_seconds: float = 2.0,
     sample_fps: float | None = None,
     camera: str = "both",
     camera_width: int = 420,
     columns: int = 0,
-    view: str = "sheet",
+    view: str = "auto",
     segments: Sequence[Mapping[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Build one bounded coarse-to-fine packet for an agent.
@@ -3039,11 +3520,15 @@ def packet(
     session = session.resolve()
     output_dir = output_dir.resolve()
     videos = _session_videos(session, camera)
-    duration = min(float(_probe(path)["duration_seconds"]) for _, path in videos)
+    probes = [_probe(path) for _, path in videos]
+    duration = min(float(probe["duration_seconds"]) for probe in probes)
+    native_requested = sample_fps == -1.0
+    if native_requested:
+        sample_fps = min(float(probe["fps"]) for probe in probes)
     if mode not in {"discovery", "blind"}:
         raise ValueError("mode must be discovery or blind")
-    if view not in {"auto", "sheet", "trail", "both"}:
-        raise ValueError("view must be auto, sheet, trail, or both")
+    if view not in {"auto", "timeline", "sheet", "trail", "both"}:
+        raise ValueError("view must be auto, timeline, sheet, trail, or both")
     if camera_width < 120 or columns < 0:
         raise ValueError("camera_width must be >=120 and columns must be non-negative (0=auto)")
     if overview_frames <= 0:
@@ -3056,11 +3541,13 @@ def packet(
         raise ValueError("--fps requires --start/--end or --segments")
     if segments is not None and start_seconds is not None:
         raise ValueError("choose --segments or --start/--end")
-    ranges = _inspection_ranges(session, segments, camera=camera, sample_fps=sample_fps,
+    range_sample_fps = -1.0 if native_requested else sample_fps
+    ranges = _inspection_ranges(session, segments, camera=camera, sample_fps=range_sample_fps,
                                 frame_budget=frame_budget) if segments is not None else []
     if start_seconds is not None:
         ranges = [{"start_seconds": start_seconds, "end_seconds": end_seconds,
-                   "camera": camera, "sample_fps": sample_fps, "frame_budget": frame_budget}]
+                   "camera": camera, "sample_fps": sample_fps, "frame_budget": frame_budget,
+                   "native_fps": native_requested}]
     request = {
         "mode": mode,
         "signals": list(signals),
@@ -3075,6 +3562,7 @@ def packet(
         "start_seconds": start_seconds, "end_seconds": end_seconds,
         "center_seconds": center_seconds, "frame_budget": frame_budget, "focus_seconds": focus_seconds,
         "sample_fps": sample_fps,
+        "native_fps": native_requested,
         "camera": camera, "camera_width": camera_width, "columns": columns, "view": view, "segments": segments,
     }
     source_fingerprints = _packet_source_fingerprints(session, mode=mode)
@@ -3097,23 +3585,67 @@ def packet(
     _reset_stale_packet_output(output_dir, existing)
     if ranges:
         focus = []
-        selected_view = "sheet" if view == "auto" else view
         for index, settings in enumerate(ranges, 1):
             window_id = f"W{index:03d}"
+            selected_view = (
+                "timeline" if settings.get("sample_fps") is None else "sheet"
+            ) if view == "auto" else view
+            timeline_result = None
             sheet_result = None
             trail_result = None
-            if selected_view in {"sheet", "both"}:
-                sheet_result = zoom(
+            zoom_settings = {
+                key: settings[key]
+                for key in ("start_seconds", "end_seconds", "camera", "sample_fps", "frame_budget")
+                if key in settings
+            }
+            if selected_view == "timeline":
+                timeline_result = timeline_strip(
                     session,
-                    output_dir / "focus" / window_id / "sheet",
-                    center_seconds=center_seconds,
-                    focus_seconds=focus_seconds,
+                    output_dir / "focus" / window_id / "timeline",
+                    start_seconds=float(settings["start_seconds"]),
+                    end_seconds=float(settings["end_seconds"]),
+                    frame_budget=_timeline_budget(
+                        float(settings["start_seconds"]),
+                        float(settings["end_seconds"]),
+                        ceiling=min(12, int(settings["frame_budget"])),
+                    ),
+                    camera_width=max(220, min(340, camera_width)),
+                    camera=str(settings["camera"]),
                     include_metadata=mode == "discovery",
-                    fps_ceiling=focus_fps,
-                    camera_width=camera_width,
-                    columns=columns,
-                    **settings,
                 )
+            if selected_view in {"sheet", "both"}:
+                if settings.get("native_fps"):
+                    sheet_result = storyboard(
+                        session,
+                        output_dir / "focus" / window_id / "sheet",
+                        start_seconds=float(settings["start_seconds"]),
+                        end_seconds=float(settings["end_seconds"]),
+                        sample_fps=float(settings["sample_fps"]),
+                        tiles_per_page=8,
+                        columns=columns,
+                        camera_width=camera_width,
+                        include_metadata=mode == "discovery",
+                        camera=str(settings["camera"]),
+                    )
+                    sheet_result["adaptive_sampling"] = {
+                        "method": "native_saved_frames",
+                        "requested_fps": "native",
+                        "resolved_fps": float(settings["sample_fps"]),
+                        "note": "Native means every saved frame reached by the requested media interval; pages are only a presentation split.",
+                    }
+                    _write(Path(sheet_result["index_path"]), sheet_result)
+                else:
+                    sheet_result = zoom(
+                        session,
+                        output_dir / "focus" / window_id / "sheet",
+                        center_seconds=center_seconds,
+                        focus_seconds=focus_seconds,
+                        include_metadata=mode == "discovery",
+                        fps_ceiling=focus_fps,
+                        camera_width=camera_width,
+                        columns=columns,
+                        **zoom_settings,
+                    )
             if selected_view in {"trail", "both"}:
                 trail_result = trail(
                     session,
@@ -3124,7 +3656,7 @@ def packet(
                     camera_width=max(camera_width, 560),
                     camera=str(settings["camera"]),
                 )
-            primary = sheet_result or trail_result
+            primary = timeline_result or sheet_result or trail_result
             focus.append({
                 "window_id": window_id,
                 **settings,
@@ -3141,7 +3673,7 @@ def packet(
             "overview": {}, "focus_windows": focus,
             "review_path": _review_draft(output_dir, session, source_fingerprints, mode=mode),
             "index_path": str(index_path), "reused": False,
-            "next_action": "Inspect the requested visual evidence. For final truth, use --view sheet and increase --fps up to native saved FPS only where ambiguity remains; record reviewed findings in review_path.",
+            "next_action": _focused_next_action(focus),
         }
         _write(index_path, result)
         return result
@@ -3198,27 +3730,52 @@ def packet(
             "navigation_fingerprints": navigation_fingerprints,
         })
 
-    overview_times = None
     if overview_fps is None:
-        overview_times = np.linspace(0.0, duration, overview_frames).tolist()
-    overview = storyboard(
-        session,
-        output_dir / "overview",
-        start_seconds=0.0,
-        end_seconds=duration,
-        sample_fps=effective_overview_fps,
-        sample_times=overview_times,
-        include_metadata=mode == "discovery",
-        camera=camera,
-        camera_width=camera_width,
-        columns=columns,
-    )
+        overview = timeline_strip(
+            session,
+            output_dir / "overview",
+            start_seconds=0.0,
+            end_seconds=duration,
+            frame_budget=max(2, min(12, overview_frames)),
+            camera_width=max(220, min(300, camera_width)),
+            camera=camera,
+            include_metadata=mode == "discovery",
+        )
+    else:
+        overview = storyboard(
+            session,
+            output_dir / "overview",
+            start_seconds=0.0,
+            end_seconds=duration,
+            sample_fps=effective_overview_fps,
+            include_metadata=mode == "discovery",
+            camera=camera,
+            camera_width=camera_width,
+            columns=columns,
+            tiles_per_page=min(8, overview_frames),
+        )
     focus: list[dict[str, Any]] = []
-    selected_view = "trail" if view == "auto" else view
+    selected_view = "timeline" if view == "auto" else view
     for index, window in enumerate(plan.get("windows") or [], 1):
+        timeline_result = None
         sheet_result = None
         trail_result = None
         base_dir = output_dir / "focus" / f"W{index:03d}"
+        if selected_view == "timeline":
+            timeline_result = timeline_strip(
+                session,
+                base_dir / "timeline",
+                start_seconds=float(window["start_seconds"]),
+                end_seconds=float(window["end_seconds"]),
+                frame_budget=_timeline_budget(
+                    float(window["start_seconds"]),
+                    float(window["end_seconds"]),
+                    ceiling=min(12, max_focus_frames),
+                ),
+                camera_width=max(220, min(340, camera_width)),
+                camera=camera,
+                include_metadata=mode == "discovery",
+            )
         if selected_view in {"sheet", "both"}:
             sheet_result = zoom(
                 session,
@@ -3242,7 +3799,7 @@ def packet(
                 camera_width=max(camera_width, 560),
                 camera=camera,
             )
-        rendered = sheet_result or trail_result
+        rendered = timeline_result or sheet_result or trail_result
         focus.append({
             "window_id": f"W{index:03d}",
             **window,
@@ -3255,9 +3812,25 @@ def packet(
     contrast: list[dict[str, Any]] = []
     if mode == "blind":
         for index, window in enumerate(plan.get("contrast_candidates") or [], 1):
+            timeline_result = None
             sheet_result = None
             trail_result = None
             base_dir = output_dir / "contrast" / f"C{index:03d}"
+            if selected_view == "timeline":
+                timeline_result = timeline_strip(
+                    session,
+                    base_dir / "timeline",
+                    start_seconds=float(window["start_seconds"]),
+                    end_seconds=float(window["end_seconds"]),
+                    frame_budget=_timeline_budget(
+                        float(window["start_seconds"]),
+                        float(window["end_seconds"]),
+                        ceiling=min(12, max_focus_frames),
+                    ),
+                    camera_width=max(220, min(340, camera_width)),
+                    camera=camera,
+                    include_metadata=False,
+                )
             if selected_view in {"sheet", "both"}:
                 sheet_result = zoom(
                     session,
@@ -3281,7 +3854,7 @@ def packet(
                     camera_width=max(camera_width, 560),
                     camera=camera,
                 )
-            rendered = sheet_result or trail_result
+            rendered = timeline_result or sheet_result or trail_result
             contrast.append({
                 "window_id": f"C{index:03d}",
                 **window,
@@ -3323,7 +3896,7 @@ def packet(
         "contrast_windows": contrast,
         "index_path": str(index_path),
         "review_path": _review_draft(output_dir, session, source_fingerprints, mode=mode),
-        "next_action": "Use trail windows to reject obvious non-events quickly. Reuse inspect --start/--end for ambiguous spans; auto switches to contact sheets, and --fps can rise to native rate for final truth.",
+        "next_action": _focused_next_action(focus),
         "evidence_warning": "Person-stack metadata and coarse sampling are locators, not proof of event absence. Blind labels remain grounded in synchronized pixels; Passage and identity outputs stay hidden.",
         "reused": False,
     }
@@ -3346,6 +3919,26 @@ def _compact_cli_result(command: str, result: Mapping[str, Any]) -> dict[str, An
             "candidates": candidates[:30],
             "stdout_truncated": len(candidates) > 30,
             "policy": result.get("policy"),
+        }
+    if result.get("purpose") == "agent metadata introspection":
+        plan = result.get("plan") or {}
+        timeline = list(plan.get("timeline") or [])
+        raw_samples = list(result.get("raw_samples") or [])
+        return {
+            "session": result.get("session"),
+            "mode": result.get("mode"),
+            "range": result.get("range"),
+            "samples_path": result.get("samples_path"),
+            "metadata_path": result.get("metadata_path"),
+            "source_fps": result.get("source_fps"),
+            "session_facts": result.get("session_facts"),
+            "summary": plan.get("summary"),
+            "windows": plan.get("windows"),
+            "contrast_candidates": plan.get("contrast_candidates"),
+            "timeline": timeline[:12],
+            "raw_sample_count": len(raw_samples),
+            "stdout_truncated": len(timeline) > 12,
+            "evidence_boundary": result.get("evidence_boundary"),
         }
     if command in {"catalog", "queue", "triage-queue"}:
         sessions = list(result.get("sessions") or [])
@@ -3433,6 +4026,20 @@ def _compact_cli_result(command: str, result: Mapping[str, Any]) -> dict[str, An
         "next_action": result.get("next_action"),
     }
 
+
+def _parse_fps_cli(value: str) -> float:
+    text = str(value).strip().lower()
+    if text == "native":
+        return -1.0
+    try:
+        fps = float(text)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("fps must be a positive number or 'native'") from exc
+    if not math.isfinite(fps) or fps <= 0:
+        raise argparse.ArgumentTypeError("fps must be a positive number or 'native'")
+    return fps
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Fast coarse-to-fine video investigation for agents")
     sub = parser.add_subparsers(dest="command", required=True, metavar="{day,inspect,label}")
@@ -3448,6 +4055,7 @@ def main() -> None:
     p.add_argument("--review-root", type=Path)
     p.add_argument("--deep", action="store_true", help="also rank active no-event footage from safe YOLO/pose/SFSORT sidecars")
     p.add_argument("--output", type=Path)
+    p.add_argument("--full", action="store_true", help="print the complete machine-readable day inventory instead of the bounded summary")
     p = sub.add_parser("label", help="record one reviewed entry, exit, or no-crossing decision")
     p.add_argument("--review", type=Path, required=True)
     p.add_argument("--truth", choices=("entry", "exit", "no_crossing", "no-crossing"), required=True)
@@ -3481,23 +4089,25 @@ def main() -> None:
     p.add_argument("--mode", choices=("discovery", "blind"), default="blind")
     p.add_argument("--signals", default="pose,event,id,track")
     p.add_argument("--overview-fps", type=float)
-    p.add_argument("--overview-frames", type=int, default=24)
+    p.add_argument("--overview-frames", type=int, default=8, help="sparse whole-session context budget; auto uses one aligned timeline")
     p.add_argument("--focus-fps", type=float, default=5.0, help="automatic refinement ceiling; quiet spans use fewer images")
     p.add_argument("--max-focus-frames", type=int, default=24)
     p.add_argument("--max-windows", type=int, default=8)
     p.add_argument("--max-contrast-windows", type=int, default=3, help="candidate-blind person-active spans for visual hard-negative review; never auto-labeled")
     p.add_argument("--blind-activity-fps", type=float, default=2.0)
     p.add_argument("--blind-activity-threshold", type=float, default=0.035)
-    p.add_argument("--start", type=float, help="focus on a known interval without scanning the whole clip")
-    p.add_argument("--end", type=float)
+    p.add_argument("--start", "--from", dest="start", type=float, help="focus on a known interval without scanning the whole clip")
+    p.add_argument("--end", "--to", dest="end", type=float)
     p.add_argument("--center", type=float)
-    p.add_argument("--frames", type=int, default=16, help="maximum focused images (2..64), not a quota")
+    p.add_argument("--frames", type=int, default=8, help="first-look visual budget; dense sheets can use more with an explicit override")
     p.add_argument("--focus-seconds", type=float, default=2.0)
-    p.add_argument("--fps", type=float, help="explicit cadence override for --start/--end, still bounded by --frames")
+    p.add_argument("--fps", type=_parse_fps_cli, help="explicit cadence for --start/--end: positive number is bounded by --frames; 'native' renders every saved frame in the range")
     p.add_argument("--camera", choices=("inside", "outside", "both"), default="both")
     p.add_argument("--camera-width", type=int, default=420, help="rendered width per camera tile")
     p.add_argument("--columns", type=int, default=0, help="0 chooses a near-square contact-sheet grid automatically")
-    p.add_argument("--view", choices=("auto", "sheet", "trail", "both"), default="auto", help="auto uses trails for discovery and contact sheets for focused intervals")
+    p.add_argument("--view", choices=("auto", "timeline", "sheet", "trail", "both", "meta"), default="auto", help="auto uses aligned timelines; sheet is dense chronology, trail is motion-only localization, meta renders no pixels")
+    p.add_argument("--meta-bin", type=float, default=1.0, help="seconds per metadata timeline bin for --view meta; lower values give deeper temporal detail")
+    p.add_argument("--full", action="store_true", help="print the complete packet/metadata JSON instead of the compact agent summary")
     p.add_argument("--segments", type=Path, help='JSON list: {"seconds":[12,18],"camera":"outside","fps":2,"max_frames":16}, or {"frame_range":[1,15]}; frames are 1-based inclusive')
     args = parser.parse_args()
     if args.command == "day":
@@ -3591,29 +4201,48 @@ def main() -> None:
         result = promote_passage_review(args.review, args.output)
     else:
         output_dir = args.output_dir or (_REPO_ROOT / "output" / "passage" / "reviews" / args.session.name)
-        result = packet(
-            args.session,
-            output_dir,
-            mode=args.mode,
-            signals=[v.strip() for v in args.signals.split(",") if v.strip()],
-            overview_fps=args.overview_fps,
-            overview_frames=args.overview_frames,
-            focus_fps=args.focus_fps,
-            max_windows=args.max_windows,
-            max_contrast_windows=args.max_contrast_windows,
-            blind_activity_fps=args.blind_activity_fps,
-            blind_activity_threshold=args.blind_activity_threshold,
-            max_focus_frames=args.max_focus_frames,
-            start_seconds=args.start, end_seconds=args.end, center_seconds=args.center,
-            frame_budget=args.frames, focus_seconds=args.focus_seconds,
-            sample_fps=args.fps,
-            camera=args.camera,
-            camera_width=args.camera_width,
-            columns=args.columns,
-            view=args.view,
-            segments=json.loads(args.segments.read_text(encoding="utf-8")) if args.segments else None,
-        )
-    print(json.dumps(_compact_cli_result(args.command, result), indent=2))
+        signals = [v.strip() for v in args.signals.split(",") if v.strip()]
+        if args.view == "meta":
+            result = metadata_inspect(
+                args.session,
+                mode=args.mode,
+                start_seconds=args.start,
+                end_seconds=args.end,
+                timeline_bin_seconds=args.meta_bin,
+                max_windows=args.max_windows,
+                max_contrast_windows=args.max_contrast_windows,
+                signals=signals,
+            )
+            output_dir.mkdir(parents=True, exist_ok=True)
+            meta_path = output_dir / "metadata.json"
+            _write(meta_path, result)
+            result["metadata_path"] = str(meta_path.resolve())
+        else:
+            sample_fps = args.fps
+            result = packet(
+                args.session,
+                output_dir,
+                mode=args.mode,
+                signals=signals,
+                overview_fps=args.overview_fps,
+                overview_frames=args.overview_frames,
+                focus_fps=args.focus_fps,
+                max_windows=args.max_windows,
+                max_contrast_windows=args.max_contrast_windows,
+                blind_activity_fps=args.blind_activity_fps,
+                blind_activity_threshold=args.blind_activity_threshold,
+                max_focus_frames=args.max_focus_frames,
+                start_seconds=args.start, end_seconds=args.end, center_seconds=args.center,
+                frame_budget=args.frames, focus_seconds=args.focus_seconds,
+                sample_fps=sample_fps,
+                camera=args.camera,
+                camera_width=args.camera_width,
+                columns=args.columns,
+                view=args.view,
+                segments=json.loads(args.segments.read_text(encoding="utf-8")) if args.segments else None,
+            )
+    full_stdout = bool(getattr(args, "full", False))
+    print(json.dumps(result if full_stdout else _compact_cli_result(args.command, result), indent=2))
 
 
 if __name__ == "__main__":
