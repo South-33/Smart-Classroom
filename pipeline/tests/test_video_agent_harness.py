@@ -839,6 +839,7 @@ def test_batch_first_look_defers_oversized_leader_to_fill_smaller_work(tmp_path:
     assert result["rendered_count"] == 2
     assert result["oversized_singleton"] is False
     assert result["oversized_source_candidate_count"] >= 1
+    assert result["skipped_oversized_source_candidate_count"] >= 1
     assert {row["session_id"] for row in result["entries"]} == {session.name for session in small_sessions}
     assert not (review_root / ".claims" / large.name).exists()
 
@@ -969,7 +970,9 @@ def test_batch_first_look_uses_oversized_singleton_when_nothing_smaller_fits(tmp
 
     assert result["rendered_count"] == 1
     assert result["oversized_singleton"] is True
-    assert result["oversized_source_candidate_count"] == 0
+    assert result["oversized_source_candidate_count"] == 1
+    assert result["skipped_oversized_source_candidate_count"] == 0
+    assert result["source_budget_underfilled"] is True
     assert result["planned_source_bytes"] > result["max_source_bytes"]
     assert result["entries"][0]["session_id"] == session.name
 

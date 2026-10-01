@@ -4596,6 +4596,7 @@ def batch_first_look(
     planned_source_bytes = 0
     skipped_source_budget_count = 0
     oversized_source_candidate_count = 0
+    skipped_oversized_source_candidate_count = 0
     oversized_fallback: dict[str, Any] | None = None
     batch_selection_integrity: str | None = None
     skipped_selection_integrity_count = 0
@@ -4701,9 +4702,12 @@ def batch_first_look(
             jobs.append(claimed_fallback)
             planned_source_bytes = int(claimed_fallback["source_bytes"])
             oversized_singleton = True
-            oversized_source_candidate_count = max(0, oversized_source_candidate_count - 1)
 
-    skipped_source_budget_count += oversized_source_candidate_count
+    skipped_oversized_source_candidate_count = max(
+        0,
+        oversized_source_candidate_count - int(oversized_singleton),
+    )
+    skipped_source_budget_count += skipped_oversized_source_candidate_count
 
     def render_job(job: Mapping[str, Any]) -> tuple[str, dict[str, Any]]:
         candidate = job["candidate"]
@@ -4781,7 +4785,8 @@ def batch_first_look(
     planned_count = len(jobs)
     source_budget_unfilled_slots = max(0, count - planned_count)
     source_budget_underfilled = bool(
-        source_budget_unfilled_slots and skipped_source_budget_count
+        source_budget_unfilled_slots
+        and (skipped_source_budget_count or oversized_singleton)
     )
 
     mosaic_pages: list[str] = []
@@ -4853,6 +4858,7 @@ def batch_first_look(
         "planned_source_bytes": planned_source_bytes,
         "skipped_source_budget_count": skipped_source_budget_count,
         "oversized_source_candidate_count": oversized_source_candidate_count,
+        "skipped_oversized_source_candidate_count": skipped_oversized_source_candidate_count,
         "oversized_singleton": oversized_singleton,
         "selection_integrity": batch_selection_integrity,
         "skipped_selection_integrity_count": skipped_selection_integrity_count,
@@ -5310,6 +5316,7 @@ def _compact_cli_result(command: str, result: Mapping[str, Any]) -> dict[str, An
                 "planned_source_bytes": result.get("planned_source_bytes"),
                 "skipped_source_budget_count": result.get("skipped_source_budget_count"),
                 "oversized_source_candidate_count": result.get("oversized_source_candidate_count"),
+                "skipped_oversized_source_candidate_count": result.get("skipped_oversized_source_candidate_count"),
                 "oversized_singleton": result.get("oversized_singleton"),
                 "selection_integrity": result.get("selection_integrity"),
                 "skipped_selection_integrity_count": result.get("skipped_selection_integrity_count"),
