@@ -4740,7 +4740,7 @@ def refine_review_batch(
                     y0 = row_index * cell_h
                     x0 = column_index * cell_w
                     canvas[y0:y0 + tile.shape[0], x0:x0 + tile.shape[1]] = tile
-                overview_path = staged_dir / "dense_overview.jpg"
+                overview_path = staged_dir / f"dense_overview_{session_id}.jpg"
                 cv2.imwrite(str(overview_path), canvas, [cv2.IMWRITE_JPEG_QUALITY, 88])
                 overview_rel = str(overview_path.relative_to(output_dir)).replace("\\", "/")
         staged_images = sorted(

@@ -435,6 +435,9 @@ def test_batch_first_look_claims_distinct_sessions_and_stages_transport(tmp_path
     assert refined["entries"][0]["session_id"] == selected
     assert refined["entries"][0]["view"] == "sheet"
     assert refined["entries"][0]["images"]
+    assert refined["entries"][0]["overview_image"].endswith(f"/dense_overview_{selected}.jpg")
+    assert (batch_root / "batch-test-refine" / selected / f"dense_overview_{selected}.jpg").is_file()
+    assert refined["entries"][0]["overview_image"] in refined["entries"][0]["images"]
     assert (batch_root / "batch-test-refine" / "batch.json").is_file()
     assert any(
         path.endswith(".jpg")
