@@ -307,6 +307,78 @@ def test_day_plan_does_not_repeat_already_reviewed_passage_events(tmp_path: Path
     assert [event["event_id"] for event in event_candidates[0]["events"]] == ["p2"]
 
 
+def test_day_plan_crossing_review_tolerance_prevents_nearby_event_requeue(tmp_path: Path) -> None:
+    root = tmp_path / "recordings"
+    session = root / "20260924_091500_event"
+    session.mkdir(parents=True)
+    (session / "manifest.json").write_text(json.dumps({
+        "duration_seconds": 10.0,
+        "review_summary": {
+            "has_people": True,
+            "peak_people": 1,
+            "passage_events": [
+                {"event_id": "resolved", "at_seconds": 2.287, "direction": "entry", "confidence": 0.99},
+                {"event_id": "later", "at_seconds": 3.0, "direction": "exit", "confidence": 0.80},
+            ],
+        },
+    }), encoding="utf-8")
+    review_dir = tmp_path / "reviews" / session.name
+    review_dir.mkdir(parents=True)
+    (review_dir / "review.json").write_text(json.dumps({
+        "findings": [{
+            "case_id": "tight-crossing",
+            "status": "reviewed",
+            "truth": "crossing",
+            "direction": "entry",
+            "start_seconds": 1.75,
+            "end_seconds": 2.25,
+        }],
+        "reviewed_intervals": [{"start_seconds": 1.75, "end_seconds": 2.25}],
+    }), encoding="utf-8")
+
+    result = day_plan(root, date="2026-09-24", benchmark_manifest=None, review_root=tmp_path / "reviews")
+
+    assert result["summary"]["reviewed_passage_event_count"] == 1
+    candidates = [row for row in result["candidates"] if row["kind"] == "passage_event"]
+    assert len(candidates) == 1
+    assert [event["event_id"] for event in candidates[0]["events"]] == ["later"]
+
+
+def test_day_plan_no_crossing_review_does_not_expand_event_coverage(tmp_path: Path) -> None:
+    root = tmp_path / "recordings"
+    session = root / "20260924_091600_event"
+    session.mkdir(parents=True)
+    (session / "manifest.json").write_text(json.dumps({
+        "duration_seconds": 10.0,
+        "review_summary": {
+            "has_people": True,
+            "peak_people": 1,
+            "passage_events": [
+                {"event_id": "just-outside", "at_seconds": 2.287, "direction": "entry", "confidence": 0.99},
+            ],
+        },
+    }), encoding="utf-8")
+    review_dir = tmp_path / "reviews" / session.name
+    review_dir.mkdir(parents=True)
+    (review_dir / "review.json").write_text(json.dumps({
+        "findings": [{
+            "case_id": "negative-window",
+            "status": "reviewed",
+            "truth": "no_crossing",
+            "start_seconds": 1.75,
+            "end_seconds": 2.25,
+        }],
+        "reviewed_intervals": [{"start_seconds": 1.75, "end_seconds": 2.25}],
+    }), encoding="utf-8")
+
+    result = day_plan(root, date="2026-09-24", benchmark_manifest=None, review_root=tmp_path / "reviews")
+
+    assert result["summary"]["reviewed_passage_event_count"] == 0
+    candidates = [row for row in result["candidates"] if row["kind"] == "passage_event"]
+    assert len(candidates) == 1
+    assert [event["event_id"] for event in candidates[0]["events"]] == ["just-outside"]
+
+
 def test_day_plan_prefers_fresh_session_over_started_session_at_same_priority(tmp_path: Path) -> None:
     root = tmp_path / "recordings"
     review_root = tmp_path / "reviews"
@@ -740,6 +812,70 @@ def test_batch_first_look_uses_oversized_singleton_when_nothing_smaller_fits(tmp
     assert result["oversized_source_candidate_count"] == 0
     assert result["planned_source_bytes"] > result["max_source_bytes"]
     assert result["entries"][0]["session_id"] == session.name
+
+
+def test_batch_first_look_does_not_mix_audit_and_blind_provenance(tmp_path: Path) -> None:
+    root = tmp_path / "recordings"
+    review_root = tmp_path / "reviews"
+    batch_root = tmp_path / "batches"
+    root.mkdir()
+
+    passage = root / "20260922_100000_passage"
+    passage.mkdir()
+    _write_video(passage / "camera_a.mp4", fps=10.0, frames=30)
+    _write_video(passage / "camera_b.mp4", fps=10.0, frames=30, offset=30)
+    (passage / "manifest.json").write_text(json.dumps({
+        "duration_seconds": 3.0,
+        "review_summary": {
+            "has_people": True,
+            "peak_people": 1,
+            "passage_events": [{
+                "event_id": "passage-event",
+                "at_seconds": 1.0,
+                "confidence": 0.99,
+                "direction": "entry",
+                "status": "confirmed",
+            }],
+        },
+    }), encoding="utf-8")
+
+    blind = root / "20260922_101000_blind"
+    blind.mkdir()
+    _write_video(blind / "camera_a.mp4", fps=10.0, frames=20)
+    _write_video(blind / "camera_b.mp4", fps=10.0, frames=20, offset=60)
+    (blind / "manifest.json").write_text(json.dumps({
+        "duration_seconds": 2.0,
+        "review_summary": {
+            "has_people": True,
+            "peak_people": 1,
+            "first_person_at_seconds": 0.2,
+            "last_person_at_seconds": 1.8,
+            "passage_events": [],
+        },
+    }), encoding="utf-8")
+
+    result = batch_first_look(
+        root,
+        date="2026-09-22",
+        batch_id="provenance-homogeneous-test",
+        claim_owner="provenance-agent",
+        count=2,
+        review_root=review_root,
+        batch_root=batch_root,
+        frame_budget=8,
+        max_source_bytes=1,
+    )
+
+    assert result["rendered_count"] == 1
+    assert result["oversized_singleton"] is True
+    assert result["selection_integrity"] == "passage_output_selected_audit"
+    assert result["skipped_selection_integrity_count"] >= 1
+    assert [row["session_id"] for row in result["entries"]] == [passage.name]
+    assert all(
+        row["selection_integrity"] == "passage_output_selected_audit"
+        for row in result["entries"]
+    )
+    assert not (review_root / ".claims" / blind.name).exists()
 
 
 def test_label_batch_cli_accepts_base64_decisions(tmp_path: Path) -> None:

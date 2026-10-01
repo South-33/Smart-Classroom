@@ -800,12 +800,23 @@ def day_plan(
 
         def passage_event_already_reviewed(event: Mapping[str, Any]) -> bool:
             at = float(event.get("at_seconds") or 0.0)
-            return any(
-                isinstance(finding.get("start_seconds"), (int, float))
-                and isinstance(finding.get("end_seconds"), (int, float))
-                and float(finding["start_seconds"]) <= at <= float(finding["end_seconds"])
-                for finding in reviewed_findings
-            )
+            for finding in reviewed_findings:
+                if not isinstance(finding.get("start_seconds"), (int, float)):
+                    continue
+                if not isinstance(finding.get("end_seconds"), (int, float)):
+                    continue
+                # Passage event timestamps can land a few decoded frames away
+                # from the tight visual crossing interval.  Use a small margin
+                # only for queue de-duplication of a reviewed crossing; this
+                # never expands certified truth or no-crossing coverage.
+                margin = 0.25 if str(finding.get("truth") or "") == "crossing" else 0.0
+                if (
+                    float(finding["start_seconds"]) - margin
+                    <= at
+                    <= float(finding["end_seconds"]) + margin
+                ):
+                    return True
+            return False
 
         reviewed_passage_event_count = sum(passage_event_already_reviewed(event) for event in events)
         pending_passage_event_count = max(0, len(events) - reviewed_passage_event_count)
@@ -4444,6 +4455,8 @@ def batch_first_look(
     skipped_source_budget_count = 0
     oversized_source_candidate_count = 0
     oversized_fallback: dict[str, Any] | None = None
+    batch_selection_integrity: str | None = None
+    skipped_selection_integrity_count = 0
 
     def build_unclaimed_job(
         *,
@@ -4487,6 +4500,12 @@ def batch_first_look(
         if not session_id or session_id in seen_sessions:
             continue
         seen_sessions.add(session_id)
+        selection_integrity = str(candidate.get("selection_integrity") or "").strip()
+        if batch_selection_integrity is None:
+            batch_selection_integrity = selection_integrity
+        elif selection_integrity != batch_selection_integrity:
+            skipped_selection_integrity_count += 1
+            continue
         suggested = dict(candidate.get("suggested_inspect") or {})
         session = Path(str(suggested.get("session") or candidate.get("session") or ""))
         mode = str(suggested.get("mode") or "blind")
@@ -4685,6 +4704,8 @@ def batch_first_look(
         "skipped_source_budget_count": skipped_source_budget_count,
         "oversized_source_candidate_count": oversized_source_candidate_count,
         "oversized_singleton": oversized_singleton,
+        "selection_integrity": batch_selection_integrity,
+        "skipped_selection_integrity_count": skipped_selection_integrity_count,
         "source_budget_unfilled_slots": source_budget_unfilled_slots,
         "source_budget_underfilled": source_budget_underfilled,
         "rendered_count": len(entries),
@@ -5110,6 +5131,8 @@ def _compact_cli_result(command: str, result: Mapping[str, Any]) -> dict[str, An
                 "skipped_source_budget_count": result.get("skipped_source_budget_count"),
                 "oversized_source_candidate_count": result.get("oversized_source_candidate_count"),
                 "oversized_singleton": result.get("oversized_singleton"),
+                "selection_integrity": result.get("selection_integrity"),
+                "skipped_selection_integrity_count": result.get("skipped_selection_integrity_count"),
                 "source_budget_unfilled_slots": result.get("source_budget_unfilled_slots"),
                 "source_budget_underfilled": result.get("source_budget_underfilled"),
             })
