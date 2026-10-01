@@ -4520,6 +4520,12 @@ def batch_first_look(
             for kind, row in executor.map(render_job, jobs):
                 (entries if kind == "entry" else errors).append(row)
 
+    planned_count = len(jobs)
+    source_budget_unfilled_slots = max(0, count - planned_count)
+    source_budget_underfilled = bool(
+        source_budget_unfilled_slots and skipped_source_budget_count
+    )
+
     mosaic_pages: list[str] = []
     if entries:
         mosaic_dir = batch_dir / "mosaics"
@@ -4580,10 +4586,13 @@ def batch_first_look(
         "batch_dir": str(batch_dir),
         "claim_owner": owner,
         "requested_count": count,
+        "planned_count": planned_count,
         "workers": workers,
         "max_source_bytes": max_source_bytes,
         "planned_source_bytes": planned_source_bytes,
         "skipped_source_budget_count": skipped_source_budget_count,
+        "source_budget_unfilled_slots": source_budget_unfilled_slots,
+        "source_budget_underfilled": source_budget_underfilled,
         "rendered_count": len(entries),
         "error_count": len(errors),
         "entries": entries,
@@ -4991,10 +5000,13 @@ def _compact_cli_result(command: str, result: Mapping[str, Any]) -> dict[str, An
             "batch_id": result.get("batch_id"),
             "batch_dir": result.get("batch_dir"),
             "requested_count": result.get("requested_count"),
+            "planned_count": result.get("planned_count"),
             "workers": result.get("workers"),
             "max_source_bytes": result.get("max_source_bytes"),
             "planned_source_bytes": result.get("planned_source_bytes"),
             "skipped_source_budget_count": result.get("skipped_source_budget_count"),
+            "source_budget_unfilled_slots": result.get("source_budget_unfilled_slots"),
+            "source_budget_underfilled": result.get("source_budget_underfilled"),
             "rendered_count": result.get("rendered_count"),
             "error_count": result.get("error_count"),
             "mosaic_pages": result.get("mosaic_pages"),

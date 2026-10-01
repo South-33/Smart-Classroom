@@ -530,8 +530,11 @@ def test_batch_first_look_respects_source_byte_budget(tmp_path: Path) -> None:
     )
 
     assert result["rendered_count"] == 1
+    assert result["planned_count"] == 1
     assert result["planned_source_bytes"] <= one_session_bytes + 1
     assert result["skipped_source_budget_count"] >= 2
+    assert result["source_budget_unfilled_slots"] == 2
+    assert result["source_budget_underfilled"] is True
     assert len(list((review_root / ".claims").glob("*/claim.json"))) == 1
 
 
