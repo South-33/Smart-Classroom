@@ -39,6 +39,18 @@ NVIDIA `nvjpegdec` did not negotiate the physical ELP UVC stream reliably. Keep 
 
 The plain OpenCV V4L2 MJPEG path also underperformed the current GStreamer path on physical A/B capture.
 
+The inside stream has one cheap pre-model darkness gate in the parent capture worker.
+It runs immediately after the raw frame lease and before detector resize, samples a
+bounded grid, averages nearby pixels to suppress sensor speckle, and uses sparse p95
+luma as the single useful-signal score. Three consecutive frames below `36` skip the
+detector resize and all detector/pose/face work; while paused, every incoming raw
+frame is still sampled and one frame at or above `44` resumes inference immediately
+in that same model batch. The exact gate decision travels with the frame packet into
+recording metadata instead of being reconstructed later. This deliberately
+distinguishes the ELP's elevated black floor (measured p95 about `23..29`) from a
+genuinely dim but usable classroom frame (measured p95 about `67`). Preview, exposure
+control, and the recovery check remain alive while model work is suppressed.
+
 ## Exposure policy
 
 The cameras need different metering because they see different scenes.

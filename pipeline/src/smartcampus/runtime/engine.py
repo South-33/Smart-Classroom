@@ -195,6 +195,7 @@ class CaptureWorker:
         stop_event: threading.Event,
         stale_seconds: float,
         detector_max_side: int | None = None,
+        signal_gate: FrameSignalGate | None = None,
     ) -> None:
         self.slot_id = slot_id
         self.device = device
@@ -203,6 +204,7 @@ class CaptureWorker:
         self.stop_event = stop_event
         self.stale_seconds = stale_seconds
         self.detector_max_side = detector_max_side
+        self.signal_gate = signal_gate
         self.ready = threading.Event()
         self._reader: CameraReaderProcess | None = None
         self._reader_lock = threading.Lock()
@@ -330,8 +332,17 @@ class CaptureWorker:
                             raise RuntimeError(error)
                         continue
                     frame = lease.frame
+                    inference_enabled = True
+                    detector_signal = None
+                    if self.signal_gate is not None:
+                        inference_enabled = self.signal_gate.observe(frame)
+                        detector_signal = self.signal_gate.payload()
                     detector_prepare_started = time.perf_counter()
-                    detector_frame = prepare_detector_frame(frame, self.detector_max_side)
+                    detector_frame = (
+                        prepare_detector_frame(frame, self.detector_max_side)
+                        if inference_enabled
+                        else None
+                    )
                     self.capture_stage_metrics.add(
                         "detector_prepare_ms",
                         (time.perf_counter() - detector_prepare_started) * 1000.0,
@@ -362,6 +373,8 @@ class CaptureWorker:
                                 published_at=copied_at,
                                 observed_period=observed_period,
                                 frame=frame,
+                                inference_enabled=inference_enabled,
+                                detector_signal=detector_signal,
                                 detector_frame=detector_frame,
                                 lease=lease,
                             )
@@ -743,6 +756,15 @@ class ProductionEngine:
         )
         for slot_id, device in selected.items():
             profile = self.config.camera.resolved_for_device(device.name).active_profile(device.name)
+            signal_gate = (
+                FrameSignalGate(
+                    reject_below=self.production_config.engine.inside_detector_reject_luma,
+                    resume_above=self.production_config.engine.inside_detector_resume_luma,
+                    consecutive_frames=self.production_config.engine.inside_detector_signal_frames,
+                )
+                if str(profile.role).strip().lower() == "inside_cam"
+                else None
+            )
             capture = CaptureWorker(
                 slot_id,
                 device,
@@ -751,6 +773,7 @@ class ProductionEngine:
                 self.stop_event,
                 self.production_config.engine.camera_stale_seconds,
                 self.config.model.detector_max_side,
+                signal_gate,
             )
             recognition_face_embedder = PoseKeypointFaceEmbedder(
                 self.face_embedder,
@@ -785,21 +808,7 @@ class ProductionEngine:
                 recognition=recognition,
                 recognition_face_embedder=recognition_face_embedder,
                 exposure=exposure,
-                signal_gate=(
-                    FrameSignalGate(
-                        reject_below=self.production_config.engine.inside_detector_reject_luma,
-                        resume_above=self.production_config.engine.inside_detector_resume_luma,
-                        reject_contrast_below=(
-                            self.production_config.engine.inside_detector_reject_contrast
-                        ),
-                        resume_contrast_above=(
-                            self.production_config.engine.inside_detector_resume_contrast
-                        ),
-                        consecutive_frames=self.production_config.engine.inside_detector_signal_frames,
-                    )
-                    if str(profile.role).strip().lower() == "inside_cam"
-                    else None
-                ),
+                signal_gate=signal_gate,
             )
 
         self.preview = PreviewPublisher(
@@ -929,11 +938,7 @@ class ProductionEngine:
             recognition_pipelines = [
                 self.streams[packet.slot_id].recognition for packet in packets
             ]
-            inference_enabled = [
-                True if self.streams[packet.slot_id].signal_gate is None
-                else self.streams[packet.slot_id].signal_gate.observe(packet.frame)
-                for packet in packets
-            ]
+            inference_enabled = [packet.inference_enabled for packet in packets]
             # Capture current batch facts without retaining frames. The status
             # thread adds the diagnostic digest so JSON and SHA-256 work never
             # competes with fresh camera inference.
@@ -1230,10 +1235,8 @@ class ProductionEngine:
                 # it can resize and publish in parallel with the model work.
                 assert self.recording_preview is not None
                 recording_hotpath_started = time.perf_counter()
-                detector_signal = (
-                    None if stream.signal_gate is None else stream.signal_gate.payload()
-                )
-                recording_available = stream.signal_gate is None or detector_signal_usable
+                detector_signal = packet.detector_signal
+                recording_available = detector_signal_usable
                 # A dark/flat inside frame is intentionally not evidence. Do
                 # not pin those full-resolution camera pixels merely to write
                 # them to disk; the recorder publisher emits a synchronized
