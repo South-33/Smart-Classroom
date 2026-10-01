@@ -52,7 +52,13 @@ Generated contact sheets, replay traces, reports and model experiments belong un
 
 The recording archive is much larger than the benchmark. Do not watch it linearly.
 
-The normal agent workflow has three commands: `day`, `inspect`, and `label`.
+The normal agent workflow has three commands: `day`, `inspect`, and `label`. For high-throughput agent review, prefer **batched first looks** so SSH/SCP setup is amortized across several independent sessions:
+
+```powershell
+.\dev.ps1 jetson passage-review batch --date 2026-09-22 --count 8 --frames 8
+```
+
+One batch claims distinct sessions, renders their normal first-look timelines in one Jetson process, and mirrors the whole evidence bundle in one transfer under `output/passage/jetson_review_batches/<batch-id>`. The normal per-session `output/passage/reviews/<session-id>` directories remain authoritative; the batch directory is disposable transport/cache only. Eight sessions is the default sweet spot: large enough to amortize the remote handshake, small enough for an LLM to inspect all first looks together without losing case boundaries.
 
 The retained production archive lives on the Jetson. **Do not mirror whole recording sessions to the workstation by default.** Run inventory, sidecar triage and video rendering beside the archive, then mirror only the generated evidence packet. This keeps latency predictable even when one retained MP4 is unexpectedly large. The normal archive workflow is:
 
@@ -67,6 +73,8 @@ The retained production archive lives on the Jetson. **Do not mirror whole recor
 Carry `next_action.selection_integrity` from `day` into `inspect --selection-integrity ...` when the queue used candidate output for selection. In particular, Passage-fired audit windows must remain `passage_output_selected_audit`; they must never be rewritten as candidate-blind truth. For sessions where one visual packet yields multiple reviewed findings, use `label --keep-claim` on intermediate findings and let the final label release the session lease.
 
 The measured transport pattern on retained footage is intentionally evidence-first: an 8-moment first-look timeline is typically a few hundred KiB, a short 8 FPS ambiguity sheet stays under about 1 MiB in the tested case, while complete recording sessions varied from about 6 MiB to 116 MiB. A 116 MiB no-Passage session was triaged in place into three four-second windows and mirrored as about 1.35 MiB of evidence instead of transferring the raw recording. Pull raw MP4 only for an explicit exceptional investigation.
+
+Do not materialize source video or run the installed-person-stack replay after every visual decision. Review and freeze several sessions first; then promote only the useful/diverse benchmark candidates at a checkpoint. Source pulling and replay are reproducibility/bookkeeping work for benchmark inclusion, not part of the latency-sensitive review loop. Passage-selected audit cases stay diagnostic/non-aggregate unless a separate candidate-blind review supports aggregate use.
 
 When reviewed truth is ready for benchmark promotion, keep provisional review separate from frozen truth. The expert remote step re-hashes the source videos on the Jetson before producing the source-bound candidate:
 

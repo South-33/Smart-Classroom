@@ -162,6 +162,85 @@ function Sync-JetsonReviewMirror {
     }
 }
 
+function Sync-JetsonReviewBatch {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$RemoteRelative,
+        [Parameter(Mandatory = $true)]
+        [string]$BatchId
+    )
+    . $PSScriptRoot\jetson_env.ps1
+    Assert-JetsonClientTools -NeedsScp
+    $remote = $RemoteRelative.Replace("\", "/").TrimStart("./")
+    if (-not $remote -or [System.IO.Path]::IsPathRooted($remote) -or @($remote.Split("/") | Where-Object { $_ -eq ".." }).Count) {
+        throw "Remote batch output must stay relative to the SmartCampus repository: $RemoteRelative"
+    }
+    if ($BatchId -notmatch '^[A-Za-z0-9_.-]+$') {
+        throw "Unsafe review batch id: $BatchId"
+    }
+
+    $batchRoot = Join-Path $repoRoot.Path "output\passage\jetson_review_batches"
+    New-Item -ItemType Directory -Force -Path $batchRoot | Out-Null
+    $localFinal = Join-Path $batchRoot $BatchId
+    $localTemp = "$localFinal.incoming-$PID"
+    if (Test-Path -LiteralPath $localTemp) {
+        Remove-Item -LiteralPath $localTemp -Recurse -Force
+    }
+    $remotePath = $JetsonDefaults.RemotePath.TrimEnd("/") + "/" + $remote
+    Invoke-JetsonNative "scp" @(
+        "-r",
+        "-i", $JetsonDefaults.KeyPath,
+        "-o", "ConnectTimeout=7",
+        "-o", "StrictHostKeyChecking=accept-new",
+        "$($JetsonDefaults.User)@$($JetsonDefaults.HostName)`:$remotePath",
+        $localTemp
+    ) "Could not mirror Jetson review batch"
+    if (Test-Path -LiteralPath $localFinal) {
+        Remove-Item -LiteralPath $localFinal -Recurse -Force
+    }
+    Move-Item -LiteralPath $localTemp -Destination $localFinal
+
+    $batchJson = Join-Path $localFinal "batch.json"
+    if (-not (Test-Path -LiteralPath $batchJson -PathType Leaf)) {
+        throw "Mirrored review batch is missing batch.json: $localFinal"
+    }
+    $batch = Get-Content -LiteralPath $batchJson -Raw -Encoding UTF8 | ConvertFrom-Json
+    $reviewMirrorRoot = Join-Path $repoRoot.Path "output\passage\jetson_reviews"
+    New-Item -ItemType Directory -Force -Path $reviewMirrorRoot | Out-Null
+    Write-Host "Batch mirror: output/passage/jetson_review_batches/$BatchId"
+    foreach ($mosaic in @($batch.mosaic_pages)) {
+        Write-Host "Batch mosaic: output/passage/jetson_review_batches/$BatchId/$mosaic"
+    }
+    foreach ($entry in @($batch.entries)) {
+        $sessionId = [string]$entry.session_id
+        if ($sessionId -notmatch '^[A-Za-z0-9_.-]+$') {
+            throw "Unsafe session id in mirrored review batch: $sessionId"
+        }
+        $staged = Join-Path $localFinal $sessionId
+        if (-not (Test-Path -LiteralPath $staged -PathType Container)) {
+            throw "Batch is missing staged review directory for $sessionId"
+        }
+        $canonical = Join-Path $reviewMirrorRoot $sessionId
+        if (Test-Path -LiteralPath $canonical) {
+            Remove-Item -LiteralPath $canonical -Recurse -Force
+        }
+        Copy-Item -LiteralPath $staged -Destination $canonical -Recurse
+        $image = Get-ChildItem -LiteralPath $staged -Recurse -File |
+            Where-Object { $_.Extension -in @(".jpg", ".jpeg", ".png") } |
+            Sort-Object FullName |
+            Select-Object -First 1
+        if ($null -ne $image) {
+            $relative = $image.FullName
+            $repoPrefix = $repoRoot.Path.TrimEnd("\", "/") + [System.IO.Path]::DirectorySeparatorChar
+            if ($relative.StartsWith($repoPrefix, [System.StringComparison]::OrdinalIgnoreCase)) {
+                $relative = $relative.Substring($repoPrefix.Length)
+            }
+            Write-Host "Batch evidence [$sessionId]: $($relative.Replace('\', '/'))"
+        }
+    }
+    Write-Host "Batch sessions mirrored: $(@($batch.entries).Count)"
+}
+
 function Get-LocalCommit {
     $value = ((& git -C $repoRoot rev-parse HEAD) | Out-String).Trim()
     if ($LASTEXITCODE -ne 0 -or -not $value) {
@@ -361,6 +440,7 @@ trap - EXIT
         if (-not $ForwardArgs -or $ForwardArgs.Count -eq 0 -or ([string]$ForwardArgs[0]).ToLowerInvariant() -in @("help", "--help", "-h")) {
             Write-Host "Jetson Passage review (archive stays on Jetson; only evidence is mirrored locally)"
             Write-Host "  .\dev.ps1 jetson passage-review day --date YYYY-MM-DD [--deep] [--peek]  # claims next session unless --peek"
+            Write-Host "  .\dev.ps1 jetson passage-review batch --date YYYY-MM-DD [--count 8] [--frames 8] [--deep]  # claim/render many first looks in one round trip"
             Write-Host "  .\dev.ps1 jetson passage-review inspect --session SESSION_ID [--from S --to S] [--fps 8|native] [--view ...]"
             Write-Host "  .\dev.ps1 jetson passage-review label --session SESSION_ID --truth entry|exit|no_crossing --start S --end S [--notes ...] [--keep-claim]"
             Write-Host "  .\dev.ps1 jetson passage-review freeze --session SESSION_ID   # expert: re-hash source bytes and freeze reviewed truth"
@@ -368,8 +448,8 @@ trap - EXIT
             break
         }
         $reviewAction = ([string]$ForwardArgs[0]).ToLowerInvariant()
-        if ($reviewAction -notin @("day", "inspect", "label", "freeze")) {
-            throw "passage-review supports day, inspect, label, or freeze"
+        if ($reviewAction -notin @("day", "batch", "inspect", "label", "freeze")) {
+            throw "passage-review supports day, batch, inspect, label, or freeze"
         }
         $reviewArgs = [System.Collections.Generic.List[string]]::new()
         foreach ($value in @($ForwardArgs | Select-Object -Skip 1)) {
@@ -404,6 +484,49 @@ trap - EXIT
                 [void]$reviewArgs.Add("1200")
             }
             Invoke-CurrentRemotePython "pipeline/validation/video_agent_harness.py" (@("day") + $reviewArgs.ToArray())
+            break
+        }
+
+        if ($reviewAction -eq "batch") {
+            $dateIndex = $reviewArgs.IndexOf("--date")
+            if ($dateIndex -lt 0 -or $dateIndex + 1 -ge $reviewArgs.Count) {
+                throw "Remote batch requires --date YYYY-MM-DD."
+            }
+            if (
+                $reviewArgs.Contains("--review-root") -or
+                $reviewArgs.Contains("--batch-root") -or
+                $reviewArgs.Contains("--batch-id") -or
+                $reviewArgs.Contains("--claim-owner") -or
+                $reviewArgs.Contains("--benchmark-manifest") -or
+                $reviewArgs.Contains("--benchmark-sha256")
+            ) {
+                throw "Remote batch owns review, batch, claim, and canonical benchmark paths."
+            }
+            $dateValue = [string]$reviewArgs[$dateIndex + 1]
+            if ($dateValue -notmatch '^\d{4}-\d{2}-\d{2}$') {
+                throw "Remote batch --date must use YYYY-MM-DD."
+            }
+            $benchmark = Join-Path $repoRoot.Path "pipeline\validation\ground_truth\passage_current_real_benchmark.json"
+            if (-not (Test-Path -LiteralPath $benchmark -PathType Leaf)) {
+                throw "Canonical Passage benchmark manifest is missing: $benchmark"
+            }
+            $benchmarkSha = (Get-FileHash -LiteralPath $benchmark -Algorithm SHA256).Hash.ToLowerInvariant()
+            $batchId = $dateValue.Replace("-", "") + "-" + [guid]::NewGuid().ToString("N").Substring(0, 10)
+            $owner = "remote-batch-$batchId"
+            [void]$reviewArgs.Add("--review-root")
+            [void]$reviewArgs.Add("output/passage/reviews")
+            [void]$reviewArgs.Add("--batch-root")
+            [void]$reviewArgs.Add("output/passage/review_batches")
+            [void]$reviewArgs.Add("--batch-id")
+            [void]$reviewArgs.Add($batchId)
+            [void]$reviewArgs.Add("--claim-owner")
+            [void]$reviewArgs.Add($owner)
+            [void]$reviewArgs.Add("--claim-ttl-seconds")
+            [void]$reviewArgs.Add("1200")
+            [void]$reviewArgs.Add("--benchmark-sha256")
+            [void]$reviewArgs.Add($benchmarkSha)
+            Invoke-CurrentRemotePython "pipeline/validation/video_agent_harness.py" (@("batch") + $reviewArgs.ToArray())
+            Sync-JetsonReviewBatch -RemoteRelative "output/passage/review_batches/$batchId" -BatchId $batchId
             break
         }
 

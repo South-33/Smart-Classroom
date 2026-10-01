@@ -2531,11 +2531,12 @@ def _sample_frames_auto(path: Path, times: Sequence[float], width: int) -> list[
     targets = [max(0, min(count - 1, int(math.floor(t * fps + 1e-9)))) for t in times]
     unique_count = len(set(targets))
     span_frames = max(targets) - min(targets) + 1
-    # Jetson profiling on retained H.264/MP4 clips showed sparse seeking wins
-    # strongly for broad overviews (e.g. 8 samples across ~900 frames), while
-    # sequential decode wins for focused/native spans. Keep a conservative
-    # crossover so correctness/performance do not depend on a single clip.
-    if unique_count <= 24 and span_frames >= max(48, unique_count * 12):
+    # Jetson profiling on retained H.264/MP4 clips showed sequential decode is
+    # faster for the common 4-12 second first-look windows because each random
+    # H.264 seek can restart from a keyframe. Sparse seeking wins once the span
+    # grows to roughly >=24 source frames per requested sample (about 13 seconds
+    # for 8 samples at 15 FPS) and remains much faster for broad overviews.
+    if unique_count <= 24 and span_frames >= max(96, unique_count * 24):
         return _sample_frames_sparse_seek(path, times, width)
     return _sample_frames_sequential(path, times, width)
 
@@ -4191,6 +4192,243 @@ def packet(
     return result
 
 
+def batch_first_look(
+    root: Path,
+    *,
+    date: str,
+    batch_id: str,
+    claim_owner: str,
+    count: int = 8,
+    benchmark_manifest: Path | None = None,
+    review_root: Path | None = None,
+    batch_root: Path | None = None,
+    claim_ttl_seconds: float = 1200.0,
+    deep_metadata: bool = False,
+    frame_budget: int = 8,
+    workers: int = 4,
+) -> dict[str, Any]:
+    """Claim distinct sessions and render their first looks in one process.
+
+    The normal per-session review directories remain authoritative.  The batch
+    directory is only a disposable transport bundle so remote agents can pay
+    SSH/SCP setup once for several independent cases.
+    """
+    if not 1 <= count <= 32:
+        raise ValueError("batch count must be between 1 and 32")
+    if not 2 <= frame_budget <= 16:
+        raise ValueError("batch frame_budget must be between 2 and 16")
+    if not 1 <= workers <= 8:
+        raise ValueError("batch workers must be between 1 and 8")
+    if not batch_id or any(
+        char not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.-"
+        for char in batch_id
+    ):
+        raise ValueError(f"unsafe batch id: {batch_id!r}")
+    owner = str(claim_owner).strip()
+    if not owner:
+        raise ValueError("batch claim_owner must not be empty")
+
+    root = root.resolve()
+    review_root = (
+        review_root.resolve()
+        if review_root is not None
+        else (_REPO_ROOT / "output" / "passage" / "reviews").resolve()
+    )
+    batch_root = (
+        batch_root.resolve()
+        if batch_root is not None
+        else (_REPO_ROOT / "output" / "passage" / "review_batches").resolve()
+    )
+    batch_dir = batch_root / batch_id
+    if batch_dir.exists():
+        raise ValueError(f"batch output already exists: {batch_dir}")
+    batch_dir.mkdir(parents=True, exist_ok=False)
+
+    plan = day_plan(
+        root,
+        date=date,
+        benchmark_manifest=benchmark_manifest,
+        review_root=review_root,
+        deep_metadata=deep_metadata,
+        claim_owner=owner,
+        claim_ttl_seconds=claim_ttl_seconds,
+    )
+    jobs: list[dict[str, Any]] = []
+    seen_sessions: set[str] = set()
+
+    for candidate in plan.get("candidates") or []:
+        if len(jobs) >= count:
+            break
+        session_id = str(candidate.get("session_id") or "").strip()
+        if not session_id or session_id in seen_sessions:
+            continue
+        seen_sessions.add(session_id)
+        claim = _claim_review_session(
+            review_root,
+            session_id=session_id,
+            owner=owner,
+            ttl_seconds=claim_ttl_seconds,
+        )
+        if claim is None:
+            continue
+
+        suggested = dict(candidate.get("suggested_inspect") or {})
+        session = Path(str(suggested.get("session") or candidate.get("session") or ""))
+        mode = str(suggested.get("mode") or "blind")
+        requested_view = str(suggested.get("view") or "auto")
+        start_seconds = suggested.get("start_seconds")
+        end_seconds = suggested.get("end_seconds")
+        # A bounded first look is always an aligned timeline. Whole-session
+        # no-event candidates still use auto so safe metadata can reduce them.
+        view = "timeline" if start_seconds is not None and end_seconds is not None else requested_view
+        review_dir = review_root / session_id
+        jobs.append({
+            "candidate": candidate,
+            "session_id": session_id,
+            "claim": claim,
+            "session": session,
+            "mode": mode,
+            "view": view,
+            "start_seconds": start_seconds,
+            "end_seconds": end_seconds,
+            "review_dir": review_dir,
+        })
+
+    def render_job(job: Mapping[str, Any]) -> tuple[str, dict[str, Any]]:
+        candidate = job["candidate"]
+        session_id = str(job["session_id"])
+        review_dir = Path(job["review_dir"])
+        try:
+            rendered = packet(
+                Path(job["session"]),
+                review_dir,
+                mode=str(job["mode"]),
+                start_seconds=(
+                    None if job.get("start_seconds") is None
+                    else float(job["start_seconds"])
+                ),
+                end_seconds=(
+                    None if job.get("end_seconds") is None
+                    else float(job["end_seconds"])
+                ),
+                frame_budget=frame_budget,
+                view=str(job["view"]),
+                selection_integrity=str(candidate.get("selection_integrity") or "") or None,
+            )
+        except Exception as exc:
+            _release_review_claim(review_dir / "review.json")
+            return "error", {
+                "session_id": session_id,
+                "error_type": type(exc).__name__,
+                "error": str(exc),
+            }
+
+        staged_dir = batch_dir / session_id
+        shutil.copytree(review_dir, staged_dir)
+        staged_images = sorted(
+            str(path.relative_to(batch_dir)).replace("\\", "/")
+            for path in staged_dir.rglob("*")
+            if path.is_file() and path.suffix.lower() in {".jpg", ".jpeg", ".png"}
+        )
+        return "entry", {
+            "session_id": session_id,
+            "candidate_kind": candidate.get("kind"),
+            "priority": candidate.get("priority"),
+            "start_seconds": job.get("start_seconds"),
+            "end_seconds": job.get("end_seconds"),
+            "mode": job.get("mode"),
+            "view": job.get("view"),
+            "selection_integrity": candidate.get("selection_integrity"),
+            "claim": job.get("claim"),
+            "review_dir": str(review_dir),
+            "staged_dir": str(staged_dir),
+            "images": staged_images,
+            "next_action": rendered.get("next_action"),
+        }
+
+    entries: list[dict[str, Any]] = []
+    errors: list[dict[str, Any]] = []
+    if jobs:
+        with ThreadPoolExecutor(max_workers=min(workers, len(jobs))) as executor:
+            for kind, row in executor.map(render_job, jobs):
+                (entries if kind == "entry" else errors).append(row)
+
+    mosaic_pages: list[str] = []
+    if entries:
+        mosaic_dir = batch_dir / "mosaics"
+        mosaic_dir.mkdir(parents=True, exist_ok=True)
+        for page_index in range(0, len(entries), 4):
+            chunk = entries[page_index:page_index + 4]
+            tiles: list[np.ndarray] = []
+            for row in chunk:
+                images = list(row.get("images") or [])
+                if not images:
+                    continue
+                image_path = batch_dir / images[0]
+                image = cv2.imread(str(image_path))
+                if image is None:
+                    continue
+                tile_width = min(1100, image.shape[1])
+                tile_height = max(1, int(round(image.shape[0] * tile_width / image.shape[1])))
+                image = cv2.resize(image, (tile_width, tile_height), interpolation=cv2.INTER_AREA)
+                header = np.zeros((52, tile_width, 3), dtype=np.uint8)
+                label = (
+                    f"{row['session_id']}  "
+                    f"{float(row['start_seconds']):.2f}-{float(row['end_seconds']):.2f}s"
+                    if row.get("start_seconds") is not None and row.get("end_seconds") is not None
+                    else str(row["session_id"])
+                )
+                cv2.putText(
+                    header,
+                    label,
+                    (12, 34),
+                    cv2.FONT_HERSHEY_SIMPLEX,
+                    0.62,
+                    (255, 255, 255),
+                    1,
+                    cv2.LINE_AA,
+                )
+                tiles.append(np.vstack([header, image]))
+            if not tiles:
+                continue
+            columns = 2 if len(tiles) > 1 else 1
+            rows = math.ceil(len(tiles) / columns)
+            cell_w = max(tile.shape[1] for tile in tiles)
+            cell_h = max(tile.shape[0] for tile in tiles)
+            canvas = np.zeros((rows * cell_h, columns * cell_w, 3), dtype=np.uint8)
+            for index, tile in enumerate(tiles):
+                row_index, column_index = divmod(index, columns)
+                y0 = row_index * cell_h
+                x0 = column_index * cell_w
+                canvas[y0:y0 + tile.shape[0], x0:x0 + tile.shape[1]] = tile
+            page_path = mosaic_dir / f"page_{page_index // 4 + 1:03d}.jpg"
+            cv2.imwrite(str(page_path), canvas, [cv2.IMWRITE_JPEG_QUALITY, 90])
+            mosaic_pages.append(str(page_path.relative_to(batch_dir)).replace("\\", "/"))
+
+    result = {
+        "schema_version": 1,
+        "purpose": "batched first-look Passage review transport",
+        "date": date,
+        "batch_id": batch_id,
+        "batch_dir": str(batch_dir),
+        "claim_owner": owner,
+        "requested_count": count,
+        "workers": workers,
+        "rendered_count": len(entries),
+        "error_count": len(errors),
+        "entries": entries,
+        "mosaic_pages": mosaic_pages,
+        "errors": errors,
+        "inventory_summary": plan.get("summary"),
+        "note": (
+            "Per-session output/passage/reviews directories are authoritative. "
+            "This batch directory is disposable transport evidence only."
+        ),
+    }
+    _write(batch_dir / "batch.json", result)
+    return result
+
+
 
 def _compact_cli_result(command: str, result: Mapping[str, Any]) -> dict[str, Any]:
     """Keep agent stdout bounded; full packet/index data stays on disk."""
@@ -4217,6 +4455,31 @@ def _compact_cli_result(command: str, result: Mapping[str, Any]) -> dict[str, An
             "candidates": visible,
             "stdout_truncated": len(candidates) > len(visible),
             "policy": result.get("policy"),
+        }
+    if command == "batch":
+        visible_entries = []
+        for row in list(result.get("entries") or []):
+            images = list(row.get("images") or [])
+            visible_entries.append({
+                key: row[key]
+                for key in (
+                    "session_id", "candidate_kind", "priority", "start_seconds",
+                    "end_seconds", "mode", "view", "selection_integrity",
+                )
+                if key in row
+            } | ({"image": images[0]} if images else {}))
+        return {
+            "date": result.get("date"),
+            "batch_id": result.get("batch_id"),
+            "batch_dir": result.get("batch_dir"),
+            "requested_count": result.get("requested_count"),
+            "workers": result.get("workers"),
+            "rendered_count": result.get("rendered_count"),
+            "error_count": result.get("error_count"),
+            "mosaic_pages": result.get("mosaic_pages"),
+            "entries": visible_entries,
+            "errors": result.get("errors"),
+            "note": result.get("note"),
         }
     if result.get("purpose") == "agent metadata introspection":
         plan = result.get("plan") or {}
@@ -4367,6 +4630,25 @@ def main() -> None:
     p.add_argument("--notes", default="")
     p.add_argument("--camera-role", choices=("both", "inside", "outside"), default="both")
     p.add_argument("--release-claim", action="store_true", help=argparse.SUPPRESS)
+    p = sub.add_parser("batch")
+    p.add_argument(
+        "--root",
+        type=Path,
+        default=_REPO_ROOT / "output" / "automatic_recordings",
+    )
+    p.add_argument("--date", required=True)
+    p.add_argument("--count", type=int, default=8)
+    p.add_argument("--frames", type=int, default=8)
+    p.add_argument("--workers", type=int, default=4)
+    p.add_argument("--batch-id", required=True)
+    p.add_argument("--claim-owner", required=True)
+    p.add_argument("--claim-ttl-seconds", type=float, default=1200.0)
+    p.add_argument("--benchmark-manifest", type=Path, default=_REPO_ROOT / "pipeline" / "validation" / "ground_truth" / "passage_current_real_benchmark.json")
+    p.add_argument("--benchmark-sha256", help=argparse.SUPPRESS)
+    p.add_argument("--review-root", type=Path)
+    p.add_argument("--batch-root", type=Path)
+    p.add_argument("--deep", action="store_true")
+    p.add_argument("--full", action="store_true")
     p = sub.add_parser("catalog")
     p.add_argument("--root", type=Path, required=True); p.add_argument("--mode", choices=("discovery","blind"), default="discovery"); p.add_argument("--interesting-only", action="store_true"); p.add_argument("--date", help="limit to one recording day, YYYY-MM-DD"); p.add_argument("--top", type=int); p.add_argument("--output", type=Path)
     p = sub.add_parser("queue")
@@ -4440,6 +4722,23 @@ def main() -> None:
             notes=args.notes,
             camera_role=args.camera_role,
             release_claim=args.release_claim,
+        )
+    elif args.command == "batch":
+        if args.benchmark_sha256:
+            _require_sha256(args.benchmark_manifest, args.benchmark_sha256, label="benchmark manifest")
+        result = batch_first_look(
+            args.root,
+            date=args.date,
+            batch_id=args.batch_id,
+            claim_owner=args.claim_owner,
+            count=args.count,
+            benchmark_manifest=args.benchmark_manifest,
+            review_root=args.review_root,
+            batch_root=args.batch_root,
+            claim_ttl_seconds=args.claim_ttl_seconds,
+            deep_metadata=args.deep,
+            frame_budget=args.frames,
+            workers=args.workers,
         )
     elif args.command == "catalog":
         result = catalog(args.root, mode=args.mode, interesting_only=args.interesting_only, limit=args.top, date=args.date)

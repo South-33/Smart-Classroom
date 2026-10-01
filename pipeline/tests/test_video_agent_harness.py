@@ -7,6 +7,7 @@ import pytest
 
 from pipeline.validation.video_agent_harness import (
     adaptive_sample_times,
+    batch_first_look,
     catalog,
     day_plan,
     exhaustive_review,
@@ -309,6 +310,58 @@ def test_day_plan_session_leases_keep_fresh_agents_off_same_work(tmp_path: Path)
     assert peek["summary"]["active_claimed_session_count"] == 2
     assert peek["summary"]["actionable_candidate_count"] == 2
     assert peek["summary"]["available_actionable_candidate_count"] == 0
+
+
+def test_batch_first_look_claims_distinct_sessions_and_stages_transport(tmp_path: Path) -> None:
+    root = tmp_path / "recordings"
+    review_root = tmp_path / "reviews"
+    batch_root = tmp_path / "batches"
+    root.mkdir()
+    for index, confidence in enumerate((0.99, 0.98, 0.97), 1):
+        session = root / f"20260922_0{index}0000_session{index}"
+        session.mkdir()
+        _write_video(session / "camera_a.mp4", fps=10.0, frames=20)
+        _write_video(session / "camera_b.mp4", fps=10.0, frames=20, offset=30)
+        (session / "manifest.json").write_text(json.dumps({
+            "duration_seconds": 2.0,
+            "review_summary": {
+                "has_people": True,
+                "peak_people": 1,
+                "passage_events": [{
+                    "event_id": f"event-{index}",
+                    "at_seconds": 0.8,
+                    "confidence": confidence,
+                    "direction": "entry",
+                    "status": "confirmed",
+                }],
+            },
+        }), encoding="utf-8")
+
+    result = batch_first_look(
+        root,
+        date="2026-09-22",
+        batch_id="batch-test",
+        claim_owner="agent-batch",
+        count=2,
+        review_root=review_root,
+        batch_root=batch_root,
+        frame_budget=8,
+    )
+
+    assert result["rendered_count"] == 2
+    assert result["error_count"] == 0
+    assert result["mosaic_pages"] == ["mosaics/page_001.jpg"]
+    assert (batch_root / "batch-test" / "mosaics" / "page_001.jpg").is_file()
+    assert len({row["session_id"] for row in result["entries"]}) == 2
+    assert (batch_root / "batch-test" / "batch.json").is_file()
+    for row in result["entries"]:
+        sid = row["session_id"]
+        assert (review_root / ".claims" / sid / "claim.json").is_file()
+        assert (review_root / sid / "review.json").is_file()
+        assert (batch_root / "batch-test" / sid / "review.json").is_file()
+        assert row["selection_integrity"] == "passage_output_selected_audit"
+        assert row["images"]
+        assert any(path.endswith("timeline.jpg") for path in row["images"])
 
 
 def test_day_plan_reuses_navigation_cache_for_deep_no_event_scan(tmp_path: Path) -> None:
@@ -1660,6 +1713,34 @@ def test_sparse_frame_sampler_matches_deterministic_sequential_pixels(tmp_path: 
 
     assert len(sparse) == len(sequential) == len(times)
     assert all(np.array_equal(left, right) for left, right in zip(sparse, sequential, strict=True))
+
+
+def test_auto_sampler_uses_sequential_for_short_first_look_and_sparse_for_broad_overview(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import pipeline.validation.video_agent_harness as harness
+
+    calls: list[str] = []
+    monkeypatch.setattr(
+        harness,
+        "_probe",
+        lambda _path: {"fps": 15.0, "frame_count": 3000},
+    )
+    monkeypatch.setattr(
+        harness,
+        "_sample_frames_sequential",
+        lambda *_args, **_kwargs: calls.append("sequential") or [],
+    )
+    monkeypatch.setattr(
+        harness,
+        "_sample_frames_sparse_seek",
+        lambda *_args, **_kwargs: calls.append("sparse") or [],
+    )
+
+    harness._sample_frames_auto(Path("unused.mp4"), np.linspace(0.0, 8.0, 8).tolist(), 300)
+    harness._sample_frames_auto(Path("unused.mp4"), np.linspace(0.0, 30.0, 8).tolist(), 300)
+
+    assert calls == ["sequential", "sparse"]
 
 
 def test_parallel_camera_sampler_preserves_camera_order_and_pixels(tmp_path: Path) -> None:
