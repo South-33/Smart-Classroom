@@ -317,8 +317,8 @@ def test_day_plan_crossing_review_tolerance_prevents_nearby_event_requeue(tmp_pa
             "has_people": True,
             "peak_people": 1,
             "passage_events": [
-                {"event_id": "resolved", "at_seconds": 2.287, "direction": "entry", "confidence": 0.99},
-                {"event_id": "later", "at_seconds": 3.0, "direction": "exit", "confidence": 0.80},
+                {"event_id": "resolved", "at_seconds": 2.82, "direction": "entry", "confidence": 0.99},
+                {"event_id": "later", "at_seconds": 2.82, "direction": "exit", "confidence": 0.80},
             ],
         },
     }), encoding="utf-8")

@@ -800,16 +800,26 @@ def day_plan(
 
         def passage_event_already_reviewed(event: Mapping[str, Any]) -> bool:
             at = float(event.get("at_seconds") or 0.0)
+            event_direction = str(event.get("direction") or "").strip().lower()
             for finding in reviewed_findings:
                 if not isinstance(finding.get("start_seconds"), (int, float)):
                     continue
                 if not isinstance(finding.get("end_seconds"), (int, float)):
                     continue
                 # Passage event timestamps can land a few decoded frames away
-                # from the tight visual crossing interval.  Use a small margin
-                # only for queue de-duplication of a reviewed crossing; this
-                # never expands certified truth or no-crossing coverage.
-                margin = 0.25 if str(finding.get("truth") or "") == "crossing" else 0.0
+                # from the tight visual crossing interval.  Use a modest margin
+                # only for queue de-duplication of a reviewed crossing.  When
+                # both sides have a direction, require it to match before using
+                # the larger margin so a nearby opposite-direction event stays
+                # reviewable.  This never expands certified truth/no-crossing.
+                finding_truth = str(finding.get("truth") or "").strip().lower()
+                finding_direction = str(finding.get("direction") or "").strip().lower()
+                if finding_truth == "crossing":
+                    if event_direction and finding_direction and event_direction != finding_direction:
+                        continue
+                    margin = 0.75 if event_direction and finding_direction else 0.25
+                else:
+                    margin = 0.0
                 if (
                     float(finding["start_seconds"]) - margin
                     <= at
