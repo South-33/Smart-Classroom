@@ -32,7 +32,7 @@ from smartcampus.runtime.recording_sidecars import open_jsonl_text
 
 VIDEO_NAMES = ("camera_a.mp4", "camera_b.mp4")
 DEFAULT_SIGNALS = ("pose", "event", "id", "track")
-REVIEW_VERSION = 6
+REVIEW_VERSION = 8
 
 
 def _json(path: Path) -> dict[str, Any]:
@@ -94,6 +94,8 @@ def _packet_page_rows(packet: Mapping[str, Any]) -> list[Mapping[str, Any]]:
                 continue
             story = window.get("storyboard") or {}
             rows.extend(row for row in story.get("pages") or [] if isinstance(row, Mapping))
+            trail_result = window.get("trail") or {}
+            rows.extend(row for row in trail_result.get("pages") or [] if isinstance(row, Mapping))
     return rows
 
 
@@ -351,6 +353,333 @@ def catalog(
         "date": date,
         "summary": summary,
         "sessions": sessions,
+    }
+
+
+def _in_clip_passage_events(manifest: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """Return recorder Passage events that actually overlap this recording.
+
+    Recorder summaries can retain events emitted before the current clip. Those
+    are useful operational history, but they are noise for a day-review queue.
+    """
+    summary = manifest.get("review_summary") if isinstance(manifest.get("review_summary"), Mapping) else {}
+    duration = manifest.get("duration_seconds")
+    rows: list[dict[str, Any]] = []
+    for raw in summary.get("passage_events") or []:
+        if not isinstance(raw, Mapping) or not isinstance(raw.get("at_seconds"), (int, float)):
+            continue
+        at_seconds = float(raw["at_seconds"])
+        if at_seconds < -2.0:
+            continue
+        if isinstance(duration, (int, float)) and at_seconds > float(duration) + 2.0:
+            continue
+        rows.append({
+            "event_id": str(raw.get("event_id") or ""),
+            "at_seconds": round(max(0.0, at_seconds), 3),
+            "direction": raw.get("direction"),
+            "status": raw.get("status"),
+            "confidence": raw.get("confidence"),
+            "reason": raw.get("reason"),
+        })
+    return rows
+
+
+def day_plan(
+    root: Path,
+    *,
+    date: str,
+    benchmark_manifest: Path | None = None,
+    review_root: Path | None = None,
+    deep_metadata: bool = False,
+    event_context_before: float = 3.0,
+    event_context_after: float = 4.0,
+    event_merge_gap_seconds: float = 2.0,
+    max_event_window_seconds: float = 10.0,
+) -> dict[str, Any]:
+    """Build the simplest useful review inventory for one recording day.
+
+    Passage events are intentionally allowed here because this is a discovery
+    queue, not blind benchmark truth. They are selection hints only. Person-
+    active sessions without Passage events remain in the queue so misses can be
+    discovered instead of inheriting the deployed model's blind spots.
+    """
+    if event_context_before < 0 or event_context_after < 0:
+        raise ValueError("event context must be non-negative")
+    if event_merge_gap_seconds < 0 or max_event_window_seconds <= 0:
+        raise ValueError("event merge gap must be non-negative and max event window positive")
+    root = root.resolve()
+    catalog_result = catalog(root, mode="discovery", date=date)
+    certified: set[str] = set()
+    if benchmark_manifest is not None and benchmark_manifest.is_file():
+        manifest = _json(benchmark_manifest)
+        certified = {
+            str(row.get("session_id"))
+            for row in manifest.get("sessions") or []
+            if isinstance(row, Mapping) and row.get("session_id")
+        }
+    review_root = (review_root or (_REPO_ROOT / "output" / "passage" / "reviews")).resolve()
+
+    sessions: list[dict[str, Any]] = []
+    candidates: list[dict[str, Any]] = []
+    seen_event_ids: set[str] = set()
+    for row in catalog_result["sessions"]:
+        session = Path(str(row["path"]))
+        recorder_manifest = _json(session / "manifest.json") if (session / "manifest.json").is_file() else {}
+        events = []
+        for event in _in_clip_passage_events(recorder_manifest):
+            event_id = str(event.get("event_id") or "")
+            if event_id and event_id in seen_event_ids:
+                continue
+            if event_id:
+                seen_event_ids.add(event_id)
+            events.append(event)
+        session_id = str(row["session_id"])
+        review_files = sorted(review_root.glob(f"{session_id}*/review.json")) if review_root.is_dir() else []
+        packet_exists = bool(review_files)
+        if session_id in certified:
+            review_status = "certified"
+        elif packet_exists:
+            review_status = "review_started"
+        else:
+            review_status = "unreviewed"
+        reviewed_interval_count = 0
+        reviewed_finding_count = 0
+        reviewed_findings: list[Mapping[str, Any]] = []
+        for review_file in review_files:
+            try:
+                saved_review = _json(review_file)
+            except (OSError, ValueError, TypeError):
+                continue
+            reviewed_interval_count += len(saved_review.get("reviewed_intervals") or [])
+            for finding in saved_review.get("findings") or []:
+                if not isinstance(finding, Mapping) or finding.get("status") != "reviewed":
+                    continue
+                reviewed_finding_count += 1
+                reviewed_findings.append(finding)
+
+        def passage_event_already_reviewed(event: Mapping[str, Any]) -> bool:
+            at = float(event.get("at_seconds") or 0.0)
+            return any(
+                isinstance(finding.get("start_seconds"), (int, float))
+                and isinstance(finding.get("end_seconds"), (int, float))
+                and float(finding["start_seconds"]) <= at <= float(finding["end_seconds"])
+                for finding in reviewed_findings
+            )
+
+        reviewed_passage_event_count = sum(passage_event_already_reviewed(event) for event in events)
+        session_row = {
+            **row,
+            "review_status": review_status,
+            "review_file_count": len(review_files),
+            "reviewed_interval_count": reviewed_interval_count,
+            "reviewed_finding_count": reviewed_finding_count,
+            "reviewed_passage_event_count": reviewed_passage_event_count,
+            "passage_events": events,
+        }
+        sessions.append(session_row)
+        duration = float(row.get("duration_seconds") or 0.0)
+        event_windows: list[dict[str, Any]] = []
+        for event in sorted(events, key=lambda item: float(item["at_seconds"])):
+            at = float(event["at_seconds"])
+            append_to_prior = False
+            if event_windows:
+                prior_events = event_windows[-1]["events"]
+                first_at = float(prior_events[0]["at_seconds"])
+                last_at = float(prior_events[-1]["at_seconds"])
+                proposed_start = max(0.0, first_at - event_context_before)
+                proposed_end = min(duration, at + event_context_after)
+                append_to_prior = (
+                    at - last_at <= event_merge_gap_seconds
+                    and proposed_end - proposed_start <= max_event_window_seconds
+                )
+            if append_to_prior:
+                event_windows[-1]["events"].append(event)
+                event_windows[-1]["end_seconds"] = min(duration, at + event_context_after)
+                continue
+            event_windows.append({
+                "start_seconds": max(0.0, at - event_context_before),
+                "end_seconds": min(duration, at + event_context_after),
+                "events": [event],
+            })
+        session_row["passage_event_window_count"] = len(event_windows)
+        if review_status == "certified":
+            continue
+        for event_window in event_windows:
+            pending_events = [
+                event for event in event_window["events"]
+                if not passage_event_already_reviewed(event)
+            ]
+            if not pending_events:
+                continue
+            candidates.append({
+                "kind": "passage_event",
+                "priority": 100,
+                "session_id": session_id,
+                "session": str(session),
+                "start_seconds": round(float(event_window["start_seconds"]), 3),
+                "end_seconds": round(float(event_window["end_seconds"]), 3),
+                "event_count": len(pending_events),
+                "events": pending_events,
+                "passage_confidence_max": round(max(
+                    (float(event.get("confidence")) for event in pending_events if isinstance(event.get("confidence"), (int, float))),
+                    default=0.0,
+                ), 6),
+                "already_reviewed_event_count": len(event_window["events"]) - len(pending_events),
+                "review_status": review_status,
+            })
+
+        safe_candidate_count = 0
+        samples_path = _samples_path(session)
+        if deep_metadata and row.get("has_people") and not events and samples_path.is_file():
+            try:
+                media_fps = float(row.get("target_fps") or 0.0) or None
+                safe_plan = plan_from_safe_samples(
+                    samples_path,
+                    max_windows=6,
+                    max_contrast_windows=2,
+                    media_fps=media_fps,
+                )
+                safe_rows = list(safe_plan.get("windows") or []) + list(
+                    safe_plan.get("contrast_candidates") or []
+                )
+                for safe in safe_rows:
+                    start = float(safe.get("start_seconds") or 0.0)
+                    end = float(safe.get("end_seconds") or start)
+                    if end <= start:
+                        continue
+                    if any(
+                        start < float(event_window["end_seconds"])
+                        and end > float(event_window["start_seconds"])
+                        for event_window in event_windows
+                    ):
+                        continue
+                    proximity = safe.get("proximity") if isinstance(safe.get("proximity"), Mapping) else {}
+                    geometry = str(proximity.get("geometry") or "unknown")
+                    priority = min(95, max(40, int(safe.get("priority") or 50)))
+                    if geometry == "far_field_only":
+                        priority = min(priority, 30)
+                    candidates.append({
+                        "kind": "metadata_activity",
+                        "priority": priority,
+                        "session_id": session_id,
+                        "session": str(session),
+                        "start_seconds": round(max(0.0, start), 3),
+                        "end_seconds": round(min(duration, end), 3),
+                        "reasons": list(safe.get("reasons") or []),
+                        "proximity": dict(proximity),
+                        "review_status": review_status,
+                        "selection_policy": "candidate-blind YOLO/pose/SFSORT/timing navigation",
+                    })
+                    safe_candidate_count += 1
+                session_row["safe_metadata_candidate_count"] = safe_candidate_count
+            except (OSError, ValueError, RuntimeError, json.JSONDecodeError) as exc:
+                session_row["safe_metadata_error"] = f"{type(exc).__name__}: {exc}"
+
+        if row.get("has_people") and not events and safe_candidate_count == 0:
+            start = float(row.get("first_person_at_seconds") or 0.0)
+            end = float(row.get("last_person_at_seconds") or duration)
+            if end <= start:
+                start, end = 0.0, duration
+            candidates.append({
+                "kind": "person_activity_without_passage",
+                "priority": 55,
+                "session_id": session_id,
+                "session": str(session),
+                "start_seconds": round(max(0.0, start), 3),
+                "end_seconds": round(min(duration, end), 3),
+                "review_status": review_status,
+                "needs_deep_metadata": bool(samples_path.is_file()),
+            })
+
+    candidates.sort(key=lambda row: (
+        int(row["review_status"] == "certified"),
+        -int(row["priority"]),
+        -float(row.get("passage_confidence_max") or 0.0),
+        str(row["session_id"]),
+        float(row["start_seconds"]),
+    ))
+    for candidate in candidates:
+        passage_selected = candidate["kind"] == "passage_event"
+        candidate["selection_integrity"] = (
+            "passage_output_selected_audit" if passage_selected else "candidate_blind_navigation"
+        )
+        if passage_selected:
+            candidate["suggested_inspect"] = {
+                "session": candidate["session"],
+                "start_seconds": candidate["start_seconds"],
+                "end_seconds": candidate["end_seconds"],
+                "mode": "discovery",
+                "view": "sheet",
+            }
+        elif candidate["kind"] == "metadata_activity":
+            candidate["suggested_inspect"] = {
+                "session": candidate["session"],
+                "start_seconds": candidate["start_seconds"],
+                "end_seconds": candidate["end_seconds"],
+                "mode": "blind",
+                "view": "trail",
+            }
+        else:
+            # For a whole active/no-event session, let safe metadata choose a
+            # few windows before spending any vision budget on pixels.
+            candidate["suggested_inspect"] = {
+                "session": candidate["session"],
+                "mode": "blind",
+                "view": "auto",
+            }
+    next_candidate = candidates[0] if candidates else None
+    return {
+        "schema_version": 1,
+        "purpose": "one-day Passage review inventory and candidate queue",
+        "date": date,
+        "root": str(root),
+        "benchmark_manifest": None if benchmark_manifest is None else str(benchmark_manifest.resolve()),
+        "review_root": str(review_root),
+        "summary": {
+            **catalog_result["summary"],
+            "quiet_session_count": sum(not bool(row.get("has_people")) for row in sessions),
+            "passage_event_count": sum(len(row["passage_events"]) for row in sessions),
+            "reviewed_passage_event_count": sum(
+                int(row.get("reviewed_passage_event_count") or 0) for row in sessions
+            ),
+            "passage_event_window_count": sum(
+                int(row.get("passage_event_window_count") or 0) for row in sessions
+            ),
+            "pending_passage_event_window_count": sum(
+                row["kind"] == "passage_event" for row in candidates
+            ),
+            "certified_session_count": sum(row["review_status"] == "certified" for row in sessions),
+            "review_started_session_count": sum(row["review_status"] == "review_started" for row in sessions),
+            "unreviewed_person_session_count": sum(
+                row["review_status"] == "unreviewed" and bool(row.get("has_people")) for row in sessions
+            ),
+            "actionable_candidate_count": len(candidates),
+            "metadata_activity_candidate_count": sum(
+                row["kind"] == "metadata_activity" for row in candidates
+            ),
+            "metadata_mode": "deep_sidecar" if deep_metadata else "fast_manifest",
+        },
+        "sessions": sessions,
+        "candidates": candidates,
+        "next_action": (
+            {
+                "action": "inspect",
+                **dict(next_candidate["suggested_inspect"]),
+                "candidate_kind": next_candidate["kind"],
+                "selection_integrity": next_candidate["selection_integrity"],
+            }
+            if next_candidate is not None
+            else {"action": "none", "reason": "no pending candidates for this day"}
+        ),
+        "policy": (
+            "Passage output is used only to find low-hanging review windows. "
+            + (
+                "Safe person-stack sidecars narrowed active windows without deciding truth. "
+                if deep_metadata
+                else "The default pass is manifest-only for low latency; inspect a no-event session or use --deep when sidecar ranking is worth the cost. "
+            )
+            + "Certified sessions are inventory-only to avoid duplicate work. Pixels decide labels."
+        ),
     }
 
 
@@ -898,6 +1227,17 @@ def _safe_person_like_track(track: Mapping[str, Any], frame_size: Any) -> bool:
     return good_pose >= 3 or float(confidence) >= 0.55
 
 
+def _bbox_bottom_fraction(track: Mapping[str, Any], frame_size: Any) -> float:
+    """How close a box reaches to the bottom edge of the camera frame."""
+    bbox = track.get("bbox")
+    if not isinstance(bbox, list) or len(bbox) < 4:
+        return 0.0
+    height = float(frame_size[1]) if isinstance(frame_size, list) and len(frame_size) >= 2 else 0.0
+    if height <= 0.0:
+        return 0.0
+    return max(0.0, min(1.5, float(bbox[3]) / height))
+
+
 def _diverse_review_windows(
     windows: Sequence[Mapping[str, Any]], *, duration_seconds: float, max_windows: int
 ) -> list[dict[str, Any]]:
@@ -986,6 +1326,13 @@ def _contrast_review_candidates(
         )
         motion = max(float(row.get("A_max_motion") or 0.0), float(row.get("B_max_motion") or 0.0))
         one_sided = bool(a) ^ bool(b)
+        a_bottom = float(row.get("A_max_bottom_fraction") or 0.0)
+        b_bottom = float(row.get("B_max_bottom_fraction") or 0.0)
+        bottom_sides = int(a_bottom >= 0.97) + int(b_bottom >= 0.97)
+        # Bottom-edge proximity is a doorway-activity cue, not crossing truth.
+        # It helps push seated/background classroom occupancy down while keeping
+        # one-camera close passes and two-camera doorway activity visible.
+        doorway_adjustment = {0: -22.0, 1: 10.0, 2: 24.0}[bottom_sides]
         score = (
             45.0
             + min(30.0, density * 5.0)
@@ -993,6 +1340,7 @@ def _contrast_review_candidates(
             + min(15.0, churn * 2.0)
             + min(10.0, ambiguous * 2.0)
             + min(15.0, motion * 80.0)
+            + doorway_adjustment
         )
         eligible.append({
             "start_seconds": start,
@@ -1006,6 +1354,9 @@ def _contrast_review_candidates(
             "ambiguous": ambiguous,
             "motion": motion,
             "one_sided": one_sided,
+            "A_bottom_fraction": a_bottom,
+            "B_bottom_fraction": b_bottom,
+            "bottom_sides": bottom_sides,
         })
 
     groups: list[list[dict[str, Any]]] = []
@@ -1031,12 +1382,18 @@ def _contrast_review_candidates(
             end = min(duration_seconds, center + half)
         max_a = max(int(row["A_tracks"]) for row in group)
         max_b = max(int(row["B_tracks"]) for row in group)
+        max_bottom_sides = max(int(row["bottom_sides"]) for row in group)
+        doorway_reason = {
+            0: "background_activity_no_bottom_proximity",
+            1: "one_camera_bottom_proximity",
+            2: "both_camera_bottom_proximity",
+        }[max_bottom_sides]
         candidates.append({
             "start_seconds": round(start, 3),
             "end_seconds": round(end, 3),
             "center_seconds": round(float(peak["center_seconds"]), 3),
             "priority": int(round(float(peak["score"]))),
-            "reasons": ["contrast_person_activity_without_transfer_cue"],
+            "reasons": ["contrast_person_activity_without_transfer_cue", doorway_reason],
             "review_candidate_kind": "contrast_candidate",
             "truth": None,
             "details": [
@@ -1044,6 +1401,7 @@ def _contrast_review_candidates(
                 f"peak_density={max(int(row['density']) for row in group)}",
                 f"lifecycle_changes={sum(int(row['churn']) for row in group)}",
                 f"max_motion={max(float(row['motion']) for row in group):.4f}",
+                f"max_bottom_fraction A={max(float(row['A_bottom_fraction']) for row in group):.3f} B={max(float(row['B_bottom_fraction']) for row in group):.3f}",
                 f"at_least_{guard_seconds:.1f}s_from_transfer_like_cue",
             ],
             "cue_count": len(group),
@@ -1082,6 +1440,8 @@ def plan_from_safe_samples(
     previous_ids = {"A": set(), "B": set()}
     previous_ambiguous = {"A": 0, "B": 0}
     previous_centers: dict[str, dict[int, tuple[float, float]]] = {"A": {}, "B": {}}
+    bottom_touch_runs = {"A": 0, "B": 0}
+    last_bottom_touch_run_at: dict[str, float | None] = {"A": None, "B": None}
     track_endpoints: dict[str, dict[int, dict[str, Any]]] = {"A": {}, "B": {}}
     recent_changes: list[tuple[float, str, str, int]] = []
     transfer_candidates: list[dict[str, Any]] = []
@@ -1132,6 +1492,12 @@ def plan_from_safe_samples(
                 "B_max_ambiguous_tracks": 0,
                 "A_max_motion": 0.0,
                 "B_max_motion": 0.0,
+                "A_max_bottom_fraction": 0.0,
+                "B_max_bottom_fraction": 0.0,
+                "A_bottom_touch_samples": 0,
+                "B_bottom_touch_samples": 0,
+                "A_max_bottom_touch_run": 0,
+                "B_max_bottom_touch_run": 0,
                 "max_capture_skew_ms": 0.0,
                 "A_signal_unusable_samples": 0,
                 "B_signal_unusable_samples": 0,
@@ -1175,6 +1541,32 @@ def plan_from_safe_samples(
                 bucket[f"{side}_max_tracks"] = max(int(bucket[f"{side}_max_tracks"]), len(raw_ids))
                 bucket.setdefault(f"{side}_max_review_tracks", 0)
                 bucket[f"{side}_max_review_tracks"] = max(int(bucket[f"{side}_max_review_tracks"]), len(ids))
+                max_bottom_fraction = max(
+                    (_bbox_bottom_fraction(track, frame_size) for track in review_tracks),
+                    default=0.0,
+                )
+                bucket[f"{side}_max_bottom_fraction"] = round(
+                    max(float(bucket[f"{side}_max_bottom_fraction"]), max_bottom_fraction), 4
+                )
+                touches_bottom = max_bottom_fraction >= 0.97
+                if touches_bottom:
+                    bucket[f"{side}_bottom_touch_samples"] += 1
+                    bottom_touch_runs[side] += 1
+                    bucket[f"{side}_max_bottom_touch_run"] = max(
+                        int(bucket[f"{side}_max_bottom_touch_run"]),
+                        bottom_touch_runs[side],
+                    )
+                    if bottom_touch_runs[side] == 2:
+                        last_bottom_touch_run_at[side] = t
+                        add_cue(
+                            t,
+                            f"safe_bottom_proximity:{side}",
+                            72,
+                            f"person box reached >=97% frame height for 2 consecutive samples on {side}",
+                            min_gap=1.0,
+                        )
+                else:
+                    bottom_touch_runs[side] = 0
                 bucket[f"{side}_births"] += len(added)
                 bucket[f"{side}_losses"] += len(removed)
                 pose_count = sum(bool(track.get("pose_keypoints")) for track in side_tracks)
@@ -1224,6 +1616,17 @@ def plan_from_safe_samples(
                     add_cue(t, f"safe_track:{side}:ambiguous", 45, f"count={ambiguous_count}", min_gap=1.0)
                 previous_ambiguous[side] = ambiguous_count
                 previous_ids[side] = ids
+
+            a_touch = last_bottom_touch_run_at["A"]
+            b_touch = last_bottom_touch_run_at["B"]
+            if a_touch is not None and b_touch is not None and abs(a_touch - b_touch) <= 2.5:
+                add_cue(
+                    t,
+                    "safe_bottom_proximity:both",
+                    97,
+                    f"both cameras had sustained bottom-edge proximity within {abs(a_touch-b_touch):.3f}s",
+                    min_gap=1.5,
+                )
 
             # Pair anonymous camera-local lifecycle changes only as review-order
             # candidates. Prefer causal loss->birth ordering; permit only a tiny
@@ -1369,7 +1772,62 @@ def plan_from_safe_samples(
     windows = _diverse_review_windows(
         windows, duration_seconds=last_time, max_windows=max_windows
     )
+    def add_proximity_summary(window: dict[str, Any]) -> None:
+        start = float(window["start_seconds"])
+        end = float(window["end_seconds"])
+        overlapping_bins = [
+            row for row in timeline_rows
+            if float(row["end_seconds"]) >= start and float(row["start_seconds"]) <= end
+        ]
+        max_bottom = {
+            side: max(
+                (float(row.get(f"{side}_max_bottom_fraction") or 0.0) for row in overlapping_bins),
+                default=0.0,
+            )
+            for side in ("A", "B")
+        }
+        touch_samples = {
+            side: sum(int(row.get(f"{side}_bottom_touch_samples") or 0) for row in overlapping_bins)
+            for side in ("A", "B")
+        }
+        max_touch_run = {
+            side: max(
+                (int(row.get(f"{side}_max_bottom_touch_run") or 0) for row in overlapping_bins),
+                default=0,
+            )
+            for side in ("A", "B")
+        }
+        max_review_tracks = {
+            side: max(
+                (int(row.get(f"{side}_max_review_tracks") or 0) for row in overlapping_bins),
+                default=0,
+            )
+            for side in ("A", "B")
+        }
+        sustained = {side: max_touch_run[side] >= 2 for side in ("A", "B")}
+        if max_review_tracks["A"] + max_review_tracks["B"] == 0:
+            geometry = "unknown_no_person_like_box"
+        elif sustained["A"] and sustained["B"]:
+            geometry = "near_both"
+        elif sustained["A"] or sustained["B"]:
+            geometry = "near_one"
+        else:
+            geometry = "far_field_only"
+        window["proximity"] = {
+            "geometry": geometry,
+            "A_max_bottom_fraction": round(max_bottom["A"], 4),
+            "B_max_bottom_fraction": round(max_bottom["B"], 4),
+            "A_bottom_touch_samples": touch_samples["A"],
+            "B_bottom_touch_samples": touch_samples["B"],
+            "A_max_bottom_touch_run": max_touch_run["A"],
+            "B_max_bottom_touch_run": max_touch_run["B"],
+            "A_max_review_tracks": max_review_tracks["A"],
+            "B_max_review_tracks": max_review_tracks["B"],
+            "note": "Camera proximity cue only. It does not imply a crossing or no-crossing label.",
+        }
+
     for window in windows:
+        add_proximity_summary(window)
         start = float(window["start_seconds"])
         end = float(window["end_seconds"])
         summaries: dict[str, list[dict[str, Any]]] = {"A": [], "B": []}
@@ -1400,6 +1858,9 @@ def plan_from_safe_samples(
                     "pose_fraction": round(int(endpoint["pose_sample_count"]) / samples, 3),
                 })
         window["track_endpoints"] = summaries
+
+    for window in contrast_candidates:
+        add_proximity_summary(window)
 
     return {
         "schema_version": 2,
@@ -1592,6 +2053,23 @@ def _sample_frames_sequential(path: Path, times: Sequence[float], width: int) ->
     return frames
 
 
+def _square_contact_columns(*, tile_width: int, tile_height: int, tile_count: int) -> int:
+    """Choose a compact grid whose rendered page is close to square."""
+    if min(tile_width, tile_height, tile_count) <= 0:
+        raise ValueError("contact-sheet dimensions must be positive")
+    best_columns = 1
+    best_score = math.inf
+    for columns in range(1, min(tile_count, 6) + 1):
+        rows = math.ceil(tile_count / columns)
+        aspect = (columns * tile_width) / max(1.0, rows * tile_height)
+        empty = columns * rows - tile_count
+        score = abs(math.log(max(aspect, 1e-9))) + 0.05 * empty / tile_count
+        if score < best_score:
+            best_score = score
+            best_columns = columns
+    return best_columns
+
+
 def storyboard(
     session: Path,
     output_dir: Path,
@@ -1601,7 +2079,7 @@ def storyboard(
     sample_fps: float,
     sample_times: Sequence[float] | None = None,
     tiles_per_page: int = 12,
-    columns: int = 2,
+    columns: int = 0,
     camera_width: int = 420,
     include_metadata: bool = False,
     camera: str = "both",
@@ -1609,7 +2087,7 @@ def storyboard(
     """Render one synchronized window, seeking each video only once."""
     if start_seconds < 0 or end_seconds <= start_seconds or sample_fps <= 0:
         raise ValueError("invalid storyboard window/fps")
-    if tiles_per_page <= 0 or columns <= 0 or camera_width < 120:
+    if tiles_per_page <= 0 or columns < 0 or camera_width < 120:
         raise ValueError("invalid storyboard layout")
     videos = _session_videos(session, camera)
     probes = [_probe(path) for _, path in videos]
@@ -1657,6 +2135,11 @@ def storyboard(
     header_h = 28
     tile_w = camera_width * len(videos)
     tile_h = header_h + image_h
+    effective_columns = columns or _square_contact_columns(
+        tile_width=tile_w,
+        tile_height=tile_h,
+        tile_count=min(tiles_per_page, len(times)),
+    )
     tiles: list[np.ndarray] = []
     for index, seconds in enumerate(times):
         tile = np.zeros((tile_h, tile_w, 3), dtype=np.uint8)
@@ -1677,10 +2160,15 @@ def storyboard(
     output_dir.mkdir(parents=True, exist_ok=True)
     for page_start in range(0, len(tiles), tiles_per_page):
         page_tiles = tiles[page_start:page_start+tiles_per_page]
-        rows = math.ceil(len(page_tiles)/columns)
-        sheet = np.zeros((rows*tile_h, columns*tile_w, 3), dtype=np.uint8)
+        page_columns = effective_columns if columns else _square_contact_columns(
+            tile_width=tile_w,
+            tile_height=tile_h,
+            tile_count=len(page_tiles),
+        )
+        rows = math.ceil(len(page_tiles)/page_columns)
+        sheet = np.zeros((rows*tile_h, page_columns*tile_w, 3), dtype=np.uint8)
         for local, tile in enumerate(page_tiles):
-            r,c = divmod(local, columns)
+            r,c = divmod(local, page_columns)
             sheet[r*tile_h:(r+1)*tile_h, c*tile_w:(c+1)*tile_w] = tile
         page_no = len(pages)+1
         page_path = output_dir / f"page_{page_no:03d}.jpg"
@@ -1693,6 +2181,7 @@ def storyboard(
             "first_time_seconds": round(page_times[0], 3),
             "last_time_seconds": round(page_times[-1], 3),
             "sample_count": len(page_tiles),
+            "columns": page_columns,
             "sample_times_seconds": [round(value, 6) for value in page_times],
             "frames": frame_refs[page_start:page_start + len(page_tiles)],
         })
@@ -1707,11 +2196,167 @@ def storyboard(
             "sampling_mode": sampling_mode,
         },
         "videos": [{"label": label, **probe} for (label,_), probe in zip(videos, probes, strict=True)],
-        "summary": {"sample_count": len(times), "page_count": len(pages)},
+        "summary": {
+            "sample_count": len(times),
+            "page_count": len(pages),
+            "columns": effective_columns,
+            "layout_mode": "auto_square" if columns == 0 else "explicit",
+        },
         "index_path": str((output_dir / "index.json").resolve()),
         "pages": pages,
         "evidence_path": evidence_path,
         "timing_note": "Media time aligns saved frame pairs, not necessarily source camera clocks. Inspect evidence timestamps/skew; older independently recorded videos may need explicit alignment.",
+    }
+    _write(output_dir / "index.json", payload)
+    return payload
+
+
+def trail(
+    session: Path,
+    output_dir: Path,
+    *,
+    start_seconds: float,
+    end_seconds: float,
+    frame_budget: int = 16,
+    camera_width: int = 720,
+    camera: str = "both",
+    motion_threshold: float = 22.0,
+) -> dict[str, Any]:
+    """Compress a short synchronized window into one temporal-motion image.
+
+    Cameras are stacked vertically so the common two-camera result is close to
+    square. The static scene remains visible while motion edges are colored from
+    early (blue) to late (red). This is a navigation summary, never label truth.
+    """
+    if start_seconds < 0 or end_seconds <= start_seconds:
+        raise ValueError("invalid trail window")
+    if not 4 <= frame_budget <= 64:
+        raise ValueError("frame_budget must be between 4 and 64")
+    if camera_width < 160 or motion_threshold < 0:
+        raise ValueError("invalid trail rendering parameters")
+    session = session.resolve()
+    output_dir = output_dir.resolve()
+    videos = _session_videos(session, camera)
+    probes = [_probe(path) for _, path in videos]
+    duration = min(float(row["duration_seconds"]) for row in probes)
+    end_seconds = min(end_seconds, duration)
+    if end_seconds <= start_seconds:
+        raise ValueError("trail window is outside video duration")
+
+    times = np.linspace(start_seconds, end_seconds, frame_budget).tolist()
+    # Deduplicate decoded frame tuples exactly like storyboard so a short span
+    # cannot waste work/tokens on the same saved frame repeatedly.
+    unique_times: list[float] = []
+    seen: set[tuple[int, ...]] = set()
+    for seconds in times:
+        pair = tuple(
+            min(
+                int(probe["frame_count"]) - 1,
+                max(0, int(math.floor(seconds * float(probe["fps"]) + 1e-9))),
+            )
+            for probe in probes
+        )
+        if pair in seen:
+            continue
+        seen.add(pair)
+        unique_times.append(seconds)
+    times = unique_times
+    camera_frames = [_sample_frames_sequential(path, times, camera_width) for _, path in videos]
+
+    panels: list[np.ndarray] = []
+    for (label, _), frames in zip(videos, camera_frames, strict=True):
+        stack = np.stack(frames).astype(np.uint8)
+        background = np.median(stack, axis=0).astype(np.uint8)
+        background_gray = cv2.cvtColor(background, cv2.COLOR_BGR2GRAY).astype(np.float32)
+        panel = background.astype(np.float32)
+        min_area = max(20.0, panel.shape[0] * panel.shape[1] * 0.00035)
+        for index, frame in enumerate(frames):
+            gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY).astype(np.float32)
+            delta = gray - background_gray
+            delta = np.abs(delta - np.median(delta))
+            mask = (delta >= motion_threshold).astype(np.uint8) * 255
+            mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
+            mask = cv2.dilate(mask, np.ones((3, 3), np.uint8), iterations=1)
+            contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+            contours = [contour for contour in contours if cv2.contourArea(contour) >= min_area]
+            if not contours:
+                continue
+            clean = np.zeros(mask.shape, dtype=np.uint8)
+            cv2.drawContours(clean, contours, -1, 255, -1)
+            progress = index / max(1, len(frames) - 1)
+            # OpenCV BGR: blue means early, red means late.
+            color = np.array([255.0 * (1.0 - progress), 72.0, 255.0 * progress], dtype=np.float32)
+            alpha = (clean.astype(np.float32) / 255.0 * 0.09)[..., None]
+            panel = panel * (1.0 - alpha) + color * alpha
+            outline = np.clip(panel, 0, 255).astype(np.uint8)
+            cv2.drawContours(outline, contours, -1, tuple(int(v) for v in color), 2, cv2.LINE_AA)
+            panel = outline.astype(np.float32)
+        panel_u8 = np.clip(panel, 0, 255).astype(np.uint8)
+        cv2.rectangle(panel_u8, (0, 0), (panel_u8.shape[1] - 1, 42), (0, 0, 0), -1)
+        cv2.putText(
+            panel_u8,
+            f"{label}  {start_seconds:.2f}s -> {end_seconds:.2f}s",
+            (12, 29),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.72,
+            (255, 255, 255),
+            2,
+            cv2.LINE_AA,
+        )
+        panels.append(panel_u8)
+
+    width = max(panel.shape[1] for panel in panels)
+    footer_h = 38
+    canvas_h = sum(panel.shape[0] for panel in panels) + footer_h
+    canvas = np.zeros((canvas_h, width, 3), dtype=np.uint8)
+    y = 0
+    for panel in panels:
+        canvas[y:y + panel.shape[0], :panel.shape[1]] = panel
+        y += panel.shape[0]
+    # Compact legend that survives thumbnailing.
+    for x in range(width):
+        progress = x / max(1, width - 1)
+        canvas[y:y + 8, x] = (int(255 * (1 - progress)), 72, int(255 * progress))
+    cv2.putText(
+        canvas,
+        f"EARLY -> LATE   {len(times)} sampled frames   motion summary only",
+        (10, y + 29),
+        cv2.FONT_HERSHEY_SIMPLEX,
+        0.55,
+        (255, 255, 255),
+        1,
+        cv2.LINE_AA,
+    )
+    output_dir.mkdir(parents=True, exist_ok=True)
+    image_path = output_dir / "trail.jpg"
+    if not cv2.imwrite(str(image_path), canvas, [cv2.IMWRITE_JPEG_QUALITY, 92]):
+        raise RuntimeError(f"could not write {image_path}")
+    page = {
+        "path": str(image_path.resolve()),
+        "sha256": _sha256(image_path),
+        "first_time_seconds": round(times[0], 3),
+        "last_time_seconds": round(times[-1], 3),
+        "sample_count": len(times),
+    }
+    payload = {
+        "schema_version": 1,
+        "purpose": "agent temporal motion trail",
+        "session": str(session),
+        "window": {
+            "start_seconds": round(start_seconds, 3),
+            "end_seconds": round(end_seconds, 3),
+        },
+        "videos": [{"label": label, **probe} for (label, _), probe in zip(videos, probes, strict=True)],
+        "summary": {
+            "sample_count": len(times),
+            "page_count": 1,
+            "visual_kind": "temporal_motion_trail",
+            "motion_threshold": motion_threshold,
+        },
+        "pages": [page],
+        "index_path": str((output_dir / "index.json").resolve()),
+        "evidence_path": None,
+        "evidence_warning": "Trail is a compressed locator. Use synchronized contact sheets/native frames for final truth.",
     }
     _write(output_dir / "index.json", payload)
     return payload
@@ -1785,6 +2430,116 @@ def _review_draft(
         "instructions": "Review images and zoom ambiguous spans. Add findings with status reviewed only after visual inspection; truth is crossing or no_crossing. Crossing findings must set direction to entry or exit before Passage truth promotion. Times are media seconds. Use passage reconstruct --review this-file --finding case_id for failure reconstruction, or video promote-passage --review this-file to freeze reviewed Passage truth. Sparse review never proves absence across unseen intervals.",
     })
     return str(path.resolve())
+
+
+def label_review(
+    review_path: Path,
+    *,
+    truth: str,
+    start_seconds: float,
+    end_seconds: float,
+    case_id: str | None = None,
+    notes: str = "",
+    camera_role: str = "both",
+) -> dict[str, Any]:
+    """Record one visual decision without hand-editing review.json.
+
+    `truth` is intentionally tiny: entry, exit, or no_crossing. The review
+    remains source-bound by the packet that created it. Promotion still performs
+    the final exact-byte verification before benchmark truth is frozen.
+    """
+    review_path = review_path.resolve()
+    if not review_path.is_file():
+        raise FileNotFoundError(f"review file does not exist: {review_path}")
+    normalized_truth = truth.strip().lower().replace("-", "_")
+    if normalized_truth not in {"entry", "exit", "no_crossing"}:
+        raise ValueError("truth must be entry, exit, or no_crossing")
+    if camera_role not in {"both", "inside", "outside"}:
+        raise ValueError("camera_role must be both, inside, or outside")
+    start = float(start_seconds)
+    end = float(end_seconds)
+    if not math.isfinite(start) or not math.isfinite(end) or start < 0 or end <= start:
+        raise ValueError("label interval must be finite with 0 <= start < end")
+
+    review = _json(review_path)
+    if not isinstance(review.get("source_fingerprints"), list) or not review.get("source_fingerprints"):
+        raise ValueError("review file is missing source fingerprints")
+    if not str(review.get("session") or "").strip():
+        raise ValueError("review file is missing session")
+    findings = review.setdefault("findings", [])
+    intervals = review.setdefault("reviewed_intervals", [])
+    if not isinstance(findings, list) or not isinstance(intervals, list):
+        raise ValueError("review findings/reviewed_intervals must be lists")
+
+    if not case_id:
+        case_id = f"{normalized_truth}-{int(round(start * 1000)):08d}-{int(round(end * 1000)):08d}"
+    case_id = str(case_id).strip()
+    if not case_id:
+        raise ValueError("case_id must not be empty")
+    finding = {
+        "case_id": case_id,
+        "status": "reviewed",
+        "start_seconds": round(start, 6),
+        "end_seconds": round(end, 6),
+        "camera_role": camera_role,
+        "truth": "no_crossing" if normalized_truth == "no_crossing" else "crossing",
+        "direction": None if normalized_truth == "no_crossing" else normalized_truth,
+        "failure_type": None,
+        "notes": notes.strip(),
+    }
+    sibling_index = review_path.with_name("index.json")
+    if sibling_index.is_file():
+        finding["evidence_index"] = str(sibling_index.resolve())
+
+    existing = next(
+        (row for row in findings if isinstance(row, Mapping) and str(row.get("case_id") or "") == case_id),
+        None,
+    )
+    if existing is not None:
+        comparable = {key: existing.get(key) for key in finding}
+        if comparable != finding:
+            raise ValueError(f"case_id already exists with different content: {case_id}")
+        return {
+            "review_path": str(review_path),
+            "case_id": case_id,
+            "truth": normalized_truth,
+            "reused": True,
+            "finding": finding,
+        }
+
+    findings.append(finding)
+    intervals.append({
+        "start_seconds": round(start, 6),
+        "end_seconds": round(end, 6),
+        "camera_role": camera_role,
+        "notes": notes.strip() or f"reviewed for {case_id}",
+    })
+    intervals.sort(key=lambda row: (float(row.get("start_seconds") or 0.0), float(row.get("end_seconds") or 0.0)))
+    merged: list[dict[str, Any]] = []
+    for interval in intervals:
+        if not isinstance(interval, Mapping):
+            continue
+        interval_start = float(interval.get("start_seconds") or 0.0)
+        interval_end = float(interval.get("end_seconds") or interval_start)
+        role = str(interval.get("camera_role") or "both")
+        if merged and role == str(merged[-1].get("camera_role") or "both") and interval_start <= float(merged[-1]["end_seconds"]) + 1e-6:
+            merged[-1]["end_seconds"] = round(max(float(merged[-1]["end_seconds"]), interval_end), 6)
+            continue
+        merged.append(dict(interval))
+    review["reviewed_intervals"] = merged
+    _write(review_path, review)
+    return {
+        "review_path": str(review_path),
+        "case_id": case_id,
+        "truth": normalized_truth,
+        "reused": False,
+        "finding": finding,
+        "reviewed_interval_count": len(merged),
+        "reviewed_finding_count": sum(
+            isinstance(row, Mapping) and row.get("status") == "reviewed"
+            for row in findings
+        ),
+    }
 
 
 def _review_interval_covers(
@@ -1994,7 +2749,7 @@ def zoom(
     center_seconds: float | None = None,
     frame_budget: int = 16,
     focus_seconds: float = 2.0,
-    columns: int = 2,
+    columns: int = 0,
     camera_width: int = 420,
     include_metadata: bool = False,
     fps_ceiling: float = 5.0,
@@ -2140,7 +2895,7 @@ def exhaustive_review(
     sample_fps: float = 8.0,
     max_frames_per_chunk: int = 64,
     camera_width: int = 560,
-    columns: int = 2,
+    columns: int = 0,
     tiles_per_page: int = 12,
     camera: str = "both",
 ) -> dict[str, Any]:
@@ -2149,7 +2904,7 @@ def exhaustive_review(
         raise ValueError("sample_fps must be positive")
     if not 8 <= max_frames_per_chunk <= 64:
         raise ValueError("max_frames_per_chunk must be between 8 and 64")
-    if camera_width < 120 or columns <= 0 or tiles_per_page <= 0:
+    if camera_width < 120 or columns < 0 or tiles_per_page <= 0:
         raise ValueError("invalid exhaustive-review layout")
     session = session.resolve()
     output_dir = output_dir.resolve()
@@ -2189,8 +2944,22 @@ def exhaustive_review(
         start = end
         index += 1
     source_fps = min(float(row["fps"]) for row in probes)
-    every_saved_frame_reviewed = all(
-        sample_fps + 1e-6 >= float(row["fps"]) for row in probes
+    source_frame_counts = {
+        label[0]: int(probe["frame_count"])
+        for (label, _), probe in zip(videos, probes, strict=True)
+    }
+    rendered_indices: dict[str, set[int]] = {side: set() for side in source_frame_counts}
+    for chunk in chunks:
+        for page in chunk["pages"]:
+            for frame in page.get("frames") or []:
+                for side, ref in (frame.get("cameras") or {}).items():
+                    if side in rendered_indices and isinstance(ref, Mapping):
+                        rendered_indices[side].add(int(ref["frame_index"]))
+    every_saved_frame_rendered = all(
+        len(rendered_indices[side]) == count
+        and (not rendered_indices[side] or min(rendered_indices[side]) == 0)
+        and (not rendered_indices[side] or max(rendered_indices[side]) == count - 1)
+        for side, count in source_frame_counts.items()
     )
     result = {
         "schema_version": 2,
@@ -2211,8 +2980,12 @@ def exhaustive_review(
             "duration_seconds": round(duration, 6),
             "chunk_count": len(chunks),
             "sample_count": sum(int(row["sample_count"]) for row in chunks),
-            "full_span_sampled": True,
-            "every_saved_frame_reviewed": every_saved_frame_reviewed,
+            "full_span_rendered": True,
+            "every_saved_frame_rendered": every_saved_frame_rendered,
+            "unique_saved_frames_rendered": {
+                side: len(values) for side, values in rendered_indices.items()
+            },
+            "source_frame_counts": source_frame_counts,
             "source_fps": round(source_fps, 6),
             "sampling_step_seconds": round(1.0 / sample_fps, 6),
         },
@@ -2222,9 +2995,9 @@ def exhaustive_review(
         "evidence_warning": (
             "Every sampled timestamp is pixel-grounded and Passage/identity outputs are hidden. "
             + (
-                "Requested cadence is at least the saved-video FPS, so every saved frame is represented."
-                if every_saved_frame_reviewed
-                else "Requested cadence is below the saved-video FPS; unsampled frames remain between reviewed timestamps."
+                "Every saved frame is present in the rendered evidence. A reviewer must still inspect the pages before claiming review coverage."
+                if every_saved_frame_rendered
+                else "Some saved frames are absent from the rendered evidence. Do not claim every-frame review coverage."
             )
         ),
     }
@@ -2253,7 +3026,8 @@ def packet(
     sample_fps: float | None = None,
     camera: str = "both",
     camera_width: int = 420,
-    columns: int = 2,
+    columns: int = 0,
+    view: str = "sheet",
     segments: Sequence[Mapping[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Build one bounded coarse-to-fine packet for an agent.
@@ -2268,8 +3042,10 @@ def packet(
     duration = min(float(_probe(path)["duration_seconds"]) for _, path in videos)
     if mode not in {"discovery", "blind"}:
         raise ValueError("mode must be discovery or blind")
-    if camera_width < 120 or columns <= 0:
-        raise ValueError("camera_width must be >=120 and columns must be positive")
+    if view not in {"auto", "sheet", "trail", "both"}:
+        raise ValueError("view must be auto, sheet, trail, or both")
+    if camera_width < 120 or columns < 0:
+        raise ValueError("camera_width must be >=120 and columns must be non-negative (0=auto)")
     if overview_frames <= 0:
         raise ValueError("overview_frames must be positive")
     if not 2 <= max_focus_frames <= 64:
@@ -2299,7 +3075,7 @@ def packet(
         "start_seconds": start_seconds, "end_seconds": end_seconds,
         "center_seconds": center_seconds, "frame_budget": frame_budget, "focus_seconds": focus_seconds,
         "sample_fps": sample_fps,
-        "camera": camera, "camera_width": camera_width, "columns": columns, "segments": segments,
+        "camera": camera, "camera_width": camera_width, "columns": columns, "view": view, "segments": segments,
     }
     source_fingerprints = _packet_source_fingerprints(session, mode=mode)
     navigation_fingerprints = (
@@ -2321,13 +3097,42 @@ def packet(
     _reset_stale_packet_output(output_dir, existing)
     if ranges:
         focus = []
+        selected_view = "sheet" if view == "auto" else view
         for index, settings in enumerate(ranges, 1):
             window_id = f"W{index:03d}"
-            rendered = zoom(session, output_dir / "focus" / window_id,
-                            center_seconds=center_seconds, focus_seconds=focus_seconds,
-                            include_metadata=mode == "discovery", fps_ceiling=focus_fps,
-                            camera_width=camera_width, columns=columns, **settings)
-            focus.append({"window_id": window_id, **settings, "reasons": ["requested_interval"], "storyboard": rendered})
+            sheet_result = None
+            trail_result = None
+            if selected_view in {"sheet", "both"}:
+                sheet_result = zoom(
+                    session,
+                    output_dir / "focus" / window_id / "sheet",
+                    center_seconds=center_seconds,
+                    focus_seconds=focus_seconds,
+                    include_metadata=mode == "discovery",
+                    fps_ceiling=focus_fps,
+                    camera_width=camera_width,
+                    columns=columns,
+                    **settings,
+                )
+            if selected_view in {"trail", "both"}:
+                trail_result = trail(
+                    session,
+                    output_dir / "focus" / window_id / "trail",
+                    start_seconds=float(settings["start_seconds"]),
+                    end_seconds=float(settings["end_seconds"]),
+                    frame_budget=max(4, min(32, int(settings["frame_budget"]))),
+                    camera_width=max(camera_width, 560),
+                    camera=str(settings["camera"]),
+                )
+            primary = sheet_result or trail_result
+            focus.append({
+                "window_id": window_id,
+                **settings,
+                "reasons": ["requested_interval"],
+                "visual_kind": selected_view,
+                "storyboard": primary,
+                **({"trail": trail_result} if sheet_result is not None and trail_result is not None else {}),
+            })
         result = {
             "schema_version": 1, "review_version": REVIEW_VERSION,
             "purpose": "agentic coarse-to-fine local video packet", "mode": mode,
@@ -2336,7 +3141,7 @@ def packet(
             "overview": {}, "focus_windows": focus,
             "review_path": _review_draft(output_dir, session, source_fingerprints, mode=mode),
             "index_path": str(index_path), "reused": False,
-            "next_action": "Inspect pages and evidence_path. Narrow --start/--end and use --fps 5 (or 7/10) with enough --frames only if ambiguous; record findings in review_path.",
+            "next_action": "Inspect the requested visual evidence. For final truth, use --view sheet and increase --fps up to native saved FPS only where ambiguity remains; record reviewed findings in review_path.",
         }
         _write(index_path, result)
         return result
@@ -2409,43 +3214,80 @@ def packet(
         columns=columns,
     )
     focus: list[dict[str, Any]] = []
+    selected_view = "trail" if view == "auto" else view
     for index, window in enumerate(plan.get("windows") or [], 1):
-        rendered = zoom(
-            session,
-            output_dir / "focus" / f"W{index:03d}",
-            start_seconds=float(window["start_seconds"]),
-            end_seconds=float(window["end_seconds"]),
-            frame_budget=max_focus_frames,
-            fps_ceiling=focus_fps,
-            include_metadata=mode == "discovery",
-            camera=camera,
-            camera_width=camera_width,
-            columns=columns,
-        )
-        focus.append({
-            "window_id": f"W{index:03d}",
-            **window,
-            "effective_focus_fps": (rendered["summary"]["sample_count"] - 1) /
-                                   (float(window["end_seconds"]) - float(window["start_seconds"])),
-            "storyboard": rendered,
-        })
-    contrast: list[dict[str, Any]] = []
-    if mode == "blind":
-        for index, window in enumerate(plan.get("contrast_candidates") or [], 1):
-            rendered = zoom(
+        sheet_result = None
+        trail_result = None
+        base_dir = output_dir / "focus" / f"W{index:03d}"
+        if selected_view in {"sheet", "both"}:
+            sheet_result = zoom(
                 session,
-                output_dir / "contrast" / f"C{index:03d}",
+                base_dir / "sheet",
                 start_seconds=float(window["start_seconds"]),
                 end_seconds=float(window["end_seconds"]),
                 frame_budget=max_focus_frames,
                 fps_ceiling=focus_fps,
-                include_metadata=False,
+                include_metadata=mode == "discovery",
+                camera=camera,
+                camera_width=camera_width,
+                columns=columns,
+            )
+        if selected_view in {"trail", "both"}:
+            trail_result = trail(
+                session,
+                base_dir / "trail",
+                start_seconds=float(window["start_seconds"]),
+                end_seconds=float(window["end_seconds"]),
+                frame_budget=max(4, min(32, max_focus_frames)),
+                camera_width=max(camera_width, 560),
                 camera=camera,
             )
+        rendered = sheet_result or trail_result
+        focus.append({
+            "window_id": f"W{index:03d}",
+            **window,
+            "visual_kind": selected_view,
+            "effective_focus_fps": (rendered["summary"]["sample_count"] - 1) /
+                                   (float(window["end_seconds"]) - float(window["start_seconds"])),
+            "storyboard": rendered,
+            **({"trail": trail_result} if sheet_result is not None and trail_result is not None else {}),
+        })
+    contrast: list[dict[str, Any]] = []
+    if mode == "blind":
+        for index, window in enumerate(plan.get("contrast_candidates") or [], 1):
+            sheet_result = None
+            trail_result = None
+            base_dir = output_dir / "contrast" / f"C{index:03d}"
+            if selected_view in {"sheet", "both"}:
+                sheet_result = zoom(
+                    session,
+                    base_dir / "sheet",
+                    start_seconds=float(window["start_seconds"]),
+                    end_seconds=float(window["end_seconds"]),
+                    frame_budget=max_focus_frames,
+                    fps_ceiling=focus_fps,
+                    include_metadata=False,
+                    camera=camera,
+                    camera_width=camera_width,
+                    columns=columns,
+                )
+            if selected_view in {"trail", "both"}:
+                trail_result = trail(
+                    session,
+                    base_dir / "trail",
+                    start_seconds=float(window["start_seconds"]),
+                    end_seconds=float(window["end_seconds"]),
+                    frame_budget=max(4, min(32, max_focus_frames)),
+                    camera_width=max(camera_width, 560),
+                    camera=camera,
+                )
+            rendered = sheet_result or trail_result
             contrast.append({
                 "window_id": f"C{index:03d}",
                 **window,
+                "visual_kind": selected_view,
                 "storyboard": rendered,
+                **({"trail": trail_result} if sheet_result is not None and trail_result is not None else {}),
             })
 
     result = {
@@ -2467,6 +3309,7 @@ def packet(
             "max_contrast_windows": max_contrast_windows,
             "blind_activity_fps": blind_activity_fps,
             "blind_activity_threshold": blind_activity_threshold,
+            "visual_mode": selected_view,
             "metadata_signals_requested": list(signals) if mode == "discovery" else [],
             "safe_person_stack_metadata_used": (
                 mode == "blind" and plan.get("metadata_policy", "").startswith("YOLO_pose_SFSORT")
@@ -2480,7 +3323,7 @@ def packet(
         "contrast_windows": contrast,
         "index_path": str(index_path),
         "review_path": _review_draft(output_dir, session, source_fingerprints, mode=mode),
-        "next_action": "Inspect overview/focus pages and evidence_path. Reuse inspect --start/--end for ambiguous spans; record findings in review_path.",
+        "next_action": "Use trail windows to reject obvious non-events quickly. Reuse inspect --start/--end for ambiguous spans; auto switches to contact sheets, and --fps can rise to native rate for final truth.",
         "evidence_warning": "Person-stack metadata and coarse sampling are locators, not proof of event absence. Blind labels remain grounded in synchronized pixels; Passage and identity outputs stay hidden.",
         "reused": False,
     }
@@ -2494,6 +3337,16 @@ def _compact_cli_result(command: str, result: Mapping[str, Any]) -> dict[str, An
     def pages(rows: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
         return [{key: row[key] for key in ("path", "first_time_seconds", "last_time_seconds", "sample_count")
                  if key in row} for row in rows]
+    if command == "day":
+        candidates = list(result.get("candidates") or [])
+        return {
+            "date": result.get("date"),
+            "summary": result.get("summary"),
+            "next_action": result.get("next_action"),
+            "candidates": candidates[:30],
+            "stdout_truncated": len(candidates) > 30,
+            "policy": result.get("policy"),
+        }
     if command in {"catalog", "queue", "triage-queue"}:
         sessions = list(result.get("sessions") or [])
         visible = sessions[:20]
@@ -2510,6 +3363,8 @@ def _compact_cli_result(command: str, result: Mapping[str, Any]) -> dict[str, An
             "windows": result.get("windows"),
         }
     if command == "promote-passage":
+        return dict(result)
+    if command == "label":
         return dict(result)
     if command == "exhaustive":
         return {
@@ -2528,7 +3383,7 @@ def _compact_cli_result(command: str, result: Mapping[str, Any]) -> dict[str, An
             "review_path": result.get("review_path"),
             "index_path": result.get("index_path"),
         }
-    if command in {"storyboard", "zoom"}:
+    if command in {"storyboard", "zoom", "trail"}:
         return {
             "session": result.get("session"),
             "window": result.get("window"),
@@ -2541,16 +3396,20 @@ def _compact_cli_result(command: str, result: Mapping[str, Any]) -> dict[str, An
         compact: list[dict[str, Any]] = []
         for window in rows:
             storyboard_result = window.get("storyboard") or {}
+            trail_result = window.get("trail") or {}
             compact.append({
                 "window_id": window.get("window_id"),
+                "visual_kind": window.get("visual_kind", "sheet"),
                 "camera": window.get("camera", (result.get("request") or {}).get("camera", "both")),
                 "start_seconds": window.get("start_seconds"),
                 "end_seconds": window.get("end_seconds"),
                 "priority": window.get("priority"),
                 "reasons": window.get("reasons"),
+                "proximity": window.get("proximity"),
                 "review_candidate_kind": window.get("review_candidate_kind"),
                 "truth": window.get("truth"),
                 "pages": pages(storyboard_result.get("pages") or []),
+                "trail_pages": pages(trail_result.get("pages") or []),
                 "evidence_path": storyboard_result.get("evidence_path"),
                 "sampling": {key: value for key, value in (storyboard_result.get("adaptive_sampling") or {}).items()
                              if key in {"method", "fps_ceiling", "quiet_intervals", "note", "requested_fps"}},
@@ -2576,53 +3435,92 @@ def _compact_cli_result(command: str, result: Mapping[str, Any]) -> dict[str, An
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Fast coarse-to-fine video investigation for agents")
-    sub = parser.add_subparsers(dest="command", required=True)
-    p = sub.add_parser("catalog", help="rank many recording sessions using compact metadata")
+    sub = parser.add_subparsers(dest="command", required=True, metavar="{day,inspect,label}")
+    p = sub.add_parser("day", help="plan one recording day from metadata and review state")
+    p.add_argument(
+        "--root",
+        type=Path,
+        default=_REPO_ROOT / "output" / "automatic_recordings",
+        help="recording archive root; defaults to output/automatic_recordings",
+    )
+    p.add_argument("--date", required=True, help="recording day, YYYY-MM-DD")
+    p.add_argument("--benchmark-manifest", type=Path, default=_REPO_ROOT / "pipeline" / "validation" / "ground_truth" / "passage_current_real_benchmark.json")
+    p.add_argument("--review-root", type=Path)
+    p.add_argument("--deep", action="store_true", help="also rank active no-event footage from safe YOLO/pose/SFSORT sidecars")
+    p.add_argument("--output", type=Path)
+    p = sub.add_parser("label", help="record one reviewed entry, exit, or no-crossing decision")
+    p.add_argument("--review", type=Path, required=True)
+    p.add_argument("--truth", choices=("entry", "exit", "no_crossing", "no-crossing"), required=True)
+    p.add_argument("--start", type=float, required=True)
+    p.add_argument("--end", type=float, required=True)
+    p.add_argument("--case-id")
+    p.add_argument("--notes", default="")
+    p.add_argument("--camera-role", choices=("both", "inside", "outside"), default="both")
+    p = sub.add_parser("catalog")
     p.add_argument("--root", type=Path, required=True); p.add_argument("--mode", choices=("discovery","blind"), default="discovery"); p.add_argument("--interesting-only", action="store_true"); p.add_argument("--date", help="limit to one recording day, YYYY-MM-DD"); p.add_argument("--top", type=int); p.add_argument("--output", type=Path)
-    p = sub.add_parser("queue", help="build a candidate-blind, coverage-stratified review queue")
+    p = sub.add_parser("queue")
     p.add_argument("--root", type=Path, required=True); p.add_argument("--benchmark-manifest", type=Path); p.add_argument("--min-fps", type=float, default=10.0); p.add_argument("--per-day", type=int, default=4); p.add_argument("--limit", type=int, default=40); p.add_argument("--output", type=Path)
-    p = sub.add_parser("triage-queue", help="rank a blind coverage queue using safe person-stack evidence only")
+    p = sub.add_parser("triage-queue")
     p.add_argument("--queue", type=Path, required=True); p.add_argument("--max-sessions", type=int); p.add_argument("--max-windows", type=int, default=8); p.add_argument("--output", type=Path)
-    p = sub.add_parser("plan", help="stream one samples.jsonl and find high-value temporal windows")
+    p = sub.add_parser("plan")
     p.add_argument("--session", type=Path, required=True); p.add_argument("--signals", default="pose,event,id,track"); p.add_argument("--max-windows", type=int, default=8); p.add_argument("--output", type=Path)
-    p = sub.add_parser("storyboard", help="inspect one time window at an explicit FPS")
-    p.add_argument("--session", type=Path, required=True); p.add_argument("--start", type=float, required=True); p.add_argument("--end", type=float, required=True); p.add_argument("--fps", type=float, required=True); p.add_argument("--output-dir", type=Path, required=True); p.add_argument("--camera-width", type=int, default=300); p.add_argument("--tiles-per-page", type=int, default=24); p.add_argument("--columns", type=int, default=4); p.add_argument("--camera", choices=("inside","outside","both"), default="both")
-    p = sub.add_parser("zoom", help="render a bounded adaptive contact sheet around one candidate")
-    p.add_argument("--session", type=Path, required=True); p.add_argument("--start", type=float, required=True); p.add_argument("--end", type=float, required=True); p.add_argument("--center", type=float); p.add_argument("--frames", type=int, default=16); p.add_argument("--focus-seconds", type=float, default=2.0); p.add_argument("--camera-width", type=int, default=420); p.add_argument("--columns", type=int, default=4); p.add_argument("--output-dir", type=Path, required=True)
-    p = sub.add_parser("exhaustive", help="render an entire short clip at fixed cadence in bounded chunks")
-    p.add_argument("--session", type=Path, required=True); p.add_argument("--fps", type=float, default=8.0); p.add_argument("--frames-per-chunk", type=int, default=64); p.add_argument("--camera-width", type=int, default=560); p.add_argument("--columns", type=int, default=2); p.add_argument("--tiles-per-page", type=int, default=12); p.add_argument("--camera", choices=("inside","outside","both"), default="both"); p.add_argument("--output-dir", type=Path, required=True)
-    p = sub.add_parser("promote-passage", help="freeze reviewed findings as source-bound Passage ground truth")
+    p = sub.add_parser("storyboard")
+    p.add_argument("--session", type=Path, required=True); p.add_argument("--start", type=float, required=True); p.add_argument("--end", type=float, required=True); p.add_argument("--fps", type=float, required=True); p.add_argument("--output-dir", type=Path, required=True); p.add_argument("--camera-width", type=int, default=420); p.add_argument("--tiles-per-page", type=int, default=12); p.add_argument("--columns", type=int, default=0, help="0 chooses a near-square grid automatically"); p.add_argument("--camera", choices=("inside","outside","both"), default="both")
+    p = sub.add_parser("trail")
+    p.add_argument("--session", type=Path, required=True); p.add_argument("--start", type=float, required=True); p.add_argument("--end", type=float, required=True); p.add_argument("--frames", type=int, default=16); p.add_argument("--camera-width", type=int, default=720); p.add_argument("--camera", choices=("inside","outside","both"), default="both"); p.add_argument("--motion-threshold", type=float, default=22.0); p.add_argument("--output-dir", type=Path, required=True)
+    p = sub.add_parser("zoom")
+    p.add_argument("--session", type=Path, required=True); p.add_argument("--start", type=float, required=True); p.add_argument("--end", type=float, required=True); p.add_argument("--center", type=float); p.add_argument("--frames", type=int, default=16); p.add_argument("--focus-seconds", type=float, default=2.0); p.add_argument("--camera-width", type=int, default=420); p.add_argument("--columns", type=int, default=0, help="0 chooses a near-square grid automatically"); p.add_argument("--output-dir", type=Path, required=True)
+    p = sub.add_parser("exhaustive")
+    p.add_argument("--session", type=Path, required=True); p.add_argument("--fps", type=float, default=8.0); p.add_argument("--frames-per-chunk", type=int, default=64); p.add_argument("--camera-width", type=int, default=560); p.add_argument("--columns", type=int, default=0, help="0 chooses a near-square grid automatically"); p.add_argument("--tiles-per-page", type=int, default=12); p.add_argument("--camera", choices=("inside","outside","both"), default="both"); p.add_argument("--output-dir", type=Path, required=True)
+    p = sub.add_parser("promote-passage")
     p.add_argument("--review", type=Path, required=True)
     p.add_argument("--output", type=Path, required=True)
-    for name, help_text in (
-        ("inspect", "build the normal bounded coarse-to-fine agent review packet"),
-        ("packet", "compatibility alias for inspect"),
-    ):
-        p = sub.add_parser(name, help=help_text)
-        p.add_argument("--session", type=Path, required=True)
-        p.add_argument("--output-dir", type=Path, help="defaults to output/passage/reviews/<session-id>")
-        p.add_argument("--mode", choices=("discovery", "blind"), default="discovery")
-        p.add_argument("--signals", default="pose,event,id,track")
-        p.add_argument("--overview-fps", type=float)
-        p.add_argument("--overview-frames", type=int, default=24)
-        p.add_argument("--focus-fps", type=float, default=5.0, help="automatic refinement ceiling; quiet spans use fewer images")
-        p.add_argument("--max-focus-frames", type=int, default=24)
-        p.add_argument("--max-windows", type=int, default=8)
-        p.add_argument("--max-contrast-windows", type=int, default=3, help="candidate-blind person-active spans for visual hard-negative review; never auto-labeled")
-        p.add_argument("--blind-activity-fps", type=float, default=2.0)
-        p.add_argument("--blind-activity-threshold", type=float, default=0.035)
-        p.add_argument("--start", type=float, help="focus on a known interval without scanning the whole clip")
-        p.add_argument("--end", type=float)
-        p.add_argument("--center", type=float)
-        p.add_argument("--frames", type=int, default=16, help="maximum focused images (2..64), not a quota")
-        p.add_argument("--focus-seconds", type=float, default=2.0)
-        p.add_argument("--fps", type=float, help="explicit cadence override for --start/--end, still bounded by --frames")
-        p.add_argument("--camera", choices=("inside", "outside", "both"), default="both")
-        p.add_argument("--camera-width", type=int, default=420, help="rendered width per camera tile")
-        p.add_argument("--columns", type=int, default=2, help="timestamp tiles per contact-sheet row")
-        p.add_argument("--segments", type=Path, help='JSON list: {"seconds":[12,18],"camera":"outside","fps":2,"max_frames":16}, or {"frame_range":[1,15]}; frames are 1-based inclusive')
+    p = sub.add_parser("inspect", help="build the normal bounded coarse-to-fine agent review packet")
+    p.add_argument("--session", type=Path, required=True)
+    p.add_argument("--output-dir", type=Path, help="defaults to output/passage/reviews/<session-id>")
+    p.add_argument("--mode", choices=("discovery", "blind"), default="blind")
+    p.add_argument("--signals", default="pose,event,id,track")
+    p.add_argument("--overview-fps", type=float)
+    p.add_argument("--overview-frames", type=int, default=24)
+    p.add_argument("--focus-fps", type=float, default=5.0, help="automatic refinement ceiling; quiet spans use fewer images")
+    p.add_argument("--max-focus-frames", type=int, default=24)
+    p.add_argument("--max-windows", type=int, default=8)
+    p.add_argument("--max-contrast-windows", type=int, default=3, help="candidate-blind person-active spans for visual hard-negative review; never auto-labeled")
+    p.add_argument("--blind-activity-fps", type=float, default=2.0)
+    p.add_argument("--blind-activity-threshold", type=float, default=0.035)
+    p.add_argument("--start", type=float, help="focus on a known interval without scanning the whole clip")
+    p.add_argument("--end", type=float)
+    p.add_argument("--center", type=float)
+    p.add_argument("--frames", type=int, default=16, help="maximum focused images (2..64), not a quota")
+    p.add_argument("--focus-seconds", type=float, default=2.0)
+    p.add_argument("--fps", type=float, help="explicit cadence override for --start/--end, still bounded by --frames")
+    p.add_argument("--camera", choices=("inside", "outside", "both"), default="both")
+    p.add_argument("--camera-width", type=int, default=420, help="rendered width per camera tile")
+    p.add_argument("--columns", type=int, default=0, help="0 chooses a near-square contact-sheet grid automatically")
+    p.add_argument("--view", choices=("auto", "sheet", "trail", "both"), default="auto", help="auto uses trails for discovery and contact sheets for focused intervals")
+    p.add_argument("--segments", type=Path, help='JSON list: {"seconds":[12,18],"camera":"outside","fps":2,"max_frames":16}, or {"frame_range":[1,15]}; frames are 1-based inclusive')
     args = parser.parse_args()
-    if args.command == "catalog":
+    if args.command == "day":
+        result = day_plan(
+            args.root,
+            date=args.date,
+            benchmark_manifest=args.benchmark_manifest,
+            review_root=args.review_root,
+            deep_metadata=args.deep,
+        )
+        if args.output:
+            _write(args.output, result)
+    elif args.command == "label":
+        result = label_review(
+            args.review,
+            truth=args.truth,
+            start_seconds=args.start,
+            end_seconds=args.end,
+            case_id=args.case_id,
+            notes=args.notes,
+            camera_role=args.camera_role,
+        )
+    elif args.command == "catalog":
         result = catalog(args.root, mode=args.mode, interesting_only=args.interesting_only, limit=args.top, date=args.date)
     elif args.command == "queue":
         result = review_queue(
@@ -2654,6 +3552,17 @@ def main() -> None:
             tiles_per_page=args.tiles_per_page,
             columns=args.columns,
             camera=args.camera,
+        )
+    elif args.command == "trail":
+        result = trail(
+            args.session,
+            args.output_dir,
+            start_seconds=args.start,
+            end_seconds=args.end,
+            frame_budget=args.frames,
+            camera_width=args.camera_width,
+            camera=args.camera,
+            motion_threshold=args.motion_threshold,
         )
     elif args.command == "zoom":
         result = zoom(
@@ -2701,6 +3610,7 @@ def main() -> None:
             camera=args.camera,
             camera_width=args.camera_width,
             columns=args.columns,
+            view=args.view,
             segments=json.loads(args.segments.read_text(encoding="utf-8")) if args.segments else None,
         )
     print(json.dumps(_compact_cli_result(args.command, result), indent=2))

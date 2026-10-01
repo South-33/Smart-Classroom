@@ -8,7 +8,9 @@ import pytest
 from pipeline.validation.video_agent_harness import (
     adaptive_sample_times,
     catalog,
+    day_plan,
     exhaustive_review,
+    label_review,
     packet,
     plan_from_pixels,
     plan_from_samples,
@@ -17,6 +19,7 @@ from pipeline.validation.video_agent_harness import (
     review_queue,
     triage_review_queue,
     storyboard,
+    trail,
     zoom,
     _motion_sample_times,
     _localized_motion,
@@ -32,6 +35,21 @@ def _write_video(path: Path, *, fps: float = 10.0, frames: int = 20, offset: int
             image = np.zeros((90, 160, 3), dtype=np.uint8)
             image[:, :, :] = (index * 7 + offset) % 255
             cv2.putText(image, str(index), (10, 45), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 255, 255), 1)
+            writer.write(image)
+    finally:
+        writer.release()
+
+
+def _write_moving_video(path: Path, *, fps: float = 10.0, frames: int = 30, reverse: bool = False) -> None:
+    writer = cv2.VideoWriter(str(path), cv2.VideoWriter_fourcc(*"mp4v"), fps, (160, 90))
+    assert writer.isOpened()
+    try:
+        for index in range(frames):
+            image = np.zeros((90, 160, 3), dtype=np.uint8)
+            x = 10 + int(120 * index / max(1, frames - 1))
+            if reverse:
+                x = 150 - x
+            cv2.rectangle(image, (x, 50), (min(159, x + 18), 89), (255, 255, 255), -1)
             writer.write(image)
     finally:
         writer.release()
@@ -55,8 +73,10 @@ def test_exhaustive_review_chunks_full_clip_without_sidecars(tmp_path: Path) -> 
     )
 
     assert result["mode"] == "blind"
-    assert result["summary"]["full_span_sampled"] is True
-    assert result["summary"]["every_saved_frame_reviewed"] is False
+    assert result["summary"]["full_span_rendered"] is True
+    assert result["summary"]["every_saved_frame_rendered"] is False
+    assert result["summary"]["unique_saved_frames_rendered"]["A"] < 100
+    assert result["summary"]["source_frame_counts"]["A"] == 100
     assert result["summary"]["source_fps"] == 10.0
     assert result["summary"]["sampling_step_seconds"] == 0.2
     assert result["summary"]["chunk_count"] >= 3
@@ -140,6 +160,100 @@ def test_catalog_can_filter_one_day_and_skip_quiet_sessions(tmp_path: Path) -> N
     assert [row["session_id"] for row in result["sessions"]] == ["20260929_090000_active"]
     assert result["summary"]["total_session_count"] == 2
     assert result["summary"]["people_session_duration_seconds"] == 60.0
+
+
+def test_day_plan_prioritizes_passage_events_but_keeps_no_event_activity(tmp_path: Path) -> None:
+    root = tmp_path / "recordings"
+    root.mkdir()
+    event = root / "20260924_090000_event"
+    active = root / "20260924_100000_active"
+    quiet = root / "20260924_110000_quiet"
+    other = root / "20260925_090000_other"
+    for session in (event, active, quiet, other):
+        session.mkdir()
+    (event / "manifest.json").write_text(json.dumps({
+        "duration_seconds": 20,
+        "review_summary": {
+            "has_people": True,
+            "peak_people": 2,
+            "first_person_at_seconds": 2,
+            "last_person_at_seconds": 15,
+            "passage_events": [
+                {"event_id": "p1", "at_seconds": 9, "direction": "entry", "confidence": 0.9},
+                {"event_id": "p2", "at_seconds": 11, "direction": "entry", "confidence": 0.8},
+            ],
+        },
+    }), encoding="utf-8")
+    (active / "manifest.json").write_text(json.dumps({
+        "duration_seconds": 30,
+        "review_summary": {
+            "has_people": True,
+            "peak_people": 3,
+            "first_person_at_seconds": 4,
+            "last_person_at_seconds": 21,
+            "passage_events": [],
+        },
+    }), encoding="utf-8")
+    (quiet / "manifest.json").write_text(json.dumps({
+        "duration_seconds": 40,
+        "review_summary": {"has_people": False, "peak_people": 0, "passage_events": []},
+    }), encoding="utf-8")
+    (other / "manifest.json").write_text(json.dumps({
+        "duration_seconds": 50,
+        "review_summary": {"has_people": True, "peak_people": 1, "passage_events": []},
+    }), encoding="utf-8")
+    benchmark = tmp_path / "benchmark.json"
+    benchmark.write_text(json.dumps({"sessions": [{"session_id": event.name}]}), encoding="utf-8")
+
+    result = day_plan(root, date="2026-09-24", benchmark_manifest=benchmark, review_root=tmp_path / "reviews")
+
+    assert result["summary"]["total_session_count"] == 3
+    assert result["summary"]["quiet_session_count"] == 1
+    assert result["summary"]["passage_event_count"] == 2
+    assert result["summary"]["passage_event_window_count"] == 1
+    assert result["summary"]["certified_session_count"] == 1
+    assert [row["kind"] for row in result["candidates"]] == ["person_activity_without_passage"]
+    assert result["summary"]["actionable_candidate_count"] == 1
+    certified = next(row for row in result["sessions"] if row["session_id"] == event.name)
+    assert certified["passage_event_window_count"] == 1
+
+
+def test_day_plan_does_not_repeat_already_reviewed_passage_events(tmp_path: Path) -> None:
+    root = tmp_path / "recordings"
+    session = root / "20260924_090000_event"
+    session.mkdir(parents=True)
+    (session / "manifest.json").write_text(json.dumps({
+        "duration_seconds": 20,
+        "review_summary": {
+            "has_people": True,
+            "peak_people": 2,
+            "first_person_at_seconds": 2,
+            "last_person_at_seconds": 15,
+            "passage_events": [
+                {"event_id": "p1", "at_seconds": 5, "direction": "entry"},
+                {"event_id": "p2", "at_seconds": 14, "direction": "exit"},
+            ],
+        },
+    }), encoding="utf-8")
+    reviews = tmp_path / "reviews" / f"{session.name}-audit"
+    reviews.mkdir(parents=True)
+    (reviews / "review.json").write_text(json.dumps({
+        "reviewed_intervals": [{"start_seconds": 3, "end_seconds": 7}],
+        "findings": [{
+            "case_id": "p1-review",
+            "status": "reviewed",
+            "truth": "crossing",
+            "start_seconds": 4,
+            "end_seconds": 6,
+        }],
+    }), encoding="utf-8")
+
+    result = day_plan(root, date="2026-09-24", benchmark_manifest=None, review_root=tmp_path / "reviews")
+
+    assert result["summary"]["reviewed_passage_event_count"] == 1
+    event_candidates = [row for row in result["candidates"] if row["kind"] == "passage_event"]
+    assert len(event_candidates) == 1
+    assert [event["event_id"] for event in event_candidates[0]["events"]] == ["p2"]
 
 def test_review_queue_stratifies_days_and_excludes_benchmark_sessions(tmp_path: Path) -> None:
     root = tmp_path / "recordings"
@@ -384,6 +498,54 @@ def test_safe_sample_plan_rejects_birth_well_before_loss_as_transfer(tmp_path: P
     assert "MUST_NOT_READ" not in json.dumps(result, sort_keys=True)
 
 
+def test_safe_sample_plan_surfaces_sustained_bottom_proximity_on_both_cameras(tmp_path: Path) -> None:
+    path = tmp_path / "samples.jsonl"
+    first_ns = 70_000_000_000
+    rows = []
+    for index in range(12):
+        a_bottom = index in {2, 3, 4}
+        b_bottom = index in {5, 6, 7}
+
+        def tracks_for(side: str, touching: bool) -> list[dict]:
+            if not touching:
+                return []
+            return [{
+                "track_id": 10 if side == "A" else 20,
+                "bbox": [20, 20, 45, 100],
+                "confidence": 0.9,
+                "pose_keypoints": [[1, 2, 0.9], [2, 3, 0.8], [3, 4, 0.7]],
+            }]
+
+        rows.append({
+            "sample_index": index,
+            "recorded_at_monotonic_ns": first_ns + index * 100_000_000,
+            "capture_skew_ms": 5.0,
+            "A": {"detector_signal": {"usable": True}},
+            "B": {"detector_signal": {"usable": True}},
+            "tracks": {
+                "A": {"frame_size": [100, 100], "tracks": tracks_for("A", a_bottom)},
+                "B": {"frame_size": [100, 100], "tracks": tracks_for("B", b_bottom)},
+                "passage": {"events": [{"event_id": "MUST_NOT_READ"}]},
+            },
+        })
+    path.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+
+    result = plan_from_safe_samples(path, max_windows=4, media_fps=10.0)
+    reasons = {
+        reason
+        for window in result["windows"]
+        for reason in window.get("reasons", [])
+    }
+
+    assert "safe_bottom_proximity:A" in reasons
+    assert "safe_bottom_proximity:B" in reasons
+    assert "safe_bottom_proximity:both" in reasons
+    assert any(window["proximity"]["geometry"] == "near_both" for window in result["windows"])
+    assert max(float(row["A_max_bottom_fraction"]) for row in result["timeline"]) == 1.0
+    assert max(float(row["B_max_bottom_fraction"]) for row in result["timeline"]) == 1.0
+    assert "MUST_NOT_READ" not in json.dumps(result, sort_keys=True)
+
+
 def test_safe_sample_plan_surfaces_active_contrast_away_from_transfer_cues(tmp_path: Path) -> None:
     path = tmp_path / "samples.jsonl"
     first_ns = 30_000_000_000
@@ -436,6 +598,8 @@ def test_safe_sample_plan_surfaces_active_contrast_away_from_transfer_cues(tmp_p
         max_contrast_windows=3,
         media_fps=10.0,
     )
+    assert result["contrast_candidates"]
+    assert result["contrast_candidates"][0]["proximity"]["geometry"] == "far_field_only"
 
     transfer_times = [
         hint["time_seconds"]
@@ -448,7 +612,8 @@ def test_safe_sample_plan_surfaces_active_contrast_away_from_transfer_cues(tmp_p
     for candidate in result["contrast_candidates"]:
         assert candidate["review_candidate_kind"] == "contrast_candidate"
         assert candidate["truth"] is None
-        assert candidate["reasons"] == ["contrast_person_activity_without_transfer_cue"]
+        assert "contrast_person_activity_without_transfer_cue" in candidate["reasons"]
+        assert "background_activity_no_bottom_proximity" in candidate["reasons"]
         assert all(
             abs(float(candidate["center_seconds"]) - float(t)) > 2.5
             for t in transfer_times
@@ -519,6 +684,80 @@ def test_storyboard_renders_synchronized_pages(tmp_path: Path) -> None:
     assert result["summary"]["page_count"] >= 2
     assert all(Path(page["path"]).is_file() for page in result["pages"])
     assert [row["label"] for row in result["videos"]] == ["A / INSIDE", "B / OUTSIDE"]
+
+
+def test_storyboard_auto_layout_stays_near_square_for_one_or_two_cameras(tmp_path: Path) -> None:
+    session = tmp_path / "session"
+    session.mkdir()
+    _write_video(session / "camera_a.mp4", fps=10.0, frames=20)
+    _write_video(session / "camera_b.mp4", fps=10.0, frames=20, offset=30)
+
+    both = storyboard(
+        session,
+        tmp_path / "both",
+        start_seconds=0.0,
+        end_seconds=1.1,
+        sample_fps=10.0,
+        tiles_per_page=12,
+        columns=0,
+        camera_width=320,
+        camera="both",
+    )
+    inside = storyboard(
+        session,
+        tmp_path / "inside",
+        start_seconds=0.0,
+        end_seconds=1.1,
+        sample_fps=10.0,
+        tiles_per_page=12,
+        columns=0,
+        camera_width=320,
+        camera="inside",
+    )
+
+    assert both["summary"]["columns"] == 2
+    assert inside["summary"]["columns"] == 3
+    assert both["summary"]["layout_mode"] == "auto_square"
+    assert inside["summary"]["layout_mode"] == "auto_square"
+
+    partial = storyboard(
+        session,
+        tmp_path / "partial",
+        start_seconds=0.0,
+        end_seconds=1.5,
+        sample_fps=10.0,
+        tiles_per_page=12,
+        columns=0,
+        camera_width=320,
+        camera="both",
+    )
+    assert len(partial["pages"]) == 2
+    assert partial["pages"][0]["columns"] == 2
+    assert partial["pages"][1]["columns"] == 1
+
+
+def test_trail_stacks_two_cameras_into_one_readable_motion_image(tmp_path: Path) -> None:
+    session = tmp_path / "session"
+    session.mkdir()
+    _write_moving_video(session / "camera_a.mp4")
+    _write_moving_video(session / "camera_b.mp4", reverse=True)
+
+    result = trail(
+        session,
+        tmp_path / "trail",
+        start_seconds=0.0,
+        end_seconds=2.5,
+        frame_budget=16,
+        camera_width=320,
+    )
+
+    assert result["summary"]["visual_kind"] == "temporal_motion_trail"
+    assert result["summary"]["sample_count"] <= 16
+    image = cv2.imread(result["pages"][0]["path"])
+    assert image is not None
+    height, width = image.shape[:2]
+    assert 0.8 <= width / height <= 1.3
+    assert float(image.std()) > 5.0
 
 
 def test_adaptive_sample_times_are_bounded_and_focus_near_center() -> None:
@@ -834,6 +1073,52 @@ def test_review_promotion_freezes_source_bound_passage_truth(tmp_path: Path) -> 
     ]
     assert truth["source_videos"]["inside"]["frames"] == 20
     assert truth["source_videos"]["outside"]["frames"] == 20
+
+
+def test_label_review_records_idempotent_agent_decision(tmp_path: Path) -> None:
+    session = tmp_path / "session"
+    session.mkdir()
+    _write_video(session / "camera_a.mp4", fps=10.0, frames=20)
+    _write_video(session / "camera_b.mp4", fps=10.0, frames=20, offset=30)
+    result = packet(
+        session,
+        tmp_path / "review",
+        mode="blind",
+        start_seconds=0.2,
+        end_seconds=1.2,
+        frame_budget=8,
+    )
+    review_path = Path(result["review_path"])
+
+    first = label_review(
+        review_path,
+        truth="entry",
+        start_seconds=0.4,
+        end_seconds=0.9,
+        case_id="entry-1",
+        notes="visible outside to inside transfer",
+    )
+    second = label_review(
+        review_path,
+        truth="entry",
+        start_seconds=0.4,
+        end_seconds=0.9,
+        case_id="entry-1",
+        notes="visible outside to inside transfer",
+    )
+
+    saved = json.loads(review_path.read_text(encoding="utf-8"))
+    assert first["reused"] is False
+    assert second["reused"] is True
+    assert len(saved["findings"]) == 1
+    assert saved["findings"][0]["truth"] == "crossing"
+    assert saved["findings"][0]["direction"] == "entry"
+    assert saved["reviewed_intervals"] == [{
+        "start_seconds": 0.4,
+        "end_seconds": 0.9,
+        "camera_role": "both",
+        "notes": "visible outside to inside transfer",
+    }]
 
 
 def test_review_promotion_requires_explicit_crossing_direction(tmp_path: Path) -> None:

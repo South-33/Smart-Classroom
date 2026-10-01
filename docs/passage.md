@@ -52,27 +52,39 @@ Generated contact sheets, replay traces, reports and model experiments belong un
 
 The recording archive is much larger than the benchmark. Do not watch it linearly.
 
-Start from recorder metadata. Sessions with no detected person activity can be skipped without decoding video. Restrict to a date when reviewing a day:
+The normal agent workflow has three commands: `day`, `inspect`, and `label`.
+
+Start with one day. The default archive root is `output/automatic_recordings`:
 
 ```powershell
-.\dev.ps1 validate passage review catalog `
-  --root <recording-root> `
-  --date 2026-09-29 `
-  --interesting-only `
-  --output output/passage/reviews/2026-09-29-catalog.json
+.\dev.ps1 validate passage review day --date 2026-09-22
 ```
 
-`catalog` reads compact manifest summaries only. It reports session duration, whether people were seen, peak people and the first/last person times. `--interesting-only` removes sessions with no person activity.
+`day` is intentionally cheap. It reads recorder manifests, skips already-certified work, skips already-reviewed Passage events inside partially reviewed sessions, merges nearby Passage emissions into short review windows, and returns the next useful action. Passage-fired windows are an audit queue, not candidate-blind benchmark discovery. Person-active recordings with no Passage event remain in the inventory for false-negative search. Use `day --deep` only when it is worth streaming safe YOLO/pose/SFSORT sidecars for those no-event recordings.
 
-Inspect one active session with adaptive synchronized contact sheets:
+Then inspect the suggested session/window:
 
 ```powershell
 .\dev.ps1 validate passage review inspect `
-  --session <recording-session> `
-  --mode blind
+  --session <recording-session>
 ```
 
-The default output is `output/passage/reviews/<session-id>/`. The harness starts coarse, uses activity to choose useful spans, and only increases image density around changing/ambiguous intervals. Use `review zoom` or an explicit `--start/--end --fps` when the overview is insufficient.
+Blind `inspect` may use candidate-independent YOLO/pose/SFSORT/timing metadata to find useful spans, but it never reads Passage or identity output. Whole active/no-event recordings are reduced to a small set of visual windows first. Temporal motion trails are cheap locators; synchronized contact sheets are the normal truth evidence. The bottom edge of a person box is used only as a camera-proximity cue: sustained bottom-edge contact raises priority, verified person boxes that stay far from the edge can lower priority, and missing/filtered person boxes remain unknown. None of those metadata cues decide crossing truth.
+
+`inspect` defaults to an automatic near-square layout and keeps expert controls for `--start`, `--end`, `--fps`, `--frames`, `--camera inside|outside|both`, `--view auto|trail|sheet|both`, camera width and explicit mixed segments. For an ambiguous final decision, raise the requested cadence up to the native saved FPS. Generated/rendered frames are not called reviewed until the reviewer actually inspects them.
+
+After inspecting pixels, record the decision without editing JSON by hand:
+
+```powershell
+.\dev.ps1 validate passage review label `
+  --review output/passage/reviews/<session-id>/review.json `
+  --truth entry `
+  --start 4.0 `
+  --end 5.2 `
+  --notes "visible outside-to-inside transfer"
+```
+
+`--truth` is `entry`, `exit`, or `no_crossing`. The command is idempotent, records the reviewed interval and evidence provenance, and lets the day inventory avoid duplicate work later.
 
 For a benchmark-quality label, review both cameras and record only what was actually inspected. Then freeze it:
 
@@ -84,7 +96,7 @@ For a benchmark-quality label, review both cameras and record only what was actu
 
 A ground-truth file contains source video SHA-256 hashes, FPS/frame counts, review provenance, explicit crossing windows and explicit hard-negative intervals. Unreviewed time is **unknown**, not automatically negative.
 
-When practical, use `--mode blind` and freeze truth before opening the candidate Passage output. Candidate metadata may be used later for failure diagnosis, never to rewrite truth around the model.
+When practical, use `--mode blind` and freeze truth before opening the candidate Passage output. A window selected because deployed Passage fired is explicitly marked as Passage-selected audit evidence, not candidate-blind selection. Candidate metadata may be used later for failure diagnosis, never to rewrite truth around the model.
 
 ## Canonical real benchmark
 
