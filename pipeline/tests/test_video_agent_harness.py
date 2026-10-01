@@ -622,6 +622,126 @@ def test_batch_first_look_respects_source_byte_budget(tmp_path: Path) -> None:
     assert len(list((review_root / ".claims").glob("*/claim.json"))) == 1
 
 
+def test_batch_first_look_defers_oversized_leader_to_fill_smaller_work(tmp_path: Path) -> None:
+    root = tmp_path / "recordings"
+    review_root = tmp_path / "reviews"
+    batch_root = tmp_path / "batches"
+    root.mkdir()
+
+    large = root / "20260922_080000_large"
+    large.mkdir()
+    _write_video(large / "camera_a.mp4", fps=10.0, frames=200)
+    _write_video(large / "camera_b.mp4", fps=10.0, frames=200, offset=30)
+    (large / "manifest.json").write_text(json.dumps({
+        "duration_seconds": 20.0,
+        "review_summary": {
+            "has_people": True,
+            "peak_people": 1,
+            "passage_events": [{
+                "event_id": "large-event",
+                "at_seconds": 5.0,
+                "confidence": 0.999,
+                "direction": "entry",
+                "status": "confirmed",
+            }],
+        },
+    }), encoding="utf-8")
+
+    small_sessions = []
+    for index in range(2):
+        session = root / f"20260922_09{index}000_small{index}"
+        session.mkdir()
+        _write_video(session / "camera_a.mp4", fps=10.0, frames=20)
+        _write_video(session / "camera_b.mp4", fps=10.0, frames=20, offset=40 + index)
+        (session / "manifest.json").write_text(json.dumps({
+            "duration_seconds": 2.0,
+            "review_summary": {
+                "has_people": True,
+                "peak_people": 1,
+                "passage_events": [{
+                    "event_id": f"small-event-{index}",
+                    "at_seconds": 0.8,
+                    "confidence": 0.90 - index * 0.01,
+                    "direction": "entry",
+                    "status": "confirmed",
+                }],
+            },
+        }), encoding="utf-8")
+        small_sessions.append(session)
+
+    small_bytes = sum(
+        path.stat().st_size
+        for path in (small_sessions[0] / "camera_a.mp4", small_sessions[0] / "camera_b.mp4")
+    )
+    large_bytes = sum(
+        path.stat().st_size
+        for path in (large / "camera_a.mp4", large / "camera_b.mp4")
+    )
+    budget = small_bytes * 2 + 1024
+    assert large_bytes > budget
+
+    result = batch_first_look(
+        root,
+        date="2026-09-22",
+        batch_id="oversize-pack-test",
+        claim_owner="oversize-pack-agent",
+        count=2,
+        review_root=review_root,
+        batch_root=batch_root,
+        frame_budget=8,
+        max_source_bytes=budget,
+    )
+
+    assert result["rendered_count"] == 2
+    assert result["oversized_singleton"] is False
+    assert result["oversized_source_candidate_count"] >= 1
+    assert {row["session_id"] for row in result["entries"]} == {session.name for session in small_sessions}
+    assert not (review_root / ".claims" / large.name).exists()
+
+
+def test_batch_first_look_uses_oversized_singleton_when_nothing_smaller_fits(tmp_path: Path) -> None:
+    root = tmp_path / "recordings"
+    review_root = tmp_path / "reviews"
+    batch_root = tmp_path / "batches"
+    root.mkdir()
+    session = root / "20260922_100000_oversize"
+    session.mkdir()
+    _write_video(session / "camera_a.mp4", fps=10.0, frames=20)
+    _write_video(session / "camera_b.mp4", fps=10.0, frames=20, offset=30)
+    (session / "manifest.json").write_text(json.dumps({
+        "duration_seconds": 2.0,
+        "review_summary": {
+            "has_people": True,
+            "peak_people": 1,
+            "passage_events": [{
+                "event_id": "oversize-only-event",
+                "at_seconds": 0.8,
+                "confidence": 0.99,
+                "direction": "entry",
+                "status": "confirmed",
+            }],
+        },
+    }), encoding="utf-8")
+
+    result = batch_first_look(
+        root,
+        date="2026-09-22",
+        batch_id="oversize-singleton-test",
+        claim_owner="oversize-singleton-agent",
+        count=4,
+        review_root=review_root,
+        batch_root=batch_root,
+        frame_budget=8,
+        max_source_bytes=1,
+    )
+
+    assert result["rendered_count"] == 1
+    assert result["oversized_singleton"] is True
+    assert result["oversized_source_candidate_count"] == 0
+    assert result["planned_source_bytes"] > result["max_source_bytes"]
+    assert result["entries"][0]["session_id"] == session.name
+
+
 def test_label_batch_cli_accepts_base64_decisions(tmp_path: Path) -> None:
     root = tmp_path / "recordings"
     review_root = tmp_path / "reviews"

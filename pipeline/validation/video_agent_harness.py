@@ -4442,6 +4442,43 @@ def batch_first_look(
     seen_sessions: set[str] = set()
     planned_source_bytes = 0
     skipped_source_budget_count = 0
+    oversized_source_candidate_count = 0
+    oversized_fallback: dict[str, Any] | None = None
+
+    def build_unclaimed_job(
+        *,
+        candidate: Mapping[str, Any],
+        session_id: str,
+        session: Path,
+        mode: str,
+        requested_view: str,
+        start_seconds: Any,
+        end_seconds: Any,
+        source_bytes: int,
+    ) -> dict[str, Any]:
+        view = "timeline" if start_seconds is not None and end_seconds is not None else requested_view
+        return {
+            "candidate": candidate,
+            "session_id": session_id,
+            "session": session,
+            "mode": mode,
+            "view": view,
+            "start_seconds": start_seconds,
+            "end_seconds": end_seconds,
+            "review_dir": review_root / session_id,
+            "source_bytes": source_bytes,
+        }
+
+    def claim_job(job: Mapping[str, Any]) -> dict[str, Any] | None:
+        claim = _claim_review_session(
+            review_root,
+            session_id=str(job["session_id"]),
+            owner=owner,
+            ttl_seconds=claim_ttl_seconds,
+        )
+        if claim is None:
+            return None
+        return {**job, "claim": claim}
 
     for candidate in plan.get("candidates") or []:
         if len(jobs) >= count:
@@ -4461,38 +4498,43 @@ def batch_first_look(
             for path in (session / VIDEO_NAMES[0], session / VIDEO_NAMES[1])
             if path.is_file()
         )
+        unclaimed_job = build_unclaimed_job(
+            candidate=candidate,
+            session_id=session_id,
+            session=session,
+            mode=mode,
+            requested_view=requested_view,
+            start_seconds=start_seconds,
+            end_seconds=end_seconds,
+            source_bytes=source_bytes,
+        )
+        if max_source_bytes is not None and source_bytes > max_source_bytes:
+            oversized_source_candidate_count += 1
+            if oversized_fallback is None:
+                oversized_fallback = unclaimed_job
+            continue
         if (
             max_source_bytes is not None
-            and jobs
             and planned_source_bytes + source_bytes > max_source_bytes
         ):
             skipped_source_budget_count += 1
             continue
-        claim = _claim_review_session(
-            review_root,
-            session_id=session_id,
-            owner=owner,
-            ttl_seconds=claim_ttl_seconds,
-        )
-        if claim is None:
+        claimed_job = claim_job(unclaimed_job)
+        if claimed_job is None:
             continue
-        # A bounded first look is always an aligned timeline. Whole-session
-        # no-event candidates still use auto so safe metadata can reduce them.
-        view = "timeline" if start_seconds is not None and end_seconds is not None else requested_view
-        review_dir = review_root / session_id
-        jobs.append({
-            "candidate": candidate,
-            "session_id": session_id,
-            "claim": claim,
-            "session": session,
-            "mode": mode,
-            "view": view,
-            "start_seconds": start_seconds,
-            "end_seconds": end_seconds,
-            "review_dir": review_dir,
-            "source_bytes": source_bytes,
-        })
+        jobs.append(claimed_job)
         planned_source_bytes += source_bytes
+
+    oversized_singleton = False
+    if not jobs and oversized_fallback is not None:
+        claimed_fallback = claim_job(oversized_fallback)
+        if claimed_fallback is not None:
+            jobs.append(claimed_fallback)
+            planned_source_bytes = int(claimed_fallback["source_bytes"])
+            oversized_singleton = True
+            oversized_source_candidate_count = max(0, oversized_source_candidate_count - 1)
+
+    skipped_source_budget_count += oversized_source_candidate_count
 
     def render_job(job: Mapping[str, Any]) -> tuple[str, dict[str, Any]]:
         candidate = job["candidate"]
@@ -4641,6 +4683,8 @@ def batch_first_look(
         "max_source_bytes": max_source_bytes,
         "planned_source_bytes": planned_source_bytes,
         "skipped_source_budget_count": skipped_source_budget_count,
+        "oversized_source_candidate_count": oversized_source_candidate_count,
+        "oversized_singleton": oversized_singleton,
         "source_budget_unfilled_slots": source_budget_unfilled_slots,
         "source_budget_underfilled": source_budget_underfilled,
         "rendered_count": len(entries),
@@ -5064,6 +5108,8 @@ def _compact_cli_result(command: str, result: Mapping[str, Any]) -> dict[str, An
                 "max_source_bytes": result.get("max_source_bytes"),
                 "planned_source_bytes": result.get("planned_source_bytes"),
                 "skipped_source_budget_count": result.get("skipped_source_budget_count"),
+                "oversized_source_candidate_count": result.get("oversized_source_candidate_count"),
+                "oversized_singleton": result.get("oversized_singleton"),
                 "source_budget_unfilled_slots": result.get("source_budget_unfilled_slots"),
                 "source_budget_underfilled": result.get("source_budget_underfilled"),
             })
