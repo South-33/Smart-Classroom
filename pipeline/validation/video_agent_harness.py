@@ -726,6 +726,7 @@ def day_plan(
     benchmark_manifest: Path | None = None,
     review_root: Path | None = None,
     deep_metadata: bool = False,
+    include_deferred: bool = False,
     event_context_before: float = 3.0,
     event_context_after: float = 4.0,
     event_merge_gap_seconds: float = 2.0,
@@ -786,12 +787,16 @@ def day_plan(
         reviewed_interval_count = 0
         reviewed_finding_count = 0
         reviewed_findings: list[Mapping[str, Any]] = []
+        deferred_intervals: list[Mapping[str, Any]] = []
         for review_file in review_files:
             try:
                 saved_review = _json(review_file)
             except (OSError, ValueError, TypeError):
                 continue
             reviewed_interval_count += len(saved_review.get("reviewed_intervals") or [])
+            for interval in saved_review.get("deferred_intervals") or []:
+                if isinstance(interval, Mapping) and interval.get("status") == "deferred":
+                    deferred_intervals.append(interval)
             for finding in saved_review.get("findings") or []:
                 if not isinstance(finding, Mapping) or finding.get("status") != "reviewed":
                     continue
@@ -828,8 +833,26 @@ def day_plan(
                     return True
             return False
 
+        def passage_event_deferred(event: Mapping[str, Any]) -> bool:
+            at = float(event.get("at_seconds") or 0.0)
+            return any(
+                isinstance(row.get("start_seconds"), (int, float))
+                and isinstance(row.get("end_seconds"), (int, float))
+                and float(row["start_seconds"]) <= at <= float(row["end_seconds"])
+                for row in deferred_intervals
+            )
+
         reviewed_passage_event_count = sum(passage_event_already_reviewed(event) for event in events)
-        pending_passage_event_count = max(0, len(events) - reviewed_passage_event_count)
+        deferred_passage_event_count = sum(
+            not passage_event_already_reviewed(event) and passage_event_deferred(event)
+            for event in events
+        )
+        pending_passage_event_count = max(
+            0,
+            len(events)
+            - reviewed_passage_event_count
+            - (0 if include_deferred else deferred_passage_event_count),
+        )
         session_row = {
             **row,
             "review_status": review_status,
@@ -837,6 +860,8 @@ def day_plan(
             "reviewed_interval_count": reviewed_interval_count,
             "reviewed_finding_count": reviewed_finding_count,
             "reviewed_passage_event_count": reviewed_passage_event_count,
+            "deferred_interval_count": len(deferred_intervals),
+            "deferred_passage_event_count": deferred_passage_event_count,
             "pending_passage_event_count": pending_passage_event_count,
             "passage_events": events,
         }
@@ -872,6 +897,7 @@ def day_plan(
             pending_events = [
                 event for event in event_window["events"]
                 if not passage_event_already_reviewed(event)
+                and (include_deferred or not passage_event_deferred(event))
             ]
             if not pending_events:
                 continue
@@ -1076,6 +1102,12 @@ def day_plan(
             "passage_event_count": sum(len(row["passage_events"]) for row in sessions),
             "reviewed_passage_event_count": sum(
                 int(row.get("reviewed_passage_event_count") or 0) for row in sessions
+            ),
+            "deferred_interval_count": sum(
+                int(row.get("deferred_interval_count") or 0) for row in sessions
+            ),
+            "deferred_passage_event_count": sum(
+                int(row.get("deferred_passage_event_count") or 0) for row in sessions
             ),
             "passage_event_window_count": sum(
                 int(row.get("passage_event_window_count") or 0) for row in sessions
@@ -3273,7 +3305,7 @@ def _review_draft(
             review_meta = prior.get("review") if isinstance(prior.get("review"), Mapping) else {}
             current_selection = str(review_meta.get("selection_integrity") or "").strip()
             if current_selection != explicit_selection:
-                if prior.get("findings") or prior.get("reviewed_intervals"):
+                if prior.get("findings") or prior.get("reviewed_intervals") or prior.get("deferred_intervals"):
                     raise ValueError(
                         "cannot change selection provenance after reviewed findings exist; use another output directory"
                     )
@@ -3292,7 +3324,7 @@ def _review_draft(
             "candidate_output_opened_before_truth": candidate_opened,
             "selection_integrity": desired_selection,
         },
-        "reviewed_intervals": [], "findings": [],
+        "reviewed_intervals": [], "deferred_intervals": [], "findings": [],
         "finding_template": {"case_id": "replace-me", "status": "unreviewed",
                              "start_seconds": None, "end_seconds": None, "camera_role": "both",
                              "truth": None, "direction": None, "failure_type": None,
@@ -3413,6 +3445,104 @@ def label_review(
             isinstance(row, Mapping) and row.get("status") == "reviewed"
             for row in findings
         ),
+        "claim_released": claim_released,
+    }
+
+
+def defer_review(
+    review_path: Path,
+    *,
+    start_seconds: float,
+    end_seconds: float,
+    reason: str,
+    notes: str = "",
+    camera_role: str = "both",
+    defer_id: str | None = None,
+    release_claim: bool = False,
+) -> dict[str, Any]:
+    """Record an inspected-but-unresolved interval without creating truth."""
+    review_path = review_path.resolve()
+    if not review_path.is_file():
+        raise FileNotFoundError(f"review file does not exist: {review_path}")
+    if camera_role not in {"both", "inside", "outside"}:
+        raise ValueError("camera_role must be both, inside, or outside")
+    start = float(start_seconds)
+    end = float(end_seconds)
+    if not math.isfinite(start) or not math.isfinite(end) or start < 0 or end <= start:
+        raise ValueError("defer interval must be finite with 0 <= start < end")
+    normalized_reason = reason.strip().lower().replace("-", "_").replace(" ", "_")
+    if normalized_reason not in {
+        "ambiguous",
+        "camera_occluded",
+        "insufficient_evidence",
+        "needs_native",
+        "other",
+    }:
+        raise ValueError(
+            "defer reason must be ambiguous, camera_occluded, insufficient_evidence, needs_native, or other"
+        )
+
+    review = _json(review_path)
+    if not isinstance(review.get("source_fingerprints"), list) or not review.get("source_fingerprints"):
+        raise ValueError("review file is missing source fingerprints")
+    deferred = review.setdefault("deferred_intervals", [])
+    if not isinstance(deferred, list):
+        raise ValueError("review deferred_intervals must be a list")
+    if not defer_id:
+        defer_id = f"defer-{int(round(start * 1000)):08d}-{int(round(end * 1000)):08d}"
+    defer_id = str(defer_id).strip()
+    if not defer_id:
+        raise ValueError("defer_id must not be empty")
+    row = {
+        "defer_id": defer_id,
+        "status": "deferred",
+        "start_seconds": round(start, 6),
+        "end_seconds": round(end, 6),
+        "camera_role": camera_role,
+        "reason": normalized_reason,
+        "notes": notes.strip(),
+        "created_at_unix": round(time.time(), 3),
+    }
+    review_meta = review.get("review") if isinstance(review.get("review"), Mapping) else {}
+    selection_integrity = str(review_meta.get("selection_integrity") or "").strip()
+    if selection_integrity:
+        row["selection_integrity"] = selection_integrity
+    sibling_index = review_path.with_name("index.json")
+    if sibling_index.is_file():
+        row["evidence_index"] = str(sibling_index.resolve())
+
+    existing = next(
+        (item for item in deferred if isinstance(item, Mapping) and str(item.get("defer_id") or "") == defer_id),
+        None,
+    )
+    if existing is not None:
+        comparable_keys = [key for key in row if key != "created_at_unix"]
+        if any(existing.get(key) != row.get(key) for key in comparable_keys):
+            raise ValueError(f"defer_id already exists with different content: {defer_id}")
+        claim_released = _release_review_claim(review_path) if release_claim else False
+        return {
+            "review_path": str(review_path),
+            "defer_id": defer_id,
+            "action": "defer",
+            "reused": True,
+            "deferred_interval": dict(existing),
+            "claim_released": claim_released,
+        }
+
+    deferred.append(row)
+    deferred.sort(key=lambda item: (
+        float(item.get("start_seconds") or 0.0),
+        float(item.get("end_seconds") or 0.0),
+        str(item.get("defer_id") or ""),
+    ))
+    _write(review_path, review)
+    claim_released = _release_review_claim(review_path) if release_claim else False
+    return {
+        "review_path": str(review_path),
+        "defer_id": defer_id,
+        "action": "defer",
+        "reused": False,
+        "deferred_interval": row,
         "claim_released": claim_released,
     }
 
@@ -4407,6 +4537,7 @@ def batch_first_look(
     batch_root: Path | None = None,
     claim_ttl_seconds: float = 1200.0,
     deep_metadata: bool = False,
+    include_deferred: bool = False,
     frame_budget: int = 8,
     workers: int = 4,
     max_source_bytes: int | None = 96 * 1024 * 1024,
@@ -4456,6 +4587,7 @@ def batch_first_look(
         benchmark_manifest=benchmark_manifest,
         review_root=review_root,
         deep_metadata=deep_metadata,
+        include_deferred=include_deferred,
         claim_owner=owner,
         claim_ttl_seconds=claim_ttl_seconds,
     )
@@ -4969,22 +5101,34 @@ def label_review_batch(
         session_id = str(raw.get("session_id") or "").strip()
         if session_id not in allowed_sessions:
             raise ValueError(f"decision {index} references a session outside the source batch: {session_id!r}")
-        truth = str(raw.get("truth") or "").strip().replace("-", "_")
-        if truth not in {"entry", "exit", "no_crossing"}:
-            raise ValueError(f"decision {index} has invalid truth: {truth!r}")
+        action = str(raw.get("action") or "label").strip().lower().replace("-", "_")
+        if action not in {"label", "defer"}:
+            raise ValueError(f"decision {index} has invalid action: {action!r}")
         start = float(raw.get("start_seconds"))
         end = float(raw.get("end_seconds"))
         if not math.isfinite(start) or not math.isfinite(end) or start < 0 or end <= start:
             raise ValueError(f"decision {index} has invalid interval")
-        normalized.append({
+        row = {
             "session_id": session_id,
-            "truth": truth,
+            "action": action,
             "start_seconds": start,
             "end_seconds": end,
-            "case_id": str(raw.get("case_id") or "").strip() or None,
             "notes": str(raw.get("notes") or ""),
             "camera_role": str(raw.get("camera_role") or "both"),
-        })
+        }
+        if action == "label":
+            truth = str(raw.get("truth") or "").strip().replace("-", "_")
+            if truth not in {"entry", "exit", "no_crossing"}:
+                raise ValueError(f"decision {index} has invalid truth: {truth!r}")
+            row["truth"] = truth
+            row["case_id"] = str(raw.get("case_id") or "").strip() or None
+        else:
+            reason = str(raw.get("reason") or "").strip()
+            if not reason:
+                raise ValueError(f"decision {index} defer action requires reason")
+            row["reason"] = reason
+            row["defer_id"] = str(raw.get("defer_id") or "").strip() or None
+        normalized.append(row)
 
     grouped: dict[str, list[dict[str, Any]]] = {}
     for row in normalized:
@@ -5009,22 +5153,35 @@ def label_review_batch(
         session_failed = False
         for row in rows:
             try:
-                receipt = label_review(
-                    review_path,
-                    truth=str(row["truth"]),
-                    start_seconds=float(row["start_seconds"]),
-                    end_seconds=float(row["end_seconds"]),
-                    case_id=row.get("case_id"),
-                    notes=str(row.get("notes") or ""),
-                    camera_role=str(row.get("camera_role") or "both"),
-                    release_claim=False,
-                )
+                if row["action"] == "defer":
+                    receipt = defer_review(
+                        review_path,
+                        start_seconds=float(row["start_seconds"]),
+                        end_seconds=float(row["end_seconds"]),
+                        reason=str(row["reason"]),
+                        notes=str(row.get("notes") or ""),
+                        camera_role=str(row.get("camera_role") or "both"),
+                        defer_id=row.get("defer_id"),
+                        release_claim=False,
+                    )
+                else:
+                    receipt = label_review(
+                        review_path,
+                        truth=str(row["truth"]),
+                        start_seconds=float(row["start_seconds"]),
+                        end_seconds=float(row["end_seconds"]),
+                        case_id=row.get("case_id"),
+                        notes=str(row.get("notes") or ""),
+                        camera_role=str(row.get("camera_role") or "both"),
+                        release_claim=False,
+                    )
                 session_results.append(receipt)
             except Exception as exc:
                 session_failed = True
                 errors.append({
                     "session_id": session_id,
-                    "case_id": row.get("case_id"),
+                    "action": row.get("action"),
+                    "case_id": row.get("case_id") or row.get("defer_id"),
                     "error_type": type(exc).__name__,
                     "error": str(exc),
                 })
@@ -5050,6 +5207,8 @@ def label_review_batch(
             entries.append({
                 "session_id": session_id,
                 "decision_count": len(session_results),
+                "label_count": sum(row.get("action") != "defer" for row in session_results),
+                "defer_count": sum(row.get("action") == "defer" for row in session_results),
                 "reused_count": sum(bool(row.get("reused")) for row in session_results),
                 "claim_released": claim_released,
                 "claim_status": claim_status,
@@ -5059,7 +5218,7 @@ def label_review_batch(
 
     result = {
         "schema_version": 1,
-        "purpose": "batched Passage label receipt",
+        "purpose": "batched Passage review decision receipt",
         "source_batch": str(source_batch),
         "source_batch_id": source.get("batch_id"),
         "batch_id": output_batch_id,
@@ -5071,7 +5230,8 @@ def label_review_batch(
         "entries": entries,
         "errors": errors,
         "note": (
-            "Successful sessions are written to their authoritative review.json. Their batch lease is released when still active; "
+            "Successful labels and deferrals are written to authoritative review.json. Deferred intervals are queue state, not truth. "
+            "Their batch lease is released when still active; "
             "claim_status=not_active means it had already expired or been released. "
             "Failed sessions remain claimed for correction."
         ),
@@ -5289,6 +5449,7 @@ def main() -> None:
     p.add_argument("--claim-owner", help=argparse.SUPPRESS)
     p.add_argument("--claim-ttl-seconds", type=float, default=1200.0, help=argparse.SUPPRESS)
     p.add_argument("--deep", action="store_true", help="also rank active no-event footage from safe YOLO/pose/SFSORT sidecars")
+    p.add_argument("--include-deferred", action="store_true", help="include previously deferred intervals for a cleanup/revisit pass")
     p.add_argument("--output", type=Path)
     p.add_argument("--full", action="store_true", help="print the complete machine-readable day inventory instead of the bounded summary")
     p = sub.add_parser("label", help="record one reviewed entry, exit, or no-crossing decision")
@@ -5319,6 +5480,7 @@ def main() -> None:
     p.add_argument("--review-root", type=Path)
     p.add_argument("--batch-root", type=Path)
     p.add_argument("--deep", action="store_true")
+    p.add_argument("--include-deferred", action="store_true")
     p.add_argument("--full", action="store_true")
     p = sub.add_parser("refine")
     p.add_argument("--source-batch", type=Path, required=True)
@@ -5396,6 +5558,7 @@ def main() -> None:
             benchmark_manifest=args.benchmark_manifest,
             review_root=args.review_root,
             deep_metadata=args.deep,
+            include_deferred=args.include_deferred,
             claim_next=args.claim_next,
             claim_owner=args.claim_owner,
             claim_ttl_seconds=args.claim_ttl_seconds,
@@ -5427,6 +5590,7 @@ def main() -> None:
             batch_root=args.batch_root,
             claim_ttl_seconds=args.claim_ttl_seconds,
             deep_metadata=args.deep,
+            include_deferred=args.include_deferred,
             frame_budget=args.frames,
             workers=args.workers,
             max_source_bytes=(

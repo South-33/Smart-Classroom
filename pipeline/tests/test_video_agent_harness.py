@@ -14,6 +14,7 @@ from pipeline.validation.video_agent_harness import (
     batch_first_look,
     catalog,
     day_plan,
+    defer_review,
     exhaustive_review,
     label_review_batch,
     label_review,
@@ -379,6 +380,57 @@ def test_day_plan_no_crossing_review_does_not_expand_event_coverage(tmp_path: Pa
     assert [event["event_id"] for event in candidates[0]["events"]] == ["just-outside"]
 
 
+def test_day_plan_skips_deferred_event_without_counting_truth_and_can_revisit(tmp_path: Path) -> None:
+    root = tmp_path / "recordings"
+    session = root / "20260924_091700_event"
+    session.mkdir(parents=True)
+    (session / "manifest.json").write_text(json.dumps({
+        "duration_seconds": 10.0,
+        "review_summary": {
+            "has_people": True,
+            "peak_people": 1,
+            "passage_events": [{
+                "event_id": "ambiguous-event",
+                "at_seconds": 5.0,
+                "direction": "entry",
+                "confidence": 0.99,
+            }],
+        },
+    }), encoding="utf-8")
+    review_dir = tmp_path / "reviews" / session.name
+    review_dir.mkdir(parents=True)
+    (review_dir / "review.json").write_text(json.dumps({
+        "findings": [],
+        "reviewed_intervals": [],
+        "deferred_intervals": [{
+            "defer_id": "ambiguous-1",
+            "status": "deferred",
+            "start_seconds": 2.0,
+            "end_seconds": 8.0,
+            "camera_role": "both",
+            "reason": "ambiguous",
+        }],
+    }), encoding="utf-8")
+
+    normal = day_plan(root, date="2026-09-24", benchmark_manifest=None, review_root=tmp_path / "reviews")
+    revisit = day_plan(
+        root,
+        date="2026-09-24",
+        benchmark_manifest=None,
+        review_root=tmp_path / "reviews",
+        include_deferred=True,
+    )
+
+    assert normal["summary"]["reviewed_passage_event_count"] == 0
+    assert normal["summary"]["deferred_interval_count"] == 1
+    assert normal["summary"]["deferred_passage_event_count"] == 1
+    assert not [row for row in normal["candidates"] if row["kind"] == "passage_event"]
+    revisit_candidates = [row for row in revisit["candidates"] if row["kind"] == "passage_event"]
+    assert len(revisit_candidates) == 1
+    assert [event["event_id"] for event in revisit_candidates[0]["events"]] == ["ambiguous-event"]
+    assert revisit["summary"]["deferred_passage_event_count"] == 1
+
+
 def test_day_plan_prefers_fresh_session_over_started_session_at_same_priority(tmp_path: Path) -> None:
     root = tmp_path / "recordings"
     review_root = tmp_path / "reviews"
@@ -562,28 +614,48 @@ def test_batch_first_look_claims_distinct_sessions_and_stages_transport(tmp_path
 
     labeled = label_review_batch(
         batch_root / "batch-test" / "batch.json",
-        decisions=[{
-            "session_id": selected,
-            "truth": "no_crossing",
-            "start_seconds": 0.25,
-            "end_seconds": 0.75,
-            "case_id": "batch-neg-1",
-            "notes": "test reviewed no crossing",
-        }],
+        decisions=[
+            {
+                "session_id": selected,
+                "truth": "no_crossing",
+                "start_seconds": 0.25,
+                "end_seconds": 0.75,
+                "case_id": "batch-neg-1",
+                "notes": "test reviewed no crossing",
+            },
+            {
+                "session_id": result["entries"][1]["session_id"],
+                "action": "defer",
+                "start_seconds": 0.1,
+                "end_seconds": 1.2,
+                "reason": "camera_occluded",
+                "defer_id": "batch-defer-1",
+                "notes": "inside camera covered",
+            },
+        ],
         output_batch_id="batch-test-label",
         batch_root=batch_root,
     )
-    assert labeled["completed_session_count"] == 1
+    assert labeled["completed_session_count"] == 2
     assert labeled["error_count"] == 0
-    assert labeled["entries"][0]["claim_released"] is True
-    assert labeled["entries"][0]["claim_status"] == "released"
+    assert all(row["claim_released"] is True for row in labeled["entries"])
+    assert all(row["claim_status"] == "released" for row in labeled["entries"])
+    assert sorted((row["label_count"], row["defer_count"]) for row in labeled["entries"]) == [(0, 1), (1, 0)]
     assert (batch_root / "batch-test-label" / selected / "review.json").is_file()
     authoritative = json.loads((review_root / selected / "review.json").read_text(encoding="utf-8"))
     assert any(row.get("case_id") == "batch-neg-1" for row in authoritative["findings"])
     assert not (review_root / ".claims" / selected).exists()
 
+    deferred_session = result["entries"][1]["session_id"]
+    deferred_review = json.loads((review_root / deferred_session / "review.json").read_text(encoding="utf-8"))
+    assert deferred_review["findings"] == []
+    assert deferred_review["reviewed_intervals"] == []
+    assert deferred_review["deferred_intervals"][0]["defer_id"] == "batch-defer-1"
+    assert deferred_review["deferred_intervals"][0]["reason"] == "camera_occluded"
+    assert not (review_root / ".claims" / deferred_session).exists()
+
     released = release_review_claims_by_owner(review_root, owner="agent-batch")
-    assert released["released_count"] == 1
+    assert released["released_count"] == 0
     assert released["review_state_deleted"] is False
     assert not (review_root / ".claims" / selected).exists()
     assert (review_root / selected / "review.json").is_file()

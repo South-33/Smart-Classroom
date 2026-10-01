@@ -439,10 +439,10 @@ trap - EXIT
     "passage-review" {
         if (-not $ForwardArgs -or $ForwardArgs.Count -eq 0 -or ([string]$ForwardArgs[0]).ToLowerInvariant() -in @("help", "--help", "-h")) {
             Write-Host "Jetson Passage review (archive stays on Jetson; only evidence is mirrored locally)"
-            Write-Host "  .\dev.ps1 jetson passage-review day --date YYYY-MM-DD [--deep] [--peek]  # claims next session unless --peek"
-            Write-Host "  .\dev.ps1 jetson passage-review batch --date YYYY-MM-DD [--count 4] [--frames 8] [--deep]  # claim/render a small first-look batch"
+            Write-Host "  .\dev.ps1 jetson passage-review day --date YYYY-MM-DD [--deep] [--include-deferred] [--peek]  # claims next session unless --peek"
+            Write-Host "  .\dev.ps1 jetson passage-review batch --date YYYY-MM-DD [--count 4] [--frames 8] [--deep] [--include-deferred]  # claim/render a small first-look batch"
             Write-Host "  .\dev.ps1 jetson passage-review refine --batch BATCH_ID [--fps 8] [--frames 64] [--sessions id1,id2]  # dense escalation in one round trip"
-            Write-Host "  .\dev.ps1 jetson passage-review label-batch --batch BATCH_ID --decisions decisions.json  # write several reviewed findings in one round trip"
+            Write-Host "  .\dev.ps1 jetson passage-review label-batch --batch BATCH_ID --decisions decisions.json  # write labels and/or non-truth deferrals in one round trip"
             Write-Host "  .\dev.ps1 jetson passage-review release --batch BATCH_ID   # release remaining leases; keep cached evidence"
             Write-Host "  .\dev.ps1 jetson passage-review inspect --session SESSION_ID [--from S --to S] [--fps 8|native] [--view ...]"
             Write-Host "  .\dev.ps1 jetson passage-review label --session SESSION_ID --truth entry|exit|no_crossing --start S --end S [--notes ...] [--keep-claim]"
