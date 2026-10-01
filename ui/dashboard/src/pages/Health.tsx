@@ -211,6 +211,10 @@ export function HealthPage({ status }: { status: SmartCampusStatus | null }) {
   const recorder = record(status?.recorder);
   const retention = record(recorder.retention);
   const retentionBytes = record(retention.bytes);
+  const preRollBytes = finiteNumber(retention.pre_roll_bytes) ?? finiteNumber(retentionBytes.background);
+  const validationAuditBytes = finiteNumber(retention.validation_audit_bytes);
+  const preRollCount = finiteNumber(retention.pre_roll_count);
+  const validationAuditCount = finiteNumber(retention.validation_audit_count);
   const diskFree = finiteNumber(retention.disk_free_bytes);
   const diskTotal = finiteNumber(retention.disk_total_bytes);
   const diskReserve = finiteNumber(retention.reserve_bytes);
@@ -453,12 +457,23 @@ export function HealthPage({ status }: { status: SmartCampusStatus | null }) {
               { label: "Disk free", value: bytes(diskFree) },
               { label: "Protected reserve", value: bytes(diskReserve) },
               { label: "Recorder headroom", value: bytes(recordingHeadroom) },
-              { label: "Pre-roll buffer", value: bytes(retentionBytes.background) },
+              {
+                label: "Pre-roll buffer",
+                value: preRollBytes == null
+                  ? "--"
+                  : `${bytes(preRollBytes)}${preRollCount == null ? "" : ` · ${preRollCount} sessions`}`,
+              },
               {
                 label: "Pre-roll policy",
                 value: finiteNumber(retention.pre_roll_chunks) != null && finiteNumber(retention.pre_roll_chunk_seconds) != null
                   ? `${finiteNumber(retention.pre_roll_chunks)} × ${finiteNumber(retention.pre_roll_chunk_seconds)}s @ ${fmt(retention.pre_roll_fps, 1)} FPS`
                   : "--",
+              },
+              {
+                label: "Validation audits",
+                value: validationAuditBytes == null
+                  ? "--"
+                  : `${bytes(validationAuditBytes)}${validationAuditCount == null ? "" : ` · ${validationAuditCount} sessions`}`,
               },
               { label: "Saved context", value: bytes(retentionBytes.context) },
               { label: "Event footage", value: bytes(retentionBytes.event) },

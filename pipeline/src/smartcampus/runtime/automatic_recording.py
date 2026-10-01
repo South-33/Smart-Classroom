@@ -570,13 +570,25 @@ class RecordingRetention:
         root = self.policy.root
         usage = {name: 0 for name in RETENTION_CLASSES}
         counts = {name: 0 for name in RETENTION_CLASSES}
+        pre_roll_bytes = 0
+        pre_roll_count = 0
+        validation_audit_bytes = 0
+        validation_audit_count = 0
         if root.exists():
             for session_dir, manifest in iter_recordings(root):
                 retention_class = _retention_class(manifest)
                 if retention_class is None:
                     continue
-                usage[retention_class] += _directory_size(session_dir)
+                session_bytes = _directory_size(session_dir)
+                usage[retention_class] += session_bytes
                 counts[retention_class] += 1
+                if retention_class == RETENTION_BACKGROUND:
+                    if (session_dir / VALIDATION_AUDIT_MARKER).is_file():
+                        validation_audit_bytes += session_bytes
+                        validation_audit_count += 1
+                    else:
+                        pre_roll_bytes += session_bytes
+                        pre_roll_count += 1
         try:
             disk = shutil.disk_usage(root if root.exists() else root.parent)
             free_bytes = int(disk.free)
@@ -590,9 +602,13 @@ class RecordingRetention:
             "disk_free_bytes": free_bytes,
             "disk_total_bytes": total_bytes,
             "reserve_bytes": int(self.policy.recording_reserve_bytes),
+            "pre_roll_bytes": pre_roll_bytes,
+            "pre_roll_count": pre_roll_count,
             "pre_roll_fps": float(self.policy.background_fps),
             "pre_roll_chunk_seconds": float(self.policy.background_chunk_seconds),
             "pre_roll_chunks": int(self.policy.pre_roll_chunks),
+            "validation_audit_bytes": validation_audit_bytes,
+            "validation_audit_count": validation_audit_count,
             "storage_pressure": free_bytes < self.policy.recording_reserve_bytes,
         }
 
@@ -724,10 +740,21 @@ class RecordingRetention:
         surviving = [item for item in all_sessions if Path(item["path"]).exists()]
         usage = {name: 0 for name in RETENTION_CLASSES}
         counts = {name: 0 for name in RETENTION_CLASSES}
+        pre_roll_bytes = 0
+        pre_roll_count = 0
+        validation_audit_bytes = 0
+        validation_audit_count = 0
         for item in surviving:
             retention_class = str(item["class"])
             usage[retention_class] += int(item["bytes"])
             counts[retention_class] += 1
+            if retention_class == RETENTION_BACKGROUND:
+                if item.get("validation_audit"):
+                    validation_audit_bytes += int(item["bytes"])
+                    validation_audit_count += 1
+                else:
+                    pre_roll_bytes += int(item["bytes"])
+                    pre_roll_count += 1
         try:
             disk = shutil.disk_usage(root)
             free_bytes = int(disk.free)
@@ -741,9 +768,13 @@ class RecordingRetention:
             "disk_free_bytes": free_bytes,
             "disk_total_bytes": total_bytes,
             "reserve_bytes": int(self.policy.recording_reserve_bytes),
+            "pre_roll_bytes": pre_roll_bytes,
+            "pre_roll_count": pre_roll_count,
             "pre_roll_fps": float(self.policy.background_fps),
             "pre_roll_chunk_seconds": float(self.policy.background_chunk_seconds),
             "pre_roll_chunks": int(self.policy.pre_roll_chunks),
+            "validation_audit_bytes": validation_audit_bytes,
+            "validation_audit_count": validation_audit_count,
             "storage_pressure": free_bytes < self.policy.recording_reserve_bytes,
             "deleted": deleted,
         }
@@ -1688,6 +1719,8 @@ class AutomaticRecorder:
             if _retention_class(manifest) != RETENTION_BACKGROUND:
                 continue
             if (session_dir / VALIDATION_AUDIT_MARKER).is_file():
+                continue
+            if _review_lease_protected(session_dir, now_unix=time.time()):
                 continue
             candidates.append((str(manifest.get("started_at") or ""), session_dir))
         candidates.sort(key=lambda item: item[0])

@@ -662,6 +662,10 @@ def test_retention_bounds_idle_pre_roll_without_storage_pressure(tmp_path, monke
     assert newest.exists()
     assert result["deleted"] == ["pre-roll-oldest"]
     assert result["counts"][RETENTION_BACKGROUND] == 2
+    assert result["pre_roll_count"] == 2
+    assert result["pre_roll_bytes"] == result["bytes"][RETENTION_BACKGROUND]
+    assert result["validation_audit_count"] == 0
+    assert result["validation_audit_bytes"] == 0
     assert result["pre_roll_chunks"] == 2
     assert result["pre_roll_chunk_seconds"] == 30.0
 
@@ -734,6 +738,8 @@ def test_retention_tries_recent_validation_audit_last(tmp_path, monkeypatch):
     result = retention.enforce(now=datetime(2026, 9, 9, 0, 0, tzinfo=timezone.utc))
 
     assert audit.exists()
+    assert result["validation_audit_count"] == 1
+    assert result["validation_audit_bytes"] == result["bytes"][RETENTION_BACKGROUND]
     assert not ordinary.exists()
     assert result["deleted"] == ["ordinary"]
 
