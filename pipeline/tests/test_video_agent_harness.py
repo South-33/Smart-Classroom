@@ -1465,6 +1465,28 @@ def test_sparse_frame_sampler_matches_deterministic_sequential_pixels(tmp_path: 
     assert all(np.array_equal(left, right) for left, right in zip(sparse, sequential, strict=True))
 
 
+def test_parallel_camera_sampler_preserves_camera_order_and_pixels(tmp_path: Path) -> None:
+    import pipeline.validation.video_agent_harness as harness
+
+    session = tmp_path / "session"
+    session.mkdir()
+    _write_video(session / "camera_a.mp4", fps=10.0, frames=80)
+    _write_video(session / "camera_b.mp4", fps=10.0, frames=80, offset=30)
+    videos = harness._session_videos(session, "both")
+    times = [0.2, 1.0, 2.5, 4.0, 6.5]
+
+    parallel = harness._sample_camera_frames(videos, times, 160)
+    sequential = [harness._sample_frames_auto(path, times, 160) for _, path in videos]
+
+    assert len(parallel) == len(sequential) == 2
+    for parallel_camera, sequential_camera in zip(parallel, sequential, strict=True):
+        assert len(parallel_camera) == len(sequential_camera) == len(times)
+        assert all(
+            np.array_equal(left, right)
+            for left, right in zip(parallel_camera, sequential_camera, strict=True)
+        )
+
+
 def test_blind_metadata_inspect_allows_deep_safe_drilldown_without_passage_leak(tmp_path: Path) -> None:
     session = tmp_path / "session"
     session.mkdir()

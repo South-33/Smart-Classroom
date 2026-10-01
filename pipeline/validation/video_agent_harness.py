@@ -2163,7 +2163,7 @@ def plan_from_pixels(
         raise RuntimeError(f"session has no usable duration: {session}")
     step = 1.0 / sample_fps
     times = np.arange(0.0, duration + step * 0.2, step).tolist()
-    sampled = [_sample_frames_auto(path, times, analysis_width) for _, path in videos]
+    sampled = _sample_camera_frames(videos, times, analysis_width)
 
     previous: list[np.ndarray | None] = [None] * len(videos)
     traces: list[dict[str, Any]] = []
@@ -2416,7 +2416,7 @@ def storyboard(
             for (label, _), probe, index in zip(videos, probes, pair, strict=True)
         }})
     times = unique_times
-    camera_frames = [_sample_frames_auto(path, times, camera_width) for _, path in videos]
+    camera_frames = _sample_camera_frames(videos, times, camera_width)
     evidence_path = None
     if include_metadata:
         evidence_path = _frame_evidence(session, output_dir, frame_refs)
@@ -2561,7 +2561,7 @@ def timeline_strip(
                 for (label, _), probe, index in zip(videos, probes, pair, strict=True)
             },
         })
-    camera_frames = [_sample_frames_auto(path, times, camera_width) for _, path in videos]
+    camera_frames = _sample_camera_frames(videos, times, camera_width)
     evidence_path = _frame_evidence(session, output_dir, frame_refs) if include_metadata else None
     image_h = max(frame.shape[0] for rows in camera_frames for frame in rows)
     left_w = 104
@@ -2704,7 +2704,7 @@ def trail(
         seen.add(pair)
         unique_times.append(seconds)
     times = unique_times
-    camera_frames = [_sample_frames_auto(path, times, camera_width) for _, path in videos]
+    camera_frames = _sample_camera_frames(videos, times, camera_width)
 
     panels: list[np.ndarray] = []
     for (label, _), frames in zip(videos, camera_frames, strict=True):
@@ -3224,7 +3224,7 @@ def zoom(
         # absence. It costs decoding time but no image tokens in the agent.
         coarse = np.linspace(start_seconds, end_seconds,
                              min(frame_budget, max(2, math.ceil(duration) + 1))).tolist()
-        frames = [_sample_frames_auto(path, coarse, 160) for _, path in videos]
+        frames = _sample_camera_frames(videos, coarse, 160)
         scores = [max(_localized_motion(camera[i - 1], camera[i]) for camera in frames)
                   for i in range(1, len(coarse))]
         times, sampling = _motion_sample_times(coarse, scores, frame_budget=frame_budget,
