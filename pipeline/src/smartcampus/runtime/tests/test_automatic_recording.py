@@ -118,6 +118,8 @@ def _session(
     state="complete",
     validation_audit: bool = False,
     trigger_reasons: list[str] | None = None,
+    event_group_id: str | None = None,
+    passage_events: list[dict] | None = None,
 ):
     session = root / name
     session.mkdir(parents=True)
@@ -131,7 +133,9 @@ def _session(
                     "automatic": True,
                     "retention_class": retention_class,
                     "trigger_reasons": list(trigger_reasons or ()),
+                    "event_group_id": event_group_id,
                 },
+                "review_summary": {"passage_events": list(passage_events or ())},
             }
         ),
         encoding="utf-8",
@@ -700,6 +704,85 @@ def test_retention_prefers_background_over_older_event_evidence(tmp_path, monkey
     assert not newer_background.exists()
     assert old_event.exists()
     assert result["deleted"] == ["newer-background"]
+
+
+def test_retention_keeps_passage_evidence_after_ordinary_event(tmp_path, monkeypatch):
+    passage = _session(
+        tmp_path,
+        "passage-event",
+        RETENTION_EVENT,
+        "2026-01-01T00:00:00+00:00",
+        8_000,
+        event_group_id="passage-group",
+        passage_events=[{"event_id": "passage:1", "status": "confirmed"}],
+    )
+    ordinary = _session(
+        tmp_path,
+        "ordinary-event",
+        RETENTION_EVENT,
+        "2026-01-02T00:00:00+00:00",
+        8_000,
+    )
+    retention = RecordingRetention(_policy(tmp_path, recording_reserve_bytes=1))
+
+    class Disk:
+        total = 100_000
+
+        @property
+        def free(self):
+            return 0 if ordinary.exists() else 10_000
+
+    monkeypatch.setattr("smartcampus.runtime.automatic_recording.shutil.disk_usage", lambda _path: Disk())
+    result = retention.enforce()
+
+    assert passage.exists()
+    assert not ordinary.exists()
+    assert result["deleted"] == ["ordinary-event"]
+    assert result["passage_evidence_count"] == 1
+
+
+def test_retention_keeps_passage_group_context_with_its_event(tmp_path, monkeypatch):
+    context = _session(
+        tmp_path,
+        "passage-context",
+        RETENTION_CONTEXT,
+        "2026-01-01T00:00:00+00:00",
+        8_000,
+        event_group_id="passage-group",
+    )
+    passage = _session(
+        tmp_path,
+        "passage-event",
+        RETENTION_EVENT,
+        "2026-01-01T00:01:00+00:00",
+        8_000,
+        event_group_id="passage-group",
+        passage_events=[{"event_id": "passage:1", "status": "confirmed"}],
+    )
+    ordinary = _session(
+        tmp_path,
+        "ordinary-event",
+        RETENTION_EVENT,
+        "2026-01-02T00:00:00+00:00",
+        8_000,
+    )
+    retention = RecordingRetention(_policy(tmp_path, recording_reserve_bytes=1))
+
+    class Disk:
+        total = 100_000
+
+        @property
+        def free(self):
+            return 0 if ordinary.exists() else 10_000
+
+    monkeypatch.setattr("smartcampus.runtime.automatic_recording.shutil.disk_usage", lambda _path: Disk())
+    result = retention.enforce()
+
+    assert context.exists()
+    assert passage.exists()
+    assert not ordinary.exists()
+    assert result["deleted"] == ["ordinary-event"]
+    assert result["passage_evidence_count"] == 2
 
 
 def test_retention_tries_recent_validation_audit_last(tmp_path, monkeypatch):

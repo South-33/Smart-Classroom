@@ -551,6 +551,24 @@ def _retention_class(manifest: Mapping[str, Any]) -> str | None:
     return value if value in RETENTION_CLASSES else None
 
 
+def _event_group_id(manifest: Mapping[str, Any]) -> str | None:
+    value = str(_recording_metadata(manifest).get("event_group_id") or "").strip()
+    return value or None
+
+
+def _has_passage_evidence(manifest: Mapping[str, Any]) -> bool:
+    """Return whether a session already contains or is linked to Passage evidence."""
+
+    metadata = _recording_metadata(manifest)
+    reasons = {str(value) for value in metadata.get("trigger_reasons") or ()}
+    if reasons & {"passage_confirmed", "passage_expired"}:
+        return True
+    review = manifest.get("review_summary")
+    review = review if isinstance(review, Mapping) else {}
+    events = review.get("passage_events")
+    return isinstance(events, list) and any(isinstance(event, Mapping) for event in events)
+
+
 def _directory_size(path: Path) -> int:
     total = 0
     for child in path.rglob("*"):
@@ -635,6 +653,8 @@ class RecordingRetention:
                 {
                     "path": session_dir,
                     "class": retention_class,
+                    "event_group_id": _event_group_id(manifest),
+                    "passage_direct": _has_passage_evidence(manifest),
                     "started_at": str(manifest.get("started_at") or ""),
                     "bytes": (
                         int(cached_bytes)
@@ -648,6 +668,19 @@ class RecordingRetention:
                         now_unix=now_unix,
                     ),
                 }
+            )
+        passage_groups = {
+            str(item["event_group_id"])
+            for item in all_sessions
+            if item.get("passage_direct") and item.get("event_group_id")
+        }
+        for item in all_sessions:
+            item["passage_evidence"] = bool(
+                item.get("passage_direct")
+                or (
+                    item.get("event_group_id")
+                    and str(item["event_group_id"]) in passage_groups
+                )
             )
         sessions = [item for item in all_sessions if not item["active"]]
 
@@ -709,21 +742,25 @@ class RecordingRetention:
             remove_session(stale)
 
         # Keep one disk reserve, but spend it on the most useful evidence.
-        # Any surviving background/pre-roll expires first, context expires
-        # second, and high-rate event footage expires last. Within each
-        # class we still overwrite oldest-first. Recent validation audits are
-        # deferred to the very end, while active and explicitly protected
-        # sessions are never touched.
-        class_priority = {
-            RETENTION_BACKGROUND: 0,
-            RETENTION_CONTEXT: 1,
-            RETENTION_EVENT: 2,
-        }
+        # Passage-linked sessions (including pre-roll context in the same
+        # event group) outlive ordinary event footage because those clips are
+        # directly useful for crossing review and later evaluation. Within a
+        # value tier, overwrite oldest-first. Recent validation audits remain
+        # last because they serve an independent coverage contract.
+        def evidence_priority(item: Mapping[str, Any]) -> int:
+            if bool(item.get("passage_evidence")):
+                return 3
+            return {
+                RETENTION_BACKGROUND: 0,
+                RETENTION_CONTEXT: 1,
+                RETENTION_EVENT: 2,
+            }.get(str(item["class"]), 2)
+
         ordinary = [item for item in sessions if not reserve_protects_validation_audit(item)]
         recent_audits = [item for item in sessions if reserve_protects_validation_audit(item)]
         ordinary.sort(
             key=lambda item: (
-                class_priority.get(str(item["class"]), len(class_priority)),
+                evidence_priority(item),
                 str(item["started_at"]),
             )
         )
@@ -744,10 +781,15 @@ class RecordingRetention:
         pre_roll_count = 0
         validation_audit_bytes = 0
         validation_audit_count = 0
+        passage_evidence_bytes = 0
+        passage_evidence_count = 0
         for item in surviving:
             retention_class = str(item["class"])
             usage[retention_class] += int(item["bytes"])
             counts[retention_class] += 1
+            if item.get("passage_evidence"):
+                passage_evidence_bytes += int(item["bytes"])
+                passage_evidence_count += 1
             if retention_class == RETENTION_BACKGROUND:
                 if item.get("validation_audit"):
                     validation_audit_bytes += int(item["bytes"])
@@ -775,6 +817,8 @@ class RecordingRetention:
             "pre_roll_chunks": int(self.policy.pre_roll_chunks),
             "validation_audit_bytes": validation_audit_bytes,
             "validation_audit_count": validation_audit_count,
+            "passage_evidence_bytes": passage_evidence_bytes,
+            "passage_evidence_count": passage_evidence_count,
             "storage_pressure": free_bytes < self.policy.recording_reserve_bytes,
             "deleted": deleted,
         }

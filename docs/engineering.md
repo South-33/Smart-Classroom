@@ -141,11 +141,13 @@ Recording uses the engine's recording IPC. Metadata travels with the exact frame
 
 The Jetson is also the authority for recorded wall time. Attendance events carry one epoch timestamp, while saved footage maps that timestamp to media through `timing.coverage_started_at`, source-indexed coverage intervals, and `timing.jsonl`. Cross-surface navigation is strict: Attendance links to footage only when that exact timestamp is still retained. Missing 14:16 footage must stay unavailable rather than opening a nearby 14:18 clip.
 
+The host clock is disciplined by the operating system, not by SmartCampus. Keep the Jetson timezone at `Asia/Phnom_Penh` and systemd NTP enabled/synchronized; do not add a second application cron or clock-correction loop. Recording timestamps use the Jetson clock plus monotonic/source timing so NTP corrections do not rewrite media order.
+
 `samples.jsonl` is evidence, not a second clock. It preserves the saved per-frame detector/tracker/pose/identity state used by review overlays and offline validation. Media alignment comes from the timing index; clients must not reconstruct wall time from encoded frame number when source timing exists.
 
-Automatic recordings have one production root: `output/automatic_recordings`. Retention has one rule: when free space falls below the configured reserve, delete the oldest completed recording until the reserve is restored. Never delete the active writer.
+Automatic recordings have one production root: `output/automatic_recordings`. Each session directory is self-contained: `manifest.json` is the session/catalog summary, `timing.jsonl` owns exact wall/source/media alignment, `samples.jsonl` owns saved model/tracker/identity evidence, and the paired camera media files own pixels. Keep those roles separate; do not add a second recording database or reconstruct timing from filenames/frame numbers.
 
-Recent validation-audit recordings are tried after ordinary recordings, but they are not allowed to fill the appliance permanently.
+Background is only a bounded pre-roll ring: 2 FPS, 30-second chunks, newest two completed chunks plus the active writer. When an event starts, retained pre-roll is promoted to `context`; event footage records at the event rate in 60-second chunks with post-roll. Under storage pressure, delete by evidence value rather than age alone: remaining background first, ordinary context next, ordinary events after that, and Passage-linked event groups last; oldest wins inside a value tier. A Passage-linked group includes its promoted context so the lead-in is not discarded before the crossing clip. Active sessions and review leases are untouchable. Recent validation audits remain independently protected for their configured minimum window, but may be reclaimed in a true low-space emergency.
 
 Telemetry is health history only. It must not become another event, identity, frame, or image store.
 
