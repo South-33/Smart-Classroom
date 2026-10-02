@@ -1,0 +1,63 @@
+{
+  "events": [],
+  "hard_negative_intervals": [
+    {
+      "description": "no_crossing-00000000-00003867",
+      "details": {
+        "review_timing": {
+          "input_clock": "whole_clip",
+          "media": "review-000-a81837cfc0d8650a.mp4",
+          "recorded_end_at": "2026-09-25T10:10:28.950+07:00",
+          "recorded_start_at": "2026-09-25T10:10:25.043+07:00",
+          "source_end_frame": 57,
+          "source_start_frame": 0
+        }
+      },
+      "end_seconds": 3.866667,
+      "start_seconds": 0.0
+    },
+    {
+      "description": "no_crossing-00006067-00009800",
+      "details": {
+        "review_timing": {
+          "input_clock": "whole_clip",
+          "media": "review-000-a81837cfc0d8650a.mp4",
+          "recorded_end_at": "2026-09-25T10:10:35.004+07:00",
+          "recorded_start_at": "2026-09-25T10:10:31.218+07:00",
+          "source_end_frame": 146,
+          "source_start_frame": 91
+        }
+      },
+      "end_seconds": 9.8,
+      "start_seconds": 6.066667
+    }
+  ],
+  "review": {
+    "candidate_output_opened_before_truth": false,
+    "kind": "video_agent_review",
+    "limits": "Only promoted reviewed findings are certified. Unreviewed spans are not claimed event-free.",
+    "reviewer_kind": "agent_visual_review",
+    "selection_integrity": "candidate_blind_navigation",
+    "source_review": "/home/jetsonnum/SmartCampus2/output/passage/reviews/20260925_101025_c4214ef7/review.json"
+  },
+  "schema_version": 1,
+  "session_id": "20260925_101025_c4214ef7",
+  "source_videos": {
+    "inside": {
+      "fps": 15.0,
+      "frames": 147,
+      "sha256": "528390ed5aadb5a86d86b0b3e563111dc270422e8dfd7ec340fac5827ba97a23"
+    },
+    "outside": {
+      "fps": 15.0,
+      "frames": 147,
+      "sha256": "620cb8d2f43e69fda89263e7cb95fd46816abedfcc8cbcec5c95bc2282bacca7"
+    }
+  },
+  "timebase": {
+    "master_camera": "inside",
+    "master_file": "camera_a.mp4",
+    "mode": "paired_media_time",
+    "note": "Paired recorder media. Truth is limited to explicitly reviewed findings promoted from video review."
+  }
+}
