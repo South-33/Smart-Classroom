@@ -548,11 +548,54 @@ def catalog(
                 "peak_people": int(raw_stats.get("peak_people") or 0),
                 "first_person_at_seconds": raw_stats.get("first_person_at_seconds"),
                 "last_person_at_seconds": raw_stats.get("last_person_at_seconds"),
+                "has_bottom_contact": (
+                    None
+                    if raw_stats.get("has_bottom_contact") is None
+                    else bool(raw_stats.get("has_bottom_contact"))
+                ),
+                "samples_with_bottom_contact": (
+                    None
+                    if raw_stats.get("samples_with_bottom_contact") is None
+                    else int(raw_stats.get("samples_with_bottom_contact") or 0)
+                ),
+                "max_bottom_ratio": raw_stats.get("max_bottom_ratio"),
+                "first_bottom_contact_at_seconds": raw_stats.get("first_bottom_contact_at_seconds"),
+                "last_bottom_contact_at_seconds": raw_stats.get("last_bottom_contact_at_seconds"),
             }
         camera_activity_available = set(camera_activity) == {"inside", "outside"}
         paired_camera_activity = (
             bool(camera_activity["inside"]["has_people"] and camera_activity["outside"]["has_people"])
             if camera_activity_available
+            else None
+        )
+        bottom_contact_available = (
+            camera_activity_available
+            and all(camera_activity[role].get("has_bottom_contact") is not None for role in ("inside", "outside"))
+        )
+        paired_bottom_contact = (
+            bool(
+                camera_activity["inside"]["has_bottom_contact"]
+                and camera_activity["outside"]["has_bottom_contact"]
+            )
+            if bottom_contact_available
+            else None
+        )
+        timing = manifest.get("timing") if isinstance(manifest.get("timing"), Mapping) else {}
+        timing_sample_count = int(timing.get("sample_count") or 0)
+        timing_integrity_available = timing_sample_count > 0
+        timing_integrity = (
+            bool(
+                timing.get("quality") == "source_indexed"
+                and int(manifest.get("paired_samples") or 0) == timing_sample_count
+            )
+            if timing_integrity_available
+            else None
+        )
+        timing_anchor = timing.get("anchor") if isinstance(timing.get("anchor"), Mapping) else {}
+        ntp_synchronized = timing_anchor.get("ntp_synchronized")
+        world_clock_integrity = (
+            bool(ntp_synchronized) and not bool(timing.get("wall_clock_adjusted"))
+            if timing_integrity_available and ntp_synchronized is not None
             else None
         )
         row: dict[str, Any] = {
@@ -574,6 +617,16 @@ def catalog(
             "camera_activity": camera_activity,
             "camera_activity_available": camera_activity_available,
             "paired_camera_activity": paired_camera_activity,
+            "bottom_contact_available": bottom_contact_available,
+            "paired_bottom_contact": paired_bottom_contact,
+            "timing_integrity": timing_integrity,
+            "timing_integrity_available": timing_integrity_available,
+            "world_clock_integrity": world_clock_integrity,
+            "ntp_synchronized_at_start": ntp_synchronized,
+            "recording_timezone": timing_anchor.get("timezone"),
+            "timing_sample_count": timing_sample_count,
+            "wall_clock_adjusted": bool(timing.get("wall_clock_adjusted")),
+            "max_wall_clock_error_ms": timing.get("max_wall_clock_error_ms"),
         }
         if mode == "discovery":
             in_clip_events = [
@@ -592,6 +645,7 @@ def catalog(
 
     if mode == "blind":
         sessions.sort(key=lambda row: (
+            -int(row.get("paired_bottom_contact") is True),
             -int(row.get("paired_camera_activity") is True),
             -int(row.get("paired_camera_activity") is None),
             -int(bool(row["has_people"])),
@@ -631,6 +685,15 @@ def catalog(
             bool(row.get("has_people")) and row.get("paired_camera_activity") is False
             for row in sessions
         ),
+        "sessions_with_paired_bottom_contact": sum(
+            row.get("paired_bottom_contact") is True for row in sessions
+        ),
+        "sessions_with_bottom_contact_unknown": sum(
+            row.get("paired_bottom_contact") is None for row in sessions
+        ),
+        "sessions_with_timing_integrity": sum(row.get("timing_integrity") is True for row in sessions),
+        "sessions_with_timing_integrity_failure": sum(row.get("timing_integrity") is False for row in sessions),
+        "sessions_with_world_clock_adjustment": sum(row.get("world_clock_integrity") is False for row in sessions),
         "total_duration_seconds": round(
             sum(float(row.get("duration_seconds") or 0.0) for row in sessions), 3
         ),
@@ -1137,8 +1200,20 @@ def day_plan(
             blind_navigation
             and row.get("paired_camera_activity") is False
         )
-        if paired_activity_filtered:
+        paired_bottom_filtered = (
+            blind_navigation
+            and row.get("paired_bottom_contact") is False
+        )
+        timing_filtered = (
+            blind_navigation
+            and row.get("timing_integrity") is False
+        )
+        if timing_filtered:
+            session_row["candidate_blind_skip_reason"] = "recording timing rows do not match the saved paired-media stream"
+        elif paired_activity_filtered:
             session_row["candidate_blind_skip_reason"] = "person activity was not observed on both cameras"
+        elif paired_bottom_filtered:
+            session_row["candidate_blind_skip_reason"] = "bottom-contact person evidence was not observed on both cameras"
         duration = float(row.get("duration_seconds") or 0.0)
         event_windows: list[dict[str, Any]] = []
         for event in sorted(events, key=lambda item: float(item["at_seconds"])):
@@ -1166,7 +1241,7 @@ def day_plan(
         session_row["passage_event_window_count"] = len(event_windows)
         if review_status == "certified" or (review_status == "complete" and not include_deferred):
             continue
-        if paired_activity_filtered:
+        if timing_filtered or paired_activity_filtered or paired_bottom_filtered:
             continue
         for event_window in event_windows:
             pending_events = [
@@ -1475,6 +1550,14 @@ def day_plan(
                 row.get("candidate_blind_skip_reason") == "person activity was not observed on both cameras"
                 for row in sessions
             ),
+            "metadata_filtered_missing_bottom_contact_count": sum(
+                row.get("candidate_blind_skip_reason") == "bottom-contact person evidence was not observed on both cameras"
+                for row in sessions
+            ),
+            "metadata_filtered_timing_integrity_count": sum(
+                row.get("candidate_blind_skip_reason") == "recording timing rows do not match the saved paired-media stream"
+                for row in sessions
+            ),
             "actionable_candidate_count": (
                 matching_selection_candidate_count if blind_navigation else total_actionable_candidate_count
             ),
@@ -1513,7 +1596,7 @@ def day_plan(
         ),
         "policy": (
             (
-                "Candidate-blind navigation is ranked only from person-stack metadata; Passage output is not used to gate, rank, or describe candidates. Sessions with camera-local metadata are skipped from the normal crossing queue when person activity was not observed on both cameras; this is a navigation filter, not a truth label. "
+                "Candidate-blind navigation is ranked only from person-stack metadata; Passage output is not used to gate, rank, or describe candidates. Sessions with camera-local metadata are skipped from the normal crossing queue when person activity was not observed on both cameras, and when available bottom-contact geometry does not reach the doorway/bottom band on both cameras. These are navigation filters, never truth labels. "
                 if blind_navigation
                 else "Passage output is used only to find low-hanging review windows. "
             )

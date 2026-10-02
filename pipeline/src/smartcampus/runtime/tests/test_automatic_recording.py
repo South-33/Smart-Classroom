@@ -2289,7 +2289,7 @@ def test_recover_interrupted_session_finalizes_saved_timing_and_review(tmp_path)
     assert recovered["timing"]["quality"] == "source_indexed"
     assert recovered["timing"]["coverage_duration_seconds"] == pytest.approx(1.0)
     assert recovered["timing"]["anchor"]["boot_id"] == "boot-before-restart"
-    assert recovered["review_summary"]["version"] == 3
+    assert recovered["review_summary"]["version"] == 4
 
 
 def test_validation_audit_output_size_is_audit_only(tmp_path):

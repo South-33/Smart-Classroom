@@ -45,12 +45,23 @@ def capture_clock_anchor() -> dict[str, Any]:
 
     wall_ns = time.time_ns()
     monotonic_ns = time.monotonic_ns()
+    synchronized_marker = Path("/run/systemd/timesync/synchronized")
+    ntp_synchronized: bool | None = None
+    if Path("/run/systemd").exists():
+        ntp_synchronized = synchronized_marker.exists()
+    timezone_name: str | None = None
+    try:
+        timezone_name = Path("/etc/timezone").read_text(encoding="utf-8").strip() or None
+    except OSError:
+        pass
     return {
         "version": TIMING_INDEX_VERSION,
         "wall_time": _iso_from_unix_ns(wall_ns),
         "wall_unix_ns": str(wall_ns),
         "monotonic_ns": str(monotonic_ns),
         "boot_id": read_boot_id(),
+        "ntp_synchronized": ntp_synchronized,
+        "timezone": timezone_name,
     }
 
 

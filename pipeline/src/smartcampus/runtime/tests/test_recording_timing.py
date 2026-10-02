@@ -6,6 +6,7 @@ import pytest
 
 from smartcampus.runtime.recording_timing import (
     build_timing_summary,
+    capture_clock_anchor,
     select_timing_sample,
     timing_row,
 )
@@ -32,6 +33,15 @@ ANCHOR = {
     "monotonic_ns": "100000000000",
     "boot_id": "boot-a",
 }
+
+
+def test_clock_anchor_records_sync_provenance_fields() -> None:
+    anchor = capture_clock_anchor()
+
+    assert "wall_unix_ns" in anchor
+    assert "monotonic_ns" in anchor
+    assert "ntp_synchronized" in anchor
+    assert "timezone" in anchor
 
 
 def test_timing_rows_keep_source_wall_and_encoded_positions_separate() -> None:

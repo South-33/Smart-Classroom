@@ -123,6 +123,17 @@ def test_prepare_reuses_matching_cached_package(tmp_path: Path) -> None:
     assert (output / second["video"]["path"]).stat().st_mtime_ns == first_mtime
 
 
+def test_prepare_rejects_source_timing_frame_count_mismatch(tmp_path: Path) -> None:
+    session = tmp_path / "session"
+    session.mkdir()
+    _write_video(session / "camera_a.mp4", frames=20)
+    _write_video(session / "camera_b.mp4", frames=20, offset=20)
+    _write_timing(session / "timing.jsonl", frames=19)
+
+    with pytest.raises(ValueError, match="frame count does not match the source timing index"):
+        prepare_review_video(session, tmp_path / "package")
+
+
 def test_map_video_time_preserves_paired_media_seconds(tmp_path: Path) -> None:
     session = tmp_path / "session"
     session.mkdir()

@@ -202,7 +202,7 @@ def test_review_summary_keeps_first_passage_time_while_identity_updates() -> Non
 
     payload = summary.payload()
     event = payload["passage_events"][0]
-    assert payload["version"] == 3
+    assert payload["version"] == 4
     assert event["sample_index"] == 0
     assert event["at_seconds"] == pytest.approx(-0.5)
     assert event["identity_label"] == "Alice"
@@ -291,7 +291,7 @@ def test_review_summary_compacts_accepted_known_presence() -> None:
     summary.observe(8, accepted)
 
     payload = summary.payload()
-    assert payload["version"] == 3
+    assert payload["version"] == 4
     assert payload["known_presence"] == [{
         "identity_label": "Alice",
         "camera": "A",
@@ -301,6 +301,37 @@ def test_review_summary_compacts_accepted_known_presence() -> None:
         "last_confidence": 0.91,
         "samples": 2,
     }]
+
+
+def test_review_summary_records_bottom_contact_from_bbox_or_pose() -> None:
+    summary = RecordingReviewSummary(10.0)
+    summary.observe(0, {
+        "A": {
+            "frame_size": [1920, 1080],
+            "tracks": [{
+                "track_id": 1,
+                "bbox": [100, 400, 300, 930],
+                "pose_keypoints": [[200, 920, 0.9]],
+            }],
+        },
+        "B": {
+            "frame_size": [1920, 1080],
+            "tracks": [{
+                "track_id": 2,
+                "bbox": [100, 200, 300, 600],
+                "pose_keypoints": [[200, 910, 0.8]],
+            }],
+        },
+    }, at_seconds=1.25)
+
+    payload = summary.payload()
+    assert payload["version"] == 4
+    assert payload["cameras"]["A"]["has_bottom_contact"] is True
+    assert payload["cameras"]["B"]["has_bottom_contact"] is True
+    assert payload["cameras"]["A"]["samples_with_bottom_contact"] == 1
+    assert payload["cameras"]["B"]["samples_with_bottom_contact"] == 1
+    assert payload["cameras"]["A"]["first_bottom_contact_at_seconds"] == pytest.approx(1.25)
+    assert payload["cameras"]["B"]["max_bottom_ratio"] > 0.82
 
 
 def test_recorder_recovers_when_sequence_resets(tmp_path, monkeypatch):

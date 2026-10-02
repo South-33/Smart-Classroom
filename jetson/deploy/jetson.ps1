@@ -144,6 +144,26 @@ function Invoke-LocalPassageReviewTool {
     return $output
 }
 
+function Assert-JetsonReviewClockHealthy {
+    $helper = Join-Path $PSScriptRoot "jetson_exec.ps1"
+    $command = @'
+printf '%s\n' "$(timedatectl show -p Timezone --value)" "$(timedatectl show -p NTPSynchronized --value)" "$(timedatectl show -p NTP --value)"
+'@
+    $lines = @(& powershell -NoProfile -ExecutionPolicy Bypass -File $helper -Command $command 6>$null)
+    if ($LASTEXITCODE -ne 0 -or $lines.Count -lt 3) {
+        throw "Could not verify Jetson clock synchronization before Passage review."
+    }
+    $timezone = [string]$lines[-3]
+    $synchronized = [string]$lines[-2]
+    $ntp = [string]$lines[-1]
+    if ($timezone.Trim() -ne "Asia/Phnom_Penh") {
+        throw "Jetson timezone is '$($timezone.Trim())'; expected Asia/Phnom_Penh before Passage review."
+    }
+    if ($synchronized.Trim().ToLowerInvariant() -ne "yes" -or $ntp.Trim().ToLowerInvariant() -ne "yes") {
+        throw "Jetson wall clock is not NTP-synchronized; fix time sync before Passage review."
+    }
+}
+
 function Invoke-CurrentPassageReviewPlanner {
     param(
         [Parameter(Mandatory = $true)]
@@ -902,6 +922,7 @@ trap - EXIT
             if ($reviewArgs.Count -ne $allowedCount) {
                 throw "Usage: .\dev.ps1 jetson passage-review pull --date YYYY-MM-DD [--count 6]"
             }
+            Assert-JetsonReviewClockHealthy
             $prepared = [System.Collections.Generic.List[object]]::new()
             $done = $false
             for ($i = 0; $i -lt $count; $i++) {

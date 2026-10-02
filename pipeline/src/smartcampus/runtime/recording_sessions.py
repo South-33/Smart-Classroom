@@ -29,6 +29,8 @@ from .recording_timing import (
 
 SCHEMA_VERSION = 2
 DEFAULT_RECORDING_FPS = 10.0
+PASSAGE_BOTTOM_CONTACT_RATIO = 0.82
+PASSAGE_POSE_MIN_CONFIDENCE = 0.20
 RECORDING_COMPLETE_MARKER = "recording.complete"
 VALIDATION_AUDIT_MARKER = "validation_audit.marker"
 VALIDATION_AUDIT_COMPLETE_MARKER = "validation_audit.complete"
@@ -50,8 +52,12 @@ class RecordingReviewSummary:
         self._camera_known_labels = {"A": set(), "B": set()}
         self._camera_peak_people = {"A": 0, "B": 0}
         self._camera_person_samples = {"A": 0, "B": 0}
+        self._camera_bottom_contact_samples = {"A": 0, "B": 0}
+        self._camera_max_bottom_ratio = {"A": 0.0, "B": 0.0}
         self._camera_first_person_sample: dict[str, int | None] = {"A": None, "B": None}
         self._camera_last_person_sample: dict[str, int | None] = {"A": None, "B": None}
+        self._camera_first_bottom_contact_sample: dict[str, int | None] = {"A": None, "B": None}
+        self._camera_last_bottom_contact_sample: dict[str, int | None] = {"A": None, "B": None}
         self._known_labels: set[str] = set()
         self._known_presence: dict[tuple[str, str], dict[str, Any]] = {}
         self._unknown_track_keys: set[tuple[str, int]] = set()
@@ -87,7 +93,22 @@ class RecordingReviewSummary:
                 if self._camera_first_person_sample[slot] is None:
                     self._camera_first_person_sample[slot] = int(sample_index)
                 self._camera_last_person_sample[slot] = int(sample_index)
+            frame_size = slot_payload.get("frame_size")
+            frame_height = None
+            if isinstance(frame_size, (list, tuple)) and len(frame_size) == 2:
+                try:
+                    frame_height = float(frame_size[1])
+                except (TypeError, ValueError):
+                    frame_height = None
+            sample_bottom_contact = False
             for track in people:
+                bottom_ratio = _track_bottom_ratio(track, frame_height=frame_height)
+                if bottom_ratio is not None:
+                    self._camera_max_bottom_ratio[slot] = max(
+                        self._camera_max_bottom_ratio[slot], bottom_ratio
+                    )
+                    if bottom_ratio >= PASSAGE_BOTTOM_CONTACT_RATIO:
+                        sample_bottom_contact = True
                 try:
                     track_id = int(track.get("track_id"))
                 except (TypeError, ValueError):
@@ -131,6 +152,11 @@ class RecordingReviewSummary:
                         presence["last_sample_index"] = int(sample_index)
                         presence["last_confidence"] = confidence
                         presence["samples"] = int(presence.get("samples") or 0) + 1
+            if sample_bottom_contact:
+                self._camera_bottom_contact_samples[slot] += 1
+                if self._camera_first_bottom_contact_sample[slot] is None:
+                    self._camera_first_bottom_contact_sample[slot] = int(sample_index)
+                self._camera_last_bottom_contact_sample[slot] = int(sample_index)
 
         if total_people:
             self._peak_people_total = max(self._peak_people_total, total_people)
@@ -216,6 +242,16 @@ class RecordingReviewSummary:
                 "known_labels": sorted(self._camera_known_labels[slot]),
                 "first_person_at_seconds": self._seconds_optional(self._camera_first_person_sample[slot]),
                 "last_person_at_seconds": self._seconds_optional(self._camera_last_person_sample[slot]),
+                "bottom_contact_ratio_threshold": PASSAGE_BOTTOM_CONTACT_RATIO,
+                "samples_with_bottom_contact": self._camera_bottom_contact_samples[slot],
+                "has_bottom_contact": self._camera_bottom_contact_samples[slot] > 0,
+                "max_bottom_ratio": round(self._camera_max_bottom_ratio[slot], 6),
+                "first_bottom_contact_at_seconds": self._seconds_optional(
+                    self._camera_first_bottom_contact_sample[slot]
+                ),
+                "last_bottom_contact_at_seconds": self._seconds_optional(
+                    self._camera_last_bottom_contact_sample[slot]
+                ),
             }
         known_presence = []
         for presence in self._known_presence.values():
@@ -234,7 +270,7 @@ class RecordingReviewSummary:
             )
         known_presence.sort(key=lambda item: (item["identity_label"], item["camera"]))
         return {
-            "version": 3,
+            "version": 4,
             "known_labels": sorted(self._known_labels),
             "known_count": len(self._known_labels),
             "known_presence": known_presence,
@@ -255,6 +291,31 @@ class RecordingReviewSummary:
 
     def _seconds_optional(self, sample_index: int | None) -> float | None:
         return None if sample_index is None else self._seconds(sample_index)
+
+
+def _track_bottom_ratio(track: Mapping[str, Any], *, frame_height: float | None) -> float | None:
+    """Return strongest bbox/pose evidence for how low a person reaches in-frame."""
+    if frame_height is None or frame_height <= 0:
+        return None
+    values: list[float] = []
+    bbox = track.get("bbox")
+    if isinstance(bbox, (list, tuple)) and len(bbox) >= 4:
+        y2 = _safe_float(bbox[3])
+        if y2 is not None:
+            values.append(y2 / frame_height)
+    pose = track.get("pose_keypoints")
+    if isinstance(pose, list):
+        for point in pose:
+            if not isinstance(point, (list, tuple)) or len(point) < 3:
+                continue
+            y = _safe_float(point[1])
+            confidence = _safe_float(point[2])
+            if y is None or confidence is None or confidence < PASSAGE_POSE_MIN_CONFIDENCE:
+                continue
+            values.append(y / frame_height)
+    if not values:
+        return None
+    return max(0.0, min(2.0, max(values)))
 
 
 def _safe_float(value: Any) -> float | None:

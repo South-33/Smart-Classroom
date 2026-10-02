@@ -186,6 +186,12 @@ def prepare_review_video(
         raise ValueError("paired cameras have different encoded frame counts")
     target_width = min(camera_width, int(inside_meta["width"]), int(outside_meta["width"]))
     timing = _timing_summary(session)
+    timing_rows = int(timing.get("source_timing_row_count") or 0)
+    if timing_rows and int(inside_meta["frame_count"]) != timing_rows:
+        raise ValueError(
+            "paired video frame count does not match the source timing index; "
+            "refusing metadata/video-misaligned review media"
+        )
     selected_encoder = "h264_nvenc" if encoder == "auto" and _ffmpeg_has_encoder("h264_nvenc") else encoder
     if selected_encoder == "auto":
         selected_encoder = "libx264"

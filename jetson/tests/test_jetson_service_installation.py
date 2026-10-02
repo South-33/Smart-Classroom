@@ -428,6 +428,10 @@ def test_passage_review_pull_is_a_simple_background_buffer_over_next() -> None:
     front_door = (ROOT / "jetson/deploy/jetson.ps1").read_text(encoding="utf-8")
 
     assert 'if ($reviewAction -eq "pull")' in front_door
+    assert "function Assert-JetsonReviewClockHealthy" in front_door
+    assert "NTPSynchronized" in front_door
+    assert "Asia/Phnom_Penh" in front_door
+    assert "Assert-JetsonReviewClockHealthy" in front_door
     assert 'passage-review next --date $dateValue' in front_door
     assert '$count = 6' in front_door
     assert '$count -gt 24' in front_door

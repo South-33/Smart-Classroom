@@ -880,6 +880,103 @@ def test_day_plan_filters_modern_one_sided_camera_activity_from_blind_queue(tmp_
     assert not (tmp_path / "reviews" / one_sided.name).exists()
 
 
+def test_day_plan_filters_missing_bottom_contact_when_geometry_is_available(tmp_path: Path) -> None:
+    root = tmp_path / "recordings"
+    good = root / "20260924_110000_good"
+    bad = root / "20260924_120000_bad"
+    for session in (good, bad):
+        session.mkdir(parents=True)
+
+    def manifest(*, outside_bottom: bool) -> dict:
+        cameras = {}
+        for slot, role, bottom in (
+            ("A", "inside_cam", True),
+            ("B", "outside_cam", outside_bottom),
+        ):
+            cameras[slot] = {
+                "role": role,
+                "summary": {
+                    "samples_with_people": 8,
+                    "peak_people": 1,
+                    "has_bottom_contact": bottom,
+                    "samples_with_bottom_contact": 4 if bottom else 0,
+                    "max_bottom_ratio": 0.92 if bottom else 0.71,
+                },
+            }
+        return {
+            "duration_seconds": 20,
+            "cameras": {slot: {"role": row["role"]} for slot, row in cameras.items()},
+            "review_summary": {
+                "has_people": True,
+                "peak_people": 1,
+                "passage_events": [],
+                "cameras": {slot: row["summary"] for slot, row in cameras.items()},
+            },
+        }
+
+    (good / "manifest.json").write_text(json.dumps(manifest(outside_bottom=True)), encoding="utf-8")
+    (bad / "manifest.json").write_text(json.dumps(manifest(outside_bottom=False)), encoding="utf-8")
+
+    result = day_plan(
+        root,
+        date="2026-09-24",
+        benchmark_manifest=None,
+        review_root=tmp_path / "reviews",
+        selection_integrity="candidate_blind_navigation",
+    )
+
+    assert [row["session_id"] for row in result["candidates"]] == [good.name]
+    assert result["summary"]["metadata_filtered_missing_bottom_contact_count"] == 1
+    bad_row = next(row for row in result["sessions"] if row["session_id"] == bad.name)
+    assert bad_row["paired_camera_activity"] is True
+    assert bad_row["paired_bottom_contact"] is False
+    assert bad_row["candidate_blind_skip_reason"] == (
+        "bottom-contact person evidence was not observed on both cameras"
+    )
+
+
+def test_day_plan_filters_known_timing_integrity_mismatch(tmp_path: Path) -> None:
+    root = tmp_path / "recordings"
+    session = root / "20260924_130000_bad_timing"
+    session.mkdir(parents=True)
+    manifest = {
+        "duration_seconds": 20,
+        "paired_samples": 20,
+        "cameras": {"A": {"role": "inside_cam"}, "B": {"role": "outside_cam"}},
+        "timing": {
+            "quality": "source_indexed",
+            "sample_count": 19,
+            "wall_clock_adjusted": False,
+        },
+        "review_summary": {
+            "has_people": True,
+            "peak_people": 1,
+            "passage_events": [],
+            "cameras": {
+                "A": {"samples_with_people": 5, "has_bottom_contact": True, "samples_with_bottom_contact": 3},
+                "B": {"samples_with_people": 5, "has_bottom_contact": True, "samples_with_bottom_contact": 3},
+            },
+        },
+    }
+    (session / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+
+    result = day_plan(
+        root,
+        date="2026-09-24",
+        benchmark_manifest=None,
+        review_root=tmp_path / "reviews",
+        selection_integrity="candidate_blind_navigation",
+    )
+
+    assert result["candidates"] == []
+    row = result["sessions"][0]
+    assert row["timing_integrity"] is False
+    assert row["candidate_blind_skip_reason"] == (
+        "recording timing rows do not match the saved paired-media stream"
+    )
+    assert result["summary"]["metadata_filtered_timing_integrity_count"] == 1
+
+
 def test_day_plan_candidate_blind_deep_metadata_ignores_passage_output(tmp_path: Path) -> None:
     root = tmp_path / "recordings"
     session = root / "20260924_090000_event"
