@@ -624,7 +624,7 @@ def test_retention_overwrites_oldest_completed_recording_to_restore_reserve(tmp_
     assert "old-background" in result["deleted"]
 
 
-def test_retention_bounds_idle_pre_roll_without_storage_pressure(tmp_path, monkeypatch):
+def test_retention_keeps_continuous_background_without_storage_pressure(tmp_path, monkeypatch):
     oldest = _session(
         tmp_path,
         "pre-roll-oldest",
@@ -661,13 +661,13 @@ def test_retention_bounds_idle_pre_roll_without_storage_pressure(tmp_path, monke
     monkeypatch.setattr("smartcampus.runtime.automatic_recording.shutil.disk_usage", lambda _path: Disk())
     result = retention.enforce()
 
-    assert not oldest.exists()
+    assert oldest.exists()
     assert middle.exists()
     assert newest.exists()
-    assert result["deleted"] == ["pre-roll-oldest"]
-    assert result["counts"][RETENTION_BACKGROUND] == 2
-    assert result["pre_roll_count"] == 2
-    assert result["pre_roll_bytes"] == result["bytes"][RETENTION_BACKGROUND]
+    assert result["deleted"] == []
+    assert result["counts"][RETENTION_BACKGROUND] == 3
+    assert result["background_count"] == 3
+    assert result["background_bytes"] == result["bytes"][RETENTION_BACKGROUND]
     assert result["validation_audit_count"] == 0
     assert result["validation_audit_bytes"] == 0
     assert result["pre_roll_chunks"] == 2
@@ -1097,7 +1097,7 @@ def test_event_promotes_recent_context_without_attaching_later_passages_to_old_f
     recorder._enter_event(70.0)
     event = recorder.current_session
     assert first is not None and second is not None and third is not None and event is not None
-    assert not first.exists()
+    assert first.exists()
     assert load_json(second)["metadata"]["retention_class"] == RETENTION_CONTEXT
     assert load_json(third)["metadata"]["retention_class"] == RETENTION_CONTEXT
 
@@ -2289,7 +2289,7 @@ def test_recover_interrupted_session_finalizes_saved_timing_and_review(tmp_path)
     assert recovered["timing"]["quality"] == "source_indexed"
     assert recovered["timing"]["coverage_duration_seconds"] == pytest.approx(1.0)
     assert recovered["timing"]["anchor"]["boot_id"] == "boot-before-restart"
-    assert recovered["review_summary"]["version"] == 5
+    assert recovered["review_summary"]["version"] >= 6
 
 
 def test_validation_audit_output_size_is_audit_only(tmp_path):

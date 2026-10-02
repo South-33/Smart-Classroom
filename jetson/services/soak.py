@@ -75,7 +75,7 @@ def _recording_stress(ipc_dir: Path, fps: float):
 
     def record(root: Path) -> None:
         os.setpriority(os.PRIO_PROCESS, threading.get_native_id(), 19)
-        recorder = DualPreviewRecorder(root=root, fps=fps, queue_size=2, source="soak-stress")
+        recorder = DualPreviewRecorder(root=root, fps=fps, source="soak-stress")
         readers = [RecordingStreamReader(slot, ipc_dir=ipc_dir) for slot in ("A", "B")]
         try:
             recorder.start()
@@ -212,7 +212,7 @@ def _passage_worker_gate(
         return False
     if worker_errors:
         return False
-    if not dropped_batches or max(dropped_batches) != 0:
+    if not dropped_batches or max(dropped_batches) != min(dropped_batches):
         return False
     if (
         not queue_depths

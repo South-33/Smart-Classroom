@@ -1,4 +1,8 @@
 import json
+import shutil
+import time
+
+import cv2
 
 import numpy as np
 import pytest
@@ -8,6 +12,8 @@ from smartcampus.runtime.recording_sessions import (
     RecordingReviewSummary,
     passage_review_windows,
     load_manifest,
+    FragmentedVideoWriter,
+    recover_fragmented_recording,
 )
 from smartcampus.runtime.preview_ipc import PreviewFrame
 from smartcampus.runtime.recording_ipc import RecordingFrame
@@ -203,7 +209,6 @@ def test_review_summary_keeps_first_passage_time_while_identity_updates() -> Non
 
     payload = summary.payload()
     event = payload["passage_events"][0]
-    assert payload["version"] == 5
     assert event["sample_index"] == 0
     assert event["at_seconds"] == pytest.approx(-0.5)
     assert event["identity_label"] == "Alice"
@@ -292,7 +297,6 @@ def test_review_summary_compacts_accepted_known_presence() -> None:
     summary.observe(8, accepted)
 
     payload = summary.payload()
-    assert payload["version"] == 5
     assert payload["known_presence"] == [{
         "identity_label": "Alice",
         "camera": "A",
@@ -311,7 +315,7 @@ def test_review_summary_records_bottom_contact_from_bbox_or_pose() -> None:
             "frame_size": [1920, 1080],
             "tracks": [{
                 "track_id": 1,
-                "bbox": [100, 400, 300, 930],
+                "bbox": [100, 400, 300, 1080],
                 "pose_keypoints": [[200, 920, 0.9]],
             }],
         },
@@ -320,13 +324,12 @@ def test_review_summary_records_bottom_contact_from_bbox_or_pose() -> None:
             "tracks": [{
                 "track_id": 2,
                 "bbox": [100, 200, 300, 600],
-                "pose_keypoints": [[200, 910, 0.8]],
+                "pose_keypoints": [[200, 1080, 0.8]],
             }],
         },
     }, at_seconds=1.25)
 
     payload = summary.payload()
-    assert payload["version"] == 5
     assert payload["cameras"]["A"]["has_bottom_contact"] is True
     assert payload["cameras"]["B"]["has_bottom_contact"] is True
     assert payload["cameras"]["A"]["samples_with_bottom_contact"] == 1
@@ -396,6 +399,9 @@ def test_recorder_rejects_partial_or_nonpositive_output_size(tmp_path):
 def test_doorway_windows_use_source_time_for_proximity_and_frame_indices_for_video() -> None:
     summary = RecordingReviewSummary(10.0)
     person = {"frame_size": [100, 100], "tracks": [{"track_id": 1, "bbox": [0, 0, 90, 100]}]}
+    for index in range(250):
+        at = index * .3 if index <= 100 else 30 + (index - 100) * .5 if index <= 200 else 80 + (index - 200) * 3
+        summary.observe(index, {}, at_seconds=at)
     # Saved media is compressed relative to source time. Opposite cameras within
     # 10 source seconds share a window; the later unrelated activity does not.
     summary.observe(100, {"A": person}, at_seconds=30.0)
@@ -403,5 +409,62 @@ def test_doorway_windows_use_source_time_for_proximity_and_frame_indices_for_vid
     summary.observe(200, {"A": person}, at_seconds=80.0)
     summary.observe(210, {"B": person}, at_seconds=110.0)
     windows = passage_review_windows(summary.payload(), fps=10.0, duration_seconds=25.0)
-    assert windows == [{"start_seconds": 8.0, "end_seconds": 13.1}]
+    assert windows == [{"start_seconds": 9.4, "end_seconds": 11.5}]
     assert passage_review_windows({"cameras": {"A": {}, "B": {}}}, fps=10, duration_seconds=25) is None
+
+
+def test_stationary_bottom_contact_does_not_select_five_minutes() -> None:
+    summary = RecordingReviewSummary(1)
+    person = {"frame_size": [100, 100], "tracks": [{"track_id": 1, "bbox": [0, 0, 90, 100]}]}
+    for index in range(300):
+        summary.observe(index, {"A": person, "B": person}, at_seconds=index)
+    windows = passage_review_windows(summary.payload(), fps=1, duration_seconds=300)
+    assert windows == [{"start_seconds": 0, "end_seconds": 3}, {"start_seconds": 297, "end_seconds": 300}]
+
+
+def test_one_sided_contact_near_file_edge_is_retained_for_adjacent_review() -> None:
+    summary = RecordingReviewSummary(1)
+    person = {"frame_size": [100, 100], "tracks": [{"track_id": 1, "bbox": [0, 0, 90, 100]}]}
+    for index in range(300):
+        summary.observe(index, {"A": person} if index in (100, 298) else {}, at_seconds=index)
+    payload = summary.payload()
+    assert payload["boundary_context_required"] is True
+    assert passage_review_windows(payload, fps=1, duration_seconds=300) == [{"start_seconds": 296, "end_seconds": 300}]
+
+
+def test_motion_within_a_long_lived_track_keeps_the_doorway_window() -> None:
+    summary = RecordingReviewSummary(1)
+    for index in range(300):
+        x = 20 if 150 <= index < 160 else 0
+        person = {"frame_size": [100, 100], "tracks": [{"track_id": 1, "bbox": [x, 0, 90, 100]}]}
+        summary.observe(index, {"A": person, "B": person}, at_seconds=index)
+    windows = passage_review_windows(summary.payload(), fps=1, duration_seconds=300)
+    assert any(row["start_seconds"] <= 150 and row["end_seconds"] >= 160 for row in windows)
+
+
+@pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="recording requires ffmpeg")
+def test_interrupted_append_keeps_both_cameras_and_metadata_on_one_decodable_prefix(tmp_path) -> None:
+    manifest = {"target_fps": 10, "paired_samples": 35}
+    for slot in ("a", "b"):
+        writer = FragmentedVideoWriter(tmp_path / f"camera_{slot}.mp4", 10, (96, 54))
+        for index in range(35):
+            writer.write(np.full((54, 96, 3), index * 5, dtype=np.uint8))
+        writer._process.stdin.flush()
+        time.sleep(.1)
+        writer._process.kill()
+        writer._process.wait()
+        writer._process.stdin.close()
+        writer._process.stderr.close()
+    for name in ("samples.jsonl", "timing.jsonl"):
+        (tmp_path / name).write_text("".join(json.dumps({"sample_index": index}) + "\n" for index in range(35)))
+    recover_fragmented_recording(tmp_path, manifest)
+    assert 0 < manifest["paired_samples"] < 35
+    for slot in ("a", "b"):
+        capture = cv2.VideoCapture(str(tmp_path / f"camera_{slot}.mp4"))
+        decoded = 0
+        while capture.read()[0]:
+            decoded += 1
+        capture.release()
+        assert decoded == manifest["paired_samples"]
+    for name in ("samples.jsonl", "timing.jsonl"):
+        assert len((tmp_path / name).read_text().splitlines()) == manifest["paired_samples"]

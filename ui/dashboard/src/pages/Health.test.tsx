@@ -131,8 +131,8 @@ it("shows recorder headroom above the protected storage reserve", async () => {
         context: 2 * 1024 ** 3,
         event: 80 * 1024 ** 3,
       },
-      pre_roll_bytes: 24 * 1024 ** 2,
-      pre_roll_count: 3,
+      background_bytes: 24 * 1024 ** 2,
+      background_count: 3,
       pre_roll_fps: 2,
       pre_roll_chunk_seconds: 30,
       pre_roll_chunks: 2,
@@ -148,7 +148,7 @@ it("shows recorder headroom above the protected storage reserve", async () => {
   expect(storage?.querySelector(":scope > strong")?.textContent).toContain("6.0");
   expect(storage?.textContent).toContain("headroom");
   expect(storage?.textContent).toContain("Protected reserve");
-  expect(storage?.textContent).toContain("Pre-roll buffer");
+  expect(storage?.textContent).toContain("Background footage");
   expect(storage?.textContent).toContain("3 sessions");
   expect(storage?.textContent).toContain("Validation audits");
   expect(storage?.textContent).toContain("148 sessions");

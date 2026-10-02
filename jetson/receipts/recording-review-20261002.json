@@ -1,0 +1,60 @@
+{
+  "date": "2026-10-02",
+  "decision": "Append compressed one-second MP4 fragments and retain low-rate background coverage until storage pressure; present a continuous timeline independently of physical files.",
+  "format_probe": {
+    "platform": "production Jetson with live services running",
+    "frame_size": [960, 540],
+    "frames_per_format": 45,
+    "fps": 15,
+    "raw_json": {"cpu_ms_per_frame": 18.903, "two_cameras_gib_per_hour": 208.571},
+    "raw_binary": {"cpu_ms_per_frame": 1.758, "two_cameras_gib_per_hour": 156.426},
+    "previous_mp4v": {"cpu_ms_per_frame": 8.084, "two_cameras_gib_per_hour": 0.443},
+    "fragmented_mpeg4_q5": {"cpu_ms_per_frame": 18.361, "two_cameras_gib_per_hour": 0.241},
+    "note": "Storage projections are scene-dependent. Q5 was exploratory; production uses Q3. Fragmentation improves recovery, not CPU throughput. Raw appends require excessive storage."
+  },
+  "production_writer_probe": {
+    "codec": "mpeg4",
+    "quality": 3,
+    "frames_submitted": 45,
+    "frames_decoded_after_normal_close": 45,
+    "wall_ms_per_frame": 11.293,
+    "cpu_ms_per_frame": 15.456,
+    "bytes_per_frame": 1445.622,
+    "note": "A different retained frame sample was used from the format comparison; do not infer a quality or throughput improvement from the different encoded size."
+  },
+  "forced_encoder_termination": {
+    "frames_submitted_per_camera": 45,
+    "previous_unfinished_mp4_decodable_frames": 0,
+    "fragmented_mp4_recovered_frames_per_camera": 30,
+    "recovered_timing_rows": 30,
+    "recovered_sample_rows": 30,
+    "paired_prefix_aligned": true,
+    "limit": "Process termination was tested, not a physical power cut. An unfinished fragment can be lost."
+  },
+  "live_stress": {
+    "duration_seconds": 60.011,
+    "normal_services_running": true,
+    "additional_recording_target_fps": 15,
+    "submitted_and_written_pairs": 894,
+    "dropped_pairs": 0,
+    "source_misses": 2,
+    "camera_fps_median": {"A": 30, "B": 30},
+    "combined_fps_min_median_max": [59, 60, 61],
+    "pair_rate_median": 29.967,
+    "service_pid_changes": 0,
+    "service_restart_counter_changes": 0,
+    "new_passage_worker_drops": 0,
+    "passed": true,
+    "first_probe_correction": "The first stress writer overrode the common four-pair buffer with two and dropped one pair on startup. The Passage health check also treated three unchanged historical drops as new failures. Removing that buffer override and checking counter changes produced this passing repeat."
+  },
+  "review_navigation": {
+    "retained_frozen_cases_checked": 43,
+    "known_crossing_intervals_checked": 17,
+    "known_crossing_intervals_omitted": 0,
+    "stationary_300_second_fixture_selected_seconds": 6,
+    "inspection_densities_verified": [1, 4, 8],
+    "maximum_player_clip_seconds": 120,
+    "batch_save_verified": "Two existing native-observation benchmark reviews were resaved through SSH, bundled, wired idempotently, acknowledged and retired without new visual judgments.",
+    "limits": "Known-crossing retention does not measure unseen recall. Gemini labeling accuracy and an optimal sampling density were not measured. File-edge contact requires adjacent-footage review; a clipped crossing must not become a negative."
+  }
+}

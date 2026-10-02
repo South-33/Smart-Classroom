@@ -28,7 +28,8 @@ param(
     [string]$RemotePath,
     [string]$KeyPath,
     [switch]$NoCd,
-    [switch]$NoVenv
+    [switch]$NoVenv,
+    [switch]$CaptureOutput
 )
 
 $ErrorActionPreference = "Stop"
@@ -84,7 +85,8 @@ Invoke-JetsonSshScript `
     -ScriptText $scriptText `
     -HostName $HostName `
     -User $User `
-    -KeyPath $KeyPath
+    -KeyPath $KeyPath `
+    -CaptureOutput:$CaptureOutput
 
 # Callers historically inspect LASTEXITCODE because this helper used native
 # scp/ssh directly. ProcessStartInfo does not update it, so preserve the public

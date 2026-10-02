@@ -77,11 +77,11 @@ def test_prepare_review_video_preserves_motion_and_source_binding(tmp_path: Path
     assert package["timing"]["source_timing_index_present"] is True
     assert package["timing"]["max_pair_skew_ms"] > 0.0
     assert package["review_contract"]["label_timebase"] == (
-        "review.mp4 player seconds; save maps segments to source time"
+        "specified media player seconds; save maps clips and refinements to source time"
     )
     assert package["agent_controls"]["inspection_fps_default"] == 4.0
-    assert package["agent_controls"]["inspection_fps_min"] == 2.0
-    assert package["agent_controls"]["inspection_fps_max"] == 30.0
+    assert package["agent_controls"]["inspection_fps_min"] == 1.0
+    assert package["agent_controls"]["inspection_fps_max"] == 8.0
     assert package["agent_controls"]["refinement_optional"] is True
     assert package["video"]["layout"] == "left=outside,right=inside"
     video = output / package["video"]["path"]
@@ -95,7 +95,7 @@ def test_prepare_review_video_preserves_motion_and_source_binding(tmp_path: Path
     finally:
         cap.release()
     assert (output / "package.json").is_file()
-    assert sorted(path.name for path in output.iterdir()) == ["package.json", "review.mp4"]
+    assert sorted(path.name for path in output.iterdir()) == ["package.json", package["video"]["path"]]
 
 
 def test_prepare_reuses_matching_cached_package(tmp_path: Path) -> None:
@@ -149,10 +149,11 @@ def test_refine_review_video_slows_short_window_for_dense_static_sampling(tmp_pa
     _write_video(session / "camera_b.mp4", fps=10.0, frames=40, offset=20)
     _write_timing(session / "timing.jsonl", frames=40, fps=10.0)
     package_dir = tmp_path / "package"
-    prepare_review_video(session, package_dir)
+    package = prepare_review_video(session, package_dir)
 
     refinement = refine_review_video(
         package_dir,
+        media=package["video"]["path"],
         start_seconds=4.0,
         end_seconds=8.0,
         inspection_fps=8.0,
@@ -248,16 +249,16 @@ def test_stage_agent_workspace_exposes_only_video(tmp_path: Path) -> None:
     _write_video(session / "camera_a.mp4")
     _write_video(session / "camera_b.mp4", offset=20)
     package_dir = tmp_path / "package"
-    prepare_review_video(session, package_dir)
+    package = prepare_review_video(session, package_dir)
     workspace = tmp_path / "agent-workspace"
 
     result = stage_agent_workspace(package_dir, workspace)
 
-    assert result["visible_files"] == ["review.mp4"]
+    assert result["visible_files"] == [package["video"]["path"]]
     assert result["disposable_workspace"] is True
-    assert sorted(path.name for path in workspace.iterdir()) == ["review.mp4"]
+    assert sorted(path.name for path in workspace.iterdir()) == result["visible_files"]
     assert (package_dir / "package.json").is_file()
-    assert sorted(path.name for path in package_dir.iterdir()) == ["package.json", "review.mp4"]
+    assert sorted(path.name for path in package_dir.iterdir()) == ["package.json", package["video"]["path"]]
 
 
 def test_current_benchmark_materialization_uses_canonical_output_roots() -> None:
@@ -273,7 +274,7 @@ def test_current_benchmark_materialization_uses_canonical_output_roots() -> None
         if source_dir:
             assert source_dir.startswith("output/passage/benchmark_sources/")
         if trace_dir:
-            assert trace_dir.startswith("output/passage/replays/")
+            assert trace_dir.startswith(("output/passage/replays/", "output/passage/jetson_reviews/"))
 
 
 @pytest.mark.parametrize("fps", [10, 15])
@@ -285,6 +286,8 @@ def test_trimmed_review_maps_labels_without_covering_omitted_gaps(tmp_path: Path
     _write_video(session / "camera_b.mp4", fps=fps, frames=16 * fps, offset=40)
     _write_timing(session / "timing.jsonl", frames=16 * fps, fps=fps)
     summary = RecordingReviewSummary(fps)
+    for index in range(16 * fps):
+        summary.observe(index, {}, at_seconds=index / fps)
     person = {"frame_size": [100, 100], "tracks": [{"track_id": 1, "bbox": [0, 0, 90, 100]}]}
     summary.observe(3 * fps, {"A": person, "B": person}, at_seconds=3)
     summary.observe(14 * fps, {"A": person, "B": person}, at_seconds=14)
@@ -296,15 +299,51 @@ def test_trimmed_review_maps_labels_without_covering_omitted_gaps(tmp_path: Path
     assert package["video"]["frame_count"] == 8 * fps + 1
     assert package["video"]["duration_seconds"] == pytest.approx(duration, abs=.01)
     assert map_video_time(output, seam)["session_seconds"] == pytest.approx(12)
-    mapped = map_review_decisions(output, {"decisions": [
+    mapped = map_review_decisions(output, {"media": package["video"]["path"], "decisions": [
         {"truth": "no_crossing", "start_seconds": 0, "end_seconds": duration},
     ]})
     assert len(mapped["decisions"]) == 2
     assert (mapped["decisions"][0]["start_seconds"], mapped["decisions"][0]["end_seconds"]) == pytest.approx((1, 5 + 1 / fps))
     assert (mapped["decisions"][1]["start_seconds"], mapped["decisions"][1]["end_seconds"]) == pytest.approx((12, 16))
     with pytest.raises(ValueError, match="omitted gap"):
-        map_review_decisions(output, [{"truth": "entry", "start_seconds": seam - .4, "end_seconds": seam + .4}])
-    refinement = refine_review_video(output, start_seconds=seam, end_seconds=seam + 4)
+        map_review_decisions(output, [{"media": package["video"]["path"], "truth": "entry", "start_seconds": seam - .4, "end_seconds": seam + .4}])
+    refinement = refine_review_video(output, media=package["video"]["path"], start_seconds=seam, end_seconds=seam + 4)
     assert refinement["inspection_fps"] == 4
     assert refinement["refined_duration_seconds"] == pytest.approx(4)
     assert map_refinement_time(Path(refinement["path"]), 2)["session_seconds"] == pytest.approx(12.5)
+
+
+@pytest.mark.parametrize("density", [1, 4, 8])
+def test_bounded_clips_map_local_and_refined_times_without_reviewer_math(tmp_path: Path, density: int) -> None:
+    session = tmp_path / "session"
+    session.mkdir()
+    _write_video(session / "camera_a.mp4", fps=2, frames=260)
+    _write_video(session / "camera_b.mp4", fps=2, frames=260, offset=20)
+    directory = tmp_path / "package"
+    package = prepare_review_video(session, directory, inspection_fps=density, encoder="libx264")
+    clips = package["clips"]
+    assert len(clips) == (130 * density + 119) // 120
+    assert all(row["duration_seconds"] <= 120.001 for row in clips)
+    assert sum(row["frame_count"] for row in clips) == 260
+    clip = clips[-1]
+    payload = {"media": clip["path"], "decisions": [{"truth": "entry", "start_seconds": 0, "end_seconds": 4,
+        "count": 2, "details": {"track_fragments": [{"camera": "outside", "track_id": 3, "at_seconds": 2}], "scenario": "back to back"}}]}
+    mapped = map_review_decisions(directory, payload)["decisions"][0]
+    assert mapped["start_seconds"] == pytest.approx(clip["overview_start_seconds"] / density)
+    assert mapped["details"]["track_fragments"][0]["at_seconds"] == pytest.approx((clip["overview_start_seconds"] + 2) / density)
+    refinement = refine_review_video(directory, media=clip["path"], start_seconds=0, end_seconds=4, inspection_fps=8)
+    refined_media = str(Path(refinement["path"]).relative_to(directory)).replace("\\", "/")
+    refined = map_review_decisions(directory, {"media": refined_media, "decisions": [{"truth": "entry", "start_seconds": 0, "end_seconds": 8 / density}]})
+    assert refined["decisions"][0]["end_seconds"] == pytest.approx((clip["overview_start_seconds"] + 1) / density)
+    with pytest.raises(ValueError, match="specify media"):
+        map_review_decisions(directory, [{"truth": "entry", "start_seconds": 0, "end_seconds": 1}])
+    original = (directory / "package.json").read_text()
+    changed = json.loads(original)
+    changed["timing"]["slowdown_factor"] = 8 if density != 8 else 4
+    (directory / "package.json").write_text(json.dumps(changed))
+    with pytest.raises(ValueError, match="binding changed"):
+        map_review_decisions(directory, payload)
+    (directory / "package.json").write_text(original)
+    (directory / clip["path"]).write_bytes(b"changed")
+    with pytest.raises(ValueError, match="media bytes changed"):
+        map_review_decisions(directory, payload)

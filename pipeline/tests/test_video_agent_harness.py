@@ -1,5 +1,6 @@
 import base64
 import gzip
+import hashlib
 import json
 from pathlib import Path
 import subprocess
@@ -30,6 +31,9 @@ from pipeline.validation.video_agent_harness import (
     plan_from_safe_samples,
     promote_passage_review,
     wire_passage_benchmark_truth,
+    save_sessions,
+    wire_review_bundle,
+    finish_sessions,
     freeze_recording_observations,
     refine_review_batch,
     release_review_claims_by_owner,
@@ -48,6 +52,54 @@ from pipeline.validation.video_agent_harness import (
     _compact_cli_result,
 )
 from smartcampus.runtime.recording_sessions import REVIEW_LEASE_MARKER
+
+
+def test_batch_save_preserves_durable_truth_until_wiring_and_keeps_group_details(tmp_path: Path) -> None:
+    root = tmp_path / "recordings"
+    review_root = tmp_path / "reviews"
+    decisions = []
+    for number in (1, 2):
+        session = root / f"20261002_01020{number}_abcd1234"
+        session.mkdir(parents=True)
+        _write_video(session / "camera_a.mp4", frames=20)
+        _write_video(session / "camera_b.mp4", frames=20, offset=20)
+        rows = []
+        for index in range(20):
+            row = {"sample_index": index, "tracks": {}}
+            for slot in ("A", "B"):
+                row[slot] = {"frame_index": 100 + index, "captured_at_ns": 1_000_000_000 + index * 100_000_000,
+                             "engine_run_id": "run", "tracker_lifecycle": {}}
+                row["tracks"][slot] = {"frame_size": [96, 54], "tracks": []}
+            rows.append(row)
+        (session / "samples.jsonl").write_text("".join(json.dumps(row) + "\n" for row in rows))
+        (session / "manifest.json").write_text(json.dumps({"samples_file": "samples.jsonl", "paired_samples": 20}))
+        source = {role: hashlib.sha256((session / name).read_bytes()).hexdigest() for role, name in (("inside", "camera_a.mp4"), ("outside", "camera_b.mp4"))}
+        decisions.append({"session_id": session.name, "source_videos": source,
+            "decisions": [{"case_id": "group", "truth": "entry", "count": 2, "start_seconds": .5, "end_seconds": 1.5,
+                           "details": {"scenario": "back to back", "track_fragments": [{"camera": "outside", "track_id": 3}, {"camera": "inside", "track_id": 9}]}},
+                          {"action": "defer", "start_seconds": 1.6, "end_seconds": 1.9, "reason": "camera missed the trailing person"}]})
+    staged = save_sessions(root, review_root, {"sessions": decisions})
+    for row in staged["sessions"]:
+        directory = review_root / row["session_id"]
+        truth = json.loads((directory / "frozen_truth.json").read_text())
+        assert [event["event_id"] for event in truth["events"]] == ["group:p01", "group:p02"]
+        assert truth["events"][0]["details"]["track_fragments"][1]["track_id"] == 9
+        state = json.loads((directory / "review.json").read_text())
+        assert state.get("sweep", {}).get("status") != "complete"
+        assert state["deferred_intervals"][0]["reason"] == "other"
+        assert "trailing person" in state["deferred_intervals"][0]["notes"]
+    archive = Path(staged["archive"])
+    manifest = tmp_path / "benchmark.json"
+    manifest.write_text(json.dumps({"sessions": []}))
+    with pytest.raises(FileNotFoundError):
+        wire_review_bundle(archive, tmp_path / "mirror", tmp_path / "missing.json")
+    assert all((review_root / row["session_id"] / "frozen_truth.json").is_file() for row in staged["sessions"])
+    wired = wire_review_bundle(archive, tmp_path / "mirror", manifest)
+    # The same staged bytes are safe to retry after a transfer/completion failure.
+    assert wire_review_bundle(archive, tmp_path / "mirror", manifest) == wired
+    finished = finish_sessions(review_root, {"sessions": wired["sessions"], "archive": staged["archive"]})
+    assert all(row["state"]["sweep"]["status"] == "complete" for row in finished["sessions"])
+    assert not archive.exists()
 
 
 def test_dense_overviews_chunk_long_native_sequences(tmp_path: Path) -> None:

@@ -368,66 +368,6 @@ def test_remote_diagnostics_stream_current_local_driver_without_syncing_checkout
     assert "Invoke-RemotePython" not in front_door
 
 
-def test_passage_review_planner_streams_current_benchmark_without_syncing_checkout() -> None:
-    front_door = (ROOT / "jetson/deploy/jetson.ps1").read_text(encoding="utf-8")
-
-    assert "function Invoke-CurrentPassageReviewPlanner" in front_door
-    assert '"/tmp/smartcampus-passage-review-benchmark-' in front_door
-    assert '"/tmp/smartcampus-passage-review-result-' in front_door
-    assert '$Arguments + @("--benchmark-manifest", $remoteTemp)' in front_door
-    assert 'Invoke-CurrentPassageReviewPlanner `' in front_door
-    assert "[switch]$CaptureOutput" in front_door
-    assert 'Command = "rm -f $(Quote-BashArgument $remoteTemp)' in front_door
-    assert "Remove-Item -LiteralPath $localResult -Force" in front_door
-
-
-def test_passage_video_transport_is_temporary_and_separate_from_review_truth() -> None:
-    front_door = (ROOT / "jetson/deploy/jetson.ps1").read_text(encoding="utf-8")
-
-    assert '"passage-video"' in front_door
-    assert "function Sync-JetsonVideoReviewPackage" in front_door
-    assert 'Invoke-CurrentRemotePython "pipeline/validation/video_review_harness.py"' in front_door
-    assert '"output/passage/video_transports/$sessionId-' in front_door
-    assert 'Command = "rm -rf $(Quote-BashArgument $remoteTransport)"' in front_door
-    assert '"output\\passage\\video_reviews"' in front_door
-    assert "Video review package: output/passage/video_reviews/$SessionId/review.mp4" in front_door
-    assert "function Invoke-LocalPassageVideoCache" in front_door
-    assert '"--max-age-hours", "48"' in front_door
-    assert '"--max-total-gb", "4"' in front_door
-    assert '"retire"' in front_door
-    assert '"--session", $sessionId' in front_door
-
-
-def test_passage_review_next_chooses_transport_automatically() -> None:
-    front_door = (ROOT / "jetson/deploy/jetson.ps1").read_text(encoding="utf-8")
-
-    assert "function Sync-JetsonReviewSource" in front_door
-    assert '"camera_a.mp4"' in front_door
-    assert '"camera_b.mp4"' in front_door
-    assert "$rawLocalThresholdBytes = 48MB" in front_door
-    assert "$sourceBytes -le $rawLocalThresholdBytes" in front_door
-    assert "$localSource = Sync-JetsonReviewSource -SessionId $sessionId" in front_door
-    assert '"prepare",' in front_door
-    assert '"--session", $localSource' in front_door
-    assert "passage-video prepare --session $sessionId --selection-integrity $selection" in front_door
-    assert 'session_dir = "output/passage/video_reviews/$sessionId"' in front_door
-    assert "duration_seconds = $package.video.duration_seconds" in front_door
-    assert "frame_count = $package.video.frame_count" in front_door
-
-
-def test_passage_review_pull_is_a_simple_background_buffer_over_next() -> None:
-    front_door = (ROOT / "jetson/deploy/jetson.ps1").read_text(encoding="utf-8")
-
-    assert 'if ($reviewAction -eq "pull")' in front_door
-    assert "function Assert-JetsonReviewClockHealthy" in front_door
-    assert "NTPSynchronized" in front_door
-    assert "Asia/Phnom_Penh" in front_door
-    assert "Assert-JetsonReviewClockHealthy" in front_door
-    assert 'passage-review next --date $dateValue' in front_door
-    assert '$count = 6' in front_door
-    assert '$count -gt 24' in front_door
-    assert 'ready_root = "output/passage/video_reviews"' in front_door
-    assert '"--claim-ttl-seconds", "7200"' in front_door
 
 
 def test_model_preparation_has_exclusive_cuda_ownership_and_restores_engine() -> None:

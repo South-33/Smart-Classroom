@@ -51,6 +51,7 @@ def test_passage_worker_gate_requires_lossless_progressing_evidence():
         "processed_batches": [100, 129],
     }
     assert module._passage_worker_gate(**kwargs) is True
+    assert module._passage_worker_gate(**(kwargs | {"dropped_batches": [3, 3]})) is True
 
     assert module._passage_worker_gate(
         **(kwargs | {"dropped_batches": [0, 1]})

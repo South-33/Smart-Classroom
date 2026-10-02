@@ -17,12 +17,15 @@ from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
 import math
+import os
 import re
 from dataclasses import dataclass
 from pathlib import Path
 import shutil
 import sys
 import time
+import tarfile
+import tempfile
 from typing import Any, Mapping, Sequence
 
 import cv2
@@ -34,7 +37,7 @@ if str(_PIPELINE_SRC) not in sys.path:
     sys.path.insert(0, str(_PIPELINE_SRC))
 
 from smartcampus.runtime.recording_sidecars import open_jsonl_text
-from smartcampus.runtime.recording_sessions import REVIEW_LEASE_MARKER, passage_review_windows
+from smartcampus.runtime.recording_sessions import REVIEW_LEASE_MARKER, REVIEW_SUMMARY_VERSION, passage_review_windows, build_recording_review_summary
 
 VIDEO_NAMES = ("camera_a.mp4", "camera_b.mp4")
 DEFAULT_BATCH_SOURCE_BYTES = 96 * 1024 * 1024
@@ -629,6 +632,7 @@ def catalog(
             "bottom_contact_available": bottom_contact_available,
             "paired_bottom_contact": paired_bottom_contact,
             "review_windows": review_windows,
+            "boundary_context_required": bool(summary.get("boundary_context_required")),
             "timing_integrity": timing_integrity,
             "timing_integrity_available": timing_integrity_available,
             "world_clock_integrity": world_clock_integrity,
@@ -1209,10 +1213,12 @@ def day_plan(
         paired_activity_filtered = (
             blind_navigation
             and row.get("paired_camera_activity") is False
+            and not row.get("boundary_context_required")
         )
         paired_bottom_filtered = (
             blind_navigation
             and row.get("paired_bottom_contact") is False
+            and not row.get("boundary_context_required")
         )
         timing_filtered = (
             blind_navigation
@@ -1428,11 +1434,28 @@ def day_plan(
         if not owner:
             raise ValueError("claim_next requires claim_owner")
         blocked_sessions: set[str] = set()
+        filtered_sessions: set[str] = set()
         selected: dict[str, Any] | None = None
         for candidate in candidates:
             session_id = str(candidate["session_id"])
             if session_id in blocked_sessions:
                 continue
+            if blind_navigation and candidate.get("session"):
+                source = Path(str(candidate["session"]))
+                manifest_path = source / "manifest.json"
+                if manifest_path.is_file():
+                    manifest = _json(manifest_path)
+                    if ((manifest.get("review_summary") or {}).get("version", 0) < REVIEW_SUMMARY_VERSION
+                            and manifest.get("paired_samples") and _samples_path(source).is_file()):
+                        summary = build_recording_review_summary(source)
+                        windows = passage_review_windows(summary, fps=float(manifest.get("target_fps") or 0),
+                            duration_seconds=int(manifest["paired_samples"]) / max(1, float(manifest.get("target_fps") or 0)))
+                        if windows == []:
+                            filtered_sessions.add(session_id)
+                            for row in sessions:
+                                if row["session_id"] == session_id:
+                                    row["candidate_blind_skip_reason"] = "no paired doorway transition neighborhoods"
+                            continue
             existing = active_claims.get(session_id)
             if existing is not None:
                 if str(existing.get("owner") or "") == owner:
@@ -1464,14 +1487,15 @@ def day_plan(
             active_claims[session_id] = claim
             selected = candidate
             break
-        if blocked_sessions:
+        if blocked_sessions or filtered_sessions:
             candidates = [
                 row for row in candidates
-                if str(row["session_id"]) not in blocked_sessions
+                if str(row["session_id"]) not in blocked_sessions | filtered_sessions
             ]
             excluded_claimed_candidates += sum(
                 str(row["session_id"]) in blocked_sessions for row in available_candidates
             )
+            matching_selection_candidate_count -= sum(str(row["session_id"]) in filtered_sessions for row in available_candidates)
         if selected is not None and (not candidates or candidates[0] is not selected):
             candidates = [selected, *[row for row in candidates if row is not selected]]
     for candidate in candidates:
@@ -1508,6 +1532,9 @@ def day_plan(
                 int(path.stat().st_size)
                 for _label, path in _session_videos(Path(str(next_candidate["session"])))
             )
+            source = Path(str(next_candidate["session"]))
+            if _samples_path(source).is_file():
+                next_source_bytes += _samples_path(source).stat().st_size
         except (OSError, ValueError, RuntimeError):
             next_source_bytes = None
     visible_sessions = sessions
@@ -1627,7 +1654,7 @@ def day_plan(
         ),
         "policy": (
             (
-                "Candidate-blind navigation is ranked only from person-stack metadata; Passage output is not used to gate, rank, or describe candidates. Sessions with camera-local metadata are skipped from the normal crossing queue when person activity was not observed on both cameras, and when available bottom-contact geometry does not reach the doorway/bottom band on both cameras. These are navigation filters, never truth labels. "
+                "Candidate-blind navigation uses person-stack metadata, never Passage output. Paired bottom-contact transitions select doorway windows. Unpaired contact near a physical file boundary requires adjacent footage and remains reviewable. Navigation filters never establish truth or absence. "
                 if blind_navigation
                 else "Passage output is used only to find low-hanging review windows. "
             )
@@ -4204,6 +4231,8 @@ def label_review(
     notes: str = "",
     camera_role: str = "both",
     release_claim: bool = False,
+    count: int = 1,
+    details: Any = None,
 ) -> dict[str, Any]:
     """Record one visual decision without hand-editing review.json.
 
@@ -4217,6 +4246,10 @@ def label_review(
     normalized_truth = truth.strip().lower().replace("-", "_")
     if normalized_truth not in {"entry", "exit", "no_crossing"}:
         raise ValueError("truth must be entry, exit, or no_crossing")
+    if isinstance(count, bool) or not isinstance(count, int) or count < 1:
+        raise ValueError("count must be a positive integer")
+    if normalized_truth == "no_crossing" and count != 1:
+        raise ValueError("count belongs to crossings, not negative coverage")
     if camera_role not in {"both", "inside", "outside"}:
         raise ValueError("camera_role must be both, inside, or outside")
     start = float(start_seconds)
@@ -4249,6 +4282,8 @@ def label_review(
         "direction": None if normalized_truth == "no_crossing" else normalized_truth,
         "failure_type": None,
         "notes": notes.strip(),
+        **({"count": count} if count != 1 else {}),
+        **({"details": details} if details is not None else {}),
     }
     sibling_index = review_path.with_name("index.json")
     if sibling_index.is_file():
@@ -4268,6 +4303,8 @@ def label_review(
             "truth",
             "direction",
             "failure_type",
+            "count",
+            "details",
         )
         existing_identity = {key: existing.get(key) for key in identity_keys}
         requested_identity = {key: finding.get(key) for key in identity_keys}
@@ -4471,10 +4508,8 @@ def defer_review(
         "source_unavailable",
         "other",
     }:
-        raise ValueError(
-            "defer reason must be ambiguous, camera_occluded, insufficient_evidence, "
-            "needs_native, source_unavailable, or other"
-        )
+        notes = "\n".join(part for part in (reason.strip(), notes.strip()) if part)
+        normalized_reason = "other" if reason.strip() else "insufficient_evidence"
 
     review = _json(review_path)
     if not isinstance(review.get("source_fingerprints"), list) or not review.get("source_fingerprints"):
@@ -4667,6 +4702,8 @@ def apply_review_decisions(
                 notes=str(raw.get("notes") or ""),
                 camera_role=str(raw.get("camera_role") or "both"),
                 release_claim=False,
+                count=raw.get("count", 1),
+                details=raw.get("details"),
             )
         elif action == "defer":
             receipt = defer_review(
@@ -4731,6 +4768,85 @@ def finish_review(review_path: Path, *, release_claim: bool = True) -> dict[str,
         "complete": True,
         "claim_released": claim_released,
     }
+
+
+def save_sessions(root: Path, review_root: Path, payload: Mapping[str, Any]) -> dict[str, Any]:
+    """Stage a whole batch durably; completion waits for the desktop benchmark."""
+    sessions = payload.get("sessions") or []
+    if not sessions:
+        raise ValueError("save requires at least one session")
+    selected = []
+    for row in sessions:
+        session_id = str(row["session_id"])
+        if not re.fullmatch(r"[A-Za-z0-9_-]+", session_id):
+            raise ValueError("unsafe session id")
+        session = root / session_id
+        # Check the exact reviewed source before modifying any durable label.
+        source_videos = row.get("source_videos")
+        if not source_videos:
+            raise ValueError("saved decisions require reviewed source video hashes")
+        videos = {"inside" if "INSIDE" in role else "outside": path for role, path in _session_videos(session)}
+        if set(source_videos) != set(videos) or any(_sha256(videos[role]) != digest for role, digest in source_videos.items()):
+            raise ValueError(f"source bytes changed since review: {session_id}")
+        selected.append((session, row))
+    receipts = []
+    for session, row in selected:
+        state = init_review_state(session, review_root=review_root)
+        review_path = Path(state["review_path"])
+        apply_review_decisions(review_path, decisions=row["decisions"], complete=False, release_claim=False)
+        has_labels = any(str(item.get("action") or "label") == "label" for item in row["decisions"])
+        if has_labels:
+            truth = review_path.with_name("frozen_truth.json")
+            promote_passage_review(review_path, output_path=truth, require_provenance=True)
+            freeze_recording_observations(session, truth, review_path.parent / "observations")
+        receipts.append({"session_id": session.name, "benchmark_wired": has_labels})
+    descriptor, name = tempfile.mkstemp(prefix="smartcampus-review-", suffix=".tar.gz")
+    os.close(descriptor)
+    archive = Path(name)
+    # Only durable labels and anonymous observations travel back, never pixels.
+    with tarfile.open(archive, "w:gz") as bundle:
+        for receipt in receipts:
+            directory = review_root / receipt["session_id"]
+            for name in ("review.json", "frozen_truth.json", "observations"):
+                path = directory / name
+                if path.exists():
+                    bundle.add(path, arcname=f"{directory.name}/{name}")
+    return {"sessions": receipts, "archive": str(archive)}
+
+
+def wire_review_bundle(archive: Path, mirror_root: Path, manifest_path: Path) -> dict[str, Any]:
+    mirror_root = mirror_root.resolve()
+    with tarfile.open(archive, "r:gz") as bundle:
+        members = bundle.getmembers()
+        if any(not (mirror_root / member.name).resolve().is_relative_to(mirror_root)
+               or not (member.isfile() or member.isdir()) for member in members):
+            raise ValueError("review bundle contains an unsafe path or link")
+        bundle.extractall(mirror_root, members=members, filter="data")
+    receipts = []
+    for session_id in sorted({member.name.split("/")[0] for member in members}):
+        directory = mirror_root / session_id
+        truth = directory / "frozen_truth.json"
+        wire = wire_passage_benchmark_truth(truth, trace_dir=directory / "observations", manifest_path=manifest_path) if truth.is_file() else None
+        receipts.append({"session_id": session_id, "benchmark_wired": wire is not None,
+                         "aggregate_metrics": wire.get("aggregate_metrics") if wire else None})
+    return {"sessions": receipts}
+
+
+def finish_sessions(review_root: Path, payload: Mapping[str, Any]) -> dict[str, Any]:
+    receipts = []
+    for row in payload["sessions"]:
+        session_id = str(row["session_id"])
+        if not re.fullmatch(r"[A-Za-z0-9_-]+", session_id):
+            raise ValueError("unsafe session id")
+        path = review_root / session_id / "review.json"
+        finish_review(path)
+        receipts.append({"session_id": session_id, "state": _json(path)})
+    archive = payload.get("archive")
+    if archive:
+        path = Path(str(archive))
+        if path.parent == Path(tempfile.gettempdir()) and path.name.startswith("smartcampus-review-") and path.suffixes == [".tar", ".gz"]:
+            path.unlink(missing_ok=True)
+    return {"sessions": receipts}
 
 
 def resolve_deferred_by_reason(
@@ -5080,6 +5196,7 @@ def promote_passage_review(
                     "start_seconds": start,
                     "end_seconds": end,
                     "description": notes or case_id,
+                    **({"details": row["details"]} if "details" in row else {}),
                 }
             )
             continue
@@ -5090,15 +5207,15 @@ def promote_passage_review(
             raise ValueError(
                 f"crossing finding requires explicit direction entry|exit: case_id={case_id}"
             )
-        events.append(
-            {
-                "event_id": case_id,
+        for person in range(int(row.get("count", 1))):
+            events.append({
+                "event_id": case_id if row.get("count", 1) == 1 else f"{case_id}:p{person + 1:02d}",
                 "direction": direction,
                 "start_seconds": start,
                 "end_seconds": end,
                 **({"description": notes} if notes else {}),
-            }
-        )
+                **({"details": row["details"]} if "details" in row else {}),
+            })
 
     truth_review = {
         "kind": "video_agent_review",
@@ -5276,7 +5393,7 @@ def wire_passage_benchmark_truth(
     truth_root = (
         ground_truth_dir.resolve()
         if ground_truth_dir is not None
-        else (_REPO_ROOT / "pipeline" / "validation" / "ground_truth").resolve()
+        else manifest_path.parent
     )
     canonical_truth = truth_root / f"passage_{session_id}_{suffix}.json"
     if canonical_truth.is_file():
@@ -5332,7 +5449,7 @@ def wire_passage_benchmark_truth(
     existing = next((item for item in sessions if isinstance(item, Mapping) and item.get("session_id") == session_id), None)
     if existing is not None:
         for key in ("ground_truth", "source_dir", "trace_dir"):
-            if str(existing.get(key) or "") != str(row[key]):
+            if str(existing.get(key) or "") != str(row.get(key) or ""):
                 raise ValueError(f"benchmark session {session_id} already has different {key}")
         return {
             "session_id": session_id,
@@ -7004,6 +7121,8 @@ def label_review_batch(
 
 def _compact_cli_result(command: str, result: Mapping[str, Any]) -> dict[str, Any]:
     """Keep agent stdout bounded; full packet/index data stays on disk."""
+    if command in {"save-sessions", "wire-bundle", "finish-sessions"}:
+        return dict(result)
     def pages(rows: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
         return [{key: row[key] for key in ("path", "first_time_seconds", "last_time_seconds", "sample_count")
                  if key in row} for row in rows]
@@ -7278,6 +7397,15 @@ def main() -> None:
         required=True,
         metavar="{day,audit-reviews,audit-benchmark-labels,inspect,label,retract,resolve-defer,apply-review,resolve-deferred-by-reason}",
     )
+    for command in ("save-sessions", "finish-sessions"):
+        p = sub.add_parser(command, help=argparse.SUPPRESS)
+        p.add_argument("--payload-base64", required=True)
+        p.add_argument("--root", type=Path, default=_REPO_ROOT / "output" / "automatic_recordings")
+        p.add_argument("--review-root", type=Path, default=_REPO_ROOT / "output" / "passage" / "reviews")
+    p = sub.add_parser("wire-bundle", help=argparse.SUPPRESS)
+    p.add_argument("--archive", type=Path, required=True)
+    p.add_argument("--mirror-root", type=Path, required=True)
+    p.add_argument("--benchmark-manifest", type=Path, required=True)
     p = sub.add_parser("audit-reviews", help="audit canonical review state without requiring retained source recordings")
     p.add_argument(
         "--review-root",
@@ -7482,7 +7610,12 @@ def main() -> None:
     p.add_argument("--full", action="store_true", help="print the complete packet/metadata JSON instead of the compact agent summary")
     p.add_argument("--segments", type=Path, help='JSON list: {"seconds":[12,18],"camera":"outside","fps":2,"max_frames":16}, or {"frame_range":[1,15]}; frames are 1-based inclusive')
     args = parser.parse_args()
-    if args.command == "day":
+    if args.command in {"save-sessions", "finish-sessions"}:
+        payload = json.loads(base64.b64decode(args.payload_base64))
+        result = save_sessions(args.root, args.review_root, payload) if args.command == "save-sessions" else finish_sessions(args.review_root, payload)
+    elif args.command == "wire-bundle":
+        result = wire_review_bundle(args.archive, args.mirror_root, args.benchmark_manifest)
+    elif args.command == "day":
         if args.benchmark_sha256:
             _require_sha256(args.benchmark_manifest, args.benchmark_sha256, label="benchmark manifest")
         result = day_plan(

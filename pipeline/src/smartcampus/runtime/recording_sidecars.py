@@ -9,6 +9,11 @@ SAMPLES_JSONL = "samples.jsonl"
 SAMPLES_JSONL_GZ = "samples.jsonl.gz"
 
 
+def samples_path(session: Path) -> Path:
+    plain = session / SAMPLES_JSONL
+    return plain if plain.is_file() else session / SAMPLES_JSONL_GZ
+
+
 def open_jsonl_text(path: Path) -> TextIO:
     """Open one recording JSONL sidecar, plain or gzip-compressed."""
 

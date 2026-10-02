@@ -152,7 +152,8 @@ function Invoke-JetsonSshScript {
         [string]$HostName = $JetsonDefaults.HostName,
         [string]$User = $JetsonDefaults.User,
         [string]$KeyPath = $JetsonDefaults.KeyPath,
-        [string]$FailureMessage = "Jetson command failed"
+        [string]$FailureMessage = "Jetson command failed",
+        [switch]$CaptureOutput
     )
 
     Assert-JetsonClientTools -KeyPath $KeyPath
@@ -166,6 +167,7 @@ function Invoke-JetsonSshScript {
     )
     $startInfo = [System.Diagnostics.ProcessStartInfo]::new()
     $startInfo.FileName = "ssh"
+    $startInfo.RedirectStandardOutput = [bool]$CaptureOutput
     $startInfo.Arguments = ($arguments | ForEach-Object {
         ConvertTo-WindowsProcessArgument $_
     }) -join " "
@@ -179,6 +181,7 @@ function Invoke-JetsonSshScript {
         if (-not $process.Start()) {
             throw "Could not start ssh."
         }
+        $outputTask = if ($CaptureOutput) { $process.StandardOutput.ReadToEndAsync() } else { $null }
         $payload = [System.Text.UTF8Encoding]::new($false).GetBytes($ScriptText)
         $process.StandardInput.BaseStream.Write($payload, 0, $payload.Length)
         $process.StandardInput.BaseStream.Close()
@@ -186,6 +189,7 @@ function Invoke-JetsonSshScript {
         if ($process.ExitCode -ne 0) {
             throw "$FailureMessage (exit $($process.ExitCode))"
         }
+        if ($CaptureOutput) { $outputTask.GetAwaiter().GetResult() }
     }
     finally {
         $process.Dispose()

@@ -11,6 +11,7 @@ import functools
 import hashlib
 import json
 import math
+import gzip
 from pathlib import Path
 import shutil
 import subprocess
@@ -25,12 +26,13 @@ _PIPELINE_SRC = _REPO_ROOT / "pipeline" / "src"
 if str(_PIPELINE_SRC) not in sys.path:
     sys.path.insert(0, str(_PIPELINE_SRC))
 
-from smartcampus.runtime.recording_sessions import passage_review_windows
+from smartcampus.runtime.recording_sessions import REVIEW_SUMMARY_VERSION, build_recording_review_summary, passage_review_windows
+from smartcampus.runtime.recording_sidecars import open_jsonl_text, samples_path
 
 
 PACKAGE_FILENAME = "package.json"
 VIDEO_FILENAME = "review.mp4"
-PACKAGE_SCHEMA_VERSION = 7
+PACKAGE_SCHEMA_VERSION = 8
 REFINEMENT_SCHEMA_VERSION = 1
 
 
@@ -50,6 +52,14 @@ def _sha256(path: Path) -> str:
         for chunk in iter(lambda: handle.read(1024 * 1024), b""):
             digest.update(chunk)
     return digest.hexdigest()
+
+
+def _clip_filename(index: int, sources: Mapping[str, Any], timing: Mapping[str, Any], clip: Mapping[str, Any]) -> str:
+    binding = {"sources": {role: {key: source[key] for key in ("sha256", "fps", "frame_count")} for role, source in sources.items()},
+               "segments": timing["segments"], "slowdown": timing["slowdown_factor"],
+               "media_sha256": clip["sha256"], "offset": clip["overview_start_seconds"]}
+    token = hashlib.sha256(json.dumps(binding, sort_keys=True).encode()).hexdigest()[:16]
+    return f"review-{index:03d}-{token}.mp4"
 
 
 def _session_videos(session: Path) -> tuple[Path, Path]:
@@ -103,6 +113,8 @@ def _timing_rows(session: Path) -> list[dict[str, Any]]:
             except json.JSONDecodeError:
                 continue
             if isinstance(value, dict):
+                if int(value.get("sample_index", len(rows))) != len(rows) or int(value.get("video_index", len(rows))) != len(rows):
+                    raise ValueError("source timing index is not contiguous with the saved frames")
                 rows.append(value)
     return rows
 
@@ -170,7 +182,12 @@ def prepare_review_video(
     overwrite: bool = False,
     selection_integrity: str | None = None,
     slowdown: float = 4.0,
+    inspection_fps: float | None = None,
 ) -> dict[str, Any]:
+    if inspection_fps is not None:
+        if inspection_fps not in (1, 4, 8):
+            raise ValueError("inspection_fps must be 1, 4 or 8")
+        slowdown = inspection_fps
     if not math.isfinite(slowdown) or slowdown <= 0:
         raise ValueError("slowdown must be finite and positive")
     if camera_width < 160:
@@ -203,6 +220,9 @@ def prepare_review_video(
         )
     manifest_path = session / "manifest.json"
     manifest = json.loads(manifest_path.read_text(encoding="utf-8")) if manifest_path.is_file() else {}
+    if (manifest_path.is_file() and samples_path(session).is_file()
+            and (manifest.get("review_summary") or {}).get("version", 0) < REVIEW_SUMMARY_VERSION):
+        manifest["review_summary"] = build_recording_review_summary(session)
     source_fps = float(inside_meta["fps"])
     source_duration = int(inside_meta["frame_count"]) / source_fps
     windows = passage_review_windows(
@@ -229,8 +249,7 @@ def prepare_review_video(
         selected_encoder = "libx264"
 
     package_path = output_dir / PACKAGE_FILENAME
-    video_path = output_dir / VIDEO_FILENAME
-    if not overwrite and package_path.is_file() and video_path.is_file():
+    if not overwrite and package_path.is_file():
         try:
             prior = json.loads(package_path.read_text(encoding="utf-8"))
         except (OSError, ValueError, TypeError):
@@ -247,6 +266,7 @@ def prepare_review_video(
                 and str(encode.get("codec") or "") == selected_encoder
                 and (prior.get("timing") or {}).get("segments") == segments
                 and (prior.get("timing") or {}).get("slowdown_factor") == slowdown
+                and all((output_dir / row["path"]).is_file() for row in prior.get("clips", []))
             ):
                 prior["cache_reused"] = True
                 prior["last_used_unix"] = time.time()
@@ -254,7 +274,7 @@ def prepare_review_video(
                 return prior
 
     output_dir.mkdir(parents=True, exist_ok=True)
-    temporary = video_path.with_name("review.tmp.mp4")
+    temporary = output_dir / "review-tmp-%03d.mp4"
     # Both consumers share one scale/stack. Only selected neighborhoods are encoded.
     parts = [f"[0:v]scale={target_width}:-2[inside]",
              f"[1:v]scale={target_width}:-2[outside]",
@@ -273,7 +293,7 @@ def prepare_review_video(
     command = [
         _ffmpeg(), "-y", "-hide_banner", "-loglevel", "error",
         "-i", str(inside), "-i", str(outside),
-        "-filter_complex", filter_graph, "-map", "[v]", "-an",
+        "-filter_complex_threads", "1", "-filter_complex", filter_graph, "-map", "[v]", "-an",
     ]
     if selected_encoder == "h264_nvenc":
         command += [
@@ -281,25 +301,58 @@ def prepare_review_video(
             "-rc", "vbr", "-cq", str(min(51, crf + 4)), "-b:v", "0",
         ]
     else:
-        command += ["-c:v", "libx264", "-preset", preset, "-crf", str(crf)]
-    command += ["-r", f"{float(inside_meta['fps']) / slowdown:.9f}", "-fps_mode", "cfr", "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(temporary)]
+        command += ["-c:v", "libx264", "-threads", "1", "-preset", preset, "-crf", str(crf)]
+    output_fps = float(inside_meta['fps']) / slowdown
+    mux_args = ["-r", f"{output_fps:.9f}", "-vsync", "cfr", "-pix_fmt", "yuv420p",
+                "-force_key_frames", "expr:gte(t,n_forced*120)",
+                "-f", "segment", "-segment_time", "120", "-reset_timestamps", "1",
+                "-segment_format_options", "movflags=+faststart", str(temporary)]
+    command += mux_args
     completed = subprocess.run(command, check=False, capture_output=True, text=True)
     if completed.returncode and encoder == "auto" and selected_encoder == "h264_nvenc":
         selected_encoder = "libx264"
         command = [
             _ffmpeg(), "-y", "-hide_banner", "-loglevel", "error",
             "-i", str(inside), "-i", str(outside),
-            "-filter_complex", filter_graph, "-map", "[v]", "-an",
-            "-c:v", "libx264", "-preset", preset, "-crf", str(crf),
-            "-r", f"{float(inside_meta['fps']) / slowdown:.9f}", "-fps_mode", "cfr",
-            "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(temporary),
+            "-filter_complex_threads", "1", "-filter_complex", filter_graph, "-map", "[v]", "-an",
+            "-c:v", "libx264", "-threads", "1", "-preset", preset, "-crf", str(crf),
         ]
+        command += mux_args
         completed = subprocess.run(command, check=False, capture_output=True, text=True)
     if completed.returncode:
-        temporary.unlink(missing_ok=True)
+        for path in output_dir.glob("review-tmp-*.mp4"):
+            path.unlink()
         raise RuntimeError(f"ffmpeg review encode failed: {completed.stderr.strip()}")
-    temporary.replace(video_path)
-    review_meta = _probe(video_path)
+    clips = []
+    offset = 0.0
+    for index, path in enumerate(sorted(output_dir.glob("review-tmp-*.mp4"))):
+        metadata = _probe(path)
+        name = _clip_filename(index, {"inside": inside_meta, "outside": outside_meta}, timing,
+                              {**metadata, "overview_start_seconds": offset})
+        path.replace(output_dir / name)
+        clips.append({**metadata, "path": name, "overview_start_seconds": offset})
+        offset += metadata["frame_count"] / output_fps
+    if sum(row["frame_count"] for row in clips) != sum(round((w["end_seconds"] - w["start_seconds"]) * source_fps) for w in windows):
+        raise ValueError("review encoding changed the selected frame count")
+    review_meta = {**clips[0], "duration_seconds": round(offset, 6),
+                   "bytes": sum(row["bytes"] for row in clips),
+                   "frame_count": sum(row["frame_count"] for row in clips)}
+    timing["review_duration_seconds"] = round(offset, 6)
+    context_path = output_dir / "tracks.jsonl.gz"
+    if samples_path(session).is_file():
+        with open_jsonl_text(samples_path(session)) as source, gzip.open(context_path, "wt", encoding="utf-8") as target:
+            for line in source:
+                row = json.loads(line)
+                frame_index = int(row["sample_index"])
+                if not any(round(w["start_seconds"] * source_fps) <= frame_index < round(w["end_seconds"] * source_fps) for w in windows):
+                    continue
+                tracks = {}
+                for slot, camera in (row.get("tracks") or {}).items():
+                    tracks[slot] = {key: camera[key] for key in ("frame_size", "captured_at_ns", "engine_run_id", "tracker_lifecycle") if key in camera}
+                    frame = row.get(slot) or {}
+                    tracks[slot].update({key: frame[key] for key in ("frame_index", "captured_at_ns", "engine_run_id", "tracker_lifecycle", "recording_available") if key in frame})
+                    tracks[slot]["tracks"] = [{key: track[key] for key in ("track_id", "bbox", "confidence", "pose_keypoints", "track_association") if key in track} for track in camera.get("tracks", [])]
+                target.write(json.dumps({"sample_index": frame_index, "session_seconds": frame_index / source_fps, "tracks": tracks}, separators=(",", ":")) + "\n")
     now = time.time()
     package = {
         "schema_version": PACKAGE_SCHEMA_VERSION,
@@ -312,10 +365,12 @@ def prepare_review_video(
         "selection_integrity": selection_integrity,
         "sources": {"inside": inside_meta, "outside": outside_meta},
         "video": {
-            **review_meta,
-            "path": VIDEO_FILENAME,
+            **clips[0],
+            "path": clips[0]["path"],
             "layout": "left=outside,right=inside",
         },
+        "clips": clips,
+        "observations": "tracks.jsonl.gz" if context_path.is_file() else None,
         "encode": {
             "codec": selected_encoder,
             "encoder_requested": encoder,
@@ -334,8 +389,8 @@ def prepare_review_video(
         "review_contract": {
             "pixels_decide_truth": True,
             "candidate_output_included": False,
-            "whole_video_first": True,
-            "label_timebase": "review.mp4 player seconds; save maps segments to source time",
+            "whole_video_first": False,
+            "label_timebase": "specified media player seconds; save maps clips and refinements to source time",
             "crossing_requires": "coherent source-to-destination threshold traversal supported by both views",
             "brief_simultaneous_visibility_allowed": "camera fields can overlap and saved frames can be slightly skewed",
             "insufficient_alone": [
@@ -343,13 +398,14 @@ def prepare_review_video(
                 "visual resemblance without motion continuity",
             ],
             "negative_truth_requires_reviewed_coverage": True,
+            "boundary_context_required": bool((manifest.get("review_summary") or {}).get("boundary_context_required")),
             "ambiguous_or_unusable_evidence": "UNKNOWN/defer",
         },
         "agent_controls": {
             "refinement_optional": True,
             "inspection_fps_default": 4.0,
-            "inspection_fps_min": 2.0,
-            "inspection_fps_max": 30.0,
+            "inspection_fps_min": 1.0,
+            "inspection_fps_max": 8.0,
             "camera_width_default": 480,
             "camera_width_is_overrideable_at_prepare": True,
             "note": (
@@ -373,12 +429,40 @@ def _load_package(package_path: Path) -> tuple[Path, dict[str, Any]]:
     return path, package
 
 
+def _media_coordinates(package_file: Path, package: Mapping[str, Any], media: str | None) -> tuple[float, float, float]:
+    """Local player seconds -> overview seconds, bound to the reviewed bytes."""
+    clips = package.get("clips") or [package["video"]]
+    if media is None:
+        if len(clips) != 1 or package.get("schema_version", 0) >= 8:
+            raise ValueError("specify media using the reviewed clip filename")
+        media = clips[0]["path"]
+    for index, clip in enumerate(clips):
+        if media == clip["path"]:
+            if package.get("schema_version", 0) >= 8 and media != _clip_filename(index, package["sources"], package["timing"], clip):
+                raise ValueError("review timing or source binding changed; prepare and review again")
+            if _sha256(package_file.parent / media) != clip["sha256"]:
+                raise ValueError("review media bytes changed; review the current clip before saving")
+            return float(clip.get("overview_start_seconds", 0)), 1.0, float(clip["duration_seconds"])
+    path = (package_file.parent / media).resolve()
+    if not path.is_relative_to(package_file.parent / "refinements"):
+        raise ValueError("media is not a clip or refinement of this package")
+    refinement = json.loads(path.with_suffix(".json").read_text(encoding="utf-8"))
+    source_media = refinement.get("source_media", VIDEO_FILENAME)
+    _media_coordinates(package_file, package, source_media)
+    source_clip = next((row for row in clips if row["path"] == source_media), None)
+    if (source_clip is None or refinement.get("source_video_sha256") != source_clip["sha256"]
+            or refinement.get("sha256") != _sha256(path)):
+        raise ValueError("refinement is stale or belongs to different source media")
+    return (float(refinement.get("overview_start_seconds", refinement["start_seconds"])),
+            1 / float(refinement["slowdown_factor"]), float(refinement["refined_duration_seconds"]))
+
+
 def map_video_time(package_path: Path, video_seconds: float) -> dict[str, Any]:
     if not math.isfinite(video_seconds) or video_seconds < 0:
         raise ValueError("video_seconds must be a non-negative finite number")
     _package_file, package = _load_package(package_path)
     video = package.get("video") or {}
-    duration = float(video.get("duration_seconds") or 0.0)
+    duration = float((package.get("timing") or {}).get("review_duration_seconds") or video.get("duration_seconds") or 0.0)
     fps = float(video.get("fps") or 0.0)
     tolerance = 1.0 / fps if fps > 0 else 0.001
     if duration > 0 and video_seconds > duration + tolerance:
@@ -390,12 +474,18 @@ def map_video_time(package_path: Path, video_seconds: float) -> dict[str, Any]:
         if frame_count > 0:
             nearest_frame = min(frame_count - 1, nearest_frame)
     timing = package.get("timing") or {}
-    session_seconds = video_seconds
-    for segment in timing.get("segments") or []:
+    factor = float(timing.get("slowdown_factor", 1))
+    if not math.isfinite(factor) or factor <= 0:
+        raise ValueError("invalid review slowdown factor")
+    segments = timing.get("segments") or [{"video_start_seconds": 0, "video_end_seconds": duration, "session_start_seconds": 0}]
+    session_seconds = None
+    for segment in segments:
         if (segment["video_start_seconds"] <= video_seconds < segment["video_end_seconds"]
-                or (segment is timing["segments"][-1] and video_seconds >= segment["video_end_seconds"])):
-            session_seconds = segment["session_start_seconds"] + (video_seconds - segment["video_start_seconds"]) / float(timing.get("slowdown_factor", 1))
+                or (segment is segments[-1] and video_seconds >= segment["video_end_seconds"])):
+            session_seconds = segment["session_start_seconds"] + (video_seconds - segment["video_start_seconds"]) / factor
             break
+    if session_seconds is None:
+        raise ValueError("review timestamp has no source segment")
     source = (package.get("sources") or {}).get("inside") or {}
     if source.get("fps"):
         nearest_frame = min(int(source["frame_count"]) - 1, round(session_seconds * float(source["fps"])))
@@ -418,27 +508,30 @@ def refine_review_video(
     inspection_fps: float = 4.0,
     output_path: Path | None = None,
     overwrite: bool = False,
+    media: str | None = None,
 ) -> dict[str, Any]:
     """Slow one short overview window for denser temporal inspection."""
     if not math.isfinite(start_seconds) or start_seconds < 0:
         raise ValueError("start_seconds must be a non-negative finite number")
     if not math.isfinite(end_seconds) or end_seconds <= start_seconds:
         raise ValueError("end_seconds must be greater than start_seconds")
-    if not math.isfinite(inspection_fps) or not 2 <= inspection_fps <= 30:
-        raise ValueError("inspection_fps must be between 2 and 30")
+    if inspection_fps not in (1, 4, 8):
+        raise ValueError("inspection_fps must be 1, 4 or 8")
     package_file, package = _load_package(package_path)
     if (end_seconds - start_seconds) * inspection_fps / float(package["timing"].get("slowdown_factor", 1)) > 120:
         raise ValueError("refined output would exceed 120 seconds; narrow the source window")
     package["last_used_unix"] = time.time()
     _write_json(package_file, package)
-    source_video = package_file.parent / str((package.get("video") or {}).get("path") or VIDEO_FILENAME)
+    overview_offset, _, _ = _media_coordinates(package_file, package, media)
+    source_media = media or (package.get("clips") or [package["video"]])[0]["path"]
+    source_video = package_file.parent / source_media
     source_meta = _probe(source_video)
     duration = float(source_meta["duration_seconds"])
     if start_seconds >= duration:
         raise ValueError("refinement start is outside the review video")
     end_seconds = min(end_seconds, duration)
     if output_path is None:
-        token = f"{start_seconds:.3f}-{end_seconds:.3f}-{inspection_fps:g}x".replace(".", "p")
+        token = f"{source_meta['sha256'][:12]}-{start_seconds:.3f}-{end_seconds:.3f}-{inspection_fps:g}x".replace(".", "p")
         output_path = package_file.parent / "refinements" / f"refine-{token}.mp4"
     else:
         output_path = output_path.resolve()
@@ -466,7 +559,7 @@ def refine_review_video(
             f"setpts=PTS-STARTPTS,fps={overview_slowdown:g},"
             "setpts=N/(1*TB)"
         ),
-        "-r", "1", "-fps_mode", "cfr",
+        "-r", "1", "-vsync", "cfr",
         "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
         "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(temporary),
     ]
@@ -476,14 +569,16 @@ def refine_review_video(
         raise RuntimeError(f"ffmpeg refinement encode failed: {completed.stderr.strip()}")
     temporary.replace(output_path)
     refined_meta = _probe(output_path)
-    canonical_start = map_video_time(package_file, start_seconds)
-    canonical_end = map_video_time(package_file, end_seconds)
+    canonical_start = map_video_time(package_file, overview_offset + start_seconds)
+    canonical_end = map_video_time(package_file, overview_offset + end_seconds)
     result = {
         "schema_version": REFINEMENT_SCHEMA_VERSION,
         "kind": "passage_video_refinement",
         "session_id": package.get("session_id"),
         "source_package": str(package_file),
         "source_video_sha256": source_meta["sha256"],
+        "source_media": source_media,
+        "overview_start_seconds": overview_offset + start_seconds,
         "path": str(output_path),
         "sha256": refined_meta["sha256"],
         "start_seconds": start_seconds,
@@ -514,8 +609,10 @@ def map_refinement_time(refinement_path: Path, refine_seconds: float) -> dict[st
     if refinement.get("kind") != "passage_video_refinement":
         raise ValueError("not a Passage video refinement")
     factor = float(refinement["slowdown_factor"])
-    overview_seconds = float(refinement["start_seconds"]) + refine_seconds / factor
-    overview_seconds = min(overview_seconds, float(refinement["end_seconds"]))
+    if refine_seconds > float(refinement["refined_duration_seconds"]) + 0.001:
+        raise ValueError("refinement timestamp is outside the reviewed video")
+    overview_start = float(refinement.get("overview_start_seconds", refinement["start_seconds"]))
+    overview_seconds = overview_start + refine_seconds / factor
     mapped = map_video_time(Path(str(refinement["source_package"])), overview_seconds)
     return {
         "session_id": refinement.get("session_id"),
@@ -529,17 +626,23 @@ def map_refinement_time(refinement_path: Path, refine_seconds: float) -> dict[st
 
 def map_review_decisions(package_path: Path, payload: Any) -> dict[str, Any]:
     """Map reviewed spans without labeling gaps omitted from the video."""
-    _, package = _load_package(package_path)
+    package_file, package = _load_package(package_path)
     rows = payload if isinstance(payload, list) else payload["decisions"]
-    duration = float(package["video"]["duration_seconds"])
+    duration = float(package["timing"].get("review_duration_seconds") or package["video"]["duration_seconds"])
     segments = package["timing"].get("segments") or [{
         "video_start_seconds": 0.0, "video_end_seconds": duration, "session_start_seconds": 0.0,
     }]
     result = []
+    coordinates = {}
     for row in rows:
-        start, end = float(row["start_seconds"]), float(row["end_seconds"])
-        if not (math.isfinite(start) and math.isfinite(end) and 0 <= start < end <= duration + 0.001):
+        media = row.get("media") or (payload.get("media") if isinstance(payload, dict) else None)
+        if media not in coordinates:
+            coordinates[media] = _media_coordinates(package_file, package, media)
+        offset, density, media_duration = coordinates[media]
+        local_start, local_end = float(row["start_seconds"]), float(row["end_seconds"])
+        if not (math.isfinite(local_start) and math.isfinite(local_end) and 0 <= local_start < local_end <= media_duration + 0.001):
             raise ValueError("decision interval is outside the reviewed video")
+        start, end = offset + local_start * density, offset + local_end * density
         pieces = []
         for segment in segments:
             left = max(start, float(segment["video_start_seconds"]))
@@ -548,16 +651,63 @@ def map_review_decisions(package_path: Path, payload: Any) -> dict[str, Any]:
                 factor = float(package["timing"].get("slowdown_factor", 1))
                 origin = float(segment["session_start_seconds"])
                 video_origin = float(segment["video_start_seconds"])
-                pieces.append({**row, "start_seconds": origin + (left - video_origin) / factor,
-                               "end_seconds": origin + (right - video_origin) / factor})
+                def map_details(value: Any) -> Any:
+                    if isinstance(value, list):
+                        return [map_details(item) for item in value]
+                    if not isinstance(value, dict):
+                        return value
+                    mapped = {}
+                    for key, item in value.items():
+                        if key in {"start_seconds", "end_seconds", "at_seconds"}:
+                            at = float(item)
+                            if not math.isfinite(at) or not local_start <= at <= local_end:
+                                raise ValueError("detail timestamp is outside its decision interval")
+                            global_at = offset + at * density
+                            if left <= global_at <= right:
+                                mapped[key] = origin + (global_at - video_origin) / factor
+                        else:
+                            mapped[key] = map_details(item)
+                    return mapped
+                piece = {**row, "start_seconds": origin + (left - video_origin) / factor,
+                         "end_seconds": origin + (right - video_origin) / factor}
+                piece.pop("media", None)
+                if "details" in row:
+                    if end > float(segment["video_end_seconds"]) or start < float(segment["video_start_seconds"]):
+                        raise ValueError("a detailed decision spans an omitted gap; label each neighborhood separately")
+                    piece["details"] = map_details(row["details"])
+                pieces.append(piece)
         if len(pieces) > 1 and row.get("truth") in {"entry", "exit"}:
             raise ValueError("crossing decision spans an omitted gap; review each neighborhood separately")
+        if len(pieces) > 1 and row.get("case_id"):
+            for index, piece in enumerate(pieces, 1):
+                piece["case_id"] = f"{row['case_id']}:part{index}"
         result.extend(pieces)
-    return {"decisions": result}
+    return {"decisions": result, "source_videos": {role: source["sha256"] for role, source in package["sources"].items()}}
 
 
 def _directory_bytes(path: Path) -> int:
     return sum(item.stat().st_size for item in path.rglob("*") if item.is_file())
+
+
+def inspect_tracks(package_path: Path, *, media: str | None, start: float, end: float, frames: int = 16) -> dict[str, Any]:
+    """Read saved anonymous geometry for the same local player interval."""
+    if not 1 <= frames <= 256:
+        raise ValueError("frames must be between 1 and 256")
+    package_file, package = _load_package(package_path)
+    mapped = map_review_decisions(package_path, {"media": media, "decisions": [{"truth": "no_crossing", "start_seconds": start, "end_seconds": end}]})
+    spans = mapped["decisions"]
+    if not package.get("observations"):
+        raise ValueError("this old package has no anonymous observations; prepare it again")
+    selected = []
+    with gzip.open(package_file.parent / package["observations"], "rt", encoding="utf-8") as source:
+        for line in source:
+            row = json.loads(line)
+            if any(span["start_seconds"] <= row["session_seconds"] < span["end_seconds"] for span in spans):
+                selected.append(row)
+    if len(selected) > frames:
+        selected = [selected[round(index * (len(selected) - 1) / max(frames - 1, 1))] for index in range(frames)]
+    return {"session_id": package["session_id"], "source_intervals": spans, "observations": selected,
+            "note": "IDs are camera-local tracker fragments, not cross-camera identity. Pixels decide crossings; saved metadata describes the runtime input."}
 
 
 def package_inventory(root: Path) -> dict[str, Any]:
@@ -581,7 +731,7 @@ def package_inventory(root: Path) -> dict[str, Any]:
                     "last_used_unix": last_used,
                     "age_hours": round(max(0.0, time.time() - last_used) / 3600.0, 3),
                     "bytes": _directory_bytes(directory),
-                    "video_present": (directory / VIDEO_FILENAME).is_file(),
+                    "video_present": all((directory / row["path"]).is_file() for row in package.get("clips") or [package["video"]]),
                     "timebase": (package.get("timing") or {}).get("mode"),
                 }
             )
@@ -597,27 +747,32 @@ def stage_agent_workspace(package_path: Path, workspace: Path, *, overwrite: boo
     package_file, package = _load_package(package_path)
     package["last_used_unix"] = time.time()
     _write_json(package_file, package)
-    source_video = package_file.parent / str((package.get("video") or {}).get("path") or VIDEO_FILENAME)
     workspace = workspace.resolve()
     if workspace.exists() and any(workspace.iterdir()) and not overwrite:
         raise ValueError(f"review workspace is not empty: {workspace}")
     if overwrite and workspace.exists():
         shutil.rmtree(workspace)
     workspace.mkdir(parents=True, exist_ok=True)
-    target = workspace / VIDEO_FILENAME
-    try:
-        target.hardlink_to(source_video)
-        transport = "hardlink"
-    except OSError:
-        shutil.copy2(source_video, target)
-        transport = "copy"
+    visible_files = [row["path"] for row in package.get("clips") or [package["video"]]]
+    if package.get("observations"):
+        visible_files.append(package["observations"])
+    transport = "hardlink"
+    for name in visible_files:
+        source = package_file.parent / name
+        target = workspace / name
+        try:
+            target.hardlink_to(source)
+        except OSError:
+            shutil.copy2(source, target)
+            transport = "copy"
     return {
         "session_id": package.get("session_id"),
         "workspace": str(workspace),
-        "video": str(target),
-        "bytes": target.stat().st_size,
+        "video": str(workspace / visible_files[0]),
+        "clips": [str(workspace / row["path"]) for row in package.get("clips") or [package["video"]]],
+        "bytes": sum((workspace / name).stat().st_size for name in visible_files),
         "transport": transport,
-        "visible_files": [VIDEO_FILENAME],
+        "visible_files": visible_files,
         "package": str(package_file),
         "disposable_workspace": True,
     }
@@ -715,7 +870,10 @@ def _compact_prepare(package: Mapping[str, Any]) -> dict[str, Any]:
     return {
         "session_id": package.get("session_id"),
         "video": (package.get("video") or {}).get("path"),
-        "video_bytes": (package.get("video") or {}).get("bytes"),
+        "clips": [{key: row[key] for key in ("path", "duration_seconds", "overview_start_seconds", "sha256")} for row in package.get("clips", [])],
+        "observations": package.get("observations"),
+        "boundary_context_required": bool((package.get("review_contract") or {}).get("boundary_context_required")),
+        "video_bytes": (package.get("encode") or {}).get("transport_bytes"),
         "compression_ratio": (package.get("encode") or {}).get("compression_ratio"),
         "camera_width": (package.get("encode") or {}).get("camera_width"),
         "timebase": timing.get("mode"),
@@ -729,10 +887,14 @@ def _compact_prepare(package: Mapping[str, Any]) -> dict[str, Any]:
 
 def agent_prompt() -> str:
     return (
-        "Review review.mp4 directly as video. LEFT is outside and RIGHT is inside. "
-        "The video is slowed 4x so a 1 FPS consumer sees four frames per original second. Refine at 8 inspection FPS when motion is unclear. "
+        "Review the package clips directly as video. LEFT is outside and RIGHT is inside. "
+        "Default slowdown is 4x for four source frames per second at 1 FPS intake; the package records the actual density. Refine at 8 inspection FPS when motion is unclear. "
         "Metadata chooses what is worth reviewing, but pixels decide truth. "
         "Record entry, exit, no_crossing, or defer when the evidence is ambiguous. "
+        "Set media to the clip filename and use its player seconds; save also maps refinement seconds automatically. "
+        "Label each person separately, or set count when a group shares one interval. "
+        "Use details for anonymous camera-local track fragments, occlusion and scenario notes. "
+        "Contact clipped by a physical recording boundary requires adjacent footage or defer; it cannot establish absence. "
         "Work candidate-blind and do not use real footage for training."
     )
 
@@ -746,7 +908,7 @@ def main() -> None:
     p.add_argument("--output-dir", type=Path, required=True)
     p.add_argument("--camera-width", type=int, default=480)
     p.add_argument("--crf", type=int, default=24)
-    p.add_argument("--slowdown", type=float, default=4.0)
+    p.add_argument("--inspection-fps", "--slowdown", dest="slowdown", type=float, choices=(1, 4, 8), default=4.0)
     p.add_argument("--preset", default="veryfast")
     p.add_argument("--encoder", choices=("auto", "libx264", "h264_nvenc"), default="auto")
     p.add_argument("--overwrite", action="store_true")
@@ -754,19 +916,30 @@ def main() -> None:
     p.add_argument("--full", action="store_true")
 
     p = sub.add_parser("map-decisions", help="map reviewed intervals to source time without labeling omitted gaps")
-    p.add_argument("--package", type=Path, required=True)
+    p.add_argument("--package", type=Path)
+    p.add_argument("--root", type=Path)
+    p.add_argument("--source-time", action="store_true")
     p.add_argument("--decisions-base64", required=True)
 
     p = sub.add_parser("map-time", help="validate review-player seconds on the paired-media truth clock")
     p.add_argument("--package", type=Path, required=True)
     p.add_argument("--video-time", type=float, required=True)
     p.add_argument("--video-end", type=float)
+    p.add_argument("--media")
+
+    p = sub.add_parser("inspect", help="read saved anonymous tracks and pose for a clip interval")
+    p.add_argument("--package", type=Path, required=True)
+    p.add_argument("--media")
+    p.add_argument("--start", type=float, required=True)
+    p.add_argument("--end", type=float, required=True)
+    p.add_argument("--frames", type=int, default=16)
 
     p = sub.add_parser("refine", help="slow one short suspicious overview window for denser inspection")
     p.add_argument("--package", type=Path, required=True)
     p.add_argument("--start", type=float, required=True)
     p.add_argument("--end", type=float, required=True)
     p.add_argument("--inspection-fps", type=float, default=4.0)
+    p.add_argument("--media")
     p.add_argument("--output", type=Path)
     p.add_argument("--overwrite", action="store_true")
 
@@ -778,7 +951,7 @@ def main() -> None:
     p = sub.add_parser("inventory", help="show local disposable video-review cache")
     p.add_argument("--root", type=Path, required=True)
 
-    p = sub.add_parser("stage", help="create an agent workspace containing only review.mp4")
+    p = sub.add_parser("stage", help="expose review clips and anonymous recorded observations")
     p.add_argument("--package", type=Path, required=True)
     p.add_argument("--workspace", type=Path, required=True)
     p.add_argument("--overwrite", action="store_true")
@@ -798,7 +971,23 @@ def main() -> None:
 
     args = parser.parse_args()
     if args.command == "map-decisions":
-        result = map_review_decisions(args.package, json.loads(base64.b64decode(args.decisions_base64)))
+        payload = json.loads(base64.b64decode(args.decisions_base64))
+        if args.root:
+            sessions = []
+            for row in payload["sessions"]:
+                session_id = str(row["session_id"])
+                directory = (args.root / session_id).resolve()
+                if directory.parent != args.root.resolve():
+                    raise ValueError("unsafe session id")
+                if args.source_time:
+                    _, package = _load_package(directory)
+                    mapped = {"decisions": row["decisions"], "source_videos": {role: source["sha256"] for role, source in package["sources"].items()}}
+                else:
+                    mapped = map_review_decisions(directory, row)
+                sessions.append({"session_id": session_id, **mapped})
+            result = {"sessions": sessions}
+        else:
+            result = map_review_decisions(args.package, payload)
         print(json.dumps(result, indent=2))
     elif args.command == "prepare":
         result = prepare_review_video(
@@ -812,10 +1001,16 @@ def main() -> None:
             selection_integrity=args.selection_integrity,
         )
         print(json.dumps(result if args.full else _compact_prepare(result), indent=2))
+    elif args.command == "inspect":
+        print(json.dumps(inspect_tracks(args.package, media=args.media, start=args.start, end=args.end, frames=args.frames), indent=2))
     elif args.command == "map-time":
-        result: dict[str, Any] = {"start": map_video_time(args.package, args.video_time)}
+        package_file, package = _load_package(args.package)
+        offset, density, duration = _media_coordinates(package_file, package, args.media)
+        if args.video_time > duration or (args.video_end is not None and args.video_end > duration):
+            raise ValueError("timestamp is outside the specified media")
+        result: dict[str, Any] = {"start": map_video_time(args.package, offset + args.video_time * density)}
         if args.video_end is not None:
-            result["end"] = map_video_time(args.package, args.video_end)
+            result["end"] = map_video_time(args.package, offset + args.video_end * density)
         print(json.dumps(result, indent=2))
     elif args.command == "refine":
         print(json.dumps(refine_review_video(
@@ -825,6 +1020,7 @@ def main() -> None:
             inspection_fps=args.inspection_fps,
             output_path=args.output,
             overwrite=args.overwrite,
+            media=args.media,
         ), indent=2))
     elif args.command == "map-refine-time":
         result = {"start": map_refinement_time(args.refinement, args.refine_time)}

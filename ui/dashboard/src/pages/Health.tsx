@@ -209,9 +209,9 @@ export function HealthPage({ status }: { status: SmartCampusStatus | null }) {
   const recorder = record(status?.recorder);
   const retention = record(recorder.retention);
   const retentionBytes = record(retention.bytes);
-  const preRollBytes = finiteNumber(retention.pre_roll_bytes) ?? finiteNumber(retentionBytes.background);
+  const backgroundBytes = finiteNumber(retention.background_bytes) ?? finiteNumber(retentionBytes.background);
   const validationAuditBytes = finiteNumber(retention.validation_audit_bytes);
-  const preRollCount = finiteNumber(retention.pre_roll_count);
+  const backgroundCount = finiteNumber(retention.background_count);
   const validationAuditCount = finiteNumber(retention.validation_audit_count);
   const diskFree = finiteNumber(retention.disk_free_bytes);
   const diskTotal = finiteNumber(retention.disk_total_bytes);
@@ -225,7 +225,7 @@ export function HealthPage({ status }: { status: SmartCampusStatus | null }) {
   const recorderFps = finiteNumber(recorder.effective_fps);
   const writerDrops = finiteNumber(recorder.writer_drops);
   const recorderMode = text(recorder.mode, "--");
-  const recorderModeLabel = recorderMode === "background" ? "pre-roll" : recorderMode;
+  const recorderModeLabel = recorderMode;
 
   const remote = record(status?.remote_transport);
   const remoteOutput = record(remote.output_fps);
@@ -453,10 +453,10 @@ export function HealthPage({ status }: { status: SmartCampusStatus | null }) {
               { label: "Protected reserve", value: bytes(diskReserve) },
               { label: "Recorder headroom", value: bytes(recordingHeadroom) },
               {
-                label: "Pre-roll buffer",
-                value: preRollBytes == null
+                label: "Background footage",
+                value: backgroundBytes == null
                   ? "--"
-                  : `${bytes(preRollBytes)}${preRollCount == null ? "" : ` · ${preRollCount} sessions`}`,
+                  : `${bytes(backgroundBytes)}${backgroundCount == null ? "" : ` · ${backgroundCount} sessions`}`,
               },
               {
                 label: "Pre-roll policy",

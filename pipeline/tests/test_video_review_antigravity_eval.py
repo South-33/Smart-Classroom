@@ -2,6 +2,11 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+import cv2
+import numpy as np
+import pytest
+
+from pipeline.validation.video_review_harness import prepare_review_video
 
 from pipeline.validation.video_review_antigravity_eval import (
     _parse_events,
@@ -128,3 +133,26 @@ def test_certified_scoring_accepts_type_as_direction_alias(tmp_path: Path) -> No
     score = _score_certified_truth(review, truth, package=None)
 
     assert score["certified_event_recall"] == 1.0
+
+
+def test_scoring_a_later_clip_maps_its_clock_and_excludes_unseen_truth(tmp_path: Path) -> None:
+    session = tmp_path / "session"
+    session.mkdir()
+    for slot in ("a", "b"):
+        writer = cv2.VideoWriter(str(session / f"camera_{slot}.mp4"), cv2.VideoWriter_fourcc(*"mp4v"), 2, (160, 90))
+        for index in range(260):
+            writer.write(np.full((90, 160, 3), index % 255, dtype=np.uint8))
+        writer.release()
+    directory = tmp_path / "package"
+    package = prepare_review_video(session, directory, inspection_fps=4, encoder="libx264")
+    clip = package["clips"][1]
+    truth = tmp_path / "truth.json"
+    truth.write_text(json.dumps({"events": [
+        {"direction": "entry", "start_seconds": 2, "end_seconds": 3},
+        {"direction": "exit", "start_seconds": 31, "end_seconds": 32},
+    ], "hard_negative_intervals": []}))
+    score = _score_certified_truth({"crossings": [{"direction": "exit", "start_seconds": 4, "end_seconds": 8}]},
+                                 truth, directory / "package.json", media=clip["path"])
+    assert score["certified_event_count"] == 1
+    assert score["certified_event_recall"] == 1
+    assert score["mapped_crossings"][0]["session_start_seconds"] == pytest.approx(31)

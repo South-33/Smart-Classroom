@@ -122,7 +122,7 @@ export function mergedCoverageSeconds(segments: TimelineSegment[]): number {
   let rangeStart = segments[0].startMs;
   let rangeEnd = segments[0].endMs;
   for (const segment of segments.slice(1)) {
-    if (segment.startMs <= rangeEnd + 1000) {
+    if (segment.startMs <= rangeEnd) {
       rangeEnd = Math.max(rangeEnd, segment.endMs);
       continue;
     }
@@ -160,6 +160,20 @@ export function buildCoveragePeriods(segments: TimelineSegment[], joinWithinMs =
   }
   periods.push(current);
   return periods;
+}
+
+export function buildTimelineHours(segments: TimelineSegment[]): { startMs: number; endMs: number; firstFrameMs: number; savedSeconds: number }[] {
+  if (!segments.length) return [];
+  const start = new Date(segments[0].startMs);
+  start.setMinutes(0, 0, 0);
+  const endMs = Math.max(...segments.map((segment) => segment.endMs));
+  const hours = [];
+  for (let at = start.getTime(); at < endMs; at += 3_600_000) {
+    const parts = segments.filter((segment) => segment.endMs > at && segment.startMs < at + 3_600_000)
+      .map((segment) => ({ ...segment, startMs: Math.max(at, segment.startMs), endMs: Math.min(at + 3_600_000, segment.endMs) }));
+    if (parts.length) hours.push({ startMs: at, endMs: at + 3_600_000, firstFrameMs: parts[0].startMs, savedSeconds: mergedCoverageSeconds(parts) });
+  }
+  return hours;
 }
 
 export function timelineGaps(segments: TimelineSegment[], minimumMs = 1000): TimelineGap[] {

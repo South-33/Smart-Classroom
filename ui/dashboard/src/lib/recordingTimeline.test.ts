@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { RecordingItem } from "../types";
 import {
   buildCoveragePeriods,
+  buildTimelineHours,
   buildPassageTimelineEvents,
   buildTimelineSegments,
   focusedPassageEvent,
@@ -36,6 +37,18 @@ describe("recording playback clock", () => {
 });
 
 describe("recording timeline", () => {
+  it("browses hours across file boundaries while keeping missing footage out of saved duration", () => {
+    const start = new Date("2026-08-25T08:00:00.000Z").getTime();
+    const segments = buildTimelineSegments([
+      recording({ session_id: "a", duration_seconds: 300 }),
+      recording({ session_id: "b", started_at: "2026-08-25T08:05:00.500Z", duration_seconds: 300 }),
+    ]);
+    const hours = buildTimelineHours(segments);
+    expect(hours).toHaveLength(1);
+    expect(hours[0].firstFrameMs).toBe(start);
+    expect(hours[0].savedSeconds).toBe(600);
+    expect(timelineGapAt(segments, start + 300_250)?.durationMs).toBe(500);
+  });
   it("keeps physical files as continuous timeline segments", () => {
     const segments = buildTimelineSegments([
       recording({ session_id: "a", duration_seconds: 300 }),

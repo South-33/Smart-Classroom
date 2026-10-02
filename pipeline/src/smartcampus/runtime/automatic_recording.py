@@ -30,6 +30,7 @@ from .recording_sessions import (
     build_recording_review_summary,
     iter_recordings,
     load_manifest,
+    recover_fragmented_recording,
     update_recording_metadata,
 )
 from .recording_timing import build_timing_summary, load_timing_rows, read_boot_id
@@ -588,8 +589,8 @@ class RecordingRetention:
         root = self.policy.root
         usage = {name: 0 for name in RETENTION_CLASSES}
         counts = {name: 0 for name in RETENTION_CLASSES}
-        pre_roll_bytes = 0
-        pre_roll_count = 0
+        background_bytes = 0
+        background_count = 0
         validation_audit_bytes = 0
         validation_audit_count = 0
         if root.exists():
@@ -605,8 +606,8 @@ class RecordingRetention:
                         validation_audit_bytes += session_bytes
                         validation_audit_count += 1
                     else:
-                        pre_roll_bytes += session_bytes
-                        pre_roll_count += 1
+                        background_bytes += session_bytes
+                        background_count += 1
         try:
             disk = shutil.disk_usage(root if root.exists() else root.parent)
             free_bytes = int(disk.free)
@@ -620,8 +621,8 @@ class RecordingRetention:
             "disk_free_bytes": free_bytes,
             "disk_total_bytes": total_bytes,
             "reserve_bytes": int(self.policy.recording_reserve_bytes),
-            "pre_roll_bytes": pre_roll_bytes,
-            "pre_roll_count": pre_roll_count,
+            "background_bytes": background_bytes,
+            "background_count": background_count,
             "pre_roll_fps": float(self.policy.background_fps),
             "pre_roll_chunk_seconds": float(self.policy.background_chunk_seconds),
             "pre_roll_chunks": int(self.policy.pre_roll_chunks),
@@ -725,22 +726,6 @@ class RecordingRetention:
                 free_bytes += int(item["bytes"])
             return True
 
-        # Background is not historical evidence anymore. It is a bounded
-        # on-disk pre-roll ring. Keep only the newest completed chunks even
-        # when storage is otherwise healthy. Validation audits and actively
-        # reviewed clips are separate evidence and are not part of this ring.
-        pre_roll = [
-            item
-            for item in sessions
-            if item["class"] == RETENTION_BACKGROUND
-            and not item.get("validation_audit")
-            and not item.get("review_lease_protected")
-            and Path(item["path"]) not in protected
-        ]
-        pre_roll.sort(key=lambda item: str(item["started_at"]), reverse=True)
-        for stale in pre_roll[int(self.policy.pre_roll_chunks):]:
-            remove_session(stale)
-
         # Keep one disk reserve, but spend it on the most useful evidence.
         # Passage-linked sessions (including pre-roll context in the same
         # event group) outlive ordinary event footage because those clips are
@@ -777,8 +762,8 @@ class RecordingRetention:
         surviving = [item for item in all_sessions if Path(item["path"]).exists()]
         usage = {name: 0 for name in RETENTION_CLASSES}
         counts = {name: 0 for name in RETENTION_CLASSES}
-        pre_roll_bytes = 0
-        pre_roll_count = 0
+        background_bytes = 0
+        background_count = 0
         validation_audit_bytes = 0
         validation_audit_count = 0
         passage_evidence_bytes = 0
@@ -795,8 +780,8 @@ class RecordingRetention:
                     validation_audit_bytes += int(item["bytes"])
                     validation_audit_count += 1
                 else:
-                    pre_roll_bytes += int(item["bytes"])
-                    pre_roll_count += 1
+                    background_bytes += int(item["bytes"])
+                    background_count += 1
         try:
             disk = shutil.disk_usage(root)
             free_bytes = int(disk.free)
@@ -810,8 +795,8 @@ class RecordingRetention:
             "disk_free_bytes": free_bytes,
             "disk_total_bytes": total_bytes,
             "reserve_bytes": int(self.policy.recording_reserve_bytes),
-            "pre_roll_bytes": pre_roll_bytes,
-            "pre_roll_count": pre_roll_count,
+            "background_bytes": background_bytes,
+            "background_count": background_count,
             "pre_roll_fps": float(self.policy.background_fps),
             "pre_roll_chunk_seconds": float(self.policy.background_chunk_seconds),
             "pre_roll_chunks": int(self.policy.pre_roll_chunks),
@@ -835,6 +820,8 @@ def recover_interrupted_sessions(root: Path) -> int:
         metadata = _recording_metadata(manifest)
         if not metadata.get(AUTOMATIC_METADATA_KEY):
             continue
+        if manifest.get("video_encoding") == "fragmented_mp4":
+            recover_fragmented_recording(session_dir, manifest)
         timing = manifest.get("timing")
         timing = timing if isinstance(timing, Mapping) else {}
         anchor = timing.get("anchor")
@@ -1741,19 +1728,7 @@ class AutomaticRecorder:
             return
         self._background_history.append(session_dir)
         while len(self._background_history) > int(self.policy.pre_roll_chunks):
-            stale = self._background_history.popleft()
-            if not stale.exists():
-                continue
-            if _review_lease_protected(stale, now_unix=time.time()):
-                continue
-            try:
-                stale_manifest = load_manifest(stale)
-                if _retention_class(stale_manifest) == RETENTION_BACKGROUND:
-                    shutil.rmtree(stale, ignore_errors=False)
-            except (OSError, ValueError, TypeError):
-                # Periodic retention will retry. Recording must never stall on
-                # best-effort pre-roll cleanup.
-                continue
+            self._background_history.popleft()
 
     def _restore_pre_roll_history(self) -> None:
         candidates: list[tuple[str, Path]] = []
@@ -1805,7 +1780,6 @@ class AutomaticRecorder:
         recorder = ValidationAuditRecorder(
             self.policy.root,
             fps=fps,
-            queue_size=2,
             source="clean_recording_shared_memory_960x540",
             output_size=(
                 (

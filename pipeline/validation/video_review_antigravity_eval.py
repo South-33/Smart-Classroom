@@ -18,9 +18,9 @@ import time
 from typing import Any, Mapping
 
 try:
-    from .video_review_harness import map_refinement_time, map_video_time
+    from .video_review_harness import map_refinement_time, map_review_decisions, map_video_time
 except ImportError:  # Direct script execution.
-    from video_review_harness import map_refinement_time, map_video_time
+    from video_review_harness import map_refinement_time, map_review_decisions, map_video_time
 
 
 DEFAULT_MODEL = "gemini-3.8-flash-medium"
@@ -209,6 +209,7 @@ def _mapped_crossings(
     review: Mapping[str, Any],
     package: Path | None,
     refinement: Path | None = None,
+    media: str | None = None,
 ) -> list[dict[str, Any]]:
     rows: list[dict[str, Any]] = []
     for crossing in review.get("crossings") or []:
@@ -226,7 +227,14 @@ def _mapped_crossings(
             end_raw = crossing.get("end")
         start_video = float(start_raw or 0.0)
         end_video = float(end_raw if end_raw is not None else start_video)
-        if refinement is not None:
+        if package is not None and media is not None:
+            mapped = map_review_decisions(package, {"media": media, "decisions": [{
+                "truth": _normalize_direction(crossing.get("direction") or crossing.get("type")),
+                "start_seconds": start_video, "end_seconds": end_video,
+            }]})["decisions"][0]
+            start_session, end_session = mapped["start_seconds"], mapped["end_seconds"]
+            timing_quality = "paired_media_time"
+        elif refinement is not None:
             start_map = map_refinement_time(refinement, start_video)
             end_map = map_refinement_time(refinement, end_video)
             start_session = float(start_map["session_seconds"])
@@ -272,13 +280,33 @@ def _score_certified_truth(
     refinement: Path | None = None,
     *,
     match_margin_seconds: float = 2.0,
+    media: str | None = None,
 ) -> dict[str, Any]:
     truth = json.loads(ground_truth.read_text(encoding="utf-8-sig"))
-    predictions = _mapped_crossings(review, package, refinement)
+    predictions = _mapped_crossings(review, package, refinement, media)
     events = [row for row in (truth.get("events") or []) if isinstance(row, Mapping)]
     negatives = [row for row in (truth.get("hard_negative_intervals") or []) if isinstance(row, Mapping)]
     scoring_window: dict[str, float] | None = None
-    if refinement is not None:
+    scoring_intervals = None
+    if package is not None and media is not None:
+        package_meta = json.loads(package.read_text(encoding="utf-8-sig"))
+        clips = package_meta.get("clips") or [package_meta["video"]]
+        clip = next((row for row in clips if row["path"] == media), None)
+        if clip is not None:
+            duration = float(clip["duration_seconds"])
+        else:
+            descriptor = (package.parent / media).with_suffix(".json")
+            duration = float(json.loads(descriptor.read_text())["refined_duration_seconds"])
+        scoring_intervals = map_review_decisions(package, {"media": media, "decisions": [{
+            "truth": "no_crossing", "start_seconds": 0, "end_seconds": duration,
+        }]})["decisions"]
+        def fully_visible(row: Mapping[str, Any]) -> bool:
+            return any(span["start_seconds"] <= float(row["start_seconds"])
+                       and float(row.get("end_seconds", row["start_seconds"])) <= span["end_seconds"]
+                       for span in scoring_intervals)
+        events = [row for row in events if fully_visible(row)]
+        negatives = [row for row in negatives if fully_visible(row)]
+    elif refinement is not None:
         refinement_meta_path = refinement.resolve()
         if refinement_meta_path.suffix.lower() == ".mp4":
             refinement_meta_path = refinement_meta_path.with_suffix(".json")
@@ -369,6 +397,7 @@ def _score_certified_truth(
         "unverified_extra_crossing_count": max(0, len(predictions) - len(matched_prediction_indexes)),
         "mapped_crossings": predictions,
         "scoring_window": scoring_window,
+        "scoring_intervals": scoring_intervals,
         "note": "Extra crossings outside certified intervals are unverified, not automatically false positives.",
     }
 
@@ -468,11 +497,13 @@ def run_eval(
         "log_path": str(log_path),
     }
     if review is not None and ground_truth is not None:
+        media = str(video.relative_to(package.resolve().parent)).replace("\\", "/") if package is not None else None
         payload["certified_truth_score"] = _score_certified_truth(
             review,
             ground_truth.resolve(),
             package.resolve() if package is not None else None,
             refinement.resolve() if refinement is not None else None,
+            media=media,
         )
     _write = output_dir / "summary.json"
     _write.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")

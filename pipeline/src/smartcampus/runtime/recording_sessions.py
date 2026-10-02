@@ -1,11 +1,14 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from bisect import bisect_left, bisect_right
 import json
 import math
+import os
 from pathlib import Path
 import queue
 import threading
+import subprocess
 import time
 from typing import Any, Iterator, Mapping
 from uuid import uuid4
@@ -30,13 +33,50 @@ from .recording_timing import (
 
 SCHEMA_VERSION = 2
 DEFAULT_RECORDING_FPS = 10.0
-PASSAGE_BOTTOM_CONTACT_RATIO = 0.82
+PASSAGE_BOTTOM_CONTACT_RATIO = 0.95
+REVIEW_SUMMARY_VERSION = 7
 PASSAGE_POSE_MIN_CONFIDENCE = 0.20
 RECORDING_COMPLETE_MARKER = "recording.complete"
 VALIDATION_AUDIT_MARKER = "validation_audit.marker"
 VALIDATION_AUDIT_COMPLETE_MARKER = "validation_audit.complete"
 REVIEW_LEASE_MARKER = ".review_lease.json"
 RecordableFrame = PreviewFrame | RecordingFrame
+
+
+class FragmentedVideoWriter:
+    """Append compressed one-second MP4 fragments without a final-file dependency."""
+
+    def __init__(self, path: Path, fps: float, size: tuple[int, int]) -> None:
+        width, height = size
+        self.path = path
+        self._process = subprocess.Popen([
+            "ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
+            "-filter_threads", "1", "-f", "rawvideo", "-pixel_format", "bgr24",
+            "-video_size", f"{width}x{height}", "-framerate", str(fps), "-i", "pipe:0",
+            "-an", "-c:v", "mpeg4", "-threads", "1", "-q:v", "3",
+            "-pix_fmt", "yuv420p", "-g", str(max(1, round(fps))),
+            "-movflags", "+empty_moov+default_base_moof", "-frag_duration", "1000000",
+            "-flush_packets", "1", str(path),
+        ], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+
+    def write(self, frame: Any) -> None:
+        if self._process.poll() is not None:
+            raise RuntimeError(self._process.stderr.read().decode(errors="replace"))
+        self._process.stdin.write(memoryview(frame).cast("B"))
+
+    def release(self) -> None:
+        if self._process.stdin is not None and not self._process.stdin.closed:
+            self._process.stdin.close()
+        try:
+            code = self._process.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            self._process.kill()
+            self._process.wait()
+            raise RuntimeError("recording encoder did not finish")
+        error = self._process.stderr.read().decode(errors="replace")
+        self._process.stderr.close()
+        if code:
+            raise RuntimeError(f"recording encoder failed: {error}")
 
 
 class RecordingReviewSummary:
@@ -55,6 +95,9 @@ class RecordingReviewSummary:
         self._camera_person_samples = {"A": 0, "B": 0}
         self._camera_bottom_contact_samples = {"A": 0, "B": 0}
         self._camera_bottom_intervals: dict[str, list[list[int]]] = {"A": [], "B": []}
+        self._track_bottom_intervals: dict[str, dict[int, list[list[int]]]] = {"A": {}, "B": {}}
+        self._contact_positions: dict[str, dict[int, tuple[float, ...]]] = {"A": {}, "B": {}}
+        self._contact_motion: dict[str, set[int]] = {"A": set(), "B": set()}
         self._camera_max_bottom_ratio = {"A": 0.0, "B": 0.0}
         self._camera_first_person_sample: dict[str, int | None] = {"A": None, "B": None}
         self._camera_last_person_sample: dict[str, int | None] = {"A": None, "B": None}
@@ -77,8 +120,7 @@ class RecordingReviewSummary:
         captured_at_ns: int | float | None = None,
         at_seconds: float | None = None,
     ) -> None:
-        if at_seconds is not None:
-            self._sample_times[int(sample_index)] = max(0.0, float(at_seconds))
+        self._sample_times[int(sample_index)] = max(0.0, float(at_seconds)) if at_seconds is not None else sample_index / max(self.fps, 1)
         payload = tracks if isinstance(tracks, Mapping) else {}
         total_people = 0
         for slot in ("A", "B"):
@@ -115,6 +157,19 @@ class RecordingReviewSummary:
                     track_id = int(track.get("track_id"))
                 except (TypeError, ValueError):
                     track_id = -1
+                if bottom_ratio is not None and bottom_ratio >= PASSAGE_BOTTOM_CONTACT_RATIO:
+                    intervals = self._track_bottom_intervals[slot].setdefault(track_id, [])
+                    if intervals and self._seconds(sample_index) - self._seconds(intervals[-1][1]) <= 1.0:
+                        intervals[-1][1] = int(sample_index)
+                    else:
+                        intervals.append([int(sample_index), int(sample_index)])
+                    bbox = track.get("bbox")
+                    if frame_height and isinstance(bbox, (list, tuple)) and len(bbox) == 4:
+                        position = tuple(float(value) / frame_height for value in bbox)
+                        previous = self._contact_positions[slot].get(track_id)
+                        if previous is None or max(abs(a - b) for a, b in zip(previous, position)) >= 0.05:
+                            self._contact_motion[slot].add(int(sample_index))
+                            self._contact_positions[slot][track_id] = position
                 if track_id >= 0:
                     self._camera_track_ids[slot].add(track_id)
                 label = str(track.get("label") or "").strip()
@@ -283,7 +338,9 @@ class RecordingReviewSummary:
             )
         known_presence.sort(key=lambda item: (item["identity_label"], item["camera"]))
         return {
-            "version": 5,
+            "version": REVIEW_SUMMARY_VERSION,
+            "passage_neighborhoods": self._passage_neighborhoods(),
+            "boundary_context_required": bool(self._boundary_neighborhoods()),
             "known_labels": sorted(self._known_labels),
             "known_count": len(self._known_labels),
             "known_presence": known_presence,
@@ -295,6 +352,58 @@ class RecordingReviewSummary:
             "cameras": cameras,
             "passage_events": list(self._passage_events.values()),
         }
+
+    def _passage_neighborhoods(self) -> list[dict[str, int]]:
+        """Pair contact episode boundaries, never whole stationary occupancy spans."""
+        boundaries = {
+            slot: sorted({index for intervals in self._track_bottom_intervals[slot].values()
+                          for first, last in intervals for index in (first, last)} | self._contact_motion[slot])
+            for slot in ("A", "B")
+        }
+        samples = sorted(self._sample_times)
+        if not samples:
+            samples = list(range(max(boundaries["A"] + boundaries["B"], default=-1) + 1))
+        times = [self._seconds(index) for index in samples]
+        outside_times = [self._seconds(index) for index in boundaries["B"]]
+        windows = []
+        for inside_index in boundaries["A"]:
+            at = self._seconds(inside_index)
+            for outside_index in boundaries["B"][bisect_left(outside_times, at - 10):bisect_right(outside_times, at + 10)]:
+                other = self._seconds(outside_index)
+                left = max(0, bisect_left(times, min(at, other) - 2))
+                right = min(len(samples) - 1, bisect_right(times, max(at, other) + 2) - 1)
+                if right >= left:
+                    windows.append((samples[left], samples[right]))
+        windows.extend(self._boundary_neighborhoods())
+        merged = []
+        for first, last in sorted(windows):
+            if merged and first <= merged[-1]["last_sample_index"] + 1:
+                merged[-1]["last_sample_index"] = max(last, merged[-1]["last_sample_index"])
+            else:
+                merged.append({"first_sample_index": first, "last_sample_index": last})
+        return merged
+
+    def _boundary_neighborhoods(self) -> list[tuple[int, int]]:
+        """Keep one-sided contact at file edges; its other view may be adjacent."""
+        samples = sorted(self._sample_times)
+        if not samples:
+            return []
+        times = [self._seconds(index) for index in samples]
+        boundaries = {slot: sorted({index for intervals in self._track_bottom_intervals[slot].values()
+                                    for first, last in intervals for index in (first, last)} | self._contact_motion[slot])
+                      for slot in ("A", "B")}
+        windows = []
+        for slot, other in (("A", "B"), ("B", "A")):
+            other_times = [self._seconds(index) for index in boundaries[other]]
+            for index in boundaries[slot]:
+                at = self._seconds(index)
+                if bisect_right(other_times, at + 10) > bisect_left(other_times, at - 10):
+                    continue
+                if at - times[0] <= 10:
+                    windows.append((samples[0], samples[min(len(samples) - 1, bisect_right(times, at + 2) - 1)]))
+                if times[-1] - at <= 10:
+                    windows.append((samples[max(0, bisect_left(times, at - 2))], samples[-1]))
+        return windows
 
     def _seconds(self, sample_index: int) -> float:
         actual = self._sample_times.get(int(sample_index))
@@ -320,6 +429,10 @@ def passage_review_windows(
         return None
     if any("bottom_contact_intervals" not in cameras[slot] for slot in ("A", "B")):
         return None
+    if "passage_neighborhoods" in summary:
+        return [{"start_seconds": max(0, int(row["first_sample_index"])) / fps,
+                 "end_seconds": min(duration_seconds, (int(row["last_sample_index"]) + 1) / fps)}
+                for row in summary["passage_neighborhoods"]]
     windows: list[tuple[float, float]] = []
     padding_frames = math.ceil(context_seconds * fps)
     for inside in cameras["A"]["bottom_contact_intervals"]:
@@ -440,6 +553,60 @@ def _write_json(path: Path, payload: dict[str, Any]) -> None:
 
 def load_manifest(session_dir: Path) -> dict[str, Any]:
     return json.loads((Path(session_dir) / "manifest.json").read_text(encoding="utf-8"))
+
+
+def recover_fragmented_recording(session: Path, manifest: dict[str, Any]) -> None:
+    """Keep only the decodable paired prefix and its exact matching sidecars."""
+    counts = []
+    paths = [session / f"camera_{slot}.mp4" for slot in ("a", "b")]
+    for path in paths:
+        capture = cv2.VideoCapture(str(path))
+        count = 0
+        while capture.isOpened():
+            ok, _ = capture.read()
+            if not ok:
+                break
+            count += 1
+        capture.release()
+        counts.append(count)
+    sidecars = [session / SAMPLES_JSONL, session / TIMING_INDEX_FILENAME]
+    for path in sidecars:
+        count = 0
+        if path.is_file():
+            with path.open(encoding="utf-8") as handle:
+                for line in handle:
+                    try:
+                        row = json.loads(line)
+                        if int(row["sample_index"]) != count:
+                            break
+                    except (ValueError, KeyError, TypeError):
+                        break
+                    count += 1
+        counts.append(count)
+    paired = min(counts)
+    if paired:
+        for path in paths:
+            temporary = path.with_name(path.stem + ".recovered.mp4")
+            completed = subprocess.run([
+                "ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", str(path),
+                "-frames:v", str(paired), "-an", "-c:v", "copy",
+                "-movflags", "+empty_moov+default_base_moof", "-frag_duration", "1000000", str(temporary),
+            ], capture_output=True, text=True)
+            if completed.returncode:
+                raise RuntimeError(f"could not recover recording prefix: {completed.stderr}")
+            temporary.replace(path)
+    for path in sidecars:
+        if not path.is_file():
+            continue
+        temporary = path.with_suffix(".recovered.jsonl")
+        with path.open(encoding="utf-8") as source, temporary.open("w", encoding="utf-8") as target:
+            for index, line in enumerate(source):
+                if index >= paired:
+                    break
+                target.write(line)
+        temporary.replace(path)
+    manifest["paired_samples"] = paired
+    manifest["videos"] = {slot.upper(): f"camera_{slot}.mp4" for slot in ("a", "b")}
 
 
 def iter_recordings(root: Path) -> Iterator[tuple[Path, dict[str, Any]]]:
@@ -662,9 +829,10 @@ class DualPreviewRecorder:
     def _write_loop(self) -> None:
         assert self._queue is not None
         assert self._session_dir is not None
-        writers: dict[str, cv2.VideoWriter] = {}
+        writers: dict[str, FragmentedVideoWriter] = {}
         video_paths: dict[str, Path] = {}
         timing_origin_ms: float | None = None
+        last_flush = time.monotonic()
         try:
             with (
                 (self._session_dir / SAMPLES_JSONL).open("w", encoding="utf-8") as samples,
@@ -685,6 +853,9 @@ class DualPreviewRecorder:
                                 self._manifest["source_frame_sizes"][item.slot_id] = list(
                                     self._source_frame_size(item)
                                 )
+                        self._manifest["videos"] = {slot: path.name for slot, path in video_paths.items()}
+                        self._manifest["video_encoding"] = "fragmented_mp4"
+                        _write_json(self._session_dir / "manifest.json", self._manifest)
                     sample_index = self.written_pairs
                     captured_at_ns = max(camera_a.captured_at_ns, camera_b.captured_at_ns)
                     recorded_at_monotonic_ns = time.monotonic_ns()
@@ -731,6 +902,15 @@ class DualPreviewRecorder:
                         + "\n"
                     )
                     timing.write(json.dumps(saved_timing, separators=(",", ":")) + "\n")
+                    if time.monotonic() - last_flush >= 1:
+                        for handle in (samples, timing):
+                            handle.flush()
+                            os.fsync(handle.fileno())
+                        for path in video_paths.values():
+                            if path.is_file():
+                                with path.open("r+b") as media:
+                                    os.fsync(media.fileno())
+                        last_flush = time.monotonic()
                     self._timing_rows.append(saved_timing)
                     with self._lock:
                         self._written_pairs += 1
@@ -739,31 +919,23 @@ class DualPreviewRecorder:
                 self._error = str(exc)
         finally:
             for writer in writers.values():
-                writer.release()
+                try:
+                    writer.release()
+                except Exception as exc:
+                    with self._lock:
+                        self._error = self._error or str(exc)
             if self._manifest is not None:
                 self._manifest["videos"] = {
                     slot_id: path.name for slot_id, path in video_paths.items()
                 }
                 self._manifest["review_summary"] = self._review_summary.payload()
 
-    def _open_writer(self, item: RecordableFrame) -> tuple[cv2.VideoWriter, Path]:
+    def _open_writer(self, item: RecordableFrame) -> tuple[FragmentedVideoWriter, Path]:
         assert self._session_dir is not None
         source_height, source_width = item.frame.shape[:2]
         width, height = self.output_size or (source_width, source_height)
-        candidates = (("mp4v", ".mp4"), ("MJPG", ".avi"))
-        for codec, suffix in candidates:
-            path = self._session_dir / f"camera_{item.slot_id.lower()}{suffix}"
-            writer = cv2.VideoWriter(
-                str(path),
-                cv2.VideoWriter_fourcc(*codec),
-                self.fps,
-                (width, height),
-            )
-            if writer.isOpened():
-                return writer, path
-            writer.release()
-            path.unlink(missing_ok=True)
-        raise RuntimeError("No supported MP4 or MJPEG video encoder is available")
+        path = self._session_dir / f"camera_{item.slot_id.lower()}.mp4"
+        return FragmentedVideoWriter(path, self.fps, (width, height)), path
 
     def _saved_video_frame(self, frame: Any) -> Any:
         if self.output_size is None:
