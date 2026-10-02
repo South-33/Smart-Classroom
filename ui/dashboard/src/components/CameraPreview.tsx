@@ -13,6 +13,7 @@ export function CameraPreview({
   className = "",
   src: suppliedSrc,
   statusLabel,
+  notice,
   emptyLabel,
   resetKey,
 }: {
@@ -23,6 +24,7 @@ export function CameraPreview({
   className?: string;
   src?: string | null;
   statusLabel?: string;
+  notice?: string;
   emptyLabel?: string;
   resetKey?: string | number;
 }) {
@@ -95,6 +97,7 @@ export function CameraPreview({
       <div className="camera-image-wrap">
         {displaySrc ? <img src={displaySrc} alt={`Camera ${slot} preview`} /> : <div className="camera-empty">{displayEmpty}</div>}
         {!supplied && displaySrc && unavailable && <div className="camera-stale" role="status">Reconnecting - showing last frame</div>}
+        {!unavailable && notice && <div className="camera-notice" role="status">{notice}</div>}
       </div>
       {showCaption && (
         <figcaption>

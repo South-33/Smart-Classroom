@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import type { RecordingItem } from "../types";
 import {
   buildCoveragePeriods,
-  buildTimelineHours,
   buildPassageTimelineEvents,
   buildTimelineSegments,
   focusedPassageEvent,
@@ -37,17 +36,30 @@ describe("recording playback clock", () => {
 });
 
 describe("recording timeline", () => {
-  it("browses hours across file boundaries while keeping missing footage out of saved duration", () => {
-    const start = new Date("2026-08-25T08:00:00.000Z").getTime();
+  it("keeps continuous footage together across hours and file rotation jitter", () => {
+    const start = new Date("2026-08-25T08:58:00.000Z").getTime();
     const segments = buildTimelineSegments([
-      recording({ session_id: "a", duration_seconds: 300 }),
-      recording({ session_id: "b", started_at: "2026-08-25T08:05:00.500Z", duration_seconds: 300 }),
+      recording({ session_id: "a", started_at: "2026-08-25T08:58:00.000Z", duration_seconds: 300 }),
+      recording({ session_id: "b", started_at: "2026-08-25T09:03:00.500Z", duration_seconds: 300 }),
     ]);
-    const hours = buildTimelineHours(segments);
-    expect(hours).toHaveLength(1);
-    expect(hours[0].firstFrameMs).toBe(start);
-    expect(hours[0].savedSeconds).toBe(600);
+    const periods = buildCoveragePeriods(segments);
+    expect(periods).toHaveLength(1);
+    expect(periods[0].startMs).toBe(start);
+    expect(periods[0].endMs).toBe(start + 600_500);
+    expect(mergedCoverageSeconds(periods[0].segments)).toBe(600);
     expect(timelineGapAt(segments, start + 300_250)?.durationMs).toBe(500);
+  });
+
+  it("preserves explicit interruptions and short indexed gaps", () => {
+    const periods = buildCoveragePeriods(buildTimelineSegments([
+      recording({ session_id: "a", duration_seconds: 30, ended_reason: "engine_run_changed" }),
+      recording({
+        session_id: "b", started_at: "2026-08-25T08:00:30.200Z", duration_seconds: 3,
+        coverage_intervals: [{ start_seconds: 0, end_seconds: 1 }, { start_seconds: 1.5, end_seconds: 3 }],
+      }),
+    ]));
+    expect(periods).toHaveLength(3);
+    expect(periods.map((period) => mergedCoverageSeconds(period.segments))).toEqual([30, 1, 1.5]);
   });
   it("keeps physical files as continuous timeline segments", () => {
     const segments = buildTimelineSegments([

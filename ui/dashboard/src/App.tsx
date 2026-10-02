@@ -133,6 +133,8 @@ export default function App() {
     B: text(record(record(streams.B).camera).role, "Outside").replace("_cam", "").replaceAll("_", " "),
   }), [streams]);
   const livePreviewActive = visible && connectionReady && page !== "recordings";
+  const insideSignal = record(record(streams.A).detector_signal);
+  const insideLowLight = running && insideSignal.enabled === true && insideSignal.usable === false;
 
   async function saveConnection(event: React.FormEvent) {
     event.preventDefault();
@@ -219,7 +221,7 @@ export default function App() {
           <div className="recording-rail-host" ref={setRecordingPreviewHost} />
         ) : (
           <div className="camera-stack">
-            <CameraPreview slot="A" active={livePreviewActive} role={cameraRoles.A} className="rail-camera" resetKey={connectionRevision} />
+            <CameraPreview slot="A" active={livePreviewActive} role={cameraRoles.A} className="rail-camera" resetKey={connectionRevision} notice={insideLowLight ? "Low light · Inside footage skipped" : undefined} />
             <CameraPreview slot="B" active={livePreviewActive} role={cameraRoles.B} className="rail-camera" resetKey={connectionRevision} />
           </div>
         )}

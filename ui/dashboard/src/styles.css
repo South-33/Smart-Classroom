@@ -72,6 +72,7 @@ p { margin-top: 0; }
 }
 .camera-image-wrap img { width: 100%; height: 100%; object-fit: contain; display: block; }
 .camera-stale { position: absolute; inset: auto 8px 8px; padding: 8px; border-radius: 6px; background: rgba(20,20,20,.85); color: #fff; text-align: center; font-size: 12px; }
+.camera-notice { position: absolute; inset: auto 8px 8px; padding: 8px; background: rgba(20,20,20,.85); color: #fff; text-align: center; font-size: 12px; }
 .camera-empty { color: #85857f; font-size: 11px; }
 .camera-preview figcaption {
   display: flex;
@@ -1962,6 +1963,7 @@ day-first roster ----------------------------------- */
 .recording-coverage-main small { display: block; }
 .recording-coverage-main strong { color: #343431; font-size: 10px; font-weight: 600; }
 .recording-coverage-main small { margin-top: 2px; color: #85857f; font-size: 9px; }
+.recording-coverage-gap { padding: 9px 10px; border-bottom: 1px solid #eeeeeb; color: var(--muted); background: var(--paper); font-size: 10px; }
 .recordings-loading,
 .recordings-empty { padding: 25px 12px; color: #85857f; font-size: 9.5px; line-height: 1.45; text-align: center; }
 .recording-gap-notice { margin: 0 10px 8px; padding: 7px 9px; border: 1px solid #e4c99c; background: #fbf6eb; color: #80551a; font-size: 9px; }

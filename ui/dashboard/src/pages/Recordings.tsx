@@ -11,7 +11,6 @@ import { Segmented } from "../components/Controls";
 import { formatDayValue, localDayValue } from "../components/MonthNavigator";
 import {
   buildCoveragePeriods,
-  buildTimelineHours,
   buildPassageTimelineEvents,
   buildTimelineSegments,
   containingTimelineSegment,
@@ -24,7 +23,7 @@ import {
   type TimelineEvent,
   type TimelineSegment,
 } from "../lib/recordingTimeline";
-import { record, text } from "../lib/data";
+import { duration, record, text } from "../lib/data";
 import { startSerialPoll } from "../lib/serialPoll";
 import type {
   RecordingItem,
@@ -73,6 +72,11 @@ function formatSavedDuration(value?: number): string {
   if (hours && remainder) return `${hours}h ${String(remainder).padStart(2, "0")}m`;
   if (hours) return `${hours}h`;
   return `${minutes}m`;
+}
+
+function formatCoverageGap(milliseconds: number): string {
+  if (milliseconds <= 0) return "Recording interrupted";
+  return `${milliseconds < 1000 ? `${Math.round(milliseconds)}ms` : duration(milliseconds / 1000)} gap`;
 }
 
 function recordingError(error: unknown): string {
@@ -295,7 +299,6 @@ export function RecordingsPage({
   const segmentsRef = useRef<TimelineSegment[]>(segments);
   segmentsRef.current = segments;
   const coveragePeriods = useMemo(() => buildCoveragePeriods(segments), [segments]);
-  const timelineHours = useMemo(() => buildTimelineHours(segments), [segments]);
   const passageEvents = useMemo(() => buildPassageTimelineEvents(recordings), [recordings]);
   const timelineStartMs = segments[0]?.startMs ?? 0;
   const timelineEndMs = segments.length ? segments[segments.length - 1].endMs : 0;
@@ -948,8 +951,20 @@ export function RecordingsPage({
         <aside className="recordings-browser" aria-label={mode === "all" ? "Saved footage" : "Events"}>
           <div className="recordings-list">
             {catalogLoading ? <div className="recordings-loading" role="status"><i />Loading footage…</div> : catalogError && !payload ? <div className="recordings-empty">Syncing recordings?</div> : mode === "all" ? (
-              timelineHours.length ? timelineHours.map((hour) => (
-                <button key={hour.startMs} type="button" className={`recording-coverage-row ${positionMs >= hour.startMs && positionMs < hour.endMs ? "selected" : ""}`} onClick={() => jumpToCoverage(hour.firstFrameMs)}><span className="recording-coverage-main"><strong>{formatClockMinute(hour.startMs)} – {formatClockMinute(hour.endMs)}</strong><small>{formatSavedDuration(hour.savedSeconds)} saved</small></span></button>
+              coveragePeriods.length ? coveragePeriods.map((period, index) => (
+                <div key={period.startMs}>
+                  {index > 0 && <div className="recording-coverage-gap">{formatCoverageGap(period.startMs - coveragePeriods[index - 1].endMs)}</div>}
+                  <button
+                    type="button"
+                    className={`recording-coverage-row ${positionMs >= period.startMs && positionMs < period.endMs ? "selected" : ""}`}
+                    onClick={() => jumpToCoverage(period.startMs)}
+                  >
+                    <span className="recording-coverage-main">
+                      <strong>{formatClockPrecise(period.startMs)} – {formatClockPrecise(period.endMs)}</strong>
+                      <small>{formatSavedDuration(mergedCoverageSeconds(period.segments))} continuous footage</small>
+                    </span>
+                  </button>
+                </div>
               )) : <div className="recordings-empty">{currentRecorder?.recording ? "The current segment is still being saved." : "No saved footage on this day."}</div>
             ) : (
               <>

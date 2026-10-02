@@ -142,6 +142,28 @@ it("does not snap an uncovered attendance timestamp to the nearest recording", a
   expect(recordingFramePair).not.toHaveBeenCalled();
 });
 
+it("lists continuous coverage across hour boundaries and separates recording gaps", async () => {
+  vi.mocked(apiGet).mockImplementation(async (path) => {
+    const date = new URL(path, "http://test").searchParams.get("date");
+    return {
+      available: true, date, revision: "coverage",
+      recordings: [
+        { session_id: "a", started_at: `${date}T08:58:00+07:00`, duration_seconds: 300, playable: true },
+        { session_id: "b", started_at: `${date}T09:03:00+07:00`, duration_seconds: 300, playable: true },
+        { session_id: "c", started_at: `${date}T09:09:00+07:00`, duration_seconds: 60, playable: true },
+      ],
+    };
+  });
+  await act(async () => root.render(<RecordingsPage active status={null} showBoxes showLabels showPose={false} />));
+  const footage = [...host.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "Footage");
+  await act(async () => footage?.click());
+  const rows = host.querySelectorAll(".recording-coverage-row");
+  expect(rows).toHaveLength(2);
+  expect(rows[0].textContent).toContain("10m continuous footage");
+  expect(rows[1].textContent).toContain("1m continuous footage");
+  expect(host.querySelector(".recording-coverage-gap")?.textContent).toBe("1m gap");
+});
+
 it("does not poll room devices while their page is hidden", async () => {
   vi.mocked(apiGet).mockResolvedValue({});
   await act(async () => root.render(<RoomPage active={false} />));

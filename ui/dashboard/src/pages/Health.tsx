@@ -226,6 +226,9 @@ export function HealthPage({ status }: { status: SmartCampusStatus | null }) {
   const writerDrops = finiteNumber(recorder.writer_drops);
   const recorderMode = text(recorder.mode, "--");
   const recorderModeLabel = recorderMode;
+  const insideSignal = record(record(record(status?.streams).A).detector_signal);
+  const insideLowLight = text(status?.state).toLowerCase() === "running"
+    && insideSignal.enabled === true && insideSignal.usable === false;
 
   const remote = record(status?.remote_transport);
   const remoteOutput = record(remote.output_fps);
@@ -422,7 +425,7 @@ export function HealthPage({ status }: { status: SmartCampusStatus | null }) {
           <Resource
             label="Recorder"
             value={recorder.health_allowed === false ? "Blocked" : recorderFps == null ? "--" : `${recorderFps.toFixed(1)} FPS`}
-            detail={recorderModeLabel}
+            detail={insideLowLight ? `${recorderModeLabel} · Inside skipped: low light` : recorderModeLabel}
             state={recorder.health_allowed === false || Boolean(recorder.last_error) ? "bad" : writerDrops != null && writerDrops > 0 ? "warn" : ""}
             details={[
               { label: "Health", value: recorder.health_allowed === true ? "allowed" : recorder.health_allowed === false ? "blocked" : "--" },

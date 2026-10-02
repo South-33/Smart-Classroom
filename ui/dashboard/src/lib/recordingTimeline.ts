@@ -144,7 +144,12 @@ export function buildCoveragePeriods(segments: TimelineSegment[], joinWithinMs =
     segments: [segments[0]],
   };
   for (const segment of segments.slice(1)) {
-    if (segment.startMs <= current.endMs + joinWithinMs) {
+    const previous = current.segments[current.segments.length - 1];
+    const sameFile = previous.item.session_id === segment.item.session_id;
+    // Tolerate rotation jitter, but preserve indexed gaps and interruptions.
+    const interrupted = !sameFile && Boolean(previous.item.ended_reason);
+    const indexedGap = sameFile && segment.startMs > current.endMs;
+    if (!interrupted && !indexedGap && segment.startMs <= current.endMs + joinWithinMs) {
       current.endMs = Math.max(current.endMs, segment.endMs);
       current.durationMs = current.endMs - current.startMs;
       current.segments.push(segment);
@@ -160,20 +165,6 @@ export function buildCoveragePeriods(segments: TimelineSegment[], joinWithinMs =
   }
   periods.push(current);
   return periods;
-}
-
-export function buildTimelineHours(segments: TimelineSegment[]): { startMs: number; endMs: number; firstFrameMs: number; savedSeconds: number }[] {
-  if (!segments.length) return [];
-  const start = new Date(segments[0].startMs);
-  start.setMinutes(0, 0, 0);
-  const endMs = Math.max(...segments.map((segment) => segment.endMs));
-  const hours = [];
-  for (let at = start.getTime(); at < endMs; at += 3_600_000) {
-    const parts = segments.filter((segment) => segment.endMs > at && segment.startMs < at + 3_600_000)
-      .map((segment) => ({ ...segment, startMs: Math.max(at, segment.startMs), endMs: Math.min(at + 3_600_000, segment.endMs) }));
-    if (parts.length) hours.push({ startMs: at, endMs: at + 3_600_000, firstFrameMs: parts[0].startMs, savedSeconds: mergedCoverageSeconds(parts) });
-  }
-  return hours;
 }
 
 export function timelineGaps(segments: TimelineSegment[], minimumMs = 1000): TimelineGap[] {

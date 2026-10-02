@@ -153,3 +153,19 @@ it("shows recorder headroom above the protected storage reserve", async () => {
   expect(storage?.textContent).toContain("Validation audits");
   expect(storage?.textContent).toContain("148 sessions");
 });
+
+it("shows when low light skips inside footage and clears the notice on recovery", async () => {
+  const status = statusWithTracks(0);
+  status.state = "running";
+  status.recorder = { mode: "background", effective_fps: 2, health_allowed: true };
+  status.streams = { A: { detector_signal: { enabled: true, usable: false } } };
+  await act(async () => root.render(<HealthPage status={status} />));
+  const recorder = [...host.querySelectorAll<HTMLElement>(".resource-stat")]
+    .find((candidate) => candidate.querySelector(":scope > span")?.textContent === "Recorder");
+  expect(recorder?.querySelector(":scope > strong")?.textContent).toBe("2.0 FPS");
+  expect(recorder?.querySelector(":scope > small")?.textContent).toContain("Inside skipped: low light");
+
+  status.streams = { A: { detector_signal: { enabled: true, usable: true } } };
+  await act(async () => root.render(<HealthPage status={status} />));
+  expect(recorder?.querySelector(":scope > small")?.textContent).toBe("background");
+});
