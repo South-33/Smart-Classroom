@@ -6,11 +6,6 @@ service=smartcampus-engine.service
 yolo_pose_model="pipeline/src/smartcampus/person/models/yolo26n-pose.pt"
 yolo_pose_sha256="eb3bb8268828aeaf515cec23a4bfafd793944a86fe9af94ba7823609c14522a9"
 yolo_pose_url="https://github.com/ultralytics/assets/releases/download/v8.4.0/yolo26n-pose.pt"
-scrfd_batch_model="pipeline/src/smartcampus/face/models/scrfd_10g_320_batch.onnx"
-scrfd_batch_sha256="875763ba0b0725de5097f2bf2900fb3690667f53ab0f642a0ad31f94581483f8"
-# Pin the exact upstream repository revision as well as the file SHA so model
-# preparation is reproducible even if the upstream main branch changes.
-scrfd_batch_url="https://huggingface.co/alonsorobots/scrfd_320_batched/resolve/65e6cb448b565430440ba2365ca82e94cc89d418/scrfd_10g_320_batch.onnx"
 minifas_model="pipeline/src/smartcampus/face/models/minifasnetv2.onnx"
 minifas_sha256="b32929adc2d9c34b9486f8c4c7bc97c1b69bc0ea9befefc380e4faae4e463907"
 minifas_url="https://github.com/yakhyo/face-anti-spoofing/releases/download/weights/MiniFASNetV2.onnx"
@@ -75,29 +70,6 @@ ensure_yolo_pose_model() {
   rm -f "$temp_file"
 }
 
-ensure_scrfd_batch_model() {
-  if [[ -f "$scrfd_batch_model" ]]; then
-    echo "$scrfd_batch_sha256  $scrfd_batch_model" | sha256sum --check --status || {
-      echo "Existing batched SCRFD artifact failed SHA-256 verification: $scrfd_batch_model" >&2
-      exit 36
-    }
-    return
-  fi
-
-  local temp_file
-  mkdir -p "$(dirname "$scrfd_batch_model")"
-  temp_file="$(mktemp "$(dirname "$scrfd_batch_model")/.scrfd-batch.XXXXXX")"
-  echo "Downloading verified dynamic-batch SCRFD-10G production artifact"
-  curl --fail --location --silent --show-error "$scrfd_batch_url" --output "$temp_file"
-  echo "$scrfd_batch_sha256  $temp_file" | sha256sum --check --status || {
-    rm -f "$temp_file"
-    echo "Downloaded batched SCRFD artifact failed SHA-256 verification" >&2
-    exit 37
-  }
-  install -m 0644 "$temp_file" "$scrfd_batch_model"
-  rm -f "$temp_file"
-}
-
 ensure_minifas_model() {
   if [[ -f "$minifas_model" ]]; then
     echo "$minifas_sha256  $minifas_model" | sha256sum --check --status || {
@@ -122,7 +94,6 @@ ensure_minifas_model() {
 }
 
 ensure_yolo_pose_model
-ensure_scrfd_batch_model
 .venv/bin/python jetson/deploy/prepare_adaface_engine.py
 if [[ "$prepare_anti_spoof" == 1 ]]; then
   ensure_minifas_model

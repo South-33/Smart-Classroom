@@ -61,7 +61,7 @@ Process the newest camera pair with bounded queues. Do not wait across ticks to 
 
 ### Detector and pose share one production geometry
 
-Both YOLO TensorRT engines are built as FP16, dynamic B1/B2 engines with the canonical 640 export size. The installed 1080p cameras are prepared to a 384x640 stride-aligned canvas at runtime.
+Both YOLO TensorRT engines use FP16 and the canonical 640 export size. Detection supports B1/B2; pose supports B1–B4 so ready enrollment images can join the two live cameras. The installed 1080p cameras are prepared to a 384x640 stride-aligned canvas at runtime.
 
 Pose receives the detector's already-prepared GPU tensor. It must not upload, recolor, normalize, or resize the camera image again on the production path.
 
@@ -75,7 +75,7 @@ Each camera capture owns one full-resolution source frame and one detector lette
 
 After inference, preview takes the already-resized detector content instead of copying the 1080p source. Recording keeps the full-resolution lease only for its worker, where the requested 960x540 frame is produced into a reusable buffer. Preview and recording workers also reuse their resize storage, and small TensorRT outputs reuse CPU buffers.
 
-Detector batch size follows the camera batch and is normally B2. Pose only runs for camera frames with tracked people, so it may be B0, B1, or B2. The health UI exposes both batch sizes; compare model timings only when the workloads match.
+Detector batch size follows the camera batch and is normally B2. Pose camera work may be B0, B1, or B2; ready enrollment images can grow that same forward to B3/B4. The engine admits only work that fits the next nominal camera deadline using measured device timings and the observed camera processing tail. Waiting camera frames or pending live recognition take priority. A queued request may finish across smaller forwards without waiting to fill a batch. Pose health shows the actual combined batch size; compare timings only when workloads match.
 
 Status JSON construction, percentile calculation, and Jetson memory/power/thermal/clock probes stay outside the inference loop. Slow resource probes are cached because they do not need the 2 Hz status cadence.
 
@@ -85,7 +85,7 @@ YOLO person boxes feed SFSORT. Pose decorates existing tracks with keypoints. Re
 
 Short-lived CPU appearance recovery is provisional only. Hard identity requires the normal face/association rules.
 
-Pose landmarks own normal live face geometry; SCRFD serves guided enrollment. Do not add a second learned Body ReID system to the live runtime.
+Live recognition and guided enrollment share the pose runner and face crop geometry. Enrollment uses validated browser MediaPipe metadata for head-angle labels: inferred mouth points in a three-landmark crop cannot independently verify those angles. Enrollment disables the live frontal-only gate because its capture sweep includes profiles. Do not add a second learned Body ReID system to the live runtime.
 
 ### Attendance and presence
 
@@ -116,7 +116,7 @@ cross-camera identity, or mark hallway passers-by present to improve attendance 
 
 ### Recognition uses slack
 
-PAD and AdaFace are not allowed to make the detector wait for stale frames. Deferred recognition runs only when the scheduler has room. Enrollment can finish asynchronously.
+PAD and AdaFace are not allowed to make the detector wait for stale frames. Deferred recognition runs only when the scheduler has room. Enrollment submits up to B4 and the engine chooses the portion that fits, rechecking camera readiness between forwards. [The B1–B4 hardware comparison](../jetson/receipts/enrollment-batching-20261002.json) records the throughput/latency tradeoff; startup warmup and subsequent forwards measure the actual device budget.
 
 Convex engine subscriptions must use the async Python iterator. The synchronous iterator holds the GIL while waiting and freezes inference.
 

@@ -6,6 +6,7 @@ import logging
 import os
 from pathlib import Path
 import threading
+import time
 import tempfile
 from typing import Any
 import urllib.request
@@ -141,7 +142,7 @@ class AdaFaceEmbedder:
                     try:
                         from insightface.app import FaceAnalysis
                     except ImportError as exc:
-                        raise RuntimeError("InsightFace is required for SCRFD detection. Run: pip install -e .[prototype]") from exc
+                        raise RuntimeError("SCRFD diagnostics require InsightFace; production uses pose crops.") from exc
 
                     resolved_providers = resolve_face_providers(providers)
                     with concise_insightface_startup():
@@ -213,6 +214,7 @@ class AdaFaceEmbedder:
             # one normalized CUDA input tensor per shape so the allocator does
             # not create and discard a copy for every face check.
             self._cuda_input_buffers: dict[tuple[int, ...], torch.Tensor] = {}
+            self.batch_seconds: dict[int, float] = {}
             if self._model_executor is not None:
                 self._warm_up_cuda_model()
         else:
@@ -248,6 +250,7 @@ class AdaFaceEmbedder:
             self.forensic_trace_enabled = False
             self.last_model_timeline = None
             self._model_executor = shared_embedding_source._model_executor
+            self.batch_seconds = shared_embedding_source.batch_seconds
             self._cuda_input_buffers = getattr(
                 shared_embedding_source,
                 "_cuda_input_buffers",
@@ -280,6 +283,12 @@ class AdaFaceEmbedder:
         for batch_size in sorted(batch_sizes):
             dummy = torch.zeros((batch_size, 3, 112, 112), dtype=torch.uint8)
             self._forward_model(dummy)
+            durations = []
+            for _ in range(2):
+                started = time.monotonic()
+                self._forward_model(dummy)
+                durations.append(time.monotonic() - started)
+            self.batch_seconds[batch_size] = max(durations)
         logger.info(
             "AdaFace CUDA owner warmed for batch sizes %s",
             ", ".join(str(value) for value in sorted(batch_sizes)),

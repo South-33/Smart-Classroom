@@ -22,6 +22,7 @@ import numpy as np
 from ..config import FaceConfig
 from ..person.pose import estimate_face_pose
 from ..types import PersonTrack
+from ..pipeline_contract import CANONICAL_TOPDOWN_POSE_ENGINE_BATCH
 from ..utils import blur_score, brightness_score, clamp_box
 from .adaface_embedder import _FaceDetection, AdaFaceEmbedder
 
@@ -534,6 +535,62 @@ def pose_face_detection(
         ),
         None,
     )
+
+
+class PoseEnrollmentDetector:
+    """CPU preparation/alignment around the engine's existing pose runner."""
+
+    max_detection_batch_size = CANONICAL_TOPDOWN_POSE_ENGINE_BATCH
+
+    def __init__(self, pose_runner, face_config: FaceConfig, calibration: PoseFaceCalibration, *, person_confidence: float) -> None:
+        self.input_size = pose_runner.input_size
+        self.face_config = face_config
+        self.person_confidence = person_confidence
+        # Enrollment deliberately captures profiles; the live frontal-only
+        # gate and camera-fitted coefficients do not apply to a phone capture.
+        self.calibration = replace(
+            calibration,
+            max_nose_offset_ratio=None,
+            max_calibration_disagreement_ratio=None,
+            landmark_coefficients=None,
+            stream_landmark_coefficients=(),
+        )
+
+    def prepare_detection_batch(self, frames: list[np.ndarray]) -> list[np.ndarray]:
+        from ..person.ultralytics_tracker import prepare_detector_frame_for_shape
+
+        width, height = self.input_size
+        return [prepare_detector_frame_for_shape(frame, (height, width)) for frame in frames]
+
+    def finish_prepared_detection_batch(self, frames, prepared, outputs):
+        from ..person.ultralytics_tracker import detector_to_original_points, detector_to_original_xyxy
+
+        results = []
+        for frame, canvas, output in zip(frames, prepared, outputs, strict=True):
+            # A guided image belongs to one student. Never choose arbitrarily
+            # between multiple people and enroll the wrong identity.
+            candidates = np.flatnonzero(output.confidences >= self.person_confidence)
+            if len(candidates) != 1:
+                results.append((None, "Expected one person in enrollment image"))
+                continue
+            shape, original = canvas.shape[:2], frame.shape[:2]
+            candidate = int(candidates[0])
+            bbox = detector_to_original_xyxy(output.boxes[candidate], shape, original)
+            points = detector_to_original_points(output.keypoints[candidate:candidate + 1], shape, original)[0]
+            track = PersonTrack(
+                track_id=0,
+                bbox=tuple(int(round(value)) for value in bbox),
+                confidence=float(output.confidences[candidate]),
+                pose_keypoints=tuple(tuple(float(value) for value in point) for point in points),
+            )
+            detection, rejection = pose_face_detection(frame, track, self.face_config, self.calibration)
+            if detection is not None:
+                # Three observed points plus inferred mouth points are enough
+                # for the production crop, not independent head-angle truth.
+                # The browser's validated capture metadata owns the pose label.
+                detection = replace(detection, pose=None)
+            results.append((detection, rejection))
+        return results
 
 
 def _track_crop(

@@ -223,6 +223,7 @@ class EdgeEnrollmentService:
         registry: EnrollmentRegistry,
         registry_lock: threading.RLock,
         face_embedder: Any,
+        pose_detector: Any,
         gpu_queue: LowPriorityGpuQueue,
         retry_seconds: float = 2.0,
         memory_warning_mib: int = 1024,
@@ -241,21 +242,9 @@ class EdgeEnrollmentService:
                 "max_embedding_batch_size",
                 None,
             ),
-            max_detection_batch_size=getattr(
-                face_embedder,
-                "max_detection_batch_size",
-                1,
-            ),
-            detection_preparer=getattr(
-                face_embedder,
-                "prepare_detection_batch",
-                None,
-            ),
-            detection_finisher=getattr(
-                face_embedder,
-                "finish_prepared_detection_batch",
-                None,
-            ),
+            max_detection_batch_size=pose_detector.max_detection_batch_size,
+            detection_preparer=pose_detector.prepare_detection_batch,
+            detection_finisher=pose_detector.finish_prepared_detection_batch,
         )
         runtime = EdgeRuntimeAdapter(
             config_path=config_path,

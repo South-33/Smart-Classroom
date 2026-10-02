@@ -40,7 +40,6 @@ def collect_environment(
     project_distribution: str = "smartcampus-edge",
     forbidden_distributions: tuple[str, ...] = (),
     package_names: tuple[str, ...] = (
-        "insightface",
         "lap",
         "numpy",
         "onnxruntime",

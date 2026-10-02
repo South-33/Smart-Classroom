@@ -44,10 +44,9 @@ OUTLIER_SIMILARITY = 0.85
 MAX_ENROLLMENT_IMAGE_SIDE = 8192
 MAX_ENROLLMENT_IMAGE_PIXELS = 20_000_000
 # Enrollment is a background workload while the 60-FPS camera path remains
-# authoritative. Device qualification puts AdaFace B2 at ~10.4 ms versus
-# ~16-17.5 ms for B3/B4, so B2 is the best cooperative queue quantum even
-# though the resident TensorRT engine itself remains validated through B4.
-ENROLLMENT_EMBED_BATCH_SIZE = 2
+# authoritative. Submit up to the resident engine's B4 capacity; the shared
+# GPU queue splits a request when only a smaller quantum fits the camera deadline.
+ENROLLMENT_EMBED_BATCH_SIZE = 4
 
 
 _JPEG_DIMENSION_MARKERS = {
@@ -584,7 +583,7 @@ def _prepare_frame_detection(
     trust_target_pose: bool,
     browser_guidance: dict[str, Any] | None,
 ) -> Any | None:
-    """Run the one canonical SCRFD/pose/quality gate before AdaFace embedding."""
+    """Run the shared pose crop and quality gate before AdaFace embedding."""
     detection, rejection = embedder.detect_best(frame)
     return _prepare_frame_detection_result(
         frame=frame,
@@ -613,11 +612,12 @@ def _prepare_frame_detection_result(
         _reject(result, rejection or "No usable face detected")
         return None
 
-    pose_ok = (
-        _pose_plausible_for_target(detection.pose, target_bucket, browser_guidance)
-        if trust_target_pose
-        else _pose_matches_target(detection.pose, target_bucket)
-    )
+    if detection.pose is None:
+        pose_ok = trust_target_pose
+    elif trust_target_pose:
+        pose_ok = _pose_plausible_for_target(detection.pose, target_bucket, browser_guidance)
+    else:
+        pose_ok = _pose_matches_target(detection.pose, target_bucket)
     if not pose_ok:
         _reject(result, _pose_rejection(detection.pose, target_bucket))
         return None
@@ -727,7 +727,7 @@ def _pose_plausible_for_target(
 ) -> bool:
     """Reject only clear browser-label contradictions on the Jetson.
 
-    SCRFD pose is the canonical sanity check, but pitch is intentionally loose:
+    Independent measured head pose can provide a loose sanity check:
     phone height and face geometry can shift its neutral estimate.  Strict
     target matching remains mandatory for frames that did not earn browser
     trust.

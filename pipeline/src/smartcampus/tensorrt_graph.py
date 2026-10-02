@@ -27,7 +27,7 @@ def copy_to_reusable_cpu(
     return buffer, buffer.numpy()
 
 
-def _camera_shapes(engine: Any) -> tuple[tuple[int, ...], ...]:
+def _camera_shapes(engine: Any, max_batch_size: int = 2) -> tuple[tuple[int, ...], ...]:
     declared = tuple(engine.get_tensor_shape("images"))
     minimum, optimum, maximum = (
         engine.get_tensor_profile_shape("images", 0)
@@ -40,7 +40,7 @@ def _camera_shapes(engine: Any) -> tuple[tuple[int, ...], ...]:
         for low, size, high in zip(minimum[1:], spatial, maximum[1:], strict=True)
     ):
         return ()
-    return tuple((batch, *spatial) for batch in (1, 2) if minimum[0] <= batch <= maximum[0])
+    return tuple((batch, *spatial) for batch in range(1, max_batch_size + 1) if minimum[0] <= batch <= maximum[0])
 
 
 @dataclass
@@ -52,7 +52,7 @@ class _CapturedBatch:
 
 
 class YoloCudaGraphs:
-    """One owner, one stream, at most B1/B2; each graph has its own context.
+    """One owner, one stream, bounded batches; each graph has its own context.
 
     Graph addresses and context shapes never change. Contexts share activation
     memory because forwards complete serially before returning. The backend's
@@ -65,6 +65,7 @@ class YoloCudaGraphs:
         auto_backend: Any,
         *,
         shared_inputs: dict[tuple[int, ...], torch.Tensor] | None = None,
+        max_batch_size: int = 2,
     ) -> YoloCudaGraphs | None:
         if not is_jetson() or not bool(getattr(auto_backend, "end2end", False)):
             return None
@@ -72,15 +73,16 @@ class YoloCudaGraphs:
         engine = getattr(backend, "model", None)
         if not callable(getattr(engine, "create_execution_context_without_device_memory", None)):
             return None
-        if not _camera_shapes(engine):
+        if not _camera_shapes(engine, max_batch_size):
             return None
-        return cls(engine, shared_inputs=shared_inputs)
+        return cls(engine, shared_inputs=shared_inputs, max_batch_size=max_batch_size)
 
     def __init__(
         self,
         engine: Any,
         *,
         shared_inputs: dict[tuple[int, ...], torch.Tensor] | None = None,
+        max_batch_size: int = 2,
     ) -> None:
         import tensorrt as trt
 
@@ -93,7 +95,7 @@ class YoloCudaGraphs:
             raise ValueError("YOLO CUDA graphs require one images input")
         # The detector engine also permits square validation inputs. Capture
         # only the installed cameras' production canvas; other shapes fall back.
-        shapes = _camera_shapes(engine)
+        shapes = _camera_shapes(engine, max_batch_size)
         # CUDA allocations are aligned for TensorRT activation memory. Sharing
         # this allocation avoids a second full workspace for the B1/B2 switch.
         self._workspace = torch.empty(engine.device_memory_size_v2, dtype=torch.uint8, device="cuda")

@@ -5,7 +5,7 @@ import threading
 import time
 from typing import Any, Callable
 
-from ..face.scrfd_batched import prepare_scrfd_batch
+from ..pipeline_contract import CANONICAL_TOPDOWN_POSE_ENGINE_BATCH
 
 
 @dataclass(slots=True)
@@ -16,6 +16,9 @@ class GpuRequest:
     completed: threading.Event = field(default_factory=threading.Event)
     result: Any = None
     error: BaseException | None = None
+    batch_offset: int = 0
+    batch_outputs: list[Any] = field(default_factory=list)
+    in_flight: bool = False
 
 
 class LowPriorityGpuQueue:
@@ -51,7 +54,7 @@ class LowPriorityGpuQueue:
                 # A pending request is safe to retract. Once process_one has
                 # claimed it, CUDA may already be running, so the caller times
                 # out without trying to interrupt that in-flight operation.
-                if self._pending is request:
+                if self._pending is request and not request.in_flight:
                     self._pending = None
                     request.error = timeout_error
                     request.completed.set()
@@ -64,31 +67,58 @@ class LowPriorityGpuQueue:
             raise request.error
         return request.result
 
-    def process_one(self, target: Any) -> str | None:
+    def claim_batch(self, method: str, capacity: int) -> tuple[GpuRequest, list[Any]] | None:
+        """Claim only the ready portion that fits this camera deadline."""
         with self._condition:
             request = self._pending
-            if request is None:
+            if capacity <= 0 or request is None or request.method != method or request.in_flight:
                 return None
-            self._pending = None
-            self._condition.notify_all()
-        if request.deadline <= time.monotonic():
-            request.error = TimeoutError(f"Enrollment GPU call '{request.method}' timed out")
-            request.completed.set()
-            return None
-        try:
-            if request.method not in {
-                "detect_best",
-                "forward_prepared_detection_batch",
-                "embed_detection",
-                "embed_detections_batch",
-            }:
-                raise ValueError(f"Unsupported enrollment GPU method: {request.method}")
-            request.result = getattr(target, request.method)(*request.args)
-        except BaseException as exc:
-            request.error = exc
-        finally:
-            request.completed.set()
-        return request.method
+            if request.deadline <= time.monotonic():
+                request.error = TimeoutError(f"Enrollment GPU call '{method}' timed out")
+                request.completed.set()
+                self._pending = None
+                self._condition.notify_all()
+                return None
+            request.in_flight = True
+            frames = request.args[0]
+            return request, frames[request.batch_offset : request.batch_offset + capacity]
+
+    def finish_batch(self, request: GpuRequest, outputs: list[Any], error: BaseException | None = None) -> None:
+        with self._condition:
+            if self._pending is not request:
+                return  # Queue closed while the engine was running.
+            request.in_flight = False
+            request.batch_outputs.extend(outputs)
+            request.batch_offset += len(outputs)
+            request.error = error
+            if error is not None or request.batch_offset == len(request.args[0]):
+                request.result = request.batch_outputs
+                request.completed.set()
+                self._pending = None
+                self._condition.notify_all()
+
+    def process_one(self, target: Any, *, pose_runner: Any = None, pose_capacity: int = CANONICAL_TOPDOWN_POSE_ENGINE_BATCH, embedding_capacity: int = 4) -> str | None:
+        for method, capacity in (("pose", pose_capacity), ("embed_detections_batch", embedding_capacity)):
+            claim = self.claim_batch(method, capacity)
+            if claim is None:
+                continue
+            request, items = claim
+            try:
+                if method == "pose":
+                    model_input = pose_runner.prepare_mixed_input(None, [], items)
+                    outputs, *_timings = pose_runner.infer_frames(items, model_input=model_input)
+                else:
+                    started = time.monotonic()
+                    outputs = target.embed_detections_batch(items)
+                    if hasattr(target, "batch_seconds"):
+                        previous = target.batch_seconds.get(len(items), 0.0)
+                        target.batch_seconds[len(items)] = max(time.monotonic() - started, previous * .98)
+            except BaseException as exc:
+                self.finish_batch(request, [], exc)
+            else:
+                self.finish_batch(request, outputs)
+            return method
+        return None
 
     def close(self) -> None:
         with self._condition:
@@ -110,9 +140,9 @@ class EnrollmentEmbedderProxy:
         gpu_queue: LowPriorityGpuQueue,
         *,
         max_embedding_batch_size: int | None = None,
-        max_detection_batch_size: int = 1,
-        detection_preparer: Callable[[list[Any]], Any] | None = None,
-        detection_finisher: Callable[[list[Any], Any, list[Any]], list[Any]] | None = None,
+        max_detection_batch_size: int = CANONICAL_TOPDOWN_POSE_ENGINE_BATCH,
+        detection_preparer: Callable[[list[Any]], Any],
+        detection_finisher: Callable[[list[Any], Any, list[Any]], list[Any]],
     ) -> None:
         self.backend_id = backend_id
         self.max_embedding_batch_size = max_embedding_batch_size
@@ -122,33 +152,25 @@ class EnrollmentEmbedderProxy:
         self._gpu_queue = gpu_queue
 
     def detect_best(self, frame: Any) -> Any:
-        return self._gpu_queue.call("detect_best", frame)
+        return self.detect_best_batch([frame])[0]
 
     def detect_best_batch(self, frames: list[Any]) -> list[Any]:
         if not frames:
             return []
-        if self.max_detection_batch_size <= 1:
-            return [self.detect_best(frame) for frame in frames]
         if len(frames) > self.max_detection_batch_size:
             raise ValueError(
-                f"SCRFD batch {len(frames)} exceeds maximum {self.max_detection_batch_size}"
+                f"Pose batch {len(frames)} exceeds maximum {self.max_detection_batch_size}"
             )
         # Resize/letterbox/blob work is CPU-only. Keep it on the enrollment
-        # worker so the live scheduler is blocked only for the actual SCRFD
-        # accelerator forward and device-to-host output transfer. Decode/NMS,
-        # alignment, pose, and quality work resume on this worker afterward.
-        prepared = (
-            self._detection_preparer(frames)
-            if self._detection_preparer is not None
-            else prepare_scrfd_batch(frames)
-        )
-        outputs = self._gpu_queue.call("forward_prepared_detection_batch", prepared)
-        if self._detection_finisher is None:
-            raise RuntimeError("SCRFD batch finisher is unavailable")
+        # worker so the live scheduler is blocked only for the shared pose
+        # accelerator forward and device-to-host output transfer. Alignment
+        # and quality work resume on this worker afterward.
+        prepared = self._detection_preparer(frames)
+        outputs = self._gpu_queue.call("pose", prepared)
         return self._detection_finisher(frames, prepared, outputs)
 
     def embed_detection(self, detection: Any) -> Any:
-        return self._gpu_queue.call("embed_detection", detection)
+        return self.embed_detections_batch([detection])[0]
 
     def embed_detections_batch(self, detections: list[Any]) -> list[Any]:
         return self._gpu_queue.call("embed_detections_batch", detections)

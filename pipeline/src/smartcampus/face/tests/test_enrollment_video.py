@@ -93,6 +93,41 @@ def _config() -> AppConfig:
     )
 
 
+def test_three_landmark_crop_uses_validated_browser_pose_and_requires_it(monkeypatch) -> None:
+    class Embedder(_ProfileEmbedder):
+        def detect_best(self, frame):
+            detection = _ProfileDetection()
+            detection.pose = None
+            return detection, None
+
+        def embed_detection(self, detection):
+            observation = super().embed_detection(detection)
+            observation.pose = None
+            return observation
+
+    monkeypatch.setattr(
+        "smartcampus.face.enrollment_video.FaceQualityGate",
+        lambda config: SimpleNamespace(evaluate=lambda **kwargs: SimpleNamespace(usable_for_face_id=True, reasons=[])),
+    )
+    for trusted in (False, True):
+        result = SimpleNamespace(rejection_counts={}, latest_rejection_reason=None)
+        sample = _evaluate_frame(
+            frame=np.full((160, 160, 3), 128, dtype=np.uint8),
+            frame_index=0,
+            timestamp_ms=0,
+            target_bucket="down",
+            config=_config(),
+            embedder=Embedder(),
+            result=result,
+            trust_target_pose=trusted,
+        )
+        if trusted:
+            assert sample is not None and sample.pose_bucket == "down"
+            assert sample.pose_yaw_deg is None and sample.pose_pitch_deg is None
+        else:
+            assert sample is None
+
+
 def test_sample_payload_drops_transient_face_crop() -> None:
     sample = VideoEnrollmentSample(
         bucket="frontal",
@@ -277,7 +312,7 @@ def test_oversized_png_is_rejected_before_decode(tmp_path: Path) -> None:
 @pytest.mark.parametrize(
     ("batch_limit", "expected_batches"),
     [
-        (None, [2, 2, 2, 1]),
+        (None, [4, 3]),
         (2, [2, 2, 2, 1]),
         (1, [1, 1, 1, 1, 1, 1, 1]),
     ],

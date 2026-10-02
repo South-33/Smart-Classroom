@@ -19,7 +19,7 @@ from smartcampus.face.adaface_embedder import _FaceDetection
 from smartcampus.runtime.backends import create_face_embedder
 from smartcampus.config import AppConfig, load_config
 from smartcampus.face.enrollment_video import _quality_score
-from smartcampus.face.hosted_enrollment import ConvexHttpClient, _read_env_file
+from smartcampus.face.hosted_enrollment import ConvexHttpClient, _hosted_enrollment_env
 from smartcampus.person.pose import estimate_face_pose
 from smartcampus.utils import l2_normalize
 
@@ -520,9 +520,14 @@ def _load_production_templates(
     label: str,
     repo_root: Path,
 ) -> tuple[np.ndarray | None, dict[str, Any]]:
-    env = _read_env_file(repo_root / "ui" / "enrollment" / ".env.production")
-    env.update(_read_env_file(repo_root / "ui" / "enrollment" / ".env.local"))
-    convex_url = str(env.get("VITE_CONVEX_URL") or "").strip()
+    env = _hosted_enrollment_env([
+        repo_root / ".env.local",
+        repo_root / ".codex" / "jetson.env",
+        repo_root / "ui" / "enrollment" / ".env.production",
+        repo_root / "ui" / "enrollment" / ".env.local",
+        repo_root / "backend" / ".env.local",
+    ])
+    convex_url = str(env.get("CONVEX_URL") or env.get("VITE_CONVEX_URL") or "").strip()
     worker_token = str(env.get("MODEL_WORKER_TOKEN") or "").strip()
     if not convex_url or not worker_token:
         return None, {"loaded": False, "reason": "missing_convex_configuration"}

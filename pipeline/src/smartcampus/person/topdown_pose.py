@@ -9,6 +9,7 @@ from .ultralytics_batched import BatchedTrackResult, UltralyticsBatchedByteTrack
 from .ultralytics_tracker import detector_to_original_xyxy
 from .body_pose import PoseKeypoints, estimate_pose_direction
 from ..types import PersonTrack
+from ..pipeline_contract import CANONICAL_TOPDOWN_POSE_ENGINE_BATCH
 
 
 @dataclass(slots=True)
@@ -47,6 +48,8 @@ class TopDownPoseTracker:
             raise ValueError("pose_cache_frames must be non-negative")
         self.base = base_tracker
         self.pose = pose_runner
+        self.enrollment_gpu_queue = None
+        self.enrollment_pose_capacity = None
         self.pose_backend = str(getattr(self.pose, "backend_name", "yolo_pose_frame"))
         self.detect_every = int(detect_every)
         self.pose_schedule = pose_schedule
@@ -310,8 +313,19 @@ class TopDownPoseTracker:
                 for output_index, tracked_ids in enumerate(tracked_ids_by_output)
                 if tracked_ids
             ]
-            if pose_output_indices:
-                pose_batch_size = len(pose_output_indices)
+            claim = (
+                self.enrollment_gpu_queue.claim_batch(
+                    "pose",
+                    self.enrollment_pose_capacity(len(pose_output_indices))
+                    if self.enrollment_pose_capacity is not None
+                    else CANONICAL_TOPDOWN_POSE_ENGINE_BATCH - len(pose_output_indices)
+                )
+                if self.enrollment_gpu_queue is not None
+                else None
+            )
+            enrollment_frames = [] if claim is None else claim[1]
+            if pose_output_indices or enrollment_frames:
+                pose_batch_size = len(pose_output_indices) + len(enrollment_frames)
                 from .ultralytics_tracker import prepare_detector_frame
                 from .yolo_pose_frame import match_pose_to_tracks
 
@@ -326,19 +340,33 @@ class TopDownPoseTracker:
                     )
                     for output_index in pose_output_indices
                 ]
+                pose_frames.extend(enrollment_frames)
                 shared_input = getattr(self.base, "last_prepared_model_input", None)
                 pose_input = None
-                if shared_input is not None:
+                if enrollment_frames:
+                    pose_input = self.pose.prepare_mixed_input(
+                        shared_input, pose_output_indices, enrollment_frames
+                    )
+                elif shared_input is not None:
                     if pose_output_indices == list(range(len(frames))):
                         pose_input = shared_input
                     elif len(pose_output_indices) == 1:
                         output_index = pose_output_indices[0]
                         pose_input = shared_input[output_index : output_index + 1]
 
-                pose_detections, pre_ms, infer_ms, post_ms = self.pose.infer_frames(
-                    pose_frames,
-                    model_input=pose_input,
-                )
+                try:
+                    pose_detections, pre_ms, infer_ms, post_ms = self.pose.infer_frames(
+                        pose_frames,
+                        model_input=pose_input,
+                    )
+                except BaseException as exc:
+                    if claim is not None:
+                        self.enrollment_gpu_queue.finish_batch(claim[0], [], exc)
+                    raise
+                if claim is not None:
+                    self.enrollment_gpu_queue.finish_batch(
+                        claim[0], pose_detections[len(pose_output_indices):]
+                    )
                 for local_index, output_index in enumerate(pose_output_indices):
                     stream_index = int(stream_indices[output_index])
                     tracked_ids = tracked_ids_by_output[output_index]

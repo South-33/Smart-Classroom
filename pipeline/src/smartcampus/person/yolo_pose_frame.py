@@ -7,7 +7,7 @@ from typing import Any, Sequence
 
 import numpy as np
 
-from ..pipeline_contract import CANONICAL_TOPDOWN_POSE_INPUT
+from ..pipeline_contract import CANONICAL_TOPDOWN_POSE_INPUT, CANONICAL_TOPDOWN_POSE_ENGINE_BATCH
 
 from .body_pose import PoseKeypoints
 from .ultralytics_tracker import detector_to_original_points, detector_to_original_xyxy
@@ -167,9 +167,12 @@ class YoloPoseFrameRunner:
         self.last_timeline: dict[str, dict[str, object]] | None = None
         self.last_preprocess_worker_timelines: list[dict[str, dict[str, object]]] = []
         self._output_cpu = None
+        self.batch_seconds: dict[int, float] = {}
+        self.last_finished_at = 0.0
+        self.enrollment_prepare_seconds = .001
 
-        # Warm the exact detector geometry once. The TensorRT engine is dynamic
-        # for B1/B2, not so production can silently drift to arbitrary shapes.
+        # Warm the exact detector geometry once; B3/B4 add enrollment images,
+        # never more camera frames or a different spatial shape.
         warm = np.full((height, width, 3), 114, dtype=np.uint8)
         self.model.predict(
             warm,
@@ -184,7 +187,19 @@ class YoloPoseFrameRunner:
         self._cuda_graphs = YoloCudaGraphs.for_backend(
             self.model.predictor.model,
             shared_inputs=shared_graph_inputs,
+            max_batch_size=CANONICAL_TOPDOWN_POSE_ENGINE_BATCH,
         )
+        if self._cuda_graphs is not None:
+            # Measure the installed device once, using the buffers and graphs
+            # that live inference will reuse. No fixed clock-dependent table.
+            for shape, model_input in self._cuda_graphs.input_buffers().items():
+                durations = []
+                for iteration in range(3):
+                    started = time.monotonic()
+                    self.infer_frames([warm] * shape[0], model_input=model_input)
+                    if iteration:
+                        durations.append(time.monotonic() - started)
+                self.batch_seconds[shape[0]] = max(durations)
 
     @property
     def runtime_artifact(self) -> str:
@@ -200,6 +215,46 @@ class YoloPoseFrameRunner:
             graphs.close()
             self._cuda_graphs = None
         self.model = None
+
+    def prepare_mixed_input(self, shared_input: Any, camera_indices: list[int], enrollment_frames: list[np.ndarray]) -> Any:
+        """Reuse camera tensors and upload only new enrollment canvases."""
+        import torch
+
+        started = time.monotonic()
+        total = len(camera_indices) + len(enrollment_frames)
+        if shared_input is None:
+            if camera_indices or self._cuda_graphs is None:
+                return None
+            width, height = self.input_size
+            dtype = torch.float16 if self.model.predictor.model.fp16 else torch.float32
+            destination_input = self._cuda_graphs.input_buffer((total, 3, height, width), dtype=dtype)
+            if destination_input is None:
+                return None
+        else:
+            destination_input = shared_input
+        if shared_input is not None and int(shared_input.shape[0]) < total:
+            destination_input = self._cuda_graphs.input_buffer(
+                (total, *shared_input.shape[1:]), dtype=shared_input.dtype
+            )
+            if destination_input is None:
+                return None
+        for destination, source in enumerate(camera_indices):
+            if destination_input is not shared_input or destination != source:
+                destination_input[destination].copy_(shared_input[source])
+        for index, frame in enumerate(enrollment_frames, start=len(camera_indices)):
+            rgb = np.ascontiguousarray(frame[..., ::-1].transpose(2, 0, 1))
+            destination_input[index].copy_(torch.from_numpy(rgb))
+            destination_input[index].div_(255.0)
+        self.enrollment_prepare_seconds = max(
+            time.monotonic() - started, self.enrollment_prepare_seconds * .98
+        )
+        return destination_input[:total]
+
+    def _finish_timing(self, batch: int, started: float) -> None:
+        self.last_finished_at = time.monotonic()
+        elapsed = self.last_finished_at - started
+        previous = self.batch_seconds.get(batch, elapsed)
+        self.batch_seconds[batch] = max(elapsed, previous * .98)
 
     def _predict_shared_tensor(self, model_input: Any) -> Any | None:
         if self.model is None:
@@ -246,6 +301,7 @@ class YoloPoseFrameRunner:
         *,
         model_input: Any | None = None,
     ) -> tuple[list[PoseFrameDetections], float, float, float]:
+        started_at = time.monotonic()
         if not detector_frames:
             self.last_timeline = None
             return [], 0.0, 0.0, 0.0
@@ -290,6 +346,7 @@ class YoloPoseFrameRunner:
                 postprocess_ms += (time.perf_counter() - started) * 1000.0
                 mark("pose_postprocess_end")
                 self.last_timeline = timeline
+                self._finish_timing(len(detector_frames), started_at)
                 return output, preprocess_ms, inference_ms, postprocess_ms
 
         started = time.perf_counter()
@@ -335,4 +392,5 @@ class YoloPoseFrameRunner:
         postprocess_ms += (time.perf_counter() - started) * 1000.0
         mark("pose_postprocess_end")
         self.last_timeline = timeline
+        self._finish_timing(len(detector_frames), started_at)
         return output, preprocess_ms, inference_ms, postprocess_ms

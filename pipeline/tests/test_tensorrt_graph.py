@@ -26,3 +26,12 @@ def test_unqualified_shapes_and_dtypes_fall_back_before_cuda_access():
     assert graphs.input_buffer((1, 3, 4, 4), dtype=torch.float32) is None
     assert graphs.input_buffer((1, 3, 4, 4), dtype=torch.float16) is graphs._batches[(1, 3, 4, 4)].model_input
     assert graphs.input_buffers()[(1, 3, 4, 4)] is graphs._batches[(1, 3, 4, 4)].model_input
+
+
+def test_pose_can_capture_b4_without_expanding_the_detector_default():
+    engine = SimpleNamespace(
+        get_tensor_shape=lambda _: (-1, 3, 384, 640),
+        get_tensor_profile_shape=lambda *_: ((1, 3, 384, 640), (4, 3, 384, 640), (4, 3, 384, 640)),
+    )
+    assert [shape[0] for shape in _camera_shapes(engine)] == [1, 2]
+    assert [shape[0] for shape in _camera_shapes(engine, max_batch_size=4)] == [1, 2, 3, 4]

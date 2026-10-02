@@ -1,16 +1,43 @@
 from __future__ import annotations
 
 import json
+from types import SimpleNamespace
 
 import numpy as np
 
 from smartcampus.face.pose_face_crop import (
     PoseFaceCalibration,
+    PoseEnrollmentDetector,
     align_from_three_points,
     pose_face_detection,
 )
 from smartcampus.config import FaceConfig
 from smartcampus.types import PersonTrack
+from smartcampus.person.yolo_pose_frame import PoseFrameDetections
+
+
+def test_enrollment_restores_source_geometry_and_rejects_multiple_students() -> None:
+    frame = np.full((720, 1280, 3), 128, dtype=np.uint8)
+    calibration = PoseFaceCalibration(max_nose_offset_ratio=.01)
+    detector = PoseEnrollmentDetector(SimpleNamespace(input_size=(640, 384)), FaceConfig(), calibration, person_confidence=.18)
+    prepared = detector.prepare_detection_batch([frame])
+    points = np.asarray(_pose_points(), dtype=np.float32)[None, ...]
+    points[..., :2] *= .5
+    points[..., 1] += 12
+    output = PoseFrameDetections(
+        boxes=np.asarray([[95, 87, 225, 337], [0, 0, 10, 10]], dtype=np.float32),
+        confidences=np.asarray([.9, .02], dtype=np.float32),
+        keypoints=np.concatenate([points, points]),
+    )
+    detection, rejection = detector.finish_prepared_detection_batch([frame], prepared, [output])[0]
+    expected, _ = pose_face_detection(frame, PersonTrack(0, (190, 150, 450, 650), .9, pose_keypoints=_pose_points()), FaceConfig())
+    assert rejection is None
+    assert detection is not None and expected is not None
+    assert detection.pose is None  # Inferred mouth points cannot verify head angles.
+    assert detection.bbox == expected.bbox
+    np.testing.assert_array_equal(detection.aligned, expected.aligned)
+    output.confidences[1] = .8
+    assert detector.finish_prepared_detection_batch([frame], prepared, [output])[0][0] is None
 
 
 def _pose_points(confidence: float = 0.95) -> tuple[tuple[float, float, float], ...]:

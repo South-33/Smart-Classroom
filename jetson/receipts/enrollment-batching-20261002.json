@@ -1,0 +1,87 @@
+{
+  "device": "Jetson Orin Nano",
+  "performance_profile_active": true,
+  "clocks": {
+    "gpu_clock_hz": 918000000,
+    "emc_clock_hz": null
+  },
+  "pose": {
+    "installed_b4_graphs": {
+      "1": {
+        "median_ms": 3.5493329633027315,
+        "p95_ms": 3.575917985290289,
+        "per_image_ms": 3.5493329633027315
+      },
+      "2": {
+        "median_ms": 5.440939101390541,
+        "p95_ms": 5.469944595824927,
+        "per_image_ms": 2.7204695506952703
+      },
+      "3": {
+        "median_ms": 7.500742445699871,
+        "p95_ms": 7.551950425840914,
+        "per_image_ms": 2.5002474818999567
+      },
+      "4": {
+        "median_ms": 9.402108960784972,
+        "p95_ms": 9.469269344117492,
+        "per_image_ms": 2.350527240196243
+      }
+    }
+  },
+  "adaface": {
+    "1": {
+      "median_ms": 7.426019990816712,
+      "p95_ms": 7.459915359504521,
+      "per_image_ms": 7.426019990816712
+    },
+    "2": {
+      "median_ms": 8.529779501259327,
+      "p95_ms": 8.562115451786667,
+      "per_image_ms": 4.2648897506296635
+    },
+    "3": {
+      "median_ms": 13.491985038854182,
+      "p95_ms": 13.538569340016693,
+      "per_image_ms": 4.4973283462847276
+    },
+    "4": {
+      "median_ms": 14.562160009518266,
+      "p95_ms": 14.589953538961709,
+      "per_image_ms": 3.6405400023795664
+    }
+  },
+  "date": "2026-10-02",
+  "method": "Exclusive Jetson microbenchmark, production turbo profile (918 MHz), 12 warmups and 80 completed wall-time forwards per batch. Pose is constructed through the production tracker factory, reuses its fixed CUDA graph input buffers at 384x640, and includes GPU completion, CPU output transfer and decoding. AdaFace uses the installed B4 engine and 112x112 uint8 crops. Image preparation/upload and the rest of the live pipeline are outside these timings.",
+  "decision": "Keep live detection at B2. Support pose B1-B4 in the same resident model so ready enrollment images can join camera poses. Submit up to four enrollment crops to AdaFace. Admit only the portion fitting the next camera deadline, using installed-device warmup and measured forward/upload times plus the observed camera processing tail; smaller forwards complete a request incrementally. Waiting cameras and pending live recognition take priority.",
+  "gpu_integration_check": {
+    "shared_pose_batch": 2,
+    "enrollment_results": 2,
+    "live_camera_tracks": [
+      0,
+      0
+    ],
+    "scrfd_loaded": false,
+    "valid_face_crops": 0,
+    "mixed_camera_and_enrollment_batch": 4,
+    "adaface_request_count": 4,
+    "adaface_forward_batches": [
+      3,
+      1
+    ],
+    "pose_device_seconds": {
+      "1": 0.004026081878691912,
+      "2": 0.005933887092396617,
+      "3": 0.007556786993518472,
+      "4": 0.009818683844059706
+    },
+    "adaface_device_seconds": {
+      "1": 0.008577492088079453,
+      "2": 0.00919635989703238,
+      "3": 0.015226921066641808,
+      "4": 0.015364686027169228
+    },
+    "errors": []
+  },
+  "limits": "Model-forward and GPU queue mechanics only. Quiet recordings did not yield qualified enrollment faces; AdaFace queue mechanics used synthetic crops. This does not measure enrollment accuracy or whole-pipeline throughput during a real enrollment session."
+}

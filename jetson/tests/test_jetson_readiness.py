@@ -19,7 +19,7 @@ def test_missing_model_files_reports_only_absent_required_models() -> None:
     assert _missing_model_files({name: {"exists": True} for name in models}) == []
 
 
-def test_yolo_engine_readiness_requires_canonical_dynamic_b2_manifest(tmp_path: Path) -> None:
+def test_yolo_engine_readiness_requires_b2_detector_and_b4_pose_profiles(tmp_path: Path) -> None:
     engine = tmp_path / "yolo26n-pose.engine"
     engine.write_bytes(b"engine")
     manifest = engine.with_suffix(".engine.json")
@@ -35,7 +35,7 @@ def test_yolo_engine_readiness_requires_canonical_dynamic_b2_manifest(tmp_path: 
     assert wrong["profile_ok"] is False
 
     manifest.write_text(
-        json.dumps({"task": "pose", "imgsz": 640, "batch": 2, "dynamic": True}),
+        json.dumps({"task": "pose", "imgsz": 640, "batch": 4, "dynamic": True}),
         encoding="utf-8",
     )
     ready = _yolo_engine_file_info(engine, task="pose")

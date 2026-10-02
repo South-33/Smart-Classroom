@@ -1,12 +1,41 @@
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 import numpy as np
+import torch
 
 from smartcampus.person.yolo_pose_frame import (
     PoseFrameDetections,
+    YoloPoseFrameRunner,
     decode_end2end_pose_rows,
     match_pose_to_tracks,
 )
+
+
+def test_mixed_pose_input_preserves_camera_b_and_uploads_only_the_new_image() -> None:
+    runner = YoloPoseFrameRunner.__new__(YoloPoseFrameRunner)
+    runner.enrollment_prepare_seconds = .001
+    shared = torch.stack([torch.full((3, 2, 2), .1), torch.full((3, 2, 2), .7)])
+    camera_b = shared[1].clone()
+    enrollment = np.full((2, 2, 3), [25, 50, 100], dtype=np.uint8)
+    mixed = runner.prepare_mixed_input(shared, [1], [enrollment])
+    assert mixed.data_ptr() == shared.data_ptr()
+    torch.testing.assert_close(mixed[0], camera_b)
+    torch.testing.assert_close(mixed[1, :, 0, 0], torch.tensor([100, 50, 25]) / 255)
+
+
+def test_mixed_pose_input_borrows_b2_buffer_for_a_single_camera_tensor() -> None:
+    runner = YoloPoseFrameRunner.__new__(YoloPoseFrameRunner)
+    runner.enrollment_prepare_seconds = .001
+    target = torch.empty((2, 3, 2, 2))
+    runner._cuda_graphs = SimpleNamespace(input_buffer=lambda shape, dtype: target)
+    camera = torch.full((1, 3, 2, 2), .6)
+    enrollment = np.full((2, 2, 3), 255, dtype=np.uint8)
+    mixed = runner.prepare_mixed_input(camera, [0], [enrollment])
+    assert mixed.data_ptr() == target.data_ptr()
+    torch.testing.assert_close(mixed[0], camera[0])
+    torch.testing.assert_close(mixed[1], torch.ones((3, 2, 2)))
 
 
 def test_decode_end2end_pose_rows_filters_class_and_confidence() -> None:

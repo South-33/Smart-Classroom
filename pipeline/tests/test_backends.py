@@ -227,6 +227,7 @@ def test_shared_adaface_source_reuses_detector_and_model() -> None:
         model=model,
         _model_lock=model_lock,
         _model_executor=model_executor,
+        batch_seconds={1: .008, 4: .015},
     )
 
     shared = AdaFaceEmbedder(
@@ -242,6 +243,7 @@ def test_shared_adaface_source_reuses_detector_and_model() -> None:
     assert shared.model is model
     assert shared._model_lock is model_lock
     assert shared._model_executor is model_executor
+    assert shared.batch_seconds is source.batch_seconds
 
 
 def test_adaface_forward_uses_one_persistent_model_thread() -> None:
@@ -329,6 +331,7 @@ def test_standalone_adaface_close_shuts_down_its_executor() -> None:
 
 def test_adaface_cuda_warmup_reserves_single_and_max_batch_shapes(monkeypatch) -> None:
     embedder = object.__new__(AdaFaceEmbedder)
+    embedder.batch_seconds = {}
     embedder.max_embedding_batch_size = 4
     warmed_shapes: list[tuple[int, ...]] = []
 
@@ -340,12 +343,13 @@ def test_adaface_cuda_warmup_reserves_single_and_max_batch_shapes(monkeypatch) -
 
     embedder._warm_up_cuda_model()
 
-    assert warmed_shapes == [
+    assert sorted(set(warmed_shapes)) == [
         (1, 3, 112, 112),
         (2, 3, 112, 112),
         (3, 3, 112, 112),
         (4, 3, 112, 112),
     ]
+    assert set(embedder.batch_seconds) == {1, 2, 3, 4}
 
 
 def test_adaface_embedding_batch_limit_preserves_order(monkeypatch) -> None:

@@ -16,7 +16,6 @@
   },
   "packages": {
     "convex": "0.7.0",
-    "insightface": "1.0.1",
     "lap": "0.5.13",
     "numpy": "1.26.4",
     "onnxruntime": "1.24.0",

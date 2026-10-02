@@ -445,7 +445,12 @@ def _read_env_file(path: Path) -> dict[str, str]:
 
 def _hosted_enrollment_env(env_paths: list[Path] | None = None) -> dict[str, str]:
     values: dict[str, str] = {}
-    paths = [ROOT_DIR / ".env.local", ROOT_DIR / "backend" / ".env.local", ROOT_DIR / "ui" / "enrollment" / ".env.local"] if env_paths is None else env_paths
+    paths = [
+        ROOT_DIR / ".env.local",
+        ROOT_DIR / ".codex" / "jetson.env",
+        ROOT_DIR / "ui" / "enrollment" / ".env.local",
+        ROOT_DIR / "backend" / ".env.local",
+    ] if env_paths is None else env_paths
     for path in paths:
         values.update(_read_env_file(path))
     values.update({key: value for key, value in os.environ.items() if value})
@@ -524,8 +529,8 @@ def _browser_pose_metadata_trusted(bucket: str, guidance: dict[str, Any] | None)
     stability requirements.  The production sweep uses direct MediaPipe pose
     values instead: a sharp frame may be captured while the head is moving, so
     landmark motion is only bounded against tracker jumps rather than used as a
-    hold-still requirement.  Jetson SCRFD still performs an independent loose
-    plausibility check before accepting any browser-trusted pose.
+    hold-still requirement. Jetson pose supplies the production face crop;
+    these validated MediaPipe measurements own enrollment head-angle labels.
     """
     if guidance is None or guidance.get("guideOk") is not True:
         return False
@@ -1116,7 +1121,7 @@ def process_uploaded_sessions(
     """Process a bounded enrollment queue snapshot supplied by Convex."""
     processed = 0
     # Build the face embedder once for the whole batch to avoid reloading
-    # SCRFD + AdaFace from disk/VRAM on every session (Jetson OOM risk).
+    # Shared pose + AdaFace from disk/VRAM on every session (Jetson OOM risk).
     owns_embedder = False
     if sessions and shared_embedder is None and allow_embedder_creation:
         try:

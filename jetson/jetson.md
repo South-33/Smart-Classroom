@@ -131,7 +131,7 @@ python jetson/hardware/camera_diagnostics.py --config config.json
 
 Production model paths are declared by the application config and constrained by `pipeline_contract.py`. Jetson TensorRT artifacts are local build products and should be rebuilt on the target platform when their manifest is stale.
 
-Guided enrollment uses the existing engine/remote path. SCRFD is an enrollment detector, not a second live face-detection path.
+Guided enrollment uses the engine's resident pose model and AdaFace queue. Ready student images can join camera pose batches up to B4 when they fit before the next camera deadline; cameras and live recognition have priority.
 
 Do not add a new live model owner to solve an enrollment problem.
 

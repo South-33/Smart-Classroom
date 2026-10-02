@@ -8,11 +8,6 @@
     "topdown_pose_model": "pipeline/src/smartcampus/person/models/yolo26n-pose.pt",
     "topdown_pose_engine_path": "yolo26n-pose.engine",
     "face_backend": "adaface",
-    "face_providers": [
-      "TensorrtExecutionProvider",
-      "CUDAExecutionProvider",
-      "CPUExecutionProvider"
-    ],
     "adaface_model_path": "pipeline/src/smartcampus/face/models/adaface_ir101_webface12m.pt",
     "adaface_engine_path": "adaface_ir101_webface12m_fp16.engine"
   },

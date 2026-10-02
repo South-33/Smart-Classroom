@@ -1,13 +1,6 @@
 # The repo deploys to Linux/Jetson; PowerShell also handles LF correctly.
 * text=auto eol=lf
 
-# These three historical passage sources are bound by frozen raw-byte SHA256
-# receipts that were recorded from CRLF working-tree bytes. Keep normalized LF
-# blobs in Git, but reproduce the recorded bytes on checkout on every platform.
-pipeline/src/smartcampus/passage/v30.py text eol=crlf
-pipeline/src/smartcampus/passage/logic.py text eol=crlf
-pipeline/validation/experiments/passage_research/spent_trace_passage_replay.py text eol=crlf -whitespace
-
 # Keep the vendored upstream SFSORT source byte-for-byte; its original file
 # intentionally contains trailing whitespace that should not fail repo checks.
 pipeline/src/smartcampus/person/vendor/sfsort.py -whitespace

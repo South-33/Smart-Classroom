@@ -1,13 +1,81 @@
 from __future__ import annotations
 
 from types import SimpleNamespace
+import threading
+import time
 
 import numpy as np
+import pytest
 
 from smartcampus.person.topdown_pose import TopDownPoseTracker
 from smartcampus.person.ultralytics_batched import BatchedTrackResult
 from smartcampus.person.yolo_pose_frame import PoseFrameDetections
 from smartcampus.types import PersonTrack
+from smartcampus.runtime.gpu_queue import LowPriorityGpuQueue
+
+
+@pytest.mark.parametrize("active_cameras,maximum", [((), 2), ((0,), 2), ((1,), 2), ((0, 1), 2), ((0, 1), 4), ((0,), 3)])
+def test_enrollment_fills_spare_pose_slots_without_publishing_student_tracks(active_cameras, maximum) -> None:
+    class Base:
+        task = "detect"
+        last_prepared_model_input = None
+        trackers = [
+            SimpleNamespace(frame_id=1, lost_stracks=[], tracked_stracks=[
+                SimpleNamespace(track_id=index + 1, xyxy=np.asarray((100, 100, 200, 300)), score=.9, frame_id=1, is_activated=True)
+            ] if index in active_cameras else [])
+            for index in range(2)
+        ]
+
+        def track_frames(self, frames, **kwargs):
+            return [BatchedTrackResult(person_tracks=[], detector_imgsz=(384, 640)) for _ in frames]
+
+    class PoseRunner:
+        last_timeline = None
+        last_preprocess_worker_timelines = []
+
+        def __init__(self):
+            self.batch_sizes = []
+            self.camera_indices = []
+
+        def prepare_mixed_input(self, shared_input, indices, enrollment_frames):
+            self.camera_indices.append(indices)
+            return None
+
+        def infer_frames(self, frames, **kwargs):
+            self.batch_sizes.append(len(frames))
+            return [PoseFrameDetections(
+                boxes=np.empty((0, 4), dtype=np.float32),
+                confidences=np.asarray([frame[0, 0, 0]], dtype=np.float32),
+                keypoints=np.empty((0, 17, 3), dtype=np.float32),
+            ) for frame in frames], 0.0, 0.0, 0.0
+
+    queue = LowPriorityGpuQueue()
+    pose = PoseRunner()
+    tracker = TopDownPoseTracker(Base(), pose_runner=pose, detect_every=1, pose_schedule="all")
+    tracker.enrollment_gpu_queue = queue
+    tracker.enrollment_pose_capacity = lambda camera_count: maximum - camera_count
+    student_frames = [np.full((384, 640, 3), value, dtype=np.uint8) for value in (201, 202)]
+    reviewed = []
+    worker = threading.Thread(target=lambda: reviewed.extend(queue.call("pose", student_frames, timeout=2)))
+    worker.start()
+    deadline = time.monotonic() + 1
+    while queue._pending is None and time.monotonic() < deadline:
+        time.sleep(.001)
+    assert queue._pending is not None
+    camera_frames = [np.full((384, 640, 3), index, dtype=np.uint8) for index in (0, 1)]
+    outputs = tracker.track_frames(camera_frames, detector_frames=camera_frames)
+    assert [len(output.person_tracks) for output in outputs] == [int(index in active_cameras) for index in (0, 1)]
+    if len(active_cameras) == 1 and maximum == 2:
+        assert worker.is_alive()  # Only one of the two JPEGs fit this camera batch.
+        tracker.track_frames(camera_frames, detector_frames=camera_frames)
+        assert pose.camera_indices == [list(active_cameras), list(active_cameras)]
+    elif len(active_cameras) == 2 and maximum == 2:
+        assert worker.is_alive()
+        assert queue.process_one(None, pose_runner=pose) == "pose"
+    worker.join(timeout=1)
+    assert not worker.is_alive()
+    assert [float(result.confidences[0]) for result in reviewed] == [201, 202]
+    assert pose.batch_sizes == ([2, 2] if active_cameras and maximum == 2 else [len(active_cameras) + 2])
 
 
 def test_cached_pose_remaps_with_track_bbox() -> None:

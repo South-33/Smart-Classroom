@@ -59,6 +59,7 @@ from ..pipeline_contract import (
     CANONICAL_TOPDOWN_POSE_BACKEND,
     CANONICAL_TOPDOWN_POSE_MODEL_SOURCE,
     CANONICAL_YOLO_TASK,
+    CANONICAL_TOPDOWN_POSE_ENGINE_BATCH,
 )
 from .preview_ipc import default_ipc_dir, remove_ipc_files, write_status
 from ..system_resources import (
@@ -84,7 +85,6 @@ RECORDING_MAX_WIDTH = 960
 RECORDING_MAX_HEIGHT = 540
 PAD_MIN_NOMINAL_SLACK_SECONDS = 0.010
 ADAFACE_MIN_NOMINAL_SLACK_SECONDS = 0.018
-ENROLLMENT_MIN_NOMINAL_SLACK_SECONDS = 0.020
 ADAFACE_MAX_DEFER_SECONDS = 0.5
 
 
@@ -493,6 +493,7 @@ class ProductionEngine:
         self.face_embedder = None
         self.anti_spoof = None
         self.tracker = None
+        self._pose_tail_seconds = .003
         self.scheduler: LatestFrameScheduler | None = None
         self.streams: dict[str, StreamRuntime] = {}
         self._next_anti_spoof_stream_index = 0
@@ -551,7 +552,7 @@ class ProductionEngine:
                 "passage_ms",
                 "batch_size",
                 "enrollment_ms",
-                "enrollment_scrfd_ms",
+                "enrollment_pose_ms",
                 "enrollment_adaface_ms",
                 "status_ms",
             )
@@ -609,7 +610,7 @@ class ProductionEngine:
         self.config = self.production_config.app
         self.effective_config_sha256 = sha256_file(self.config_path)
         if self.config.model.face_backend != "adaface":
-            raise ValueError("The production engine requires the AdaFace/SCRFD backend")
+            raise ValueError("The production engine requires the AdaFace backend")
         passage_policy = self.production_config.passage
         if passage_policy.enabled:
             from ..passage.scene_crossing import SceneCrossingRuntime
@@ -671,13 +672,13 @@ class ProductionEngine:
         # Import native model wrappers only in the engine process. Live and
         # canonical replay use the same factory so model wiring cannot drift.
         from .backends import create_face_embedder, create_person_tracker
-        from ..face.pose_face_crop import PoseFaceCalibration, PoseKeypointFaceEmbedder
+        from ..face.pose_face_crop import PoseEnrollmentDetector, PoseFaceCalibration, PoseKeypointFaceEmbedder
 
         self.tracker = create_person_tracker(
             self.config,
             frame_rates=[nominal_fps["A"], nominal_fps["B"]],
         )
-        self.face_embedder = create_face_embedder(self.config)
+        self.face_embedder = create_face_embedder(self.config, with_detector=False)
         anti_spoof_policy = self.production_config.anti_spoof
         if anti_spoof_policy.enabled:
             from ..face.anti_spoof import MiniFasRunner
@@ -690,19 +691,6 @@ class ProductionEngine:
             )
         self.registry = EnrollmentRegistry.load(self.registry_path)
         self.enrollment_store = self.registry.get_store(self.face_embedder.backend_id)
-        self.enrollment = EdgeEnrollmentService.from_env(
-            config_path=self.config_path,
-            config=self.config,
-            registry_path=self.registry_path,
-            registry=self.registry,
-            registry_lock=self._registry_lock,
-            face_embedder=self.face_embedder,
-            gpu_queue=self.gpu_queue,
-            retry_seconds=self.production_config.enrollment.retry_seconds,
-            memory_warning_mib=self.production_config.resources.memory_warning_mib,
-            memory_critical_mib=self.production_config.resources.memory_critical_mib,
-        )
-
         calibration_kwargs = dict(
             min_keypoint_confidence=recognition_policy.pose_min_keypoint_confidence,
             min_eye_span_ratio=recognition_policy.pose_min_eye_span_ratio,
@@ -718,6 +706,26 @@ class ProductionEngine:
             )
             if recognition_policy.pose_calibration_path is not None
             else PoseFaceCalibration(**calibration_kwargs)
+        )
+        self.tracker.enrollment_gpu_queue = self.gpu_queue
+        self.tracker.enrollment_pose_capacity = self._enrollment_pose_capacity
+        self.enrollment = EdgeEnrollmentService.from_env(
+            config_path=self.config_path,
+            config=self.config,
+            registry_path=self.registry_path,
+            registry=self.registry,
+            registry_lock=self._registry_lock,
+            face_embedder=self.face_embedder,
+            pose_detector=PoseEnrollmentDetector(
+                self.tracker.pose,
+                self.config.face,
+                pose_calibration,
+                person_confidence=self.config.model.person_confidence,
+            ),
+            gpu_queue=self.gpu_queue,
+            retry_seconds=self.production_config.enrollment.retry_seconds,
+            memory_warning_mib=self.production_config.resources.memory_warning_mib,
+            memory_critical_mib=self.production_config.resources.memory_critical_mib,
         )
         for slot_id, device in selected.items():
             profile = self.config.camera.resolved_for_device(device.name).active_profile(device.name)
@@ -918,6 +926,7 @@ class ProductionEngine:
             )
             manifest_ms = (time.perf_counter() - manifest_started) * 1000.0
             model_started = time.perf_counter()
+            pose_finished_before = self.tracker.pose.last_finished_at
             processed = process_model_batch(
                 self.tracker,
                 frames,
@@ -1220,6 +1229,12 @@ class ProductionEngine:
                 batch_recording_hotpath_ms,
             )
             self._release_inflight_packets()
+            if self.tracker.pose.last_finished_at > pose_finished_before:
+                self._pose_tail_seconds = max(
+                    .002,
+                    self._pose_tail_seconds * .98,
+                    time.monotonic() - self.tracker.pose.last_finished_at,
+                )
             batch_total_ms = (time.perf_counter() - batch_started) * 1000.0
             batch_accounted_ms = (
                 manifest_ms
@@ -1312,7 +1327,7 @@ class ProductionEngine:
         elif recognition_pending:
             return False
 
-        if not self.scheduler.has_nominal_slack(ENROLLMENT_MIN_NOMINAL_SLACK_SECONDS):
+        if not self.scheduler.has_nominal_slack(0.0):
             return False
         return self._service_enrollment_gpu()
 
@@ -1429,16 +1444,47 @@ class ProductionEngine:
         if self.face_embedder is None:
             return False
         started = time.perf_counter()
-        method = self.gpu_queue.process_one(self.face_embedder)
+        method = self.gpu_queue.process_one(
+            self.face_embedder,
+            pose_runner=self.tracker.pose,
+            pose_capacity=self._enrollment_pose_capacity(0),
+            embedding_capacity=self._enrollment_embedding_capacity(),
+        )
         if method is None:
             return False
         elapsed_ms = (time.perf_counter() - started) * 1000.0
         self.global_metrics.add("enrollment_ms", elapsed_ms)
-        if method in {"detect_best", "forward_prepared_detection_batch"}:
-            self.global_metrics.add("enrollment_scrfd_ms", elapsed_ms)
+        if method == "pose":
+            self.global_metrics.add("enrollment_pose_ms", elapsed_ms)
         elif method in {"embed_detection", "embed_detections_batch"}:
             self.global_metrics.add("enrollment_adaface_ms", elapsed_ms)
         return True
+
+    def _enrollment_pose_capacity(self, camera_count: int) -> int:
+        """Spend remaining camera time on ready enrollment images, never wait."""
+        assert self.scheduler is not None
+        assert self.tracker is not None
+        if any(
+            stream.recognition.pending_anti_spoof_count() > 0
+            or stream.recognition.approved_face_count() > 0
+            for stream in self.streams.values()
+        ):
+            return 0
+        for batch in range(CANONICAL_TOPDOWN_POSE_ENGINE_BATCH, camera_count, -1):
+            seconds = self.tracker.pose.batch_seconds.get(batch)
+            required = None if seconds is None else seconds + self.tracker.pose.enrollment_prepare_seconds + self._pose_tail_seconds
+            if required is not None and self.scheduler.has_nominal_slack(required):
+                return batch - camera_count
+        return 0
+
+    def _enrollment_embedding_capacity(self) -> int:
+        assert self.scheduler is not None
+        assert self.face_embedder is not None
+        for batch in range(4, 0, -1):
+            seconds = self.face_embedder.batch_seconds.get(batch)
+            if seconds is not None and self.scheduler.has_nominal_slack(seconds + .002):
+                return batch
+        return 0
 
     def _status_track_payload(
         self,
@@ -1711,15 +1757,15 @@ class ProductionEngine:
                     ),
                 }
             ),
-            "enrollment_scrfd_batch_max": (
+            "enrollment_pose_batch_max": (
                 None
-                if self.face_embedder is None
-                else int(getattr(self.face_embedder, "max_detection_batch_size", 1))
+                if self.tracker is None
+                else CANONICAL_TOPDOWN_POSE_ENGINE_BATCH
             ),
-            "enrollment_scrfd_artifact": (
+            "enrollment_pose_artifact": (
                 None
-                if self.face_embedder is None
-                else str(getattr(getattr(self.face_embedder, "detector", None), "model_path", "") or "")
+                if self.tracker is None
+                else self.tracker.pose.runtime_artifact
             ),
             "batching_ratio": round(self._pairing_ratio(), 4),
             "batch_rate": self.batch_rate.snapshot(now=now),

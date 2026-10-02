@@ -23,6 +23,7 @@ from smartcampus.pipeline_contract import (  # noqa: E402
     CANONICAL_DETECTOR_ENGINE,
     CANONICAL_DETECTOR_SOURCE,
     CANONICAL_TOPDOWN_POSE_ENGINE,
+    CANONICAL_TOPDOWN_POSE_ENGINE_BATCH,
     CANONICAL_TOPDOWN_POSE_MODEL_SOURCE,
     CANONICAL_YOLO_ENGINE_BATCH,
     CANONICAL_YOLO_ENGINE_DYNAMIC,
@@ -137,7 +138,7 @@ def _yolo_engine_file_info(path: Path, *, task: str) -> dict[str, Any]:
     expected = {
         "task": task,
         "imgsz": CANONICAL_YOLO_EXPORT_IMGSZ,
-        "batch": CANONICAL_YOLO_ENGINE_BATCH,
+        "batch": CANONICAL_TOPDOWN_POSE_ENGINE_BATCH if task == "pose" else CANONICAL_YOLO_ENGINE_BATCH,
         "dynamic": CANONICAL_YOLO_ENGINE_DYNAMIC,
     }
     info["manifest"] = {

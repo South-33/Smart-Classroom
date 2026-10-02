@@ -499,7 +499,7 @@ def test_slack_scheduler_skips_adaface_when_camera_deadline_is_close() -> None:
     engine.scheduler = SimpleNamespace(has_nominal_slack=has_nominal_slack)
     engine._service_anti_spoof = lambda: calls.append("pad") or False
     engine._service_recognition_gpu = lambda: calls.append("adaface") or True
-    engine._service_enrollment_gpu = lambda: calls.append("enrollment") or True
+    engine._service_enrollment_gpu = lambda: False
 
     assert engine._service_one_slack_unit() is False
     assert calls == ["pad"]
@@ -1512,18 +1512,18 @@ def test_enrollment_gpu_proxy_runs_only_when_engine_services_the_queue() -> None
     class Target:
         backend_id = "test"
 
-        def detect_best(self, value):
-            return value + 1, None
+        def embed_detections_batch(self, values):
+            return [(value + 1, None) for value in values]
 
     gpu_queue = LowPriorityGpuQueue()
-    proxy = EnrollmentEmbedderProxy("test", gpu_queue)
+    proxy = EnrollmentEmbedderProxy("test", gpu_queue, detection_preparer=lambda frames: frames, detection_finisher=lambda frames, prepared, outputs: outputs)
     result: list[object] = []
-    worker = threading.Thread(target=lambda: result.append(proxy.detect_best(41)))
+    worker = threading.Thread(target=lambda: result.append(proxy.embed_detection(41)))
     worker.start()
     worker.join(timeout=0.05)
     assert worker.is_alive()
 
-    assert gpu_queue.process_one(Target()) == "detect_best"
+    assert gpu_queue.process_one(Target()) == "embed_detections_batch"
     worker.join(timeout=1.0)
 
     assert result == [(42, None)]
@@ -1535,7 +1535,7 @@ def test_enrollment_gpu_queue_close_unblocks_pending_call() -> None:
 
     def call() -> None:
         try:
-            gpu_queue.call("detect_best", 41)
+            gpu_queue.call("embed_detections_batch", [41])
         except BaseException as exc:
             errors.append(exc)
 
@@ -1552,22 +1552,22 @@ def test_enrollment_gpu_queue_close_unblocks_pending_call() -> None:
     assert len(errors) == 1
     assert str(errors[0]) == "GPU request queue closed"
     with pytest.raises(RuntimeError, match="GPU request queue is closed"):
-        gpu_queue.call("detect_best", 42)
+        gpu_queue.call("embed_detections_batch", [42])
 
 
 def test_enrollment_gpu_timeout_retracts_unserviced_request() -> None:
     class Target:
         calls = 0
 
-        def detect_best(self, value):
+        def embed_detections_batch(self, values):
             self.calls += 1
-            return value + 1
+            return [value + 1 for value in values]
 
     gpu_queue = LowPriorityGpuQueue()
     target = Target()
 
     with pytest.raises(TimeoutError, match="timed out"):
-        gpu_queue.call("detect_best", 41, timeout=0.03)
+        gpu_queue.call("embed_detections_batch", [41], timeout=0.03)
 
     assert gpu_queue._pending is None
     assert gpu_queue.process_one(target) is None
@@ -1575,16 +1575,16 @@ def test_enrollment_gpu_timeout_retracts_unserviced_request() -> None:
 
     result: list[object] = []
     worker = threading.Thread(
-        target=lambda: result.append(gpu_queue.call("detect_best", 42, timeout=1.0))
+        target=lambda: result.append(gpu_queue.call("embed_detections_batch", [42], timeout=1.0))
     )
     worker.start()
     deadline = time.monotonic() + 1.0
     while gpu_queue._pending is None and time.monotonic() < deadline:
         time.sleep(0.01)
-    assert gpu_queue.process_one(target) == "detect_best"
+    assert gpu_queue.process_one(target) == "embed_detections_batch"
     worker.join(timeout=1.0)
 
-    assert result == [43]
+    assert result == [[43]]
     assert target.calls == 1
 
 
@@ -1594,7 +1594,7 @@ def test_enrollment_gpu_timeout_budget_includes_waiting_for_pending_slot() -> No
 
     def first_call() -> None:
         try:
-            gpu_queue.call("detect_best", 1, timeout=1.0)
+            gpu_queue.call("embed_detections_batch", [1], timeout=1.0)
         except BaseException as exc:
             first_errors.append(exc)
 
@@ -1606,7 +1606,7 @@ def test_enrollment_gpu_timeout_budget_includes_waiting_for_pending_slot() -> No
 
     started = time.monotonic()
     with pytest.raises(TimeoutError, match="timed out"):
-        gpu_queue.call("detect_best", 2, timeout=0.04)
+        gpu_queue.call("embed_detections_batch", [2], timeout=0.04)
     elapsed = time.monotonic() - started
 
     assert elapsed < 0.25
@@ -1622,7 +1622,7 @@ def test_enrollment_gpu_close_unblocks_caller_waiting_for_pending_slot() -> None
     errors: list[BaseException] = []
 
     first = threading.Thread(
-        target=lambda: pytest.raises(RuntimeError, gpu_queue.call, "detect_best", 1, timeout=1.0)
+        target=lambda: pytest.raises(RuntimeError, gpu_queue.call, "embed_detections_batch", [1], timeout=1.0)
     )
     first.start()
     deadline = time.monotonic() + 1.0
@@ -1631,7 +1631,7 @@ def test_enrollment_gpu_close_unblocks_caller_waiting_for_pending_slot() -> None
 
     def second_call() -> None:
         try:
-            gpu_queue.call("detect_best", 2, timeout=1.0)
+            gpu_queue.call("embed_detections_batch", [2], timeout=1.0)
         except BaseException as exc:
             errors.append(exc)
 
@@ -1653,7 +1653,7 @@ def test_enrollment_gpu_proxy_batches_embeddings_on_the_engine_thread() -> None:
             return [value * 2 for value in values]
 
     gpu_queue = LowPriorityGpuQueue()
-    proxy = EnrollmentEmbedderProxy("test", gpu_queue, max_embedding_batch_size=4)
+    proxy = EnrollmentEmbedderProxy("test", gpu_queue, max_embedding_batch_size=4, detection_preparer=lambda frames: frames, detection_finisher=lambda frames, prepared, outputs: outputs)
     assert proxy.max_embedding_batch_size == 4
     result: list[object] = []
     worker = threading.Thread(
@@ -1669,44 +1669,80 @@ def test_enrollment_gpu_proxy_batches_embeddings_on_the_engine_thread() -> None:
     assert result == [[2, 4, 6, 8]]
 
 
-def test_enrollment_scrfd_batch_keeps_cpu_prep_and_finish_off_engine_thread() -> None:
+def test_enrollment_embedding_request_waits_and_splits_to_fit_available_time() -> None:
+    queue = LowPriorityGpuQueue()
+    result = []
+    worker = threading.Thread(target=lambda: result.append(queue.call("embed_detections_batch", [1, 2, 3, 4], timeout=2)))
+    worker.start()
+    deadline = time.monotonic() + 1
+    while queue._pending is None and time.monotonic() < deadline:
+        time.sleep(.001)
+    batches = []
+    target = SimpleNamespace(embed_detections_batch=lambda values: batches.append(list(values)) or [value * 2 for value in values])
+    assert queue.process_one(target, embedding_capacity=0) is None
+    assert queue._pending is not None and worker.is_alive()
+    assert queue.process_one(target, embedding_capacity=3) == "embed_detections_batch"
+    assert worker.is_alive()
+    assert queue.process_one(target, embedding_capacity=1) == "embed_detections_batch"
+    worker.join(timeout=1)
+    assert result == [[2, 4, 6, 8]]
+    assert batches == [[1, 2, 3], [4]]
+
+
+@pytest.mark.parametrize("remaining,expected", [(.030, 2), (.023, 1), (.013, 0)])
+def test_enrollment_pose_admission_keeps_live_b2_and_uses_only_remaining_camera_time(remaining, expected) -> None:
+    engine = ProductionEngine(config_path=Path("config.json"), registry_path=Path("registry.json"))
+    engine.tracker = SimpleNamespace(pose=SimpleNamespace(batch_seconds={1: .008, 2: .013, 3: .018, 4: .023}, enrollment_prepare_seconds=.001))
+    engine.scheduler = SimpleNamespace(has_nominal_slack=lambda required: required <= remaining)
+    assert engine._enrollment_pose_capacity(2) == expected
+    engine.streams = {"A": SimpleNamespace(recognition=SimpleNamespace(pending_anti_spoof_count=lambda: 1, approved_face_count=lambda: 0))}
+    assert engine._enrollment_pose_capacity(2) == 0
+    engine.streams = {}
+    engine.scheduler.has_nominal_slack = lambda required: False
+    assert engine._enrollment_pose_capacity(2) == 0
+
+
+def test_enrollment_pose_batch_keeps_cpu_prep_and_finish_off_engine_thread() -> None:
     caller_thread = threading.get_ident()
     calls: list[tuple[str, int]] = []
 
     def prepare(values):
         calls.append(("prepare", threading.get_ident()))
-        return tuple(values)
+        return list(values)
 
     def finish(values, prepared, outputs):
         calls.append(("finish", threading.get_ident()))
-        assert tuple(values) == prepared
+        assert list(values) == prepared
         return outputs
 
     class Target:
-        def forward_prepared_detection_batch(self, prepared):
+        def prepare_mixed_input(self, shared_input, indices, prepared):
+            return None
+
+        def infer_frames(self, prepared, **kwargs):
             calls.append(("forward", threading.get_ident()))
-            return [value + 10 for value in prepared]
+            return [value + 10 for value in prepared], 0.0, 0.0, 0.0
 
     gpu_queue = LowPriorityGpuQueue()
     proxy = EnrollmentEmbedderProxy(
         "test",
         gpu_queue,
-        max_detection_batch_size=4,
+        max_detection_batch_size=2,
         detection_preparer=prepare,
         detection_finisher=finish,
     )
     result: list[object] = []
     worker = threading.Thread(
-        target=lambda: result.append(proxy.detect_best_batch([1, 2, 3, 4]))
+        target=lambda: result.append(proxy.detect_best_batch([1, 2]))
     )
     worker.start()
     worker.join(timeout=0.05)
     assert worker.is_alive()
 
-    assert gpu_queue.process_one(Target()) == "forward_prepared_detection_batch"
+    assert gpu_queue.process_one(None, pose_runner=Target()) == "pose"
     worker.join(timeout=1.0)
 
-    assert result == [[11, 12, 13, 14]]
+    assert result == [[11, 12]]
     worker_thread = calls[0][1]
     assert worker_thread != caller_thread
     assert calls == [

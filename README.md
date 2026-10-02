@@ -18,7 +18,7 @@ Outside camera ---/
 - Runs YOLO26n, SFSORT, YOLO26n-pose on the same detector-sized camera tensor, MiniFAS PAD, and AdaFace on the Jetson with TensorRT and CUDA.
 - Keeps face recognition off the critical path. AdaFace runs when there is GPU room instead of delaying fresh camera frames.
 - Runs passive presentation-attack detection (PAD) before identity acceptance; confirmed spoof evidence blocks recognition while ambiguous or unavailable PAD evidence fails open.
-- Supports guided browser enrollment with React, Convex, SCRFD, and AdaFace.
+- Supports guided browser enrollment with React, Convex, shared YOLO pose crops, and AdaFace.
 - Controls the classroom's verified front/back light circuits and IR air conditioner from the browser dashboard, with Jetson-side open, recognized-only, or hosted-guest room power policy.
 - Keeps one production inference implementation. The terminal UI, recorder, browser dashboard, remote validation client, and replay tools reuse it instead of growing separate pipelines.
 
@@ -31,7 +31,6 @@ Outside camera ---/
 | YOLO26n-pose | Body pose and live face alignment, reusing the detector-sized camera frame |
 | MiniFASNetV2 | Passive presentation-attack detection (PAD) |
 | AdaFace IR101 | Face recognition |
-| SCRFD | Enrollment face detection |
 | Jetson Orin Nano Super | Edge inference |
 | React + TypeScript + Vite | Multi-user monitoring and control dashboard |
 | Starlette + Uvicorn | Same-origin dashboard/API and live preview transport |

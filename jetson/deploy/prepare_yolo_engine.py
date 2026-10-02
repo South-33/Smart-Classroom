@@ -26,6 +26,8 @@ from smartcampus.pipeline_contract import (  # noqa: E402
     CANONICAL_DETECTOR_SOURCE,
     CANONICAL_YOLO_EXPORT_IMGSZ,
     CANONICAL_YOLO_TASK,
+    CANONICAL_YOLO_ENGINE_BATCH,
+    CANONICAL_TOPDOWN_POSE_ENGINE_BATCH,
 )
 
 
@@ -160,13 +162,16 @@ def parse_args() -> argparse.Namespace:
         default=CANONICAL_YOLO_EXPORT_IMGSZ,
         help="Export image size. Defaults to the production detector size.",
     )
-    parser.add_argument("--batch", type=_positive_int, default=2, help="Maximum TensorRT batch size.")
+    parser.add_argument("--batch", type=_positive_int, help="Maximum TensorRT batch size (detect B2, pose B4).")
     parser.add_argument("--workspace", type=float, default=2.0, help="TensorRT workspace size in GiB.")
     parser.add_argument("--static", dest="dynamic", action="store_false", help="Build a static-shape engine.")
     parser.add_argument("--force", action="store_true", help="Rebuild even when the output engine exists.")
     parser.add_argument("--verbose", action="store_true", help="Enable verbose export logging.")
     parser.set_defaults(dynamic=True)
-    return parser.parse_args()
+    args = parser.parse_args()
+    if args.batch is None:
+        args.batch = CANONICAL_TOPDOWN_POSE_ENGINE_BATCH if args.task == "pose" else CANONICAL_YOLO_ENGINE_BATCH
+    return args
 
 
 def main() -> int:
