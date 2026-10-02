@@ -51,7 +51,8 @@ def _healthy_status() -> dict:
         "streams": {"A": inside_stream, "B": deepcopy(stream)},
         "passage": {
             "enabled": True,
-            "mode": "pilot",
+            "mode": "scene_crossing",
+            "worker": {"state": "running", "dropped_batches": 0, "error": None},
             "candidate_id": "stage-b-scale-002-shared",
             "model_sha256": "abc123",
         },
@@ -100,78 +101,21 @@ def test_engine_only_runtime_check_ignores_recorder_storage_state() -> None:
     assert report["failures"] == []
 
 
-def test_production_runtime_accepts_complete_retirement_residual_shadow() -> None:
-    status = _healthy_status()
-    status["passage"].update(
-        {
-            "mode": "retirement_residual",
-            "shadow": True,
-            "parent_model_sha256": "parent123",
-            "retirement_start_model_sha256": "short123",
-            "shadow_worker": {
-                "state": "running",
-                "dropped_batches": 0,
-                "error": None,
-            },
-        }
-    )
-
-    report = evaluate_runtime(status, _healthy_recorder())
-
-    assert report["status"] == "ok"
-    assert report["failures"] == []
 
 
-def test_production_runtime_accepts_scene_crossing_shadow() -> None:
+
+
+
+
+def test_production_runtime_rejects_degraded_passage_worker() -> None:
     status = _healthy_status()
     status["passage"].update(
         {
             "mode": "scene_crossing",
             "shadow": True,
-            "shadow_worker": {
-                "state": "running",
-                "dropped_batches": 0,
-                "error": None,
-            },
-        }
-    )
-
-    report = evaluate_runtime(status, _healthy_recorder())
-
-    assert report["status"] == "ok"
-    assert report["failures"] == []
-
-
-def test_production_runtime_rejects_incomplete_retirement_residual_shadow() -> None:
-    status = _healthy_status()
-    status["passage"].update(
-        {
-            "mode": "retirement_residual",
-            "shadow": True,
-            "parent_model_sha256": "parent123",
-            "shadow_worker": {
-                "state": "running",
-                "dropped_batches": 0,
-                "error": None,
-            },
-        }
-    )
-
-    report = evaluate_runtime(status, _healthy_recorder())
-
-    assert report["status"] == "failed"
-    assert any("short-start model SHA-256 is missing" in failure for failure in report["failures"])
-
-
-def test_production_runtime_rejects_degraded_passage_shadow_worker() -> None:
-    status = _healthy_status()
-    status["passage"].update(
-        {
-            "mode": "retirement_residual",
-            "shadow": True,
             "parent_model_sha256": "parent123",
             "retirement_start_model_sha256": "short123",
-            "shadow_worker": {
+            "worker": {
                 "state": "running",
                 "dropped_batches": 2,
                 "error": None,
@@ -280,26 +224,8 @@ def test_production_runtime_requires_pad_enforcement_when_enabled() -> None:
     assert any("anti-spoof mode" in failure for failure in report["failures"])
 
 
-def test_production_runtime_rejects_malformed_passage_mode() -> None:
-    status = _healthy_status()
-    status["passage"] = {"enabled": True, "mode": "shadow"}
-
-    report = evaluate_runtime(status, _healthy_recorder())
-
-    assert report["status"] == "failed"
-    assert any("Passage mode" in failure for failure in report["failures"])
-    assert any("candidate_id is missing" in failure for failure in report["failures"])
-    assert any("model_sha256 is missing" in failure for failure in report["failures"])
 
 
-def test_production_runtime_requires_explicit_passage_state() -> None:
-    status = _healthy_status()
-    del status["passage"]
-
-    report = evaluate_runtime(status, _healthy_recorder())
-
-    assert any("Passage must be enabled" in failure for failure in report["failures"])
-    assert any("Passage mode" in failure for failure in report["failures"])
 
 
 def test_runtime_environment_contract_compares_qualified_boundaries() -> None:

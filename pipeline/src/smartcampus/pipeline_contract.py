@@ -233,9 +233,8 @@ def contract_payload() -> dict[str, Any]:
             "note": "PAD is enforced before identity: confirmed two-hit spoofs are blocked, while ambiguous or unavailable evidence fails open. Scores and decisions remain visible in diagnostics.",
         },
         "optional_perception": {
-            "passage_enabled": True,
-            "passage_modes": ["pilot", "retirement_residual", "scene_crossing"],
-            "note": "Passage may run live or in shadow; mode selects the implementation and shadow selects ownership.",
+            "passage_runtime": "scene_crossing",
+            "note": "One bounded Passage worker consumes the existing person observations.",
         },
     }
 
@@ -288,22 +287,8 @@ def check_config_payload(payload: Mapping[str, Any]) -> dict[str, Any]:
         face_path_mode=face_path_mode,
     )
     issues.extend(canonical_anti_spoof_issues(anti_spoof))
-    if not bool(passage.get("enabled", False)):
-        issues.append("passage.enabled must be true")
-    mode = str(passage.get("mode", "")).strip().lower()
-    required_fields = {
-        "pilot": ("model_path",),
-        "retirement_residual": ("model_path", "retirement_start_model_path"),
-        "scene_crossing": ("model_path",),
-    }.get(mode)
-    if required_fields is None:
-        issues.append(f"unsupported passage.mode: {mode!r}")
-    else:
-        for field in required_fields:
-            if not str(passage.get(field) or "").strip():
-                issues.append(f"passage.{field} is required for {mode}")
-    if passage.get("shadow") is True and not str(passage.get("candidate_id") or "").strip():
-        issues.append("passage.shadow requires passage.candidate_id")
+    if passage.get("enabled") and not str(passage.get("model_path") or "").strip():
+        issues.append("enabled Passage requires passage.model_path")
     return {
         "canonical": not issues,
         "issues": issues,
@@ -312,9 +297,7 @@ def check_config_payload(payload: Mapping[str, Any]) -> dict[str, Any]:
             "face_path_mode": face_path_mode,
             "anti_spoof": dict(anti_spoof),
             "passage_enabled": bool(passage.get("enabled", False)),
-            "passage_mode": mode,
             "passage_model_path": passage.get("model_path"),
-            "passage_shadow": passage.get("shadow") is True,
         },
         "expected": contract_payload(),
     }

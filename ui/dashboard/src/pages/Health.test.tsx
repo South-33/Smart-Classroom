@@ -48,10 +48,11 @@ function statusWithTracks(trackCount: number): SmartCampusStatus {
     },
     passage: {
       enabled: true,
-      mode: "active_residual",
-      candidate_id: "active-residual-h025-s421",
+      mode: "scene_crossing",
+      candidate_id: "scene-crossing",
       active_track_buffers: 0,
-      pending_residual_states: 0,
+      pending_boundary_evidence: 0,
+      worker: { compute_ms: { current_2s: .143, p50_30s: .131, p95_30s: .171 } },
     },
   };
 }
@@ -82,17 +83,16 @@ it("keeps Passage beside Recognition without leaking internal implementation IDs
 
   const passage = pipelineCard("Passage");
   expect(passage.querySelector(":scope > strong")?.textContent).toBe("0.14 ms");
-  expect(passage.textContent).not.toContain("active_residual");
-  expect(passage.textContent).not.toContain("active-residual-h025-s421");
+  expect(passage.textContent).not.toContain("scene_crossing");
+  expect(passage.textContent).not.toContain("scene-crossing");
   expect(passage.textContent).toContain("Pending evidence");
 });
 
-it("shows actual Passage worker compute when the runtime is shadowed", async () => {
+it("shows actual Passage worker compute from the worker", async () => {
   const status = statusWithTracks(0);
   status.passage = {
     ...status.passage,
-    shadow: true,
-    shadow_worker: {
+    worker: {
       state: "running",
       queue_depth: 0,
       queue_capacity: 8,
@@ -106,8 +106,7 @@ it("shows actual Passage worker compute when the runtime is shadowed", async () 
   const passage = pipelineCard("Passage");
   expect(passage.querySelector(":scope > strong")?.textContent).toBe("4.08 ms");
   expect(passage.querySelector(":scope > small")?.textContent).toBe("p95 10.6 ms");
-  expect(passage.textContent).toContain("Execution");
-  expect(passage.textContent).toContain("shadow worker");
+  expect(passage.textContent).toContain("Worker");
   expect(passage.textContent).toContain("Dropped batches");
   expect(passage.textContent).toContain("Lag p95 / 30s");
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canReuseHostedEnrollmentSession } from "./sessionPolicy";
+import { canReuseHostedEnrollmentSession } from "@smartcampus/backend/sessionPolicy";
 import {
   classifyEnrollmentError,
   isEnrollmentTerminal,

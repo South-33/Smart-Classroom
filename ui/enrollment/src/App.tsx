@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type Dispatch, type SetStateAction } from "react";
 import { ConvexProvider, ConvexReactClient, useAction, useMutation, useQuery } from "convex/react";
-import { api } from "../convex/_generated/api";
-import type { Id } from "../convex/_generated/dataModel";
+import { api } from "@smartcampus/backend/api";
+import type { Id } from "@smartcampus/backend/dataModel";
 import {
   analyzeFaceFrame,
   scaleRangeForPose,

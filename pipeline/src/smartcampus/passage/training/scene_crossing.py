@@ -72,8 +72,8 @@ from .curriculum import DEFAULT_COUNTS, CurriculumCounts, build_curriculum
 from .failure_reconstruction import load_family_specs
 from .runtime_replay import replay_runtime_tape
 from .source_binding import sha256_file
-from .synthetic_runtime_evaluation import _truth_events
 from .train import (
+    _truth_events,
     DEFAULT_EVENT_ASSOCIATION_MS,
     TruthEvent,
     _score_settled_events,
@@ -106,7 +106,7 @@ _EXAMPLE_CACHE_SOURCE_PATHS = (
     "pipeline/src/smartcampus/passage/training/synthetic.py",
     "pipeline/src/smartcampus/passage/training/timing.py",
     "pipeline/src/smartcampus/passage/training/worlds.py",
-    "pipeline/src/smartcampus/passage/scene_boundary.py",
+    "pipeline/src/smartcampus/passage/features.py",
     "pipeline/src/smartcampus/person/sfsort_adapter.py",
     "pipeline/src/smartcampus/person/vendor/sfsort.py",
 )
@@ -131,13 +131,13 @@ def _train_generation_contract_sha256() -> str:
     """Hash only the train.py source that can affect scene feature generation.
 
     Scene-crossing examples call ``samples_for_world`` directly. Event scoring,
-    reporting, calibration, and CLI code below ``build_dataset`` cannot change
+    reporting and event scoring below ``_quantile`` cannot change
     the cached observation tensors, so those edits should not invalidate
     multi-gigabyte feature caches.
     """
 
     source = (_REPO_ROOT / _TRAIN_SOURCE_PATH).read_text(encoding="utf-8")
-    marker = "\ndef build_dataset("
+    marker = "\ndef _quantile("
     prefix, separator, _rest = source.partition(marker)
     if not separator:
         raise RuntimeError("could not locate train.py scene-generation cache boundary")

@@ -1,1 +1,0 @@
-"""Passage-specific validation tools."""

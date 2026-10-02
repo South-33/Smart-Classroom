@@ -1,4 +1,4 @@
-# Vercel builds only the browser app under web/.
+# Vercel builds enrollment and imports its shared backend API contract.
 /.codex/
 /.venv/
 /.pytest_cache/
@@ -11,7 +11,11 @@
 /output/
 /pipeline/
 /tmp/
-/ui/
+/ui/dashboard/
+/ui/shell/
+/ui/terminal/
+/ui/remote/
+/ui/tests/
 *.pt
 *.onnx
 *.engine

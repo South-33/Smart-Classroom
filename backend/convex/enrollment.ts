@@ -2,7 +2,7 @@ import { v } from "convex/values";
 import { internalMutation, internalQuery, mutation, query, type QueryCtx } from "./_generated/server";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
-import { canReuseHostedEnrollmentSession } from "../src/enrollment/sessionPolicy";
+import { canReuseHostedEnrollmentSession } from "../sessionPolicy";
 
 const PROCESSING_CLAIM_TIMEOUT_MS = 10 * 60 * 1000;
 const SESSION_TOKEN_TTL_MS = 2 * 60 * 60 * 1000;

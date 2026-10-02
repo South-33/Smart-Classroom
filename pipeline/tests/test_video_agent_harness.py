@@ -1,4 +1,5 @@
 import base64
+import gzip
 import json
 from pathlib import Path
 import subprocess
@@ -29,6 +30,7 @@ from pipeline.validation.video_agent_harness import (
     plan_from_safe_samples,
     promote_passage_review,
     wire_passage_benchmark_truth,
+    freeze_recording_observations,
     refine_review_batch,
     release_review_claims_by_owner,
     resolve_deferred_by_reason,
@@ -755,6 +757,65 @@ def test_wire_passage_benchmark_truth_keeps_low_rate_review_diagnostic(tmp_path:
     assert "below the 10 FPS aggregate floor" in row["aggregation_note"]
 
 
+def test_saved_recorded_observations_benchmark_after_pixels_are_deleted(tmp_path: Path) -> None:
+    from smartcampus.passage.training.installed_benchmark import audit_installed_suite
+    from smartcampus.passage.training.installed_evaluation import evaluate_installed_scene_crossing
+    session = tmp_path / "20261001_120000_observations"
+    session.mkdir()
+    _write_video(session / "camera_a.mp4", fps=10, frames=20)
+    _write_video(session / "camera_b.mp4", fps=10, frames=20, offset=20)
+    rows = []
+    for index in range(20):
+        timestamp = 1_000_000_000_000 + index * 125_000_000 + (2_000_000_000 if index >= 10 else 0)
+        row = {"sample_index": index, "tracks": {}}
+        for slot, skew in (("A", 0), ("B", 5_000_000)):
+            row[slot] = {"frame_index": 100 + index, "captured_at_ns": timestamp + skew,
+                         "engine_run_id": "test-run", "tracker_lifecycle": {
+                             "active_track_ids": [1], "lost_track_ids": []}}
+            row["tracks"][slot] = {"frame_size": [96, 54], "tracks": [{
+                "track_id": 1, "bbox": [10, 12, 25, 38], "confidence": .9,
+                "track_association": {"stage": "high", "cost": .1},
+                "label": "private-identity", "person_id": "private-person",
+            }]}
+        rows.append(row)
+    (session / "samples.jsonl").write_text("".join(json.dumps(row) + "\n" for row in rows))
+    (session / "manifest.json").write_text(json.dumps({"samples_file": "samples.jsonl", "paired_samples": 20}))
+    state = init_review_state(session, review_root=tmp_path / "reviews")
+    label_review(Path(state["review_path"]), truth="no_crossing", start_seconds=.5,
+                 end_seconds=1.5, camera_role="both")
+    truth_path = tmp_path / "frozen_truth.json"
+    promote_passage_review(Path(state["review_path"]), truth_path, require_provenance=True)
+    observations = tmp_path / "observations"
+    freeze_recording_observations(session, truth_path, observations)
+    for video in session.glob("*.mp4"):
+        video.unlink()
+    manifest = tmp_path / "benchmark.json"
+    manifest.write_text(json.dumps({"sessions": []}))
+    wire_passage_benchmark_truth(truth_path, trace_dir=observations, manifest_path=manifest,
+                                ground_truth_dir=tmp_path / "truth")
+    row = json.loads(manifest.read_text())["sessions"][0]
+    assert "source_dir" not in row
+    with gzip.open(observations / "camera_A.samples.jsonl.gz", "rt") as handle:
+        frozen = [json.loads(line) for line in handle]
+    assert "private-" not in json.dumps(frozen)
+    assert frozen[11]["A"]["captured_at_ns"] == 3_375_000_000
+    assert frozen[11]["A"]["frame_index"] == 11
+    assert frozen[11]["A"]["source_frame_index"] == 111
+    assert frozen[11]["tracks"]["A"]["tracks"][0]["track_association"]["cost"] == .1
+    audit = audit_installed_suite(manifest_path=manifest)
+    assert audit["errors"] == []
+    result = evaluate_installed_scene_crossing(
+        trace_dir=observations, ground_truth_path=Path(row["ground_truth"]),
+        model_path=Path("pipeline/src/smartcampus/passage/scene_crossing_p043_dense_crowd_mixed_cadence.pt"))
+    assert "original capture cadence" in result["evidence_scope"]
+    assert json.loads(truth_path.read_text())["hard_negative_intervals"][0]["end_seconds"] == 1.5
+    (observations / "camera_A.samples.jsonl.gz").write_bytes(b"changed")
+    with pytest.raises(ValueError, match="observation bytes"):
+        evaluate_installed_scene_crossing(
+            trace_dir=observations, ground_truth_path=truth_path,
+            model_path=Path("pipeline/src/smartcampus/passage/scene_crossing_p043_dense_crowd_mixed_cadence.pt"))
+
+
 def test_completed_deferred_review_is_not_requeued(tmp_path: Path) -> None:
     root = tmp_path / "recordings"
     session = root / "20260924_090000_unknown"
@@ -904,39 +965,32 @@ def test_day_plan_filters_modern_one_sided_camera_activity_from_blind_queue(tmp_
     assert not (tmp_path / "reviews" / one_sided.name).exists()
 
 
-def test_day_plan_without_date_reports_retained_coverage_by_day(tmp_path: Path) -> None:
+def test_review_coverage_updates_from_saved_state_and_keeps_claims_pending(tmp_path: Path) -> None:
     root = tmp_path / "recordings"
+    review_root = tmp_path / "reviews"
     for name in ("20260923_090000_first", "20260924_090000_second"):
         session = root / name
         session.mkdir(parents=True)
         (session / "manifest.json").write_text(json.dumps({
             "duration_seconds": 10,
-            "review_summary": {
-                "has_people": True,
-                "peak_people": 1,
-                "passage_events": [],
-            },
+            "review_summary": {"has_people": True, "peak_people": 1, "passage_events": []},
         }), encoding="utf-8")
 
-    result = day_plan(
-        root,
-        date=None,
-        benchmark_manifest=None,
-        review_root=tmp_path / "reviews",
-        selection_integrity="candidate_blind_navigation",
-    )
+    options = dict(date=None, benchmark_manifest=None, review_root=review_root,
+                   selection_integrity="candidate_blind_navigation")
+    day_plan(root, **options, claim_next=True, claim_owner="review-agent")
+    result = day_plan(root, **options)
+    assert result["coverage"]["2026-09-23"]["pending_sessions"] == 1
+    assert result["coverage"]["2026-09-23"]["claimed_sessions"] == 1
+    assert result["coverage"]["2026-09-24"]["pending_sessions"] == 1
 
-    assert result["date"] is None
-    assert set(result["coverage"]) == {"2026-09-23", "2026-09-24"}
-    for day in ("2026-09-23", "2026-09-24"):
-        assert result["coverage"][day] == {
-            "retained_sessions": 1,
-            "completed_reviews": 0,
-            "filtered_sessions": 0,
-            "pending_sessions": 1,
-            "claimed_sessions": 0,
-        }
-
+    saved_review = review_root / "20260923_090000_first" / "review.json"
+    saved_review.parent.mkdir(parents=True, exist_ok=True)
+    saved_review.write_text(json.dumps({"sweep": {"status": "complete"}}), encoding="utf-8")
+    refreshed = day_plan(root, **options)
+    assert refreshed["coverage"]["2026-09-23"]["completed_reviews"] == 1
+    assert refreshed["coverage"]["2026-09-23"]["pending_sessions"] == 0
+    assert refreshed["coverage"]["2026-09-24"]["completed_reviews"] == 0
 
 def test_day_plan_filters_missing_bottom_contact_when_geometry_is_available(tmp_path: Path) -> None:
     root = tmp_path / "recordings"

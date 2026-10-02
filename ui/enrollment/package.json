@@ -1,5 +1,5 @@
 {
-  "name": "smartcampus-web",
+  "name": "smartcampus-enrollment",
   "private": true,
   "version": "0.1.0",
   "packageManager": "pnpm@10.26.2",
@@ -7,15 +7,12 @@
   "scripts": {
     "dev": "vite",
     "build": "pnpm run typecheck && vite build",
-    "typecheck": "tsc --noEmit --pretty false -p tsconfig.json && tsc --noEmit --pretty false -p tsconfig.node.json && tsc --noEmit --pretty false -p convex/tsconfig.json && knip",
+    "typecheck": "tsc --noEmit --pretty false -p tsconfig.json && tsc --noEmit --pretty false -p tsconfig.node.json && knip",
     "test": "vitest run",
-    "preview": "vite preview",
-    "convex:dev": "convex dev",
-    "convex:deploy": "convex deploy"
+    "preview": "vite preview"
   },
   "dependencies": {
-    "@aws-sdk/client-s3": "^3.1109.0",
-    "@aws-sdk/s3-request-presigner": "^3.1109.0",
+    "@smartcampus/backend": "workspace:*",
     "@mediapipe/tasks-vision": "^1.0.1",
     "convex": "^1.43.0",
     "react": "^19.2.8",

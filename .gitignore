@@ -42,16 +42,9 @@ Arducam Noise/
 ardu_noise_capture_*/
 yolo11n.pt
 
-web/node_modules/
-web/dist/
-web/skills-lock.json
-web/convex/_generated/ai/
-
-ui/dashboard/node_modules/
-ui/dashboard/dist/
-ui/dashboard/*.tsbuildinfo
+node_modules/
+dist/
+*.tsbuildinfo
+backend/convex/_generated/ai/
 ui/shell/target/
 ui/shell/gen/schemas/
-
-# Local model/download cache
-/weights/

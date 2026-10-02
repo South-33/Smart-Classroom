@@ -862,50 +862,11 @@ class EnrollmentPolicy:
 @dataclass(frozen=True, slots=True)
 class PassagePolicy:
     enabled: bool = False
-    mode: str = "pilot"
     model_path: str | None = None
-    retirement_start_model_path: str | None = None
-    scene_boundary_model_path: str | None = None
-    scene_cardinality_model_path: str | None = None
-    candidate_id: str | None = None
-    shadow: bool = False
 
     def __post_init__(self) -> None:
-        if self.mode not in {"pilot", "retirement_residual", "scene_crossing"}:
-            raise ValueError(
-                "passage.mode must be 'pilot', 'retirement_residual', or "
-                "'scene_crossing'; retired Passage modes are not supported"
-            )
         if self.enabled and not self.model_path:
             raise ValueError("enabled passage runtime requires passage.model_path")
-        if self.enabled and self.mode == "retirement_residual":
-            if not self.retirement_start_model_path:
-                raise ValueError(
-                    "retirement_residual passage requires "
-                    "passage.retirement_start_model_path"
-                )
-        if self.mode in {"pilot", "scene_crossing"} and self.retirement_start_model_path:
-            raise ValueError(
-                f"{self.mode} passage must not configure retirement_start_model_path"
-            )
-        if self.mode in {"pilot", "scene_crossing"} and self.scene_boundary_model_path:
-            raise ValueError(
-                f"{self.mode} passage must not configure scene_boundary_model_path"
-            )
-        if self.mode in {"pilot", "scene_crossing"} and self.scene_cardinality_model_path:
-            raise ValueError(
-                f"{self.mode} passage must not configure scene_cardinality_model_path"
-            )
-        if self.scene_boundary_model_path and self.mode != "retirement_residual":
-            raise ValueError("scene_boundary_model_path requires retirement_residual passage")
-        if self.scene_cardinality_model_path and self.mode != "retirement_residual":
-            raise ValueError("scene_cardinality_model_path requires retirement_residual passage")
-        if self.scene_cardinality_model_path and not self.scene_boundary_model_path:
-            raise ValueError("scene_cardinality_model_path requires scene_boundary_model_path")
-        if self.shadow and not self.enabled:
-            raise ValueError("passage.shadow requires passage.enabled=true")
-        if self.shadow and not str(self.candidate_id or "").strip():
-            raise ValueError("passage.shadow requires passage.candidate_id")
 
 
 @dataclass(frozen=True, slots=True)
@@ -992,20 +953,14 @@ def load_production_config(path: str | Path) -> ProductionConfig:
 
     supported_passage_keys = {
         "enabled",
-        "mode",
         "model_path",
-        "retirement_start_model_path",
-        "scene_boundary_model_path",
-        "scene_cardinality_model_path",
-        "candidate_id",
-        "shadow",
     }
     unsupported_passage_keys = sorted(set(passage) - supported_passage_keys)
     if unsupported_passage_keys:
         raise ValueError(
             "Unsupported production passage setting(s): "
             + ", ".join(unsupported_passage_keys)
-            + "; Passage production config exposes only the track-sequence pilot"
+            + "; Passage uses one scene-crossing model with enabled/model_path settings"
         )
 
     recognition_policy = RecognitionPolicy(
@@ -1097,26 +1052,7 @@ def load_production_config(path: str | Path) -> ProductionConfig:
     )
     passage_policy = PassagePolicy(
         enabled=bool(passage.get("enabled", False)),
-        mode=str(passage.get("mode", "pilot")).strip().lower(),
         model_path=_optional_config_path(config_path, passage.get("model_path")),
-        retirement_start_model_path=_optional_config_path(
-            config_path,
-            passage.get("retirement_start_model_path"),
-        ),
-        scene_boundary_model_path=_optional_config_path(
-            config_path,
-            passage.get("scene_boundary_model_path"),
-        ),
-        scene_cardinality_model_path=_optional_config_path(
-            config_path,
-            passage.get("scene_cardinality_model_path"),
-        ),
-        candidate_id=(
-            None
-            if passage.get("candidate_id") in (None, "")
-            else str(passage["candidate_id"]).strip()
-        ),
-        shadow=bool(passage.get("shadow", False)),
     )
 
     inside_detector_reject_luma = _bounded_float(

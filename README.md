@@ -2,7 +2,7 @@
 
 **Real-time two-camera tracking and face recognition on a Jetson Orin Nano.**
 
-SmartCampus uses one camera inside a room and one outside. It tracks people in both views, recognizes enrolled faces when a good frame is available, and develops anonymous doorway-crossing inference from the existing person and pose observations. Passage currently runs in shadow mode; named attendance comes from accepted face sightings.
+SmartCampus uses one camera inside a room and one outside. It tracks people in both views, recognizes enrolled faces when a good frame is available, and develops anonymous doorway-crossing inference from the existing person and pose observations. Passage emits anonymous entry/exit evidence; named attendance comes from accepted face sightings.
 
 ```text
 Inside camera  ---\
@@ -42,8 +42,7 @@ Outside camera ---/
 
 ```powershell
 .\dev.ps1 setup
-pnpm --dir web install
-pnpm --dir ui/dashboard install
+pnpm install
 .\dev.ps1 doctor
 .\dev.ps1 test
 ```

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 import json
+import math
 from pathlib import Path
 import queue
 import threading
@@ -53,6 +54,7 @@ class RecordingReviewSummary:
         self._camera_peak_people = {"A": 0, "B": 0}
         self._camera_person_samples = {"A": 0, "B": 0}
         self._camera_bottom_contact_samples = {"A": 0, "B": 0}
+        self._camera_bottom_intervals: dict[str, list[list[int]]] = {"A": [], "B": []}
         self._camera_max_bottom_ratio = {"A": 0.0, "B": 0.0}
         self._camera_first_person_sample: dict[str, int | None] = {"A": None, "B": None}
         self._camera_last_person_sample: dict[str, int | None] = {"A": None, "B": None}
@@ -153,6 +155,12 @@ class RecordingReviewSummary:
                         presence["last_confidence"] = confidence
                         presence["samples"] = int(presence.get("samples") or 0) + 1
             if sample_bottom_contact:
+                intervals = self._camera_bottom_intervals[slot]
+                if (intervals and sample_index - intervals[-1][1] <= max(1, int(self.fps))
+                        and self._seconds(sample_index) - self._seconds(intervals[-1][1]) <= 1.0):
+                    intervals[-1][1] = int(sample_index)
+                else:
+                    intervals.append([int(sample_index), int(sample_index)])
                 self._camera_bottom_contact_samples[slot] += 1
                 if self._camera_first_bottom_contact_sample[slot] is None:
                     self._camera_first_bottom_contact_sample[slot] = int(sample_index)
@@ -242,6 +250,11 @@ class RecordingReviewSummary:
                 "known_labels": sorted(self._camera_known_labels[slot]),
                 "first_person_at_seconds": self._seconds_optional(self._camera_first_person_sample[slot]),
                 "last_person_at_seconds": self._seconds_optional(self._camera_last_person_sample[slot]),
+                "bottom_contact_intervals": [
+                    {"first_sample_index": first, "last_sample_index": last,
+                     "start_seconds": self._seconds(first), "end_seconds": self._seconds(last)}
+                    for first, last in self._camera_bottom_intervals[slot]
+                ],
                 "bottom_contact_ratio_threshold": PASSAGE_BOTTOM_CONTACT_RATIO,
                 "samples_with_bottom_contact": self._camera_bottom_contact_samples[slot],
                 "has_bottom_contact": self._camera_bottom_contact_samples[slot] > 0,
@@ -270,7 +283,7 @@ class RecordingReviewSummary:
             )
         known_presence.sort(key=lambda item: (item["identity_label"], item["camera"]))
         return {
-            "version": 4,
+            "version": 5,
             "known_labels": sorted(self._known_labels),
             "known_count": len(self._known_labels),
             "known_presence": known_presence,
@@ -291,6 +304,44 @@ class RecordingReviewSummary:
 
     def _seconds_optional(self, sample_index: int | None) -> float | None:
         return None if sample_index is None else self._seconds(sample_index)
+
+
+def passage_review_windows(
+    summary: Mapping[str, Any], *, fps: float, duration_seconds: float,
+    crossing_seconds: float = 10.0, context_seconds: float = 2.0,
+) -> list[dict[str, float]] | None:
+    """Find paired doorway neighborhoods from the recorder's compact index.
+
+    Source time decides proximity; saved sample indices select video frames.
+    None means the interval index is unavailable, never reviewed absence.
+    """
+    cameras = summary.get("cameras") or {}
+    if fps <= 0 or set(cameras) != {"A", "B"}:
+        return None
+    if any("bottom_contact_intervals" not in cameras[slot] for slot in ("A", "B")):
+        return None
+    windows: list[tuple[float, float]] = []
+    padding_frames = math.ceil(context_seconds * fps)
+    for inside in cameras["A"]["bottom_contact_intervals"]:
+        for outside in cameras["B"]["bottom_contact_intervals"]:
+            gap = max(float(inside["start_seconds"]), float(outside["start_seconds"])) - min(
+                float(inside["end_seconds"]), float(outside["end_seconds"])
+            )
+            if gap > crossing_seconds:
+                continue
+            first = min(int(inside["first_sample_index"]), int(outside["first_sample_index"]))
+            last = max(int(inside["last_sample_index"]), int(outside["last_sample_index"]))
+            windows.append((max(0, first - padding_frames) / fps,
+                            min(round(duration_seconds * fps), last + 1 + padding_frames) / fps))
+    merged: list[dict[str, float]] = []
+    for start, end in sorted(windows):
+        if end <= start:
+            continue
+        if merged and start <= merged[-1]["end_seconds"]:
+            merged[-1]["end_seconds"] = max(merged[-1]["end_seconds"], end)
+        else:
+            merged.append({"start_seconds": start, "end_seconds": end})
+    return merged
 
 
 def _track_bottom_ratio(track: Mapping[str, Any], *, frame_height: float | None) -> float | None:

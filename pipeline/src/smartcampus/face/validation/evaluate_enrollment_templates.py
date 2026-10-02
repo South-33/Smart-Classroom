@@ -520,8 +520,8 @@ def _load_production_templates(
     label: str,
     repo_root: Path,
 ) -> tuple[np.ndarray | None, dict[str, Any]]:
-    env = _read_env_file(repo_root / "web" / ".env.production")
-    env.update(_read_env_file(repo_root / "web" / ".env.local"))
+    env = _read_env_file(repo_root / "ui" / "enrollment" / ".env.production")
+    env.update(_read_env_file(repo_root / "ui" / "enrollment" / ".env.local"))
     convex_url = str(env.get("VITE_CONVEX_URL") or "").strip()
     worker_token = str(env.get("MODEL_WORKER_TOKEN") or "").strip()
     if not convex_url or not worker_token:

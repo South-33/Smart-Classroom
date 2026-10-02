@@ -175,7 +175,8 @@ def test_windows_sync_writes_a_lf_only_tar_file_list() -> None:
     assert 'Invoke-JetsonNative "tar" @("-czf", $archive, "-T", $fileList)' in sync_script
     assert "--force-local" not in sync_script
     assert "Set-Content -LiteralPath $fileList" not in sync_script
-    assert '        "web/",' in sync_script
+    assert '        "ui/enrollment/",' in sync_script
+    assert '        "backend/",' in sync_script
 
 
 def test_remote_commands_stream_over_one_ssh_session() -> None:
@@ -341,24 +342,14 @@ def test_engine_deploy_is_narrow_and_validates_passage_artifacts() -> None:
     assert '"pipeline/src/smartcampus/runtime/recognition.py"' in engine_block
     assert '"pipeline/src/smartcampus/runtime/scheduler.py"' in engine_block
     assert '"pipeline/src/smartcampus/runtime/passage_publish.py"' in engine_block
-    assert '"pipeline/src/smartcampus/passage/track_sequence.py"' in engine_block
-    assert '"pipeline/src/smartcampus/passage/pilot_runtime.py"' in engine_block
-    assert '"pipeline/src/smartcampus/passage/scene_boundary.py"' in engine_block
-    assert '"pipeline/src/smartcampus/passage/scene_cardinality.py"' in engine_block
-    assert '"pipeline/src/smartcampus/passage/passage_current.pt"' in engine_block
-    assert '"pipeline/src/smartcampus/passage/retirement_scene_boundary_lifecycle_v1_seed20261120.pt"' in engine_block
-    assert '"pipeline/src/smartcampus/passage/retirement_scene_cardinality_partial_v1_seed20261120.pt"' in engine_block
+    assert '"pipeline/src/smartcampus/passage/features.py"' in engine_block
     assert "person/rtmpose_topdown.py" not in engine_block
     assert "Get-FileHash" in engine_block
     assert "sha256sum -c -" in engine_block
     assert "Refusing engine deploy while a validation audit is active" in engine_block
     assert "systemctl --user restart smartcampus-engine.service" in engine_block
     assert "systemctl --user restart smartcampus-recorder.service" not in engine_block
-    assert "Live engine Passage mode does not match tracked config" in engine_block
     assert "Live Passage model hash does not match configured model" in engine_block
-    assert "Live Passage scene-boundary hash does not match configured model" in engine_block
-    assert "Live Passage scene-cardinality hash does not match configured model" in engine_block
-    assert "Live Passage short-start hash does not match configured model" in engine_block
     assert "recorder_pid_before" in engine_block
     assert "recorder_restarts_before" in engine_block
     assert "Persisted validation-audit schedule changed across engine restart" in engine_block
@@ -437,32 +428,6 @@ def test_passage_review_pull_is_a_simple_background_buffer_over_next() -> None:
     assert '$count -gt 24' in front_door
     assert 'ready_root = "output/passage/video_reviews"' in front_door
     assert '"--claim-ttl-seconds", "7200"' in front_door
-
-
-def test_passage_review_status_is_read_only_coverage_alias() -> None:
-    front_door = (ROOT / "jetson/deploy/jetson.ps1").read_text(encoding="utf-8")
-
-    assert 'if ($reviewAction -eq "status")' in front_door
-    assert '$reviewAction = "day"' in front_door
-    assert '[void]$reviewArgs.Add("--peek")' in front_door
-    assert '[void]$reviewArgs.Add("candidate_blind_navigation")' in front_door
-
-
-def test_passage_review_save_wires_labels_before_finishing_and_cleanup() -> None:
-    front_door = (ROOT / "jetson/deploy/jetson.ps1").read_text(encoding="utf-8")
-
-    save_start = front_door.index('if ($reviewAction -eq "save")')
-    save_end = front_door.index('if ($reviewAction -eq "audit")', save_start)
-    save = front_door[save_start:save_end]
-    assert '"apply-review"' in save
-    assert '"promote-passage"' in save
-    assert "Get-PassageBenchmarkSource -SessionId $sessionId" in save
-    assert '"wire-benchmark"' in save
-    assert '"finish-review"' in save
-    assert '"retire"' in save
-    assert '"--decisions-json"' in save
-    assert '[Console]::In.ReadToEnd()' in save
-    assert save.index('"wire-benchmark"') < save.index('"finish-review"') < save.index('"retire"')
 
 
 def test_model_preparation_has_exclusive_cuda_ownership_and_restores_engine() -> None:

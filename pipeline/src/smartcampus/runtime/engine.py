@@ -36,7 +36,7 @@ from .attendance import AttendanceStore
 from .presence import live_room_presence
 from .passage_publish import (
     PassageObservationBatch,
-    PassageShadowWorker,
+    PassageWorker,
     PassageStreamObservation,
 )
 from .runtime_metrics import MetricSet, RollingMetric, RollingRate
@@ -507,7 +507,7 @@ class ProductionEngine:
         self.preview: PreviewPublisher | None = None
         self.recording_preview: RecordingPublisher | None = None
         self.passage: Any | None = None
-        self.passage_shadow: PassageShadowWorker | None = None
+        self.passage_worker: PassageWorker | None = None
         self.control: ControlServer | None = None
         self.global_metrics = MetricSet(
             (
@@ -612,49 +612,14 @@ class ProductionEngine:
             raise ValueError("The production engine requires the AdaFace/SCRFD backend")
         passage_policy = self.production_config.passage
         if passage_policy.enabled:
-            if passage_policy.model_path is None:
-                raise ValueError("Enabled Passage runtime is missing its parent model path")
-            # Keep Passage out of the live engine import graph when disabled.
-            # All modes consume the same detector/SFSORT/pose observations.
-            if passage_policy.mode == "retirement_residual":
-                if passage_policy.retirement_start_model_path is None:
-                    raise ValueError(
-                        "Enabled retirement-residual Passage is missing its short-start model"
-                    )
-                from ..passage.retirement_residual_runtime import (
-                    PassageRetirementResidualRuntime,
-                )
+            from ..passage.scene_crossing import SceneCrossingRuntime
 
-                passage_runtime = PassageRetirementResidualRuntime(
-                    parent_model_path=passage_policy.model_path,
-                    retirement_start_model_path=passage_policy.retirement_start_model_path,
-                    scene_boundary_model_path=passage_policy.scene_boundary_model_path,
-                    scene_cardinality_model_path=passage_policy.scene_cardinality_model_path,
-                    run_id=self.run_id,
-                    candidate_id=passage_policy.candidate_id,
-                )
-            elif passage_policy.mode == "scene_crossing":
-                from ..passage.scene_crossing import SceneCrossingRuntime
-
-                passage_runtime = SceneCrossingRuntime(
-                    checkpoint_path=passage_policy.model_path,
-                    run_id=self.run_id,
-                    candidate_id=passage_policy.candidate_id,
-                )
-            else:
-                from ..passage.pilot_runtime import PassagePilotRuntime
-
-                passage_runtime = PassagePilotRuntime(
-                    model_path=passage_policy.model_path,
-                    run_id=self.run_id,
-                    candidate_id=passage_policy.candidate_id,
-                )
-            if passage_policy.shadow:
-                self.passage_shadow = PassageShadowWorker(passage_runtime)
-                self.passage_shadow.start()
-                self.passage = self.passage_shadow
-            else:
-                self.passage = passage_runtime
+            self.passage_worker = PassageWorker(SceneCrossingRuntime(
+                checkpoint_path=passage_policy.model_path,
+                run_id=self.run_id,
+            ))
+            self.passage_worker.start()
+            self.passage = self.passage_worker
         try:
             self.attendance = AttendanceStore(run_id=self.run_id)
         except Exception:
@@ -1058,61 +1023,39 @@ class ProductionEngine:
             passage_ms = 0.0
             if self.passage is not None:
                 passage_started = time.perf_counter()
-                if self.passage_shadow is not None:
-                    observations: list[PassageStreamObservation] = []
-                    for packet, tracked_result in zip(
-                        packets,
-                        processed.tracked,
-                        strict=True,
-                    ):
-                        role = _camera_role(self.streams[packet.slot_id].profile.role)
-                        if role is None:
-                            continue
-                        lifecycle = tracker_lifecycle_by_slot[packet.slot_id]
-                        observations.append(
-                            PassageStreamObservation(
-                                slot_id=packet.slot_id,
-                                camera_role=role,
-                                timestamp_ms=packet.captured_at * 1_000.0,
-                                frame_index=packet.frame_index,
-                                frame_size=(packet.frame.shape[1], packet.frame.shape[0]),
-                                person_tracks=tuple(tracked_result.person_tracks),
-                                tracker_lifecycle={
-                                    "active_track_ids": tuple(lifecycle["active_track_ids"]),
-                                    "lost_track_ids": tuple(lifecycle["lost_track_ids"]),
-                                },
-                            )
-                        )
-                    self.passage_shadow.submit(
-                        PassageObservationBatch(
-                            streams=tuple(observations),
-                            advance_timestamp_ms=max(
-                                packet.captured_at * 1_000.0 for packet in packets
-                            ),
-                            submitted_at=time.monotonic(),
-                        )
-                    )
-                else:
-                    for packet, tracked_result in zip(
-                        packets,
-                        processed.tracked,
-                        strict=True,
-                    ):
-                        role = _camera_role(self.streams[packet.slot_id].profile.role)
-                        if role is None:
-                            continue
-                        self.passage.observe_stream(
+                observations: list[PassageStreamObservation] = []
+                for packet, tracked_result in zip(
+                    packets,
+                    processed.tracked,
+                    strict=True,
+                ):
+                    role = _camera_role(self.streams[packet.slot_id].profile.role)
+                    if role is None:
+                        continue
+                    lifecycle = tracker_lifecycle_by_slot[packet.slot_id]
+                    observations.append(
+                        PassageStreamObservation(
                             slot_id=packet.slot_id,
                             camera_role=role,
                             timestamp_ms=packet.captured_at * 1_000.0,
                             frame_index=packet.frame_index,
                             frame_size=(packet.frame.shape[1], packet.frame.shape[0]),
-                            person_tracks=tracked_result.person_tracks,
-                            tracker_lifecycle=tracker_lifecycle_by_slot[packet.slot_id],
+                            person_tracks=tuple(tracked_result.person_tracks),
+                            tracker_lifecycle={
+                                "active_track_ids": tuple(lifecycle["active_track_ids"]),
+                                "lost_track_ids": tuple(lifecycle["lost_track_ids"]),
+                            },
                         )
-                    self.passage.advance(
-                        max(packet.captured_at * 1_000.0 for packet in packets)
                     )
+                self.passage_worker.submit(
+                    PassageObservationBatch(
+                        streams=tuple(observations),
+                        advance_timestamp_ms=max(
+                            packet.captured_at * 1_000.0 for packet in packets
+                        ),
+                        submitted_at=time.monotonic(),
+                    )
+                )
                 passage_ms = (time.perf_counter() - passage_started) * 1_000.0
                 self.global_metrics.add("passage_ms", passage_ms)
             self.global_metrics.add("batch_wait_ms", waited * 1000.0)
@@ -1709,7 +1652,7 @@ class ProductionEngine:
                 else getattr(self.face_embedder, "embedding_runtime", "pytorch")
             ),
             "anti_spoof": (
-                {"enabled": False, "mode": "shadow", "runtime": None}
+                {"enabled": False, "runtime": None}
                 if self.production_config is None
                 else {
                     "enabled": self.production_config.anti_spoof.enabled,
@@ -2083,8 +2026,8 @@ class ProductionEngine:
         self.stop_event.set()
         if self.scheduler is not None:
             self.scheduler.close()
-        if self.passage_shadow is not None:
-            self.passage_shadow.close()
+        if self.passage_worker is not None:
+            self.passage_worker.close()
         self._stop_status_publisher()
         if self.attendance is not None:
             try:

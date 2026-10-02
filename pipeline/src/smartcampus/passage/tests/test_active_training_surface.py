@@ -43,31 +43,3 @@ def test_bench_and_train_lazy_import_only_requested_module(monkeypatch):
         (".scene_crossing", "smartcampus.passage.training"),
     ]
     assert forwarded == [["--audit"], ["--help"]]
-
-
-def test_review_and_label_use_video_harness_without_model_import(monkeypatch):
-    imported = []
-    video_calls = []
-    monkeypatch.setattr(cli, "import_module", lambda *args, **kwargs: imported.append((args, kwargs)))
-    monkeypatch.setattr(cli, "_run_video", video_calls.append)
-
-    cli.main(["review", "catalog", "--root", "recordings"])
-    cli.main(["label", "--review", "r.json", "--output", "truth.json"])
-
-    assert imported == []
-    assert video_calls == [
-        ["catalog", "--root", "recordings"],
-        ["promote-passage", "--review", "r.json", "--output", "truth.json"],
-    ]
-
-
-def test_video_uses_video_native_harness_without_model_import(monkeypatch):
-    imported = []
-    calls = []
-    monkeypatch.setattr(cli, "import_module", lambda *args, **kwargs: imported.append((args, kwargs)))
-    monkeypatch.setattr(cli, "_run_video_native", calls.append)
-
-    cli.main(["video", "inventory", "--root", "output/passage/video_reviews"])
-
-    assert imported == []
-    assert calls == [["inventory", "--root", "output/passage/video_reviews"]]

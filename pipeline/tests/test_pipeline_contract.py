@@ -83,85 +83,23 @@ def test_contract_accepts_portable_and_jetson_artifacts() -> None:
     )
 
 
-def test_repo_config_is_valid_shadow_passage() -> None:
+def test_repo_config_uses_the_active_passage_model() -> None:
     root = Path(__file__).resolve().parents[2]
     payload = json.loads((root / "config.json").read_text(encoding="utf-8"))
     result = check_config_payload(payload)
 
-    assert payload["passage"]["mode"] == "scene_crossing"
-    assert payload["passage"]["shadow"] is True
     assert result["canonical"] is True
     assert result["issues"] == []
     assert result["effective"]["detector_max_side"] == CANONICAL_DETECTOR_MAX_SIDE
     assert result["effective"]["topdown_pose_input"] == CANONICAL_TOPDOWN_POSE_INPUT
 
 
-def test_contract_accepts_retirement_residual_shadow() -> None:
-    root = Path(__file__).resolve().parents[2]
-    payload = json.loads((root / "config.json").read_text(encoding="utf-8"))
-    payload["passage"] = {
-        "enabled": True,
-        "mode": "retirement_residual",
-        "model_path": "models/passage-parent.pt",
-        "retirement_start_model_path": "models/passage-short-start.pt",
-        "candidate_id": "retirement-residual-h512-h025",
-        "shadow": True,
-    }
-
-    result = check_config_payload(payload)
-    assert result["canonical"] is True
-    assert result["issues"] == []
 
 
-def test_contract_accepts_scene_crossing_shadow() -> None:
-    root = Path(__file__).resolve().parents[2]
-    payload = json.loads((root / "config.json").read_text(encoding="utf-8"))
-    payload["passage"] = {
-        "enabled": True,
-        "mode": "scene_crossing",
-        "model_path": "models/scene-crossing.pt",
-        "candidate_id": "scene-crossing-v46",
-        "shadow": True,
-    }
-
-    result = check_config_payload(payload)
-    assert result["canonical"] is True
-    assert result["issues"] == []
 
 
-def test_contract_rejects_retirement_residual_without_short_start_model() -> None:
-    root = Path(__file__).resolve().parents[2]
-    payload = json.loads((root / "config.json").read_text(encoding="utf-8"))
-    payload["passage"] = {
-        "enabled": True,
-        "mode": "retirement_residual",
-        "model_path": "models/passage-parent.pt",
-        "retirement_start_model_path": "",
-        "candidate_id": "retirement-residual-h512-h025",
-        "shadow": False,
-    }
-
-    result = check_config_payload(payload)
-    assert result["canonical"] is False
-    assert result["issues"] == [
-        "passage.retirement_start_model_path is required for retirement_residual"
-    ]
 
 
-def test_contract_requires_valid_passage() -> None:
-    root = Path(__file__).resolve().parents[2]
-
-    passage_payload = json.loads((root / "config.json").read_text(encoding="utf-8"))
-    passage_payload["passage"]["enabled"] = False
-    passage_result = check_config_payload(passage_payload)
-    assert passage_result["canonical"] is False
-    assert any("passage.enabled" in issue for issue in passage_result["issues"])
-
-    wrong_mode_payload = json.loads((root / "config.json").read_text(encoding="utf-8"))
-    wrong_mode_payload["passage"]["mode"] = "shadow"
-    wrong_mode_result = check_config_payload(wrong_mode_payload)
-    assert wrong_mode_result["canonical"] is False
-    assert any("passage.mode" in issue for issue in wrong_mode_result["issues"])
 
 def test_sfsort_production_settings_are_locked() -> None:
     root = Path(__file__).resolve().parents[2]

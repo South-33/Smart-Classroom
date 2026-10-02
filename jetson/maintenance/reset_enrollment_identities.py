@@ -68,7 +68,7 @@ def main() -> int:
         backend: store.labels()
         for backend, store in sorted(registry.stores.items())
     }
-    env = _hosted_enrollment_env([ROOT_DIR / ".codex" / "jetson.env", ROOT_DIR / ".env.local", ROOT_DIR / "web" / ".env.local"])
+    env = _hosted_enrollment_env([ROOT_DIR / ".codex" / "jetson.env", ROOT_DIR / ".env.local", ROOT_DIR / "backend" / ".env.local", ROOT_DIR / "ui" / "enrollment" / ".env.local"])
     url = env.get("CONVEX_URL") or env.get("VITE_CONVEX_URL")
     token = env.get("MODEL_WORKER_TOKEN")
     if not url or not token:

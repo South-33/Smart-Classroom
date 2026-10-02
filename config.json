@@ -257,10 +257,7 @@
   },
   "passage": {
     "enabled": true,
-    "mode": "scene_crossing",
-    "model_path": "pipeline/src/smartcampus/passage/scene_crossing_p043_dense_crowd_mixed_cadence.pt",
-    "candidate_id": "scene-crossing-p043-dense-crowd-mixed-cadence-shadow",
-    "shadow": true
+    "model_path": "pipeline/src/smartcampus/passage/scene_crossing_p043_dense_crowd_mixed_cadence.pt"
   },
   "resources": {
     "memory_warning_mib": 1024,

@@ -6,6 +6,7 @@ import pytest
 from smartcampus.runtime.recording_sessions import (
     DualPreviewRecorder,
     RecordingReviewSummary,
+    passage_review_windows,
     load_manifest,
 )
 from smartcampus.runtime.preview_ipc import PreviewFrame
@@ -202,7 +203,7 @@ def test_review_summary_keeps_first_passage_time_while_identity_updates() -> Non
 
     payload = summary.payload()
     event = payload["passage_events"][0]
-    assert payload["version"] == 4
+    assert payload["version"] == 5
     assert event["sample_index"] == 0
     assert event["at_seconds"] == pytest.approx(-0.5)
     assert event["identity_label"] == "Alice"
@@ -291,7 +292,7 @@ def test_review_summary_compacts_accepted_known_presence() -> None:
     summary.observe(8, accepted)
 
     payload = summary.payload()
-    assert payload["version"] == 4
+    assert payload["version"] == 5
     assert payload["known_presence"] == [{
         "identity_label": "Alice",
         "camera": "A",
@@ -325,7 +326,7 @@ def test_review_summary_records_bottom_contact_from_bbox_or_pose() -> None:
     }, at_seconds=1.25)
 
     payload = summary.payload()
-    assert payload["version"] == 4
+    assert payload["version"] == 5
     assert payload["cameras"]["A"]["has_bottom_contact"] is True
     assert payload["cameras"]["B"]["has_bottom_contact"] is True
     assert payload["cameras"]["A"]["samples_with_bottom_contact"] == 1
@@ -390,3 +391,17 @@ def test_recorder_downscales_saved_video_but_keeps_source_geometry(tmp_path, mon
 def test_recorder_rejects_partial_or_nonpositive_output_size(tmp_path):
     with pytest.raises(ValueError, match="output_size dimensions must be positive"):
         DualPreviewRecorder(tmp_path, output_size=(16, 0))
+
+
+def test_doorway_windows_use_source_time_for_proximity_and_frame_indices_for_video() -> None:
+    summary = RecordingReviewSummary(10.0)
+    person = {"frame_size": [100, 100], "tracks": [{"track_id": 1, "bbox": [0, 0, 90, 100]}]}
+    # Saved media is compressed relative to source time. Opposite cameras within
+    # 10 source seconds share a window; the later unrelated activity does not.
+    summary.observe(100, {"A": person}, at_seconds=30.0)
+    summary.observe(110, {"B": person}, at_seconds=35.0)
+    summary.observe(200, {"A": person}, at_seconds=80.0)
+    summary.observe(210, {"B": person}, at_seconds=110.0)
+    windows = passage_review_windows(summary.payload(), fps=10.0, duration_seconds=25.0)
+    assert windows == [{"start_seconds": 8.0, "end_seconds": 13.1}]
+    assert passage_review_windows({"cameras": {"A": {}, "B": {}}}, fps=10, duration_seconds=25) is None

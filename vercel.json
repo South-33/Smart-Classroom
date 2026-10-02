@@ -1,7 +1,7 @@
 {
-  "installCommand": "npx --yes pnpm@10.26.2 --dir web install --frozen-lockfile",
-  "buildCommand": "npx --yes pnpm@10.26.2 --dir web run build",
-  "outputDirectory": "web/dist",
+  "installCommand": "npx --yes pnpm@10.26.2 install --frozen-lockfile",
+  "buildCommand": "npx --yes pnpm@10.26.2 --dir ui/enrollment run build",
+  "outputDirectory": "ui/enrollment/dist",
   "headers": [
     {
       "source": "/(.*)",

@@ -94,9 +94,8 @@ Pose landmarks own normal live face geometry; SCRFD serves guided enrollment. Do
 Named attendance currently comes from accepted face observations. The engine writes
 `seen_inside` / `seen_outside`; the attendance roster counts `seen_inside` and historical
 named `entered` records. An outside sighting alone does not establish classroom entry.
-Passage events are anonymous, and the configured Passage runtime is observational in
-shadow. There is currently no engine path that turns its crossing events into named
-attendance entries; changing only `shadow` does not add that integration.
+Passage events are anonymous; named attendance requires accepted face observations.
+A crossing event alone does not identify a person.
 
 Attendance history has one resolved event stream. Journal observations are primary;
 recording-derived evidence may fill gaps but must not replace a journal timestamp for

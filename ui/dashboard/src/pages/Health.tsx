@@ -202,11 +202,9 @@ export function HealthPage({ status }: { status: SmartCampusStatus | null }) {
   const cameraBState = text(captureB.scheduler_state, "unknown");
   const passage = record(status?.passage);
   const passageEnabled = passage.enabled === true;
-  const passageShadow = passage.shadow === true;
-  const passageWorker = record(passage.shadow_worker);
+  const passageWorker = record(passage.worker);
   const passageCompute = record(passageWorker.compute_ms) as MetricWindow;
   const passageLag = record(passageWorker.lag_ms) as MetricWindow;
-  const passageMetric = passageShadow ? passageCompute : passageSubmit;
 
   const recorder = record(status?.recorder);
   const retention = record(recorder.retention);
@@ -336,23 +334,20 @@ export function HealthPage({ status }: { status: SmartCampusStatus | null }) {
           />
           <PipelineMetric
             label="Passage"
-            value={passageMetric}
+            value={passageCompute}
             display={passageEnabled ? undefined : "Off"}
             subvalue={passageEnabled ? undefined : "disabled"}
             details={passageEnabled ? [
-              ...(passageShadow ? [
-                { label: "Execution", value: "shadow worker" },
-                { label: "Worker", value: text(passageWorker.state, "--") },
-                {
-                  label: "Queue",
-                  value: finiteNumber(passageWorker.queue_depth) != null && finiteNumber(passageWorker.queue_capacity) != null
-                    ? `${finiteNumber(passageWorker.queue_depth)} / ${finiteNumber(passageWorker.queue_capacity)}`
-                    : "--",
-                },
-                { label: "Dropped batches", value: finiteNumber(passageWorker.dropped_batches) == null ? "--" : `${finiteNumber(passageWorker.dropped_batches)}` },
-                { label: "Lag p95 / 30s", value: fmtMetric(passageLag, "p95_30s") },
-                { label: "Submit overhead p95", value: fmtMetric(passageSubmit, "p95_30s") },
-              ] : [{ label: "Execution", value: "inline" }]),
+              { label: "Worker", value: text(passageWorker.state, "--") },
+              {
+                label: "Queue",
+                value: finiteNumber(passageWorker.queue_depth) != null && finiteNumber(passageWorker.queue_capacity) != null
+                  ? `${finiteNumber(passageWorker.queue_depth)} / ${finiteNumber(passageWorker.queue_capacity)}`
+                  : "--",
+              },
+              { label: "Dropped batches", value: finiteNumber(passageWorker.dropped_batches) == null ? "--" : `${finiteNumber(passageWorker.dropped_batches)}` },
+              { label: "Lag p95 / 30s", value: fmtMetric(passageLag, "p95_30s") },
+              { label: "Submit overhead p95", value: fmtMetric(passageSubmit, "p95_30s") },
               { label: "Track buffers", value: finiteNumber(passage.active_track_buffers) == null ? "--" : `${finiteNumber(passage.active_track_buffers)}` },
               { label: "Pending evidence", value: finiteNumber(passage.pending_boundary_evidence) == null ? "--" : `${finiteNumber(passage.pending_boundary_evidence)}` },
             ] : []}

@@ -355,7 +355,9 @@ function Sync-JetsonReviewSource {
     $packageDir = Join-Path $repoRoot.Path "output\passage\video_reviews\$SessionId"
     if (
         (Test-Path -LiteralPath (Join-Path $packageDir "camera_a.mp4") -PathType Leaf) -and
-        (Test-Path -LiteralPath (Join-Path $packageDir "camera_b.mp4") -PathType Leaf)
+        (Test-Path -LiteralPath (Join-Path $packageDir "camera_b.mp4") -PathType Leaf) -and
+        (Test-Path -LiteralPath (Join-Path $packageDir "manifest.json") -PathType Leaf) -and
+        (Test-Path -LiteralPath (Join-Path $packageDir "timing.jsonl") -PathType Leaf)
     ) {
         return $packageDir
     }
@@ -374,10 +376,12 @@ function Sync-JetsonReviewSource {
             "-o", "StrictHostKeyChecking=accept-new",
             $remoteA,
             $remoteB,
+            "$($JetsonDefaults.User)@$($JetsonDefaults.HostName)`:$remoteRoot/manifest.json",
+            "$($JetsonDefaults.User)@$($JetsonDefaults.HostName)`:$remoteRoot/timing.jsonl",
             $incoming
         ) "Could not pull Passage recording source for $SessionId"
         $sw.Stop()
-        foreach ($name in @("camera_a.mp4", "camera_b.mp4")) {
+        foreach ($name in @("camera_a.mp4", "camera_b.mp4", "manifest.json", "timing.jsonl")) {
             Move-Item -LiteralPath (Join-Path $incoming $name) -Destination (Join-Path $packageDir $name) -Force
         }
         Remove-Item -LiteralPath $incoming -Recurse -Force
@@ -834,7 +838,7 @@ trap - EXIT
             Write-Host "Jetson Passage video-native review transport"
             Write-Host "  .\dev.ps1 jetson passage-video prepare --session SESSION_ID [--camera-width 480] [--crf 24] [--selection-integrity candidate_blind_navigation]"
             Write-Host "  Creates one temporary side-by-side MP4 on Jetson, pulls it to output/passage/video_reviews/<session-id>, then deletes the Jetson transport."
-            Write-Host "  Local tools: .\dev.ps1 validate passage video prompt|refine|map-time|map-refine-time|stage|inventory|clean ..."
+            Write-Host "  Inspect a local package through passage-review refine; package.json contains its timestamp mapping."
             break
         }
         $videoAction = ([string]$ForwardArgs[0]).ToLowerInvariant()
@@ -884,12 +888,14 @@ trap - EXIT
             Write-Host "Passage review for agents"
             Write-Host "  .\dev.ps1 jetson passage-review status [--date YYYY-MM-DD]"
             Write-Host "      Read current retained-session coverage from saved review state and benchmark truth."
-            Write-Host "  .\dev.ps1 jetson passage-review pull --date YYYY-MM-DD [--count 6]"
-            Write-Host "      Prepare several unfinished sessions. Run it in a background terminal while reviewing local review.mp4 files."
+            Write-Host "  .\dev.ps1 jetson passage-review pull --date YYYY-MM-DD [--count 6] [--watch]"
+            Write-Host "      Fill a review buffer. --watch refills it as save retires packages; run in a background terminal."
             Write-Host "  .\dev.ps1 jetson passage-review save --session SESSION_ID --decisions-json '{...}'"
             Write-Host "      Save inline decisions; --decisions decisions.json and --decisions - (stdin) also work."
             Write-Host "      Save marks the session done, mirrors state, and retires disposable video."
-            Write-Host "Use normal repo/media tools if you want a closer look."
+            Write-Host "  .\dev.ps1 jetson passage-review refine --session SESSION_ID --start SECONDS --end SECONDS [--inspection-fps 4]"
+            Write-Host "      Slow a short video window for 1 FPS consumers; use 8 FPS when motion needs a closer look."
+            Write-Host "Save takes review.mp4 player seconds; use --timebase session after mapping refinement timestamps."
             Write-Host "Older low-level actions remain available for recovery/debugging but are not the normal workflow."
             break
         }
@@ -910,7 +916,7 @@ trap - EXIT
         if ($reviewAction -eq "pull") {
             $dateIndex = $reviewArgs.IndexOf("--date")
             if ($dateIndex -lt 0 -or $dateIndex + 1 -ge $reviewArgs.Count) {
-                throw "Usage: .\dev.ps1 jetson passage-review pull --date YYYY-MM-DD [--count 6]"
+                throw "Usage: .\dev.ps1 jetson passage-review pull --date YYYY-MM-DD [--count 6] [--watch]"
             }
             $dateValue = [string]$reviewArgs[$dateIndex + 1]
             if ($dateValue -notmatch '^\d{4}-\d{2}-\d{2}$') {
@@ -925,25 +931,35 @@ trap - EXIT
             if ($count -lt 1 -or $count -gt 24) {
                 throw "pull --count must be between 1 and 24."
             }
-            $allowedCount = if ($countIndex -ge 0) { 4 } else { 2 }
+            $watch = $reviewArgs.Contains("--watch")
+            $allowedCount = $(if ($countIndex -ge 0) { 4 } else { 2 }) + [int]$watch
             if ($reviewArgs.Count -ne $allowedCount) {
-                throw "Usage: .\dev.ps1 jetson passage-review pull --date YYYY-MM-DD [--count 6]"
+                throw "Usage: .\dev.ps1 jetson passage-review pull --date YYYY-MM-DD [--count 6] [--watch]"
             }
             Assert-JetsonReviewClockHealthy
             $prepared = [System.Collections.Generic.List[object]]::new()
             $done = $false
-            for ($i = 0; $i -lt $count; $i++) {
+            $queueRoot = Join-Path $repoRoot.Path "output\passage\video_reviews"
+            $datePrefix = $dateValue.Replace("-", "")
+            while ($watch -or $prepared.Count -lt $count) {
+                $readyCount = @(Get-ChildItem -LiteralPath $queueRoot -Directory -ErrorAction SilentlyContinue |
+                    Where-Object { $_.Name.StartsWith($datePrefix) -and (Test-Path -LiteralPath (Join-Path $_.FullName "package.json")) }).Count
+                if ($watch -and $readyCount -ge $count) {
+                    Start-Sleep -Seconds 5
+                    continue
+                }
                 $childOutput = & powershell -NoProfile -ExecutionPolicy Bypass -File $PSCommandPath `
                     passage-review next --date $dateValue | Out-String
-                if ($LASTEXITCODE -ne 0) {
-                    throw "Could not prepare Passage review item $($i + 1) of $count."
-                }
+                if ($LASTEXITCODE -ne 0) { throw "Could not prepare the next Passage review item." }
                 $item = $childOutput | ConvertFrom-Json
-                if ($item.done) {
-                    $done = $true
-                    break
+                if ($item.no_work_available) {
+                    $done = [bool]$item.done
+                    if (-not $watch -or ($done -and $readyCount -eq 0)) { break }
+                    Start-Sleep -Seconds 10
+                    continue
                 }
                 [void]$prepared.Add($item)
+                Write-Host "Ready: $($item.video)"
             }
             [pscustomobject]@{
                 date = $dateValue
@@ -983,8 +999,9 @@ trap - EXIT
             if ($plan.next_action.action -eq "none") {
                 [pscustomobject]@{
                     date = $dateValue
-                    done = $true
-                    reason = "no unfinished retained sessions"
+                    done = ($null -eq $plan.coverage.PSObject.Properties[$dateValue] -or $plan.coverage.PSObject.Properties[$dateValue].Value.pending_sessions -eq 0)
+                    no_work_available = $true
+                    reason = "no unclaimed unfinished sessions"
                 } | ConvertTo-Json -Depth 4
                 break
             }
@@ -994,7 +1011,7 @@ trap - EXIT
             $sourceBytes = if ($null -ne $plan.next_action.source_bytes) { [int64]$plan.next_action.source_bytes } else { -1 }
             $rawLocalThresholdBytes = 48MB
             try {
-                if ($sourceBytes -ge 0 -and $sourceBytes -le $rawLocalThresholdBytes) {
+                if ($sourceBytes -ge 0 -and $sourceBytes -le $rawLocalThresholdBytes -and $plan.next_action.timing_integrity -eq $true) {
                     $localSource = Sync-JetsonReviewSource -SessionId $sessionId
                     $localPackage = Join-Path $repoRoot.Path "output\passage\video_reviews\$sessionId"
                     Invoke-LocalPassageVideoCache @(
@@ -1047,6 +1064,17 @@ trap - EXIT
             } | ConvertTo-Json -Depth 4
             break
         }
+        if ($reviewAction -eq "refine" -and $reviewArgs.Contains("--session")) {
+            $sessionIndex = $reviewArgs.IndexOf("--session")
+            if ($sessionIndex + 1 -ge $reviewArgs.Count) { throw "--session requires a session id." }
+            $sessionId = $reviewArgs[$sessionIndex + 1]
+            if ($sessionId -notmatch '^\d{8}_\d{6}_[0-9A-Fa-f]{8}$') { throw "Unsafe session id: $sessionId" }
+            $reviewArgs.RemoveAt($sessionIndex + 1)
+            $reviewArgs.RemoveAt($sessionIndex)
+            $package = Join-Path $repoRoot.Path "output\passage\video_reviews\$sessionId\package.json"
+            Invoke-LocalPassageVideoCache (@("refine", "--package", $package) + $reviewArgs.ToArray())
+            break
+        }
         if ($reviewAction -eq "save") {
             $sessionIndex = $reviewArgs.IndexOf("--session")
             $decisionsIndex = $reviewArgs.IndexOf("--decisions")
@@ -1077,6 +1105,18 @@ trap - EXIT
                     $decisionsPath = Resolve-Path -LiteralPath $decisionSource -ErrorAction Stop
                     $decisionJson = Get-Content -LiteralPath $decisionsPath -Raw -Encoding UTF8
                 }
+            }
+            $timebase = "video"
+            $timebaseIndex = $reviewArgs.IndexOf("--timebase")
+            if ($timebaseIndex -ge 0) {
+                if ($timebaseIndex + 1 -ge $reviewArgs.Count) { throw "--timebase requires video or session." }
+                $timebase = $reviewArgs[$timebaseIndex + 1]
+            }
+            if ($timebase -notin @("video", "session")) { throw "--timebase must be video or session." }
+            if ($timebase -eq "video") {
+                $package = Join-Path $repoRoot.Path "output\passage\video_reviews\$sessionId\package.json"
+                $encodedDecisions = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($decisionJson))
+                $decisionJson = Invoke-LocalPassageVideoCache @("map-decisions", "--package", $package, "--decisions-base64", $encodedDecisions) | Out-String
             }
             $decisionPayload = $decisionJson | ConvertFrom-Json
             $decisionRows = if ($decisionPayload -is [System.Array]) {
@@ -1114,9 +1154,14 @@ trap - EXIT
                         "--output", "output/passage/reviews/$sessionId/frozen_truth.json",
                         "--require-provenance"
                     ) -OutputFile "/dev/null"
+                    Invoke-CurrentRemotePython "pipeline/validation/video_agent_harness.py" @(
+                        "freeze-observations",
+                        "--session", "output/automatic_recordings/$sessionId",
+                        "--truth", "output/passage/reviews/$sessionId/frozen_truth.json",
+                        "--output-dir", "output/passage/reviews/$sessionId/observations"
+                    ) -OutputFile "/dev/null"
                     Sync-JetsonReviewMirror -RemoteRelative "output/passage/reviews/$sessionId" -SessionId $sessionId 6>$null
-
-                    $benchmarkSource = Get-PassageBenchmarkSource -SessionId $sessionId
+                    $benchmarkTrace = Join-Path $repoRoot.Path "output\passage\jetson_reviews\$sessionId\observations"
                     $localTruth = Join-Path $repoRoot.Path "output\passage\jetson_reviews\$sessionId\frozen_truth.json"
                     $benchmark = Join-Path $repoRoot.Path "pipeline\validation\ground_truth\passage_current_real_benchmark.json"
                     $mutex = [System.Threading.Mutex]::new($false, "Global\SmartCampusPassageBenchmarkManifest")
@@ -1128,7 +1173,7 @@ trap - EXIT
                             Invoke-LocalPassageReviewTool @(
                                 "wire-benchmark",
                                 "--truth", $localTruth,
-                                "--source-dir", $benchmarkSource,
+                                "--trace-dir", $benchmarkTrace,
                                 "--benchmark-manifest", $benchmark
                             ) | Out-String | ConvertFrom-Json
                         )
@@ -1588,18 +1633,9 @@ trap - EXIT
             "config.json",
             "pipeline/src/smartcampus/config.py",
             "pipeline/src/smartcampus/continuity.py",
-            "pipeline/src/smartcampus/passage/track_sequence.py",
-            "pipeline/src/smartcampus/passage/settlement.py",
-            "pipeline/src/smartcampus/passage/pilot_runtime.py",
-              "pipeline/src/smartcampus/passage/scene_crossing.py",
-              "pipeline/src/smartcampus/passage/retirement_residual_runtime.py",
-              "pipeline/src/smartcampus/passage/scene_boundary.py",
-              "pipeline/src/smartcampus/passage/scene_cardinality.py",
-              "pipeline/src/smartcampus/passage/passage_current.pt",
-              "pipeline/src/smartcampus/passage/retirement_parent_seed20270421.pt",
-              "pipeline/src/smartcampus/passage/retirement_short_start_seed20270421.pt",
-              "pipeline/src/smartcampus/passage/retirement_scene_boundary_lifecycle_v1_seed20261120.pt",
-              "pipeline/src/smartcampus/passage/retirement_scene_cardinality_partial_v1_seed20261120.pt",
+            "pipeline/src/smartcampus/passage/scene_crossing.py",
+            "pipeline/src/smartcampus/passage/scene_crossing_p043_dense_crowd_mixed_cadence.pt",
+              "pipeline/src/smartcampus/passage/features.py",
             "pipeline/src/smartcampus/pipeline_contract.py",
             "pipeline/src/smartcampus/types.py",
             "pipeline/src/smartcampus/runtime/attendance.py",
@@ -1702,10 +1738,8 @@ if not status:
 config = load_production_config('config.json')
 passage = status.get('passage') or {}
 if config.passage.enabled:
-    if config.passage.mode not in {'pilot', 'retirement_residual', 'scene_crossing'}:
-        raise SystemExit(f'Unsupported configured Passage mode: {config.passage.mode!r}')
-    if not bool(passage.get('enabled')) or passage.get('mode') != config.passage.mode:
-        raise SystemExit('Live engine Passage mode does not match tracked config')
+    if not bool(passage.get('enabled')):
+        raise SystemExit('Configured Passage is not running')
     if not config.passage.model_path:
         raise SystemExit('Enabled Passage has no configured model path')
     import hashlib
@@ -1713,28 +1747,8 @@ if config.passage.enabled:
     model_hash = hashlib.sha256(Path(config.passage.model_path).read_bytes()).hexdigest()
     if passage.get('model_sha256') != model_hash:
         raise SystemExit('Live Passage model hash does not match configured model')
-    if config.passage.mode == 'retirement_residual':
-        if not config.passage.retirement_start_model_path:
-            raise SystemExit('Retirement-residual Passage is missing short-start model config')
-        retirement_hash = hashlib.sha256(
-            Path(config.passage.retirement_start_model_path).read_bytes()
-        ).hexdigest()
-        if passage.get('retirement_start_model_sha256') != retirement_hash:
-            raise SystemExit('Live Passage short-start hash does not match configured model')
-        if config.passage.scene_boundary_model_path:
-            scene_hash = hashlib.sha256(
-                Path(config.passage.scene_boundary_model_path).read_bytes()
-            ).hexdigest()
-            if passage.get('scene_boundary_model_sha256') != scene_hash:
-                raise SystemExit('Live Passage scene-boundary hash does not match configured model')
-        if config.passage.scene_cardinality_model_path:
-            cardinality_hash = hashlib.sha256(
-                Path(config.passage.scene_cardinality_model_path).read_bytes()
-            ).hexdigest()
-            if passage.get('scene_cardinality_model_sha256') != cardinality_hash:
-                raise SystemExit('Live Passage scene-cardinality hash does not match configured model')
     print(
-        f'passage={config.passage.mode} '
+        f'passage=scene_crossing '
         f'candidate={passage.get("candidate_id")} model_sha256={model_hash}'
     )
 elif bool(passage.get('enabled')):

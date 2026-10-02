@@ -9,17 +9,7 @@ import cv2
 import numpy as np
 import pytest
 
-from pipeline.validation.video_review_harness import (
-    agent_prompt,
-    clean_packages,
-    map_refinement_time,
-    map_video_time,
-    package_inventory,
-    prepare_review_video,
-    refine_review_video,
-    retire_package,
-    stage_agent_workspace,
-)
+from pipeline.validation.video_review_harness import clean_packages, map_refinement_time, map_review_decisions, map_video_time, package_inventory, prepare_review_video, refine_review_video, retire_package, stage_agent_workspace
 
 
 pytestmark = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg is required")
@@ -82,13 +72,14 @@ def test_prepare_review_video_preserves_motion_and_source_binding(tmp_path: Path
     assert package["selection_integrity"] == "candidate_blind_navigation"
     assert package["review_contract"]["candidate_output_included"] is False
     assert package["timing"]["mode"] == "paired_media_time"
-    assert package["timing"]["player_seconds_are_truth_seconds"] is True
+    assert package["timing"]["player_seconds_are_truth_seconds"] is False
+    assert package["timing"]["slowdown_factor"] == 4
     assert package["timing"]["source_timing_index_present"] is True
     assert package["timing"]["max_pair_skew_ms"] > 0.0
     assert package["review_contract"]["label_timebase"] == (
-        "review.mp4 player seconds (paired_media_time)"
+        "review.mp4 player seconds; save maps segments to source time"
     )
-    assert package["agent_controls"]["inspection_fps_default"] == 8.0
+    assert package["agent_controls"]["inspection_fps_default"] == 4.0
     assert package["agent_controls"]["inspection_fps_min"] == 2.0
     assert package["agent_controls"]["inspection_fps_max"] == 30.0
     assert package["agent_controls"]["refinement_optional"] is True
@@ -100,7 +91,7 @@ def test_prepare_review_video_preserves_motion_and_source_binding(tmp_path: Path
         assert int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)) == 192
         assert int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT)) == 54
         assert int(cap.get(cv2.CAP_PROP_FRAME_COUNT)) == 20
-        assert float(cap.get(cv2.CAP_PROP_FPS)) == pytest.approx(10.0, abs=0.1)
+        assert float(cap.get(cv2.CAP_PROP_FPS)) == pytest.approx(2.5, abs=0.1)
     finally:
         cap.release()
     assert (output / "package.json").is_file()
@@ -143,9 +134,9 @@ def test_map_video_time_preserves_paired_media_seconds(tmp_path: Path) -> None:
     output = tmp_path / "package"
     prepare_review_video(session, output)
 
-    mapped = map_video_time(output, 0.15)
+    mapped = map_video_time(output, 0.6)
 
-    assert mapped["video_seconds"] == pytest.approx(0.15)
+    assert mapped["video_seconds"] == pytest.approx(0.6)
     assert mapped["session_seconds"] == pytest.approx(0.15, abs=1e-6)
     assert mapped["timing_quality"] == "paired_media_time"
     assert mapped["source_timing_index_present"] is True
@@ -162,26 +153,31 @@ def test_refine_review_video_slows_short_window_for_dense_static_sampling(tmp_pa
 
     refinement = refine_review_video(
         package_dir,
-        start_seconds=1.0,
-        end_seconds=2.0,
+        start_seconds=4.0,
+        end_seconds=8.0,
         inspection_fps=8.0,
     )
 
     path = Path(refinement["path"])
     assert path.is_file()
-    assert refinement["slowdown_factor"] == 8.0
+    assert refinement["slowdown_factor"] == 2.0
     assert 7.0 <= refinement["refined_duration_seconds"] <= 8.5
     mapped = map_refinement_time(path, 4.0)
-    assert mapped["overview_video_seconds"] == pytest.approx(1.5, abs=1e-6)
+    assert mapped["overview_video_seconds"] == pytest.approx(6.0, abs=1e-6)
     assert mapped["session_seconds"] == pytest.approx(1.5, abs=1e-6)
 
 
 def test_refine_review_video_rejects_unbounded_slow_output(tmp_path: Path) -> None:
+    (tmp_path / "package.json").write_text(json.dumps({
+        "kind": "passage_video_native_review_package",
+        "timing": {"slowdown_factor": 4},
+        "video": {"duration_seconds": 100},
+    }))
     with pytest.raises(ValueError, match="exceed 120 seconds"):
         refine_review_video(
             tmp_path,
             start_seconds=0.0,
-            end_seconds=20.0,
+            end_seconds=80.0,
             inspection_fps=8.0,
         )
 
@@ -264,17 +260,6 @@ def test_stage_agent_workspace_exposes_only_video(tmp_path: Path) -> None:
     assert sorted(path.name for path in package_dir.iterdir()) == ["package.json", "review.mp4"]
 
 
-def test_agent_prompt_is_short_and_agent_directed() -> None:
-    prompt = agent_prompt()
-
-    assert "Review review.mp4 directly as video" in prompt
-    assert "LEFT is outside and RIGHT is inside" in prompt
-    assert "do not extract image frames" in prompt
-    assert "entry, exit, no_crossing, or defer" in prompt
-    assert "candidate-blind" in prompt
-    assert len(prompt) < 500
-
-
 def test_current_benchmark_materialization_uses_canonical_output_roots() -> None:
     manifest = json.loads(
         Path("pipeline/validation/ground_truth/passage_current_real_benchmark.json").read_text(
@@ -289,3 +274,37 @@ def test_current_benchmark_materialization_uses_canonical_output_roots() -> None
             assert source_dir.startswith("output/passage/benchmark_sources/")
         if trace_dir:
             assert trace_dir.startswith("output/passage/replays/")
+
+
+@pytest.mark.parametrize("fps", [10, 15])
+def test_trimmed_review_maps_labels_without_covering_omitted_gaps(tmp_path: Path, fps: int) -> None:
+    from smartcampus.runtime.recording_sessions import RecordingReviewSummary
+    session = tmp_path / "session"
+    session.mkdir()
+    _write_video(session / "camera_a.mp4", fps=fps, frames=16 * fps)
+    _write_video(session / "camera_b.mp4", fps=fps, frames=16 * fps, offset=40)
+    _write_timing(session / "timing.jsonl", frames=16 * fps, fps=fps)
+    summary = RecordingReviewSummary(fps)
+    person = {"frame_size": [100, 100], "tracks": [{"track_id": 1, "bbox": [0, 0, 90, 100]}]}
+    summary.observe(3 * fps, {"A": person, "B": person}, at_seconds=3)
+    summary.observe(14 * fps, {"A": person, "B": person}, at_seconds=14)
+    (session / "manifest.json").write_text(json.dumps({"review_summary": summary.payload()}))
+    output = tmp_path / "package"
+    package = prepare_review_video(session, output)
+    duration = 4 * (8 + 1 / fps)
+    seam = 4 * (4 + 1 / fps)
+    assert package["video"]["frame_count"] == 8 * fps + 1
+    assert package["video"]["duration_seconds"] == pytest.approx(duration, abs=.01)
+    assert map_video_time(output, seam)["session_seconds"] == pytest.approx(12)
+    mapped = map_review_decisions(output, {"decisions": [
+        {"truth": "no_crossing", "start_seconds": 0, "end_seconds": duration},
+    ]})
+    assert len(mapped["decisions"]) == 2
+    assert (mapped["decisions"][0]["start_seconds"], mapped["decisions"][0]["end_seconds"]) == pytest.approx((1, 5 + 1 / fps))
+    assert (mapped["decisions"][1]["start_seconds"], mapped["decisions"][1]["end_seconds"]) == pytest.approx((12, 16))
+    with pytest.raises(ValueError, match="omitted gap"):
+        map_review_decisions(output, [{"truth": "entry", "start_seconds": seam - .4, "end_seconds": seam + .4}])
+    refinement = refine_review_video(output, start_seconds=seam, end_seconds=seam + 4)
+    assert refinement["inspection_fps"] == 4
+    assert refinement["refined_duration_seconds"] == pytest.approx(4)
+    assert map_refinement_time(Path(refinement["path"]), 2)["session_seconds"] == pytest.approx(12.5)

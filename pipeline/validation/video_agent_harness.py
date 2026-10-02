@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import gzip
 from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
@@ -33,13 +34,7 @@ if str(_PIPELINE_SRC) not in sys.path:
     sys.path.insert(0, str(_PIPELINE_SRC))
 
 from smartcampus.runtime.recording_sidecars import open_jsonl_text
-try:
-    from smartcampus.runtime.recording_sessions import REVIEW_LEASE_MARKER
-except ImportError:
-    # The review harness is streamed to Jetsons independently of the runtime
-    # checkout. Keep review-only lease bookkeeping compatible with older
-    # deployed recording_sessions modules while a runtime change is in flight.
-    REVIEW_LEASE_MARKER = ".review_lease.json"
+from smartcampus.runtime.recording_sessions import REVIEW_LEASE_MARKER, passage_review_windows
 
 VIDEO_NAMES = ("camera_a.mp4", "camera_b.mp4")
 DEFAULT_BATCH_SOURCE_BYTES = 96 * 1024 * 1024
@@ -538,6 +533,10 @@ def catalog(
                 manifest = {}
                 summary = {}
 
+        review_windows = passage_review_windows(
+            summary, fps=float(manifest.get("target_fps") or 0),
+            duration_seconds=int(manifest.get("paired_samples") or 0) / max(1.0, float(manifest.get("target_fps") or 0)),
+        )
         metadata = manifest.get("metadata") if isinstance(manifest.get("metadata"), Mapping) else {}
         manifest_cameras = manifest.get("cameras") if isinstance(manifest.get("cameras"), Mapping) else {}
         summary_cameras = summary.get("cameras") if isinstance(summary.get("cameras"), Mapping) else {}
@@ -629,6 +628,7 @@ def catalog(
             "paired_camera_activity": paired_camera_activity,
             "bottom_contact_available": bottom_contact_available,
             "paired_bottom_contact": paired_bottom_contact,
+            "review_windows": review_windows,
             "timing_integrity": timing_integrity,
             "timing_integrity_available": timing_integrity_available,
             "world_clock_integrity": world_clock_integrity,
@@ -1224,6 +1224,10 @@ def day_plan(
             session_row["candidate_blind_skip_reason"] = "person activity was not observed on both cameras"
         elif paired_bottom_filtered:
             session_row["candidate_blind_skip_reason"] = "bottom-contact person evidence was not observed on both cameras"
+        if (selection_integrity == "candidate_blind_navigation"
+                and row.get("review_windows") == []
+                and not session_row.get("candidate_blind_skip_reason")):
+            session_row["candidate_blind_skip_reason"] = "paired doorway activity is more than 10 seconds apart"
         duration = float(row.get("duration_seconds") or 0.0)
         event_windows: list[dict[str, Any]] = []
         for event in sorted(events, key=lambda item: float(item["at_seconds"])):
@@ -1251,7 +1255,7 @@ def day_plan(
         session_row["passage_event_window_count"] = len(event_windows)
         if review_status == "certified" or (review_status == "complete" and not include_deferred):
             continue
-        if timing_filtered or paired_activity_filtered or paired_bottom_filtered:
+        if session_row.get("candidate_blind_skip_reason"):
             continue
         for event_window in event_windows:
             pending_events = [
@@ -1615,6 +1619,7 @@ def day_plan(
                 "candidate_kind": next_candidate["kind"],
                 "selection_integrity": next_candidate["selection_integrity"],
                 **({"source_bytes": next_source_bytes} if next_source_bytes is not None else {}),
+                "timing_integrity": next((row.get("timing_integrity") for row in sessions if row["session_id"] == next_candidate["session_id"]), None),
                 **({"claim": next_candidate["claim"]} if next_candidate.get("claim") else {}),
             }
             if next_candidate is not None
@@ -2201,7 +2206,6 @@ def _safe_person_like_track(track: Mapping[str, Any], frame_size: Any) -> bool:
     confidence = track.get("confidence")
     if not isinstance(bbox, list) or len(bbox) < 4 or not isinstance(confidence, (int, float)):
         return False
-    width = float(frame_size[0]) if isinstance(frame_size, list) and len(frame_size) >= 2 else 1.0
     height = float(frame_size[1]) if isinstance(frame_size, list) and len(frame_size) >= 2 else 1.0
     box_w = max(0.0, float(bbox[2]) - float(bbox[0]))
     box_h = max(0.0, float(bbox[3]) - float(bbox[1]))
@@ -5142,10 +5146,71 @@ def promote_passage_review(
     return truth
 
 
+def freeze_recording_observations(session: Path, truth_path: Path, output_dir: Path) -> dict[str, Any]:
+    """Retain anonymous, source-bound observations once, without rerunning perception."""
+    truth = _json(truth_path)
+    manifest = _json(session / "manifest.json")
+    if truth["session_id"] != session.name:
+        raise ValueError("recorded observation session differs from reviewed truth")
+    samples_path = session / str(manifest["samples_file"])
+    sources = truth["source_videos"]
+    frames = int(sources["inside"]["frames"])
+    if int(sources["outside"]["frames"]) != frames or int(manifest["paired_samples"]) != frames:
+        raise ValueError("recorded observations do not match the reviewed paired frames")
+    output_dir.mkdir(parents=True, exist_ok=True)
+    tracks_keys = ("track_id", "bbox", "confidence", "pose_keypoints", "track_association")
+    paths = {slot: output_dir / f"camera_{slot}.samples.jsonl.gz" for slot in ("A", "B")}
+    handles = {slot: gzip.open(path.with_suffix(".tmp.gz"), "wt", encoding="utf-8") for slot, path in paths.items()}
+    count = 0
+    origin = None
+    try:
+        with open_jsonl_text(samples_path) as samples:
+            for line in samples:
+                if not line.strip():
+                    continue
+                sample = json.loads(line)
+                if int(sample["sample_index"]) != count:
+                    raise ValueError("recorded observations are not contiguous")
+                if origin is None:
+                    origin = min(int(sample[slot]["captured_at_ns"]) for slot in ("A", "B"))
+                for slot in ("A", "B"):
+                    camera = sample[slot]
+                    stream = sample["tracks"][slot]
+                    # Local IDs, geometry and lifecycle survive; identities do not.
+                    tracks = [{**{key: track[key] for key in tracks_keys if key in track},
+                               "frame_index": count}
+                              for track in stream.get("tracks") or []]
+                    row = {"sample_index": count,
+                           slot: {"frame_index": count, "source_frame_index": camera["frame_index"],
+                                  "captured_at_ns": int(camera["captured_at_ns"]) - origin,
+                                  "engine_run_id": camera.get("engine_run_id"),
+                                  "tracker_lifecycle": camera.get("tracker_lifecycle")},
+                           "tracks": {slot: {"frame_index": count, "frame_size": stream["frame_size"], "tracks": tracks}}}
+                    handles[slot].write(json.dumps(row, separators=(",", ":")) + "\n")
+                count += 1
+    finally:
+        for handle in handles.values():
+            handle.close()
+    if count != frames:
+        raise ValueError("recorded observations are incomplete for the reviewed source")
+    cameras = {}
+    for slot, path in paths.items():
+        path.with_suffix(".tmp.gz").replace(path)
+        cameras[slot] = {"source_frames": count, "trace_file": path.name, "sha256": _sha256(path)}
+    report = {"session_id": truth["session_id"], "origin": "recorded_person_metadata",
+              "sources": sources, "cameras": cameras,
+              "recording_sidecar_sha256": _sha256(samples_path),
+              "capture_origin_ns": origin, "frame_count": count,
+              "timing": {"truth_timebase": "paired_media_time", "observation_timebase": "relative_capture_time"}}
+    _write(output_dir / "report.json", report)
+    return report
+
+
 def wire_passage_benchmark_truth(
     truth_path: Path,
     *,
-    source_dir: Path,
+    source_dir: Path | None = None,
+    trace_dir: Path | None = None,
     manifest_path: Path,
     ground_truth_dir: Path | None = None,
 ) -> dict[str, Any]:
@@ -5155,39 +5220,50 @@ def wire_passage_benchmark_truth(
     Aggregate eligibility is derived from frozen provenance plus source FPS.
     """
     truth_path = truth_path.resolve()
-    source_dir = source_dir.resolve()
+    source_dir = source_dir.resolve() if source_dir is not None else None
+    trace_dir = trace_dir.resolve() if trace_dir is not None else None
     manifest_path = manifest_path.resolve()
     if not truth_path.is_file():
         raise FileNotFoundError(truth_path)
-    if not source_dir.is_dir():
-        raise FileNotFoundError(source_dir)
     truth = _json(truth_path)
     session_id = str(truth.get("session_id") or "").strip()
     if not session_id:
         raise ValueError("frozen Passage truth is missing session_id")
-    if source_dir.name != session_id:
-        raise ValueError(f"benchmark source directory must be named {session_id}")
     if not (truth.get("events") or truth.get("hard_negative_intervals")):
         raise ValueError("benchmark wiring requires at least one reviewed event or hard negative")
 
-    videos = _session_videos(source_dir)
-    by_role = {
-        ("inside" if "INSIDE" in label else "outside"): path
-        for label, path in videos
-    }
-    if set(by_role) != {"inside", "outside"}:
-        raise ValueError("benchmark source requires one inside and one outside video")
-    source_contract = truth.get("source_videos") if isinstance(truth.get("source_videos"), Mapping) else {}
-    for role in ("inside", "outside"):
-        expected = source_contract.get(role) if isinstance(source_contract.get(role), Mapping) else {}
-        actual = _probe(by_role[role])
-        digest = _sha256(by_role[role])
-        if digest != str(expected.get("sha256") or ""):
-            raise ValueError(f"{session_id}: {role} benchmark source hash differs from frozen truth")
-        if int(actual["frame_count"]) != int(expected.get("frames") or -1):
-            raise ValueError(f"{session_id}: {role} benchmark source frame count differs from frozen truth")
-        if not math.isclose(float(actual["fps"]), float(expected.get("fps") or 0.0), rel_tol=0.0, abs_tol=1e-6):
-            raise ValueError(f"{session_id}: {role} benchmark source FPS differs from frozen truth")
+    source_contract = truth.get("source_videos") or {}
+    if trace_dir is not None:
+        report = _json(trace_dir / "report.json")
+        if report.get("origin") != "recorded_person_metadata" or report.get("session_id") != session_id:
+            raise ValueError("benchmark observation binding differs from frozen truth")
+        if report.get("sources") != source_contract:
+            raise ValueError("benchmark observation sources differ from frozen truth")
+        for slot in ("A", "B"):
+            camera = report["cameras"][slot]
+            if _sha256(trace_dir / camera["trace_file"]) != camera["sha256"]:
+                raise ValueError("benchmark observation bytes changed after freezing")
+    else:
+        if source_dir is None or not source_dir.is_dir() or source_dir.name != session_id:
+            raise ValueError("benchmark wiring requires the session's bound observations or source videos")
+        videos = _session_videos(source_dir)
+        by_role = {
+            ("inside" if "INSIDE" in label else "outside"): path
+            for label, path in videos
+        }
+        if set(by_role) != {"inside", "outside"}:
+            raise ValueError("benchmark source requires one inside and one outside video")
+        source_contract = truth.get("source_videos") if isinstance(truth.get("source_videos"), Mapping) else {}
+        for role in ("inside", "outside"):
+            expected = source_contract.get(role) if isinstance(source_contract.get(role), Mapping) else {}
+            actual = _probe(by_role[role])
+            digest = _sha256(by_role[role])
+            if digest != str(expected.get("sha256") or ""):
+                raise ValueError(f"{session_id}: {role} benchmark source hash differs from frozen truth")
+            if int(actual["frame_count"]) != int(expected.get("frames") or -1):
+                raise ValueError(f"{session_id}: {role} benchmark source frame count differs from frozen truth")
+            if not math.isclose(float(actual["fps"]), float(expected.get("fps") or 0.0), rel_tol=0.0, abs_tol=1e-6):
+                raise ValueError(f"{session_id}: {role} benchmark source FPS differs from frozen truth")
 
     review = truth.get("review") if isinstance(truth.get("review"), Mapping) else {}
     candidate_hidden = review.get("candidate_output_opened_before_truth") is False
@@ -5224,7 +5300,8 @@ def wire_passage_benchmark_truth(
     tags.append("native_rate_source" if min_fps >= 10.0 else "low_rate_source")
 
     source_rel = f"output/passage/benchmark_sources/{session_id}"
-    trace_rel = f"output/passage/replays/{session_id}"
+    trace_rel = (trace_dir.relative_to(_REPO_ROOT).as_posix() if trace_dir is not None and trace_dir.is_relative_to(_REPO_ROOT)
+                 else str(trace_dir) if trace_dir is not None else f"output/passage/replays/{session_id}")
     try:
         truth_rel = canonical_truth.relative_to(_REPO_ROOT).as_posix()
     except ValueError:
@@ -5233,7 +5310,7 @@ def wire_passage_benchmark_truth(
         "session_id": session_id,
         "split": "diagnostic",
         "aggregate_metrics": aggregate,
-        "source_dir": source_rel,
+        **({"source_dir": source_rel} if trace_dir is None else {"evidence_origin": "recorded_person_metadata"}),
         "trace_dir": trace_rel,
         "ground_truth": truth_rel,
         "source_tags": tags,
@@ -7354,9 +7431,15 @@ def main() -> None:
     p.add_argument("--review", type=Path, required=True)
     p.add_argument("--output", type=Path, required=True)
     p.add_argument("--require-provenance", action="store_true", help=argparse.SUPPRESS)
+    p = sub.add_parser("freeze-observations", help=argparse.SUPPRESS)
+    p.add_argument("--session", type=Path, required=True)
+    p.add_argument("--truth", type=Path, required=True)
+    p.add_argument("--output-dir", type=Path, required=True)
+
     p = sub.add_parser("wire-benchmark", help=argparse.SUPPRESS)
     p.add_argument("--truth", type=Path, required=True)
-    p.add_argument("--source-dir", type=Path, required=True)
+    p.add_argument("--source-dir", type=Path)
+    p.add_argument("--trace-dir", type=Path)
     p.add_argument(
         "--benchmark-manifest",
         type=Path,
@@ -7622,10 +7705,12 @@ def main() -> None:
             args.output,
             require_provenance=args.require_provenance,
         )
+    elif args.command == "freeze-observations":
+        result = freeze_recording_observations(args.session, args.truth, args.output_dir)
     elif args.command == "wire-benchmark":
         result = wire_passage_benchmark_truth(
             args.truth,
-            source_dir=args.source_dir,
+            source_dir=args.source_dir, trace_dir=args.trace_dir,
             manifest_path=args.benchmark_manifest,
         )
     elif args.command == "init-review":

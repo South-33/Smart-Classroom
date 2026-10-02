@@ -38,7 +38,6 @@ $validationCommands = [ordered]@{
     "enrollment" = @{ Args = @("pipeline/src/smartcampus/face/validation/evaluate_enrollment_templates.py"); Summary = "Compare enrollment template strategies" }
     "record" = @{ Args = @("pipeline/src/smartcampus/cameras/validation/record_dual_camera_dataset.py"); Summary = "Record synchronized doorway cameras" }
     "inspect" = @{ Args = @("pipeline/validation/inspect_production_replay.py"); Summary = "Build the synchronized replay viewer" }
-    "passage-history" = @{ Args = @("pipeline/src/smartcampus/passage/validation/replay_passage_dataset.py"); Summary = "Read-only historical Passage replay" }
 }
 
 function Show-Help {
@@ -318,7 +317,10 @@ function Invoke-Verify {
         $failures.Add("JavaScript: pnpm is required for web verification")
     }
     else {
-        foreach ($project in @("web", "ui/dashboard")) {
+        & $runStep "Backend types" {
+            Invoke-NativeChecked "pnpm" @("--dir", "backend", "typecheck") "Backend typecheck failed"
+        }
+        foreach ($project in @("ui/enrollment", "ui/dashboard")) {
             Write-Host "Checking $project tests and build (including typechecks)..."
             & $runStep "$project tests" {
                 Invoke-NativeChecked "pnpm" @("--dir", $project, "test") "$project tests failed"
@@ -394,7 +396,7 @@ function Invoke-Doctor {
         }
     }
 
-    foreach ($path in @("config.json", "web\package.json", "jetson\deploy\jetson.ps1")) {
+    foreach ($path in @("config.json", "ui\enrollment\package.json", "backend\package.json", "jetson\deploy\jetson.ps1")) {
         if (-not (Test-Path -LiteralPath (Join-Path $repoRoot $path))) {
             $failures.Add("required project file is missing: $path")
         }
@@ -418,7 +420,7 @@ function Invoke-Doctor {
 
 function Remove-DisposableCaches {
     $targets = [System.Collections.Generic.List[string]]::new()
-    foreach ($relative in @(".pytest_cache", "tmp", "web\dist", "ui\dashboard\dist", "ui\shell\target")) {
+    foreach ($relative in @(".pytest_cache", "tmp", "ui\enrollment\dist", "ui\dashboard\dist", "ui\shell\target")) {
         $path = Join-Path $repoRoot $relative
         if (Test-Path -LiteralPath $path) { $targets.Add($path) }
     }
@@ -576,7 +578,7 @@ try {
         "verify" { Invoke-Verify }
         "web-build" {
             if (-not (Test-ExternalCommand "pnpm")) { throw "pnpm is not available on PATH." }
-            Invoke-NativeChecked "pnpm" @("--dir", "web", "build") "Web build failed"
+            Invoke-NativeChecked "pnpm" @("--dir", "ui/enrollment", "build") "Enrollment build failed"
         }
         "clean" { Remove-DisposableCaches }
         "link" { Invoke-Link }

@@ -140,42 +140,25 @@ def evaluate_runtime(
             )
 
     passage = _mapping(status.get("passage"))
-    if passage.get("enabled") is not True:
-        failures.append("Passage must be enabled in production")
-    passage_mode = str(passage.get("mode") or "").strip().lower()
-    if passage_mode not in {"pilot", "retirement_residual", "scene_crossing"}:
-        failures.append(f"Unsupported Passage mode: {passage.get('mode')!r}")
-    if not str(passage.get("candidate_id") or "").strip():
-        failures.append("Passage candidate_id is missing")
-    if not str(passage.get("model_sha256") or "").strip():
-        failures.append("Passage model_sha256 is missing")
-    if passage_mode == "retirement_residual":
-        for field, label in (
-            ("parent_model_sha256", "parent model"),
-            ("retirement_start_model_sha256", "short-start model"),
-        ):
-            if not str(passage.get(field) or "").strip():
-                failures.append(f"Passage retirement-residual {label} SHA-256 is missing")
-
-    if passage.get("shadow") is True:
-        shadow_worker = _mapping(passage.get("shadow_worker"))
-        if not shadow_worker:
-            failures.append("Passage shadow worker status is missing")
+    if passage.get("enabled") is True:
+        passage_worker = _mapping(passage.get("worker"))
+        if not passage_worker:
+            failures.append("Passage worker status is missing")
         else:
-            if shadow_worker.get("state") != "running":
+            if passage_worker.get("state") != "running":
                 failures.append(
-                    "Passage shadow worker is not running: "
-                    f"{shadow_worker.get('state')!r}"
+                    "Passage worker is not running: "
+                    f"{passage_worker.get('state')!r}"
                 )
-            if shadow_worker.get("error") not in (None, ""):
+            if passage_worker.get("error") not in (None, ""):
                 failures.append(
-                    "Passage shadow worker error: "
-                    f"{shadow_worker.get('error')}"
+                    "Passage worker error: "
+                    f"{passage_worker.get('error')}"
                 )
-            dropped = shadow_worker.get("dropped_batches")
+            dropped = passage_worker.get("dropped_batches")
             if isinstance(dropped, (int, float)) and int(dropped) > 0:
                 failures.append(
-                    "Passage shadow evidence dropped "
+                    "Passage evidence dropped "
                     f"{int(dropped)} batch(es) in this engine run"
                 )
 
@@ -272,7 +255,7 @@ def evaluate_runtime(
         "optional_features": {
             "passage_enabled": passage.get("enabled"),
             "passage_mode": passage.get("mode"),
-            "passage_candidate_id": passage.get("candidate_id"),
+            "passage_model_sha256": passage.get("model_sha256"),
         },
     }
 

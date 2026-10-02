@@ -6,7 +6,6 @@ import argparse
 from importlib import import_module
 import json
 from pathlib import Path
-import subprocess
 import sys
 from typing import Sequence
 
@@ -19,8 +18,6 @@ from .resource_policy import (
 )
 
 _REPO_ROOT = Path(__file__).resolve().parents[5]
-_VIDEO_HARNESS = _REPO_ROOT / "pipeline" / "validation" / "video_agent_harness.py"
-_VIDEO_NATIVE_HARNESS = _REPO_ROOT / "pipeline" / "validation" / "video_review_harness.py"
 _CURRENT_MANIFEST = _REPO_ROOT / "pipeline" / "validation" / "ground_truth" / "passage_current_real_benchmark.json"
 _CURRENT_REFERENCE = (
     _REPO_ROOT
@@ -30,25 +27,10 @@ _CURRENT_REFERENCE = (
 )
 
 COMMANDS = {
-    "status": (None, "Show the current reference, deployment mode, and benchmark inventory"),
+    "status": (None, "Show the current reference, deployment model, and benchmark inventory"),
     "bench": ("installed_benchmark", "Audit or score the canonical reviewed-real benchmark"),
     "train": ("scene_crossing", "Train the current model from synthetic data only"),
 }
-
-_LEGACY_REVIEW_ACTIONS = {"review", "video", "label"}
-
-
-def _run_video(args: list[str]) -> None:
-    completed = subprocess.run([sys.executable, str(_VIDEO_HARNESS), *args], check=False)
-    if completed.returncode:
-        raise SystemExit(completed.returncode)
-
-
-def _run_video_native(args: list[str]) -> None:
-    completed = subprocess.run([sys.executable, str(_VIDEO_NATIVE_HARNESS), *args], check=False)
-    if completed.returncode:
-        raise SystemExit(completed.returncode)
-
 
 def _status() -> None:
     config = json.loads((_REPO_ROOT / "config.json").read_text(encoding="utf-8-sig"))
@@ -62,9 +44,6 @@ def _status() -> None:
         "reference_model_present": _CURRENT_REFERENCE.is_file(),
         "production": {
             "enabled": passage.get("enabled"),
-            "mode": passage.get("mode"),
-            "candidate_id": passage.get("candidate_id"),
-            "shadow": passage.get("shadow"),
             "model_path": passage.get("model_path"),
         },
         "real_benchmark": {
@@ -78,16 +57,6 @@ def _status() -> None:
 
 def main(argv: Sequence[str] | None = None) -> None:
     argv = list(sys.argv[1:] if argv is None else argv)
-    if argv and argv[0] in _LEGACY_REVIEW_ACTIONS:
-        action, remaining = argv[0], argv[1:]
-        if action == "review":
-            _run_video(remaining or ["--help"])
-        elif action == "video":
-            _run_video_native(remaining or ["--help"])
-        else:
-            _run_video(["promote-passage", *(remaining or ["--help"])])
-        return
-
     parser = argparse.ArgumentParser(
         prog="dev.ps1 validate passage",
         description="Passage model and benchmark tools.",

@@ -21,7 +21,7 @@ from torch import nn
 from torch.nn import functional as F
 
 from ..types import PersonTrack
-from .scene_boundary import scene_person_features
+from .features import scene_person_features
 
 
 SAMPLE_HZ = 20.0

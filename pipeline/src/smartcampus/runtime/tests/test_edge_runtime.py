@@ -431,14 +431,6 @@ def test_production_config_projection_excludes_experiment_sections(tmp_path: Pat
     assert config.anti_spoof.max_batch_size == 6
     assert config.anti_spoof.confirm_spoof_hits == 2
     assert config.passage.enabled is True
-    assert config.passage.mode == "scene_crossing"
-    assert config.passage.model_path is not None
-    assert config.passage.model_path.endswith("scene_crossing_p043_dense_crowd_mixed_cadence.pt")
-    assert config.passage.retirement_start_model_path is None
-    assert config.passage.scene_boundary_model_path is None
-    assert config.passage.scene_cardinality_model_path is None
-    assert config.passage.candidate_id == "scene-crossing-p043-dense-crowd-mixed-cadence-shadow"
-    assert config.passage.shadow is True
 
 
 def test_production_config_rejects_single_hit_spoof_policy(tmp_path: Path) -> None:
@@ -597,177 +589,6 @@ def test_production_config_rejects_noncanonical_live_face_paths(tmp_path: Path) 
             load_production_config(path)
 
 
-def test_production_config_rejects_retired_passage_mode(tmp_path: Path) -> None:
-    payload = _production_payload()
-    payload["passage"]["mode"] = "model_free"
-    path = tmp_path / "production.json"
-    path.write_text(json.dumps(payload), encoding="utf-8")
-
-    with pytest.raises(ValueError, match="retired Passage modes"):
-        load_production_config(path)
-
-
-def test_production_config_accepts_retirement_residual_shadow(tmp_path: Path) -> None:
-    payload = _production_payload()
-    payload["passage"].update(
-        {
-            "mode": "retirement_residual",
-            "retirement_start_model_path": "models/passage-short-start.pt",
-            "scene_boundary_model_path": "models/passage-scene-boundary.pt",
-            "scene_cardinality_model_path": "models/passage-scene-cardinality.pt",
-            "shadow": True,
-        }
-    )
-    path = tmp_path / "production.json"
-    path.write_text(json.dumps(payload), encoding="utf-8")
-
-    config = load_production_config(path)
-
-    assert config.passage.mode == "retirement_residual"
-    assert config.passage.model_path is not None
-    assert config.passage.retirement_start_model_path is not None
-    assert config.passage.retirement_start_model_path.endswith("passage-short-start.pt")
-    assert config.passage.scene_boundary_model_path is not None
-    assert config.passage.scene_boundary_model_path.endswith("passage-scene-boundary.pt")
-    assert config.passage.scene_cardinality_model_path is not None
-    assert config.passage.scene_cardinality_model_path.endswith("passage-scene-cardinality.pt")
-    assert config.passage.shadow is True
-
-
-def test_production_config_accepts_shadow_marker_on_pilot(tmp_path: Path) -> None:
-    payload = _production_payload()
-    payload["passage"] = {
-        "enabled": True,
-        "mode": "pilot",
-        "model_path": "pipeline/src/smartcampus/passage/passage_current.pt",
-        "candidate_id": "pilot-film-sep17-n1p16-s917",
-        "shadow": True,
-    }
-    path = tmp_path / "production.json"
-    path.write_text(json.dumps(payload), encoding="utf-8")
-
-    config = load_production_config(path)
-    assert config.passage.mode == "pilot"
-    assert config.passage.shadow is True
-    assert config.passage.candidate_id == "pilot-film-sep17-n1p16-s917"
-
-
-def test_production_config_retirement_residual_requires_short_start_model(
-    tmp_path: Path,
-) -> None:
-    payload = _production_payload()
-    payload["passage"] = {
-        "enabled": True,
-        "mode": "retirement_residual",
-        "model_path": "models/passage_parent.pt",
-        "candidate_id": "retirement-test",
-        "shadow": True,
-    }
-    path = tmp_path / "production.json"
-    path.write_text(json.dumps(payload), encoding="utf-8")
-
-    with pytest.raises(ValueError, match="retirement_start_model_path"):
-        load_production_config(path)
-
-
-def test_production_config_rejects_scene_boundary_model_on_pilot(tmp_path: Path) -> None:
-    payload = _production_payload()
-    payload["passage"].pop("retirement_start_model_path", None)
-    payload["passage"].update(
-        {
-            "mode": "pilot",
-            "scene_boundary_model_path": "models/passage-scene-boundary.pt",
-        }
-    )
-    path = tmp_path / "production.json"
-    path.write_text(json.dumps(payload), encoding="utf-8")
-
-    with pytest.raises(ValueError, match="scene_boundary_model_path"):
-        load_production_config(path)
-
-
-def test_production_config_rejects_scene_cardinality_model_on_pilot(tmp_path: Path) -> None:
-    payload = _production_payload()
-    payload["passage"].pop("retirement_start_model_path", None)
-    payload["passage"].pop("scene_boundary_model_path", None)
-    payload["passage"].update(
-        {
-            "mode": "pilot",
-            "scene_cardinality_model_path": "models/passage-scene-cardinality.pt",
-        }
-    )
-    path = tmp_path / "production.json"
-    path.write_text(json.dumps(payload), encoding="utf-8")
-
-    with pytest.raises(ValueError, match="scene_cardinality_model_path"):
-        load_production_config(path)
-
-
-def test_production_config_scene_cardinality_requires_scene_boundary(tmp_path: Path) -> None:
-    payload = _production_payload()
-    payload["passage"] = {
-        "enabled": True,
-        "mode": "retirement_residual",
-        "model_path": "models/passage-parent.pt",
-        "retirement_start_model_path": "models/passage-short-start.pt",
-        "scene_cardinality_model_path": "models/passage-scene-cardinality.pt",
-        "candidate_id": "retirement-cardinality-without-boundary",
-        "shadow": True,
-    }
-    path = tmp_path / "production.json"
-    path.write_text(json.dumps(payload), encoding="utf-8")
-
-    with pytest.raises(ValueError, match="requires scene_boundary_model_path"):
-        load_production_config(path)
-
-
-def test_production_config_accepts_live_retirement_residual(
-    tmp_path: Path,
-) -> None:
-    payload = _production_payload()
-    payload["passage"].update(
-        {
-            "mode": "retirement_residual",
-            "retirement_start_model_path": "models/passage-short-start.pt",
-            "shadow": False,
-        }
-    )
-    path = tmp_path / "production.json"
-    path.write_text(json.dumps(payload), encoding="utf-8")
-
-    config = load_production_config(path)
-    assert config.passage.mode == "retirement_residual"
-    assert config.passage.shadow is False
-
-
-@pytest.mark.parametrize(
-    ("setting", "value"),
-    (
-        ("sequence_seconds", 2.0),
-        ("sample_hz", 4.0),
-        ("minimum_transition_ms", 100.0),
-        ("maximum_transition_ms", 8_000.0),
-        ("maximum_lateral_delta", 0.35),
-        ("minimum_confidence", 0.70),
-        ("pending_ttl_ms", 12_000.0),
-        ("doorway_lines", {"inside": [0.2, 0.8, 0.8, 0.8]}),
-    ),
-)
-def test_production_config_rejects_retired_passage_tuning_surface(
-    tmp_path: Path,
-    setting: str,
-    value: object,
-) -> None:
-    payload = _production_payload()
-    payload["passage"][setting] = value
-    path = tmp_path / "production.json"
-    path.write_text(json.dumps(payload), encoding="utf-8")
-
-    with pytest.raises(ValueError, match="track-sequence pilot"):
-        load_production_config(path)
-
-
-
 def test_production_config_rejects_enabled_passage_without_model(
     tmp_path: Path,
 ) -> None:
@@ -779,7 +600,6 @@ def test_production_config_rejects_enabled_passage_without_model(
 
     with pytest.raises(ValueError, match="requires passage.model_path"):
         load_production_config(path)
-
 
 
 @pytest.mark.skipif(not hasattr(socket, "AF_UNIX"), reason="Unix sockets are unavailable")

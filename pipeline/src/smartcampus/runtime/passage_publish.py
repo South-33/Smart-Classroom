@@ -28,11 +28,10 @@ class PassageObservationBatch:
     submitted_at: float
 
 
-class PassageShadowWorker:
-    """Bounded off-path owner for a shadow Passage runtime.
+class PassageWorker:
+    """Run Passage without delaying fresh camera inference.
 
-    Shadow execution is observational. It preserves candidate evidence when it can
-    keep up, but it never turns a slow Passage decision into camera backlog. The
+    It preserves observations when it can keep up without creating camera backlog. The
     queue is FIFO and intentionally small; overflow is surfaced as evidence loss.
     """
 
@@ -58,7 +57,7 @@ class PassageShadowWorker:
         self._lag_ms = RollingMetric()
         self._thread = threading.Thread(
             target=self._run,
-            name="passage-shadow",
+            name="passage",
             daemon=True,
         )
 
@@ -99,8 +98,7 @@ class PassageShadowWorker:
             last_drop_at = self._last_drop_at
         with self._snapshot_lock:
             result = dict(self._snapshot)
-        result["shadow"] = True
-        result["shadow_worker"] = {
+        result["worker"] = {
             "state": "failed" if error is not None else ("stopping" if self._stop else "running"),
             "queue_depth": queue_depth,
             "queue_capacity": self.max_pending_batches,

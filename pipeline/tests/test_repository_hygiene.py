@@ -44,11 +44,10 @@ def test_runtime_and_private_workspaces_are_not_tracked() -> None:
         "data/evaluation/liveness/",
         "output/",
         "tmp/",
-        "web/node_modules/",
-        "web/dist/",
     )
 
-    leaked = [path for path in tracked if path.startswith(forbidden_prefixes)]
+    leaked = [path for path in tracked if path.startswith(forbidden_prefixes)
+              or any(part in {"node_modules", "dist"} for part in Path(path).parts)]
     assert leaked == []
 
 
@@ -78,9 +77,12 @@ def test_powershell_parameter_aliases_do_not_repeat_parameter_names() -> None:
     alias_pattern = re.compile(r'^\s*\[Alias\((?P<args>.*)\)\]\s*$')
     parameter_pattern = re.compile(r'\]\s*\$(?P<name>[A-Za-z_][A-Za-z0-9_]*)\s*(?:=|,|\)|$)')
 
-    for path in sorted(PROJECT_ROOT.rglob("*.ps1")):
-        if any(part in {"node_modules", ".venv", "target", "dist"} for part in path.parts):
-            continue
+    tracked_scripts = subprocess.run(
+        ["git", "ls-files", "*.ps1"], cwd=PROJECT_ROOT,
+        check=True, capture_output=True, text=True,
+    ).stdout.splitlines()
+    for relative in tracked_scripts:
+        path = PROJECT_ROOT / relative
         pending_aliases: list[str] = []
         for line in path.read_text(encoding="utf-8-sig").splitlines():
             alias_match = alias_pattern.match(line)

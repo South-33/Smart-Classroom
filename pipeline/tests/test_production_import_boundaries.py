@@ -36,12 +36,10 @@ print(json.dumps(sorted(
 
 
 def test_runtime_doorway_recording_policy_does_not_restore_historical_pose_gate() -> None:
-    from smartcampus.passage.logic import recording_doorway_relevant as historical
     from smartcampus.runtime.doorway import recording_doorway_relevant as production
 
     far_inside = (100, 500, 300, 800)
     frame_size = (1000, 1000)
-    assert historical("inside", far_inside, frame_size, has_pose=True)
     assert not production("inside", far_inside, frame_size)
 
     assert production("inside", (100, 350, 450, 1000), frame_size)

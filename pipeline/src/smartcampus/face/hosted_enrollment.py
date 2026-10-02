@@ -445,7 +445,7 @@ def _read_env_file(path: Path) -> dict[str, str]:
 
 def _hosted_enrollment_env(env_paths: list[Path] | None = None) -> dict[str, str]:
     values: dict[str, str] = {}
-    paths = [ROOT_DIR / ".env.local", ROOT_DIR / "web" / ".env.local"] if env_paths is None else env_paths
+    paths = [ROOT_DIR / ".env.local", ROOT_DIR / "backend" / ".env.local", ROOT_DIR / "ui" / "enrollment" / ".env.local"] if env_paths is None else env_paths
     for path in paths:
         values.update(_read_env_file(path))
     values.update({key: value for key, value in os.environ.items() if value})

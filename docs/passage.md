@@ -19,7 +19,7 @@ Check the configured model and local benchmark inventory with:
 
 `status` reads local config and files; it does not attest the live Jetson. Use `jetson health` for live operation and `jetson alignment` for exact deployed-payload verification. Keep changing scores, session counts and service-health snapshots in command output or generated receipts rather than this document.
 
-The configured `scene_crossing` model currently runs with `shadow: true`, so its events are observational rather than authoritative product decisions. This is live execution, not a research stage. Passage emits anonymous events; [engineering](engineering.md#attendance-and-presence) defines the separate live-presence and named-attendance owners. Changing `shadow` alone does not connect crossings to named attendance.
+Passage runs through one bounded worker outside the camera path. `config.json` needs only `enabled` and `model_path`. Its anonymous crossings are separate from [live presence and named attendance](engineering.md#attendance-and-presence).
 
 ## Review recordings when useful
 
@@ -27,15 +27,18 @@ An agent can start with a requested date or date range. The retained Jetson arch
 
 ```powershell
 .\dev.ps1 jetson passage-review --help
-.\dev.ps1 jetson passage-review pull --date YYYY-MM-DD --count 6
+.\dev.ps1 jetson passage-review status
+.\dev.ps1 jetson passage-review pull --date YYYY-MM-DD --count 6 --watch
 .\dev.ps1 jetson passage-review save --session SESSION_ID --decisions-json '{"decisions":[...]}'
 ```
 
-Run `pull` in a background terminal so ready videos can be reviewed while later sessions prepare. Refill the local queue as needed. Finish when `pull` reports `done: true` and the queue is empty. For a date range, start with the oldest retained requested day. Session leases allow parallel reviewers without duplicate work.
+Run `pull --watch` in a background terminal: it keeps a six-session buffer filled as reviewed packages retire. Each ready video is announced immediately. Without `--watch`, pull fills one batch and returns. Finish when `pull` reports `done: true` and the queue is empty. For a date range, start with the oldest retained requested day. Session leases allow parallel reviewers without duplicate work.
 
-The prepared `review.mp4` shows **outside on the left, inside on the right**. Inspect video or exact frames with whichever media tools are available. Pixels decide crossing, direction and reviewed absence; a sparse or ambiguous view cannot prove `no_crossing`. Defer uncertainty instead of guessing. Keep candidate output hidden until truth is recorded.
+`status` derives per-day retained, completed, filtered, pending and claimed session counts from the current archive and saved review state. Use `--date YYYY-MM-DD` to focus one day and `--full` for session details. Coverage updates through `save`; there is no manually maintained session/day ledger. A completed review can contain deferred spans, and a filtered session has no truth label.
 
-Modern metadata filters the normal queue for person activity on both cameras and, when available, doorway/bottom-band bbox or pose evidence on both sides. These are navigation filters, never labels. One-sided material remains available through low-level inventory/recovery tools for deliberate diagnostics.
+The prepared `review.mp4` shows **outside on the left, inside on the right**, slowed 4× while retaining every source frame. A video model sampling at 1 FPS sees four original frames per second. Label using player seconds; `save` maps them back to original recording time. For an unclear moment, `refine --session SESSION_ID --start S --end E --inspection-fps 8` increases sampling density; its timestamps map through `passage-video map-refine-time`. Pixels decide crossing, direction and reviewed absence. Defer uncertainty instead of guessing. Keep candidate output hidden until truth is recorded.
+
+Modern metadata filters for person activity and doorway/bottom-band bbox or pose evidence on both sides within 10 seconds. The writer builds this index once. Preparation keeps those windows with two seconds of context, joins them, and records their time mapping. Omitted gaps never become reviewed negatives. Older sessions without this interval index retain their full video. These are navigation filters, never labels.
 
 Preparation rejects paired-video FPS/frame-count mismatches and a present timing index with a different row count. Pull also checks the Jetson's configured timezone and clock synchronization. Relative frame alignment comes from monotonic/source timing; unavailable older geometry or clock provenance stays unknown.
 
@@ -50,7 +53,7 @@ Save only decisions supported by the footage:
 }
 ```
 
-`save` finishes the session, writes and mirrors durable review state, freezes source-bound labels into the benchmark when eligible, releases the lease and retires disposable media. Deferred-only sessions finish without inventing truth. `--decisions <file>` and `--decisions -` also work. There is no separate normal freeze, promotion or cleanup step. Transport is selected automatically; older image/video/label commands are recovery tools, not another workflow.
+`save` finishes the session, mirrors durable review state, freezes source-bound labels and anonymous recorded observations into the benchmark, releases the lease and retires disposable media. Benchmarking reuses recorded boxes, pose, tracker state and capture timing rather than rerunning perception. Deferred-only sessions finish without inventing truth. `--decisions <file>` and `--decisions -` also work; `--timebase session` accepts already-mapped original timestamps. Transport is selected automatically; image review capabilities remain available through the same harness.
 
 ## Data ownership
 
@@ -59,11 +62,11 @@ Save only decisions supported by the footage:
 | Jetson `output/automatic_recordings/<session>/` | Original paired pixels, timing and recorder sidecars; recorder retention owns deletion |
 | `output/passage/video_reviews/<session>/` | Bounded, disposable review workspace; retired by `save` |
 | Jetson `output/passage/reviews/` | Authoritative per-session review state; preserve |
-| Laptop `output/passage/jetson_reviews/` | Durable mirror of Jetson review state/evidence; preserve |
-| `output/passage/benchmark_sources/`, `output/passage/replays/` | Exact benchmark source pairs and derived replay traces; preserve referenced roots, regenerate traces from bound source bytes when needed |
+| Laptop `output/passage/jetson_reviews/` | Durable mirror of review state and anonymous source-bound observations; preserve |
+| Manifest-referenced `output/passage/benchmark_sources/`, `output/passage/replays/` | Existing benchmark pixels/traces; preserve while referenced |
 | `pipeline/validation/ground_truth/` | Committed source-hash-bound labels and the single `passage_current_real_benchmark.json` manifest |
 
-Preserve the current model/report and any explicitly referenced reconstruction sidecars. Canonical source materializations otherwise need only the exact paired MP4s and small manifest metadata. Use `output/passage/scratch/<name>/` for temporary probes; remove rejected checkpoints, datasets and reports after recording the useful conclusion in a receipt or Git. Laptop cleanup never authorizes deleting the Jetson archive. Do not create a second archive or truth store.
+New reviews retain labels plus anonymous observations, not duplicate source videos. Existing benchmark pixels remain available for deliberate label re-audits until their referenced evidence is migrated. Preserve the current model/report and explicitly referenced reconstruction sidecars. Use `output/passage/scratch/<name>/` for temporary probes and remove rejected artifacts after recording useful conclusions. The recorder owns Jetson archive retention.
 
 ## Evaluate or improve the model
 
@@ -94,4 +97,4 @@ The P043 reference uses a compact continuous scene model with motion-qualified e
 
 The existing `training.resource_policy` chooses bounded workers, single compute threads and one heavy `train`/`bench` job at a time. Use `SMARTCAMPUS_PASSAGE_DATASET_WORKERS=1` for a quieter run. Concurrent jobs require an intentional `SMARTCAMPUS_PASSAGE_ALLOW_CONCURRENT=1` override. Machine-specific throughput measurements belong in receipts or code rationale.
 
-Historical replay is read-only through `dev.ps1 validate passage-history`. Keep retired results in Git history rather than active model routes, duplicate CLIs or research-state files. Use focused checks for runtime/harness changes, benchmark audit when changing evaluation evidence, and live health/alignment after deployment.
+Keep retired results in Git history. Use focused checks for runtime/harness changes, benchmark audit when changing evaluation evidence, and live health/alignment after deployment.
