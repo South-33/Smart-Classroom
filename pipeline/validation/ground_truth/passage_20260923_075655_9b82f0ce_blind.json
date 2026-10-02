@@ -1,0 +1,38 @@
+{
+  "events": [],
+  "hard_negative_intervals": [
+    {
+      "description": "Outside-only passby; two persons walk along outside corridor without entering doorway while classroom occupants remain inside",
+      "end_seconds": 2.0,
+      "start_seconds": 0.0
+    }
+  ],
+  "review": {
+    "candidate_output_opened_before_truth": false,
+    "kind": "video_agent_review",
+    "limits": "Only promoted reviewed findings are certified. Unreviewed spans are not claimed event-free.",
+    "reviewer_kind": "agent_visual_review",
+    "selection_integrity": "candidate_blind_navigation",
+    "source_review": "/home/jetsonnum/SmartCampus2/output/passage/reviews/20260923_075655_9b82f0ce/review.json"
+  },
+  "schema_version": 1,
+  "session_id": "20260923_075655_9b82f0ce",
+  "source_videos": {
+    "inside": {
+      "fps": 15.0,
+      "frames": 166,
+      "sha256": "c9decbb50fc088e6f3716e5ae999caa93b150fff2f7f5480d410d2ee7c3dc8f2"
+    },
+    "outside": {
+      "fps": 15.0,
+      "frames": 166,
+      "sha256": "1847c00c4ccc1517d1eaa94e40f43f5173e6b2e4a5399888bfbe5a625acd1dcf"
+    }
+  },
+  "timebase": {
+    "master_camera": "inside",
+    "master_file": "camera_a.mp4",
+    "mode": "paired_media_time",
+    "note": "Paired recorder media. Truth is limited to explicitly reviewed findings promoted from video review."
+  }
+}

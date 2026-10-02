@@ -1,0 +1,38 @@
+{
+  "events": [],
+  "hard_negative_intervals": [
+    {
+      "description": "Outside-only passby and linger; person walks along balcony railing and returns without entering doorway while classroom occupants remain inside",
+      "end_seconds": 7.5,
+      "start_seconds": 0.0
+    }
+  ],
+  "review": {
+    "candidate_output_opened_before_truth": false,
+    "kind": "video_agent_review",
+    "limits": "Only promoted reviewed findings are certified. Unreviewed spans are not claimed event-free.",
+    "reviewer_kind": "agent_visual_review",
+    "selection_integrity": "candidate_blind_navigation",
+    "source_review": "/home/jetsonnum/SmartCampus2/output/passage/reviews/20260923_073530_c994ee06/review.json"
+  },
+  "schema_version": 1,
+  "session_id": "20260923_073530_c994ee06",
+  "source_videos": {
+    "inside": {
+      "fps": 15.0,
+      "frames": 248,
+      "sha256": "97218e998b9159a9b117dfe2b74826e1631e1d6c78a176be9c91a3826bb1a89b"
+    },
+    "outside": {
+      "fps": 15.0,
+      "frames": 248,
+      "sha256": "da36c10cc236b83554c6a6f39d73fa1d4b23884868bade3595a8d723f160261a"
+    }
+  },
+  "timebase": {
+    "master_camera": "inside",
+    "master_file": "camera_a.mp4",
+    "mode": "paired_media_time",
+    "note": "Paired recorder media. Truth is limited to explicitly reviewed findings promoted from video review."
+  }
+}

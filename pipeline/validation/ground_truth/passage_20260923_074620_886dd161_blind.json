@@ -1,0 +1,40 @@
+{
+  "events": [
+    {
+      "description": "Person enters classroom from outside corridor carrying backpack",
+      "direction": "entry",
+      "end_seconds": 4.5,
+      "event_id": "entry-00000000-00004500",
+      "start_seconds": 0.0
+    }
+  ],
+  "hard_negative_intervals": [],
+  "review": {
+    "candidate_output_opened_before_truth": false,
+    "kind": "video_agent_review",
+    "limits": "Only promoted reviewed findings are certified. Unreviewed spans are not claimed event-free.",
+    "reviewer_kind": "agent_visual_review",
+    "selection_integrity": "candidate_blind_navigation",
+    "source_review": "/home/jetsonnum/SmartCampus2/output/passage/reviews/20260923_074620_886dd161/review.json"
+  },
+  "schema_version": 1,
+  "session_id": "20260923_074620_886dd161",
+  "source_videos": {
+    "inside": {
+      "fps": 15.0,
+      "frames": 220,
+      "sha256": "b54e54b9ed669cd0ce0f0a020eebd8b9a303bf98d6d5fc430e98a80bfcfa9a4e"
+    },
+    "outside": {
+      "fps": 15.0,
+      "frames": 220,
+      "sha256": "7b0f17ea8e98874e07ad17fb2c40e8c6046c00a5c4841c0a2e9fc70c9d688f9b"
+    }
+  },
+  "timebase": {
+    "master_camera": "inside",
+    "master_file": "camera_a.mp4",
+    "mode": "paired_media_time",
+    "note": "Paired recorder media. Truth is limited to explicitly reviewed findings promoted from video review."
+  }
+}

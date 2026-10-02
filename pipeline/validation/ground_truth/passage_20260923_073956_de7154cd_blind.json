@@ -1,0 +1,38 @@
+{
+  "events": [],
+  "hard_negative_intervals": [
+    {
+      "description": "Outside-only lingering and passby along corridor; no doorway crossing while classroom occupants remain inside",
+      "end_seconds": 7.0,
+      "start_seconds": 0.0
+    }
+  ],
+  "review": {
+    "candidate_output_opened_before_truth": false,
+    "kind": "video_agent_review",
+    "limits": "Only promoted reviewed findings are certified. Unreviewed spans are not claimed event-free.",
+    "reviewer_kind": "agent_visual_review",
+    "selection_integrity": "candidate_blind_navigation",
+    "source_review": "/home/jetsonnum/SmartCampus2/output/passage/reviews/20260923_073956_de7154cd/review.json"
+  },
+  "schema_version": 1,
+  "session_id": "20260923_073956_de7154cd",
+  "source_videos": {
+    "inside": {
+      "fps": 15.0,
+      "frames": 256,
+      "sha256": "25b143242254b732f70b338e178f39ac803a1a1bee48de3442a4f0a85cc74487"
+    },
+    "outside": {
+      "fps": 15.0,
+      "frames": 256,
+      "sha256": "fafcb900550118e54c6c309f6845f3b112537a173e14527388e6210449687248"
+    }
+  },
+  "timebase": {
+    "master_camera": "inside",
+    "master_file": "camera_a.mp4",
+    "mode": "paired_media_time",
+    "note": "Paired recorder media. Truth is limited to explicitly reviewed findings promoted from video review."
+  }
+}

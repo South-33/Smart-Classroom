@@ -1,0 +1,40 @@
+{
+  "events": [
+    {
+      "description": "Person with backpack enters classroom from outside",
+      "direction": "entry",
+      "end_seconds": 2.5,
+      "event_id": "entry-00000000-00002500",
+      "start_seconds": 0.0
+    }
+  ],
+  "hard_negative_intervals": [],
+  "review": {
+    "candidate_output_opened_before_truth": false,
+    "kind": "video_agent_review",
+    "limits": "Only promoted reviewed findings are certified. Unreviewed spans are not claimed event-free.",
+    "reviewer_kind": "agent_visual_review",
+    "selection_integrity": "candidate_blind_navigation",
+    "source_review": "/home/jetsonnum/SmartCampus2/output/passage/reviews/20260923_072022_7c1d792a/review.json"
+  },
+  "schema_version": 1,
+  "session_id": "20260923_072022_7c1d792a",
+  "source_videos": {
+    "inside": {
+      "fps": 15.0,
+      "frames": 203,
+      "sha256": "6f6b9b683b09cf2ef748982b669c7c40a07e6f3334d4325af55df93d59aef172"
+    },
+    "outside": {
+      "fps": 15.0,
+      "frames": 203,
+      "sha256": "8886a47e56e50a3bc6324d9aded35cc6c224681ed6321f3bb6b931152d6d8f3d"
+    }
+  },
+  "timebase": {
+    "master_camera": "inside",
+    "master_file": "camera_a.mp4",
+    "mode": "paired_media_time",
+    "note": "Paired recorder media. Truth is limited to explicitly reviewed findings promoted from video review."
+  }
+}
