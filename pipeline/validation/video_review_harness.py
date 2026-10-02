@@ -82,6 +82,8 @@ def _clip_filename(index: int, sources: Mapping[str, Any], timing: Mapping[str, 
 def _refinement_filename(metadata: Mapping[str, Any]) -> str:
     binding = {"sources": metadata["source_clips"], "start": metadata["overview_start_seconds"],
                "end": metadata["overview_end_seconds"], "fps": metadata["inspection_fps"]}
+    if metadata.get("crop") is not None:
+        binding["crop"] = metadata["crop"]
     token = hashlib.sha256(json.dumps(binding, sort_keys=True).encode()).hexdigest()[:20]
     return f"refine-{token}.mp4"
 
@@ -683,21 +685,27 @@ def refine_review_video(
     inspection_fps: float = 4.0,
     overwrite: bool = False,
     media: str | None = None,
+    crop: Sequence[float] | None = None,
 ) -> dict[str, Any]:
-    """Slow one short overview window for denser temporal inspection."""
+    """Cut/replay source-bound footage, optionally adding an enlarged detail view."""
     if not math.isfinite(start_seconds):
         raise ValueError("start_seconds must be finite")
     if not math.isfinite(end_seconds) or end_seconds <= start_seconds:
         raise ValueError("end_seconds must be greater than start_seconds")
     if inspection_fps not in (1, 4, 8):
         raise ValueError("inspection_fps must be 1, 4 or 8")
+    if crop is not None:
+        crop = list(map(float, crop))
+        if (len(crop) != 4 or not all(math.isfinite(value) for value in crop)
+                or not (0 <= crop[0] < 1 and 0 <= crop[1] < 1 and 0 < crop[2] <= 1 - crop[0] and 0 < crop[3] <= 1 - crop[1])):
+            raise ValueError("crop requires normalized X Y WIDTH HEIGHT inside the paired picture")
     package_file, package = _load_package(package_path)
     package["last_used_unix"] = time.time()
     _write_json(package_file, package)
-    overview_offset, _, _ = _media_coordinates(package_file, package, media)
+    overview_offset, input_density, _ = _media_coordinates(package_file, package, media)
     source_media = media or (package.get("clips") or [package["video"]])[0]["path"]
-    global_start = max(0.0, overview_offset + start_seconds)
-    global_end = min(float(package["timing"]["review_duration_seconds"]), overview_offset + end_seconds)
+    global_start = max(0.0, overview_offset + start_seconds * input_density)
+    global_end = min(float(package["timing"]["review_duration_seconds"]), overview_offset + end_seconds * input_density)
     if global_end <= global_start:
         raise ValueError("refinement interval is outside the review footage")
     sources = []
@@ -709,7 +717,7 @@ def refine_review_video(
             sources.append((clip, left - float(clip.get("overview_start_seconds", 0)), right - left))
     source_clips = {clip["path"]: clip["sha256"] for clip, _, _ in sources}
     filename = _refinement_filename({"source_clips": source_clips, "overview_start_seconds": global_start,
-                                     "overview_end_seconds": global_end, "inspection_fps": inspection_fps})
+                                     "overview_end_seconds": global_end, "inspection_fps": inspection_fps, "crop": crop})
     output_path = package_file.parent / "refinements" / filename
     metadata_path = output_path.with_suffix(".json")
     if output_path.is_file() and metadata_path.is_file() and not overwrite:
@@ -720,6 +728,7 @@ def refine_review_video(
             and float(prior.get("start_seconds", -1)) == start_seconds
             and float(prior.get("end_seconds", -1)) == end_seconds
             and float(prior.get("inspection_fps", -1)) == inspection_fps
+            and prior.get("crop") == crop
         ):
             prior["cache_reused"] = True
             return prior
@@ -732,7 +741,20 @@ def refine_review_video(
         command += ["-i", str(package_file.parent / clip["path"])]
         filters.append(f"[{i}:v]trim=start={start:.9f}:duration={duration:.9f},setpts=PTS-STARTPTS[part{i}]")
     labels = "".join(f"[part{i}]" for i in range(len(sources)))
-    filters.append(f"{labels}concat=n={len(sources)}:v=1:a=0,fps={overview_slowdown:g}:round=up:eof_action=pass,setpts=N/(1*TB)[refined]")
+    filters.append(f"{labels}concat=n={len(sources)}:v=1:a=0,fps={overview_slowdown:g}:round=up:eof_action=pass,setpts=N/(1*TB)[selected]")
+    if crop is not None:
+        width, height = int(package["video"]["width"]), int(package["video"]["height"])
+        band = max(12, round(width / 48)) * 3 + 8 if package["timing"].get("source_clock") else 0
+        x, y, w, h = crop
+        crop_width = max(2, round(width * w / 2) * 2)
+        crop_height = max(2, round((height - band) * h / 2) * 2)
+        left = min(round(width * x / 2) * 2, width - crop_width)
+        top = band + min(round((height - band) * y / 2) * 2, height - band - crop_height)
+        filters += ["[selected]split=2[context][detail]",
+                    f"[detail]crop={crop_width}:{crop_height}:{left}:{top},scale={width}:-2[zoom]",
+                    "[context][zoom]vstack=inputs=2[refined]"]
+    else:
+        filters.append("[selected]null[refined]")
     command += [
         "-filter_complex_threads", "1", "-filter_complex", ";".join(filters), "-map", "[refined]", "-an",
         "-r", "1", "-vsync", "cfr",
@@ -761,6 +783,7 @@ def refine_review_video(
         "start_seconds": start_seconds,
         "end_seconds": end_seconds,
         "inspection_fps": inspection_fps,
+        "crop": crop,
         "slowdown_factor": overview_slowdown,
         "refined_duration_seconds": refined_meta["duration_seconds"],
         "refined_bytes": refined_meta["bytes"],
@@ -1175,15 +1198,15 @@ def _compact_prepare(package: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def agent_prompt() -> str:
-    return """Check status once, pull a batch, watch, save, repeat. Use dev.ps1 jetson passage-review.
-Read docs/passage.md's review section for the JSON example. Do not inventory the codebase, inspect candidate model output, or edit the harness during a review run.
-Watch every video listed for a session directly. LEFT is outside, RIGHT is inside. A session is a recorder file, not a person or crossing. Each prepared video covers one continuous metadata-selected window; long windows stay intact.
-You choose how to inspect: watch as-is, or refine --session ID --media FILE --start S --end E --inspection-fps 1|4|8 to cut/replay a useful interval. Start/end are player seconds relative to FILE; they can extend into adjacent package clips, including negative start for preceding context. Default density is 4 source frames/sec for a 1 FPS consumer; 8 gives a closer look when source frames exist. Refinement is optional. There is no playback-duration limit.
-Label one entry or exit per physical crossing, including repeats and multiple people. Also label explicitly watched no_crossing spans; defer unclear spans with a plain-language reason. Do not require a visibility gap.
-Copy the printed recorded timestamps into start_at/end_at (date, milliseconds, timezone). Equal bounds mark one frame; wider bounds express crossing-time uncertainty. If the printed wall clock is unavailable, use printed start_frame/end_frame. Never calculate source time from playback seconds.
-Set tracks to the printed T references you visually establish belong to the same crossing person. Temporal overlap is only a lookup aid, not same-person evidence. Leave uncertain associations unassigned. Bound a reused tracker with {ref,start_at,end_at}. Optional count is for an inseparable group, not separate identifiable people. Use notes/details for useful scenario observations.
-If a crossing is cut off at the physical source-file edge, pull the neighboring recording with pull --session ID, or defer. Never assume a clip ending means a crossing ended.
-Save JSON through save --decisions FILE. For multi-video sessions, list all watched original filenames in reviewed_media. Decisions name their exact media; refinements use their returned relative path. Use replace:true only after re-reviewing a session to replace its old labels. Saving keeps labels/anonymous metadata, updates coverage, and retires disposable videos only after durable success. A failed save leaves footage for retry. Real recordings are evaluation evidence, never training data."""
+    return """Use dev.ps1 jetson passage-review. Read only docs/passage.md's review section for the inline JSON example.
+1. Check status once; use the requested day, otherwise the oldest pending day.
+2. Start pull --date YYYY-MM-DD --count 6 --watch in a background terminal. It downloads sequentially and refills the buffer. Watch each ready session while the rest download; do not wait for the whole batch.
+3. Watch every listed video, label it, then save --decisions-json $json. Save retains labels/anonymous observations, updates coverage, and deletes local review footage after success. Failed saves preserve footage for retry. No scratch decision file or manual ledger is needed.
+4. Take the next ready session. Move to the next pending day when pull reports done and the buffer is empty.
+LEFT is outside; RIGHT is inside. Copy printed source timestamps into start_at/end_at, including milliseconds/timezone; never calculate source time from slowed playback. Equal bounds mark one frame; wider bounds express uncertainty. If no recorded clock exists, use printed start_frame/end_frame.
+Label one entry/exit per crossing, including repeats and overlapping people. Label explicitly watched no_crossing spans; defer unclear spans. tracks contains printed T references visually belonging to that same person; leave uncertain links unassigned. Bound reused trackers with {ref,start_at,end_at}. notes/details accept useful observations; count handles inseparable groups.
+Optional refine --session ID --media FILE --start S --end E --inspection-fps 1|4|8 cuts/replays footage using local player seconds. --crop X Y WIDTH HEIGHT adds zoom below the original view/clock; coordinates are normalized to the paired picture (outside: 0 0 0.5 1). Clipped source edges need neighboring footage via pull --session ID or defer.
+List all watched original filenames in reviewed_media; each decision names its exact media. Re-review before replace:true. Do not edit the harness, inventory code, or inspect candidate predictions. Real footage is evaluation evidence; training stays synthetic."""
 
 
 def main() -> None:
@@ -1222,12 +1245,14 @@ def main() -> None:
     p.add_argument("--end", type=float, required=True)
     p.add_argument("--frames", type=int, default=16)
 
-    p = sub.add_parser("refine", help="slow one short suspicious overview window for denser inspection")
+    p = sub.add_parser("refine", help="cut/replay footage at chosen density, optionally adding a zoomed detail")
     p.add_argument("--package", type=Path, required=True)
     p.add_argument("--start", type=float, required=True)
     p.add_argument("--end", type=float, required=True)
     p.add_argument("--inspection-fps", type=float, default=4.0)
     p.add_argument("--media")
+    p.add_argument("--crop", type=float, nargs=4, metavar=("X", "Y", "WIDTH", "HEIGHT"),
+                   help="normalized paired-picture rectangle; keeps original view/clock above enlarged detail")
     p.add_argument("--overwrite", action="store_true")
 
     p = sub.add_parser("map-refine-time", help="map slowed-refinement time back to canonical session time")
@@ -1304,6 +1329,7 @@ def main() -> None:
             inspection_fps=args.inspection_fps,
             overwrite=args.overwrite,
             media=args.media,
+            crop=args.crop,
         ), indent=2))
     elif args.command == "map-refine-time":
         result = {"start": map_refinement_time(args.refinement, args.refine_time)}

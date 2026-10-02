@@ -182,6 +182,41 @@ def test_refine_keeps_long_requested_footage(tmp_path: Path) -> None:
     assert map_refinement_time(Path(refined["path"]), 200)["session_seconds"] == pytest.approx(25)
 
 
+def test_zoom_and_repeated_refinement_keep_source_clock_and_context(tmp_path: Path) -> None:
+    session = tmp_path / "source"
+    session.mkdir()
+    for name in ("camera_a.mp4", "camera_b.mp4"):
+        _write_video(session / name, fps=10, frames=40)
+    _write_timing(session / "timing.jsonl", frames=40, fps=10)
+    directory = tmp_path / "review"
+    package = prepare_review_video(session, directory)
+    first = refine_review_video(directory, media=package["video"]["path"],
+                                start_seconds=4, end_seconds=12, inspection_fps=8)
+    # Four player seconds in an 8-density replay cover half a source second.
+    zoom = refine_review_video(directory, media=Path(first["path"]).relative_to(directory).as_posix(),
+                               start_seconds=4, end_seconds=8, inspection_fps=4, crop=(0, 0, .5, 1))
+    assert zoom["overview_start_seconds"] == pytest.approx(6)
+    assert zoom["overview_end_seconds"] == pytest.approx(8)
+    assert map_refinement_time(Path(zoom["path"]), 1)["session_seconds"] == pytest.approx(1.75)
+    capture = cv2.VideoCapture(zoom["path"])
+    ok, frame = capture.read()
+    capture.release()
+    assert ok
+    assert frame.shape[1] == package["video"]["width"]
+    assert frame.shape[0] > package["video"]["height"]  # The original view/clock stays above zoom.
+    cropped_media = Path(zoom["path"]).relative_to(directory).as_posix()
+    result = map_review_decisions(directory, {"media": cropped_media, "decisions": [
+        {"truth": "entry", "start_frame": 15, "end_frame": 19}]})
+    assert result["decisions"][0]["start_seconds"] == pytest.approx(1.5)
+    assert result["decisions"][0]["end_seconds"] == pytest.approx(2)
+    metadata = Path(zoom["path"]).with_suffix(".json")
+    altered = json.loads(metadata.read_text())
+    altered["crop"] = [.5, 0, .5, 1]
+    metadata.write_text(json.dumps(altered))
+    with pytest.raises(ValueError, match="binding changed"):
+        map_refinement_time(Path(zoom["path"]), 1)
+
+
 def test_clean_packages_only_removes_marked_disposable_packages(tmp_path: Path) -> None:
     root = tmp_path / "video_reviews"
     session = tmp_path / "session"
