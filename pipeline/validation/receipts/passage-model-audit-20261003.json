@@ -1,0 +1,275 @@
+{
+  "schema_version": 1,
+  "date": "2026-10-03",
+  "scope": "Read-only diagnosis of the configured Passage model using a frozen 33-session snapshot while another agent continued labeling.",
+  "source_git_head": "4510b4a",
+  "production_config_changed": false,
+  "weights_or_operating_settings_changed": false,
+  "training_run": false,
+  "evidence": {
+    "manifest_snapshot": {
+      "path": "output/passage/architecture-audit-20261003-manifest.json",
+      "sha256": "5a9e4d003ac8cdbeadca1e5458979260b4cc2973bb46b644b6bdf358cde095ba"
+    },
+    "benchmark_report": {
+      "path": "output/passage/architecture-audit-20261003-current.json",
+      "sha256": "7e44dc2fe64485d9906a6f42db57237e543550ece57b558463f78a84d2edf0f9"
+    },
+    "session_ids": [
+      "20260923_071725_e6362a98",
+      "20260923_072022_7c1d792a",
+      "20260923_072151_22aa9835",
+      "20260923_072804_1a5648fb",
+      "20260923_073023_cf22e30c",
+      "20260923_073724_9ebf650c",
+      "20260923_074333_04964485",
+      "20260923_074620_886dd161",
+      "20260923_074900_dbdbe15e",
+      "20260923_075144_2a5aa0d8",
+      "20260923_075209_87c0284c",
+      "20260923_075333_4591472b",
+      "20260923_075556_2a3f219f",
+      "20260923_075905_13ba9252",
+      "20260923_080100_df2b5f35",
+      "20260923_080113_d395f955",
+      "20260923_080953_b1d335a0",
+      "20260923_083353_8a514ddc",
+      "20260923_085834_94f2111b",
+      "20260923_085835_7d36618b",
+      "20260923_090339_f1fc32d7",
+      "20260923_090435_ae250d5b",
+      "20260923_092139_8c05a946",
+      "20260923_092235_e297fbb6",
+      "20260923_095203_f1e626c9",
+      "20260923_100938_e11c0284",
+      "20260923_102137_6b2ea0ba",
+      "20260925_100345_2b6288b1",
+      "20260925_100948_62f0f45f",
+      "20260925_101007_9f5c8636",
+      "20260925_101025_c4214ef7",
+      "20260925_101035_b960532a",
+      "20260925_102213_7df76f77"
+    ],
+    "reviewed_sessions_by_day": {
+      "20260923": 27,
+      "20260925": 6
+    },
+    "truth_by_direction": {
+      "entry": 27,
+      "exit": 18
+    },
+    "events_with_reviewed_track_links": 45,
+    "hard_negative_intervals": 24,
+    "provenance_audit": {
+      "valid": true,
+      "errors": [],
+      "warnings": []
+    },
+    "limitation": "Selected candidate-blind review windows, all marked diagnostic. These metrics do not establish full-day or population reliability; eight predictions outside reviewed coverage remain unlabelled."
+  },
+  "model": {
+    "path": "pipeline\\src\\smartcampus\\passage\\scene_crossing_p043_dense_crowd_mixed_cadence.pt",
+    "sha256": "92ebb90958fa36b263039b2a3f5fc910b27bbe8471f589dd04f0671064618ac9",
+    "parameters": 209348,
+    "architecture": {
+      "base_person_dim": 68,
+      "camera_meta_dim": 4,
+      "camera_roles": [
+        "inside",
+        "outside"
+      ],
+      "decision_delay_ms": 700.0,
+      "decoder_policy": "independent_lane_sigmoid_local_peak_with_min_peak_prominence",
+      "dilations": [
+        1,
+        2,
+        4,
+        8,
+        16,
+        32
+      ],
+      "event_lane_reuse_ms": 600.0,
+      "event_lanes": [
+        "primary",
+        "overflow"
+      ],
+      "lost_tracklet_max_age_ms": 1500.0,
+      "lost_tracklet_policy": "recent_lost_sfsort_tokens_motion_marker",
+      "max_camera_age_ms": 300.0,
+      "max_people": 8,
+      "max_track_states_per_slot": 32,
+      "motion_dim": 25,
+      "motion_history_max_states": 48,
+      "motion_horizons_ms": [
+        250.0,
+        750.0,
+        1250.0
+      ],
+      "motion_max_gap_ms": 1500.0,
+      "output_contract": "directional_reusable_two_lane_binary_logits",
+      "peak_prominence": 0.3,
+      "peak_refractory_ms": 150.0,
+      "person_dim": 93,
+      "person_embed_dim": 32,
+      "person_pooling": "sum_mean_max_plus_learned_set_slots",
+      "person_set_slots": 4,
+      "sample_hz": 20.0,
+      "sample_policy": "phase_locked_latest_only",
+      "temporal_normalization": "per_timestep_layernorm"
+    }
+  },
+  "reviewed_event_metrics": {
+    "ambiguous_emitted_events": 0,
+    "duplicates": 2,
+    "emitted_events": 36,
+    "f1": 0.684932,
+    "fn": 20,
+    "fp": 3,
+    "precision_on_reviewed_event_coverage": 0.892857,
+    "recall": 0.555556,
+    "tp": 25,
+    "truth_events": 45,
+    "unlabelled_emitted_events": 8,
+    "wrong_direction": 0
+  },
+  "training_receipt": {
+    "path": "output/passage/scene-crossing-p043-dense-crowd-mixed-cadence-train.json",
+    "sha256": "54554716e07eb383dd2cc72a969d6009873a8ffbc044b31dbbc4b0360857cab3",
+    "worlds": 1492,
+    "truth_events": 1870,
+    "explicit_reconstruction_case_ids": [],
+    "reconstruction_worlds_per_family": 0,
+    "observability_note": "The receipt marks 153 events unobservable using a legacy per-track boundary diagnostic. That alone does not prove the joint-scene model lacks usable information; do not discard them or change supervision without a causal observation comparison."
+  },
+  "jetson_sample": {
+    "sampled_at_utc": "2026-10-02 22:32 UTC",
+    "model_sha256": "92ebb90958fa36b263039b2a3f5fc910b27bbe8471f589dd04f0671064618ac9",
+    "worker_compute_ms": {
+      "current_2s": 6.534,
+      "p50_30s": 6.221,
+      "p95_30s": 16.616,
+      "lifetime_mean": 6.235,
+      "lifetime_min": 0.248,
+      "lifetime_max": 155.095,
+      "lifetime_count": 1675736
+    },
+    "worker_lag_ms": {
+      "current_2s": 6.926,
+      "p50_30s": 6.589,
+      "p95_30s": 17.46,
+      "lifetime_mean": 6.672,
+      "lifetime_min": 0.495,
+      "lifetime_max": 421.41,
+      "lifetime_count": 1675736
+    },
+    "forward_lifetime_mean_ms": 6.254,
+    "active_track_buffers": 0,
+    "limitation": "Live 30-second status window with no person tokens. This already exceeds the requested 5 ms target; it is not a crowded-load benchmark or a kernel-only measurement."
+  },
+  "findings": [
+    {
+      "mechanism": "Near-camera traversal with busy background and closely spaced exits",
+      "real_session": "20260923_085835_7d36618b",
+      "result": {
+        "ambiguous_emitted_events": 0,
+        "duplicates": 0,
+        "emitted_events": 0,
+        "f1": null,
+        "fn": 5,
+        "fp": 0,
+        "precision_on_reviewed_event_coverage": null,
+        "recall": 0.0,
+        "tp": 0,
+        "truth_events": 5,
+        "unlabelled_emitted_events": 0,
+        "wrong_direction": 0
+      },
+      "exit_peak_probabilities": [
+        0.395135,
+        0.25159,
+        0.262616,
+        0.153967,
+        0.24187
+      ],
+      "interpretation": "All five exit peaks remain below the frozen 0.45 primary threshold. Missing model evidence is present before settlement; these five failures are not explained solely by a decoder veto.",
+      "visual_check": "Native paired source frames before, during and after the crossings show severe near-field clipping, brief hidden intervals, background motion and two people crossing close together."
+    },
+    {
+      "mechanism": "Confidence-first person admission",
+      "source": "pipeline/src/smartcampus/passage/scene_crossing.py:_pack_people",
+      "budget_per_camera": 8,
+      "maximum_observed_inside_population_in_crowd_case": 15,
+      "events_with_subject_dropped_in_any_frame": 6,
+      "events_with_subject_dropped_during_bottom_contact": 4,
+      "interpretation": "Counts use the label interval plus 30 source frames on each side. Dropped crossing-subject frames are sparse; admission loss is real but does not explain all missed crossings. The capped admitted count also feeds camera metadata and _record_support count edges, hiding true population changes above eight. Recent lost tokens are only admitted when active tokens leave room."
+    },
+    {
+      "mechanism": "Synthetic crowd population is limited to the runtime input budget",
+      "source": "pipeline/src/smartcampus/passage/training/crowded_worlds.py:generate_dense_crowd_worlds",
+      "actor_count_range": [
+        6,
+        8
+      ],
+      "crowd_side_for_exit_patterns": "outside (destination); source-side inside crowding is absent from this dedicated family",
+      "interpretation": "The physical world should cover populations larger than the model budget, including source-side crowding and admission churn, rather than hide those regimes from training. Other curriculum families exist; this finding does not claim all source-crowding coverage is absent."
+    },
+    {
+      "mechanism": "Perception and camera fidelity need validation against current production outputs",
+      "source": "pipeline/src/smartcampus/passage/training/geometry.py and synthetic.py",
+      "inside_fov_pitch_status": "Active geometry uses assumed 120-degree inside HFOV and 10-degree pitch; these are not verified optical calibration.",
+      "pose_profile_basis": "Older RTMPose presence/confidence semantics; production now uses YOLO pose.",
+      "pose_comparison": {
+        "scope": "One crowded real recording versus six deterministic generic synthetic dense-crowd worlds, near-bottom boxes only. This compares output semantics, not aggregate detector accuracy.",
+        "seed": 20261003,
+        "real": {
+          "near_bottom_person_rows": 12433,
+          "joints": 211361,
+          "mean_confidence": 0.5027,
+          "confident_joints": 127318,
+          "confident_joints_outside_image": 0,
+          "outside_fraction_of_confident": 0.0
+        },
+        "synthetic": {
+          "near_bottom_person_rows": 4627,
+          "joints": 78659,
+          "mean_confidence": 0.3546,
+          "confident_joints": 54452,
+          "confident_joints_outside_image": 0,
+          "outside_fraction_of_confident": 0.0
+        }
+      },
+      "interpretation": "The confidence difference is a bounded diagnostic with different physical populations, not proof that pose causes the misses or an instruction to set a mean confidence constant."
+    },
+    {
+      "mechanism": "Outside passby with independent seated activity inside",
+      "real_session": "20260925_100948_62f0f45f",
+      "result": "One false entry in a reviewed no-crossing interval.",
+      "visual_check": "Paired source frames 0, 30, 45, 60 and 85 show an outside person leaving the view while the existing inside people remain seated. A seated person box can touch the image bottom.",
+      "interpretation": "Paired bottom contact is useful navigation and cannot establish traversal. Reconstruct matched passby/seated negatives as well as true crossing families."
+    },
+    {
+      "mechanism": "Pooling before learned temporal processing",
+      "status": "Architectural hypothesis, not an established cause or a promoted replacement.",
+      "interpretation": "Current per-track motion features help, but scene pooling can mix people before learned history. Compare a trace-preserving representation with a wider baseline on the same reconstructed controls; previous per-track experiments did not establish a real replacement."
+    },
+    {
+      "mechanism": "Recording clock normalization",
+      "source": "pipeline/src/smartcampus/passage/training/installed_evaluation.py:evaluate_installed_scene_crossing",
+      "interpretation": "Reviewed source frame/media bounds are mapped onto original capture cadence once before scoring. Video slowdown is not an explanation for the five zero-emission crowded exits."
+    }
+  ],
+  "recommended_next_work": [
+    "Begin model diagnosis now; the current reviewed failures are sufficient. Continue reviewing varied days, positive mechanisms and negative time, rather than wait for the whole archive.",
+    "Use one fixed crowded-exit world and a matched outside-passby/inside-activity control to explain current failures at the production feature boundary before expanding their families.",
+    "Validate camera/box/pose/cadence fidelity and causal supervision; vary physical populations beyond the person budget without copying recorded feature tapes into training.",
+    "Compare justified changes to admission, representation, supervision or decoder against capacity-only scaling. Select weights/settings on fresh synthetic runtime outcomes and then freeze them for real replay.",
+    "Profile and optimize the complete bounded Jetson worker before enlarging the model. A 209k-parameter network is already above the requested budget on the measured live path."
+  ],
+  "quality_targets": {
+    "status": "Initial goals, not achieved claims or routine deployment gates.",
+    "reviewed_precision": 0.99,
+    "reviewed_recall": 0.95,
+    "jetson_worker_p99_ms": 5.0,
+    "event_delay": "A short bounded delay is acceptable; report physical crossing to emission separately from compute time."
+  }
+}
