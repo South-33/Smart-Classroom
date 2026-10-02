@@ -118,6 +118,30 @@ def test_settled_event_scoring_counts_duplicate_and_wrong_direction() -> None:
     assert metrics["fn"] == 0
 
 
+@pytest.mark.parametrize("predictions, expected", [(1, (1, 0, 1)), (2, (2, 0, 0)), (3, (2, 1, 0))])
+def test_overlapping_crossings_match_one_to_one(predictions: int, expected: tuple) -> None:
+    truth = _truth()
+    truth["events"].append({**truth["events"][0], "event_id": "exit-2"})
+    events = [SettledEvent(stream_id="session", direction="exit", emitted_at_ms=2500 + index * 50,
+                          evidence_ids=(str(index),), evidence_timestamps_ms=(2200 + index * 25,), settlement="paired")
+              for index in range(predictions)]
+    result = _score_settled_events(events, truth)
+    assert (result["tp"], result["fp"], result["fn"]) == expected
+    assert result["ambiguous_emitted_events"] == 0
+    matched = [row["matched_truth_event_id"] for row in result["events"] if row["outcome"] == "tp"]
+    assert len(matched) == len(set(matched))
+
+
+def test_overlapping_matching_preserves_events_with_only_one_possible_truth() -> None:
+    truth = _truth()
+    truth["events"].append({"event_id": "exit-2", "direction": "exit", "start_seconds": 2.2, "end_seconds": 2.8})
+    events = [SettledEvent(stream_id="session", direction="exit", emitted_at_ms=at + 700,
+                          evidence_ids=(str(at),), evidence_timestamps_ms=(at,), settlement="paired") for at in (2210, 2010)]
+    result = _score_settled_events(events, truth)
+    assert (result["tp"], result["fp"], result["fn"]) == (2, 0, 0)
+    assert result["events"][1]["matched_truth_event_id"] == "exit-1"
+
+
 def test_legacy_joint_trace_resamples_source_frames_onto_master_clock() -> None:
     truth = {
         "source_videos": {

@@ -1,5 +1,5 @@
 from __future__ import annotations
-from collections import Counter, defaultdict
+from collections import Counter
 from copy import deepcopy
 import gzip
 import json
@@ -77,9 +77,7 @@ def _settled_event_truth_status(
         if evidence_seconds and all(start_s <= value <= end_s for value in evidence_seconds):
             negative_matches.append(index)
 
-    if len(positive_matches) > 1:
-        status = "ambiguous_multiple_positive_truth"
-    elif positive_matches:
+    if positive_matches:
         status = "positive_candidate"
     elif wrong_direction_matches:
         status = "wrong_direction_candidate"
@@ -103,7 +101,6 @@ def _score_settled_events(
     """Score settled events only where human review establishes event truth."""
 
     rows: list[dict[str, Any]] = []
-    candidates_by_truth: defaultdict[str, list[int]] = defaultdict(list)
     for index, event in enumerate(events):
         truth_status = _settled_event_truth_status(event, truth)
         row = {
@@ -115,32 +112,33 @@ def _score_settled_events(
             **truth_status,
         }
         rows.append(row)
-        if truth_status["status"] == "positive_candidate":
-            candidates_by_truth[truth_status["positive_matches"][0]].append(index)
-
-    matched_event_indices: set[int] = set()
-    matched_truth_ids: set[str] = set()
-    duplicate_indices: set[int] = set()
     truth_by_id = {str(event["event_id"]): event for event in truth.get("events", [])}
-    for event_id, candidate_indices in candidates_by_truth.items():
-        truth_event = truth_by_id[event_id]
-        midpoint_ms = 500.0 * (
-            float(truth_event["start_seconds"]) + float(truth_event["end_seconds"])
-        )
-        winner = min(
-            candidate_indices,
-            key=lambda index: (
-                min(
-                    abs(float(value) - midpoint_ms)
-                    for value in events[index].evidence_timestamps_ms
-                ),
-                float(events[index].emitted_at_ms),
-                index,
-            ),
-        )
-        matched_event_indices.add(winner)
-        matched_truth_ids.add(event_id)
-        duplicate_indices.update(index for index in candidate_indices if index != winner)
+    def distance(index: int, event_id: str) -> float:
+        event = truth_by_id[event_id]
+        midpoint = 500.0 * (float(event["start_seconds"]) + float(event["end_seconds"]))
+        return min(abs(float(at) - midpoint) for at in events[index].evidence_timestamps_ms)
+
+    candidates = {index: sorted(row["positive_matches"], key=lambda event_id: (distance(index, event_id), event_id))
+                  for index, row in enumerate(rows) if row["positive_matches"]}
+    assigned: dict[str, int] = {}
+    def match(index: int, visited: set[str]) -> bool:
+        # Augmenting paths preserve maximum cardinality when review intervals overlap.
+        for event_id in candidates[index]:
+            if event_id in visited:
+                continue
+            visited.add(event_id)
+            if event_id not in assigned or match(assigned[event_id], visited):
+                assigned[event_id] = index
+                return True
+        return False
+    for index in sorted(candidates, key=lambda index: (len(candidates[index]),
+                        min(distance(index, event_id) for event_id in candidates[index]), events[index].emitted_at_ms, index)):
+        match(index, set())
+    matched_event_indices = set(assigned.values())
+    matched_truth_ids = set(assigned)
+    duplicate_indices = set(candidates) - matched_event_indices
+    for event_id, index in assigned.items():
+        rows[index]["matched_truth_event_id"] = event_id
 
     false_event_indices = {
         index
@@ -176,6 +174,7 @@ def _score_settled_events(
     fn = len(truth_events) - len(matched_truth_ids)
     scored_emitted = tp + fp
     return {
+        "matching_policy": "one_to_one_reviewed_direction_and_evidence_time",
         "truth_events": len(truth_events),
         "emitted_events": len(events),
         "scored_emitted_events": scored_emitted,
