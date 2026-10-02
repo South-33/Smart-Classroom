@@ -1,0 +1,40 @@
+{
+  "events": [
+    {
+      "description": "Outside approach and inside arrival; student in dark jacket enters classroom through doorway",
+      "direction": "entry",
+      "end_seconds": 11.0,
+      "event_id": "entry-00008500-00011000",
+      "start_seconds": 8.5
+    }
+  ],
+  "hard_negative_intervals": [],
+  "review": {
+    "candidate_output_opened_before_truth": false,
+    "kind": "video_agent_review",
+    "limits": "Only promoted reviewed findings are certified. Unreviewed spans are not claimed event-free.",
+    "reviewer_kind": "agent_visual_review",
+    "selection_integrity": "candidate_blind_navigation",
+    "source_review": "/home/jetsonnum/SmartCampus2/output/passage/reviews/20260923_074900_dbdbe15e/review.json"
+  },
+  "schema_version": 1,
+  "session_id": "20260923_074900_dbdbe15e",
+  "source_videos": {
+    "inside": {
+      "fps": 15.0,
+      "frames": 341,
+      "sha256": "855a1b361fe6b563f405d5b7c57eac6cc253e2fed6290ff13dd262bfc7f5bfd5"
+    },
+    "outside": {
+      "fps": 15.0,
+      "frames": 341,
+      "sha256": "9bdef1565a9f5decbdaa5f2e5e7718c5f05510a0caca1c61ade62045e6b5bd34"
+    }
+  },
+  "timebase": {
+    "master_camera": "inside",
+    "master_file": "camera_a.mp4",
+    "mode": "paired_media_time",
+    "note": "Paired recorder media. Truth is limited to explicitly reviewed findings promoted from video review."
+  }
+}

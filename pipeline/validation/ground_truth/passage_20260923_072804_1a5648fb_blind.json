@@ -1,0 +1,40 @@
+{
+  "events": [
+    {
+      "description": "Outside approach and inside arrival; student in white jacket and black backpack enters classroom through doorway",
+      "direction": "entry",
+      "end_seconds": 3.0,
+      "event_id": "entry-00000750-00003000",
+      "start_seconds": 0.75
+    }
+  ],
+  "hard_negative_intervals": [],
+  "review": {
+    "candidate_output_opened_before_truth": false,
+    "kind": "video_agent_review",
+    "limits": "Only promoted reviewed findings are certified. Unreviewed spans are not claimed event-free.",
+    "reviewer_kind": "agent_visual_review",
+    "selection_integrity": "candidate_blind_navigation",
+    "source_review": "/home/jetsonnum/SmartCampus2/output/passage/reviews/20260923_072804_1a5648fb/review.json"
+  },
+  "schema_version": 1,
+  "session_id": "20260923_072804_1a5648fb",
+  "source_videos": {
+    "inside": {
+      "fps": 15.0,
+      "frames": 302,
+      "sha256": "3f7d08057dceb8a4c7c352aa146a40580ad0b12e7c702b89c895a7268dde7bd7"
+    },
+    "outside": {
+      "fps": 15.0,
+      "frames": 302,
+      "sha256": "48c0e707096574bf893c7f09de2b47ed11a5a33e6857897a824d49327971054c"
+    }
+  },
+  "timebase": {
+    "master_camera": "inside",
+    "master_file": "camera_a.mp4",
+    "mode": "paired_media_time",
+    "note": "Paired recorder media. Truth is limited to explicitly reviewed findings promoted from video review."
+  }
+}
