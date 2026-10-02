@@ -1,0 +1,129 @@
+{
+  "events": [
+    {
+      "description": "person in dark polo shirt with glasses entering classroom",
+      "details": {
+        "review_timing": {
+          "input_clock": "recorded_timestamps",
+          "media": "review-000-835627e86287da00.mp4",
+          "recorded_end_at": "2026-09-23T09:21:50.709+07:00",
+          "recorded_start_at": "2026-09-23T09:21:48.898+07:00",
+          "source_end_frame": 166,
+          "source_start_frame": 140
+        },
+        "track_fragments": [
+          {
+            "camera": "outside",
+            "end_at": "2026-09-23T09:21:48.638+07:00",
+            "end_frame": 136,
+            "engine_run_id": "ea3491e0e03345168f39399bbdb14c28",
+            "ref": "T12",
+            "start_at": "2026-09-23T09:21:40.660+07:00",
+            "start_frame": 24,
+            "track_id": 1783
+          },
+          {
+            "camera": "inside",
+            "end_at": "2026-09-23T09:21:58.162+07:00",
+            "end_frame": 274,
+            "engine_run_id": "ea3491e0e03345168f39399bbdb14c28",
+            "ref": "T27",
+            "start_at": "2026-09-23T09:21:51.375+07:00",
+            "start_frame": 176,
+            "track_id": 3647
+          }
+        ],
+        "track_membership": "same_person"
+      },
+      "direction": "entry",
+      "end_seconds": 11.133333,
+      "event_id": "entry-00009333-00011133",
+      "start_seconds": 9.333333
+    },
+    {
+      "description": "person in dark polo shirt with glasses exiting classroom to balcony",
+      "details": {
+        "review_timing": {
+          "input_clock": "recorded_timestamps",
+          "media": "review-000-835627e86287da00.mp4",
+          "recorded_end_at": "2026-09-23T09:21:59.029+07:00",
+          "recorded_start_at": "2026-09-23T09:21:57.229+07:00",
+          "source_end_frame": 286,
+          "source_start_frame": 260
+        },
+        "track_fragments": [
+          {
+            "camera": "inside",
+            "end_at": "2026-09-23T09:21:58.162+07:00",
+            "end_frame": 274,
+            "engine_run_id": "ea3491e0e03345168f39399bbdb14c28",
+            "ref": "T27",
+            "start_at": "2026-09-23T09:21:51.375+07:00",
+            "start_frame": 176,
+            "track_id": 3647
+          },
+          {
+            "camera": "outside",
+            "end_at": "2026-09-23T09:22:32.123+07:00",
+            "end_frame": 775,
+            "engine_run_id": "ea3491e0e03345168f39399bbdb14c28",
+            "ref": "T34",
+            "start_at": "2026-09-23T09:21:58.718+07:00",
+            "start_frame": 281,
+            "track_id": 1796
+          }
+        ],
+        "track_membership": "same_person"
+      },
+      "direction": "exit",
+      "end_seconds": 19.133333,
+      "event_id": "exit-00017333-00019133",
+      "start_seconds": 17.333333
+    }
+  ],
+  "hard_negative_intervals": [
+    {
+      "description": "no_crossing-00051667-00054667",
+      "details": {
+        "review_timing": {
+          "input_clock": "whole_clip",
+          "media": "review-001-5486f73727f77ddd.mp4",
+          "recorded_end_at": "2026-09-23T09:22:35.022+07:00",
+          "recorded_start_at": "2026-09-23T09:22:32.123+07:00",
+          "source_end_frame": 819,
+          "source_start_frame": 775
+        }
+      },
+      "end_seconds": 54.666667,
+      "start_seconds": 51.666667
+    }
+  ],
+  "review": {
+    "candidate_output_opened_before_truth": false,
+    "kind": "video_agent_review",
+    "limits": "Only promoted reviewed findings are certified. Unreviewed spans are not claimed event-free.",
+    "reviewer_kind": "agent_visual_review",
+    "selection_integrity": "candidate_blind_navigation",
+    "source_review": "/home/jetsonnum/SmartCampus2/output/passage/reviews/20260923_092139_8c05a946/review.json"
+  },
+  "schema_version": 1,
+  "session_id": "20260923_092139_8c05a946",
+  "source_videos": {
+    "inside": {
+      "fps": 15.0,
+      "frames": 820,
+      "sha256": "501b41b6f253b5114c3fcbfa5f2aeea7a6bfa07ac60785f11b264d8b8c51b736"
+    },
+    "outside": {
+      "fps": 15.0,
+      "frames": 820,
+      "sha256": "7ce48cdcba9a2fceb7cc5e216830af19deb8f545de460ad03cec558d7bdc9853"
+    }
+  },
+  "timebase": {
+    "master_camera": "inside",
+    "master_file": "camera_a.mp4",
+    "mode": "paired_media_time",
+    "note": "Paired recorder media. Truth is limited to explicitly reviewed findings promoted from video review."
+  }
+}

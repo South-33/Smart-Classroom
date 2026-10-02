@@ -1,0 +1,153 @@
+{
+  "events": [
+    {
+      "description": "person in blue shirt exiting classroom to balcony",
+      "details": {
+        "review_timing": {
+          "input_clock": "recorded_timestamps",
+          "media": "review-000-20b7bc64bb0f1f98.mp4",
+          "recorded_end_at": "2026-09-23T10:09:46.325+07:00",
+          "recorded_start_at": "2026-09-23T10:09:44.860+07:00",
+          "source_end_frame": 110,
+          "source_start_frame": 88
+        },
+        "track_fragments": [
+          {
+            "camera": "inside",
+            "end_at": "2026-09-23T10:09:45.725+07:00",
+            "end_frame": 101,
+            "engine_run_id": "ea3491e0e03345168f39399bbdb14c28",
+            "ref": "T2",
+            "start_at": "2026-09-23T10:09:38.968+07:00",
+            "start_frame": 0,
+            "track_id": 4366
+          },
+          {
+            "camera": "outside",
+            "end_at": "2026-09-23T10:09:56.796+07:00",
+            "end_frame": 267,
+            "engine_run_id": "ea3491e0e03345168f39399bbdb14c28",
+            "ref": "T8",
+            "start_at": "2026-09-23T10:09:45.858+07:00",
+            "start_frame": 103,
+            "track_id": 1917
+          }
+        ],
+        "track_membership": "same_person"
+      },
+      "direction": "exit",
+      "end_seconds": 7.4,
+      "event_id": "exit-00005867-00007400",
+      "start_seconds": 5.866667
+    },
+    {
+      "description": "person in white sports jersey exiting classroom to balcony",
+      "details": {
+        "review_timing": {
+          "input_clock": "recorded_timestamps",
+          "media": "review-000-20b7bc64bb0f1f98.mp4",
+          "recorded_end_at": "2026-09-23T10:09:48.858+07:00",
+          "recorded_start_at": "2026-09-23T10:09:46.845+07:00",
+          "source_end_frame": 148,
+          "source_start_frame": 118
+        },
+        "track_fragments": [
+          {
+            "camera": "inside",
+            "end_at": "2026-09-23T10:09:48.658+07:00",
+            "end_frame": 145,
+            "engine_run_id": "ea3491e0e03345168f39399bbdb14c28",
+            "ref": "T6",
+            "start_at": "2026-09-23T10:09:43.392+07:00",
+            "start_frame": 66,
+            "track_id": 4368
+          },
+          {
+            "camera": "outside",
+            "end_at": "2026-09-23T10:09:57.456+07:00",
+            "end_frame": 276,
+            "engine_run_id": "ea3491e0e03345168f39399bbdb14c28",
+            "ref": "T11",
+            "start_at": "2026-09-23T10:09:47.947+07:00",
+            "start_frame": 134,
+            "track_id": 1918
+          }
+        ],
+        "track_membership": "same_person"
+      },
+      "direction": "exit",
+      "end_seconds": 9.933333,
+      "event_id": "exit-00007867-00009933",
+      "start_seconds": 7.866667
+    },
+    {
+      "description": "person in blue polo shirt exiting classroom to balcony",
+      "details": {
+        "review_timing": {
+          "input_clock": "recorded_timestamps",
+          "media": "review-000-20b7bc64bb0f1f98.mp4",
+          "recorded_end_at": "2026-09-23T10:09:54.596+07:00",
+          "recorded_start_at": "2026-09-23T10:09:53.024+07:00",
+          "source_end_frame": 234,
+          "source_start_frame": 211
+        },
+        "track_fragments": [
+          {
+            "camera": "inside",
+            "end_at": "2026-09-23T10:09:57.456+07:00",
+            "end_frame": 276,
+            "engine_run_id": "ea3491e0e03345168f39399bbdb14c28",
+            "ref": "T10",
+            "start_at": "2026-09-23T10:09:46.325+07:00",
+            "start_frame": 110,
+            "track_id": 4371
+          },
+          {
+            "camera": "outside",
+            "end_at": "2026-09-23T10:09:57.456+07:00",
+            "end_frame": 276,
+            "engine_run_id": "ea3491e0e03345168f39399bbdb14c28",
+            "ref": "T12",
+            "start_at": "2026-09-23T10:09:54.058+07:00",
+            "start_frame": 226,
+            "track_id": 1919
+          }
+        ],
+        "track_membership": "same_person"
+      },
+      "direction": "exit",
+      "end_seconds": 15.666667,
+      "event_id": "exit-00014067-00015667",
+      "start_seconds": 14.066667
+    }
+  ],
+  "hard_negative_intervals": [],
+  "review": {
+    "candidate_output_opened_before_truth": false,
+    "kind": "video_agent_review",
+    "limits": "Only promoted reviewed findings are certified. Unreviewed spans are not claimed event-free.",
+    "reviewer_kind": "agent_visual_review",
+    "selection_integrity": "candidate_blind_navigation",
+    "source_review": "/home/jetsonnum/SmartCampus2/output/passage/reviews/20260923_100938_e11c0284/review.json"
+  },
+  "schema_version": 1,
+  "session_id": "20260923_100938_e11c0284",
+  "source_videos": {
+    "inside": {
+      "fps": 15.0,
+      "frames": 482,
+      "sha256": "989b346da50adf1c12677d0fcb0ab88f230475e10d1fa709ca2d2eb9329c030d"
+    },
+    "outside": {
+      "fps": 15.0,
+      "frames": 482,
+      "sha256": "b780d5556b8ec573b0b33861c3819bc9dda41170a001a34f1d122bfbf2adad3b"
+    }
+  },
+  "timebase": {
+    "master_camera": "inside",
+    "master_file": "camera_a.mp4",
+    "mode": "paired_media_time",
+    "note": "Paired recorder media. Truth is limited to explicitly reviewed findings promoted from video review."
+  }
+}
