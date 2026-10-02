@@ -72,7 +72,7 @@ def review_prompt(*, refinement: bool = False) -> str:
             "Use your native file/media viewer to watch `review.mp4`. This is a slowed temporal "
             "refinement of one short suspicious doorway interval. Do NOT run code, ffmpeg, "
             "OpenCV, screenshots, or frame extraction; use the normal file viewer on the MP4 "
-            "itself. LEFT=inside, RIGHT=outside. Decide whether a real person crossing occurs. "
+            "itself. LEFT=outside, RIGHT=inside. Decide whether a real person crossing occurs. "
             "A crossing requires coherent source-to-destination threshold traversal supported by both views. "
             "The camera fields can overlap and saved frames can be slightly skewed, so brief simultaneous "
             "visibility in both views is allowed. One-sided appearance/disappearance, doorway approach, "
@@ -87,7 +87,7 @@ def review_prompt(*, refinement: bool = False) -> str:
     return (
         "Use your native file/media viewer to watch `review.mp4`. Do NOT run code, ffmpeg, "
         "OpenCV, screenshots, or frame extraction to inspect it; use the normal file viewer "
-        "on the MP4 itself. LEFT=inside, RIGHT=outside. Find every real person crossing and "
+        "on the MP4 itself. LEFT=outside, RIGHT=inside. Find every real person crossing and "
         "report entry (outside->inside) or exit (inside->outside) with VIDEO PLAYER seconds. "
         "A crossing requires coherent source-to-destination threshold traversal supported by both views. "
         "The camera fields can overlap and saved frames can be slightly skewed, so brief simultaneous "

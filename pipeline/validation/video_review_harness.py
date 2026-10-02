@@ -24,7 +24,7 @@ import cv2
 
 PACKAGE_FILENAME = "package.json"
 VIDEO_FILENAME = "review.mp4"
-PACKAGE_SCHEMA_VERSION = 4
+PACKAGE_SCHEMA_VERSION = 5
 REFINEMENT_SCHEMA_VERSION = 1
 
 
@@ -218,7 +218,7 @@ def prepare_review_video(
     filter_graph = (
         f"[0:v]scale={target_width}:-2[inside];"
         f"[1:v]scale={target_width}:-2[outside];"
-        "[inside][outside]hstack=inputs=2[v]"
+        "[outside][inside]hstack=inputs=2[v]"
     )
     command = [
         _ffmpeg(), "-y", "-hide_banner", "-loglevel", "error",
@@ -264,7 +264,7 @@ def prepare_review_video(
             **review_meta,
             "path": VIDEO_FILENAME,
             "sha256": _sha256(video_path),
-            "layout": "left=inside,right=outside",
+            "layout": "left=outside,right=inside",
         },
         "encode": {
             "codec": selected_encoder,
@@ -640,8 +640,9 @@ def _compact_prepare(package: Mapping[str, Any]) -> dict[str, Any]:
 
 def agent_prompt() -> str:
     return (
-        "Review Passage from pixels. LEFT is inside and RIGHT is outside. "
-        "Use whatever media tools you need. "
+        "Review review.mp4 directly as video. LEFT is outside and RIGHT is inside. "
+        "Use video understanding first; do not extract image frames unless a specific still is actually useful. "
+        "Metadata chooses what is worth reviewing, but pixels decide truth. "
         "Record entry, exit, no_crossing, or defer when the evidence is ambiguous. "
         "Work candidate-blind and do not use real footage for training."
     )

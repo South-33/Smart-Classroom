@@ -92,6 +92,7 @@ def test_prepare_review_video_preserves_motion_and_source_binding(tmp_path: Path
     assert package["agent_controls"]["inspection_fps_min"] == 2.0
     assert package["agent_controls"]["inspection_fps_max"] == 30.0
     assert package["agent_controls"]["refinement_optional"] is True
+    assert package["video"]["layout"] == "left=outside,right=inside"
     video = output / package["video"]["path"]
     assert video.is_file()
     cap = cv2.VideoCapture(str(video))
@@ -255,11 +256,12 @@ def test_stage_agent_workspace_exposes_only_video(tmp_path: Path) -> None:
 def test_agent_prompt_is_short_and_agent_directed() -> None:
     prompt = agent_prompt()
 
-    assert "Review Passage from pixels" in prompt
-    assert "Use whatever media tools you need" in prompt
+    assert "Review review.mp4 directly as video" in prompt
+    assert "LEFT is outside and RIGHT is inside" in prompt
+    assert "do not extract image frames" in prompt
     assert "entry, exit, no_crossing, or defer" in prompt
     assert "candidate-blind" in prompt
-    assert len(prompt) < 400
+    assert len(prompt) < 500
 
 
 def test_current_benchmark_materialization_uses_canonical_output_roots() -> None:

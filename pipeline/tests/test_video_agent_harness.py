@@ -820,6 +820,66 @@ def test_day_plan_can_filter_to_candidate_blind_navigation(tmp_path: Path) -> No
     assert "p1" not in json.dumps(result, sort_keys=True)
 
 
+def test_day_plan_filters_modern_one_sided_camera_activity_from_blind_queue(tmp_path: Path) -> None:
+    root = tmp_path / "recordings"
+    paired = root / "20260924_090000_paired"
+    one_sided = root / "20260924_100000_one_sided"
+    for session in (paired, one_sided):
+        session.mkdir(parents=True)
+
+    def manifest(*, outside_samples: int) -> dict:
+        return {
+            "duration_seconds": 20,
+            "cameras": {
+                "A": {"role": "inside_cam"},
+                "B": {"role": "outside_cam"},
+            },
+            "review_summary": {
+                "has_people": True,
+                "peak_people": 1,
+                "first_person_at_seconds": 2,
+                "last_person_at_seconds": 12,
+                "passage_events": [],
+                "cameras": {
+                    "A": {
+                        "peak_people": 1,
+                        "samples_with_people": 8,
+                        "first_person_at_seconds": 2,
+                        "last_person_at_seconds": 10,
+                    },
+                    "B": {
+                        "peak_people": int(outside_samples > 0),
+                        "samples_with_people": outside_samples,
+                        "first_person_at_seconds": 8 if outside_samples else None,
+                        "last_person_at_seconds": 12 if outside_samples else None,
+                    },
+                },
+            },
+        }
+
+    (paired / "manifest.json").write_text(json.dumps(manifest(outside_samples=5)), encoding="utf-8")
+    (one_sided / "manifest.json").write_text(json.dumps(manifest(outside_samples=0)), encoding="utf-8")
+
+    result = day_plan(
+        root,
+        date="2026-09-24",
+        benchmark_manifest=None,
+        review_root=tmp_path / "reviews",
+        selection_integrity="candidate_blind_navigation",
+    )
+
+    assert [row["session_id"] for row in result["candidates"]] == [paired.name]
+    assert result["summary"]["sessions_with_paired_camera_activity"] == 1
+    assert result["summary"]["sessions_with_one_sided_camera_activity"] == 1
+    assert result["summary"]["metadata_filtered_unpaired_session_count"] == 1
+    one_sided_row = next(row for row in result["sessions"] if row["session_id"] == one_sided.name)
+    assert one_sided_row["paired_camera_activity"] is False
+    assert one_sided_row["candidate_blind_skip_reason"] == (
+        "person activity was not observed on both cameras"
+    )
+    assert not (tmp_path / "reviews" / one_sided.name).exists()
+
+
 def test_day_plan_candidate_blind_deep_metadata_ignores_passage_output(tmp_path: Path) -> None:
     root = tmp_path / "recordings"
     session = root / "20260924_090000_event"

@@ -529,6 +529,32 @@ def catalog(
                 summary = {}
 
         metadata = manifest.get("metadata") if isinstance(manifest.get("metadata"), Mapping) else {}
+        manifest_cameras = manifest.get("cameras") if isinstance(manifest.get("cameras"), Mapping) else {}
+        summary_cameras = summary.get("cameras") if isinstance(summary.get("cameras"), Mapping) else {}
+        camera_activity: dict[str, dict[str, Any]] = {}
+        for slot, raw_stats in summary_cameras.items():
+            if not isinstance(raw_stats, Mapping):
+                continue
+            raw_camera = manifest_cameras.get(slot) if isinstance(manifest_cameras.get(slot), Mapping) else {}
+            raw_role = str(raw_camera.get("role") or "").lower()
+            role = "inside" if "inside" in raw_role else "outside" if "outside" in raw_role else None
+            if role is None:
+                continue
+            samples_with_people = int(raw_stats.get("samples_with_people") or 0)
+            camera_activity[role] = {
+                "slot": str(slot),
+                "has_people": samples_with_people > 0,
+                "samples_with_people": samples_with_people,
+                "peak_people": int(raw_stats.get("peak_people") or 0),
+                "first_person_at_seconds": raw_stats.get("first_person_at_seconds"),
+                "last_person_at_seconds": raw_stats.get("last_person_at_seconds"),
+            }
+        camera_activity_available = set(camera_activity) == {"inside", "outside"}
+        paired_camera_activity = (
+            bool(camera_activity["inside"]["has_people"] and camera_activity["outside"]["has_people"])
+            if camera_activity_available
+            else None
+        )
         row: dict[str, Any] = {
             "session_id": session.name,
             "path": str(session),
@@ -545,6 +571,9 @@ def catalog(
             "validation_audit": bool(metadata.get("validation_audit")),
             "first_person_at_seconds": summary.get("first_person_at_seconds"),
             "last_person_at_seconds": summary.get("last_person_at_seconds"),
+            "camera_activity": camera_activity,
+            "camera_activity_available": camera_activity_available,
+            "paired_camera_activity": paired_camera_activity,
         }
         if mode == "discovery":
             in_clip_events = [
@@ -563,6 +592,8 @@ def catalog(
 
     if mode == "blind":
         sessions.sort(key=lambda row: (
+            -int(row.get("paired_camera_activity") is True),
+            -int(row.get("paired_camera_activity") is None),
             -int(bool(row["has_people"])),
             -int(row["peak_people"]),
             -float(row.get("duration_seconds") or 0.0),
@@ -593,6 +624,13 @@ def catalog(
         "returned_session_count": len(sessions),
         "session_count": len(sessions),
         "sessions_with_people": sum(bool(row["has_people"]) for row in sessions),
+        "sessions_with_paired_camera_activity": sum(
+            row.get("paired_camera_activity") is True for row in sessions
+        ),
+        "sessions_with_one_sided_camera_activity": sum(
+            bool(row.get("has_people")) and row.get("paired_camera_activity") is False
+            for row in sessions
+        ),
         "total_duration_seconds": round(
             sum(float(row.get("duration_seconds") or 0.0) for row in sessions), 3
         ),
@@ -1095,6 +1133,12 @@ def day_plan(
             "passage_events": events,
         }
         sessions.append(session_row)
+        paired_activity_filtered = (
+            blind_navigation
+            and row.get("paired_camera_activity") is False
+        )
+        if paired_activity_filtered:
+            session_row["candidate_blind_skip_reason"] = "person activity was not observed on both cameras"
         duration = float(row.get("duration_seconds") or 0.0)
         event_windows: list[dict[str, Any]] = []
         for event in sorted(events, key=lambda item: float(item["at_seconds"])):
@@ -1121,6 +1165,8 @@ def day_plan(
             })
         session_row["passage_event_window_count"] = len(event_windows)
         if review_status == "certified" or (review_status == "complete" and not include_deferred):
+            continue
+        if paired_activity_filtered:
             continue
         for event_window in event_windows:
             pending_events = [
@@ -1425,6 +1471,10 @@ def day_plan(
             "unreviewed_person_session_count": sum(
                 row["review_status"] == "unreviewed" and bool(row.get("has_people")) for row in sessions
             ),
+            "metadata_filtered_unpaired_session_count": sum(
+                row.get("candidate_blind_skip_reason") == "person activity was not observed on both cameras"
+                for row in sessions
+            ),
             "actionable_candidate_count": (
                 matching_selection_candidate_count if blind_navigation else total_actionable_candidate_count
             ),
@@ -1463,7 +1513,7 @@ def day_plan(
         ),
         "policy": (
             (
-                "Candidate-blind navigation is ranked only from person-stack metadata; Passage output is not used to gate, rank, or describe candidates. "
+                "Candidate-blind navigation is ranked only from person-stack metadata; Passage output is not used to gate, rank, or describe candidates. Sessions with camera-local metadata are skipped from the normal crossing queue when person activity was not observed on both cameras; this is a navigation filter, not a truth label. "
                 if blind_navigation
                 else "Passage output is used only to find low-hanging review windows. "
             )
