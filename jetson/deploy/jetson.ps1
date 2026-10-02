@@ -881,7 +881,7 @@ trap - EXIT
             Write-Host "      Save marks the session done, mirrors state, and retires disposable video."
             Write-Host "  .\dev.ps1 jetson passage-review refine --session SESSION_ID --media CLIP.mp4 --start SECONDS --end SECONDS [--inspection-fps 1|4|8]"
             Write-Host "      Slow a short video window for 1 FPS consumers; use 8 FPS when motion needs a closer look."
-            Write-Host "Save takes specified media player seconds and maps clips/refinements automatically. Batch JSON may contain sessions."
+            Write-Host "Save takes the printed start_at/end_at timestamps and tracks (T references); no slowdown arithmetic. Source frames or player seconds also work. Batch JSON may contain sessions."
             Write-Host "Older low-level actions remain available for recovery/debugging but are not the normal workflow."
             break
         }
@@ -1066,6 +1066,8 @@ trap - EXIT
                 session_dir = "output/passage/video_reviews/$sessionId"
                 clips = @($package.clips | ForEach-Object { @{ media = $_.path; duration_seconds = $_.duration_seconds } })
                 observations = $package.observations
+                label_timebase = $package.review_contract.label_timebase
+                track_reference_count = @($package.track_fragments).Count
                 boundary_context_required = [bool]$package.review_contract.boundary_context_required
                 duration_seconds = $package.timing.review_duration_seconds
                 frame_count = ($package.clips | Measure-Object -Property frame_count -Sum).Sum

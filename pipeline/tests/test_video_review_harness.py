@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import json
+import gzip
+from datetime import datetime
 from pathlib import Path
 import shutil
 import time
@@ -77,7 +79,7 @@ def test_prepare_review_video_preserves_motion_and_source_binding(tmp_path: Path
     assert package["timing"]["source_timing_index_present"] is True
     assert package["timing"]["max_pair_skew_ms"] > 0.0
     assert package["review_contract"]["label_timebase"] == (
-        "specified media player seconds; save maps clips and refinements to source time"
+        "printed source frames or recorded timestamps; player seconds also map automatically"
     )
     assert package["agent_controls"]["inspection_fps_default"] == 4.0
     assert package["agent_controls"]["inspection_fps_min"] == 1.0
@@ -89,13 +91,13 @@ def test_prepare_review_video_preserves_motion_and_source_binding(tmp_path: Path
     cap = cv2.VideoCapture(str(video))
     try:
         assert int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)) == 192
-        assert int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT)) == 54
+        assert int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT)) == 98
         assert int(cap.get(cv2.CAP_PROP_FRAME_COUNT)) == 20
         assert float(cap.get(cv2.CAP_PROP_FPS)) == pytest.approx(2.5, abs=0.1)
     finally:
         cap.release()
     assert (output / "package.json").is_file()
-    assert sorted(path.name for path in output.iterdir()) == ["package.json", package["video"]["path"]]
+    assert sorted(path.name for path in output.iterdir()) == ["package.json", package["video"]["path"], "source-clock.json"]
 
 
 def test_prepare_reuses_matching_cached_package(tmp_path: Path) -> None:
@@ -258,7 +260,7 @@ def test_stage_agent_workspace_exposes_only_video(tmp_path: Path) -> None:
     assert result["disposable_workspace"] is True
     assert sorted(path.name for path in workspace.iterdir()) == result["visible_files"]
     assert (package_dir / "package.json").is_file()
-    assert sorted(path.name for path in package_dir.iterdir()) == ["package.json", package["video"]["path"]]
+    assert sorted(path.name for path in package_dir.iterdir()) == ["package.json", package["video"]["path"], "source-clock.json"]
 
 
 def test_current_benchmark_materialization_uses_canonical_output_roots() -> None:
@@ -347,3 +349,150 @@ def test_bounded_clips_map_local_and_refined_times_without_reviewer_math(tmp_pat
     (directory / clip["path"]).write_bytes(b"changed")
     with pytest.raises(ValueError, match="media bytes changed"):
         map_review_decisions(directory, payload)
+
+
+def _write_clock_session(session: Path) -> None:
+    from smartcampus.runtime.recording_sessions import REVIEW_SUMMARY_VERSION
+    session.mkdir()
+    _write_video(session / "camera_a.mp4", fps=15, frames=30)
+    _write_video(session / "camera_b.mp4", fps=15, frames=30, offset=40)
+    # Deliberately differs from encoded FPS: only recorder timing owns wall time.
+    _write_timing(session / "timing.jsonl", fps=15, frames=30)
+    anchor = int(datetime.fromisoformat("2026-09-23T02:00:00+00:00").timestamp()) * 1_000_000_000
+    (session / "manifest.json").write_text(json.dumps({
+        "timing": {"anchor": {"wall_unix_ns": anchor}},
+        "review_summary": {"version": REVIEW_SUMMARY_VERSION},
+    }))
+    rows = []
+    for index in range(30):
+        def camera(track_id: int) -> dict:
+            return {"frame_size": [96, 54], "engine_run_id": "run-1", "tracks": [{
+                "track_id": track_id, "bbox": [10, 12, 25, 54], "confidence": .9,
+                "identity_label": "must stay private", "pose_keypoints": [[10, 12, .9]],
+            }]}
+        rows.append({"sample_index": index, "tracks": {
+            "A": camera(1 if index < 10 else 4),
+            "B": camera(18) if index >= 15 else {"frame_size": [96, 54], "tracks": []},
+        }})
+    (session / "samples.jsonl").write_text("".join(json.dumps(row) + "\n" for row in rows))
+
+
+@pytest.mark.parametrize("density", [1, 4, 8])
+def test_printed_absolute_clock_and_tracks_survive_slowdown_and_refinement(tmp_path: Path, density: int) -> None:
+    session = tmp_path / "source"
+    _write_clock_session(session)
+    directory = tmp_path / "package"
+    package = prepare_review_video(session, directory, inspection_fps=density, encoder="libx264")
+    clock = json.loads((directory / "source-clock.json").read_text())
+    assert clock[14] == {"frame": 14, "recorded_at": "2026-09-23T09:00:01.750+07:00"}
+    assert [(item["ref"], item["camera"], item["track_id"]) for item in package["track_fragments"]] == [
+        ("T1", "inside", 1), ("T2", "inside", 4), ("T3", "outside", 18)]
+    with gzip.open(directory / "tracks.jsonl.gz", "rt") as stream:
+        assert "must stay private" not in stream.read()
+    decision = {"truth": "exit", "start_at": clock[14]["recorded_at"], "end_at": clock[18]["recorded_at"],
+                "tracks": ["T2", "T3"]}
+    def mapped(media: str, row: dict = decision) -> dict:
+        return map_review_decisions(directory, {"media": media, "decisions": [row]})["decisions"][0]
+    event = mapped(package["video"]["path"])
+    assert (event["start_seconds"], event["end_seconds"]) == pytest.approx((14 / 15, 19 / 15))
+    assert event["details"]["review_timing"] == {
+        "input_clock": "recorded_timestamps", "media": package["video"]["path"],
+        "source_start_frame": 14, "source_end_frame": 18,
+        "recorded_start_at": clock[14]["recorded_at"], "recorded_end_at": clock[18]["recorded_at"],
+    }
+    assert event["details"]["track_membership"] == "same_person"
+    assert [item["track_id"] for item in event["details"]["track_fragments"]] == [4, 18]
+    refinement = refine_review_video(directory, media=package["video"]["path"],
+                                    start_seconds=.8 * density, end_seconds=1.6 * density, inspection_fps=8)
+    media = Path(refinement["path"]).relative_to(directory).as_posix()
+    refined = mapped(media)
+    assert (refined["start_seconds"], refined["end_seconds"]) == pytest.approx((14 / 15, 19 / 15))
+    assert refined["details"]["track_fragments"][0]["start_frame"] == 12
+    assert refined["details"]["track_fragments"][0]["end_frame"] == 23
+    point = mapped(media, {"truth": "entry", "start_at": clock[18]["recorded_at"], "end_at": clock[18]["recorded_at"]})
+    assert (point["start_seconds"], point["end_seconds"]) == pytest.approx((18 / 15, 19 / 15))
+    bounded = mapped(media, {**decision, "tracks": [{"ref": "T2", "start_at": clock[14]["recorded_at"], "end_at": clock[18]["recorded_at"]}]})
+    assert bounded["details"]["track_fragments"][0]["start_frame"] == 14
+    assert bounded["details"]["track_fragments"][0]["end_frame"] == 18
+    with pytest.raises(ValueError, match="printed recorded timestamps"):
+        mapped(media, {**decision, "end_at": "2026-09-23T09:00:02.251+07:00"})
+    with pytest.raises(ValueError, match="outside the reviewed video"):
+        mapped(media, {**decision, "start_at": clock[0]["recorded_at"]})
+    with pytest.raises(ValueError, match="outside the specified reviewed media"):
+        mapped(media, {**decision, "tracks": ["T1"]})
+    clock[14]["recorded_at"] = "2026-09-23T09:00:01.999+07:00"
+    (directory / "source-clock.json").write_text(json.dumps(clock))
+    with pytest.raises(ValueError, match="source clock changed"):
+        mapped(media)
+
+
+def test_source_frames_remain_usable_without_inventing_a_wall_clock(tmp_path: Path) -> None:
+    session = tmp_path / "20260923_090000_filename_is_not_a_clock"
+    session.mkdir()
+    _write_video(session / "camera_a.mp4")
+    _write_video(session / "camera_b.mp4")
+    directory = tmp_path / "package"
+    package = prepare_review_video(session, directory)
+    clock = json.loads((directory / "source-clock.json").read_text())
+    assert all(item["recorded_at"] is None for item in clock)
+    mapped = map_review_decisions(directory, {"media": package["video"]["path"], "decisions": [
+        {"truth": "exit", "start_frame": 12, "end_frame": 12},
+    ]})["decisions"][0]
+    assert (mapped["start_seconds"], mapped["end_seconds"]) == pytest.approx((1.2, 1.3))
+    assert mapped["details"]["review_timing"]["recorded_start_at"] is None
+
+
+def test_track_references_survive_missing_detections_but_not_tracker_restarts() -> None:
+    from pipeline.validation.video_review_harness import _track_fragments
+    def row(index: int, run: str, present: bool) -> dict:
+        return {"sample_index": index, "tracks": {"A": {"engine_run_id": run, "tracks": [{"track_id": 1}] if present else []}}}
+    observations = [row(0, "one", True), row(1, "one", False), row(2, "one", True), row(3, "two", True)]
+    clock = [{"frame": index, "recorded_at": None} for index in range(4)]
+    fragments = _track_fragments(observations, clock)
+    assert [(item["ref"], item["start_frame"], item["end_frame"]) for item in fragments] == [("T1", 0, 2), ("T2", 3, 3)]
+
+
+def test_absolute_clock_and_track_membership_survive_durable_truth_promotion(tmp_path: Path) -> None:
+    from pipeline.validation.video_agent_harness import init_review_state, apply_review_decisions, promote_passage_review
+    session = tmp_path / "source"
+    _write_clock_session(session)
+    directory = tmp_path / "package"
+    package = prepare_review_video(session, directory, encoder="libx264")
+    decision = {"truth": "exit", "start_at": "2026-09-23T09:00:01.750+07:00",
+                "end_at": "2026-09-23T09:00:02.250+07:00", "tracks": ["T2", "T3"]}
+    mapped = map_review_decisions(directory, {"media": package["video"]["path"], "decisions": [decision]})
+    state = init_review_state(session, review_root=tmp_path / "durable")
+    review = Path(state["review_path"])
+    apply_review_decisions(review, decisions=mapped["decisions"])
+    truth = promote_passage_review(review, tmp_path / "truth.json")
+    assert truth["events"][0]["details"] == mapped["decisions"][0]["details"]
+    assert "track_membership" not in json.loads((session / "samples.jsonl").read_text().splitlines()[14])
+
+
+def test_absolute_clock_maps_every_trimmed_clip_boundary(tmp_path: Path) -> None:
+    from smartcampus.runtime.recording_sessions import REVIEW_SUMMARY_VERSION
+    session = tmp_path / "source"
+    session.mkdir()
+    for name in ("camera_a.mp4", "camera_b.mp4"):
+        _write_video(session / name, fps=15, frames=900)
+    _write_timing(session / "timing.jsonl", fps=15, frames=900)
+    (session / "manifest.json").write_text(json.dumps({
+        "timing": {"anchor": {"wall_unix_ns": 1790128800000000000}},
+        "review_summary": {"version": REVIEW_SUMMARY_VERSION,
+            "cameras": {slot: {"bottom_contact_intervals": []} for slot in ("A", "B")},
+            "passage_neighborhoods": [{"first_sample_index": 30, "last_sample_index": 169},
+                                      {"first_sample_index": 210, "last_sample_index": 899}]},
+    }))
+    directory = tmp_path / "package"
+    package = prepare_review_video(session, directory, inspection_fps=8, encoder="libx264")
+    clock = json.loads((directory / "source-clock.json").read_text())
+    cursor = 0
+    for clip in package["clips"]:
+        first, last = clock[cursor], clock[cursor + clip["frame_count"] - 1]
+        mapped = map_review_decisions(directory, {"media": clip["path"], "decisions": [{
+            "truth": "no_crossing", "start_at": first["recorded_at"], "end_at": last["recorded_at"],
+        }]})["decisions"]
+        assert mapped[0]["details"]["review_timing"]["source_start_frame"] == first["frame"]
+        assert mapped[-1]["details"]["review_timing"]["source_end_frame"] == last["frame"]
+        cursor += clip["frame_count"]
+    assert cursor == len(clock) == 830

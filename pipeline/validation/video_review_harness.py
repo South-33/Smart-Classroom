@@ -17,6 +17,7 @@ import shutil
 import subprocess
 import sys
 import time
+from datetime import datetime, timedelta, timezone
 from typing import Any, Mapping
 
 import cv2
@@ -32,8 +33,9 @@ from smartcampus.runtime.recording_sidecars import open_jsonl_text, samples_path
 
 PACKAGE_FILENAME = "package.json"
 VIDEO_FILENAME = "review.mp4"
-PACKAGE_SCHEMA_VERSION = 8
+PACKAGE_SCHEMA_VERSION = 9
 REFINEMENT_SCHEMA_VERSION = 1
+REVIEW_TIMEZONE = timezone(timedelta(hours=7))
 
 
 def _write_json(path: Path, payload: Mapping[str, Any]) -> None:
@@ -58,6 +60,9 @@ def _clip_filename(index: int, sources: Mapping[str, Any], timing: Mapping[str, 
     binding = {"sources": {role: {key: source[key] for key in ("sha256", "fps", "frame_count")} for role, source in sources.items()},
                "segments": timing["segments"], "slowdown": timing["slowdown_factor"],
                "media_sha256": clip["sha256"], "offset": clip["overview_start_seconds"]}
+    if timing.get("source_clock_sha256"):
+        binding["source_clock_sha256"] = timing["source_clock_sha256"]
+        binding["observations_sha256"] = timing["observations_sha256"]
     token = hashlib.sha256(json.dumps(binding, sort_keys=True).encode()).hexdigest()[:16]
     return f"review-{index:03d}-{token}.mp4"
 
@@ -119,9 +124,8 @@ def _timing_rows(session: Path) -> list[dict[str, Any]]:
     return rows
 
 
-def _timing_summary(session: Path) -> dict[str, Any]:
+def _timing_summary(session: Path, raw_rows: list[dict[str, Any]]) -> dict[str, Any]:
     """Record source-timing diagnostics while keeping labels on media time."""
-    raw_rows = _timing_rows(session)
     skews: list[float] = []
     encoded: list[float] = []
     for row in raw_rows:
@@ -151,6 +155,129 @@ def _timing_summary(session: Path) -> dict[str, Any]:
             "player seconds on the shared paired-media timeline."
         ),
     }
+
+
+def _source_clock(manifest: Mapping[str, Any], rows: list[dict[str, Any]], indices: list[int]) -> list[dict[str, Any]]:
+    """Display the recorder's anchored source clock, never playback or file-name time."""
+    anchor = (manifest.get("timing") or {}).get("anchor") or {}
+    wall_ns = anchor.get("wall_unix_ns")
+    clock = []
+    for index in indices:
+        at = None
+        offset = rows[index].get("pair_source_offset_ms") if rows else None
+        if wall_ns is not None and offset is not None:
+            unix_ns = int(wall_ns) + round(float(offset) * 1_000_000)
+            recorded = datetime.fromtimestamp(unix_ns // 1_000_000_000, REVIEW_TIMEZONE) + timedelta(microseconds=(unix_ns % 1_000_000_000) // 1_000)
+            at = recorded.isoformat(timespec="milliseconds")
+        clock.append({"frame": index, "recorded_at": at})
+    return clock
+
+
+def _track_fragments(observations: list[dict[str, Any]], clock: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Give camera-local tracker IDs stable references across missing detections."""
+    clock_by_frame = {row["frame"]: row["recorded_at"] for row in clock}
+    fragments = []
+    latest = {}
+    for row in observations:
+        index = row["sample_index"]
+        for slot, role in (("A", "inside"), ("B", "outside")):
+            camera = row["tracks"].get(slot) or {}
+            for track in sorted(camera.get("tracks", []), key=lambda item: item["track_id"]):
+                key = (slot, camera.get("engine_run_id"), track["track_id"])
+                fragment = latest.get(key)
+                if fragment is None:
+                    fragment = {"ref": f"T{len(fragments) + 1}", "camera": role,
+                                "track_id": track["track_id"], "engine_run_id": camera.get("engine_run_id"),
+                                "start_frame": index, "end_frame": index,
+                                "start_at": clock_by_frame.get(index), "end_at": clock_by_frame.get(index)}
+                    fragments.append(fragment)
+                    latest[key] = fragment
+                fragment["end_frame"] = index
+                fragment["end_at"] = clock_by_frame.get(index)
+    return fragments
+
+
+def _anonymous_observations(session: Path, indices: list[int], fps: float) -> list[dict[str, Any]]:
+    selected = set(indices)
+    observations = []
+    if not samples_path(session).is_file():
+        return observations
+    with open_jsonl_text(samples_path(session)) as source:
+        for line in source:
+            row = json.loads(line)
+            index = int(row["sample_index"])
+            if index not in selected:
+                continue
+            tracks = {}
+            for slot, camera in (row.get("tracks") or {}).items():
+                tracks[slot] = {key: camera[key] for key in ("frame_size", "captured_at_ns", "engine_run_id", "tracker_lifecycle") if key in camera}
+                frame = row.get(slot) or {}
+                tracks[slot].update({key: frame[key] for key in ("frame_index", "captured_at_ns", "engine_run_id", "tracker_lifecycle", "recording_available") if key in frame})
+                tracks[slot]["tracks"] = [{key: track[key] for key in ("track_id", "bbox", "confidence", "pose_keypoints", "track_association") if key in track} for track in camera.get("tracks", [])]
+            observations.append({"sample_index": index, "session_seconds": index / fps, "tracks": tracks})
+    return observations
+
+
+def _recorded_frames(clock: list[dict[str, Any]], start: Any, end: Any) -> tuple[int, int]:
+    left, right = datetime.fromisoformat(str(start)), datetime.fromisoformat(str(end))
+    if left.tzinfo is None or right.tzinfo is None or right < left:
+        raise ValueError("recorded timestamps require a date, timezone and ordered bounds")
+    starts, ends = [], []
+    for row in clock:
+        if row["recorded_at"] is None:
+            continue
+        at = datetime.fromisoformat(row["recorded_at"])
+        if at == left:
+            starts.append(row["frame"])
+        if at == right:
+            ends.append(row["frame"])
+    if not starts or not ends:
+        raise ValueError("copy the printed recorded timestamps exactly; bounds must identify retained source frames")
+    return min(starts), max(ends)
+
+
+def _write_clock_subtitles(path: Path, clock: list[dict[str, Any]], observations: list[dict[str, Any]], fragments: list[dict[str, Any]], *, width: int, height: int, fps: float) -> int:
+    font_size = max(12, round(width / 48))
+    band = font_size * 3 + 8
+    by_frame = {row["sample_index"]: row for row in observations}
+    references = {(item["camera"], item["track_id"], index): item["ref"]
+                  for item in fragments for index in range(item["start_frame"], item["end_frame"] + 1)}
+    def ass_time(seconds: float) -> str:
+        # Floor boundaries so every video frame receives its own clock at PTS,
+        # despite ASS's centisecond precision (15 FPS / 4 is not integral).
+        ticks = math.floor(seconds * 100 + 1e-7)
+        return f"{ticks // 360000}:{ticks // 6000 % 60:02}:{ticks // 100 % 60:02}.{ticks % 100:02}"
+    header = (
+        f"[Script Info]\nScriptType: v4.00+\nPlayResX: {width}\nPlayResY: {height + band}\n"
+        "[V4+ Styles]\nFormat: Name,Fontname,Fontsize,PrimaryColour,SecondaryColour,OutlineColour,BackColour,Bold,Italic,Underline,StrikeOut,ScaleX,ScaleY,Spacing,Angle,BorderStyle,Outline,Shadow,Alignment,MarginL,MarginR,MarginV,Encoding\n"
+        f"Style: Clock,DejaVu Sans,{font_size},&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0,0,8,4,4,4,1\n"
+        f"Style: Track,DejaVu Sans,{max(12, font_size - 4)},&H0000FFCC,&H0000FFCC,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,1,0,7,0,0,0,1\n"
+        "[Events]\nFormat: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text\n"
+    )
+    with path.open("w", encoding="utf-8") as handle:
+        handle.write(header)
+        for index, row in enumerate(clock):
+            timestamp = row["recorded_at"].replace("T", " ") if row["recorded_at"] else "Recorded wall time unavailable"
+            text = f"{timestamp}\\NFrame {row['frame']:06d} | Outside (left) / Inside (right)"
+            interval = f"{ass_time(index / fps)},{ass_time((index + 1) / fps)}"
+            handle.write(f"Dialogue: 0,{interval},Clock,,0,0,0,,{text}\n")
+            for slot, role, x_origin in (("B", "outside", 0), ("A", "inside", width / 2)):
+                camera = (by_frame.get(row["frame"], {}).get("tracks") or {}).get(slot) or {}
+                size = camera.get("frame_size")
+                if not size or size[0] <= 0 or size[1] <= 0:
+                    continue
+                for track in camera.get("tracks", []):
+                    box, track_id = track.get("bbox"), track.get("track_id")
+                    if not box or len(box) != 4 or not isinstance(track_id, int):
+                        continue
+                    x1, y1, x2, y2 = box
+                    x1, x2 = (round(x_origin + min(size[0], max(0, x)) * width / 2 / size[0]) for x in (x1, x2))
+                    y1, y2 = (round(band + min(size[1], max(0, y)) * height / size[1]) for y in (y1, y2))
+                    outline = f"{{\\an7\\pos(0,0)\\p1\\bord1\\3c&H00FFCC&\\1a&HFF&}}m {x1} {y1} l {x2} {y1} {x2} {y2} {x1} {y2} {x1} {y1}"
+                    label = f"{{\\an7\\pos({x1},{max(band, y1 - font_size)})}}{references[(role, track_id, row['frame'])]}"
+                    handle.write(f"Dialogue: 1,{interval},Track,,0,0,0,,{outline}\n")
+                    handle.write(f"Dialogue: 2,{interval},Track,,0,0,0,,{label}\n")
+    return band
 
 
 def _ffmpeg() -> str:
@@ -211,7 +338,8 @@ def prepare_review_video(
     if int(inside_meta["frame_count"]) != int(outside_meta["frame_count"]):
         raise ValueError("paired cameras have different encoded frame counts")
     target_width = min(camera_width, int(inside_meta["width"]), int(outside_meta["width"]))
-    timing = _timing_summary(session)
+    raw_timing = _timing_rows(session)
+    timing = _timing_summary(session, raw_timing)
     timing_rows = int(timing.get("source_timing_row_count") or 0)
     if timing_rows and int(inside_meta["frame_count"]) != timing_rows:
         raise ValueError(
@@ -232,6 +360,15 @@ def prepare_review_video(
     if windows == []:
         raise ValueError("no paired doorway neighborhoods in this session")
     windows = windows or [{"start_seconds": 0.0, "end_seconds": source_duration}]
+    indices = [index for window in windows for index in range(round(window["start_seconds"] * source_fps), round(window["end_seconds"] * source_fps))]
+    clock = _source_clock(manifest, raw_timing, indices)
+    observations = _anonymous_observations(session, indices, source_fps)
+    fragments = _track_fragments(observations, clock)
+    observation_bytes = ("".join(json.dumps(row, separators=(",", ":")) + "\n" for row in observations)).encode()
+    timing["observations_sha256"] = hashlib.sha256(observation_bytes).hexdigest()
+    clock_bytes = (json.dumps(clock, separators=(",", ":")) + "\n").encode()
+    timing["source_clock_sha256"] = hashlib.sha256(clock_bytes).hexdigest()
+    timing["source_clock"] = "source-clock.json"
     segments = []
     offset = 0.0
     for window in windows:
@@ -266,6 +403,11 @@ def prepare_review_video(
                 and str(encode.get("codec") or "") == selected_encoder
                 and (prior.get("timing") or {}).get("segments") == segments
                 and (prior.get("timing") or {}).get("slowdown_factor") == slowdown
+                and (prior.get("timing") or {}).get("source_clock_sha256") == timing["source_clock_sha256"]
+                and (prior.get("timing") or {}).get("observations_sha256") == timing["observations_sha256"]
+                and (output_dir / "source-clock.json").is_file()
+                and _sha256(output_dir / "source-clock.json") == timing["source_clock_sha256"]
+                and prior.get("track_fragments") == fragments
                 and all((output_dir / row["path"]).is_file() for row in prior.get("clips", []))
             ):
                 prior["cache_reused"] = True
@@ -274,6 +416,12 @@ def prepare_review_video(
                 return prior
 
     output_dir.mkdir(parents=True, exist_ok=True)
+    (output_dir / "source-clock.json").write_bytes(clock_bytes)
+    output_fps = source_fps / slowdown
+    clock_subtitles = output_dir / "source-clock.ass"
+    band = _write_clock_subtitles(clock_subtitles, clock, observations, fragments, width=target_width * 2,
+                                 height=round(int(inside_meta["height"]) * target_width / int(inside_meta["width"]) / 2) * 2,
+                                 fps=output_fps)
     temporary = output_dir / "review-tmp-%03d.mp4"
     # Both consumers share one scale/stack. Only selected neighborhoods are encoded.
     parts = [f"[0:v]scale={target_width}:-2[inside]",
@@ -289,11 +437,14 @@ def prepare_review_video(
             parts.append(f"[part{i}]trim=start_frame={round(window['start_seconds'] * source_fps)}:end_frame={round(window['end_seconds'] * source_fps)},setpts={slowdown:g}*(PTS-STARTPTS)[clip{i}]")
         clips = "".join(f"[clip{i}]" for i in range(len(windows)))
         parts.append(f"{clips}concat=n={len(windows)}:v=1:a=0[v]")
+    # Source clocks come from metadata; presentation PTS uses selected-frame order.
+    # Reset after concat so segment rounding cannot shift per-frame overlays.
+    parts.append(f"[v]setpts=N/({output_fps:.9f}*TB),pad=iw:ih+{band}:0:{band}:color=black,ass=source-clock.ass[clocked]")
     filter_graph = ";".join(parts)
     command = [
         _ffmpeg(), "-y", "-hide_banner", "-loglevel", "error",
         "-i", str(inside), "-i", str(outside),
-        "-filter_complex_threads", "1", "-filter_complex", filter_graph, "-map", "[v]", "-an",
+        "-filter_complex_threads", "1", "-filter_complex", filter_graph, "-map", "[clocked]", "-an",
     ]
     if selected_encoder == "h264_nvenc":
         command += [
@@ -302,23 +453,23 @@ def prepare_review_video(
         ]
     else:
         command += ["-c:v", "libx264", "-threads", "1", "-preset", preset, "-crf", str(crf)]
-    output_fps = float(inside_meta['fps']) / slowdown
     mux_args = ["-r", f"{output_fps:.9f}", "-vsync", "cfr", "-pix_fmt", "yuv420p",
                 "-force_key_frames", "expr:gte(t,n_forced*120)",
                 "-f", "segment", "-segment_time", "120", "-reset_timestamps", "1",
                 "-segment_format_options", "movflags=+faststart", str(temporary)]
     command += mux_args
-    completed = subprocess.run(command, check=False, capture_output=True, text=True)
+    completed = subprocess.run(command, cwd=output_dir, check=False, capture_output=True, text=True)
     if completed.returncode and encoder == "auto" and selected_encoder == "h264_nvenc":
         selected_encoder = "libx264"
         command = [
             _ffmpeg(), "-y", "-hide_banner", "-loglevel", "error",
             "-i", str(inside), "-i", str(outside),
-            "-filter_complex_threads", "1", "-filter_complex", filter_graph, "-map", "[v]", "-an",
+            "-filter_complex_threads", "1", "-filter_complex", filter_graph, "-map", "[clocked]", "-an",
             "-c:v", "libx264", "-threads", "1", "-preset", preset, "-crf", str(crf),
         ]
         command += mux_args
-        completed = subprocess.run(command, check=False, capture_output=True, text=True)
+        completed = subprocess.run(command, cwd=output_dir, check=False, capture_output=True, text=True)
+    clock_subtitles.unlink()
     if completed.returncode:
         for path in output_dir.glob("review-tmp-*.mp4"):
             path.unlink()
@@ -339,20 +490,10 @@ def prepare_review_video(
                    "frame_count": sum(row["frame_count"] for row in clips)}
     timing["review_duration_seconds"] = round(offset, 6)
     context_path = output_dir / "tracks.jsonl.gz"
-    if samples_path(session).is_file():
-        with open_jsonl_text(samples_path(session)) as source, gzip.open(context_path, "wt", encoding="utf-8") as target:
-            for line in source:
-                row = json.loads(line)
-                frame_index = int(row["sample_index"])
-                if not any(round(w["start_seconds"] * source_fps) <= frame_index < round(w["end_seconds"] * source_fps) for w in windows):
-                    continue
-                tracks = {}
-                for slot, camera in (row.get("tracks") or {}).items():
-                    tracks[slot] = {key: camera[key] for key in ("frame_size", "captured_at_ns", "engine_run_id", "tracker_lifecycle") if key in camera}
-                    frame = row.get(slot) or {}
-                    tracks[slot].update({key: frame[key] for key in ("frame_index", "captured_at_ns", "engine_run_id", "tracker_lifecycle", "recording_available") if key in frame})
-                    tracks[slot]["tracks"] = [{key: track[key] for key in ("track_id", "bbox", "confidence", "pose_keypoints", "track_association") if key in track} for track in camera.get("tracks", [])]
-                target.write(json.dumps({"sample_index": frame_index, "session_seconds": frame_index / source_fps, "tracks": tracks}, separators=(",", ":")) + "\n")
+    if observations:
+        context_path.write_bytes(gzip.compress(observation_bytes, mtime=0))
+    elif context_path.is_file():
+        context_path.unlink()
     now = time.time()
     package = {
         "schema_version": PACKAGE_SCHEMA_VERSION,
@@ -371,6 +512,7 @@ def prepare_review_video(
         },
         "clips": clips,
         "observations": "tracks.jsonl.gz" if context_path.is_file() else None,
+        "track_fragments": fragments,
         "encode": {
             "codec": selected_encoder,
             "encoder_requested": encoder,
@@ -390,7 +532,10 @@ def prepare_review_video(
             "pixels_decide_truth": True,
             "candidate_output_included": False,
             "whole_video_first": False,
-            "label_timebase": "specified media player seconds; save maps clips and refinements to source time",
+            "label_timebase": "printed source frames or recorded timestamps; player seconds also map automatically",
+            "source_frame_bounds": "zero-based source frame numbers; both endpoints included",
+            "recorded_clock": "Jetson timing anchor plus paired source offset, displayed at UTC+07:00; unknown stays unavailable",
+            "track_overlay": "T references bind recorded camera-local tracker IDs within a run; cameras and native IDs resolve automatically",
             "crossing_requires": "coherent source-to-destination threshold traversal supported by both views",
             "brief_simultaneous_visibility_allowed": "camera fields can overlap and saved frames can be slightly skewed",
             "insufficient_alone": [
@@ -634,15 +779,93 @@ def map_review_decisions(package_path: Path, payload: Any) -> dict[str, Any]:
     }]
     result = []
     coordinates = {}
+    clock = None
+    if package["timing"].get("source_clock"):
+        clock_path = package_file.parent / package["timing"]["source_clock"]
+        if _sha256(clock_path) != package["timing"]["source_clock_sha256"]:
+            raise ValueError("recorded source clock changed; prepare and review again")
+        clock = json.loads(clock_path.read_text())
+    source_fps = float(package["sources"]["inside"]["fps"])
+    clock_by_frame = {item["frame"]: item for item in clock or []}
+    fragments = None
     for row in rows:
+        row = dict(row)
         media = row.get("media") or (payload.get("media") if isinstance(payload, dict) else None)
         if media not in coordinates:
             coordinates[media] = _media_coordinates(package_file, package, media)
         offset, density, media_duration = coordinates[media]
+        input_clock = "player_seconds"
+        source_frames = None
+        supplied = sum(any(key in row for key in keys) for keys in (("start_seconds", "end_seconds"), ("start_frame", "end_frame"), ("start_at", "end_at")))
+        if supplied != 1:
+            raise ValueError("use exactly one clock: player seconds, printed source frames, or recorded timestamps")
+        keys = next(keys for keys in (("start_seconds", "end_seconds"), ("start_frame", "end_frame"), ("start_at", "end_at")) if any(key in row for key in keys))
+        if not all(key in row for key in keys):
+            raise ValueError("provide both start and end bounds for the chosen clock")
+        if "start_frame" in row or "end_frame" in row:
+            input_clock = "source_frames"
+            source_frames = (row["start_frame"], row["end_frame"])
+            if any(not isinstance(value, int) or isinstance(value, bool) for value in source_frames):
+                raise ValueError("source frame bounds must be integers")
+        elif "start_at" in row or "end_at" in row:
+            input_clock = "recorded_timestamps"
+            source_frames = _recorded_frames(clock or [], row["start_at"], row["end_at"])
+        if source_frames is not None:
+            first, last = source_frames
+            if first > last or first not in clock_by_frame or last not in clock_by_frame:
+                raise ValueError("source frame interval is outside the selected review footage")
+            def local_frame(index: int, *, after: bool = False) -> float:
+                source_at = index / source_fps
+                segment = next(part for part in segments if part["session_start_seconds"] <= source_at < part["session_end_seconds"])
+                overview = segment["video_start_seconds"] + (source_at - segment["session_start_seconds"] + (1 / source_fps if after else 0)) * float(package["timing"]["slowdown_factor"])
+                return round((overview - offset) / density, 9)
+            row["start_seconds"], row["end_seconds"] = local_frame(first), local_frame(last, after=True)
+        for key in ("start_frame", "end_frame", "start_at", "end_at"):
+            row.pop(key, None)
         local_start, local_end = float(row["start_seconds"]), float(row["end_seconds"])
         if not (math.isfinite(local_start) and math.isfinite(local_end) and 0 <= local_start < local_end <= media_duration + 0.001):
             raise ValueError("decision interval is outside the reviewed video")
         start, end = offset + local_start * density, offset + local_end * density
+        if "tracks" in row:
+            if not isinstance(row["tracks"], list):
+                raise ValueError("tracks must be a list of printed T references or bounded reference objects")
+            if fragments is None:
+                observations = []
+                if package.get("observations"):
+                    with gzip.open(package_file.parent / package["observations"], "rb") as stream:
+                        data = stream.read()
+                    if hashlib.sha256(data).hexdigest() != package["timing"]["observations_sha256"]:
+                        raise ValueError("recorded observations changed; prepare and review again")
+                    observations = [json.loads(line) for line in data.splitlines()]
+                fragments = {item["ref"]: item for item in _track_fragments(observations, clock or [])}
+            resolved = []
+            for item in row.pop("tracks"):
+                bounded = item if isinstance(item, dict) else {"ref": item}
+                fragment = fragments.get(bounded.get("ref"))
+                if fragment is None:
+                    raise ValueError("unknown printed track reference")
+                first, last = fragment["start_frame"], fragment["end_frame"]
+                # Bind membership to the reviewed media, not an entire recording.
+                slot = "A" if fragment["camera"] == "inside" else "B"
+                observed = [observation["sample_index"] for observation in observations
+                            if (observation["tracks"].get(slot) or {}).get("engine_run_id") == fragment["engine_run_id"]
+                            and any(track["track_id"] == fragment["track_id"] for track in (observation["tracks"].get(slot) or {}).get("tracks", []))]
+                visible = [index for index in observed if any(
+                    offset <= part["video_start_seconds"] + (index / source_fps - part["session_start_seconds"]) * float(package["timing"]["slowdown_factor"]) < offset + media_duration * density
+                    for part in segments if part["session_start_seconds"] <= index / source_fps < part["session_end_seconds"])]
+                if not visible:
+                    raise ValueError("track reference is outside the specified reviewed media")
+                first, last = visible[0], visible[-1]
+                if "start_at" in bounded or "end_at" in bounded:
+                    first, last = _recorded_frames(clock or [], bounded["start_at"], bounded["end_at"])
+                elif "start_frame" in bounded or "end_frame" in bounded:
+                    first, last = bounded["start_frame"], bounded["end_frame"]
+                if not (isinstance(first, int) and isinstance(last, int) and visible[0] <= first <= last <= visible[-1]):
+                    raise ValueError("track membership bounds are outside the visible fragment")
+                resolved.append({**fragment, "start_frame": first, "end_frame": last,
+                                 "start_at": clock_by_frame[first]["recorded_at"], "end_at": clock_by_frame[last]["recorded_at"]})
+            row["details"] = {**row.get("details", {}), "track_fragments": resolved,
+                              "track_membership": "same_person" if row.get("count", 1) == 1 else "group_support"}
         pieces = []
         for segment in segments:
             left = max(start, float(segment["video_start_seconds"]))
@@ -675,6 +898,15 @@ def map_review_decisions(package_path: Path, payload: Any) -> dict[str, Any]:
                     if end > float(segment["video_end_seconds"]) or start < float(segment["video_start_seconds"]):
                         raise ValueError("a detailed decision spans an omitted gap; label each neighborhood separately")
                     piece["details"] = map_details(row["details"])
+                if clock is not None:
+                    first = math.floor(piece["start_seconds"] * source_fps + 1e-6)
+                    last = math.ceil(piece["end_seconds"] * source_fps - 1e-6) - 1
+                    piece["details"] = {**piece.get("details", {}), "review_timing": {
+                        "input_clock": input_clock, "media": media,
+                        "source_start_frame": first, "source_end_frame": last,
+                        "recorded_start_at": clock_by_frame.get(first, {}).get("recorded_at"),
+                        "recorded_end_at": clock_by_frame.get(last, {}).get("recorded_at"),
+                    }}
                 pieces.append(piece)
         if len(pieces) > 1 and row.get("truth") in {"entry", "exit"}:
             raise ValueError("crossing decision spans an omitted gap; review each neighborhood separately")
@@ -872,6 +1104,8 @@ def _compact_prepare(package: Mapping[str, Any]) -> dict[str, Any]:
         "video": (package.get("video") or {}).get("path"),
         "clips": [{key: row[key] for key in ("path", "duration_seconds", "overview_start_seconds", "sha256")} for row in package.get("clips", [])],
         "observations": package.get("observations"),
+        "track_reference_count": len(package.get("track_fragments", [])),
+        "label_timebase": (package.get("review_contract") or {}).get("label_timebase"),
         "boundary_context_required": bool((package.get("review_contract") or {}).get("boundary_context_required")),
         "video_bytes": (package.get("encode") or {}).get("transport_bytes"),
         "compression_ratio": (package.get("encode") or {}).get("compression_ratio"),
@@ -891,9 +1125,12 @@ def agent_prompt() -> str:
         "Default slowdown is 4x for four source frames per second at 1 FPS intake; the package records the actual density. Refine at 8 inspection FPS when motion is unclear. "
         "Metadata chooses what is worth reviewing, but pixels decide truth. "
         "Record entry, exit, no_crossing, or defer when the evidence is ambiguous. "
-        "Set media to the clip filename and use its player seconds; save also maps refinement seconds automatically. "
-        "Label each person separately, or set count when a group shares one interval. "
-        "Use details for anonymous camera-local track fragments, occlusion and scenario notes. "
+        "Set media to the exact clip filename. Copy the printed recorded timestamps into start_at and end_at, including date, milliseconds and timezone; bounds are inclusive. "
+        "The printed clock and source frames survive trimming and slowdown. If wall time is unavailable, use start_frame and end_frame instead. Player seconds remain available for navigation. "
+        "Record one event per physical crossing, including separate events for repeated or overlapping crossings. Use one timestamp for both bounds when the event is clear, or bracket its uncertainty; no visibility gap is required. "
+        "Set tracks to the printed T references that visibly belong to that crossing; cameras and original tracker IDs resolve automatically. Unknown association stays unassigned. "
+        "If a tracker switches people within a fragment, use a bounded track object with ref, start_at and end_at. An inseparable same-direction group can use count; its tracks establish group support, not individual identity. "
+        "Use details for occlusion and scenario notes. "
         "Contact clipped by a physical recording boundary requires adjacent footage or defer; it cannot establish absence. "
         "Work candidate-blind and do not use real footage for training."
     )
