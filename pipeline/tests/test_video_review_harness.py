@@ -11,7 +11,7 @@ import cv2
 import numpy as np
 import pytest
 
-from pipeline.validation.video_review_harness import clean_packages, map_refinement_time, map_review_decisions, map_saved_session, map_video_time, package_inventory, prepare_review_video, refine_review_video, retire_package, stage_agent_workspace
+from pipeline.validation.video_review_harness import clean_packages, inspect_images, map_refinement_time, map_review_decisions, map_saved_session, map_video_time, package_inventory, prepare_review_video, refine_review_video, retire_package, stage_agent_workspace
 
 
 pytestmark = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg is required")
@@ -79,7 +79,7 @@ def test_prepare_review_video_preserves_motion_and_source_binding(tmp_path: Path
     assert package["timing"]["source_timing_index_present"] is True
     assert package["timing"]["max_pair_skew_ms"] > 0.0
     assert package["review_contract"]["label_timebase"] == (
-        "printed source frames or recorded timestamps; player seconds also map automatically"
+        "burned-in source frames; recorded timestamps and player seconds also map automatically"
     )
     assert package["agent_controls"]["inspection_fps_default"] == 4.0
     assert package["agent_controls"]["inspection_fps_min"] == 1.0
@@ -645,3 +645,80 @@ def test_detailed_crossing_can_end_at_last_source_frame(tmp_path: Path) -> None:
     assert decision["end_seconds"] == pytest.approx(79 / 15)
     assert decision["details"]["review_timing"]["source_end_frame"] == 78
     assert decision["details"]["scenario"] == "crossing at recording edge"
+
+
+@pytest.mark.parametrize("source_fps", [2, 15])
+def test_image_pages_preserve_source_clock_and_final_frame(tmp_path: Path, source_fps: int) -> None:
+    session = tmp_path / "source"
+    session.mkdir()
+    for name in ("camera_a.mp4", "camera_b.mp4"):
+        _write_video(session / name, fps=source_fps, frames=79)
+    _write_timing(session / "timing.jsonl", fps=source_fps, frames=79)
+    (session / "manifest.json").write_text(json.dumps({
+        "timing": {"anchor": {"wall_unix_ns": 1790128800000000000}},
+    }))
+    directory = tmp_path / "package"
+    package = prepare_review_video(session, directory, inspection_fps=4, encoder="libx264")
+    offset, images = 0, []
+    while True:
+        page = inspect_images(directory, offset=offset, frames=12)
+        assert page["media"] == package["video"]["path"]
+        assert len(page["images"]) <= 12
+        images.extend(page["images"])
+        mapped = map_saved_session(directory, {"media": page["media"], "decisions": [{
+            "truth": "no_crossing", **page["bounds"][0],
+        }]})["decisions"][0]
+        last_source_frame = mapped["details"]["review_timing"]["source_end_frame"]
+        assert last_source_frame == int(Path(page["images"][-1]["image"]).stem.split("-")[-1])
+        if page["next"] is None:
+            break
+        offset += len(page["images"])
+    assert last_source_frame == 78
+    assert len({row["image"] for row in images}) == len(images)
+    assert all(Path(row["image"]).is_file() for row in images)
+    if source_fps == 2:
+        assert len(images) == 79  # More requested density cannot invent source frames.
+    cached = Path(images[0]["image"])
+    original_mtime = cached.stat().st_mtime_ns
+    inspect_images(directory, frames=12)
+    assert cached.stat().st_mtime_ns == original_mtime
+
+
+def test_image_page_preserves_omitted_gap_and_zoom_context(tmp_path: Path) -> None:
+    session = tmp_path / "source"
+    session.mkdir()
+    for name in ("camera_a.mp4", "camera_b.mp4"):
+        _write_video(session / name, fps=10, frames=100)
+    _write_timing(session / "timing.jsonl", fps=10, frames=100)
+    (session / "manifest.json").write_text(json.dumps({
+        "timing": {"anchor": {"wall_unix_ns": 1790128800000000000}},
+    }))
+    directory = tmp_path / "package"
+    package = prepare_review_video(session, directory, encoder="libx264", review_windows=[
+        {"start_seconds": 2, "end_seconds": 3}, {"start_seconds": 8, "end_seconds": 9},
+    ])
+    page = inspect_images(directory, frames=24, crop=[0, 0, .5, 1])
+    assert page["next"] is None
+    assert len(page["bounds"]) == 2
+    spans = map_saved_session(directory, {"media": page["media"], "decisions": [
+        {"truth": "no_crossing", **bounds} for bounds in page["bounds"]
+    ]})["decisions"]
+    assert page["bounds"][0]["start_frame"] == 20
+    assert spans[0]["start_seconds"] == pytest.approx(2)
+    assert spans[0]["end_seconds"] == pytest.approx(3)
+    assert spans[1]["start_seconds"] == pytest.approx(8)
+    image = cv2.imread(page["images"][0]["image"])
+    assert image.shape[1] == package["video"]["width"]
+    assert image.shape[0] > package["video"]["height"]
+    # The first edited image depicts original frame 20, not edited frame 0.
+    # Its blue background lets us check the pixels and mapping independently.
+    band = package["video"]["height"] - 54
+    assert float(image[band + 45, 5, 0]) == pytest.approx(20 * 7, abs=15)
+    refined = refine_review_video(directory, media=page["media"], start_seconds=4, end_seconds=8, inspection_fps=8)
+    refined_media = Path(refined["path"]).relative_to(directory).as_posix()
+    detail = inspect_images(directory, media=refined_media, frames=24)
+    assert detail["bounds"] == [{"start_frame": 80, "end_frame": 89}]
+    mapped = map_saved_session(directory, {"media": refined_media, "decisions": [{
+        "truth": "entry", "start_frame": 80, "end_frame": 85,
+    }]})["decisions"][0]
+    assert (mapped["start_seconds"], mapped["end_seconds"]) == pytest.approx((8, 8.6))

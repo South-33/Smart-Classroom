@@ -132,23 +132,14 @@ function Get-PassageReviewItem {
     param([string]$PackagePath)
     $directory = Split-Path -Parent $PackagePath
     $package = Get-Content -LiteralPath $PackagePath -Raw -Encoding UTF8 | ConvertFrom-Json
-    $clock = @{}
-    if ($package.timing.source_clock) {
-        foreach ($row in (Get-Content -LiteralPath (Join-Path $directory $package.timing.source_clock) -Raw -Encoding UTF8 | ConvertFrom-Json)) {
-            $clock[[int]$row.frame] = $row.recorded_at
-        }
-    }
     $clips = @($package.clips | ForEach-Object {
         $bounds = @{ start_frame = $_.source_start_frame; end_frame = $_.source_end_frame }
-        if ($null -ne $_.source_start_frame -and $null -ne $_.source_end_frame -and
-            $clock[[int]$_.source_start_frame] -and $clock[[int]$_.source_end_frame]) {
-            $bounds = @{ start_at = $clock[[int]$_.source_start_frame]; end_at = $clock[[int]$_.source_end_frame] }
-        }
         @{ media = $_.path; video = Join-Path $directory $_.path;
-           duration_seconds = $_.duration_seconds; bounds = $bounds; doorway_contacts = @($_.doorway_contacts | Where-Object { $_ }) }
+           duration_seconds = $_.duration_seconds; bounds = $bounds }
     })
     return [pscustomobject]@{
         session_id = $package.session_id
+        media_type = 'video'
         session_dir = $directory
         video = $clips[0].video
         clips = $clips
@@ -156,7 +147,7 @@ function Get-PassageReviewItem {
         reviewed_media = @($clips | ForEach-Object { $_.media })
         boundary_context_required = [bool]$package.review_contract.boundary_context_required
         neighbor_sessions = @($package.neighbor_sessions)
-        label_hint = 'Use printed timestamps or source frames directly; save normalizes. After fully watching, whole_clip:true labels no_crossing or defer. Package/clock sidecars are internal.'
+        label_hint = 'Watch the video; label burned-in Source frame numbers and T references. Save normalizes using recorded timing. For images: inspect --session ID --format image. Package/clock sidecars are internal.'
     }
 }
 
@@ -615,13 +606,16 @@ trap - EXIT
             Write-Host '      Fully watched negatives: {"truth":"no_crossing","whole_clip":true}. Clip bounds are returned by pull/inspect.'
             Write-Host "      --decisions FILE or --decisions - (stdin) are optional alternatives for large submissions."
             Write-Host "  .\dev.ps1 jetson passage-review refine --session SESSION_ID [--media CLIP.mp4 --start SECONDS --end SECONDS] [--inspection-fps 1|4|8]"
-            Write-Host "      With no bounds, join all retained review windows into one video; the source clock shows gaps."
+            Write-Host "      With no bounds, join all retained review windows into one video, preserving original source-frame labels."
             Write-Host "      Cut/replay any interval; use 8 FPS for a closer look. Bounds can reach neighboring package clips."
             Write-Host "      --crop X Y WIDTH HEIGHT adds zoom using normalized picture coordinates."
-            Write-Host "  .\dev.ps1 jetson passage-review inspect --session ID  Show ready clips, labeling bounds, doorway contacts and context"
+            Write-Host "  .\dev.ps1 jetson passage-review inspect  List ready videos; use cached footage first"
+            Write-Host "      --session ID shows that session's video paths and source-frame bounds. Video is the usual starting point."
+            Write-Host "      --session ID --format image returns 12 separate paired frames for comparison or image-only tools, plus the next-page command."
+            Write-Host "      Image pages support --start/--end, --inspection-fps 1|4|8, --crop, --frames 1..24 and --offset."
             Write-Host "      Add --media CLIP.mp4 --start S --end E to inspect saved observations."
             Write-Host "  .\dev.ps1 jetson passage-review prompt  Print the complete reviewer instructions"
-            Write-Host "Save takes the printed start_at/end_at timestamps and tracks (T references); no slowdown arithmetic. Source frames or player seconds also work. Batch JSON may contain sessions."
+            Write-Host "Save takes burned-in start_frame/end_frame integers and tracks (T references); no slowdown arithmetic. Timestamp labels remain supported. Batch JSON may contain sessions."
             break
         }
         $reviewAction = ([string]$ForwardArgs[0]).ToLowerInvariant()
@@ -850,6 +844,13 @@ trap - EXIT
         }
         if ($reviewAction -in @("refine", "inspect")) {
             $sessionIndex = $reviewArgs.IndexOf("--session")
+            if ($reviewAction -eq "inspect" -and $sessionIndex -lt 0 -and $reviewArgs.Count -eq 0) {
+                $ready = @(Get-ChildItem -LiteralPath (Join-Path $repoRoot.Path "output\passage\video_reviews") -Directory -ErrorAction SilentlyContinue |
+                    Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName "package.json") } |
+                    Sort-Object Name | ForEach-Object { Get-PassageReviewItem (Join-Path $_.FullName "package.json") })
+                [pscustomobject]@{ ready = $ready; label_hint = 'Watch ready videos directly; inspect --session ID --format image provides image pages for comparison or image-only tools.' } | ConvertTo-Json -Depth 6
+                break
+            }
             if ($sessionIndex -lt 0 -or $sessionIndex + 1 -ge $reviewArgs.Count) { throw "$reviewAction requires --session ID" }
             $sessionId = $reviewArgs[$sessionIndex + 1]
             if ($sessionId -notmatch '^\d{8}_\d{6}_[0-9A-Fa-f]{8}$') { throw "Unsafe session id: $sessionId" }

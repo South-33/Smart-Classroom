@@ -35,7 +35,7 @@ from smartcampus.runtime.recording_sidecars import open_jsonl_text, samples_path
 
 PACKAGE_FILENAME = "package.json"
 VIDEO_FILENAME = "review.mp4"
-PACKAGE_SCHEMA_VERSION = 11
+PACKAGE_SCHEMA_VERSION = 12
 REFINEMENT_SCHEMA_VERSION = 2
 REVIEW_TIMEZONE = timezone(timedelta(hours=7))
 
@@ -292,8 +292,7 @@ def _write_clock_subtitles(path: Path, clock: list[dict[str, Any]], observations
     with path.open("w", encoding="utf-8") as handle:
         handle.write(header)
         for index, row in enumerate(clock):
-            timestamp = row["recorded_at"].replace("T", " ") if row["recorded_at"] else "Recorded wall time unavailable"
-            text = f"{timestamp}\\NFrame {row['frame']:06d} | Outside (left) / Inside (right)"
+            text = f"Source frame {row['frame']}\\NOutside (left) / Inside (right)"
             interval = f"{ass_time(index / fps)},{ass_time((index + 1) / fps)}"
             handle.write(f"Dialogue: 0,{interval},Clock,,0,0,0,,{text}\n")
             for slot, role, x_origin in (("B", "outside", 0), ("A", "inside", width / 2)):
@@ -567,7 +566,7 @@ def prepare_review_video(
         "review_contract": {
             "pixels_decide_truth": True,
             "candidate_output_included": False,
-            "label_timebase": "printed source frames or recorded timestamps; player seconds also map automatically",
+            "label_timebase": "burned-in source frames; recorded timestamps and player seconds also map automatically",
             "boundary_context_required": bool((manifest.get("review_summary") or {}).get("boundary_context_required")),
         },
         "agent_controls": {
@@ -687,6 +686,17 @@ def map_video_time(package_path: Path, video_seconds: float) -> dict[str, Any]:
     }
 
 
+def _validated_crop(crop: Sequence[float] | None) -> list[float] | None:
+    if crop is None:
+        return None
+    values = list(map(float, crop))
+    if (len(values) != 4 or not all(math.isfinite(value) for value in values)
+            or not (0 <= values[0] < 1 and 0 <= values[1] < 1
+                    and 0 < values[2] <= 1 - values[0] and 0 < values[3] <= 1 - values[1])):
+        raise ValueError("crop requires normalized X Y WIDTH HEIGHT inside the paired picture")
+    return values
+
+
 def refine_review_video(
     package_path: Path,
     *,
@@ -704,11 +714,7 @@ def refine_review_video(
         raise ValueError("end_seconds must be greater than start_seconds")
     if inspection_fps not in (1, 4, 8):
         raise ValueError("inspection_fps must be 1, 4 or 8")
-    if crop is not None:
-        crop = list(map(float, crop))
-        if (len(crop) != 4 or not all(math.isfinite(value) for value in crop)
-                or not (0 <= crop[0] < 1 and 0 <= crop[1] < 1 and 0 < crop[2] <= 1 - crop[0] and 0 < crop[3] <= 1 - crop[1])):
-            raise ValueError("crop requires normalized X Y WIDTH HEIGHT inside the paired picture")
+    crop = _validated_crop(crop)
     package_file, package = _load_package(package_path)
     package["last_used_unix"] = time.time()
     _write_json(package_file, package)
@@ -1053,6 +1059,84 @@ def inspect_tracks(package_path: Path, *, media: str | None, start: float, end: 
             "note": "IDs are camera-local tracker fragments, not cross-camera identity. Pixels decide crossings; saved metadata describes the runtime input."}
 
 
+def inspect_images(
+    package_path: Path, *, media: str | None = None, start: float = 0.0,
+    end: float | None = None, inspection_fps: float = 4.0,
+    offset: int = 0, frames: int = 12, crop: Sequence[float] | None = None,
+) -> dict[str, Any]:
+    """Page through individual paired frames using the video's existing source clock."""
+    if inspection_fps not in (1, 4, 8) or not 1 <= frames <= 24 or offset < 0:
+        raise ValueError("image inspection needs 1|4|8 FPS, 1..24 frames per page and a non-negative offset")
+    crop = _validated_crop(crop)
+    package_file, package = _load_package(package_path)
+    media = media or (package.get("clips") or [package["video"]])[0]["path"]
+    _, density, duration = _media_coordinates(package_file, package, media)
+    end = duration if end is None else end
+    if not (math.isfinite(start) and math.isfinite(end) and 0 <= start < end <= duration + 1e-8):
+        raise ValueError("image interval is outside the reviewed media")
+    capture = cv2.VideoCapture(str(package_file.parent / media))
+    try:
+        fps = float(capture.get(cv2.CAP_PROP_FPS))
+        count = int(capture.get(cv2.CAP_PROP_FRAME_COUNT))
+        if not capture.isOpened() or fps <= 0 or count <= 0:
+            raise ValueError("could not open review media for image inspection")
+        rate = min(fps, inspection_fps * density / float(package["timing"]["slowdown_factor"]))
+        first, last = math.ceil(start * fps - 1e-8), min(count - 1, math.ceil(end * fps - 1e-8) - 1)
+        if first > last:
+            raise ValueError("image interval contains no retained frame")
+        indices = sorted({min(last, max(first, round((start + index / rate) * fps)))
+                          for index in range(math.ceil((end - start) * rate))} | {last})
+        if offset >= len(indices):
+            raise ValueError("image offset is outside this interval")
+        page = indices[offset:offset + frames]
+        key = hashlib.sha256(json.dumps({"media": media, "crop": crop}, sort_keys=True).encode()).hexdigest()[:16]
+        image_root = package_file.parent / "images" / key
+        image_root.mkdir(parents=True, exist_ok=True)
+        images = []
+        for index in page:
+            image_path = image_root / f"image-{index:07d}.jpg"
+            if not image_path.is_file():
+                capture.set(cv2.CAP_PROP_POS_FRAMES, index)
+                ok, frame = capture.read()
+                if not ok:
+                    raise RuntimeError(f"could not decode review frame {index}")
+                if crop is not None:
+                    height, width = frame.shape[:2]
+                    band = max(12, round(width / 48)) * 3 + 8 if package["timing"].get("source_clock") else 0
+                    x, y, w, h = crop
+                    left, top = round(x * width), band + round(y * (height - band))
+                    detail = frame[top:top + max(1, round(h * (height - band))), left:left + max(1, round(w * width))]
+                    zoom = cv2.resize(detail, (width, max(1, round(detail.shape[0] * width / detail.shape[1]))))
+                    frame = cv2.vconcat([frame, zoom])
+                if not cv2.imwrite(str(image_path), frame, [cv2.IMWRITE_JPEG_QUALITY, 92]):
+                    raise RuntimeError(f"could not write review image {image_path}")
+            images.append({"image": str(image_path.resolve())})
+    finally:
+        capture.release()
+    spans = map_review_decisions(package_file, {"media": media, "decisions": [{
+        "truth": "no_crossing", "start_seconds": page[0] / fps,
+        "end_seconds": min(duration, (page[-1] + 1) / fps),
+    }]})["decisions"]
+    bounds = []
+    for span in spans:
+        timing = span.get("details", {}).get("review_timing", {})
+        if timing:
+            bounds.append({"start_frame": timing["source_start_frame"], "end_frame": timing["source_end_frame"]})
+        else:
+            bounds.append({"start_seconds": page[0] / fps, "end_seconds": min(duration, (page[-1] + 1) / fps)})
+    next_offset = offset + len(page) if offset + len(page) < len(indices) else None
+    quoted_media = "'" + media.replace("'", "''") + "'"
+    command = (f".\\dev.ps1 jetson passage-review inspect --session {package['session_id']} --format image"
+               f" --media {quoted_media} --start {start:g} --end {end:.9f} --inspection-fps {inspection_fps:g}"
+               f" --offset {next_offset} --frames {frames}") if next_offset is not None else None
+    if command and crop is not None:
+        command += " --crop " + " ".join(f"{value:g}" for value in crop)
+    return {"session_id": package["session_id"], "media_type": "image", "media": media,
+            "images": images, "bounds": bounds, "inspection_fps": inspection_fps,
+            "offset": offset, "total_images": len(indices), "next": command,
+            "label_hint": "Open these images in order. Label the burned-in Source frame numbers and T references using media above. Whole-clip absence requires watching every page; metadata is not truth."}
+
+
 def package_inventory(root: Path) -> dict[str, Any]:
     root = root.resolve()
     rows: list[dict[str, Any]] = []
@@ -1233,29 +1317,30 @@ def _compact_prepare(package: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def agent_prompt() -> str:
-    return """Use dev.ps1 jetson passage-review. The complete watch-and-label loop is below.
-1. Check status once; use the requested day, otherwise the oldest pending day.
-2. Start pull --date YYYY-MM-DD --count 6 --watch in a background terminal. It refills sequentially; watch ready sessions while downloads continue. pull returns clip paths/bounds; inspect --session ID shows them again, including cached footage.
-3. Watch ready videos while downloading continues. Accumulate decisions for the ready batch and save them in one save --decisions-json $json call (sessions accepts several items). Save retains labels/anonymous observations, updates coverage, and deletes local review footage after success. Failed saves preserve footage for retry. No scratch decision file or manual ledger is needed.
-4. Take the next ready session. Move to the next pending day when pull reports done and the buffer is empty.
-LEFT is outside; RIGHT is inside. Submit printed start_at/end_at or start_frame/end_frame directly; save owns normalization. Timestamps snap within half a retained source-frame interval; omitted footage is rejected. Equal bounds mark one frame; wider bounds express uncertainty. Package/clock sidecars are internal: no routine file reads, Python lookups or slowdown arithmetic.
-Pull filters using two-camera bounding-box bottom contact within two source seconds, including neighboring metadata at file edges, and joins retained windows into one video per recording. Printed clock jumps show omitted gaps. Head-height cameras allow overlap or a brief hidden gap. Filtered footage stays unlabeled; pixels decide truth.
-After fully watching a clip, {"truth":"no_crossing","whole_clip":true} labels its retained span; use action:defer with a reason for unclear footage. Partial labels use printed bounds. Set media once on the session; decisions inherit it and may override it for another clip/refinement. Omitted gaps never become negatives.
-Label one entry/exit per crossing, including repeats and overlapping people. Label explicitly watched no_crossing spans; defer unclear spans. tracks contains printed T references visually belonging to that same person; leave uncertain links unassigned. Bound reused trackers with {ref,start_at,end_at}. notes/details accept useful observations; count handles inseparable groups.
-Clip packets include factual doorway_contacts with printed track references and source bounds. They are navigation cues, not crossing or same-person predictions; watch pixels before assigning truth.
-refine --session ID joins all retained windows into one video; source timestamps still show omitted gaps. Optional --media FILE --start S --end E --inspection-fps 1|4|8 cuts/replays using local player seconds. --crop X Y WIDTH HEIGHT adds zoom below the original view/clock; coordinates are normalized to the paired picture (outside: 0 0 0.5 1). Clipped source edges need neighboring footage via pull --session ID or defer.
-Each session supplies its exact media filename; decisions may override media for refinements. If a cached package has several original videos, list their watched filenames in reviewed_media. Do not edit the harness or inspect candidate predictions. Real footage is evaluation evidence; training stays synthetic.
-Inline PowerShell save example (substitute returned session/media and printed source bounds):
+    return """Review Passage footage and save source-bound visual truth. Training stays synthetic.
+Use the media your tools support. Video is the usual starting point; open the supplied MP4 directly, even if the tool presents sampled frames. Images are available for comparison, close inspection or image-only tools: inspect --session ID --format image. Open the separate paired images in order and follow the next-page command. Mix video and images when useful; use the existing controls instead of routinely writing frame-extraction scripts.
+Loop:
+1. Check status once for the requested day, otherwise the oldest pending day. inspect lists cached ready videos.
+2. Run pull --date YYYY-MM-DD --count 6 --watch in a background terminal. Review ready sessions while it refills.
+3. Watch the retained footage, resolve unclear crossings, then batch save ready sessions using the JSON below. Save updates the ledger/benchmark, retains labels and anonymous observations, and deletes disposable pixels. Failed saves preserve footage.
+4. Continue through the day. Commit/push completed labels to main; report coverage and move to the next pending day within the user's requested scope.
+LEFT is outside; RIGHT is inside. One physical traversal is one entry/exit, including close people and repeated crossings. tracks lists all printed T references visibly belonging to that same person, including ID switches. Leave uncertain links unassigned; bound reused trackers with {ref,start_frame,end_frame}. notes/details hold useful scenario observations; count is for inseparable groups.
+Label the burned-in Source frame numbers as integer start_frame/end_frame, plus printed T references. Equal bounds mark one frame; wider bounds express uncertainty. These numbers belong to the original recording and survive slowdown, cuts, zoom and image extraction. Session ID identifies the recording. Player time and image indexes are not source frames; save owns normalization using the recorder's saved timing. No clock lookup or arithmetic is needed.
+Video: replay an unclear section with refine --session ID --start S --end E --inspection-fps 8. Optional --crop X Y WIDTH HEIGHT adds zoom below the original view/clock. S/E are local player seconds from the viewed media; --media selects another clip/refinement.
+Images: inspect --session ID --format image uses 4 source frames/sec and 12 images/page. Use --start/--end for a player-time excerpt, --inspection-fps 1|4|8 for density, --crop for zoom, and the returned next command for pagination. Retain the returned media string when saving image labels.
+Label watched no_crossing spans. whole_clip:true is allowed only after watching the whole retained video or every image page. Defer unclear spans with action:defer and a reason. Sampling may skip frame numbers; large jumps can also mark omitted footage, which stays unlabeled. Save rejects crossing labels spanning omitted gaps. A clipped event needs neighboring footage via pull --session ID, or defer.
+The metadata filter pairs bottom contacts across cameras within two source seconds. It chooses footage, not truth or same-person matches. Inspect pixels first. Use CLI packets, not package/clock sidecars, Python scripts or candidate predictions. Report a missing capability rather than building a review pipeline during labeling.
+Inline save in the current PowerShell process:
 $json = @'
-{"sessions":[{"session_id":"SESSION_ID","media":"CLIP.mp4","decisions":[{"truth":"entry","start_at":"2026-09-23T09:00:01.000+07:00","end_at":"2026-09-23T09:00:01.500+07:00","tracks":["T1","T4"],"notes":"same person across fragmented tracks"}]}]}
+{"sessions":[{"session_id":"SESSION_ID","media":"CLIP.mp4","decisions":[{"truth":"entry","start_frame":120,"end_frame":150,"tracks":["T1","T4"],"notes":"same person across fragmented tracks"}]}]}
 '@
 .\\dev.ps1 jetson passage-review save --decisions-json $json
-Run this inside the current PowerShell process; forwarding raw JSON through another powershell -File can strip its quotes. For a native process boundary, use --decisions FILE or --decisions - with stdin instead.
-For a wholly watched negative clip, replace decisions with [{"truth":"no_crossing","whole_clip":true}]. Several watched negative clips can share one decision: {"media":["CLIP1.mp4","CLIP2.mp4"],"truth":"no_crossing","whole_clip":true}. For unclear whole clips use action:defer with a reason. Other clips in a session need their own media on each decision. Use returned bounds to mark only watched intervals."""
+Decisions inherit session media; override it for other clips/refinements. For a wholly watched negative use {"truth":"no_crossing","whole_clip":true}; for unclear footage use {"action":"defer","reason":"insufficient_evidence","whole_clip":true}. A cached multi-clip package needs reviewed_media listing every watched original clip.
+Across a native powershell -File boundary use --decisions FILE or --decisions - with stdin; raw JSON quotes can be stripped. No harness edits or manual ledger updates during review."""
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Prepare Passage video evidence for video-capable review agents.")
+    parser = argparse.ArgumentParser(description="Prepare source-bound Passage evidence for video or image review agents.")
     sub = parser.add_subparsers(dest="command", required=True)
 
     p = sub.add_parser("prepare", help="build/reuse one compact side-by-side review video")
@@ -1284,12 +1369,16 @@ def main() -> None:
     p.add_argument("--video-end", type=float)
     p.add_argument("--media")
 
-    p = sub.add_parser("inspect", help="read saved anonymous tracks and pose for a clip interval")
+    p = sub.add_parser("inspect", help="view paired image pages or inspect saved observations")
     p.add_argument("--package", type=Path, required=True)
     p.add_argument("--media")
-    p.add_argument("--start", type=float, required=True)
-    p.add_argument("--end", type=float, required=True)
-    p.add_argument("--frames", type=int, default=16)
+    p.add_argument("--format", choices=("image",))
+    p.add_argument("--start", type=float)
+    p.add_argument("--end", type=float)
+    p.add_argument("--frames", type=int, default=12)
+    p.add_argument("--offset", type=int, default=0)
+    p.add_argument("--inspection-fps", type=float, choices=(1, 4, 8), default=4.0)
+    p.add_argument("--crop", type=float, nargs=4, metavar=("X", "Y", "WIDTH", "HEIGHT"))
 
     p = sub.add_parser("refine", help="cut/replay footage at chosen density, optionally adding a zoomed detail")
     p.add_argument("--package", type=Path, required=True)
@@ -1314,7 +1403,7 @@ def main() -> None:
     p.add_argument("--workspace", type=Path, required=True)
     p.add_argument("--overwrite", action="store_true")
 
-    sub.add_parser("prompt", help="print concise operating guidance for a video-capable review agent")
+    sub.add_parser("prompt", help="print the visual labeling workflow and media capability choice")
 
     p = sub.add_parser("clean", help="delete only marked disposable video-review packages")
     p.add_argument("--root", type=Path, required=True)
@@ -1359,7 +1448,15 @@ def main() -> None:
         )
         print(json.dumps(result if args.full else _compact_prepare(result), indent=2))
     elif args.command == "inspect":
-        print(json.dumps(inspect_tracks(args.package, media=args.media, start=args.start, end=args.end, frames=args.frames), indent=2))
+        if args.format == "image":
+            result = inspect_images(args.package, media=args.media, start=args.start or 0.0,
+                                    end=args.end, inspection_fps=args.inspection_fps,
+                                    offset=args.offset, frames=args.frames, crop=args.crop)
+        else:
+            if args.start is None or args.end is None:
+                parser.error("saved observation inspection needs --start and --end; image inspection uses --format image")
+            result = inspect_tracks(args.package, media=args.media, start=args.start, end=args.end, frames=args.frames)
+        print(json.dumps(result, indent=2))
     elif args.command == "map-time":
         package_file, package = _load_package(args.package)
         offset, density, duration = _media_coordinates(package_file, package, args.media)
