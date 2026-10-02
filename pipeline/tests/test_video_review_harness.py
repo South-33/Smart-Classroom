@@ -323,9 +323,11 @@ def test_trimmed_review_maps_labels_without_covering_omitted_gaps(tmp_path: Path
     saved = map_saved_session(output, {"media": package["video"]["path"], "reviewed_media": [c["path"] for c in package["clips"]],
                                       "decisions": [{"truth": "no_crossing", "start_seconds": 0, "end_seconds": 1}], "replace": True})
     assert saved["replace"] is True
-    full = prepare_review_video(session, tmp_path / "full", full_source=True)
+    full = prepare_review_video(session, output, full_source=True)
     assert len(full["clips"]) == 1
     assert full["clips"][0]["frame_count"] == 16 * fps
+    assert sorted(path.name for path in output.glob("review-*.mp4")) == [full["clips"][0]["path"]]
+    assert not list((output / "refinements").glob("refine-*"))
 
 
 @pytest.mark.parametrize("density", [1, 4, 8])
@@ -433,6 +435,16 @@ def test_printed_absolute_clock_and_tracks_survive_slowdown_and_refinement(tmp_p
         mapped(media, {**decision, "start_at": clock[0]["recorded_at"]})
     with pytest.raises(ValueError, match="outside the specified reviewed media"):
         mapped(media, {**decision, "tracks": ["T1"]})
+    metadata = Path(refinement["path"]).with_suffix(".json")
+    original = metadata.read_text()
+    altered = json.loads(original)
+    altered["overview_start_seconds"] += 1
+    metadata.write_text(json.dumps(altered))
+    with pytest.raises(ValueError, match="timing binding changed"):
+        mapped(media)
+    with pytest.raises(ValueError, match="timing binding changed"):
+        map_refinement_time(Path(refinement["path"]), 1)
+    metadata.write_text(original)
     clock[14]["recorded_at"] = "2026-09-23T09:00:01.999+07:00"
     (directory / "source-clock.json").write_text(json.dumps(clock))
     with pytest.raises(ValueError, match="source clock changed"):

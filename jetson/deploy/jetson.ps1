@@ -220,6 +220,20 @@ function Sync-JetsonReviewMirror {
     New-Item -ItemType Directory -Force -Path $localRoot | Out-Null
     $localFinal = Join-Path $localRoot $SessionId
     $localTemp = "$localFinal.incoming-$PID"
+    $resolvedRoot = [IO.Path]::GetFullPath($localRoot).TrimEnd('\') + '\'
+    foreach ($target in @($localFinal, $localTemp)) {
+        if (-not [IO.Path]::GetFullPath($target).StartsWith($resolvedRoot, [StringComparison]::OrdinalIgnoreCase)) {
+            throw "Video review transfer target escapes its cache: $target"
+        }
+    }
+    $previousNeighbors = @()
+    if (Test-Path -LiteralPath $localFinal) {
+        $previous = Get-Content -LiteralPath (Join-Path $localFinal "package.json") -Raw -Encoding UTF8 | ConvertFrom-Json
+        if ($previous.kind -ne "passage_video_native_review_package" -or $previous.disposable_review_cache -ne $true -or $previous.session_id -ne $SessionId) {
+            throw "Refusing to replace an unmarked review cache: $localFinal"
+        }
+        if ($previous.PSObject.Properties.Name -contains "neighbor_sessions") { $previousNeighbors = @($previous.neighbor_sessions) }
+    }
     if (Test-Path -LiteralPath $localTemp) {
         Remove-Item -LiteralPath $localTemp -Recurse -Force
     }
@@ -307,6 +321,12 @@ function Sync-JetsonVideoReviewPackage {
         Remove-Item -LiteralPath $localFinal -Recurse -Force
     }
     Move-Item -LiteralPath $localTemp -Destination $localFinal
+    if ($previousNeighbors.Count) {
+        $packagePath = Join-Path $localFinal "package.json"
+        $package = Get-Content -LiteralPath $packagePath -Raw -Encoding UTF8 | ConvertFrom-Json
+        $package | Add-Member -NotePropertyName neighbor_sessions -NotePropertyValue $previousNeighbors -Force
+        [IO.File]::WriteAllText($packagePath, ($package | ConvertTo-Json -Depth 60), [Text.UTF8Encoding]::new($false))
+    }
     Write-Host ("Video review transfer: {0:N2} MiB in {1:N2}s" -f ($bytes / 1MB), $transfer.Elapsed.TotalSeconds)
     Write-Host "Video review package: output/passage/video_reviews/$SessionId/package.json"
     Write-Host "Package metadata: output/passage/video_reviews/$SessionId/package.json"
@@ -909,13 +929,19 @@ trap - EXIT
                 if ($sessionId -notmatch '^\d{8}_\d{6}_[0-9A-Fa-f]{8}$') { throw "Unsafe session id." }
                 Assert-JetsonReviewClockHealthy
                 $owner = "remote-source-" + [guid]::NewGuid().ToString("N")
-                Invoke-CurrentRemotePython "pipeline/validation/video_agent_harness.py" @("init-review", "--session", "output/automatic_recordings/$sessionId", "--review-root", "output/passage/reviews", "--claim-owner", $owner) -OutputFile "/dev/null"
+                $localPackage = Join-Path $repoRoot.Path "output\passage\video_reviews\$sessionId\package.json"
+                $needsClaim = -not (Test-Path -LiteralPath $localPackage -PathType Leaf)
+                if ($needsClaim) {
+                    Invoke-CurrentRemotePython "pipeline/validation/video_agent_harness.py" @("init-review", "--session", "output/automatic_recordings/$sessionId", "--review-root", "output/passage/reviews", "--claim-owner", $owner) -OutputFile "/dev/null"
+                }
                 try {
                     & powershell -NoProfile -ExecutionPolicy Bypass -File $PSCommandPath passage-video prepare --session $sessionId --full-source --selection-integrity candidate_blind_navigation
                     if ($LASTEXITCODE -ne 0) { throw "Could not pull source footage for $sessionId" }
                 }
                 catch {
-                    Invoke-CurrentRemotePython "pipeline/validation/video_agent_harness.py" @("release-claims", "--review-root", "output/passage/reviews", "--owner", $owner) -OutputFile "/dev/null"
+                    if ($needsClaim) {
+                        Invoke-CurrentRemotePython "pipeline/validation/video_agent_harness.py" @("release-claims", "--review-root", "output/passage/reviews", "--owner", $owner) -OutputFile "/dev/null"
+                    }
                     throw
                 }
                 break
@@ -981,7 +1007,8 @@ trap - EXIT
                 ForEach-Object {
                     $package = Get-Content -LiteralPath (Join-Path $_.FullName "package.json") -Raw -Encoding UTF8 | ConvertFrom-Json
                     @{ session_id = $_.Name; clips = @($package.clips | ForEach-Object { @{ media = $_.path; duration_seconds = $_.duration_seconds } });
-                       session_dir = $_.FullName; boundary_context_required = [bool]$package.review_contract.boundary_context_required }
+                       session_dir = $_.FullName; boundary_context_required = [bool]$package.review_contract.boundary_context_required;
+                       neighbor_sessions = @($package.neighbor_sessions) }
                 })
             [pscustomobject]@{
                 date = $dateValue
@@ -1087,6 +1114,8 @@ trap - EXIT
                 throw "Passage review package metadata is missing after prepare: $packagePath"
             }
             $package = Get-Content -LiteralPath $packagePath -Raw -Encoding UTF8 | ConvertFrom-Json
+            $package | Add-Member -NotePropertyName neighbor_sessions -NotePropertyValue @($plan.next_action.neighbor_sessions) -Force
+            [IO.File]::WriteAllText($packagePath, ($package | ConvertTo-Json -Depth 60), [Text.UTF8Encoding]::new($false))
             [pscustomobject]@{
                 date = $dateValue
                 done = $false

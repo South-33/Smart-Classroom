@@ -11,6 +11,7 @@ import functools
 import hashlib
 import json
 import math
+import re
 import gzip
 from pathlib import Path
 import shutil
@@ -76,6 +77,13 @@ def _clip_filename(index: int, sources: Mapping[str, Any], timing: Mapping[str, 
         binding["observations_sha256"] = timing["observations_sha256"]
     token = hashlib.sha256(json.dumps(binding, sort_keys=True).encode()).hexdigest()[:16]
     return f"review-{index:03d}-{token}.mp4"
+
+
+def _refinement_filename(metadata: Mapping[str, Any]) -> str:
+    binding = {"sources": metadata["source_clips"], "start": metadata["overview_start_seconds"],
+               "end": metadata["overview_end_seconds"], "fps": metadata["inspection_fps"]}
+    token = hashlib.sha256(json.dumps(binding, sort_keys=True).encode()).hexdigest()[:20]
+    return f"refine-{token}.mp4"
 
 
 def _session_videos(session: Path) -> tuple[Path, Path]:
@@ -398,12 +406,13 @@ def prepare_review_video(
         selected_encoder = "libx264"
 
     package_path = output_dir / PACKAGE_FILENAME
-    if not overwrite and package_path.is_file():
+    prior = None
+    if package_path.is_file():
         try:
             prior = json.loads(package_path.read_text(encoding="utf-8"))
         except (OSError, ValueError, TypeError):
             prior = None
-        if isinstance(prior, dict) and prior.get("schema_version") == PACKAGE_SCHEMA_VERSION:
+        if not overwrite and isinstance(prior, dict) and prior.get("schema_version") == PACKAGE_SCHEMA_VERSION:
             sources = prior.get("sources") or {}
             encode = prior.get("encode") or {}
             if (
@@ -527,6 +536,7 @@ def prepare_review_video(
         "clips": clips,
         "observations": "tracks.jsonl.gz" if context_path.is_file() else None,
         "track_fragments": fragments,
+        "neighbor_sessions": prior.get("neighbor_sessions", []) if isinstance(prior, dict) else [],
         "encode": {
             "codec": selected_encoder,
             "encoder_requested": encoder,
@@ -557,6 +567,16 @@ def prepare_review_video(
         "cache_reused": False,
     }
     _write_json(package_path, package)
+    current_clips = {clip["path"] for clip in clips}
+    for stale in output_dir.glob("review-*.mp4"):
+        if stale.name not in current_clips and re.fullmatch(r"review-\d{3}-[0-9a-f]{16}\.mp4", stale.name):
+            stale.unlink()
+    for metadata in (output_dir / "refinements").glob("refine-*.json"):
+        refinement = json.loads(metadata.read_text(encoding="utf-8"))
+        sources = set(refinement.get("source_clips") or [refinement.get("source_media")])
+        if refinement.get("kind") == "passage_video_refinement" and not sources.issubset(current_clips):
+            metadata.with_suffix(".mp4").unlink(missing_ok=True)
+            metadata.unlink()
     return package
 
 
@@ -589,6 +609,10 @@ def _media_coordinates(package_file: Path, package: Mapping[str, Any], media: st
         raise ValueError("media is not a clip or refinement of this package")
     refinement = json.loads(path.with_suffix(".json").read_text(encoding="utf-8"))
     if refinement.get("source_clips"):
+        if path.name != _refinement_filename(refinement) or not math.isclose(
+            float(refinement["slowdown_factor"]), float(refinement["inspection_fps"]) / float(package["timing"]["slowdown_factor"])
+        ):
+            raise ValueError("refinement timing binding changed; create and review the current excerpt")
         for source_media, digest in refinement["source_clips"].items():
             _media_coordinates(package_file, package, source_media)
             if _sha256(package_file.parent / source_media) != digest:
@@ -657,7 +681,6 @@ def refine_review_video(
     start_seconds: float,
     end_seconds: float,
     inspection_fps: float = 4.0,
-    output_path: Path | None = None,
     overwrite: bool = False,
     media: str | None = None,
 ) -> dict[str, Any]:
@@ -685,12 +708,9 @@ def refine_review_video(
             _media_coordinates(package_file, package, clip["path"])
             sources.append((clip, left - float(clip.get("overview_start_seconds", 0)), right - left))
     source_clips = {clip["path"]: clip["sha256"] for clip, _, _ in sources}
-    if output_path is None:
-        binding = {"sources": source_clips, "start": global_start, "end": global_end, "fps": inspection_fps}
-        token = hashlib.sha256(json.dumps(binding, sort_keys=True).encode()).hexdigest()[:20]
-        output_path = package_file.parent / "refinements" / f"refine-{token}.mp4"
-    else:
-        output_path = output_path.resolve()
+    filename = _refinement_filename({"source_clips": source_clips, "overview_start_seconds": global_start,
+                                     "overview_end_seconds": global_end, "inspection_fps": inspection_fps})
+    output_path = package_file.parent / "refinements" / filename
     metadata_path = output_path.with_suffix(".json")
     if output_path.is_file() and metadata_path.is_file() and not overwrite:
         prior = json.loads(metadata_path.read_text(encoding="utf-8-sig"))
@@ -765,6 +785,8 @@ def map_refinement_time(refinement_path: Path, refine_seconds: float) -> dict[st
     refinement = json.loads(metadata_path.read_text(encoding="utf-8-sig"))
     if refinement.get("kind") != "passage_video_refinement":
         raise ValueError("not a Passage video refinement")
+    package_file, package = _load_package(Path(refinement["source_package"]))
+    _media_coordinates(package_file, package, metadata_path.with_suffix(".mp4").relative_to(package_file.parent).as_posix())
     factor = float(refinement["slowdown_factor"])
     duration = float(refinement["refined_duration_seconds"])
     if "overview_end_seconds" in refinement:
@@ -1138,6 +1160,7 @@ def _compact_prepare(package: Mapping[str, Any]) -> dict[str, Any]:
         "track_reference_count": len(package.get("track_fragments", [])),
         "label_timebase": (package.get("review_contract") or {}).get("label_timebase"),
         "boundary_context_required": bool((package.get("review_contract") or {}).get("boundary_context_required")),
+        "neighbor_sessions": package.get("neighbor_sessions", []),
         "video_bytes": (package.get("encode") or {}).get("transport_bytes"),
         "compression_ratio": (package.get("encode") or {}).get("compression_ratio"),
         "camera_width": (package.get("encode") or {}).get("camera_width"),
@@ -1205,7 +1228,6 @@ def main() -> None:
     p.add_argument("--end", type=float, required=True)
     p.add_argument("--inspection-fps", type=float, default=4.0)
     p.add_argument("--media")
-    p.add_argument("--output", type=Path)
     p.add_argument("--overwrite", action="store_true")
 
     p = sub.add_parser("map-refine-time", help="map slowed-refinement time back to canonical session time")
@@ -1280,7 +1302,6 @@ def main() -> None:
             start_seconds=args.start,
             end_seconds=args.end,
             inspection_fps=args.inspection_fps,
-            output_path=args.output,
             overwrite=args.overwrite,
             media=args.media,
         ), indent=2))
