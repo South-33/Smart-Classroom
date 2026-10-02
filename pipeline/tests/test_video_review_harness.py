@@ -116,6 +116,29 @@ def test_prepare_reuses_matching_cached_package(tmp_path: Path) -> None:
     assert (output / second["video"]["path"]).stat().st_mtime_ns == first_mtime
 
 
+def test_prepare_encodes_only_the_planners_resolved_windows(tmp_path: Path) -> None:
+    from smartcampus.runtime.recording_sessions import REVIEW_SUMMARY_VERSION
+    session = tmp_path / "session"
+    session.mkdir()
+    for name in ("camera_a.mp4", "camera_b.mp4"):
+        _write_video(session / name, fps=10, frames=100)
+    (session / "manifest.json").write_text(json.dumps({
+        "review_summary": {"version": REVIEW_SUMMARY_VERSION,
+            "cameras": {slot: {"bottom_contact_intervals": []} for slot in ("A", "B")},
+            "passage_neighborhoods": [{"first_sample_index": 0, "last_sample_index": 19},
+                                      {"first_sample_index": 60, "last_sample_index": 89}]},
+    }))
+    output = tmp_path / "package"
+    package = prepare_review_video(session, output, encoder="libx264",
+                                   review_windows=[{"start_seconds": 6, "end_seconds": 9}])
+    assert len(package["clips"]) == 1
+    assert package["clips"][0]["source_start_frame"] == 60
+    assert package["clips"][0]["source_end_frame"] == 89
+    assert package["clips"][0]["frame_count"] == 30
+    with pytest.raises(ValueError, match="no paired doorway"):
+        prepare_review_video(session, output, review_windows=[])
+
+
 def test_prepare_rejects_source_timing_frame_count_mismatch(tmp_path: Path) -> None:
     session = tmp_path / "session"
     session.mkdir()
@@ -330,7 +353,7 @@ def test_trimmed_review_maps_labels_without_covering_omitted_gaps(tmp_path: Path
     package = prepare_review_video(session, output)
     duration = 4 * (8 + 1 / fps)
     seam = 4 * (4 + 1 / fps)
-    assert len(package["clips"]) == 2
+    assert len(package["clips"]) == 1
     assert sum(clip["frame_count"] for clip in package["clips"]) == 8 * fps + 1
     assert package["timing"]["review_duration_seconds"] == pytest.approx(duration, abs=.01)
     assert map_video_time(output, seam)["session_seconds"] == pytest.approx(12)
@@ -354,12 +377,26 @@ def test_trimmed_review_maps_labels_without_covering_omitted_gaps(tmp_path: Path
     assert refinement["refined_duration_seconds"] == pytest.approx(4)
     assert map_refinement_time(Path(refinement["path"]), 2)["session_seconds"] == pytest.approx(12.5)
     assert len(refinement["source_clips"]) == 1
-    preceding = refine_review_video(output, media=package["clips"][1]["path"], start_seconds=-4, end_seconds=4, inspection_fps=8)
-    assert len(preceding["source_clips"]) == 2
+    preceding = refine_review_video(output, media=package["clips"][0]["path"], start_seconds=seam - 4, end_seconds=seam + 4, inspection_fps=8)
+    assert len(preceding["source_clips"]) == 1
     assert preceding["refined_duration_seconds"] == pytest.approx(16)
     assert map_refinement_time(Path(preceding["path"]), 10)["session_seconds"] == pytest.approx(12.25)
-    with pytest.raises(ValueError, match="watch every"):
-        map_saved_session(output, {"media": package["video"]["path"], "decisions": [{"truth": "no_crossing", "start_seconds": 0, "end_seconds": 1}]})
+    joined = refine_review_video(output)
+    assert len(joined["source_clips"]) == len(package["clips"])
+    first = refine_review_video(output, start_seconds=0, end_seconds=seam)
+    second = refine_review_video(output, start_seconds=seam, end_seconds=duration)
+    all_media = [Path(item["path"]).relative_to(output).as_posix() for item in (first, second)]
+    grouped = map_saved_session(output, {"reviewed_media": [package["video"]["path"]], "decisions": [
+        {"media": all_media, "truth": "no_crossing", "whole_clip": True},
+    ]})
+    assert [(row["start_seconds"], row["end_seconds"]) for row in grouped["decisions"]] == pytest.approx(
+        [(1, 5 + 1 / fps), (12, 16)])
+    with pytest.raises(ValueError, match="omitted gap"):
+        map_review_decisions(output, {"media": Path(joined["path"]).relative_to(output).as_posix(), "decisions": [
+            {"truth": "entry", "start_seconds": seam - .4, "end_seconds": seam + .4},
+        ]})
+    with pytest.raises(ValueError, match="acknowledge every"):
+        map_saved_session(output, {"reviewed_media": [], "media": package["video"]["path"], "decisions": [{"truth": "no_crossing", "whole_clip": True}]})
     saved = map_saved_session(output, {"media": package["video"]["path"], "reviewed_media": [c["path"] for c in package["clips"]],
                                       "decisions": [{"truth": "no_crossing", "start_seconds": 0, "end_seconds": 1}], "replace": True})
     assert saved["replace"] is True
@@ -469,8 +506,16 @@ def test_printed_absolute_clock_and_tracks_survive_slowdown_and_refinement(tmp_p
     bounded = mapped(media, {**decision, "tracks": [{"ref": "T2", "start_at": clock[14]["recorded_at"], "end_at": clock[18]["recorded_at"]}]})
     assert bounded["details"]["track_fragments"][0]["start_frame"] == 14
     assert bounded["details"]["track_fragments"][0]["end_frame"] == 18
-    with pytest.raises(ValueError, match="printed recorded timestamps"):
-        mapped(media, {**decision, "end_at": "2026-09-23T09:00:02.251+07:00"})
+    rounded = mapped(media, {**decision, "end_at": "2026-09-23T09:00:02.251+07:00"})
+    assert rounded["details"]["review_timing"]["source_end_frame"] == 18
+    assert rounded["details"]["review_timing"]["recorded_end_at"] == clock[18]["recorded_at"]
+    midpoint = "2026-09-23T09:00:02.187500+07:00"
+    point = mapped(media, {"truth": "entry", "start_at": midpoint, "end_at": midpoint})
+    assert point["details"]["review_timing"]["source_start_frame"] == 17
+    assert point["details"]["review_timing"]["source_end_frame"] == 17
+    assert [(row["ref"], row["camera"]) for row in package["clips"][0]["doorway_contacts"]] == [
+        ("T1", "inside"), ("T2", "inside"), ("T3", "outside"),
+    ]
     with pytest.raises(ValueError, match="outside the reviewed video"):
         mapped(media, {**decision, "start_at": clock[0]["recorded_at"]})
     with pytest.raises(ValueError, match="outside the specified reviewed media"):
@@ -567,6 +612,10 @@ def test_absolute_clock_maps_every_trimmed_clip_boundary(tmp_path: Path) -> None
         assert whole[0]["details"]["review_timing"]["input_clock"] == "whole_clip"
         cursor += clip["frame_count"]
     assert cursor == len(clock) == 830
+    with pytest.raises(ValueError, match="omitted footage"):
+        map_review_decisions(directory, {"media": package["clips"][0]["path"], "decisions": [
+            {"truth": "entry", "start_at": "2026-09-23T09:00:24.000+07:00", "end_at": "2026-09-23T09:00:24.000+07:00"},
+        ]})
     for decision, error in [
         ({"truth": "entry", "whole_clip": True}, "crossings need"),
         ({"truth": "no_crossing", "whole_clip": True, "start_frame": 30, "end_frame": 31}, "omit other time fields"),

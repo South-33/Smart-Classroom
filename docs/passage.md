@@ -60,7 +60,7 @@ Both cameras are mounted at head height beside the doorway. For the ordinary upr
 
 Entry may be visible in both cameras simultaneously. Exit more often has a brief hidden interval. Neither simultaneous visibility nor disappearance is required to label a crossing. Back-to-back people and repeated crossings are separate events.
 
-The metadata filter keeps context around qualifying episodes and checks neighboring contact metadata at file edges. It excludes irrelevant pixels cheaply; it does not create negative truth or prove exhaustive recall. Missing metadata stays unknown. A physical recorder file is a storage boundary, not a semantic crossing boundary. Fetch neighboring footage or defer when an event is clipped.
+The metadata filter keeps context around qualifying episodes and checks neighboring contact metadata at file edges. Contact elsewhere in a file cannot qualify an unrelated window. Its resolved windows go directly to the encoder; preparation must not reintroduce unpaired file-edge windows. Refresh older neighboring indexes from available metadata before treating them as unknown. Filtering does not create negative truth or prove exhaustive recall. A physical recorder file is a storage boundary, not a semantic crossing boundary. Fetch neighboring footage or defer when an event is clipped.
 
 ## Review recordings
 
@@ -72,9 +72,9 @@ The CLI owns the complete reviewer instructions and JSON example:
 .\dev.ps1 jetson passage-review --help
 ```
 
-The loop is **inventory → background buffered pull → watch → inline save → next**. Pull refills sequentially as saves retire packages. The agent can replay, cut or zoom with `refine`; it decides when closer inspection is useful. Four source frames/sec is the default inspection density for a 1 FPS video consumer, not a measured accuracy optimum.
+The loop is **inventory → background buffered pull → watch → batch inline save → next**. Pull refills sequentially as saves retire packages and returns one video per recording, joining the retained windows during its single encode. Save the ready batch together to share network round-trips. `refine` cuts, replays or zooms; bounds, density and crop remain optional controls. Timestamp jumps show omitted source gaps, which stay unlabeled. Four source frames/sec is the default inspection density for a 1 FPS video consumer, not a measured accuracy optimum.
 
-Copy the video's printed source timestamp, including milliseconds and timezone, or its source frame into the label. Save owns normalization through trimming and slowdown. Package/clock sidecars are internal; reviewers do not need Python lookups or player-time arithmetic.
+Copy the video's printed source timestamp, including milliseconds and timezone, or its source frame into the label. Save owns normalization through trimming and slowdown and accepts timestamp rounding within half a retained frame interval. It cannot snap labels across omitted footage. Package/clock sidecars are internal; reviewers do not need Python lookups or player-time arithmetic. Clip packets show factual bottom-contact track references and source bounds; these cues do not decide crossing, same-person links or absence.
 
 Label one entry/exit per physical crossing with an approximate source-time interval and the printed track references visibly belonging to that person, including fragmented tracks. Bound reused tracks when needed; leave uncertain associations unassigned. Label explicitly watched absence and defer uncertain evidence. Notes may describe useful scenario details. Group counts are available when people cannot be separated reliably. Never invent identities or labels for omitted gaps.
 

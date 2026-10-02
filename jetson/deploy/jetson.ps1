@@ -145,7 +145,7 @@ function Get-PassageReviewItem {
             $bounds = @{ start_at = $clock[[int]$_.source_start_frame]; end_at = $clock[[int]$_.source_end_frame] }
         }
         @{ media = $_.path; video = Join-Path $directory $_.path;
-           duration_seconds = $_.duration_seconds; bounds = $bounds }
+           duration_seconds = $_.duration_seconds; bounds = $bounds; doorway_contacts = @($_.doorway_contacts | Where-Object { $_ }) }
     })
     return [pscustomobject]@{
         session_id = $package.session_id
@@ -271,12 +271,6 @@ function Sync-JetsonVideoReviewPackage {
         Remove-Item -LiteralPath $localFinal -Recurse -Force
     }
     Move-Item -LiteralPath $localTemp -Destination $localFinal
-    if ($previousNeighbors.Count) {
-        $packagePath = Join-Path $localFinal "package.json"
-        $package = Get-Content -LiteralPath $packagePath -Raw -Encoding UTF8 | ConvertFrom-Json
-        $package | Add-Member -NotePropertyName neighbor_sessions -NotePropertyValue $previousNeighbors -Force
-        [IO.File]::WriteAllText($packagePath, ($package | ConvertTo-Json -Depth 60), [Text.UTF8Encoding]::new($false))
-    }
     Write-Host ("Video review transfer: {0:N2} MiB in {1:N2}s" -f ($bytes / 1MB), $transfer.Elapsed.TotalSeconds)
     Write-Host "Video review package: output/passage/video_reviews/$SessionId/package.json"
     Write-Host "Package metadata: output/passage/video_reviews/$SessionId/package.json"
@@ -610,18 +604,21 @@ trap - EXIT
             Write-Host "Passage review for agents"
             Write-Host "  .\dev.ps1 jetson passage-review status [--date YYYY-MM-DD]"
             Write-Host "      Read current retained-session coverage from saved review state and benchmark truth."
+            Write-Host "      Pull returns one video per recording, with selected windows joined and source-clock gaps visible."
             Write-Host "  .\dev.ps1 jetson passage-review pull --date YYYY-MM-DD [--count 6] [--watch] [--inspection-fps 1|4|8]"
             Write-Host "      Fill a review buffer. --watch refills it as save retires packages; run in a background terminal."
             Write-Host "  .\dev.ps1 jetson passage-review pull --session SESSION_ID  Fetch full source footage for context or re-review"
             Write-Host '  .\dev.ps1 jetson passage-review save --decisions-json $json  Save labels directly; no decision file needed'
             Write-Host "      JSON contains sessions with exact media filenames and decisions; passage-review prompt includes an inline example."
             Write-Host "      Save keeps labels and anonymous observations, updates coverage, and deletes local review footage."
+            Write-Host "      Save a ready batch together: sessions accepts several items."
             Write-Host '      Fully watched negatives: {"truth":"no_crossing","whole_clip":true}. Clip bounds are returned by pull/inspect.'
             Write-Host "      --decisions FILE or --decisions - (stdin) are optional alternatives for large submissions."
-            Write-Host "  .\dev.ps1 jetson passage-review refine --session SESSION_ID --media CLIP.mp4 --start SECONDS --end SECONDS [--inspection-fps 1|4|8]"
+            Write-Host "  .\dev.ps1 jetson passage-review refine --session SESSION_ID [--media CLIP.mp4 --start SECONDS --end SECONDS] [--inspection-fps 1|4|8]"
+            Write-Host "      With no bounds, join all retained review windows into one video; the source clock shows gaps."
             Write-Host "      Cut/replay any interval; use 8 FPS for a closer look. Bounds can reach neighboring package clips."
             Write-Host "      --crop X Y WIDTH HEIGHT adds zoom using normalized picture coordinates."
-            Write-Host "  .\dev.ps1 jetson passage-review inspect --session ID  Show ready clips, labeling bounds and context"
+            Write-Host "  .\dev.ps1 jetson passage-review inspect --session ID  Show ready clips, labeling bounds, doorway contacts and context"
             Write-Host "      Add --media CLIP.mp4 --start S --end E to inspect saved observations."
             Write-Host "  .\dev.ps1 jetson passage-review prompt  Print the complete reviewer instructions"
             Write-Host "Save takes the printed start_at/end_at timestamps and tracks (T references); no slowdown arithmetic. Source frames or player seconds also work. Batch JSON may contain sessions."
@@ -789,21 +786,26 @@ trap - EXIT
             $selection = [string]$plan.next_action.selection_integrity
             $sourceBytes = if ($null -ne $plan.next_action.source_bytes) { [int64]$plan.next_action.source_bytes } else { -1 }
             $rawLocalThresholdBytes = 48MB
+            $windowArgs = @()
+            if ($null -ne $plan.next_action.review_windows) {
+                $windowsJson = ConvertTo-Json -InputObject @($plan.next_action.review_windows) -Depth 5 -Compress
+                $windowArgs = @("--review-windows-base64", [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($windowsJson)))
+            }
             try {
                 if ($sourceBytes -ge 0 -and $sourceBytes -le $rawLocalThresholdBytes -and $plan.next_action.timing_integrity -eq $true) {
                     $localSource = Sync-JetsonReviewSource -SessionId $sessionId
                     $localPackage = Join-Path $repoRoot.Path "output\passage\video_reviews\$sessionId"
-                    Invoke-LocalPassageVideoCache @(
+                    Invoke-LocalPassageVideoCache (@(
                         "prepare",
                         "--session", $localSource,
                         "--output-dir", $localPackage,
                         "--inspection-fps", [string]$inspectionFps,
                         "--selection-integrity", $selection
-                    ) | Out-Null
+                    ) + $windowArgs) | Out-Null
                 }
                 else {
                     & powershell -NoProfile -ExecutionPolicy Bypass -File $PSCommandPath `
-                        passage-video prepare --session $sessionId --selection-integrity $selection --inspection-fps $inspectionFps *> $null
+                        passage-video prepare --session $sessionId --selection-integrity $selection --inspection-fps $inspectionFps @windowArgs *> $null
                     if ($LASTEXITCODE -ne 0) { throw "Could not prepare compact review video for $sessionId" }
                 }
             }

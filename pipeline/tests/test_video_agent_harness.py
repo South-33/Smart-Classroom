@@ -1195,15 +1195,69 @@ def test_navigation_resolves_file_edges_from_metadata_before_pixels(tmp_path: Pa
     # Old wider navigation windows cannot qualify contact five source seconds apart.
     recording("20260924_150000_unrelated", "2026-09-24T15:00:00+07:00", [5], [0], [(0, 79)])
     recording("20260924_160000_unknown", "2026-09-24T16:00:00+07:00", [0], [0], [(0, 29)], indexed=False)
+    # A stationary inside contact lasting the file cannot pair a late edge
+    # window with an outside contact that happened only at the beginning.
+    stationary = "20260924_170000_stationary"
+    recording(stationary, "2026-09-24T17:00:00+07:00", [0], [0], [(0, 29), (70, 99)])
+    path = root / stationary / "manifest.json"
+    manifest = json.loads(path.read_text())
+    manifest["review_summary"]["cameras"]["A"]["bottom_contact_intervals"][0].update(
+        end_seconds=9.9, last_sample_index=99)
+    path.write_text(json.dumps(manifest))
     inventory = catalog(root, mode="blind", date="2026-09-24")
     rows = {row["session_id"]: row for row in inventory["sessions"]}
-    assert len(rows) == 4
+    assert len(rows) == 5
+    assert rows[stationary]["review_windows"] == [{"start_seconds": 0, "end_seconds": 3}]
     assert rows["20260924_000000_crossing"]["review_windows"] == [{"start_seconds": 0, "end_seconds": 2.6}]
     assert rows["20260924_000000_crossing"]["boundary_context_required"] is True
     for name in ("20260924_140000_passby", "20260924_150000_unrelated"):
         assert rows[name]["review_windows"] == []
         assert rows[name]["boundary_context_required"] is False
     assert rows["20260924_160000_unknown"]["review_windows"] is None
+
+
+def test_claim_refreshes_neighbor_metadata_before_downloading_one_sided_passby(tmp_path: Path) -> None:
+    from smartcampus.runtime.recording_sessions import REVIEW_SUMMARY_VERSION
+    root = tmp_path / "recordings"
+    previous = "20260923_075959_previous"
+    target = "20260923_080000_passby"
+    for name, started, current in ((previous, "2026-09-23T07:59:59+07:00", False),
+                                   (target, "2026-09-23T08:00:00+07:00", True)):
+        session = root / name
+        session.mkdir(parents=True)
+        stats = {"A": {"samples_with_people": 10, "has_bottom_contact": False},
+                 "B": {"samples_with_people": 10, "has_bottom_contact": current}}
+        if current:
+            stats["A"]["bottom_contact_intervals"] = []
+            stats["B"]["bottom_contact_intervals"] = [{
+                "first_sample_index": 0, "last_sample_index": 9, "start_seconds": 0, "end_seconds": .9,
+            }]
+        (session / "manifest.json").write_text(json.dumps({
+            "target_fps": 10, "paired_samples": 10, "duration_seconds": 1,
+            "cameras": {"A": {"role": "inside_cam"}, "B": {"role": "outside_cam"}},
+            "timing": {"coverage_started_at": started, "coverage_duration_seconds": 1},
+            "review_summary": {"version": REVIEW_SUMMARY_VERSION if current else 0,
+                "has_people": True, "peak_people": 2, "cameras": stats,
+                **({"boundary_context_required": True,
+                    "passage_neighborhoods": [{"first_sample_index": 0, "last_sample_index": 9}]} if current else {})},
+        }))
+        (session / "samples.jsonl").write_text("".join(json.dumps({
+            "sample_index": index,
+            "tracks": {slot: {"frame_size": [100, 100], "tracks": [
+                {"track_id": 1, "bbox": [10, 20, 40, 100 if current and slot == "B" else 80]}
+            ]} for slot in ("A", "B")},
+        }) + "\n" for index in range(10)))
+    manifest = tmp_path / "benchmark.json"
+    manifest.write_text(json.dumps({"sessions": [{"session_id": previous}]}))
+    options = dict(date="2026-09-23", benchmark_manifest=manifest,
+                   review_root=tmp_path / "reviews", selection_integrity="candidate_blind_navigation")
+    assert day_plan(root, **options)["next_action"]["session"].endswith(target)
+    plan = day_plan(root, **options, claim_next=True, claim_owner="reviewer")
+    assert plan["next_action"]["action"] == "none"
+    assert plan["coverage"]["2026-09-23"]["completed_reviews"] == 1
+    assert plan["coverage"]["2026-09-23"]["filtered_sessions"] == 1
+    assert plan["coverage"]["2026-09-23"]["pending_sessions"] == 0
+    assert not (tmp_path / "reviews" / ".claims" / target).exists()
 
 
 def test_day_plan_filters_known_timing_integrity_mismatch(tmp_path: Path) -> None:

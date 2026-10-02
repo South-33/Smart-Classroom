@@ -18,8 +18,9 @@ import shutil
 import subprocess
 import sys
 import time
+from statistics import median
 from datetime import datetime, timedelta, timezone
-from typing import Any, Mapping
+from typing import Any, Mapping, Sequence
 
 import cv2
 
@@ -28,26 +29,15 @@ _PIPELINE_SRC = _REPO_ROOT / "pipeline" / "src"
 if str(_PIPELINE_SRC) not in sys.path:
     sys.path.insert(0, str(_PIPELINE_SRC))
 
-from smartcampus.runtime.recording_sessions import REVIEW_SUMMARY_VERSION, build_recording_review_summary, passage_review_windows
+from smartcampus.runtime.recording_sessions import PASSAGE_BOTTOM_CONTACT_RATIO, REVIEW_SUMMARY_VERSION, build_recording_review_summary, passage_review_windows
 from smartcampus.runtime.recording_sidecars import open_jsonl_text, samples_path
 
 
 PACKAGE_FILENAME = "package.json"
 VIDEO_FILENAME = "review.mp4"
-PACKAGE_SCHEMA_VERSION = 10
+PACKAGE_SCHEMA_VERSION = 11
 REFINEMENT_SCHEMA_VERSION = 2
 REVIEW_TIMEZONE = timezone(timedelta(hours=7))
-
-
-def _review_clip_spans(windows: list[dict[str, Any]], source_fps: float) -> list[dict[str, int]]:
-    """One intact video per continuous source window; never cut at a player-time limit."""
-    spans = []
-    offset = 0
-    for window in windows:
-        count = round(window["end_seconds"] * source_fps) - round(window["start_seconds"] * source_fps)
-        spans.append({"start": offset, "end": offset + count})
-        offset += count
-    return spans
 
 
 def _write_json(path: Path, payload: Mapping[str, Any]) -> None:
@@ -243,18 +233,42 @@ def _recorded_frames(clock: list[dict[str, Any]], start: Any, end: Any) -> tuple
     left, right = datetime.fromisoformat(str(start)), datetime.fromisoformat(str(end))
     if left.tzinfo is None or right.tzinfo is None or right < left:
         raise ValueError("recorded timestamps require a date, timezone and ordered bounds")
-    starts, ends = [], []
-    for row in clock:
-        if row["recorded_at"] is None:
-            continue
-        at = datetime.fromisoformat(row["recorded_at"])
-        if at == left:
-            starts.append(row["frame"])
-        if at == right:
-            ends.append(row["frame"])
-    if not starts or not ends:
-        raise ValueError("copy the printed recorded timestamps exactly; bounds must identify retained source frames")
-    return min(starts), max(ends)
+    frames = [(row["frame"], datetime.fromisoformat(row["recorded_at"]))
+              for row in clock if row["recorded_at"] is not None]
+    steps = [(b - a).total_seconds() for (i, a), (j, b) in zip(frames, frames[1:])
+             if j == i + 1 and b > a]
+    tolerance = max(.002, median(steps) / 2 if steps else 0)
+    def nearest(at: datetime, *, last: bool) -> int:
+        distances = [(abs((timestamp - at).total_seconds()), frame) for frame, timestamp in frames]
+        distance = min((delta for delta, _ in distances), default=float("inf"))
+        if distance > tolerance + 1e-6:
+            raise ValueError("printed recorded timestamps must be within half a retained frame interval; omitted footage cannot be labeled")
+        matches = [frame for delta, frame in distances if abs(delta - distance) < 1e-9]
+        return max(matches) if last else min(matches)
+    start_frame = nearest(left, last=False)
+    return start_frame, start_frame if left == right else nearest(right, last=True)
+
+
+def _doorway_contacts(observations: list[dict[str, Any]], fragments: list[dict[str, Any]], clock: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Factual bottom-contact spans, with no crossing or identity prediction."""
+    contacts: dict[tuple[str, int], list[int]] = {}
+    for row in observations:
+        for slot, role in (("A", "inside"), ("B", "outside")):
+            camera = row["tracks"].get(slot) or {}
+            height = (camera.get("frame_size") or [0, 0])[1]
+            for track in camera.get("tracks", []):
+                if height and track.get("bbox") and track["bbox"][3] / height >= PASSAGE_BOTTOM_CONTACT_RATIO:
+                    contacts.setdefault((role, track["track_id"]), []).append(row["sample_index"])
+    by_frame = {row["frame"]: row["recorded_at"] for row in clock}
+    spans = []
+    for fragment in fragments:
+        frames = [index for index in contacts.get((fragment["camera"], fragment["track_id"]), [])
+                  if fragment["start_frame"] <= index <= fragment["end_frame"]]
+        if frames:
+            spans.append({"ref": fragment["ref"], "camera": fragment["camera"],
+                          "start_frame": frames[0], "end_frame": frames[-1],
+                          "start_at": by_frame.get(frames[0]), "end_at": by_frame.get(frames[-1])})
+    return spans
 
 
 def _write_clock_subtitles(path: Path, clock: list[dict[str, Any]], observations: list[dict[str, Any]], fragments: list[dict[str, Any]], *, width: int, height: int, fps: float) -> int:
@@ -332,6 +346,7 @@ def prepare_review_video(
     slowdown: float = 4.0,
     inspection_fps: float | None = None,
     full_source: bool = False,
+    review_windows: list[dict[str, float]] | None = None,
 ) -> dict[str, Any]:
     if inspection_fps is not None:
         if inspection_fps not in (1, 4, 8):
@@ -375,13 +390,19 @@ def prepare_review_video(
         manifest["review_summary"] = build_recording_review_summary(session)
     source_fps = float(inside_meta["fps"])
     source_duration = int(inside_meta["frame_count"]) / source_fps
-    windows = None if full_source else passage_review_windows(
-        manifest.get("review_summary") or {}, fps=float(inside_meta["fps"]),
-        duration_seconds=source_duration,
-    )
+    windows = review_windows
+    if windows is None and not full_source:
+        windows = passage_review_windows(
+            manifest.get("review_summary") or {}, fps=source_fps,
+            duration_seconds=source_duration,
+        )
+    if full_source:
+        windows = None
     if windows == []:
         raise ValueError("no paired doorway neighborhoods in this session")
     windows = windows or [{"start_seconds": 0.0, "end_seconds": source_duration}]
+    if any(not 0 <= window["start_seconds"] < window["end_seconds"] <= source_duration + 1e-6 for window in windows):
+        raise ValueError("review windows must stay inside the paired source footage")
     indices = [index for window in windows for index in range(round(window["start_seconds"] * source_fps), round(window["end_seconds"] * source_fps))]
     clock = _source_clock(manifest, raw_timing, indices)
     observations = _anonymous_observations(session, indices, source_fps)
@@ -441,12 +462,11 @@ def prepare_review_video(
     output_dir.mkdir(parents=True, exist_ok=True)
     (output_dir / "source-clock.json").write_bytes(clock_bytes)
     output_fps = source_fps / slowdown
-    clip_spans = _review_clip_spans(windows, source_fps)
     clock_subtitles = output_dir / "source-clock.ass"
     band = _write_clock_subtitles(clock_subtitles, clock, observations, fragments, width=target_width * 2,
                                  height=round(int(inside_meta["height"]) * target_width / int(inside_meta["width"]) / 2) * 2,
                                  fps=output_fps)
-    # Both consumers share one scale/stack. Only selected neighborhoods are encoded.
+    # Scale/stack once and encode selected neighborhoods as one watchable video.
     parts = [f"[0:v]scale={target_width}:-2[inside]",
              f"[1:v]scale={target_width}:-2[outside]",
              "[outside][inside]hstack=inputs=2[paired]"]
@@ -463,27 +483,19 @@ def prepare_review_video(
     # Source clocks come from metadata; presentation PTS uses selected-frame order.
     # Reset after concat so segment rounding cannot shift per-frame overlays.
     parts.append(f"[v]setpts=N/({output_fps:.9f}*TB),pad=iw:ih+{band}:0:{band}:color=black,ass=source-clock.ass[clocked]")
-    if len(clip_spans) == 1:
-        parts.append("[clocked]null[review0]")
-    else:
-        labels = "".join(f"[window{i}]" for i in range(len(clip_spans)))
-        parts.append(f"[clocked]split={len(clip_spans)}{labels}")
-        for i, span in enumerate(clip_spans):
-            parts.append(f"[window{i}]trim=start_frame={span['start']}:end_frame={span['end']},setpts=PTS-STARTPTS[review{i}]")
     filter_graph = ";".join(parts)
     def encode_command(codec: str) -> list[str]:
         command = [_ffmpeg(), "-y", "-hide_banner", "-loglevel", "error",
                    "-i", str(inside), "-i", str(outside),
-                   "-filter_complex_threads", "1", "-filter_complex", filter_graph]
-        for i in range(len(clip_spans)):
-            command += ["-map", f"[review{i}]", "-an"]
-            if codec == "h264_nvenc":
-                command += ["-c:v", codec, "-preset", "p4", "-tune", "hq",
-                            "-rc", "vbr", "-cq", str(min(51, crf + 4)), "-b:v", "0"]
-            else:
-                command += ["-c:v", codec, "-threads", "1", "-preset", preset, "-crf", str(crf)]
-            command += ["-r", f"{output_fps:.9f}", "-vsync", "cfr", "-pix_fmt", "yuv420p",
-                        "-movflags", "+faststart", str(output_dir / f"review-tmp-{i:03d}.mp4")]
+                   "-filter_complex_threads", "1", "-filter_complex", filter_graph,
+                   "-map", "[clocked]", "-an"]
+        if codec == "h264_nvenc":
+            command += ["-c:v", codec, "-preset", "p4", "-tune", "hq",
+                        "-rc", "vbr", "-cq", str(min(51, crf + 4)), "-b:v", "0"]
+        else:
+            command += ["-c:v", codec, "-threads", "1", "-preset", preset, "-crf", str(crf)]
+        command += ["-r", f"{output_fps:.9f}", "-vsync", "cfr", "-pix_fmt", "yuv420p",
+                    "-movflags", "+faststart", str(output_dir / "review-tmp-000.mp4")]
         return command
 
     command = encode_command(selected_encoder)
@@ -497,18 +509,16 @@ def prepare_review_video(
         for path in output_dir.glob("review-tmp-*.mp4"):
             path.unlink()
         raise RuntimeError(f"ffmpeg review encode failed: {completed.stderr.strip()}")
-    clips = []
-    for index, span in enumerate(clip_spans):
-        path = output_dir / f"review-tmp-{index:03d}.mp4"
-        metadata = _probe(path)
-        if metadata["frame_count"] != span["end"] - span["start"]:
-            raise ValueError("review encoding changed the selected frame count")
-        offset = span["start"] / output_fps
-        name = _clip_filename(index, {"inside": inside_meta, "outside": outside_meta}, timing,
-                              {**metadata, "overview_start_seconds": offset})
-        path.replace(output_dir / name)
-        clips.append({**metadata, "path": name, "overview_start_seconds": offset,
-                      "source_start_frame": indices[span["start"]], "source_end_frame": indices[span["end"] - 1]})
+    path = output_dir / "review-tmp-000.mp4"
+    metadata = _probe(path)
+    if metadata["frame_count"] != len(indices):
+        raise ValueError("review encoding changed the selected frame count")
+    name = _clip_filename(0, {"inside": inside_meta, "outside": outside_meta}, timing,
+                          {**metadata, "overview_start_seconds": 0})
+    path.replace(output_dir / name)
+    clips = [{**metadata, "path": name, "overview_start_seconds": 0,
+              "source_start_frame": indices[0], "source_end_frame": indices[-1],
+              "doorway_contacts": _doorway_contacts(observations, fragments, clock)}]
     offset = len(indices) / output_fps
     review_meta = {**clips[0], "duration_seconds": round(offset, 6),
                    "bytes": sum(row["bytes"] for row in clips),
@@ -680,8 +690,8 @@ def map_video_time(package_path: Path, video_seconds: float) -> dict[str, Any]:
 def refine_review_video(
     package_path: Path,
     *,
-    start_seconds: float,
-    end_seconds: float,
+    start_seconds: float = 0.0,
+    end_seconds: float | None = None,
     inspection_fps: float = 4.0,
     overwrite: bool = False,
     media: str | None = None,
@@ -690,7 +700,7 @@ def refine_review_video(
     """Cut/replay source-bound footage, optionally adding an enlarged detail view."""
     if not math.isfinite(start_seconds):
         raise ValueError("start_seconds must be finite")
-    if not math.isfinite(end_seconds) or end_seconds <= start_seconds:
+    if end_seconds is not None and (not math.isfinite(end_seconds) or end_seconds <= start_seconds):
         raise ValueError("end_seconds must be greater than start_seconds")
     if inspection_fps not in (1, 4, 8):
         raise ValueError("inspection_fps must be 1, 4 or 8")
@@ -702,8 +712,10 @@ def refine_review_video(
     package_file, package = _load_package(package_path)
     package["last_used_unix"] = time.time()
     _write_json(package_file, package)
-    overview_offset, input_density, _ = _media_coordinates(package_file, package, media)
     source_media = media or (package.get("clips") or [package["video"]])[0]["path"]
+    overview_offset, input_density, _ = _media_coordinates(package_file, package, source_media)
+    if end_seconds is None:
+        end_seconds = (float(package["timing"]["review_duration_seconds"]) - overview_offset) / input_density
     global_start = max(0.0, overview_offset + start_seconds * input_density)
     global_end = min(float(package["timing"]["review_duration_seconds"]), overview_offset + end_seconds * input_density)
     if global_end <= global_start:
@@ -848,6 +860,16 @@ def map_review_decisions(package_path: Path, payload: Any) -> dict[str, Any]:
     source_fps = float(package["sources"]["inside"]["fps"])
     clock_by_frame = {item["frame"]: item for item in clock or []}
     fragments = None
+    expanded_rows = []
+    for row in rows:
+        media_list = row.get("media")
+        if isinstance(media_list, list):
+            if not media_list or row.get("whole_clip") is not True:
+                raise ValueError("a media list needs whole_clip:true and at least one watched clip")
+            expanded_rows.extend({**row, "media": media} for media in media_list)
+        else:
+            expanded_rows.append(row)
+    rows = expanded_rows
     for row in rows:
         row = dict(row)
         media = row.get("media") or (payload.get("media") if isinstance(payload, dict) else None)
@@ -1212,20 +1234,21 @@ def agent_prompt() -> str:
     return """Use dev.ps1 jetson passage-review. The complete watch-and-label loop is below.
 1. Check status once; use the requested day, otherwise the oldest pending day.
 2. Start pull --date YYYY-MM-DD --count 6 --watch in a background terminal. It refills sequentially; watch ready sessions while downloads continue. pull returns clip paths/bounds; inspect --session ID shows them again, including cached footage.
-3. Watch every listed video, label it, then save --decisions-json $json. Save retains labels/anonymous observations, updates coverage, and deletes local review footage after success. Failed saves preserve footage for retry. No scratch decision file or manual ledger is needed.
+3. Watch ready videos while downloading continues. Accumulate decisions for the ready batch and save them in one save --decisions-json $json call (sessions accepts several items). Save retains labels/anonymous observations, updates coverage, and deletes local review footage after success. Failed saves preserve footage for retry. No scratch decision file or manual ledger is needed.
 4. Take the next ready session. Move to the next pending day when pull reports done and the buffer is empty.
-LEFT is outside; RIGHT is inside. Submit printed start_at/end_at or start_frame/end_frame directly; save owns normalization. Equal bounds mark one frame; wider bounds express uncertainty. Package/clock sidecars are internal: no routine file reads, Python lookups or slowdown arithmetic.
-Pull filters using two-camera bounding-box bottom contact within two source seconds, including neighboring metadata at file edges. Head-height cameras allow overlap or a brief hidden gap. Filtered footage stays unlabeled; pixels decide truth.
+LEFT is outside; RIGHT is inside. Submit printed start_at/end_at or start_frame/end_frame directly; save owns normalization. Timestamps snap within half a retained source-frame interval; omitted footage is rejected. Equal bounds mark one frame; wider bounds express uncertainty. Package/clock sidecars are internal: no routine file reads, Python lookups or slowdown arithmetic.
+Pull filters using two-camera bounding-box bottom contact within two source seconds, including neighboring metadata at file edges, and joins retained windows into one video per recording. Printed clock jumps show omitted gaps. Head-height cameras allow overlap or a brief hidden gap. Filtered footage stays unlabeled; pixels decide truth.
 After fully watching a clip, {"truth":"no_crossing","whole_clip":true} labels its entire retained span; use action:defer with a reason for unclear footage. Partial labels use printed bounds. Each decision identifies its media; omitted gaps never become negatives.
 Label one entry/exit per crossing, including repeats and overlapping people. Label explicitly watched no_crossing spans; defer unclear spans. tracks contains printed T references visually belonging to that same person; leave uncertain links unassigned. Bound reused trackers with {ref,start_at,end_at}. notes/details accept useful observations; count handles inseparable groups.
-Optional refine --session ID --media FILE --start S --end E --inspection-fps 1|4|8 cuts/replays footage using local player seconds. --crop X Y WIDTH HEIGHT adds zoom below the original view/clock; coordinates are normalized to the paired picture (outside: 0 0 0.5 1). Clipped source edges need neighboring footage via pull --session ID or defer.
-List all watched original filenames in reviewed_media; each decision names its exact media. Do not edit the harness, inventory code, or inspect candidate predictions. Real footage is evaluation evidence; training stays synthetic.
+Clip packets include factual doorway_contacts with printed track references and source bounds. They are navigation cues, not crossing or same-person predictions; watch pixels before assigning truth.
+refine --session ID joins all retained windows into one video; source timestamps still show omitted gaps. Optional --media FILE --start S --end E --inspection-fps 1|4|8 cuts/replays using local player seconds. --crop X Y WIDTH HEIGHT adds zoom below the original view/clock; coordinates are normalized to the paired picture (outside: 0 0 0.5 1). Clipped source edges need neighboring footage via pull --session ID or defer.
+Each session supplies its exact media filename; decisions may override media for refinements. If a cached package has several original videos, list their watched filenames in reviewed_media. Do not edit the harness or inspect candidate predictions. Real footage is evaluation evidence; training stays synthetic.
 Inline PowerShell save example (substitute returned session/media and printed source bounds):
 $json = @'
-{"sessions":[{"session_id":"SESSION_ID","media":"CLIP.mp4","reviewed_media":["CLIP.mp4"],"decisions":[{"truth":"entry","start_at":"2026-09-23T09:00:01.000+07:00","end_at":"2026-09-23T09:00:01.500+07:00","tracks":["T1","T4"],"notes":"same person across fragmented tracks"}]}]}
+{"sessions":[{"session_id":"SESSION_ID","media":"CLIP.mp4","decisions":[{"truth":"entry","start_at":"2026-09-23T09:00:01.000+07:00","end_at":"2026-09-23T09:00:01.500+07:00","tracks":["T1","T4"],"notes":"same person across fragmented tracks"}]}]}
 '@
 .\\dev.ps1 jetson passage-review save --decisions-json $json
-For a wholly watched negative clip, replace decisions with [{"truth":"no_crossing","whole_clip":true}]. For an unclear whole clip use [{"action":"defer","whole_clip":true,"reason":"doorway occluded"}]. Other clips in a session need their own media on each decision. Use returned bounds to mark only watched intervals."""
+For a wholly watched negative clip, replace decisions with [{"truth":"no_crossing","whole_clip":true}]. Several watched negative clips can share one decision: {"media":["CLIP1.mp4","CLIP2.mp4"],"truth":"no_crossing","whole_clip":true}. For unclear whole clips use action:defer with a reason. Other clips in a session need their own media on each decision. Use returned bounds to mark only watched intervals."""
 
 
 def main() -> None:
@@ -1243,6 +1266,7 @@ def main() -> None:
     p.add_argument("--overwrite", action="store_true")
     p.add_argument("--full-source", action="store_true", help="keep all source frames for requested context or re-review")
     p.add_argument("--selection-integrity")
+    p.add_argument("--review-windows-base64", help=argparse.SUPPRESS)
     p.add_argument("--full", action="store_true")
 
     p = sub.add_parser("map-decisions", help="map reviewed intervals to source time without labeling omitted gaps")
@@ -1266,8 +1290,8 @@ def main() -> None:
 
     p = sub.add_parser("refine", help="cut/replay footage at chosen density, optionally adding a zoomed detail")
     p.add_argument("--package", type=Path, required=True)
-    p.add_argument("--start", type=float, required=True)
-    p.add_argument("--end", type=float, required=True)
+    p.add_argument("--start", type=float, default=0.0)
+    p.add_argument("--end", type=float)
     p.add_argument("--inspection-fps", type=float, default=4.0)
     p.add_argument("--media")
     p.add_argument("--crop", type=float, nargs=4, metavar=("X", "Y", "WIDTH", "HEIGHT"),
@@ -1327,6 +1351,8 @@ def main() -> None:
             overwrite=args.overwrite,
             selection_integrity=args.selection_integrity,
             full_source=args.full_source,
+            review_windows=(json.loads(base64.b64decode(args.review_windows_base64).decode("utf-8"))
+                            if args.review_windows_base64 is not None else None),
         )
         print(json.dumps(result if args.full else _compact_prepare(result), indent=2))
     elif args.command == "inspect":

@@ -503,6 +503,9 @@ def _filter_doorway_windows(sessions: list[dict[str, Any]]) -> None:
         kept = []
         needs_neighbor = False
         for window in row["review_windows"]:
+            first_frame = round(window["start_seconds"] * fps)
+            last_frame = round(window["end_seconds"] * fps) - 1
+            padding = math.ceil(PASSAGE_CONTACT_PAIR_SECONDS * fps)
             matched = False
             uncertain = False
             for role, other in (("inside", "outside"), ("outside", "inside")):
@@ -529,6 +532,11 @@ def _filter_doorway_windows(sessions: list[dict[str, Any]]) -> None:
                             uncertain = True
                             continue
                         for opposite in intervals:
+                            # A long contact spanning the recording must not qualify
+                            # a late window using opposite-camera contact much earlier.
+                            if candidate is row and (int(opposite["last_sample_index"]) < first_frame - padding
+                                                     or int(opposite["first_sample_index"]) > last_frame + padding):
+                                continue
                             gap = max(float(contact["start_seconds"]), float(opposite["start_seconds"]) + shift) - min(
                                 float(contact["end_seconds"]), float(opposite["end_seconds"]) + shift)
                             if gap <= PASSAGE_CONTACT_PAIR_SECONDS:
@@ -1498,30 +1506,35 @@ def day_plan(
         blocked_sessions: set[str] = set()
         filtered_sessions: set[str] = set()
         selected: dict[str, Any] | None = None
+        source_paths = sorted(path for path in root.iterdir() if path.is_dir())
         for candidate in candidates:
             session_id = str(candidate["session_id"])
             if session_id in blocked_sessions:
                 continue
             if blind_navigation and candidate.get("session"):
                 source = Path(str(candidate["session"]))
-                manifest_path = source / "manifest.json"
-                if manifest_path.is_file():
+                source_index = source_paths.index(source)
+                refreshed_metadata = False
+                for neighbor in source_paths[max(0, source_index - 1):source_index + 2]:
+                    manifest_path = neighbor / "manifest.json"
+                    if not manifest_path.is_file():
+                        continue
                     manifest = _json(manifest_path)
                     if ((manifest.get("review_summary") or {}).get("version", 0) < REVIEW_SUMMARY_VERSION
-                            and manifest.get("paired_samples") and _samples_path(source).is_file()):
-                        build_recording_review_summary(source)
-                        refreshed = next(row for row in catalog(root, mode="blind", date=date)["sessions"] if row["session_id"] == session_id)
-                        windows = refreshed["review_windows"]
-                        for row in sessions:
-                            if row["session_id"] == session_id:
-                                row["review_windows"] = windows
-                                row["boundary_context_required"] = refreshed["boundary_context_required"]
-                        if windows == []:
-                            filtered_sessions.add(session_id)
-                            for row in sessions:
-                                if row["session_id"] == session_id:
-                                    row["candidate_blind_skip_reason"] = "no paired doorway transition neighborhoods"
-                            continue
+                            and manifest.get("paired_samples") and _samples_path(neighbor).is_file()):
+                        build_recording_review_summary(neighbor)
+                        refreshed_metadata = True
+                if refreshed_metadata:
+                    refreshed_rows = {row["session_id"]: row for row in catalog(root, mode="blind", date=date)["sessions"]}
+                    for row in sessions:
+                        refreshed = refreshed_rows[row["session_id"]]
+                        row["review_windows"] = refreshed["review_windows"]
+                        row["boundary_context_required"] = refreshed["boundary_context_required"]
+                session_row = next(row for row in sessions if row["session_id"] == session_id)
+                if session_row["review_windows"] == []:
+                    filtered_sessions.add(session_id)
+                    session_row["candidate_blind_skip_reason"] = "no paired doorway transition neighborhoods"
+                    continue
             existing = active_claims.get(session_id)
             if existing is not None:
                 if str(existing.get("owner") or "") == owner:
@@ -1554,6 +1567,7 @@ def day_plan(
             selected = candidate
             break
         if blocked_sessions or filtered_sessions:
+            pending_session_ids.difference_update(filtered_sessions)
             candidates = [
                 row for row in candidates
                 if str(row["session_id"]) not in blocked_sessions | filtered_sessions
@@ -1645,8 +1659,9 @@ def day_plan(
             "filtered_sessions": 0, "pending_sessions": 0, "claimed_sessions": 0,
         })
         counts["retained_sessions"] += 1
-        counts["completed_reviews"] += int(row["review_status"] in {"certified", "complete"})
-        counts["filtered_sessions"] += int(bool(row.get("candidate_blind_skip_reason")))
+        completed = row["review_status"] in {"certified", "complete"}
+        counts["completed_reviews"] += int(completed)
+        counts["filtered_sessions"] += int(not completed and bool(row.get("candidate_blind_skip_reason")))
         counts["pending_sessions"] += int(session_id in pending_session_ids)
         counts["claimed_sessions"] += int(session_id in active_claims)
 
@@ -1718,6 +1733,7 @@ def day_plan(
                 "selection_integrity": next_candidate["selection_integrity"],
                 **({"source_bytes": next_source_bytes} if next_source_bytes is not None else {}),
                 "timing_integrity": next((row.get("timing_integrity") for row in sessions if row["session_id"] == next_candidate["session_id"]), None),
+                "review_windows": next((row.get("review_windows") for row in sessions if row["session_id"] == next_candidate["session_id"]), None),
                 "boundary_context_required": next((row.get("boundary_context_required") for row in sessions if row["session_id"] == next_candidate["session_id"]), False),
                 "neighbor_sessions": neighbor_sessions,
                 **({"claim": next_candidate["claim"]} if next_candidate.get("claim") else {}),
