@@ -2,7 +2,8 @@ This is the project's AGENTS.md
 
 ## Working here
 
-- Use `D:\Project\SmartCampus2` on `main`, including through DevSpace or other harnesses. Check directory, status and worktrees before writing; do not create or resume another checkout/branch unless the user requests it. Preserve unrelated changes.
+- Keep `D:\Project\SmartCampus2` on `main`, including through DevSpace or other harnesses; `main` is the only long-lived branch. Check directory, status and worktrees before writing. Preserve unrelated changes.
+- Agents may use temporary worktrees and temporary branches when needed. Before finishing, merge completed work back into `main`, verify the integrated result, and remove their temporary worktrees and branches.
 - Use `dev.ps1` as the developer front door and `dev.ps1 jetson ...` for hardware. Machine-specific state stays ignored under `.codex/`; generated experiments and media stay under `output/`.
 - This is a fast-moving pilot. Choose the shortest reversible change with relevant tests and exact evidence. Add guards only to protect hardware, live correctness, protected data/credentials, irreversible actions or honest evaluation claims.
 - Commit and push coherent checkpoints. Useful local experiments and narrow Jetson updates may use working-tree bytes; verify the actual deployed payload rather than requiring publication first. Full deployment must record and verify its payload.
