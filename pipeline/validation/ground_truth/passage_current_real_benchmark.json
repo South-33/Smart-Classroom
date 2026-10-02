@@ -1093,6 +1093,38 @@
       ],
       "split": "diagnostic",
       "trace_dir": "output/passage/replays/20261001_093335_52cfc9d7"
+    },
+    {
+      "aggregate_metrics": true,
+      "ground_truth": "pipeline/validation/ground_truth/passage_20260923_063414_a132e049_blind.json",
+      "session_id": "20260923_063414_a132e049",
+      "source_dir": "output/passage/benchmark_sources/20260923_063414_a132e049",
+      "source_tags": [
+        "field",
+        "reviewed",
+        "blind_review",
+        "candidate_output_hidden",
+        "hard_negative",
+        "native_rate_source"
+      ],
+      "split": "diagnostic",
+      "trace_dir": "output/passage/replays/20260923_063414_a132e049"
+    },
+    {
+      "aggregate_metrics": true,
+      "ground_truth": "pipeline/validation/ground_truth/passage_20260923_063434_b516c786_blind.json",
+      "session_id": "20260923_063434_b516c786",
+      "source_dir": "output/passage/benchmark_sources/20260923_063434_b516c786",
+      "source_tags": [
+        "field",
+        "reviewed",
+        "blind_review",
+        "candidate_output_hidden",
+        "hard_negative",
+        "native_rate_source"
+      ],
+      "split": "diagnostic",
+      "trace_dir": "output/passage/replays/20260923_063434_b516c786"
     }
   ]
 }

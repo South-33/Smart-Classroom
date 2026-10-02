@@ -1,0 +1,38 @@
+{
+  "events": [],
+  "hard_negative_intervals": [
+    {
+      "description": "Person approaches door from outside, touches/opens door from outside at ~5.5s, does not enter room, walks away along hallway.",
+      "end_seconds": 15.8,
+      "start_seconds": 0.0
+    }
+  ],
+  "review": {
+    "candidate_output_opened_before_truth": false,
+    "kind": "video_agent_review",
+    "limits": "Only promoted reviewed findings are certified. Unreviewed spans are not claimed event-free.",
+    "reviewer_kind": "agent_visual_review",
+    "selection_integrity": "candidate_blind_navigation",
+    "source_review": "/home/jetsonnum/SmartCampus2/output/passage/reviews/20260923_063414_a132e049/review.json"
+  },
+  "schema_version": 1,
+  "session_id": "20260923_063414_a132e049",
+  "source_videos": {
+    "inside": {
+      "fps": 15.0,
+      "frames": 237,
+      "sha256": "7a2badb2510c6f8504b18f1a06c90fdc8b0a82675a797b189162072da9f90648"
+    },
+    "outside": {
+      "fps": 15.0,
+      "frames": 237,
+      "sha256": "6a432c289165bc9fb2e6346554793293f47c0d586f7e9700b0563ea4fa2f6f6d"
+    }
+  },
+  "timebase": {
+    "master_camera": "inside",
+    "master_file": "camera_a.mp4",
+    "mode": "paired_media_time",
+    "note": "Paired recorder media. Truth is limited to explicitly reviewed findings promoted from video review."
+  }
+}
