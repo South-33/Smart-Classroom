@@ -14,10 +14,16 @@ import math
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import time
 from typing import Any, Mapping
 
 import cv2
+
+_REPO_ROOT = Path(__file__).resolve().parents[2]
+_PIPELINE_SRC = _REPO_ROOT / "pipeline" / "src"
+if str(_PIPELINE_SRC) not in sys.path:
+    sys.path.insert(0, str(_PIPELINE_SRC))
 
 from smartcampus.runtime.recording_sessions import passage_review_windows
 
@@ -793,6 +799,7 @@ def main() -> None:
     args = parser.parse_args()
     if args.command == "map-decisions":
         result = map_review_decisions(args.package, json.loads(base64.b64decode(args.decisions_base64)))
+        print(json.dumps(result, indent=2))
     elif args.command == "prepare":
         result = prepare_review_video(
             args.session,

@@ -145,11 +145,9 @@ function Invoke-LocalPassageReviewTool {
 }
 
 function Assert-JetsonReviewClockHealthy {
-    $helper = Join-Path $PSScriptRoot "jetson_exec.ps1"
-    $command = @'
-printf '%s\n' "$(timedatectl show -p Timezone --value)" "$(timedatectl show -p NTPSynchronized --value)" "$(timedatectl show -p NTP --value)"
-'@
-    $lines = @(& powershell -NoProfile -ExecutionPolicy Bypass -File $helper -Command $command 6>$null)
+    $helper = Join-Path $PSScriptRoot "jetson_run.ps1"
+    $command = "timedatectl show -p Timezone --value; timedatectl show -p NTPSynchronized --value; timedatectl show -p NTP --value"
+    $lines = @(& powershell -NoProfile -ExecutionPolicy Bypass -File $helper $command 6>$null)
     if ($LASTEXITCODE -ne 0 -or $lines.Count -lt 3) {
         throw "Could not verify Jetson clock synchronization before Passage review."
     }
