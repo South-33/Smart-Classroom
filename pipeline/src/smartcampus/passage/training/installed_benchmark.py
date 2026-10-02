@@ -200,9 +200,11 @@ def benchmark_installed_scene_crossing_suite(
     manifest = json.loads(manifest_path.read_text(encoding="utf-8-sig"))
     if not isinstance(manifest, Mapping):
         raise ValueError("installed benchmark manifest must be a JSON object")
-    raw_sessions = manifest.get("sessions") or []
-    if not isinstance(raw_sessions, list) or not raw_sessions:
-        raise ValueError("installed benchmark manifest requires sessions")
+    raw_sessions = manifest.get("sessions", [])
+    if not isinstance(raw_sessions, list):
+        raise ValueError("installed benchmark sessions must be a list")
+    if not raw_sessions:
+        raise ValueError("no reviewed Passage sessions; review recordings before scoring the real benchmark")
     if len(raw_sessions) > max_sessions:
         raise RuntimeError(
             f"installed benchmark manifest has {len(raw_sessions)} sessions, above bounded limit {max_sessions}"
@@ -346,9 +348,9 @@ def audit_installed_suite(
     manifest = json.loads(manifest_path.read_text(encoding="utf-8-sig"))
     if not isinstance(manifest, Mapping):
         raise ValueError("installed benchmark manifest must be a JSON object")
-    raw_sessions = manifest.get("sessions") or []
-    if not isinstance(raw_sessions, list) or not raw_sessions:
-        raise ValueError("installed benchmark manifest requires sessions")
+    raw_sessions = manifest.get("sessions", [])
+    if not isinstance(raw_sessions, list):
+        raise ValueError("installed benchmark sessions must be a list")
     if len(raw_sessions) > max_sessions:
         raise RuntimeError(
             f"installed benchmark manifest has {len(raw_sessions)} sessions, above bounded limit {max_sessions}"

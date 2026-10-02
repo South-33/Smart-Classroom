@@ -19,15 +19,9 @@ from .resource_policy import (
 
 _REPO_ROOT = Path(__file__).resolve().parents[5]
 _CURRENT_MANIFEST = _REPO_ROOT / "pipeline" / "validation" / "ground_truth" / "passage_current_real_benchmark.json"
-_CURRENT_REFERENCE = (
-    _REPO_ROOT
-    / "output"
-    / "passage"
-    / "scene-crossing-p043-dense-crowd-mixed-cadence.pt"
-)
 
 COMMANDS = {
-    "status": (None, "Show the current reference, deployment model, and benchmark inventory"),
+    "status": (None, "Show the configured model and reviewed-real benchmark inventory"),
     "bench": ("installed_benchmark", "Audit or score the canonical reviewed-real benchmark"),
     "train": ("scene_crossing", "Train the current model from synthetic data only"),
 }
@@ -35,16 +29,16 @@ COMMANDS = {
 def _status() -> None:
     config = json.loads((_REPO_ROOT / "config.json").read_text(encoding="utf-8-sig"))
     passage = config.get("passage") or {}
+    model_path = str(passage.get("model_path") or "")
     manifest = json.loads(_CURRENT_MANIFEST.read_text(encoding="utf-8-sig")) if _CURRENT_MANIFEST.is_file() else {"sessions": []}
     sessions = manifest.get("sessions") or []
     aggregate = [row for row in sessions if row.get("aggregate_metrics", True)]
     print(json.dumps({
         "branch_contract": "main",
-        "reference_model": str(_CURRENT_REFERENCE.relative_to(_REPO_ROOT)),
-        "reference_model_present": _CURRENT_REFERENCE.is_file(),
         "production": {
             "enabled": passage.get("enabled"),
             "model_path": passage.get("model_path"),
+            "model_present": bool(model_path) and (_REPO_ROOT / model_path).is_file(),
         },
         "real_benchmark": {
             "manifest": str(_CURRENT_MANIFEST.relative_to(_REPO_ROOT)),

@@ -966,7 +966,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--session-dir", required=True)
     parser.add_argument("--cached-detections", default="output/pose_identity_eval/detector_face_path_benchmark_raw.json")
     parser.add_argument("--video-dir", default="output/dataset_recordings/doorway_session4_20260730_180318")
-    parser.add_argument("--ground-truth", default="pipeline/validation/ground_truth/doorway_session4.json")
+    parser.add_argument("--ground-truth", required=True, help="Reviewed source-bound labels for the doorway probes")
     parser.add_argument("--supplemental-detections", default="output/pose_identity_eval/detector_face_path_benchmark.json")
     parser.add_argument("--supplemental-video-dir", default="data/evaluation/liveness")
     parser.add_argument("--fixture-manifest", default="data/evaluation/liveness/manifest.json")

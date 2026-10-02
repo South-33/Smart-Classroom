@@ -5,6 +5,8 @@ import json
 from pathlib import Path
 from unittest.mock import patch
 
+import pytest
+
 from smartcampus.passage.training.installed_benchmark import (
     audit_installed_suite,
     benchmark_installed_scene_crossing_suite,
@@ -27,6 +29,18 @@ def _session_files(tmp_path: Path, name: str) -> tuple[Path, Path]:
         "session_id": name, "sources": sources,
     }), encoding="utf-8")
     return traces, truth
+
+
+def test_empty_benchmark_audits_without_claiming_model_accuracy(tmp_path: Path) -> None:
+    manifest = _write_manifest(tmp_path, [])
+    audit = audit_installed_suite(manifest_path=manifest)
+    assert audit["valid"] is True
+    assert audit["session_count"] == 0
+    assert audit["sessions"] == []
+    with pytest.raises(ValueError, match="no reviewed Passage sessions"):
+        benchmark_installed_scene_crossing_suite(
+            manifest_path=manifest, model_path=tmp_path / "absent-model.pt",
+        )
 
 
 def test_installed_benchmark_aggregates_scene_crossing_events(tmp_path: Path) -> None:

@@ -2,17 +2,7 @@
   "schema_version": 2,
   "mode": "passage-real-failure-reconstruction",
   "case_id": "p034-short-gap-entry-positive-control",
-  "real_evidence": {
-    "source": "pipeline/validation/ground_truth/passage_20260918_141559_90d3b065_blind.json",
-    "camera_role": "both",
-    "interval_ms": {
-      "start": 2800.0,
-      "end": 3400.0
-    },
-    "truth": "crossing",
-    "failure_type": "false_negative",
-    "notes": "Synthetic observability control for the qualified Sep18 count-preserving entry miss. Fixed actor parameters are deliberate so the paired no-crossing world can differ only in hidden continuity."
-  },
+  "notes": "Synthetic observability control, with no current real-label claim. Fixed actor parameters let the paired no-crossing world differ only in hidden continuity.",
   "observation_contract": {
     "inspect": [
       "person bbox/confidence",

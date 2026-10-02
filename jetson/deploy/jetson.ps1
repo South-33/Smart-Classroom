@@ -614,7 +614,7 @@ trap - EXIT
             Write-Host "      Fill a review buffer. --watch refills it as save retires packages; run in a background terminal."
             Write-Host "  .\dev.ps1 jetson passage-review pull --session SESSION_ID  Fetch full source footage for context or re-review"
             Write-Host '  .\dev.ps1 jetson passage-review save --decisions-json $json  Save labels directly; no decision file needed'
-            Write-Host "      JSON contains sessions with exact media filenames and decisions; see docs/passage.md for an example."
+            Write-Host "      JSON contains sessions with exact media filenames and decisions; passage-review prompt includes an inline example."
             Write-Host "      Save keeps labels and anonymous observations, updates coverage, and deletes local review footage."
             Write-Host '      Fully watched negatives: {"truth":"no_crossing","whole_clip":true}. Clip bounds are returned by pull/inspect.'
             Write-Host "      --decisions FILE or --decisions - (stdin) are optional alternatives for large submissions."

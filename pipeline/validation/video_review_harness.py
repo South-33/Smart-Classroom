@@ -1209,7 +1209,7 @@ def _compact_prepare(package: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def agent_prompt() -> str:
-    return """Use dev.ps1 jetson passage-review. Read only docs/passage.md's review section for the inline JSON example.
+    return """Use dev.ps1 jetson passage-review. The complete watch-and-label loop is below.
 1. Check status once; use the requested day, otherwise the oldest pending day.
 2. Start pull --date YYYY-MM-DD --count 6 --watch in a background terminal. It refills sequentially; watch ready sessions while downloads continue. pull returns clip paths/bounds; inspect --session ID shows them again, including cached footage.
 3. Watch every listed video, label it, then save --decisions-json $json. Save retains labels/anonymous observations, updates coverage, and deletes local review footage after success. Failed saves preserve footage for retry. No scratch decision file or manual ledger is needed.
@@ -1219,7 +1219,13 @@ Pull filters using two-camera bounding-box bottom contact within two source seco
 After fully watching a clip, {"truth":"no_crossing","whole_clip":true} labels its entire retained span; use action:defer with a reason for unclear footage. Partial labels use printed bounds. Each decision identifies its media; omitted gaps never become negatives.
 Label one entry/exit per crossing, including repeats and overlapping people. Label explicitly watched no_crossing spans; defer unclear spans. tracks contains printed T references visually belonging to that same person; leave uncertain links unassigned. Bound reused trackers with {ref,start_at,end_at}. notes/details accept useful observations; count handles inseparable groups.
 Optional refine --session ID --media FILE --start S --end E --inspection-fps 1|4|8 cuts/replays footage using local player seconds. --crop X Y WIDTH HEIGHT adds zoom below the original view/clock; coordinates are normalized to the paired picture (outside: 0 0 0.5 1). Clipped source edges need neighboring footage via pull --session ID or defer.
-List all watched original filenames in reviewed_media; each decision names its exact media. Re-review before replace:true. Do not edit the harness, inventory code, or inspect candidate predictions. Real footage is evaluation evidence; training stays synthetic."""
+List all watched original filenames in reviewed_media; each decision names its exact media. Do not edit the harness, inventory code, or inspect candidate predictions. Real footage is evaluation evidence; training stays synthetic.
+Inline PowerShell save example (substitute returned session/media and printed source bounds):
+$json = @'
+{"sessions":[{"session_id":"SESSION_ID","media":"CLIP.mp4","reviewed_media":["CLIP.mp4"],"decisions":[{"truth":"entry","start_at":"2026-09-23T09:00:01.000+07:00","end_at":"2026-09-23T09:00:01.500+07:00","tracks":["T1","T4"],"notes":"same person across fragmented tracks"}]}]}
+'@
+.\\dev.ps1 jetson passage-review save --decisions-json $json
+For a wholly watched negative clip, replace decisions with [{"truth":"no_crossing","whole_clip":true}]. For an unclear whole clip use [{"action":"defer","whole_clip":true,"reason":"doorway occluded"}]. Other clips in a session need their own media on each decision. Use returned bounds to mark only watched intervals."""
 
 
 def main() -> None:

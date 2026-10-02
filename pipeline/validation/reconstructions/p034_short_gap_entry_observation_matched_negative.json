@@ -2,17 +2,7 @@
   "schema_version": 2,
   "mode": "passage-real-failure-reconstruction",
   "case_id": "p034-short-gap-entry-observation-matched-negative",
-  "real_evidence": {
-    "source": "pipeline/validation/ground_truth/passage_20260918_141559_90d3b065_blind.json",
-    "camera_role": "both",
-    "interval_ms": {
-      "start": 2800.0,
-      "end": 3400.0
-    },
-    "truth": "no_crossing",
-    "failure_type": "false_positive",
-    "notes": "Counterfactual control. An outside-only actor matches the visible source prefix and retreats after blackout; a separate inside-only actor matches the visible destination suffix. The unrelated inside replacement is identical to the positive control."
-  },
+  "notes": "Synthetic counterfactual control, with no current real-label claim. Independent outside and inside actors match the positive control's visible prefix and suffix; the unrelated inside replacement is identical.",
   "observation_contract": {
     "inspect": [
       "person bbox/confidence",
