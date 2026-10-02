@@ -876,17 +876,19 @@ trap - EXIT
             Write-Host "      Read current retained-session coverage from saved review state and benchmark truth."
             Write-Host "  .\dev.ps1 jetson passage-review pull --date YYYY-MM-DD [--count 6] [--watch] [--inspection-fps 1|4|8]"
             Write-Host "      Fill a review buffer. --watch refills it as save retires packages; run in a background terminal."
+            Write-Host "  .\dev.ps1 jetson passage-review pull --session SESSION_ID  Fetch full source footage for context or re-review"
             Write-Host "  .\dev.ps1 jetson passage-review save --decisions batch.json  Save one or several sessions with their exact media filenames"
             Write-Host "      Save inline decisions; --decisions decisions.json and --decisions - (stdin) also work."
             Write-Host "      Save marks the session done, mirrors state, and retires disposable video."
             Write-Host "  .\dev.ps1 jetson passage-review refine --session SESSION_ID --media CLIP.mp4 --start SECONDS --end SECONDS [--inspection-fps 1|4|8]"
-            Write-Host "      Slow a short video window for 1 FPS consumers; use 8 FPS when motion needs a closer look."
+            Write-Host "      Cut/replay any interval; use 8 FPS for a closer look. Bounds can reach neighboring package clips."
+            Write-Host "  .\dev.ps1 jetson passage-review prompt  Print the complete reviewer instructions"
             Write-Host "Save takes the printed start_at/end_at timestamps and tracks (T references); no slowdown arithmetic. Source frames or player seconds also work. Batch JSON may contain sessions."
             Write-Host "Older low-level actions remain available for recovery/debugging but are not the normal workflow."
             break
         }
         $reviewAction = ([string]$ForwardArgs[0]).ToLowerInvariant()
-        if ($reviewAction -notin @("status", "pull", "next", "save", "audit", "day", "batch", "refine", "label-batch", "release", "inspect", "label", "retract", "resolve-defer", "apply", "terminalize", "sync", "freeze")) {
+        if ($reviewAction -notin @("status", "pull", "next", "save", "prompt", "audit", "day", "batch", "refine", "label-batch", "release", "inspect", "label", "retract", "resolve-defer", "apply", "terminalize", "sync", "freeze")) {
             throw "passage-review supports status, pull or save (plus recovery actions)"
         }
         $reviewArgs = [System.Collections.Generic.List[string]]::new()
@@ -900,6 +902,24 @@ trap - EXIT
             [void]$reviewArgs.Add("candidate_blind_navigation")
         }
         if ($reviewAction -eq "pull") {
+            if ($reviewArgs.Contains("--session")) {
+                $sessionIndex = $reviewArgs.IndexOf("--session")
+                if ($sessionIndex + 1 -ge $reviewArgs.Count -or $reviewArgs.Count -ne 2) { throw "Usage: passage-review pull --session SESSION_ID" }
+                $sessionId = [string]$reviewArgs[$sessionIndex + 1]
+                if ($sessionId -notmatch '^\d{8}_\d{6}_[0-9A-Fa-f]{8}$') { throw "Unsafe session id." }
+                Assert-JetsonReviewClockHealthy
+                $owner = "remote-source-" + [guid]::NewGuid().ToString("N")
+                Invoke-CurrentRemotePython "pipeline/validation/video_agent_harness.py" @("init-review", "--session", "output/automatic_recordings/$sessionId", "--review-root", "output/passage/reviews", "--claim-owner", $owner) -OutputFile "/dev/null"
+                try {
+                    & powershell -NoProfile -ExecutionPolicy Bypass -File $PSCommandPath passage-video prepare --session $sessionId --full-source --selection-integrity candidate_blind_navigation
+                    if ($LASTEXITCODE -ne 0) { throw "Could not pull source footage for $sessionId" }
+                }
+                catch {
+                    Invoke-CurrentRemotePython "pipeline/validation/video_agent_harness.py" @("release-claims", "--review-root", "output/passage/reviews", "--owner", $owner) -OutputFile "/dev/null"
+                    throw
+                }
+                break
+            }
             $inspectionFps = 4
             $fpsIndex = $reviewArgs.IndexOf("--inspection-fps")
             if ($fpsIndex -ge 0) {
@@ -954,14 +974,23 @@ trap - EXIT
                     continue
                 }
                 [void]$prepared.Add($item)
-                Write-Host "Ready: $($item.video)"
+                Write-Output ($item | ConvertTo-Json -Depth 8 -Compress)
             }
+            $ready = @(Get-ChildItem -LiteralPath $queueRoot -Directory -ErrorAction SilentlyContinue |
+                Where-Object { $_.Name.StartsWith($datePrefix) -and (Test-Path -LiteralPath (Join-Path $_.FullName "package.json")) } |
+                ForEach-Object {
+                    $package = Get-Content -LiteralPath (Join-Path $_.FullName "package.json") -Raw -Encoding UTF8 | ConvertFrom-Json
+                    @{ session_id = $_.Name; clips = @($package.clips | ForEach-Object { @{ media = $_.path; duration_seconds = $_.duration_seconds } });
+                       session_dir = $_.FullName; boundary_context_required = [bool]$package.review_contract.boundary_context_required }
+                })
             [pscustomobject]@{
                 date = $dateValue
                 prepared_count = $prepared.Count
                 done = $done
                 sessions = @($prepared | ForEach-Object { $_.session_id })
                 ready_root = "output/passage/video_reviews"
+                ready = $ready
+                review_instructions = (Invoke-LocalPassageVideoCache @("prompt") | Out-String).Trim()
             } | ConvertTo-Json -Depth 6
             break
         }
@@ -1065,13 +1094,20 @@ trap - EXIT
                 video = "output/passage/video_reviews/$sessionId/$($package.video.path)"
                 session_dir = "output/passage/video_reviews/$sessionId"
                 clips = @($package.clips | ForEach-Object { @{ media = $_.path; duration_seconds = $_.duration_seconds } })
+                watch_all_clips = $true
+                review_instructions = (Invoke-LocalPassageVideoCache @("prompt") | Out-String).Trim()
                 observations = $package.observations
                 label_timebase = $package.review_contract.label_timebase
                 track_reference_count = @($package.track_fragments).Count
                 boundary_context_required = [bool]$package.review_contract.boundary_context_required
+                neighbor_sessions = @($plan.next_action.neighbor_sessions)
                 duration_seconds = $package.timing.review_duration_seconds
                 frame_count = ($package.clips | Measure-Object -Property frame_count -Sum).Sum
             } | ConvertTo-Json -Depth 4
+            break
+        }
+        if ($reviewAction -eq "prompt") {
+            Invoke-LocalPassageVideoCache @("prompt")
             break
         }
         if ($reviewAction -in @("refine", "inspect") -and $reviewArgs.Contains("--session")) {

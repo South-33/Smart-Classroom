@@ -23,7 +23,7 @@ Passage runs through one bounded worker outside the camera path. `config.json` n
 
 ## Review recordings when useful
 
-An agent can start with a requested date or date range. The retained Jetson archive is the primary source; the committed benchmark is only the portion reviewed so far.
+The loop is **inventory → pull → watch → save → repeat**. The retained Jetson archive is the primary source; the committed benchmark is only the portion reviewed so far. Reviewer instructions are printed by `dev.ps1 jetson passage-review prompt`; a normal labeling run does not require reading harness code or auditing the whole project.
 
 ```powershell
 .\dev.ps1 jetson passage-review --help
@@ -32,15 +32,15 @@ An agent can start with a requested date or date range. The retained Jetson arch
 .\dev.ps1 jetson passage-review save --decisions batch.json
 ```
 
-Run `pull --watch` in a background terminal: it keeps a six-session buffer filled as reviewed packages retire. Each ready video is announced immediately. Without `--watch`, pull fills one batch and returns. Finish when `pull` reports `done: true` and the queue is empty. For a date range, start with the oldest retained requested day. Session leases allow parallel reviewers without duplicate work.
+Check `status` once and choose the oldest pending requested day. Run `pull --watch` in a background terminal: it keeps a six-session buffer filled as reviewed packages retire. Each ready item is returned immediately with its complete clip list; start watching while the rest download. Without `--watch`, pull fills one batch and returns its ready items, including existing local packages. Finish when `pull` reports `done: true` and the queue is empty. Session leases prevent duplicate work.
 
 `status` derives per-day retained, completed, filtered, pending and claimed session counts from the current archive and saved review state. Use `--date YYYY-MM-DD` to focus one day and `--full` for session details. Coverage updates through `save`; there is no manually maintained session/day ledger. A completed review can contain deferred spans, and a filtered session has no truth label.
 
-Prepared clips show **outside on the left, inside on the right**, retain every selected source frame and last at most 120 player seconds. `pull --inspection-fps 4` is the default: a reviewer sampling at 1 FPS sees four source frames per second through 4× slowdown. Choose 1 or 8 when useful; low-rate source footage cannot gain missing frames. Four is a practical default, not a measured labeling-accuracy optimum.
+Prepared videos show **outside on the left, inside on the right** and retain every selected source frame. A session is a physical recorder file, not a crossing or person. Each video covers one continuous metadata-selected window; long windows stay intact, with no arbitrary playback-duration cuts. Watch every listed video before completing the session. `pull --inspection-fps 4` defaults to 4× slowdown for a 1 FPS consumer. Choose 1 or 8 when useful; low-rate footage cannot gain missing frames. Four is a practical default, not a measured accuracy optimum. The agent chooses how closely to inspect; the harness never calls a model or decides truth.
 
 Each video prints the recorded date/time at UTC+07:00, source frame number and short `T…` references on saved boxes. Copy the printed absolute timestamps into `start_at` and `end_at`, including milliseconds and timezone. Both endpoints are included; identical timestamps label one source frame. The clock comes from the recorder's wall/monotonic anchor and each pair's source offset. It stays attached to its original frame through trimming, slowdown and refinement. If older timing is unavailable, the video says so: use its printed `start_frame`/`end_frame`, never derive wall time from the filename or encoded FPS.
 
-Decisions must name the exact clip returned by the tool. `save` resolves printed timestamps through the bound timing index and preserves the original frame bounds and recorded times with each label. Player seconds and nested `details` seconds still map automatically. For an unclear moment, `refine --session SESSION_ID --media CLIP.mp4 --start S --end E --inspection-fps 8` uses player seconds for navigation and creates a denser bounded clip; name its returned relative path when saving. Clip filenames bind source hashes, selected intervals, clock, observations and playback density; saves verify the reviewed bytes. Reprepare and review changed media. No reviewer timestamp arithmetic is required.
+Decisions name the exact returned media. `save` resolves printed timestamps through the source timing index; no reviewer timestamp arithmetic is required. For a shorter excerpt or closer look, use `refine --session SESSION_ID --media CLIP.mp4 --start S --end E --inspection-fps 8`. Bounds are player seconds relative to that video and may reach neighboring package clips; a negative start requests preceding context. The returned relative path is valid for saving labels. Recorded clocks survive cutting and slowdown, and padded encoding tails do not expand source coverage. Source/clock/media hashes are checked before saving.
 
 The recorder indexes per-track bottom contact episodes and substantial box movement. Navigation pairs boundaries/movement on both cameras within ten source seconds and keeps two seconds of context. Unpaired contact near a physical file edge is retained with `boundary_context_required` because the other camera's evidence may be in the adjacent file. A long stationary person on each side does not retain the whole recording. Older indices are rebuilt from native metadata when available; unavailable metadata keeps full footage. Omitted gaps never become reviewed negatives. These are navigation filters, never labels, and do not prove exhaustive crossing recall.
 
@@ -48,14 +48,15 @@ Pixels decide crossing, direction, same-person membership and reviewed absence. 
 
 Set `tracks` to the printed references that visibly belong to that event; the harness resolves camera, tracker run, original ID and observed frame ranges automatically, limited to the reviewed media. These are truth associations, never identity features fed into Passage. A tracker that switches people within a fragment needs explicit membership bounds, for example `{"ref":"T4","start_at":"2026-09-23T09:03:51.400+07:00","end_at":"2026-09-23T09:03:52.000+07:00"}`. Keep uncertain associations unassigned even if the crossing is clear. `inspect --session SESSION_ID --media CLIP.mp4 --start S --end E` supplies the anonymous boxes, pose and lifecycle observations. Keep candidate output hidden until truth is recorded. A crossing clipped by a physical file boundary needs adjacent footage or defer.
 
-Preparation rejects paired-video FPS/frame-count mismatches and a present timing index with a different row count. Pull also checks the Jetson's configured timezone and clock synchronization. Relative frame alignment comes from monotonic/source timing; unavailable older geometry or clock provenance stays unknown.
+For clipped source-file boundaries or deliberate re-review, `pull --session SESSION_ID` downloads the full retained recording without metadata trimming. Neighboring recordings are still distinct evidence: use their printed clocks, never assume continuous coverage. If needed pixels are gone, defer rather than infer. Preparation checks paired-frame/timing alignment, and pull checks the Jetson clock.
 
 Save only decisions supported by the footage:
 
 ```json
 {
   "sessions": [
-    {"session_id": "SESSION_ID", "media": "EXACT_RETURNED_CLIP.mp4", "decisions": [
+    {"session_id": "SESSION_ID", "media": "EXACT_RETURNED_CLIP.mp4",
+     "reviewed_media": ["EXACT_RETURNED_CLIP.mp4"], "decisions": [
       {"truth": "exit", "start_at": "2026-09-23T09:03:51.400+07:00", "end_at": "2026-09-23T09:03:52.000+07:00",
        "tracks": ["T1", "T4", "T18"], "notes": "one exit through a brief hidden gap"},
       {"action": "defer", "start_at": "2026-09-23T09:04:20.000+07:00", "end_at": "2026-09-23T09:04:23.000+07:00", "reason": "doorway occluded"}
@@ -66,7 +67,9 @@ Save only decisions supported by the footage:
 
 Prefer one event per visible crossing; optional positive `count` records an inseparable same-direction group without pretending to know individual times or associations. Its references describe group support rather than same-person membership. The harness stores resolved track fragments and input-clock provenance in `details`, which also accepts scenario observations. Nested `start_seconds`, `end_seconds` and `at_seconds` follow the local player clock. Free-text defer reasons are accepted. Crossing decisions cannot span omitted gaps; only explicitly reviewed negative spans establish absence.
 
-`save` accepts one session or a batch, stages all durable labels in one remote process, transfers one archive of review state and anonymous observations, wires the benchmark, then acknowledges completion and retires disposable media. A failed wire leaves durable truth and review media available for retry. Benchmarking reuses recorded boxes, pose, tracker state and capture timing rather than rerunning perception. Deferred-only sessions finish without inventing truth. `--decisions -` and `--decisions-json` also work; `--session SESSION_ID` accepts a single-session payload. `--timebase session` is for deliberately already-mapped source timestamps. Image inspection remains available through the same harness.
+For multi-video sessions, `reviewed_media` lists every watched original filename; each decision can specify its own `media`, including a refinement. This explicit acknowledgement prevents completing a session after watching only its first video. To correct an old review, pull its full source, re-review it, and set `replace: true` on that session's save payload. This replaces its labels/deferred spans, keeps the prior findings in review history, and updates the same source-bound benchmark entry. Never hand-delete truth or edit harness code to save a correction.
+
+`save` accepts one session or a batch, stages labels in one remote process, mirrors anonymous observations, updates the benchmark, then acknowledges completion and deletes disposable review media. A failed save preserves the footage for retry. Benchmarking reuses recorded perception/timing without rerunning models. Deferred-only sessions finish without invented truth. `--decisions -` and `--decisions-json` also work; `--timebase session` is only for deliberately already-mapped source times. Image and metadata inspection remain optional capabilities of the same harness.
 
 ## Data ownership
 

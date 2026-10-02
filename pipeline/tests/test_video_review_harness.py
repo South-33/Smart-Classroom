@@ -11,7 +11,7 @@ import cv2
 import numpy as np
 import pytest
 
-from pipeline.validation.video_review_harness import clean_packages, map_refinement_time, map_review_decisions, map_video_time, package_inventory, prepare_review_video, refine_review_video, retire_package, stage_agent_workspace
+from pipeline.validation.video_review_harness import clean_packages, map_refinement_time, map_review_decisions, map_saved_session, map_video_time, package_inventory, prepare_review_video, refine_review_video, retire_package, stage_agent_workspace
 
 
 pytestmark = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg is required")
@@ -170,19 +170,16 @@ def test_refine_review_video_slows_short_window_for_dense_static_sampling(tmp_pa
     assert mapped["session_seconds"] == pytest.approx(1.5, abs=1e-6)
 
 
-def test_refine_review_video_rejects_unbounded_slow_output(tmp_path: Path) -> None:
-    (tmp_path / "package.json").write_text(json.dumps({
-        "kind": "passage_video_native_review_package",
-        "timing": {"slowdown_factor": 4},
-        "video": {"duration_seconds": 100},
-    }))
-    with pytest.raises(ValueError, match="exceed 120 seconds"):
-        refine_review_video(
-            tmp_path,
-            start_seconds=0.0,
-            end_seconds=80.0,
-            inspection_fps=8.0,
-        )
+def test_refine_keeps_long_requested_footage(tmp_path: Path) -> None:
+    session = tmp_path / "source"
+    session.mkdir()
+    for name in ("camera_a.mp4", "camera_b.mp4"):
+        _write_video(session / name, fps=2, frames=80)
+    directory = tmp_path / "review"
+    package = prepare_review_video(session, directory)
+    refined = refine_review_video(directory, media=package["video"]["path"], start_seconds=0, end_seconds=160, inspection_fps=8)
+    assert refined["refined_duration_seconds"] == pytest.approx(320)
+    assert map_refinement_time(Path(refined["path"]), 200)["session_seconds"] == pytest.approx(25)
 
 
 def test_clean_packages_only_removes_marked_disposable_packages(tmp_path: Path) -> None:
@@ -298,25 +295,41 @@ def test_trimmed_review_maps_labels_without_covering_omitted_gaps(tmp_path: Path
     package = prepare_review_video(session, output)
     duration = 4 * (8 + 1 / fps)
     seam = 4 * (4 + 1 / fps)
-    assert package["video"]["frame_count"] == 8 * fps + 1
-    assert package["video"]["duration_seconds"] == pytest.approx(duration, abs=.01)
+    assert len(package["clips"]) == 2
+    assert sum(clip["frame_count"] for clip in package["clips"]) == 8 * fps + 1
+    assert package["timing"]["review_duration_seconds"] == pytest.approx(duration, abs=.01)
     assert map_video_time(output, seam)["session_seconds"] == pytest.approx(12)
-    mapped = map_review_decisions(output, {"media": package["video"]["path"], "decisions": [
+    refinement = refine_review_video(output, media=package["video"]["path"], start_seconds=0, end_seconds=duration)
+    refined_media = Path(refinement["path"]).relative_to(output).as_posix()
+    mapped = map_review_decisions(output, {"media": refined_media, "decisions": [
         {"truth": "no_crossing", "start_seconds": 0, "end_seconds": duration},
     ]})
     assert len(mapped["decisions"]) == 2
     assert (mapped["decisions"][0]["start_seconds"], mapped["decisions"][0]["end_seconds"]) == pytest.approx((1, 5 + 1 / fps))
     assert (mapped["decisions"][1]["start_seconds"], mapped["decisions"][1]["end_seconds"]) == pytest.approx((12, 16))
     with pytest.raises(ValueError, match="omitted gap"):
-        map_review_decisions(output, [{"media": package["video"]["path"], "truth": "entry", "start_seconds": seam - .4, "end_seconds": seam + .4}])
+        map_review_decisions(output, [{"media": refined_media, "truth": "entry", "start_seconds": seam - .4, "end_seconds": seam + .4}])
     refinement = refine_review_video(output, media=package["video"]["path"], start_seconds=seam, end_seconds=seam + 4)
     assert refinement["inspection_fps"] == 4
     assert refinement["refined_duration_seconds"] == pytest.approx(4)
     assert map_refinement_time(Path(refinement["path"]), 2)["session_seconds"] == pytest.approx(12.5)
+    assert len(refinement["source_clips"]) == 1
+    preceding = refine_review_video(output, media=package["clips"][1]["path"], start_seconds=-4, end_seconds=4, inspection_fps=8)
+    assert len(preceding["source_clips"]) == 2
+    assert preceding["refined_duration_seconds"] == pytest.approx(16)
+    assert map_refinement_time(Path(preceding["path"]), 10)["session_seconds"] == pytest.approx(12.25)
+    with pytest.raises(ValueError, match="watch every"):
+        map_saved_session(output, {"media": package["video"]["path"], "decisions": [{"truth": "no_crossing", "start_seconds": 0, "end_seconds": 1}]})
+    saved = map_saved_session(output, {"media": package["video"]["path"], "reviewed_media": [c["path"] for c in package["clips"]],
+                                      "decisions": [{"truth": "no_crossing", "start_seconds": 0, "end_seconds": 1}], "replace": True})
+    assert saved["replace"] is True
+    full = prepare_review_video(session, tmp_path / "full", full_source=True)
+    assert len(full["clips"]) == 1
+    assert full["clips"][0]["frame_count"] == 16 * fps
 
 
 @pytest.mark.parametrize("density", [1, 4, 8])
-def test_bounded_clips_map_local_and_refined_times_without_reviewer_math(tmp_path: Path, density: int) -> None:
+def test_long_clips_map_local_and_refined_times_without_reviewer_math(tmp_path: Path, density: int) -> None:
     session = tmp_path / "session"
     session.mkdir()
     _write_video(session / "camera_a.mp4", fps=2, frames=260)
@@ -324,8 +337,8 @@ def test_bounded_clips_map_local_and_refined_times_without_reviewer_math(tmp_pat
     directory = tmp_path / "package"
     package = prepare_review_video(session, directory, inspection_fps=density, encoder="libx264")
     clips = package["clips"]
-    assert len(clips) == (130 * density + 119) // 120
-    assert all(row["duration_seconds"] <= 120.001 for row in clips)
+    assert len(clips) == 1
+    assert clips[0]["duration_seconds"] == pytest.approx(130 * density)
     assert sum(row["frame_count"] for row in clips) == 260
     clip = clips[-1]
     payload = {"media": clip["path"], "decisions": [{"truth": "entry", "start_seconds": 0, "end_seconds": 4,

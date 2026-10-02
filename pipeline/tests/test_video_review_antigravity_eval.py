@@ -136,6 +136,7 @@ def test_certified_scoring_accepts_type_as_direction_alias(tmp_path: Path) -> No
 
 
 def test_scoring_a_later_clip_maps_its_clock_and_excludes_unseen_truth(tmp_path: Path) -> None:
+    from smartcampus.runtime.recording_sessions import REVIEW_SUMMARY_VERSION
     session = tmp_path / "session"
     session.mkdir()
     for slot in ("a", "b"):
@@ -144,6 +145,12 @@ def test_scoring_a_later_clip_maps_its_clock_and_excludes_unseen_truth(tmp_path:
             writer.write(np.full((90, 160, 3), index % 255, dtype=np.uint8))
         writer.release()
     directory = tmp_path / "package"
+    (session / "manifest.json").write_text(json.dumps({"review_summary": {
+        "version": REVIEW_SUMMARY_VERSION,
+        "cameras": {slot: {"bottom_contact_intervals": []} for slot in ("A", "B")},
+        "passage_neighborhoods": [{"first_sample_index": 0, "last_sample_index": 19},
+                                  {"first_sample_index": 60, "last_sample_index": 259}],
+    }}))
     package = prepare_review_video(session, directory, inspection_fps=4, encoder="libx264")
     clip = package["clips"][1]
     truth = tmp_path / "truth.json"

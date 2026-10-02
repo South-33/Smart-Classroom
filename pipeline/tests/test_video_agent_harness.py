@@ -101,6 +101,60 @@ def test_batch_save_preserves_durable_truth_until_wiring_and_keeps_group_details
     assert all(row["state"]["sweep"]["status"] == "complete" for row in finished["sessions"])
     assert not archive.exists()
 
+    # Re-review replaces prior events/coverage, updates the same benchmark row,
+    # and remains retryable without duplicating either events or retractions.
+    revisions = [{**row, "replace": True, "decisions": [{"case_id": "group", "truth": "exit", "start_seconds": .6, "end_seconds": 1.2}]}
+                 for row in decisions]
+    # Existing pixel-replay entries retain their canonical filename and diagnostic
+    # selection when migrated to the validated recorded-observation evidence.
+    inventory = json.loads(manifest.read_text())
+    legacy = inventory["sessions"][0]
+    old_path = Path(legacy["ground_truth"])
+    legacy_path = old_path.with_name("legacy-posthoc.json")
+    old_truth = json.loads(old_path.read_text())
+    old_truth["timebase"]["note"] = "earlier pixel review"
+    legacy_path.write_text(json.dumps(old_truth))
+    old_path.unlink()
+    legacy.update({"ground_truth": str(legacy_path), "aggregate_metrics": False,
+                   "source_dir": "old-pixels", "trace_dir": "old-perception-replay"})
+    legacy.pop("evidence_origin", None)
+    manifest.write_text(json.dumps(inventory))
+    revised = save_sessions(root, review_root, {"sessions": revisions})
+    corrected = wire_review_bundle(Path(revised["archive"]), tmp_path / "mirror", manifest)
+    for row in json.loads(manifest.read_text())["sessions"]:
+        truth = json.loads(Path(row["ground_truth"]).read_text())
+        assert len(truth["events"]) == 1
+        assert truth["events"][0]["direction"] == "exit"
+        assert "exit" in row["source_tags"] and "entry" not in row["source_tags"]
+    assert len(json.loads(manifest.read_text())["sessions"]) == 2
+    refreshed = json.loads(manifest.read_text())["sessions"][0]
+    assert refreshed["ground_truth"] == str(legacy_path)
+    assert refreshed["aggregate_metrics"] is False
+    assert refreshed["evidence_origin"] == "recorded_person_metadata"
+    assert "source_dir" not in refreshed
+    states = [(review_root / row["session_id"] / "review.json").read_text() for row in revisions]
+    retried = save_sessions(root, review_root, {"sessions": revisions})
+    assert [(review_root / row["session_id"] / "review.json").read_text() for row in revisions] == states
+    finish_sessions(review_root, {"sessions": corrected["sessions"], "archive": revised["archive"]})
+    Path(retried["archive"]).unlink()
+
+    invalid = {**revisions[0], "decisions": [{"truth": "invalid", "start_seconds": .5, "end_seconds": 1}]}
+    before = (review_root / invalid["session_id"] / "review.json").read_text()
+    with pytest.raises(ValueError, match="invalid truth"):
+        save_sessions(root, review_root, {"sessions": [invalid]})
+    assert (review_root / invalid["session_id"] / "review.json").read_text() == before
+
+    # Withdrawing all labels into a defer also removes their active benchmark truth.
+    deferred = {**revisions[0], "decisions": [{"action": "defer", "start_seconds": .5, "end_seconds": 1.5, "reason": "insufficient visual evidence"}]}
+    staged_defer = save_sessions(root, review_root, {"sessions": [deferred]})
+    remaining = json.loads(manifest.read_text())["sessions"]
+    withdrawn_path = Path(next(row["ground_truth"] for row in remaining if row["session_id"] == deferred["session_id"]))
+    wired_defer = wire_review_bundle(Path(staged_defer["archive"]), tmp_path / "mirror", manifest)
+    assert wired_defer["sessions"][0]["benchmark_wired"] is False
+    assert not withdrawn_path.exists()
+    assert len(json.loads(manifest.read_text())["sessions"]) == 1
+    finish_sessions(review_root, {"sessions": wired_defer["sessions"], "archive": staged_defer["archive"]})
+
 
 def test_dense_overviews_chunk_long_native_sequences(tmp_path: Path) -> None:
     sheet_dir = tmp_path / "sheet"
@@ -739,6 +793,13 @@ def test_init_review_state_creates_only_authoritative_review_json(tmp_path: Path
     saved = json.loads((review_dir / "review.json").read_text(encoding="utf-8"))
     assert saved["review"]["selection_integrity"] == "candidate_blind_navigation"
     assert saved["findings"] == []
+    claimed = init_review_state(session, review_root=review_root, claim_owner="source-review")
+    assert claimed["claim"]["owner"] == "source-review"
+    assert (session / REVIEW_LEASE_MARKER).is_file()
+    with pytest.raises(ValueError, match="already claimed"):
+        init_review_state(session, review_root=review_root, claim_owner="other-reviewer")
+    release_review_claims_by_owner(review_root, owner="source-review")
+    assert not (session / REVIEW_LEASE_MARKER).exists()
 
 
 def test_wire_passage_benchmark_truth_derives_aggregate_eligibility(tmp_path: Path) -> None:
