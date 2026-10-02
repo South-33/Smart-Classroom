@@ -646,8 +646,7 @@ function Show-Help {
     Write-Host "  .\dev.ps1 jetson deploy       Sync, verify hardware, and reload the full service stack"
     Write-Host "  .\dev.ps1 jetson alignment    Verify the exact deployed payload hashes"
     Write-Host "  .\dev.ps1 jetson passage-benchmark ...  Benchmark current Passage bytes in /tmp without deployment"
-    Write-Host "  .\dev.ps1 jetson passage-review day|inspect|label ...  Review retained Passage footage in-place and mirror only evidence"
-    Write-Host "  .\dev.ps1 jetson passage-video prepare --session SESSION_ID  Prepare/pull one compact whole-video package for video-capable agents"
+    Write-Host "  .\dev.ps1 jetson passage-review status|pull|save ...  Check coverage, pull review batches, and save labels"
     Write-Host "  .\dev.ps1 jetson engine-deploy <paths...>    Sync engine-owned Python only and restart only the engine"
     Write-Host "  .\dev.ps1 jetson recorder-deploy <paths...>  Sync recorder Python only and restart only the recorder"
     Write-Host "  .\dev.ps1 jetson recorder-audit-policy <seconds|pause|drain-pause>  Change audit duration or pause independent audits"
@@ -883,6 +882,8 @@ trap - EXIT
     "passage-review" {
         if (-not $ForwardArgs -or $ForwardArgs.Count -eq 0 -or ([string]$ForwardArgs[0]).ToLowerInvariant() -in @("help", "--help", "-h")) {
             Write-Host "Passage review for agents"
+            Write-Host "  .\dev.ps1 jetson passage-review status [--date YYYY-MM-DD]"
+            Write-Host "      Read current retained-session coverage from saved review state and benchmark truth."
             Write-Host "  .\dev.ps1 jetson passage-review pull --date YYYY-MM-DD [--count 6]"
             Write-Host "      Prepare several unfinished sessions. Run it in a background terminal while reviewing local review.mp4 files."
             Write-Host "  .\dev.ps1 jetson passage-review save --session SESSION_ID --decisions-json '{...}'"
@@ -893,12 +894,18 @@ trap - EXIT
             break
         }
         $reviewAction = ([string]$ForwardArgs[0]).ToLowerInvariant()
-        if ($reviewAction -notin @("pull", "next", "save", "audit", "day", "batch", "refine", "label-batch", "release", "inspect", "label", "retract", "resolve-defer", "apply", "terminalize", "sync", "freeze")) {
-            throw "passage-review supports pull or save (plus legacy recovery actions)"
+        if ($reviewAction -notin @("status", "pull", "next", "save", "audit", "day", "batch", "refine", "label-batch", "release", "inspect", "label", "retract", "resolve-defer", "apply", "terminalize", "sync", "freeze")) {
+            throw "passage-review supports status, pull or save (plus recovery actions)"
         }
         $reviewArgs = [System.Collections.Generic.List[string]]::new()
         foreach ($value in @($ForwardArgs | Select-Object -Skip 1)) {
             [void]$reviewArgs.Add([string]$value)
+        }
+        if ($reviewAction -eq "status") {
+            $reviewAction = "day"
+            [void]$reviewArgs.Add("--peek")
+            [void]$reviewArgs.Add("--selection-integrity")
+            [void]$reviewArgs.Add("candidate_blind_navigation")
         }
         if ($reviewAction -eq "pull") {
             $dateIndex = $reviewArgs.IndexOf("--date")

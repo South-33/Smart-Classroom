@@ -26,7 +26,7 @@ Both cameras report `exposure_time_absolute` in 100 us units. One count is 0.1 m
 
 | Camera | Driver shutter range | Production target | Production ceiling |
 | --- | ---: | ---: | ---: |
-| ELP | `1..5000` | `110` or 11 ms | `200` or 20 ms |
+| ELP | `1..5000` | `70` or 7 ms | `200` or 20 ms |
 | B0497 | `5..10000` | `80` or 8 ms | `180` or 18 ms |
 
 The driver maxima are not useful production targets. Longer exposures keep the stream bright but smear a moving face.
@@ -89,7 +89,7 @@ A close face owns the upper exposure bound. The face p50 is capped around `90` w
 
 On Sep 1, a manually accepted normal/far classroom frame at `70 / 0` measured useful-room p40 across eight live samples at roughly `108..121`, averaging `114`. The room target is therefore `115` with a `10`-luma deadband. A separate close-face reference at `50 / 0` was visibly more usable than the adaptive `106 / 0` frame, while face p90 samples reached roughly `209..255`. Camera A therefore keeps the conservative close-face p50 target at `90` and the independent p90 ceiling at `190`; the room remains the only source of positive exposure requests.
 
-The Sep 1 failure after a runtime restart was not a camera-firmware change: with the same code and scene, the old person meter swung roughly `95..185` luma while gain bounced roughly `53..75` and the overall frame stayed about 80% clipped. A second failure mode came from the fixed room p40 itself: once a close dark body occupied more than roughly 40% of that ROI, the percentile could jump from the real room value to clothing and falsely command a brighten. Current person masking removes both subject brightness and this foreground contamination from the room baseline.
+Earlier exposure pumping came from foreground contamination: a close dark body could move room p40 from background to clothing and falsely request more exposure. Person masking removes that feedback path. Diagnose ROI stability before changing UVC controls.
 
 ### Outside B0497
 

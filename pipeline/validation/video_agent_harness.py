@@ -1002,7 +1002,7 @@ def release_review_claims_by_owner(
 def day_plan(
     root: Path,
     *,
-    date: str,
+    date: str | None,
     benchmark_manifest: Path | None = None,
     review_root: Path | None = None,
     deep_metadata: bool = False,
@@ -1403,6 +1403,7 @@ def day_plan(
             if row["selection_integrity"] == selection_integrity
         ]
     matching_selection_candidate_count = len(candidates)
+    pending_session_ids = {str(row["session_id"]) for row in candidates}
     active_claims = _active_review_claims(
         review_root,
         orphan_ttl_seconds=claim_ttl_seconds,
@@ -1533,9 +1534,24 @@ def day_plan(
         ),
         "pending_passage_event_window_count": total_pending_passage_window_count,
     }
+    coverage: dict[str, dict[str, Any]] = {}
+    for row in sessions:
+        session_id = str(row["session_id"])
+        day = f"{session_id[:4]}-{session_id[4:6]}-{session_id[6:8]}"
+        counts = coverage.setdefault(day, {
+            "retained_sessions": 0, "completed_reviews": 0,
+            "filtered_sessions": 0, "pending_sessions": 0, "claimed_sessions": 0,
+        })
+        counts["retained_sessions"] += 1
+        counts["completed_reviews"] += int(row["review_status"] in {"certified", "complete"})
+        counts["filtered_sessions"] += int(bool(row.get("candidate_blind_skip_reason")))
+        counts["pending_sessions"] += int(session_id in pending_session_ids)
+        counts["claimed_sessions"] += int(session_id in active_claims)
+
     return {
         "schema_version": 1,
-        "purpose": "one-day Passage review inventory and candidate queue",
+        "purpose": "Passage review inventory and candidate queue",
+        "coverage": dict(sorted(coverage.items())),
         "date": date,
         "root": str(root),
         "benchmark_manifest": None if benchmark_manifest is None else str(benchmark_manifest.resolve()),
@@ -6941,6 +6957,7 @@ def _compact_cli_result(command: str, result: Mapping[str, Any]) -> dict[str, An
             })
         return {
             "date": result.get("date"),
+            "coverage": result.get("coverage"),
             "summary": result.get("summary"),
             "next_action": result.get("next_action"),
             "candidates": visible,
@@ -7220,7 +7237,7 @@ def main() -> None:
         default=_REPO_ROOT / "output" / "automatic_recordings",
         help="recording archive root; defaults to output/automatic_recordings",
     )
-    p.add_argument("--date", required=True, help="recording day, YYYY-MM-DD")
+    p.add_argument("--date", help="recording day, YYYY-MM-DD; omit for retained-archive coverage")
     p.add_argument("--benchmark-manifest", type=Path, default=_REPO_ROOT / "pipeline" / "validation" / "ground_truth" / "passage_current_real_benchmark.json")
     p.add_argument("--benchmark-sha256", help=argparse.SUPPRESS)
     p.add_argument("--review-root", type=Path)

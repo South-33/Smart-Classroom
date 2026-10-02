@@ -17,16 +17,6 @@ Use one owner for each kind of decision:
 
 Do not copy fixed production values into new scripts or docs. Import the contract in Python, or make the deployment helper read the same canonical default.
 
-| Code | Responsibility |
-| --- | --- |
-| `pipeline/` | Shared inference and validation |
-| `ui/dashboard/` | Browser dashboard |
-| `ui/shell/` | Thin native window |
-| `ui/terminal/` | Physical terminal |
-| `ui/remote/` | Dashboard server, transport and launching |
-| `jetson/` | Hardware, services and deployment |
-| `web/` | Enrollment |
-
 `operator` and `kiosk` are retired UI product names, not commands or compatibility aliases. Root `config.json` is the only production policy; target-local TensorRT artifacts are build products, not another configuration.
 
 ## Production flow

@@ -904,6 +904,40 @@ def test_day_plan_filters_modern_one_sided_camera_activity_from_blind_queue(tmp_
     assert not (tmp_path / "reviews" / one_sided.name).exists()
 
 
+def test_day_plan_without_date_reports_retained_coverage_by_day(tmp_path: Path) -> None:
+    root = tmp_path / "recordings"
+    for name in ("20260923_090000_first", "20260924_090000_second"):
+        session = root / name
+        session.mkdir(parents=True)
+        (session / "manifest.json").write_text(json.dumps({
+            "duration_seconds": 10,
+            "review_summary": {
+                "has_people": True,
+                "peak_people": 1,
+                "passage_events": [],
+            },
+        }), encoding="utf-8")
+
+    result = day_plan(
+        root,
+        date=None,
+        benchmark_manifest=None,
+        review_root=tmp_path / "reviews",
+        selection_integrity="candidate_blind_navigation",
+    )
+
+    assert result["date"] is None
+    assert set(result["coverage"]) == {"2026-09-23", "2026-09-24"}
+    for day in ("2026-09-23", "2026-09-24"):
+        assert result["coverage"][day] == {
+            "retained_sessions": 1,
+            "completed_reviews": 0,
+            "filtered_sessions": 0,
+            "pending_sessions": 1,
+            "claimed_sessions": 0,
+        }
+
+
 def test_day_plan_filters_missing_bottom_contact_when_geometry_is_available(tmp_path: Path) -> None:
     root = tmp_path / "recordings"
     good = root / "20260924_110000_good"

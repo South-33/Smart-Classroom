@@ -439,6 +439,15 @@ def test_passage_review_pull_is_a_simple_background_buffer_over_next() -> None:
     assert '"--claim-ttl-seconds", "7200"' in front_door
 
 
+def test_passage_review_status_is_read_only_coverage_alias() -> None:
+    front_door = (ROOT / "jetson/deploy/jetson.ps1").read_text(encoding="utf-8")
+
+    assert 'if ($reviewAction -eq "status")' in front_door
+    assert '$reviewAction = "day"' in front_door
+    assert '[void]$reviewArgs.Add("--peek")' in front_door
+    assert '[void]$reviewArgs.Add("candidate_blind_navigation")' in front_door
+
+
 def test_passage_review_save_wires_labels_before_finishing_and_cleanup() -> None:
     front_door = (ROOT / "jetson/deploy/jetson.ps1").read_text(encoding="utf-8")
 
