@@ -882,7 +882,12 @@ trap - EXIT
                     Get-Content -LiteralPath (Resolve-Path -LiteralPath $source) -Raw -Encoding UTF8
                 }
             }
-            $payload = $decisionJson | ConvertFrom-Json
+            try {
+                $payload = $decisionJson | ConvertFrom-Json
+            }
+            catch {
+                throw 'Invalid review JSON. Check its syntax and preserve quotes: use a here-string with .\dev.ps1 directly, or --decisions FILE|- across a native process boundary.'
+            }
             if ($sessionIndex -ge 0) {
                 if ($sessionIndex + 1 -ge $reviewArgs.Count) { throw "--session requires a session id." }
                 $sessionId = [string]$reviewArgs[$sessionIndex + 1]

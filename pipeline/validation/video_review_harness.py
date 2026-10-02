@@ -988,7 +988,9 @@ def map_review_decisions(package_path: Path, payload: Any) -> dict[str, Any]:
                          "end_seconds": origin + (right - video_origin) / factor}
                 piece.pop("media", None)
                 if "details" in row:
-                    if end > float(segment["video_end_seconds"]) or start < float(segment["video_start_seconds"]):
+                    # Frame-to-player conversion rounds to nanoseconds. That
+                    # rounding must not turn the last valid frame into a gap.
+                    if end > float(segment["video_end_seconds"]) + 1e-8 or start < float(segment["video_start_seconds"]) - 1e-8:
                         raise ValueError("a detailed decision spans an omitted gap; label each neighborhood separately")
                     piece["details"] = map_details(row["details"])
                 if clock is not None:
@@ -1238,7 +1240,7 @@ def agent_prompt() -> str:
 4. Take the next ready session. Move to the next pending day when pull reports done and the buffer is empty.
 LEFT is outside; RIGHT is inside. Submit printed start_at/end_at or start_frame/end_frame directly; save owns normalization. Timestamps snap within half a retained source-frame interval; omitted footage is rejected. Equal bounds mark one frame; wider bounds express uncertainty. Package/clock sidecars are internal: no routine file reads, Python lookups or slowdown arithmetic.
 Pull filters using two-camera bounding-box bottom contact within two source seconds, including neighboring metadata at file edges, and joins retained windows into one video per recording. Printed clock jumps show omitted gaps. Head-height cameras allow overlap or a brief hidden gap. Filtered footage stays unlabeled; pixels decide truth.
-After fully watching a clip, {"truth":"no_crossing","whole_clip":true} labels its entire retained span; use action:defer with a reason for unclear footage. Partial labels use printed bounds. Each decision identifies its media; omitted gaps never become negatives.
+After fully watching a clip, {"truth":"no_crossing","whole_clip":true} labels its retained span; use action:defer with a reason for unclear footage. Partial labels use printed bounds. Set media once on the session; decisions inherit it and may override it for another clip/refinement. Omitted gaps never become negatives.
 Label one entry/exit per crossing, including repeats and overlapping people. Label explicitly watched no_crossing spans; defer unclear spans. tracks contains printed T references visually belonging to that same person; leave uncertain links unassigned. Bound reused trackers with {ref,start_at,end_at}. notes/details accept useful observations; count handles inseparable groups.
 Clip packets include factual doorway_contacts with printed track references and source bounds. They are navigation cues, not crossing or same-person predictions; watch pixels before assigning truth.
 refine --session ID joins all retained windows into one video; source timestamps still show omitted gaps. Optional --media FILE --start S --end E --inspection-fps 1|4|8 cuts/replays using local player seconds. --crop X Y WIDTH HEIGHT adds zoom below the original view/clock; coordinates are normalized to the paired picture (outside: 0 0 0.5 1). Clipped source edges need neighboring footage via pull --session ID or defer.
@@ -1248,6 +1250,7 @@ $json = @'
 {"sessions":[{"session_id":"SESSION_ID","media":"CLIP.mp4","decisions":[{"truth":"entry","start_at":"2026-09-23T09:00:01.000+07:00","end_at":"2026-09-23T09:00:01.500+07:00","tracks":["T1","T4"],"notes":"same person across fragmented tracks"}]}]}
 '@
 .\\dev.ps1 jetson passage-review save --decisions-json $json
+Run this inside the current PowerShell process; forwarding raw JSON through another powershell -File can strip its quotes. For a native process boundary, use --decisions FILE or --decisions - with stdin instead.
 For a wholly watched negative clip, replace decisions with [{"truth":"no_crossing","whole_clip":true}]. Several watched negative clips can share one decision: {"media":["CLIP1.mp4","CLIP2.mp4"],"truth":"no_crossing","whole_clip":true}. For unclear whole clips use action:defer with a reason. Other clips in a session need their own media on each decision. Use returned bounds to mark only watched intervals."""
 
 

@@ -622,3 +622,26 @@ def test_absolute_clock_maps_every_trimmed_clip_boundary(tmp_path: Path) -> None
     ]:
         with pytest.raises(ValueError, match=error):
             map_review_decisions(directory, {"media": package["video"]["path"], "decisions": [decision]})
+
+
+def test_detailed_crossing_can_end_at_last_source_frame(tmp_path: Path) -> None:
+    session = tmp_path / "source"
+    session.mkdir()
+    for name in ("camera_a.mp4", "camera_b.mp4"):
+        _write_video(session / name, fps=15, frames=79)
+    _write_timing(session / "timing.jsonl", fps=15, frames=79)
+    (session / "manifest.json").write_text(json.dumps({
+        "timing": {"anchor": {"wall_unix_ns": 1790128800000000000}},
+    }))
+    directory = tmp_path / "package"
+    package = prepare_review_video(session, directory, inspection_fps=4, encoder="libx264")
+    # Session-level media is inherited; 79 frames at 15 FPS slowed 4x have a
+    # repeating-decimal end time that must still accept the final source frame.
+    payload = {"media": package["video"]["path"], "decisions": [{
+        "truth": "entry", "start_frame": 60, "end_frame": 78,
+        "details": {"scenario": "crossing at recording edge"},
+    }]}
+    decision = map_saved_session(directory, payload)["decisions"][0]
+    assert decision["end_seconds"] == pytest.approx(79 / 15)
+    assert decision["details"]["review_timing"]["source_end_frame"] == 78
+    assert decision["details"]["scenario"] == "crossing at recording edge"
