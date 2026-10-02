@@ -499,13 +499,18 @@ def _filter_doorway_windows(sessions: list[dict[str, Any]]) -> None:
         if any(activity.get(role, {}).get("bottom_contact_intervals") is None for role in ("inside", "outside")):
             continue
         fps = float(row.get("target_fps") or 0)
-        neighbors = ordered[max(0, index - 1):index] + ordered[index + 1:index + 2]
         kept = []
         needs_neighbor = False
         for window in row["review_windows"]:
             first_frame = round(window["start_seconds"] * fps)
             last_frame = round(window["end_seconds"] * fps) - 1
             padding = math.ceil(PASSAGE_CONTACT_PAIR_SECONDS * fps)
+            candidates = [row]
+            if row.get("boundary_context_required"):
+                if first_frame == 0:
+                    candidates.extend(ordered[max(0, index - 1):index])
+                if last_frame + 1 == row["paired_samples"]:
+                    candidates.extend(ordered[index + 1:index + 2])
             matched = False
             uncertain = False
             for role, other in (("inside", "outside"), ("outside", "inside")):
@@ -513,7 +518,6 @@ def _filter_doorway_windows(sessions: list[dict[str, Any]]) -> None:
                     if (int(contact["last_sample_index"]) < round(window["start_seconds"] * fps)
                             or int(contact["first_sample_index"]) >= round(window["end_seconds"] * fps)):
                         continue
-                    candidates = [row] + (neighbors if row.get("boundary_context_required") else [])
                     for candidate in candidates:
                         intervals = candidate["camera_activity"].get(other, {}).get("bottom_contact_intervals")
                         if intervals == []:

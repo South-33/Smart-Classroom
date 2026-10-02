@@ -1198,6 +1198,7 @@ def test_navigation_resolves_file_edges_from_metadata_before_pixels(tmp_path: Pa
     # A stationary inside contact lasting the file cannot pair a late edge
     # window with an outside contact that happened only at the beginning.
     stationary = "20260924_170000_stationary"
+    recording("20260924_165950_previous", "2026-09-24T16:59:50+07:00", [], [9.5], [(75, 99)])
     recording(stationary, "2026-09-24T17:00:00+07:00", [0], [0], [(0, 29), (70, 99)])
     path = root / stationary / "manifest.json"
     manifest = json.loads(path.read_text())
@@ -1206,7 +1207,7 @@ def test_navigation_resolves_file_edges_from_metadata_before_pixels(tmp_path: Pa
     path.write_text(json.dumps(manifest))
     inventory = catalog(root, mode="blind", date="2026-09-24")
     rows = {row["session_id"]: row for row in inventory["sessions"]}
-    assert len(rows) == 5
+    assert len(rows) == 6
     assert rows[stationary]["review_windows"] == [{"start_seconds": 0, "end_seconds": 3}]
     assert rows["20260924_000000_crossing"]["review_windows"] == [{"start_seconds": 0, "end_seconds": 2.6}]
     assert rows["20260924_000000_crossing"]["boundary_context_required"] is True
