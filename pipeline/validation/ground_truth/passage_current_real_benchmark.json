@@ -1864,6 +1864,22 @@
       ],
       "split": "diagnostic",
       "trace_dir": "output/passage/jetson_reviews/20260923_100938_e11c0284/observations"
+    },
+    {
+      "aggregate_metrics": true,
+      "evidence_origin": "recorded_person_metadata",
+      "ground_truth": "pipeline/validation/ground_truth/passage_20260925_102213_7df76f77_blind.json",
+      "session_id": "20260925_102213_7df76f77",
+      "source_tags": [
+        "field",
+        "reviewed",
+        "blind_review",
+        "candidate_output_hidden",
+        "entry",
+        "native_rate_source"
+      ],
+      "split": "diagnostic",
+      "trace_dir": "output/passage/jetson_reviews/20260925_102213_7df76f77/observations"
     }
   ]
 }
