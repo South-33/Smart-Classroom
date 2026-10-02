@@ -1,0 +1,48 @@
+{
+  "events": [],
+  "hard_negative_intervals": [
+    {
+      "description": "person outside walks past corridor; student inside seated at desk; no crossing",
+      "details": {
+        "review_timing": {
+          "input_clock": "recorded_timestamps",
+          "media": "review-000-4a8e519e51211b09.mp4",
+          "recorded_end_at": "2026-09-25T11:27:58.842+07:00",
+          "recorded_start_at": "2026-09-25T11:27:48.204+07:00",
+          "source_end_frame": 155,
+          "source_start_frame": 0
+        }
+      },
+      "end_seconds": 10.4,
+      "start_seconds": 0.0
+    }
+  ],
+  "review": {
+    "candidate_output_opened_before_truth": false,
+    "kind": "video_agent_review",
+    "limits": "Only promoted reviewed findings are certified. Unreviewed spans are not claimed event-free.",
+    "reviewer_kind": "agent_visual_review",
+    "selection_integrity": "candidate_blind_navigation",
+    "source_review": "/home/jetsonnum/SmartCampus2/output/passage/reviews/20260925_112748_bc294939/review.json"
+  },
+  "schema_version": 1,
+  "session_id": "20260925_112748_bc294939",
+  "source_videos": {
+    "inside": {
+      "fps": 15.0,
+      "frames": 156,
+      "sha256": "e7d71be4538b6678e8c54ac3048490e0922117762c979af44557c1163a0dca2e"
+    },
+    "outside": {
+      "fps": 15.0,
+      "frames": 156,
+      "sha256": "e89386a065a1dd869f1817c73dc6b8e06159201f7e2e9d871bcda9139836f171"
+    }
+  },
+  "timebase": {
+    "master_camera": "inside",
+    "master_file": "camera_a.mp4",
+    "mode": "paired_media_time",
+    "note": "Paired recorder media. Truth is limited to explicitly reviewed findings promoted from video review."
+  }
+}
