@@ -25,5 +25,5 @@ Read both owners when work crosses domains. Update the owner when a decision cha
 ## Easy-to-miss boundaries
 
 - Passage trains and calibrates on synthetic data only. Real recordings are visual-review and evaluation evidence; reproduce failures synthetically before model work. The Jetson archive is the primary source for expanding coverage, not just the committed benchmark.
-- Normal recording review is `dev.ps1 jetson passage-review pull/save`; saved review state and canonical source-bound labels are durable, while `output/passage/video_reviews/` is disposable. See the Passage owner before cleaning generated data.
+- Normal recording review is `dev.ps1 jetson passage-review pull/inspect/save`; CLI packets provide clip bounds and save owns normalization, so package/clock sidecars are internal. Saved state and canonical labels are durable; `output/passage/video_reviews/` is disposable. See the Passage owner before cleaning generated data.
 - Vercel CLI runs from the repo root, where `vercel.json` owns the build. Use previews unless production is requested. CLI deployment requires the Git commit author's linked Vercel identity to have project access; GitHub integration is the normal path.

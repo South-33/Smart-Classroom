@@ -854,7 +854,18 @@ def map_review_decisions(package_path: Path, payload: Any) -> dict[str, Any]:
         if media not in coordinates:
             coordinates[media] = _media_coordinates(package_file, package, media)
         offset, density, media_duration = coordinates[media]
-        input_clock = "player_seconds"
+        whole_clip = row.pop("whole_clip", False) is True
+        if whole_clip:
+            if row.get("truth") in {"entry", "exit"}:
+                raise ValueError("crossings need printed timestamps or source frames; whole_clip is for no_crossing or defer")
+            if any(key in row for key in ("start_seconds", "end_seconds", "start_frame", "end_frame", "start_at", "end_at")):
+                raise ValueError("whole_clip already supplies the bounds; omit other time fields")
+            clip = next((clip for clip in package.get("clips", []) if clip["path"] == media), None)
+            if clip is not None and clip.get("source_start_frame") is not None:
+                row["start_frame"], row["end_frame"] = clip["source_start_frame"], clip["source_end_frame"]
+            else:
+                row["start_seconds"], row["end_seconds"] = 0.0, media_duration
+        input_clock = "whole_clip" if whole_clip else "player_seconds"
         source_frames = None
         supplied = sum(any(key in row for key in keys) for keys in (("start_seconds", "end_seconds"), ("start_frame", "end_frame"), ("start_at", "end_at")))
         if supplied != 1:
@@ -863,7 +874,7 @@ def map_review_decisions(package_path: Path, payload: Any) -> dict[str, Any]:
         if not all(key in row for key in keys):
             raise ValueError("provide both start and end bounds for the chosen clock")
         if "start_frame" in row or "end_frame" in row:
-            input_clock = "source_frames"
+            input_clock = "whole_clip" if whole_clip else "source_frames"
             source_frames = (row["start_frame"], row["end_frame"])
             if any(not isinstance(value, int) or isinstance(value, bool) for value in source_frames):
                 raise ValueError("source frame bounds must be integers")
@@ -1200,10 +1211,12 @@ def _compact_prepare(package: Mapping[str, Any]) -> dict[str, Any]:
 def agent_prompt() -> str:
     return """Use dev.ps1 jetson passage-review. Read only docs/passage.md's review section for the inline JSON example.
 1. Check status once; use the requested day, otherwise the oldest pending day.
-2. Start pull --date YYYY-MM-DD --count 6 --watch in a background terminal. It downloads sequentially and refills the buffer. Watch each ready session while the rest download; do not wait for the whole batch.
+2. Start pull --date YYYY-MM-DD --count 6 --watch in a background terminal. It refills sequentially; watch ready sessions while downloads continue. pull returns clip paths/bounds; inspect --session ID shows them again, including cached footage.
 3. Watch every listed video, label it, then save --decisions-json $json. Save retains labels/anonymous observations, updates coverage, and deletes local review footage after success. Failed saves preserve footage for retry. No scratch decision file or manual ledger is needed.
 4. Take the next ready session. Move to the next pending day when pull reports done and the buffer is empty.
-LEFT is outside; RIGHT is inside. Copy printed source timestamps into start_at/end_at, including milliseconds/timezone; never calculate source time from slowed playback. Equal bounds mark one frame; wider bounds express uncertainty. If no recorded clock exists, use printed start_frame/end_frame.
+LEFT is outside; RIGHT is inside. Submit printed start_at/end_at or start_frame/end_frame directly; save owns normalization. Equal bounds mark one frame; wider bounds express uncertainty. Package/clock sidecars are internal: no routine file reads, Python lookups or slowdown arithmetic.
+Pull filters using two-camera bounding-box bottom contact within two source seconds, including neighboring metadata at file edges. Head-height cameras allow overlap or a brief hidden gap. Filtered footage stays unlabeled; pixels decide truth.
+After fully watching a clip, {"truth":"no_crossing","whole_clip":true} labels its entire retained span; use action:defer with a reason for unclear footage. Partial labels use printed bounds. Each decision identifies its media; omitted gaps never become negatives.
 Label one entry/exit per crossing, including repeats and overlapping people. Label explicitly watched no_crossing spans; defer unclear spans. tracks contains printed T references visually belonging to that same person; leave uncertain links unassigned. Bound reused trackers with {ref,start_at,end_at}. notes/details accept useful observations; count handles inseparable groups.
 Optional refine --session ID --media FILE --start S --end E --inspection-fps 1|4|8 cuts/replays footage using local player seconds. --crop X Y WIDTH HEIGHT adds zoom below the original view/clock; coordinates are normalized to the paired picture (outside: 0 0 0.5 1). Clipped source edges need neighboring footage via pull --session ID or defer.
 List all watched original filenames in reviewed_media; each decision names its exact media. Re-review before replace:true. Do not edit the harness, inventory code, or inspect candidate predictions. Real footage is evaluation evidence; training stays synthetic."""

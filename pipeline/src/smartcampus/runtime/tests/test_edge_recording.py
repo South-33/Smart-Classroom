@@ -308,7 +308,7 @@ def test_review_summary_compacts_accepted_known_presence() -> None:
     }]
 
 
-def test_review_summary_records_bottom_contact_from_bbox_or_pose() -> None:
+def test_review_summary_records_bottom_contact_from_bbox_only() -> None:
     summary = RecordingReviewSummary(10.0)
     summary.observe(0, {
         "A": {
@@ -331,11 +331,11 @@ def test_review_summary_records_bottom_contact_from_bbox_or_pose() -> None:
 
     payload = summary.payload()
     assert payload["cameras"]["A"]["has_bottom_contact"] is True
-    assert payload["cameras"]["B"]["has_bottom_contact"] is True
+    assert payload["cameras"]["B"]["has_bottom_contact"] is False
     assert payload["cameras"]["A"]["samples_with_bottom_contact"] == 1
-    assert payload["cameras"]["B"]["samples_with_bottom_contact"] == 1
+    assert payload["cameras"]["B"]["samples_with_bottom_contact"] == 0
     assert payload["cameras"]["A"]["first_bottom_contact_at_seconds"] == pytest.approx(1.25)
-    assert payload["cameras"]["B"]["max_bottom_ratio"] > 0.82
+    assert payload["cameras"]["B"]["max_bottom_ratio"] == pytest.approx(600 / 1080, abs=1e-6)
 
 
 def test_recorder_recovers_when_sequence_resets(tmp_path, monkeypatch):
@@ -403,13 +403,13 @@ def test_doorway_windows_use_source_time_for_proximity_and_frame_indices_for_vid
         at = index * .3 if index <= 100 else 30 + (index - 100) * .5 if index <= 200 else 80 + (index - 200) * 3
         summary.observe(index, {}, at_seconds=at)
     # Saved media is compressed relative to source time. Opposite cameras within
-    # 10 source seconds share a window; the later unrelated activity does not.
+    # Two source seconds share a window; the later unrelated activity does not.
     summary.observe(100, {"A": person}, at_seconds=30.0)
-    summary.observe(110, {"B": person}, at_seconds=35.0)
+    summary.observe(104, {"B": person}, at_seconds=32.0)
     summary.observe(200, {"A": person}, at_seconds=80.0)
     summary.observe(210, {"B": person}, at_seconds=110.0)
     windows = passage_review_windows(summary.payload(), fps=10.0, duration_seconds=25.0)
-    assert windows == [{"start_seconds": 9.4, "end_seconds": 11.5}]
+    assert windows == [{"start_seconds": 9.4, "end_seconds": 10.9}]
     assert passage_review_windows({"cameras": {"A": {}, "B": {}}}, fps=10, duration_seconds=25) is None
 
 
@@ -439,7 +439,8 @@ def test_motion_within_a_long_lived_track_keeps_the_doorway_window() -> None:
         person = {"frame_size": [100, 100], "tracks": [{"track_id": 1, "bbox": [x, 0, 90, 100]}]}
         summary.observe(index, {"A": person, "B": person}, at_seconds=index)
     windows = passage_review_windows(summary.payload(), fps=1, duration_seconds=300)
-    assert any(row["start_seconds"] <= 150 and row["end_seconds"] >= 160 for row in windows)
+    assert any(row["start_seconds"] <= 150 < row["end_seconds"] for row in windows)
+    assert any(row["start_seconds"] <= 160 < row["end_seconds"] for row in windows)
 
 
 @pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="recording requires ffmpeg")

@@ -34,8 +34,8 @@ from .recording_timing import (
 SCHEMA_VERSION = 2
 DEFAULT_RECORDING_FPS = 10.0
 PASSAGE_BOTTOM_CONTACT_RATIO = 0.95
-REVIEW_SUMMARY_VERSION = 7
-PASSAGE_POSE_MIN_CONFIDENCE = 0.20
+PASSAGE_CONTACT_PAIR_SECONDS = 2.0
+REVIEW_SUMMARY_VERSION = 8
 RECORDING_COMPLETE_MARKER = "recording.complete"
 VALIDATION_AUDIT_MARKER = "validation_audit.marker"
 VALIDATION_AUDIT_COMPLETE_MARKER = "validation_audit.complete"
@@ -368,7 +368,7 @@ class RecordingReviewSummary:
         windows = []
         for inside_index in boundaries["A"]:
             at = self._seconds(inside_index)
-            for outside_index in boundaries["B"][bisect_left(outside_times, at - 10):bisect_right(outside_times, at + 10)]:
+            for outside_index in boundaries["B"][bisect_left(outside_times, at - PASSAGE_CONTACT_PAIR_SECONDS):bisect_right(outside_times, at + PASSAGE_CONTACT_PAIR_SECONDS)]:
                 other = self._seconds(outside_index)
                 left = max(0, bisect_left(times, min(at, other) - 2))
                 right = min(len(samples) - 1, bisect_right(times, max(at, other) + 2) - 1)
@@ -397,11 +397,11 @@ class RecordingReviewSummary:
             other_times = [self._seconds(index) for index in boundaries[other]]
             for index in boundaries[slot]:
                 at = self._seconds(index)
-                if bisect_right(other_times, at + 10) > bisect_left(other_times, at - 10):
+                if bisect_right(other_times, at + PASSAGE_CONTACT_PAIR_SECONDS) > bisect_left(other_times, at - PASSAGE_CONTACT_PAIR_SECONDS):
                     continue
-                if at - times[0] <= 10:
+                if at - times[0] <= PASSAGE_CONTACT_PAIR_SECONDS:
                     windows.append((samples[0], samples[min(len(samples) - 1, bisect_right(times, at + 2) - 1)]))
-                if times[-1] - at <= 10:
+                if times[-1] - at <= PASSAGE_CONTACT_PAIR_SECONDS:
                     windows.append((samples[max(0, bisect_left(times, at - 2))], samples[-1]))
         return windows
 
@@ -417,7 +417,7 @@ class RecordingReviewSummary:
 
 def passage_review_windows(
     summary: Mapping[str, Any], *, fps: float, duration_seconds: float,
-    crossing_seconds: float = 10.0, context_seconds: float = 2.0,
+    crossing_seconds: float = PASSAGE_CONTACT_PAIR_SECONDS, context_seconds: float = 2.0,
 ) -> list[dict[str, float]] | None:
     """Find paired doorway neighborhoods from the recorder's compact index.
 
@@ -458,28 +458,15 @@ def passage_review_windows(
 
 
 def _track_bottom_ratio(track: Mapping[str, Any], *, frame_height: float | None) -> float | None:
-    """Return strongest bbox/pose evidence for how low a person reaches in-frame."""
+    """Bounding-box bottom in source-frame coordinates; pose is irrelevant here."""
     if frame_height is None or frame_height <= 0:
         return None
-    values: list[float] = []
     bbox = track.get("bbox")
     if isinstance(bbox, (list, tuple)) and len(bbox) >= 4:
         y2 = _safe_float(bbox[3])
         if y2 is not None:
-            values.append(y2 / frame_height)
-    pose = track.get("pose_keypoints")
-    if isinstance(pose, list):
-        for point in pose:
-            if not isinstance(point, (list, tuple)) or len(point) < 3:
-                continue
-            y = _safe_float(point[1])
-            confidence = _safe_float(point[2])
-            if y is None or confidence is None or confidence < PASSAGE_POSE_MIN_CONFIDENCE:
-                continue
-            values.append(y / frame_height)
-    if not values:
-        return None
-    return max(0.0, min(2.0, max(values)))
+            return max(0.0, min(2.0, y2 / frame_height))
+    return None
 
 
 def _safe_float(value: Any) -> float | None:

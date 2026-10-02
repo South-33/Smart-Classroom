@@ -82,10 +82,16 @@ function powershell { throw 'UNEXPECTED_DOWNLOAD' }
 function Invoke-LocalPassageVideoCache { return 'Watch and save inline.' }
 ''')
     for number in (1, 2):
-        package = checkout / "output/passage/video_reviews" / f"20260925_10221{number}_abcd1234"
+        session_id = f"20260925_10221{number}_abcd1234"
+        package = checkout / "output/passage/video_reviews" / session_id
         package.mkdir(parents=True)
-        (package / "package.json").write_text(json.dumps({"clips": [{"path": "review.mp4", "duration_seconds": 12}],
-                                                        "review_contract": {}, "neighbor_sessions": []}))
+        (package / "package.json").write_text(json.dumps({"session_id": session_id,
+            "clips": [{"path": "review.mp4", "duration_seconds": 12, "source_start_frame": 5, "source_end_frame": 6}],
+            "timing": {"source_clock": "source-clock.json"}, "review_contract": {}, "neighbor_sessions": []}))
+        (package / "source-clock.json").write_text(json.dumps([
+            {"frame": 5, "recorded_at": "2026-09-25T10:22:13.500+07:00"},
+            {"frame": 6, "recorded_at": "2026-09-25T10:22:15.900+07:00"},
+        ]))
     result = subprocess.run([POWERSHELL, "-NoProfile", "-NonInteractive", "-Command",
                              "& ./dev.ps1 jetson passage-review pull --date 2026-09-25 --count 2"],
                             cwd=checkout, capture_output=True, text=True, timeout=15)
@@ -93,3 +99,25 @@ function Invoke-LocalPassageVideoCache { return 'Watch and save inline.' }
     output = json.loads(result.stdout)
     assert output["prepared_count"] == 0
     assert len(output["ready"]) == 2
+    ready = output["ready"][0]
+    assert ready["reviewed_media"] == ["review.mp4"]
+    clip = ready["clips"][0]
+    assert Path(clip["video"]).is_absolute()
+    from datetime import datetime
+    assert datetime.fromisoformat(clip["bounds"]["start_at"]) == datetime.fromisoformat("2026-09-25T10:22:13.500+07:00")
+    assert datetime.fromisoformat(clip["bounds"]["end_at"]) == datetime.fromisoformat("2026-09-25T10:22:15.900+07:00")
+    result = subprocess.run([POWERSHELL, "-NoProfile", "-NonInteractive", "-Command",
+        f"& ./dev.ps1 jetson passage-review inspect --session {ready['session_id']}"],
+        cwd=checkout, capture_output=True, text=True, timeout=15)
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout) == ready
+
+    # Source-frame bounds remain usable when wall-clock evidence is unavailable.
+    (Path(ready["session_dir"]) / "source-clock.json").write_text(json.dumps([
+        {"frame": 5, "recorded_at": None}, {"frame": 6, "recorded_at": None},
+    ]))
+    result = subprocess.run([POWERSHELL, "-NoProfile", "-NonInteractive", "-Command",
+        f"& ./dev.ps1 jetson passage-review inspect --session {ready['session_id']}"],
+        cwd=checkout, capture_output=True, text=True, timeout=15)
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout)["clips"][0]["bounds"] == {"start_frame": 5, "end_frame": 6}

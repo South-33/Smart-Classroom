@@ -20,6 +20,7 @@ import math
 import os
 import re
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 import shutil
 import sys
@@ -37,7 +38,7 @@ if str(_PIPELINE_SRC) not in sys.path:
     sys.path.insert(0, str(_PIPELINE_SRC))
 
 from smartcampus.runtime.recording_sidecars import open_jsonl_text
-from smartcampus.runtime.recording_sessions import REVIEW_LEASE_MARKER, REVIEW_SUMMARY_VERSION, passage_review_windows, build_recording_review_summary
+from smartcampus.runtime.recording_sessions import PASSAGE_CONTACT_PAIR_SECONDS, REVIEW_LEASE_MARKER, REVIEW_SUMMARY_VERSION, passage_review_windows, build_recording_review_summary
 
 VIDEO_NAMES = ("camera_a.mp4", "camera_b.mp4")
 DEFAULT_BATCH_SOURCE_BYTES = 96 * 1024 * 1024
@@ -488,6 +489,58 @@ def _session_videos(session: Path, camera: str = "both") -> list[tuple[str, Path
     return videos
 
 
+def _filter_doorway_windows(sessions: list[dict[str, Any]]) -> None:
+    """Resolve two-camera contact from compact metadata, including file edges."""
+    ordered = sorted(sessions, key=lambda row: row["session_id"])
+    for index, row in enumerate(ordered):
+        if row.get("review_windows") is None:
+            continue
+        activity = row["camera_activity"]
+        if any(activity.get(role, {}).get("bottom_contact_intervals") is None for role in ("inside", "outside")):
+            continue
+        fps = float(row.get("target_fps") or 0)
+        neighbors = ordered[max(0, index - 1):index] + ordered[index + 1:index + 2]
+        kept = []
+        needs_neighbor = False
+        for window in row["review_windows"]:
+            matched = False
+            uncertain = False
+            for role, other in (("inside", "outside"), ("outside", "inside")):
+                for contact in activity[role]["bottom_contact_intervals"]:
+                    if (int(contact["last_sample_index"]) < round(window["start_seconds"] * fps)
+                            or int(contact["first_sample_index"]) >= round(window["end_seconds"] * fps)):
+                        continue
+                    candidates = [row] + (neighbors if row.get("boundary_context_required") else [])
+                    for candidate in candidates:
+                        intervals = candidate["camera_activity"].get(other, {}).get("bottom_contact_intervals")
+                        if intervals == []:
+                            continue
+                        shift = 0.0
+                        if candidate is not row:
+                            starts = [item.get("source_started_at") for item in (row, candidate)]
+                            if not all(starts) or row.get("wall_clock_adjusted") or candidate.get("wall_clock_adjusted"):
+                                uncertain = True
+                                continue
+                            shift = datetime.fromisoformat(starts[1]).timestamp() - datetime.fromisoformat(starts[0]).timestamp()
+                            if (shift > float(contact["end_seconds"]) + PASSAGE_CONTACT_PAIR_SECONDS
+                                    or shift + float(candidate.get("duration_seconds") or 0) < float(contact["start_seconds"]) - PASSAGE_CONTACT_PAIR_SECONDS):
+                                continue
+                        if intervals is None:
+                            uncertain = True
+                            continue
+                        for opposite in intervals:
+                            gap = max(float(contact["start_seconds"]), float(opposite["start_seconds"]) + shift) - min(
+                                float(contact["end_seconds"]), float(opposite["end_seconds"]) + shift)
+                            if gap <= PASSAGE_CONTACT_PAIR_SECONDS:
+                                matched = True
+                                needs_neighbor |= candidate is not row
+            if matched or uncertain:
+                kept.append(window)
+                needs_neighbor |= uncertain
+        row["review_windows"] = kept
+        row["boundary_context_required"] = needs_neighbor
+
+
 def catalog(
     root: Path,
     *,
@@ -509,9 +562,12 @@ def catalog(
             raise ValueError("date must be YYYY-MM-DD")
 
     sessions: list[dict[str, Any]] = []
-    for session in sorted(path for path in root.iterdir() if path.is_dir()):
-        if date_key is not None and not session.name.startswith(date_key):
-            continue
+    paths = sorted(path for path in root.iterdir() if path.is_dir())
+    if date_key is not None:
+        selected = [index for index, path in enumerate(paths) if path.name.startswith(date_key)]
+        # Include adjacent metadata across midnight without including it in day counts.
+        paths = paths[max(0, selected[0] - 1):selected[-1] + 2] if selected else []
+    for session in paths:
         manifest_path = session / "manifest.json"
         samples_path = _samples_path(session)
         summary: Mapping[str, Any] = {}
@@ -573,6 +629,7 @@ def catalog(
                 "max_bottom_ratio": raw_stats.get("max_bottom_ratio"),
                 "first_bottom_contact_at_seconds": raw_stats.get("first_bottom_contact_at_seconds"),
                 "last_bottom_contact_at_seconds": raw_stats.get("last_bottom_contact_at_seconds"),
+                "bottom_contact_intervals": raw_stats.get("bottom_contact_intervals"),
             }
         camera_activity_available = set(camera_activity) == {"inside", "outside"}
         paired_camera_activity = (
@@ -641,6 +698,7 @@ def catalog(
             "timing_sample_count": timing_sample_count,
             "wall_clock_adjusted": bool(timing.get("wall_clock_adjusted")),
             "max_wall_clock_error_ms": timing.get("max_wall_clock_error_ms"),
+            "source_started_at": timing.get("coverage_started_at"),
         }
         if mode == "discovery":
             in_clip_events = [
@@ -656,6 +714,10 @@ def catalog(
                 "passage_event_count": len(in_clip_events),
             })
         sessions.append(row)
+
+    _filter_doorway_windows(sessions)
+    if date_key is not None:
+        sessions = [row for row in sessions if row["session_id"].startswith(date_key)]
 
     if mode == "blind":
         sessions.sort(key=lambda row: (
@@ -1233,7 +1295,7 @@ def day_plan(
         if (selection_integrity == "candidate_blind_navigation"
                 and row.get("review_windows") == []
                 and not session_row.get("candidate_blind_skip_reason")):
-            session_row["candidate_blind_skip_reason"] = "paired doorway activity is more than 10 seconds apart"
+            session_row["candidate_blind_skip_reason"] = "no two-camera bottom contact within two source seconds"
         duration = float(row.get("duration_seconds") or 0.0)
         event_windows: list[dict[str, Any]] = []
         for event in sorted(events, key=lambda item: float(item["at_seconds"])):
@@ -1447,9 +1509,13 @@ def day_plan(
                     manifest = _json(manifest_path)
                     if ((manifest.get("review_summary") or {}).get("version", 0) < REVIEW_SUMMARY_VERSION
                             and manifest.get("paired_samples") and _samples_path(source).is_file()):
-                        summary = build_recording_review_summary(source)
-                        windows = passage_review_windows(summary, fps=float(manifest.get("target_fps") or 0),
-                            duration_seconds=int(manifest["paired_samples"]) / max(1, float(manifest.get("target_fps") or 0)))
+                        build_recording_review_summary(source)
+                        refreshed = next(row for row in catalog(root, mode="blind", date=date)["sessions"] if row["session_id"] == session_id)
+                        windows = refreshed["review_windows"]
+                        for row in sessions:
+                            if row["session_id"] == session_id:
+                                row["review_windows"] = windows
+                                row["boundary_context_required"] = refreshed["boundary_context_required"]
                         if windows == []:
                             filtered_sessions.add(session_id)
                             for row in sessions:
@@ -1652,6 +1718,7 @@ def day_plan(
                 "selection_integrity": next_candidate["selection_integrity"],
                 **({"source_bytes": next_source_bytes} if next_source_bytes is not None else {}),
                 "timing_integrity": next((row.get("timing_integrity") for row in sessions if row["session_id"] == next_candidate["session_id"]), None),
+                "boundary_context_required": next((row.get("boundary_context_required") for row in sessions if row["session_id"] == next_candidate["session_id"]), False),
                 "neighbor_sessions": neighbor_sessions,
                 **({"claim": next_candidate["claim"]} if next_candidate.get("claim") else {}),
             }
@@ -1660,7 +1727,7 @@ def day_plan(
         ),
         "policy": (
             (
-                "Candidate-blind navigation uses person-stack metadata, never Passage output. Paired bottom-contact transitions select doorway windows. Unpaired contact near a physical file boundary requires adjacent footage and remains reviewable. Navigation filters never establish truth or absence. "
+                "Candidate-blind navigation uses person-stack metadata, never Passage output. Two-camera bounding-box bottom contact within two source seconds selects doorway windows. File edges are checked against neighboring metadata before pixels; unmatched edges are filtered. Unknown metadata stays reviewable. Filtering never establishes truth or absence. "
                 if blind_navigation
                 else "Passage output is used only to find low-hanging review windows. "
             )

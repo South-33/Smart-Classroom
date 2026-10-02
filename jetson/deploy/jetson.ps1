@@ -128,6 +128,38 @@ function Invoke-LocalPassageVideoCache {
     return $output
 }
 
+function Get-PassageReviewItem {
+    param([string]$PackagePath)
+    $directory = Split-Path -Parent $PackagePath
+    $package = Get-Content -LiteralPath $PackagePath -Raw -Encoding UTF8 | ConvertFrom-Json
+    $clock = @{}
+    if ($package.timing.source_clock) {
+        foreach ($row in (Get-Content -LiteralPath (Join-Path $directory $package.timing.source_clock) -Raw -Encoding UTF8 | ConvertFrom-Json)) {
+            $clock[[int]$row.frame] = $row.recorded_at
+        }
+    }
+    $clips = @($package.clips | ForEach-Object {
+        $bounds = @{ start_frame = $_.source_start_frame; end_frame = $_.source_end_frame }
+        if ($null -ne $_.source_start_frame -and $null -ne $_.source_end_frame -and
+            $clock[[int]$_.source_start_frame] -and $clock[[int]$_.source_end_frame]) {
+            $bounds = @{ start_at = $clock[[int]$_.source_start_frame]; end_at = $clock[[int]$_.source_end_frame] }
+        }
+        @{ media = $_.path; video = Join-Path $directory $_.path;
+           duration_seconds = $_.duration_seconds; bounds = $bounds }
+    })
+    return [pscustomobject]@{
+        session_id = $package.session_id
+        session_dir = $directory
+        video = $clips[0].video
+        clips = $clips
+        watch_all_clips = $true
+        reviewed_media = @($clips | ForEach-Object { $_.media })
+        boundary_context_required = [bool]$package.review_contract.boundary_context_required
+        neighbor_sessions = @($package.neighbor_sessions)
+        label_hint = 'Use printed timestamps or source frames directly; save normalizes. After fully watching, whole_clip:true labels no_crossing or defer. Package/clock sidecars are internal.'
+    }
+}
+
 function Invoke-LocalPassageReviewTool {
     param(
         [Parameter(Mandatory = $true)]
@@ -584,11 +616,13 @@ trap - EXIT
             Write-Host '  .\dev.ps1 jetson passage-review save --decisions-json $json  Save labels directly; no decision file needed'
             Write-Host "      JSON contains sessions with exact media filenames and decisions; see docs/passage.md for an example."
             Write-Host "      Save keeps labels and anonymous observations, updates coverage, and deletes local review footage."
+            Write-Host '      Fully watched negatives: {"truth":"no_crossing","whole_clip":true}. Clip bounds are returned by pull/inspect.'
             Write-Host "      --decisions FILE or --decisions - (stdin) are optional alternatives for large submissions."
             Write-Host "  .\dev.ps1 jetson passage-review refine --session SESSION_ID --media CLIP.mp4 --start SECONDS --end SECONDS [--inspection-fps 1|4|8]"
             Write-Host "      Cut/replay any interval; use 8 FPS for a closer look. Bounds can reach neighboring package clips."
             Write-Host "      --crop X Y WIDTH HEIGHT adds zoom using normalized picture coordinates."
-            Write-Host "  .\dev.ps1 jetson passage-review inspect --session ID --media CLIP.mp4 --start S --end E  Read saved observations"
+            Write-Host "  .\dev.ps1 jetson passage-review inspect --session ID  Show ready clips, labeling bounds and context"
+            Write-Host "      Add --media CLIP.mp4 --start S --end E to inspect saved observations."
             Write-Host "  .\dev.ps1 jetson passage-review prompt  Print the complete reviewer instructions"
             Write-Host "Save takes the printed start_at/end_at timestamps and tracks (T references); no slowdown arithmetic. Source frames or player seconds also work. Batch JSON may contain sessions."
             break
@@ -622,7 +656,7 @@ trap - EXIT
                     Invoke-CurrentRemotePython "pipeline/validation/video_agent_harness.py" @("init-review", "--session", "output/automatic_recordings/$sessionId", "--review-root", "output/passage/reviews", "--claim-owner", $owner) -OutputFile "/dev/null"
                 }
                 try {
-                    & powershell -NoProfile -ExecutionPolicy Bypass -File $PSCommandPath passage-video prepare --session $sessionId --full-source --selection-integrity candidate_blind_navigation
+                    & powershell -NoProfile -ExecutionPolicy Bypass -File $PSCommandPath passage-video prepare --session $sessionId --full-source --selection-integrity candidate_blind_navigation *> $null
                     if ($LASTEXITCODE -ne 0) { throw "Could not pull source footage for $sessionId" }
                 }
                 catch {
@@ -631,6 +665,7 @@ trap - EXIT
                     }
                     throw
                 }
+                Get-PassageReviewItem $localPackage | ConvertTo-Json -Depth 6
                 break
             }
             $inspectionFps = 4
@@ -693,10 +728,7 @@ trap - EXIT
             $ready = @(Get-ChildItem -LiteralPath $queueRoot -Directory -ErrorAction SilentlyContinue |
                 Where-Object { $_.Name.StartsWith($datePrefix) -and (Test-Path -LiteralPath (Join-Path $_.FullName "package.json")) } |
                 ForEach-Object {
-                    $package = Get-Content -LiteralPath (Join-Path $_.FullName "package.json") -Raw -Encoding UTF8 | ConvertFrom-Json
-                    @{ session_id = $_.Name; clips = @($package.clips | ForEach-Object { @{ media = $_.path; duration_seconds = $_.duration_seconds } });
-                       session_dir = $_.FullName; boundary_context_required = [bool]$package.review_contract.boundary_context_required;
-                       neighbor_sessions = @($package.neighbor_sessions) }
+                    Get-PassageReviewItem (Join-Path $_.FullName "package.json")
                 })
             [pscustomobject]@{
                 date = $dateValue
@@ -801,24 +833,13 @@ trap - EXIT
                 throw "Passage review package metadata is missing after prepare: $packagePath"
             }
             $package = Get-Content -LiteralPath $packagePath -Raw -Encoding UTF8 | ConvertFrom-Json
+            $package.review_contract.boundary_context_required = [bool]$plan.next_action.boundary_context_required
             $package | Add-Member -NotePropertyName neighbor_sessions -NotePropertyValue @($plan.next_action.neighbor_sessions) -Force
             [IO.File]::WriteAllText($packagePath, ($package | ConvertTo-Json -Depth 60), [Text.UTF8Encoding]::new($false))
-            [pscustomobject]@{
-                date = $dateValue
-                done = $false
-                session_id = $sessionId
-                video = Join-Path $repoRoot.Path "output\passage\video_reviews\$sessionId\$($package.video.path)"
-                session_dir = Join-Path $repoRoot.Path "output\passage\video_reviews\$sessionId"
-                clips = @($package.clips | ForEach-Object { @{ media = $_.path; duration_seconds = $_.duration_seconds } })
-                watch_all_clips = $true
-                observations = $package.observations
-                label_timebase = $package.review_contract.label_timebase
-                track_reference_count = @($package.track_fragments).Count
-                boundary_context_required = [bool]$package.review_contract.boundary_context_required
-                neighbor_sessions = @($plan.next_action.neighbor_sessions)
-                duration_seconds = $package.timing.review_duration_seconds
-                frame_count = ($package.clips | Measure-Object -Property frame_count -Sum).Sum
-            } | ConvertTo-Json -Depth 4
+            $item = Get-PassageReviewItem $packagePath
+            $item | Add-Member -NotePropertyName date -NotePropertyValue $dateValue
+            $item | Add-Member -NotePropertyName done -NotePropertyValue $false
+            $item | ConvertTo-Json -Depth 6
             break
         }
         if ($reviewAction -eq "prompt") {
@@ -834,6 +855,10 @@ trap - EXIT
             $reviewArgs.RemoveAt($sessionIndex)
             $package = Join-Path $repoRoot.Path "output\passage\video_reviews\$sessionId\package.json"
             if (-not (Test-Path -LiteralPath $package)) { throw "Pull the session first: passage-review pull --session $sessionId" }
+            if ($reviewAction -eq "inspect" -and $reviewArgs.Count -eq 0) {
+                Get-PassageReviewItem $package | ConvertTo-Json -Depth 6
+                break
+            }
             Invoke-LocalPassageVideoCache (@($reviewAction, "--package", $package) + $reviewArgs.ToArray())
             break
         }

@@ -342,6 +342,11 @@ def test_trimmed_review_maps_labels_without_covering_omitted_gaps(tmp_path: Path
     assert len(mapped["decisions"]) == 2
     assert (mapped["decisions"][0]["start_seconds"], mapped["decisions"][0]["end_seconds"]) == pytest.approx((1, 5 + 1 / fps))
     assert (mapped["decisions"][1]["start_seconds"], mapped["decisions"][1]["end_seconds"]) == pytest.approx((12, 16))
+    whole = map_review_decisions(output, {"media": refined_media, "decisions": [
+        {"truth": "no_crossing", "whole_clip": True},
+    ]})
+    assert [(row["start_seconds"], row["end_seconds"]) for row in whole["decisions"]] == pytest.approx(
+        [(row["start_seconds"], row["end_seconds"]) for row in mapped["decisions"]])
     with pytest.raises(ValueError, match="omitted gap"):
         map_review_decisions(output, [{"media": refined_media, "truth": "entry", "start_seconds": seam - .4, "end_seconds": seam + .4}])
     refinement = refine_review_video(output, media=package["video"]["path"], start_seconds=seam, end_seconds=seam + 4)
@@ -554,5 +559,17 @@ def test_absolute_clock_maps_every_trimmed_clip_boundary(tmp_path: Path) -> None
         }]})["decisions"]
         assert mapped[0]["details"]["review_timing"]["source_start_frame"] == first["frame"]
         assert mapped[-1]["details"]["review_timing"]["source_end_frame"] == last["frame"]
+        whole = map_review_decisions(directory, {"media": clip["path"], "decisions": [
+            {"truth": "no_crossing", "whole_clip": True},
+        ]})["decisions"]
+        assert whole[0]["details"]["review_timing"]["source_start_frame"] == first["frame"]
+        assert whole[-1]["details"]["review_timing"]["source_end_frame"] == last["frame"]
+        assert whole[0]["details"]["review_timing"]["input_clock"] == "whole_clip"
         cursor += clip["frame_count"]
     assert cursor == len(clock) == 830
+    for decision, error in [
+        ({"truth": "entry", "whole_clip": True}, "crossings need"),
+        ({"truth": "no_crossing", "whole_clip": True, "start_frame": 30, "end_frame": 31}, "omit other time fields"),
+    ]:
+        with pytest.raises(ValueError, match=error):
+            map_review_decisions(directory, {"media": package["video"]["path"], "decisions": [decision]})

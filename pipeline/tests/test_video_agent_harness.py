@@ -1160,6 +1160,52 @@ def test_day_plan_filters_missing_bottom_contact_when_geometry_is_available(tmp_
     )
 
 
+def test_navigation_resolves_file_edges_from_metadata_before_pixels(tmp_path: Path, monkeypatch) -> None:
+    def no_pixels(*args, **kwargs):
+        raise AssertionError("inventory must not decode pixels")
+    monkeypatch.setattr(cv2, "VideoCapture", no_pixels)
+    root = tmp_path / "recordings"
+
+    def recording(name, started_at, inside, outside, windows, *, indexed=True):
+        session = root / name
+        session.mkdir(parents=True)
+        stats = {}
+        for slot, times in (("A", inside), ("B", outside)):
+            stats[slot] = {"samples_with_people": 10, "has_bottom_contact": bool(times)}
+            if indexed:
+                stats[slot]["bottom_contact_intervals"] = [
+                    {"start_seconds": at, "end_seconds": at,
+                     "first_sample_index": round(at * 10), "last_sample_index": round(at * 10)}
+                    for at in times]
+        (session / "manifest.json").write_text(json.dumps({
+            "target_fps": 10, "paired_samples": 100, "duration_seconds": 10,
+            "cameras": {"A": {"role": "inside_cam"}, "B": {"role": "outside_cam"}},
+            "timing": {"coverage_started_at": started_at, "coverage_duration_seconds": 10},
+            "review_summary": {"has_people": True, "peak_people": 1,
+                "cameras": stats, "boundary_context_required": True,
+                "passage_neighborhoods": [{"first_sample_index": first, "last_sample_index": last}
+                                          for first, last in windows]},
+        }))
+
+    # A genuine crossing straddles midnight and two files, one second apart.
+    recording("20260923_235950_previous", "2026-09-23T23:59:50+07:00", [], [9.5], [(75, 99)])
+    recording("20260924_000000_crossing", "2026-09-24T00:00:00+07:00", [.5], [], [(0, 25)])
+    # A file-edge passby has seated inside detections, but no inside bottom contact.
+    recording("20260924_140000_passby", "2026-09-24T14:00:00+07:00", [], [0], [(0, 29)])
+    # Old wider navigation windows cannot qualify contact five source seconds apart.
+    recording("20260924_150000_unrelated", "2026-09-24T15:00:00+07:00", [5], [0], [(0, 79)])
+    recording("20260924_160000_unknown", "2026-09-24T16:00:00+07:00", [0], [0], [(0, 29)], indexed=False)
+    inventory = catalog(root, mode="blind", date="2026-09-24")
+    rows = {row["session_id"]: row for row in inventory["sessions"]}
+    assert len(rows) == 4
+    assert rows["20260924_000000_crossing"]["review_windows"] == [{"start_seconds": 0, "end_seconds": 2.6}]
+    assert rows["20260924_000000_crossing"]["boundary_context_required"] is True
+    for name in ("20260924_140000_passby", "20260924_150000_unrelated"):
+        assert rows[name]["review_windows"] == []
+        assert rows[name]["boundary_context_required"] is False
+    assert rows["20260924_160000_unknown"]["review_windows"] is None
+
+
 def test_day_plan_filters_known_timing_integrity_mismatch(tmp_path: Path) -> None:
     root = tmp_path / "recordings"
     session = root / "20260924_130000_bad_timing"
