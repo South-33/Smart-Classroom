@@ -863,21 +863,68 @@ trap - EXIT
     "passage-review" {
         if (-not $ForwardArgs -or $ForwardArgs.Count -eq 0 -or ([string]$ForwardArgs[0]).ToLowerInvariant() -in @("help", "--help", "-h")) {
             Write-Host "Passage review for agents"
-            Write-Host "  .\dev.ps1 jetson passage-review next --date YYYY-MM-DD"
-            Write-Host "      Claim the next unfinished candidate-blind session and pull review.mp4."
-            Write-Host "  .\dev.ps1 jetson passage-review save --session SESSION_ID --decisions decisions.json"
-            Write-Host "      Save decisions, mark the session done, mirror state, and retire disposable video."
+            Write-Host "  .\dev.ps1 jetson passage-review pull --date YYYY-MM-DD [--count 6]"
+            Write-Host "      Prepare several unfinished sessions. Run it in a background terminal while reviewing local review.mp4 files."
+            Write-Host "  .\dev.ps1 jetson passage-review save --session SESSION_ID --decisions-json '{...}'"
+            Write-Host "      Save inline decisions; --decisions decisions.json and --decisions - (stdin) also work."
+            Write-Host "      Save marks the session done, mirrors state, and retires disposable video."
             Write-Host "Use normal repo/media tools if you want a closer look."
             Write-Host "Older low-level actions remain available for recovery/debugging but are not the normal workflow."
             break
         }
         $reviewAction = ([string]$ForwardArgs[0]).ToLowerInvariant()
-        if ($reviewAction -notin @("next", "save", "audit", "day", "batch", "refine", "label-batch", "release", "inspect", "label", "retract", "resolve-defer", "apply", "terminalize", "sync", "freeze")) {
-            throw "passage-review supports next or save (plus legacy recovery actions)"
+        if ($reviewAction -notin @("pull", "next", "save", "audit", "day", "batch", "refine", "label-batch", "release", "inspect", "label", "retract", "resolve-defer", "apply", "terminalize", "sync", "freeze")) {
+            throw "passage-review supports pull or save (plus legacy recovery actions)"
         }
         $reviewArgs = [System.Collections.Generic.List[string]]::new()
         foreach ($value in @($ForwardArgs | Select-Object -Skip 1)) {
             [void]$reviewArgs.Add([string]$value)
+        }
+        if ($reviewAction -eq "pull") {
+            $dateIndex = $reviewArgs.IndexOf("--date")
+            if ($dateIndex -lt 0 -or $dateIndex + 1 -ge $reviewArgs.Count) {
+                throw "Usage: .\dev.ps1 jetson passage-review pull --date YYYY-MM-DD [--count 6]"
+            }
+            $dateValue = [string]$reviewArgs[$dateIndex + 1]
+            if ($dateValue -notmatch '^\d{4}-\d{2}-\d{2}$') {
+                throw "pull --date must use YYYY-MM-DD."
+            }
+            $count = 6
+            $countIndex = $reviewArgs.IndexOf("--count")
+            if ($countIndex -ge 0) {
+                if ($countIndex + 1 -ge $reviewArgs.Count) { throw "--count requires a value." }
+                $count = [int]$reviewArgs[$countIndex + 1]
+            }
+            if ($count -lt 1 -or $count -gt 24) {
+                throw "pull --count must be between 1 and 24."
+            }
+            $allowedCount = if ($countIndex -ge 0) { 4 } else { 2 }
+            if ($reviewArgs.Count -ne $allowedCount) {
+                throw "Usage: .\dev.ps1 jetson passage-review pull --date YYYY-MM-DD [--count 6]"
+            }
+            $prepared = [System.Collections.Generic.List[object]]::new()
+            $done = $false
+            for ($i = 0; $i -lt $count; $i++) {
+                $childOutput = & powershell -NoProfile -ExecutionPolicy Bypass -File $PSCommandPath `
+                    passage-review next --date $dateValue | Out-String
+                if ($LASTEXITCODE -ne 0) {
+                    throw "Could not prepare Passage review item $($i + 1) of $count."
+                }
+                $item = $childOutput | ConvertFrom-Json
+                if ($item.done) {
+                    $done = $true
+                    break
+                }
+                [void]$prepared.Add($item)
+            }
+            [pscustomobject]@{
+                date = $dateValue
+                prepared_count = $prepared.Count
+                done = $done
+                sessions = @($prepared | ForEach-Object { $_.session_id })
+                ready_root = "output/passage/video_reviews"
+            } | ConvertTo-Json -Depth 6
+            break
         }
         if ($reviewAction -eq "next") {
             $dateIndex = $reviewArgs.IndexOf("--date")
@@ -898,7 +945,7 @@ trap - EXIT
                 "--benchmark-sha256", $benchmarkSha,
                 "--selection-integrity", "candidate_blind_navigation",
                 "--claim-next", "--claim-owner", $owner,
-                "--claim-ttl-seconds", "1200"
+                "--claim-ttl-seconds", "7200"
             )) { [void]$planArgs.Add([string]$value) }
             $planText = Invoke-CurrentPassageReviewPlanner `
                 -BenchmarkManifest $benchmark `
@@ -956,29 +1003,53 @@ trap - EXIT
                 catch {}
                 throw
             }
+            $packagePath = Join-Path $repoRoot.Path "output\passage\video_reviews\$sessionId\package.json"
+            if (-not (Test-Path -LiteralPath $packagePath -PathType Leaf)) {
+                throw "Passage review package metadata is missing after prepare: $packagePath"
+            }
+            $package = Get-Content -LiteralPath $packagePath -Raw -Encoding UTF8 | ConvertFrom-Json
             [pscustomobject]@{
                 date = $dateValue
                 done = $false
                 session_id = $sessionId
                 video = "output/passage/video_reviews/$sessionId/review.mp4"
                 session_dir = "output/passage/video_reviews/$sessionId"
+                duration_seconds = $package.video.duration_seconds
+                frame_count = $package.video.frame_count
             } | ConvertTo-Json -Depth 4
             break
         }
         if ($reviewAction -eq "save") {
             $sessionIndex = $reviewArgs.IndexOf("--session")
             $decisionsIndex = $reviewArgs.IndexOf("--decisions")
-            if (
-                $sessionIndex -lt 0 -or $sessionIndex + 1 -ge $reviewArgs.Count -or
-                $decisionsIndex -lt 0 -or $decisionsIndex + 1 -ge $reviewArgs.Count -or
-                $reviewArgs.Count -ne 4
-            ) {
-                throw "Usage: .\dev.ps1 jetson passage-review save --session SESSION_ID --decisions decisions.json"
+            $decisionsJsonIndex = $reviewArgs.IndexOf("--decisions-json")
+            if ($sessionIndex -lt 0 -or $sessionIndex + 1 -ge $reviewArgs.Count) {
+                throw "Usage: .\dev.ps1 jetson passage-review save --session SESSION_ID (--decisions FILE|- | --decisions-json JSON)"
+            }
+            if (($decisionsIndex -ge 0) -eq ($decisionsJsonIndex -ge 0)) {
+                throw "save requires exactly one of --decisions or --decisions-json."
             }
             $sessionId = [string]$reviewArgs[$sessionIndex + 1]
             if ($sessionId -notmatch '^[A-Za-z0-9_.-]+$') { throw "Unsafe session id: $sessionId" }
-            $decisionsPath = Resolve-Path -LiteralPath ([string]$reviewArgs[$decisionsIndex + 1]) -ErrorAction Stop
-            $decisionJson = Get-Content -LiteralPath $decisionsPath -Raw -Encoding UTF8
+            if ($decisionsJsonIndex -ge 0) {
+                if ($decisionsJsonIndex + 1 -ge $reviewArgs.Count) {
+                    throw "--decisions-json requires a JSON value."
+                }
+                $decisionJson = [string]$reviewArgs[$decisionsJsonIndex + 1]
+            }
+            else {
+                if ($decisionsIndex + 1 -ge $reviewArgs.Count) {
+                    throw "--decisions requires a file path or '-' for stdin."
+                }
+                $decisionSource = [string]$reviewArgs[$decisionsIndex + 1]
+                if ($decisionSource -eq "-") {
+                    $decisionJson = [Console]::In.ReadToEnd()
+                }
+                else {
+                    $decisionsPath = Resolve-Path -LiteralPath $decisionSource -ErrorAction Stop
+                    $decisionJson = Get-Content -LiteralPath $decisionsPath -Raw -Encoding UTF8
+                }
+            }
             $decisionPayload = $decisionJson | ConvertFrom-Json
             $decisionRows = if ($decisionPayload -is [System.Array]) {
                 @($decisionPayload)

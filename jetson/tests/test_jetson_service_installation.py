@@ -420,6 +420,19 @@ def test_passage_review_next_chooses_transport_automatically() -> None:
     assert '"--session", $localSource' in front_door
     assert "passage-video prepare --session $sessionId --selection-integrity $selection" in front_door
     assert 'session_dir = "output/passage/video_reviews/$sessionId"' in front_door
+    assert "duration_seconds = $package.video.duration_seconds" in front_door
+    assert "frame_count = $package.video.frame_count" in front_door
+
+
+def test_passage_review_pull_is_a_simple_background_buffer_over_next() -> None:
+    front_door = (ROOT / "jetson/deploy/jetson.ps1").read_text(encoding="utf-8")
+
+    assert 'if ($reviewAction -eq "pull")' in front_door
+    assert 'passage-review next --date $dateValue' in front_door
+    assert '$count = 6' in front_door
+    assert '$count -gt 24' in front_door
+    assert 'ready_root = "output/passage/video_reviews"' in front_door
+    assert '"--claim-ttl-seconds", "7200"' in front_door
 
 
 def test_passage_review_save_wires_labels_before_finishing_and_cleanup() -> None:
@@ -434,6 +447,8 @@ def test_passage_review_save_wires_labels_before_finishing_and_cleanup() -> None
     assert '"wire-benchmark"' in save
     assert '"finish-review"' in save
     assert '"retire"' in save
+    assert '"--decisions-json"' in save
+    assert '[Console]::In.ReadToEnd()' in save
     assert save.index('"wire-benchmark"') < save.index('"finish-review"') < save.index('"retire"')
 
 

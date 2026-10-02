@@ -81,22 +81,23 @@ Use one front door:
 The normal loop is deliberately small:
 
 ```powershell
-# 1. Get one unfinished session. This checks inventory, claims it, and pulls review.mp4.
-.\dev.ps1 jetson passage-review next --date 2026-10-01
+# 1. Keep a small local queue filling in a background terminal.
+.\dev.ps1 jetson passage-review pull --date 2026-10-01 --count 6
 
-# 2. Review it however you want, then save the decisions for the whole session.
-.\dev.ps1 jetson passage-review save --session <session-id> --decisions decisions.json
+# 2. Review any output/passage/video_reviews/<session>/review.mp4 that is ready,
+#    then save that session directly.
+.\dev.ps1 jetson passage-review save --session <session-id> --decisions-json '{"decisions":[...]}'
 ```
 
-Then call `next` again. Stop when it returns `done: true`. There is no separate inventory, focus, freeze or cleanup step in the normal agent loop.
+`pull` prepares sessions one after another, so when it runs in a background terminal the first `review.mp4` can be reviewed while later sessions are still downloading/preparing. When the local queue gets low, start another `pull`. Stop when a pull reports `done: true` and there are no local review packages left. There is no separate inventory, focus, freeze or cleanup step in the normal agent loop.
 
-`next` is candidate-blind by default. It compares the retained Jetson recordings with canonical review state and the current benchmark, skips sessions already completed/frozen, leases one unfinished session so parallel agents do not duplicate it, and prepares one local `review.mp4`. Transport is automatic: small recordings are pulled once as the original camera pair and encoded on the laptop (hardware H.264 when available); unusually large recordings are compacted on the Jetson before transfer. The reviewer does not choose or manage this. Metadata may locate evidence; pixels decide truth.
+`pull` is candidate-blind by default. It repeatedly compares retained Jetson recordings with canonical review state and the current benchmark, skips sessions already completed/frozen, leases unfinished sessions so parallel reviewers do not duplicate them, and prepares local `review.mp4` packages. Transport is automatic: small recordings are pulled once as the original camera pair and encoded on the laptop (hardware H.264 when available); unusually large recordings are compacted on the Jetson before transfer. The reviewer does not choose or manage this. Metadata may locate evidence; pixels decide truth.
 
 On the current laptop/Jetson pair, a representative ~13 MiB source session dropped from about **13.6 s** with the old Jetson-render path to about **9 s end-to-end** with raw pull plus local preparation. A much larger session was faster through the compact Jetson path (**~10.3 s** versus **~18 s** raw/local), which is why transport is selected automatically rather than forcing either strategy globally.
 
 `review.mp4` is side-by-side **inside-left / outside-right**. The measured default is 480 px per camera because it substantially reduced media cost without hurting the tested doorway decisions. The agent may use any normal repo/media tools it wants if it needs a closer look; Passage does not prescribe a second review flow.
 
-A save file is intentionally small. Labels default to `action: label`; unresolved evidence uses `action: defer` instead of invented truth:
+Save decisions are intentionally small. Inline JSON is the normal path, so an agent does not need to create a temporary file for every session. `--decisions <file>` and `--decisions -` (stdin) remain available. Labels default to `action: label`; unresolved evidence uses `action: defer` instead of invented truth:
 
 ```json
 {
@@ -114,10 +115,10 @@ A save file is intentionally small. Labels default to `action: label`; unresolve
 Use this as the normal prompt and replace the date/range:
 
 ```text
-Review Passage recordings for [DATE OR DATE RANGE]. Repeat `next -> review -> save` until the tool says the date is done. Use any normal repo/media tools you need. Work candidate-blind: metadata can help find evidence, pixels decide truth, and ambiguous evidence is deferred instead of guessed. Real footage is evaluation only, never training.
+Review Passage recordings for [DATE OR DATE RANGE]. Keep `passage-review pull --date <date> --count 6` running in a background terminal so several local review videos stay buffered. Review any ready `output/passage/video_reviews/<session>/review.mp4` while later sessions continue downloading, then save each finished session with `passage-review save --session <id> --decisions-json <json>`. Start another pull when the local queue gets low. Stop when pull says `done: true` and the local queue is empty. Use any normal repo/media tools you need. Work candidate-blind: metadata can help find evidence, pixels decide truth, and ambiguous evidence is deferred instead of guessed. Real footage is evaluation only, never training.
 ```
 
-For a date range, finish the oldest retained/requested day first unless there is a practical reason to split distinct days across subagents. Multiple agents may also work one day safely because `next` uses session leases.
+For a date range, finish the oldest retained/requested day first unless there is a practical reason to split distinct days across subagents. Multiple agents may also work one day safely because `pull` uses session leases.
 
 ### Review truth and storage
 
@@ -133,7 +134,7 @@ Keep these boundaries:
 
 Bounding boxes, pose, SFSORT and timing are navigation/replay evidence, not labels. A crossing needs visible transfer evidence across the doorway views. Sparse or ambiguous evidence must not become `no_crossing`. Real footage is evaluation/diagnostic/benchmark evidence only and must never train, fine-tune, calibrate or select the Passage model.
 
-The low-level `review`, `video`, batch, image-sheet, map-time, cleanup and promotion commands remain available for debugging/recovery and tests. Normal agents should not need to learn them; `next` and `save` are the review interface.
+The low-level `next`, `review`, `video`, image-sheet, map-time, cleanup and promotion commands remain available for debugging/recovery and tests. Normal agents should not need to learn them; `pull` and `save` are the review interface.
 
 ## Canonical real benchmark
 
