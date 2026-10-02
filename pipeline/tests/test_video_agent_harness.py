@@ -19,6 +19,7 @@ from pipeline.validation.video_agent_harness import (
     day_plan,
     defer_review,
     exhaustive_review,
+    init_review_state,
     label_review_batch,
     label_review,
     metadata_inspect,
@@ -27,6 +28,7 @@ from pipeline.validation.video_agent_harness import (
     plan_from_samples,
     plan_from_safe_samples,
     promote_passage_review,
+    wire_passage_benchmark_truth,
     refine_review_batch,
     release_review_claims_by_owner,
     resolve_deferred_by_reason,
@@ -537,6 +539,8 @@ def test_day_plan_prioritizes_passage_events_but_keeps_no_event_activity(tmp_pat
             "passage_events": [],
         },
     }), encoding="utf-8")
+    (active / "camera_a.mp4").write_bytes(b"inside")
+    (active / "camera_b.mp4").write_bytes(b"outside-data")
     (quiet / "manifest.json").write_text(json.dumps({
         "duration_seconds": 40,
         "review_summary": {"has_people": False, "peak_people": 0, "passage_events": []},
@@ -557,6 +561,7 @@ def test_day_plan_prioritizes_passage_events_but_keeps_no_event_activity(tmp_pat
     assert result["summary"]["certified_session_count"] == 1
     assert [row["kind"] for row in result["candidates"]] == ["person_activity_without_passage"]
     assert result["summary"]["actionable_candidate_count"] == 1
+    assert result["next_action"]["source_bytes"] == len(b"inside") + len(b"outside-data")
     certified = next(row for row in result["sessions"] if row["session_id"] == event.name)
     assert certified["passage_event_window_count"] == 1
 
@@ -597,6 +602,174 @@ def test_day_plan_does_not_repeat_already_reviewed_passage_events(tmp_path: Path
     event_candidates = [row for row in result["candidates"] if row["kind"] == "passage_event"]
     assert len(event_candidates) == 1
     assert [event["event_id"] for event in event_candidates[0]["events"]] == ["p2"]
+
+
+def test_day_plan_treats_frozen_review_as_complete_without_manifest_membership(tmp_path: Path) -> None:
+    root = tmp_path / "recordings"
+    session = root / "20260924_090000_frozen"
+    session.mkdir(parents=True)
+    (session / "manifest.json").write_text(json.dumps({
+        "duration_seconds": 20,
+        "review_summary": {
+            "has_people": True,
+            "peak_people": 1,
+            "first_person_at_seconds": 2,
+            "last_person_at_seconds": 12,
+            "passage_events": [],
+        },
+    }), encoding="utf-8")
+    review_dir = tmp_path / "reviews" / session.name
+    review_dir.mkdir(parents=True)
+    (review_dir / "review.json").write_text(json.dumps({
+        "review": {"selection_integrity": "candidate_blind_navigation"},
+        "reviewed_intervals": [{"start_seconds": 1.0, "end_seconds": 3.0}],
+        "findings": [{
+            "case_id": "negative-1",
+            "status": "reviewed",
+            "truth": "no_crossing",
+            "start_seconds": 1.0,
+            "end_seconds": 3.0,
+        }],
+    }), encoding="utf-8")
+    (review_dir / "frozen_truth.json").write_text("{}", encoding="utf-8")
+
+    result = day_plan(
+        root,
+        date="2026-09-24",
+        benchmark_manifest=None,
+        review_root=tmp_path / "reviews",
+        selection_integrity="candidate_blind_navigation",
+    )
+
+    assert result["summary"]["certified_session_count"] == 1
+    assert result["candidates"] == []
+
+
+def test_init_review_state_creates_only_authoritative_review_json(tmp_path: Path) -> None:
+    session = tmp_path / "20260924_090000_init"
+    session.mkdir()
+    _write_video(session / "camera_a.mp4", fps=10.0, frames=20)
+    _write_video(session / "camera_b.mp4", fps=10.0, frames=20, offset=20)
+    review_root = tmp_path / "reviews"
+
+    result = init_review_state(session, review_root=review_root)
+
+    review_dir = review_root / session.name
+    assert Path(result["review_path"]) == review_dir / "review.json"
+    assert result["resumed"] is False
+    assert sorted(path.name for path in review_dir.iterdir()) == ["review.json"]
+    saved = json.loads((review_dir / "review.json").read_text(encoding="utf-8"))
+    assert saved["review"]["selection_integrity"] == "candidate_blind_navigation"
+    assert saved["findings"] == []
+
+
+def test_wire_passage_benchmark_truth_derives_aggregate_eligibility(tmp_path: Path) -> None:
+    session = tmp_path / "20261001_120000_abcdef12"
+    session.mkdir()
+    _write_video(session / "camera_a.mp4", fps=15.0, frames=30)
+    _write_video(session / "camera_b.mp4", fps=15.0, frames=30, offset=20)
+    review_root = tmp_path / "reviews"
+    state = init_review_state(session, review_root=review_root)
+    review = Path(state["review_path"])
+    label_review(
+        review,
+        truth="entry",
+        start_seconds=0.5,
+        end_seconds=1.0,
+        camera_role="both",
+    )
+    truth = tmp_path / "frozen_truth.json"
+    promote_passage_review(review, truth, require_provenance=True)
+    manifest = tmp_path / "manifest.json"
+    manifest.write_text(json.dumps({"sessions": []}), encoding="utf-8")
+
+    result = wire_passage_benchmark_truth(
+        truth,
+        source_dir=session,
+        manifest_path=manifest,
+        ground_truth_dir=tmp_path / "ground_truth",
+    )
+
+    assert result["aggregate_metrics"] is True
+    saved = json.loads(manifest.read_text(encoding="utf-8"))
+    row = saved["sessions"][0]
+    assert row["session_id"] == session.name
+    assert row["aggregate_metrics"] is True
+    assert "entry" in row["source_tags"]
+    assert "candidate_output_hidden" in row["source_tags"]
+
+
+def test_wire_passage_benchmark_truth_keeps_low_rate_review_diagnostic(tmp_path: Path) -> None:
+    session = tmp_path / "20261001_120100_abcdef34"
+    session.mkdir()
+    _write_video(session / "camera_a.mp4", fps=2.0, frames=12)
+    _write_video(session / "camera_b.mp4", fps=2.0, frames=12, offset=20)
+    state = init_review_state(session, review_root=tmp_path / "reviews")
+    review = Path(state["review_path"])
+    label_review(
+        review,
+        truth="no_crossing",
+        start_seconds=0.5,
+        end_seconds=1.5,
+        camera_role="both",
+    )
+    truth = tmp_path / "frozen_truth.json"
+    promote_passage_review(review, truth, require_provenance=True)
+    manifest = tmp_path / "manifest.json"
+    manifest.write_text(json.dumps({"sessions": []}), encoding="utf-8")
+
+    result = wire_passage_benchmark_truth(
+        truth,
+        source_dir=session,
+        manifest_path=manifest,
+        ground_truth_dir=tmp_path / "ground_truth",
+    )
+
+    assert result["aggregate_metrics"] is False
+    row = json.loads(manifest.read_text(encoding="utf-8"))["sessions"][0]
+    assert row["aggregate_metrics"] is False
+    assert "below the 10 FPS aggregate floor" in row["aggregation_note"]
+
+
+def test_completed_deferred_review_is_not_requeued(tmp_path: Path) -> None:
+    root = tmp_path / "recordings"
+    session = root / "20260924_090000_unknown"
+    session.mkdir(parents=True)
+    _write_video(session / "camera_a.mp4", fps=10.0, frames=20)
+    _write_video(session / "camera_b.mp4", fps=10.0, frames=20, offset=20)
+    (session / "manifest.json").write_text(json.dumps({
+        "duration_seconds": 2.0,
+        "review_summary": {
+            "has_people": True,
+            "peak_people": 1,
+            "first_person_at_seconds": 0.2,
+            "last_person_at_seconds": 1.8,
+            "passage_events": [],
+        },
+    }), encoding="utf-8")
+    reviews = tmp_path / "reviews"
+    state = init_review_state(session, review_root=reviews)
+    apply_review_decisions(
+        Path(state["review_path"]),
+        decisions=[{
+            "action": "defer",
+            "start_seconds": 0.2,
+            "end_seconds": 1.8,
+            "reason": "ambiguous",
+        }],
+        complete=True,
+    )
+
+    result = day_plan(
+        root,
+        date="2026-09-24",
+        benchmark_manifest=None,
+        review_root=reviews,
+        selection_integrity="candidate_blind_navigation",
+    )
+
+    assert result["summary"]["completed_review_session_count"] == 1
+    assert result["candidates"] == []
 
 
 def test_day_plan_can_filter_to_candidate_blind_navigation(tmp_path: Path) -> None:

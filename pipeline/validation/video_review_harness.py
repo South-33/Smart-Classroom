@@ -9,6 +9,7 @@ Authoritative review state stays in the existing Passage review workflow.
 from __future__ import annotations
 
 import argparse
+import functools
 import hashlib
 import json
 import math
@@ -141,6 +142,17 @@ def _ffmpeg() -> str:
     return value
 
 
+@functools.lru_cache(maxsize=8)
+def _ffmpeg_has_encoder(name: str) -> bool:
+    completed = subprocess.run(
+        [_ffmpeg(), "-hide_banner", "-encoders"],
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    return completed.returncode == 0 and name in completed.stdout
+
+
 def prepare_review_video(
     session: Path,
     output_dir: Path,
@@ -148,6 +160,7 @@ def prepare_review_video(
     camera_width: int = 480,
     crf: int = 24,
     preset: str = "veryfast",
+    encoder: str = "auto",
     overwrite: bool = False,
     selection_integrity: str | None = None,
 ) -> dict[str, Any]:
@@ -158,6 +171,8 @@ def prepare_review_video(
     allowed_presets = {"ultrafast", "superfast", "veryfast", "faster", "fast", "medium", "slow"}
     if preset not in allowed_presets:
         raise ValueError("unsupported x264 preset")
+    if encoder not in {"auto", "libx264", "h264_nvenc"}:
+        raise ValueError("encoder must be auto, libx264, or h264_nvenc")
     session = session.resolve()
     output_dir = output_dir.resolve()
     if not session.is_dir():
@@ -171,6 +186,9 @@ def prepare_review_video(
         raise ValueError("paired cameras have different encoded frame counts")
     target_width = min(camera_width, int(inside_meta["width"]), int(outside_meta["width"]))
     timing = _timing_summary(session)
+    selected_encoder = "h264_nvenc" if encoder == "auto" and _ffmpeg_has_encoder("h264_nvenc") else encoder
+    if selected_encoder == "auto":
+        selected_encoder = "libx264"
 
     package_path = output_dir / PACKAGE_FILENAME
     video_path = output_dir / VIDEO_FILENAME
@@ -188,6 +206,7 @@ def prepare_review_video(
                 and int(encode.get("camera_width", -1)) == target_width
                 and int(encode.get("crf", -1)) == crf
                 and str(encode.get("preset") or "") == preset
+                and str(encode.get("codec") or "") == selected_encoder
             ):
                 prior["cache_reused"] = True
                 prior["last_used_unix"] = time.time()
@@ -205,10 +224,26 @@ def prepare_review_video(
         _ffmpeg(), "-y", "-hide_banner", "-loglevel", "error",
         "-i", str(inside), "-i", str(outside),
         "-filter_complex", filter_graph, "-map", "[v]", "-an",
-        "-c:v", "libx264", "-preset", preset, "-crf", str(crf),
-        "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(temporary),
     ]
+    if selected_encoder == "h264_nvenc":
+        command += [
+            "-c:v", "h264_nvenc", "-preset", "p4", "-tune", "hq",
+            "-rc", "vbr", "-cq", str(min(51, crf + 4)), "-b:v", "0",
+        ]
+    else:
+        command += ["-c:v", "libx264", "-preset", preset, "-crf", str(crf)]
+    command += ["-pix_fmt", "yuv420p", "-movflags", "+faststart", str(temporary)]
     completed = subprocess.run(command, check=False, capture_output=True, text=True)
+    if completed.returncode and encoder == "auto" and selected_encoder == "h264_nvenc":
+        selected_encoder = "libx264"
+        command = [
+            _ffmpeg(), "-y", "-hide_banner", "-loglevel", "error",
+            "-i", str(inside), "-i", str(outside),
+            "-filter_complex", filter_graph, "-map", "[v]", "-an",
+            "-c:v", "libx264", "-preset", preset, "-crf", str(crf),
+            "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(temporary),
+        ]
+        completed = subprocess.run(command, check=False, capture_output=True, text=True)
     if completed.returncode:
         temporary.unlink(missing_ok=True)
         raise RuntimeError(f"ffmpeg review encode failed: {completed.stderr.strip()}")
@@ -232,7 +267,8 @@ def prepare_review_video(
             "layout": "left=inside,right=outside",
         },
         "encode": {
-            "codec": "h264/libx264",
+            "codec": selected_encoder,
+            "encoder_requested": encoder,
             "crf": crf,
             "preset": preset,
             "camera_width": target_width,
@@ -470,6 +506,8 @@ def package_inventory(root: Path) -> dict[str, Any]:
 
 def stage_agent_workspace(package_path: Path, workspace: Path, *, overwrite: bool = False) -> dict[str, Any]:
     package_file, package = _load_package(package_path)
+    package["last_used_unix"] = time.time()
+    _write_json(package_file, package)
     source_video = package_file.parent / str((package.get("video") or {}).get("path") or VIDEO_FILENAME)
     workspace = workspace.resolve()
     if workspace.exists() and any(workspace.iterdir()) and not overwrite:
@@ -492,6 +530,7 @@ def stage_agent_workspace(package_path: Path, workspace: Path, *, overwrite: boo
         "transport": transport,
         "visible_files": [VIDEO_FILENAME],
         "package": str(package_file),
+        "disposable_workspace": True,
     }
 
 
@@ -539,6 +578,49 @@ def clean_packages(
     }
 
 
+def retire_package(root: Path, session_id: str, *, dry_run: bool = False) -> dict[str, Any]:
+    """Remove exactly one marked disposable package after durable review/freeze."""
+    if not session_id or any(
+        ch not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.-"
+        for ch in session_id
+    ):
+        raise ValueError("session_id contains unsafe characters")
+    root = root.resolve()
+    directory = root / session_id
+    package_path = directory / PACKAGE_FILENAME
+    if not package_path.is_file():
+        return {
+            "root": str(root),
+            "session_id": session_id,
+            "dry_run": dry_run,
+            "removed": False,
+            "removed_bytes": 0,
+            "reason": "package_not_present",
+        }
+    try:
+        package = json.loads(package_path.read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError, TypeError) as exc:
+        raise ValueError(f"cannot retire invalid package metadata: {package_path}") from exc
+    if (
+        package.get("kind") != "passage_video_native_review_package"
+        or package.get("disposable_review_cache") is not True
+    ):
+        raise ValueError(f"refusing to retire unmarked directory: {directory}")
+    if str(package.get("session_id") or "") != session_id:
+        raise ValueError(f"package session mismatch in {package_path}")
+    removed_bytes = _directory_bytes(directory)
+    if not dry_run:
+        shutil.rmtree(directory)
+    return {
+        "root": str(root),
+        "session_id": session_id,
+        "dry_run": dry_run,
+        "removed": True,
+        "removed_bytes": removed_bytes,
+        "reason": "durable_review_complete",
+    }
+
+
 def _compact_prepare(package: Mapping[str, Any]) -> dict[str, Any]:
     timing = package.get("timing") or {}
     return {
@@ -558,17 +640,10 @@ def _compact_prepare(package: Mapping[str, Any]) -> dict[str, Any]:
 
 def agent_prompt() -> str:
     return (
-        "Review Passage from pixels. In review.mp4, LEFT=inside and RIGHT=outside. "
-        "Start with the whole-video overview, but decide for yourself whether any interval needs "
-        "denser temporal inspection. If useful, call `.\\dev.ps1 validate passage video refine` on the interval and "
-        "choose `--inspection-fps` anywhere from 2 to 30; 8 FPS is only the measured default, "
-        "not a requirement. Lower or higher density is allowed when the evidence calls for it. "
-        "A crossing needs coherent threshold traversal supported across the paired views; "
-        "one-sided appearance/disappearance or visual resemblance alone is insufficient. "
-        "Ambiguous or unusable evidence stays UNKNOWN/deferred. Overview player seconds are the "
-        "truth clock; map slowed-refinement timestamps with `.\\dev.ps1 validate passage video map-refine-time` before "
-        "labeling. Do not inspect candidate output or frozen truth before a candidate-blind visual "
-        "decision. Keep tooling feedback short and concrete when something is slow, confusing, or missing."
+        "Review Passage from pixels. LEFT is inside and RIGHT is outside. "
+        "Use whatever media tools you need. "
+        "Record entry, exit, no_crossing, or defer when the evidence is ambiguous. "
+        "Work candidate-blind and do not use real footage for training."
     )
 
 
@@ -582,6 +657,7 @@ def main() -> None:
     p.add_argument("--camera-width", type=int, default=480)
     p.add_argument("--crf", type=int, default=24)
     p.add_argument("--preset", default="veryfast")
+    p.add_argument("--encoder", choices=("auto", "libx264", "h264_nvenc"), default="auto")
     p.add_argument("--overwrite", action="store_true")
     p.add_argument("--selection-integrity")
     p.add_argument("--full", action="store_true")
@@ -620,6 +696,11 @@ def main() -> None:
     p.add_argument("--max-total-gb", type=float, default=4.0)
     p.add_argument("--dry-run", action="store_true")
 
+    p = sub.add_parser("retire", help="delete one marked disposable package after durable review/freeze")
+    p.add_argument("--root", type=Path, required=True)
+    p.add_argument("--session", required=True)
+    p.add_argument("--dry-run", action="store_true")
+
     args = parser.parse_args()
     if args.command == "prepare":
         result = prepare_review_video(
@@ -628,6 +709,7 @@ def main() -> None:
             camera_width=args.camera_width,
             crf=args.crf,
             preset=args.preset,
+            encoder=args.encoder,
             overwrite=args.overwrite,
             selection_integrity=args.selection_integrity,
         )
@@ -657,13 +739,15 @@ def main() -> None:
         print(json.dumps(stage_agent_workspace(args.package, args.workspace, overwrite=args.overwrite), indent=2))
     elif args.command == "prompt":
         print(agent_prompt())
-    else:
+    elif args.command == "clean":
         print(json.dumps(clean_packages(
             args.root,
             max_age_hours=args.max_age_hours,
             max_total_bytes=int(max(0.0, args.max_total_gb) * 1024 * 1024 * 1024),
             dry_run=args.dry_run,
         ), indent=2))
+    else:
+        print(json.dumps(retire_package(args.root, args.session, dry_run=args.dry_run), indent=2))
 
 
 if __name__ == "__main__":

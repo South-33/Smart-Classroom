@@ -382,9 +382,12 @@ def test_passage_review_planner_streams_current_benchmark_without_syncing_checko
 
     assert "function Invoke-CurrentPassageReviewPlanner" in front_door
     assert '"/tmp/smartcampus-passage-review-benchmark-' in front_door
+    assert '"/tmp/smartcampus-passage-review-result-' in front_door
     assert '$Arguments + @("--benchmark-manifest", $remoteTemp)' in front_door
     assert 'Invoke-CurrentPassageReviewPlanner `' in front_door
-    assert 'Command = "rm -f $(Quote-BashArgument $remoteTemp)"' in front_door
+    assert "[switch]$CaptureOutput" in front_door
+    assert 'Command = "rm -f $(Quote-BashArgument $remoteTemp)' in front_door
+    assert "Remove-Item -LiteralPath $localResult -Force" in front_door
 
 
 def test_passage_video_transport_is_temporary_and_separate_from_review_truth() -> None:
@@ -397,6 +400,41 @@ def test_passage_video_transport_is_temporary_and_separate_from_review_truth() -
     assert 'Command = "rm -rf $(Quote-BashArgument $remoteTransport)"' in front_door
     assert '"output\\passage\\video_reviews"' in front_door
     assert "Video review package: output/passage/video_reviews/$SessionId/review.mp4" in front_door
+    assert "function Invoke-LocalPassageVideoCache" in front_door
+    assert '"--max-age-hours", "48"' in front_door
+    assert '"--max-total-gb", "4"' in front_door
+    assert '"retire"' in front_door
+    assert '"--session", $sessionId' in front_door
+
+
+def test_passage_review_next_chooses_transport_automatically() -> None:
+    front_door = (ROOT / "jetson/deploy/jetson.ps1").read_text(encoding="utf-8")
+
+    assert "function Sync-JetsonReviewSource" in front_door
+    assert '"camera_a.mp4"' in front_door
+    assert '"camera_b.mp4"' in front_door
+    assert "$rawLocalThresholdBytes = 48MB" in front_door
+    assert "$sourceBytes -le $rawLocalThresholdBytes" in front_door
+    assert "$localSource = Sync-JetsonReviewSource -SessionId $sessionId" in front_door
+    assert '"prepare",' in front_door
+    assert '"--session", $localSource' in front_door
+    assert "passage-video prepare --session $sessionId --selection-integrity $selection" in front_door
+    assert 'session_dir = "output/passage/video_reviews/$sessionId"' in front_door
+
+
+def test_passage_review_save_wires_labels_before_finishing_and_cleanup() -> None:
+    front_door = (ROOT / "jetson/deploy/jetson.ps1").read_text(encoding="utf-8")
+
+    save_start = front_door.index('if ($reviewAction -eq "save")')
+    save_end = front_door.index('if ($reviewAction -eq "audit")', save_start)
+    save = front_door[save_start:save_end]
+    assert '"apply-review"' in save
+    assert '"promote-passage"' in save
+    assert "Get-PassageBenchmarkSource -SessionId $sessionId" in save
+    assert '"wire-benchmark"' in save
+    assert '"finish-review"' in save
+    assert '"retire"' in save
+    assert save.index('"wire-benchmark"') < save.index('"finish-review"') < save.index('"retire"')
 
 
 def test_model_preparation_has_exclusive_cuda_ownership_and_restores_engine() -> None:

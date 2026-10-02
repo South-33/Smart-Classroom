@@ -20,7 +20,8 @@ def test_public_passage_cli_is_small_and_product_oriented(capsys):
         cli.main(["--help"])
     assert error.value.code == 0
     output = capsys.readouterr().out
-    for command in ("status", "review", "video", "label", "bench", "train"):
+    assert "{status,bench,train}" in output
+    for command in ("status", "bench", "train"):
         assert command in output
     for retired in ("research", "authorize-train", "reconstruct", "train-cardinality"):
         assert retired not in output

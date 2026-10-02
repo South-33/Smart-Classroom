@@ -711,7 +711,10 @@ def audit_installed_suite(
             trace_status = "trace_dir_without_report"
             warnings.append(f"{session_id}: trace directory exists without report.json")
         else:
-            warnings.append(f"{session_id}: replay trace is not materialized locally")
+            if source_status == "ready":
+                trace_status = "materializable"
+            else:
+                warnings.append(f"{session_id}: replay trace is not materialized locally")
 
         rows.append({
             "session_id": session_id,

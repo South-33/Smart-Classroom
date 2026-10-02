@@ -17,6 +17,7 @@ from pipeline.validation.video_review_harness import (
     package_inventory,
     prepare_review_video,
     refine_review_video,
+    retire_package,
     stage_agent_workspace,
 )
 
@@ -202,6 +203,37 @@ def test_clean_packages_only_removes_marked_disposable_packages(tmp_path: Path) 
     assert package_inventory(root)["package_count"] == 0
 
 
+def test_retire_package_removes_only_matching_marked_session(tmp_path: Path) -> None:
+    root = tmp_path / "video_reviews"
+    session = tmp_path / "session-a"
+    session.mkdir()
+    _write_video(session / "camera_a.mp4")
+    _write_video(session / "camera_b.mp4", offset=20)
+    package_dir = root / session.name
+    prepare_review_video(session, package_dir)
+    unrelated = root / "keep-me"
+    unrelated.mkdir(parents=True)
+    (unrelated / "notes.txt").write_text("not a package", encoding="utf-8")
+
+    dry = retire_package(root, session.name, dry_run=True)
+    assert dry["removed"] is True
+    assert package_dir.is_dir()
+
+    result = retire_package(root, session.name)
+
+    assert result["removed"] is True
+    assert result["removed_bytes"] > 0
+    assert not package_dir.exists()
+    assert unrelated.is_dir()
+
+
+def test_retire_package_is_idempotent_when_cache_is_already_gone(tmp_path: Path) -> None:
+    result = retire_package(tmp_path / "video_reviews", "session-a")
+
+    assert result["removed"] is False
+    assert result["reason"] == "package_not_present"
+
+
 def test_stage_agent_workspace_exposes_only_video(tmp_path: Path) -> None:
     session = tmp_path / "session"
     session.mkdir()
@@ -214,15 +246,33 @@ def test_stage_agent_workspace_exposes_only_video(tmp_path: Path) -> None:
     result = stage_agent_workspace(package_dir, workspace)
 
     assert result["visible_files"] == ["review.mp4"]
+    assert result["disposable_workspace"] is True
     assert sorted(path.name for path in workspace.iterdir()) == ["review.mp4"]
     assert (package_dir / "package.json").is_file()
     assert sorted(path.name for path in package_dir.iterdir()) == ["package.json", "review.mp4"]
 
 
-def test_agent_prompt_preserves_agent_choice_with_measured_defaults() -> None:
+def test_agent_prompt_is_short_and_agent_directed() -> None:
     prompt = agent_prompt()
 
-    assert "decide for yourself" in prompt
-    assert "2 to 30" in prompt
-    assert "8 FPS is only the measured default" in prompt
-    assert "UNKNOWN/deferred" in prompt
+    assert "Review Passage from pixels" in prompt
+    assert "Use whatever media tools you need" in prompt
+    assert "entry, exit, no_crossing, or defer" in prompt
+    assert "candidate-blind" in prompt
+    assert len(prompt) < 400
+
+
+def test_current_benchmark_materialization_uses_canonical_output_roots() -> None:
+    manifest = json.loads(
+        Path("pipeline/validation/ground_truth/passage_current_real_benchmark.json").read_text(
+            encoding="utf-8-sig"
+        )
+    )
+
+    for session in manifest["sessions"]:
+        source_dir = session.get("source_dir")
+        trace_dir = session.get("trace_dir")
+        if source_dir:
+            assert source_dir.startswith("output/passage/benchmark_sources/")
+        if trace_dir:
+            assert trace_dir.startswith("output/passage/replays/")

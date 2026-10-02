@@ -1,0 +1,38 @@
+{
+  "events": [],
+  "hard_negative_intervals": [
+    {
+      "description": "Every saved frame at 15 FPS reviewed candidate-blind. A pink-shirt person walks out of the outside view toward camera-right; the crowded inside scene shows no corresponding arrival through 3.5 s. The lifecycle transfer cue is not a physical crossing.",
+      "end_seconds": 3.5,
+      "start_seconds": 0.0
+    }
+  ],
+  "review": {
+    "candidate_output_opened_before_truth": false,
+    "kind": "video_agent_review",
+    "limits": "Only promoted reviewed findings are certified. Unreviewed spans are not claimed event-free.",
+    "reviewer_kind": "agent_visual_review",
+    "selection_integrity": "candidate_blind_navigation",
+    "source_review": "/home/jetsonnum/SmartCampus2/output/passage/reviews/20260926_090931_5d13d091/review.json"
+  },
+  "schema_version": 1,
+  "session_id": "20260926_090931_5d13d091",
+  "source_videos": {
+    "inside": {
+      "fps": 15.0,
+      "frames": 172,
+      "sha256": "128b381caf0fad8d06759c678ec1b044767fba237242470d8074c121f5b368eb"
+    },
+    "outside": {
+      "fps": 15.0,
+      "frames": 172,
+      "sha256": "d9382aa25f8254629f60d00eb49b117209e8c5bc54a6716bcf97337627badb58"
+    }
+  },
+  "timebase": {
+    "master_camera": "inside",
+    "master_file": "camera_a.mp4",
+    "mode": "paired_media_time",
+    "note": "Paired recorder media. Truth is limited to explicitly reviewed findings promoted from video review."
+  }
+}

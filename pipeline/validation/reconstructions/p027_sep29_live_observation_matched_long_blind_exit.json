@@ -3,7 +3,7 @@
   "mode": "passage-real-failure-reconstruction",
   "case_id": "sep29-live-observation-matched-long-blind-exit",
   "real_evidence": {
-    "source": "output/passage/fresh_blind_sep29/20260929_134622_30e4d0cd/samples.jsonl",
+    "source": "output/passage/benchmark_sources/20260929_134622_30e4d0cd/samples.jsonl",
     "camera_role": "both",
     "interval_ms": {
       "start": 91000.0,

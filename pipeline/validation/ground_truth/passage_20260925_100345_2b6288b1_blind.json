@@ -1,0 +1,38 @@
+{
+  "events": [],
+  "hard_negative_intervals": [
+    {
+      "description": "Every saved frame at native 15 FPS reviewed. One outside person approaches/leaves while two distinct inside occupants remain seated throughout; no cross-camera transfer occurs.",
+      "end_seconds": 7.333,
+      "start_seconds": 0.0
+    }
+  ],
+  "review": {
+    "candidate_output_opened_before_truth": false,
+    "kind": "video_agent_review",
+    "limits": "Only promoted reviewed findings are certified. Unreviewed spans are not claimed event-free.",
+    "reviewer_kind": "agent_visual_review",
+    "selection_integrity": "candidate_blind_navigation",
+    "source_review": "/home/jetsonnum/SmartCampus2/output/passage/reviews/20260925_100345_2b6288b1/review.json"
+  },
+  "schema_version": 1,
+  "session_id": "20260925_100345_2b6288b1",
+  "source_videos": {
+    "inside": {
+      "fps": 15.0,
+      "frames": 166,
+      "sha256": "f0e3a9e5087063be3db0e6d581b46e848aa1fed447ed847e582fc4574ee179e7"
+    },
+    "outside": {
+      "fps": 15.0,
+      "frames": 166,
+      "sha256": "585463c93a7d9012def384439df60e807f3ae13b70b5a4474dc7a37c7cc64883"
+    }
+  },
+  "timebase": {
+    "master_camera": "inside",
+    "master_file": "camera_a.mp4",
+    "mode": "paired_media_time",
+    "note": "Paired recorder media. Truth is limited to explicitly reviewed findings promoted from video review."
+  }
+}

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 from unittest.mock import patch
@@ -387,6 +388,48 @@ def test_benchmark_audit_validates_review_and_replay_source_binding(tmp_path: Pa
     assert result["sessions"][0]["trace_source_hash_match"] is True
     assert result["sessions"][0]["quality_tier"] == "explicit_candidate_hidden"
     assert result["aggregate_quality_issue_count"] == 0
+
+
+def test_benchmark_audit_accepts_unmaterialized_replay_when_source_is_ready(tmp_path: Path) -> None:
+    session_id = "materializable"
+    source = tmp_path / session_id
+    source.mkdir()
+    inside = source / "camera_a.mp4"
+    outside = source / "camera_b.mp4"
+    inside.write_bytes(b"inside-source")
+    outside.write_bytes(b"outside-source")
+    inside_sha = hashlib.sha256(inside.read_bytes()).hexdigest()
+    outside_sha = hashlib.sha256(outside.read_bytes()).hexdigest()
+    truth = tmp_path / "truth-materializable.json"
+    truth.write_text(json.dumps({
+        "session_id": session_id,
+        "events": [],
+        "hard_negative_intervals": [],
+        "review": {
+            "kind": "video_agent_review",
+            "reviewer_kind": "agent_visual_review",
+            "candidate_output_opened_before_truth": False,
+            "selection_integrity": "candidate_blind_navigation",
+        },
+        "source_videos": {
+            "inside": {"sha256": inside_sha, "fps": 15.0, "frames": 10},
+            "outside": {"sha256": outside_sha, "fps": 15.0, "frames": 10},
+        },
+    }), encoding="utf-8")
+    manifest = _write_manifest(tmp_path, [{
+        "session_id": session_id,
+        "split": "diagnostic",
+        "source_dir": str(source),
+        "trace_dir": str(tmp_path / "not-yet-materialized"),
+        "ground_truth": str(truth),
+    }])
+
+    result = audit_installed_suite(manifest_path=manifest)
+
+    assert result["valid"] is True
+    assert result["warnings"] == []
+    assert result["sessions"][0]["source_status"] == "ready"
+    assert result["sessions"][0]["trace_status"] == "materializable"
 
 
 def test_benchmark_audit_rejects_candidate_seen_or_low_rate_from_aggregate(tmp_path: Path) -> None:

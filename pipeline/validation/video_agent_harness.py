@@ -956,8 +956,21 @@ def day_plan(
         session_id = str(row["session_id"])
         review_files = sorted(review_root.glob(f"{session_id}*/review.json")) if review_root.is_dir() else []
         packet_exists = bool(review_files)
-        if session_id in certified:
+        frozen_review_truth = any((path.parent / "frozen_truth.json").is_file() for path in review_files)
+        sweep_complete = False
+        for review_file in review_files:
+            try:
+                saved = _json(review_file)
+            except (OSError, ValueError, TypeError):
+                continue
+            sweep = saved.get("sweep") if isinstance(saved.get("sweep"), Mapping) else {}
+            if str(sweep.get("status") or "") == "complete":
+                sweep_complete = True
+                break
+        if session_id in certified or frozen_review_truth:
             review_status = "certified"
+        elif sweep_complete:
+            review_status = "complete"
         elif packet_exists:
             review_status = "review_started"
         else:
@@ -1107,7 +1120,7 @@ def day_plan(
                 "events": [event],
             })
         session_row["passage_event_window_count"] = len(event_windows)
-        if review_status == "certified":
+        if review_status == "certified" or (review_status == "complete" and not include_deferred):
             continue
         for event_window in event_windows:
             pending_events = [
@@ -1212,7 +1225,7 @@ def day_plan(
                 "needs_deep_metadata": bool(samples_path.is_file()),
             })
 
-    review_status_rank = {"unreviewed": 0, "review_started": 1, "certified": 2}
+    review_status_rank = {"unreviewed": 0, "review_started": 1, "complete": 2, "certified": 3}
     candidates.sort(key=lambda row: (
         -int(row["priority"]),
         review_status_rank.get(str(row.get("review_status") or ""), 1),
@@ -1352,6 +1365,15 @@ def day_plan(
                 "view": "auto",
             }
     next_candidate = candidates[0] if candidates else None
+    next_source_bytes: int | None = None
+    if next_candidate is not None and next_candidate.get("session"):
+        try:
+            next_source_bytes = sum(
+                int(path.stat().st_size)
+                for _label, path in _session_videos(Path(str(next_candidate["session"])))
+            )
+        except (OSError, ValueError, RuntimeError):
+            next_source_bytes = None
     visible_sessions = sessions
     visible_catalog_summary = dict(catalog_result["summary"])
     if blind_navigation:
@@ -1398,6 +1420,7 @@ def day_plan(
                 int(row.get("resolved_deferred_interval_count") or 0) for row in sessions
             ),
             "certified_session_count": sum(row["review_status"] == "certified" for row in sessions),
+            "completed_review_session_count": sum(row["review_status"] == "complete" for row in sessions),
             "review_started_session_count": sum(row["review_status"] == "review_started" for row in sessions),
             "unreviewed_person_session_count": sum(
                 row["review_status"] == "unreviewed" and bool(row.get("has_people")) for row in sessions
@@ -1432,6 +1455,7 @@ def day_plan(
                 **dict(next_candidate["suggested_inspect"]),
                 "candidate_kind": next_candidate["kind"],
                 "selection_integrity": next_candidate["selection_integrity"],
+                **({"source_bytes": next_source_bytes} if next_source_bytes is not None else {}),
                 **({"claim": next_candidate["claim"]} if next_candidate.get("claim") else {}),
             }
             if next_candidate is not None
@@ -3973,6 +3997,40 @@ def _review_draft(
     return str(path.resolve())
 
 
+def init_review_state(
+    session: Path,
+    *,
+    review_root: Path | None = None,
+    selection_integrity: str = "candidate_blind_navigation",
+) -> dict[str, Any]:
+    """Create/resume authoritative review state without rendering image evidence."""
+    session = session.resolve()
+    if not session.is_dir():
+        raise FileNotFoundError(session)
+    review_root = (
+        review_root.resolve()
+        if review_root is not None
+        else (_REPO_ROOT / "output" / "passage" / "reviews").resolve()
+    )
+    review_dir = review_root / session.name
+    review_dir.mkdir(parents=True, exist_ok=True)
+    existed = (review_dir / "review.json").is_file()
+    fingerprints = _packet_source_fingerprints(session, mode="blind")
+    review_path = Path(_review_draft(
+        review_dir,
+        session,
+        fingerprints,
+        mode="blind",
+        selection_integrity=selection_integrity,
+    ))
+    return {
+        "session_id": session.name,
+        "review_path": str(review_path),
+        "selection_integrity": selection_integrity,
+        "resumed": existed,
+    }
+
+
 def label_review(
     review_path: Path,
     *,
@@ -4391,6 +4449,7 @@ def apply_review_decisions(
     decisions: Sequence[Mapping[str, Any]],
     selection_integrity: str | None = None,
     release_claim: bool = False,
+    complete: bool = False,
 ) -> dict[str, Any]:
     """Apply several decisions to one authoritative review in one process."""
     if not decisions:
@@ -4474,6 +4533,13 @@ def apply_review_decisions(
         else:
             raise ValueError(f"decision {index} has invalid action: {action!r}")
         receipts.append(receipt)
+    if complete:
+        review = _json(review_path.resolve())
+        review["sweep"] = {
+            "status": "complete",
+            "completed_at_unix": round(time.time(), 3),
+        }
+        _write(review_path.resolve(), review)
     claim_released = _release_review_claim(review_path.resolve()) if release_claim else False
     return {
         "review_path": str(review_path.resolve()),
@@ -4481,7 +4547,25 @@ def apply_review_decisions(
         "selection_integrity": normalized_selection,
         "decision_count": len(receipts),
         "reused_count": sum(bool(row.get("reused")) for row in receipts),
+        "complete": complete,
         "receipts": receipts,
+        "claim_released": claim_released,
+    }
+
+
+def finish_review(review_path: Path, *, release_claim: bool = True) -> dict[str, Any]:
+    """Mark an already-written review complete after external durable wiring succeeds."""
+    resolved = review_path.resolve()
+    review = _json(resolved)
+    review["sweep"] = {
+        "status": "complete",
+        "completed_at_unix": round(time.time(), 3),
+    }
+    _write(resolved, review)
+    claim_released = _release_review_claim(resolved) if release_claim else False
+    return {
+        "review_path": str(resolved),
+        "complete": True,
         "claim_released": claim_released,
     }
 
@@ -4897,6 +4981,137 @@ def promote_passage_review(
         return truth
     _write(output_path, truth)
     return truth
+
+
+def wire_passage_benchmark_truth(
+    truth_path: Path,
+    *,
+    source_dir: Path,
+    manifest_path: Path,
+    ground_truth_dir: Path | None = None,
+) -> dict[str, Any]:
+    """Wire one already-frozen review into the canonical benchmark inventory.
+
+    This is bookkeeping only. It never creates labels or changes reviewed truth.
+    Aggregate eligibility is derived from frozen provenance plus source FPS.
+    """
+    truth_path = truth_path.resolve()
+    source_dir = source_dir.resolve()
+    manifest_path = manifest_path.resolve()
+    if not truth_path.is_file():
+        raise FileNotFoundError(truth_path)
+    if not source_dir.is_dir():
+        raise FileNotFoundError(source_dir)
+    truth = _json(truth_path)
+    session_id = str(truth.get("session_id") or "").strip()
+    if not session_id:
+        raise ValueError("frozen Passage truth is missing session_id")
+    if source_dir.name != session_id:
+        raise ValueError(f"benchmark source directory must be named {session_id}")
+    if not (truth.get("events") or truth.get("hard_negative_intervals")):
+        raise ValueError("benchmark wiring requires at least one reviewed event or hard negative")
+
+    videos = _session_videos(source_dir)
+    by_role = {
+        ("inside" if "INSIDE" in label else "outside"): path
+        for label, path in videos
+    }
+    if set(by_role) != {"inside", "outside"}:
+        raise ValueError("benchmark source requires one inside and one outside video")
+    source_contract = truth.get("source_videos") if isinstance(truth.get("source_videos"), Mapping) else {}
+    for role in ("inside", "outside"):
+        expected = source_contract.get(role) if isinstance(source_contract.get(role), Mapping) else {}
+        actual = _probe(by_role[role])
+        digest = _sha256(by_role[role])
+        if digest != str(expected.get("sha256") or ""):
+            raise ValueError(f"{session_id}: {role} benchmark source hash differs from frozen truth")
+        if int(actual["frame_count"]) != int(expected.get("frames") or -1):
+            raise ValueError(f"{session_id}: {role} benchmark source frame count differs from frozen truth")
+        if not math.isclose(float(actual["fps"]), float(expected.get("fps") or 0.0), rel_tol=0.0, abs_tol=1e-6):
+            raise ValueError(f"{session_id}: {role} benchmark source FPS differs from frozen truth")
+
+    review = truth.get("review") if isinstance(truth.get("review"), Mapping) else {}
+    candidate_hidden = review.get("candidate_output_opened_before_truth") is False
+    selection = str(review.get("selection_integrity") or "")
+    candidate_blind = selection.startswith("candidate_blind")
+    min_fps = min(float((source_contract[role] or {}).get("fps") or 0.0) for role in ("inside", "outside"))
+    aggregate = bool(candidate_hidden and candidate_blind and min_fps >= 10.0)
+
+    suffix = "blind" if candidate_hidden and candidate_blind else "reviewed"
+    truth_root = (
+        ground_truth_dir.resolve()
+        if ground_truth_dir is not None
+        else (_REPO_ROOT / "pipeline" / "validation" / "ground_truth").resolve()
+    )
+    canonical_truth = truth_root / f"passage_{session_id}_{suffix}.json"
+    if canonical_truth.is_file():
+        if _json(canonical_truth) != truth:
+            raise FileExistsError(f"canonical truth already exists with different content: {canonical_truth}")
+    else:
+        _write(canonical_truth, truth)
+
+    tags = ["field", "reviewed"]
+    if candidate_blind:
+        tags.append("blind_review")
+    if candidate_hidden:
+        tags.append("candidate_output_hidden")
+    if truth.get("events"):
+        directions = {str(row.get("direction") or "") for row in truth.get("events") or [] if isinstance(row, Mapping)}
+        for direction in ("entry", "exit"):
+            if direction in directions:
+                tags.append(direction)
+    if truth.get("hard_negative_intervals"):
+        tags.append("hard_negative")
+    tags.append("native_rate_source" if min_fps >= 10.0 else "low_rate_source")
+
+    source_rel = f"output/passage/benchmark_sources/{session_id}"
+    trace_rel = f"output/passage/replays/{session_id}"
+    try:
+        truth_rel = canonical_truth.relative_to(_REPO_ROOT).as_posix()
+    except ValueError:
+        truth_rel = str(canonical_truth)
+    row: dict[str, Any] = {
+        "session_id": session_id,
+        "split": "diagnostic",
+        "aggregate_metrics": aggregate,
+        "source_dir": source_rel,
+        "trace_dir": trace_rel,
+        "ground_truth": truth_rel,
+        "source_tags": tags,
+    }
+    if not aggregate:
+        reasons = []
+        if not candidate_hidden:
+            reasons.append("candidate output was not confirmed hidden before truth")
+        if not candidate_blind:
+            reasons.append("selection provenance was not candidate-blind")
+        if min_fps < 10.0:
+            reasons.append(f"source rate {min_fps:g} FPS is below the 10 FPS aggregate floor")
+        row["aggregation_note"] = "; ".join(reasons) or "diagnostic-only reviewed truth"
+
+    manifest = _json(manifest_path)
+    sessions = manifest.get("sessions")
+    if not isinstance(sessions, list):
+        raise ValueError("benchmark manifest sessions must be a list")
+    existing = next((item for item in sessions if isinstance(item, Mapping) and item.get("session_id") == session_id), None)
+    if existing is not None:
+        for key in ("ground_truth", "source_dir", "trace_dir"):
+            if str(existing.get(key) or "") != str(row[key]):
+                raise ValueError(f"benchmark session {session_id} already has different {key}")
+        return {
+            "session_id": session_id,
+            "aggregate_metrics": bool(existing.get("aggregate_metrics", True)),
+            "ground_truth": str(existing.get("ground_truth")),
+            "reused": True,
+        }
+    sessions.append(row)
+    _write(manifest_path, manifest)
+    return {
+        "session_id": session_id,
+        "aggregate_metrics": aggregate,
+        "ground_truth": truth_rel,
+        "reused": False,
+    }
 
 
 def adaptive_sample_times(
@@ -6680,6 +6895,10 @@ def _compact_cli_result(command: str, result: Mapping[str, Any]) -> dict[str, An
         }
     if command == "promote-passage":
         return dict(result)
+    if command == "wire-benchmark":
+        return dict(result)
+    if command == "init-review":
+        return dict(result)
     if command == "audit-reviews":
         rows = list(result.get("rows") or [])
         return {
@@ -6823,7 +7042,11 @@ def main() -> None:
         metavar="{day,audit-reviews,audit-benchmark-labels,inspect,label,retract,resolve-defer,apply-review,resolve-deferred-by-reason}",
     )
     p = sub.add_parser("audit-reviews", help="audit canonical review state without requiring retained source recordings")
-    p.add_argument("--review-root", type=Path, required=True)
+    p.add_argument(
+        "--review-root",
+        type=Path,
+        default=_REPO_ROOT / "output" / "passage" / "reviews",
+    )
     p.add_argument("--date", help="optional recording day, YYYY-MM-DD")
     p.add_argument("--benchmark-manifest", type=Path)
     p.add_argument("--benchmark-sha256", help=argparse.SUPPRESS)
@@ -6893,6 +7116,10 @@ def main() -> None:
     p.add_argument("--review", type=Path, required=True)
     p.add_argument("--decisions-base64", required=True)
     p.add_argument("--release-claim", action="store_true", help=argparse.SUPPRESS)
+    p.add_argument("--complete", action="store_true", help=argparse.SUPPRESS)
+    p = sub.add_parser("finish-review", help=argparse.SUPPRESS)
+    p.add_argument("--review", type=Path, required=True)
+    p.add_argument("--keep-claim", action="store_true", help=argparse.SUPPRESS)
     p = sub.add_parser(
         "resolve-deferred-by-reason",
         help="resolve active deferred intervals with one exact reason across a review root",
@@ -6967,6 +7194,22 @@ def main() -> None:
     p.add_argument("--review", type=Path, required=True)
     p.add_argument("--output", type=Path, required=True)
     p.add_argument("--require-provenance", action="store_true", help=argparse.SUPPRESS)
+    p = sub.add_parser("wire-benchmark", help=argparse.SUPPRESS)
+    p.add_argument("--truth", type=Path, required=True)
+    p.add_argument("--source-dir", type=Path, required=True)
+    p.add_argument(
+        "--benchmark-manifest",
+        type=Path,
+        default=_REPO_ROOT / "pipeline" / "validation" / "ground_truth" / "passage_current_real_benchmark.json",
+    )
+    p = sub.add_parser("init-review", help=argparse.SUPPRESS)
+    p.add_argument("--session", type=Path, required=True)
+    p.add_argument("--review-root", type=Path)
+    p.add_argument(
+        "--selection-integrity",
+        default="candidate_blind_navigation",
+        choices=("candidate_blind_navigation", "passage_output_selected_audit"),
+    )
     p = sub.add_parser("inspect", help="build the normal bounded coarse-to-fine agent review packet")
     p.add_argument("--session", type=Path, required=True)
     p.add_argument("--output-dir", type=Path, help="defaults to output/passage/reviews/<session-id>")
@@ -7057,7 +7300,10 @@ def main() -> None:
             decisions=decisions,
             selection_integrity=selection_integrity,
             release_claim=args.release_claim,
+            complete=args.complete,
         )
+    elif args.command == "finish-review":
+        result = finish_review(args.review, release_claim=not args.keep_claim)
     elif args.command == "audit-reviews":
         if args.benchmark_sha256:
             _require_sha256(args.benchmark_manifest, args.benchmark_sha256, label="benchmark manifest")
@@ -7215,6 +7461,18 @@ def main() -> None:
             args.review,
             args.output,
             require_provenance=args.require_provenance,
+        )
+    elif args.command == "wire-benchmark":
+        result = wire_passage_benchmark_truth(
+            args.truth,
+            source_dir=args.source_dir,
+            manifest_path=args.benchmark_manifest,
+        )
+    elif args.command == "init-review":
+        result = init_review_state(
+            args.session,
+            review_root=args.review_root,
+            selection_integrity=args.selection_integrity,
         )
     else:
         output_dir = args.output_dir or (_REPO_ROOT / "output" / "passage" / "reviews" / args.session.name)

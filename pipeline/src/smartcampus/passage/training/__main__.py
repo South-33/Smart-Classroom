@@ -31,12 +31,11 @@ _CURRENT_REFERENCE = (
 
 COMMANDS = {
     "status": (None, "Show the current reference, deployment mode, and benchmark inventory"),
-    "review": (None, "Catalog and visually review recordings with the adaptive video harness"),
-    "video": (None, "Prepare compact whole-video review packages for video-capable agents"),
-    "label": (None, "Freeze one reviewed packet into source-bound Passage ground truth"),
     "bench": ("installed_benchmark", "Audit or score the canonical reviewed-real benchmark"),
     "train": ("scene_crossing", "Train the current model from synthetic data only"),
 }
+
+_LEGACY_REVIEW_ACTIONS = {"review", "video", "label"}
 
 
 def _run_video(args: list[str]) -> None:
@@ -73,15 +72,25 @@ def _status() -> None:
             "session_count": len(sessions),
             "aggregate_session_count": len(aggregate),
         },
-        "workflow": ["review", "video", "label", "bench", "train", "jetson deploy"],
+        "workflow": ["jetson passage-review", "bench", "train", "jetson deploy"],
     }, indent=2))
 
 
 def main(argv: Sequence[str] | None = None) -> None:
     argv = list(sys.argv[1:] if argv is None else argv)
+    if argv and argv[0] in _LEGACY_REVIEW_ACTIONS:
+        action, remaining = argv[0], argv[1:]
+        if action == "review":
+            _run_video(remaining or ["--help"])
+        elif action == "video":
+            _run_video_native(remaining or ["--help"])
+        else:
+            _run_video(["promote-passage", *(remaining or ["--help"])])
+        return
+
     parser = argparse.ArgumentParser(
         prog="dev.ps1 validate passage",
-        description="Passage workflow: review real recordings, freeze truth, benchmark, then train synthetic-only candidates.",
+        description="Passage model and benchmark tools.",
     )
     actions = parser.add_subparsers(dest="action")
     for name, (_, description) in COMMANDS.items():
@@ -98,16 +107,6 @@ def main(argv: Sequence[str] | None = None) -> None:
             parser.error("status takes no arguments")
         _status()
         return
-    if args.action == "review":
-        _run_video(remaining or ["--help"])
-        return
-    if args.action == "video":
-        _run_video_native(remaining or ["--help"])
-        return
-    if args.action == "label":
-        _run_video(["promote-passage", *(remaining or ["--help"])])
-        return
-
     module_name, _ = COMMANDS[args.action]
     if module_name is None:
         raise RuntimeError(f"no dispatch target for {args.action}")

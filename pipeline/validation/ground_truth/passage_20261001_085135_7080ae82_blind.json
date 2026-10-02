@@ -1,0 +1,38 @@
+{
+  "events": [],
+  "hard_negative_intervals": [
+    {
+      "description": "Candidate-blind native review: a black-shirted person remains seated inside at the right-side desk while a distinct black-shirted person independently traverses the outside view; no inside-to-outside transfer occurs in the reviewed interval.",
+      "end_seconds": 22.8,
+      "start_seconds": 19.5
+    }
+  ],
+  "review": {
+    "candidate_output_opened_before_truth": false,
+    "kind": "video_agent_review",
+    "limits": "Only promoted reviewed findings are certified. Unreviewed spans are not claimed event-free.",
+    "reviewer_kind": "agent_visual_review",
+    "selection_integrity": "candidate_blind_navigation",
+    "source_review": "/home/jetsonnum/SmartCampus2/output/passage/reviews/20261001_085135_7080ae82/review.json"
+  },
+  "schema_version": 1,
+  "session_id": "20261001_085135_7080ae82",
+  "source_videos": {
+    "inside": {
+      "fps": 2.0,
+      "frames": 66,
+      "sha256": "b0a3a1df4c85bdc18dc330858e67226684eb2727274947853a954fe165b476f2"
+    },
+    "outside": {
+      "fps": 2.0,
+      "frames": 66,
+      "sha256": "002722d68691cea34bbab53b063aab632a371a412973c01740a804bddc029e2f"
+    }
+  },
+  "timebase": {
+    "master_camera": "inside",
+    "master_file": "camera_a.mp4",
+    "mode": "paired_media_time",
+    "note": "Paired recorder media. Truth is limited to explicitly reviewed findings promoted from video review."
+  }
+}

@@ -1,66 +1,65 @@
 {
-  "schema_version": 1,
   "purpose": "Current runnable Passage real-data development benchmark. All sessions remain real-evaluation-only; once inspected, failures may guide synthetic reconstruction but never fit model parameters or thresholds directly.",
+  "schema_version": 1,
   "sessions": [
     {
-      "session_id": "doorway_session4_20260730_180318",
-      "split": "development",
       "aggregate_metrics": false,
-      "trace_dir": "output/passage/transfer/installed_session4_current",
       "ground_truth": "pipeline/validation/ground_truth/doorway_session4.json",
+      "session_id": "doorway_session4_20260730_180318",
       "source_tags": [
         "legacy",
         "four_crossings",
         "hard_negatives",
         "spent_development"
-      ]
+      ],
+      "split": "development",
+      "trace_dir": "output/passage/replays/doorway_session4_20260730_180318"
     },
     {
-      "session_id": "20260926_103146_a2f5d2ee",
-      "split": "development",
       "aggregate_metrics": false,
-      "trace_dir": "output/passage/replays/20260926_103146_a2f5d2ee",
       "ground_truth": "pipeline/validation/ground_truth/passage_20260926_103146_a2f5d2ee_posthoc.json",
+      "session_id": "20260926_103146_a2f5d2ee",
+      "source_dir": "output/passage/benchmark_sources/20260926_103146_a2f5d2ee",
       "source_tags": [
         "field",
         "exit",
         "posthoc_review"
       ],
-      "source_dir": "output/pilot_review_inputs/20260926_103146_a2f5d2ee"
+      "split": "development",
+      "trace_dir": "output/passage/replays/20260926_103146_a2f5d2ee"
     },
     {
-      "session_id": "20260926_110442_f4b60b4f",
-      "split": "diagnostic",
-      "trace_dir": "output/passage/replays/20260926_110442_f4b60b4f",
       "ground_truth": "pipeline/validation/ground_truth/passage_20260926_110442_f4b60b4f_blind.json",
+      "session_id": "20260926_110442_f4b60b4f",
+      "source_dir": "output/passage/benchmark_sources/20260926_110442_f4b60b4f",
       "source_tags": [
         "field",
         "entry",
         "blind_review"
       ],
-      "source_dir": "output/pilot_blind_inputs/20260926_110442_f4b60b4f"
+      "split": "diagnostic",
+      "trace_dir": "output/passage/replays/20260926_110442_f4b60b4f"
     },
     {
-      "session_id": "20260926_120949_d2392550",
-      "split": "diagnostic",
       "aggregate_metrics": false,
-      "trace_dir": "output/passage/replays/20260926_120949_d2392550",
       "ground_truth": "pipeline/validation/ground_truth/passage_20260926_120949_d2392550_blind.json",
+      "session_id": "20260926_120949_d2392550",
+      "source_dir": "output/passage/benchmark_sources/20260926_120949_d2392550",
       "source_tags": [
         "field",
         "hard_negative",
         "blind_review",
         "outside_only"
       ],
-      "source_dir": "output/pilot_blind_inputs/20260926_120949_d2392550"
+      "split": "diagnostic",
+      "trace_dir": "output/passage/replays/20260926_120949_d2392550"
     },
     {
-      "session_id": "20260918_141559_90d3b065",
-      "split": "diagnostic",
       "aggregate_metrics": false,
       "aggregation_note": "Historical Passage-event count was used to triage this session before pixel truth was frozen, so retain it for diagnostic replay only and exclude it from aggregate benchmark metrics.",
-      "trace_dir": "output/passage/replays/20260918_141559_90d3b065",
       "ground_truth": "pipeline/validation/ground_truth/passage_20260918_141559_90d3b065_triaged.json",
+      "session_id": "20260918_141559_90d3b065",
+      "source_dir": "output/passage/benchmark_sources/20260918_141559_90d3b065",
       "source_tags": [
         "field",
         "entry",
@@ -69,13 +68,13 @@
         "known_observability_limit",
         "p034_exact_twin_class"
       ],
-      "source_dir": "output/passage/attendance-review-clips/20260918_141559_90d3b065"
+      "split": "diagnostic",
+      "trace_dir": "output/passage/replays/20260918_141559_90d3b065"
     },
     {
-      "session_id": "20260928_152835_778c690d",
-      "split": "diagnostic",
-      "trace_dir": "output/passage/replays/20260928_152835_778c690d",
       "ground_truth": "pipeline/validation/ground_truth/passage_20260928_152835_778c690d_blind.json",
+      "session_id": "20260928_152835_778c690d",
+      "source_dir": "output/passage/benchmark_sources/20260928_152835_778c690d",
       "source_tags": [
         "field",
         "exit",
@@ -85,13 +84,13 @@
         "spent_evaluation",
         "p035_passby_false_positive"
       ],
-      "source_dir": "output/passage/attendance-review-clips/20260928_152835_778c690d"
+      "split": "diagnostic",
+      "trace_dir": "output/passage/replays/20260928_152835_778c690d"
     },
     {
-      "session_id": "20260928_155202_c41bad36",
-      "split": "diagnostic",
-      "trace_dir": "output/passage/replays/20260928_155202_c41bad36",
       "ground_truth": "pipeline/validation/ground_truth/passage_20260928_155202_c41bad36_blind.json",
+      "session_id": "20260928_155202_c41bad36",
+      "source_dir": "output/passage/benchmark_sources/20260928_155202_c41bad36",
       "source_tags": [
         "field",
         "exit",
@@ -99,13 +98,13 @@
         "fresh",
         "multi_person"
       ],
-      "source_dir": "output/passage/fresh_blind_sep28/20260928_155202_c41bad36"
+      "split": "diagnostic",
+      "trace_dir": "output/passage/replays/20260928_155202_c41bad36"
     },
     {
-      "session_id": "20260929_165235_3cb1b8fd",
-      "split": "diagnostic",
-      "trace_dir": "output/passage/replays/20260929_165235_3cb1b8fd",
       "ground_truth": "pipeline/validation/ground_truth/passage_20260929_165235_3cb1b8fd_blind.json",
+      "session_id": "20260929_165235_3cb1b8fd",
+      "source_dir": "output/passage/benchmark_sources/20260929_165235_3cb1b8fd",
       "source_tags": [
         "field",
         "hard_negative",
@@ -114,13 +113,13 @@
         "outside_only",
         "crowded"
       ],
-      "source_dir": "output/passage/fresh_blind_sep29/20260929_165235_3cb1b8fd"
+      "split": "diagnostic",
+      "trace_dir": "output/passage/replays/20260929_165235_3cb1b8fd"
     },
     {
-      "session_id": "20260929_065632_ace1eb7e",
-      "split": "diagnostic",
-      "trace_dir": "output/passage/replays/20260929_065632_ace1eb7e",
       "ground_truth": "pipeline/validation/ground_truth/passage_20260929_065632_ace1eb7e_blind.json",
+      "session_id": "20260929_065632_ace1eb7e",
+      "source_dir": "output/passage/benchmark_sources/20260929_065632_ace1eb7e",
       "source_tags": [
         "field",
         "entry",
@@ -129,15 +128,15 @@
         "spent_evaluation",
         "p031_fresh_qualification"
       ],
-      "source_dir": "output/passage/fresh_blind_sep29/20260929_065632_ace1eb7e"
+      "split": "diagnostic",
+      "trace_dir": "output/passage/replays/20260929_065632_ace1eb7e"
     },
     {
-      "session_id": "20260929_134622_30e4d0cd",
-      "split": "diagnostic",
-      "trace_dir": "output/passage/replays/20260929_134622_30e4d0cd",
-      "ground_truth": "pipeline/validation/ground_truth/passage_20260929_134622_30e4d0cd_blind.json",
       "aggregate_metrics": false,
       "aggregation_note": "The reviewed exit is valid real evidence, but the saved context media are only 2 FPS and pixel re-tracking is not production-equivalent. Keep this session visible as a diagnostic stress case until a production-rate Passage trace is available.",
+      "ground_truth": "pipeline/validation/ground_truth/passage_20260929_134622_30e4d0cd_blind.json",
+      "session_id": "20260929_134622_30e4d0cd",
+      "source_dir": "output/passage/benchmark_sources/20260929_134622_30e4d0cd",
       "source_tags": [
         "field",
         "exit",
@@ -145,13 +144,13 @@
         "fresh",
         "long_blind_zone"
       ],
-      "source_dir": "output/passage/fresh_blind_sep29/20260929_134622_30e4d0cd"
+      "split": "diagnostic",
+      "trace_dir": "output/passage/replays/20260929_134622_30e4d0cd"
     },
     {
-      "session_id": "20260929_152147_93a628bf",
-      "split": "diagnostic",
-      "trace_dir": "output/passage/replays/20260929_152147_93a628bf",
       "ground_truth": "pipeline/validation/ground_truth/passage_20260929_152147_93a628bf_blind.json",
+      "session_id": "20260929_152147_93a628bf",
+      "source_dir": "output/passage/benchmark_sources/20260929_152147_93a628bf",
       "source_tags": [
         "field",
         "hard_negative",
@@ -160,13 +159,13 @@
         "outside_only",
         "crowded"
       ],
-      "source_dir": "output/passage/fresh_blind_sep29_short/20260929_152147_93a628bf"
+      "split": "diagnostic",
+      "trace_dir": "output/passage/replays/20260929_152147_93a628bf"
     },
     {
-      "session_id": "20260926_101050_3958a246",
-      "split": "diagnostic",
-      "trace_dir": "output/passage/p038-replay-101050",
       "ground_truth": "pipeline/validation/ground_truth/passage_20260926_101050_3958a246_blind.json",
+      "session_id": "20260926_101050_3958a246",
+      "source_dir": "output/passage/benchmark_sources/20260926_101050_3958a246",
       "source_tags": [
         "field",
         "exit",
@@ -175,13 +174,13 @@
         "spent_evaluation",
         "p038_post_p037_fresh"
       ],
-      "source_dir": "output/pilot_review_inputs/20260926_101050_3958a246"
+      "split": "diagnostic",
+      "trace_dir": "output/passage/replays/20260926_101050_3958a246"
     },
     {
-      "session_id": "20260926_105505_77a9f2c7",
-      "split": "diagnostic",
-      "trace_dir": "output/passage/p039-replay-105505",
       "ground_truth": "pipeline/validation/ground_truth/passage_20260926_105505_77a9f2c7_blind.json",
+      "session_id": "20260926_105505_77a9f2c7",
+      "source_dir": "output/passage/benchmark_sources/20260926_105505_77a9f2c7",
       "source_tags": [
         "field",
         "hard_negative",
@@ -192,13 +191,13 @@
         "same_side",
         "p039_post_p037_fresh"
       ],
-      "source_dir": "output/pilot_blind_inputs/20260926_105505_77a9f2c7"
+      "split": "diagnostic",
+      "trace_dir": "output/passage/replays/20260926_105505_77a9f2c7"
     },
     {
-      "session_id": "20260926_112800_da39dfaa",
-      "split": "diagnostic",
-      "trace_dir": "output/passage/p040-replay-112800",
       "ground_truth": "pipeline/validation/ground_truth/passage_20260926_112800_da39dfaa_blind.json",
+      "session_id": "20260926_112800_da39dfaa",
+      "source_dir": "output/passage/benchmark_sources/20260926_112800_da39dfaa",
       "source_tags": [
         "field",
         "hard_negative",
@@ -210,14 +209,13 @@
         "tracker_churn",
         "p040_post_p037_fresh"
       ],
-      "source_dir": "output/pilot_blind_inputs/20260926_112800_da39dfaa"
+      "split": "diagnostic",
+      "trace_dir": "output/passage/replays/20260926_112800_da39dfaa"
     },
     {
-      "session_id": "20260921_141635_d133a035",
-      "split": "diagnostic",
-      "source_dir": "output/passage/attendance-review-clips/20260921_141635_d133a035",
-      "trace_dir": "output/passage/replays/20260921_141635_d133a035",
       "ground_truth": "pipeline/validation/ground_truth/passage_20260921_141635_d133a035_blind.json",
+      "session_id": "20260921_141635_d133a035",
+      "source_dir": "output/passage/benchmark_sources/20260921_141635_d133a035",
       "source_tags": [
         "field",
         "entry",
@@ -225,14 +223,14 @@
         "native_rate",
         "multi_minute",
         "hard_negatives"
-      ]
+      ],
+      "split": "diagnostic",
+      "trace_dir": "output/passage/replays/20260921_141635_d133a035"
     },
     {
-      "session_id": "20260929_135002_06307f95",
-      "split": "diagnostic",
-      "source_dir": "output/passage/p031-unseen/20260929_135002_06307f95",
-      "trace_dir": "output/passage/replays/20260929_135002_06307f95",
       "ground_truth": "pipeline/validation/ground_truth/passage_20260929_135002_06307f95_reviewed.json",
+      "session_id": "20260929_135002_06307f95",
+      "source_dir": "output/passage/benchmark_sources/20260929_135002_06307f95",
       "source_tags": [
         "field",
         "hard_negative",
@@ -240,14 +238,14 @@
         "native_rate",
         "outside_only",
         "near_door"
-      ]
+      ],
+      "split": "diagnostic",
+      "trace_dir": "output/passage/replays/20260929_135002_06307f95"
     },
     {
-      "session_id": "20260929_155200_6da8b444",
-      "split": "diagnostic",
-      "source_dir": "output/passage/p031-unseen/20260929_155200_6da8b444",
-      "trace_dir": "output/passage/replays/20260929_155200_6da8b444",
       "ground_truth": "pipeline/validation/ground_truth/passage_20260929_155200_6da8b444_reviewed.json",
+      "session_id": "20260929_155200_6da8b444",
+      "source_dir": "output/passage/benchmark_sources/20260929_155200_6da8b444",
       "source_tags": [
         "field",
         "hard_negative",
@@ -255,15 +253,15 @@
         "native_rate",
         "outside_only",
         "near_door"
-      ]
+      ],
+      "split": "diagnostic",
+      "trace_dir": "output/passage/replays/20260929_155200_6da8b444"
     },
     {
-      "session_id": "20260929_094635_4056d1af",
-      "split": "diagnostic",
       "aggregate_metrics": false,
-      "source_dir": "output/passage/benchmark_sources/20260929_094635_4056d1af",
-      "trace_dir": "output/passage/replays/20260929_094635_4056d1af",
       "ground_truth": "pipeline/validation/ground_truth/passage_20260929_094635_4056d1af_reviewed.json",
+      "session_id": "20260929_094635_4056d1af",
+      "source_dir": "output/passage/benchmark_sources/20260929_094635_4056d1af",
       "source_tags": [
         "field",
         "native_rate",
@@ -272,15 +270,15 @@
         "agent_visual_review",
         "selection_candidate_metadata_seen",
         "diagnostic_only"
-      ]
+      ],
+      "split": "diagnostic",
+      "trace_dir": "output/passage/replays/20260929_094635_4056d1af"
     },
     {
-      "session_id": "20260923_083353_8a514ddc",
-      "split": "diagnostic",
       "aggregate_metrics": true,
-      "source_dir": "output/passage/benchmark_sources/20260923_083353_8a514ddc",
-      "trace_dir": "output/passage/replays/20260923_083353_8a514ddc",
       "ground_truth": "pipeline/validation/ground_truth/passage_20260923_083353_8a514ddc_blind.json",
+      "session_id": "20260923_083353_8a514ddc",
+      "source_dir": "output/passage/benchmark_sources/20260923_083353_8a514ddc",
       "source_tags": [
         "field",
         "blind_review",
@@ -290,15 +288,15 @@
         "hard_negative",
         "candidate_output_hidden",
         "post_cleanup_queue"
-      ]
+      ],
+      "split": "diagnostic",
+      "trace_dir": "output/passage/replays/20260923_083353_8a514ddc"
     },
     {
-      "session_id": "20260924_135930_fc672b05",
-      "split": "diagnostic",
       "aggregate_metrics": true,
-      "source_dir": "output/passage/benchmark_sources/20260924_135930_fc672b05",
-      "trace_dir": "output/passage/replays/20260924_135930_fc672b05",
       "ground_truth": "pipeline/validation/ground_truth/passage_20260924_135930_fc672b05_blind.json",
+      "session_id": "20260924_135930_fc672b05",
+      "source_dir": "output/passage/benchmark_sources/20260924_135930_fc672b05",
       "source_tags": [
         "field",
         "blind_review",
@@ -309,15 +307,15 @@
         "hard_negative",
         "candidate_output_hidden",
         "post_cleanup_queue"
-      ]
+      ],
+      "split": "diagnostic",
+      "trace_dir": "output/passage/replays/20260924_135930_fc672b05"
     },
     {
-      "session_id": "20260922_095747_899666bd",
-      "split": "diagnostic",
       "aggregate_metrics": true,
-      "source_dir": "output/passage/benchmark_sources/20260922_095747_899666bd",
-      "trace_dir": "output/passage/replays/20260922_095747_899666bd",
       "ground_truth": "pipeline/validation/ground_truth/passage_20260922_095747_899666bd_blind.json",
+      "session_id": "20260922_095747_899666bd",
+      "source_dir": "output/passage/benchmark_sources/20260922_095747_899666bd",
       "source_tags": [
         "field",
         "blind_review",
@@ -328,15 +326,15 @@
         "hard_negative",
         "candidate_output_hidden",
         "post_cleanup_queue"
-      ]
+      ],
+      "split": "diagnostic",
+      "trace_dir": "output/passage/replays/20260922_095747_899666bd"
     },
     {
-      "session_id": "20260926_113006_cb398051",
-      "split": "diagnostic",
       "aggregate_metrics": true,
-      "source_dir": "output/passage/benchmark_sources/20260926_113006_cb398051",
-      "trace_dir": "output/passage/replays/20260926_113006_cb398051",
       "ground_truth": "pipeline/validation/ground_truth/passage_20260926_113006_cb398051_blind.json",
+      "session_id": "20260926_113006_cb398051",
+      "source_dir": "output/passage/benchmark_sources/20260926_113006_cb398051",
       "source_tags": [
         "field",
         "blind_review",
@@ -348,15 +346,15 @@
         "hard_negative",
         "candidate_output_hidden",
         "post_cleanup_queue"
-      ]
+      ],
+      "split": "diagnostic",
+      "trace_dir": "output/passage/replays/20260926_113006_cb398051"
     },
     {
-      "session_id": "20260922_075604_ebe93bdd",
-      "split": "diagnostic",
       "aggregate_metrics": true,
-      "source_dir": "output/passage/benchmark_sources/20260922_075604_ebe93bdd",
-      "trace_dir": "output/passage/replays/20260922_075604_ebe93bdd",
       "ground_truth": "pipeline/validation/ground_truth/passage_20260922_075604_ebe93bdd_blind.json",
+      "session_id": "20260922_075604_ebe93bdd",
+      "source_dir": "output/passage/benchmark_sources/20260922_075604_ebe93bdd",
       "source_tags": [
         "field",
         "blind_review",
@@ -367,15 +365,15 @@
         "candidate_output_hidden",
         "safe_sidecar_triage",
         "post_cleanup_queue"
-      ]
+      ],
+      "split": "diagnostic",
+      "trace_dir": "output/passage/replays/20260922_075604_ebe93bdd"
     },
     {
-      "session_id": "20260925_151035_8665c90a",
-      "split": "diagnostic",
       "aggregate_metrics": true,
-      "source_dir": "output/passage/benchmark_sources/20260925_151035_8665c90a",
-      "trace_dir": "output/passage/replays/20260925_151035_8665c90a",
       "ground_truth": "pipeline/validation/ground_truth/passage_20260925_151035_8665c90a_blind.json",
+      "session_id": "20260925_151035_8665c90a",
+      "source_dir": "output/passage/benchmark_sources/20260925_151035_8665c90a",
       "source_tags": [
         "field",
         "blind_review",
@@ -385,15 +383,15 @@
         "candidate_output_hidden",
         "safe_sidecar_review_order",
         "post_cleanup_queue"
-      ]
+      ],
+      "split": "diagnostic",
+      "trace_dir": "output/passage/replays/20260925_151035_8665c90a"
     },
     {
-      "session_id": "20260923_071725_e6362a98",
-      "split": "diagnostic",
       "aggregate_metrics": true,
-      "source_dir": "output/passage/benchmark_sources/20260923_071725_e6362a98",
-      "trace_dir": "output/passage/replays/20260923_071725_e6362a98",
       "ground_truth": "pipeline/validation/ground_truth/passage_20260923_071725_e6362a98_blind.json",
+      "session_id": "20260923_071725_e6362a98",
+      "source_dir": "output/passage/benchmark_sources/20260923_071725_e6362a98",
       "source_tags": [
         "field",
         "blind_review",
@@ -405,15 +403,15 @@
         "candidate_output_hidden",
         "safe_sidecar_triage",
         "post_cleanup_queue"
-      ]
+      ],
+      "split": "diagnostic",
+      "trace_dir": "output/passage/replays/20260923_071725_e6362a98"
     },
     {
-      "session_id": "20260926_085731_3c84ce42",
-      "split": "diagnostic",
       "aggregate_metrics": true,
-      "source_dir": "output/passage/benchmark_sources/20260926_085731_3c84ce42",
-      "trace_dir": "output/passage/replays/20260926_085731_3c84ce42",
       "ground_truth": "pipeline/validation/ground_truth/passage_20260926_085731_3c84ce42_blind.json",
+      "session_id": "20260926_085731_3c84ce42",
+      "source_dir": "output/passage/benchmark_sources/20260926_085731_3c84ce42",
       "source_tags": [
         "field",
         "blind_review",
@@ -424,15 +422,15 @@
         "candidate_output_hidden",
         "safe_sidecar_triage",
         "post_cleanup_queue"
-      ]
+      ],
+      "split": "diagnostic",
+      "trace_dir": "output/passage/replays/20260926_085731_3c84ce42"
     },
     {
-      "session_id": "20260922_120857_a47af323",
-      "split": "diagnostic",
       "aggregate_metrics": true,
-      "source_dir": "output/passage/benchmark_sources/20260922_120857_a47af323",
-      "trace_dir": "output/passage/replays/20260922_120857_a47af323",
       "ground_truth": "pipeline/validation/ground_truth/passage_20260922_120857_a47af323_blind.json",
+      "session_id": "20260922_120857_a47af323",
+      "source_dir": "output/passage/benchmark_sources/20260922_120857_a47af323",
       "source_tags": [
         "field",
         "blind_review",
@@ -441,15 +439,15 @@
         "exit",
         "candidate_output_hidden",
         "post_cleanup_queue"
-      ]
+      ],
+      "split": "diagnostic",
+      "trace_dir": "output/passage/replays/20260922_120857_a47af323"
     },
     {
-      "session_id": "20260926_083023_a5788f50",
-      "split": "diagnostic",
       "aggregate_metrics": true,
-      "source_dir": "output/passage/benchmark_sources/20260926_083023_a5788f50",
-      "trace_dir": "output/passage/replays/20260926_083023_a5788f50",
       "ground_truth": "pipeline/validation/ground_truth/passage_20260926_083023_a5788f50_blind.json",
+      "session_id": "20260926_083023_a5788f50",
+      "source_dir": "output/passage/benchmark_sources/20260926_083023_a5788f50",
       "source_tags": [
         "field",
         "blind_review",
@@ -461,15 +459,15 @@
         "candidate_output_hidden",
         "safe_sidecar_triage",
         "post_cleanup_queue"
-      ]
+      ],
+      "split": "diagnostic",
+      "trace_dir": "output/passage/replays/20260926_083023_a5788f50"
     },
     {
-      "session_id": "20260928_151635_00a157b4",
-      "split": "diagnostic",
       "aggregate_metrics": true,
-      "source_dir": "output/passage/benchmark_sources/20260928_151635_00a157b4",
-      "trace_dir": "output/passage/replays/20260928_151635_00a157b4",
       "ground_truth": "pipeline/validation/ground_truth/passage_20260928_151635_00a157b4_blind.json",
+      "session_id": "20260928_151635_00a157b4",
+      "source_dir": "output/passage/benchmark_sources/20260928_151635_00a157b4",
       "source_tags": [
         "field",
         "blind_review",
@@ -481,16 +479,16 @@
         "contrast_triage",
         "candidate_output_hidden",
         "post_cleanup_queue"
-      ]
+      ],
+      "split": "diagnostic",
+      "trace_dir": "output/passage/replays/20260928_151635_00a157b4"
     },
     {
-      "session_id": "20260922_075434_acfb509d",
-      "split": "diagnostic",
       "aggregate_metrics": false,
       "aggregation_note": "Valid source-hash-bound agent visual truth, but deployed Passage output selected the review window before truth. Keep visible for audit and failure diagnosis; exclude from candidate-blind aggregate metrics.",
-      "source_dir": "output/passage/benchmark_sources/20260922_075434_acfb509d",
-      "trace_dir": "output/passage/replays/20260922_075434_acfb509d",
       "ground_truth": "pipeline/validation/ground_truth/passage_20260922_075434_acfb509d_passage_audit.json",
+      "session_id": "20260922_075434_acfb509d",
+      "source_dir": "output/passage/benchmark_sources/20260922_075434_acfb509d",
       "source_tags": [
         "field",
         "native_rate",
@@ -501,15 +499,15 @@
         "candidate_output_seen",
         "simultaneous_distinct_people",
         "diagnostic_only"
-      ]
+      ],
+      "split": "diagnostic",
+      "trace_dir": "output/passage/replays/20260922_075434_acfb509d"
     },
     {
-      "session_id": "20260925_113950_211bde38",
-      "split": "diagnostic",
       "aggregate_metrics": true,
-      "source_dir": "output/passage/benchmark_sources/20260925_113950_211bde38",
-      "trace_dir": "output/passage/replays/20260925_113950_211bde38",
       "ground_truth": "pipeline/validation/ground_truth/passage_20260925_113950_211bde38_blind.json",
+      "session_id": "20260925_113950_211bde38",
+      "source_dir": "output/passage/benchmark_sources/20260925_113950_211bde38",
       "source_tags": [
         "field",
         "blind_review",
@@ -520,15 +518,15 @@
         "candidate_output_hidden",
         "safe_sidecar_triage",
         "timestamp_only_selection"
-      ]
+      ],
+      "split": "diagnostic",
+      "trace_dir": "output/passage/replays/20260925_113950_211bde38"
     },
     {
-      "session_id": "20260925_114149_dd541aaa",
-      "split": "diagnostic",
       "aggregate_metrics": true,
-      "source_dir": "output/passage/benchmark_sources/20260925_114149_dd541aaa",
-      "trace_dir": "output/passage/replays/20260925_114149_dd541aaa",
       "ground_truth": "pipeline/validation/ground_truth/passage_20260925_114149_dd541aaa_blind.json",
+      "session_id": "20260925_114149_dd541aaa",
+      "source_dir": "output/passage/benchmark_sources/20260925_114149_dd541aaa",
       "source_tags": [
         "field",
         "blind_review",
@@ -540,15 +538,15 @@
         "candidate_output_hidden",
         "safe_sidecar_triage",
         "sep25_archive_expansion"
-      ]
+      ],
+      "split": "diagnostic",
+      "trace_dir": "output/passage/replays/20260925_114149_dd541aaa"
     },
     {
-      "session_id": "20260925_134519_cd526b2b",
-      "split": "diagnostic",
       "aggregate_metrics": true,
-      "source_dir": "output/passage/benchmark_sources/20260925_134519_cd526b2b",
-      "trace_dir": "output/passage/replays/20260925_134519_cd526b2b",
       "ground_truth": "pipeline/validation/ground_truth/passage_20260925_134519_cd526b2b_blind.json",
+      "session_id": "20260925_134519_cd526b2b",
+      "source_dir": "output/passage/benchmark_sources/20260925_134519_cd526b2b",
       "source_tags": [
         "field",
         "blind_review",
@@ -559,15 +557,15 @@
         "candidate_output_hidden",
         "safe_sidecar_triage",
         "timestamp_only_selection"
-      ]
+      ],
+      "split": "diagnostic",
+      "trace_dir": "output/passage/replays/20260925_134519_cd526b2b"
     },
     {
-      "session_id": "20260925_154025_552edbf9",
-      "split": "diagnostic",
       "aggregate_metrics": true,
-      "source_dir": "output/passage/benchmark_sources/20260925_154025_552edbf9",
-      "trace_dir": "output/passage/replays/20260925_154025_552edbf9",
       "ground_truth": "pipeline/validation/ground_truth/passage_20260925_154025_552edbf9_blind.json",
+      "session_id": "20260925_154025_552edbf9",
+      "source_dir": "output/passage/benchmark_sources/20260925_154025_552edbf9",
       "source_tags": [
         "field",
         "blind_review",
@@ -579,15 +577,15 @@
         "candidate_output_hidden",
         "safe_sidecar_triage",
         "timestamp_only_selection"
-      ]
+      ],
+      "split": "diagnostic",
+      "trace_dir": "output/passage/replays/20260925_154025_552edbf9"
     },
     {
-      "session_id": "20260930_065943_a7974f40",
-      "split": "diagnostic",
       "aggregate_metrics": true,
-      "source_dir": "output/passage/benchmark_sources/20260930_065943_a7974f40",
-      "trace_dir": "output/passage/replays/20260930_065943_a7974f40",
       "ground_truth": "pipeline/validation/ground_truth/passage_20260930_065943_a7974f40_blind.json",
+      "session_id": "20260930_065943_a7974f40",
+      "source_dir": "output/passage/benchmark_sources/20260930_065943_a7974f40",
       "source_tags": [
         "field",
         "blind_review",
@@ -598,15 +596,15 @@
         "candidate_output_hidden",
         "safe_sidecar_triage",
         "sep30_archive_expansion"
-      ]
+      ],
+      "split": "diagnostic",
+      "trace_dir": "output/passage/replays/20260930_065943_a7974f40"
     },
     {
-      "session_id": "20260930_072638_08797036",
-      "split": "diagnostic",
       "aggregate_metrics": true,
-      "source_dir": "output/passage/benchmark_sources/20260930_072638_08797036",
-      "trace_dir": "output/passage/replays/20260930_072638_08797036",
       "ground_truth": "pipeline/validation/ground_truth/passage_20260930_072638_08797036_blind.json",
+      "session_id": "20260930_072638_08797036",
+      "source_dir": "output/passage/benchmark_sources/20260930_072638_08797036",
       "source_tags": [
         "field",
         "blind_review",
@@ -617,15 +615,15 @@
         "candidate_output_hidden",
         "safe_sidecar_triage",
         "sep30_archive_expansion"
-      ]
+      ],
+      "split": "diagnostic",
+      "trace_dir": "output/passage/replays/20260930_072638_08797036"
     },
     {
-      "session_id": "20260930_073205_fd5aabf4",
-      "split": "diagnostic",
       "aggregate_metrics": true,
-      "source_dir": "output/passage/benchmark_sources/20260930_073205_fd5aabf4",
-      "trace_dir": "output/passage/replays/20260930_073205_fd5aabf4",
       "ground_truth": "pipeline/validation/ground_truth/passage_20260930_073205_fd5aabf4_blind.json",
+      "session_id": "20260930_073205_fd5aabf4",
+      "source_dir": "output/passage/benchmark_sources/20260930_073205_fd5aabf4",
       "source_tags": [
         "field",
         "blind_review",
@@ -638,15 +636,15 @@
         "candidate_output_hidden",
         "safe_sidecar_triage",
         "sep30_archive_expansion"
-      ]
+      ],
+      "split": "diagnostic",
+      "trace_dir": "output/passage/replays/20260930_073205_fd5aabf4"
     },
     {
-      "session_id": "20260930_073437_d7d1d2bf",
-      "split": "diagnostic",
       "aggregate_metrics": true,
-      "source_dir": "output/passage/benchmark_sources/20260930_073437_d7d1d2bf",
-      "trace_dir": "output/passage/replays/20260930_073437_d7d1d2bf",
       "ground_truth": "pipeline/validation/ground_truth/passage_20260930_073437_d7d1d2bf_blind.json",
+      "session_id": "20260930_073437_d7d1d2bf",
+      "source_dir": "output/passage/benchmark_sources/20260930_073437_d7d1d2bf",
       "source_tags": [
         "field",
         "blind_review",
@@ -660,15 +658,15 @@
         "candidate_output_hidden",
         "safe_sidecar_triage",
         "sep30_archive_expansion"
-      ]
+      ],
+      "split": "diagnostic",
+      "trace_dir": "output/passage/replays/20260930_073437_d7d1d2bf"
     },
     {
-      "session_id": "20260930_074047_f094943c",
-      "split": "diagnostic",
       "aggregate_metrics": true,
-      "source_dir": "output/passage/benchmark_sources/20260930_074047_f094943c",
-      "trace_dir": "output/passage/replays/20260930_074047_f094943c",
       "ground_truth": "pipeline/validation/ground_truth/passage_20260930_074047_f094943c_blind.json",
+      "session_id": "20260930_074047_f094943c",
+      "source_dir": "output/passage/benchmark_sources/20260930_074047_f094943c",
       "source_tags": [
         "field",
         "blind_review",
@@ -681,15 +679,15 @@
         "candidate_output_hidden",
         "safe_sidecar_triage",
         "sep30_archive_expansion"
-      ]
+      ],
+      "split": "diagnostic",
+      "trace_dir": "output/passage/replays/20260930_074047_f094943c"
     },
     {
-      "session_id": "20260930_085835_5de6c168",
-      "split": "diagnostic",
       "aggregate_metrics": true,
-      "source_dir": "output/passage/benchmark_sources/20260930_085835_5de6c168",
-      "trace_dir": "output/passage/replays/20260930_085835_5de6c168",
       "ground_truth": "pipeline/validation/ground_truth/passage_20260930_085835_5de6c168_blind.json",
+      "session_id": "20260930_085835_5de6c168",
+      "source_dir": "output/passage/benchmark_sources/20260930_085835_5de6c168",
       "source_tags": [
         "field",
         "blind_review",
@@ -702,15 +700,15 @@
         "candidate_output_hidden",
         "safe_sidecar_triage",
         "sep30_archive_expansion"
-      ]
+      ],
+      "split": "diagnostic",
+      "trace_dir": "output/passage/replays/20260930_085835_5de6c168"
     },
     {
-      "session_id": "20260930_095735_ab7965ce",
-      "split": "diagnostic",
       "aggregate_metrics": true,
-      "source_dir": "output/passage/benchmark_sources/20260930_095735_ab7965ce",
-      "trace_dir": "output/passage/replays/20260930_095735_ab7965ce",
       "ground_truth": "pipeline/validation/ground_truth/passage_20260930_095735_ab7965ce_blind.json",
+      "session_id": "20260930_095735_ab7965ce",
+      "source_dir": "output/passage/benchmark_sources/20260930_095735_ab7965ce",
       "source_tags": [
         "field",
         "blind_review",
@@ -722,15 +720,15 @@
         "candidate_output_hidden",
         "safe_sidecar_triage",
         "sep30_archive_expansion"
-      ]
+      ],
+      "split": "diagnostic",
+      "trace_dir": "output/passage/replays/20260930_095735_ab7965ce"
     },
     {
-      "session_id": "20261001_072441_0b491fda",
-      "split": "diagnostic",
       "aggregate_metrics": false,
-      "source_dir": "output/passage/benchmark_sources/20261001_072441_0b491fda",
-      "trace_dir": "output/passage/replays/20261001_072441_0b491fda",
       "ground_truth": "pipeline/validation/ground_truth/passage_20261001_072441_0b491fda_blind.json",
+      "session_id": "20261001_072441_0b491fda",
+      "source_dir": "output/passage/benchmark_sources/20261001_072441_0b491fda",
       "source_tags": [
         "field",
         "blind_review",
@@ -741,15 +739,15 @@
         "candidate_output_hidden",
         "safe_sidecar_triage",
         "oct01_archive_expansion"
-      ]
+      ],
+      "split": "diagnostic",
+      "trace_dir": "output/passage/replays/20261001_072441_0b491fda"
     },
     {
-      "session_id": "20261001_073012_609c24ff",
-      "split": "diagnostic",
       "aggregate_metrics": true,
-      "source_dir": "output/passage/benchmark_sources/20261001_073012_609c24ff",
-      "trace_dir": "output/passage/replays/20261001_073012_609c24ff",
       "ground_truth": "pipeline/validation/ground_truth/passage_20261001_073012_609c24ff_blind.json",
+      "session_id": "20261001_073012_609c24ff",
+      "source_dir": "output/passage/benchmark_sources/20261001_073012_609c24ff",
       "source_tags": [
         "field",
         "blind_review",
@@ -760,15 +758,15 @@
         "candidate_output_hidden",
         "safe_sidecar_triage",
         "oct01_archive_expansion"
-      ]
+      ],
+      "split": "diagnostic",
+      "trace_dir": "output/passage/replays/20261001_073012_609c24ff"
     },
     {
-      "session_id": "20261001_110151_418c5fed",
-      "split": "diagnostic",
       "aggregate_metrics": true,
-      "source_dir": "output/passage/benchmark_sources/20261001_110151_418c5fed",
-      "trace_dir": "output/passage/replays/20261001_110151_418c5fed",
       "ground_truth": "pipeline/validation/ground_truth/passage_20261001_110151_418c5fed_blind.json",
+      "session_id": "20261001_110151_418c5fed",
+      "source_dir": "output/passage/benchmark_sources/20261001_110151_418c5fed",
       "source_tags": [
         "field",
         "blind_review",
@@ -779,15 +777,15 @@
         "candidate_output_hidden",
         "safe_sidecar_triage",
         "oct01_archive_expansion"
-      ]
+      ],
+      "split": "diagnostic",
+      "trace_dir": "output/passage/replays/20261001_110151_418c5fed"
     },
     {
-      "session_id": "20261001_105906_5c390c1c",
-      "split": "diagnostic",
       "aggregate_metrics": true,
-      "source_dir": "output/passage/benchmark_sources/20261001_105906_5c390c1c",
-      "trace_dir": "output/passage/replays/20261001_105906_5c390c1c",
       "ground_truth": "pipeline/validation/ground_truth/passage_20261001_105906_5c390c1c_blind.json",
+      "session_id": "20261001_105906_5c390c1c",
+      "source_dir": "output/passage/benchmark_sources/20261001_105906_5c390c1c",
       "source_tags": [
         "field",
         "blind_review",
@@ -801,15 +799,15 @@
         "candidate_output_hidden",
         "safe_sidecar_triage",
         "oct01_archive_expansion"
-      ]
+      ],
+      "split": "diagnostic",
+      "trace_dir": "output/passage/replays/20261001_105906_5c390c1c"
     },
     {
-      "session_id": "20261001_073644_b7ed812c",
-      "split": "diagnostic",
       "aggregate_metrics": true,
-      "source_dir": "output/passage/benchmark_sources/20261001_073644_b7ed812c",
-      "trace_dir": "output/passage/replays/20261001_073644_b7ed812c",
       "ground_truth": "pipeline/validation/ground_truth/passage_20261001_073644_b7ed812c_blind.json",
+      "session_id": "20261001_073644_b7ed812c",
+      "source_dir": "output/passage/benchmark_sources/20261001_073644_b7ed812c",
       "source_tags": [
         "field",
         "blind_review",
@@ -822,15 +820,15 @@
         "candidate_output_hidden",
         "safe_sidecar_triage",
         "oct01_archive_expansion"
-      ]
+      ],
+      "split": "diagnostic",
+      "trace_dir": "output/passage/replays/20261001_073644_b7ed812c"
     },
     {
-      "session_id": "20260922_083416_d433a588",
-      "split": "diagnostic",
       "aggregate_metrics": true,
-      "source_dir": "output/passage/benchmark_sources/20260922_083416_d433a588",
-      "trace_dir": "output/passage/replays/20260922_083416_d433a588",
       "ground_truth": "pipeline/validation/ground_truth/passage_20260922_083416_d433a588_blind.json",
+      "session_id": "20260922_083416_d433a588",
+      "source_dir": "output/passage/benchmark_sources/20260922_083416_d433a588",
       "source_tags": [
         "field",
         "blind_review",
@@ -842,15 +840,15 @@
         "candidate_output_hidden",
         "safe_sidecar_triage",
         "archive_expansion"
-      ]
+      ],
+      "split": "diagnostic",
+      "trace_dir": "output/passage/replays/20260922_083416_d433a588"
     },
     {
-      "session_id": "20261001_090435_bb92036c",
-      "split": "diagnostic",
       "aggregate_metrics": true,
-      "source_dir": "output/passage/benchmark_sources/20261001_090435_bb92036c",
-      "trace_dir": "output/passage/replays/20261001_090435_bb92036c",
       "ground_truth": "pipeline/validation/ground_truth/passage_20261001_090435_bb92036c_blind.json",
+      "session_id": "20261001_090435_bb92036c",
+      "source_dir": "output/passage/benchmark_sources/20261001_090435_bb92036c",
       "source_tags": [
         "field",
         "blind_review",
@@ -865,7 +863,236 @@
         "candidate_output_hidden",
         "safe_sidecar_triage",
         "oct01_archive_expansion"
-      ]
+      ],
+      "split": "diagnostic",
+      "trace_dir": "output/passage/replays/20261001_090435_bb92036c"
+    },
+    {
+      "aggregate_metrics": true,
+      "ground_truth": "pipeline/validation/ground_truth/passage_20260925_095801_111b822d_blind.json",
+      "session_id": "20260925_095801_111b822d",
+      "source_dir": "output/passage/benchmark_sources/20260925_095801_111b822d",
+      "source_tags": [
+        "field",
+        "reviewed",
+        "blind_review",
+        "candidate_output_hidden",
+        "hard_negative",
+        "native_rate_source"
+      ],
+      "split": "diagnostic",
+      "trace_dir": "output/passage/replays/20260925_095801_111b822d"
+    },
+    {
+      "aggregate_metrics": true,
+      "ground_truth": "pipeline/validation/ground_truth/passage_20260925_100345_2b6288b1_blind.json",
+      "session_id": "20260925_100345_2b6288b1",
+      "source_dir": "output/passage/benchmark_sources/20260925_100345_2b6288b1",
+      "source_tags": [
+        "field",
+        "reviewed",
+        "blind_review",
+        "candidate_output_hidden",
+        "hard_negative",
+        "native_rate_source"
+      ],
+      "split": "diagnostic",
+      "trace_dir": "output/passage/replays/20260925_100345_2b6288b1"
+    },
+    {
+      "aggregate_metrics": true,
+      "ground_truth": "pipeline/validation/ground_truth/passage_20260925_113654_2375865c_blind.json",
+      "session_id": "20260925_113654_2375865c",
+      "source_dir": "output/passage/benchmark_sources/20260925_113654_2375865c",
+      "source_tags": [
+        "field",
+        "reviewed",
+        "blind_review",
+        "candidate_output_hidden",
+        "entry",
+        "native_rate_source"
+      ],
+      "split": "diagnostic",
+      "trace_dir": "output/passage/replays/20260925_113654_2375865c"
+    },
+    {
+      "aggregate_metrics": true,
+      "ground_truth": "pipeline/validation/ground_truth/passage_20260925_130041_1d58f209_blind.json",
+      "session_id": "20260925_130041_1d58f209",
+      "source_dir": "output/passage/benchmark_sources/20260925_130041_1d58f209",
+      "source_tags": [
+        "field",
+        "reviewed",
+        "blind_review",
+        "candidate_output_hidden",
+        "hard_negative",
+        "native_rate_source"
+      ],
+      "split": "diagnostic",
+      "trace_dir": "output/passage/replays/20260925_130041_1d58f209"
+    },
+    {
+      "aggregate_metrics": true,
+      "ground_truth": "pipeline/validation/ground_truth/passage_20260926_073003_1c1dfad3_blind.json",
+      "session_id": "20260926_073003_1c1dfad3",
+      "source_dir": "output/passage/benchmark_sources/20260926_073003_1c1dfad3",
+      "source_tags": [
+        "field",
+        "reviewed",
+        "blind_review",
+        "candidate_output_hidden",
+        "hard_negative",
+        "native_rate_source"
+      ],
+      "split": "diagnostic",
+      "trace_dir": "output/passage/replays/20260926_073003_1c1dfad3"
+    },
+    {
+      "aggregate_metrics": true,
+      "ground_truth": "pipeline/validation/ground_truth/passage_20260926_073642_c061bf34_blind.json",
+      "session_id": "20260926_073642_c061bf34",
+      "source_dir": "output/passage/benchmark_sources/20260926_073642_c061bf34",
+      "source_tags": [
+        "field",
+        "reviewed",
+        "blind_review",
+        "candidate_output_hidden",
+        "hard_negative",
+        "native_rate_source"
+      ],
+      "split": "diagnostic",
+      "trace_dir": "output/passage/replays/20260926_073642_c061bf34"
+    },
+    {
+      "aggregate_metrics": true,
+      "ground_truth": "pipeline/validation/ground_truth/passage_20260926_084428_d9584a9b_blind.json",
+      "session_id": "20260926_084428_d9584a9b",
+      "source_dir": "output/passage/benchmark_sources/20260926_084428_d9584a9b",
+      "source_tags": [
+        "field",
+        "reviewed",
+        "blind_review",
+        "candidate_output_hidden",
+        "entry",
+        "native_rate_source"
+      ],
+      "split": "diagnostic",
+      "trace_dir": "output/passage/replays/20260926_084428_d9584a9b"
+    },
+    {
+      "aggregate_metrics": true,
+      "ground_truth": "pipeline/validation/ground_truth/passage_20260926_084657_40372545_blind.json",
+      "session_id": "20260926_084657_40372545",
+      "source_dir": "output/passage/benchmark_sources/20260926_084657_40372545",
+      "source_tags": [
+        "field",
+        "reviewed",
+        "blind_review",
+        "candidate_output_hidden",
+        "hard_negative",
+        "native_rate_source"
+      ],
+      "split": "diagnostic",
+      "trace_dir": "output/passage/replays/20260926_084657_40372545"
+    },
+    {
+      "aggregate_metrics": true,
+      "ground_truth": "pipeline/validation/ground_truth/passage_20260926_090931_5d13d091_blind.json",
+      "session_id": "20260926_090931_5d13d091",
+      "source_dir": "output/passage/benchmark_sources/20260926_090931_5d13d091",
+      "source_tags": [
+        "field",
+        "reviewed",
+        "blind_review",
+        "candidate_output_hidden",
+        "hard_negative",
+        "native_rate_source"
+      ],
+      "split": "diagnostic",
+      "trace_dir": "output/passage/replays/20260926_090931_5d13d091"
+    },
+    {
+      "aggregate_metrics": true,
+      "ground_truth": "pipeline/validation/ground_truth/passage_20260926_093809_51114d0a_blind.json",
+      "session_id": "20260926_093809_51114d0a",
+      "source_dir": "output/passage/benchmark_sources/20260926_093809_51114d0a",
+      "source_tags": [
+        "field",
+        "reviewed",
+        "blind_review",
+        "candidate_output_hidden",
+        "hard_negative",
+        "native_rate_source"
+      ],
+      "split": "diagnostic",
+      "trace_dir": "output/passage/replays/20260926_093809_51114d0a"
+    },
+    {
+      "aggregate_metrics": true,
+      "ground_truth": "pipeline/validation/ground_truth/passage_20260926_100625_5fa4d982_blind.json",
+      "session_id": "20260926_100625_5fa4d982",
+      "source_dir": "output/passage/benchmark_sources/20260926_100625_5fa4d982",
+      "source_tags": [
+        "field",
+        "reviewed",
+        "blind_review",
+        "candidate_output_hidden",
+        "exit",
+        "native_rate_source"
+      ],
+      "split": "diagnostic",
+      "trace_dir": "output/passage/replays/20260926_100625_5fa4d982"
+    },
+    {
+      "aggregate_metrics": false,
+      "aggregation_note": "source rate 2 FPS is below the 10 FPS aggregate floor",
+      "ground_truth": "pipeline/validation/ground_truth/passage_20260930_080324_0213e2c9_blind.json",
+      "session_id": "20260930_080324_0213e2c9",
+      "source_dir": "output/passage/benchmark_sources/20260930_080324_0213e2c9",
+      "source_tags": [
+        "field",
+        "reviewed",
+        "blind_review",
+        "candidate_output_hidden",
+        "hard_negative",
+        "low_rate_source"
+      ],
+      "split": "diagnostic",
+      "trace_dir": "output/passage/replays/20260930_080324_0213e2c9"
+    },
+    {
+      "aggregate_metrics": false,
+      "aggregation_note": "source rate 2 FPS is below the 10 FPS aggregate floor",
+      "ground_truth": "pipeline/validation/ground_truth/passage_20261001_085135_7080ae82_blind.json",
+      "session_id": "20261001_085135_7080ae82",
+      "source_dir": "output/passage/benchmark_sources/20261001_085135_7080ae82",
+      "source_tags": [
+        "field",
+        "reviewed",
+        "blind_review",
+        "candidate_output_hidden",
+        "hard_negative",
+        "low_rate_source"
+      ],
+      "split": "diagnostic",
+      "trace_dir": "output/passage/replays/20261001_085135_7080ae82"
+    },
+    {
+      "aggregate_metrics": false,
+      "aggregation_note": "source rate 2 FPS is below the 10 FPS aggregate floor",
+      "ground_truth": "pipeline/validation/ground_truth/passage_20261001_093335_52cfc9d7_blind.json",
+      "session_id": "20261001_093335_52cfc9d7",
+      "source_dir": "output/passage/benchmark_sources/20261001_093335_52cfc9d7",
+      "source_tags": [
+        "field",
+        "reviewed",
+        "blind_review",
+        "candidate_output_hidden",
+        "exit",
+        "low_rate_source"
+      ],
+      "split": "diagnostic",
+      "trace_dir": "output/passage/replays/20261001_093335_52cfc9d7"
     }
   ]
 }

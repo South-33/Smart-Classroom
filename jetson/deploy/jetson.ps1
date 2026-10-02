@@ -78,7 +78,8 @@ function Invoke-CurrentRemotePython {
     param(
         [Parameter(Mandatory = $true)]
         [string]$Script,
-        [string[]]$Arguments = @()
+        [string[]]$Arguments = @(),
+        [string]$OutputFile
     )
     $normalizedScript = $Script.Replace("\", "/").TrimStart("./")
     $localScript = Join-Path $repoRoot $normalizedScript.Replace("/", "\")
@@ -100,10 +101,47 @@ exec(compile(source, script, "exec"), namespace)
 '@
     $quoted = @((Quote-BashArgument $normalizedScript))
     $quoted += @($Arguments | ForEach-Object { Quote-BashArgument $_ })
-    $command = "python -c $(Quote-BashArgument $bootstrap) $($quoted -join ' ') <<'$delimiter'`n$source`n$delimiter"
+    $redirect = if ($OutputFile) { " > $(Quote-BashArgument $OutputFile)" } else { "" }
+    $command = "python -c $(Quote-BashArgument $bootstrap) $($quoted -join ' ')$redirect <<'$delimiter'`n$source`n$delimiter"
     Invoke-HelperDirect "jetson_exec.ps1" @{
         Command = $command
     }
+}
+
+function Invoke-LocalPassageVideoCache {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string[]]$Arguments
+    )
+    $python = Join-Path $repoRoot.Path ".venv\Scripts\python.exe"
+    if (-not (Test-Path -LiteralPath $python -PathType Leaf)) {
+        $python = "python"
+    }
+    $script = Join-Path $repoRoot.Path "pipeline\validation\video_review_harness.py"
+    $output = & $python $script @Arguments
+    $exitCode = $LASTEXITCODE
+    if ($exitCode -ne 0) {
+        throw "Local Passage video cache operation failed: $($Arguments -join ' ')"
+    }
+    return $output
+}
+
+function Invoke-LocalPassageReviewTool {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string[]]$Arguments
+    )
+    $python = Join-Path $repoRoot.Path ".venv\Scripts\python.exe"
+    if (-not (Test-Path -LiteralPath $python -PathType Leaf)) {
+        $python = "python"
+    }
+    $script = Join-Path $repoRoot.Path "pipeline\validation\video_agent_harness.py"
+    $output = & $python $script @Arguments
+    $exitCode = $LASTEXITCODE
+    if ($exitCode -ne 0) {
+        throw "Local Passage review operation failed: $($Arguments -join ' ')"
+    }
+    return $output
 }
 
 function Invoke-CurrentPassageReviewPlanner {
@@ -111,7 +149,8 @@ function Invoke-CurrentPassageReviewPlanner {
         [Parameter(Mandatory = $true)]
         [string[]]$Arguments,
         [Parameter(Mandatory = $true)]
-        [string]$BenchmarkManifest
+        [string]$BenchmarkManifest,
+        [switch]$CaptureOutput
     )
     . $PSScriptRoot\jetson_env.ps1
     Assert-JetsonClientTools -NeedsScp
@@ -119,6 +158,8 @@ function Invoke-CurrentPassageReviewPlanner {
         throw "Canonical Passage benchmark manifest is missing: $BenchmarkManifest"
     }
     $remoteTemp = "/tmp/smartcampus-passage-review-benchmark-$PID-$([guid]::NewGuid().ToString('N')).json"
+    $remoteResult = if ($CaptureOutput) { "/tmp/smartcampus-passage-review-result-$PID-$([guid]::NewGuid().ToString('N')).json" } else { $null }
+    $localResult = if ($CaptureOutput) { Join-Path $env:TEMP ("smartcampus-passage-review-result-$PID-$([guid]::NewGuid().ToString('N')).json") } else { $null }
     $remoteSpec = $JetsonDefaults.User + "@" + $JetsonDefaults.HostName + ":" + $remoteTemp
     try {
         Invoke-JetsonNative "scp" @(
@@ -128,13 +169,28 @@ function Invoke-CurrentPassageReviewPlanner {
             $BenchmarkManifest,
             $remoteSpec
         ) "Could not stage the current Passage benchmark for remote review planning"
-        Invoke-CurrentRemotePython "pipeline/validation/video_agent_harness.py" (
-            $Arguments + @("--benchmark-manifest", $remoteTemp)
-        )
+        Invoke-CurrentRemotePython `
+            "pipeline/validation/video_agent_harness.py" `
+            ($Arguments + @("--benchmark-manifest", $remoteTemp)) `
+            -OutputFile $remoteResult
+        if ($CaptureOutput) {
+            $remoteResultSpec = $JetsonDefaults.User + "@" + $JetsonDefaults.HostName + ":" + $remoteResult
+            Invoke-JetsonNative "scp" @(
+                "-i", $JetsonDefaults.KeyPath,
+                "-o", "ConnectTimeout=7",
+                "-o", "StrictHostKeyChecking=accept-new",
+                $remoteResultSpec,
+                $localResult
+            ) "Could not retrieve Passage review planner result"
+            return Get-Content -LiteralPath $localResult -Raw -Encoding UTF8
+        }
     }
     finally {
         Invoke-HelperDirect "jetson_exec.ps1" @{
-            Command = "rm -f $(Quote-BashArgument $remoteTemp)"
+            Command = "rm -f $(Quote-BashArgument $remoteTemp) $(if ($remoteResult) { Quote-BashArgument $remoteResult } else { '' })"
+        }
+        if ($localResult -and (Test-Path -LiteralPath $localResult)) {
+            Remove-Item -LiteralPath $localResult -Force
         }
     }
 }
@@ -250,6 +306,71 @@ function Sync-JetsonVideoReviewPackage {
     Write-Host ("Video review transfer: {0:N2} MiB in {1:N2}s" -f ($bytes / 1MB), $transfer.Elapsed.TotalSeconds)
     Write-Host "Video review package: output/passage/video_reviews/$SessionId/review.mp4"
     Write-Host "Package metadata: output/passage/video_reviews/$SessionId/package.json"
+    try {
+        $cleanup = (Invoke-LocalPassageVideoCache @(
+            "clean",
+            "--root", $localRoot,
+            "--max-age-hours", "48",
+            "--max-total-gb", "4"
+        ) | Out-String | ConvertFrom-Json)
+        if ([int]$cleanup.removed_count -gt 0) {
+            Write-Host ("Video review cache cleanup: removed {0} package(s), {1:N2} MiB" -f $cleanup.removed_count, ($cleanup.removed_bytes / 1MB))
+        }
+    }
+    catch {
+        Write-Warning "Video review package was pulled, but local cache housekeeping failed: $($_.Exception.Message)"
+    }
+}
+
+function Sync-JetsonReviewSource {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$SessionId
+    )
+    . $PSScriptRoot\jetson_env.ps1
+    Assert-JetsonClientTools -NeedsScp
+    if ($SessionId -notmatch '^[A-Za-z0-9_.-]+$') {
+        throw "Unsafe recording session id: $SessionId"
+    }
+    $packageDir = Join-Path $repoRoot.Path "output\passage\video_reviews\$SessionId"
+    if (
+        (Test-Path -LiteralPath (Join-Path $packageDir "camera_a.mp4") -PathType Leaf) -and
+        (Test-Path -LiteralPath (Join-Path $packageDir "camera_b.mp4") -PathType Leaf)
+    ) {
+        return $packageDir
+    }
+    New-Item -ItemType Directory -Force -Path $packageDir | Out-Null
+    $incoming = "$packageDir.incoming-$PID-$([guid]::NewGuid().ToString('N'))"
+    New-Item -ItemType Directory -Force -Path $incoming | Out-Null
+    $remoteRoot = $JetsonDefaults.RemotePath.TrimEnd("/") + "/output/automatic_recordings/$SessionId"
+    $remoteA = "$($JetsonDefaults.User)@$($JetsonDefaults.HostName)`:$remoteRoot/camera_a.mp4"
+    $remoteB = "$($JetsonDefaults.User)@$($JetsonDefaults.HostName)`:$remoteRoot/camera_b.mp4"
+    try {
+        $sw = [Diagnostics.Stopwatch]::StartNew()
+        Invoke-JetsonNative "scp" @(
+            "-q",
+            "-i", $JetsonDefaults.KeyPath,
+            "-o", "ConnectTimeout=7",
+            "-o", "StrictHostKeyChecking=accept-new",
+            $remoteA,
+            $remoteB,
+            $incoming
+        ) "Could not pull Passage recording source for $SessionId"
+        $sw.Stop()
+        foreach ($name in @("camera_a.mp4", "camera_b.mp4")) {
+            Move-Item -LiteralPath (Join-Path $incoming $name) -Destination (Join-Path $packageDir $name) -Force
+        }
+        Remove-Item -LiteralPath $incoming -Recurse -Force
+        $bytes = (Get-ChildItem -LiteralPath $packageDir -File -Filter "camera_*.mp4" | Measure-Object Length -Sum).Sum
+        Write-Verbose ("Passage raw source pull: {0:N2} MiB in {1:N2}s" -f ($bytes / 1MB), $sw.Elapsed.TotalSeconds)
+        return $packageDir
+    }
+    catch {
+        if (Test-Path -LiteralPath $incoming) {
+            Remove-Item -LiteralPath $incoming -Recurse -Force
+        }
+        throw
+    }
 }
 
 function Merge-ReviewTransportDirectory {
@@ -305,6 +426,104 @@ function Sync-JetsonReviewState {
     ) "Could not mirror Jetson review state"
     Move-Item -LiteralPath $localTemp -Destination $localFinal -Force
     Write-Host "Review state mirror: output/passage/jetson_reviews/$SessionId/review.json"
+}
+
+function Sync-JetsonBenchmarkSource {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$SessionId
+    )
+    . $PSScriptRoot\jetson_env.ps1
+    Assert-JetsonClientTools -NeedsScp
+    if ($SessionId -notmatch '^[A-Za-z0-9_.-]+$') {
+        throw "Unsafe benchmark session id: $SessionId"
+    }
+    $localRoot = Join-Path $repoRoot.Path "output\passage\benchmark_sources"
+    New-Item -ItemType Directory -Force -Path $localRoot | Out-Null
+    $localFinal = Join-Path $localRoot $SessionId
+    if (
+        (Test-Path -LiteralPath (Join-Path $localFinal "camera_a.mp4") -PathType Leaf) -and
+        (Test-Path -LiteralPath (Join-Path $localFinal "camera_b.mp4") -PathType Leaf)
+    ) {
+        return $localFinal
+    }
+    $localTemp = "$localFinal.incoming-$PID"
+    if (Test-Path -LiteralPath $localTemp) {
+        Remove-Item -LiteralPath $localTemp -Recurse -Force
+    }
+    New-Item -ItemType Directory -Force -Path $localTemp | Out-Null
+    $remoteRoot = $JetsonDefaults.RemotePath.TrimEnd("/") + "/output/automatic_recordings/$SessionId"
+    try {
+        foreach ($name in @("camera_a.mp4", "camera_b.mp4")) {
+            Invoke-JetsonNative "scp" @(
+                "-i", $JetsonDefaults.KeyPath,
+                "-o", "ConnectTimeout=7",
+                "-o", "StrictHostKeyChecking=accept-new",
+                "$($JetsonDefaults.User)@$($JetsonDefaults.HostName)`:$remoteRoot/$name",
+                (Join-Path $localTemp $name)
+            ) "Could not pull benchmark source $name for $SessionId"
+        }
+        try {
+            Invoke-JetsonNative "scp" @(
+                "-i", $JetsonDefaults.KeyPath,
+                "-o", "ConnectTimeout=7",
+                "-o", "StrictHostKeyChecking=accept-new",
+                "$($JetsonDefaults.User)@$($JetsonDefaults.HostName)`:$remoteRoot/manifest.json",
+                (Join-Path $localTemp "manifest.json")
+            ) "Could not pull benchmark source manifest for $SessionId"
+        }
+        catch {
+            Write-Warning "Benchmark source manifest was unavailable for $SessionId; paired MP4s were retained."
+        }
+        if (Test-Path -LiteralPath $localFinal) {
+            Remove-Item -LiteralPath $localFinal -Recurse -Force
+        }
+        Move-Item -LiteralPath $localTemp -Destination $localFinal
+        return $localFinal
+    }
+    catch {
+        if (Test-Path -LiteralPath $localTemp) {
+            Remove-Item -LiteralPath $localTemp -Recurse -Force
+        }
+        throw
+    }
+}
+
+function Get-PassageBenchmarkSource {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$SessionId
+    )
+    if ($SessionId -notmatch '^[A-Za-z0-9_.-]+$') {
+        throw "Unsafe benchmark session id: $SessionId"
+    }
+    $benchmarkRoot = Join-Path $repoRoot.Path "output\passage\benchmark_sources"
+    $benchmarkDir = Join-Path $benchmarkRoot $SessionId
+    if (
+        (Test-Path -LiteralPath (Join-Path $benchmarkDir "camera_a.mp4") -PathType Leaf) -and
+        (Test-Path -LiteralPath (Join-Path $benchmarkDir "camera_b.mp4") -PathType Leaf)
+    ) {
+        return $benchmarkDir
+    }
+
+    $reviewDir = Join-Path $repoRoot.Path "output\passage\video_reviews\$SessionId"
+    $reviewA = Join-Path $reviewDir "camera_a.mp4"
+    $reviewB = Join-Path $reviewDir "camera_b.mp4"
+    if ((Test-Path -LiteralPath $reviewA -PathType Leaf) -and (Test-Path -LiteralPath $reviewB -PathType Leaf)) {
+        if (Test-Path -LiteralPath $benchmarkDir) {
+            Remove-Item -LiteralPath $benchmarkDir -Recurse -Force
+        }
+        New-Item -ItemType Directory -Force -Path $benchmarkDir | Out-Null
+        Move-Item -LiteralPath $reviewA -Destination (Join-Path $benchmarkDir "camera_a.mp4")
+        Move-Item -LiteralPath $reviewB -Destination (Join-Path $benchmarkDir "camera_b.mp4")
+        $reviewManifest = Join-Path $reviewDir "manifest.json"
+        if (Test-Path -LiteralPath $reviewManifest -PathType Leaf) {
+            Move-Item -LiteralPath $reviewManifest -Destination (Join-Path $benchmarkDir "manifest.json")
+        }
+        return $benchmarkDir
+    }
+
+    return Sync-JetsonBenchmarkSource -SessionId $SessionId
 }
 
 function Sync-JetsonReviewBatch {
@@ -643,31 +862,224 @@ trap - EXIT
     }
     "passage-review" {
         if (-not $ForwardArgs -or $ForwardArgs.Count -eq 0 -or ([string]$ForwardArgs[0]).ToLowerInvariant() -in @("help", "--help", "-h")) {
-            Write-Host "Jetson Passage review (archive stays on Jetson; only evidence is mirrored locally)"
-            Write-Host "  .\dev.ps1 jetson passage-review audit --date YYYY-MM-DD  # audit canonical review state even after source retention expires"
-            Write-Host "  .\dev.ps1 jetson passage-review day --date YYYY-MM-DD [--deep] [--include-deferred] [--peek]  # claims next session unless --peek"
-            Write-Host "  .\dev.ps1 jetson passage-review batch --date YYYY-MM-DD [--count 4] [--frames 8] [--deep] [--include-deferred]  # claim/render a small first-look batch"
-            Write-Host "  .\dev.ps1 jetson passage-review refine --batch BATCH_ID [--fps 8] [--frames 64] [--sessions id1,id2]  # dense escalation in one round trip"
-            Write-Host "  .\dev.ps1 jetson passage-review label-batch --batch BATCH_ID --decisions decisions.json  # write labels, deferrals, and retractions in one round trip"
-            Write-Host "  .\dev.ps1 jetson passage-review release --batch BATCH_ID   # release remaining leases; keep cached evidence"
-            Write-Host "  .\dev.ps1 jetson passage-review inspect --session SESSION_ID [--from S --to S] [--fps 8|native] [--view ...]"
-            Write-Host "  .\dev.ps1 jetson passage-review label --session SESSION_ID --truth entry|exit|no_crossing --start S --end S [--notes ...] [--keep-claim]"
-            Write-Host "  .\dev.ps1 jetson passage-review retract --session SESSION_ID --case-id CASE_ID --reason REASON [--keep-claim]"
-            Write-Host "  .\dev.ps1 jetson passage-review resolve-defer --session SESSION_ID --defer-id DEFER_ID --reason REASON [--keep-claim]"
-            Write-Host "  .\dev.ps1 jetson passage-review apply --session SESSION_ID --decisions decisions.json [--keep-claim]  # several decisions, one remote sync"
-            Write-Host "  .\dev.ps1 jetson passage-review terminalize --reason REASON --resolution-reason TEXT [--session-prefix PREFIX] [--dry-run]"
-            Write-Host "  .\dev.ps1 jetson passage-review sync --session SESSION_ID   # mirror existing Jetson review/evidence without rerendering"
-            Write-Host "  .\dev.ps1 jetson passage-review freeze --session SESSION_ID   # expert: re-hash source bytes and freeze reviewed truth"
-            Write-Host "Local evidence mirror: output/passage/jetson_reviews/<session-id>"
+            Write-Host "Passage review for agents"
+            Write-Host "  .\dev.ps1 jetson passage-review next --date YYYY-MM-DD"
+            Write-Host "      Claim the next unfinished candidate-blind session and pull review.mp4."
+            Write-Host "  .\dev.ps1 jetson passage-review save --session SESSION_ID --decisions decisions.json"
+            Write-Host "      Save decisions, mark the session done, mirror state, and retire disposable video."
+            Write-Host "Use normal repo/media tools if you want a closer look."
+            Write-Host "Older low-level actions remain available for recovery/debugging but are not the normal workflow."
             break
         }
         $reviewAction = ([string]$ForwardArgs[0]).ToLowerInvariant()
-        if ($reviewAction -notin @("audit", "day", "batch", "refine", "label-batch", "release", "inspect", "label", "retract", "resolve-defer", "apply", "terminalize", "sync", "freeze")) {
-            throw "passage-review supports audit, day, batch, refine, label-batch, release, inspect, label, retract, resolve-defer, apply, terminalize, sync, or freeze"
+        if ($reviewAction -notin @("next", "save", "audit", "day", "batch", "refine", "label-batch", "release", "inspect", "label", "retract", "resolve-defer", "apply", "terminalize", "sync", "freeze")) {
+            throw "passage-review supports next or save (plus legacy recovery actions)"
         }
         $reviewArgs = [System.Collections.Generic.List[string]]::new()
         foreach ($value in @($ForwardArgs | Select-Object -Skip 1)) {
             [void]$reviewArgs.Add([string]$value)
+        }
+        if ($reviewAction -eq "next") {
+            $dateIndex = $reviewArgs.IndexOf("--date")
+            if ($dateIndex -lt 0 -or $dateIndex + 1 -ge $reviewArgs.Count -or $reviewArgs.Count -ne 2) {
+                throw "Usage: .\dev.ps1 jetson passage-review next --date YYYY-MM-DD"
+            }
+            $dateValue = [string]$reviewArgs[$dateIndex + 1]
+            if ($dateValue -notmatch '^\d{4}-\d{2}-\d{2}$') {
+                throw "next --date must use YYYY-MM-DD."
+            }
+            $benchmark = Join-Path $repoRoot.Path "pipeline\validation\ground_truth\passage_current_real_benchmark.json"
+            $benchmarkSha = (Get-FileHash -LiteralPath $benchmark -Algorithm SHA256).Hash.ToLowerInvariant()
+            $owner = "remote-agent-" + [guid]::NewGuid().ToString("N")
+            $planArgs = [System.Collections.Generic.List[string]]::new()
+            foreach ($value in @(
+                "day", "--date", $dateValue,
+                "--review-root", "output/passage/reviews",
+                "--benchmark-sha256", $benchmarkSha,
+                "--selection-integrity", "candidate_blind_navigation",
+                "--claim-next", "--claim-owner", $owner,
+                "--claim-ttl-seconds", "1200"
+            )) { [void]$planArgs.Add([string]$value) }
+            $planText = Invoke-CurrentPassageReviewPlanner `
+                -BenchmarkManifest $benchmark `
+                -Arguments $planArgs.ToArray() `
+                -CaptureOutput
+            $plan = $planText | ConvertFrom-Json
+            if ($plan.next_action.action -eq "none") {
+                [pscustomobject]@{
+                    date = $dateValue
+                    done = $true
+                    reason = "no unfinished retained sessions"
+                } | ConvertTo-Json -Depth 4
+                break
+            }
+            $remoteSession = [string]$plan.next_action.session
+            $sessionId = ($remoteSession.Replace("\", "/") -split "/")[-1]
+            $selection = [string]$plan.next_action.selection_integrity
+            $sourceBytes = if ($null -ne $plan.next_action.source_bytes) { [int64]$plan.next_action.source_bytes } else { -1 }
+            $rawLocalThresholdBytes = 48MB
+            try {
+                if ($sourceBytes -ge 0 -and $sourceBytes -le $rawLocalThresholdBytes) {
+                    $localSource = Sync-JetsonReviewSource -SessionId $sessionId
+                    $localPackage = Join-Path $repoRoot.Path "output\passage\video_reviews\$sessionId"
+                    Invoke-LocalPassageVideoCache @(
+                        "prepare",
+                        "--session", $localSource,
+                        "--output-dir", $localPackage,
+                        "--selection-integrity", $selection
+                    ) | Out-Null
+                }
+                else {
+                    & powershell -NoProfile -ExecutionPolicy Bypass -File $PSCommandPath `
+                        passage-video prepare --session $sessionId --selection-integrity $selection *> $null
+                    if ($LASTEXITCODE -ne 0) { throw "Could not prepare compact review video for $sessionId" }
+                }
+            }
+            catch {
+                try {
+                    Invoke-CurrentRemotePython "pipeline/validation/video_agent_harness.py" @(
+                        "release-claims",
+                        "--review-root", "output/passage/reviews",
+                        "--owner", $owner
+                    ) -OutputFile "/dev/null"
+                }
+                catch {
+                    Write-Warning "Could not release failed review lease for $sessionId"
+                }
+                try {
+                    Invoke-LocalPassageVideoCache @(
+                        "retire",
+                        "--root", (Join-Path $repoRoot.Path "output\passage\video_reviews"),
+                        "--session", $sessionId
+                    ) | Out-Null
+                }
+                catch {}
+                throw
+            }
+            [pscustomobject]@{
+                date = $dateValue
+                done = $false
+                session_id = $sessionId
+                video = "output/passage/video_reviews/$sessionId/review.mp4"
+                session_dir = "output/passage/video_reviews/$sessionId"
+            } | ConvertTo-Json -Depth 4
+            break
+        }
+        if ($reviewAction -eq "save") {
+            $sessionIndex = $reviewArgs.IndexOf("--session")
+            $decisionsIndex = $reviewArgs.IndexOf("--decisions")
+            if (
+                $sessionIndex -lt 0 -or $sessionIndex + 1 -ge $reviewArgs.Count -or
+                $decisionsIndex -lt 0 -or $decisionsIndex + 1 -ge $reviewArgs.Count -or
+                $reviewArgs.Count -ne 4
+            ) {
+                throw "Usage: .\dev.ps1 jetson passage-review save --session SESSION_ID --decisions decisions.json"
+            }
+            $sessionId = [string]$reviewArgs[$sessionIndex + 1]
+            if ($sessionId -notmatch '^[A-Za-z0-9_.-]+$') { throw "Unsafe session id: $sessionId" }
+            $decisionsPath = Resolve-Path -LiteralPath ([string]$reviewArgs[$decisionsIndex + 1]) -ErrorAction Stop
+            $decisionJson = Get-Content -LiteralPath $decisionsPath -Raw -Encoding UTF8
+            $decisionPayload = $decisionJson | ConvertFrom-Json
+            $decisionRows = if ($decisionPayload -is [System.Array]) {
+                @($decisionPayload)
+            }
+            elseif ($decisionPayload.PSObject.Properties.Name -contains "decisions") {
+                @($decisionPayload.decisions)
+            }
+            else {
+                throw "Decisions JSON must be an array or an object with a decisions array."
+            }
+            $hasLabels = @($decisionRows | Where-Object {
+                -not $_.action -or ([string]$_.action).Trim().ToLowerInvariant() -eq "label"
+            }).Count -gt 0
+            $decisionBase64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($decisionJson))
+            Invoke-CurrentRemotePython "pipeline/validation/video_agent_harness.py" @(
+                "init-review",
+                "--session", "output/automatic_recordings/$sessionId",
+                "--review-root", "output/passage/reviews",
+                "--selection-integrity", "candidate_blind_navigation"
+            ) -OutputFile "/dev/null"
+            Invoke-CurrentRemotePython "pipeline/validation/video_agent_harness.py" @(
+                "apply-review",
+                "--review", "output/passage/reviews/$sessionId/review.json",
+                "--decisions-base64", $decisionBase64
+            ) -OutputFile "/dev/null"
+
+            $benchmarkWired = $false
+            $aggregateMetrics = $null
+            if ($hasLabels) {
+                try {
+                    Invoke-CurrentRemotePython "pipeline/validation/video_agent_harness.py" @(
+                        "promote-passage",
+                        "--review", "output/passage/reviews/$sessionId/review.json",
+                        "--output", "output/passage/reviews/$sessionId/frozen_truth.json",
+                        "--require-provenance"
+                    ) -OutputFile "/dev/null"
+                    Sync-JetsonReviewMirror -RemoteRelative "output/passage/reviews/$sessionId" -SessionId $sessionId 6>$null
+
+                    $benchmarkSource = Get-PassageBenchmarkSource -SessionId $sessionId
+                    $localTruth = Join-Path $repoRoot.Path "output\passage\jetson_reviews\$sessionId\frozen_truth.json"
+                    $benchmark = Join-Path $repoRoot.Path "pipeline\validation\ground_truth\passage_current_real_benchmark.json"
+                    $mutex = [System.Threading.Mutex]::new($false, "Global\SmartCampusPassageBenchmarkManifest")
+                    $locked = $false
+                    try {
+                        $locked = $mutex.WaitOne([TimeSpan]::FromSeconds(60))
+                        if (-not $locked) { throw "Timed out waiting for Passage benchmark manifest lock." }
+                        $wire = (
+                            Invoke-LocalPassageReviewTool @(
+                                "wire-benchmark",
+                                "--truth", $localTruth,
+                                "--source-dir", $benchmarkSource,
+                                "--benchmark-manifest", $benchmark
+                            ) | Out-String | ConvertFrom-Json
+                        )
+                    }
+                    finally {
+                        if ($locked) { $mutex.ReleaseMutex() }
+                        $mutex.Dispose()
+                    }
+                    $benchmarkWired = $true
+                    $aggregateMetrics = [bool]$wire.aggregate_metrics
+                }
+                catch {
+                    if (-not $benchmarkWired) {
+                        try {
+                            Invoke-HelperDirect "jetson_exec.ps1" @{
+                                Command = "rm -f output/passage/reviews/$sessionId/frozen_truth.json"
+                            } | Out-Null
+                        }
+                        catch {}
+                        Remove-Item `
+                            -LiteralPath (Join-Path $repoRoot.Path "output\passage\jetson_reviews\$sessionId\frozen_truth.json") `
+                            -Force -ErrorAction SilentlyContinue
+                    }
+                    throw
+                }
+            }
+
+            Invoke-CurrentRemotePython "pipeline/validation/video_agent_harness.py" @(
+                "finish-review",
+                "--review", "output/passage/reviews/$sessionId/review.json"
+            ) -OutputFile "/dev/null"
+            Sync-JetsonReviewState -SessionId $sessionId 6>$null
+            try {
+                Invoke-LocalPassageVideoCache @(
+                    "retire",
+                    "--root", (Join-Path $repoRoot.Path "output\passage\video_reviews"),
+                    "--session", $sessionId
+                ) | Out-Null
+            }
+            catch {
+                Write-Warning "Review is durable, but disposable video cleanup failed: $($_.Exception.Message)"
+            }
+            [pscustomobject]@{
+                session_id = $sessionId
+                saved = $true
+                complete = $true
+                benchmark_wired = $benchmarkWired
+                aggregate_metrics = $aggregateMetrics
+            } | ConvertTo-Json -Depth 4
+            break
         }
         if ($reviewAction -eq "audit") {
             if (
@@ -1031,6 +1443,19 @@ trap - EXIT
                 "--require-provenance"
             )
             Sync-JetsonReviewMirror -RemoteRelative $remoteReviewDir -SessionId $sessionId
+            try {
+                $retired = (Invoke-LocalPassageVideoCache @(
+                    "retire",
+                    "--root", (Join-Path $repoRoot.Path "output\passage\video_reviews"),
+                    "--session", $sessionId
+                ) | Out-String | ConvertFrom-Json)
+                if ($retired.removed) {
+                    Write-Host ("Local disposable video cache retired: {0:N2} MiB" -f ($retired.removed_bytes / 1MB))
+                }
+            }
+            catch {
+                Write-Warning "Frozen truth is durable, but local disposable video cleanup failed: $($_.Exception.Message)"
+            }
             Write-Host "Frozen truth mirror: output/passage/jetson_reviews/$sessionId/frozen_truth.json"
             break
         }
