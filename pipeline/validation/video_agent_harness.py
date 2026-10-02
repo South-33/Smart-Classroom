@@ -523,7 +523,17 @@ def catalog(
             try:
                 manifest = _json(manifest_path)
                 summary = manifest.get("review_summary") or {}
-                duration = manifest.get("duration_seconds")
+                timing_for_duration = (
+                    manifest.get("timing")
+                    if isinstance(manifest.get("timing"), Mapping)
+                    else {}
+                )
+                coverage_duration = timing_for_duration.get("coverage_duration_seconds")
+                duration = (
+                    coverage_duration
+                    if isinstance(coverage_duration, (int, float)) and float(coverage_duration) > 0
+                    else manifest.get("duration_seconds")
+                )
             except (OSError, ValueError, TypeError):
                 manifest = {}
                 summary = {}

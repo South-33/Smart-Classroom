@@ -486,6 +486,30 @@ def test_blind_catalog_exposes_person_activity_but_hides_candidate_outputs(tmp_p
     assert "passage_event_count" not in row
 
 
+def test_catalog_prefers_source_indexed_coverage_duration(tmp_path: Path) -> None:
+    session = tmp_path / "20260929_090000_active"
+    session.mkdir()
+    (session / "manifest.json").write_text(json.dumps({
+        "duration_seconds": 120.0,
+        "paired_samples": 180,
+        "timing": {
+            "quality": "source_indexed",
+            "sample_count": 180,
+            "coverage_duration_seconds": 12.0,
+        },
+        "review_summary": {
+            "has_people": True,
+            "peak_people": 1,
+            "passage_events": [],
+        },
+    }), encoding="utf-8")
+
+    result = catalog(tmp_path, mode="blind", interesting_only=True)
+
+    assert result["sessions"][0]["duration_seconds"] == 12.0
+    assert result["summary"]["total_duration_seconds"] == 12.0
+
+
 def test_catalog_can_filter_one_day_and_skip_quiet_sessions(tmp_path: Path) -> None:
     rows = {
         "20260929_090000_active": {"has_people": True, "peak_people": 2},
