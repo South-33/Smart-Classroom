@@ -1,0 +1,73 @@
+{
+  "events": [
+    {
+      "description": "person in grey shirt with backpack entering classroom",
+      "details": {
+        "review_timing": {
+          "input_clock": "recorded_timestamps",
+          "media": "review-000-960a6271029cb622.mp4",
+          "recorded_end_at": "2026-09-23T07:20:24.804+07:00",
+          "recorded_start_at": "2026-09-23T07:20:23.266+07:00",
+          "source_end_frame": 35,
+          "source_start_frame": 13
+        },
+        "track_fragments": [
+          {
+            "camera": "outside",
+            "end_at": "2026-09-23T07:20:23.266+07:00",
+            "end_frame": 13,
+            "engine_run_id": "ea3491e0e03345168f39399bbdb14c28",
+            "ref": "T2",
+            "start_at": "2026-09-23T07:20:22.372+07:00",
+            "start_frame": 0,
+            "track_id": 1510
+          },
+          {
+            "camera": "inside",
+            "end_at": "2026-09-23T07:20:27.205+07:00",
+            "end_frame": 71,
+            "engine_run_id": "ea3491e0e03345168f39399bbdb14c28",
+            "ref": "T3",
+            "start_at": "2026-09-23T07:20:23.666+07:00",
+            "start_frame": 19,
+            "track_id": 2443
+          }
+        ],
+        "track_membership": "same_person"
+      },
+      "direction": "entry",
+      "end_seconds": 2.4,
+      "event_id": "entry-00000867-00002400",
+      "start_seconds": 0.866667
+    }
+  ],
+  "hard_negative_intervals": [],
+  "review": {
+    "candidate_output_opened_before_truth": false,
+    "kind": "video_agent_review",
+    "limits": "Only promoted reviewed findings are certified. Unreviewed spans are not claimed event-free.",
+    "reviewer_kind": "agent_visual_review",
+    "selection_integrity": "candidate_blind_navigation",
+    "source_review": "/home/jetsonnum/SmartCampus2/output/passage/reviews/20260923_072022_7c1d792a/review.json"
+  },
+  "schema_version": 1,
+  "session_id": "20260923_072022_7c1d792a",
+  "source_videos": {
+    "inside": {
+      "fps": 15.0,
+      "frames": 203,
+      "sha256": "6f6b9b683b09cf2ef748982b669c7c40a07e6f3334d4325af55df93d59aef172"
+    },
+    "outside": {
+      "fps": 15.0,
+      "frames": 203,
+      "sha256": "8886a47e56e50a3bc6324d9aded35cc6c224681ed6321f3bb6b931152d6d8f3d"
+    }
+  },
+  "timebase": {
+    "master_camera": "inside",
+    "master_file": "camera_a.mp4",
+    "mode": "paired_media_time",
+    "note": "Paired recorder media. Truth is limited to explicitly reviewed findings promoted from video review."
+  }
+}

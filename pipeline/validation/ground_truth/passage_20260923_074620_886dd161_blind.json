@@ -1,0 +1,73 @@
+{
+  "events": [
+    {
+      "description": "person with white collar entering classroom",
+      "details": {
+        "review_timing": {
+          "input_clock": "recorded_timestamps",
+          "media": "review-000-7209506b6e695d24.mp4",
+          "recorded_end_at": "2026-09-23T07:46:24.404+07:00",
+          "recorded_start_at": "2026-09-23T07:46:22.104+07:00",
+          "source_end_frame": 54,
+          "source_start_frame": 20
+        },
+        "track_fragments": [
+          {
+            "camera": "outside",
+            "end_at": "2026-09-23T07:46:22.502+07:00",
+            "end_frame": 26,
+            "engine_run_id": "ea3491e0e03345168f39399bbdb14c28",
+            "ref": "T7",
+            "start_at": "2026-09-23T07:46:20.695+07:00",
+            "start_frame": 0,
+            "track_id": 1549
+          },
+          {
+            "camera": "inside",
+            "end_at": "2026-09-23T07:46:26.436+07:00",
+            "end_frame": 85,
+            "engine_run_id": "ea3491e0e03345168f39399bbdb14c28",
+            "ref": "T8",
+            "start_at": "2026-09-23T07:46:23.004+07:00",
+            "start_frame": 33,
+            "track_id": 2532
+          }
+        ],
+        "track_membership": "same_person"
+      },
+      "direction": "entry",
+      "end_seconds": 3.666667,
+      "event_id": "entry-00001333-00003667",
+      "start_seconds": 1.333333
+    }
+  ],
+  "hard_negative_intervals": [],
+  "review": {
+    "candidate_output_opened_before_truth": false,
+    "kind": "video_agent_review",
+    "limits": "Only promoted reviewed findings are certified. Unreviewed spans are not claimed event-free.",
+    "reviewer_kind": "agent_visual_review",
+    "selection_integrity": "candidate_blind_navigation",
+    "source_review": "/home/jetsonnum/SmartCampus2/output/passage/reviews/20260923_074620_886dd161/review.json"
+  },
+  "schema_version": 1,
+  "session_id": "20260923_074620_886dd161",
+  "source_videos": {
+    "inside": {
+      "fps": 15.0,
+      "frames": 220,
+      "sha256": "b54e54b9ed669cd0ce0f0a020eebd8b9a303bf98d6d5fc430e98a80bfcfa9a4e"
+    },
+    "outside": {
+      "fps": 15.0,
+      "frames": 220,
+      "sha256": "7b0f17ea8e98874e07ad17fb2c40e8c6046c00a5c4841c0a2e9fc70c9d688f9b"
+    }
+  },
+  "timebase": {
+    "master_camera": "inside",
+    "master_file": "camera_a.mp4",
+    "mode": "paired_media_time",
+    "note": "Paired recorder media. Truth is limited to explicitly reviewed findings promoted from video review."
+  }
+}

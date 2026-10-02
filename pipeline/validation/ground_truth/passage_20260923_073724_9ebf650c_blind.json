@@ -1,0 +1,89 @@
+{
+  "events": [
+    {
+      "description": "person in dark jacket entering classroom",
+      "details": {
+        "review_timing": {
+          "input_clock": "recorded_timestamps",
+          "media": "review-001-e8a31c6bee70f8e8.mp4",
+          "recorded_end_at": "2026-09-23T07:37:32.790+07:00",
+          "recorded_start_at": "2026-09-23T07:37:30.789+07:00",
+          "source_end_frame": 129,
+          "source_start_frame": 99
+        },
+        "track_fragments": [
+          {
+            "camera": "outside",
+            "end_at": "2026-09-23T07:37:30.723+07:00",
+            "end_frame": 98,
+            "engine_run_id": "ea3491e0e03345168f39399bbdb14c28",
+            "ref": "T8",
+            "start_at": "2026-09-23T07:37:27.923+07:00",
+            "start_frame": 57,
+            "track_id": 1536
+          },
+          {
+            "camera": "inside",
+            "end_at": "2026-09-23T07:37:34.659+07:00",
+            "end_frame": 156,
+            "engine_run_id": "ea3491e0e03345168f39399bbdb14c28",
+            "ref": "T9",
+            "start_at": "2026-09-23T07:37:31.390+07:00",
+            "start_frame": 108,
+            "track_id": 2515
+          }
+        ],
+        "track_membership": "same_person"
+      },
+      "direction": "entry",
+      "end_seconds": 8.666667,
+      "event_id": "entry-00006600-00008667",
+      "start_seconds": 6.6
+    }
+  ],
+  "hard_negative_intervals": [
+    {
+      "description": "no_crossing-00000000-00003200",
+      "details": {
+        "review_timing": {
+          "input_clock": "whole_clip",
+          "media": "review-000-c5d7d1bff328adcd.mp4",
+          "recorded_end_at": "2026-09-23T07:37:27.223+07:00",
+          "recorded_start_at": "2026-09-23T07:37:24.024+07:00",
+          "source_end_frame": 47,
+          "source_start_frame": 0
+        }
+      },
+      "end_seconds": 3.2,
+      "start_seconds": 0.0
+    }
+  ],
+  "review": {
+    "candidate_output_opened_before_truth": false,
+    "kind": "video_agent_review",
+    "limits": "Only promoted reviewed findings are certified. Unreviewed spans are not claimed event-free.",
+    "reviewer_kind": "agent_visual_review",
+    "selection_integrity": "candidate_blind_navigation",
+    "source_review": "/home/jetsonnum/SmartCampus2/output/passage/reviews/20260923_073724_9ebf650c/review.json"
+  },
+  "schema_version": 1,
+  "session_id": "20260923_073724_9ebf650c",
+  "source_videos": {
+    "inside": {
+      "fps": 15.0,
+      "frames": 251,
+      "sha256": "ca3d55941b53d24cc3941adfd0dcc270ea9f1acae4c9804f3da884db09c383fb"
+    },
+    "outside": {
+      "fps": 15.0,
+      "frames": 251,
+      "sha256": "4110c92a209a5238c54372e0ca432caae2880816ac22654b814d6ca8fa1d83a3"
+    }
+  },
+  "timebase": {
+    "master_camera": "inside",
+    "master_file": "camera_a.mp4",
+    "mode": "paired_media_time",
+    "note": "Paired recorder media. Truth is limited to explicitly reviewed findings promoted from video review."
+  }
+}
