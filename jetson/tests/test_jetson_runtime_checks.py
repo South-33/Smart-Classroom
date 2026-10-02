@@ -107,14 +107,10 @@ def test_engine_only_runtime_check_ignores_recorder_storage_state() -> None:
 
 
 
-def test_production_runtime_rejects_degraded_passage_worker() -> None:
+def test_production_runtime_reports_historical_drops_without_failing_running_worker() -> None:
     status = _healthy_status()
     status["passage"].update(
         {
-            "mode": "scene_crossing",
-            "shadow": True,
-            "parent_model_sha256": "parent123",
-            "retirement_start_model_sha256": "short123",
             "worker": {
                 "state": "running",
                 "dropped_batches": 2,
@@ -125,8 +121,12 @@ def test_production_runtime_rejects_degraded_passage_worker() -> None:
 
     report = evaluate_runtime(status, _healthy_recorder())
 
+    assert report["status"] == "ok"
+    assert report["optional_features"]["passage_dropped_batches"] == 2
+    status["passage"]["worker"].update(state="failed", error="worker stopped")
+    report = evaluate_runtime(status, _healthy_recorder())
     assert report["status"] == "failed"
-    assert any("evidence dropped 2 batch" in failure for failure in report["failures"])
+    assert any("worker stopped" in failure for failure in report["failures"])
 
 
 def test_production_runtime_reports_dark_inside_camera_separately_from_runtime_health() -> None:

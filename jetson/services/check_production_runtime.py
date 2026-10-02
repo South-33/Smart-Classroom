@@ -155,12 +155,6 @@ def evaluate_runtime(
                     "Passage worker error: "
                     f"{passage_worker.get('error')}"
                 )
-            dropped = passage_worker.get("dropped_batches")
-            if isinstance(dropped, (int, float)) and int(dropped) > 0:
-                failures.append(
-                    "Passage evidence dropped "
-                    f"{int(dropped)} batch(es) in this engine run"
-                )
 
     target_rate = health.get("target_pair_fps")
     minimum_rate = (
@@ -256,6 +250,9 @@ def evaluate_runtime(
             "passage_enabled": passage.get("enabled"),
             "passage_mode": passage.get("mode"),
             "passage_model_sha256": passage.get("model_sha256"),
+            # A snapshot cannot distinguish historical from current loss.
+            # Soak checks changes; keep this cumulative evidence visible.
+            "passage_dropped_batches": _mapping(passage.get("worker")).get("dropped_batches"),
         },
     }
 
@@ -347,10 +344,12 @@ def _success_summary(report: Mapping[str, Any]) -> str:
         contrast = task_availability.get("inside_detector_signal_contrast")
         if isinstance(luma, (int, float)) and isinstance(contrast, (int, float)):
             task_detail += f" (inside signal luma {float(luma):.1f}, contrast {float(contrast):.1f})"
+    dropped = _mapping(report.get("optional_features")).get("passage_dropped_batches")
+    drop_detail = f"; Passage historical drops {int(dropped)}" if isinstance(dropped, (int, float)) and dropped > 0 else ""
     return (
         "Production runtime: PASS "
         f"(TensorRT detector/pose/face; {', '.join(rates)}; "
-        f"recorder {recorder.get('mode')} {recorder_rate}; {task_detail}; {power}; {temperature})"
+        f"recorder {recorder.get('mode')} {recorder_rate}; {task_detail}; {power}; {temperature}{drop_detail})"
     )
 
 
