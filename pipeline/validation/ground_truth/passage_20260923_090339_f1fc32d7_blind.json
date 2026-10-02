@@ -1,0 +1,47 @@
+{
+  "events": [
+    {
+      "description": "Inside departure and outside arrival; student in white polo shirt exits classroom to balcony corridor",
+      "direction": "exit",
+      "end_seconds": 31.75,
+      "event_id": "exit-00030250-00031750",
+      "start_seconds": 30.25
+    },
+    {
+      "description": "Inside departure and outside arrival; student in blue button-down shirt exits classroom to balcony corridor",
+      "direction": "exit",
+      "end_seconds": 36.5,
+      "event_id": "exit-00035000-00036500",
+      "start_seconds": 35.0
+    }
+  ],
+  "hard_negative_intervals": [],
+  "review": {
+    "candidate_output_opened_before_truth": false,
+    "kind": "video_agent_review",
+    "limits": "Only promoted reviewed findings are certified. Unreviewed spans are not claimed event-free.",
+    "reviewer_kind": "agent_visual_review",
+    "selection_integrity": "candidate_blind_navigation",
+    "source_review": "/home/jetsonnum/SmartCampus2/output/passage/reviews/20260923_090339_f1fc32d7/review.json"
+  },
+  "schema_version": 1,
+  "session_id": "20260923_090339_f1fc32d7",
+  "source_videos": {
+    "inside": {
+      "fps": 15.0,
+      "frames": 817,
+      "sha256": "9811daa2c3fc20c63c8acd1550df68c368d83a1ea835653ddba9e85ca7ed5a5c"
+    },
+    "outside": {
+      "fps": 15.0,
+      "frames": 817,
+      "sha256": "7379efcbd6a99bd05d7d054aae3a037a451274bbc2bb0dc043e569bb4d0d392d"
+    }
+  },
+  "timebase": {
+    "master_camera": "inside",
+    "master_file": "camera_a.mp4",
+    "mode": "paired_media_time",
+    "note": "Paired recorder media. Truth is limited to explicitly reviewed findings promoted from video review."
+  }
+}
