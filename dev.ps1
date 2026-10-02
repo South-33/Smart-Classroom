@@ -29,8 +29,8 @@ $env:PYTHONPATH = if ($env:PYTHONPATH) { "$src;$($env:PYTHONPATH)" } else { $src
 # This catalog owns both validation dispatch and its help. Domain CLIs own
 # their subcommands, so adding a Passage action does not require editing here.
 $validationCommands = [ordered]@{
-    "passage" = @{ Args = @("-m", "smartcampus.passage.training"); Summary = "Passage review, label, benchmark and synthetic-train workflow" }
-    "video" = @{ Args = @("pipeline/validation/video_agent_harness.py"); Summary = "Adaptive recording review; start with video inspect --help" }
+    "passage" = @{ Args = @("-m", "smartcampus.passage.training"); Summary = "Passage status, reviewed-real benchmark and synthetic training" }
+    "video" = @{ Args = @("pipeline/validation/video_agent_harness.py"); Summary = "Recording diagnostics and frozen-label audits; normal review uses jetson passage-review" }
     "replay" = @{ Args = @("pipeline/validation/run_production_replay.py"); Summary = "Replay recorded video through production inference" }
     "profile" = @{ Args = @("pipeline/validation/run_workload_profile.py"); Summary = "Run a named workload regression profile" }
     "capacity" = @{ Args = @("pipeline/validation/measure_pipeline_capacity.py"); Summary = "Measure synthetic pipeline capacity" }
@@ -49,6 +49,7 @@ function Show-Help {
     Write-Host "  .\dev.ps1 check               Validate the canonical production pipeline"
     Write-Host "  .\dev.ps1 validate --help     Discover validation, replay, recording and review tools"
     Write-Host "  .\dev.ps1 validate passage --help  Passage model-development commands"
+    Write-Host "  .\dev.ps1 jetson passage-review --help  Pull recordings, review, and save labels"
     Write-Host "  .\dev.ps1 dashboard           Open the configured Jetson in the native SmartCampus window"
     Write-Host "  smartcampus                    Open the native SmartCampus app globally (after ui/remote/install_command.ps1)"
     Write-Host "  .\dev.ps1 test [pytest args]   Run tests in the repo virtual environment"

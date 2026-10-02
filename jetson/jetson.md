@@ -59,46 +59,22 @@ journalctl --user -u smartcampus-engine.service -n 100 --no-pager
 journalctl --user -u smartcampus-recorder.service -n 100 --no-pager
 ```
 
-## YOLO engines
+## Device-local engines
 
-Detector and pose use the same production export profile:
+Deployment prepares the engines selected by `config.json` using `pipeline_contract.py`. Read [engineering](../docs/engineering.md#detector-and-pose-share-one-production-geometry) for shared detector/pose geometry and timing semantics. Rebuild target-local TensorRT artifacts when their manifests are stale; do not edit manifests to bypass a mismatch.
 
-- export size: 640
-- precision: FP16
-- maximum batch: 2
-- dynamic B1/B2
-- installed camera runtime tensor: 384x640
-
-The detector and pose models are different networks, so equal file size does not imply equal runtime. More importantly, the dashboard inference fields are wall-time buckets, not pure TensorRT kernel times. YOLO's bucket can absorb queued GPU input conversion; pose reuses the detector's already-prepared tensor.
-
-`jetson/deploy/prepare_yolo_engine.py` gets the default export size from `pipeline_contract.py`. `jetson/services/check_readiness.py` validates both engine manifests, so a detector accidentally built at 800 while pose is built at 640 now fails readiness instead of silently running.
-
-Inspect the installed manifests with:
+Inspect installed manifests with:
 
 ```bash
 cat yolo26n.engine.json
 cat yolo26n-pose.engine.json
 ```
 
-Do not hand-edit engine manifests. Rebuild the engine.
-
 ## Automatic recording
 
 The recorder reads the paired 960x540 recording IPC stream. It does not open cameras or load models.
 
-Production storage is intentionally simple:
-
-- one root: `output/automatic_recordings`
-- one reserve: `SMARTCAMPUS_RECORDING_RESERVE_GIB`, default 64 GiB
-- idle recording is only a bounded pre-roll ring: 2 FPS, 30-second chunks, newest two completed chunks retained
-- when an event starts, the newest pre-roll chunks are promoted to context; ordinary pre-roll older than the ring is deleted even without disk pressure
-- one cleanup rule for retained evidence: restore the reserve by expiring any remaining pre-roll first, then context, then event footage; within each class delete oldest first
-- never delete the active recording
-- recent validation-audit recordings are tried after ordinary recordings, but can still age out under real storage pressure
-
-The Jetson has one NVMe filesystem, so automatic mount selection and separate background/context/event storage budgets are not part of the production path.
-
-The recorder still changes capture rate by purpose: low-rate pre-roll, higher-rate event capture, post-roll, and marked validation-audit windows. Those behavior settings live in `~/.config/smartcampus/recorder.env`. There are no separate storage quotas. Pre-roll is bounded independently; the class order only decides what retained evidence is least valuable when the one shared reserve must be restored.
+The recorder uses one root, `output/automatic_recordings`, and one free-space reserve, `SMARTCAMPUS_RECORDING_RESERVE_GIB` (default 64 GiB). Behavior settings live in `~/.config/smartcampus/recorder.env`; [engineering](../docs/engineering.md#recording-and-telemetry) owns pre-roll, timing, protection and retention semantics. The Jetson has one NVMe filesystem, so separate mount selection or per-class storage quotas add no useful boundary.
 
 Check recorder state with:
 
@@ -161,7 +137,7 @@ Do not add a new live model owner to solve an enrollment problem.
 
 ## Validation
 
-Use the smallest relevant check during development, then a production-shaped gate before declaring a runtime change done.
+Choose checks for the changed behavior. Ordinary deployment already checks hardware, live health and payload alignment; benchmarking and soak tests are for changes that need performance evidence.
 
 Common commands:
 

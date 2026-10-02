@@ -61,10 +61,9 @@ Current room presence has one live source: the engine publishes
 The LCD, dashboard, and room automation consume that same projection instead of
 building separate occupancy ledgers. If the engine/inside camera is stale,
 uninitialized, dark-gated, or otherwise unavailable, presence is unavailable
-and automation pauses; unavailable never means empty. Passage is currently
-disabled and is not a room-automation occupancy source. If a future qualified
-Passage owner takes responsibility for off-screen occupancy, change this status
-contract deliberately rather than silently merging two room-state managers.
+and automation pauses; unavailable never means empty. Passage events do not
+drive room occupancy. Any future off-screen occupancy integration must change
+this status contract deliberately rather than merging two room-state managers.
 Door egress uses that same live presence snapshot; outside authorization still
 uses current outside-track pose geometry plus accepted identity because it must
 resolve the frontmost person requesting access.

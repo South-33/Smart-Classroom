@@ -60,7 +60,7 @@ camera logic; it only hosts the same browser-compatible dashboard. For local UI
 development, set `SMARTCAMPUS_REMOTE_URL` to the Jetson URL and run
 `pnpm --dir ui/dashboard dev`.
 
-Use `.\dev.ps1 verify` to run Python checks plus both web test/build suites.
+Use `.\dev.ps1 verify` to run Python checks, both web test/build suites, and the native shell check.
 The Jetson serves the compiled dashboard directly, so the Jetson does not need
 Node, Rust, or a separate frontend service. Rust is only used on operator
 laptops to build the tiny native window.
@@ -71,11 +71,12 @@ For focused work, use these entry points; each domain owns its detailed command 
 | --- | --- |
 | Discover validation tools | `.\dev.ps1 validate --help` |
 | Passage development | `.\dev.ps1 validate passage --help` |
-| Review recorded footage | `.\dev.ps1 validate video inspect --help` |
+| Review recorded footage | `.\dev.ps1 jetson passage-review --help` |
 | Test one Python domain or file | `.\dev.ps1 test <path> -q` |
 | Jetson operations | `.\dev.ps1 jetson help` |
 
-The checkout stays on `main`. `output/` contains ignored datasets, recordings, models
+Completed work lives on `main`; temporary agent worktrees are integrated and removed.
+`output/` contains ignored datasets, recordings, models
 and experiment results; preserve evidence needed to reproduce a result. Generated
 caches/build output can be removed with `.\dev.ps1 clean`.
 

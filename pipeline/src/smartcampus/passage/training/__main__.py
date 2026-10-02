@@ -110,7 +110,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     module_name, _ = COMMANDS[args.action]
     if module_name is None:
         raise RuntimeError(f"no dispatch target for {args.action}")
-    if remaining in (["--help"], ["-h"]):
+    if remaining in (["--help"], ["-h"]) or (args.action == "bench" and "--audit" in remaining):
         import_module(f".{module_name}", package=__package__).main(remaining)
         return
     configure_development_environment()

@@ -1,6 +1,6 @@
 # Engineering notes
 
-This file describes the current production architecture and the rules that keep it stable. It is not an experiment log. Old benchmark details and rejected prototypes belong in Git history.
+This file owns the shared runtime architecture. Domain workflows live in their owning documents; measurements and retired experiments belong in receipts or Git history.
 
 ## Sources of truth
 
@@ -16,6 +16,18 @@ Use one owner for each kind of decision:
 | Passage work | `docs/passage.md` |
 
 Do not copy fixed production values into new scripts or docs. Import the contract in Python, or make the deployment helper read the same canonical default.
+
+| Code | Responsibility |
+| --- | --- |
+| `pipeline/` | Shared inference and validation |
+| `ui/dashboard/` | Browser dashboard |
+| `ui/shell/` | Thin native window |
+| `ui/terminal/` | Physical terminal |
+| `ui/remote/` | Dashboard server, transport and launching |
+| `jetson/` | Hardware, services and deployment |
+| `web/` | Enrollment |
+
+`operator` and `kiosk` are retired UI product names, not commands or compatibility aliases. Root `config.json` is the only production policy; target-local TensorRT artifacts are build products, not another configuration.
 
 ## Production flow
 
@@ -55,7 +67,7 @@ pages stop their page-specific polling.
 
 ### Always process fresh camera pairs
 
-The pipeline is freshness-first. Do not build a frame backlog to improve batching. If downstream work cannot keep up, optional work yields before camera freshness does.
+Process the newest camera pair with bounded queues. Do not wait across ticks to fill a batch. Optional work yields before camera freshness does. Keep BLAS/OMP at one thread unless Jetson evidence supports a change.
 
 ### Detector and pose share one production geometry
 
@@ -64,6 +76,8 @@ Both YOLO TensorRT engines are built as FP16, dynamic B1/B2 engines with the can
 Pose receives the detector's already-prepared GPU tensor. It must not upload, recolor, normalize, or resize the camera image again on the production path.
 
 `prepare_yolo_engine.py`, readiness checks, CUDA graph capture, and the pose runner all read the same canonical geometry from `pipeline_contract.py`. A detector engine built around a different export size is a readiness failure.
+
+The smaller 608 experiment regressed overlap behavior; changing production geometry needs representative evidence rather than an isolated throughput win.
 
 ### Keep frame ownership single-pass
 
@@ -81,7 +95,11 @@ YOLO person boxes feed SFSORT. Pose decorates existing tracks with keypoints. Re
 
 Short-lived CPU appearance recovery is provisional only. Hard identity requires the normal face/association rules.
 
-### Attendance and Passage
+Pose landmarks own normal live face geometry; SCRFD serves guided enrollment. Do not add a second learned Body ReID system to the live runtime.
+
+### Attendance and presence
+
+`status.presence` is the engine's current inside-room snapshot. Attendance owns persisted known-person history, and recording sidecars own exact-frame evidence. Clients consume those owners rather than deriving competing ledgers. Unavailable inside vision means unavailable presence, not an empty room. Passage is an anonymous crossing detector, not a second occupancy source.
 
 Named attendance currently comes from accepted face observations. The engine writes
 `seen_inside` / `seen_outside`; the attendance roster counts `seen_inside` and historical
@@ -111,6 +129,8 @@ cross-camera identity, or mark hallway passers-by present to improve attendance 
 
 PAD and AdaFace are not allowed to make the detector wait for stale frames. Deferred recognition runs only when the scheduler has room. Enrollment can finish asynchronously.
 
+Convex engine subscriptions must use the async Python iterator. The synchronous iterator holds the GIL while waiting and freezes inference.
+
 ### One GPU owner
 
 Live model execution is serialized through the production engine. Avoid adding parallel model owners, background CUDA processes, or larger temporal batches unless a whole-system qualification shows a real win.
@@ -139,7 +159,7 @@ Camera capture runs outside the inference thread. The engine consumes the newest
 
 Keep bounded queues and bounded caches. The 8 GiB Jetson has enough memory for the qualified stack, but repeated model owners, large retained tensors, or service restart churn can cause transient allocation failures even when steady-state memory looks acceptable.
 
-The recorder has its own strict service limits and must stay weaker than inference.
+Capture and recording writers must not block inference/capture. Ring exhaustion is a fault, not normal queueing. Recorder protection responds to engine-down, ring pressure, memory and thermal faults; throughput alone is not a protection signal.
 
 ## Recording and telemetry
 
@@ -159,6 +179,8 @@ the replacement preserves the same exact source-timing contract.
 
 Automatic recordings have one production root: `output/automatic_recordings`. Each session directory is self-contained: `manifest.json` is the session/catalog summary, `timing.jsonl` owns exact wall/source/media alignment, `samples.jsonl` owns saved model/tracker/identity evidence, and the paired camera media files own pixels. Keep those roles separate; do not add a second recording database or reconstruct timing from filenames/frame numbers.
 
+Keep the current 960x540 `mp4v` recording path until an end-to-end Jetson check qualifies a cheaper encoder.
+
 Background is only a bounded pre-roll ring: 2 FPS, 30-second chunks, newest two completed chunks plus the active writer. When an event starts, retained pre-roll is promoted to `context`; event footage records at the event rate in 60-second chunks with post-roll. Under storage pressure, delete by evidence value rather than age alone: remaining background first, ordinary context next, ordinary events after that, and Passage-linked event groups last; oldest wins inside a value tier. A Passage-linked group includes its promoted context so the lead-in is not discarded before the crossing clip. Active sessions and review leases are untouchable. Recent validation audits remain independently protected for their configured minimum window, but may be reclaimed in a true low-space emergency.
 
 Telemetry is health history only. It must not become another event, identity, frame, or image store.
@@ -173,32 +195,4 @@ For performance work, compare representative live or recorded workloads and watc
 
 Call a metric recall, false-positive rate, or ID-switch rate only when the required ground truth exists.
 
-## Recorded datasets
-
-Media under `output/dataset_recordings/` is local and ignored by Git.
-
-| Recording | Main use |
-| --- | --- |
-| `doorway_session4_20260730_180318` | overlap, tracker behavior, doorway pose, hard-scene timing |
-| `doorway_session2_20260730_174838` | sustained identity, face alignment, longer timing |
-| `doorway_session3_20260730_175931` | quiet throughput and duplicate/ghost-track checks |
-
-Session4 uses labelled crossing truth from `pipeline/validation/ground_truth/doorway_session4.json`; do not infer crossing truth from frame numbers alone.
-
-## Stable decisions
-
-These have enough evidence behind them that they should not be reopened casually:
-
-| Area | Current decision |
-| --- | --- |
-| Detector size | 640 max-side production geometry. The 608 experiment regressed overlap behavior. |
-| Tracking | SFSORT remains the camera-local association owner. |
-| Pose | Reuse the detector tensor. Do not add another camera-image preprocessing path. |
-| Live face detection | Pose landmarks are the normal live face geometry. SCRFD is for guided enrollment. |
-| Body identity | No second learned Body ReID system in the live runtime. |
-| Recording | Keep 960x540 `mp4v` until a qualified low-cost hardware encoder exists. |
-| Camera capture | Keep the qualified backend/profile rather than switching capture APIs for isolated wins. |
-| GPU scheduling | B1/B2 immediate work beats larger buffered batches for this freshness-first pipeline. |
-| Performance tuning | Promote only whole-system wins. Small isolated wins that worsen tails or complexity stay out. |
-
-If one of these assumptions changes materially, rerun current validation and document the new evidence. Do not carry old benchmark numbers forward as if they were a permanent contract.
+Retained recording sources are local and ignored. Check source availability before using an old dataset; a historical filename in a document does not establish retained footage or crossing truth. Update the owning decision when representative evidence changes it.

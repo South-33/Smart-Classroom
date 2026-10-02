@@ -62,3 +62,15 @@ def test_heavy_job_lock_recovers_stale_pid(tmp_path, monkeypatch) -> None:
 
 def test_pid_liveness_probe_accepts_current_process_without_signalling_it() -> None:
     assert resource_policy._pid_is_alive(os.getpid()) is True
+
+
+def test_benchmark_audit_can_run_during_a_heavy_job(monkeypatch, tmp_path) -> None:
+    from types import SimpleNamespace
+    from smartcampus.passage.training import __main__ as cli
+
+    calls = []
+    monkeypatch.setattr(cli, "_REPO_ROOT", tmp_path)
+    monkeypatch.setattr(cli, "import_module", lambda *args, **kwargs: SimpleNamespace(main=calls.append))
+    with resource_policy.exclusive_heavy_job(tmp_path, action="train"):
+        cli.main(["bench", "--audit"])
+    assert calls == [["--audit"]]
