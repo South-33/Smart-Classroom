@@ -100,7 +100,7 @@ The metadata filter keeps context around qualifying episodes and checks neighbor
 For a review/labeling request, follow this loop. Inventory and completion come from the CLI, not this document.
 
 1. Check `.\dev.ps1 jetson passage-review status` once. Use the requested day, otherwise the oldest pending day. `inspect` lists ready cached footage; use it first.
-2. Keep `.\dev.ps1 jetson passage-review pull --date YYYY-MM-DD --count 6 --watch` running in a background terminal. It refills the buffer as saves retire packages, so reviewing does not wait for each download.
+2. Keep `.\dev.ps1 jetson passage-review pull --date YYYY-MM-DD --count 6 --watch` running in a background terminal. It refills the buffer as saves retire packages, so reviewing does not wait for each download. It exits when the day is complete and the local buffer is empty; a full buffer waits for reviews.
 3. Open the returned MP4 directly, even if the viewing tool presents sampled frames. Watch, resolve unclear crossings, then save ready sessions together using the example below.
 4. Finish one day at a time, commit/push completed labels to `main`, and report coverage. Continue only within the requested scope; stop the background pull when finished.
 
@@ -112,7 +112,7 @@ Use `refine --session ID --start S --end E --inspection-fps 8` to replay an uncl
 
 **Left is outside; right is inside.** Label one entry/exit per physical traversal, including close people and repeated crossings. Metadata selects footage, not crossing truth or same-person matches. Inspect pixels; use CLI packets rather than package/clock sidecars, candidate predictions or custom parsing/extraction scripts. Report missing capabilities instead of modifying the harness during labeling.
 
-Label the burned-in **Frame** with integer `start_frame`/`end_frame`. Session ID identifies the original paired recording. The counter survives trimming, slowdown, zoom and image extraction; player time and image indexes are not source frames. Equal bounds mark one frame; a wider interval expresses uncertainty. Save validates media/source binding and normalizes through recorded timing, with no clock lookup or arithmetic by the agent. Sampling can skip numbers; omitted gaps stay unlabeled. Fetch neighboring footage with `pull --session ID`, or defer a clipped crossing.
+The burned-in **F N** means original source frame N: label it with integer `start_frame`/`end_frame`. Session ID identifies the original paired recording. The counter survives trimming, slowdown, zoom and image extraction; player time and image indexes are not source frames. Equal bounds mark one frame; a wider interval expresses uncertainty. Save validates media/source binding and normalizes through recorded timing, with no clock lookup or arithmetic by the agent. Sampling can skip numbers; omitted gaps stay unlabeled. Fetch neighboring footage with `pull --session ID`, or defer a clipped crossing.
 
 Optional `tracks` contains `{ref,start_frame,end_frame}` segments visibly belonging to the crossing's person, including matched ID switches. These ownership bounds can extend before/after the crossing. A tracker can switch people without disappearing: split ownership by frame, or repeat a reference for separate portions of one person. Bare IDs are rejected because they claim a whole lifetime. Leave uncertain identity portions unassigned; a clear crossing still earns a label. Notes/details hold useful observations; `count` handles inseparable groups.
 
@@ -139,7 +139,7 @@ This example has two people entering: the first switches T4 to T7; T4 later belo
 
 For wholly watched negative media, use `{"truth":"no_crossing","whole_clip":true}`; otherwise label only watched absence intervals. Defer unclear evidence with `{"action":"defer","reason":"insufficient_evidence","whole_clip":true}`, or explicit bounds for a smaller span. Whole-clip absence requires watching the whole retained video or every image page. Never label an omitted gap.
 
-Across a native `powershell -File` boundary, raw JSON quotes can be stripped; use `--decisions FILE` or `--decisions -` with stdin instead. Save retains labels and anonymous observations, updates the ledger/canonical benchmark, then deletes disposable review pixels. Failed saves preserve footage. Do not update ledgers manually. Existing timestamp/normalized labels remain readable; incorrect identity links need visual correction.
+Across a native `powershell -File` boundary, raw JSON quotes can be stripped; use `--decisions FILE` or `--decisions -` with stdin instead. Save checks frame/media/track bounds locally before contacting Jetson; use it directly rather than maintaining a separate Python checker. It retains labels and anonymous observations, updates the ledger/canonical benchmark, then deletes disposable review pixels. Failed saves preserve footage. Do not update ledgers manually. Existing timestamp/normalized labels remain readable; incorrect identity links need visual correction.
 
 ### Evidence ownership
 

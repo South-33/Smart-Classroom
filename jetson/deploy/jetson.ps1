@@ -147,7 +147,7 @@ function Get-PassageReviewItem {
         reviewed_media = @($clips | ForEach-Object { $_.media })
         boundary_context_required = [bool]$package.review_contract.boundary_context_required
         neighbor_sessions = @($package.neighbor_sessions)
-        label_hint = 'Watch the video; label burned-in Frame numbers. Optional tracks use {ref,start_frame,end_frame} for the portions belonging to that person. Save owns normalization. For images: inspect --session ID --format image.'
+        label_hint = 'Watch the video; F is the original source-frame number. Optional tracks use {ref,start_frame,end_frame} for the portions belonging to that person. Save owns normalization. For images: inspect --session ID --format image.'
     }
 }
 
@@ -602,7 +602,7 @@ trap - EXIT
             Write-Host "  .\dev.ps1 jetson passage-review pull --session SESSION_ID  Fetch full source footage for context or re-review"
             Write-Host '  .\dev.ps1 jetson passage-review save --decisions-json $json  Save labels directly; no decision file needed'
             Write-Host "      JSON contains sessions with exact media filenames and decisions."
-            Write-Host "      Save keeps labels and anonymous observations, updates coverage, and deletes local review footage."
+            Write-Host "      Save checks frame/media/track bounds locally, then keeps labels/observations, updates coverage, and deletes review footage."
             Write-Host "      Save a ready batch together: sessions accepts several items."
             Write-Host '      Fully watched negatives: {"truth":"no_crossing","whole_clip":true}. Clip bounds are returned by pull/inspect.'
             Write-Host "      --decisions FILE or --decisions - (stdin) are optional alternatives for large submissions."
@@ -615,7 +615,7 @@ trap - EXIT
             Write-Host "      --session ID --format image returns 12 separate paired frames for comparison or image-only tools, plus the next-page command."
             Write-Host "      Image pages support --start/--end, --inspection-fps 1|4|8, --crop, --frames 1..24 and --offset."
             Write-Host "      Add --media CLIP.mp4 --start S --end E to inspect saved observations."
-            Write-Host "Save takes burned-in start_frame/end_frame integers; optional tracks are {ref,start_frame,end_frame} segments of the same person, including ID switches. No bare IDs or slowdown arithmetic. Batch JSON may contain sessions."
+            Write-Host "F is the original source-frame number. Save takes start_frame/end_frame integers; optional tracks are {ref,start_frame,end_frame} segments of the same person, including ID switches. No bare IDs or slowdown arithmetic. Batch JSON may contain sessions."
             break
         }
         $reviewAction = ([string]$ForwardArgs[0]).ToLowerInvariant()

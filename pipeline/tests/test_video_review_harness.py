@@ -590,6 +590,12 @@ def test_identity_segments_survive_id_reuse_and_durable_promotion(tmp_path: Path
             map_saved_session(directory, {"media": payload["media"], "decisions": [
                 {"truth": "exit", "start_frame": 14, "end_frame": 18, "tracks": [invalid]},
             ]})
+    with pytest.raises(ValueError, match=r"decision 2, track T2:.*submitted 5\.\.25, visible 10\.\.29"):
+        map_saved_session(directory, {"media": payload["media"], "decisions": [
+            payload["decisions"][0],
+            {"truth": "exit", "start_frame": 20, "end_frame": 22,
+             "tracks": [{"ref": "T2", "start_frame": 5, "end_frame": 25}]},
+        ]})
     unlinked = map_saved_session(directory, {"media": payload["media"], "decisions": [
         {"truth": "exit", "start_frame": 14, "end_frame": 18, "tracks": []},
     ]})["decisions"][0]

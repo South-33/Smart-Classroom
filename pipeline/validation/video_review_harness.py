@@ -35,7 +35,7 @@ from smartcampus.runtime.recording_sidecars import open_jsonl_text, samples_path
 
 PACKAGE_FILENAME = "package.json"
 VIDEO_FILENAME = "review.mp4"
-PACKAGE_SCHEMA_VERSION = 13
+PACKAGE_SCHEMA_VERSION = 14
 REFINEMENT_SCHEMA_VERSION = 2
 REVIEW_TIMEZONE = timezone(timedelta(hours=7))
 
@@ -273,6 +273,7 @@ def _doorway_contacts(observations: list[dict[str, Any]], fragments: list[dict[s
 
 def _write_clock_subtitles(path: Path, clock: list[dict[str, Any]], observations: list[dict[str, Any]], fragments: list[dict[str, Any]], *, width: int, height: int, fps: float) -> None:
     font_size = max(12, round(width / 48))
+    track_font_size = max(12, font_size - 4)
     by_frame = {row["sample_index"]: row for row in observations}
     references = {(item["camera"], item["track_id"], index): item["ref"]
                   for item in fragments for index in range(item["start_frame"], item["end_frame"] + 1)}
@@ -284,16 +285,18 @@ def _write_clock_subtitles(path: Path, clock: list[dict[str, Any]], observations
     header = (
         f"[Script Info]\nScriptType: v4.00+\nPlayResX: {width}\nPlayResY: {height}\n"
         "[V4+ Styles]\nFormat: Name,Fontname,Fontsize,PrimaryColour,SecondaryColour,OutlineColour,BackColour,Bold,Italic,Underline,StrikeOut,ScaleX,ScaleY,Spacing,Angle,BorderStyle,Outline,Shadow,Alignment,MarginL,MarginR,MarginV,Encoding\n"
-        f"Style: Clock,DejaVu Sans,{font_size},&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,3,2,0,8,4,4,4,1\n"
-        f"Style: Track,DejaVu Sans,{max(12, font_size - 4)},&H0000FFCC,&H0000FFCC,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,1,0,7,0,0,0,1\n"
+        f"Style: Clock,DejaVu Sans,{font_size},&H00FFFFFF,&H00FFFFFF,&H40000000,&H40000000,0,0,0,0,100,100,0,0,3,1,0,8,0,0,0,1\n"
+        f"Style: Track,DejaVu Sans,{track_font_size},&H0000FFCC,&H0000FFCC,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,1,0,7,0,0,0,1\n"
         "[Events]\nFormat: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text\n"
     )
     with path.open("w", encoding="utf-8") as handle:
         handle.write(header)
         for index, row in enumerate(clock):
-            text = f"Frame {row['frame']}"
+            text = f"F {row['frame']}"
             interval = f"{ass_time(index / fps)},{ass_time((index + 1) / fps)}"
-            handle.write(f"Dialogue: 3,{interval},Clock,,0,0,0,,{text}\n")
+            handle.write(f"Dialogue: 3,{interval},Clock,,0,0,0,,{{\\an8\\pos({width // 2},0)}}{text}\n")
+            badge_width = math.ceil(len(text) * font_size * .7) + 4
+            occupied = [((width - badge_width) / 2, 0, (width + badge_width) / 2, font_size + 2)]
             for slot, role, x_origin in (("B", "outside", 0), ("A", "inside", width / 2)):
                 camera = (by_frame.get(row["frame"], {}).get("tracks") or {}).get(slot) or {}
                 size = camera.get("frame_size")
@@ -307,7 +310,25 @@ def _write_clock_subtitles(path: Path, clock: list[dict[str, Any]], observations
                     x1, x2 = (round(x_origin + min(size[0], max(0, x)) * width / 2 / size[0]) for x in (x1, x2))
                     y1, y2 = (round(min(size[1], max(0, y)) * height / size[1]) for y in (y1, y2))
                     outline = f"{{\\an7\\pos(0,0)\\p1\\bord1\\3c&H00FFCC&\\1a&HFF&}}m {x1} {y1} l {x2} {y1} {x2} {y2} {x1} {y2} {x1} {y1}"
-                    label = f"{{\\an7\\pos({x1},{max(0, y1 - font_size)})}}{references[(role, track_id, row['frame'])]}"
+                    ref = references[(role, track_id, row['frame'])]
+                    # Keep the full tag in its camera viewport, including clipped boxes.
+                    label_width = math.ceil(len(ref) * track_font_size * .7) + 4
+                    label_height = track_font_size + 4
+                    label_x = max(round(x_origin) + 2, min(x1 + 2, round(x_origin + width / 2) - label_width - 2))
+                    label_y = y1 - label_height - 2
+                    if label_y < 2:
+                        label_y = y1 + 2
+                    label_y = max(2, min(label_y, height - label_height - 2))
+                    # Move crowded tags down in small rows instead of painting over another ID.
+                    while (label_y + 2 * label_height + 4 <= height
+                           and any(label_x < right + 2 and label_x + label_width > left - 2
+                                   and label_y < bottom + 2 and label_y + label_height > top - 2
+                                   for left, top, right, bottom in occupied)):
+                        label_y += label_height + 2
+                    occupied.append((label_x, label_y, label_x + label_width, label_y + label_height))
+                    if label_y > y2:
+                        outline += f" m {max(x1, min(x2, label_x))} {y2} l {label_x} {label_y}"
+                    label = f"{{\\an7\\q2\\pos({label_x},{label_y})}}{ref}"
                     handle.write(f"Dialogue: 1,{interval},Track,,0,0,0,,{outline}\n")
                     handle.write(f"Dialogue: 2,{interval},Track,,0,0,0,,{label}\n")
 
@@ -881,7 +902,7 @@ def map_review_decisions(package_path: Path, payload: Any) -> dict[str, Any]:
         else:
             expanded_rows.append(row)
     rows = expanded_rows
-    for row in rows:
+    for decision_index, row in enumerate(rows, 1):
         row = dict(row)
         media = row.get("media") or (payload.get("media") if isinstance(payload, dict) else None)
         if media not in coordinates:
@@ -945,10 +966,10 @@ def map_review_decisions(package_path: Path, payload: Any) -> dict[str, Any]:
             resolved = []
             for bounded in row.pop("tracks"):
                 if not isinstance(bounded, dict) or not all(key in bounded for key in ("ref", "start_frame", "end_frame")):
-                    raise ValueError("each track needs {ref,start_frame,end_frame}; bare IDs cannot define person ownership. See docs/passage.md#labels-and-saving")
+                    raise ValueError(f"decision {decision_index}: each track needs {{ref,start_frame,end_frame}}; bare IDs cannot define person ownership. See docs/passage.md#labels-and-saving")
                 fragment = fragments.get(bounded.get("ref"))
                 if fragment is None:
-                    raise ValueError("unknown printed track reference")
+                    raise ValueError(f"decision {decision_index}: unknown printed track reference {bounded['ref']!r}")
                 # Bind membership to the reviewed media, not an entire recording.
                 slot = "A" if fragment["camera"] == "inside" else "B"
                 observed = [observation["sample_index"] for observation in observations
@@ -958,12 +979,12 @@ def map_review_decisions(package_path: Path, payload: Any) -> dict[str, Any]:
                     offset <= part["video_start_seconds"] + (index / source_fps - part["session_start_seconds"]) * float(package["timing"]["slowdown_factor"]) < offset + media_duration * density
                     for part in segments if part["session_start_seconds"] <= index / source_fps < part["session_end_seconds"])]
                 if not visible:
-                    raise ValueError("track reference is outside the specified reviewed media")
+                    raise ValueError(f"decision {decision_index}, track {bounded['ref']}: track reference is outside the specified reviewed media {media}")
                 first, last = bounded["start_frame"], bounded["end_frame"]
                 if not (type(first) is int and type(last) is int
                         and visible[0] <= first <= last <= visible[-1]
                         and first in clock_by_frame and last in clock_by_frame):
-                    raise ValueError("track membership bounds are outside the visible fragment")
+                    raise ValueError(f"decision {decision_index}, track {bounded['ref']}: track membership bounds are outside the visible fragment; submitted {first}..{last}, visible {visible[0]}..{visible[-1]} in {media}")
                 resolved.append({**fragment, "start_frame": first, "end_frame": last,
                                  "start_at": clock_by_frame[first]["recorded_at"], "end_at": clock_by_frame[last]["recorded_at"]})
             if resolved:
@@ -1138,7 +1159,7 @@ def inspect_images(
     return {"session_id": package["session_id"], "media_type": "image", "media": media,
             "images": images, "bounds": bounds, "inspection_fps": inspection_fps,
             "offset": offset, "total_images": len(indices), "next": command,
-            "label_hint": "Open these images in order. Label burned-in Frame numbers; optional tracks use {ref,start_frame,end_frame} for that person's portions. Keep media above. Whole-clip absence requires every page; metadata is not truth."}
+            "label_hint": "Open these images in order. F is the original source-frame number; optional tracks use {ref,start_frame,end_frame} for that person's portions. Keep media above. Whole-clip absence requires every page; metadata is not truth."}
 
 
 def package_inventory(root: Path) -> dict[str, Any]:
@@ -1404,7 +1425,10 @@ def main() -> None:
                 directory = (args.root / session_id).resolve()
                 if directory.parent != args.root.resolve():
                     raise ValueError("unsafe session id")
-                mapped = map_saved_session(directory, row, source_time=args.source_time)
+                try:
+                    mapped = map_saved_session(directory, row, source_time=args.source_time)
+                except ValueError as error:
+                    raise ValueError(f"session {session_id}: {error}") from None
                 sessions.append({"session_id": session_id, **mapped})
             result = {"sessions": sessions}
         else:
