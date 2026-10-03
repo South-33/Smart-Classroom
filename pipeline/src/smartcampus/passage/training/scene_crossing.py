@@ -645,7 +645,7 @@ def build_examples(
     )
     cache_path = _example_cache_path(binding)
     if cache_path.exists():
-        payload = torch.load(cache_path, map_location="cpu", weights_only=True)
+        payload = torch.load(cache_path, map_location="cpu", weights_only=True, mmap=True)
         if isinstance(payload, Mapping) and payload.get("binding") == binding:
             rows = payload.get("examples")
             if isinstance(rows, Sequence):
@@ -676,13 +676,25 @@ def build_examples(
             _apply_source_fps_domain_randomization(item, resolved_source_fps_values)
             for item in items
         )
+        shard_started = time.perf_counter()
+
+        def collect(results) -> list[SceneCrossingExample]:
+            examples = []
+            for example in results:
+                examples.append(example)
+                if len(examples) % 32 == 0 or len(examples) == len(items):
+                    print(json.dumps({"phase": "build_progress", "split": split,
+                        "completed": len(examples), "total": len(items),
+                        "seconds": round(time.perf_counter() - shard_started, 3)}), flush=True)
+            return examples
+
         if dataset_workers > 1 and len(items) > 1:
             with ProcessPoolExecutor(
                 max_workers=dataset_workers,
                 initializer=initialize_cpu_worker,
             ) as executor:
-                return list(executor.map(build_example, items, chunksize=1))
-        return [build_example(item) for item in items]
+                return collect(executor.map(build_example, items, chunksize=1))
+        return collect(map(build_example, items))
 
     if family_specs:
         # Reconstruction training is intentionally additive. Reuse the exact

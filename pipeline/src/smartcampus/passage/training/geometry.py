@@ -142,7 +142,27 @@ def camera_geometry_variant(
 
 
 def point_visible_to_camera(camera: Camera, point: Sequence[float], scene: Scene) -> bool:
-    """Return whether the partition/doorway leaves one 3D point visible."""
+    """Trace the same partition and furniture used by floor navigation."""
+
+    for desk in scene.furniture:
+        if min(camera.origin[2], float(point[2])) > desk.height:
+            continue
+        enter, leave = 0.0, 1.0
+        for axis, low, high in ((0, desk.min_x, desk.max_x),
+                                (1, desk.min_y, desk.max_y), (2, 0.0, desk.height)):
+            origin = camera.origin[axis]
+            delta = float(point[axis]) - origin
+            if abs(delta) <= 1e-12:
+                if origin < low or origin > high:
+                    enter, leave = 1.0, 0.0
+                    break
+            else:
+                a, b = (low - origin) / delta, (high - origin) / delta
+                enter, leave = max(enter, min(a, b)), min(leave, max(a, b))
+                if enter >= leave:
+                    break
+        if enter < leave and leave > 1e-6 and enter < 1.0 - 1e-6:
+            return False
 
     camera_y = float(camera.origin[1])
     point_y = float(point[1])

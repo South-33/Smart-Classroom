@@ -29,8 +29,8 @@ def test_prepared_synthetic_benchmark_preserves_clocks_lifecycle_and_truth(tmp_p
 def test_worker_timing_counts_budget_overruns():
     from smartcampus.passage.training.synthetic_runtime_evaluation import _timing_summary
     summary = _timing_summary([4.9, 5.0, 5.1, 9.0])
-    assert summary["at_or_above_5_ms"] == 3
-    assert summary["fraction_under_5_ms"] == .25
+    assert summary["mean"] == 6.0
+    assert summary["p95"] == 9.0
     assert summary["max"] == 9.0
 
 

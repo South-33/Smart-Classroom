@@ -3,7 +3,8 @@ import math
 
 import pytest
 
-from smartcampus.passage.training.crowd_motion import GoalWalker, simulate_goal_walkers, _wall_clear
+from smartcampus.passage.training.crowd_motion import GoalWalker, scene_for_walkers, simulate_goal_walkers, _wall_clear
+from smartcampus.passage.training.physical_worlds import Furniture
 from smartcampus.passage.training.worlds import Actor, CrowdedWorld, Scene, actor_state, truth_for_crowded_world
 from smartcampus.passage.training.failure_reconstruction import build_failure_spec, generate_family
 from smartcampus.passage.training.train import samples_for_world
@@ -102,3 +103,43 @@ def test_goal_walk_gait_stops_after_arrival_and_seated_body_matches_its_surface(
     assert seated.keypoints[0][2] < first.keypoints[0][2] - .3
     assert seated.keypoints[11][2] == pytest.approx(seated.keypoints[13][2], abs=.04)
     assert all(p in seated.surface_points for p in seated.keypoints)
+
+
+def test_delayed_task_person_waits_visibly_and_crossing_truth_is_delayed():
+    moving = _walker(0, (2.35, 1.2), (2.35, -1))
+    delayed = replace(moving, actor=replace(moving.actor, start_ms=1800))
+    background = _walker(1, (0, 3), (0, 3))
+    actor, _ = simulate_goal_walkers([delayed, background], seed=7, seconds=8)
+    assert actor.start_ms == background.actor.start_ms
+    resting_legs = None
+    for timestamp in (400, 800, 1400):
+        frame = articulated_actor_frame(actor, timestamp_ms=timestamp, style=MotionStyle("normal"))
+        assert frame is not None and frame.center[:2] == pytest.approx(delayed.start)
+        if resting_legs is None:
+            resting_legs = frame.keypoints[13:]
+        assert frame.keypoints[13:] == resting_legs
+    assert _truth([actor])[0].timestamp_ms > delayed.actor.start_ms
+
+
+def test_desk_footprint_changes_route_and_retains_body_clearance():
+    desk = Furniture(1.8, 2.9, 1.6, 2.1, .8)
+    scene = replace(Scene(), furniture=(desk,))
+    walker = _walker(0, (2.35, 3), (2.35, -1), 1)
+    actor = simulate_goal_walkers([walker], seed=7, seconds=12, scene=scene)[0]
+    assert _truth([actor])
+    assert any(abs(x - 2.35) > .5 for _, x, _ in actor.floor_trajectory)
+    for a, b in zip(actor.floor_trajectory, actor.floor_trajectory[1:]):
+        assert _wall_clear(a[1:], b[1:], walker.radius_m, scene)
+    with pytest.raises(ValueError, match="overlaps"):
+        simulate_goal_walkers([replace(walker, start=(2.35, 1.8))], seed=7, scene=scene)
+
+
+def test_generated_desks_keep_spawns_goals_and_door_aisle_clear():
+    walkers = [replace(_walker(i, (-1 + i * 1.3, 3), (-1 + i * 1.3, 3)),
+                       actor=replace(_walker(i, (-1 + i * 1.3, 3), (-1 + i * 1.3, 3)).actor, seated=True))
+               for i in range(3)]
+    scene = scene_for_walkers(walkers, seed=7)
+    assert scene.furniture and scene == scene_for_walkers(walkers, seed=7)
+    for walker in walkers:
+        assert _wall_clear(walker.start, walker.start, walker.radius_m, scene)
+        assert _wall_clear(walker.destination, walker.destination, walker.radius_m, scene)

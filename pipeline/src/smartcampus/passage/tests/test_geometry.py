@@ -26,6 +26,18 @@ from smartcampus.passage.training.geometry import (
 )
 from smartcampus.passage.training.motion import articulated_actor_frame, style_for_actor
 from smartcampus.passage.training.synthetic import camera_domain_variants
+from smartcampus.passage.training.physical_worlds import Furniture
+from dataclasses import replace
+
+
+def test_furniture_hides_lower_body_but_not_face_or_other_camera():
+    camera = Camera("A", "inside", (0, 0, 1.6), (0, 1, 0), 100, "unit")
+    scene = replace(Scene(), furniture=(Furniture(-.6, .6, 2.2, 2.8, .8),))
+    assert not point_visible_to_camera(camera, (0, 3, .2), scene)
+    assert point_visible_to_camera(camera, (0, 3, 1.7), scene)
+    assert point_visible_to_camera(camera, (2, 3, .2), scene)
+    reverse = replace(camera, origin=(0, 4, 1.6), forward=(0, -1, 0))
+    assert point_visible_to_camera(reverse, (0, 3, .2), scene)
 
 
 def _quantile(values: list[float], probability: float) -> float:

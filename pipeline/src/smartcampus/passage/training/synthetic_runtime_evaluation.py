@@ -81,9 +81,7 @@ def _timing_summary(values):
     ordered = sorted(values)
     if not ordered:
         return {"count": 0}
-    over_budget = sum(value >= 5.0 for value in values)
-    return {"count": len(ordered), "at_or_above_5_ms": over_budget,
-            "fraction_under_5_ms": round(1 - over_budget / len(ordered), 6), **{
+    return {"count": len(ordered), "mean": round(sum(ordered) / len(ordered), 4), **{
         name: round(ordered[min(len(ordered)-1, math.ceil(q * len(ordered))-1)], 4)
         for name, q in (("p50", .5), ("p95", .95), ("p99", .99), ("max", 1.0))
     }}

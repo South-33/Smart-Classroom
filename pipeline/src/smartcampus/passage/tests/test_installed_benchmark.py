@@ -85,6 +85,7 @@ def test_installed_benchmark_aggregates_scene_crossing_events(tmp_path: Path) ->
         {
             "evidence_scope": "development diagnostic only",
             "timing": {"cross_camera_timing_usable": False},
+            "runtime": {"support_expired_total": 2, "emitted_event_diagnostics": [{"direction": "entry"}]},
             "metrics": {
                 "truth_events": 2,
                 "emitted_events": 3,
@@ -138,6 +139,8 @@ def test_installed_benchmark_aggregates_scene_crossing_events(tmp_path: Path) ->
     assert result["overall"]["wrong_direction"] == 1
     assert result["overall"]["f1"] == 0.666667
     assert result["by_split"]["development"]["recall"] == 1.0
+    assert result["sessions"][1]["event_outcomes"][0]["outcome"] == "duplicate"
+    assert result["sessions"][1]["runtime"]["support_expired_total"] == 2
     assert {row["kind"] for row in result["failures"]} == {
         "duplicate",
         "wrong_direction",

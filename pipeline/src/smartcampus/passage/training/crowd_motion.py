@@ -13,6 +13,7 @@ import random
 from typing import Sequence
 
 from .worlds import Actor, Scene
+from .physical_worlds import Furniture
 
 
 @dataclass(frozen=True)
@@ -24,11 +25,49 @@ class GoalWalker:
     radius_m: float = 0.24
 
 
+def scene_for_walkers(walkers: Sequence[GoalWalker], *, seed: int) -> Scene:
+    """Place varied desks ahead of seated people, preserving a clear door aisle.
+
+    Dimensions are a coverage envelope rather than measured classroom layout.
+    Every actor's initial and destination body must remain outside furniture.
+    """
+    scene = Scene()
+    rng = random.Random(f"desks:{seed}")
+    desks = []
+    for walker in walkers:
+        x, y = walker.start
+        if (walker.start != walker.destination or not walker.actor.seated or y < 1.3
+                or scene.doorway_min_x - .4 < x < scene.doorway_max_x + .4
+                or rng.random() < .2):
+            continue
+        width, depth = rng.uniform(.75, 1.15), rng.uniform(.35, .55)
+        desk = Furniture(x - width / 2, x + width / 2, y - .9, y - .9 + depth,
+                         rng.uniform(.68, .85))
+        if not (scene.floor_min_x + .3 < desk.min_x < desk.max_x < scene.floor_max_x - .3
+                and .3 < desk.min_y < desk.max_y < scene.floor_max_y - .3):
+            continue
+        if any(desk.min_x - w.radius_m - .03 < p[0] < desk.max_x + w.radius_m + .03
+               and desk.min_y - w.radius_m - .03 < p[1] < desk.max_y + w.radius_m + .03
+               for w in walkers for p in (w.start, w.destination)):
+            continue
+        if any(desk.min_x - .1 < other.max_x and desk.max_x + .1 > other.min_x
+               and desk.min_y - .1 < other.max_y and desk.max_y + .1 > other.min_y for other in desks):
+            continue
+        desks.append(desk)
+    return replace(scene, furniture=tuple(desks))
+
+
 def _wall_clear(a, b, radius: float, scene: Scene) -> bool:
     """A swept body disk may cross the partition only through the opening."""
     if any(not (scene.floor_min_x + radius <= p[0] <= scene.floor_max_x - radius
                 and scene.floor_min_y + radius <= p[1] <= scene.floor_max_y - radius)
            for p in (a, b)):
+        return False
+    # Distance between an interpolated disk path and each axis-aligned footprint.
+    # Exact segment/rectangle clearance keeps validation independent of JPS.
+    from shapely.geometry import LineString, Polygon
+    if scene.furniture and any(LineString([a, b]).distance(Polygon(d.footprint)) < radius - 1e-8
+                               for d in scene.furniture):
         return False
     ay, by = a[1] - scene.partition_y, b[1] - scene.partition_y
     if min(ay, by) >= radius or max(ay, by) <= -radius:
@@ -82,7 +121,9 @@ def simulate_goal_walkers(
                 (right, above), (xmax, above), (xmax, ymax), (xmin, ymax),
                 (xmin, above), (left, above), (left, below), (xmin, below)]
     dt = .05
-    simulation = jps.Simulation(model=jps.CollisionFreeSpeedModelV3(), geometry=geometry, dt=dt)
+    from shapely.geometry import Polygon
+    floor = Polygon(geometry, holes=[desk.footprint for desk in scene.furniture])
+    simulation = jps.Simulation(model=jps.CollisionFreeSpeedModelV3(), geometry=floor, dt=dt)
     journeys = []
     for w in walkers:
         stage = simulation.add_waypoint_stage(w.destination, .08)
@@ -91,24 +132,32 @@ def simulate_goal_walkers(
     order = list(range(len(walkers)))
     rng.shuffle(order)
     time_gaps = [rng.uniform(.45, .9) for _ in walkers]
+    initial_headings = []
+    for walker in walkers:
+        if walker.start == walker.destination and walker.start[1] > 0 and rng.random() < .7:
+            angle = math.atan2(-walker.start[1], 3.15 - walker.start[0]) + rng.uniform(-.9, .9)
+        else:
+            angle = rng.uniform(-math.pi, math.pi)
+        initial_headings.append((math.cos(angle), math.sin(angle)))
     start = min(w.actor.start_ms for w in walkers)
     steps = math.ceil(seconds / dt)
     for step in range(steps + 1):
         timestamp = start + step * dt * 1000
         for index in order:
             w = walkers[index]
-            if index in active or timestamp < w.actor.start_ms:
+            if index in active:
                 continue
             if any(math.dist(w.start, simulation.agent(agent_id).position) < w.radius_m + walkers[other].radius_m + dt * (w.speed_m_s + walkers[other].speed_m_s) + .03
                    for other, agent_id in active.items()):
                 continue
             journey, stage = journeys[index]
             active[index] = simulation.add_agent(jps.CollisionFreeSpeedModelV3AgentParameters(
-                position=w.start, desired_speed=w.speed_m_s, radius=w.radius_m,
+                position=w.start, desired_speed=w.speed_m_s if timestamp >= w.actor.start_ms else 0.0, radius=w.radius_m,
                 journey_id=journey, stage_id=stage, time_gap=time_gaps[index], agent_buffer=.015))
             tapes[index] = []
         for index, agent_id in active.items():
             agent = simulation.agent(agent_id)
+            agent.model.desired_speed = walkers[index].speed_m_s if timestamp >= walkers[index].actor.start_ms else 0.0
             tapes[index].append((timestamp, *agent.position))
             if math.dist(agent.position, walkers[index].destination) < .08:
                 # Keep the person in the world after arrival. Removing them at
@@ -124,7 +173,7 @@ def simulate_goal_walkers(
             continue
         begin, end = tape[0][0], tape[-1][0]
         distances, headings = [0.0], []
-        heading = (0.0, 1.0)
+        heading = initial_headings[index]
         for a, b in zip(tape, tape[1:]):
             displacement = (b[1] - a[1], b[2] - a[2])
             length = math.hypot(*displacement)

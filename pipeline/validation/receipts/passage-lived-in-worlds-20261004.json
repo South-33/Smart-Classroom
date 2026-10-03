@@ -1,0 +1,1641 @@
+{
+  "schema_version": 1,
+  "date": "2026-10-04",
+  "decision": "Retain P048 as a provisional pilot improvement at unchanged architecture/runtime size; reject the complete P049 movement-chain replacement, retain its complementary exit diagnosis.",
+  "production_ready": false,
+  "data_policy": "Optimizer, epoch selection and operating settings use procedural synthetic observations only. Reviewed real boxes/poses are diagnostic/evaluation evidence only. No ReID, additional live classifier or vision model.",
+  "limits": [
+    "Same inspected reviewed development suite; no untouched generalization claim.",
+    "False events increased from 9 to 12, wrong directions from 2 to 4; all 13 lost crossings are exits.",
+    "Real review intervals are uncertain. Emit minus model-evidence delay is not precise physical-crossing latency.",
+    "P049 used 110 training worlds and 54 synthetic development worlds; this is not a matched architecture-only comparison.",
+    "Furniture, heading, confidence and waiting changes are coupled; furniture alone is not isolated.",
+    "Quiet nighttime live verification and injected crowded replay do not exercise enrollment or a crowded real-camera soak."
+  ],
+  "coverage": {
+    "reviewed_packages": 223,
+    "verified_crossings": 229,
+    "verified_non_crossings": 152,
+    "scorable_sessions": 219,
+    "aggregate_sessions": 197,
+    "aggregate_crossings": 226,
+    "manifest": {
+      "path": "D:\\Project\\SmartCampus2\\pipeline\\validation\\ground_truth\\passage_current_real_benchmark.json",
+      "sha256": "99aa2f4b3a825fa1c20c8b33aa136fb48121b4ff4586c009481180296a2036f1"
+    }
+  },
+  "models": {
+    "p047_frozen_baseline": {
+      "path": "output/passage/scene-crossing-p047-frozen-baseline.pt",
+      "sha256": "1904436135dce14ab6faf861c585b9ba7ba58e76f5004aeb7d441e38cad7067a"
+    },
+    "p048_installed": {
+      "path": "pipeline/src/smartcampus/passage/scene_crossing_p048_lived_in_goal_worlds.pt",
+      "sha256": "2ca04d096bb239ec20c77b0cd9279413d028d7099aca6d139969cce5e9c21005"
+    },
+    "p049_rejected_diagnostic": {
+      "path": "output/passage/movement-chain-p049.pt",
+      "sha256": "12e977c1472236237193de2edbde3edf43cb6f62b8779dc748dc1ad20766b03b"
+    }
+  },
+  "training": {
+    "architecture": {
+      "base_person_dim": 68,
+      "camera_meta_dim": 4,
+      "camera_roles": [
+        "inside",
+        "outside"
+      ],
+      "decision_delay_ms": 700.0,
+      "decoder_policy": "independent_lane_sigmoid_local_peak_with_min_peak_prominence",
+      "dilations": [
+        1,
+        2,
+        4,
+        8,
+        16,
+        32
+      ],
+      "event_lane_reuse_ms": 600.0,
+      "event_lanes": [
+        "primary",
+        "overflow"
+      ],
+      "lost_tracklet_max_age_ms": 1500.0,
+      "lost_tracklet_policy": "recent_lost_sfsort_tokens_motion_marker",
+      "max_camera_age_ms": 300.0,
+      "max_people": 8,
+      "max_track_states_per_slot": 32,
+      "motion_dim": 25,
+      "motion_history_max_states": 48,
+      "motion_horizons_ms": [
+        250.0,
+        750.0,
+        1250.0
+      ],
+      "motion_max_gap_ms": 1500.0,
+      "output_contract": "directional_reusable_two_lane_binary_logits",
+      "peak_prominence": 0.25,
+      "peak_refractory_ms": 150.0,
+      "person_dim": 93,
+      "person_embed_dim": 32,
+      "person_pooling": "sum_mean_max_plus_learned_set_slots",
+      "person_set_slots": 4,
+      "sample_hz": 20.0,
+      "sample_policy": "phase_locked_latest_only",
+      "temporal_normalization": "per_timestep_layernorm"
+    },
+    "parameters": 209348,
+    "train": {
+      "families": {
+        "archive_failure": 48,
+        "continuous_stream": 24,
+        "crowded": 72,
+        "dense_crowd": 128,
+        "handoff_robustness": 64,
+        "local_multiplicity": 96,
+        "mirrored_crowded": 72,
+        "multi_crossing": 64,
+        "ordinary": 96,
+        "reconstruction:classroom-hallway-independent-activity": 48,
+        "reconstruction:crowded-room-entry-crossing": 48,
+        "reconstruction:crowded-room-entry-independent-activity": 48,
+        "reconstruction:crowded-room-exit-crossing": 48,
+        "reconstruction:crowded-room-exit-independent-activity": 48,
+        "reverse_edge_negative": 24,
+        "slow_out_and_back": 24
+      },
+      "ignored_supervision_values": 0,
+      "observable_truth_events": 944,
+      "peak_targets": {
+        "overflow": {
+          "entry": 38,
+          "exit": 39
+        },
+        "primary": {
+          "entry": 475,
+          "exit": 492
+        }
+      },
+      "supervised_truth_events": 1044,
+      "ticks": 215449,
+      "truth_events": 1044,
+      "unobservable_truth_by_family": {
+        "archive_failure": 4,
+        "crowded": 5,
+        "dense_crowd": 18,
+        "handoff_robustness": 2,
+        "local_multiplicity": 11,
+        "mirrored_crowded": 17,
+        "multi_crossing": 33,
+        "ordinary": 1,
+        "reconstruction:crowded-room-entry-crossing": 4,
+        "reconstruction:crowded-room-exit-crossing": 5
+      },
+      "unobservable_truth_events": 100,
+      "unsupervised_truth_events": 0,
+      "worlds": 952
+    },
+    "dev": {
+      "families": {
+        "archive_failure": 18,
+        "continuous_stream": 8,
+        "crowded": 27,
+        "dense_crowd": 48,
+        "handoff_robustness": 24,
+        "local_multiplicity": 32,
+        "mirrored_crowded": 27,
+        "multi_crossing": 24,
+        "ordinary": 36,
+        "reconstruction:classroom-hallway-independent-activity": 18,
+        "reconstruction:crowded-room-entry-crossing": 18,
+        "reconstruction:crowded-room-entry-independent-activity": 18,
+        "reconstruction:crowded-room-exit-crossing": 18,
+        "reconstruction:crowded-room-exit-independent-activity": 18,
+        "reverse_edge_negative": 9,
+        "slow_out_and_back": 9
+      },
+      "ignored_supervision_values": 0,
+      "observable_truth_events": 348,
+      "peak_targets": {
+        "overflow": {
+          "entry": 14,
+          "exit": 15
+        },
+        "primary": {
+          "entry": 177,
+          "exit": 180
+        }
+      },
+      "supervised_truth_events": 386,
+      "ticks": 80204,
+      "truth_events": 386,
+      "unobservable_truth_by_family": {
+        "archive_failure": 2,
+        "continuous_stream": 1,
+        "crowded": 5,
+        "dense_crowd": 3,
+        "handoff_robustness": 1,
+        "local_multiplicity": 5,
+        "mirrored_crowded": 2,
+        "multi_crossing": 16,
+        "reconstruction:crowded-room-entry-crossing": 2,
+        "reconstruction:crowded-room-exit-crossing": 1
+      },
+      "unobservable_truth_events": 38,
+      "unsupervised_truth_events": 0,
+      "worlds": 352
+    },
+    "selection": {
+      "adaptation": {
+        "base_frozen": false,
+        "kind": "shared_parameter_finetune",
+        "residual_adapter_hidden": null
+      },
+      "batch_size": 16,
+      "data_policy": "synthetic_only",
+      "decoder_calibration_only": false,
+      "decoder_selection": "minimum_synthetic_full_runtime_fp_plus_fn_then_early_wrong_duplicate",
+      "dev_continuous_stream": 8,
+      "dev_dense_crowd": 48,
+      "dev_handoff_robustness": 24,
+      "dev_local_multiplicity": 32,
+      "dev_multi_crossing": 24,
+      "dev_reconstruction_worlds_per_family": 18,
+      "dev_scale": 0.03,
+      "dev_seed": 202610036,
+      "epoch_selection": "minimum_synthetic_dev_focal_loss",
+      "epochs": 32,
+      "event_focal_gamma": 2.0,
+      "event_heatmap_negative_beta": 4.0,
+      "event_heatmap_radius_ms": 225.0,
+      "event_heatmap_sigma_ms": 75.0,
+      "event_lane_reuse_ms": 600.0,
+      "event_lane_target_policy": "oldest_reusable_lane_then_oldest_lane",
+      "event_loss": "reusable_two_lane_temporal_heatmap_focal_hard_negative_weighted",
+      "event_observability_contract": "physical_truth",
+      "event_runtime_support_policy": "directional_count_edges_entry_source_motion_qualified_plus_balanced_counterflow",
+      "event_supervision_policy": "physical_truth_fixed_delay",
+      "event_support_lookback_ms": 6300.0,
+      "event_support_max_delay_ms": 3000.0,
+      "event_support_role_slack_ms": 300.0,
+      "event_target_min_delay_ms": 700.0,
+      "hard_negative_sequence_weight": 2.0,
+      "initialization_policy": "deterministic_random",
+      "learning_rate": 0.0008,
+      "model_seed": 202610035,
+      "reconstruction_case_ids": [
+        "classroom-hallway-independent-activity",
+        "crowded-room-entry-crossing",
+        "crowded-room-entry-independent-activity",
+        "crowded-room-exit-crossing",
+        "crowded-room-exit-independent-activity"
+      ],
+      "reconstruction_specs_sha256": {
+        "classroom-hallway-independent-activity": "65e5e348a694e6236b9570cff59a311b9dc1a0424afac8cc969a5f659aaf9024",
+        "crowded-room-entry-crossing": "6e38537a2fe93ca51167856927e6536e99ea8aca43a642a7e7be5998c9232432",
+        "crowded-room-entry-independent-activity": "ae7bd926a5700fb5683b7368b6d30c4365c9fa0540c856d0c2368a3e37258e92",
+        "crowded-room-exit-crossing": "fa819e58e8f81f774cd5a767d8a1805bc3d775f68d834e3c228c91eb2129c63a",
+        "crowded-room-exit-independent-activity": "9fede0e4208a49a6c13c1c3967b429e22d40a61aee6179cfa2065f3d09893eb8"
+      },
+      "selected_dev_loss": 0.006471812423265309,
+      "selected_epoch": 9,
+      "source_fps_domain_randomization": {
+        "explicit_family_fps_preserved": true,
+        "policy": "deterministic_world_assignment_v1",
+        "values": [
+          15.0,
+          20.0,
+          30.0
+        ]
+      },
+      "source_function_preservation": {
+        "policy": "disabled",
+        "source_model": null,
+        "weight": 0.0
+      },
+      "source_model": null,
+      "source_training": null,
+      "train_continuous_stream": 24,
+      "train_dense_crowd": 128,
+      "train_handoff_robustness": 64,
+      "train_local_multiplicity": 96,
+      "train_multi_crossing": 64,
+      "train_reconstruction_worlds_per_family": 48,
+      "train_scale": 0.08,
+      "train_seed": 202610035,
+      "window_policy": "production_joint_feature_clock"
+    },
+    "calibrated_thresholds": [
+      [
+        0.45,
+        0.45
+      ],
+      [
+        0.55,
+        0.55
+      ]
+    ],
+    "calibrated_peak_prominence": 0.25,
+    "datasets": [
+      {
+        "path": "output/passage/scene-crossing-datasets/b017bd8d6b0723b07117ffa89d0b72f75ab46793f8fe5e28529a415cdad2abed.pt",
+        "sha256": "daf5248973ea05dc591b21ce2dd52fd257373a3b68ecbe6a6adaa45aceed35de",
+        "generator_binding": {
+          "schema_version": 8,
+          "split": "scene-crossing-train",
+          "counts": {
+            "ordinary": 96,
+            "crowded": 72,
+            "mirrored_crowded": 72,
+            "reverse_edge_negative": 24,
+            "slow_out_and_back": 24,
+            "archive_failure_per_pattern": 24,
+            "near_jamb_transfer": 0,
+            "inside_edge_entry_transfer": 0,
+            "multi_crossing": 64,
+            "continuous_stream": 24,
+            "local_multiplicity": 96,
+            "handoff_robustness": 64,
+            "dense_crowd": 128
+          },
+          "seed": 202610035,
+          "data_policy": "synthetic_only",
+          "sample_hz": 20.0,
+          "sample_policy": "phase_locked_latest_only",
+          "person_dim": 93,
+          "local_contract_sha256": "e8f6b1bbe75d06d1f24f5d7b052534dcb828d1ecfd82933c011d101cd06dd4c7",
+          "train_generation_contract_sha256": "8052ce685f6e0010cdd9baeb3d596ae71e150bd264ecd1443737edd87d21b2db",
+          "source_sha256": {
+            "pipeline/src/smartcampus/passage/training/crowd_motion.py": "e40ef8533356d33b1e830f50208440850f80eb963fe6ae8b06f4e6ec0e3f6a73",
+            "pipeline/src/smartcampus/passage/training/crowded_worlds.py": "6a57f640fd7b577d9fd8bcfab284463c5b98e0249151b0b6f52c2947e74d2fa3",
+            "pipeline/src/smartcampus/passage/training/curriculum.py": "2f2ccefa7529ae525b42d9eba7a2e8aa7c44759382cb1848923569727415d33f",
+            "pipeline/src/smartcampus/passage/training/geometry.py": "0eed66dc9cdb5e31447ea2c8fb35e2af98799acb15fa68113b904b8a9c804861",
+            "pipeline/src/smartcampus/passage/training/motion.py": "a827c6a38d24791772ab9d5480b9702a87132066016f9e208b854483b9e020c2",
+            "pipeline/src/smartcampus/passage/training/physical_worlds.py": "c5288686c9b9aca235abb6212b4d91dee2ef060b052d16af4a0317f98a3c8a8e",
+            "pipeline/src/smartcampus/passage/training/runtime_replay.py": "172b691a0db4bec6a478641ef0709557a2e7c872c30c553fea937d89cb573328",
+            "pipeline/src/smartcampus/passage/training/runtime_tape.py": "0fad33fa840ae6d638a16924ad604c63e0420f53e89dfac8042201540ecf54b8",
+            "pipeline/src/smartcampus/passage/training/synthetic.py": "da9dd0a9b92f2a5dea6b7e3c2baee520c0f76981f37c09fde3f2a794aa847697",
+            "pipeline/src/smartcampus/passage/training/timing.py": "f0f5c149b9cb4d7190a4c9680ea2ac7bca2c7d7f06403b801b2296b579bfc9ae",
+            "pipeline/src/smartcampus/passage/training/worlds.py": "c6037d9c342780aeb2c240527a50991e82daf7c7ff1ed37c8275a6873310ab3b",
+            "pipeline/src/smartcampus/passage/features.py": "b96b15a921fb5fb85b8287f6edf8a41694419a96afa708da9d51b8a80ea20326",
+            "pipeline/src/smartcampus/person/sfsort_adapter.py": "41c7283b0ab882243a7bf47d2d1727abe9492690d62eb0a33a21837ca022af71",
+            "pipeline/src/smartcampus/person/vendor/sfsort.py": "70552864b400b1037272afd796945ba89785783597966d835aebb1548462d0e2"
+          },
+          "source_fps_domain_randomization": [
+            15.0,
+            20.0,
+            30.0
+          ],
+          "reconstruction": {
+            "family_count": 48,
+            "case_ids": [
+              "classroom-hallway-independent-activity",
+              "crowded-room-entry-crossing",
+              "crowded-room-entry-independent-activity",
+              "crowded-room-exit-crossing",
+              "crowded-room-exit-independent-activity"
+            ],
+            "specs_sha256": "6323f7946c84b80274ed2ab2e8a76621f6ccdfff3b16934fa35e89e50938d16a",
+            "generator_sha256": "aea04e9aaabc880b50eb6da0e6f077d48d0ef3996388e4602b47d7228da63026"
+          }
+        },
+        "worlds": 952
+      },
+      {
+        "path": "output/passage/scene-crossing-datasets/0462deb6fc62a5b02ded272896f1912eb430c5924246375b87e00e69b84e65c1.pt",
+        "sha256": "eb5b576e7239cb2917ba4bb77eb4a58138816b04cdd9c8b5975ad5905d03dfee",
+        "generator_binding": {
+          "schema_version": 8,
+          "split": "scene-crossing-dev",
+          "counts": {
+            "ordinary": 36,
+            "crowded": 27,
+            "mirrored_crowded": 27,
+            "reverse_edge_negative": 9,
+            "slow_out_and_back": 9,
+            "archive_failure_per_pattern": 9,
+            "near_jamb_transfer": 0,
+            "inside_edge_entry_transfer": 0,
+            "multi_crossing": 24,
+            "continuous_stream": 8,
+            "local_multiplicity": 32,
+            "handoff_robustness": 24,
+            "dense_crowd": 48
+          },
+          "seed": 202610036,
+          "data_policy": "synthetic_only",
+          "sample_hz": 20.0,
+          "sample_policy": "phase_locked_latest_only",
+          "person_dim": 93,
+          "local_contract_sha256": "e8f6b1bbe75d06d1f24f5d7b052534dcb828d1ecfd82933c011d101cd06dd4c7",
+          "train_generation_contract_sha256": "8052ce685f6e0010cdd9baeb3d596ae71e150bd264ecd1443737edd87d21b2db",
+          "source_sha256": {
+            "pipeline/src/smartcampus/passage/training/crowd_motion.py": "e40ef8533356d33b1e830f50208440850f80eb963fe6ae8b06f4e6ec0e3f6a73",
+            "pipeline/src/smartcampus/passage/training/crowded_worlds.py": "6a57f640fd7b577d9fd8bcfab284463c5b98e0249151b0b6f52c2947e74d2fa3",
+            "pipeline/src/smartcampus/passage/training/curriculum.py": "2f2ccefa7529ae525b42d9eba7a2e8aa7c44759382cb1848923569727415d33f",
+            "pipeline/src/smartcampus/passage/training/geometry.py": "0eed66dc9cdb5e31447ea2c8fb35e2af98799acb15fa68113b904b8a9c804861",
+            "pipeline/src/smartcampus/passage/training/motion.py": "a827c6a38d24791772ab9d5480b9702a87132066016f9e208b854483b9e020c2",
+            "pipeline/src/smartcampus/passage/training/physical_worlds.py": "c5288686c9b9aca235abb6212b4d91dee2ef060b052d16af4a0317f98a3c8a8e",
+            "pipeline/src/smartcampus/passage/training/runtime_replay.py": "172b691a0db4bec6a478641ef0709557a2e7c872c30c553fea937d89cb573328",
+            "pipeline/src/smartcampus/passage/training/runtime_tape.py": "0fad33fa840ae6d638a16924ad604c63e0420f53e89dfac8042201540ecf54b8",
+            "pipeline/src/smartcampus/passage/training/synthetic.py": "da9dd0a9b92f2a5dea6b7e3c2baee520c0f76981f37c09fde3f2a794aa847697",
+            "pipeline/src/smartcampus/passage/training/timing.py": "f0f5c149b9cb4d7190a4c9680ea2ac7bca2c7d7f06403b801b2296b579bfc9ae",
+            "pipeline/src/smartcampus/passage/training/worlds.py": "c6037d9c342780aeb2c240527a50991e82daf7c7ff1ed37c8275a6873310ab3b",
+            "pipeline/src/smartcampus/passage/features.py": "b96b15a921fb5fb85b8287f6edf8a41694419a96afa708da9d51b8a80ea20326",
+            "pipeline/src/smartcampus/person/sfsort_adapter.py": "41c7283b0ab882243a7bf47d2d1727abe9492690d62eb0a33a21837ca022af71",
+            "pipeline/src/smartcampus/person/vendor/sfsort.py": "70552864b400b1037272afd796945ba89785783597966d835aebb1548462d0e2"
+          },
+          "source_fps_domain_randomization": [
+            15.0,
+            20.0,
+            30.0
+          ],
+          "reconstruction": {
+            "family_count": 18,
+            "case_ids": [
+              "classroom-hallway-independent-activity",
+              "crowded-room-entry-crossing",
+              "crowded-room-entry-independent-activity",
+              "crowded-room-exit-crossing",
+              "crowded-room-exit-independent-activity"
+            ],
+            "specs_sha256": "6323f7946c84b80274ed2ab2e8a76621f6ccdfff3b16934fa35e89e50938d16a",
+            "generator_sha256": "aea04e9aaabc880b50eb6da0e6f077d48d0ef3996388e4602b47d7228da63026"
+          }
+        },
+        "worlds": 352
+      }
+    ]
+  },
+  "real_results": {
+    "p047": {
+      "ambiguous_emitted_events": 0,
+      "duplicates": 3,
+      "emitted_events": 194,
+      "f1": 0.776042,
+      "fn": 77,
+      "fp": 9,
+      "precision_on_reviewed_event_coverage": 0.943038,
+      "recall": 0.659292,
+      "tp": 149,
+      "truth_events": 226,
+      "unlabelled_emitted_events": 36,
+      "wrong_direction": 2
+    },
+    "p048": {
+      "ambiguous_emitted_events": 0,
+      "duplicates": 3,
+      "emitted_events": 223,
+      "f1": 0.836186,
+      "fn": 55,
+      "fp": 12,
+      "precision_on_reviewed_event_coverage": 0.934426,
+      "recall": 0.756637,
+      "tp": 171,
+      "truth_events": 226,
+      "unlabelled_emitted_events": 40,
+      "wrong_direction": 4
+    },
+    "p049": {
+      "tp": 113,
+      "fp": 8,
+      "fn": 113,
+      "duplicates": 3,
+      "wrong_direction": 1,
+      "truth_events": 226,
+      "emitted_events": 154,
+      "unlabelled_emitted_events": 33,
+      "ambiguous_emitted_events": 0,
+      "precision_on_reviewed_event_coverage": 0.933884,
+      "recall": 0.5,
+      "f1": 0.651297
+    },
+    "by_direction": {
+      "p047": {
+        "entry": {
+          "truth": 115,
+          "tp": 88,
+          "fn": 27
+        },
+        "exit": {
+          "truth": 111,
+          "tp": 61,
+          "fn": 50
+        }
+      },
+      "p048": {
+        "entry": {
+          "truth": 115,
+          "tp": 107,
+          "fn": 8
+        },
+        "exit": {
+          "truth": 111,
+          "tp": 64,
+          "fn": 47
+        }
+      },
+      "p049": {
+        "entry": {
+          "truth": 115,
+          "tp": 47,
+          "fn": 68
+        },
+        "exit": {
+          "truth": 111,
+          "tp": 66,
+          "fn": 45
+        }
+      }
+    },
+    "day_deltas_p048_minus_p047": {
+      "20260923": {
+        "tp": 7,
+        "fp": 2,
+        "fn": -7,
+        "wrong_direction": 2
+      },
+      "20260925": {
+        "tp": 1,
+        "fp": 0,
+        "fn": -1,
+        "wrong_direction": 0
+      },
+      "20260926": {
+        "tp": 5,
+        "fp": 0,
+        "fn": -5,
+        "wrong_direction": 1
+      },
+      "20260928": {
+        "tp": -1,
+        "fp": 0,
+        "fn": 1,
+        "wrong_direction": 0
+      },
+      "20260929": {
+        "tp": 6,
+        "fp": 0,
+        "fn": -6,
+        "wrong_direction": -1
+      },
+      "20260930": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "wrong_direction": 0
+      },
+      "20261001": {
+        "tp": 3,
+        "fp": 1,
+        "fn": -3,
+        "wrong_direction": 0
+      },
+      "20261002": {
+        "tp": 1,
+        "fp": 0,
+        "fn": -1,
+        "wrong_direction": 0
+      }
+    },
+    "gained_crossings": [
+      {
+        "session": "20260923_072804_1a5648fb",
+        "event": "entry-00001600-00003667"
+      },
+      {
+        "session": "20260923_085835_7d36618b",
+        "event": "exit-00222800-00224400"
+      },
+      {
+        "session": "20260923_090435_ae250d5b",
+        "event": "entry-00002333-00004133"
+      },
+      {
+        "session": "20260923_090435_ae250d5b",
+        "event": "exit-00127467-00129267"
+      },
+      {
+        "session": "20260923_092139_8c05a946",
+        "event": "entry-00009333-00011133"
+      },
+      {
+        "session": "20260923_092235_e297fbb6",
+        "event": "entry-00025400-00027200"
+      },
+      {
+        "session": "20260923_100938_e11c0284",
+        "event": "exit-00014067-00015667"
+      },
+      {
+        "session": "20260925_113654_2375865c",
+        "event": "entry-00019733-00022267"
+      },
+      {
+        "session": "20260925_134519_cd526b2b",
+        "event": "entry-00000067-00003200"
+      },
+      {
+        "session": "20260926_083147_f264d15d",
+        "event": "exit-00001333-00004133"
+      },
+      {
+        "session": "20260926_083147_f264d15d",
+        "event": "exit-00015600-00016400"
+      },
+      {
+        "session": "20260926_085531_43989622",
+        "event": "entry-00030933-00032267"
+      },
+      {
+        "session": "20260926_085531_43989622",
+        "event": "entry-00036200-00037533"
+      },
+      {
+        "session": "20260926_085731_3c84ce42",
+        "event": "entry-00006133-00007467"
+      },
+      {
+        "session": "20260926_090154_25efd59b",
+        "event": "entry-00001333-00002400"
+      },
+      {
+        "session": "20260926_090154_25efd59b",
+        "event": "entry-00003333-00004667"
+      },
+      {
+        "session": "20260926_095108_0206225c",
+        "event": "entry-00002867-00004133"
+      },
+      {
+        "session": "20260926_100059_24f86057",
+        "event": "exit-00007867-00009667"
+      },
+      {
+        "session": "20260929_072605_0f074fda",
+        "event": "entry-00003000-00004400"
+      },
+      {
+        "session": "20260929_084635_5a16453e",
+        "event": "exit-00239667-00241733"
+      },
+      {
+        "session": "20260929_085835_526ce5ae",
+        "event": "entry-00112667-00114733"
+      },
+      {
+        "session": "20260929_085835_526ce5ae",
+        "event": "exit-00142333-00144400"
+      },
+      {
+        "session": "20260929_085835_526ce5ae",
+        "event": "exit-00191000-00193067"
+      },
+      {
+        "session": "20260929_094635_4056d1af",
+        "event": "exit-00024000-00025400"
+      },
+      {
+        "session": "20260929_102235_7652d850",
+        "event": "exit-00194333-00195733"
+      },
+      {
+        "session": "20260929_102835_ebd21d6e",
+        "event": "entry-00006333-00008067"
+      },
+      {
+        "session": "20260930_095735_ab7965ce",
+        "event": "exit-00013667-00015067"
+      },
+      {
+        "session": "20261001_071110_33b301e0",
+        "event": "entry-00004667-00006067"
+      },
+      {
+        "session": "20261001_083335_91aaa017",
+        "event": "entry-00000067-00001067"
+      },
+      {
+        "session": "20261001_083945_cff129ca",
+        "event": "exit-00002000-00003400"
+      },
+      {
+        "session": "20261001_084619_65b805df",
+        "event": "exit-00004667-00006067"
+      },
+      {
+        "session": "20261001_094635_be0ef9a8",
+        "event": "exit-00158667-00160067"
+      },
+      {
+        "session": "20261002_085630_6cf6dfda",
+        "event": "entry-00001667-00003067"
+      },
+      {
+        "session": "20261002_093907_d9b91a3a",
+        "event": "entry-00004333-00005733"
+      },
+      {
+        "session": "20261002_094023_f06b26a2",
+        "event": "exit-00003000-00004400"
+      }
+    ],
+    "lost_crossings": [
+      {
+        "session": "20260925_101035_b960532a",
+        "event": "exit-00201600-00205000"
+      },
+      {
+        "session": "20260926_083147_f264d15d",
+        "event": "exit-00029867-00030933"
+      },
+      {
+        "session": "20260926_095952_0f954166",
+        "event": "exit-00023133-00024333"
+      },
+      {
+        "session": "20260926_100059_24f86057",
+        "event": "exit-00013600-00016400"
+      },
+      {
+        "session": "20260926_103146_a2f5d2ee",
+        "event": "exit-00002867-00003667"
+      },
+      {
+        "session": "20260928_155202_c41bad36",
+        "event": "exit-00002067-00003667"
+      },
+      {
+        "session": "20260929_085735_151476de",
+        "event": "exit-00039000-00040867"
+      },
+      {
+        "session": "20260929_102235_7652d850",
+        "event": "exit-00192667-00194067"
+      },
+      {
+        "session": "20260930_095235_abed7908",
+        "event": "exit-00190333-00191733"
+      },
+      {
+        "session": "20261001_100435_aff2beb5",
+        "event": "exit-00078000-00079067"
+      },
+      {
+        "session": "20261001_103435_eea4e230",
+        "event": "exit-00106667-00108067"
+      },
+      {
+        "session": "20261002_100435_33e7a205",
+        "event": "exit-00003000-00004400"
+      },
+      {
+        "session": "20261002_133117_bd661a7f",
+        "event": "exit-00000333-00001067"
+      }
+    ],
+    "false_events": [
+      {
+        "direction": "entry",
+        "emitted_at_ms": 291055.04,
+        "evidence_ids": [
+          "20260923_085835_7d36618b:joint-scene:primary:4:0"
+        ],
+        "evidence_timestamps_ms": [
+          290288.175
+        ],
+        "kind": "wrong_direction",
+        "negative_matches": [],
+        "positive_matches": [],
+        "session_id": "20260923_085835_7d36618b",
+        "split": "diagnostic",
+        "status": "wrong_direction_candidate",
+        "wrong_direction_matches": [
+          "exit-00285133-00287467"
+        ]
+      },
+      {
+        "direction": "entry",
+        "emitted_at_ms": 135125.912,
+        "evidence_ids": [
+          "20260923_090435_ae250d5b:joint-scene:primary:6:0"
+        ],
+        "evidence_timestamps_ms": [
+          134359.239
+        ],
+        "kind": "wrong_direction",
+        "negative_matches": [],
+        "positive_matches": [],
+        "session_id": "20260923_090435_ae250d5b",
+        "split": "diagnostic",
+        "status": "wrong_direction_candidate",
+        "wrong_direction_matches": [
+          "exit-00132467-00135000"
+        ]
+      },
+      {
+        "direction": "entry",
+        "emitted_at_ms": 192180.578,
+        "evidence_ids": [
+          "20260923_092235_e297fbb6:joint-scene:primary:5:0"
+        ],
+        "evidence_timestamps_ms": [
+          191414.728
+        ],
+        "kind": "duplicate",
+        "negative_matches": [],
+        "positive_matches": [
+          "entry-00186267-00188533"
+        ],
+        "session_id": "20260923_092235_e297fbb6",
+        "split": "diagnostic",
+        "status": "positive_candidate",
+        "wrong_direction_matches": []
+      },
+      {
+        "direction": "entry",
+        "emitted_at_ms": 7113.836,
+        "evidence_ids": [
+          "20260926_083147_f264d15d:joint-scene:primary:2:0"
+        ],
+        "evidence_timestamps_ms": [
+          6346.762
+        ],
+        "kind": "wrong_direction",
+        "negative_matches": [],
+        "positive_matches": [],
+        "session_id": "20260926_083147_f264d15d",
+        "split": "diagnostic",
+        "status": "wrong_direction_candidate",
+        "wrong_direction_matches": [
+          "exit-00005333-00006133"
+        ]
+      },
+      {
+        "direction": "entry",
+        "emitted_at_ms": 43700.962,
+        "evidence_ids": [
+          "20260926_085531_43989622:joint-scene:primary:2:0"
+        ],
+        "evidence_timestamps_ms": [
+          42934.141
+        ],
+        "kind": "duplicate",
+        "negative_matches": [],
+        "positive_matches": [
+          "entry-00032200-00033800"
+        ],
+        "session_id": "20260926_085531_43989622",
+        "split": "diagnostic",
+        "status": "positive_candidate",
+        "wrong_direction_matches": []
+      },
+      {
+        "direction": "entry",
+        "emitted_at_ms": 17286.177,
+        "evidence_ids": [
+          "20260926_100059_24f86057:joint-scene:primary:1:0"
+        ],
+        "evidence_timestamps_ms": [
+          16452.514
+        ],
+        "kind": "wrong_direction",
+        "negative_matches": [],
+        "positive_matches": [],
+        "session_id": "20260926_100059_24f86057",
+        "split": "diagnostic",
+        "status": "wrong_direction_candidate",
+        "wrong_direction_matches": [
+          "exit-00013600-00016400"
+        ]
+      },
+      {
+        "direction": "entry",
+        "emitted_at_ms": 6766.973,
+        "evidence_ids": [
+          "20260929_072908_75a0d8d9:joint-scene:primary:2:0"
+        ],
+        "evidence_timestamps_ms": [
+          5682.401
+        ],
+        "kind": "duplicate",
+        "negative_matches": [],
+        "positive_matches": [
+          "entry-00003867-00005733"
+        ],
+        "session_id": "20260929_072908_75a0d8d9",
+        "split": "diagnostic",
+        "status": "positive_candidate",
+        "wrong_direction_matches": []
+      },
+      {
+        "direction": "entry",
+        "emitted_at_ms": 74117.806,
+        "evidence_ids": [
+          "20260929_090435_14f9c903:joint-scene:primary:0:0"
+        ],
+        "evidence_timestamps_ms": [
+          73350.662
+        ],
+        "kind": "fp",
+        "negative_matches": [
+          0
+        ],
+        "positive_matches": [],
+        "session_id": "20260929_090435_14f9c903",
+        "split": "diagnostic",
+        "status": "reviewed_negative",
+        "wrong_direction_matches": []
+      },
+      {
+        "direction": "entry",
+        "emitted_at_ms": 179428.547,
+        "evidence_ids": [
+          "20260929_090435_14f9c903:joint-scene:primary:1:0"
+        ],
+        "evidence_timestamps_ms": [
+          177560.049
+        ],
+        "kind": "fp",
+        "negative_matches": [
+          1
+        ],
+        "positive_matches": [],
+        "session_id": "20260929_090435_14f9c903",
+        "split": "diagnostic",
+        "status": "reviewed_negative",
+        "wrong_direction_matches": []
+      },
+      {
+        "direction": "exit",
+        "emitted_at_ms": 3583.267,
+        "evidence_ids": [
+          "20260929_094615_790e0535:joint-scene:primary:0:0"
+        ],
+        "evidence_timestamps_ms": [
+          2800.268
+        ],
+        "kind": "fp",
+        "negative_matches": [
+          0
+        ],
+        "positive_matches": [],
+        "session_id": "20260929_094615_790e0535",
+        "split": "diagnostic",
+        "status": "reviewed_negative",
+        "wrong_direction_matches": []
+      },
+      {
+        "direction": "exit",
+        "emitted_at_ms": 3622.521,
+        "evidence_ids": [
+          "20261001_072923_7c2c4d1d:joint-scene:primary:0:0"
+        ],
+        "evidence_timestamps_ms": [
+          2622.053
+        ],
+        "kind": "fp",
+        "negative_matches": [
+          0
+        ],
+        "positive_matches": [],
+        "session_id": "20261001_072923_7c2c4d1d",
+        "split": "diagnostic",
+        "status": "reviewed_negative",
+        "wrong_direction_matches": []
+      },
+      {
+        "direction": "entry",
+        "emitted_at_ms": 81699.091,
+        "evidence_ids": [
+          "20261001_101035_209a4a3d:joint-scene:primary:0:0"
+        ],
+        "evidence_timestamps_ms": [
+          80936.456
+        ],
+        "kind": "fp",
+        "negative_matches": [
+          1
+        ],
+        "positive_matches": [],
+        "session_id": "20261001_101035_209a4a3d",
+        "split": "diagnostic",
+        "status": "reviewed_negative",
+        "wrong_direction_matches": []
+      }
+    ],
+    "matched_model_evidence_to_emit_ms": {
+      "count": 171,
+      "mean": 830.2433567251459,
+      "p50": 766.848,
+      "p95": 1167.8269999999993,
+      "max": 2567.4389999999985
+    }
+  },
+  "diagnosis": {
+    "near_admission": "20824 of 20839 near owned observations admitted; fixed area-first admission recovers only 15, so larger token capacity is not supported.",
+    "exit_misses": "31 of 47 missed exits have no above-threshold peak; 16 have one but fail final matching/settlement. A peak is not proof of usable support.",
+    "movement_complement": [
+      {
+        "session": "20260923_085835_7d36618b",
+        "event": "exit-00229067-00230867"
+      },
+      {
+        "session": "20260923_085835_7d36618b",
+        "event": "exit-00229800-00231667"
+      },
+      {
+        "session": "20260923_085835_7d36618b",
+        "event": "exit-00282400-00284200"
+      },
+      {
+        "session": "20260923_090435_ae250d5b",
+        "event": "exit-00132467-00135000"
+      },
+      {
+        "session": "20260923_095203_f1e626c9",
+        "event": "entry-00000333-00002133"
+      },
+      {
+        "session": "20260925_101035_b960532a",
+        "event": "exit-00201600-00205000"
+      },
+      {
+        "session": "20260926_083147_f264d15d",
+        "event": "exit-00005333-00006133"
+      },
+      {
+        "session": "20260926_083147_f264d15d",
+        "event": "exit-00007067-00007933"
+      },
+      {
+        "session": "20260926_083147_f264d15d",
+        "event": "exit-00019067-00020133"
+      },
+      {
+        "session": "20260926_083147_f264d15d",
+        "event": "exit-00022067-00023133"
+      },
+      {
+        "session": "20260926_083147_f264d15d",
+        "event": "exit-00029867-00030933"
+      },
+      {
+        "session": "20260926_095952_0f954166",
+        "event": "exit-00023133-00024333"
+      },
+      {
+        "session": "20260926_095952_0f954166",
+        "event": "exit-00027133-00028933"
+      },
+      {
+        "session": "20260926_100059_24f86057",
+        "event": "exit-00013600-00016400"
+      },
+      {
+        "session": "20260926_103146_a2f5d2ee",
+        "event": "exit-00002867-00003667"
+      },
+      {
+        "session": "20260928_152835_778c690d",
+        "event": "entry-00275000-00276600"
+      },
+      {
+        "session": "20260928_155202_c41bad36",
+        "event": "exit-00002067-00003667"
+      },
+      {
+        "session": "20260929_085735_151476de",
+        "event": "exit-00039000-00040867"
+      },
+      {
+        "session": "20260929_102235_7652d850",
+        "event": "exit-00171667-00173067"
+      },
+      {
+        "session": "20260929_102235_7652d850",
+        "event": "exit-00174333-00175733"
+      },
+      {
+        "session": "20260929_102235_7652d850",
+        "event": "exit-00175333-00177067"
+      },
+      {
+        "session": "20260929_102235_7652d850",
+        "event": "exit-00185667-00187400"
+      },
+      {
+        "session": "20260929_102235_7652d850",
+        "event": "exit-00189000-00190733"
+      },
+      {
+        "session": "20260929_102235_7652d850",
+        "event": "exit-00192667-00194067"
+      },
+      {
+        "session": "20260929_102235_7652d850",
+        "event": "exit-00221333-00223067"
+      },
+      {
+        "session": "20260930_072638_08797036",
+        "event": "entry-00002333-00003733"
+      },
+      {
+        "session": "20260930_095235_abed7908",
+        "event": "exit-00190333-00191733"
+      },
+      {
+        "session": "20261001_100435_aff2beb5",
+        "event": "exit-00078000-00079067"
+      },
+      {
+        "session": "20261001_103435_eea4e230",
+        "event": "exit-00106667-00108067"
+      },
+      {
+        "session": "20261002_100435_33e7a205",
+        "event": "exit-00003000-00004400"
+      }
+    ],
+    "movement_selection": {
+      "settings": {
+        "probability": 0.55,
+        "height": 0.45,
+        "gap_ms": 2000.0
+      },
+      "metrics": {
+        "confusion": {
+          "tp": 31,
+          "fp": 0,
+          "fn": 26
+        },
+        "precision": 1.0,
+        "recall": 0.543859649122807,
+        "duplicates": 0,
+        "wrong_direction": 0,
+        "latency_ms": {
+          "p50": 370.87315246132266,
+          "p95": 1074.147174515656,
+          "min": 25.73005763040055,
+          "max": 1567.2097755994341,
+          "early_predictions": 0
+        }
+      },
+      "training": {
+        "train_worlds": 110,
+        "dev_worlds": 54,
+        "train_rows": 32394,
+        "dev_rows": 15894,
+        "class_counts": [
+          28455,
+          2175,
+          1764
+        ],
+        "selected_epoch": 20,
+        "selected_dev_loss": 0.3308274745941162
+      }
+    },
+    "next_shot": "Give one model an explicit learned approach/recession signal and test crowded exits, preservation of entries and full counting. Avoid two competing event emitters or requiring source disappearance."
+  },
+  "generator_efficiency": {
+    "full_world_observation_parity": "All three complete worlds exactly equal in isolated before/after probe.",
+    "measured_host_speedup": 1.524864,
+    "scope": "Host synthetic generation, not Jetson runtime.",
+    "changes": "Cache immutable camera basis/focal values, skip nonintersecting desk rays, memory-map frozen feature tensors without cloning; report generation and real-benchmark progress."
+  },
+  "jetson": {
+    "model": {
+      "kind": "scene_crossing",
+      "model": {
+        "path": "pipeline/src/smartcampus/passage/scene_crossing_p048_lived_in_goal_worlds.pt",
+        "sha256": "2ca04d096bb239ec20c77b0cd9279413d028d7099aca6d139969cce5e9c21005"
+      }
+    },
+    "environment": {
+      "machine": "aarch64",
+      "torch_version": "2.8.0",
+      "torch_threads": 1,
+      "process_nice": 0
+    },
+    "worlds": 32,
+    "evaluation": {
+      "worker_compute_ms": {
+        "ordinary": {
+          "count": 5835,
+          "mean": 2.1698,
+          "p50": 2.4299,
+          "p95": 3.5987,
+          "p99": 4.0283,
+          "max": 9.515
+        },
+        "crowded": {
+          "count": 3823,
+          "mean": 3.0538,
+          "p50": 3.4124,
+          "p95": 4.2036,
+          "p99": 4.5669,
+          "max": 6.3402
+        },
+        "over_budget": {
+          "count": 1512,
+          "mean": 3.3378,
+          "p50": 3.7507,
+          "p95": 4.4769,
+          "p99": 4.8689,
+          "max": 5.3287
+        }
+      },
+      "feature_build_ms": {
+        "ordinary": {
+          "count": 5835,
+          "mean": 0.6107,
+          "p50": 0.5879,
+          "p95": 1.2102,
+          "p99": 1.4149,
+          "max": 4.6038
+        },
+        "crowded": {
+          "count": 3823,
+          "mean": 1.2438,
+          "p50": 1.2511,
+          "p95": 1.6384,
+          "p99": 1.818,
+          "max": 3.2738
+        },
+        "over_budget": {
+          "count": 1512,
+          "mean": 1.5452,
+          "p50": 1.5537,
+          "p95": 1.901,
+          "p99": 2.0867,
+          "max": 3.3422
+        }
+      },
+      "advance_and_snapshot_ms": {
+        "ordinary": {
+          "count": 5835,
+          "mean": 1.5592,
+          "p50": 2.0299,
+          "p95": 2.6101,
+          "p99": 2.8899,
+          "max": 9.0378
+        },
+        "crowded": {
+          "count": 3823,
+          "mean": 1.81,
+          "p50": 2.2175,
+          "p95": 2.7355,
+          "p99": 2.991,
+          "max": 4.5868
+        },
+        "over_budget": {
+          "count": 1512,
+          "mean": 1.7925,
+          "p50": 2.2708,
+          "p95": 2.8134,
+          "p99": 3.0376,
+          "max": 3.373
+        }
+      },
+      "max_camera_population": 13,
+      "timing_scope": "observe both cameras, feature building, forward, settlement and snapshot; excludes tape IO, worker queue and first 20 batches per world; runs beside live services"
+    },
+    "live": {
+      "verified_at_unix": 1791066081.7592967,
+      "deployed_sha256": {
+        "config.json": "396866c028311a4df3fd764a609ef154d98e1985427c310d9ba7dbaa62f042db",
+        "pipeline/src/smartcampus/passage/features.py": "b96b15a921fb5fb85b8287f6edf8a41694419a96afa708da9d51b8a80ea20326",
+        "pipeline/src/smartcampus/passage/scene_crossing.py": "35e9267d857bb519a317b012c96f4a521168e60b6f36d04819200d3d53f53f21",
+        "pipeline/src/smartcampus/passage/scene_crossing_p048_lived_in_goal_worlds.pt": "2ca04d096bb239ec20c77b0cd9279413d028d7099aca6d139969cce5e9c21005"
+      },
+      "model_sha256": "2ca04d096bb239ec20c77b0cd9279413d028d7099aca6d139969cce5e9c21005",
+      "services": {
+        "engine": "active",
+        "recorder": "active",
+        "remote": "active",
+        "terminal": "active",
+        "telemetry": "active"
+      },
+      "passage": {
+        "enabled": true,
+        "mode": "scene_crossing",
+        "thresholds": [
+          [
+            0.45,
+            0.45
+          ],
+          [
+            0.55,
+            0.55
+          ]
+        ],
+        "peak_prominence": 0.25,
+        "inference_total": 1492,
+        "sample_total": 1492,
+        "active_track_buffers": 0
+      },
+      "worker": {
+        "state": "running",
+        "queue_depth": 0,
+        "queue_capacity": 8,
+        "submitted_batches": 2236,
+        "processed_batches": 2235,
+        "dropped_batches": 0,
+        "max_queue_depth": 3,
+        "last_processed_timestamp_ms": 1936827599.84053,
+        "last_completed_age_seconds": 0.049,
+        "last_drop_age_seconds": null,
+        "compute_ms": {
+          "current_2s": 3.028,
+          "p50_30s": 3.56,
+          "p95_30s": 8.257,
+          "lifetime_mean": 3.568,
+          "lifetime_min": 0.322,
+          "lifetime_max": 123.834,
+          "lifetime_count": 2235
+        },
+        "lag_ms": {
+          "current_2s": 3.338,
+          "p50_30s": 3.819,
+          "p95_30s": 8.644,
+          "lifetime_mean": 3.985,
+          "lifetime_min": 0.624,
+          "lifetime_max": 124.214,
+          "lifetime_count": 2235
+        },
+        "error": null
+      },
+      "health": {
+        "batch_rate": {
+          "current_2s": 30.0,
+          "current_30s": 29.967,
+          "lifetime": 26.573,
+          "lifetime_count": 2236
+        },
+        "target_pair_fps": 30.0,
+        "memory_available_bytes": 3888418816,
+        "process_rss_bytes": 2347552768,
+        "memory_pressure": "normal",
+        "recording_source_error": null,
+        "preview_source_error": null
+      },
+      "scope": "Fresh live status after narrow checkpoint deploy; quiet nighttime room, not a crowded camera soak.",
+      "local_payload_matches_remote": true
+    },
+    "allocation": {
+      "mean_ms": 7,
+      "p95_ms": 10
+    },
+    "shared_capacity_evidence": "pipeline/validation/receipts/passage-goal-worlds-20261004.json"
+  },
+  "verification": {
+    "tests": {
+      "passage_person_publish": 328,
+      "config_deployment_services": 32
+    },
+    "p047_six_session_event_metrics_parity": true
+  },
+  "execution_sources": {
+    "p048_real_and_p049_training": {
+      "pipeline/src/smartcampus/passage/__init__.py": "990d1776ac5fdbe08c90c30e1c1050a23c16959cd5620b9ef9b52ab4f1d1dd08",
+      "pipeline/src/smartcampus/passage/features.py": "b96b15a921fb5fb85b8287f6edf8a41694419a96afa708da9d51b8a80ea20326",
+      "pipeline/src/smartcampus/passage/scene_crossing.py": "35e9267d857bb519a317b012c96f4a521168e60b6f36d04819200d3d53f53f21",
+      "pipeline/src/smartcampus/passage/settlement.py": "d15a27aef186c56d570e8a4ce0970048f73979f24da448fb7ae595abd8e33cb9",
+      "pipeline/src/smartcampus/passage/track_sequence.py": "8e3e89450bb70855e3f4c1225eb359494cc4fc948147b0f421225ad634104370",
+      "pipeline/src/smartcampus/passage/training/__init__.py": "658d9ab25e69b75846a457ea1d2338fb861660d7679bcf45f9130480b95039b7",
+      "pipeline/src/smartcampus/passage/training/__main__.py": "773c5b4112be3fc0a173c66051314cc124cafe2e463a88d681e9cd836c51d122",
+      "pipeline/src/smartcampus/passage/training/crowd_motion.py": "e40ef8533356d33b1e830f50208440850f80eb963fe6ae8b06f4e6ec0e3f6a73",
+      "pipeline/src/smartcampus/passage/training/crowded_worlds.py": "6a57f640fd7b577d9fd8bcfab284463c5b98e0249151b0b6f52c2947e74d2fa3",
+      "pipeline/src/smartcampus/passage/training/curriculum.py": "2f2ccefa7529ae525b42d9eba7a2e8aa7c44759382cb1848923569727415d33f",
+      "pipeline/src/smartcampus/passage/training/event_diagnostics.py": "f350a56918a713e2d61aa7cbe9b223be50a9d9a25625d2e05953a9a6740ce026",
+      "pipeline/src/smartcampus/passage/training/failure_reconstruction.py": "aea04e9aaabc880b50eb6da0e6f077d48d0ef3996388e4602b47d7228da63026",
+      "pipeline/src/smartcampus/passage/training/geometry.py": "dbe985a5f514f4f1493b5183f1b530530b74db9b1f82295e6360bafd182c3f43",
+      "pipeline/src/smartcampus/passage/training/installed_benchmark.py": "b1c0c07ab3fa1213cecf3356c879eed6e31aeef0b2e89b85cbf830cdf1ef699e",
+      "pipeline/src/smartcampus/passage/training/installed_evaluation.py": "7af39aadd493d5d0a9c5d77b877ac3552b75b9d86c65924457c3afc6ba2d641e",
+      "pipeline/src/smartcampus/passage/training/installed_replay.py": "8ff4a63218c43bc8c6bb445bd6997d9a8062d971470042790da309eee85cb739",
+      "pipeline/src/smartcampus/passage/training/metrics.py": "11aea953213da09f750422bb676de01105b9cfbfd7cdea62d2d096ccf4acc0b0",
+      "pipeline/src/smartcampus/passage/training/motion.py": "a827c6a38d24791772ab9d5480b9702a87132066016f9e208b854483b9e020c2",
+      "pipeline/src/smartcampus/passage/training/physical_worlds.py": "90729cad9442f5aba8c0cc08eb3c2dc9ff9382c3ef5c85d38c2302fec31552ed",
+      "pipeline/src/smartcampus/passage/training/recording_evidence.py": "6b983e209defc88fd5d21b2c7fb0b5662833431598877f64d055d3e5433136c4",
+      "pipeline/src/smartcampus/passage/training/resource_policy.py": "44bcdbbedf3b2e288666699f83a0cb60f7f2c96274b5882100504e4b7502a50f",
+      "pipeline/src/smartcampus/passage/training/runtime_replay.py": "172b691a0db4bec6a478641ef0709557a2e7c872c30c553fea937d89cb573328",
+      "pipeline/src/smartcampus/passage/training/runtime_tape.py": "0fad33fa840ae6d638a16924ad604c63e0420f53e89dfac8042201540ecf54b8",
+      "pipeline/src/smartcampus/passage/training/scene_crossing.py": "39c3f7c9649880616d2f03c74a06da0c7bf8ac094a27bc6493c21aae62f2db21",
+      "pipeline/src/smartcampus/passage/training/source_binding.py": "0a93942fde28319333ceb1ba9a605460b820dfcbba5addcc07015a9ab4a9c495",
+      "pipeline/src/smartcampus/passage/training/synthetic.py": "da9dd0a9b92f2a5dea6b7e3c2baee520c0f76981f37c09fde3f2a794aa847697",
+      "pipeline/src/smartcampus/passage/training/synthetic_runtime_evaluation.py": "e34164cfd2890153d7ba0a5b032b2d51862191d5195fe27a10ac60b5f6a1db89",
+      "pipeline/src/smartcampus/passage/training/timing.py": "f0f5c149b9cb4d7190a4c9680ea2ac7bca2c7d7f06403b801b2296b579bfc9ae",
+      "pipeline/src/smartcampus/passage/training/train.py": "1984dbe5e23d66715803b297c94e2d503ff8e6294471fd78b2781df59fe5dde1",
+      "pipeline/src/smartcampus/passage/training/worlds.py": "c6037d9c342780aeb2c240527a50991e82daf7c7ff1ed37c8275a6873310ab3b",
+      "pipeline/src/smartcampus/person/__init__.py": "0694f4ef07b6fbd150bde0f86eeeb6c012a38afcd8ea3403f419a021a5001a73",
+      "pipeline/src/smartcampus/person/body_pose.py": "2f08bf33d5f23c9356025ed895853f036022c0a3840d2b7ec83950308ae97e34",
+      "pipeline/src/smartcampus/person/fasttrack.yaml": "0d121e949e4ed4ed413e683eda3ab3f88e6155ad6a52130eb7be6a10a1932abd",
+      "pipeline/src/smartcampus/person/pose.py": "a53321facde7987b66aff2b3c46f570c54ef46cda0bb804313d456ef369b5b26",
+      "pipeline/src/smartcampus/person/rtmpose_topdown.py": "56a0a87738a86683f0c36b495bd60934bf9c5c8cefab034a34d1bf50b07c1229",
+      "pipeline/src/smartcampus/person/sfsort.yaml": "ac7091404b1d6f154e17988c86430acfde1221e5efcf9de37ea99a5cbc67099c",
+      "pipeline/src/smartcampus/person/sfsort_adapter.py": "41c7283b0ab882243a7bf47d2d1727abe9492690d62eb0a33a21837ca022af71",
+      "pipeline/src/smartcampus/person/topdown_pose.py": "fc9509cd35524cd4dc17f94175d5060ff10ee9c353819fceb51224dcf220936a",
+      "pipeline/src/smartcampus/person/ultralytics_batched.py": "32f433b1663a0d06640a331ed42cc9cb0fabca21f531a80c7f8c38f13e81ba10",
+      "pipeline/src/smartcampus/person/ultralytics_tracker.py": "21cae5f0dda2372d5367656c6987a71c6c37dfbdc71f4afc887b078b24a6a788",
+      "pipeline/src/smartcampus/person/vendor/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "pipeline/src/smartcampus/person/vendor/sfsort.py": "70552864b400b1037272afd796945ba89785783597966d835aebb1548462d0e2",
+      "pipeline/src/smartcampus/person/yolo_pose_frame.py": "67ff09b2accf2caa9e44031baed05c827d99a7d4ebf8da1e90fc072524301b2c",
+      "pipeline/src/smartcampus/person/yolo_pose_grid.py": "df5c4460721638f79ce17f22b4fd9573909f36d876746886c299836f3af404e4",
+      "pipeline/src/smartcampus/types.py": "88079f9f548dc057f465236328c772246726a3c77a6ae2358feb1acc1e265dec"
+    },
+    "p048_real_source_note": "Captured at the following P049 training start while the same Passage owners remained unchanged. Later stderr progress and unused-import cleanup are source-only changes; six-session P047 event metrics remain identical.",
+    "p048_jetson_replay": {
+      "config.json": "396866c028311a4df3fd764a609ef154d98e1985427c310d9ba7dbaa62f042db",
+      "dev.ps1": "5a2b4e0b459dc6c81aad82573a4800571c80731378546a4ed706db05d0c5660a",
+      "pipeline/src/smartcampus/__init__.py": "d6a1b12d34197e8cfa212f4701ebdb177572430fe210bb20b7a8d4520ae49cba",
+      "pipeline/src/smartcampus/cameras/__init__.py": "aa55ec12b6a0e11180a91244e0c461f9029ee2796d6f59bccb3ce91027de5239",
+      "pipeline/src/smartcampus/cameras/adaptive_exposure.py": "2f10d6ad98bdfd4b69003d6800102d5c8b12b10f430910bf980ed7696d15e1c9",
+      "pipeline/src/smartcampus/cameras/camera_capture.py": "1e5fc05866f8c423963588b5502f8e05d67e7dfa026c4cef16e5c73ea7dc9d1d",
+      "pipeline/src/smartcampus/cameras/camera_controls.py": "89185c855d6752182784d4172ff86a0c405bfa7d69ceb520cf34d2fb51355d72",
+      "pipeline/src/smartcampus/cameras/camera_reader_process.py": "bf1d98861f6fedf4b2d725b0c6cf6cac01f034079de497d5e5b35f2c86e48fba",
+      "pipeline/src/smartcampus/cameras/camera_selection.py": "1c4bce3c5cba1ce21959d81edb9e18a86522c103cdd9d8733020fdf8d9ab57a5",
+      "pipeline/src/smartcampus/cameras/frame_lease.py": "15631554ef33a5420290a5aec6ad85545d3cc490ca8f699a2adb5caf343ffa4d",
+      "pipeline/src/smartcampus/cameras/linux_camera_capture.py": "4bc153e7ea1683e62002aeebb59fd89a04ed8eca576973911809de7e81a9fafd",
+      "pipeline/src/smartcampus/cameras/validation/__init__.py": "22f64513777d20d54cada15b8d5748b1bb8ab23ba6953782b476d4ce104fc9ea",
+      "pipeline/src/smartcampus/cameras/validation/record_dual_camera_dataset.py": "ea05d187334a7f687d5bed0bcd445ad47f0fe3c201ac320c72682b0018156b6c",
+      "pipeline/src/smartcampus/cameras/windows_camera_controls.py": "dc8a9c873bc305867751240388189990cdee10239ff48819af8e0dc6aa6af81b",
+      "pipeline/src/smartcampus/config.py": "9f7a4cc9a95049f49669b7ecb6eef7b73267023cb0ff8024aaefd3c088da96fa",
+      "pipeline/src/smartcampus/continuity.py": "1784ac0f7f8ab2fd557111faa4f1c4ceeb9b4062ccf40e0854c4e866ba1fe43d",
+      "pipeline/src/smartcampus/face/__init__.py": "96ed9f088b9c4ff179a938dc6fb1ef8151eb3b3591da0e82a7677d98162feffa",
+      "pipeline/src/smartcampus/face/adaface_embedder.py": "fa8fc4cc8b53206fc20a8682bed380088a0ef2d66e59b7453dfcb66a2623c600",
+      "pipeline/src/smartcampus/face/adaface_net.py": "9cd72d25d4ee054a06114dacd8fafa9d9c8ee3ac3a54b134bebdece8e8d567d9",
+      "pipeline/src/smartcampus/face/adaface_tensorrt.py": "7069c88ea9740f53ff69b4a3dc0823bf495d521b25676fd514641ac0a08ecc76",
+      "pipeline/src/smartcampus/face/anti_spoof.py": "0c5eba3ae413ee96592ffcccd024438bc1991c8fe4f02b6f18742b6dc56478b6",
+      "pipeline/src/smartcampus/face/anti_spoof_tensorrt.py": "5cd313e44b52e59404cd5350f3117e94649456d43bb0e3a8afa27c9f19aa4d1b",
+      "pipeline/src/smartcampus/face/backend_ids.py": "0a76144408d1d079883bd8355961eb447439d8f25bade92ce01a85f325a2ab45",
+      "pipeline/src/smartcampus/face/detection.py": "5d73aabf1b5b59d332d3c6c50b4e7816b940601a3cb9ee233bfa9496d674ab23",
+      "pipeline/src/smartcampus/face/enrollment_pose_targets.py": "4af504982654b378f29c3334486edd586c2434ec19b23f5a8f8a2880ec52bca1",
+      "pipeline/src/smartcampus/face/enrollment_video.py": "70819277f4df5015738c2efa17c2384699931918386610cdc43a4d63e4537d8e",
+      "pipeline/src/smartcampus/face/face_quality.py": "34f0047f1d27739b9e27cf93708090f7fdedf26491b685329821f5dc391ed88c",
+      "pipeline/src/smartcampus/face/hosted_enrollment.py": "1df0aaf234eb1812c74069404e45ddadb66185f9c9f1e570ff0b9af09243161b",
+      "pipeline/src/smartcampus/face/identity.py": "9cfcb4005021ff2d9062da7965671c72ebecbe6722db04bf2ff918c3c5125fb2",
+      "pipeline/src/smartcampus/face/pose_face_crop.py": "a4c9f66bac03029977a0738f8d71df9e8f9ada11c49552b1e5bcb2a604cb60fc",
+      "pipeline/src/smartcampus/face/profile_images.py": "9f617621ef5db1291949d2b17ce1b3efae172d97a59831b8d9274f750950c29e",
+      "pipeline/src/smartcampus/face/scene_scanner.py": "f61c95d4c392d78f7f0e3aee0bbc1c4d819eb109040e84e3575767cd2e5d0e06",
+      "pipeline/src/smartcampus/face/scrfd_batched.py": "6c184b4f9d48eb36a464f2755d5d89f6dd6be6979d0ebe46da3c78a136151627",
+      "pipeline/src/smartcampus/face/scrfd_runtime.py": "b0da563b94c7ed2c3b62a86ddf219b5d5195c7236d6657e02d68e67fac783824",
+      "pipeline/src/smartcampus/face/validation/__init__.py": "5a2e9e521fff7cbe21c7ace0230aeef357f8ad4dd45f13ea0f4b947d12330fb7",
+      "pipeline/src/smartcampus/face/validation/evaluate_enrollment_templates.py": "07c6dd65d0c3808430969172b6b10e2eb740331d9ee0494c4b4ad92243898099",
+      "pipeline/src/smartcampus/face/yunet.py": "0fd92e63beed0ff80b1de1caee035ce02b1a053bea6c233ce0289a2ef0377751",
+      "pipeline/src/smartcampus/jetson_performance.py": "8953f6edf9eb411cb2adaa816ac3bb8b987f0fc764ea13c58e7ec5792743317b",
+      "pipeline/src/smartcampus/logging_config.py": "565957be960e542ae33bb8af285637c2dc0e9b371d5b2a2fa44d14478b2160e1",
+      "pipeline/src/smartcampus/passage/__init__.py": "990d1776ac5fdbe08c90c30e1c1050a23c16959cd5620b9ef9b52ab4f1d1dd08",
+      "pipeline/src/smartcampus/passage/features.py": "b96b15a921fb5fb85b8287f6edf8a41694419a96afa708da9d51b8a80ea20326",
+      "pipeline/src/smartcampus/passage/scene_crossing.py": "35e9267d857bb519a317b012c96f4a521168e60b6f36d04819200d3d53f53f21",
+      "pipeline/src/smartcampus/passage/settlement.py": "d15a27aef186c56d570e8a4ce0970048f73979f24da448fb7ae595abd8e33cb9",
+      "pipeline/src/smartcampus/passage/track_sequence.py": "8e3e89450bb70855e3f4c1225eb359494cc4fc948147b0f421225ad634104370",
+      "pipeline/src/smartcampus/passage/training/__init__.py": "658d9ab25e69b75846a457ea1d2338fb861660d7679bcf45f9130480b95039b7",
+      "pipeline/src/smartcampus/passage/training/__main__.py": "773c5b4112be3fc0a173c66051314cc124cafe2e463a88d681e9cd836c51d122",
+      "pipeline/src/smartcampus/passage/training/crowd_motion.py": "e40ef8533356d33b1e830f50208440850f80eb963fe6ae8b06f4e6ec0e3f6a73",
+      "pipeline/src/smartcampus/passage/training/crowded_worlds.py": "6a57f640fd7b577d9fd8bcfab284463c5b98e0249151b0b6f52c2947e74d2fa3",
+      "pipeline/src/smartcampus/passage/training/curriculum.py": "2f2ccefa7529ae525b42d9eba7a2e8aa7c44759382cb1848923569727415d33f",
+      "pipeline/src/smartcampus/passage/training/event_diagnostics.py": "f350a56918a713e2d61aa7cbe9b223be50a9d9a25625d2e05953a9a6740ce026",
+      "pipeline/src/smartcampus/passage/training/failure_reconstruction.py": "aea04e9aaabc880b50eb6da0e6f077d48d0ef3996388e4602b47d7228da63026",
+      "pipeline/src/smartcampus/passage/training/geometry.py": "dbe985a5f514f4f1493b5183f1b530530b74db9b1f82295e6360bafd182c3f43",
+      "pipeline/src/smartcampus/passage/training/installed_benchmark.py": "79110ec8f18642910b0931c2faf25da6dd849ff3b6445e89bbe46e36df3f6c73",
+      "pipeline/src/smartcampus/passage/training/installed_evaluation.py": "7af39aadd493d5d0a9c5d77b877ac3552b75b9d86c65924457c3afc6ba2d641e",
+      "pipeline/src/smartcampus/passage/training/installed_replay.py": "8ff4a63218c43bc8c6bb445bd6997d9a8062d971470042790da309eee85cb739",
+      "pipeline/src/smartcampus/passage/training/metrics.py": "11aea953213da09f750422bb676de01105b9cfbfd7cdea62d2d096ccf4acc0b0",
+      "pipeline/src/smartcampus/passage/training/motion.py": "a827c6a38d24791772ab9d5480b9702a87132066016f9e208b854483b9e020c2",
+      "pipeline/src/smartcampus/passage/training/physical_worlds.py": "90729cad9442f5aba8c0cc08eb3c2dc9ff9382c3ef5c85d38c2302fec31552ed",
+      "pipeline/src/smartcampus/passage/training/recording_evidence.py": "6b983e209defc88fd5d21b2c7fb0b5662833431598877f64d055d3e5433136c4",
+      "pipeline/src/smartcampus/passage/training/resource_policy.py": "44bcdbbedf3b2e288666699f83a0cb60f7f2c96274b5882100504e4b7502a50f",
+      "pipeline/src/smartcampus/passage/training/runtime_replay.py": "172b691a0db4bec6a478641ef0709557a2e7c872c30c553fea937d89cb573328",
+      "pipeline/src/smartcampus/passage/training/runtime_tape.py": "0fad33fa840ae6d638a16924ad604c63e0420f53e89dfac8042201540ecf54b8",
+      "pipeline/src/smartcampus/passage/training/scene_crossing.py": "39c3f7c9649880616d2f03c74a06da0c7bf8ac094a27bc6493c21aae62f2db21",
+      "pipeline/src/smartcampus/passage/training/source_binding.py": "0a93942fde28319333ceb1ba9a605460b820dfcbba5addcc07015a9ab4a9c495",
+      "pipeline/src/smartcampus/passage/training/synthetic.py": "da9dd0a9b92f2a5dea6b7e3c2baee520c0f76981f37c09fde3f2a794aa847697",
+      "pipeline/src/smartcampus/passage/training/synthetic_runtime_evaluation.py": "e34164cfd2890153d7ba0a5b032b2d51862191d5195fe27a10ac60b5f6a1db89",
+      "pipeline/src/smartcampus/passage/training/timing.py": "f0f5c149b9cb4d7190a4c9680ea2ac7bca2c7d7f06403b801b2296b579bfc9ae",
+      "pipeline/src/smartcampus/passage/training/train.py": "1984dbe5e23d66715803b297c94e2d503ff8e6294471fd78b2781df59fe5dde1",
+      "pipeline/src/smartcampus/passage/training/worlds.py": "c6037d9c342780aeb2c240527a50991e82daf7c7ff1ed37c8275a6873310ab3b",
+      "pipeline/src/smartcampus/person/__init__.py": "0694f4ef07b6fbd150bde0f86eeeb6c012a38afcd8ea3403f419a021a5001a73",
+      "pipeline/src/smartcampus/person/body_pose.py": "2f08bf33d5f23c9356025ed895853f036022c0a3840d2b7ec83950308ae97e34",
+      "pipeline/src/smartcampus/person/fasttrack.yaml": "0d121e949e4ed4ed413e683eda3ab3f88e6155ad6a52130eb7be6a10a1932abd",
+      "pipeline/src/smartcampus/person/pose.py": "a53321facde7987b66aff2b3c46f570c54ef46cda0bb804313d456ef369b5b26",
+      "pipeline/src/smartcampus/person/rtmpose_topdown.py": "56a0a87738a86683f0c36b495bd60934bf9c5c8cefab034a34d1bf50b07c1229",
+      "pipeline/src/smartcampus/person/sfsort.yaml": "ac7091404b1d6f154e17988c86430acfde1221e5efcf9de37ea99a5cbc67099c",
+      "pipeline/src/smartcampus/person/sfsort_adapter.py": "41c7283b0ab882243a7bf47d2d1727abe9492690d62eb0a33a21837ca022af71",
+      "pipeline/src/smartcampus/person/topdown_pose.py": "fc9509cd35524cd4dc17f94175d5060ff10ee9c353819fceb51224dcf220936a",
+      "pipeline/src/smartcampus/person/ultralytics_batched.py": "32f433b1663a0d06640a331ed42cc9cb0fabca21f531a80c7f8c38f13e81ba10",
+      "pipeline/src/smartcampus/person/ultralytics_tracker.py": "21cae5f0dda2372d5367656c6987a71c6c37dfbdc71f4afc887b078b24a6a788",
+      "pipeline/src/smartcampus/person/vendor/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "pipeline/src/smartcampus/person/vendor/sfsort.py": "70552864b400b1037272afd796945ba89785783597966d835aebb1548462d0e2",
+      "pipeline/src/smartcampus/person/yolo_pose_frame.py": "67ff09b2accf2caa9e44031baed05c827d99a7d4ebf8da1e90fc072524301b2c",
+      "pipeline/src/smartcampus/person/yolo_pose_grid.py": "df5c4460721638f79ce17f22b4fd9573909f36d876746886c299836f3af404e4",
+      "pipeline/src/smartcampus/pipeline_contract.py": "b2cb975656bc95a92c744fffdb4ba49fa07a6aa8d73ea817f73707d6476d40c5",
+      "pipeline/src/smartcampus/runtime/__init__.py": "9ee514a88b8eae7d0c2d053a38b1a2a70c42e481bde50b8e0fcd884f04d5e681",
+      "pipeline/src/smartcampus/runtime/appearance_identity.py": "9ab26c53d0ef5d0538f2a3f1a7b91089b1b6233759d836b136efee3fb34791c4",
+      "pipeline/src/smartcampus/runtime/attendance.py": "a83a4dc64af8bb72e5970cfaff10577174c4d9f9ef6a02034a88c50c9a5bbaaa",
+      "pipeline/src/smartcampus/runtime/attendance_calendar.py": "1f684b79cf8c8ba6ab0550edcf0111f83cafb366e01e56b7faff4b06fc465116",
+      "pipeline/src/smartcampus/runtime/automatic_recording.py": "a61699afc6a9dbb3cc31c813f245441ea0ee27a7c6d215c0f014dea0d020a681",
+      "pipeline/src/smartcampus/runtime/backends.py": "129d35408aff97be5c8713a95150467964fc54d415740737b4b07395c4e82a92",
+      "pipeline/src/smartcampus/runtime/cameras.py": "13e40c699dbf6e9fc45438e1aaa608e64f68ee9094457446911a5bdd57f4ae09",
+      "pipeline/src/smartcampus/runtime/control_ipc.py": "19ff1bf30880ad63d30649f3cc15cc3004a9a1beb761f590af5bde561418dbd1",
+      "pipeline/src/smartcampus/runtime/doorway.py": "b7d66e50ae7590e1aa86e98990d1d1c8ccb462ed337e301b9ef517a633ffeaf2",
+      "pipeline/src/smartcampus/runtime/engine.py": "7190ce043b903380e9d351bc49adde93fa529f4e20446c1ca3e85e9371cd114f",
+      "pipeline/src/smartcampus/runtime/enrollment.py": "972282feedd8f31387f6dae3f0cab3e5b47e7327eae945797eebc786ef067bb2",
+      "pipeline/src/smartcampus/runtime/frame_signal.py": "5bf8fafbea9938f3f8e59c537c269719cfa5a8dc1215ace00ff2587796105db5",
+      "pipeline/src/smartcampus/runtime/gpu_queue.py": "23b3991f447a0903e734ce8f7a2718870f9be060fefa34ee263c5e3023c71dd3",
+      "pipeline/src/smartcampus/runtime/inference_batch.py": "394cb10598364434d9278ea1428c0f20841e738c398bf75f2de87a2a287c7f07",
+      "pipeline/src/smartcampus/runtime/ipc_contracts.py": "429c814165d074682d5f667282c4b07a1a24cefb26f6947be3676fcfafaee055",
+      "pipeline/src/smartcampus/runtime/passage_publish.py": "c644d0177ea6dde3785fe08e7d34985575f78a09cab0759c13580346f33d214a",
+      "pipeline/src/smartcampus/runtime/presence.py": "4bb5b1d298fe6ee6c9bd7d1f0836ebf83e6a6e9e0021a29b2647986bf7308b40",
+      "pipeline/src/smartcampus/runtime/preview_ipc.py": "0e6071b8dfb91cc015e3a74a2b8acdb55e3f3707479fbed3fb69277a6c78d31d",
+      "pipeline/src/smartcampus/runtime/preview_publish.py": "d4afb396ec1e1aff46765ec7f0b86a7e2d82a75e43b37c1557f6cbf3b41cf760",
+      "pipeline/src/smartcampus/runtime/recognition.py": "95d4b69e2c4c64ad69f2f6f844500ca732a8b48395c82991557616427eb107d8",
+      "pipeline/src/smartcampus/runtime/recorder_status.py": "14b1f3906b10ff699066e77b35346fd1ba6ed0de20e1326f9e22b4ccab1a633d",
+      "pipeline/src/smartcampus/runtime/recording_browser.py": "3f088ac6ed9a944cf439f6c9bc49a25037fcdc9dfc111b57c469ef5fc3ad78b1",
+      "pipeline/src/smartcampus/runtime/recording_ipc.py": "a0a702515adced9cc947e7702676df2b06cc267ab5530d468691847139a8f278",
+      "pipeline/src/smartcampus/runtime/recording_publish.py": "81528e63b8c83395a8dea21e9bd5533624fae7d470e91af0ac83ceac1076d7e5",
+      "pipeline/src/smartcampus/runtime/recording_sessions.py": "e47c40f74ff5467e49857ed2aec7ced6fbd2090d4e228bdfe604da1174da5405",
+      "pipeline/src/smartcampus/runtime/recording_sidecars.py": "79449812f5f59a734247ebd552f710535d85a87dc6c88324dbf7aa5173286932",
+      "pipeline/src/smartcampus/runtime/recording_timing.py": "9febb260d0885ce397c4c006aece66025ba78b3c3137035366a889cd8f10911c",
+      "pipeline/src/smartcampus/runtime/remote_protocol.py": "397dbdbd86bd3fcec96c98bb0f5bc6bb318786c5935a9637ab10bc85a49f9109",
+      "pipeline/src/smartcampus/runtime/remote_resources.py": "a39978f0c626c9ac132afbf75b2b9c23b6ce211834d020bd35761dee22e9ddc9",
+      "pipeline/src/smartcampus/runtime/remote_server.py": "d3dec42648bacbfcea2e3e7378ab90c7f49fab905b39a5b08c95940f18116abe",
+      "pipeline/src/smartcampus/runtime/run.py": "9f965db94bf5ac35cf21ea941dc9021dd25d1dc0ee71aeda8d7f4b04dabbd97e",
+      "pipeline/src/smartcampus/runtime/runtime_metrics.py": "b83d32f07a52420510984bfec48abc3495da969fb5238f8ddf770dc58b7c2837",
+      "pipeline/src/smartcampus/runtime/scheduler.py": "0c587b7bb81e7db630548de970a0a61c0a58bb343560adf2ea60b33a7b4d6fb6",
+      "pipeline/src/smartcampus/runtime_env.py": "28913372d8b468dc81b26f877be4ce58565fdb2f6353341a0140e3235c83a486",
+      "pipeline/src/smartcampus/runtime_provenance.py": "028042ee14601d1c31f180e5bef8e4f4ba088686c35ca6fe01ad4f1321eab598",
+      "pipeline/src/smartcampus/system_resources.py": "ab62c90e9a7666a29b5b86036285061d9c75ff78ae49c71bf860921894c2126e",
+      "pipeline/src/smartcampus/tensorrt_graph.py": "b1ba508b5ebf3a7521b0e084cf636a42bae9c094326050a470c1628607096cbb",
+      "pipeline/src/smartcampus/timing_trace.py": "e4b41d688d28eaa97cdd8690288eb0b58a15f714838cf3c0fe38bfc3abf3d867",
+      "pipeline/src/smartcampus/types.py": "88079f9f548dc057f465236328c772246726a3c77a6ae2358feb1acc1e265dec",
+      "pipeline/src/smartcampus/utils.py": "d02f5f22f48bcc73c16927e9c35caa02683b9c2bf8bbce6e71925d4e0eec09da"
+    },
+    "integrated_passage_runtime": {
+      "pipeline/src/smartcampus/passage/__init__.py": "990d1776ac5fdbe08c90c30e1c1050a23c16959cd5620b9ef9b52ab4f1d1dd08",
+      "pipeline/src/smartcampus/passage/features.py": "b96b15a921fb5fb85b8287f6edf8a41694419a96afa708da9d51b8a80ea20326",
+      "pipeline/src/smartcampus/passage/scene_crossing.py": "35e9267d857bb519a317b012c96f4a521168e60b6f36d04819200d3d53f53f21",
+      "pipeline/src/smartcampus/passage/settlement.py": "d15a27aef186c56d570e8a4ce0970048f73979f24da448fb7ae595abd8e33cb9",
+      "pipeline/src/smartcampus/passage/track_sequence.py": "8e3e89450bb70855e3f4c1225eb359494cc4fc948147b0f421225ad634104370",
+      "pipeline/src/smartcampus/passage/training/__init__.py": "658d9ab25e69b75846a457ea1d2338fb861660d7679bcf45f9130480b95039b7",
+      "pipeline/src/smartcampus/passage/training/__main__.py": "773c5b4112be3fc0a173c66051314cc124cafe2e463a88d681e9cd836c51d122",
+      "pipeline/src/smartcampus/passage/training/crowd_motion.py": "e40ef8533356d33b1e830f50208440850f80eb963fe6ae8b06f4e6ec0e3f6a73",
+      "pipeline/src/smartcampus/passage/training/crowded_worlds.py": "6a57f640fd7b577d9fd8bcfab284463c5b98e0249151b0b6f52c2947e74d2fa3",
+      "pipeline/src/smartcampus/passage/training/curriculum.py": "2f2ccefa7529ae525b42d9eba7a2e8aa7c44759382cb1848923569727415d33f",
+      "pipeline/src/smartcampus/passage/training/event_diagnostics.py": "f350a56918a713e2d61aa7cbe9b223be50a9d9a25625d2e05953a9a6740ce026",
+      "pipeline/src/smartcampus/passage/training/failure_reconstruction.py": "aea04e9aaabc880b50eb6da0e6f077d48d0ef3996388e4602b47d7228da63026",
+      "pipeline/src/smartcampus/passage/training/geometry.py": "dbe985a5f514f4f1493b5183f1b530530b74db9b1f82295e6360bafd182c3f43",
+      "pipeline/src/smartcampus/passage/training/installed_benchmark.py": "79110ec8f18642910b0931c2faf25da6dd849ff3b6445e89bbe46e36df3f6c73",
+      "pipeline/src/smartcampus/passage/training/installed_evaluation.py": "7af39aadd493d5d0a9c5d77b877ac3552b75b9d86c65924457c3afc6ba2d641e",
+      "pipeline/src/smartcampus/passage/training/installed_replay.py": "8ff4a63218c43bc8c6bb445bd6997d9a8062d971470042790da309eee85cb739",
+      "pipeline/src/smartcampus/passage/training/metrics.py": "11aea953213da09f750422bb676de01105b9cfbfd7cdea62d2d096ccf4acc0b0",
+      "pipeline/src/smartcampus/passage/training/motion.py": "a827c6a38d24791772ab9d5480b9702a87132066016f9e208b854483b9e020c2",
+      "pipeline/src/smartcampus/passage/training/physical_worlds.py": "90729cad9442f5aba8c0cc08eb3c2dc9ff9382c3ef5c85d38c2302fec31552ed",
+      "pipeline/src/smartcampus/passage/training/recording_evidence.py": "6b983e209defc88fd5d21b2c7fb0b5662833431598877f64d055d3e5433136c4",
+      "pipeline/src/smartcampus/passage/training/resource_policy.py": "44bcdbbedf3b2e288666699f83a0cb60f7f2c96274b5882100504e4b7502a50f",
+      "pipeline/src/smartcampus/passage/training/runtime_replay.py": "172b691a0db4bec6a478641ef0709557a2e7c872c30c553fea937d89cb573328",
+      "pipeline/src/smartcampus/passage/training/runtime_tape.py": "0fad33fa840ae6d638a16924ad604c63e0420f53e89dfac8042201540ecf54b8",
+      "pipeline/src/smartcampus/passage/training/scene_crossing.py": "39c3f7c9649880616d2f03c74a06da0c7bf8ac094a27bc6493c21aae62f2db21",
+      "pipeline/src/smartcampus/passage/training/source_binding.py": "0a93942fde28319333ceb1ba9a605460b820dfcbba5addcc07015a9ab4a9c495",
+      "pipeline/src/smartcampus/passage/training/synthetic.py": "da9dd0a9b92f2a5dea6b7e3c2baee520c0f76981f37c09fde3f2a794aa847697",
+      "pipeline/src/smartcampus/passage/training/synthetic_runtime_evaluation.py": "e34164cfd2890153d7ba0a5b032b2d51862191d5195fe27a10ac60b5f6a1db89",
+      "pipeline/src/smartcampus/passage/training/timing.py": "f0f5c149b9cb4d7190a4c9680ea2ac7bca2c7d7f06403b801b2296b579bfc9ae",
+      "pipeline/src/smartcampus/passage/training/train.py": "42839f9ee721b3611a387f3ab8d328ce00bc84e66c853989bac2199ea9ae5175",
+      "pipeline/src/smartcampus/passage/training/worlds.py": "c6037d9c342780aeb2c240527a50991e82daf7c7ff1ed37c8275a6873310ab3b",
+      "pipeline/src/smartcampus/person/__init__.py": "0694f4ef07b6fbd150bde0f86eeeb6c012a38afcd8ea3403f419a021a5001a73",
+      "pipeline/src/smartcampus/person/body_pose.py": "2f08bf33d5f23c9356025ed895853f036022c0a3840d2b7ec83950308ae97e34",
+      "pipeline/src/smartcampus/person/fasttrack.yaml": "0d121e949e4ed4ed413e683eda3ab3f88e6155ad6a52130eb7be6a10a1932abd",
+      "pipeline/src/smartcampus/person/pose.py": "a53321facde7987b66aff2b3c46f570c54ef46cda0bb804313d456ef369b5b26",
+      "pipeline/src/smartcampus/person/rtmpose_topdown.py": "56a0a87738a86683f0c36b495bd60934bf9c5c8cefab034a34d1bf50b07c1229",
+      "pipeline/src/smartcampus/person/sfsort.yaml": "ac7091404b1d6f154e17988c86430acfde1221e5efcf9de37ea99a5cbc67099c",
+      "pipeline/src/smartcampus/person/sfsort_adapter.py": "41c7283b0ab882243a7bf47d2d1727abe9492690d62eb0a33a21837ca022af71",
+      "pipeline/src/smartcampus/person/topdown_pose.py": "fc9509cd35524cd4dc17f94175d5060ff10ee9c353819fceb51224dcf220936a",
+      "pipeline/src/smartcampus/person/ultralytics_batched.py": "32f433b1663a0d06640a331ed42cc9cb0fabca21f531a80c7f8c38f13e81ba10",
+      "pipeline/src/smartcampus/person/ultralytics_tracker.py": "21cae5f0dda2372d5367656c6987a71c6c37dfbdc71f4afc887b078b24a6a788",
+      "pipeline/src/smartcampus/person/vendor/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "pipeline/src/smartcampus/person/vendor/sfsort.py": "70552864b400b1037272afd796945ba89785783597966d835aebb1548462d0e2",
+      "pipeline/src/smartcampus/person/yolo_pose_frame.py": "67ff09b2accf2caa9e44031baed05c827d99a7d4ebf8da1e90fc072524301b2c",
+      "pipeline/src/smartcampus/person/yolo_pose_grid.py": "df5c4460721638f79ce17f22b4fd9573909f36d876746886c299836f3af404e4",
+      "pipeline/src/smartcampus/types.py": "88079f9f548dc057f465236328c772246726a3c77a6ae2358feb1acc1e265dec"
+    }
+  },
+  "evidence": [
+    {
+      "path": "output/passage/improvement-20261004-integrated-p047.json",
+      "sha256": "771ca3d66f1610d9c254b3b6160de00f449fb7b1ad78ff4d34daef5a0f76594a"
+    },
+    {
+      "path": "output/passage/improvement-20261004-lived-in-goal-worlds-train.json",
+      "sha256": "754872a0492ba19ad259ef92559b864f1f9d4f29b05e0a116bb26d2ce01cb97c"
+    },
+    {
+      "path": "output/passage/improvement-20261004-lived-in-goal-worlds-real.json",
+      "sha256": "4978e3eaa37c94d3dc2481e20a68fdcd699a7a967751f86327b2fcede3365e54"
+    },
+    {
+      "path": "output/passage/improvement-20261004-movement-chain-train.json",
+      "sha256": "4a54a79029e65bf37ce85ea11728f42f7a0511368799e4b38f76079cf24e9da2"
+    },
+    {
+      "path": "output/passage/improvement-20261004-movement-chain-real.json",
+      "sha256": "ca07e52b4c960022641e20a4718aa0ce7b8f16d5ae983080c46bb06625187099"
+    },
+    {
+      "path": "output/passage/improvement-20261004-p047-failure-stages.json",
+      "sha256": "759eb64f129e30acbbe2f9c77cbbc476f9ba84a1f4a08598544065bf55540ded"
+    },
+    {
+      "path": "output/passage/improvement-20261004-near-admission-audit.json",
+      "sha256": "2c19ad0bf77de7919285890706d03f6cbef0927ecad844cbdede40851c250e73"
+    },
+    {
+      "path": "output/passage/improvement-20261004-p048-miss-stages.json",
+      "sha256": "f3ab1a7154df24d4a9e28a62cf7b7c241ea5f2c4747ee5390c992b5a6c25212d"
+    },
+    {
+      "path": "output/passage/improvement-20261004-goal-sensor-reconstruction.json",
+      "sha256": "0d633faabab5f12c6450e30406206f855b93a4b5e9e27565b4d9461b6980a67c"
+    },
+    {
+      "path": "output/passage/improvement-20261004-generator-fast-path-probe.json",
+      "sha256": "1a2fc84297fd1d385fd1892e94d9d5f2034c04b90cd99c9f4ffda0d4664ca768"
+    },
+    {
+      "path": "output/passage/improvement-20261004-projection-cache-probe.json",
+      "sha256": "bd61207bd82f363bb58166be0b631090939695882d10d0b660117a93aa7ea9b6"
+    },
+    {
+      "path": "output/passage/improvement-20261004-pre-optimization-generator-source.json",
+      "sha256": "44d3100d4a9803132b4471bb7356b6df4e94b067b32280400c0e7720dc0e118c"
+    },
+    {
+      "path": "output/passage/improvement-20261004-lived-in-experiment-source.json",
+      "sha256": "455bf0cddf703ba640234f71a9f570256af3108d0567c8edba46956306af24cc"
+    },
+    {
+      "path": "output/passage/improvement-20261004-jetson-p048.json",
+      "sha256": "ba745344be6d2112e0bfb74c154815c432e47e871af7790e93c845ff7cb204d5"
+    },
+    {
+      "path": "output/passage/improvement-20261004-p048-live-verification.json",
+      "sha256": "13912c1a7ed7d6a8cfdc16c288f555ac0e1f6ba40367b2595d6b7db7d5d03e88"
+    },
+    {
+      "path": "output/passage/improvement-20261004-p048-engine-deploy.log",
+      "sha256": "3a0754bb1501dba25e7347b59746b38c2eb48663b209decf5c8ce44aad7ba884"
+    },
+    {
+      "path": "output/passage/improvement-20261004-lived-in-final-tests.log",
+      "sha256": "213cd9f7bbf1383c96ffb00e91eea14495a3aea0e884526365529295a23856c7"
+    },
+    {
+      "path": "output/passage/improvement-20261004-lived-in-deployment-tests.log",
+      "sha256": "0fb06c6227fab171adbfdd88ee499ebe2999ab0e4e350ab85e0edeb654a97688"
+    }
+  ],
+  "cleanup": {
+    "retired_tracked_checkpoint": "P047 removed after freezing identical baseline bytes under output.",
+    "temporary_diagnostics": "Sources captured in inert JSON, then removed from scratch; rejected movement weights remain evaluation evidence under ignored output, with no live route.",
+    "preserved": "Reviewed labels, raw recorded observations, source recordings and frozen procedural training caches."
+  }
+}

@@ -273,6 +273,7 @@ def generate_family(spec: Mapping[str, Any], *, count: int, split: str, base_see
         seed = int.from_bytes(hashlib.sha256(f"{base_seed}:{split}:{case_id}:{index}".encode()).digest()[:8], "big")
         rng = random.Random(seed)
         actors, motion, walkers = [], {}, []
+        scene = Scene()
         for actor_index, params in enumerate(actor_specs):
             if set(params) - {
                 "scenario", "x", "height_m", "start_ms", "speed_m_s", "motion_style",
@@ -376,8 +377,10 @@ def generate_family(spec: Mapping[str, Any], *, count: int, split: str, base_see
         if walkers:
             if len(walkers) != len(actors):
                 raise ValueError("all actors in a dynamic family must use goal_walk so interaction is simulated jointly")
+            from .crowd_motion import scene_for_walkers
+            scene = scene_for_walkers(walkers, seed=seed)
             actors = list(simulate_goal_walkers(walkers, seed=seed,
-                          seconds=_numeric(generator.get("simulation_seconds", 12.0), rng)))
+                          seconds=_numeric(generator.get("simulation_seconds", 12.0), rng), scene=scene))
             motion = {actor.actor_id: motion[actor.actor_id] for actor in actors}
         elif "simulation_seconds" in generator:
             raise ValueError("simulation_seconds requires goal_walk actors")
@@ -409,7 +412,7 @@ def generate_family(spec: Mapping[str, Any], *, count: int, split: str, base_see
         if not 1.0 <= options["fps"] <= 60.0:
             raise ValueError("fps must be within 1..60; use cadence gaps for bursty timing")
         world = CrowdedWorld(world_id=f"{split}:{case_id}:{index}:{seed}", split=split, seed=seed,
-                             pattern="reconstruction", actors=tuple(actors))
+                             pattern="reconstruction", actors=tuple(actors), scene=scene)
         yield CurriculumWorld(family=f"reconstruction:{case_id}", world=world, observation_options=options)
 
 

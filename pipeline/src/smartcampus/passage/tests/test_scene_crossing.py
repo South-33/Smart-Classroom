@@ -2152,7 +2152,9 @@ def test_calibration_replays_live_settlement_and_cache_preserves_endpoints(tmp_p
     ))
     item = CurriculumWorld("ordinary", world)
     example = _example_for_item(item)
-    cached = _example_from_cache(_example_to_cache(example))
+    cache_path = tmp_path / "features.pt"
+    torch.save(_example_to_cache(example), cache_path)
+    cached = _example_from_cache(torch.load(cache_path, weights_only=True, mmap=True))
     assert cached.endpoint_edges == example.endpoint_edges
     assert any(edge.snapshot is not None for edges in cached.endpoint_edges for edge in edges)
     logits = torch.full((len(example.timestamps_ms), len(DIRECTIONS), len(EVENT_LANES)), -10.0)

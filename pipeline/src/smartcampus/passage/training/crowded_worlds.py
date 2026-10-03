@@ -79,6 +79,7 @@ class CrowdedWorld:
     seed: int
     pattern: CrowdPattern
     actors: tuple[Actor, ...]
+    scene: Scene = Scene()
 
 
 @dataclass(frozen=True, slots=True)
@@ -272,7 +273,7 @@ def generate_dense_crowd_worlds(
     stay seated, others walk within their side, and one to three request a
     crossing. A blocked or unfinished trip contributes no crossing truth.
     """
-    from .crowd_motion import GoalWalker, simulate_goal_walkers
+    from .crowd_motion import GoalWalker, scene_for_walkers, simulate_goal_walkers
     from .worlds import Actor as GoalActor
 
     if count <= 0:
@@ -316,9 +317,10 @@ def generate_dense_crowd_worlds(
                 start_ms=rng.uniform(1000, 2200) + person * rng.uniform(0, 650) if crossing else 0,
                 seated=seated)
             walkers.append(GoalWalker(actor, start, goal, rng.uniform(.65, 1.55), rng.uniform(.20, .26)))
-        actors = simulate_goal_walkers(walkers, seed=seed, seconds=14)
+        scene = scene_for_walkers(walkers, seed=seed)
+        actors = simulate_goal_walkers(walkers, seed=seed, seconds=14, scene=scene)
         worlds.append(CrowdedWorld(world_id=f"{split}-{index:04d}", split=split,
-                                  seed=seed, pattern=pattern, actors=actors))
+                                  seed=seed, pattern=pattern, actors=actors, scene=scene))
     return worlds
 
 

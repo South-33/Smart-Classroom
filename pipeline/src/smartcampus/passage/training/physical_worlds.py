@@ -12,6 +12,7 @@ import hashlib
 import math
 import random
 from dataclasses import dataclass
+from functools import cached_property
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Iterable, Literal, Sequence
@@ -42,6 +43,27 @@ Role = Literal["inside", "outside"]
 
 
 @dataclass(frozen=True, slots=True)
+class Furniture:
+    """Coarse opaque desk prism; the footprint also blocks pedestrian motion."""
+
+    min_x: float
+    max_x: float
+    min_y: float
+    max_y: float
+    height: float
+
+    def __post_init__(self) -> None:
+        if (not all(math.isfinite(v) for v in (self.min_x, self.max_x, self.min_y, self.max_y, self.height))
+                or self.min_x >= self.max_x or self.min_y >= self.max_y or self.height <= 0):
+            raise ValueError("furniture requires finite nonempty footprint and positive height")
+
+    @property
+    def footprint(self) -> tuple[tuple[float, float], ...]:
+        return ((self.min_x, self.min_y), (self.max_x, self.min_y),
+                (self.max_x, self.max_y), (self.min_x, self.max_y))
+
+
+@dataclass(frozen=True, slots=True)
 class Scene:
     doorway_min_x: float = 1.63
     doorway_max_x: float = 3.07
@@ -51,9 +73,10 @@ class Scene:
     floor_max_x: float = 5.0
     floor_min_y: float = -4.0
     floor_max_y: float = 7.0
+    furniture: tuple[Furniture, ...] = ()
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True)
 class Camera:
     slot_id: str
     role: Role
@@ -64,7 +87,7 @@ class Camera:
     width: int = 1920
     height: int = 1080
 
-    @property
+    @cached_property
     def right(self) -> tuple[float, float, float]:
         forward = _normalize(self.forward)
         right = _cross(forward, (0.0, 0.0, 1.0))
@@ -74,11 +97,11 @@ class Camera:
             right = _cross(forward, (0.0, 1.0, 0.0))
         return _normalize(right)
 
-    @property
+    @cached_property
     def up(self) -> tuple[float, float, float]:
         return _normalize(_cross(self.right, _normalize(self.forward)))
 
-    @property
+    @cached_property
     def focal_x(self) -> float:
         return self.width / (2.0 * math.tan(math.radians(self.hfov_deg) * 0.5))
 
@@ -179,6 +202,7 @@ class ObservationStressProfile:
     low_confidence_max_burst_frames: int = 1
     low_confidence_continue_probability: float = 0.0
     low_confidence_recovery_frames: int = 0
+    confidence_scale: float = 1.0
 
 
 @dataclass(slots=True)
@@ -245,6 +269,7 @@ def synthetic_observation_stress(world_seed: int) -> ObservationStressProfile:
         low_confidence_max_burst_frames=rng.randint(1, 3 + int(round(9.0 * severity))),
         low_confidence_continue_probability=rng.uniform(0.10, 0.80),
         low_confidence_recovery_frames=rng.randint(0, 2),
+        confidence_scale=rng.uniform(0.55, 1.05),
     )
 
 
@@ -961,4 +986,5 @@ def stressed_detection(
         low = max(0.05, profile.low_confidence_minimum)
         high = max(low, min(profile.low_confidence_maximum, float(row[4])))
         row[4] = state.rng.uniform(low, high) if high > low else low
+    row[4] = max(0.05, min(0.99, float(row[4]) * profile.confidence_scale))
     return row.reshape(1, 6).astype(np.float32), False

@@ -5,7 +5,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 import torch
-from .worlds import CrowdedWorld, Scene, World, _tracker_args, synthetic_observation_stress
+from .worlds import CrowdedWorld, World, _tracker_args, synthetic_observation_stress
 from .curriculum import CurriculumWorld, _truth
 from .geometry import recording_constrained_cameras
 from .motion import MOTION_STRESS_STYLES, NORMAL_MOTION_STYLES
@@ -459,7 +459,7 @@ def samples_for_world(
     stream = generate_passage_detection_stream(
         world,
         cameras=dict(cameras),
-        scene=Scene(),
+        scene=world.scene,
         fps=fps,
         stress_profile=replace(
             synthetic_observation_stress(world.seed),
@@ -474,7 +474,7 @@ def samples_for_world(
         stream,
         cameras=cameras,
         tracker_args=_tracker_args(tracker_path),
-        scene=Scene(),
+        scene=world.scene,
         pose_profile=pose_profile or SyntheticPoseProfile(**options.get("pose", {})),
         cadence_profile=cadence_profile or SyntheticCadenceProfile(**options.get("cadence", {})),
         detector_artifact_profile=detector_artifact_profile or SyntheticDetectorArtifactProfile(**options.get("detector_artifacts", {})),

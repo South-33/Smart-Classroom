@@ -11,6 +11,8 @@ from collections import defaultdict
 import json
 import math
 from pathlib import Path
+import sys
+import time
 from typing import Any, Mapping, Sequence
 
 from .installed_evaluation import (
@@ -227,6 +229,7 @@ def benchmark_installed_scene_crossing_suite(
     split_counts: dict[str, defaultdict[str, int]] = defaultdict(lambda: defaultdict(int))
     sessions: list[dict[str, Any]] = []
     failures: list[dict[str, Any]] = []
+    started_at = time.perf_counter()
 
     for raw in raw_sessions:
         if not isinstance(raw, Mapping):
@@ -264,6 +267,8 @@ def benchmark_installed_scene_crossing_suite(
                 (report.get("timing") or {}).get("cross_camera_timing_usable")
             ),
             "metrics": _event_summary_from_counts(**counts),
+            "event_outcomes": list(metrics.get("events") or []),
+            "runtime": report.get("runtime"),
             "observation_diagnostics": report.get("observation_diagnostics"),
             "score_diagnostics": report.get("score_diagnostics"),
             "missed_truth_event_ids": list(metrics.get("missed_truth_event_ids") or []),
@@ -295,6 +300,14 @@ def benchmark_installed_scene_crossing_suite(
                 "kind": "fn",
                 "truth_event_id": str(event_id),
             })
+
+        if len(sessions) % 20 == 0 or len(sessions) == len(raw_sessions):
+            print(json.dumps({
+                "phase": "real_benchmark_progress",
+                "completed": len(sessions),
+                "total": len(raw_sessions),
+                "seconds": round(time.perf_counter() - started_at, 3),
+            }), file=sys.stderr, flush=True)
 
     failures.sort(
         key=lambda row: (

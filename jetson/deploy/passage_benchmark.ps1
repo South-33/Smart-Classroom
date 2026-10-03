@@ -12,7 +12,7 @@ Use it when you want Jetson evidence without changing the live pilot. Its output
 off-path benchmark evidence, not a live-service result.
 
 .EXAMPLE
-.\dev.ps1 jetson passage-benchmark -Output output/passage/jetson/candidate.json --scene-crossing-model pipeline/src/smartcampus/passage/scene_crossing_p047_fresh_goal_worlds.pt --scale 0.02
+.\dev.ps1 jetson passage-benchmark -Output output/passage/jetson/candidate.json --scene-crossing-model pipeline/src/smartcampus/passage/scene_crossing_p048_lived_in_goal_worlds.pt --scale 0.02
 #>
 param(
     [string]$Output,
