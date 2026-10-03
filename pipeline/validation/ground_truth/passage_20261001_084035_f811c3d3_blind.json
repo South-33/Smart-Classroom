@@ -1,0 +1,111 @@
+{
+  "events": [
+    {
+      "details": {
+        "review_timing": {
+          "input_clock": "source_frames",
+          "media": "review-000-7dc96851e1594ac2.mp4",
+          "recorded_end_at": "2026-10-01T08:45:27.698+07:00",
+          "recorded_start_at": "2026-10-01T08:45:26.029+07:00",
+          "source_end_frame": 4355,
+          "source_start_frame": 4330
+        },
+        "track_fragments": [
+          {
+            "camera": "outside",
+            "end_at": "2026-10-01T08:45:26.800+07:00",
+            "end_frame": 4342,
+            "engine_run_id": "24a888caa2be46719250427bd21e2889",
+            "ref": "T3",
+            "start_at": "2026-10-01T08:45:23.628+07:00",
+            "start_frame": 4294,
+            "track_id": 134
+          },
+          {
+            "camera": "inside",
+            "end_at": "2026-10-01T08:45:29.025+07:00",
+            "end_frame": 4375,
+            "engine_run_id": "24a888caa2be46719250427bd21e2889",
+            "ref": "T5",
+            "start_at": "2026-10-01T08:45:27.100+07:00",
+            "start_frame": 4346,
+            "track_id": 95
+          }
+        ],
+        "track_membership": "same_person"
+      },
+      "direction": "entry",
+      "end_seconds": 290.4,
+      "event_id": "entry-00288667-00290400",
+      "start_seconds": 288.666667
+    },
+    {
+      "details": {
+        "review_timing": {
+          "input_clock": "source_frames",
+          "media": "review-000-7dc96851e1594ac2.mp4",
+          "recorded_end_at": "2026-10-01T08:45:29.358+07:00",
+          "recorded_start_at": "2026-10-01T08:45:27.364+07:00",
+          "source_end_frame": 4380,
+          "source_start_frame": 4350
+        },
+        "track_fragments": [
+          {
+            "camera": "outside",
+            "end_at": "2026-10-01T08:45:28.033+07:00",
+            "end_frame": 4360,
+            "engine_run_id": "24a888caa2be46719250427bd21e2889",
+            "ref": "T4",
+            "start_at": "2026-10-01T08:45:25.962+07:00",
+            "start_frame": 4329,
+            "track_id": 135
+          },
+          {
+            "camera": "inside",
+            "end_at": "2026-10-01T08:45:35.025+07:00",
+            "end_frame": 4464,
+            "engine_run_id": "24a888caa2be46719250427bd21e2889",
+            "ref": "T6",
+            "start_at": "2026-10-01T08:45:28.626+07:00",
+            "start_frame": 4369,
+            "track_id": 96
+          }
+        ],
+        "track_membership": "same_person"
+      },
+      "direction": "entry",
+      "end_seconds": 292.066667,
+      "event_id": "entry-00290000-00292067",
+      "start_seconds": 290.0
+    }
+  ],
+  "hard_negative_intervals": [],
+  "review": {
+    "candidate_output_opened_before_truth": false,
+    "kind": "video_agent_review",
+    "limits": "Only promoted reviewed findings are certified. Unreviewed spans are not claimed event-free.",
+    "reviewer_kind": "agent_visual_review",
+    "selection_integrity": "candidate_blind_navigation",
+    "source_review": "/home/jetsonnum/SmartCampus2/output/passage/reviews/20261001_084035_f811c3d3/review.json"
+  },
+  "schema_version": 1,
+  "session_id": "20261001_084035_f811c3d3",
+  "source_videos": {
+    "inside": {
+      "fps": 15.0,
+      "frames": 4465,
+      "sha256": "aca2f26c7fdb3fa13bfaff2c399f1bb6f3387e88e9588e81c43fc891a24c339a"
+    },
+    "outside": {
+      "fps": 15.0,
+      "frames": 4465,
+      "sha256": "60a60c6e7b17dff50a906bec60870d1708fa3a61b8f59b570c4f0c37415fc57f"
+    }
+  },
+  "timebase": {
+    "master_camera": "inside",
+    "master_file": "camera_a.mp4",
+    "mode": "paired_media_time",
+    "note": "Paired recorder media. Truth is limited to explicitly reviewed findings promoted from video review."
+  }
+}
