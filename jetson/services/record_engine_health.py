@@ -64,6 +64,8 @@ def _stream_record(stream: Any) -> dict[str, Any]:
     processed = processed if isinstance(processed, dict) else {}
     detector_signal = stream.get("detector_signal")
     detector_signal = detector_signal if isinstance(detector_signal, dict) else {}
+    exposure = stream.get("exposure")
+    exposure = exposure if isinstance(exposure, dict) else {}
     return {
         "processed_fps_2s": processed.get("current_2s"),
         "processed_fps_30s": processed.get("current_30s"),
@@ -86,6 +88,18 @@ def _stream_record(stream: Any) -> dict[str, Any]:
         "detector_signal_usable": detector_signal.get("usable"),
         "detector_signal_luma": detector_signal.get("luma"),
         "detector_signal_contrast": detector_signal.get("contrast"),
+        # Preserve the controller evidence needed to diagnose dawn/dusk after
+        # the live snapshot has moved on. Never persist ROIs or image content.
+        "exposure": {
+            key: exposure.get(f"adaptive_exposure_{key}")
+            for key in (
+                "enabled", "control_name", "source", "measured_luma",
+                "target_luma", "exposure", "max_exposure",
+                "shutter_exposure", "max_shutter_exposure",
+                "scene_clipped_fraction", "firmware_low_light_active",
+                "firmware_exposure", "firmware_shutter_exposure",
+            )
+        },
     }
 
 

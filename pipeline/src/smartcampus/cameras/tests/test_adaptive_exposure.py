@@ -863,6 +863,37 @@ def test_firmware_low_light_owns_dark_scene_then_restores_manual_controls() -> N
     ]
 
 
+def test_firmware_shutter_readback_is_separate_from_manual_ceiling() -> None:
+    profile = _profile(
+        control_name="gain",
+        min_exposure=100,
+        max_exposure=16_000,
+        max_shutter_exposure=180,
+        firmware_low_light_available=True,
+    )
+    profile.uvc_controls = {
+        "gain": 16_000, "exposure_time_absolute": 180,
+        "auto_exposure": 0, "backlight_compensation": 1,
+    }
+    controls = {"gain": 800, "exposure_time_absolute": 330}
+    controller = AdaptiveExposureController(
+        0, profile, setter=lambda *_args: None,
+        getter=lambda _index, name: controls[name],
+    )
+    try:
+        controller._maybe_probe_firmware_exposure()
+        telemetry = controller.telemetry()
+        assert telemetry["adaptive_exposure_shutter_exposure"] == 180
+        assert telemetry["adaptive_exposure_max_shutter_exposure"] == 180
+        assert telemetry["adaptive_exposure_firmware_exposure"] == 800
+        assert telemetry["adaptive_exposure_firmware_shutter_exposure"] == 330
+
+        controller.set_current_control("auto_exposure", 1)
+        assert controller.telemetry()["adaptive_exposure_firmware_shutter_exposure"] is None
+    finally:
+        controller.close()
+
+
 def test_dark_scene_can_reach_gain_ceiling_despite_minimum_change_hysteresis() -> None:
     writes: list[tuple[int, str, int]] = []
     profile = _profile(

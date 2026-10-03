@@ -38,6 +38,7 @@ class ExposureTelemetry:
     exposure: int | None = None
     requested_exposure: int | None = None
     shutter_exposure: int | None = None
+    max_shutter_exposure: int | None = None
     highlight_luma: float | None = None
     write_in_flight: bool = False
     stale_frames: int = 0
@@ -50,6 +51,7 @@ class ExposureTelemetry:
     scene_clipped_fraction: float = 0.0
     firmware_low_light_active: bool = False
     firmware_exposure: int | None = None
+    firmware_shutter_exposure: int | None = None
     firmware_low_light_transitions: int = 0
     response_power: float = 1.0
     updates: int = 0
@@ -170,6 +172,7 @@ class AdaptiveExposureController:
             exposure=self._exposure,
             requested_exposure=self._exposure,
             shutter_exposure=self._shutter_exposure,
+            max_shutter_exposure=self._max_shutter_exposure,
             min_exposure=self._min_exposure,
             max_exposure=self._max_exposure,
             firmware_low_light_active=self._firmware_low_light_active,
@@ -906,6 +909,7 @@ class AdaptiveExposureController:
         with self._lock:
             self._telemetry.firmware_low_light_active = active
             self._telemetry.firmware_exposure = None
+            self._telemetry.firmware_shutter_exposure = None
 
     def close(self) -> None:
         self._stop.set()
@@ -1422,6 +1426,7 @@ class AdaptiveExposureController:
             self._telemetry.firmware_low_light_active = self._firmware_low_light_active
             self._telemetry.firmware_exposure = self._firmware_exposure
             if transitioned:
+                self._telemetry.firmware_shutter_exposure = None
                 self._telemetry.firmware_low_light_transitions += 1
             self._telemetry.updates += 1
             self._telemetry.error = None
@@ -1438,9 +1443,17 @@ class AdaptiveExposureController:
         self._last_firmware_probe_at = now
         try:
             value = int(round(float(self._getter(self.camera_index, self.config.control_name))))
+            shutter = (
+                value
+                if self._shutter_control_name == self.config.control_name
+                else self._read_control_if_possible(self._shutter_control_name)
+            )
             self._firmware_exposure = value
             with self._lock:
                 self._telemetry.firmware_exposure = value
+                # Auto mode can move shutter beyond our manual ceiling. Keep
+                # its readback separate from the manual controller's state.
+                self._telemetry.firmware_shutter_exposure = shutter
                 self._telemetry.error = None
         except Exception as exc:  # pragma: no cover - hardware error surface
             with self._lock:

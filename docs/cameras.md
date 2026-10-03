@@ -111,6 +111,8 @@ At 8 ms, the measured gain response for gain `100, 130, 170, 220, 260, 300` prod
 
 The controller spends gain before extending shutter past 8 ms. If gain reaches `16000` and shutter reaches `180` while the scene is still severely dark, the camera can enter its firmware low-light auto mode. It returns to manual mode after ambient p25 recovers to `170`.
 
+The `233` target and 18 ms ceiling belong to **manual adaptive control**. Firmware low-light auto uses its own metering and shutter, so it can remain below our target at dawn or dusk and can exceed the manual shutter ceiling. The existing health log now preserves luma, applied manual controls, limits, and firmware gain/shutter readbacks; use those together with fresh-frame rate before changing limits. A dark frame alone cannot distinguish an exhausted manual limit from firmware metering. The Oct 3 inspection confirmed healthy daylight feedback and dark retained dawn/dusk footage, but old logs lacked exposure fields, so the historical actuator state could not be recovered.
+
 The B0497 can continue reporting about 30 fresh FPS at long exposure values because the camera firmware clamps or changes behavior. That does not make those values safe for face recognition.
 
 ## Why the shutter limits are short

@@ -77,6 +77,20 @@ def _status(*, published_at_ns: int) -> dict[str, object]:
             },
             "B": {
                 "processed": {"current_2s": 28.5, "current_30s": 28.4},
+                "exposure": {
+                    "adaptive_exposure_enabled": True,
+                    "adaptive_exposure_control_name": "gain",
+                    "adaptive_exposure_measured_luma": 38.0,
+                    "adaptive_exposure_target_luma": 233.0,
+                    "adaptive_exposure_exposure": 16_000,
+                    "adaptive_exposure_max_exposure": 16_000,
+                    "adaptive_exposure_shutter_exposure": 180,
+                    "adaptive_exposure_max_shutter_exposure": 180,
+                    "adaptive_exposure_firmware_low_light_active": True,
+                    "adaptive_exposure_firmware_exposure": 800,
+                    "adaptive_exposure_firmware_shutter_exposure": 330,
+                    "unrecognized_private_field": "Private Person",
+                },
                 "detector_signal": {
                     "enabled": False,
                     "usable": True,
@@ -140,6 +154,13 @@ def test_health_record_is_useful_and_excludes_identity_data() -> None:
     assert record["streams"]["A"]["detector_signal_contrast"] == 10.2
     assert record["streams"]["B"]["detector_signal_enabled"] is False
     assert record["streams"]["B"]["detector_signal_usable"] is True
+    exposure = record["streams"]["B"]["exposure"]
+    assert exposure["measured_luma"] == 38.0
+    assert exposure["target_luma"] == 233.0
+    assert exposure["exposure"] == exposure["max_exposure"] == 16_000
+    assert exposure["shutter_exposure"] == exposure["max_shutter_exposure"] == 180
+    assert exposure["firmware_low_light_active"] is True
+    assert exposure["firmware_shutter_exposure"] == 330
     assert set(record) == {
         "schema_version",
         "record_type",
