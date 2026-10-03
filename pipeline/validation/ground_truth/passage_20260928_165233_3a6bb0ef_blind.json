@@ -1,0 +1,48 @@
+{
+  "events": [],
+  "hard_negative_intervals": [
+    {
+      "description": "woman in mask walks along outside corridor without crossing",
+      "details": {
+        "review_timing": {
+          "input_clock": "whole_clip",
+          "media": "review-000-5ff559ff681f4b0b.mp4",
+          "recorded_end_at": "2026-09-28T16:52:35.049+07:00",
+          "recorded_start_at": "2026-09-28T16:52:33.248+07:00",
+          "source_end_frame": 27,
+          "source_start_frame": 0
+        }
+      },
+      "end_seconds": 1.866667,
+      "start_seconds": 0.0
+    }
+  ],
+  "review": {
+    "candidate_output_opened_before_truth": false,
+    "kind": "video_agent_review",
+    "limits": "Only promoted reviewed findings are certified. Unreviewed spans are not claimed event-free.",
+    "reviewer_kind": "agent_visual_review",
+    "selection_integrity": "candidate_blind_navigation",
+    "source_review": "/home/jetsonnum/SmartCampus2/output/passage/reviews/20260928_165233_3a6bb0ef/review.json"
+  },
+  "schema_version": 1,
+  "session_id": "20260928_165233_3a6bb0ef",
+  "source_videos": {
+    "inside": {
+      "fps": 15.0,
+      "frames": 28,
+      "sha256": "8618925abbaa154b21086a1c0e9e30888dbf624b4d4517de9f52e959f834735b"
+    },
+    "outside": {
+      "fps": 15.0,
+      "frames": 28,
+      "sha256": "0ab2feb7c3b8e3115f30b64240d9ce42329d7e0137fabdedec6b7c7599a78e48"
+    }
+  },
+  "timebase": {
+    "master_camera": "inside",
+    "master_file": "camera_a.mp4",
+    "mode": "paired_media_time",
+    "note": "Paired recorder media. Truth is limited to explicitly reviewed findings promoted from video review."
+  }
+}

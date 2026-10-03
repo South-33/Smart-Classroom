@@ -1,0 +1,48 @@
+{
+  "events": [],
+  "hard_negative_intervals": [
+    {
+      "description": "woman approaches doorway from outside but clip ends before crossing",
+      "details": {
+        "review_timing": {
+          "input_clock": "whole_clip",
+          "media": "review-000-41ea87511e118500.mp4",
+          "recorded_end_at": "2026-09-28T16:51:53.178+07:00",
+          "recorded_start_at": "2026-09-28T16:51:51.189+07:00",
+          "source_end_frame": 36,
+          "source_start_frame": 32
+        }
+      },
+      "end_seconds": 18.5,
+      "start_seconds": 16.0
+    }
+  ],
+  "review": {
+    "candidate_output_opened_before_truth": false,
+    "kind": "video_agent_review",
+    "limits": "Only promoted reviewed findings are certified. Unreviewed spans are not claimed event-free.",
+    "reviewer_kind": "agent_visual_review",
+    "selection_integrity": "candidate_blind_navigation",
+    "source_review": "/home/jetsonnum/SmartCampus2/output/passage/reviews/20260928_165135_6f3d1196/review.json"
+  },
+  "schema_version": 1,
+  "session_id": "20260928_165135_6f3d1196",
+  "source_videos": {
+    "inside": {
+      "fps": 2.0,
+      "frames": 37,
+      "sha256": "d4aa335fe098c8a27ebdedd5e58b013619585af58cc073d9a0e190415ed5c3b8"
+    },
+    "outside": {
+      "fps": 2.0,
+      "frames": 37,
+      "sha256": "1a2958c1728af07690ce1452f6a63edc0a2f76e4073d40cde6d6b5c4616e294f"
+    }
+  },
+  "timebase": {
+    "master_camera": "inside",
+    "master_file": "camera_a.mp4",
+    "mode": "paired_media_time",
+    "note": "Paired recorder media. Truth is limited to explicitly reviewed findings promoted from video review."
+  }
+}

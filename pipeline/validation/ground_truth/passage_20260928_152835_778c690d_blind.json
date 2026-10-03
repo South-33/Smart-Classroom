@@ -1,0 +1,113 @@
+{
+  "events": [
+    {
+      "description": "man in yellow and blue hoodie exits classroom",
+      "details": {
+        "review_timing": {
+          "input_clock": "source_frames",
+          "media": "review-000-ecfb2828caa7add6.mp4",
+          "recorded_end_at": "2026-09-28T15:31:33.689+07:00",
+          "recorded_start_at": "2026-09-28T15:31:32.688+07:00",
+          "source_end_frame": 2655,
+          "source_start_frame": 2640
+        },
+        "track_fragments": [
+          {
+            "camera": "inside",
+            "end_at": "2026-09-28T15:31:33.089+07:00",
+            "end_frame": 2646,
+            "engine_run_id": "82ab19fa936f41739422a1cebb9c62d1",
+            "ref": "T1",
+            "start_at": "2026-09-28T15:31:30.685+07:00",
+            "start_frame": 2610,
+            "track_id": 9
+          },
+          {
+            "camera": "outside",
+            "end_at": "2026-09-28T15:31:34.424+07:00",
+            "end_frame": 2665,
+            "engine_run_id": "82ab19fa936f41739422a1cebb9c62d1",
+            "ref": "T5",
+            "start_at": "2026-09-28T15:31:33.156+07:00",
+            "start_frame": 2647,
+            "track_id": 3
+          }
+        ],
+        "track_membership": "same_person"
+      },
+      "direction": "exit",
+      "end_seconds": 177.066667,
+      "event_id": "exit-00176000-00177067",
+      "start_seconds": 176.0
+    },
+    {
+      "description": "man in yellow and blue hoodie enters classroom",
+      "details": {
+        "review_timing": {
+          "input_clock": "source_frames",
+          "media": "review-000-ecfb2828caa7add6.mp4",
+          "recorded_end_at": "2026-09-28T15:33:14.701+07:00",
+          "recorded_start_at": "2026-09-28T15:33:13.099+07:00",
+          "source_end_frame": 4148,
+          "source_start_frame": 4125
+        },
+        "track_fragments": [
+          {
+            "camera": "outside",
+            "end_at": "2026-09-28T15:33:13.299+07:00",
+            "end_frame": 4128,
+            "engine_run_id": "82ab19fa936f41739422a1cebb9c62d1",
+            "ref": "T6",
+            "start_at": "2026-09-28T15:33:11.096+07:00",
+            "start_frame": 4096,
+            "track_id": 6
+          },
+          {
+            "camera": "inside",
+            "end_at": "2026-09-28T15:33:16.971+07:00",
+            "end_frame": 4181,
+            "engine_run_id": "82ab19fa936f41739422a1cebb9c62d1",
+            "ref": "T7",
+            "start_at": "2026-09-28T15:33:13.566+07:00",
+            "start_frame": 4132,
+            "track_id": 14
+          }
+        ],
+        "track_membership": "same_person"
+      },
+      "direction": "entry",
+      "end_seconds": 276.6,
+      "event_id": "entry-00275000-00276600",
+      "start_seconds": 275.0
+    }
+  ],
+  "hard_negative_intervals": [],
+  "review": {
+    "candidate_output_opened_before_truth": false,
+    "kind": "video_agent_review",
+    "limits": "Only promoted reviewed findings are certified. Unreviewed spans are not claimed event-free.",
+    "reviewer_kind": "agent_visual_review",
+    "selection_integrity": "candidate_blind_navigation",
+    "source_review": "/home/jetsonnum/SmartCampus2/output/passage/reviews/20260928_152835_778c690d/review.json"
+  },
+  "schema_version": 1,
+  "session_id": "20260928_152835_778c690d",
+  "source_videos": {
+    "inside": {
+      "fps": 15.0,
+      "frames": 4452,
+      "sha256": "5afc40e09641a113330e6da5491b0ba32095fffdcf2a31e6cc84867bc2d9e72f"
+    },
+    "outside": {
+      "fps": 15.0,
+      "frames": 4452,
+      "sha256": "f17151f115c85bf95ad99ac94c2699c68438e627ac62281f26ce68f8005f2485"
+    }
+  },
+  "timebase": {
+    "master_camera": "inside",
+    "master_file": "camera_a.mp4",
+    "mode": "paired_media_time",
+    "note": "Paired recorder media. Truth is limited to explicitly reviewed findings promoted from video review."
+  }
+}

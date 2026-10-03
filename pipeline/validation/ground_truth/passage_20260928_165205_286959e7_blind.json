@@ -1,0 +1,48 @@
+{
+  "events": [],
+  "hard_negative_intervals": [
+    {
+      "description": "woman walks along corridor outside; clip ends before crossing",
+      "details": {
+        "review_timing": {
+          "input_clock": "whole_clip",
+          "media": "review-000-44e68af57a9f1205.mp4",
+          "recorded_end_at": "2026-09-28T16:52:33.080+07:00",
+          "recorded_start_at": "2026-09-28T16:52:31.111+07:00",
+          "source_end_frame": 55,
+          "source_start_frame": 51
+        }
+      },
+      "end_seconds": 28.0,
+      "start_seconds": 25.5
+    }
+  ],
+  "review": {
+    "candidate_output_opened_before_truth": false,
+    "kind": "video_agent_review",
+    "limits": "Only promoted reviewed findings are certified. Unreviewed spans are not claimed event-free.",
+    "reviewer_kind": "agent_visual_review",
+    "selection_integrity": "candidate_blind_navigation",
+    "source_review": "/home/jetsonnum/SmartCampus2/output/passage/reviews/20260928_165205_286959e7/review.json"
+  },
+  "schema_version": 1,
+  "session_id": "20260928_165205_286959e7",
+  "source_videos": {
+    "inside": {
+      "fps": 2.0,
+      "frames": 56,
+      "sha256": "cf4ed4938a29d7234db4b6649871145fb2ddea6e733dd3c4a50b49a290a19d11"
+    },
+    "outside": {
+      "fps": 2.0,
+      "frames": 56,
+      "sha256": "3726edbdf563ef6a82c9a144ec29b9b701e1776b9acb1ac01840bac4dd661579"
+    }
+  },
+  "timebase": {
+    "master_camera": "inside",
+    "master_file": "camera_a.mp4",
+    "mode": "paired_media_time",
+    "note": "Paired recorder media. Truth is limited to explicitly reviewed findings promoted from video review."
+  }
+}

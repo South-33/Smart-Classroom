@@ -1,0 +1,153 @@
+{
+  "events": [
+    {
+      "description": "woman in glasses and white hair clip exits classroom",
+      "details": {
+        "review_timing": {
+          "input_clock": "source_frames",
+          "media": "review-000-f069de8c9342de3f.mp4",
+          "recorded_end_at": "2026-09-28T15:52:47.829+07:00",
+          "recorded_start_at": "2026-09-28T15:52:46.095+07:00",
+          "source_end_frame": 185,
+          "source_start_frame": 159
+        },
+        "track_fragments": [
+          {
+            "camera": "inside",
+            "end_at": "2026-09-28T15:52:46.961+07:00",
+            "end_frame": 172,
+            "engine_run_id": "82ab19fa936f41739422a1cebb9c62d1",
+            "ref": "T2",
+            "start_at": "2026-09-28T15:52:43.173+07:00",
+            "start_frame": 117,
+            "track_id": 33
+          },
+          {
+            "camera": "outside",
+            "end_at": "2026-09-28T15:52:50.827+07:00",
+            "end_frame": 230,
+            "engine_run_id": "82ab19fa936f41739422a1cebb9c62d1",
+            "ref": "T3",
+            "start_at": "2026-09-28T15:52:47.094+07:00",
+            "start_frame": 174,
+            "track_id": 41
+          }
+        ],
+        "track_membership": "same_person"
+      },
+      "direction": "exit",
+      "end_seconds": 12.4,
+      "event_id": "exit-00010600-00012400",
+      "start_seconds": 10.6
+    },
+    {
+      "description": "man in glasses and light blue polo enters classroom",
+      "details": {
+        "review_timing": {
+          "input_clock": "source_frames",
+          "media": "review-000-f069de8c9342de3f.mp4",
+          "recorded_end_at": "2026-09-28T15:55:55.840+07:00",
+          "recorded_start_at": "2026-09-28T15:55:53.040+07:00",
+          "source_end_frame": 2983,
+          "source_start_frame": 2942
+        },
+        "track_fragments": [
+          {
+            "camera": "outside",
+            "end_at": "2026-09-28T15:55:53.040+07:00",
+            "end_frame": 2942,
+            "engine_run_id": "82ab19fa936f41739422a1cebb9c62d1",
+            "ref": "T4",
+            "start_at": "2026-09-28T15:55:49.754+07:00",
+            "start_frame": 2897,
+            "track_id": 49
+          },
+          {
+            "camera": "inside",
+            "end_at": "2026-09-28T15:55:56.572+07:00",
+            "end_frame": 2994,
+            "engine_run_id": "82ab19fa936f41739422a1cebb9c62d1",
+            "ref": "T5",
+            "start_at": "2026-09-28T15:55:53.506+07:00",
+            "start_frame": 2949,
+            "track_id": 34
+          }
+        ],
+        "track_membership": "same_person"
+      },
+      "direction": "entry",
+      "end_seconds": 198.933333,
+      "event_id": "entry-00196133-00198933",
+      "start_seconds": 196.133333
+    },
+    {
+      "description": "woman with white hair clip enters classroom",
+      "details": {
+        "review_timing": {
+          "input_clock": "source_frames",
+          "media": "review-000-f069de8c9342de3f.mp4",
+          "recorded_end_at": "2026-09-28T15:56:27.239+07:00",
+          "recorded_start_at": "2026-09-28T15:56:24.702+07:00",
+          "source_end_frame": 3447,
+          "source_start_frame": 3410
+        },
+        "track_fragments": [
+          {
+            "camera": "outside",
+            "end_at": "2026-09-28T15:56:24.702+07:00",
+            "end_frame": 3410,
+            "engine_run_id": "82ab19fa936f41739422a1cebb9c62d1",
+            "ref": "T6",
+            "start_at": "2026-09-28T15:56:22.366+07:00",
+            "start_frame": 3376,
+            "track_id": 50
+          },
+          {
+            "camera": "inside",
+            "end_at": "2026-09-28T15:56:28.497+07:00",
+            "end_frame": 3465,
+            "engine_run_id": "82ab19fa936f41739422a1cebb9c62d1",
+            "ref": "T7",
+            "start_at": "2026-09-28T15:56:25.436+07:00",
+            "start_frame": 3420,
+            "track_id": 35
+          }
+        ],
+        "track_membership": "same_person"
+      },
+      "direction": "entry",
+      "end_seconds": 229.866667,
+      "event_id": "entry-00227333-00229867",
+      "start_seconds": 227.333333
+    }
+  ],
+  "hard_negative_intervals": [],
+  "review": {
+    "candidate_output_opened_before_truth": false,
+    "kind": "video_agent_review",
+    "limits": "Only promoted reviewed findings are certified. Unreviewed spans are not claimed event-free.",
+    "reviewer_kind": "agent_visual_review",
+    "selection_integrity": "candidate_blind_navigation",
+    "source_review": "/home/jetsonnum/SmartCampus2/output/passage/reviews/20260928_155235_507bf49e/review.json"
+  },
+  "schema_version": 1,
+  "session_id": "20260928_155235_507bf49e",
+  "source_videos": {
+    "inside": {
+      "fps": 15.0,
+      "frames": 4459,
+      "sha256": "f9401cf846bb5de2a24ea6cc7643a839c6389590f28d05a9a6c57d1fd9b097a6"
+    },
+    "outside": {
+      "fps": 15.0,
+      "frames": 4459,
+      "sha256": "834dac5bfaf3d0faf17dabc9c2d84b76df537b3d2899ecd0962436166b493d98"
+    }
+  },
+  "timebase": {
+    "master_camera": "inside",
+    "master_file": "camera_a.mp4",
+    "mode": "paired_media_time",
+    "note": "Paired recorder media. Truth is limited to explicitly reviewed findings promoted from video review."
+  }
+}

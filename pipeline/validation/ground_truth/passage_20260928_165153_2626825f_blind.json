@@ -1,0 +1,48 @@
+{
+  "events": [],
+  "hard_negative_intervals": [
+    {
+      "description": "two women walk past along balcony railing outside classroom without crossing",
+      "details": {
+        "review_timing": {
+          "input_clock": "whole_clip",
+          "media": "review-000-af51087e46051f4f.mp4",
+          "recorded_end_at": "2026-09-28T16:51:58.244+07:00",
+          "recorded_start_at": "2026-09-28T16:51:53.279+07:00",
+          "source_end_frame": 72,
+          "source_start_frame": 0
+        }
+      },
+      "end_seconds": 4.866667,
+      "start_seconds": 0.0
+    }
+  ],
+  "review": {
+    "candidate_output_opened_before_truth": false,
+    "kind": "video_agent_review",
+    "limits": "Only promoted reviewed findings are certified. Unreviewed spans are not claimed event-free.",
+    "reviewer_kind": "agent_visual_review",
+    "selection_integrity": "candidate_blind_navigation",
+    "source_review": "/home/jetsonnum/SmartCampus2/output/passage/reviews/20260928_165153_2626825f/review.json"
+  },
+  "schema_version": 1,
+  "session_id": "20260928_165153_2626825f",
+  "source_videos": {
+    "inside": {
+      "fps": 15.0,
+      "frames": 180,
+      "sha256": "24ee58a9734c46553e9787ce0f99ed1726b399e1d13035efbd7b35c94ccf410a"
+    },
+    "outside": {
+      "fps": 15.0,
+      "frames": 180,
+      "sha256": "d0a5c10e99b59eda44111ed4d1ea68002bc65ed4e6d3f2ad2583d539ceceeae0"
+    }
+  },
+  "timebase": {
+    "master_camera": "inside",
+    "master_file": "camera_a.mp4",
+    "mode": "paired_media_time",
+    "note": "Paired recorder media. Truth is limited to explicitly reviewed findings promoted from video review."
+  }
+}
