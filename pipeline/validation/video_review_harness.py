@@ -35,7 +35,7 @@ from smartcampus.runtime.recording_sidecars import open_jsonl_text, samples_path
 
 PACKAGE_FILENAME = "package.json"
 VIDEO_FILENAME = "review.mp4"
-PACKAGE_SCHEMA_VERSION = 12
+PACKAGE_SCHEMA_VERSION = 13
 REFINEMENT_SCHEMA_VERSION = 2
 REVIEW_TIMEZONE = timezone(timedelta(hours=7))
 
@@ -271,9 +271,8 @@ def _doorway_contacts(observations: list[dict[str, Any]], fragments: list[dict[s
     return spans
 
 
-def _write_clock_subtitles(path: Path, clock: list[dict[str, Any]], observations: list[dict[str, Any]], fragments: list[dict[str, Any]], *, width: int, height: int, fps: float) -> int:
+def _write_clock_subtitles(path: Path, clock: list[dict[str, Any]], observations: list[dict[str, Any]], fragments: list[dict[str, Any]], *, width: int, height: int, fps: float) -> None:
     font_size = max(12, round(width / 48))
-    band = font_size * 3 + 8
     by_frame = {row["sample_index"]: row for row in observations}
     references = {(item["camera"], item["track_id"], index): item["ref"]
                   for item in fragments for index in range(item["start_frame"], item["end_frame"] + 1)}
@@ -283,18 +282,18 @@ def _write_clock_subtitles(path: Path, clock: list[dict[str, Any]], observations
         ticks = math.floor(seconds * 100 + 1e-7)
         return f"{ticks // 360000}:{ticks // 6000 % 60:02}:{ticks // 100 % 60:02}.{ticks % 100:02}"
     header = (
-        f"[Script Info]\nScriptType: v4.00+\nPlayResX: {width}\nPlayResY: {height + band}\n"
+        f"[Script Info]\nScriptType: v4.00+\nPlayResX: {width}\nPlayResY: {height}\n"
         "[V4+ Styles]\nFormat: Name,Fontname,Fontsize,PrimaryColour,SecondaryColour,OutlineColour,BackColour,Bold,Italic,Underline,StrikeOut,ScaleX,ScaleY,Spacing,Angle,BorderStyle,Outline,Shadow,Alignment,MarginL,MarginR,MarginV,Encoding\n"
-        f"Style: Clock,DejaVu Sans,{font_size},&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0,0,8,4,4,4,1\n"
+        f"Style: Clock,DejaVu Sans,{font_size},&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,3,2,0,8,4,4,4,1\n"
         f"Style: Track,DejaVu Sans,{max(12, font_size - 4)},&H0000FFCC,&H0000FFCC,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,1,0,7,0,0,0,1\n"
         "[Events]\nFormat: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text\n"
     )
     with path.open("w", encoding="utf-8") as handle:
         handle.write(header)
         for index, row in enumerate(clock):
-            text = f"Source frame {row['frame']}\\NOutside (left) / Inside (right)"
+            text = f"Frame {row['frame']}"
             interval = f"{ass_time(index / fps)},{ass_time((index + 1) / fps)}"
-            handle.write(f"Dialogue: 0,{interval},Clock,,0,0,0,,{text}\n")
+            handle.write(f"Dialogue: 3,{interval},Clock,,0,0,0,,{text}\n")
             for slot, role, x_origin in (("B", "outside", 0), ("A", "inside", width / 2)):
                 camera = (by_frame.get(row["frame"], {}).get("tracks") or {}).get(slot) or {}
                 size = camera.get("frame_size")
@@ -306,12 +305,11 @@ def _write_clock_subtitles(path: Path, clock: list[dict[str, Any]], observations
                         continue
                     x1, y1, x2, y2 = box
                     x1, x2 = (round(x_origin + min(size[0], max(0, x)) * width / 2 / size[0]) for x in (x1, x2))
-                    y1, y2 = (round(band + min(size[1], max(0, y)) * height / size[1]) for y in (y1, y2))
+                    y1, y2 = (round(min(size[1], max(0, y)) * height / size[1]) for y in (y1, y2))
                     outline = f"{{\\an7\\pos(0,0)\\p1\\bord1\\3c&H00FFCC&\\1a&HFF&}}m {x1} {y1} l {x2} {y1} {x2} {y2} {x1} {y2} {x1} {y1}"
-                    label = f"{{\\an7\\pos({x1},{max(band, y1 - font_size)})}}{references[(role, track_id, row['frame'])]}"
+                    label = f"{{\\an7\\pos({x1},{max(0, y1 - font_size)})}}{references[(role, track_id, row['frame'])]}"
                     handle.write(f"Dialogue: 1,{interval},Track,,0,0,0,,{outline}\n")
                     handle.write(f"Dialogue: 2,{interval},Track,,0,0,0,,{label}\n")
-    return band
 
 
 def _ffmpeg() -> str:
@@ -462,9 +460,9 @@ def prepare_review_video(
     (output_dir / "source-clock.json").write_bytes(clock_bytes)
     output_fps = source_fps / slowdown
     clock_subtitles = output_dir / "source-clock.ass"
-    band = _write_clock_subtitles(clock_subtitles, clock, observations, fragments, width=target_width * 2,
-                                 height=round(int(inside_meta["height"]) * target_width / int(inside_meta["width"]) / 2) * 2,
-                                 fps=output_fps)
+    _write_clock_subtitles(clock_subtitles, clock, observations, fragments, width=target_width * 2,
+                           height=round(int(inside_meta["height"]) * target_width / int(inside_meta["width"]) / 2) * 2,
+                           fps=output_fps)
     # Scale/stack once and encode selected neighborhoods as one watchable video.
     parts = [f"[0:v]scale={target_width}:-2[inside]",
              f"[1:v]scale={target_width}:-2[outside]",
@@ -481,7 +479,7 @@ def prepare_review_video(
         parts.append(f"{clips}concat=n={len(windows)}:v=1:a=0[v]")
     # Source clocks come from metadata; presentation PTS uses selected-frame order.
     # Reset after concat so segment rounding cannot shift per-frame overlays.
-    parts.append(f"[v]setpts=N/({output_fps:.9f}*TB),pad=iw:ih+{band}:0:{band}:color=black,ass=source-clock.ass[clocked]")
+    parts.append(f"[v]setpts=N/({output_fps:.9f}*TB),ass=source-clock.ass[clocked]")
     filter_graph = ";".join(parts)
     def encode_command(codec: str) -> list[str]:
         command = [_ffmpeg(), "-y", "-hide_banner", "-loglevel", "error",
@@ -686,6 +684,13 @@ def map_video_time(package_path: Path, video_seconds: float) -> dict[str, Any]:
     }
 
 
+def _review_header_height(package: Mapping[str, Any]) -> int:
+    source = package["sources"]["inside"]
+    camera_width = package["video"]["width"] / 2
+    picture_height = round(source["height"] * camera_width / source["width"] / 2) * 2
+    return int(package["video"]["height"]) - picture_height
+
+
 def _validated_crop(crop: Sequence[float] | None) -> list[float] | None:
     if crop is None:
         return None
@@ -762,7 +767,7 @@ def refine_review_video(
     filters.append(f"{labels}concat=n={len(sources)}:v=1:a=0,fps={overview_slowdown:g}:round=up:eof_action=pass,setpts=N/(1*TB)[selected]")
     if crop is not None:
         width, height = int(package["video"]["width"]), int(package["video"]["height"])
-        band = max(12, round(width / 48)) * 3 + 8 if package["timing"].get("source_clock") else 0
+        band = _review_header_height(package)
         x, y, w, h = crop
         crop_width = max(2, round(width * w / 2) * 2)
         crop_height = max(2, round((height - band) * h / 2) * 2)
@@ -1102,7 +1107,7 @@ def inspect_images(
                     raise RuntimeError(f"could not decode review frame {index}")
                 if crop is not None:
                     height, width = frame.shape[:2]
-                    band = max(12, round(width / 48)) * 3 + 8 if package["timing"].get("source_clock") else 0
+                    band = _review_header_height(package)
                     x, y, w, h = crop
                     left, top = round(x * width), band + round(y * (height - band))
                     detail = frame[top:top + max(1, round(h * (height - band))), left:left + max(1, round(w * width))]
@@ -1134,7 +1139,7 @@ def inspect_images(
     return {"session_id": package["session_id"], "media_type": "image", "media": media,
             "images": images, "bounds": bounds, "inspection_fps": inspection_fps,
             "offset": offset, "total_images": len(indices), "next": command,
-            "label_hint": "Open these images in order. Label the burned-in Source frame numbers and T references using media above. Whole-clip absence requires watching every page; metadata is not truth."}
+            "label_hint": "Open these images in order. Label the burned-in Frame numbers and T references using media above. Whole-clip absence requires watching every page; metadata is not truth."}
 
 
 def package_inventory(root: Path) -> dict[str, Any]:
@@ -1325,7 +1330,7 @@ Loop:
 3. Watch the retained footage, resolve unclear crossings, then batch save ready sessions using the JSON below. Save updates the ledger/benchmark, retains labels and anonymous observations, and deletes disposable pixels. Failed saves preserve footage.
 4. Continue through the day. Commit/push completed labels to main; report coverage and move to the next pending day within the user's requested scope.
 LEFT is outside; RIGHT is inside. One physical traversal is one entry/exit, including close people and repeated crossings. tracks lists all printed T references visibly belonging to that same person, including ID switches. Leave uncertain links unassigned; bound reused trackers with {ref,start_frame,end_frame}. notes/details hold useful scenario observations; count is for inseparable groups.
-Label the burned-in Source frame numbers as integer start_frame/end_frame, plus printed T references. Equal bounds mark one frame; wider bounds express uncertainty. These numbers belong to the original recording and survive slowdown, cuts, zoom and image extraction. Session ID identifies the recording. Player time and image indexes are not source frames; save owns normalization using the recorder's saved timing. No clock lookup or arithmetic is needed.
+Label the burned-in Frame numbers as integer start_frame/end_frame, plus printed T references. Equal bounds mark one frame; wider bounds express uncertainty. These numbers belong to the original recording and survive slowdown, cuts, zoom and image extraction. Session ID identifies the recording. Player time and image indexes are not source frames; save owns normalization using the recorder's saved timing. No clock lookup or arithmetic is needed.
 Video: replay an unclear section with refine --session ID --start S --end E --inspection-fps 8. Optional --crop X Y WIDTH HEIGHT adds zoom below the original view/clock. S/E are local player seconds from the viewed media; --media selects another clip/refinement.
 Images: inspect --session ID --format image uses 4 source frames/sec and 12 images/page. Use --start/--end for a player-time excerpt, --inspection-fps 1|4|8 for density, --crop for zoom, and the returned next command for pagination. Retain the returned media string when saving image labels.
 Label watched no_crossing spans. whole_clip:true is allowed only after watching the whole retained video or every image page. Defer unclear spans with action:defer and a reason. Sampling may skip frame numbers; large jumps can also mark omitted footage, which stays unlabeled. Save rejects crossing labels spanning omitted gaps. A clipped event needs neighboring footage via pull --session ID, or defer.

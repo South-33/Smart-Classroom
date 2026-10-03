@@ -91,7 +91,7 @@ def test_prepare_review_video_preserves_motion_and_source_binding(tmp_path: Path
     cap = cv2.VideoCapture(str(video))
     try:
         assert int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)) == 192
-        assert int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT)) == 98
+        assert int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT)) == 54
         assert int(cap.get(cv2.CAP_PROP_FRAME_COUNT)) == 20
         assert float(cap.get(cv2.CAP_PROP_FPS)) == pytest.approx(2.5, abs=0.1)
     finally:

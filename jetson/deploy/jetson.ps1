@@ -147,7 +147,7 @@ function Get-PassageReviewItem {
         reviewed_media = @($clips | ForEach-Object { $_.media })
         boundary_context_required = [bool]$package.review_contract.boundary_context_required
         neighbor_sessions = @($package.neighbor_sessions)
-        label_hint = 'Watch the video; label burned-in Source frame numbers and T references. Save normalizes using recorded timing. For images: inspect --session ID --format image. Package/clock sidecars are internal.'
+        label_hint = 'Watch the video; label burned-in Frame numbers and T references. Save normalizes using recorded timing. For images: inspect --session ID --format image. Package/clock sidecars are internal.'
     }
 }
 
