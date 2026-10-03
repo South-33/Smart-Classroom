@@ -95,27 +95,51 @@ Entry may be visible in both cameras simultaneously. Exit more often has a brief
 
 The metadata filter keeps context around qualifying episodes and checks neighboring contact metadata at file edges. Contact elsewhere in a file cannot qualify an unrelated window. Its resolved windows go directly to the encoder; preparation must not reintroduce unpaired file-edge windows. Refresh older neighboring indexes from available metadata before treating them as unknown. Filtering does not create negative truth or prove exhaustive recall. A physical recorder file is a storage boundary, not a semantic crossing boundary. Fetch neighboring footage or defer when an event is clipped.
 
-### Review loop and labels
+### Review loop
 
-The CLI owns the complete reviewer instructions and JSON example:
+For a review/labeling request, follow this loop. Inventory and completion come from the CLI, not this document.
+
+1. Check `.\dev.ps1 jetson passage-review status` once. Use the requested day, otherwise the oldest pending day. `inspect` lists ready cached footage; use it first.
+2. Keep `.\dev.ps1 jetson passage-review pull --date YYYY-MM-DD --count 6 --watch` running in a background terminal. It refills the buffer as saves retire packages, so reviewing does not wait for each download.
+3. Open the returned MP4 directly, even if the viewing tool presents sampled frames. Watch, resolve unclear crossings, then save ready sessions together using the example below.
+4. Finish one day at a time, commit/push completed labels to `main`, and report coverage. Continue only within the requested scope; stop the background pull when finished.
+
+Pull produces one video per recording, joining retained windows in a single encode. Video is the usual starting point; agents may mix it with `inspect --session ID --format image` for comparison, close inspection or image-only tools. Images are separate chronological paired frames, 12 per page; open them in order and follow the returned next-page command.
+
+Use `refine --session ID --start S --end E --inspection-fps 8` to replay an unclear section. S/E are player seconds in the chosen media; `--media` selects another clip/refinement. Video and image inspection accept density `1|4|8`, excerpts and normalized `--crop X Y WIDTH HEIGHT` zoom. Four source frames/sec is the default for a 1 FPS video consumer, not a measured accuracy optimum; slowdown cannot recover missing source frames. Run `passage-review --help` for command options.
+
+### Labels and saving
+
+**Left is outside; right is inside.** Label one entry/exit per physical traversal, including close people and repeated crossings. Metadata selects footage, not crossing truth or same-person matches. Inspect pixels; use CLI packets rather than package/clock sidecars, candidate predictions or custom parsing/extraction scripts. Report missing capabilities instead of modifying the harness during labeling.
+
+Label the burned-in **Frame** with integer `start_frame`/`end_frame`. Session ID identifies the original paired recording. The counter survives trimming, slowdown, zoom and image extraction; player time and image indexes are not source frames. Equal bounds mark one frame; a wider interval expresses uncertainty. Save validates media/source binding and normalizes through recorded timing, with no clock lookup or arithmetic by the agent. Sampling can skip numbers; omitted gaps stay unlabeled. Fetch neighboring footage with `pull --session ID`, or defer a clipped crossing.
+
+Optional `tracks` contains `{ref,start_frame,end_frame}` segments visibly belonging to the crossing's person, including matched ID switches. These ownership bounds can extend before/after the crossing. A tracker can switch people without disappearing: split ownership by frame, or repeat a reference for separate portions of one person. Bare IDs are rejected because they claim a whole lifetime. Leave uncertain identity portions unassigned; a clear crossing still earns a label. Notes/details hold useful observations; `count` handles inseparable groups.
+
+Save inline from the current PowerShell process:
 
 ```powershell
-.\dev.ps1 jetson passage-review prompt
-.\dev.ps1 jetson passage-review status
-.\dev.ps1 jetson passage-review --help
+$json = @'
+{"sessions":[{"session_id":"SESSION_ID","media":"CLIP.mp4","decisions":[
+  {"truth":"entry","start_frame":120,"end_frame":150,"tracks":[
+    {"ref":"T1","start_frame":100,"end_frame":128},
+    {"ref":"T4","start_frame":130,"end_frame":155},
+    {"ref":"T7","start_frame":156,"end_frame":190}
+  ]},
+  {"truth":"entry","start_frame":160,"end_frame":180,"tracks":[
+    {"ref":"T2","start_frame":152,"end_frame":165},
+    {"ref":"T4","start_frame":166,"end_frame":195}
+  ]}
+]}]}
+'@
+.\dev.ps1 jetson passage-review save --decisions-json $json
 ```
 
-The loop is **inventory → background buffered pull → watch → batch inline save → next**. Pull refills sequentially as saves retire packages and returns one video per recording, joining the retained windows during its single encode. Save the ready batch together to share network round-trips. `refine` cuts, replays or zooms; bounds, density and crop remain optional controls. Four source frames/sec is the default inspection density for a 1 FPS video consumer, not a measured accuracy optimum.
+This example has two people entering: the first switches T4 to T7; T4 later belongs to the second person. Substitute visually verified references/bounds. Add more sessions to the same batch. Decisions inherit session `media`; override it for another clip/refinement. Cached multi-clip packages need `reviewed_media` listing every watched original clip.
 
-Video is the usual starting point when the agent's tools support it. Any agent can use `inspect --session ID --format image` for comparisons, close inspection or image-only review: it returns separate chronological paired frames in small pages and a next-page command. It supports excerpts, density and zoom without custom scripts or large contact sheets. Agents may mix video and images. `inspect` alone lists ready cached videos. The built-in prompt owns both paths; the user need only request review and labeling.
+For wholly watched negative media, use `{"truth":"no_crossing","whole_clip":true}`; otherwise label only watched absence intervals. Defer unclear evidence with `{"action":"defer","reason":"insufficient_evidence","whole_clip":true}`, or explicit bounds for a smaller span. Whole-clip absence requires watching the whole retained video or every image page. Never label an omitted gap.
 
-Label the burned-in **Frame** as integer `start_frame`/`end_frame`; session ID identifies the original paired recording. The counter is painted from original recording indexes before edits, then carried through trimming, slowdown, zoom and image extraction. It is not a player-frame counter or an estimate calculated from playback FPS. Equal bounds mark one source frame; a wider interval expresses uncertainty. Save validates the source/media binding and resolves frames through the saved recording timing. Sampling can skip numbers, while omitted source gaps stay unlabeled and crossing labels spanning them are rejected. Existing timestamp labels and normalized benchmark truth remain valid; recording dates, timezone and cadence stay in metadata. Package/clock sidecars and contact metadata are internal. Whole-clip absence requires watching the whole retained video or every image page.
-
-Supply `media` once per session; its decisions inherit it, with per-decision overrides for other clips/refinements. Invoke the CLI directly from the current PowerShell using the built-in here-string example. Another native `powershell -File` hop can strip JSON quotes; file/native-stdin submission is available when crossing that boundary.
-
-Label one entry/exit per physical crossing with an approximate source-frame interval. Its optional `tracks` list contains `{ref,start_frame,end_frame}` segments visibly belonging to that person, including every matched ID switch. Segment bounds describe person ownership and can extend before/after the crossing. A tracker can switch people without disappearing: split its ownership by frame, and repeat a reference for separate portions when needed. Bare IDs are rejected because they silently claim the whole track lifetime. Leave uncertain identity portions unassigned; a clear crossing still earns a label. Label explicitly watched absence and defer uncertain crossings. Notes hold useful observations; group counts handle inseparable people. Previously saved normalized labels remain readable; incorrect identity links require visual correction.
-
-Inventory and completion live in CLI status, not in this document. Save retains labels and anonymous observations, updates the ledger and canonical benchmark automatically, then deletes disposable review pixels. Failed saves retain footage for retry. The agent writes truth, not benchmark predictions, and does not edit the harness during a review run.
+Across a native `powershell -File` boundary, raw JSON quotes can be stripped; use `--decisions FILE` or `--decisions -` with stdin instead. Save retains labels and anonymous observations, updates the ledger/canonical benchmark, then deletes disposable review pixels. Failed saves preserve footage. Do not update ledgers manually. Existing timestamp/normalized labels remain readable; incorrect identity links need visual correction.
 
 ### Evidence ownership
 

@@ -1,0 +1,183 @@
+{
+  "events": [
+    {
+      "description": "woman in beige hoodie exits classroom",
+      "details": {
+        "review_timing": {
+          "input_clock": "source_frames",
+          "media": "review-000-0ec1a7be745c4ce4.mp4",
+          "recorded_end_at": "2026-09-26T10:01:07.618+07:00",
+          "recorded_start_at": "2026-09-26T10:01:06.024+07:00",
+          "source_end_frame": 114,
+          "source_start_frame": 91
+        },
+        "track_fragments": [
+          {
+            "camera": "inside",
+            "end_at": "2026-09-26T10:01:06.894+07:00",
+            "end_frame": 103,
+            "engine_run_id": "2a1f905cd5eb49698af80d40ef1bf6ca",
+            "ref": "T8",
+            "start_at": "2026-09-26T10:01:00.677+07:00",
+            "start_frame": 13,
+            "track_id": 111
+          },
+          {
+            "camera": "outside",
+            "end_at": "2026-09-26T10:01:19.984+07:00",
+            "end_frame": 275,
+            "engine_run_id": "2a1f905cd5eb49698af80d40ef1bf6ca",
+            "ref": "T16",
+            "start_at": "2026-09-26T10:01:07.090+07:00",
+            "start_frame": 106,
+            "track_id": 28
+          }
+        ],
+        "track_membership": "same_person"
+      },
+      "direction": "exit",
+      "end_seconds": 7.666667,
+      "event_id": "exit-00006067-00007667",
+      "start_seconds": 6.066667
+    },
+    {
+      "description": "woman with red backpack exits classroom",
+      "details": {
+        "review_timing": {
+          "input_clock": "source_frames",
+          "media": "review-000-0ec1a7be745c4ce4.mp4",
+          "recorded_end_at": "2026-09-26T10:01:09.656+07:00",
+          "recorded_start_at": "2026-09-26T10:01:07.890+07:00",
+          "source_end_frame": 144,
+          "source_start_frame": 118
+        },
+        "track_fragments": [
+          {
+            "camera": "inside",
+            "end_at": "2026-09-26T10:01:03.992+07:00",
+            "end_frame": 62,
+            "engine_run_id": "2a1f905cd5eb49698af80d40ef1bf6ca",
+            "ref": "T7",
+            "start_at": "2026-09-26T10:00:59.728+07:00",
+            "start_frame": 0,
+            "track_id": 106
+          },
+          {
+            "camera": "outside",
+            "end_at": "2026-09-26T10:01:19.984+07:00",
+            "end_frame": 275,
+            "engine_run_id": "2a1f905cd5eb49698af80d40ef1bf6ca",
+            "ref": "T17",
+            "start_at": "2026-09-26T10:01:08.924+07:00",
+            "start_frame": 133,
+            "track_id": 29
+          }
+        ],
+        "track_membership": "same_person"
+      },
+      "direction": "exit",
+      "end_seconds": 9.666667,
+      "event_id": "exit-00007867-00009667",
+      "start_seconds": 7.866667
+    },
+    {
+      "description": "woman exits classroom",
+      "details": {
+        "review_timing": {
+          "input_clock": "source_frames",
+          "media": "review-000-0ec1a7be745c4ce4.mp4",
+          "recorded_end_at": "2026-09-26T10:01:11.924+07:00",
+          "recorded_start_at": "2026-09-26T10:01:09.656+07:00",
+          "source_end_frame": 174,
+          "source_start_frame": 144
+        },
+        "track_fragments": [
+          {
+            "camera": "outside",
+            "end_at": "2026-09-26T10:01:19.984+07:00",
+            "end_frame": 275,
+            "engine_run_id": "2a1f905cd5eb49698af80d40ef1bf6ca",
+            "ref": "T18",
+            "start_at": "2026-09-26T10:01:11.289+07:00",
+            "start_frame": 166,
+            "track_id": 30
+          }
+        ],
+        "track_membership": "same_person"
+      },
+      "direction": "exit",
+      "end_seconds": 11.666667,
+      "event_id": "exit-00009600-00011667",
+      "start_seconds": 9.6
+    },
+    {
+      "description": "woman in white t-shirt and ponytail exits classroom",
+      "details": {
+        "review_timing": {
+          "input_clock": "source_frames",
+          "media": "review-000-0ec1a7be745c4ce4.mp4",
+          "recorded_end_at": "2026-09-26T10:01:17.463+07:00",
+          "recorded_start_at": "2026-09-26T10:01:14.260+07:00",
+          "source_end_frame": 245,
+          "source_start_frame": 204
+        },
+        "track_fragments": [
+          {
+            "camera": "inside",
+            "end_at": "2026-09-26T10:01:15.927+07:00",
+            "end_frame": 226,
+            "engine_run_id": "2a1f905cd5eb49698af80d40ef1bf6ca",
+            "ref": "T6",
+            "start_at": "2026-09-26T10:01:11.924+07:00",
+            "start_frame": 174,
+            "track_id": 105
+          },
+          {
+            "camera": "outside",
+            "end_at": "2026-09-26T10:01:19.984+07:00",
+            "end_frame": 275,
+            "engine_run_id": "2a1f905cd5eb49698af80d40ef1bf6ca",
+            "ref": "T19",
+            "start_at": "2026-09-26T10:01:16.528+07:00",
+            "start_frame": 234,
+            "track_id": 31
+          }
+        ],
+        "track_membership": "same_person"
+      },
+      "direction": "exit",
+      "end_seconds": 16.4,
+      "event_id": "exit-00013600-00016400",
+      "start_seconds": 13.6
+    }
+  ],
+  "hard_negative_intervals": [],
+  "review": {
+    "candidate_output_opened_before_truth": false,
+    "kind": "video_agent_review",
+    "limits": "Only promoted reviewed findings are certified. Unreviewed spans are not claimed event-free.",
+    "reviewer_kind": "agent_visual_review",
+    "selection_integrity": "candidate_blind_navigation",
+    "source_review": "/home/jetsonnum/SmartCampus2/output/passage/reviews/20260926_100059_24f86057/review.json"
+  },
+  "schema_version": 1,
+  "session_id": "20260926_100059_24f86057",
+  "source_videos": {
+    "inside": {
+      "fps": 15.0,
+      "frames": 506,
+      "sha256": "4e429c14193038f8f0031f1ec78a811d0804ffba9cb5a986bce288813167c7bf"
+    },
+    "outside": {
+      "fps": 15.0,
+      "frames": 506,
+      "sha256": "9b7a848cbff646b1e2fd4e96bf969a9ca4ea4094013a8e33047b06d66bf51219"
+    }
+  },
+  "timebase": {
+    "master_camera": "inside",
+    "master_file": "camera_a.mp4",
+    "mode": "paired_media_time",
+    "note": "Paired recorder media. Truth is limited to explicitly reviewed findings promoted from video review."
+  }
+}

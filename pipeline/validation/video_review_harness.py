@@ -945,7 +945,7 @@ def map_review_decisions(package_path: Path, payload: Any) -> dict[str, Any]:
             resolved = []
             for bounded in row.pop("tracks"):
                 if not isinstance(bounded, dict) or not all(key in bounded for key in ("ref", "start_frame", "end_frame")):
-                    raise ValueError("each track needs {ref,start_frame,end_frame}; bare IDs cannot define person ownership. Run passage-review prompt for the example")
+                    raise ValueError("each track needs {ref,start_frame,end_frame}; bare IDs cannot define person ownership. See docs/passage.md#labels-and-saving")
                 fragment = fragments.get(bounded.get("ref"))
                 if fragment is None:
                     raise ValueError("unknown printed track reference")
@@ -1316,32 +1316,7 @@ def _compact_prepare(package: Mapping[str, Any]) -> dict[str, Any]:
         "source_timing_index_present": timing.get("source_timing_index_present"),
         "package": PACKAGE_FILENAME,
         "cache_reused": package.get("cache_reused"),
-        "review_instructions": agent_prompt(),
     }
-
-
-def agent_prompt() -> str:
-    return """Review Passage footage and save source-bound visual truth. Training stays synthetic.
-Use the media your tools support. Video is the usual starting point; open the supplied MP4 directly, even if the tool presents sampled frames. Images are available for comparison, close inspection or image-only tools: inspect --session ID --format image. Open the separate paired images in order and follow the next-page command. Mix video and images when useful; use the existing controls instead of routinely writing frame-extraction scripts.
-Loop:
-1. Check status once for the requested day, otherwise the oldest pending day. inspect lists cached ready videos.
-2. Run pull --date YYYY-MM-DD --count 6 --watch in a background terminal. Review ready sessions while it refills.
-3. Watch the retained footage, resolve unclear crossings, then batch save ready sessions using the JSON below. Save updates the ledger/benchmark, retains labels and anonymous observations, and deletes disposable pixels. Failed saves preserve footage.
-4. Continue through the day. Commit/push completed labels to main; report coverage and move to the next pending day within the user's requested scope.
-LEFT is outside; RIGHT is inside. One physical traversal is one entry/exit, including close people and repeated crossings. Its start_frame/end_frame describe when the crossing happened.
-tracks is optional: each {ref,start_frame,end_frame} describes only the visible portion of that tracker belonging to this crossing's person. These bounds may extend before/after the crossing. Include each visibly matched ID switch; a reused ref can belong to different people over different frames, or appear in separate pieces for one person. Bare IDs are rejected. Leave uncertain identity portions unassigned; a clear crossing can still be labeled. notes/details hold useful observations; count is for inseparable groups.
-Label the burned-in Frame numbers as integer start_frame/end_frame, plus printed T references. Equal bounds mark one frame; wider bounds express uncertainty. These numbers belong to the original recording and survive slowdown, cuts, zoom and image extraction. Session ID identifies the recording. Player time and image indexes are not source frames; save owns normalization using the recorder's saved timing. No clock lookup or arithmetic is needed.
-Video: replay an unclear section with refine --session ID --start S --end E --inspection-fps 8. Optional --crop X Y WIDTH HEIGHT adds zoom below the original view/clock. S/E are local player seconds from the viewed media; --media selects another clip/refinement.
-Images: inspect --session ID --format image uses 4 source frames/sec and 12 images/page. Use --start/--end for a player-time excerpt, --inspection-fps 1|4|8 for density, --crop for zoom, and the returned next command for pagination. Retain the returned media string when saving image labels.
-Label watched no_crossing spans. whole_clip:true is allowed only after watching the whole retained video or every image page. Defer unclear spans with action:defer and a reason. Sampling may skip frame numbers; large jumps can also mark omitted footage, which stays unlabeled. Save rejects crossing labels spanning omitted gaps. A clipped event needs neighboring footage via pull --session ID, or defer.
-The metadata filter pairs bottom contacts across cameras within two source seconds. It chooses footage, not truth or same-person matches. Inspect pixels first. Use CLI packets, not package/clock sidecars, Python scripts or candidate predictions. Report a missing capability rather than building a review pipeline during labeling.
-Inline save in the current PowerShell process:
-$json = @'
-{"sessions":[{"session_id":"SESSION_ID","media":"CLIP.mp4","decisions":[{"truth":"entry","start_frame":120,"end_frame":150,"tracks":[{"ref":"T1","start_frame":100,"end_frame":128},{"ref":"T4","start_frame":130,"end_frame":155},{"ref":"T7","start_frame":156,"end_frame":190}]},{"truth":"entry","start_frame":160,"end_frame":180,"tracks":[{"ref":"T2","start_frame":152,"end_frame":165},{"ref":"T4","start_frame":166,"end_frame":195}]}]}]}
-'@
-.\\dev.ps1 jetson passage-review save --decisions-json $json
-The example is two people entering: the first switches T4 to T7; T4 later belongs to the second person. Substitute visually verified refs/bounds. Decisions inherit session media; override it for other clips/refinements. For a wholly watched negative use {"truth":"no_crossing","whole_clip":true}; for unclear footage use {"action":"defer","reason":"insufficient_evidence","whole_clip":true}. A cached multi-clip package needs reviewed_media listing every watched original clip.
-Across a native powershell -File boundary use --decisions FILE or --decisions - with stdin; raw JSON quotes can be stripped. No harness edits or manual ledger updates during review."""
 
 
 def main() -> None:
@@ -1407,8 +1382,6 @@ def main() -> None:
     p.add_argument("--package", type=Path, required=True)
     p.add_argument("--workspace", type=Path, required=True)
     p.add_argument("--overwrite", action="store_true")
-
-    sub.add_parser("prompt", help="print the visual labeling workflow and media capability choice")
 
     p = sub.add_parser("clean", help="delete only marked disposable video-review packages")
     p.add_argument("--root", type=Path, required=True)
@@ -1490,8 +1463,6 @@ def main() -> None:
         print(json.dumps(package_inventory(args.root), indent=2))
     elif args.command == "stage":
         print(json.dumps(stage_agent_workspace(args.package, args.workspace, overwrite=args.overwrite), indent=2))
-    elif args.command == "prompt":
-        print(agent_prompt())
     elif args.command == "clean":
         print(json.dumps(clean_packages(
             args.root,

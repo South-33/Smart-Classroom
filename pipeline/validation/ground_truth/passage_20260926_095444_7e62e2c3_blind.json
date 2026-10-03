@@ -1,0 +1,63 @@
+{
+  "events": [],
+  "hard_negative_intervals": [
+    {
+      "description": "no_crossing-00000000-00014800",
+      "details": {
+        "review_timing": {
+          "input_clock": "whole_clip",
+          "media": "review-000-39981f6c374ecc87.mp4",
+          "recorded_end_at": "2026-09-26T09:55:00.601+07:00",
+          "recorded_start_at": "2026-09-26T09:54:44.605+07:00",
+          "source_end_frame": 221,
+          "source_start_frame": 0
+        }
+      },
+      "end_seconds": 14.8,
+      "start_seconds": 0.0
+    },
+    {
+      "description": "no_crossing-00018800-00021000",
+      "details": {
+        "review_timing": {
+          "input_clock": "whole_clip",
+          "media": "review-000-39981f6c374ecc87.mp4",
+          "recorded_end_at": "2026-09-26T09:55:06.842+07:00",
+          "recorded_start_at": "2026-09-26T09:55:04.708+07:00",
+          "source_end_frame": 314,
+          "source_start_frame": 282
+        }
+      },
+      "end_seconds": 21.0,
+      "start_seconds": 18.8
+    }
+  ],
+  "review": {
+    "candidate_output_opened_before_truth": false,
+    "kind": "video_agent_review",
+    "limits": "Only promoted reviewed findings are certified. Unreviewed spans are not claimed event-free.",
+    "reviewer_kind": "agent_visual_review",
+    "selection_integrity": "candidate_blind_navigation",
+    "source_review": "/home/jetsonnum/SmartCampus2/output/passage/reviews/20260926_095444_7e62e2c3/review.json"
+  },
+  "schema_version": 1,
+  "session_id": "20260926_095444_7e62e2c3",
+  "source_videos": {
+    "inside": {
+      "fps": 15.0,
+      "frames": 315,
+      "sha256": "824b26a1d37a25d8c67bce2bffc78604e3acee55c40a2646c76178c6c8b56774"
+    },
+    "outside": {
+      "fps": 15.0,
+      "frames": 315,
+      "sha256": "c29b90c97c501be4394192dd231cb09850ddfdfdd876abf092501f82a4d302fa"
+    }
+  },
+  "timebase": {
+    "master_camera": "inside",
+    "master_file": "camera_a.mp4",
+    "mode": "paired_media_time",
+    "note": "Paired recorder media. Truth is limited to explicitly reviewed findings promoted from video review."
+  }
+}

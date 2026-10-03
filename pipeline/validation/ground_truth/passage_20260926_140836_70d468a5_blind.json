@@ -1,0 +1,73 @@
+{
+  "events": [
+    {
+      "description": "woman cleaning with long pole enters classroom",
+      "details": {
+        "review_timing": {
+          "input_clock": "source_frames",
+          "media": "review-000-8549930cb8d9927f.mp4",
+          "recorded_end_at": "2026-09-26T14:08:46.192+07:00",
+          "recorded_start_at": "2026-09-26T14:08:44.988+07:00",
+          "source_end_frame": 138,
+          "source_start_frame": 120
+        },
+        "track_fragments": [
+          {
+            "camera": "outside",
+            "end_at": "2026-09-26T14:08:45.491+07:00",
+            "end_frame": 128,
+            "engine_run_id": "97ffeef8c508404396d522c3929bf747",
+            "ref": "T2",
+            "start_at": "2026-09-26T14:08:42.119+07:00",
+            "start_frame": 78,
+            "track_id": 118
+          },
+          {
+            "camera": "inside",
+            "end_at": "2026-09-26T14:08:49.228+07:00",
+            "end_frame": 183,
+            "engine_run_id": "97ffeef8c508404396d522c3929bf747",
+            "ref": "T3",
+            "start_at": "2026-09-26T14:08:45.923+07:00",
+            "start_frame": 134,
+            "track_id": 30
+          }
+        ],
+        "track_membership": "same_person"
+      },
+      "direction": "entry",
+      "end_seconds": 9.266667,
+      "event_id": "entry-00008000-00009267",
+      "start_seconds": 8.0
+    }
+  ],
+  "hard_negative_intervals": [],
+  "review": {
+    "candidate_output_opened_before_truth": false,
+    "kind": "video_agent_review",
+    "limits": "Only promoted reviewed findings are certified. Unreviewed spans are not claimed event-free.",
+    "reviewer_kind": "agent_visual_review",
+    "selection_integrity": "candidate_blind_navigation",
+    "source_review": "/home/jetsonnum/SmartCampus2/output/passage/reviews/20260926_140836_70d468a5/review.json"
+  },
+  "schema_version": 1,
+  "session_id": "20260926_140836_70d468a5",
+  "source_videos": {
+    "inside": {
+      "fps": 15.0,
+      "frames": 388,
+      "sha256": "063f75b977c2d71b7a3f772ee0c9b9284bedd182b39b4dd1c493709c6ea01756"
+    },
+    "outside": {
+      "fps": 15.0,
+      "frames": 388,
+      "sha256": "c1f20944b0a8111748eb36bed71125f84dd9542bd894bb3cddd360fc8811a29c"
+    }
+  },
+  "timebase": {
+    "master_camera": "inside",
+    "master_file": "camera_a.mp4",
+    "mode": "paired_media_time",
+    "note": "Paired recorder media. Truth is limited to explicitly reviewed findings promoted from video review."
+  }
+}

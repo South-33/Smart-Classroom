@@ -1,0 +1,143 @@
+{
+  "events": [
+    {
+      "description": "man in black JORDAN t-shirt and sunglasses enters classroom",
+      "details": {
+        "review_timing": {
+          "input_clock": "source_frames",
+          "media": "review-000-5b7b210f40e64333.mp4",
+          "recorded_end_at": "2026-09-26T09:01:57.264+07:00",
+          "recorded_start_at": "2026-09-26T09:01:56.129+07:00",
+          "source_end_frame": 35,
+          "source_start_frame": 20
+        },
+        "track_fragments": [
+          {
+            "camera": "outside",
+            "end_at": "2026-09-26T09:01:56.263+07:00",
+            "end_frame": 22,
+            "engine_run_id": "738913679b3b4431b7c55b7429834617",
+            "ref": "T10",
+            "start_at": "2026-09-26T09:01:54.596+07:00",
+            "start_frame": 0,
+            "track_id": 214
+          },
+          {
+            "camera": "inside",
+            "end_at": "2026-09-26T09:01:59.362+07:00",
+            "end_frame": 63,
+            "engine_run_id": "738913679b3b4431b7c55b7429834617",
+            "ref": "T13",
+            "start_at": "2026-09-26T09:01:56.687+07:00",
+            "start_frame": 27,
+            "track_id": 189
+          }
+        ],
+        "track_membership": "same_person"
+      },
+      "direction": "entry",
+      "end_seconds": 2.4,
+      "event_id": "entry-00001333-00002400",
+      "start_seconds": 1.333333
+    },
+    {
+      "description": "man in Khmer t-shirt with white mask enters classroom",
+      "details": {
+        "review_timing": {
+          "input_clock": "source_frames",
+          "media": "review-000-5b7b210f40e64333.mp4",
+          "recorded_end_at": "2026-09-26T09:01:59.029+07:00",
+          "recorded_start_at": "2026-09-26T09:01:58.023+07:00",
+          "source_end_frame": 58,
+          "source_start_frame": 46
+        },
+        "track_fragments": [
+          {
+            "camera": "outside",
+            "end_at": "2026-09-26T09:01:58.563+07:00",
+            "end_frame": 52,
+            "engine_run_id": "738913679b3b4431b7c55b7429834617",
+            "ref": "T11",
+            "start_at": "2026-09-26T09:01:54.596+07:00",
+            "start_frame": 0,
+            "track_id": 215
+          },
+          {
+            "camera": "inside",
+            "end_at": "2026-09-26T09:02:02.431+07:00",
+            "end_frame": 106,
+            "engine_run_id": "738913679b3b4431b7c55b7429834617",
+            "ref": "T14",
+            "start_at": "2026-09-26T09:01:57.222+07:00",
+            "start_frame": 34,
+            "track_id": 190
+          }
+        ],
+        "track_membership": "same_person"
+      },
+      "direction": "entry",
+      "end_seconds": 3.933333,
+      "event_id": "entry-00003067-00003933",
+      "start_seconds": 3.066667
+    },
+    {
+      "description": "man in dark blue soccer jersey enters classroom",
+      "details": {
+        "review_timing": {
+          "input_clock": "source_frames",
+          "media": "review-000-5b7b210f40e64333.mp4",
+          "recorded_end_at": "2026-09-26T09:01:59.762+07:00",
+          "recorded_start_at": "2026-09-26T09:01:58.362+07:00",
+          "source_end_frame": 69,
+          "source_start_frame": 50
+        },
+        "track_fragments": [
+          {
+            "camera": "outside",
+            "end_at": "2026-09-26T09:01:58.230+07:00",
+            "end_frame": 49,
+            "engine_run_id": "738913679b3b4431b7c55b7429834617",
+            "ref": "T12",
+            "start_at": "2026-09-26T09:01:54.929+07:00",
+            "start_frame": 4,
+            "track_id": 216
+          }
+        ],
+        "track_membership": "same_person"
+      },
+      "direction": "entry",
+      "end_seconds": 4.666667,
+      "event_id": "entry-00003333-00004667",
+      "start_seconds": 3.333333
+    }
+  ],
+  "hard_negative_intervals": [],
+  "review": {
+    "candidate_output_opened_before_truth": false,
+    "kind": "video_agent_review",
+    "limits": "Only promoted reviewed findings are certified. Unreviewed spans are not claimed event-free.",
+    "reviewer_kind": "agent_visual_review",
+    "selection_integrity": "candidate_blind_navigation",
+    "source_review": "/home/jetsonnum/SmartCampus2/output/passage/reviews/20260926_090154_25efd59b/review.json"
+  },
+  "schema_version": 1,
+  "session_id": "20260926_090154_25efd59b",
+  "source_videos": {
+    "inside": {
+      "fps": 15.0,
+      "frames": 312,
+      "sha256": "3f2d41db9fe411a5e7a8190c7de1b6c66fad3a335c94a75e569ccef68d25d56e"
+    },
+    "outside": {
+      "fps": 15.0,
+      "frames": 312,
+      "sha256": "21431348b895c05fd60ef70dfb60a4f2973d360b31f032099df13205c03f323b"
+    }
+  },
+  "timebase": {
+    "master_camera": "inside",
+    "master_file": "camera_a.mp4",
+    "mode": "paired_media_time",
+    "note": "Paired recorder media. Truth is limited to explicitly reviewed findings promoted from video review."
+  }
+}

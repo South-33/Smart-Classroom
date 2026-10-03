@@ -1,0 +1,103 @@
+{
+  "events": [
+    {
+      "description": "woman looking at phone exits classroom",
+      "details": {
+        "review_timing": {
+          "input_clock": "source_frames",
+          "media": "review-000-450265b9d206b2dc.mp4",
+          "recorded_end_at": "2026-09-26T08:56:37.795+07:00",
+          "recorded_start_at": "2026-09-26T08:56:34.424+07:00",
+          "source_end_frame": 73,
+          "source_start_frame": 35
+        },
+        "track_fragments": [
+          {
+            "camera": "inside",
+            "end_at": "2026-09-26T08:56:36.860+07:00",
+            "end_frame": 62,
+            "engine_run_id": "738913679b3b4431b7c55b7429834617",
+            "ref": "T4",
+            "start_at": "2026-09-26T08:56:31.156+07:00",
+            "start_frame": 0,
+            "track_id": 103
+          },
+          {
+            "camera": "outside",
+            "end_at": "2026-09-26T08:57:30.985+07:00",
+            "end_frame": 690,
+            "engine_run_id": "738913679b3b4431b7c55b7429834617",
+            "ref": "T14",
+            "start_at": "2026-09-26T08:56:37.122+07:00",
+            "start_frame": 65,
+            "track_id": 204
+          }
+        ],
+        "track_membership": "same_person"
+      },
+      "direction": "exit",
+      "end_seconds": 4.933333,
+      "event_id": "exit-00002333-00004933",
+      "start_seconds": 2.333333
+    },
+    {
+      "description": "woman exits classroom",
+      "details": {
+        "review_timing": {
+          "input_clock": "source_frames",
+          "media": "review-000-450265b9d206b2dc.mp4",
+          "recorded_end_at": "2026-09-26T08:56:38.630+07:00",
+          "recorded_start_at": "2026-09-26T08:56:36.760+07:00",
+          "source_end_frame": 84,
+          "source_start_frame": 61
+        },
+        "track_fragments": [
+          {
+            "camera": "inside",
+            "end_at": "2026-09-26T08:56:38.129+07:00",
+            "end_frame": 77,
+            "engine_run_id": "738913679b3b4431b7c55b7429834617",
+            "ref": "T3",
+            "start_at": "2026-09-26T08:56:31.156+07:00",
+            "start_frame": 0,
+            "track_id": 100
+          }
+        ],
+        "track_membership": "same_person"
+      },
+      "direction": "exit",
+      "end_seconds": 5.666667,
+      "event_id": "exit-00004067-00005667",
+      "start_seconds": 4.066667
+    }
+  ],
+  "hard_negative_intervals": [],
+  "review": {
+    "candidate_output_opened_before_truth": false,
+    "kind": "video_agent_review",
+    "limits": "Only promoted reviewed findings are certified. Unreviewed spans are not claimed event-free.",
+    "reviewer_kind": "agent_visual_review",
+    "selection_integrity": "candidate_blind_navigation",
+    "source_review": "/home/jetsonnum/SmartCampus2/output/passage/reviews/20260926_085631_7cea1b22/review.json"
+  },
+  "schema_version": 1,
+  "session_id": "20260926_085631_7cea1b22",
+  "source_videos": {
+    "inside": {
+      "fps": 15.0,
+      "frames": 691,
+      "sha256": "f746bfa7235d8c1601672118a68d887dbe39e3f31ee0020fd7a9920ce693cb2b"
+    },
+    "outside": {
+      "fps": 15.0,
+      "frames": 691,
+      "sha256": "70f4315039d95427ff97a9b6dde65a8d6a4562a364da3f0e57281c9df98af967"
+    }
+  },
+  "timebase": {
+    "master_camera": "inside",
+    "master_file": "camera_a.mp4",
+    "mode": "paired_media_time",
+    "note": "Paired recorder media. Truth is limited to explicitly reviewed findings promoted from video review."
+  }
+}

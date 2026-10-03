@@ -62,7 +62,9 @@ function Invoke-LocalPassageVideoCache {
 }
 ''')
     payload = {"media": "review.mp4", "reviewed_media": ["review.mp4", "review-2.mp4"],
-               "replace": True, "decisions": [{"truth": "exit", "tracks": ["T1", "T2"], "notes": "person's return"}]}
+               "replace": True, "decisions": [{"truth": "exit", "start_frame": 10, "end_frame": 20,
+                   "tracks": [{"ref": "T1", "start_frame": 5, "end_frame": 12},
+                              {"ref": "T2", "start_frame": 15, "end_frame": 25}], "notes": "person's return"}]}
     encoded = base64.b64encode(json.dumps(payload).encode()).decode()
     command = f"$json = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('{encoded}')); "
     command += "& ./dev.ps1 jetson passage-review save --session 20260925_102213_7df76f77 --decisions-json $json"
@@ -103,19 +105,15 @@ function Invoke-LocalPassageVideoCache { return 'Watch and save inline.' }
     assert ready["reviewed_media"] == ["review.mp4"]
     clip = ready["clips"][0]
     assert Path(clip["video"]).is_absolute()
-    from datetime import datetime
-    assert datetime.fromisoformat(clip["bounds"]["start_at"]) == datetime.fromisoformat("2026-09-25T10:22:13.500+07:00")
-    assert datetime.fromisoformat(clip["bounds"]["end_at"]) == datetime.fromisoformat("2026-09-25T10:22:15.900+07:00")
+    assert clip["bounds"] == {"start_frame": 5, "end_frame": 6}
     result = subprocess.run([POWERSHELL, "-NoProfile", "-NonInteractive", "-Command",
         f"& ./dev.ps1 jetson passage-review inspect --session {ready['session_id']}"],
         cwd=checkout, capture_output=True, text=True, timeout=15)
     assert result.returncode == 0, result.stderr
     assert json.loads(result.stdout) == ready
 
-    # Source-frame bounds remain usable when wall-clock evidence is unavailable.
-    (Path(ready["session_dir"]) / "source-clock.json").write_text(json.dumps([
-        {"frame": 5, "recorded_at": None}, {"frame": 6, "recorded_at": None},
-    ]))
+    # Listing review media does not need the internal normalization sidecar.
+    (Path(ready["session_dir"]) / "source-clock.json").unlink()
     result = subprocess.run([POWERSHELL, "-NoProfile", "-NonInteractive", "-Command",
         f"& ./dev.ps1 jetson passage-review inspect --session {ready['session_id']}"],
         cwd=checkout, capture_output=True, text=True, timeout=15)

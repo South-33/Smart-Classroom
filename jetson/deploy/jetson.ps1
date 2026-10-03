@@ -593,6 +593,7 @@ trap - EXIT
     "passage-review" {
         if (-not $ForwardArgs -or $ForwardArgs.Count -eq 0 -or ([string]$ForwardArgs[0]).ToLowerInvariant() -eq "help" -or ($ForwardArgs -contains "--help") -or ($ForwardArgs -contains "-h")) {
             Write-Host "Passage review for agents"
+            Write-Host "Workflow and save examples: docs/passage.md#recording-review"
             Write-Host "  .\dev.ps1 jetson passage-review status [--date YYYY-MM-DD]"
             Write-Host "      Read current retained-session coverage from saved review state and benchmark truth."
             Write-Host "      Pull returns one video per recording, with selected windows joined and source-clock gaps visible."
@@ -600,7 +601,7 @@ trap - EXIT
             Write-Host "      Fill a review buffer. --watch refills it as save retires packages; run in a background terminal."
             Write-Host "  .\dev.ps1 jetson passage-review pull --session SESSION_ID  Fetch full source footage for context or re-review"
             Write-Host '  .\dev.ps1 jetson passage-review save --decisions-json $json  Save labels directly; no decision file needed'
-            Write-Host "      JSON contains sessions with exact media filenames and decisions; passage-review prompt includes an inline example."
+            Write-Host "      JSON contains sessions with exact media filenames and decisions."
             Write-Host "      Save keeps labels and anonymous observations, updates coverage, and deletes local review footage."
             Write-Host "      Save a ready batch together: sessions accepts several items."
             Write-Host '      Fully watched negatives: {"truth":"no_crossing","whole_clip":true}. Clip bounds are returned by pull/inspect.'
@@ -614,14 +615,13 @@ trap - EXIT
             Write-Host "      --session ID --format image returns 12 separate paired frames for comparison or image-only tools, plus the next-page command."
             Write-Host "      Image pages support --start/--end, --inspection-fps 1|4|8, --crop, --frames 1..24 and --offset."
             Write-Host "      Add --media CLIP.mp4 --start S --end E to inspect saved observations."
-            Write-Host "  .\dev.ps1 jetson passage-review prompt  Print the complete reviewer instructions"
             Write-Host "Save takes burned-in start_frame/end_frame integers; optional tracks are {ref,start_frame,end_frame} segments of the same person, including ID switches. No bare IDs or slowdown arithmetic. Batch JSON may contain sessions."
             break
         }
         $reviewAction = ([string]$ForwardArgs[0]).ToLowerInvariant()
         $inventoryOnly = $reviewAction -eq "status"
-        if ($reviewAction -notin @("status", "pull", "next", "save", "prompt", "refine", "inspect")) {
-            throw "passage-review supports status, pull, save, refine, inspect and prompt. See --help."
+        if ($reviewAction -notin @("status", "pull", "next", "save", "refine", "inspect")) {
+            throw "passage-review supports status, pull, save, refine and inspect. See --help and docs/passage.md#recording-review."
         }
         $reviewArgs = [System.Collections.Generic.List[string]]::new()
         foreach ($value in @($ForwardArgs | Select-Object -Skip 1)) {
@@ -836,10 +836,6 @@ trap - EXIT
             $item | Add-Member -NotePropertyName date -NotePropertyValue $dateValue
             $item | Add-Member -NotePropertyName done -NotePropertyValue $false
             $item | ConvertTo-Json -Depth 6
-            break
-        }
-        if ($reviewAction -eq "prompt") {
-            Invoke-LocalPassageVideoCache @("prompt")
             break
         }
         if ($reviewAction -in @("refine", "inspect")) {

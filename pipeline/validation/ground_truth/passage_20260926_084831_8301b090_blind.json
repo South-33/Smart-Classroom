@@ -1,0 +1,63 @@
+{
+  "events": [],
+  "hard_negative_intervals": [
+    {
+      "description": "no_crossing-00041867-00046733",
+      "details": {
+        "review_timing": {
+          "input_clock": "whole_clip",
+          "media": "review-000-f6db9f0520c4ca39.mp4",
+          "recorded_end_at": "2026-09-26T08:49:25.448+07:00",
+          "recorded_start_at": "2026-09-26T08:49:19.847+07:00",
+          "source_end_frame": 700,
+          "source_start_frame": 628
+        }
+      },
+      "end_seconds": 46.733333,
+      "start_seconds": 41.866667
+    },
+    {
+      "description": "no_crossing-00048133-00051533",
+      "details": {
+        "review_timing": {
+          "input_clock": "whole_clip",
+          "media": "review-000-f6db9f0520c4ca39.mp4",
+          "recorded_end_at": "2026-09-26T08:49:30.982+07:00",
+          "recorded_start_at": "2026-09-26T08:49:27.215+07:00",
+          "source_end_frame": 772,
+          "source_start_frame": 722
+        }
+      },
+      "end_seconds": 51.533333,
+      "start_seconds": 48.133333
+    }
+  ],
+  "review": {
+    "candidate_output_opened_before_truth": false,
+    "kind": "video_agent_review",
+    "limits": "Only promoted reviewed findings are certified. Unreviewed spans are not claimed event-free.",
+    "reviewer_kind": "agent_visual_review",
+    "selection_integrity": "candidate_blind_navigation",
+    "source_review": "/home/jetsonnum/SmartCampus2/output/passage/reviews/20260926_084831_8301b090/review.json"
+  },
+  "schema_version": 1,
+  "session_id": "20260926_084831_8301b090",
+  "source_videos": {
+    "inside": {
+      "fps": 15.0,
+      "frames": 773,
+      "sha256": "64c37cd5ce7d7ebe07b2098ea52aef822f43d744a6a0834e86d65c3963e2fba8"
+    },
+    "outside": {
+      "fps": 15.0,
+      "frames": 773,
+      "sha256": "7b78793186d65d72bb1697d7df2a1ca38fb133a4c145983fc71891c088f03880"
+    }
+  },
+  "timebase": {
+    "master_camera": "inside",
+    "master_file": "camera_a.mp4",
+    "mode": "paired_media_time",
+    "note": "Paired recorder media. Truth is limited to explicitly reviewed findings promoted from video review."
+  }
+}

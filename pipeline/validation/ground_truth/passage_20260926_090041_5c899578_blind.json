@@ -1,0 +1,48 @@
+{
+  "events": [],
+  "hard_negative_intervals": [
+    {
+      "description": "no_crossing-00000000-00003800",
+      "details": {
+        "review_timing": {
+          "input_clock": "whole_clip",
+          "media": "review-000-7af98221084a8f91.mp4",
+          "recorded_end_at": "2026-09-26T09:00:44.945+07:00",
+          "recorded_start_at": "2026-09-26T09:00:41.074+07:00",
+          "source_end_frame": 56,
+          "source_start_frame": 0
+        }
+      },
+      "end_seconds": 3.8,
+      "start_seconds": 0.0
+    }
+  ],
+  "review": {
+    "candidate_output_opened_before_truth": false,
+    "kind": "video_agent_review",
+    "limits": "Only promoted reviewed findings are certified. Unreviewed spans are not claimed event-free.",
+    "reviewer_kind": "agent_visual_review",
+    "selection_integrity": "candidate_blind_navigation",
+    "source_review": "/home/jetsonnum/SmartCampus2/output/passage/reviews/20260926_090041_5c899578/review.json"
+  },
+  "schema_version": 1,
+  "session_id": "20260926_090041_5c899578",
+  "source_videos": {
+    "inside": {
+      "fps": 15.0,
+      "frames": 186,
+      "sha256": "f024eab0d0fc653fa2f3a18c57d5193fdb93955b09488cffae927f057c709ab7"
+    },
+    "outside": {
+      "fps": 15.0,
+      "frames": 186,
+      "sha256": "fb367cbdc1d72ca1a339a635e5ac4619d72a223c98fa3d74b3416031cff07759"
+    }
+  },
+  "timebase": {
+    "master_camera": "inside",
+    "master_file": "camera_a.mp4",
+    "mode": "paired_media_time",
+    "note": "Paired recorder media. Truth is limited to explicitly reviewed findings promoted from video review."
+  }
+}

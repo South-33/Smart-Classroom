@@ -1,0 +1,313 @@
+{
+  "events": [
+    {
+      "description": "man in dark blue soccer jersey exits classroom",
+      "details": {
+        "review_timing": {
+          "input_clock": "source_frames",
+          "media": "review-000-5ad3a870a5763333.mp4",
+          "recorded_end_at": "2026-09-26T08:31:51.435+07:00",
+          "recorded_start_at": "2026-09-26T08:31:48.555+07:00",
+          "source_end_frame": 61,
+          "source_start_frame": 20
+        },
+        "track_fragments": [
+          {
+            "camera": "inside",
+            "end_at": "2026-09-26T08:32:04.611+07:00",
+            "end_frame": 242,
+            "engine_run_id": "738913679b3b4431b7c55b7429834617",
+            "ref": "T4",
+            "start_at": "2026-09-26T08:31:47.169+07:00",
+            "start_frame": 0,
+            "track_id": 42
+          },
+          {
+            "camera": "outside",
+            "end_at": "2026-09-26T08:32:00.372+07:00",
+            "end_frame": 180,
+            "engine_run_id": "738913679b3b4431b7c55b7429834617",
+            "ref": "T10",
+            "start_at": "2026-09-26T08:31:51.369+07:00",
+            "start_frame": 60,
+            "track_id": 132
+          }
+        ],
+        "track_membership": "same_person"
+      },
+      "direction": "exit",
+      "end_seconds": 4.133333,
+      "event_id": "exit-00001333-00004133",
+      "start_seconds": 1.333333
+    },
+    {
+      "description": "man in Khmer t-shirt with white mask exits classroom",
+      "details": {
+        "review_timing": {
+          "input_clock": "source_frames",
+          "media": "review-000-5ad3a870a5763333.mp4",
+          "recorded_end_at": "2026-09-26T08:31:53.495+07:00",
+          "recorded_start_at": "2026-09-26T08:31:52.734+07:00",
+          "source_end_frame": 91,
+          "source_start_frame": 80
+        },
+        "track_fragments": [
+          {
+            "camera": "inside",
+            "end_at": "2026-09-26T08:31:52.935+07:00",
+            "end_frame": 83,
+            "engine_run_id": "738913679b3b4431b7c55b7429834617",
+            "ref": "T1",
+            "start_at": "2026-09-26T08:31:47.169+07:00",
+            "start_frame": 0,
+            "track_id": 7
+          },
+          {
+            "camera": "outside",
+            "end_at": "2026-09-26T08:31:59.940+07:00",
+            "end_frame": 174,
+            "engine_run_id": "738913679b3b4431b7c55b7429834617",
+            "ref": "T14",
+            "start_at": "2026-09-26T08:31:53.135+07:00",
+            "start_frame": 86,
+            "track_id": 134
+          }
+        ],
+        "track_membership": "same_person"
+      },
+      "direction": "exit",
+      "end_seconds": 6.133333,
+      "event_id": "exit-00005333-00006133",
+      "start_seconds": 5.333333
+    },
+    {
+      "description": "man in black JORDAN t-shirt exits classroom",
+      "details": {
+        "review_timing": {
+          "input_clock": "source_frames",
+          "media": "review-000-5ad3a870a5763333.mp4",
+          "recorded_end_at": "2026-09-26T08:31:55.234+07:00",
+          "recorded_start_at": "2026-09-26T08:31:54.467+07:00",
+          "source_end_frame": 118,
+          "source_start_frame": 106
+        },
+        "track_fragments": [
+          {
+            "camera": "inside",
+            "end_at": "2026-09-26T08:31:54.467+07:00",
+            "end_frame": 106,
+            "engine_run_id": "738913679b3b4431b7c55b7429834617",
+            "ref": "T5",
+            "start_at": "2026-09-26T08:31:47.169+07:00",
+            "start_frame": 0,
+            "track_id": 47
+          },
+          {
+            "camera": "outside",
+            "end_at": "2026-09-26T08:32:00.539+07:00",
+            "end_frame": 182,
+            "engine_run_id": "738913679b3b4431b7c55b7429834617",
+            "ref": "T17",
+            "start_at": "2026-09-26T08:31:54.631+07:00",
+            "start_frame": 108,
+            "track_id": 135
+          }
+        ],
+        "track_membership": "same_person"
+      },
+      "direction": "exit",
+      "end_seconds": 7.933333,
+      "event_id": "exit-00007067-00007933",
+      "start_seconds": 7.066667
+    },
+    {
+      "description": "woman in white shirt and dark jacket exits classroom",
+      "details": {
+        "review_timing": {
+          "input_clock": "source_frames",
+          "media": "review-000-5ad3a870a5763333.mp4",
+          "recorded_end_at": "2026-09-26T08:32:04.831+07:00",
+          "recorded_start_at": "2026-09-26T08:32:04.077+07:00",
+          "source_end_frame": 245,
+          "source_start_frame": 234
+        },
+        "track_fragments": [
+          {
+            "camera": "inside",
+            "end_at": "2026-09-26T08:32:04.377+07:00",
+            "end_frame": 239,
+            "engine_run_id": "738913679b3b4431b7c55b7429834617",
+            "ref": "T24",
+            "start_at": "2026-09-26T08:32:02.475+07:00",
+            "start_frame": 210,
+            "track_id": 57
+          },
+          {
+            "camera": "outside",
+            "end_at": "2026-09-26T08:32:05.012+07:00",
+            "end_frame": 248,
+            "engine_run_id": "738913679b3b4431b7c55b7429834617",
+            "ref": "T29",
+            "start_at": "2026-09-26T08:32:03.811+07:00",
+            "start_frame": 230,
+            "track_id": 138
+          }
+        ],
+        "track_membership": "same_person"
+      },
+      "direction": "exit",
+      "end_seconds": 16.4,
+      "event_id": "exit-00015600-00016400",
+      "start_seconds": 15.6
+    },
+    {
+      "description": "woman with long dark hair exits classroom",
+      "details": {
+        "review_timing": {
+          "input_clock": "source_frames",
+          "media": "review-000-5ad3a870a5763333.mp4",
+          "recorded_end_at": "2026-09-26T08:32:08.731+07:00",
+          "recorded_start_at": "2026-09-26T08:32:07.683+07:00",
+          "source_end_frame": 301,
+          "source_start_frame": 286
+        },
+        "track_fragments": [
+          {
+            "camera": "inside",
+            "end_at": "2026-09-26T08:32:11.197+07:00",
+            "end_frame": 338,
+            "engine_run_id": "738913679b3b4431b7c55b7429834617",
+            "ref": "T25",
+            "start_at": "2026-09-26T08:32:03.008+07:00",
+            "start_frame": 218,
+            "track_id": 58
+          },
+          {
+            "camera": "outside",
+            "end_at": "2026-09-26T08:32:10.598+07:00",
+            "end_frame": 329,
+            "engine_run_id": "738913679b3b4431b7c55b7429834617",
+            "ref": "T36",
+            "start_at": "2026-09-26T08:32:08.431+07:00",
+            "start_frame": 296,
+            "track_id": 141
+          }
+        ],
+        "track_membership": "same_person"
+      },
+      "direction": "exit",
+      "end_seconds": 20.133333,
+      "event_id": "exit-00019067-00020133",
+      "start_seconds": 19.066667
+    },
+    {
+      "description": "woman with ponytail hairclip exits classroom",
+      "details": {
+        "review_timing": {
+          "input_clock": "source_frames",
+          "media": "review-000-5ad3a870a5763333.mp4",
+          "recorded_end_at": "2026-09-26T08:32:11.821+07:00",
+          "recorded_start_at": "2026-09-26T08:32:10.730+07:00",
+          "source_end_frame": 346,
+          "source_start_frame": 331
+        },
+        "track_fragments": [
+          {
+            "camera": "inside",
+            "end_at": "2026-09-26T08:32:10.997+07:00",
+            "end_frame": 335,
+            "engine_run_id": "738913679b3b4431b7c55b7429834617",
+            "ref": "T35",
+            "start_at": "2026-09-26T08:32:06.865+07:00",
+            "start_frame": 276,
+            "track_id": 65
+          },
+          {
+            "camera": "outside",
+            "end_at": "2026-09-26T08:32:14.930+07:00",
+            "end_frame": 392,
+            "engine_run_id": "738913679b3b4431b7c55b7429834617",
+            "ref": "T41",
+            "start_at": "2026-09-26T08:32:11.387+07:00",
+            "start_frame": 341,
+            "track_id": 144
+          }
+        ],
+        "track_membership": "same_person"
+      },
+      "direction": "exit",
+      "end_seconds": 23.133333,
+      "event_id": "exit-00022067-00023133",
+      "start_seconds": 22.066667
+    },
+    {
+      "description": "man in blue jacket exits classroom",
+      "details": {
+        "review_timing": {
+          "input_clock": "source_frames",
+          "media": "review-000-5ad3a870a5763333.mp4",
+          "recorded_end_at": "2026-09-26T08:32:19.665+07:00",
+          "recorded_start_at": "2026-09-26T08:32:18.697+07:00",
+          "source_end_frame": 463,
+          "source_start_frame": 448
+        },
+        "track_fragments": [
+          {
+            "camera": "inside",
+            "end_at": "2026-09-26T08:32:18.768+07:00",
+            "end_frame": 449,
+            "engine_run_id": "738913679b3b4431b7c55b7429834617",
+            "ref": "T40",
+            "start_at": "2026-09-26T08:32:10.952+07:00",
+            "start_frame": 334,
+            "track_id": 67
+          },
+          {
+            "camera": "outside",
+            "end_at": "2026-09-26T08:32:26.141+07:00",
+            "end_frame": 552,
+            "engine_run_id": "738913679b3b4431b7c55b7429834617",
+            "ref": "T45",
+            "start_at": "2026-09-26T08:32:18.997+07:00",
+            "start_frame": 453,
+            "track_id": 145
+          }
+        ],
+        "track_membership": "same_person"
+      },
+      "direction": "exit",
+      "end_seconds": 30.933333,
+      "event_id": "exit-00029867-00030933",
+      "start_seconds": 29.866667
+    }
+  ],
+  "hard_negative_intervals": [],
+  "review": {
+    "candidate_output_opened_before_truth": false,
+    "kind": "video_agent_review",
+    "limits": "Only promoted reviewed findings are certified. Unreviewed spans are not claimed event-free.",
+    "reviewer_kind": "agent_visual_review",
+    "selection_integrity": "candidate_blind_navigation",
+    "source_review": "/home/jetsonnum/SmartCampus2/output/passage/reviews/20260926_083147_f264d15d/review.json"
+  },
+  "schema_version": 1,
+  "session_id": "20260926_083147_f264d15d",
+  "source_videos": {
+    "inside": {
+      "fps": 15.0,
+      "frames": 860,
+      "sha256": "7fa853e669b9c7e6a85d4dda0279cbe01f5cac948cc5cdea09e747da17ca49a0"
+    },
+    "outside": {
+      "fps": 15.0,
+      "frames": 860,
+      "sha256": "e70df26bf09f30e8d6661f475657132ad4bccd7fed6284a54fc0f727be6154c8"
+    }
+  },
+  "timebase": {
+    "master_camera": "inside",
+    "master_file": "camera_a.mp4",
+    "mode": "paired_media_time",
+    "note": "Paired recorder media. Truth is limited to explicitly reviewed findings promoted from video review."
+  }
+}
