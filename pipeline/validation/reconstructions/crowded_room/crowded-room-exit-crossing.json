@@ -1,0 +1,401 @@
+{
+  "schema_version": 2,
+  "mode": "passage-real-failure-reconstruction",
+  "case_id": "crowded-room-exit-crossing",
+  "real_evidence": {
+    "source": "pipeline/validation/ground_truth/passage_20260923_085835_7d36618b_blind.json",
+    "camera_role": "both",
+    "interval_ms": {
+      "start": null,
+      "end": null
+    },
+    "truth": "crossing",
+    "failure_type": "false_negative",
+    "notes": "Procedural near-field traversal with a persistent room crowd exceeding eight tokens; independent same-side activity is the negative control. No recorded trajectories are replayed."
+  },
+  "observation_contract": {
+    "inspect": [
+      "person bbox/confidence",
+      "pose keypoints/confidence/missingness",
+      "local track lifecycle",
+      "camera role/source timing",
+      "model crossing probability"
+    ],
+    "runtime_inputs_must_not_include": [
+      "real truth label",
+      "synthetic actor id",
+      "person identity",
+      "hand-authored failure label"
+    ]
+  },
+  "synthetic_family": {
+    "status": "reproducing",
+    "mechanism": "Crowded source/destination classroom with physically stationary seated/standing people, goal-driven crossings or independent same-side activity, clipping and camera-local tracker churn.",
+    "generator": {
+      "actors": [
+        {
+          "scenario": "goal_walk",
+          "x": [
+            -1.08,
+            -0.92
+          ],
+          "start_y_m": [
+            1.5999999999999999,
+            1.8
+          ],
+          "height_m": [
+            1.5,
+            1.9
+          ],
+          "start_ms": 0,
+          "speed_m_s": [
+            0.3,
+            0.6
+          ],
+          "body_radius_m": 0.2,
+          "motion_style": "normal",
+          "task": "stay",
+          "seated_probability": [
+            0.15,
+            0.85
+          ]
+        },
+        {
+          "scenario": "goal_walk",
+          "x": [
+            -0.26000000000000006,
+            -0.10000000000000005
+          ],
+          "start_y_m": [
+            1.5999999999999999,
+            1.8
+          ],
+          "height_m": [
+            1.5,
+            1.9
+          ],
+          "start_ms": 0,
+          "speed_m_s": [
+            0.3,
+            0.6
+          ],
+          "body_radius_m": 0.2,
+          "motion_style": "normal",
+          "task": "stay",
+          "seated_probability": [
+            0.15,
+            0.85
+          ]
+        },
+        {
+          "scenario": "goal_walk",
+          "x": [
+            0.5599999999999999,
+            0.7199999999999999
+          ],
+          "start_y_m": [
+            1.5999999999999999,
+            1.8
+          ],
+          "height_m": [
+            1.5,
+            1.9
+          ],
+          "start_ms": 0,
+          "speed_m_s": [
+            0.3,
+            0.6
+          ],
+          "body_radius_m": 0.2,
+          "motion_style": "normal",
+          "task": "stay",
+          "seated_probability": [
+            0.15,
+            0.85
+          ]
+        },
+        {
+          "scenario": "goal_walk",
+          "x": [
+            1.38,
+            1.54
+          ],
+          "start_y_m": [
+            1.5999999999999999,
+            1.8
+          ],
+          "height_m": [
+            1.5,
+            1.9
+          ],
+          "start_ms": 0,
+          "speed_m_s": [
+            0.3,
+            0.6
+          ],
+          "body_radius_m": 0.2,
+          "motion_style": "normal",
+          "task": "stay",
+          "seated_probability": [
+            0.15,
+            0.85
+          ]
+        },
+        {
+          "scenario": "goal_walk",
+          "x": [
+            2.1999999999999997,
+            2.36
+          ],
+          "start_y_m": [
+            1.5999999999999999,
+            1.8
+          ],
+          "height_m": [
+            1.5,
+            1.9
+          ],
+          "start_ms": 0,
+          "speed_m_s": [
+            0.3,
+            0.6
+          ],
+          "body_radius_m": 0.2,
+          "motion_style": "normal",
+          "task": "stay",
+          "seated_probability": [
+            0.15,
+            0.85
+          ]
+        },
+        {
+          "scenario": "goal_walk",
+          "x": [
+            -1.08,
+            -0.92
+          ],
+          "start_y_m": [
+            3.1,
+            3.3000000000000003
+          ],
+          "height_m": [
+            1.5,
+            1.9
+          ],
+          "start_ms": 0,
+          "speed_m_s": [
+            0.3,
+            0.6
+          ],
+          "body_radius_m": 0.2,
+          "motion_style": "normal",
+          "task": "stay",
+          "seated_probability": [
+            0.15,
+            0.85
+          ]
+        },
+        {
+          "scenario": "goal_walk",
+          "x": [
+            -0.26000000000000006,
+            -0.10000000000000005
+          ],
+          "start_y_m": [
+            3.1,
+            3.3000000000000003
+          ],
+          "height_m": [
+            1.5,
+            1.9
+          ],
+          "start_ms": 0,
+          "speed_m_s": [
+            0.3,
+            0.6
+          ],
+          "body_radius_m": 0.2,
+          "motion_style": "normal",
+          "task": "stay",
+          "seated_probability": [
+            0.15,
+            0.85
+          ]
+        },
+        {
+          "scenario": "goal_walk",
+          "x": [
+            0.5599999999999999,
+            0.7199999999999999
+          ],
+          "start_y_m": [
+            3.1,
+            3.3000000000000003
+          ],
+          "height_m": [
+            1.5,
+            1.9
+          ],
+          "start_ms": 0,
+          "speed_m_s": [
+            0.3,
+            0.6
+          ],
+          "body_radius_m": 0.2,
+          "motion_style": "normal",
+          "task": "stay",
+          "seated_probability": [
+            0.15,
+            0.85
+          ]
+        },
+        {
+          "scenario": "goal_walk",
+          "x": [
+            1.38,
+            1.54
+          ],
+          "start_y_m": [
+            3.1,
+            3.3000000000000003
+          ],
+          "height_m": [
+            1.5,
+            1.9
+          ],
+          "start_ms": 0,
+          "speed_m_s": [
+            0.3,
+            0.6
+          ],
+          "body_radius_m": 0.2,
+          "motion_style": "normal",
+          "task": "stay",
+          "seated_probability": [
+            0.15,
+            0.85
+          ]
+        },
+        {
+          "scenario": "goal_walk",
+          "x": [
+            2.1999999999999997,
+            2.36
+          ],
+          "start_y_m": [
+            3.1,
+            3.3000000000000003
+          ],
+          "height_m": [
+            1.5,
+            1.9
+          ],
+          "start_ms": 0,
+          "speed_m_s": [
+            0.3,
+            0.6
+          ],
+          "body_radius_m": 0.2,
+          "motion_style": "normal",
+          "task": "stay",
+          "seated_probability": [
+            0.15,
+            0.85
+          ]
+        },
+        {
+          "scenario": "goal_walk",
+          "x": [
+            2.12,
+            2.62
+          ],
+          "start_y_m": 0.95,
+          "goal_x_m": [
+            2.15,
+            2.62
+          ],
+          "goal_y_m": -1.6,
+          "height_m": [
+            1.55,
+            1.94
+          ],
+          "start_ms": [
+            2400,
+            2600
+          ],
+          "speed_m_s": [
+            0.75,
+            1.45
+          ],
+          "body_radius_m": 0.23,
+          "motion_style": "normal"
+        },
+        {
+          "scenario": "goal_walk",
+          "x": [
+            2.12,
+            2.62
+          ],
+          "start_y_m": 0.95,
+          "goal_x_m": [
+            2.15,
+            2.62
+          ],
+          "goal_y_m": -1.6,
+          "height_m": [
+            1.55,
+            1.94
+          ],
+          "start_ms": [
+            4600,
+            4800
+          ],
+          "speed_m_s": [
+            0.75,
+            1.45
+          ],
+          "body_radius_m": 0.23,
+          "motion_style": "normal"
+        }
+      ],
+      "simulation_seconds": 11,
+      "fps": [
+        15,
+        30
+      ],
+      "pose": {
+        "image_bounded_joint_confidence": true
+      },
+      "cadence": {},
+      "camera": {},
+      "visibility": {},
+      "detector_artifacts": {},
+      "detector": {}
+    },
+    "variation_axes": [
+      "height_m",
+      "speed_m_s",
+      "motion_style/gait",
+      "trajectory/doorway position",
+      "actor timing and spacing",
+      "occlusion/crowding",
+      "camera source skew/cadence",
+      "detector confidence/drop/duplicate/merge",
+      "pose confidence/drop/corruption"
+    ],
+    "acceptance": [
+      "at least one deterministic synthetic seed reproduces the real failure mechanism before retraining",
+      "the family expands around the base case instead of encoding one exact recording",
+      "retrained model fixes the real case",
+      "independent synthetic and reviewed-real regressions do not worsen"
+    ]
+  },
+  "next_steps": [
+    "inspect the bounded real interval with dev.ps1 validate video inspect/zoom",
+    "describe the mechanism from bbox+pose+timing evidence",
+    "fill generator.actors scenario and ranges; add actors for crowding and supported perception profile overrides",
+    "use curriculum/train --family-spec with independent split seeds; real evidence is provenance only",
+    "prove the pre-training model fails on that synthetic family",
+    "expand variation axes, retrain, and rerun real plus synthetic regressions"
+  ]
+}

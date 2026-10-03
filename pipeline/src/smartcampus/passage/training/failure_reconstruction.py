@@ -281,6 +281,7 @@ def generate_family(spec: Mapping[str, Any], *, count: int, split: str, base_see
                 "entry_excursion_x_m", "entry_excursion_y_m",
                 "entry_source_y_m",
                 "start_y_m", "goal_x_m", "goal_y_m", "body_radius_m",
+                "task", "seated_probability",
             }:
                 raise ValueError("unknown actor fields; recorded boxes/poses are not synthetic parameters")
             scenario = params.get("scenario")
@@ -348,15 +349,23 @@ def generate_family(spec: Mapping[str, Any], *, count: int, split: str, base_see
                 raise ValueError("outside_wide_passby requires negative near_y_m")
             speed = _numeric(params.get("speed_m_s", 1.2), rng)
             if scenario == "goal_walk":
-                required = {"start_y_m", "goal_x_m", "goal_y_m"}
+                task = params.get("task", "move")
+                if task not in ("move", "stay"):
+                    raise ValueError("goal_walk task must be move or stay")
+                required = {"start_y_m"} if task == "stay" else {"start_y_m", "goal_x_m", "goal_y_m"}
                 if not required <= params.keys():
                     raise ValueError("goal_walk requires start_y_m, goal_x_m and goal_y_m")
-                walkers.append(GoalWalker(actor=actor, start=(actor.x, _numeric(params["start_y_m"], rng)),
-                    destination=(_numeric(params["goal_x_m"], rng), _numeric(params["goal_y_m"], rng)),
+                position = (actor.x, _numeric(params["start_y_m"], rng))
+                seated_probability = _numeric(params.get("seated_probability", 0), rng)
+                if not 0 <= seated_probability <= 1 or (seated_probability and task != "stay"):
+                    raise ValueError("seated_probability requires a stay task and probability 0..1")
+                actor = replace(actor, seated=rng.random() < seated_probability)
+                walkers.append(GoalWalker(actor=actor, start=position,
+                    destination=position if task == "stay" else (_numeric(params["goal_x_m"], rng), _numeric(params["goal_y_m"], rng)),
                     speed_m_s=speed, radius_m=_numeric(params.get("body_radius_m", 0.24), rng)))
                 actors.append(actor)
             else:
-                if {"start_y_m", "goal_x_m", "goal_y_m", "body_radius_m"} & params.keys():
+                if {"start_y_m", "goal_x_m", "goal_y_m", "body_radius_m", "task", "seated_probability"} & params.keys():
                     raise ValueError("floor start/goal fields require goal_walk")
                 actors.append(actor_at_speed(actor, speed))
             style = params.get("motion_style", "normal")

@@ -497,7 +497,7 @@ def test_scene_crossing_decoder_rejects_a_shallow_ripple_without_prominence() ->
 def test_scene_crossing_incremental_inference_matches_full_model() -> None:
     torch.manual_seed(23)
     model = SceneCrossingModel().eval()
-    people, people_mask, camera_meta = _random_inputs(80)
+    people, people_mask, camera_meta = _random_inputs(180)
 
     with torch.inference_mode():
         full_event = model(people, people_mask, camera_meta)
@@ -508,7 +508,7 @@ def test_scene_crossing_incremental_inference_matches_full_model() -> None:
                 people_mask[0, index],
                 camera_meta[0, index],
                 state,
-            ) for index in range(80)]
+            ) for index in range(180)]
         )
 
     assert torch.allclose(full_event[0], stepped_event, atol=1e-5, rtol=1e-5)
@@ -816,6 +816,25 @@ def test_scene_crossing_feature_stream_retains_recent_lost_tracklet_without_coun
     assert motion[0].item() == -1.0
     assert motion[1].item() == pytest.approx(1.0)
     assert frame.camera_meta[0, 3].item() == 0.0
+
+
+def test_scene_crossing_live_packing_does_not_overwrite_lost_pose() -> None:
+    stream = SceneCrossingFeatureStream()
+    old = PersonTrack(track_id=3, bbox=(100, 100, 300, 500), confidence=.8)
+    stream.observe_stream(slot_id="A", camera_role="inside", timestamp_ms=0,
+        frame_size=(1000, 1000), person_tracks=(old,),
+        tracker_lifecycle={"active_track_ids": [3], "lost_track_ids": []})
+    first = stream.advance(0)
+    assert first is not None
+    expected = first.people[0, 0, :BASE_PERSON_DIM].clone()
+    new = PersonTrack(track_id=4, bbox=(400, 300, 800, 990), confidence=.95)
+    stream.observe_stream(slot_id="A", camera_role="inside", timestamp_ms=250,
+        frame_size=(1000, 1000), person_tracks=(new,),
+        tracker_lifecycle={"active_track_ids": [4], "lost_track_ids": [3]})
+    frame = stream.advance(250)
+    assert frame is not None
+    assert torch.equal(frame.people[0, 1, :BASE_PERSON_DIM], expected)
+    assert torch.equal(first.people[0, 0, :BASE_PERSON_DIM], expected)
 
 
 def test_scene_crossing_feature_stream_retains_retired_fragment_beside_respawn() -> None:
@@ -2116,3 +2135,39 @@ def test_scene_crossing_noincrease_preservation_allows_lower_logits_only() -> No
 
     assert lower.item() == pytest.approx(0.0, abs=1e-6)
     assert higher.item() > 0.0
+
+
+def test_calibration_replays_live_settlement_and_cache_preserves_endpoints(tmp_path: Path) -> None:
+    from smartcampus.passage.training.curriculum import CurriculumWorld
+    from smartcampus.passage.training.crowded_worlds import CrowdedWorld
+    from smartcampus.passage.training.worlds import Actor
+    from smartcampus.passage.training.scene_crossing import (
+        _example_for_item, _example_to_cache, _example_from_cache, _events_for_logits,
+    )
+    from smartcampus.passage.training.train import samples_for_world
+    from smartcampus.passage.training.runtime_replay import replay_runtime_tape, settled_events_from_snapshot
+
+    world = CrowdedWorld("calibration-parity", "test", 73, "double_exit_close", (
+        Actor("subject", "exit", 2.35, 1.8, start_ms=0, end_ms=4500),
+    ))
+    item = CurriculumWorld("ordinary", world)
+    example = _example_for_item(item)
+    cached = _example_from_cache(_example_to_cache(example))
+    assert cached.endpoint_edges == example.endpoint_edges
+    assert any(edge.snapshot is not None for edges in cached.endpoint_edges for edge in edges)
+    logits = torch.full((len(example.timestamps_ms), len(DIRECTIONS), len(EVENT_LANES)), -10.0)
+    crossing = example.truth_events[0]
+    target = crossing.timestamp_ms + DECISION_DELAY_MS
+    index = next(i for i, timestamp in enumerate(example.timestamps_ms.tolist()) if timestamp >= target)
+    logits[index, DIRECTIONS.index("exit"), 0] = 10.0
+    # A second strong proposal has no unused handoff and must be rejected.
+    logits[min(index + 20, len(logits) - 1), DIRECTIONS.index("exit"), 0] = 10.0
+    by_timestamp = dict(zip(example.timestamps_ms.tolist(), logits.unbind(), strict=True))
+    runtime = SceneCrossingRuntime(checkpoint_path=_checkpoint(tmp_path / "parity.pt"), run_id=world.world_id)
+    runtime.model.forward_step = lambda *args, timestamp_ms, **kwargs: by_timestamp[timestamp_ms]
+    build = samples_for_world(item, start_observe_seconds=1.0)
+    live = tuple(settled_events_from_snapshot(replay_runtime_tape(runtime, build.tape), stream_id=world.world_id))
+    calibrated = _events_for_logits(cached, logits, thresholds=runtime.thresholds,
+                                   peak_prominence=runtime.peak_prominence)
+    assert len(live) == 1
+    assert calibrated == live

@@ -150,7 +150,7 @@ function Invoke-LocalSetup {
     }
 
     Write-Host "Installing SmartCampus local dependencies..."
-    Invoke-NativeChecked $venvPython @("-m", "pip", "install", "--disable-pip-version-check", "-e", ".[prototype,terminal,test]") "SmartCampus dependency install failed"
+    Invoke-NativeChecked $venvPython @("-m", "pip", "install", "--disable-pip-version-check", "-e", ".[prototype,terminal,test,simulation]") "SmartCampus dependency install failed"
     Invoke-NativeChecked $venvPython @("-m", "pip", "check", "--disable-pip-version-check") "Python dependency consistency check failed"
 
     Invoke-NativeChecked $venvPython @(

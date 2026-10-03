@@ -252,7 +252,7 @@
   },
   "passage": {
     "enabled": true,
-    "model_path": "pipeline/src/smartcampus/passage/scene_crossing_p043_dense_crowd_mixed_cadence.pt"
+    "model_path": "pipeline/src/smartcampus/passage/scene_crossing_p047_fresh_goal_worlds.pt"
   },
   "resources": {
     "memory_warning_mib": 1024,

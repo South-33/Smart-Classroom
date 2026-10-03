@@ -61,7 +61,10 @@ from smartcampus.passage.scene_crossing import (
     SAMPLE_HZ,
     SAMPLE_POLICY,
     TEMPORAL_NORMALIZATION,
-    SceneCrossingDecoder,
+    SceneCrossingFrame,
+    SceneCrossingSettlement,
+    _EndpointLifecycleEdge,
+    _EndpointTrackSnapshot,
     SceneCrossingFeatureStream,
     SceneCrossingModel,
     SceneCrossingResidualModel,
@@ -70,7 +73,7 @@ from smartcampus.passage.settlement import SettledEvent
 
 from .curriculum import DEFAULT_COUNTS, CurriculumCounts, build_curriculum
 from .failure_reconstruction import load_family_specs
-from .runtime_replay import replay_runtime_tape
+from .runtime_replay import replay_runtime_tape, settled_events_from_snapshot
 from .source_binding import sha256_file
 from .train import (
     _truth_events,
@@ -92,10 +95,11 @@ SUPERVISION_POLICIES = (
     SUPERVISION_CAUSAL_SUPPORT,
 )
 DEFAULT_SUPERVISION_POLICY = SUPERVISION_PHYSICAL_TRUTH
-EXAMPLE_CACHE_SCHEMA_VERSION = 7
+EXAMPLE_CACHE_SCHEMA_VERSION = 8
 _REPO_ROOT = Path(__file__).resolve().parents[5]
 _TRAIN_SOURCE_PATH = "pipeline/src/smartcampus/passage/training/train.py"
 _EXAMPLE_CACHE_SOURCE_PATHS = (
+    "pipeline/src/smartcampus/passage/training/crowd_motion.py",
     "pipeline/src/smartcampus/passage/training/crowded_worlds.py",
     "pipeline/src/smartcampus/passage/training/curriculum.py",
     "pipeline/src/smartcampus/passage/training/geometry.py",
@@ -125,6 +129,7 @@ class SceneCrossingExample:
     truth_events: tuple[TruthEvent, ...]
     observable_event_keys: frozenset[tuple[str, str, str, float]]
     lifecycle_events: torch.Tensor | None = None
+    endpoint_edges: tuple[tuple[_EndpointLifecycleEdge, ...], ...] = ()
 
 
 def _train_generation_contract_sha256() -> str:
@@ -234,6 +239,7 @@ def _example_to_cache(example: SceneCrossingExample) -> dict[str, Any]:
         "people_mask": example.people_mask,
         "camera_meta": example.camera_meta,
         "lifecycle_events": example.lifecycle_events,
+        "endpoint_edges": [[asdict(edge) for edge in edges] for edges in example.endpoint_edges],
         "truth_events": [
             (
                 event.world_id,
@@ -271,6 +277,9 @@ def _example_from_cache(
         people_mask=row["people_mask"],
         camera_meta=row["camera_meta"],
         lifecycle_events=row["lifecycle_events"],
+        endpoint_edges=tuple(tuple(_EndpointLifecycleEdge(**{
+            **edge, "snapshot": _EndpointTrackSnapshot(**edge["snapshot"]) if edge["snapshot"] is not None else None,
+        }) for edge in edges) for edges in row["endpoint_edges"]),
         event_labels=event_labels,
         event_supervision_mask=event_supervision_mask,
         truth_events=truth_events,
@@ -286,6 +295,8 @@ class _FeatureCollector:
     def __init__(self) -> None:
         self.features = SceneCrossingFeatureStream(capture_endpoint_lifecycle=True)
         self.frames = []
+        self.endpoint_edges = []
+        self._pending_edges = []
 
     def observe_stream(
         self,
@@ -299,19 +310,21 @@ class _FeatureCollector:
         tracker_lifecycle: Mapping[str, Any],
     ) -> None:
         del frame_index
-        self.features.observe_stream(
+        self._pending_edges.extend(self.features.observe_stream(
             slot_id=slot_id,
             camera_role=camera_role,
             timestamp_ms=timestamp_ms,
             frame_size=frame_size,
             person_tracks=person_tracks,
             tracker_lifecycle=tracker_lifecycle,
-        )
+        ))
 
     def advance(self, timestamp_ms: float) -> None:
         frame = self.features.advance(timestamp_ms)
         if frame is not None:
             self.frames.append(frame)
+            self.endpoint_edges.append(tuple(self._pending_edges))
+            self._pending_edges.clear()
 
     def snapshot(self) -> dict[str, Any]:
         return {"events": []}
@@ -572,6 +585,7 @@ def _example_for_item(
         people_mask=people_mask,
         camera_meta=camera_meta,
         lifecycle_events=lifecycle_events,
+        endpoint_edges=tuple(collector.endpoint_edges),
         event_labels=event_labels,
         event_supervision_mask=event_supervision_mask,
         truth_events=truth,
@@ -1277,9 +1291,17 @@ def _logits_for_examples(
             example.people.unsqueeze(0).to(device),
             example.people_mask.unsqueeze(0).to(device),
             example.camera_meta.unsqueeze(0).to(device),
+            None if example.lifecycle_events is None else example.lifecycle_events.unsqueeze(0).to(device),
         )
         output.append(event_logits[0].cpu())
     return output
+
+
+def _calibration_frames(example: SceneCrossingExample) -> tuple[SceneCrossingFrame, ...]:
+    return tuple(SceneCrossingFrame(timestamp_ms=timestamp, people=people,
+        people_mask=mask, camera_meta=meta)
+        for timestamp, people, mask, meta in zip(example.timestamps_ms.tolist(),
+            example.people.unbind(), example.people_mask.unbind(), example.camera_meta.unbind(), strict=True))
 
 
 def _events_for_logits(
@@ -1288,36 +1310,23 @@ def _events_for_logits(
     *,
     thresholds: tuple[tuple[float, float], ...],
     peak_prominence: float,
+    frames: Sequence[SceneCrossingFrame] | None = None,
+    probabilities=None,
 ) -> tuple[SettledEvent, ...]:
-    decoders = tuple(
-        SceneCrossingDecoder(
-            tuple(float(value) for value in lane_thresholds),
-            peak_prominence=float(peak_prominence),
-        )
-        for lane_thresholds in thresholds
-    )
-    output: list[SettledEvent] = []
-    event_index = 0
-    for index, timestamp in enumerate(example.timestamps_ms.tolist()):
-        for lane_index, decoder in enumerate(decoders):
-            for decoded in decoder.observe(
-                float(timestamp),
-                event_logits[index, :, lane_index],
-            ):
-                output.append(
-                    SettledEvent(
-                        stream_id=example.world_id,
-                        direction=decoded.direction,  # type: ignore[arg-type]
-                        emitted_at_ms=decoded.decision_timestamp_ms,
-                        evidence_ids=(
-                            f"{example.world_id}:{EVENT_LANES[lane_index]}:{event_index}",
-                        ),
-                        evidence_timestamps_ms=(decoded.evidence_timestamp_ms,),
-                        settlement="joint_scene",  # type: ignore[arg-type]
-                    )
-                )
-                event_index += 1
-    return tuple(output)
+    """Replay cached neural scores through production counting and settlement."""
+    frames = _calibration_frames(example) if frames is None else frames
+    probabilities = torch.sigmoid(event_logits.detach().cpu()).tolist() if probabilities is None else probabilities
+    if len(frames) != len(probabilities) or (example.endpoint_edges and len(example.endpoint_edges) != len(frames)):
+        raise ValueError("calibration frames, scores and lifecycle edges must align")
+    settlement = SceneCrossingSettlement(run_id=example.world_id, thresholds=thresholds,
+                                        peak_prominence=peak_prominence)
+    for index, (frame, scores) in enumerate(zip(frames, probabilities, strict=True)):
+        if example.endpoint_edges:
+            settlement._record_support_endpoint_lifecycle(example.endpoint_edges[index])
+        settlement.settle_frame(frame, scores)
+    if frames:
+        settlement.flush(frames[-1].timestamp_ms + settlement.settle_ms)
+    return tuple(settled_events_from_snapshot({"events": list(settlement._events)}, stream_id=example.world_id))
 
 
 def _evaluate_logits(
@@ -1326,6 +1335,8 @@ def _evaluate_logits(
     *,
     thresholds: tuple[tuple[float, float], ...],
     peak_prominence: float,
+    frames_rows=None,
+    probability_rows=None,
 ) -> dict[str, Any]:
     if len(examples) != len(logits_rows):
         raise ValueError("scene crossing example/logit counts differ")
@@ -1333,13 +1344,15 @@ def _evaluate_logits(
     truth = []
     observable = set()
     family_by_stream: dict[str, str] = {}
-    for example, event_logits in zip(examples, logits_rows, strict=True):
+    for index, (example, event_logits) in enumerate(zip(examples, logits_rows, strict=True)):
         events.extend(
             _events_for_logits(
                 example,
                 event_logits,
                 thresholds=thresholds,
                 peak_prominence=peak_prominence,
+                frames=None if frames_rows is None else frames_rows[index],
+                probabilities=None if probability_rows is None else probability_rows[index],
             )
         )
         truth.extend(example.truth_events)
@@ -1380,11 +1393,14 @@ def select_decoder(
 ) -> tuple[tuple[tuple[float, float], ...], float, list[dict[str, Any]]]:
     logits_rows = _logits_for_examples(model, examples, device=device)
     rows: list[dict[str, Any]] = []
-    primary_options = (0.45, 0.55, 0.65, 0.75)
+    frames_rows = [_calibration_frames(example) for example in examples]
+    probability_rows = [torch.sigmoid(logits).tolist() for logits in logits_rows]
+    primary_options = (0.25, 0.35, 0.45, 0.55, 0.65, 0.75)
     overflow_options = (0.35, 0.45, 0.55, 0.65, 0.75)
     prominence_options = (0.0, 0.05, 0.10, 0.15, 0.20, 0.25, 0.30)
 
     for primary_threshold in primary_options:
+        print(json.dumps({"phase": "full_runtime_decoder_grid", "primary_threshold": primary_threshold}), flush=True)
         for overflow_threshold in overflow_options:
             thresholds = (
                 (primary_threshold, primary_threshold),
@@ -1396,6 +1412,8 @@ def select_decoder(
                     logits_rows,
                     thresholds=thresholds,
                     peak_prominence=peak_prominence,
+                    frames_rows=frames_rows,
+                    probability_rows=probability_rows,
                 )
                 confusion = metrics["confusion"]
                 rows.append(
@@ -1831,7 +1849,7 @@ def main(argv: Sequence[str] | None = None) -> None:
             dev_examples,
             device=device,
         )
-        decoder_selection = "minimum_dev_fp_plus_fn_then_early_wrong_duplicate"
+        decoder_selection = "minimum_synthetic_full_runtime_fp_plus_fn_then_early_wrong_duplicate"
     else:
         thresholds, peak_prominence = _decoder_settings_from_checkpoint(
             args.reuse_decoder_from

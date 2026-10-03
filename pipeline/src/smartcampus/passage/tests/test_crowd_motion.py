@@ -7,6 +7,7 @@ from smartcampus.passage.training.crowd_motion import GoalWalker, simulate_goal_
 from smartcampus.passage.training.worlds import Actor, CrowdedWorld, Scene, actor_state, truth_for_crowded_world
 from smartcampus.passage.training.failure_reconstruction import build_failure_spec, generate_family
 from smartcampus.passage.training.train import samples_for_world
+from smartcampus.passage.training.motion import MotionStyle, articulated_actor_frame
 
 
 def _walker(index, start, goal, speed=1.2):
@@ -85,3 +86,19 @@ def test_dynamic_family_uses_existing_bbox_pose_and_tracker_path():
     # Changing a real provenance label must not change the simulated population.
     spec["real_evidence"]["truth"] = "no_crossing"
     assert item == next(generate_family(spec, count=1, split="unit", base_seed=5))
+
+
+def test_goal_walk_gait_stops_after_arrival_and_seated_body_matches_its_surface():
+    actor = simulate_goal_walkers([_walker(0, (2.35, 1.2), (2.35, -1))], seed=7, seconds=10)[0]
+    style = MotionStyle("normal")
+    moving = articulated_actor_frame(actor, timestamp_ms=1500, style=style)
+    first = articulated_actor_frame(actor, timestamp_ms=8000, style=style)
+    second = articulated_actor_frame(actor, timestamp_ms=9000, style=style)
+    assert moving is not None and first is not None and second is not None
+    assert first.center == second.center
+    assert first.keypoints[13:] == second.keypoints[13:]
+    assert moving.keypoints[15][1] - moving.center[1] != pytest.approx(0)
+    seated = articulated_actor_frame(replace(actor, seated=True), timestamp_ms=8000, style=style)
+    assert seated.keypoints[0][2] < first.keypoints[0][2] - .3
+    assert seated.keypoints[11][2] == pytest.approx(seated.keypoints[13][2], abs=.04)
+    assert all(p in seated.surface_points for p in seated.keypoints)

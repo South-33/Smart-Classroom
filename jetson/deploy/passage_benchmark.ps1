@@ -12,7 +12,7 @@ Use it when you want Jetson evidence without changing the live pilot. Its output
 off-path benchmark evidence, not a live-service result.
 
 .EXAMPLE
-.\dev.ps1 jetson passage-benchmark -Output output/passage/jetson/candidate.json --scene-crossing-model pipeline/src/smartcampus/passage/scene_crossing_p043_dense_crowd_mixed_cadence.pt --scale 0.02
+.\dev.ps1 jetson passage-benchmark -Output output/passage/jetson/candidate.json --scene-crossing-model pipeline/src/smartcampus/passage/scene_crossing_p047_fresh_goal_worlds.pt --scale 0.02
 #>
 param(
     [string]$Output,
@@ -68,8 +68,16 @@ $remoteArchive = "/tmp/smartcampus-passage-current-$id.tar.gz"
 $remoteStage = "/tmp/smartcampus-passage-current-$id"
 $remoteReport = "/tmp/smartcampus-passage-current-$id.json"
 $remoteTarget = "$($JetsonDefaults.User)@$($JetsonDefaults.HostName)"
+$preparedRelative = "output/passage/jetson/prepared-$id.json.gz"
+$preparedPath = Join-Path $repoRoot $preparedRelative
 
 try {
+    # Native pedestrian simulation belongs on the development host. Replay the
+    # exact generated observations on ARM, without installing training tools.
+    $localPython = Join-Path $repoRoot ".venv/Scripts/python.exe"
+    & $localPython -m smartcampus.passage.training.synthetic_runtime_evaluation @EvaluationArgs `
+        --prepare-only $preparedPath --report $outputPath
+    if ($LASTEXITCODE -ne 0) { throw "Could not prepare the synthetic Passage benchmark observations." }
     Push-Location $repoRoot
     try {
         & tar -czf $archive `
@@ -77,6 +85,8 @@ try {
             --exclude="pipeline/src/smartcampus/person/models" `
             --exclude="*/__pycache__" `
             pipeline/src/smartcampus `
+            pipeline/validation/reconstructions `
+            $preparedRelative `
             config.json `
             dev.ps1
         if ($LASTEXITCODE -ne 0) {
@@ -103,7 +113,7 @@ try {
         "mkdir -p $(Quote-BashArgument $remoteStage)",
         "tar -xzf $(Quote-BashArgument $remoteArchive) -C $(Quote-BashArgument $remoteStage)",
         "cd $(Quote-BashArgument $remoteStage)",
-        "PYTHONPATH=$(Quote-BashArgument "$remoteStage/pipeline/src") nice -n $Nice $(Quote-BashArgument $remotePython) -m smartcampus.passage.training.synthetic_runtime_evaluation $($quotedArgs -join ' ') --report $(Quote-BashArgument $remoteReport)"
+        "PYTHONPATH=$(Quote-BashArgument "$remoteStage/pipeline/src") nice -n $Nice $(Quote-BashArgument $remotePython) -m smartcampus.passage.training.synthetic_runtime_evaluation $($quotedArgs -join ' ') --prepared-dataset $(Quote-BashArgument $preparedRelative) --report $(Quote-BashArgument $remoteReport)"
     ) -join "`n"
     Invoke-JetsonSshScript -ScriptText $command -FailureMessage "Off-path Passage benchmark failed"
 
@@ -124,6 +134,9 @@ try {
     Write-Host "  Report SHA-256:         $hash"
 }
 finally {
+    if (Test-Path -LiteralPath $preparedPath) {
+        Remove-Item -Force -LiteralPath $preparedPath
+    }
     if (Test-Path -LiteralPath $archive) {
         Remove-Item -Force -LiteralPath $archive
     }

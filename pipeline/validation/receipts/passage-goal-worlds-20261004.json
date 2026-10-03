@@ -1,0 +1,2381 @@
+{
+  "schema_version": 1,
+  "date": "2026-10-04",
+  "decision": "Retain P047 fresh synthetic training on goal-driven crowds with full production-settlement calibration and execution optimizations; preserve V46 architecture and the capped counting feature contract.",
+  "data_policy": "Synthetic observations only for optimization, epoch selection and operating settings. Real recordings informed mechanisms and accepted/rejected frozen candidates; no real trace was replayed into training.",
+  "evaluation_limits": [
+    "These recordings are evaluation evidence, not an untouched final statistical test set after candidate comparisons.",
+    "Recall and precision describe reviewed spans; filtered footage is not negative truth. Predictions outside reviewed coverage remain unlabelled.",
+    "The quality goals of 99% precision and 95% recall are not met.",
+    "Jetson performance claims have measured warm and loaded scopes. The original 5 ms target is retired; the lower 7/10 ms development allocation preserves capacity for enrollment, which was not exercised by these probes."
+  ],
+  "benchmark_coverage": {
+    "review_packages": 223,
+    "scorable_sessions": 219,
+    "aggregate_sessions": 197,
+    "all_crossings": 229,
+    "aggregate_crossings": 226,
+    "all_negative_intervals": 152,
+    "aggregate_negative_intervals": 132,
+    "canonical_manifest": {
+      "path": "pipeline/validation/ground_truth/passage_current_real_benchmark.json",
+      "sha256": "99aa2f4b3a825fa1c20c8b33aa136fb48121b4ff4586c009481180296a2036f1"
+    },
+    "frozen_manifest": {
+      "path": "output/passage/improvement-20261003-expanded-manifest.json",
+      "sha256": "99aa2f4b3a825fa1c20c8b33aa136fb48121b4ff4586c009481180296a2036f1"
+    },
+    "audit_valid": true,
+    "audit_errors": [],
+    "audit_warnings": [],
+    "diagnostic_crossing_sessions": [
+      {
+        "session_id": "20260929_075338_f79982f8",
+        "truth_events": 1,
+        "minimum_source_fps": 2.0
+      },
+      {
+        "session_id": "20261002_133111_c170c310",
+        "truth_events": 1,
+        "minimum_source_fps": 2.0
+      },
+      {
+        "session_id": "20261002_152626_d5837fc9",
+        "truth_events": 1,
+        "minimum_source_fps": 2.0
+      }
+    ],
+    "four_unscorable_packages": [
+      "20260926_083023_a5788f50",
+      "20261001_072403_a5352807",
+      "20261001_082835_3c0e7f7c",
+      "20261001_120652_e7577014"
+    ],
+    "unscorable_reason": "Completed visual sweeps, no findings or reviewed intervals; insufficient-evidence deferred intervals only. All 229 saved crossing labels are benchmarked.",
+    "archive_status_note": "Latest status reports one pending September 26 session; this claim covers saved reviewed labels, not exhaustive archive completion."
+  },
+  "diagnosis": {
+    "original_core_misses": {
+      "weak_score_crowd_at_least_five": 57,
+      "weak_score_sparse": 18,
+      "above_threshold_sparse": 4,
+      "above_threshold_crowded": 1
+    },
+    "admission": "In the two worst crowded exit recordings, manually reviewed crossers were admitted on at least 81.9% of their observed inside frames. Top-eight clipping is possible elsewhere but does not explain these misses by itself.",
+    "feature_mismatch": "Old uniformly low pose confidence and crowded rooms unlike the real observations were concrete gaps. New visibility semantics still overstate visible lower-body and detector confidence and underrepresent faces of stationary people.",
+    "architecture": "Same 209348 parameters, 93-D person tokens and V46 two-lane scene model. Evidence supports data/calibration changes before another architecture.",
+    "counting": "Uncapped support settlement added five core false events without recovering crossings; reverted. Calibration now uses the shared full runtime settlement, including endpoint lifecycle."
+  },
+  "reuse": {
+    "pedestrian_simulator": {
+      "name": "JuPedSim",
+      "version": "1.4.2",
+      "model": "CollisionFreeSpeedModelV3",
+      "license": "LGPL-3.0-or-later, unmodified optional development dependency",
+      "sources": [
+        "https://www.jupedsim.org/stable/",
+        "https://github.com/PedestrianDynamics/jupedsim",
+        "https://pypi.org/project/jupedsim/"
+      ]
+    },
+    "alternatives_researched": [
+      "https://doi.org/10.1103/PhysRevE.51.4282",
+      "https://gamma-web.iacs.umd.edu/ORCA/",
+      "https://github.com/sybrenstuvel/Python-RVO2"
+    ],
+    "choice": "Native routing, walls and avoidance reused rather than maintaining a bespoke planner. Python-RVO2 requires source-build tooling; JuPedSim provides a host wheel and a small adapter.",
+    "existing_owners": "Distance-driven articulation, seated body projection, two-camera visibility, perception noise, full-frame pose matching and SFSORT stay in Passage. No ReID, raw-pixel network, new tracker or Jetson simulator dependency.",
+    "scope": "6-16 independent starts/goals, bounded room/hallway and partition opening. Collision avoidance, completed trips standing in the world, actual traversal truth. Spawn waits for clearance; a task starts by spawning, not by a visible waiting phase. No furniture simulation."
+  },
+  "training": {
+    "train": {
+      "families": {
+        "archive_failure": 48,
+        "continuous_stream": 24,
+        "crowded": 72,
+        "dense_crowd": 128,
+        "handoff_robustness": 64,
+        "local_multiplicity": 96,
+        "mirrored_crowded": 72,
+        "multi_crossing": 64,
+        "ordinary": 96,
+        "reconstruction:classroom-hallway-independent-activity": 48,
+        "reconstruction:crowded-room-entry-crossing": 48,
+        "reconstruction:crowded-room-entry-independent-activity": 48,
+        "reconstruction:crowded-room-exit-crossing": 48,
+        "reconstruction:crowded-room-exit-independent-activity": 48,
+        "reverse_edge_negative": 24,
+        "slow_out_and_back": 24
+      },
+      "ignored_supervision_values": 0,
+      "observable_truth_events": 966,
+      "peak_targets": {
+        "overflow": {
+          "entry": 35,
+          "exit": 37
+        },
+        "primary": {
+          "entry": 474,
+          "exit": 493
+        }
+      },
+      "supervised_truth_events": 1039,
+      "ticks": 216291,
+      "truth_events": 1039,
+      "unobservable_truth_by_family": {
+        "crowded": 5,
+        "dense_crowd": 9,
+        "local_multiplicity": 10,
+        "mirrored_crowded": 10,
+        "multi_crossing": 37,
+        "ordinary": 1,
+        "reconstruction:crowded-room-entry-crossing": 1
+      },
+      "unobservable_truth_events": 73,
+      "unsupervised_truth_events": 0,
+      "worlds": 952
+    },
+    "dev": {
+      "families": {
+        "archive_failure": 18,
+        "continuous_stream": 8,
+        "crowded": 27,
+        "dense_crowd": 48,
+        "handoff_robustness": 24,
+        "local_multiplicity": 32,
+        "mirrored_crowded": 27,
+        "multi_crossing": 24,
+        "ordinary": 36,
+        "reconstruction:classroom-hallway-independent-activity": 18,
+        "reconstruction:crowded-room-entry-crossing": 18,
+        "reconstruction:crowded-room-entry-independent-activity": 18,
+        "reconstruction:crowded-room-exit-crossing": 18,
+        "reconstruction:crowded-room-exit-independent-activity": 18,
+        "reverse_edge_negative": 9,
+        "slow_out_and_back": 9
+      },
+      "ignored_supervision_values": 0,
+      "observable_truth_events": 363,
+      "peak_targets": {
+        "overflow": {
+          "entry": 15,
+          "exit": 14
+        },
+        "primary": {
+          "entry": 174,
+          "exit": 181
+        }
+      },
+      "supervised_truth_events": 384,
+      "ticks": 80635,
+      "truth_events": 384,
+      "unobservable_truth_by_family": {
+        "crowded": 2,
+        "local_multiplicity": 1,
+        "mirrored_crowded": 2,
+        "multi_crossing": 12,
+        "reconstruction:crowded-room-entry-crossing": 3,
+        "reconstruction:crowded-room-exit-crossing": 1
+      },
+      "unobservable_truth_events": 21,
+      "unsupervised_truth_events": 0,
+      "worlds": 352
+    },
+    "settings": {
+      "adaptation": {
+        "base_frozen": false,
+        "kind": "shared_parameter_finetune",
+        "residual_adapter_hidden": null
+      },
+      "batch_size": 16,
+      "data_policy": "synthetic_only",
+      "decoder_calibration_only": false,
+      "decoder_selection": "minimum_synthetic_full_runtime_fp_plus_fn_then_early_wrong_duplicate",
+      "dev_continuous_stream": 8,
+      "dev_dense_crowd": 48,
+      "dev_handoff_robustness": 24,
+      "dev_local_multiplicity": 32,
+      "dev_multi_crossing": 24,
+      "dev_reconstruction_worlds_per_family": 18,
+      "dev_scale": 0.03,
+      "dev_seed": 202610036,
+      "epoch_selection": "minimum_synthetic_dev_focal_loss",
+      "epochs": 32,
+      "event_focal_gamma": 2.0,
+      "event_heatmap_negative_beta": 4.0,
+      "event_heatmap_radius_ms": 225.0,
+      "event_heatmap_sigma_ms": 75.0,
+      "event_lane_reuse_ms": 600.0,
+      "event_lane_target_policy": "oldest_reusable_lane_then_oldest_lane",
+      "event_loss": "reusable_two_lane_temporal_heatmap_focal_hard_negative_weighted",
+      "event_observability_contract": "physical_truth",
+      "event_runtime_support_policy": "directional_count_edges_entry_source_motion_qualified_plus_balanced_counterflow",
+      "event_supervision_policy": "physical_truth_fixed_delay",
+      "event_support_lookback_ms": 6300.0,
+      "event_support_max_delay_ms": 3000.0,
+      "event_support_role_slack_ms": 300.0,
+      "event_target_min_delay_ms": 700.0,
+      "hard_negative_sequence_weight": 2.0,
+      "initialization_policy": "deterministic_random",
+      "learning_rate": 0.0008,
+      "model_seed": 202610035,
+      "reconstruction_case_ids": [
+        "classroom-hallway-independent-activity",
+        "crowded-room-entry-crossing",
+        "crowded-room-entry-independent-activity",
+        "crowded-room-exit-crossing",
+        "crowded-room-exit-independent-activity"
+      ],
+      "reconstruction_specs_sha256": {
+        "classroom-hallway-independent-activity": "65e5e348a694e6236b9570cff59a311b9dc1a0424afac8cc969a5f659aaf9024",
+        "crowded-room-entry-crossing": "6e38537a2fe93ca51167856927e6536e99ea8aca43a642a7e7be5998c9232432",
+        "crowded-room-entry-independent-activity": "ae7bd926a5700fb5683b7368b6d30c4365c9fa0540c856d0c2368a3e37258e92",
+        "crowded-room-exit-crossing": "fa819e58e8f81f774cd5a767d8a1805bc3d775f68d834e3c228c91eb2129c63a",
+        "crowded-room-exit-independent-activity": "9fede0e4208a49a6c13c1c3967b429e22d40a61aee6179cfa2065f3d09893eb8"
+      },
+      "selected_dev_loss": 0.004427964277097422,
+      "selected_epoch": 9,
+      "source_fps_domain_randomization": {
+        "explicit_family_fps_preserved": true,
+        "policy": "deterministic_world_assignment_v1",
+        "values": [
+          15.0,
+          20.0,
+          30.0
+        ]
+      },
+      "source_function_preservation": {
+        "policy": "disabled",
+        "source_model": null,
+        "weight": 0.0
+      },
+      "source_model": null,
+      "source_training": null,
+      "train_continuous_stream": 24,
+      "train_dense_crowd": 128,
+      "train_handoff_robustness": 64,
+      "train_local_multiplicity": 96,
+      "train_multi_crossing": 64,
+      "train_reconstruction_worlds_per_family": 48,
+      "train_scale": 0.08,
+      "train_seed": 202610035,
+      "window_policy": "production_joint_feature_clock"
+    },
+    "architecture": {
+      "base_person_dim": 68,
+      "camera_meta_dim": 4,
+      "camera_roles": [
+        "inside",
+        "outside"
+      ],
+      "decision_delay_ms": 700.0,
+      "decoder_policy": "independent_lane_sigmoid_local_peak_with_min_peak_prominence",
+      "dilations": [
+        1,
+        2,
+        4,
+        8,
+        16,
+        32
+      ],
+      "event_lane_reuse_ms": 600.0,
+      "event_lanes": [
+        "primary",
+        "overflow"
+      ],
+      "lost_tracklet_max_age_ms": 1500.0,
+      "lost_tracklet_policy": "recent_lost_sfsort_tokens_motion_marker",
+      "max_camera_age_ms": 300.0,
+      "max_people": 8,
+      "max_track_states_per_slot": 32,
+      "motion_dim": 25,
+      "motion_history_max_states": 48,
+      "motion_horizons_ms": [
+        250.0,
+        750.0,
+        1250.0
+      ],
+      "motion_max_gap_ms": 1500.0,
+      "output_contract": "directional_reusable_two_lane_binary_logits",
+      "peak_prominence": 0.25,
+      "peak_refractory_ms": 150.0,
+      "person_dim": 93,
+      "person_embed_dim": 32,
+      "person_pooling": "sum_mean_max_plus_learned_set_slots",
+      "person_set_slots": 4,
+      "sample_hz": 20.0,
+      "sample_policy": "phase_locked_latest_only",
+      "temporal_normalization": "per_timestep_layernorm"
+    },
+    "parameters": 209348,
+    "selected_thresholds": [
+      [
+        0.45,
+        0.45
+      ],
+      [
+        0.45,
+        0.45
+      ]
+    ],
+    "selected_peak_prominence": 0.25,
+    "selected_full_runtime_dev": {
+      "by_family": {
+        "archive_failure": {
+          "fn": 1,
+          "fp": 0,
+          "tp": 17
+        },
+        "continuous_stream": {
+          "fn": 2,
+          "fp": 0,
+          "tp": 14
+        },
+        "crowded": {
+          "fn": 3,
+          "fp": 2,
+          "tp": 30
+        },
+        "dense_crowd": {
+          "fn": 22,
+          "fp": 1,
+          "tp": 29
+        },
+        "handoff_robustness": {
+          "fn": 1,
+          "fp": 0,
+          "tp": 11
+        },
+        "local_multiplicity": {
+          "fn": 5,
+          "fp": 1,
+          "tp": 39
+        },
+        "mirrored_crowded": {
+          "fn": 1,
+          "fp": 0,
+          "tp": 32
+        },
+        "multi_crossing": {
+          "fn": 8,
+          "fp": 1,
+          "tp": 64
+        },
+        "ordinary": {
+          "fn": 1,
+          "fp": 0,
+          "tp": 14
+        },
+        "reconstruction:classroom-hallway-independent-activity": {
+          "fn": 0,
+          "fp": 0,
+          "tp": 0
+        },
+        "reconstruction:crowded-room-entry-crossing": {
+          "fn": 8,
+          "fp": 0,
+          "tp": 28
+        },
+        "reconstruction:crowded-room-entry-independent-activity": {
+          "fn": 0,
+          "fp": 0,
+          "tp": 0
+        },
+        "reconstruction:crowded-room-exit-crossing": {
+          "fn": 1,
+          "fp": 0,
+          "tp": 35
+        },
+        "reconstruction:crowded-room-exit-independent-activity": {
+          "fn": 0,
+          "fp": 0,
+          "tp": 0
+        },
+        "reverse_edge_negative": {
+          "fn": 0,
+          "fp": 0,
+          "tp": 0
+        },
+        "slow_out_and_back": {
+          "fn": 0,
+          "fp": 0,
+          "tp": 18
+        }
+      },
+      "duplicates": 4,
+      "early_predictions": 0,
+      "f1": 0.9194444444444444,
+      "fn": 53,
+      "fp": 5,
+      "latency_ms": {
+        "early_predictions": 0,
+        "max": 3122.861430207813,
+        "min": 56.81310355115602,
+        "p50": 785.0523778367801,
+        "p95": 1247.5207007177346
+      },
+      "overflow_threshold": 0.45,
+      "peak_prominence": 0.25,
+      "precision": 0.9851190476190477,
+      "primary_threshold": 0.45,
+      "recall": 0.8619791666666666,
+      "tp": 331,
+      "wrong_direction": 1
+    },
+    "physical_goal_worlds": {
+      "train": 368,
+      "dev": 138
+    },
+    "remaining_worlds": "Analytic stress/control families retained for broad regression coverage; all feature datasets regenerated under the new observation envelope. Feature caches are source-bound, not an accumulating unversioned synthetic corpus.",
+    "metadata_note": "The historical adaptation.kind string says shared_parameter_finetune; source_model=null and initialization_policy=deterministic_random establish that this run started fresh.",
+    "causal_limit": "Initialization, learning rate, epoch budget, data and calibration changed together; the real gain does not isolate any one contribution."
+  },
+  "real_results": {
+    "baseline_model": {
+      "path": "output\\passage\\scene-crossing-p043-baseline-retained.pt",
+      "sha256": "92ebb90958fa36b263039b2a3f5fc910b27bbe8471f589dd04f0671064618ac9"
+    },
+    "retained_model": {
+      "path": "pipeline\\src\\smartcampus\\passage\\scene_crossing_p047_fresh_goal_worlds.pt",
+      "sha256": "1904436135dce14ab6faf861c585b9ba7ba58e76f5004aeb7d441e38cad7067a"
+    },
+    "before": {
+      "ambiguous_emitted_events": 0,
+      "duplicates": 4,
+      "emitted_events": 177,
+      "f1": 0.718919,
+      "fn": 93,
+      "fp": 11,
+      "precision_on_reviewed_event_coverage": 0.923611,
+      "recall": 0.588496,
+      "tp": 133,
+      "truth_events": 226,
+      "unlabelled_emitted_events": 33,
+      "wrong_direction": 0
+    },
+    "after": {
+      "ambiguous_emitted_events": 0,
+      "duplicates": 3,
+      "emitted_events": 194,
+      "f1": 0.776042,
+      "fn": 77,
+      "fp": 9,
+      "precision_on_reviewed_event_coverage": 0.943038,
+      "recall": 0.659292,
+      "tp": 149,
+      "truth_events": 226,
+      "unlabelled_emitted_events": 36,
+      "wrong_direction": 2
+    },
+    "original_core": {
+      "before": {
+        "tp": 90,
+        "fp": 8,
+        "fn": 80,
+        "duplicates": 4,
+        "wrong_direction": 0,
+        "truth_events": 170
+      },
+      "after": {
+        "tp": 105,
+        "fp": 8,
+        "fn": 65,
+        "duplicates": 3,
+        "wrong_direction": 2,
+        "truth_events": 170
+      }
+    },
+    "later_days": {
+      "before": {
+        "tp": 43,
+        "fp": 3,
+        "fn": 13,
+        "duplicates": 0,
+        "wrong_direction": 0,
+        "truth_events": 56
+      },
+      "after": {
+        "tp": 44,
+        "fp": 1,
+        "fn": 12,
+        "duplicates": 0,
+        "wrong_direction": 0,
+        "truth_events": 56
+      }
+    },
+    "by_day": {
+      "20260923": {
+        "before": {
+          "tp": 22,
+          "fp": 2,
+          "fn": 19,
+          "duplicates": 2,
+          "wrong_direction": 0,
+          "truth_events": 41
+        },
+        "after": {
+          "tp": 21,
+          "fp": 1,
+          "fn": 20,
+          "duplicates": 1,
+          "wrong_direction": 0,
+          "truth_events": 41
+        }
+      },
+      "20260925": {
+        "before": {
+          "tp": 10,
+          "fp": 2,
+          "fn": 1,
+          "duplicates": 1,
+          "wrong_direction": 0,
+          "truth_events": 11
+        },
+        "after": {
+          "tp": 8,
+          "fp": 0,
+          "fn": 3,
+          "duplicates": 0,
+          "wrong_direction": 0,
+          "truth_events": 11
+        }
+      },
+      "20260926": {
+        "before": {
+          "tp": 16,
+          "fp": 1,
+          "fn": 25,
+          "duplicates": 0,
+          "wrong_direction": 0,
+          "truth_events": 41
+        },
+        "after": {
+          "tp": 20,
+          "fp": 3,
+          "fn": 21,
+          "duplicates": 1,
+          "wrong_direction": 1,
+          "truth_events": 41
+        }
+      },
+      "20260928": {
+        "before": {
+          "tp": 11,
+          "fp": 0,
+          "fn": 1,
+          "duplicates": 0,
+          "wrong_direction": 0,
+          "truth_events": 12
+        },
+        "after": {
+          "tp": 11,
+          "fp": 0,
+          "fn": 1,
+          "duplicates": 0,
+          "wrong_direction": 0,
+          "truth_events": 12
+        }
+      },
+      "20260929": {
+        "before": {
+          "tp": 31,
+          "fp": 3,
+          "fn": 34,
+          "duplicates": 1,
+          "wrong_direction": 0,
+          "truth_events": 65
+        },
+        "after": {
+          "tp": 45,
+          "fp": 4,
+          "fn": 20,
+          "duplicates": 1,
+          "wrong_direction": 1,
+          "truth_events": 65
+        }
+      },
+      "20260930": {
+        "before": {
+          "tp": 10,
+          "fp": 0,
+          "fn": 3,
+          "duplicates": 0,
+          "wrong_direction": 0,
+          "truth_events": 13
+        },
+        "after": {
+          "tp": 11,
+          "fp": 0,
+          "fn": 2,
+          "duplicates": 0,
+          "wrong_direction": 0,
+          "truth_events": 13
+        }
+      },
+      "20261001": {
+        "before": {
+          "tp": 22,
+          "fp": 3,
+          "fn": 10,
+          "duplicates": 0,
+          "wrong_direction": 0,
+          "truth_events": 32
+        },
+        "after": {
+          "tp": 25,
+          "fp": 1,
+          "fn": 7,
+          "duplicates": 0,
+          "wrong_direction": 0,
+          "truth_events": 32
+        }
+      },
+      "20261002": {
+        "before": {
+          "tp": 11,
+          "fp": 0,
+          "fn": 0,
+          "duplicates": 0,
+          "wrong_direction": 0,
+          "truth_events": 11
+        },
+        "after": {
+          "tp": 8,
+          "fp": 0,
+          "fn": 3,
+          "duplicates": 0,
+          "wrong_direction": 0,
+          "truth_events": 11
+        }
+      }
+    },
+    "targeted_eight_exit_case": {
+      "before": {
+        "ambiguous_emitted_events": 0,
+        "duplicates": 0,
+        "emitted_events": 0,
+        "f1": null,
+        "fn": 8,
+        "fp": 0,
+        "precision_on_reviewed_event_coverage": null,
+        "recall": 0.0,
+        "tp": 0,
+        "truth_events": 8,
+        "unlabelled_emitted_events": 0,
+        "wrong_direction": 0
+      },
+      "after": {
+        "ambiguous_emitted_events": 0,
+        "duplicates": 0,
+        "emitted_events": 5,
+        "f1": 0.769231,
+        "fn": 3,
+        "fp": 0,
+        "precision_on_reviewed_event_coverage": 1.0,
+        "recall": 0.625,
+        "tp": 5,
+        "truth_events": 8,
+        "unlabelled_emitted_events": 0,
+        "wrong_direction": 0
+      }
+    },
+    "gained_crossings": [
+      {
+        "session_id": "20260923_075209_87c0284c",
+        "event_id": "exit-00002600-00004667"
+      },
+      {
+        "session_id": "20260923_090435_ae250d5b",
+        "event_id": "entry-00029933-00032333"
+      },
+      {
+        "session_id": "20260923_092235_e297fbb6",
+        "event_id": "entry-00028133-00030733"
+      },
+      {
+        "session_id": "20260926_083147_f264d15d",
+        "event_id": "exit-00029867-00030933"
+      },
+      {
+        "session_id": "20260926_085531_43989622",
+        "event_id": "entry-00032200-00033800"
+      },
+      {
+        "session_id": "20260926_085531_43989622",
+        "event_id": "entry-00034200-00035267"
+      },
+      {
+        "session_id": "20260926_085631_7cea1b22",
+        "event_id": "exit-00004067-00005667"
+      },
+      {
+        "session_id": "20260926_090154_25efd59b",
+        "event_id": "entry-00003067-00003933"
+      },
+      {
+        "session_id": "20260926_095410_069d71e1",
+        "event_id": "exit-00002333-00004400"
+      },
+      {
+        "session_id": "20260926_095507_45176e5b",
+        "event_id": "entry-00025867-00028400"
+      },
+      {
+        "session_id": "20260926_100059_24f86057",
+        "event_id": "exit-00013600-00016400"
+      },
+      {
+        "session_id": "20260926_101050_3958a246",
+        "event_id": "exit-00008533-00010067"
+      },
+      {
+        "session_id": "20260926_103146_a2f5d2ee",
+        "event_id": "exit-00002867-00003667"
+      },
+      {
+        "session_id": "20260929_065632_ace1eb7e",
+        "event_id": "entry-00002933-00004600"
+      },
+      {
+        "session_id": "20260929_071405_64a40155",
+        "event_id": "entry-00001667-00003933"
+      },
+      {
+        "session_id": "20260929_071626_2ae1dd99",
+        "event_id": "entry-00002000-00004400"
+      },
+      {
+        "session_id": "20260929_072529_74ff9678",
+        "event_id": "entry-00002000-00004067"
+      },
+      {
+        "session_id": "20260929_072908_75a0d8d9",
+        "event_id": "entry-00002533-00004400"
+      },
+      {
+        "session_id": "20260929_072908_75a0d8d9",
+        "event_id": "entry-00003867-00005733"
+      },
+      {
+        "session_id": "20260929_075309_a3e6b990",
+        "event_id": "entry-00001333-00003067"
+      },
+      {
+        "session_id": "20260929_081035_b226c63f",
+        "event_id": "entry-00145333-00147400"
+      },
+      {
+        "session_id": "20260929_084635_5a16453e",
+        "event_id": "exit-00135333-00137067"
+      },
+      {
+        "session_id": "20260929_084635_5a16453e",
+        "event_id": "exit-00155667-00157733"
+      },
+      {
+        "session_id": "20260929_084635_5a16453e",
+        "event_id": "exit-00164667-00166733"
+      },
+      {
+        "session_id": "20260929_084635_5a16453e",
+        "event_id": "exit-00196667-00198733"
+      },
+      {
+        "session_id": "20260929_084635_5a16453e",
+        "event_id": "exit-00229667-00231733"
+      },
+      {
+        "session_id": "20260929_085735_151476de",
+        "event_id": "exit-00039000-00040867"
+      },
+      {
+        "session_id": "20260929_090342_126b2373",
+        "event_id": "exit-00020667-00022400"
+      },
+      {
+        "session_id": "20260929_102235_7652d850",
+        "event_id": "exit-00192667-00194067"
+      },
+      {
+        "session_id": "20260929_102235_7652d850",
+        "event_id": "exit-00196667-00198067"
+      },
+      {
+        "session_id": "20260930_065943_a7974f40",
+        "event_id": "entry-00003667-00005067"
+      },
+      {
+        "session_id": "20260930_081635_31045742",
+        "event_id": "exit-00193333-00195067"
+      },
+      {
+        "session_id": "20261001_072825_ea36124f",
+        "event_id": "exit-00011667-00013067"
+      },
+      {
+        "session_id": "20261001_073012_609c24ff",
+        "event_id": "entry-00001000-00002400"
+      },
+      {
+        "session_id": "20261001_083435_7351d296",
+        "event_id": "exit-00274667-00276067"
+      },
+      {
+        "session_id": "20261001_100435_aff2beb5",
+        "event_id": "exit-00078000-00079067"
+      }
+    ],
+    "lost_crossings": [
+      {
+        "session_id": "20260923_075556_2a3f219f",
+        "event_id": "entry-00001867-00003667"
+      },
+      {
+        "session_id": "20260923_090435_ae250d5b",
+        "event_id": "entry-00002333-00004133"
+      },
+      {
+        "session_id": "20260923_095203_f1e626c9",
+        "event_id": "entry-00000333-00002133"
+      },
+      {
+        "session_id": "20260923_100938_e11c0284",
+        "event_id": "exit-00014067-00015667"
+      },
+      {
+        "session_id": "20260925_113654_2375865c",
+        "event_id": "entry-00019733-00022267"
+      },
+      {
+        "session_id": "20260925_134519_cd526b2b",
+        "event_id": "entry-00000067-00003200"
+      },
+      {
+        "session_id": "20260926_083147_f264d15d",
+        "event_id": "exit-00019067-00020133"
+      },
+      {
+        "session_id": "20260926_083147_f264d15d",
+        "event_id": "exit-00022067-00023133"
+      },
+      {
+        "session_id": "20260926_084428_d9584a9b",
+        "event_id": "entry-00003867-00005133"
+      },
+      {
+        "session_id": "20260926_085731_3c84ce42",
+        "event_id": "entry-00006133-00007467"
+      },
+      {
+        "session_id": "20260926_095108_0206225c",
+        "event_id": "entry-00002867-00004133"
+      },
+      {
+        "session_id": "20260926_100059_24f86057",
+        "event_id": "exit-00007867-00009667"
+      },
+      {
+        "session_id": "20260929_072502_82475790",
+        "event_id": "entry-00001867-00003067"
+      },
+      {
+        "session_id": "20260929_085835_526ce5ae",
+        "event_id": "entry-00112667-00114733"
+      },
+      {
+        "session_id": "20260929_102835_ebd21d6e",
+        "event_id": "entry-00006333-00008067"
+      },
+      {
+        "session_id": "20260930_072638_08797036",
+        "event_id": "entry-00002333-00003733"
+      },
+      {
+        "session_id": "20261001_071110_33b301e0",
+        "event_id": "entry-00004667-00006067"
+      },
+      {
+        "session_id": "20261002_085630_6cf6dfda",
+        "event_id": "entry-00001667-00003067"
+      },
+      {
+        "session_id": "20261002_093907_d9b91a3a",
+        "event_id": "entry-00004333-00005733"
+      },
+      {
+        "session_id": "20261002_094023_f06b26a2",
+        "event_id": "exit-00003000-00004400"
+      }
+    ],
+    "false_event_regression_sessions": [
+      {
+        "session_id": "20260923_092235_e297fbb6",
+        "before": {
+          "ambiguous_emitted_events": 0,
+          "duplicates": 0,
+          "emitted_events": 2,
+          "f1": 0.666667,
+          "fn": 2,
+          "fp": 0,
+          "precision_on_reviewed_event_coverage": 1.0,
+          "recall": 0.5,
+          "tp": 2,
+          "truth_events": 4,
+          "unlabelled_emitted_events": 0,
+          "wrong_direction": 0
+        },
+        "after": {
+          "ambiguous_emitted_events": 0,
+          "duplicates": 1,
+          "emitted_events": 5,
+          "f1": 0.75,
+          "fn": 1,
+          "fp": 1,
+          "precision_on_reviewed_event_coverage": 0.75,
+          "recall": 0.75,
+          "tp": 3,
+          "truth_events": 4,
+          "unlabelled_emitted_events": 1,
+          "wrong_direction": 0
+        }
+      },
+      {
+        "session_id": "20260926_085531_43989622",
+        "before": {
+          "ambiguous_emitted_events": 0,
+          "duplicates": 0,
+          "emitted_events": 0,
+          "f1": null,
+          "fn": 4,
+          "fp": 0,
+          "precision_on_reviewed_event_coverage": null,
+          "recall": 0.0,
+          "tp": 0,
+          "truth_events": 4,
+          "unlabelled_emitted_events": 0,
+          "wrong_direction": 0
+        },
+        "after": {
+          "ambiguous_emitted_events": 0,
+          "duplicates": 1,
+          "emitted_events": 4,
+          "f1": 0.5,
+          "fn": 2,
+          "fp": 2,
+          "precision_on_reviewed_event_coverage": 0.5,
+          "recall": 0.5,
+          "tp": 2,
+          "truth_events": 4,
+          "unlabelled_emitted_events": 0,
+          "wrong_direction": 1
+        }
+      },
+      {
+        "session_id": "20260926_104223_5e954e40",
+        "before": {
+          "ambiguous_emitted_events": 0,
+          "duplicates": 0,
+          "emitted_events": 0,
+          "f1": null,
+          "fn": 0,
+          "fp": 0,
+          "precision_on_reviewed_event_coverage": null,
+          "recall": null,
+          "tp": 0,
+          "truth_events": 0,
+          "unlabelled_emitted_events": 0,
+          "wrong_direction": 0
+        },
+        "after": {
+          "ambiguous_emitted_events": 0,
+          "duplicates": 0,
+          "emitted_events": 1,
+          "f1": null,
+          "fn": 0,
+          "fp": 1,
+          "precision_on_reviewed_event_coverage": 0.0,
+          "recall": null,
+          "tp": 0,
+          "truth_events": 0,
+          "unlabelled_emitted_events": 0,
+          "wrong_direction": 0
+        }
+      },
+      {
+        "session_id": "20260929_072908_75a0d8d9",
+        "before": {
+          "ambiguous_emitted_events": 0,
+          "duplicates": 0,
+          "emitted_events": 0,
+          "f1": null,
+          "fn": 2,
+          "fp": 0,
+          "precision_on_reviewed_event_coverage": null,
+          "recall": 0.0,
+          "tp": 0,
+          "truth_events": 2,
+          "unlabelled_emitted_events": 0,
+          "wrong_direction": 0
+        },
+        "after": {
+          "ambiguous_emitted_events": 0,
+          "duplicates": 1,
+          "emitted_events": 3,
+          "f1": 0.8,
+          "fn": 0,
+          "fp": 1,
+          "precision_on_reviewed_event_coverage": 0.666667,
+          "recall": 1.0,
+          "tp": 2,
+          "truth_events": 2,
+          "unlabelled_emitted_events": 0,
+          "wrong_direction": 0
+        }
+      },
+      {
+        "session_id": "20260929_094615_790e0535",
+        "before": {
+          "ambiguous_emitted_events": 0,
+          "duplicates": 0,
+          "emitted_events": 0,
+          "f1": null,
+          "fn": 0,
+          "fp": 0,
+          "precision_on_reviewed_event_coverage": null,
+          "recall": null,
+          "tp": 0,
+          "truth_events": 0,
+          "unlabelled_emitted_events": 0,
+          "wrong_direction": 0
+        },
+        "after": {
+          "ambiguous_emitted_events": 0,
+          "duplicates": 0,
+          "emitted_events": 1,
+          "f1": null,
+          "fn": 0,
+          "fp": 1,
+          "precision_on_reviewed_event_coverage": 0.0,
+          "recall": null,
+          "tp": 0,
+          "truth_events": 0,
+          "unlabelled_emitted_events": 0,
+          "wrong_direction": 0
+        }
+      }
+    ],
+    "wrong_direction_sessions": [
+      "20260926_085531_43989622",
+      "20260929_071216_995f9081"
+    ],
+    "remaining_worst_case": "20260923_085835_7d36618b still misses five exits.",
+    "execution_parity": "Final optimized runtime preserves all baseline aggregate metrics and P047 candidate aggregate metrics on the same frozen 219-session manifest."
+  },
+  "rejected": [
+    {
+      "trial": "P044 first crowded reconstruction fine-tune",
+      "core": {
+        "tp": 100,
+        "fp": 21,
+        "fn": 70
+      },
+      "reason": "10 recovered crossings cost 13 new false events."
+    },
+    {
+      "trial": "Uncapped population settlement on P043",
+      "core": {
+        "tp": 90,
+        "fp": 13,
+        "fn": 80
+      },
+      "reason": "No recall gain, five new false events; capped neural feature count retained."
+    },
+    {
+      "trial": "P045 fine-tune new JuPedSim/YOLO goal worlds",
+      "expanded": {
+        "tp": 120,
+        "fp": 5,
+        "fn": 106
+      },
+      "reason": "Lost crossing recall despite fewer false events."
+    },
+    {
+      "trial": "P046 full-runtime recalibration of P045",
+      "real_benchmark_run": false,
+      "reason": "Same primary threshold and weights; led to fresh training rather than another real threshold search."
+    }
+  ],
+  "jetson": [
+    {
+      "report": {
+        "path": "output/passage/improvement-20261004-jetson-p047.json",
+        "sha256": "2eda032efcd13b1fbc2e2dba3e70736ae3ac22a7eb11349c03b73fd15e73a793"
+      },
+      "model": {
+        "path": "pipeline/src/smartcampus/passage/scene_crossing_p047_fresh_goal_worlds.pt",
+        "sha256": "1904436135dce14ab6faf861c585b9ba7ba58e76f5004aeb7d441e38cad7067a"
+      },
+      "environment": {
+        "machine": "aarch64",
+        "torch_version": "2.8.0",
+        "torch_threads": 1,
+        "process_nice": 0
+      },
+      "worlds": 37,
+      "prepared_dataset": {
+        "path": "output/passage/jetson/prepared-febee05ba51b4d538f238a2a2a25dc5f.json.gz",
+        "sha256": "c598707ec02993fa582b76c263a1d0fc5b7ee605b229caceb9f5da48197deff9"
+      },
+      "worker_compute_ms": {
+        "ordinary": {
+          "count": 5720,
+          "at_or_above_5_ms": 2,
+          "fraction_under_5_ms": 0.99965,
+          "p50": 2.4566,
+          "p95": 3.608,
+          "p99": 3.9848,
+          "max": 7.0085
+        },
+        "crowded": {
+          "count": 5100,
+          "at_or_above_5_ms": 13,
+          "fraction_under_5_ms": 0.997451,
+          "p50": 3.5194,
+          "p95": 4.3977,
+          "p99": 4.7849,
+          "max": 5.5528
+        },
+        "over_budget": {
+          "count": 1923,
+          "at_or_above_5_ms": 21,
+          "fraction_under_5_ms": 0.98908,
+          "p50": 3.828,
+          "p95": 4.6529,
+          "p99": 5.0347,
+          "max": 5.7008
+        }
+      },
+      "feature_build_ms": {
+        "ordinary": {
+          "count": 5720,
+          "at_or_above_5_ms": 0,
+          "fraction_under_5_ms": 1.0,
+          "p50": 0.5523,
+          "p95": 1.1805,
+          "p99": 1.3762,
+          "max": 4.1048
+        },
+        "crowded": {
+          "count": 5100,
+          "at_or_above_5_ms": 0,
+          "fraction_under_5_ms": 1.0,
+          "p50": 1.247,
+          "p95": 1.7067,
+          "p99": 1.9095,
+          "max": 2.5696
+        },
+        "over_budget": {
+          "count": 1923,
+          "at_or_above_5_ms": 0,
+          "fraction_under_5_ms": 1.0,
+          "p50": 1.5791,
+          "p95": 1.9714,
+          "p99": 2.1834,
+          "max": 2.5006
+        }
+      },
+      "advance_and_snapshot_ms": {
+        "ordinary": {
+          "count": 5720,
+          "at_or_above_5_ms": 0,
+          "fraction_under_5_ms": 1.0,
+          "p50": 2.064,
+          "p95": 2.6521,
+          "p99": 2.8887,
+          "max": 3.2816
+        },
+        "crowded": {
+          "count": 5100,
+          "at_or_above_5_ms": 0,
+          "fraction_under_5_ms": 1.0,
+          "p50": 2.314,
+          "p95": 2.8502,
+          "p99": 3.0707,
+          "max": 3.667
+        },
+        "over_budget": {
+          "count": 1923,
+          "at_or_above_5_ms": 0,
+          "fraction_under_5_ms": 1.0,
+          "p50": 2.3428,
+          "p95": 2.8746,
+          "p99": 3.1052,
+          "max": 3.4857
+        }
+      },
+      "maximum_observed_population_per_camera": 13,
+      "scope": "observe both cameras, feature building, forward, settlement and snapshot; excludes tape IO, worker queue and first 20 batches per world; runs beside live services",
+      "events": {
+        "truth_events": 41,
+        "confusion": {
+          "tp": 36,
+          "fp": 1,
+          "fn": 5
+        },
+        "duplicates": 0,
+        "wrong_direction": 0,
+        "latency_ms": {
+          "p50": 729.2659204784272,
+          "p95": 1101.876914040904,
+          "min": 289.96279396582304,
+          "max": 1791.0191187500482,
+          "early_predictions": 0
+        }
+      }
+    },
+    {
+      "report": {
+        "path": "output/passage/improvement-20261004-jetson-p047-repeat.json",
+        "sha256": "1ef3ad56e67a89a2023fe133cd68242a62031409dbc724dd8439fade019749fa"
+      },
+      "model": {
+        "path": "pipeline/src/smartcampus/passage/scene_crossing_p047_fresh_goal_worlds.pt",
+        "sha256": "1904436135dce14ab6faf861c585b9ba7ba58e76f5004aeb7d441e38cad7067a"
+      },
+      "environment": {
+        "machine": "aarch64",
+        "torch_version": "2.8.0",
+        "torch_threads": 1,
+        "process_nice": 0
+      },
+      "worlds": 37,
+      "prepared_dataset": {
+        "path": "output/passage/jetson/prepared-7c8e54fa2d5e4593af81752135ee4423.json.gz",
+        "sha256": "4acd4c2fb248521539e59e086bd01e783d89f8b4e06d668cb6b7ed01df8e06bd"
+      },
+      "worker_compute_ms": {
+        "ordinary": {
+          "count": 5720,
+          "at_or_above_5_ms": 3,
+          "fraction_under_5_ms": 0.999476,
+          "p50": 2.318,
+          "p95": 3.4361,
+          "p99": 3.8287,
+          "max": 6.855
+        },
+        "crowded": {
+          "count": 5100,
+          "at_or_above_5_ms": 16,
+          "fraction_under_5_ms": 0.996863,
+          "p50": 3.3735,
+          "p95": 4.2708,
+          "p99": 4.6929,
+          "max": 10.2952
+        },
+        "over_budget": {
+          "count": 1923,
+          "at_or_above_5_ms": 7,
+          "fraction_under_5_ms": 0.99636,
+          "p50": 3.7242,
+          "p95": 4.4724,
+          "p99": 4.816,
+          "max": 5.4624
+        }
+      },
+      "feature_build_ms": {
+        "ordinary": {
+          "count": 5720,
+          "at_or_above_5_ms": 0,
+          "fraction_under_5_ms": 1.0,
+          "p50": 0.5422,
+          "p95": 1.1578,
+          "p99": 1.3353,
+          "max": 3.725
+        },
+        "crowded": {
+          "count": 5100,
+          "at_or_above_5_ms": 0,
+          "fraction_under_5_ms": 1.0,
+          "p50": 1.2334,
+          "p95": 1.6816,
+          "p99": 1.9129,
+          "max": 3.3625
+        },
+        "over_budget": {
+          "count": 1923,
+          "at_or_above_5_ms": 0,
+          "fraction_under_5_ms": 1.0,
+          "p50": 1.5519,
+          "p95": 1.9144,
+          "p99": 2.092,
+          "max": 2.3798
+        }
+      },
+      "advance_and_snapshot_ms": {
+        "ordinary": {
+          "count": 5720,
+          "at_or_above_5_ms": 0,
+          "fraction_under_5_ms": 1.0,
+          "p50": 1.9658,
+          "p95": 2.5003,
+          "p99": 2.7417,
+          "max": 4.3185
+        },
+        "crowded": {
+          "count": 5100,
+          "at_or_above_5_ms": 2,
+          "fraction_under_5_ms": 0.999608,
+          "p50": 2.1959,
+          "p95": 2.7124,
+          "p99": 2.9658,
+          "max": 7.62
+        },
+        "over_budget": {
+          "count": 1923,
+          "at_or_above_5_ms": 0,
+          "fraction_under_5_ms": 1.0,
+          "p50": 2.2424,
+          "p95": 2.7216,
+          "p99": 2.9182,
+          "max": 3.4522
+        }
+      },
+      "maximum_observed_population_per_camera": 13,
+      "scope": "observe both cameras, feature building, forward, settlement and snapshot; excludes tape IO, worker queue and first 20 batches per world; runs beside live services",
+      "events": {
+        "truth_events": 41,
+        "confusion": {
+          "tp": 36,
+          "fp": 1,
+          "fn": 5
+        },
+        "duplicates": 0,
+        "wrong_direction": 0,
+        "latency_ms": {
+          "p50": 729.2659204784272,
+          "p95": 1101.876914040904,
+          "min": 289.96279396582304,
+          "max": 1791.0191187500482,
+          "early_predictions": 0
+        }
+      }
+    }
+  ],
+  "verification": {
+    "tests": {
+      "passage_runtime_service": {
+        "passed": 568,
+        "skipped": 1
+      },
+      "recording_review_harness": {
+        "passed": 102
+      }
+    },
+    "incremental_graph": "180-tick batch/step logits agree within 1e-5.",
+    "packing": {
+      "byte_identical_frames": 250,
+      "host_feature_ms": {
+        "smartcampus.passage.scene_crossing": {
+          "p50": 1.0522,
+          "p99": 1.7713
+        },
+        "smartcampus.passage._packing_probe": {
+          "p50": 0.8525,
+          "p99": 1.4216
+        }
+      }
+    },
+    "live_payload": {
+      "verified_at_unix": 1791059200.086398,
+      "deployed_sha256": {
+        "config.json": "65a99da8f3b3368dddde14ce8a7a6d7eb2965dfb28a0c4cac05aa2cfdaed6ed5",
+        "pipeline/src/smartcampus/passage/features.py": "b96b15a921fb5fb85b8287f6edf8a41694419a96afa708da9d51b8a80ea20326",
+        "pipeline/src/smartcampus/passage/scene_crossing.py": "35e9267d857bb519a317b012c96f4a521168e60b6f36d04819200d3d53f53f21",
+        "pipeline/src/smartcampus/passage/scene_crossing_p047_fresh_goal_worlds.pt": "1904436135dce14ab6faf861c585b9ba7ba58e76f5004aeb7d441e38cad7067a"
+      },
+      "model_sha256": "1904436135dce14ab6faf861c585b9ba7ba58e76f5004aeb7d441e38cad7067a",
+      "services": {
+        "engine": "active",
+        "recorder": "active",
+        "remote": "active",
+        "terminal": "active",
+        "telemetry": "active"
+      },
+      "passage": {
+        "enabled": true,
+        "mode": "scene_crossing",
+        "thresholds": [
+          [
+            0.45,
+            0.45
+          ],
+          [
+            0.45,
+            0.45
+          ]
+        ],
+        "peak_prominence": 0.25,
+        "inference_total": 9912,
+        "sample_total": 9912,
+        "active_track_buffers": 0
+      },
+      "worker": {
+        "state": "running",
+        "queue_depth": 0,
+        "queue_capacity": 8,
+        "submitted_batches": 14846,
+        "processed_batches": 14845,
+        "dropped_batches": 0,
+        "max_queue_depth": 3,
+        "last_processed_timestamp_ms": 1929945923.537456,
+        "last_completed_age_seconds": 0.042,
+        "last_drop_age_seconds": null,
+        "compute_ms": {
+          "current_2s": 3.57,
+          "p50_30s": 3.558,
+          "p95_30s": 8.466,
+          "lifetime_mean": 3.64,
+          "lifetime_min": 0.331,
+          "lifetime_max": 119.476,
+          "lifetime_count": 14845
+        },
+        "lag_ms": {
+          "current_2s": 3.952,
+          "p50_30s": 3.855,
+          "p95_30s": 8.802,
+          "lifetime_mean": 3.973,
+          "lifetime_min": 0.576,
+          "lifetime_max": 119.722,
+          "lifetime_count": 14845
+        },
+        "error": null
+      },
+      "memory": {
+        "MemTotal": 7990018048,
+        "MemAvailable": 3858243584
+      },
+      "scope": "Fresh live engine status after selective deploy; quiet room, not a crowded latency measurement.",
+      "local_payload_matches_remote": true,
+      "production_runtime_gate": "PASS after both exclusive capacity probes and recorder-only recovery; both cameras 30 FPS, recorder background 2 FPS. Inside vision unavailable at night due to exposure/luma, not a model failure."
+    },
+    "post_capacity_service_recovery": {
+      "scope": "Recorder-only recovery after exclusive capacity probes; sticky writer shutdown error, recording had already resumed. No recorder source change or evidence removal.",
+      "before": {
+        "pid": 2855239,
+        "mode": "background",
+        "health_allowed": true,
+        "last_error": "RuntimeError: Recording writer did not stop cleanly",
+        "writer_pairs": 8,
+        "writer_drops": 0
+      },
+      "after": {
+        "pid": 3164419,
+        "mode": "background",
+        "health_allowed": true,
+        "last_error": null,
+        "writer_pairs": 2,
+        "writer_drops": 0
+      },
+      "schedule_sha256_unchanged": "2f7f93cdcec8330b9c59060e4eef0c438dc45a4ed8519bc51f997dd048fe8565",
+      "engine_pid_unchanged": "3162099",
+      "recovery_report": {
+        "path": "output/passage/improvement-20261004-recorder-recovery.json",
+        "sha256": "f2c1561bb7b67867803a9452bbe8eab9a3988b92b8613cab2800e32d536aef88"
+      },
+      "runtime_gate": {
+        "path": "output/passage/improvement-20261004-post-capacity-runtime-gate.log",
+        "sha256": "0569db0309ecbd9a26b989bad1c5bf63e3a4cc2574266002a0a6267c4e2b84fe"
+      },
+      "health": "PASS (all core services active, recorder and telemetry current); sticky recorder shutdown error cleared by recorder-only restart, schedule and engine PID unchanged."
+    }
+  },
+  "remaining_sensor_evidence": {
+    "20260923_085835_7d36618b": {
+      "tokens": 11635,
+      "pose_missing": 0.137,
+      "detector_confidence_quantiles": [
+        0.331,
+        0.494,
+        0.808
+      ],
+      "face": [
+        0.0,
+        0.725,
+        0.978
+      ],
+      "torso": [
+        0.0,
+        0.608,
+        0.984
+      ],
+      "lower": [
+        0.0,
+        0.022,
+        0.383
+      ]
+    },
+    "20260929_084635_5a16453e": {
+      "tokens": 11720,
+      "pose_missing": 0.028,
+      "detector_confidence_quantiles": [
+        0.36,
+        0.59,
+        0.827
+      ],
+      "face": [
+        0.031,
+        0.863,
+        0.991
+      ],
+      "torso": [
+        0.089,
+        0.758,
+        0.985
+      ],
+      "lower": [
+        0.004,
+        0.029,
+        0.514
+      ]
+    }
+  },
+  "crosser_admission_evidence": {
+    "20260923_085835_7d36618b": {
+      "maximum_inside_population": 15,
+      "crossers": [
+        {
+          "event_id": "exit-00222800-00224400",
+          "observed_subject_frames": 109,
+          "admitted_fraction": 0.991,
+          "median_rank": 2
+        },
+        {
+          "event_id": "exit-00229067-00230867",
+          "observed_subject_frames": 382,
+          "admitted_fraction": 0.819,
+          "median_rank": 4.0
+        },
+        {
+          "event_id": "exit-00229800-00231667",
+          "observed_subject_frames": 70,
+          "admitted_fraction": 1.0,
+          "median_rank": 1.0
+        },
+        {
+          "event_id": "exit-00282400-00284200",
+          "observed_subject_frames": 210,
+          "admitted_fraction": 0.952,
+          "median_rank": 1.0
+        },
+        {
+          "event_id": "exit-00285133-00287467",
+          "observed_subject_frames": 105,
+          "admitted_fraction": 1.0,
+          "median_rank": 1
+        }
+      ]
+    },
+    "20260929_084635_5a16453e": {
+      "maximum_inside_population": 16,
+      "crossers": [
+        {
+          "event_id": "exit-00135333-00137067",
+          "observed_subject_frames": 49,
+          "admitted_fraction": 1.0,
+          "median_rank": 1
+        },
+        {
+          "event_id": "exit-00155667-00157733",
+          "observed_subject_frames": 55,
+          "admitted_fraction": 0.982,
+          "median_rank": 1
+        },
+        {
+          "event_id": "exit-00164667-00166733",
+          "observed_subject_frames": 45,
+          "admitted_fraction": 1.0,
+          "median_rank": 1
+        },
+        {
+          "event_id": "exit-00168667-00170733",
+          "observed_subject_frames": 45,
+          "admitted_fraction": 0.911,
+          "median_rank": 3
+        },
+        {
+          "event_id": "exit-00196667-00198733",
+          "observed_subject_frames": 53,
+          "admitted_fraction": 1.0,
+          "median_rank": 1
+        },
+        {
+          "event_id": "exit-00229667-00231733",
+          "observed_subject_frames": 51,
+          "admitted_fraction": 1.0,
+          "median_rank": 1
+        },
+        {
+          "event_id": "exit-00239667-00241733",
+          "observed_subject_frames": 47,
+          "admitted_fraction": 0.979,
+          "median_rank": 1
+        },
+        {
+          "event_id": "exit-00241000-00242733",
+          "observed_subject_frames": 54,
+          "admitted_fraction": 1.0,
+          "median_rank": 2.0
+        }
+      ]
+    }
+  },
+  "next_evidence": "Improve stationary heading diversity, seated/furniture visibility and detector confidence at the admitted feature boundary; reconstruct October 2 misses and wrong-direction controls before changing architecture or scaling volume.",
+  "evidence": [
+    {
+      "path": "output/passage/improvement-20261003-baseline.json",
+      "sha256": "f1944899e6cc81df9de43af0651317d70f60a61272852e7fc1b643c987ea27a9"
+    },
+    {
+      "path": "output/passage/improvement-20261003-expanded-baseline.json",
+      "sha256": "d92c7ee217ed1c3d03c936d27ece93398ee9620440f711de49000f7c91b9bdc9"
+    },
+    {
+      "path": "output/passage/improvement-20261004-integrated-baseline.json",
+      "sha256": "d64fac4afbb38b0dc618babdf59bc8c31fa1ad670c1088a635bdd6dd064a7ecd"
+    },
+    {
+      "path": "output/passage/improvement-20261004-integrated-p047.json",
+      "sha256": "771ca3d66f1610d9c254b3b6160de00f449fb7b1ad78ff4d34daef5a0f76594a"
+    },
+    {
+      "path": "output/passage/improvement-20261004-fresh-goal-worlds-train.json",
+      "sha256": "b251c7ab9a6fb76a47589a8e50f367d2cff8fb11513ed400b78188892976144a"
+    },
+    {
+      "path": "output/passage/improvement-20261004-jetson-p047.json",
+      "sha256": "2eda032efcd13b1fbc2e2dba3e70736ae3ac22a7eb11349c03b73fd15e73a793"
+    },
+    {
+      "path": "output/passage/improvement-20261004-jetson-p047-repeat.json",
+      "sha256": "1ef3ad56e67a89a2023fe133cd68242a62031409dbc724dd8439fade019749fa"
+    },
+    {
+      "path": "output/passage/improvement-20261004-current-audit.json",
+      "sha256": "d398f47603e009831ccb987395199cdf727ee2e65e097a6f661c60724a2df40c"
+    },
+    {
+      "path": "output/passage/improvement-20261004-admitted-real-pose.json",
+      "sha256": "ecd4a453d08b9a94c6ea817c4665c125f926841882a79aff962056dc0189c419"
+    },
+    {
+      "path": "output/passage/improvement-20261004-packing-prototype.json",
+      "sha256": "0078c39afae59a1dd03065da902d3db375e15e5e5eddec2ab97ad16b68b74240"
+    },
+    {
+      "path": "output/passage/improvement-20261004-crosser-admission.json",
+      "sha256": "e40ae0cda1bbcc60c28ceb9440b325f73e5891269a18b5f4b55213d5ede1f603"
+    },
+    {
+      "path": "output/passage/improvement-20261003-candidate.json",
+      "sha256": "9c967be7dee0f197a1ed63f7b7615af780319661617aaefdd0021a46347bdb4f"
+    },
+    {
+      "path": "output/passage/improvement-20261003-runtime-only.json",
+      "sha256": "d0e2aa363814c49c130345cd370e49a1604eaf0dfee7733a1aab0d5d74df7033"
+    },
+    {
+      "path": "output/passage/improvement-20261003-expanded-p045.json",
+      "sha256": "b0c80eb008bf5ae6b526f44f3ae8af68144d42b2b3d14ec6be16c7db2e775ed4"
+    },
+    {
+      "path": "output/passage/improvement-20261004-full-runtime-calibration.json",
+      "sha256": "300ab13e38f7a949a4832a2af0a81dc2315adff6eab175c113ec51649ed279ed"
+    },
+    {
+      "path": "output/passage/improvement-20261004-final-tests.log",
+      "sha256": "2252175fecef30905bba0952236c35655a1f785f6c200a774eb8a2713f66bd05"
+    },
+    {
+      "path": "output/passage/improvement-20261004-review-harness-tests.log",
+      "sha256": "9075b15694369dec174ce13feffc3af3153f4f7e4042478f9f4dc6984e0dbd68"
+    },
+    {
+      "path": "output/passage/improvement-20261004-review-status.log",
+      "sha256": "dc09ab0d86446d17aad31aaa3ed35a1797748472dc2b4ec2fd794fc657a9995f"
+    },
+    {
+      "path": "output/passage/improvement-20261004-engine-deploy.log",
+      "sha256": "4d4abe1db4deaab04432a6851f7db3e1a302db67a2a1c4b2d54d6296a0c2969c"
+    },
+    {
+      "path": "output/passage/improvement-20261004-live-status.json",
+      "sha256": "1d26f61f5f3e716de0fba09b3b6de6662ef07b9b3135c3fb01a286cddfc2c8c9"
+    },
+    {
+      "path": "output/passage/improvement-20261004-live-verification.json",
+      "sha256": "7e2855859f9b79281b494fe3c8e2acf15d4a7a5bef2c6f73c3080861fe9b45e9"
+    },
+    {
+      "path": "output/passage/improvement-20261004-core-stack-capacity.json",
+      "sha256": "4325588c5199136ed8db77394afde9eb821180efc686bab7462fbf54769846c1"
+    },
+    {
+      "path": "output/passage/improvement-20261004-full-stack-capacity.json",
+      "sha256": "f40434f8280cd067f225ca918ecfd3e89557f11182ec52ab09a55572614416c1"
+    },
+    {
+      "path": "output/passage/improvement-20261004-core-headroom.json",
+      "sha256": "c01b491e7bedc848c88bf69399e3950c2a76f1bd00fba2c5c07702155224831e"
+    },
+    {
+      "path": "output/passage/improvement-20261004-capacity-headroom.json",
+      "sha256": "8a3640ebf0a42549934efa0b3bfb5a761e59de5ab379aa72bc9380fed0a2684f"
+    },
+    {
+      "path": "output/passage/improvement-20261004-shared-headroom.json",
+      "sha256": "0b6da3c4020240a01acec658fe80239aa4a8c532619ef2f25dcc2d3e8697850d"
+    },
+    {
+      "path": "output/passage/improvement-20261004-allocation-probe-source.json",
+      "sha256": "a4b87c1f4e4bb9dda50b4240e0c02bab7e74b4399d91d31972603d7f423772e0"
+    },
+    {
+      "path": "output/passage/improvement-20261004-recorder-recovery.json",
+      "sha256": "f2c1561bb7b67867803a9452bbe8eab9a3988b92b8613cab2800e32d536aef88"
+    },
+    {
+      "path": "output/passage/improvement-20261004-post-capacity-runtime-gate.log",
+      "sha256": "0569db0309ecbd9a26b989bad1c5bf63e3a4cc2574266002a0a6267c4e2b84fe"
+    },
+    {
+      "path": "output/passage/improvement-20261004-post-capacity-health.log",
+      "sha256": "a92f8373216e8dbd31548e89c5ad5fe4bc879984ad6d54e9d5509a46afbe47b9"
+    }
+  ],
+  "cleanup": {
+    "removed_obsolete_owned_feature_cache_files": 12,
+    "freed_gib": 8.16,
+    "retained_weights": "Only P047 remains active in the repository; retired baseline is available in Git history. Rejected model copies and temporary probes removed; raw review labels, observation tapes and useful benchmark reports preserved.",
+    "temporary_measurements": "Removed owned executable scratch probes after retaining their exact sources as inert, hash-bound generated evidence. Preserved measurement reports and durable source labels/observations."
+  },
+  "execution_source_sha256": {
+    "config.json": "65a99da8f3b3368dddde14ce8a7a6d7eb2965dfb28a0c4cac05aa2cfdaed6ed5",
+    "dev.ps1": "5a2b4e0b459dc6c81aad82573a4800571c80731378546a4ed706db05d0c5660a",
+    "pyproject.toml": "62f7248413417c6a061495e233782c967fd98abebdb3728cc4bf9b1c86ebd47f",
+    "jetson/deploy/jetson.ps1": "c8a718cdf270b2fe89deaf33e611ff0648a1b0e1080ac96127f86b387a8cef79",
+    "jetson/deploy/passage_benchmark.ps1": "dfd4a97b01517a6f5361db7059de653e2e270cec8f71036817d8510a1e886cd3",
+    "pipeline/src/smartcampus/passage/features.py": "b96b15a921fb5fb85b8287f6edf8a41694419a96afa708da9d51b8a80ea20326",
+    "pipeline/src/smartcampus/passage/scene_crossing.py": "35e9267d857bb519a317b012c96f4a521168e60b6f36d04819200d3d53f53f21",
+    "pipeline/src/smartcampus/passage/training/scene_crossing.py": "5b049de0e941a22751a9473b66fc4957817fe20e27f7f24cd4f23e0456b7adc3",
+    "pipeline/src/smartcampus/passage/training/crowd_motion.py": "69c2e0c0405e45a9ff4a6df9ede3d48fcc6d650fabe9c529da5805c61ab6f56c",
+    "pipeline/src/smartcampus/passage/training/crowded_worlds.py": "42d29defc0f051a3cdce903fe4b2f8451e4be700d238768f22333628a49e212d",
+    "pipeline/src/smartcampus/passage/training/physical_worlds.py": "0b39352a5f2ec1a31986961e530546bfe6601bc121bec9acf764a2b55df5309f",
+    "pipeline/src/smartcampus/passage/training/worlds.py": "c6037d9c342780aeb2c240527a50991e82daf7c7ff1ed37c8275a6873310ab3b",
+    "pipeline/src/smartcampus/passage/training/motion.py": "a827c6a38d24791772ab9d5480b9702a87132066016f9e208b854483b9e020c2",
+    "pipeline/src/smartcampus/passage/training/synthetic.py": "da9dd0a9b92f2a5dea6b7e3c2baee520c0f76981f37c09fde3f2a794aa847697",
+    "pipeline/src/smartcampus/passage/training/failure_reconstruction.py": "929917d6ece52dd779eeab9258066b032a36f79ff2977bd8ef8825df26226c1d",
+    "pipeline/src/smartcampus/passage/training/synthetic_runtime_evaluation.py": "b0f9500fabe29b6eb6a859304eb033e116c032e94835a67c01f631e2cb2a3a7d"
+  },
+  "remaining_synthetic_sensor_evidence": {
+    "scope": "Top eight admitted inside tokens every third feature tick, independent development seeds; medians of joint confidence by face/torso/lower group. Dense 48 worlds and exit reconstruction 18 worlds.",
+    "dense": {
+      "tokens": 21531,
+      "pose_missing": 0.025,
+      "detector_confidence_q10_q50_q90": [
+        0.327,
+        0.869,
+        0.98
+      ],
+      "face": [
+        0.074,
+        0.134,
+        0.721
+      ],
+      "torso": [
+        0.001,
+        0.809,
+        1.0
+      ],
+      "lower": [
+        0.001,
+        0.699,
+        1.0
+      ]
+    },
+    "exit_reconstruction": {
+      "tokens": 11786,
+      "pose_missing": 0.022,
+      "detector_confidence_q10_q50_q90": [
+        0.372,
+        0.863,
+        0.978
+      ],
+      "face": [
+        0.081,
+        0.129,
+        0.168
+      ],
+      "torso": [
+        0.001,
+        0.827,
+        1.0
+      ],
+      "lower": [
+        0.001,
+        0.742,
+        1.0
+      ]
+    }
+  },
+  "compute_policy": {
+    "scope": "Development allocation, not a new deployment gate. Cost per paired update at 30 updates/second and 20 Hz features, including observe both cameras, feature building, inference, settlement and snapshot.",
+    "worker_compute_mean_ms": 7,
+    "worker_compute_p95_ms": 10,
+    "worker_lag_p95_ms": 50,
+    "dropped_batches": 0,
+    "queue_policy": "No sustained queue growth; observe maximum depth and zero dropped batches separately.",
+    "shared_workload": {
+      "minimum_pairs_per_second": 29.4,
+      "maximum_cycle_p95_ms": 33.5,
+      "minimum_available_memory_mib": 1700,
+      "requirements_source": {
+        "path": "pipeline/validation/production_workloads.json",
+        "sha256": "c7828a6d1d2d1d8748c538848c74c943b960c1deada8b248d24244519f0f1dcf"
+      }
+    },
+    "reason": "One loaded runtime measured 6.464 ms mean / 8.694 ms p95 and about 14 MiB incremental RSS. Two runtimes measured 11.580 / 14.388 ms while camera-critical cycle p95 was 19.328 ms. This demonstrates expansion room, but the lower seven/ten ms default leaves more capacity for enrollment and other clients. User clarified memory is not the primary constraint; no separate per-model memory cap is imposed.",
+    "revisit": "A meaningful synthetic-trained accuracy gain may justify a larger allocation after measuring combined enrollment, live recognition, recorder/preview and representative busy camera inputs. Periodic representative checks, not a hardware rerun for every edit.",
+    "enrollment_evidence": {
+      "observed_in_code": "Enrollment prepares images on its CPU worker, shares the GPU pose runner with B3/B4 camera/enrollment batches, and uses the same embedding owner through low-priority admission. Waiting camera frames and live recognition take priority. The capacity probes did not inject enrollment work.",
+      "source_sha256": {
+        "docs/engineering.md": "512e23204c60fc76cc59963577e5ee63c7bd9a3eef2dfb2ddd818f674ceb64b9",
+        "pipeline/src/smartcampus/runtime/gpu_queue.py": "23b3991f447a0903e734ce8f7a2718870f9be060fefa34ee263c5e3023c71dd3",
+        "pipeline/src/smartcampus/runtime/enrollment.py": "972282feedd8f31387f6dae3f0cab3e5b47e7327eae945797eebc786ef067bb2",
+        "pipeline/src/smartcampus/person/topdown_pose.py": "fc9509cd35524cd4dc17f94175d5060ff10ee9c353819fceb51224dcf220936a"
+      }
+    },
+    "memory_policy": "Measure incremental RSS/PSS and drift; no separate Passage memory cap. Preserve the existing 1,700 MiB shared available-memory reserve. Retained daytime crossing windows have 2.57 GiB available at the fifth percentile and zero warning/critical memory-pressure samples; compute contention is the binding concern in current evidence."
+  },
+  "jetson_shared_capacity": {
+    "date": "2026-10-04",
+    "owner": {
+      "path": "pipeline/validation/measure_pipeline_capacity.py",
+      "sha256": "b3a3d1752ffb098f03c05f513788daa245bde90277c48fecd27ed4776e96efc3"
+    },
+    "temporary_probe_sources": {
+      "path": "output/passage/improvement-20261004-allocation-probe-source.json",
+      "sha256": "a4b87c1f4e4bb9dda50b4240e0c02bab7e74b4399d91d31972603d7f423772e0"
+    },
+    "core_report": {
+      "path": "output/passage/improvement-20261004-core-stack-capacity.json",
+      "sha256": "4325588c5199136ed8db77394afde9eb821180efc686bab7462fbf54769846c1"
+    },
+    "recognition_report": {
+      "path": "output/passage/improvement-20261004-full-stack-capacity.json",
+      "sha256": "f40434f8280cd067f225ca918ecfd3e89557f11182ec52ab09a55572614416c1"
+    },
+    "core_contention": {
+      "report": {
+        "path": "output/passage/improvement-20261004-core-headroom.json",
+        "sha256": "c01b491e7bedc848c88bf69399e3950c2a76f1bd00fba2c5c07702155224831e"
+      },
+      "scope": "Camera-critical allocation probe; existing capacity scenario, one production GPU owner; synthetic tracking/face controls, both 1080p views, 24 tracked people, B2 shared-frame pose, six face candidates, four AdaFace/PAD jobs. Actual Passage worker at 30 paired updates/sec and 20Hz features; 16 pose-bearing tokens observed per camera. Repeated independent P047 runtimes conservatively probe extra CPU allocation; not a trained larger model or real-camera soak.",
+      "probes": [
+        {
+          "runtime_copies": 0,
+          "pipeline_wall_ms": {
+            "count": 400,
+            "p50_ms": 14.223681995645165,
+            "p95_ms": 14.329347992315888,
+            "p99_ms": 14.541351003572345,
+            "mean_ms": 14.237546574440785,
+            "min_ms": 14.132575830444694,
+            "max_ms": 15.31509100459516
+          },
+          "memory": {
+            "available_bytes": 3612991488,
+            "rss_bytes": 2933583872
+          }
+        },
+        {
+          "runtime_copies": 1,
+          "pipeline_wall_ms": {
+            "count": 400,
+            "p50_ms": 14.947087038308382,
+            "p95_ms": 18.7097720336169,
+            "p99_ms": 18.94398289732635,
+            "mean_ms": 16.145811796886846,
+            "min_ms": 14.232387067750096,
+            "max_ms": 19.149363040924072
+          },
+          "worker": {
+            "state": "stopping",
+            "queue_depth": 0,
+            "queue_capacity": 8,
+            "submitted_batches": 208,
+            "processed_batches": 208,
+            "dropped_batches": 0,
+            "max_queue_depth": 1,
+            "last_processed_timestamp_ms": 8900.0,
+            "last_completed_age_seconds": 0.021,
+            "last_drop_age_seconds": null,
+            "compute_ms": {
+              "current_2s": 6.524,
+              "p50_30s": 6.651,
+              "p95_30s": 8.694,
+              "lifetime_mean": 6.464,
+              "lifetime_min": 3.144,
+              "lifetime_max": 8.976,
+              "lifetime_count": 208
+            },
+            "lag_ms": {
+              "current_2s": 6.686,
+              "p50_30s": 6.891,
+              "p95_30s": 8.825,
+              "lifetime_mean": 6.669,
+              "lifetime_min": 3.206,
+              "lifetime_max": 9.207,
+              "lifetime_count": 208
+            },
+            "error": null
+          },
+          "memory_before": {
+            "available_bytes": 3612991488,
+            "rss_bytes": 2933583872
+          },
+          "memory_after": {
+            "available_bytes": 3604996096,
+            "rss_bytes": 2948001792
+          },
+          "incremental_rss_from_phase_baseline_mib": 13.75
+        },
+        {
+          "runtime_copies": 2,
+          "pipeline_wall_ms": {
+            "count": 400,
+            "p50_ms": 16.695820027962327,
+            "p95_ms": 19.32760700583458,
+            "p99_ms": 19.55746696330607,
+            "mean_ms": 16.639327477896586,
+            "min_ms": 14.208324952051044,
+            "max_ms": 20.572522887960076
+          },
+          "worker": {
+            "state": "stopping",
+            "queue_depth": 0,
+            "queue_capacity": 8,
+            "submitted_batches": 215,
+            "processed_batches": 215,
+            "dropped_batches": 0,
+            "max_queue_depth": 1,
+            "last_processed_timestamp_ms": 9133.333333333334,
+            "last_completed_age_seconds": 0.023,
+            "last_drop_age_seconds": null,
+            "compute_ms": {
+              "current_2s": 11.768,
+              "p50_30s": 12.991,
+              "p95_30s": 14.388,
+              "lifetime_mean": 11.58,
+              "lifetime_min": 6.981,
+              "lifetime_max": 15.615,
+              "lifetime_count": 215
+            },
+            "lag_ms": {
+              "current_2s": 11.859,
+              "p50_30s": 13.052,
+              "p95_30s": 14.63,
+              "lifetime_mean": 11.731,
+              "lifetime_min": 7.059,
+              "lifetime_max": 15.746,
+              "lifetime_count": 215
+            },
+            "error": null
+          },
+          "memory_before": {
+            "available_bytes": 3604996096,
+            "rss_bytes": 2948001792
+          },
+          "memory_after": {
+            "available_bytes": 3594940416,
+            "rss_bytes": 2957463552
+          },
+          "incremental_rss_from_phase_baseline_mib": 22.773
+        },
+        {
+          "runtime_copies": 3,
+          "pipeline_wall_ms": {
+            "count": 400,
+            "p50_ms": 17.0291718095541,
+            "p95_ms": 21.4750359300524,
+            "p99_ms": 22.997877094894648,
+            "mean_ms": 17.288878607796505,
+            "min_ms": 14.239367097616196,
+            "max_ms": 24.149031145498157
+          },
+          "worker": {
+            "state": "stopping",
+            "queue_depth": 0,
+            "queue_capacity": 8,
+            "submitted_batches": 225,
+            "processed_batches": 225,
+            "dropped_batches": 0,
+            "max_queue_depth": 1,
+            "last_processed_timestamp_ms": 9466.666666666666,
+            "last_completed_age_seconds": 0.0,
+            "last_drop_age_seconds": null,
+            "compute_ms": {
+              "current_2s": 16.787,
+              "p50_30s": 19.205,
+              "p95_30s": 20.541,
+              "lifetime_mean": 16.791,
+              "lifetime_min": 10.224,
+              "lifetime_max": 23.452,
+              "lifetime_count": 225
+            },
+            "lag_ms": {
+              "current_2s": 16.921,
+              "p50_30s": 19.35,
+              "p95_30s": 20.764,
+              "lifetime_mean": 16.93,
+              "lifetime_min": 10.32,
+              "lifetime_max": 23.574,
+              "lifetime_count": 225
+            },
+            "error": null
+          },
+          "memory_before": {
+            "available_bytes": 3594940416,
+            "rss_bytes": 2957463552
+          },
+          "memory_after": {
+            "available_bytes": 3581554688,
+            "rss_bytes": 2970488832
+          },
+          "incremental_rss_from_phase_baseline_mib": 35.195
+        }
+      ]
+    },
+    "recognition_contention": {
+      "report": {
+        "path": "output/passage/improvement-20261004-capacity-headroom.json",
+        "sha256": "8a3640ebf0a42549934efa0b3bfb5a761e59de5ab379aa72bc9380fed0a2684f"
+      },
+      "scope": "Existing capacity scenario, one production GPU owner; synthetic tracking/face controls, both 1080p views, 24 tracked people, B2 shared-frame pose, six face candidates, four AdaFace/PAD jobs. Actual Passage worker at 30 paired updates/sec and 20Hz features; 16 pose-bearing tokens observed per camera. Repeated independent P047 runtimes conservatively probe extra CPU allocation; not a trained larger model or real-camera soak.",
+      "probes": [
+        {
+          "runtime_copies": 0,
+          "pipeline_wall_ms": {
+            "count": 400,
+            "p50_ms": 47.218319959938526,
+            "p95_ms": 47.512504970654845,
+            "p99_ms": 48.45070303417742,
+            "mean_ms": 47.260293085710146,
+            "min_ms": 46.85794818215072,
+            "max_ms": 50.05952995270491
+          },
+          "memory": {
+            "available_bytes": 3455057920,
+            "rss_bytes": 3015680000
+          }
+        },
+        {
+          "runtime_copies": 1,
+          "pipeline_wall_ms": {
+            "count": 400,
+            "p50_ms": 50.29889498837292,
+            "p95_ms": 51.78331909701228,
+            "p99_ms": 53.54087287560105,
+            "mean_ms": 50.07131745456718,
+            "min_ms": 47.37685504369438,
+            "max_ms": 55.299692088738084
+          },
+          "worker": {
+            "state": "stopping",
+            "queue_depth": 0,
+            "queue_capacity": 8,
+            "submitted_batches": 647,
+            "processed_batches": 647,
+            "dropped_batches": 0,
+            "max_queue_depth": 1,
+            "last_processed_timestamp_ms": 23533.333333333332,
+            "last_completed_age_seconds": 0.002,
+            "last_drop_age_seconds": null,
+            "compute_ms": {
+              "current_2s": 5.617,
+              "p50_30s": 5.841,
+              "p95_30s": 7.948,
+              "lifetime_mean": 5.656,
+              "lifetime_min": 3.28,
+              "lifetime_max": 9.753,
+              "lifetime_count": 647
+            },
+            "lag_ms": {
+              "current_2s": 5.711,
+              "p50_30s": 6.001,
+              "p95_30s": 8.03,
+              "lifetime_mean": 5.765,
+              "lifetime_min": 3.365,
+              "lifetime_max": 9.84,
+              "lifetime_count": 647
+            },
+            "error": null
+          },
+          "memory_before": {
+            "available_bytes": 3455057920,
+            "rss_bytes": 3016269824
+          },
+          "memory_after": {
+            "available_bytes": 3450363904,
+            "rss_bytes": 3030200320
+          },
+          "incremental_rss_from_phase_baseline_mib": 13.848
+        },
+        {
+          "runtime_copies": 3,
+          "pipeline_wall_ms": {
+            "count": 400,
+            "p50_ms": 66.6559839155525,
+            "p95_ms": 68.54451005347073,
+            "p99_ms": 70.27701986953616,
+            "mean_ms": 66.68832334282342,
+            "min_ms": 62.7228079829365,
+            "max_ms": 75.10667107999325
+          },
+          "worker": {
+            "state": "stopping",
+            "queue_depth": 0,
+            "queue_capacity": 8,
+            "submitted_batches": 861,
+            "processed_batches": 861,
+            "dropped_batches": 0,
+            "max_queue_depth": 1,
+            "last_processed_timestamp_ms": 30666.666666666668,
+            "last_completed_age_seconds": 0.0,
+            "last_drop_age_seconds": null,
+            "compute_ms": {
+              "current_2s": 17.854,
+              "p50_30s": 19.008,
+              "p95_30s": 21.271,
+              "lifetime_mean": 17.51,
+              "lifetime_min": 10.474,
+              "lifetime_max": 24.538,
+              "lifetime_count": 861
+            },
+            "lag_ms": {
+              "current_2s": 17.997,
+              "p50_30s": 19.169,
+              "p95_30s": 21.425,
+              "lifetime_mean": 17.661,
+              "lifetime_min": 10.671,
+              "lifetime_max": 24.665,
+              "lifetime_count": 861
+            },
+            "error": null
+          },
+          "memory_before": {
+            "available_bytes": 3450363904,
+            "rss_bytes": 3030200320
+          },
+          "memory_after": {
+            "available_bytes": 3435130880,
+            "rss_bytes": 3045818368
+          },
+          "incremental_rss_from_phase_baseline_mib": 28.742
+        },
+        {
+          "runtime_copies": 5,
+          "pipeline_wall_ms": {
+            "count": 400,
+            "p50_ms": 76.06061687693,
+            "p95_ms": 87.46149390935898,
+            "p99_ms": 92.06833108328283,
+            "mean_ms": 77.08836620207876,
+            "min_ms": 62.381260097026825,
+            "max_ms": 95.98138206638396
+          },
+          "worker": {
+            "state": "stopping",
+            "queue_depth": 0,
+            "queue_capacity": 8,
+            "submitted_batches": 994,
+            "processed_batches": 994,
+            "dropped_batches": 0,
+            "max_queue_depth": 1,
+            "last_processed_timestamp_ms": 35100.0,
+            "last_completed_age_seconds": 0.0,
+            "last_drop_age_seconds": null,
+            "compute_ms": {
+              "current_2s": 28.303,
+              "p50_30s": 30.755,
+              "p95_30s": 36.571,
+              "lifetime_mean": 28.0,
+              "lifetime_min": 16.268,
+              "lifetime_max": 39.057,
+              "lifetime_count": 994
+            },
+            "lag_ms": {
+              "current_2s": 29.232,
+              "p50_30s": 31.358,
+              "p95_30s": 36.751,
+              "lifetime_mean": 28.669,
+              "lifetime_min": 16.523,
+              "lifetime_max": 39.127,
+              "lifetime_count": 994
+            },
+            "error": null
+          },
+          "memory_before": {
+            "available_bytes": 3435130880,
+            "rss_bytes": 3045818368
+          },
+          "memory_after": {
+            "available_bytes": 3413053440,
+            "rss_bytes": 3068649472
+          },
+          "incremental_rss_from_phase_baseline_mib": 50.516
+        }
+      ]
+    },
+    "method": {
+      "warmup": 30,
+      "timed_cycles_per_phase": 400,
+      "gpu_model_owners": 1,
+      "camera_input_size": [
+        1920,
+        1080
+      ],
+      "camera_views": 2,
+      "injected_tracker_population_total": 24,
+      "shared_frame_pose_batch": 2,
+      "synthetic_face_candidates": 6,
+      "adaface_jobs_per_recognition_stress_cycle": 4,
+      "pad_pending_faces": 4,
+      "pad_batch_size": 2,
+      "passage_observed_population_per_camera": 16,
+      "passage_update_hz": 30,
+      "passage_feature_hz": 20,
+      "passage_device": "cpu",
+      "torch_threads": 1,
+      "performance_lease": {
+        "requested": true,
+        "acquired": true,
+        "boosted": true,
+        "gpu_profile": "turbo",
+        "cpu_max_khz": 1497600
+      }
+    },
+    "limitations": [
+      "Exclusive benchmark owner replaces the engine during probes; recorder, remote, terminal and telemetry remain clients and intended engine state is restored. This is not a real-camera simultaneous enrollment soak.",
+      "Black detector inputs omit object-dependent NMS; detections and tracker load are injected.",
+      "Repeated independent P047 runtimes duplicate full feature/inference work as an extra CPU-cost probe. They are not a trained larger architecture or a prediction of parameter scaling.",
+      "Recognition stress forces four embedding jobs every cycle and is intentionally heavier than deferred production scheduling. Its 47.5 ms baseline p95 already exceeds camera cadence.",
+      "Do not subtract unrelated percentiles to claim spare GPU capacity. Higher Passage CPU allocations also slow recognition-stress work.",
+      "RSS deltas include retained allocator memory and do not replace PSS, drift or full enrollment memory checks."
+    ],
+    "retained_live_telemetry": {
+      "report": {
+        "path": "output/passage/improvement-20261004-shared-headroom.json",
+        "sha256": "0b6da3c4020240a01acec658fe80239aa4a8c532619ef2f25dcc2d3e8697850d"
+      },
+      "scope": "Retained shared-engine telemetry, within 30s of reviewed source-clock crossings. Most predates P047; no exact crowd labels or Passage worker timing in this health schema. Pipeline wall time is not GPU utilization or a spare compute budget.",
+      "reviewed_crossing_ranges": 226,
+      "telemetry_files": 9,
+      "all_retained": {
+        "samples": 37150,
+        "first": "2026-09-29T12:40:41.919+00:00",
+        "last": "2026-10-03T20:23:38.997+00:00",
+        "metrics": {
+          "combined_fps": {
+            "p05": 59.5,
+            "p50": 60.0,
+            "p95": 61.0
+          },
+          "batch_p50_ms": {
+            "p05": 7.304,
+            "p50": 9.703,
+            "p95": 19.311
+          },
+          "batch_p95_ms": {
+            "p05": 12.193,
+            "p50": 15.13,
+            "p95": 26.087
+          },
+          "detector_p95_ms": {
+            "p05": 7.889,
+            "p50": 10.903,
+            "p95": 11.5
+          },
+          "memory_available_bytes": {
+            "p05": 2598862848,
+            "p50": 2815373312,
+            "p95": 3829452800
+          },
+          "engine_rss_bytes": {
+            "p05": 2355097600,
+            "p50": 3510661120,
+            "p95": 3730931712
+          },
+          "board_power_w": {
+            "p05": 9.587,
+            "p50": 10.284,
+            "p95": 11.154
+          },
+          "cpu_temp_c": {
+            "p05": 56.8,
+            "p50": 58.4,
+            "p95": 59.7
+          }
+        },
+        "memory_pressure_samples": 0
+      },
+      "crossing_windows": {
+        "samples": 281,
+        "first": "2026-09-29T23:59:22.332+00:00",
+        "last": "2026-10-02T06:31:38.771+00:00",
+        "metrics": {
+          "combined_fps": {
+            "p05": 58.0,
+            "p50": 60.0,
+            "p95": 61.0
+          },
+          "batch_p50_ms": {
+            "p05": 10.229,
+            "p50": 19.255,
+            "p95": 22.044
+          },
+          "batch_p95_ms": {
+            "p05": 18.114,
+            "p50": 26.083,
+            "p95": 28.856
+          },
+          "detector_p95_ms": {
+            "p05": 10.733,
+            "p50": 11.219,
+            "p95": 11.713
+          },
+          "memory_available_bytes": {
+            "p05": 2756259840,
+            "p50": 2792906752,
+            "p95": 2989309952
+          },
+          "engine_rss_bytes": {
+            "p05": 3339833344,
+            "p50": 3627470848,
+            "p95": 3668627456
+          },
+          "board_power_w": {
+            "p05": 10.323,
+            "p50": 11.114,
+            "p95": 11.886
+          },
+          "cpu_temp_c": {
+            "p05": 56.4,
+            "p50": 56.9,
+            "p95": 58.8
+          }
+        },
+        "memory_pressure_samples": 0
+      }
+    }
+  }
+}

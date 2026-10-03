@@ -10,6 +10,7 @@ the installed classroom.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from bisect import bisect_right
 import hashlib
 import math
 import random
@@ -192,7 +193,7 @@ def articulated_actor_frame(
     # Curved lateral motion leaves the y crossing reference untouched. It can
     # therefore stress aisle/doorway turns without silently moving truth time.
     lateral_travel = (-travel_heading[1], travel_heading[0])
-    curve = style.path_curve_m * math.sin(math.pi * progress)
+    curve = 0.0 if actor.scenario == "goal_walk" else style.path_curve_m * math.sin(math.pi * progress)
     center = (
         float(center_raw[0]) + lateral_travel[0] * curve,
         float(center_raw[1]) + lateral_travel[1] * curve,
@@ -215,6 +216,16 @@ def articulated_actor_frame(
     height = float(actor.height)
     gait_frequency = (330.0 if style.vertical == "run" else 430.0) / max(0.35, style.stride_scale)
     gait = math.sin(float(timestamp_ms) / gait_frequency * math.tau) * 0.16 * style.stride_scale
+    if actor.scenario == "goal_walk":
+        path = actor.floor_trajectory
+        index = min(len(path) - 2, max(0, bisect_right(path, (progress, math.inf, math.inf)) - 1))
+        a, b = path[index], path[index + 1]
+        step_distance = math.dist(a[1:], b[1:])
+        step_seconds = (b[0] - a[0]) * duration / 1000.0
+        speed = step_distance / max(1e-9, step_seconds)
+        distance = actor.floor_distance_m[index] if actor.floor_distance_m else 0.0
+        distance += step_distance * (progress - a[0]) / max(1e-9, b[0] - a[0])
+        gait = math.sin(distance / max(.3, .8 * style.stride_scale) * math.tau) * .16 * style.stride_scale * min(1.0, speed / .8)
     vertical_offset = 0.0
     height_scale = 1.0
     if style.vertical == "crouch":
@@ -315,6 +326,7 @@ def articulated_actor_frame(
     left_knee, left_ankle = leg(left_hip, 1.0)
     right_knee, right_ankle = leg(right_hip, -1.0)
 
+
     keypoints = (
         nose,
         left_eye,
@@ -378,6 +390,17 @@ def articulated_actor_frame(
     ):
         surface.append(tuple((a + b) * 0.5 for a, b in zip(first, second)))
     surface.append((cx, cy, torso_center_z))
+
+    if getattr(actor, "seated", False):
+        # Lower the torso and bend the thighs. Apply this to both landmarks
+        # and the surface that makes the detector box.
+        def seated_point(p):
+            if p[2] >= height * .4:
+                return (p[0], p[1], p[2] - height * .22)
+            return (p[0] + forward[0] * .28, p[1] + forward[1] * .28, p[2])
+
+        keypoints = tuple(seated_point(p) for p in keypoints)
+        surface = [seated_point(p) for p in surface]
 
     return ArticulatedActorFrame(
         center=center,

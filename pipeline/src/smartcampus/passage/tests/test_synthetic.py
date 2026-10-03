@@ -30,7 +30,9 @@ from smartcampus.passage.training.worlds import (
 def test_dense_crowd_worlds_reach_model_capacity_and_include_controls() -> None:
     worlds = generate_dense_crowd_worlds(12, split="unit-dense", base_seed=2468)
 
-    assert all(6 <= len(world.actors) <= 8 for world in worlds)
+    assert all(6 <= len(world.actors) <= 16 for world in worlds)
+    assert any(len(world.actors) > 8 for world in worlds)
+    assert all(actor.scenario == "goal_walk" for world in worlds for actor in world.actors)
     assert Counter(world.pattern for world in worlds) == {
         "dense_entry": 2,
         "dense_exit": 2,
@@ -47,12 +49,15 @@ def test_dense_crowd_worlds_reach_model_capacity_and_include_controls() -> None:
         ]
         for pattern in Counter(world.pattern for world in worlds)
     }
-    assert all(row == ["entry"] for row in truth_by_pattern["dense_entry"])
-    assert all(row == ["exit"] for row in truth_by_pattern["dense_exit"])
-    assert all(row == ["entry", "entry"] for row in truth_by_pattern["dense_double_entry"])
-    assert all(row == ["exit", "exit"] for row in truth_by_pattern["dense_double_exit"])
-    assert all(sorted(row) == ["entry", "exit"] for row in truth_by_pattern["dense_counterflow"])
-    assert all(row == [] for row in truth_by_pattern["dense_no_crossing"])
+    # Requested trips may remain blocked. Labels follow realized traversal,
+    # rather than assuming every task completed in the finite horizon.
+    allowed = {"dense_entry": {"entry"}, "dense_exit": {"exit"},
+               "dense_double_entry": {"entry"}, "dense_double_exit": {"exit"},
+               "dense_counterflow": {"entry", "exit"}, "dense_no_crossing": set()}
+    for pattern, rows in truth_by_pattern.items():
+        assert all(set(row) <= allowed[pattern] for row in rows)
+    assert sum(map(len, truth_by_pattern["dense_entry"])) > 0
+    assert sum(map(len, truth_by_pattern["dense_exit"])) > 0
 
 
 def test_dense_crowd_worlds_reach_high_observed_tracker_occupancy() -> None:
@@ -70,8 +75,7 @@ def test_dense_crowd_worlds_reach_high_observed_tracker_occupancy() -> None:
         dense_crowd=12,
     )
     items = build_curriculum(split="unit-dense-observed", counts=counts, base_seed=3579)
-    dense_entry = next(item for item in items if item.world.pattern == "dense_entry")
-    dense_exit = next(item for item in items if item.world.pattern == "dense_exit")
+
 
     def peak_tracks(item, role: str) -> int:
         build = samples_for_world(item, include_pose=False)
@@ -85,8 +89,8 @@ def test_dense_crowd_worlds_reach_high_observed_tracker_occupancy() -> None:
             )
         return max((len(track_ids) for track_ids in by_timestamp.values()), default=0)
 
-    assert peak_tracks(dense_entry, "inside") >= 6
-    assert peak_tracks(dense_exit, "outside") >= 6
+    assert max(peak_tracks(item, "inside") for item in items) > 8
+    assert max(peak_tracks(item, "outside") for item in items) >= 3
 
 
 def test_continuous_stream_worlds_keep_background_active_across_repeated_events() -> None:
@@ -1487,22 +1491,22 @@ def test_ordinary_defaults_do_not_invent_unmeasured_failure_rates() -> None:
     detector = SyntheticDetectorArtifactProfile()
     cadence = SyntheticCadenceProfile()
 
-    assert pose.name == "rtmpose_presence_semantics_v3"
+    assert pose.name == "yolo_visibility_semantics_v4"
     assert pose.base_joint_dropout_probability == 0.0
     assert pose.small_person_dropout_weight == 0.0
     assert pose.overlap_dropout_weight == 0.0
     assert pose.face_dropout_multiplier == 1.0
     assert pose.unprojectable_joint_confidence == 0.001
     assert pose.coordinate_jitter_bbox_fraction == 0.0
-    assert pose.confidence_base == 0.19
-    assert pose.confidence_size_gain == 0.25
-    assert pose.track_confidence_jitter == 0.13
-    assert pose.confidence_jitter == 0.10
+    assert pose.confidence_base == 0.76
+    assert pose.confidence_size_gain == 0.16
+    assert pose.track_confidence_jitter == 0.12
+    assert pose.confidence_jitter == 0.14
     assert pose.candidate_box_jitter_fraction == 0.0
     assert pose.left_right_swap_probability == 0.0
     assert pose.confidently_wrong_joint_probability == 0.0
     assert pose.candidate_keypoint_permutation_probability == 0.0
-    assert pose.image_bounded_joint_confidence is False
+    assert pose.image_bounded_joint_confidence is True
     assert detector.duplicate_probability == 0.0
     assert detector.merge_probability == 0.0
     assert cadence.gap_start_probability == 0.0

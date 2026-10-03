@@ -25,6 +25,9 @@ prototype = [
   "lap>=0.5.12",
   "onnxruntime-gpu>=1.18"
 ]
+simulation = [
+  "jupedsim==1.4.2"
+]
 terminal = [
   "PySide6>=6.8",
   "pygrabber>=0.2; platform_system == 'Windows'"

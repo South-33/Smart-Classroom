@@ -47,6 +47,10 @@ class Scene:
     doorway_max_x: float = 3.07
     doorway_height: float = 2.35
     partition_y: float = 0.0
+    floor_min_x: float = -3.0
+    floor_max_x: float = 5.0
+    floor_min_y: float = -4.0
+    floor_max_y: float = 7.0
 
 
 @dataclass(frozen=True, slots=True)

@@ -919,14 +919,14 @@ def test_saved_recorded_observations_benchmark_after_pixels_are_deleted(tmp_path
     assert audit["errors"] == []
     result = evaluate_installed_scene_crossing(
         trace_dir=observations, ground_truth_path=Path(row["ground_truth"]),
-        model_path=Path("pipeline/src/smartcampus/passage/scene_crossing_p043_dense_crowd_mixed_cadence.pt"))
+        model_path=Path("pipeline/src/smartcampus/passage/scene_crossing_p047_fresh_goal_worlds.pt"))
     assert "original capture cadence" in result["evidence_scope"]
     assert json.loads(truth_path.read_text())["hard_negative_intervals"][0]["end_seconds"] == 1.5
     (observations / "camera_A.samples.jsonl.gz").write_bytes(b"changed")
     with pytest.raises(ValueError, match="observation bytes"):
         evaluate_installed_scene_crossing(
             trace_dir=observations, ground_truth_path=truth_path,
-            model_path=Path("pipeline/src/smartcampus/passage/scene_crossing_p043_dense_crowd_mixed_cadence.pt"))
+            model_path=Path("pipeline/src/smartcampus/passage/scene_crossing_p047_fresh_goal_worlds.pt"))
 
 
 def test_completed_deferred_review_is_not_requeued(tmp_path: Path) -> None:

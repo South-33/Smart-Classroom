@@ -41,6 +41,7 @@
         }
       ],
       "pose": {
+        "image_bounded_joint_confidence": false,
         "full_dropout_probability": 0.0,
         "track_confidence_jitter": 0.0,
         "confidence_jitter": 0.0,

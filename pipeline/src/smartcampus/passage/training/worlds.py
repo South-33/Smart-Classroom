@@ -73,6 +73,9 @@ class Actor:
     entry_source_y_m: float = -1.45
     # Relative time keeps source-clock phase shifts independent of motion.
     floor_trajectory: tuple[tuple[float, float, float], ...] = ()
+    floor_distance_m: tuple[float, ...] = ()
+    floor_headings: tuple[tuple[float, float], ...] = ()
+    seated: bool = False
 
 
 _INSIDE_EDGE_EXIT_SCENARIOS = {
@@ -145,11 +148,14 @@ def actor_state(
         fraction = (progress - a[0]) / max(1e-12, b[0] - a[0])
         heading = (b[1] - a[1], b[2] - a[2])
         # Preserve the most recent facing direction while waiting in a queue.
-        previous_index = index
-        while math.hypot(*heading) < 1e-9 and previous_index > 0:
-            previous_index -= 1
-            heading = (path[previous_index + 1][1] - path[previous_index][1],
-                       path[previous_index + 1][2] - path[previous_index][2])
+        if actor.floor_headings:
+            heading = actor.floor_headings[index]
+        else:
+            previous_index = index
+            while math.hypot(*heading) < 1e-9 and previous_index > 0:
+                previous_index -= 1
+                heading = (path[previous_index + 1][1] - path[previous_index][1],
+                           path[previous_index + 1][2] - path[previous_index][2])
         return ((a[1] + fraction * (b[1] - a[1]), a[2] + fraction * (b[2] - a[2]), 0.0), heading)
     if scenario not in (
         _INSIDE_EDGE_ENTRY_SCENARIOS

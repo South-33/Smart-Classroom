@@ -32,10 +32,11 @@ from .worlds import (
     ObservationStressProfile,
     Scene,
     _StressState,
+    actor_state,
     ideal_detection,
     stressed_detection,
 )
-from .geometry import camera_geometry_variant, project_visible_body
+from .geometry import camera_geometry_variant, project_visible_body, point_visible_to_camera
 from .motion import (
     COCO_KEYPOINT_NAMES,
     MotionStyle,
@@ -67,17 +68,14 @@ CAMERA_PITCH_ENVELOPE_DEG = {
 
 @dataclass(frozen=True, slots=True)
 class SyntheticPoseProfile:
-    """Installed-like pose-output envelope for Passage development.
+    """YOLO-style visible/hidden joint envelope, not fitted pose accuracy.
 
-    Installed RTMPose sidecars show a clear output contract: when a pose
-    candidate decorates a track, nearly every row contains all 17 keypoints,
-    often with very low confidence for weak/occluded joints. Missing pose is
-    primarily a candidate/matching event, not independent physical visibility
-    dropout per joint. Ordinary replay follows that contract. Per-joint dropout
-    remains available only as an explicit stress profile.
+    Reviewed YOLO observations have confident visible upper-body joints and
+    uncertain clipped/hidden joints. Keep all 17 estimates; matching and whole
+    candidate dropout determine availability. Coordinates remain procedural.
     """
 
-    name: str = "rtmpose_presence_semantics_v3"
+    name: str = "yolo_visibility_semantics_v4"
     full_dropout_probability: float = 0.012
     full_dropout_burst_min_frames: int = 1
     full_dropout_burst_max_frames: int = 3
@@ -90,28 +88,18 @@ class SyntheticPoseProfile:
     # ground truth, so ordinary replay must not invent coordinate-error rates.
     # Non-zero coordinate/candidate-box jitter belongs in explicit stress tests.
     coordinate_jitter_bbox_fraction: float = 0.0
-    # Reviewed installed sidecars show that matched RTMPose candidates usually
-    # keep all 17 keypoints but their confidences are far lower and more
-    # variable than the old synthetic 0.9+ regime. Keep bbox scale as a weak
-    # quality cue, then add one persistent camera-local track quality bias so
-    # averaging 17 joints does not collapse every synthetic window to nearly
-    # the same confidence.
-    confidence_base: float = 0.19
-    confidence_size_gain: float = 0.25
-    track_confidence_jitter: float = 0.13
-    confidence_jitter: float = 0.10
-    overlap_confidence_penalty: float = 0.45
+    confidence_base: float = 0.76
+    confidence_size_gain: float = 0.16
+    track_confidence_jitter: float = 0.12
+    confidence_jitter: float = 0.14
+    overlap_confidence_penalty: float = 0.18
     candidate_box_jitter_fraction: float = 0.0
     # Semantic corruption rates are likewise not identifiable from post-SFSORT
     # sidecars. Keep them disabled ordinarily and force them in named stresses.
     left_right_swap_probability: float = 0.0
     confidently_wrong_joint_probability: float = 0.0
     candidate_keypoint_permutation_probability: float = 0.0
-    # Reconstruction-only stress for edge cases where the physical body model
-    # places joints outside the image or behind the partition. Keep the normal
-    # curriculum on the established v3 semantics; individual failure families
-    # may opt in when reviewed evidence shows edge-pose uncertainty matters.
-    image_bounded_joint_confidence: bool = False
+    image_bounded_joint_confidence: bool = True
 
     def __post_init__(self) -> None:
         probabilities = (
@@ -600,11 +588,38 @@ class SyntheticPoseObserver:
         jitter_x = bbox_width * self.profile.coordinate_jitter_bbox_fraction
         jitter_y = bbox_height * self.profile.coordinate_jitter_bbox_fraction
 
+        # Camera rays through nearer bodies hide individual landmarks rather
+        # than uniformly lowering every joint whenever two rectangles overlap.
+        occluders = []
+        for other in self.world.actors:
+            if other.actor_id == actor.actor_id:
+                continue
+            other_state = actor_state(other, timestamp_ms)
+            if other_state is not None:
+                center = other_state[0]
+                top = other.height * (.8 if getattr(other, "seated", False) else 1.0)
+                occluders.append((center[0], center[1], top))
+
+        def body_occludes(point):
+            dx, dy, dz = (point[i] - camera.origin[i] for i in range(3))
+            floor_length_squared = dx * dx + dy * dy
+            for ox, oy, top in occluders:
+                fraction = ((ox - camera.origin[0]) * dx + (oy - camera.origin[1]) * dy) / max(1e-9, floor_length_squared)
+                if not 0.0 < fraction < .98:
+                    continue
+                ray_z = camera.origin[2] + fraction * dz
+                radius = .11 if ray_z > top * .88 else .22
+                if (0.0 <= ray_z <= top and
+                        math.hypot(camera.origin[0] + fraction * dx - ox,
+                                   camera.origin[1] + fraction * dy - oy) < radius):
+                    return True
+            return False
+
         output: list[list[float]] = []
         for index, point in enumerate(world_points):
             projected = camera.project(point)
             if projected is None:
-                # RTMPose emits a full 17-keypoint tensor once a candidate is
+                # YOLO pose emits a full 17-keypoint tensor once a candidate is
                 # matched. The coarse synthetic camera can make an articulated
                 # point unprojectable/occluded even though the detector box is
                 # valid; represent that uncertainty as a very-low-confidence
@@ -618,18 +633,20 @@ class SyntheticPoseObserver:
                 )
                 continue
             u, v, _depth = projected
-            if self.profile.image_bounded_joint_confidence and not (
-                0.0 <= u <= float(camera.width) and 0.0 <= v <= float(camera.height)
+            if self.profile.image_bounded_joint_confidence and (
+                not (0.0 <= u <= float(camera.width) and 0.0 <= v <= float(camera.height))
+                or not point_visible_to_camera(camera, point, self.scene)
+                or body_occludes(point)
             ):
                 # Production full-frame pose restoration is image-bounded. A
                 # physically off-frame synthetic joint must not re-enter the
                 # model as a confident frame-edge landmark after coordinate
                 # clipping. Keep the 17-keypoint presence contract, but make
-                # the hidden joint an explicitly uncertain in-box estimate.
+                # the hidden joint an explicitly uncertain image-bounded estimate.
                 output.append(
                     [
-                        float((x1 + x2) * 0.5),
-                        float((y1 + y2) * 0.5),
+                        float(max(0.0, min(camera.width, u))),
+                        float(max(0.0, min(camera.height, v))),
                         float(self.profile.unprojectable_joint_confidence),
                     ]
                 )
@@ -643,6 +660,16 @@ class SyntheticPoseObserver:
                 continue
 
             confidence = base_confidence + state.rng.gauss(0.0, self.profile.confidence_jitter)
+            if index <= 4:
+                # Facing away and the far-side eye/ear remain uncertain even
+                # though their estimated coordinates are still present.
+                view = (camera.origin[0] - frame.center[0], camera.origin[1] - frame.center[1])
+                view_norm = max(1e-9, math.hypot(*view))
+                facing = sum(a * b for a, b in zip(frame.body_heading, view)) / view_norm
+                side = (-frame.body_heading[1] * view[0] + frame.body_heading[0] * view[1]) / view_norm
+                hidden_face = facing < -.2 or (index in (1, 3) and side < -.25) or (index in (2, 4) and side > .25)
+                if hidden_face:
+                    confidence *= .15
             confidence = max(0.05, min(1.0, confidence))
             output.append(
                 [
