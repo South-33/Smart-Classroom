@@ -1,0 +1,93 @@
+{
+  "events": [],
+  "hard_negative_intervals": [
+    {
+      "description": "passersby walk along outside corridor during lecture without entering",
+      "details": {
+        "review_timing": {
+          "input_clock": "whole_clip",
+          "media": "review-000-6e5793ea60384778.mp4",
+          "recorded_end_at": "2026-09-29T08:22:52.941+07:00",
+          "recorded_start_at": "2026-09-29T08:22:45.143+07:00",
+          "source_end_frame": 265,
+          "source_start_frame": 149
+        }
+      },
+      "end_seconds": 17.733333,
+      "start_seconds": 9.933333
+    },
+    {
+      "description": "passersby walk along outside corridor during lecture without entering",
+      "details": {
+        "review_timing": {
+          "input_clock": "whole_clip",
+          "media": "review-000-6e5793ea60384778.mp4",
+          "recorded_end_at": "2026-09-29T08:23:46.004+07:00",
+          "recorded_start_at": "2026-09-29T08:23:37.204+07:00",
+          "source_end_frame": 1049,
+          "source_start_frame": 921
+        }
+      },
+      "end_seconds": 70.0,
+      "start_seconds": 61.4
+    },
+    {
+      "description": "passersby walk along outside corridor during lecture without entering",
+      "details": {
+        "review_timing": {
+          "input_clock": "whole_clip",
+          "media": "review-000-6e5793ea60384778.mp4",
+          "recorded_end_at": "2026-09-29T08:24:06.542+07:00",
+          "recorded_start_at": "2026-09-29T08:23:58.803+07:00",
+          "source_end_frame": 1351,
+          "source_start_frame": 1238
+        }
+      },
+      "end_seconds": 90.133333,
+      "start_seconds": 82.533333
+    },
+    {
+      "description": "passersby walk along outside corridor during lecture without entering",
+      "details": {
+        "review_timing": {
+          "input_clock": "whole_clip",
+          "media": "review-000-6e5793ea60384778.mp4",
+          "recorded_end_at": "2026-09-29T08:25:59.611+07:00",
+          "recorded_start_at": "2026-09-29T08:25:48.461+07:00",
+          "source_end_frame": 3027,
+          "source_start_frame": 2863
+        }
+      },
+      "end_seconds": 201.866667,
+      "start_seconds": 190.866667
+    }
+  ],
+  "review": {
+    "candidate_output_opened_before_truth": false,
+    "kind": "video_agent_review",
+    "limits": "Only promoted reviewed findings are certified. Unreviewed spans are not claimed event-free.",
+    "reviewer_kind": "agent_visual_review",
+    "selection_integrity": "candidate_blind_navigation",
+    "source_review": "/home/jetsonnum/SmartCampus2/output/passage/reviews/20260929_082235_cfe7af5f/review.json"
+  },
+  "schema_version": 1,
+  "session_id": "20260929_082235_cfe7af5f",
+  "source_videos": {
+    "inside": {
+      "fps": 15.0,
+      "frames": 4441,
+      "sha256": "6772dfabbbf2e840b1280045ce637d2eaa2d5dff6e4d067b0e6bcf95c4f96d0e"
+    },
+    "outside": {
+      "fps": 15.0,
+      "frames": 4441,
+      "sha256": "e4937a02ceb1f462b5a6bd1ef6223ce8b5198ddf1b3c527012b5220c92e7272b"
+    }
+  },
+  "timebase": {
+    "master_camera": "inside",
+    "master_file": "camera_a.mp4",
+    "mode": "paired_media_time",
+    "note": "Paired recorder media. Truth is limited to explicitly reviewed findings promoted from video review."
+  }
+}

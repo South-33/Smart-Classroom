@@ -1,0 +1,63 @@
+{
+  "events": [],
+  "hard_negative_intervals": [
+    {
+      "description": "woman stands outside on balcony railing; does not enter",
+      "details": {
+        "review_timing": {
+          "input_clock": "whole_clip",
+          "media": "review-000-629bc6914329e65f.mp4",
+          "recorded_end_at": "2026-09-29T07:35:13.016+07:00",
+          "recorded_start_at": "2026-09-29T07:35:05.017+07:00",
+          "source_end_frame": 96,
+          "source_start_frame": 80
+        }
+      },
+      "end_seconds": 48.5,
+      "start_seconds": 40.0
+    },
+    {
+      "description": "woman stands outside on balcony railing; does not enter",
+      "details": {
+        "review_timing": {
+          "input_clock": "whole_clip",
+          "media": "review-000-629bc6914329e65f.mp4",
+          "recorded_end_at": "2026-09-29T07:35:47.041+07:00",
+          "recorded_start_at": "2026-09-29T07:35:41.509+07:00",
+          "source_end_frame": 164,
+          "source_start_frame": 153
+        }
+      },
+      "end_seconds": 82.5,
+      "start_seconds": 76.5
+    }
+  ],
+  "review": {
+    "candidate_output_opened_before_truth": false,
+    "kind": "video_agent_review",
+    "limits": "Only promoted reviewed findings are certified. Unreviewed spans are not claimed event-free.",
+    "reviewer_kind": "agent_visual_review",
+    "selection_integrity": "candidate_blind_navigation",
+    "source_review": "/home/jetsonnum/SmartCampus2/output/passage/reviews/20260929_073425_0fd7a3f1/review.json"
+  },
+  "schema_version": 1,
+  "session_id": "20260929_073425_0fd7a3f1",
+  "source_videos": {
+    "inside": {
+      "fps": 2.0,
+      "frames": 165,
+      "sha256": "2ac96db9dd401d4c2992b53fb8602c217ecd755e5cb5df038162a3276a979c36"
+    },
+    "outside": {
+      "fps": 2.0,
+      "frames": 165,
+      "sha256": "bcbca85157a567edb88bf21bed6906e311b37e113a3f8f211863151248cdfa40"
+    }
+  },
+  "timebase": {
+    "master_camera": "inside",
+    "master_file": "camera_a.mp4",
+    "mode": "paired_media_time",
+    "note": "Paired recorder media. Truth is limited to explicitly reviewed findings promoted from video review."
+  }
+}

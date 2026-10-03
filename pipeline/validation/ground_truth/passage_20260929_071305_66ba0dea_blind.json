@@ -1,0 +1,48 @@
+{
+  "events": [],
+  "hard_negative_intervals": [
+    {
+      "description": "man appears outside near doorway but clip ends before crossing",
+      "details": {
+        "review_timing": {
+          "input_clock": "whole_clip",
+          "media": "review-000-edf5cb20ef1d3fea.mp4",
+          "recorded_end_at": "2026-09-29T07:14:05.455+07:00",
+          "recorded_start_at": "2026-09-29T07:14:02.949+07:00",
+          "source_end_frame": 120,
+          "source_start_frame": 115
+        }
+      },
+      "end_seconds": 60.5,
+      "start_seconds": 57.5
+    }
+  ],
+  "review": {
+    "candidate_output_opened_before_truth": false,
+    "kind": "video_agent_review",
+    "limits": "Only promoted reviewed findings are certified. Unreviewed spans are not claimed event-free.",
+    "reviewer_kind": "agent_visual_review",
+    "selection_integrity": "candidate_blind_navigation",
+    "source_review": "/home/jetsonnum/SmartCampus2/output/passage/reviews/20260929_071305_66ba0dea/review.json"
+  },
+  "schema_version": 1,
+  "session_id": "20260929_071305_66ba0dea",
+  "source_videos": {
+    "inside": {
+      "fps": 2.0,
+      "frames": 121,
+      "sha256": "eb9ebcbab9cf5651d860e01d2d15137e581fb4d61c2f84681431d58f08c36d3c"
+    },
+    "outside": {
+      "fps": 2.0,
+      "frames": 121,
+      "sha256": "b056a131ea4cc674863718afe4817ef2f4d3a51cb1da2acaa9ea993486369388"
+    }
+  },
+  "timebase": {
+    "master_camera": "inside",
+    "master_file": "camera_a.mp4",
+    "mode": "paired_media_time",
+    "note": "Paired recorder media. Truth is limited to explicitly reviewed findings promoted from video review."
+  }
+}

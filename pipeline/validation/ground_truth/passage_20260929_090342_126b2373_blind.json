@@ -1,0 +1,193 @@
+{
+  "events": [
+    {
+      "description": "student in red shirt enters from balcony",
+      "details": {
+        "review_timing": {
+          "input_clock": "source_frames",
+          "media": "review-000-65a0a677367da7ac.mp4",
+          "recorded_end_at": "2026-09-29T09:03:58.293+07:00",
+          "recorded_start_at": "2026-09-29T09:03:56.960+07:00",
+          "source_end_frame": 225,
+          "source_start_frame": 205
+        },
+        "track_fragments": [
+          {
+            "camera": "outside",
+            "end_at": "2026-09-29T09:03:56.960+07:00",
+            "end_frame": 205,
+            "engine_run_id": "fb73fec9310a4ffebf0e8a27950ac203",
+            "ref": "T27",
+            "start_at": "2026-09-29T09:03:55.627+07:00",
+            "start_frame": 185,
+            "track_id": 129
+          },
+          {
+            "camera": "inside",
+            "end_at": "2026-09-29T09:04:01.026+07:00",
+            "end_frame": 266,
+            "engine_run_id": "fb73fec9310a4ffebf0e8a27950ac203",
+            "ref": "T33",
+            "start_at": "2026-09-29T09:03:57.479+07:00",
+            "start_frame": 213,
+            "track_id": 1215
+          }
+        ],
+        "track_membership": "same_person"
+      },
+      "direction": "entry",
+      "end_seconds": 15.066667,
+      "event_id": "entry-00013667-00015067",
+      "start_seconds": 13.666667
+    },
+    {
+      "description": "student with glasses in dark polo enters from balcony",
+      "details": {
+        "review_timing": {
+          "input_clock": "source_frames",
+          "media": "review-000-65a0a677367da7ac.mp4",
+          "recorded_end_at": "2026-09-29T09:03:59.617+07:00",
+          "recorded_start_at": "2026-09-29T09:03:57.826+07:00",
+          "source_end_frame": 245,
+          "source_start_frame": 218
+        },
+        "track_fragments": [
+          {
+            "camera": "outside",
+            "end_at": "2026-09-29T09:03:58.028+07:00",
+            "end_frame": 221,
+            "engine_run_id": "fb73fec9310a4ffebf0e8a27950ac203",
+            "ref": "T24",
+            "start_at": "2026-09-29T09:03:54.176+07:00",
+            "start_frame": 164,
+            "track_id": 128
+          },
+          {
+            "camera": "inside",
+            "end_at": "2026-09-29T09:04:12.969+07:00",
+            "end_frame": 443,
+            "engine_run_id": "fb73fec9310a4ffebf0e8a27950ac203",
+            "ref": "T34",
+            "start_at": "2026-09-29T09:03:58.483+07:00",
+            "start_frame": 228,
+            "track_id": 1216
+          }
+        ],
+        "track_membership": "same_person"
+      },
+      "direction": "entry",
+      "end_seconds": 16.4,
+      "event_id": "entry-00014533-00016400",
+      "start_seconds": 14.533333
+    },
+    {
+      "description": "man with glasses and beard in light blue shirt exits to balcony",
+      "details": {
+        "review_timing": {
+          "input_clock": "source_frames",
+          "media": "review-000-65a0a677367da7ac.mp4",
+          "recorded_end_at": "2026-09-29T09:04:05.662+07:00",
+          "recorded_start_at": "2026-09-29T09:04:04.025+07:00",
+          "source_end_frame": 335,
+          "source_start_frame": 310
+        },
+        "track_fragments": [
+          {
+            "camera": "inside",
+            "end_at": "2026-09-29T09:04:04.426+07:00",
+            "end_frame": 316,
+            "engine_run_id": "fb73fec9310a4ffebf0e8a27950ac203",
+            "ref": "T38",
+            "start_at": "2026-09-29T09:04:01.759+07:00",
+            "start_frame": 277,
+            "track_id": 1220
+          },
+          {
+            "camera": "outside",
+            "end_at": "2026-09-29T09:04:06.094+07:00",
+            "end_frame": 341,
+            "engine_run_id": "fb73fec9310a4ffebf0e8a27950ac203",
+            "ref": "T42",
+            "start_at": "2026-09-29T09:04:04.559+07:00",
+            "start_frame": 318,
+            "track_id": 131
+          }
+        ],
+        "track_membership": "same_person"
+      },
+      "direction": "exit",
+      "end_seconds": 22.4,
+      "event_id": "exit-00020667-00022400",
+      "start_seconds": 20.666667
+    },
+    {
+      "description": "man with glasses and beard in light blue shirt re-enters from balcony",
+      "details": {
+        "review_timing": {
+          "input_clock": "source_frames",
+          "media": "review-000-65a0a677367da7ac.mp4",
+          "recorded_end_at": "2026-09-29T09:04:13.489+07:00",
+          "recorded_start_at": "2026-09-29T09:04:11.433+07:00",
+          "source_end_frame": 450,
+          "source_start_frame": 420
+        },
+        "track_fragments": [
+          {
+            "camera": "outside",
+            "end_at": "2026-09-29T09:04:11.867+07:00",
+            "end_frame": 427,
+            "engine_run_id": "fb73fec9310a4ffebf0e8a27950ac203",
+            "ref": "T48",
+            "start_at": "2026-09-29T09:04:08.429+07:00",
+            "start_frame": 376,
+            "track_id": 132
+          },
+          {
+            "camera": "inside",
+            "end_at": "2026-09-29T09:04:16.022+07:00",
+            "end_frame": 488,
+            "engine_run_id": "fb73fec9310a4ffebf0e8a27950ac203",
+            "ref": "T40",
+            "start_at": "2026-09-29T09:04:12.424+07:00",
+            "start_frame": 435,
+            "track_id": 1222
+          }
+        ],
+        "track_membership": "same_person"
+      },
+      "direction": "entry",
+      "end_seconds": 30.066667,
+      "event_id": "entry-00028000-00030067",
+      "start_seconds": 28.0
+    }
+  ],
+  "hard_negative_intervals": [],
+  "review": {
+    "candidate_output_opened_before_truth": false,
+    "kind": "video_agent_review",
+    "limits": "Only promoted reviewed findings are certified. Unreviewed spans are not claimed event-free.",
+    "reviewer_kind": "agent_visual_review",
+    "selection_integrity": "candidate_blind_navigation",
+    "source_review": "/home/jetsonnum/SmartCampus2/output/passage/reviews/20260929_090342_126b2373/review.json"
+  },
+  "schema_version": 1,
+  "session_id": "20260929_090342_126b2373",
+  "source_videos": {
+    "inside": {
+      "fps": 15.0,
+      "frames": 646,
+      "sha256": "c7c4cc78225ce8b36a5805ec933f80e354372b2512d76bcbd8acb3f473246751"
+    },
+    "outside": {
+      "fps": 15.0,
+      "frames": 646,
+      "sha256": "b81ca87218d3eea12ff3493e11e1e8513725e315734a21eae4486abe65ffa3ba"
+    }
+  },
+  "timebase": {
+    "master_camera": "inside",
+    "master_file": "camera_a.mp4",
+    "mode": "paired_media_time",
+    "note": "Paired recorder media. Truth is limited to explicitly reviewed findings promoted from video review."
+  }
+}

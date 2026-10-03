@@ -1,0 +1,198 @@
+{
+  "events": [],
+  "hard_negative_intervals": [
+    {
+      "description": "man stands on outside balcony railing; does not enter",
+      "details": {
+        "review_timing": {
+          "input_clock": "whole_clip",
+          "media": "review-000-171994a8af0d22e4.mp4",
+          "recorded_end_at": "2026-09-29T08:52:38.792+07:00",
+          "recorded_start_at": "2026-09-29T08:52:35.104+07:00",
+          "source_end_frame": 53,
+          "source_start_frame": 0
+        }
+      },
+      "end_seconds": 3.6,
+      "start_seconds": 0.0
+    },
+    {
+      "description": "man stands on outside balcony railing; does not enter",
+      "details": {
+        "review_timing": {
+          "input_clock": "whole_clip",
+          "media": "review-000-171994a8af0d22e4.mp4",
+          "recorded_end_at": "2026-09-29T08:52:49.790+07:00",
+          "recorded_start_at": "2026-09-29T08:52:42.414+07:00",
+          "source_end_frame": 217,
+          "source_start_frame": 107
+        }
+      },
+      "end_seconds": 14.533333,
+      "start_seconds": 7.133333
+    },
+    {
+      "description": "man stands on outside balcony railing; does not enter",
+      "details": {
+        "review_timing": {
+          "input_clock": "whole_clip",
+          "media": "review-000-171994a8af0d22e4.mp4",
+          "recorded_end_at": "2026-09-29T08:52:59.737+07:00",
+          "recorded_start_at": "2026-09-29T08:52:53.487+07:00",
+          "source_end_frame": 365,
+          "source_start_frame": 272
+        }
+      },
+      "end_seconds": 24.4,
+      "start_seconds": 18.133333
+    },
+    {
+      "description": "man stands on outside balcony railing; does not enter",
+      "details": {
+        "review_timing": {
+          "input_clock": "whole_clip",
+          "media": "review-000-171994a8af0d22e4.mp4",
+          "recorded_end_at": "2026-09-29T08:53:33.850+07:00",
+          "recorded_start_at": "2026-09-29T08:53:07.084+07:00",
+          "source_end_frame": 866,
+          "source_start_frame": 473
+        }
+      },
+      "end_seconds": 57.8,
+      "start_seconds": 31.533333
+    },
+    {
+      "description": "man stands on outside balcony railing; does not enter",
+      "details": {
+        "review_timing": {
+          "input_clock": "whole_clip",
+          "media": "review-000-171994a8af0d22e4.mp4",
+          "recorded_end_at": "2026-09-29T08:53:45.107+07:00",
+          "recorded_start_at": "2026-09-29T08:53:36.587+07:00",
+          "source_end_frame": 1034,
+          "source_start_frame": 907
+        }
+      },
+      "end_seconds": 69.0,
+      "start_seconds": 60.466667
+    },
+    {
+      "description": "man stands on outside balcony railing; does not enter",
+      "details": {
+        "review_timing": {
+          "input_clock": "whole_clip",
+          "media": "review-000-171994a8af0d22e4.mp4",
+          "recorded_end_at": "2026-09-29T08:54:22.730+07:00",
+          "recorded_start_at": "2026-09-29T08:54:08.601+07:00",
+          "source_end_frame": 1587,
+          "source_start_frame": 1377
+        }
+      },
+      "end_seconds": 105.866667,
+      "start_seconds": 91.8
+    },
+    {
+      "description": "man stands on outside balcony railing; does not enter",
+      "details": {
+        "review_timing": {
+          "input_clock": "whole_clip",
+          "media": "review-000-171994a8af0d22e4.mp4",
+          "recorded_end_at": "2026-09-29T08:54:33.597+07:00",
+          "recorded_start_at": "2026-09-29T08:54:26.528+07:00",
+          "source_end_frame": 1750,
+          "source_start_frame": 1644
+        }
+      },
+      "end_seconds": 116.733333,
+      "start_seconds": 109.6
+    },
+    {
+      "description": "man stands on outside balcony railing; does not enter",
+      "details": {
+        "review_timing": {
+          "input_clock": "whole_clip",
+          "media": "review-000-171994a8af0d22e4.mp4",
+          "recorded_end_at": "2026-09-29T08:55:36.183+07:00",
+          "recorded_start_at": "2026-09-29T08:55:27.347+07:00",
+          "source_end_frame": 2674,
+          "source_start_frame": 2545
+        }
+      },
+      "end_seconds": 178.333333,
+      "start_seconds": 169.666667
+    },
+    {
+      "description": "man stands on outside balcony railing; does not enter",
+      "details": {
+        "review_timing": {
+          "input_clock": "whole_clip",
+          "media": "review-000-171994a8af0d22e4.mp4",
+          "recorded_end_at": "2026-09-29T08:55:55.875+07:00",
+          "recorded_start_at": "2026-09-29T08:55:42.342+07:00",
+          "source_end_frame": 2963,
+          "source_start_frame": 2765
+        }
+      },
+      "end_seconds": 197.6,
+      "start_seconds": 184.333333
+    },
+    {
+      "description": "man stands on outside balcony railing; does not enter",
+      "details": {
+        "review_timing": {
+          "input_clock": "whole_clip",
+          "media": "review-000-171994a8af0d22e4.mp4",
+          "recorded_end_at": "2026-09-29T08:56:52.592+07:00",
+          "recorded_start_at": "2026-09-29T08:56:44.394+07:00",
+          "source_end_frame": 3799,
+          "source_start_frame": 3678
+        }
+      },
+      "end_seconds": 253.333333,
+      "start_seconds": 245.2
+    },
+    {
+      "description": "man stands on outside balcony railing; does not enter",
+      "details": {
+        "review_timing": {
+          "input_clock": "whole_clip",
+          "media": "review-000-171994a8af0d22e4.mp4",
+          "recorded_end_at": "2026-09-29T08:57:35.054+07:00",
+          "recorded_start_at": "2026-09-29T08:57:31.450+07:00",
+          "source_end_frame": 4429,
+          "source_start_frame": 4375
+        }
+      },
+      "end_seconds": 295.333333,
+      "start_seconds": 291.666667
+    }
+  ],
+  "review": {
+    "candidate_output_opened_before_truth": false,
+    "kind": "video_agent_review",
+    "limits": "Only promoted reviewed findings are certified. Unreviewed spans are not claimed event-free.",
+    "reviewer_kind": "agent_visual_review",
+    "selection_integrity": "candidate_blind_navigation",
+    "source_review": "/home/jetsonnum/SmartCampus2/output/passage/reviews/20260929_085235_0954d7c2/review.json"
+  },
+  "schema_version": 1,
+  "session_id": "20260929_085235_0954d7c2",
+  "source_videos": {
+    "inside": {
+      "fps": 15.0,
+      "frames": 4430,
+      "sha256": "d5994bcbf9edf3594bfec33186e5a4bb01ed5e6f8e0337e104787b5167995ab3"
+    },
+    "outside": {
+      "fps": 15.0,
+      "frames": 4430,
+      "sha256": "2a4332db62f8c80d3386ac63df695c5f84c38fc778cb7db36474201d32285e7d"
+    }
+  },
+  "timebase": {
+    "master_camera": "inside",
+    "master_file": "camera_a.mp4",
+    "mode": "paired_media_time",
+    "note": "Paired recorder media. Truth is limited to explicitly reviewed findings promoted from video review."
+  }
+}

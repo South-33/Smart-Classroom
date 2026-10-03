@@ -1,0 +1,48 @@
+{
+  "events": [],
+  "hard_negative_intervals": [
+    {
+      "description": "clip cuts off at boundary while person is walking outside along balcony",
+      "details": {
+        "review_timing": {
+          "input_clock": "whole_clip",
+          "media": "review-000-d198a59e70db09a3.mp4",
+          "recorded_end_at": "2026-09-29T07:45:31.525+07:00",
+          "recorded_start_at": "2026-09-29T07:45:26.054+07:00",
+          "source_end_frame": 203,
+          "source_start_frame": 192
+        }
+      },
+      "end_seconds": 102.0,
+      "start_seconds": 96.0
+    }
+  ],
+  "review": {
+    "candidate_output_opened_before_truth": false,
+    "kind": "video_agent_review",
+    "limits": "Only promoted reviewed findings are certified. Unreviewed spans are not claimed event-free.",
+    "reviewer_kind": "agent_visual_review",
+    "selection_integrity": "candidate_blind_navigation",
+    "source_review": "/home/jetsonnum/SmartCampus2/output/passage/reviews/20260929_074350_8102b175/review.json"
+  },
+  "schema_version": 1,
+  "session_id": "20260929_074350_8102b175",
+  "source_videos": {
+    "inside": {
+      "fps": 2.0,
+      "frames": 204,
+      "sha256": "584c471adcb60d5f5ec45ba5e02062be95aa47a6af804e776fe7e012c6e55b9d"
+    },
+    "outside": {
+      "fps": 2.0,
+      "frames": 204,
+      "sha256": "cc84b81d1d73a10eecdcc17431171d530a2981c0ef2d36779e8cd8192f3819f8"
+    }
+  },
+  "timebase": {
+    "master_camera": "inside",
+    "master_file": "camera_a.mp4",
+    "mode": "paired_media_time",
+    "note": "Paired recorder media. Truth is limited to explicitly reviewed findings promoted from video review."
+  }
+}

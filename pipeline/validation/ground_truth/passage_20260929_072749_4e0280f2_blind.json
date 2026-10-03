@@ -1,0 +1,48 @@
+{
+  "events": [],
+  "hard_negative_intervals": [
+    {
+      "description": "boundary clip cuts off without complete crossing observation on both cameras",
+      "details": {
+        "review_timing": {
+          "input_clock": "whole_clip",
+          "media": "review-000-6ac6f31eef982d94.mp4",
+          "recorded_end_at": "2026-09-29T07:27:58.973+07:00",
+          "recorded_start_at": "2026-09-29T07:27:55.507+07:00",
+          "source_end_frame": 19,
+          "source_start_frame": 12
+        }
+      },
+      "end_seconds": 10.0,
+      "start_seconds": 6.0
+    }
+  ],
+  "review": {
+    "candidate_output_opened_before_truth": false,
+    "kind": "video_agent_review",
+    "limits": "Only promoted reviewed findings are certified. Unreviewed spans are not claimed event-free.",
+    "reviewer_kind": "agent_visual_review",
+    "selection_integrity": "candidate_blind_navigation",
+    "source_review": "/home/jetsonnum/SmartCampus2/output/passage/reviews/20260929_072749_4e0280f2/review.json"
+  },
+  "schema_version": 1,
+  "session_id": "20260929_072749_4e0280f2",
+  "source_videos": {
+    "inside": {
+      "fps": 2.0,
+      "frames": 20,
+      "sha256": "b6de58a2c052b6813eed184462490fe7197552dd97836dfdfb0931cd6fcb243a"
+    },
+    "outside": {
+      "fps": 2.0,
+      "frames": 20,
+      "sha256": "61e5bed1cbe78ff4529175770f46c0d7e20f92a2ee76a684a166c104386a20b2"
+    }
+  },
+  "timebase": {
+    "master_camera": "inside",
+    "master_file": "camera_a.mp4",
+    "mode": "paired_media_time",
+    "note": "Paired recorder media. Truth is limited to explicitly reviewed findings promoted from video review."
+  }
+}

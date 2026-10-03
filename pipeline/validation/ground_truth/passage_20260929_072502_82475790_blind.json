@@ -1,0 +1,153 @@
+{
+  "events": [
+    {
+      "description": "man in dark hoodie enters classroom",
+      "details": {
+        "review_timing": {
+          "input_clock": "source_frames",
+          "media": "review-000-2b7deaf659ab27c3.mp4",
+          "recorded_end_at": "2026-09-29T07:25:05.575+07:00",
+          "recorded_start_at": "2026-09-29T07:25:04.386+07:00",
+          "source_end_frame": 45,
+          "source_start_frame": 28
+        },
+        "track_fragments": [
+          {
+            "camera": "outside",
+            "end_at": "2026-09-29T07:25:04.576+07:00",
+            "end_frame": 31,
+            "engine_run_id": "fb73fec9310a4ffebf0e8a27950ac203",
+            "ref": "T6",
+            "start_at": "2026-09-29T07:25:02.584+07:00",
+            "start_frame": 1,
+            "track_id": 18
+          },
+          {
+            "camera": "inside",
+            "end_at": "2026-09-29T07:25:07.557+07:00",
+            "end_frame": 75,
+            "engine_run_id": "fb73fec9310a4ffebf0e8a27950ac203",
+            "ref": "T9",
+            "start_at": "2026-09-29T07:25:04.643+07:00",
+            "start_frame": 32,
+            "track_id": 53
+          }
+        ],
+        "track_membership": "same_person"
+      },
+      "direction": "entry",
+      "end_seconds": 3.066667,
+      "event_id": "entry-00001867-00003067",
+      "start_seconds": 1.866667
+    },
+    {
+      "description": "man in patterned shirt enters classroom",
+      "details": {
+        "review_timing": {
+          "input_clock": "source_frames",
+          "media": "review-000-2b7deaf659ab27c3.mp4",
+          "recorded_end_at": "2026-09-29T07:25:08.241+07:00",
+          "recorded_start_at": "2026-09-29T07:25:06.575+07:00",
+          "source_end_frame": 85,
+          "source_start_frame": 60
+        },
+        "track_fragments": [
+          {
+            "camera": "outside",
+            "end_at": "2026-09-29T07:25:06.956+07:00",
+            "end_frame": 66,
+            "engine_run_id": "fb73fec9310a4ffebf0e8a27950ac203",
+            "ref": "T10",
+            "start_at": "2026-09-29T07:25:05.187+07:00",
+            "start_frame": 40,
+            "track_id": 20
+          },
+          {
+            "camera": "inside",
+            "end_at": "2026-09-29T07:25:10.574+07:00",
+            "end_frame": 120,
+            "engine_run_id": "fb73fec9310a4ffebf0e8a27950ac203",
+            "ref": "T15",
+            "start_at": "2026-09-29T07:25:07.641+07:00",
+            "start_frame": 76,
+            "track_id": 55
+          }
+        ],
+        "track_membership": "same_person"
+      },
+      "direction": "entry",
+      "end_seconds": 5.733333,
+      "event_id": "entry-00004000-00005733",
+      "start_seconds": 4.0
+    },
+    {
+      "description": "man with curly hair in dark jacket enters classroom",
+      "details": {
+        "review_timing": {
+          "input_clock": "source_frames",
+          "media": "review-000-2b7deaf659ab27c3.mp4",
+          "recorded_end_at": "2026-09-29T07:25:09.560+07:00",
+          "recorded_start_at": "2026-09-29T07:25:07.908+07:00",
+          "source_end_frame": 105,
+          "source_start_frame": 80
+        },
+        "track_fragments": [
+          {
+            "camera": "outside",
+            "end_at": "2026-09-29T07:25:08.109+07:00",
+            "end_frame": 83,
+            "engine_run_id": "fb73fec9310a4ffebf0e8a27950ac203",
+            "ref": "T11",
+            "start_at": "2026-09-29T07:25:05.575+07:00",
+            "start_frame": 45,
+            "track_id": 21
+          },
+          {
+            "camera": "inside",
+            "end_at": "2026-09-29T07:25:11.241+07:00",
+            "end_frame": 130,
+            "engine_run_id": "fb73fec9310a4ffebf0e8a27950ac203",
+            "ref": "T16",
+            "start_at": "2026-09-29T07:25:08.709+07:00",
+            "start_frame": 92,
+            "track_id": 56
+          }
+        ],
+        "track_membership": "same_person"
+      },
+      "direction": "entry",
+      "end_seconds": 7.066667,
+      "event_id": "entry-00005333-00007067",
+      "start_seconds": 5.333333
+    }
+  ],
+  "hard_negative_intervals": [],
+  "review": {
+    "candidate_output_opened_before_truth": false,
+    "kind": "video_agent_review",
+    "limits": "Only promoted reviewed findings are certified. Unreviewed spans are not claimed event-free.",
+    "reviewer_kind": "agent_visual_review",
+    "selection_integrity": "candidate_blind_navigation",
+    "source_review": "/home/jetsonnum/SmartCampus2/output/passage/reviews/20260929_072502_82475790/review.json"
+  },
+  "schema_version": 1,
+  "session_id": "20260929_072502_82475790",
+  "source_videos": {
+    "inside": {
+      "fps": 15.0,
+      "frames": 255,
+      "sha256": "21404903c9bc5a11ae72ffaad48fb78fd5a45845b7f16aa51aeafd269ba02f29"
+    },
+    "outside": {
+      "fps": 15.0,
+      "frames": 255,
+      "sha256": "0921d7a6382d30d058f5f877790345ea49b9ddf9985852a9b6d492d69d0d5daa"
+    }
+  },
+  "timebase": {
+    "master_camera": "inside",
+    "master_file": "camera_a.mp4",
+    "mode": "paired_media_time",
+    "note": "Paired recorder media. Truth is limited to explicitly reviewed findings promoted from video review."
+  }
+}

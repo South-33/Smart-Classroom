@@ -1,0 +1,48 @@
+{
+  "events": [],
+  "hard_negative_intervals": [
+    {
+      "description": "clip cuts off at boundary before people enter",
+      "details": {
+        "review_timing": {
+          "input_clock": "whole_clip",
+          "media": "review-000-bec36e81486baa02.mp4",
+          "recorded_end_at": "2026-09-29T07:53:08.995+07:00",
+          "recorded_start_at": "2026-09-29T07:53:05.523+07:00",
+          "source_end_frame": 464,
+          "source_start_frame": 457
+        }
+      },
+      "end_seconds": 232.5,
+      "start_seconds": 228.5
+    }
+  ],
+  "review": {
+    "candidate_output_opened_before_truth": false,
+    "kind": "video_agent_review",
+    "limits": "Only promoted reviewed findings are certified. Unreviewed spans are not claimed event-free.",
+    "reviewer_kind": "agent_visual_review",
+    "selection_integrity": "candidate_blind_navigation",
+    "source_review": "/home/jetsonnum/SmartCampus2/output/passage/reviews/20260929_074917_726397c0/review.json"
+  },
+  "schema_version": 1,
+  "session_id": "20260929_074917_726397c0",
+  "source_videos": {
+    "inside": {
+      "fps": 2.0,
+      "frames": 465,
+      "sha256": "27673aa1b850060bb307a6a6f6b72816abc8d1aad618cf4ca3568f47676626de"
+    },
+    "outside": {
+      "fps": 2.0,
+      "frames": 465,
+      "sha256": "9f9fee08ff87da1ba1908250d52d0b61aea162639e29887e29b6f65f5d6268e2"
+    }
+  },
+  "timebase": {
+    "master_camera": "inside",
+    "master_file": "camera_a.mp4",
+    "mode": "paired_media_time",
+    "note": "Paired recorder media. Truth is limited to explicitly reviewed findings promoted from video review."
+  }
+}

@@ -1,0 +1,48 @@
+{
+  "events": [],
+  "hard_negative_intervals": [
+    {
+      "description": "woman walks along outside balcony corridor without entering",
+      "details": {
+        "review_timing": {
+          "input_clock": "whole_clip",
+          "media": "review-000-3ef90575cbe953c1.mp4",
+          "recorded_end_at": "2026-09-29T07:48:27.083+07:00",
+          "recorded_start_at": "2026-09-29T07:48:22.584+07:00",
+          "source_end_frame": 66,
+          "source_start_frame": 0
+        }
+      },
+      "end_seconds": 4.466667,
+      "start_seconds": 0.0
+    }
+  ],
+  "review": {
+    "candidate_output_opened_before_truth": false,
+    "kind": "video_agent_review",
+    "limits": "Only promoted reviewed findings are certified. Unreviewed spans are not claimed event-free.",
+    "reviewer_kind": "agent_visual_review",
+    "selection_integrity": "candidate_blind_navigation",
+    "source_review": "/home/jetsonnum/SmartCampus2/output/passage/reviews/20260929_074822_e590a803/review.json"
+  },
+  "schema_version": 1,
+  "session_id": "20260929_074822_e590a803",
+  "source_videos": {
+    "inside": {
+      "fps": 15.0,
+      "frames": 166,
+      "sha256": "6dcd60ceaa4784f2d31da1fdb6b302e7fad36b3bf7212f7657b426a6b3c1252d"
+    },
+    "outside": {
+      "fps": 15.0,
+      "frames": 166,
+      "sha256": "0701822719ed52d23c5b73f496bfd3cf4dc1fc4d8851ccb45145732dff4934be"
+    }
+  },
+  "timebase": {
+    "master_camera": "inside",
+    "master_file": "camera_a.mp4",
+    "mode": "paired_media_time",
+    "note": "Paired recorder media. Truth is limited to explicitly reviewed findings promoted from video review."
+  }
+}

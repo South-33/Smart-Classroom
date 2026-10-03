@@ -1,0 +1,78 @@
+{
+  "events": [],
+  "hard_negative_intervals": [
+    {
+      "description": "passersby walk along outside corridor during lecture without entering",
+      "details": {
+        "review_timing": {
+          "input_clock": "whole_clip",
+          "media": "review-000-af77e00ab6d7f905.mp4",
+          "recorded_end_at": "2026-09-29T08:17:20.277+07:00",
+          "recorded_start_at": "2026-09-29T08:17:10.603+07:00",
+          "source_end_frame": 665,
+          "source_start_frame": 523
+        }
+      },
+      "end_seconds": 44.4,
+      "start_seconds": 34.866667
+    },
+    {
+      "description": "passersby walk along outside corridor during lecture without entering",
+      "details": {
+        "review_timing": {
+          "input_clock": "whole_clip",
+          "media": "review-000-af77e00ab6d7f905.mp4",
+          "recorded_end_at": "2026-09-29T08:18:09.217+07:00",
+          "recorded_start_at": "2026-09-29T08:18:00.270+07:00",
+          "source_end_frame": 1391,
+          "source_start_frame": 1260
+        }
+      },
+      "end_seconds": 92.8,
+      "start_seconds": 84.0
+    },
+    {
+      "description": "passersby walk along outside corridor during lecture without entering",
+      "details": {
+        "review_timing": {
+          "input_clock": "whole_clip",
+          "media": "review-000-af77e00ab6d7f905.mp4",
+          "recorded_end_at": "2026-09-29T08:21:04.253+07:00",
+          "recorded_start_at": "2026-09-29T08:20:56.751+07:00",
+          "source_end_frame": 3986,
+          "source_start_frame": 3875
+        }
+      },
+      "end_seconds": 265.8,
+      "start_seconds": 258.333333
+    }
+  ],
+  "review": {
+    "candidate_output_opened_before_truth": false,
+    "kind": "video_agent_review",
+    "limits": "Only promoted reviewed findings are certified. Unreviewed spans are not claimed event-free.",
+    "reviewer_kind": "agent_visual_review",
+    "selection_integrity": "candidate_blind_navigation",
+    "source_review": "/home/jetsonnum/SmartCampus2/output/passage/reviews/20260929_081635_aa6cbe46/review.json"
+  },
+  "schema_version": 1,
+  "session_id": "20260929_081635_aa6cbe46",
+  "source_videos": {
+    "inside": {
+      "fps": 15.0,
+      "frames": 4442,
+      "sha256": "6eab143a08ed2c36ab39351595a6042d9327dcf1385d0eb4af5ed847dc17a4f1"
+    },
+    "outside": {
+      "fps": 15.0,
+      "frames": 4442,
+      "sha256": "6233a8bd5372a5b0e2f94fe0aca3625acbef84711744b38e1bc42a180ab4f7d0"
+    }
+  },
+  "timebase": {
+    "master_camera": "inside",
+    "master_file": "camera_a.mp4",
+    "mode": "paired_media_time",
+    "note": "Paired recorder media. Truth is limited to explicitly reviewed findings promoted from video review."
+  }
+}

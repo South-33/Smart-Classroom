@@ -1,0 +1,48 @@
+{
+  "events": [],
+  "hard_negative_intervals": [
+    {
+      "description": "man walks along outside balcony corridor without entering",
+      "details": {
+        "review_timing": {
+          "input_clock": "whole_clip",
+          "media": "review-000-c04f08e2da9e060f.mp4",
+          "recorded_end_at": "2026-09-29T07:56:12.642+07:00",
+          "recorded_start_at": "2026-09-29T07:56:08.031+07:00",
+          "source_end_frame": 68,
+          "source_start_frame": 0
+        }
+      },
+      "end_seconds": 4.6,
+      "start_seconds": 0.0
+    }
+  ],
+  "review": {
+    "candidate_output_opened_before_truth": false,
+    "kind": "video_agent_review",
+    "limits": "Only promoted reviewed findings are certified. Unreviewed spans are not claimed event-free.",
+    "reviewer_kind": "agent_visual_review",
+    "selection_integrity": "candidate_blind_navigation",
+    "source_review": "/home/jetsonnum/SmartCampus2/output/passage/reviews/20260929_075608_0824dcc8/review.json"
+  },
+  "schema_version": 1,
+  "session_id": "20260929_075608_0824dcc8",
+  "source_videos": {
+    "inside": {
+      "fps": 15.0,
+      "frames": 166,
+      "sha256": "c452bba47123b1097ec645f725746c1ed9994150ab09fe014051acc3b6ee7e5a"
+    },
+    "outside": {
+      "fps": 15.0,
+      "frames": 166,
+      "sha256": "24deb0663eaae5ecc2844d522b5c1ca1dfb121543b5af3140be4308eab4a63a8"
+    }
+  },
+  "timebase": {
+    "master_camera": "inside",
+    "master_file": "camera_a.mp4",
+    "mode": "paired_media_time",
+    "note": "Paired recorder media. Truth is limited to explicitly reviewed findings promoted from video review."
+  }
+}

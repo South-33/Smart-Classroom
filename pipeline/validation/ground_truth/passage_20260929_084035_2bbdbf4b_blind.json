@@ -1,0 +1,48 @@
+{
+  "events": [],
+  "hard_negative_intervals": [
+    {
+      "description": "students walk along outside balcony corridor without entering",
+      "details": {
+        "review_timing": {
+          "input_clock": "whole_clip",
+          "media": "review-000-b79d749e00d4e212.mp4",
+          "recorded_end_at": "2026-09-29T08:41:35.446+07:00",
+          "recorded_start_at": "2026-09-29T08:41:24.740+07:00",
+          "source_end_frame": 892,
+          "source_start_frame": 734
+        }
+      },
+      "end_seconds": 59.533333,
+      "start_seconds": 48.933333
+    }
+  ],
+  "review": {
+    "candidate_output_opened_before_truth": false,
+    "kind": "video_agent_review",
+    "limits": "Only promoted reviewed findings are certified. Unreviewed spans are not claimed event-free.",
+    "reviewer_kind": "agent_visual_review",
+    "selection_integrity": "candidate_blind_navigation",
+    "source_review": "/home/jetsonnum/SmartCampus2/output/passage/reviews/20260929_084035_2bbdbf4b/review.json"
+  },
+  "schema_version": 1,
+  "session_id": "20260929_084035_2bbdbf4b",
+  "source_videos": {
+    "inside": {
+      "fps": 15.0,
+      "frames": 4443,
+      "sha256": "7bfceb3c5b2c60f2f5ce26bb80a82b1c634b0520be4a87eba9548461ecaa9cd6"
+    },
+    "outside": {
+      "fps": 15.0,
+      "frames": 4443,
+      "sha256": "ac1b0d2d7410802798f38928d860f8c33bcf36a358db336b62f6f90cbda8a7a3"
+    }
+  },
+  "timebase": {
+    "master_camera": "inside",
+    "master_file": "camera_a.mp4",
+    "mode": "paired_media_time",
+    "note": "Paired recorder media. Truth is limited to explicitly reviewed findings promoted from video review."
+  }
+}

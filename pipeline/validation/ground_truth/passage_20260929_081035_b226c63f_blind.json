@@ -1,0 +1,73 @@
+{
+  "events": [
+    {
+      "description": "man in glasses and polo shirt enters classroom",
+      "details": {
+        "review_timing": {
+          "input_clock": "source_frames",
+          "media": "review-000-07ffa8a42660cde0.mp4",
+          "recorded_end_at": "2026-09-29T08:13:04.353+07:00",
+          "recorded_start_at": "2026-09-29T08:13:02.319+07:00",
+          "source_end_frame": 2210,
+          "source_start_frame": 2180
+        },
+        "track_fragments": [
+          {
+            "camera": "outside",
+            "end_at": "2026-09-29T08:13:02.775+07:00",
+            "end_frame": 2187,
+            "engine_run_id": "fb73fec9310a4ffebf0e8a27950ac203",
+            "ref": "T27",
+            "start_at": "2026-09-29T08:13:00.304+07:00",
+            "start_frame": 2150,
+            "track_id": 64
+          },
+          {
+            "camera": "inside",
+            "end_at": "2026-09-29T08:13:06.253+07:00",
+            "end_frame": 2238,
+            "engine_run_id": "fb73fec9310a4ffebf0e8a27950ac203",
+            "ref": "T28",
+            "start_at": "2026-09-29T08:13:03.888+07:00",
+            "start_frame": 2204,
+            "track_id": 617
+          }
+        ],
+        "track_membership": "same_person"
+      },
+      "direction": "entry",
+      "end_seconds": 147.4,
+      "event_id": "entry-00145333-00147400",
+      "start_seconds": 145.333333
+    }
+  ],
+  "hard_negative_intervals": [],
+  "review": {
+    "candidate_output_opened_before_truth": false,
+    "kind": "video_agent_review",
+    "limits": "Only promoted reviewed findings are certified. Unreviewed spans are not claimed event-free.",
+    "reviewer_kind": "agent_visual_review",
+    "selection_integrity": "candidate_blind_navigation",
+    "source_review": "/home/jetsonnum/SmartCampus2/output/passage/reviews/20260929_081035_b226c63f/review.json"
+  },
+  "schema_version": 1,
+  "session_id": "20260929_081035_b226c63f",
+  "source_videos": {
+    "inside": {
+      "fps": 15.0,
+      "frames": 4445,
+      "sha256": "40c94d91b6944b9b3d55ee0c0edf94d405950fbb1951f84ac6ce259ea674e0ce"
+    },
+    "outside": {
+      "fps": 15.0,
+      "frames": 4445,
+      "sha256": "e03d1eb018f46ce7ee9469c153b8e98fedb3e0dff2ec8efe2f77c924df4527bb"
+    }
+  },
+  "timebase": {
+    "master_camera": "inside",
+    "master_file": "camera_a.mp4",
+    "mode": "paired_media_time",
+    "note": "Paired recorder media. Truth is limited to explicitly reviewed findings promoted from video review."
+  }
+}

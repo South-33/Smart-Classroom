@@ -1,0 +1,143 @@
+{
+  "events": [
+    {
+      "description": "man in dark shirt enters classroom",
+      "details": {
+        "review_timing": {
+          "input_clock": "source_frames",
+          "media": "review-000-e4afee1ec1dcfb66.mp4",
+          "recorded_end_at": "2026-09-29T07:53:12.146+07:00",
+          "recorded_start_at": "2026-09-29T07:53:10.446+07:00",
+          "source_end_frame": 45,
+          "source_start_frame": 20
+        },
+        "track_fragments": [
+          {
+            "camera": "outside",
+            "end_at": "2026-09-29T07:53:10.846+07:00",
+            "end_frame": 25,
+            "engine_run_id": "fb73fec9310a4ffebf0e8a27950ac203",
+            "ref": "T12",
+            "start_at": "2026-09-29T07:53:09.195+07:00",
+            "start_frame": 1,
+            "track_id": 48
+          }
+        ],
+        "track_membership": "same_person"
+      },
+      "direction": "entry",
+      "end_seconds": 3.066667,
+      "event_id": "entry-00001333-00003067",
+      "start_seconds": 1.333333
+    },
+    {
+      "description": "woman in white top enters classroom",
+      "details": {
+        "review_timing": {
+          "input_clock": "source_frames",
+          "media": "review-000-e4afee1ec1dcfb66.mp4",
+          "recorded_end_at": "2026-09-29T07:53:13.846+07:00",
+          "recorded_start_at": "2026-09-29T07:53:12.146+07:00",
+          "source_end_frame": 70,
+          "source_start_frame": 45
+        },
+        "track_fragments": [
+          {
+            "camera": "outside",
+            "end_at": "2026-09-29T07:53:12.467+07:00",
+            "end_frame": 49,
+            "engine_run_id": "fb73fec9310a4ffebf0e8a27950ac203",
+            "ref": "T13",
+            "start_at": "2026-09-29T07:53:09.195+07:00",
+            "start_frame": 1,
+            "track_id": 49
+          },
+          {
+            "camera": "inside",
+            "end_at": "2026-09-29T07:53:15.179+07:00",
+            "end_frame": 90,
+            "engine_run_id": "fb73fec9310a4ffebf0e8a27950ac203",
+            "ref": "T17",
+            "start_at": "2026-09-29T07:53:11.780+07:00",
+            "start_frame": 39,
+            "track_id": 389
+          }
+        ],
+        "track_membership": "same_person"
+      },
+      "direction": "entry",
+      "end_seconds": 4.733333,
+      "event_id": "entry-00003000-00004733",
+      "start_seconds": 3.0
+    },
+    {
+      "description": "man in white shirt with backpack enters classroom",
+      "details": {
+        "review_timing": {
+          "input_clock": "source_frames",
+          "media": "review-000-e4afee1ec1dcfb66.mp4",
+          "recorded_end_at": "2026-09-29T07:53:28.059+07:00",
+          "recorded_start_at": "2026-09-29T07:53:26.055+07:00",
+          "source_end_frame": 280,
+          "source_start_frame": 250
+        },
+        "track_fragments": [
+          {
+            "camera": "outside",
+            "end_at": "2026-09-29T07:53:26.789+07:00",
+            "end_frame": 261,
+            "engine_run_id": "fb73fec9310a4ffebf0e8a27950ac203",
+            "ref": "T28",
+            "start_at": "2026-09-29T07:53:24.319+07:00",
+            "start_frame": 224,
+            "track_id": 50
+          },
+          {
+            "camera": "inside",
+            "end_at": "2026-09-29T07:53:30.395+07:00",
+            "end_frame": 315,
+            "engine_run_id": "fb73fec9310a4ffebf0e8a27950ac203",
+            "ref": "T29",
+            "start_at": "2026-09-29T07:53:27.457+07:00",
+            "start_frame": 271,
+            "track_id": 401
+          }
+        ],
+        "track_membership": "same_person"
+      },
+      "direction": "entry",
+      "end_seconds": 18.733333,
+      "event_id": "entry-00016667-00018733",
+      "start_seconds": 16.666667
+    }
+  ],
+  "hard_negative_intervals": [],
+  "review": {
+    "candidate_output_opened_before_truth": false,
+    "kind": "video_agent_review",
+    "limits": "Only promoted reviewed findings are certified. Unreviewed spans are not claimed event-free.",
+    "reviewer_kind": "agent_visual_review",
+    "selection_integrity": "candidate_blind_navigation",
+    "source_review": "/home/jetsonnum/SmartCampus2/output/passage/reviews/20260929_075309_a3e6b990/review.json"
+  },
+  "schema_version": 1,
+  "session_id": "20260929_075309_a3e6b990",
+  "source_videos": {
+    "inside": {
+      "fps": 15.0,
+      "frames": 434,
+      "sha256": "b0917f7f6840e0f7df18ffeb1b0ce318dc5303458b6ef77ec4fadc173eb7c4c8"
+    },
+    "outside": {
+      "fps": 15.0,
+      "frames": 434,
+      "sha256": "14c4cd915f200a15058a3b838093ee97330a983a90a3d2108210b5a1b558dc0c"
+    }
+  },
+  "timebase": {
+    "master_camera": "inside",
+    "master_file": "camera_a.mp4",
+    "mode": "paired_media_time",
+    "note": "Paired recorder media. Truth is limited to explicitly reviewed findings promoted from video review."
+  }
+}

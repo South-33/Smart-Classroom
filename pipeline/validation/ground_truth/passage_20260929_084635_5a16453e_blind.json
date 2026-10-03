@@ -1,0 +1,353 @@
+{
+  "events": [
+    {
+      "description": "man in black shirt exits classroom",
+      "details": {
+        "review_timing": {
+          "input_clock": "source_frames",
+          "media": "review-000-0de1358d20af4085.mp4",
+          "recorded_end_at": "2026-09-29T08:48:54.187+07:00",
+          "recorded_start_at": "2026-09-29T08:48:52.520+07:00",
+          "source_end_frame": 2055,
+          "source_start_frame": 2030
+        },
+        "track_fragments": [
+          {
+            "camera": "inside",
+            "end_at": "2026-09-29T08:48:53.221+07:00",
+            "end_frame": 2040,
+            "engine_run_id": "fb73fec9310a4ffebf0e8a27950ac203",
+            "ref": "T17",
+            "start_at": "2026-09-29T08:48:49.855+07:00",
+            "start_frame": 1990,
+            "track_id": 982
+          },
+          {
+            "camera": "outside",
+            "end_at": "2026-09-29T08:48:55.373+07:00",
+            "end_frame": 2073,
+            "engine_run_id": "fb73fec9310a4ffebf0e8a27950ac203",
+            "ref": "T36",
+            "start_at": "2026-09-29T08:48:53.787+07:00",
+            "start_frame": 2049,
+            "track_id": 93
+          }
+        ],
+        "track_membership": "same_person"
+      },
+      "direction": "exit",
+      "end_seconds": 137.066667,
+      "event_id": "exit-00135333-00137067",
+      "start_seconds": 135.333333
+    },
+    {
+      "description": "man in salmon polo shirt exits classroom",
+      "details": {
+        "review_timing": {
+          "input_clock": "source_frames",
+          "media": "review-000-0de1358d20af4085.mp4",
+          "recorded_end_at": "2026-09-29T08:49:15.134+07:00",
+          "recorded_start_at": "2026-09-29T08:49:13.048+07:00",
+          "source_end_frame": 2365,
+          "source_start_frame": 2335
+        },
+        "track_fragments": [
+          {
+            "camera": "inside",
+            "end_at": "2026-09-29T08:49:14.048+07:00",
+            "end_frame": 2350,
+            "engine_run_id": "fb73fec9310a4ffebf0e8a27950ac203",
+            "ref": "T30",
+            "start_at": "2026-09-29T08:49:10.328+07:00",
+            "start_frame": 2295,
+            "track_id": 998
+          },
+          {
+            "camera": "outside",
+            "end_at": "2026-09-29T08:49:19.846+07:00",
+            "end_frame": 2435,
+            "engine_run_id": "fb73fec9310a4ffebf0e8a27950ac203",
+            "ref": "T52",
+            "start_at": "2026-09-29T08:49:14.215+07:00",
+            "start_frame": 2352,
+            "track_id": 95
+          }
+        ],
+        "track_membership": "same_person"
+      },
+      "direction": "exit",
+      "end_seconds": 157.733333,
+      "event_id": "exit-00155667-00157733",
+      "start_seconds": 155.666667
+    },
+    {
+      "description": "man in black polo exits classroom",
+      "details": {
+        "review_timing": {
+          "input_clock": "source_frames",
+          "media": "review-000-0de1358d20af4085.mp4",
+          "recorded_end_at": "2026-09-29T08:49:24.181+07:00",
+          "recorded_start_at": "2026-09-29T08:49:22.179+07:00",
+          "source_end_frame": 2500,
+          "source_start_frame": 2470
+        },
+        "track_fragments": [
+          {
+            "camera": "inside",
+            "end_at": "2026-09-29T08:49:23.512+07:00",
+            "end_frame": 2490,
+            "engine_run_id": "fb73fec9310a4ffebf0e8a27950ac203",
+            "ref": "T56",
+            "start_at": "2026-09-29T08:49:20.579+07:00",
+            "start_frame": 2446,
+            "track_id": 1022
+          },
+          {
+            "camera": "outside",
+            "end_at": "2026-09-29T08:49:26.182+07:00",
+            "end_frame": 2530,
+            "engine_run_id": "fb73fec9310a4ffebf0e8a27950ac203",
+            "ref": "T59",
+            "start_at": "2026-09-29T08:49:23.579+07:00",
+            "start_frame": 2491,
+            "track_id": 96
+          }
+        ],
+        "track_membership": "same_person"
+      },
+      "direction": "exit",
+      "end_seconds": 166.733333,
+      "event_id": "exit-00164667-00166733",
+      "start_seconds": 164.666667
+    },
+    {
+      "description": "man in red t-shirt exits classroom",
+      "details": {
+        "review_timing": {
+          "input_clock": "source_frames",
+          "media": "review-000-0de1358d20af4085.mp4",
+          "recorded_end_at": "2026-09-29T08:49:28.185+07:00",
+          "recorded_start_at": "2026-09-29T08:49:26.182+07:00",
+          "source_end_frame": 2560,
+          "source_start_frame": 2530
+        },
+        "track_fragments": [
+          {
+            "camera": "inside",
+            "end_at": "2026-09-29T08:49:27.177+07:00",
+            "end_frame": 2545,
+            "engine_run_id": "fb73fec9310a4ffebf0e8a27950ac203",
+            "ref": "T60",
+            "start_at": "2026-09-29T08:49:23.982+07:00",
+            "start_frame": 2497,
+            "track_id": 1025
+          },
+          {
+            "camera": "outside",
+            "end_at": "2026-09-29T08:49:29.511+07:00",
+            "end_frame": 2579,
+            "engine_run_id": "fb73fec9310a4ffebf0e8a27950ac203",
+            "ref": "T64",
+            "start_at": "2026-09-29T08:49:27.317+07:00",
+            "start_frame": 2547,
+            "track_id": 98
+          }
+        ],
+        "track_membership": "same_person"
+      },
+      "direction": "exit",
+      "end_seconds": 170.733333,
+      "event_id": "exit-00168667-00170733",
+      "start_seconds": 168.666667
+    },
+    {
+      "description": "man in light blue shirt exits classroom",
+      "details": {
+        "review_timing": {
+          "input_clock": "source_frames",
+          "media": "review-000-0de1358d20af4085.mp4",
+          "recorded_end_at": "2026-09-29T08:49:56.670+07:00",
+          "recorded_start_at": "2026-09-29T08:49:54.620+07:00",
+          "source_end_frame": 2980,
+          "source_start_frame": 2950
+        },
+        "track_fragments": [
+          {
+            "camera": "inside",
+            "end_at": "2026-09-29T08:49:55.804+07:00",
+            "end_frame": 2968,
+            "engine_run_id": "fb73fec9310a4ffebf0e8a27950ac203",
+            "ref": "T57",
+            "start_at": "2026-09-29T08:49:52.238+07:00",
+            "start_frame": 2916,
+            "track_id": 1023
+          },
+          {
+            "camera": "outside",
+            "end_at": "2026-09-29T08:49:57.503+07:00",
+            "end_frame": 2993,
+            "engine_run_id": "fb73fec9310a4ffebf0e8a27950ac203",
+            "ref": "T82",
+            "start_at": "2026-09-29T08:49:56.070+07:00",
+            "start_frame": 2972,
+            "track_id": 101
+          }
+        ],
+        "track_membership": "same_person"
+      },
+      "direction": "exit",
+      "end_seconds": 198.733333,
+      "event_id": "exit-00196667-00198733",
+      "start_seconds": 196.666667
+    },
+    {
+      "description": "man in glasses and dark polo shirt exits classroom",
+      "details": {
+        "review_timing": {
+          "input_clock": "source_frames",
+          "media": "review-000-0de1358d20af4085.mp4",
+          "recorded_end_at": "2026-09-29T08:50:30.402+07:00",
+          "recorded_start_at": "2026-09-29T08:50:28.333+07:00",
+          "source_end_frame": 3475,
+          "source_start_frame": 3445
+        },
+        "track_fragments": [
+          {
+            "camera": "inside",
+            "end_at": "2026-09-29T08:50:29.133+07:00",
+            "end_frame": 3457,
+            "engine_run_id": "fb73fec9310a4ffebf0e8a27950ac203",
+            "ref": "T86",
+            "start_at": "2026-09-29T08:50:25.729+07:00",
+            "start_frame": 3407,
+            "track_id": 1048
+          },
+          {
+            "camera": "outside",
+            "end_at": "2026-09-29T08:50:33.373+07:00",
+            "end_frame": 3520,
+            "engine_run_id": "fb73fec9310a4ffebf0e8a27950ac203",
+            "ref": "T95",
+            "start_at": "2026-09-29T08:50:29.660+07:00",
+            "start_frame": 3464,
+            "track_id": 102
+          }
+        ],
+        "track_membership": "same_person"
+      },
+      "direction": "exit",
+      "end_seconds": 231.733333,
+      "event_id": "exit-00229667-00231733",
+      "start_seconds": 229.666667
+    },
+    {
+      "description": "man with curly hair in dark t-shirt exits classroom",
+      "details": {
+        "review_timing": {
+          "input_clock": "source_frames",
+          "media": "review-000-0de1358d20af4085.mp4",
+          "recorded_end_at": "2026-09-29T08:50:40.658+07:00",
+          "recorded_start_at": "2026-09-29T08:50:38.591+07:00",
+          "source_end_frame": 3625,
+          "source_start_frame": 3595
+        },
+        "track_fragments": [
+          {
+            "camera": "inside",
+            "end_at": "2026-09-29T08:50:39.324+07:00",
+            "end_frame": 3606,
+            "engine_run_id": "fb73fec9310a4ffebf0e8a27950ac203",
+            "ref": "T87",
+            "start_at": "2026-09-29T08:50:36.192+07:00",
+            "start_frame": 3560,
+            "track_id": 1049
+          },
+          {
+            "camera": "outside",
+            "end_at": "2026-09-29T08:50:42.523+07:00",
+            "end_frame": 3653,
+            "engine_run_id": "fb73fec9310a4ffebf0e8a27950ac203",
+            "ref": "T104",
+            "start_at": "2026-09-29T08:50:39.527+07:00",
+            "start_frame": 3609,
+            "track_id": 103
+          }
+        ],
+        "track_membership": "same_person"
+      },
+      "direction": "exit",
+      "end_seconds": 241.733333,
+      "event_id": "exit-00239667-00241733",
+      "start_seconds": 239.666667
+    },
+    {
+      "description": "man in white polo shirt exits classroom",
+      "details": {
+        "review_timing": {
+          "input_clock": "source_frames",
+          "media": "review-000-0de1358d20af4085.mp4",
+          "recorded_end_at": "2026-09-29T08:50:41.657+07:00",
+          "recorded_start_at": "2026-09-29T08:50:39.947+07:00",
+          "source_end_frame": 3640,
+          "source_start_frame": 3615
+        },
+        "track_fragments": [
+          {
+            "camera": "inside",
+            "end_at": "2026-09-29T08:50:40.324+07:00",
+            "end_frame": 3620,
+            "engine_run_id": "fb73fec9310a4ffebf0e8a27950ac203",
+            "ref": "T98",
+            "start_at": "2026-09-29T08:50:36.592+07:00",
+            "start_frame": 3566,
+            "track_id": 1061
+          },
+          {
+            "camera": "outside",
+            "end_at": "2026-09-29T08:50:42.790+07:00",
+            "end_frame": 3657,
+            "engine_run_id": "fb73fec9310a4ffebf0e8a27950ac203",
+            "ref": "T105",
+            "start_at": "2026-09-29T08:50:40.793+07:00",
+            "start_frame": 3627,
+            "track_id": 104
+          }
+        ],
+        "track_membership": "same_person"
+      },
+      "direction": "exit",
+      "end_seconds": 242.733333,
+      "event_id": "exit-00241000-00242733",
+      "start_seconds": 241.0
+    }
+  ],
+  "hard_negative_intervals": [],
+  "review": {
+    "candidate_output_opened_before_truth": false,
+    "kind": "video_agent_review",
+    "limits": "Only promoted reviewed findings are certified. Unreviewed spans are not claimed event-free.",
+    "reviewer_kind": "agent_visual_review",
+    "selection_integrity": "candidate_blind_navigation",
+    "source_review": "/home/jetsonnum/SmartCampus2/output/passage/reviews/20260929_084635_5a16453e/review.json"
+  },
+  "schema_version": 1,
+  "session_id": "20260929_084635_5a16453e",
+  "source_videos": {
+    "inside": {
+      "fps": 15.0,
+      "frames": 4433,
+      "sha256": "ad708f8910b94aa1c1822c699197acce96e7ddacf2281126dbf97b6b1b872373"
+    },
+    "outside": {
+      "fps": 15.0,
+      "frames": 4433,
+      "sha256": "9c336b6faa19dbc875f41c036f814191e32b9a75a81126647d4705c7d425bc21"
+    }
+  },
+  "timebase": {
+    "master_camera": "inside",
+    "master_file": "camera_a.mp4",
+    "mode": "paired_media_time",
+    "note": "Paired recorder media. Truth is limited to explicitly reviewed findings promoted from video review."
+  }
+}
