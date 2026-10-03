@@ -147,7 +147,7 @@ function Get-PassageReviewItem {
         reviewed_media = @($clips | ForEach-Object { $_.media })
         boundary_context_required = [bool]$package.review_contract.boundary_context_required
         neighbor_sessions = @($package.neighbor_sessions)
-        label_hint = 'Watch the video; label burned-in Frame numbers and T references. Save normalizes using recorded timing. For images: inspect --session ID --format image. Package/clock sidecars are internal.'
+        label_hint = 'Watch the video; label burned-in Frame numbers. Optional tracks use {ref,start_frame,end_frame} for the portions belonging to that person. Save owns normalization. For images: inspect --session ID --format image.'
     }
 }
 
@@ -615,7 +615,7 @@ trap - EXIT
             Write-Host "      Image pages support --start/--end, --inspection-fps 1|4|8, --crop, --frames 1..24 and --offset."
             Write-Host "      Add --media CLIP.mp4 --start S --end E to inspect saved observations."
             Write-Host "  .\dev.ps1 jetson passage-review prompt  Print the complete reviewer instructions"
-            Write-Host "Save takes burned-in start_frame/end_frame integers and tracks (T references); no slowdown arithmetic. Timestamp labels remain supported. Batch JSON may contain sessions."
+            Write-Host "Save takes burned-in start_frame/end_frame integers; optional tracks are {ref,start_frame,end_frame} segments of the same person, including ID switches. No bare IDs or slowdown arithmetic. Batch JSON may contain sessions."
             break
         }
         $reviewAction = ([string]$ForwardArgs[0]).ToLowerInvariant()

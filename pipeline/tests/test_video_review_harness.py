@@ -482,7 +482,8 @@ def test_printed_absolute_clock_and_tracks_survive_slowdown_and_refinement(tmp_p
     with gzip.open(directory / "tracks.jsonl.gz", "rt") as stream:
         assert "must stay private" not in stream.read()
     decision = {"truth": "exit", "start_at": clock[14]["recorded_at"], "end_at": clock[18]["recorded_at"],
-                "tracks": ["T2", "T3"]}
+                "tracks": [{"ref": "T2", "start_frame": 12, "end_frame": 23},
+                           {"ref": "T3", "start_frame": 15, "end_frame": 23}]}
     def mapped(media: str, row: dict = decision) -> dict:
         return map_review_decisions(directory, {"media": media, "decisions": [row]})["decisions"][0]
     event = mapped(package["video"]["path"])
@@ -503,7 +504,7 @@ def test_printed_absolute_clock_and_tracks_survive_slowdown_and_refinement(tmp_p
     assert refined["details"]["track_fragments"][0]["end_frame"] == 23
     point = mapped(media, {"truth": "entry", "start_at": clock[18]["recorded_at"], "end_at": clock[18]["recorded_at"]})
     assert (point["start_seconds"], point["end_seconds"]) == pytest.approx((18 / 15, 19 / 15))
-    bounded = mapped(media, {**decision, "tracks": [{"ref": "T2", "start_at": clock[14]["recorded_at"], "end_at": clock[18]["recorded_at"]}]})
+    bounded = mapped(media, {**decision, "tracks": [{"ref": "T2", "start_frame": 14, "end_frame": 18}]})
     assert bounded["details"]["track_fragments"][0]["start_frame"] == 14
     assert bounded["details"]["track_fragments"][0]["end_frame"] == 18
     rounded = mapped(media, {**decision, "end_at": "2026-09-23T09:00:02.251+07:00"})
@@ -519,7 +520,7 @@ def test_printed_absolute_clock_and_tracks_survive_slowdown_and_refinement(tmp_p
     with pytest.raises(ValueError, match="outside the reviewed video"):
         mapped(media, {**decision, "start_at": clock[0]["recorded_at"]})
     with pytest.raises(ValueError, match="outside the specified reviewed media"):
-        mapped(media, {**decision, "tracks": ["T1"]})
+        mapped(media, {**decision, "tracks": [{"ref": "T1", "start_frame": 0, "end_frame": 9}]})
     metadata = Path(refinement["path"]).with_suffix(".json")
     original = metadata.read_text()
     altered = json.loads(original)
@@ -552,6 +553,50 @@ def test_source_frames_remain_usable_without_inventing_a_wall_clock(tmp_path: Pa
     assert mapped["details"]["review_timing"]["recorded_start_at"] is None
 
 
+def test_identity_segments_survive_id_reuse_and_durable_promotion(tmp_path: Path) -> None:
+    from pipeline.validation.video_agent_harness import init_review_state, apply_review_decisions, promote_passage_review
+    session = tmp_path / "source"
+    _write_clock_session(session)
+    directory = tmp_path / "package"
+    package = prepare_review_video(session, directory, encoder="libx264")
+    payload = {"media": package["video"]["path"], "decisions": [
+        {"truth": "exit", "start_frame": 14, "end_frame": 18, "tracks": [
+            {"ref": "T2", "start_frame": 10, "end_frame": 16},
+            {"ref": "T3", "start_frame": 15, "end_frame": 22},
+            {"ref": "T2", "start_frame": 24, "end_frame": 27},
+        ]},
+        {"truth": "exit", "start_frame": 20, "end_frame": 22, "tracks": [
+            {"ref": "T2", "start_frame": 17, "end_frame": 23},
+        ]},
+    ]}
+    mapped = map_saved_session(directory, payload)
+    first, second = mapped["decisions"]
+    assert [(track["ref"], track["start_frame"], track["end_frame"])
+            for track in first["details"]["track_fragments"]] == [
+        ("T2", 10, 16), ("T3", 15, 22), ("T2", 24, 27),
+    ]
+    assert [(track["ref"], track["start_frame"], track["end_frame"])
+            for track in second["details"]["track_fragments"]] == [("T2", 17, 23)]
+    # Ownership can extend beyond a crossing without widening the event itself.
+    assert (first["start_seconds"], first["end_seconds"]) == pytest.approx((14 / 15, 19 / 15))
+    assert (second["start_seconds"], second["end_seconds"]) == pytest.approx((20 / 15, 23 / 15))
+    state = init_review_state(session, review_root=tmp_path / "durable")
+    review = Path(state["review_path"])
+    apply_review_decisions(review, decisions=mapped["decisions"])
+    truth = promote_passage_review(review, tmp_path / "truth.json")
+    assert [event["details"] for event in truth["events"]] == [first["details"], second["details"]]
+    for invalid in ["T2", {"ref": "T2"}, {"ref": "T2", "start_frame": 10}]:
+        with pytest.raises(ValueError, match="each track needs"):
+            map_saved_session(directory, {"media": payload["media"], "decisions": [
+                {"truth": "exit", "start_frame": 14, "end_frame": 18, "tracks": [invalid]},
+            ]})
+    unlinked = map_saved_session(directory, {"media": payload["media"], "decisions": [
+        {"truth": "exit", "start_frame": 14, "end_frame": 18, "tracks": []},
+    ]})["decisions"][0]
+    assert "track_membership" not in unlinked["details"]
+    assert unlinked["details"]["review_timing"]["source_start_frame"] == 14
+
+
 def test_track_references_survive_missing_detections_but_not_tracker_restarts() -> None:
     from pipeline.validation.video_review_harness import _track_fragments
     def row(index: int, run: str, present: bool) -> dict:
@@ -569,7 +614,9 @@ def test_absolute_clock_and_track_membership_survive_durable_truth_promotion(tmp
     directory = tmp_path / "package"
     package = prepare_review_video(session, directory, encoder="libx264")
     decision = {"truth": "exit", "start_at": "2026-09-23T09:00:01.750+07:00",
-                "end_at": "2026-09-23T09:00:02.250+07:00", "tracks": ["T2", "T3"]}
+                "end_at": "2026-09-23T09:00:02.250+07:00",
+                "tracks": [{"ref": "T2", "start_frame": 10, "end_frame": 29},
+                           {"ref": "T3", "start_frame": 15, "end_frame": 29}]}
     mapped = map_review_decisions(directory, {"media": package["video"]["path"], "decisions": [decision]})
     state = init_review_state(session, review_root=tmp_path / "durable")
     review = Path(state["review_path"])

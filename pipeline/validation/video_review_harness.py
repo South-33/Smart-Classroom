@@ -932,7 +932,7 @@ def map_review_decisions(package_path: Path, payload: Any) -> dict[str, Any]:
         start, end = offset + local_start * density, offset + local_end * density
         if "tracks" in row:
             if not isinstance(row["tracks"], list):
-                raise ValueError("tracks must be a list of printed T references or bounded reference objects")
+                raise ValueError("tracks must be a list of {ref,start_frame,end_frame} segments")
             if fragments is None:
                 observations = []
                 if package.get("observations"):
@@ -943,12 +943,12 @@ def map_review_decisions(package_path: Path, payload: Any) -> dict[str, Any]:
                     observations = [json.loads(line) for line in data.splitlines()]
                 fragments = {item["ref"]: item for item in _track_fragments(observations, clock or [])}
             resolved = []
-            for item in row.pop("tracks"):
-                bounded = item if isinstance(item, dict) else {"ref": item}
+            for bounded in row.pop("tracks"):
+                if not isinstance(bounded, dict) or not all(key in bounded for key in ("ref", "start_frame", "end_frame")):
+                    raise ValueError("each track needs {ref,start_frame,end_frame}; bare IDs cannot define person ownership. Run passage-review prompt for the example")
                 fragment = fragments.get(bounded.get("ref"))
                 if fragment is None:
                     raise ValueError("unknown printed track reference")
-                first, last = fragment["start_frame"], fragment["end_frame"]
                 # Bind membership to the reviewed media, not an entire recording.
                 slot = "A" if fragment["camera"] == "inside" else "B"
                 observed = [observation["sample_index"] for observation in observations
@@ -959,17 +959,16 @@ def map_review_decisions(package_path: Path, payload: Any) -> dict[str, Any]:
                     for part in segments if part["session_start_seconds"] <= index / source_fps < part["session_end_seconds"])]
                 if not visible:
                     raise ValueError("track reference is outside the specified reviewed media")
-                first, last = visible[0], visible[-1]
-                if "start_at" in bounded or "end_at" in bounded:
-                    first, last = _recorded_frames(clock or [], bounded["start_at"], bounded["end_at"])
-                elif "start_frame" in bounded or "end_frame" in bounded:
-                    first, last = bounded["start_frame"], bounded["end_frame"]
-                if not (isinstance(first, int) and isinstance(last, int) and visible[0] <= first <= last <= visible[-1]):
+                first, last = bounded["start_frame"], bounded["end_frame"]
+                if not (type(first) is int and type(last) is int
+                        and visible[0] <= first <= last <= visible[-1]
+                        and first in clock_by_frame and last in clock_by_frame):
                     raise ValueError("track membership bounds are outside the visible fragment")
                 resolved.append({**fragment, "start_frame": first, "end_frame": last,
                                  "start_at": clock_by_frame[first]["recorded_at"], "end_at": clock_by_frame[last]["recorded_at"]})
-            row["details"] = {**row.get("details", {}), "track_fragments": resolved,
-                              "track_membership": "same_person" if row.get("count", 1) == 1 else "group_support"}
+            if resolved:
+                row["details"] = {**row.get("details", {}), "track_fragments": resolved,
+                                  "track_membership": "same_person" if row.get("count", 1) == 1 else "group_support"}
         pieces = []
         for segment in segments:
             left = max(start, float(segment["video_start_seconds"]))
@@ -1139,7 +1138,7 @@ def inspect_images(
     return {"session_id": package["session_id"], "media_type": "image", "media": media,
             "images": images, "bounds": bounds, "inspection_fps": inspection_fps,
             "offset": offset, "total_images": len(indices), "next": command,
-            "label_hint": "Open these images in order. Label the burned-in Frame numbers and T references using media above. Whole-clip absence requires watching every page; metadata is not truth."}
+            "label_hint": "Open these images in order. Label burned-in Frame numbers; optional tracks use {ref,start_frame,end_frame} for that person's portions. Keep media above. Whole-clip absence requires every page; metadata is not truth."}
 
 
 def package_inventory(root: Path) -> dict[str, Any]:
@@ -1329,7 +1328,8 @@ Loop:
 2. Run pull --date YYYY-MM-DD --count 6 --watch in a background terminal. Review ready sessions while it refills.
 3. Watch the retained footage, resolve unclear crossings, then batch save ready sessions using the JSON below. Save updates the ledger/benchmark, retains labels and anonymous observations, and deletes disposable pixels. Failed saves preserve footage.
 4. Continue through the day. Commit/push completed labels to main; report coverage and move to the next pending day within the user's requested scope.
-LEFT is outside; RIGHT is inside. One physical traversal is one entry/exit, including close people and repeated crossings. tracks lists all printed T references visibly belonging to that same person, including ID switches. Leave uncertain links unassigned; bound reused trackers with {ref,start_frame,end_frame}. notes/details hold useful scenario observations; count is for inseparable groups.
+LEFT is outside; RIGHT is inside. One physical traversal is one entry/exit, including close people and repeated crossings. Its start_frame/end_frame describe when the crossing happened.
+tracks is optional: each {ref,start_frame,end_frame} describes only the visible portion of that tracker belonging to this crossing's person. These bounds may extend before/after the crossing. Include each visibly matched ID switch; a reused ref can belong to different people over different frames, or appear in separate pieces for one person. Bare IDs are rejected. Leave uncertain identity portions unassigned; a clear crossing can still be labeled. notes/details hold useful observations; count is for inseparable groups.
 Label the burned-in Frame numbers as integer start_frame/end_frame, plus printed T references. Equal bounds mark one frame; wider bounds express uncertainty. These numbers belong to the original recording and survive slowdown, cuts, zoom and image extraction. Session ID identifies the recording. Player time and image indexes are not source frames; save owns normalization using the recorder's saved timing. No clock lookup or arithmetic is needed.
 Video: replay an unclear section with refine --session ID --start S --end E --inspection-fps 8. Optional --crop X Y WIDTH HEIGHT adds zoom below the original view/clock. S/E are local player seconds from the viewed media; --media selects another clip/refinement.
 Images: inspect --session ID --format image uses 4 source frames/sec and 12 images/page. Use --start/--end for a player-time excerpt, --inspection-fps 1|4|8 for density, --crop for zoom, and the returned next command for pagination. Retain the returned media string when saving image labels.
@@ -1337,10 +1337,10 @@ Label watched no_crossing spans. whole_clip:true is allowed only after watching 
 The metadata filter pairs bottom contacts across cameras within two source seconds. It chooses footage, not truth or same-person matches. Inspect pixels first. Use CLI packets, not package/clock sidecars, Python scripts or candidate predictions. Report a missing capability rather than building a review pipeline during labeling.
 Inline save in the current PowerShell process:
 $json = @'
-{"sessions":[{"session_id":"SESSION_ID","media":"CLIP.mp4","decisions":[{"truth":"entry","start_frame":120,"end_frame":150,"tracks":["T1","T4"],"notes":"same person across fragmented tracks"}]}]}
+{"sessions":[{"session_id":"SESSION_ID","media":"CLIP.mp4","decisions":[{"truth":"entry","start_frame":120,"end_frame":150,"tracks":[{"ref":"T1","start_frame":100,"end_frame":128},{"ref":"T4","start_frame":130,"end_frame":155},{"ref":"T7","start_frame":156,"end_frame":190}]},{"truth":"entry","start_frame":160,"end_frame":180,"tracks":[{"ref":"T2","start_frame":152,"end_frame":165},{"ref":"T4","start_frame":166,"end_frame":195}]}]}]}
 '@
 .\\dev.ps1 jetson passage-review save --decisions-json $json
-Decisions inherit session media; override it for other clips/refinements. For a wholly watched negative use {"truth":"no_crossing","whole_clip":true}; for unclear footage use {"action":"defer","reason":"insufficient_evidence","whole_clip":true}. A cached multi-clip package needs reviewed_media listing every watched original clip.
+The example is two people entering: the first switches T4 to T7; T4 later belongs to the second person. Substitute visually verified refs/bounds. Decisions inherit session media; override it for other clips/refinements. For a wholly watched negative use {"truth":"no_crossing","whole_clip":true}; for unclear footage use {"action":"defer","reason":"insufficient_evidence","whole_clip":true}. A cached multi-clip package needs reviewed_media listing every watched original clip.
 Across a native powershell -File boundary use --decisions FILE or --decisions - with stdin; raw JSON quotes can be stripped. No harness edits or manual ledger updates during review."""
 
 
