@@ -3353,6 +3353,200 @@
       ],
       "split": "diagnostic",
       "trace_dir": "output/passage/jetson_reviews/20261001_121023_597e8c29/observations"
+    },
+    {
+      "aggregate_metrics": true,
+      "evidence_origin": "recorded_person_metadata",
+      "ground_truth": "pipeline/validation/ground_truth/passage_20261002_081414_ddb01213_blind.json",
+      "session_id": "20261002_081414_ddb01213",
+      "source_tags": [
+        "field",
+        "reviewed",
+        "blind_review",
+        "candidate_output_hidden",
+        "entry",
+        "native_rate_source"
+      ],
+      "split": "diagnostic",
+      "trace_dir": "output/passage/jetson_reviews/20261002_081414_ddb01213/observations"
+    },
+    {
+      "aggregate_metrics": true,
+      "evidence_origin": "recorded_person_metadata",
+      "ground_truth": "pipeline/validation/ground_truth/passage_20261002_085630_6cf6dfda_blind.json",
+      "session_id": "20261002_085630_6cf6dfda",
+      "source_tags": [
+        "field",
+        "reviewed",
+        "blind_review",
+        "candidate_output_hidden",
+        "entry",
+        "native_rate_source"
+      ],
+      "split": "diagnostic",
+      "trace_dir": "output/passage/jetson_reviews/20261002_085630_6cf6dfda/observations"
+    },
+    {
+      "aggregate_metrics": true,
+      "evidence_origin": "recorded_person_metadata",
+      "ground_truth": "pipeline/validation/ground_truth/passage_20261002_090222_96e64432_blind.json",
+      "session_id": "20261002_090222_96e64432",
+      "source_tags": [
+        "field",
+        "reviewed",
+        "blind_review",
+        "candidate_output_hidden",
+        "exit",
+        "native_rate_source"
+      ],
+      "split": "diagnostic",
+      "trace_dir": "output/passage/jetson_reviews/20261002_090222_96e64432/observations"
+    },
+    {
+      "aggregate_metrics": true,
+      "evidence_origin": "recorded_person_metadata",
+      "ground_truth": "pipeline/validation/ground_truth/passage_20261002_091049_fa884e58_blind.json",
+      "session_id": "20261002_091049_fa884e58",
+      "source_tags": [
+        "field",
+        "reviewed",
+        "blind_review",
+        "candidate_output_hidden",
+        "entry",
+        "native_rate_source"
+      ],
+      "split": "diagnostic",
+      "trace_dir": "output/passage/jetson_reviews/20261002_091049_fa884e58/observations"
+    },
+    {
+      "aggregate_metrics": true,
+      "evidence_origin": "recorded_person_metadata",
+      "ground_truth": "pipeline/validation/ground_truth/passage_20261002_093907_d9b91a3a_blind.json",
+      "session_id": "20261002_093907_d9b91a3a",
+      "source_tags": [
+        "field",
+        "reviewed",
+        "blind_review",
+        "candidate_output_hidden",
+        "entry",
+        "native_rate_source"
+      ],
+      "split": "diagnostic",
+      "trace_dir": "output/passage/jetson_reviews/20261002_093907_d9b91a3a/observations"
+    },
+    {
+      "aggregate_metrics": true,
+      "evidence_origin": "recorded_person_metadata",
+      "ground_truth": "pipeline/validation/ground_truth/passage_20261002_094023_f06b26a2_blind.json",
+      "session_id": "20261002_094023_f06b26a2",
+      "source_tags": [
+        "field",
+        "reviewed",
+        "blind_review",
+        "candidate_output_hidden",
+        "exit",
+        "native_rate_source"
+      ],
+      "split": "diagnostic",
+      "trace_dir": "output/passage/jetson_reviews/20261002_094023_f06b26a2/observations"
+    },
+    {
+      "aggregate_metrics": true,
+      "evidence_origin": "recorded_person_metadata",
+      "ground_truth": "pipeline/validation/ground_truth/passage_20261002_100435_33e7a205_blind.json",
+      "session_id": "20261002_100435_33e7a205",
+      "source_tags": [
+        "field",
+        "reviewed",
+        "blind_review",
+        "candidate_output_hidden",
+        "exit",
+        "native_rate_source"
+      ],
+      "split": "diagnostic",
+      "trace_dir": "output/passage/jetson_reviews/20261002_100435_33e7a205/observations"
+    },
+    {
+      "aggregate_metrics": true,
+      "evidence_origin": "recorded_person_metadata",
+      "ground_truth": "pipeline/validation/ground_truth/passage_20261002_100718_88175850_blind.json",
+      "session_id": "20261002_100718_88175850",
+      "source_tags": [
+        "field",
+        "reviewed",
+        "blind_review",
+        "candidate_output_hidden",
+        "entry",
+        "native_rate_source"
+      ],
+      "split": "diagnostic",
+      "trace_dir": "output/passage/jetson_reviews/20261002_100718_88175850/observations"
+    },
+    {
+      "aggregate_metrics": true,
+      "evidence_origin": "recorded_person_metadata",
+      "ground_truth": "pipeline/validation/ground_truth/passage_20261002_112320_96f45ffb_blind.json",
+      "session_id": "20261002_112320_96f45ffb",
+      "source_tags": [
+        "field",
+        "reviewed",
+        "blind_review",
+        "candidate_output_hidden",
+        "exit",
+        "native_rate_source"
+      ],
+      "split": "diagnostic",
+      "trace_dir": "output/passage/jetson_reviews/20261002_112320_96f45ffb/observations"
+    },
+    {
+      "aggregate_metrics": false,
+      "aggregation_note": "source rate 2 FPS is below the 10 FPS aggregate floor",
+      "evidence_origin": "recorded_person_metadata",
+      "ground_truth": "pipeline/validation/ground_truth/passage_20261002_133111_c170c310_blind.json",
+      "session_id": "20261002_133111_c170c310",
+      "source_tags": [
+        "field",
+        "reviewed",
+        "blind_review",
+        "candidate_output_hidden",
+        "entry",
+        "low_rate_source"
+      ],
+      "split": "diagnostic",
+      "trace_dir": "output/passage/jetson_reviews/20261002_133111_c170c310/observations"
+    },
+    {
+      "aggregate_metrics": true,
+      "evidence_origin": "recorded_person_metadata",
+      "ground_truth": "pipeline/validation/ground_truth/passage_20261002_133117_bd661a7f_blind.json",
+      "session_id": "20261002_133117_bd661a7f",
+      "source_tags": [
+        "field",
+        "reviewed",
+        "blind_review",
+        "candidate_output_hidden",
+        "exit",
+        "native_rate_source"
+      ],
+      "split": "diagnostic",
+      "trace_dir": "output/passage/jetson_reviews/20261002_133117_bd661a7f/observations"
+    },
+    {
+      "aggregate_metrics": false,
+      "aggregation_note": "source rate 2 FPS is below the 10 FPS aggregate floor",
+      "evidence_origin": "recorded_person_metadata",
+      "ground_truth": "pipeline/validation/ground_truth/passage_20261002_152626_d5837fc9_blind.json",
+      "session_id": "20261002_152626_d5837fc9",
+      "source_tags": [
+        "field",
+        "reviewed",
+        "blind_review",
+        "candidate_output_hidden",
+        "exit",
+        "low_rate_source"
+      ],
+      "split": "diagnostic",
+      "trace_dir": "output/passage/jetson_reviews/20261002_152626_d5837fc9/observations"
     }
   ]
 }
