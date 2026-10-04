@@ -11,6 +11,8 @@ import dataclasses
 import math
 from typing import Iterable, Sequence
 
+import numpy as np
+
 from .worlds import (
     Camera,
     ProjectedBody,
@@ -230,49 +232,73 @@ def project_visible_body(
     only from samples actually visible in-frame.
     """
 
-    source_points = _dense_detector_surface(list(points))
-    # Camera.project recomputes these immutable axes for every point. Resolve
-    # them once per body, preserving its scalar arithmetic and image bounds.
-    origin, forward, right, up = camera.origin, camera.forward, camera.right, camera.up
-    focal_x, focal_y = camera.focal_x, camera.focal_y
-    center_x, center_y = camera.width * 0.5, camera.height * 0.5
-    projected: list[tuple[float, float]] = []
-    in_frame: list[tuple[float, float]] = []
-    for point in source_points:
-        if not point_visible_to_camera(camera, point, scene):
-            continue
-        dx, dy, dz = (float(point[index]) - origin[index] for index in range(3))
-        depth = dx * forward[0] + dy * forward[1] + dz * forward[2]
-        if depth <= 1e-5:
-            continue
-        horizontal = dx * right[0] + dy * right[1] + dz * right[2]
-        vertical = dx * up[0] + dy * up[1] + dz * up[2]
-        u = center_x + focal_x * horizontal / depth
-        v = center_y - focal_y * vertical / depth
-        projected.append((u, v))
-        if 0.0 <= u < camera.width and 0.0 <= v < camera.height:
-            in_frame.append((u, v))
-
-    if len(in_frame) < 2 or not projected:
+    raw = tuple(tuple(float(value) for value in point[:3]) for point in points)
+    if not raw:
         return None
+    source = np.asarray(raw, dtype=np.float64)
+    # Preserve the scalar centroid and multiply/add order so generation caches
+    # keep exactly the same boxes, tracking, features and physical supervision.
+    centroid = np.asarray([sum(p[axis] for p in raw) / len(raw) for axis in range(3)])
+    fractions = np.arange(1, SURFACE_INTERIOR_SUBDIVISIONS + 1, dtype=np.float64)
+    fractions /= SURFACE_INTERIOR_SUBDIVISIONS + 1
+    interior = source[:, None, :] + (centroid - source)[:, None, :] * fractions[None, :, None]
+    dense = np.concatenate((source, interior.reshape(-1, 3)), axis=0)
 
-    x1 = min(item[0] for item in in_frame)
-    y1 = min(item[1] for item in in_frame)
-    x2 = max(item[0] for item in in_frame)
-    y2 = max(item[1] for item in in_frame)
-    width = x2 - x1
-    height = y2 - y1
+    visible = np.ones(len(dense), dtype=bool)
+    for desk in scene.furniture:
+        possible = np.minimum(camera.origin[2], dense[:, 2]) <= desk.height
+        if not possible.any():
+            continue
+        enter, leave = np.zeros(len(dense)), np.ones(len(dense))
+        for axis, low, high in (
+            (0, desk.min_x, desk.max_x), (1, desk.min_y, desk.max_y), (2, 0.0, desk.height)
+        ):
+            origin = camera.origin[axis]
+            delta = dense[:, axis] - origin
+            parallel = np.abs(delta) <= 1e-12
+            denominator = np.where(parallel, 1.0, delta)
+            a, b = (low - origin) / denominator, (high - origin) / denominator
+            enter = np.maximum(enter, np.where(parallel, 0.0, np.minimum(a, b)))
+            leave = np.minimum(leave, np.where(parallel, 1.0, np.maximum(a, b)))
+            if origin < low or origin > high:
+                enter[parallel], leave[parallel] = 1.0, 0.0
+        visible &= ~(possible & (enter < leave) & (leave > 1e-6) & (enter < 1.0 - 1e-6))
+
+    camera_y = float(camera.origin[1])
+    denominator = dense[:, 1] - camera_y
+    across = (camera_y - scene.partition_y) * (dense[:, 1] - scene.partition_y) < 0.0
+    fraction = (scene.partition_y - camera_y) / np.where(np.abs(denominator) <= 1e-12, 1.0, denominator)
+    across &= (np.abs(denominator) > 1e-12) & (fraction > 0.0) & (fraction < 1.0)
+    wall_x = camera.origin[0] + (dense[:, 0] - camera.origin[0]) * fraction
+    wall_z = camera.origin[2] + (dense[:, 2] - camera.origin[2]) * fraction
+    visible &= ~across | (
+        (wall_x >= scene.doorway_min_x) & (wall_x <= scene.doorway_max_x)
+        & (wall_z >= 0.0) & (wall_z <= scene.doorway_height)
+    )
+
+    dx, dy, dz = (dense[:, axis] - camera.origin[axis] for axis in range(3))
+    forward, right, up = camera.forward, camera.right, camera.up
+    depth = dx * forward[0] + dy * forward[1] + dz * forward[2]
+    valid = visible & (depth > 1e-5)
+    if not valid.any():
+        return None
+    horizontal = dx * right[0] + dy * right[1] + dz * right[2]
+    vertical = dx * up[0] + dy * up[1] + dz * up[2]
+    u = camera.width * 0.5 + camera.focal_x * horizontal[valid] / depth[valid]
+    v = camera.height * 0.5 - camera.focal_y * vertical[valid] / depth[valid]
+    inside = (u >= 0.0) & (u < camera.width) & (v >= 0.0) & (v < camera.height)
+    count = int(inside.sum())
+    if count < 2:
+        return None
+    x1, y1, x2, y2 = float(u[inside].min()), float(v[inside].min()), float(u[inside].max()), float(v[inside].max())
+    width, height = x2 - x1, y2 - y1
     if width < 8.0 or height < 12.0:
         return None
-
-    raw_y1 = min(item[1] for item in projected)
-    raw_y2 = max(item[1] for item in projected)
-    raw_height = max(1.0, raw_y2 - raw_y1)
     return ProjectedBody(
         bbox=(x1, y1, x2, y2),
-        visible_fraction=len(in_frame) / max(1, len(source_points)),
+        visible_fraction=count / len(dense),
         image_occupancy_fraction=(width * height) / (camera.width * camera.height),
-        clipped_height_fraction=height / raw_height,
-        in_frame_points=len(in_frame),
+        clipped_height_fraction=height / max(1.0, float(v.max() - v.min())),
+        in_frame_points=count,
     )
 

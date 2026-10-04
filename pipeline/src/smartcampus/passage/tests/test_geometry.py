@@ -220,6 +220,31 @@ def test_batched_projection_matches_canonical_camera_project() -> None:
     assert compared >= 20
 
 
+@pytest.mark.parametrize("role", ["inside", "outside"])
+@pytest.mark.parametrize("desk_height", [0.0, 0.8, 2.0])
+def test_visible_surface_projection_preserves_wall_and_furniture_rays(role, desk_height):
+    camera = recording_constrained_cameras()[role]
+    furniture = (Furniture(2.0, 2.8, 0.6, 1.2, desk_height),) if desk_height else ()
+    scene = replace(Scene(), furniture=furniture)
+    points = tuple((x, y, z) for x in (1.8, 2.4, 3.1)
+        for y in (-1.0, 0.0, 0.8, 2.0) for z in (0.1, 0.8, 1.6, 2.4))
+    source = _dense_detector_surface(points)
+    projected = [camera.project(p) for p in source if point_visible_to_camera(camera, p, scene)]
+    projected = [p for p in projected if p is not None]
+    visible = [p for p in projected if 0 <= p[0] < camera.width and 0 <= p[1] < camera.height]
+    result = project_visible_body(camera, iter(points), scene)
+    assert len(visible) >= 2 and result is not None
+    bbox = (min(p[0] for p in visible), min(p[1] for p in visible),
+            max(p[0] for p in visible), max(p[1] for p in visible))
+    assert result.bbox == pytest.approx(bbox, abs=1e-10)
+    assert result.visible_fraction == len(visible) / len(source)
+    assert result.in_frame_points == len(visible)
+    expected_clip = (bbox[3] - bbox[1]) / max(1.0,
+        max(p[1] for p in projected) - min(p[1] for p in projected))
+    assert result.clipped_height_fraction == pytest.approx(expected_clip, abs=1e-15)
+    assert project_visible_body(camera, iter(()), scene) is None
+
+
 def test_visible_body_projection_does_not_hard_clamp_off_frame_limbs() -> None:
     camera = Camera(
         slot_id="T",

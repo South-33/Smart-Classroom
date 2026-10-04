@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "date": "2026-10-04",
-  "decision": "Retain P048 as the provisional pilot model. Reject P055 close-view fine-tuning and P056 precision-constrained calibration because their real recall regressed; continue with a confidence-aware representation hypothesis.",
+  "decision": "Retain P048 as the provisional pilot model. Reject closer box marginals, precision-only calibration and confidence-weighted pose because their real recall regressed. Continue from the measured tracking/pose domain gaps and preserve the recovered entries.",
   "production_ready": false,
   "data_policy": "Optimizer, epoch selection and operating settings use procedural synthetic observations only. Reviewed real boxes/poses are diagnostic/evaluation evidence only. No ReID, additional live classifier or vision model.",
   "limits": [
@@ -45,7 +45,7 @@
       "path": "output/passage/scene-crossing-p056-precision-operating-point.pt",
       "sha256": "571678c10a199a1741b28672809445f129978fe021281691a620305d5fc47179"
     },
-    "p057_candidate": {
+    "p057_rejected_confidence_pose": {
       "path": "output/passage/scene-crossing-p057-pose-confidence.pt",
       "sha256": "52c89fda6442881f9a497bacb0a02da84f7ab322b8dd84796586fc1d7893280f"
     }
@@ -1148,7 +1148,7 @@
         "selected_dev_loss": 0.3308274745941162
       }
     },
-    "next_shot": "P057 confidence-weighted pose coordinates trained on the same P052 2056/352 synthetic worlds. Synthetic epoch selection chose epoch 8; full-settlement calibration chose primary .45, overflow .55 and prominence .25. Trained batch/incremental parity passed. Real benchmarking is in progress; no transfer, deployment or Jetson cost claim.",
+    "next_shot": "P058 training is in progress: keep all original P048 synthetic 952/352 worlds explicitly source-bound, add 336/116 independent worlds with hidden-joint estimate uncertainty before the production matcher. Initialize P048, unchanged architecture/features/counting, 32 epochs at .00015; select/calibrate only on synthetic. No real transfer claim yet.",
     "near_sensor_envelope": {
       "scope": "Real observations diagnose synthetic realism only, never optimizer, epoch choice or threshold calibration.",
       "review_owned_near_frames": 20839,
@@ -2359,6 +2359,23 @@
         "The first mount hook was unapplied; only its valid nominal/downward counterparts are explicitly reused, with generation ordering checked against all world IDs.",
         "Scoring includes all physical truth without an observability classification."
       ]
+    },
+    "uncertain_pose_reconstruction": {
+      "paired_worlds": 20,
+      "physical_crossings": 16,
+      "baseline": {
+        "tp": 15,
+        "fp": 0,
+        "fn": 1
+      },
+      "uncertain_estimates": {
+        "tp": 14,
+        "fp": 0,
+        "fn": 2
+      },
+      "controlled_contract": "Integrated geometry preserves all example fields against the saved scalar generator on three new worlds. Uncertain-coordinate variation leaves all box/detection/confidence/tracker/motion/history/mask/lifecycle/endpoint/truth/supervision fields and confidence>.01 joint coordinates bit identical.",
+      "changed_failure": "near-lens-mechanism:crowded-room-exit-crossing:3:15395730519586571213 loses one of its two exits.",
+      "scope": "Correlated regression toward visible-body evidence for <=.01-confidence joints. Broad sensor hypothesis; no real pose ground truth or fitted coordinate error rates. Does not yet reproduce all real body-crop/crowd/timing failures."
     }
   },
   "generator_efficiency": {
@@ -2367,13 +2384,13 @@
     "scope": "Host synthetic generation, not Jetson runtime.",
     "changes": "Cache immutable camera basis/focal values, skip nonintersecting desk rays, memory-map frozen feature tensors without cloning; report generation and real-benchmark progress.",
     "vector_projection_prototype": {
-      "production_integrated": false,
+      "production_integrated": true,
       "scope": "Three single-process worlds beside the training generator. Timings are paired probes, not host throughput claims.",
       "complete_worlds_bit_identical": 3,
       "observability_identical": true,
       "weighted_speedup": 1.3199108411097755,
       "wall_time_reduction_fraction": 0.2423730688057656,
-      "revisit": "Broaden edge/cadence/dense-world parity, then integrate after the running source-bound training/real-evaluation checkpoint.",
+      "revisit": "Retain the integrated execution improvement; broader optical/body changes remain separate hypotheses.",
       "additional_full_example_worlds_bit_identical": 22,
       "additional_family_count": 9,
       "source_fps_values": [
@@ -2396,7 +2413,12 @@
         "observable_event_keys",
         "lifecycle_events",
         "endpoint_edges"
-      ]
+      ],
+      "integration": "Existing geometry.project_visible_body now batches the same dense surface, furniture rays, wall and image projection in NumPy. Scalar centroid/dot order, bounds and visibility profile remain unchanged. No live runtime change.",
+      "complete_parity_before_integration": 28,
+      "additional_close_worlds": 3,
+      "close_world_weighted_speedup": 1.3834860321320506,
+      "integrated_complete_example_parity": 3
     }
   },
   "jetson": {
@@ -2652,6 +2674,11 @@
     "p057_trained_contract": {
       "status": "Actual trained model passed prototype loader and batch/incremental parity; ordinary loader rejects the unsupported experimental version.",
       "evidence": "output/passage/improvement-20261004-pose-confidence-trained-contract.json"
+    },
+    "vector_projection_tests": {
+      "geometry": "14 passed, including six canonical wall/furniture-ray cases and empty/generator inputs.",
+      "synthetic": "40 passed with the integrated generator.",
+      "scope": "54 relevant tests across two files, separate runs; no full repository or Jetson speed claim."
     }
   },
   "execution_sources": {
@@ -3184,6 +3211,26 @@
     {
       "path": "output/passage/improvement-20261004-pose-confidence-trained-contract.json",
       "sha256": "1cb9b3018554fb0106334206e43dfe0391ee2fcba9621f85081b8ecd4c74a9e7"
+    },
+    {
+      "path": "output/passage/improvement-20261004-pose-confidence-real.json",
+      "sha256": "5e9117ee5a72810857313c3daa4a26ece4e5ef3e85c21bdd4e0975c7ebdf7a80"
+    },
+    {
+      "path": "output/passage/improvement-20261004-pose-confidence-diff.json",
+      "sha256": "d2f7970f9f7f66f7d351bd89127942ae105a256460d8cd57fd5e3f76185acf4a"
+    },
+    {
+      "path": "output/passage/improvement-20261004-vector-projection-close-parity.json",
+      "sha256": "0a7256da70d21f2c492f78fd0f7665d515f8286c7a5cc92f4de12cbbf73d7998"
+    },
+    {
+      "path": "output/passage/improvement-20261004-uncertain-pose-probe.json",
+      "sha256": "c6c66d1dbd720112f9dc228eb90c16da54f56c84af7c5da7d10752dedb63702f"
+    },
+    {
+      "path": "output/passage/improvement-20261004-uncertain-pose-contract.json",
+      "sha256": "203d0377896ac2238b37ed82505e00b8e5e5b96496d11176412542ea6469b108"
     }
   ],
   "cleanup": {
@@ -4801,6 +4848,66 @@
         "entry": 23
       },
       "lesson": "99% synthetic precision does not guarantee 99% real precision; conservative settings lost too many crossings. No real calibration was performed."
+    },
+    {
+      "name": "P057 confidence-weighted pose",
+      "decision": "Reject; no deployment or exact Jetson-cost claim.",
+      "real": {
+        "ambiguous_emitted_events": 0,
+        "duplicates": 8,
+        "emitted_events": 248,
+        "f1": 0.780247,
+        "fn": 68,
+        "fp": 21,
+        "precision_on_reviewed_event_coverage": 0.882682,
+        "recall": 0.699115,
+        "tp": 158,
+        "truth_events": 226,
+        "unlabelled_emitted_events": 69,
+        "wrong_direction": 1
+      },
+      "by_direction": {
+        "entry": 101,
+        "exit": 57
+      },
+      "gained_crossings": 17,
+      "lost_crossings": 30,
+      "gain_directions": {
+        "exit": 14,
+        "entry": 3
+      },
+      "loss_directions": {
+        "entry": 9,
+        "exit": 21
+      },
+      "p052_same_data_control": {
+        "overall": {
+          "ambiguous_emitted_events": 0,
+          "duplicates": 6,
+          "emitted_events": 228,
+          "f1": 0.80303,
+          "fn": 67,
+          "fp": 11,
+          "precision_on_reviewed_event_coverage": 0.935294,
+          "recall": 0.70354,
+          "tp": 159,
+          "truth_events": 226,
+          "unlabelled_emitted_events": 58,
+          "wrong_direction": 0
+        },
+        "gained": 16,
+        "lost": 17
+      },
+      "training": "Same 2056/352 synthetic worlds and optimizer budget as P052; 32 epochs, selected epoch 8. 209348 parameters; bbox-relative pose x/y multiplied by each joint confidence, retaining all confidence, bbox/tracker/motion inputs.",
+      "synthetic_calibration": {
+        "tp": 310,
+        "fp": 11,
+        "fn": 76,
+        "primary_threshold": 0.45,
+        "overflow_threshold": 0.55,
+        "prominence": 0.25
+      },
+      "lesson": "Soft pose-coordinate attenuation does not fix crossing transfer. Against the same-data P052 control it exchanges 16 gained crossings for 17 losses and doubles false events; against retained P048 it loses 13 net crossings. This does not eliminate specific uncertain-coordinate training or per-person motion learning."
     }
   ]
 }
