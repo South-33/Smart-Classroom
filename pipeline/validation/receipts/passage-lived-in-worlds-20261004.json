@@ -1136,13 +1136,894 @@
         "selected_dev_loss": 0.3308274745941162
       }
     },
-    "next_shot": "Give one model an explicit learned approach/recession signal and test crowded exits, preservation of entries and full counting. Avoid two competing event emitters or requiring source disappearance."
+    "next_shot": {
+      "experiment": "P055 close-view procedural coverage",
+      "status": "Generating fresh train/dev worlds; no result or deployment claim.",
+      "training": "952 retained synthetic baseline worlds plus 320 fresh jointly simulated close-view worlds; 352 baseline synthetic dev plus 100 independent close-view dev. Initialize P048, 24 epochs at 0.00015. Epoch and full settlement calibration remain synthetic only.",
+      "runtime": "Same 209348-parameter V46 architecture and feature schema; no additional service or model.",
+      "limitation": "Unmeasured camera parameters are uncertainty hypotheses. Real replay must verify gains and regressions before retention.",
+      "prototype_sha256": "d9a34ca03b88812469e9b98e27ea39a7f2d999e5c8600547223c3c3efc6e7883"
+    },
+    "near_sensor_envelope": {
+      "scope": "Real observations diagnose synthetic realism only, never optimizer, epoch choice or threshold calibration.",
+      "review_owned_near_frames": 20839,
+      "real_inside": {
+        "box_width": 0.443142,
+        "box_height": 0.794775,
+        "det_confidence": 0.858957,
+        "hip_confidence": 0.129624,
+        "touches_left": 0.30019,
+        "touches_right": 0.132091
+      },
+      "synthetic_native_goal_inside": {
+        "box_width": 0.16723,
+        "box_height": 0.560021,
+        "det_confidence": 0.605659,
+        "hip_confidence": 0.408864,
+        "touches_left": 0.018726,
+        "touches_right": 0.00078
+      },
+      "real_outside": {
+        "box_width": 0.350913,
+        "box_height": 0.724527,
+        "det_confidence": 0.822432,
+        "hip_confidence": 0.125647,
+        "touches_left": 0.044349,
+        "touches_right": 0.310648
+      },
+      "synthetic_native_goal_outside": {
+        "box_width": 0.160679,
+        "box_height": 0.59037,
+        "det_confidence": 0.560185,
+        "hip_confidence": 0.367257,
+        "touches_left": 0.026843,
+        "touches_right": 0.054172
+      },
+      "limitations": [
+        "Real: verified crossing-owned near-door walkers only, potentially partial ownership.",
+        "Synthetic: all live near-door people including stationary and non-crossing controls; populations are not matched.",
+        "Pose/geometry envelopes diagnose mechanisms, not causal proof or optical calibration.",
+        "Synthetic per-person values are the actual top-eight model-visible token cache, at 20Hz; real is recorded source cadence."
+      ],
+      "crossing_actor_probe": "Six fresh native worlds, 10 physical crossings, only four inside and three outside crossing actors supplied near observations. Narrow boxes persist when background controls are excluded; seed sample is small.",
+      "stage_probe": "Removing all detector stress raised confidence substantially but barely changed near box width/height. Stress is overly harsh relative to the inspected real envelope, but cannot explain the geometry gap alone.",
+      "camera_plane_probe": "Neither sampled nor frustum-clipped six-world probes discarded any surviving detection solely because projected hips were behind the camera. Fallback had zero effect; rejected.",
+      "frustum_probe": "Continuous clipping improved some boundary contact and observation counts, but barely changed box height. It also changes density-derived confidence; do not retain as a fix for the gap.",
+      "goal_optics_probes": "Realized baseline paths passed 0.44-1.13 m from inside lens; camera-side goals reduced this to 0.37-0.83 m. Narrower inside FOV and coupled 15/20 cm lens shifts enlarge close boxes but do not close the field envelope gap. These are unmeasured hypotheses, not optical calibration.",
+      "next_data_question": "Compare truth-owned real and synthetic crossing sequences at the production tracking/feature boundary, including peak scale, clipping, motion usability, fragments, gaps and signed camera handoff. Use results to improve procedural generation; no real optimizer/calibration rows."
+    },
+    "sequence_domain_audit": {
+      "scope": "Diagnostic comparison only; real cached labels/tracking do not train, select epochs or calibrate any model.",
+      "matching": "One truth-owned crossing and camera, restricted to reviewed crossing interval plus 2.5 seconds on either side. Near means height>=0.5 and bottom>=0.9. Equal event weighting; peak-phase curves anchor each camera to maximum box area.",
+      "real_counts": {
+        "sessions": 197,
+        "physical_crossings": 226,
+        "owned_crossings": 226,
+        "negative_intervals": 132
+      },
+      "fresh_worlds": 96,
+      "native_physical_crossings": 58,
+      "analytic_physical_crossings": 30,
+      "truth_owned_crossings": {
+        "real:entry:inside": {
+          "events": 110,
+          "means": {
+            "max_width": 0.6508143959058956,
+            "max_height": 0.8979966294359077,
+            "peak_detection_confidence": 0.7999098731712861,
+            "near_motion_750_usable": 0.7328884512759172,
+            "owned_fragment_ids": 1.0272727272727273,
+            "near_clipped_left": 0.2934740128569052,
+            "near_clipped_right": 0.06533109844880165
+          }
+        },
+        "real:entry:outside": {
+          "events": 110,
+          "means": {
+            "max_width": 0.56993844834241,
+            "max_height": 0.8860101019794291,
+            "peak_detection_confidence": 0.7034628489478068,
+            "near_motion_750_usable": 0.7032396785485057,
+            "owned_fragment_ids": 1.009090909090909,
+            "near_clipped_left": 0.04283149111299684,
+            "near_clipped_right": 0.5914367657494061
+          }
+        },
+        "real:exit:inside": {
+          "events": 108,
+          "means": {
+            "max_width": 0.6893711450199286,
+            "max_height": 0.9157836052278677,
+            "peak_detection_confidence": 0.8251169812348154,
+            "near_motion_750_usable": 0.898220270214712,
+            "owned_fragment_ids": 1.0092592592592593,
+            "near_clipped_left": 0.4360146611386882,
+            "near_clipped_right": 0.14892212122052445
+          }
+        },
+        "real:exit:outside": {
+          "events": 108,
+          "means": {
+            "max_width": 0.5253520465145508,
+            "max_height": 0.8274691358760551,
+            "peak_detection_confidence": 0.7490596716050748,
+            "near_motion_750_usable": 0.6186645051153997,
+            "owned_fragment_ids": 1.0,
+            "near_clipped_left": 0.035395241331510695,
+            "near_clipped_right": 0.2641394764590403
+          }
+        },
+        "analytic:entry:inside": {
+          "events": 12,
+          "means": {
+            "max_width": 0.24388021230697632,
+            "max_height": 0.5046296318372091,
+            "peak_detection_confidence": 0.5032799964149793,
+            "near_motion_750_usable": 0.11083053052425385,
+            "owned_fragment_ids": 1.1666666666666667,
+            "near_clipped_left": 0.07828282828282827,
+            "near_clipped_right": 0.0
+          }
+        },
+        "analytic:entry:outside": {
+          "events": 10,
+          "means": {
+            "max_width": 0.2502083346247673,
+            "max_height": 0.5336111217737198,
+            "peak_detection_confidence": 0.4590903505682945,
+            "near_motion_750_usable": 0.31323558688163755,
+            "owned_fragment_ids": 1.2,
+            "near_clipped_left": 0.0,
+            "near_clipped_right": 0.09967090257412839
+          }
+        },
+        "analytic:exit:inside": {
+          "events": 15,
+          "means": {
+            "max_width": 0.26798611084620155,
+            "max_height": 0.48290122946103414,
+            "peak_detection_confidence": 0.5075559477011363,
+            "near_motion_750_usable": 0.8123411953449249,
+            "owned_fragment_ids": 1.2,
+            "near_clipped_left": 0.047232686177919446,
+            "near_clipped_right": 0.0
+          }
+        },
+        "analytic:exit:outside": {
+          "events": 17,
+          "means": {
+            "max_width": 0.26207108094411735,
+            "max_height": 0.5013071894645691,
+            "peak_detection_confidence": 0.4828250986688277,
+            "near_motion_750_usable": 0.2133833598345518,
+            "owned_fragment_ids": 1.1176470588235294,
+            "near_clipped_left": 0.0,
+            "near_clipped_right": 0.29211309523809526
+          }
+        },
+        "native_goal:entry:inside": {
+          "events": 29,
+          "means": {
+            "max_width": 0.26743893890545284,
+            "max_height": 0.5519476378786152,
+            "peak_detection_confidence": 0.5549322603077724,
+            "near_motion_750_usable": 0.43018878740258515,
+            "owned_fragment_ids": 1.206896551724138,
+            "near_clipped_left": 0.14747767857142857,
+            "near_clipped_right": 0.0
+          }
+        },
+        "native_goal:exit:inside": {
+          "events": 24,
+          "means": {
+            "max_width": 0.2907769115020831,
+            "max_height": 0.5712191350758076,
+            "peak_detection_confidence": 0.5386326971153418,
+            "near_motion_750_usable": 0.9017273582079831,
+            "owned_fragment_ids": 1.25,
+            "near_clipped_left": 0.13165743591305812,
+            "near_clipped_right": 0.0052677787532923615
+          }
+        },
+        "native_goal:exit:outside": {
+          "events": 18,
+          "means": {
+            "max_width": 0.254774306797319,
+            "max_height": 0.5461419771114985,
+            "peak_detection_confidence": 0.4647875991132524,
+            "near_motion_750_usable": 0.3478033894842321,
+            "owned_fragment_ids": 1.1111111111111112,
+            "near_clipped_left": 0.0,
+            "near_clipped_right": 0.09110627809192402
+          }
+        },
+        "native_goal:entry:outside": {
+          "events": 24,
+          "means": {
+            "max_width": 0.26319444734447944,
+            "max_height": 0.5415509212762117,
+            "peak_detection_confidence": 0.5293197184801102,
+            "near_motion_750_usable": 0.8894894892970721,
+            "owned_fragment_ids": 1.125,
+            "near_clipped_left": 0.023255813953488372,
+            "near_clipped_right": 0.01891329313809934
+          }
+        }
+      },
+      "handoffs": {
+        "real:entry": {
+          "events": 95,
+          "metrics": {
+            "destination_first_near_minus_source_first_near_ms": {
+              "n": 95,
+              "mean": 2674.1253429894746,
+              "p10": 1446.0950294000002,
+              "p50": 2925.6535009999934,
+              "p90": 3676.7356724
+            },
+            "destination_first_near_minus_source_last_near_ms": {
+              "n": 95,
+              "mean": 569.9085798947373,
+              "p10": 216.4817904000065,
+              "p50": 585.4615859999999,
+              "p90": 1047.4774258000004
+            }
+          }
+        },
+        "real:exit": {
+          "events": 91,
+          "metrics": {
+            "destination_first_near_minus_source_first_near_ms": {
+              "n": 91,
+              "mean": 3061.323115967033,
+              "p10": 1655.3470749999979,
+              "p50": 3252.492144,
+              "p90": 3884.7099039999885
+            },
+            "destination_first_near_minus_source_last_near_ms": {
+              "n": 91,
+              "mean": 207.32155242857087,
+              "p10": -845.8177590000014,
+              "p50": 311.1569520000194,
+              "p90": 687.7682299999997
+            }
+          }
+        },
+        "analytic:exit": {
+          "events": 5,
+          "metrics": {
+            "destination_first_near_minus_source_first_near_ms": {
+              "n": 5,
+              "mean": 1458.4875322536288,
+              "p10": 611.3456588587818,
+              "p50": 896.5429460082428,
+              "p90": 2564.741488512928
+            },
+            "destination_first_near_minus_source_last_near_ms": {
+              "n": 5,
+              "mean": 757.0805567229379,
+              "p10": 389.2162233701632,
+              "p50": 572.1023666704282,
+              "p90": 1202.745215396682
+            }
+          }
+        },
+        "analytic:entry": {
+          "events": 4,
+          "metrics": {
+            "destination_first_near_minus_source_first_near_ms": {
+              "n": 4,
+              "mean": 1712.7261482764943,
+              "p10": 1511.728440427801,
+              "p50": 1782.146579360739,
+              "p90": 1858.1875112577918
+            },
+            "destination_first_near_minus_source_last_near_ms": {
+              "n": 4,
+              "mean": 683.748635460873,
+              "p10": 405.7919856038486,
+              "p50": 602.1676179624537,
+              "p90": 1026.9700993166327
+            }
+          }
+        },
+        "native_goal:entry": {
+          "events": 11,
+          "metrics": {
+            "destination_first_near_minus_source_first_near_ms": {
+              "n": 11,
+              "mean": 1850.3460332636148,
+              "p10": 847.2692512179165,
+              "p50": 1971.9066517735464,
+              "p90": 2540.1628513149735
+            },
+            "destination_first_near_minus_source_last_near_ms": {
+              "n": 11,
+              "mean": 614.2470729898209,
+              "p10": 366.44956930423814,
+              "p50": 453.85605954453104,
+              "p90": 883.5268604350731
+            }
+          }
+        },
+        "native_goal:exit": {
+          "events": 9,
+          "metrics": {
+            "destination_first_near_minus_source_first_near_ms": {
+              "n": 9,
+              "mean": 2034.33804890153,
+              "p10": 1105.6851655147227,
+              "p50": 2009.2549668453553,
+              "p90": 2967.444080413224
+            },
+            "destination_first_near_minus_source_last_near_ms": {
+              "n": 9,
+              "mean": 977.4902004237182,
+              "p10": 513.2461848031904,
+              "p50": 687.5224482903159,
+              "p90": 1721.3893020263579
+            }
+          }
+        }
+      },
+      "limitations": [
+        "Real source-frame ownership may be partial; fragment counts and spans are lower bounds, not exhaustive identity lifetimes.",
+        "Real crossing time is a reviewed uncertainty interval; synthetic time is exact physical traversal. Peak alignment avoids pretending real midpoint is physical truth.",
+        "Source cadence 15/20/30 FPS differs; source-gap statistics retain cadence, motion uses unchanged production encoder.",
+        "Ownership is scorer-only. Simultaneous multi-actor synthetic detections are not assigned to one actor.",
+        "Scene negatives compare reviewed real intervals with full synthetic non-crossing worlds; duration and population differ.",
+        "Synthetic sample uses fresh independent diagnosis seeds with current generators, not full training-population frequencies.",
+        "Projection prototype has exact tape parity on 25 previously checked worlds and does not alter production owner bytes.",
+        "Person summaries include observed allowed features before top-eight admission; earlier separate admission audit covers near-door starvation."
+      ],
+      "conclusion": "Geometry/visibility envelope differs before the network. Inside-exit 750 ms motion usability is similar; camera destination visibility and near handoff differ. Audited fragment counts are partial-ownership lower bounds. Do not attribute this to architecture alone."
+    },
+    "close_view_reconstruction": {
+      "scope": "Paired procedural hypotheses only; no real feature rows or model training. Same 20 native worlds per variant; physical task changes are jointly simulated, optics change projection only.",
+      "controls": "Same physically simulated task worlds, matched independent activity; source paths fixed within optical/confidence comparisons.",
+      "baseline": {
+        "native_goal:entry:inside": {
+          "events": 8,
+          "means": {
+            "max_width": 0.2482421901077032,
+            "max_height": 0.570486094802618,
+            "peak_detection_confidence": 0.488774660974741,
+            "near_motion_750_usable": 0.6505534748236338,
+            "owned_fragment_ids": 1.5,
+            "near_clipped_left": 0.03524212715389186,
+            "near_clipped_right": 0.0
+          }
+        },
+        "native_goal:entry:outside": {
+          "events": 8,
+          "means": {
+            "max_width": 0.2666015662252903,
+            "max_height": 0.6184027679264545,
+            "peak_detection_confidence": 0.4728124588727951,
+            "near_motion_750_usable": 0.771022379398346,
+            "owned_fragment_ids": 1.0,
+            "near_clipped_left": 0.0,
+            "near_clipped_right": 0.03932244404113732
+          }
+        },
+        "native_goal:exit:inside": {
+          "events": 8,
+          "means": {
+            "max_width": 0.23561198078095913,
+            "max_height": 0.49872684851288795,
+            "peak_detection_confidence": 0.4744924046099186,
+            "near_motion_750_usable": 0.975,
+            "owned_fragment_ids": 1.5,
+            "near_clipped_left": 0.03333333333333333,
+            "near_clipped_right": 0.0
+          }
+        },
+        "native_goal:exit:outside": {
+          "events": 8,
+          "means": {
+            "max_width": 0.22187500074505806,
+            "max_height": 0.47280091419816017,
+            "peak_detection_confidence": 0.507260512560606,
+            "near_motion_750_usable": 0.32206521928310394,
+            "owned_fragment_ids": 1.125,
+            "near_clipped_left": 0.0,
+            "near_clipped_right": 0.049798136645962734
+          }
+        }
+      },
+      "near_goals_only": {
+        "native_goal:entry:inside": {
+          "events": 8,
+          "means": {
+            "max_width": 0.2888671923428774,
+            "max_height": 0.6229166686534882,
+            "peak_detection_confidence": 0.49858563393354416,
+            "near_motion_750_usable": 0.6210271616776785,
+            "owned_fragment_ids": 1.125,
+            "near_clipped_left": 0.0024154589371980675,
+            "near_clipped_right": 0.0
+          }
+        },
+        "native_goal:entry:outside": {
+          "events": 8,
+          "means": {
+            "max_width": 0.3545572943985462,
+            "max_height": 0.7263888977468014,
+            "peak_detection_confidence": 0.45331853441894054,
+            "near_motion_750_usable": 0.825000579158465,
+            "owned_fragment_ids": 1.125,
+            "near_clipped_left": 0.0,
+            "near_clipped_right": 0.0316067947646895
+          }
+        },
+        "native_goal:exit:inside": {
+          "events": 8,
+          "means": {
+            "max_width": 0.34049479104578495,
+            "max_height": 0.5952546373009682,
+            "peak_detection_confidence": 0.4416387490928173,
+            "near_motion_750_usable": 0.7142857193946839,
+            "owned_fragment_ids": 1.625,
+            "near_clipped_left": 0.0,
+            "near_clipped_right": 0.0
+          }
+        },
+        "native_goal:exit:outside": {
+          "events": 8,
+          "means": {
+            "max_width": 0.3391276076436043,
+            "max_height": 0.5758101865649223,
+            "peak_detection_confidence": 0.5077301077544689,
+            "near_motion_750_usable": 0.3683956369757652,
+            "owned_fragment_ids": 1.25,
+            "near_clipped_left": 0.0,
+            "near_clipped_right": 0.006896551724137931
+          }
+        }
+      },
+      "near_goals_and_inside_80": {
+        "native_goal:entry:inside": {
+          "events": 6,
+          "means": {
+            "max_width": 0.38602430125077564,
+            "max_height": 0.7046296298503876,
+            "peak_detection_confidence": 0.501328781247139,
+            "near_motion_750_usable": 0.7817487955093384,
+            "owned_fragment_ids": 1.1666666666666667,
+            "near_clipped_left": 0.029134218964727444,
+            "near_clipped_right": 0.0
+          }
+        },
+        "native_goal:entry:outside": {
+          "events": 8,
+          "means": {
+            "max_width": 0.3545572943985462,
+            "max_height": 0.7263888977468014,
+            "peak_detection_confidence": 0.45331853441894054,
+            "near_motion_750_usable": 0.825000579158465,
+            "owned_fragment_ids": 1.125,
+            "near_clipped_left": 0.0,
+            "near_clipped_right": 0.0316067947646895
+          }
+        },
+        "native_goal:exit:inside": {
+          "events": 8,
+          "means": {
+            "max_width": 0.3980468772351742,
+            "max_height": 0.5590277779847383,
+            "peak_detection_confidence": 0.4040149040520191,
+            "near_motion_750_usable": 1.0,
+            "owned_fragment_ids": 1.375,
+            "near_clipped_left": 0.0,
+            "near_clipped_right": 0.0
+          }
+        },
+        "native_goal:exit:outside": {
+          "events": 8,
+          "means": {
+            "max_width": 0.3391276076436043,
+            "max_height": 0.5758101865649223,
+            "peak_detection_confidence": 0.5077301077544689,
+            "near_motion_750_usable": 0.3683956369757652,
+            "owned_fragment_ids": 1.25,
+            "near_clipped_left": 0.0,
+            "near_clipped_right": 0.006896551724137931
+          }
+        }
+      },
+      "near_goals_and_downward_pitch": {
+        "native_goal:entry:inside": {
+          "events": 8,
+          "means": {
+            "max_width": 0.3628906197845936,
+            "max_height": 0.8899305611848831,
+            "peak_detection_confidence": 0.5222410000860691,
+            "near_motion_750_usable": 0.4485039981082082,
+            "owned_fragment_ids": 1.125,
+            "near_clipped_left": 0.017850678733031675,
+            "near_clipped_right": 0.0
+          }
+        },
+        "native_goal:entry:outside": {
+          "events": 8,
+          "means": {
+            "max_width": 0.3985026031732559,
+            "max_height": 0.9383101835846901,
+            "peak_detection_confidence": 0.5014780797064304,
+            "near_motion_750_usable": 0.793627068400383,
+            "owned_fragment_ids": 1.125,
+            "near_clipped_left": 0.0,
+            "near_clipped_right": 0.02541866028708134
+          }
+        },
+        "native_goal:exit:inside": {
+          "events": 8,
+          "means": {
+            "max_width": 0.3964192755520344,
+            "max_height": 0.8388888835906982,
+            "peak_detection_confidence": 0.5508481934666634,
+            "near_motion_750_usable": 0.9071969762444496,
+            "owned_fragment_ids": 1.25,
+            "near_clipped_left": 0.0,
+            "near_clipped_right": 0.0
+          }
+        },
+        "native_goal:exit:outside": {
+          "events": 8,
+          "means": {
+            "max_width": 0.37154947966337204,
+            "max_height": 0.865856483578682,
+            "peak_detection_confidence": 0.5509453974664211,
+            "near_motion_750_usable": 0.6857082322239876,
+            "owned_fragment_ids": 1.125,
+            "near_clipped_left": 0.0,
+            "near_clipped_right": 0.029032258064516127
+          }
+        }
+      },
+      "near_goals_pitch_fov": {
+        "native_goal:entry:inside": {
+          "events": 8,
+          "means": {
+            "max_width": 0.4348307214677334,
+            "max_height": 0.9160879626870155,
+            "peak_detection_confidence": 0.47595282457768917,
+            "near_motion_750_usable": 0.8351240381598473,
+            "owned_fragment_ids": 1.0,
+            "near_clipped_left": 0.03308166419868548,
+            "near_clipped_right": 0.0
+          }
+        },
+        "native_goal:entry:outside": {
+          "events": 8,
+          "means": {
+            "max_width": 0.3985026031732559,
+            "max_height": 0.9383101835846901,
+            "peak_detection_confidence": 0.5014780797064304,
+            "near_motion_750_usable": 0.793627068400383,
+            "owned_fragment_ids": 1.125,
+            "near_clipped_left": 0.0,
+            "near_clipped_right": 0.02541866028708134
+          }
+        },
+        "native_goal:exit:inside": {
+          "events": 8,
+          "means": {
+            "max_width": 0.5267578102648258,
+            "max_height": 0.9153935313224792,
+            "peak_detection_confidence": 0.5062884278595448,
+            "near_motion_750_usable": 0.9006239920854568,
+            "owned_fragment_ids": 1.5,
+            "near_clipped_left": 0.022156738189346888,
+            "near_clipped_right": 0.0
+          }
+        },
+        "native_goal:exit:outside": {
+          "events": 8,
+          "means": {
+            "max_width": 0.37154947966337204,
+            "max_height": 0.865856483578682,
+            "peak_detection_confidence": 0.5509453974664211,
+            "near_motion_750_usable": 0.6857082322239876,
+            "owned_fragment_ids": 1.125,
+            "near_clipped_left": 0.0,
+            "near_clipped_right": 0.029032258064516127
+          }
+        }
+      },
+      "near_goals_pitch_fov_confidence": {
+        "native_goal:entry:inside": {
+          "events": 8,
+          "means": {
+            "max_width": 0.4362630136311054,
+            "max_height": 0.9165509268641472,
+            "peak_detection_confidence": 0.8803912624716759,
+            "near_motion_750_usable": 0.770978182554245,
+            "owned_fragment_ids": 1.25,
+            "near_clipped_left": 0.03804911782698928,
+            "near_clipped_right": 0.0
+          }
+        },
+        "native_goal:entry:outside": {
+          "events": 8,
+          "means": {
+            "max_width": 0.39498698338866234,
+            "max_height": 0.9386574104428291,
+            "peak_detection_confidence": 0.8290834873914719,
+            "near_motion_750_usable": 0.8020604774355888,
+            "owned_fragment_ids": 1.5,
+            "near_clipped_left": 0.0,
+            "near_clipped_right": 0.04001110240334378
+          }
+        },
+        "native_goal:exit:inside": {
+          "events": 8,
+          "means": {
+            "max_width": 0.5303385443985462,
+            "max_height": 0.9151620492339134,
+            "peak_detection_confidence": 0.8034524694085121,
+            "near_motion_750_usable": 0.8724073022603989,
+            "owned_fragment_ids": 1.375,
+            "near_clipped_left": 0.020737296236017465,
+            "near_clipped_right": 0.0
+          }
+        },
+        "native_goal:exit:outside": {
+          "events": 8,
+          "means": {
+            "max_width": 0.3714192695915699,
+            "max_height": 0.8659722208976746,
+            "peak_detection_confidence": 0.8225555159151554,
+            "near_motion_750_usable": 0.6902506202459335,
+            "owned_fragment_ids": 1.125,
+            "near_clipped_left": 0.0,
+            "near_clipped_right": 0.027436212866776014
+          }
+        }
+      },
+      "limitation": "Downward pitch and inside 80-degree HFOV are plausible uncertainty hypotheses, not calibration. Compare against identical baseline/near-goal worlds in the previous probe. Outside HFOV retains nominal 88-degree envelope.",
+      "lens_order_hypothesis": "Ruled out. Active inside y=+0.04155, outside y=-0.04155 already satisfy role ordering; the completed ordering probe applied identical coordinates and baseline/ordering outputs were identical. No owner fix warranted."
+    },
+    "actual_training_inputs": {
+      "scope": "Actual cached synthetic training inputs. All live near tokens, including crossing and non-crossing controls; use the separate truth-owned sequence audit for population-matched real comparisons. No real data or training.",
+      "models": {
+        "P048": {
+          "worlds": 952,
+          "cache_sha256": "daf5248973ea05dc591b21ce2dd52fd257373a3b68ecbe6a6adaa45aceed35de",
+          "near": {
+            "analytic:inside": {
+              "worlds": 584,
+              "worlds_with_near_frames": 344,
+              "near_frames": 10524,
+              "frame_weighted": {
+                "width": 0.1932003640342137,
+                "height": 0.5757348245255443,
+                "detection_confidence": 0.5713209710853809,
+                "hip_confidence": 0.35707502589414897,
+                "motion_750_usable": 0.7213987077156975,
+                "new_association": 0.016438616495629037,
+                "clipped_left": 0.03696313188901559
+              },
+              "equal_world_weighted": {
+                "width": 0.1924438327550888,
+                "height": 0.5527860522270203,
+                "detection_confidence": 0.5523018836975098,
+                "hip_confidence": 0.22598572075366974,
+                "motion_750_usable": 0.6100745797157288,
+                "new_association": 0.03895699605345726,
+                "clipped_left": 0.05659112334251404
+              }
+            },
+            "analytic:outside": {
+              "worlds": 584,
+              "worlds_with_near_frames": 348,
+              "near_frames": 13812,
+              "frame_weighted": {
+                "width": 0.21333365875212415,
+                "height": 0.6016578306124378,
+                "detection_confidence": 0.5632442256919619,
+                "hip_confidence": 0.141777919812363,
+                "motion_750_usable": 0.6552997393570807,
+                "new_association": 0.016579785693599768,
+                "clipped_left": 0.010425716768027803
+              },
+              "equal_world_weighted": {
+                "width": 0.2118067443370819,
+                "height": 0.593180775642395,
+                "detection_confidence": 0.5361453294754028,
+                "hip_confidence": 0.11912127584218979,
+                "motion_750_usable": 0.49741947650909424,
+                "new_association": 0.02279764972627163,
+                "clipped_left": 0.013069158419966698
+              }
+            },
+            "native_goal:inside": {
+              "worlds": 368,
+              "worlds_with_near_frames": 165,
+              "near_frames": 11454,
+              "frame_weighted": {
+                "width": 0.1763729451089884,
+                "height": 0.5616473370724914,
+                "detection_confidence": 0.5580211892055346,
+                "hip_confidence": 0.37965132318623424,
+                "motion_750_usable": 0.8859786973982888,
+                "new_association": 0.006111402130260171,
+                "clipped_left": 0.01650078575170246
+              },
+              "equal_world_weighted": {
+                "width": 0.19175831973552704,
+                "height": 0.5572372674942017,
+                "detection_confidence": 0.5677894949913025,
+                "hip_confidence": 0.2883710563182831,
+                "motion_750_usable": 0.7511966824531555,
+                "new_association": 0.022773675620555878,
+                "clipped_left": 0.05331487953662872
+              }
+            },
+            "native_goal:outside": {
+              "worlds": 368,
+              "worlds_with_near_frames": 244,
+              "near_frames": 34259,
+              "frame_weighted": {
+                "width": 0.17405904455407234,
+                "height": 0.5863492046649912,
+                "detection_confidence": 0.5430623474014773,
+                "hip_confidence": 0.3606023489731126,
+                "motion_750_usable": 0.8829796549811728,
+                "new_association": 0.006567617268455004,
+                "clipped_left": 0.02787588662833124
+              },
+              "equal_world_weighted": {
+                "width": 0.18865305185317993,
+                "height": 0.5788193345069885,
+                "detection_confidence": 0.5303357243537903,
+                "hip_confidence": 0.2826859652996063,
+                "motion_750_usable": 0.7796464562416077,
+                "new_association": 0.02192738465964794,
+                "clipped_left": 0.02082548290491104
+              }
+            }
+          }
+        },
+        "P052": {
+          "worlds": 2056,
+          "cache_sha256": "01c3ef963e6f7557a3c301b07aced008a72e2fe25dbb0bb872dccb74513eccd7",
+          "near": {
+            "analytic:inside": {
+              "worlds": 584,
+              "worlds_with_near_frames": 344,
+              "near_frames": 10524,
+              "frame_weighted": {
+                "width": 0.1932003640342137,
+                "height": 0.5757348245255443,
+                "detection_confidence": 0.5713209710853809,
+                "hip_confidence": 0.35707502589414897,
+                "motion_750_usable": 0.7213987077156975,
+                "new_association": 0.016438616495629037,
+                "clipped_left": 0.03696313188901559
+              },
+              "equal_world_weighted": {
+                "width": 0.1924438327550888,
+                "height": 0.5527860522270203,
+                "detection_confidence": 0.5523018836975098,
+                "hip_confidence": 0.22598572075366974,
+                "motion_750_usable": 0.6100745797157288,
+                "new_association": 0.03895699605345726,
+                "clipped_left": 0.05659112334251404
+              }
+            },
+            "analytic:outside": {
+              "worlds": 584,
+              "worlds_with_near_frames": 348,
+              "near_frames": 13812,
+              "frame_weighted": {
+                "width": 0.21333365875212415,
+                "height": 0.6016578306124378,
+                "detection_confidence": 0.5632442256919619,
+                "hip_confidence": 0.141777919812363,
+                "motion_750_usable": 0.6552997393570807,
+                "new_association": 0.016579785693599768,
+                "clipped_left": 0.010425716768027803
+              },
+              "equal_world_weighted": {
+                "width": 0.2118067443370819,
+                "height": 0.593180775642395,
+                "detection_confidence": 0.5361453294754028,
+                "hip_confidence": 0.11912127584218979,
+                "motion_750_usable": 0.49741947650909424,
+                "new_association": 0.02279764972627163,
+                "clipped_left": 0.013069158419966698
+              }
+            },
+            "native_goal:inside": {
+              "worlds": 1472,
+              "worlds_with_near_frames": 676,
+              "near_frames": 47254,
+              "frame_weighted": {
+                "width": 0.1769047138679798,
+                "height": 0.5604814964078507,
+                "detection_confidence": 0.5502500117856902,
+                "hip_confidence": 0.3930799766891598,
+                "motion_750_usable": 0.8812375671900792,
+                "new_association": 0.006137046599229695,
+                "clipped_left": 0.022453125661319677
+              },
+              "equal_world_weighted": {
+                "width": 0.18825240433216095,
+                "height": 0.5524207353591919,
+                "detection_confidence": 0.5496079325675964,
+                "hip_confidence": 0.3072294294834137,
+                "motion_750_usable": 0.7394742965698242,
+                "new_association": 0.024230536073446274,
+                "clipped_left": 0.06587082147598267
+              }
+            },
+            "native_goal:outside": {
+              "worlds": 1472,
+              "worlds_with_near_frames": 1017,
+              "near_frames": 162574,
+              "frame_weighted": {
+                "width": 0.1676052872691019,
+                "height": 0.5839477994295569,
+                "detection_confidence": 0.5508021454895762,
+                "hip_confidence": 0.36631353039171766,
+                "motion_750_usable": 0.8918277215298879,
+                "new_association": 0.0057020187729895306,
+                "clipped_left": 0.02044607378793657
+              },
+              "equal_world_weighted": {
+                "width": 0.18241071701049805,
+                "height": 0.5762395262718201,
+                "detection_confidence": 0.5377612113952637,
+                "hip_confidence": 0.2982892096042633,
+                "motion_750_usable": 0.8073581457138062,
+                "new_association": 0.014013422653079033,
+                "clipped_left": 0.01677965186536312
+              }
+            }
+          }
+        }
+      },
+      "conclusion": "Native near-door box size and detector confidence remain similar when training population increases from 368 to 1472 native worlds. More independently seeded copies preserve the mismatched envelope."
+    }
   },
   "generator_efficiency": {
     "full_world_observation_parity": "All three complete worlds exactly equal in isolated before/after probe.",
     "measured_host_speedup": 1.524864,
     "scope": "Host synthetic generation, not Jetson runtime.",
-    "changes": "Cache immutable camera basis/focal values, skip nonintersecting desk rays, memory-map frozen feature tensors without cloning; report generation and real-benchmark progress."
+    "changes": "Cache immutable camera basis/focal values, skip nonintersecting desk rays, memory-map frozen feature tensors without cloning; report generation and real-benchmark progress.",
+    "vector_projection_prototype": {
+      "production_integrated": false,
+      "scope": "Three single-process worlds beside the training generator. Timings are paired probes, not host throughput claims.",
+      "complete_worlds_bit_identical": 3,
+      "observability_identical": true,
+      "weighted_speedup": 1.3199108411097755,
+      "wall_time_reduction_fraction": 0.2423730688057656,
+      "revisit": "Broaden edge/cadence/dense-world parity, then integrate after the running source-bound training/real-evaluation checkpoint.",
+      "additional_full_example_worlds_bit_identical": 22,
+      "additional_family_count": 9,
+      "source_fps_values": [
+        15.0,
+        20.0,
+        30.0
+      ],
+      "full_example_weighted_speedup": 1.3521654969088255,
+      "full_example_wall_time_reduction_fraction": 0.2604455576731607,
+      "verified_fields": [
+        "world_id",
+        "family",
+        "timestamps_ms",
+        "people",
+        "people_mask",
+        "camera_meta",
+        "event_labels",
+        "event_supervision_mask",
+        "truth_events",
+        "observable_event_keys",
+        "lifecycle_events",
+        "endpoint_edges"
+      ]
+    }
   },
   "jetson": {
     "model": {
@@ -1631,11 +2512,1618 @@
     {
       "path": "output/passage/improvement-20261004-lived-in-deployment-tests.log",
       "sha256": "0fb06c6227fab171adbfdd88ee499ebe2999ab0e4e350ab85e0edeb654a97688"
+    },
+    {
+      "path": "output/passage/improvement-20261004-near-sensor-envelope.json",
+      "sha256": "8856b8671be7ca4c94787c15784de36a71181d607fbf737db3e539711554dfd5"
+    },
+    {
+      "path": "output/passage/improvement-20261004-crossing-sensor-envelope.json",
+      "sha256": "3d25b5454c69731dd108f56f228fb0fd150c8e9445d13bcc5f404574009bb6e9"
+    },
+    {
+      "path": "output/passage/improvement-20261004-goal-generation-profile.json",
+      "sha256": "ddff693ee97ebb821e31304f441b6401ba8da1504f30e132506866ee36ba5da2"
+    },
+    {
+      "path": "output/passage/improvement-20261004-vector-projection-parity.json",
+      "sha256": "2527dd9e26351b12be13c16ad979a9aed0469b4e71e19b1c47260e461ef0374b"
+    },
+    {
+      "path": "output/passage/improvement-20261004-visible-torso-probe.json",
+      "sha256": "9ce555d9b6ee9ff01fc59af9ade34b76d1bbc9d29f5693cf925fb268d14868a9"
+    },
+    {
+      "path": "output/passage/improvement-20261004-sensor-stress-probe.json",
+      "sha256": "318223ac32e41f99a05f3ca7bc0044d6b128ba2ecf189cde6d0c0adea932e532"
+    },
+    {
+      "path": "output/passage/improvement-20261004-goal-geometry-probe.json",
+      "sha256": "c8969215b9c2a59ea1a627950550053466dc429a50027a598ea8d4be7a71a871"
+    },
+    {
+      "path": "output/passage/improvement-20261004-goal-path-audit.json",
+      "sha256": "9e015305c60c2ccb167529b1b7a67cd9ceb638ec409ca39213fe44f23d948680"
+    },
+    {
+      "path": "output/passage/improvement-20261004-frustum-projection-probe.json",
+      "sha256": "57be98ad27c9bfa58484e7a9de1ae36ffbc7325233287105427dc0263f361ca8"
+    },
+    {
+      "path": "output/passage/improvement-20261004-frustum-depth-probe.json",
+      "sha256": "01cdd58698f3fe32443874bb15a270167a7324d2f30bd63a430bce9f6a7c96f3"
+    },
+    {
+      "path": "output/passage/improvement-20261004-mount-uncertainty-probe.json",
+      "sha256": "36e04015e38a0e52bba73768a573f36b740ee4817451042598a8bab3cc72ccac"
+    },
+    {
+      "path": "output/passage/improvement-20261004-vector-projection-full-parity.json",
+      "sha256": "f09892b5a8d67dd6b97a58df9b59081fb4cdc70ecfd490cfca9ef8a3b267c8e9"
+    },
+    {
+      "path": "output/passage/improvement-20261004-sensor-diagnosis-source.json",
+      "sha256": "7492ad5ab9124628f7e2e6637f2a2ba1646b4be81106bb2535f5160964c1e5ac"
+    },
+    {
+      "path": "output/passage/improvement-20261004-more-goal-worlds-train.json",
+      "sha256": "884795ebc60abd1ecbd33b66eb6b185e56e3462439cddbbcb4bf80d566ca50fa"
+    },
+    {
+      "path": "output/passage/improvement-20261004-more-goal-worlds-real.json",
+      "sha256": "400965a406b3f65febfce1537ac83b9c590da0dbba4428492540af5947b6a74c"
+    },
+    {
+      "path": "output/passage/improvement-20261004-more-goal-worlds-diff.json",
+      "sha256": "d7df57650e169aeca8d64a4e77dbf3891a3da9b80263bdeb53d9f8f82b5964f9"
+    },
+    {
+      "path": "output/passage/improvement-20261004-pose-ablation-real.json",
+      "sha256": "80416530bb432df4eff3e37a5fc9a3e5abbf4c2d727686df8916ed30f1d9d9ad"
+    },
+    {
+      "path": "output/passage/improvement-20261004-pose-ablation-train.json",
+      "sha256": "3caba30ea93745a9ab41c8f63b9046d2ec3d9bb2572db2e041d3424c3f68867a"
+    },
+    {
+      "path": "output/passage/improvement-20261004-pose-ablation-diff.json",
+      "sha256": "4d866b5f8b23f0b54a807571eba57ad8bd0c9c45e21619179866c099cb2402f1"
+    },
+    {
+      "path": "output/passage/improvement-20261004-pose-ablation-trained-contract.json",
+      "sha256": "24bc503847eca0ac86062cf7bd5718dec0586a01d1ce57ec4fa13bcc211f2a33"
+    },
+    {
+      "path": "output/passage/improvement-20261004-sequence-domain-audit.json",
+      "sha256": "0ede9ed815c8212fffaf69294eddcb5ef4d1855a1653abdec17d67f6a31ab68b"
+    },
+    {
+      "path": "output/passage/improvement-20261004-cached-training-domain.json",
+      "sha256": "ff7a53dede25bd44b609b411ca8e57b17c7f2a7fe59a76f3938668a943aaf45d"
+    },
+    {
+      "path": "output/passage/improvement-20261004-near-lens-domain-probe.json",
+      "sha256": "c1dcfef86c25353a2d02ee5e9f01f21a11f9b80de2e027b31022ce4ff2f1aecc"
+    },
+    {
+      "path": "output/passage/improvement-20261004-lens-order-probe.json",
+      "sha256": "f108a01ed8516a980df08a59f580c1fc213a54f85c12b6af2b4111f24402fa9b"
+    },
+    {
+      "path": "output/passage/improvement-20261004-pitch-domain-probe.json",
+      "sha256": "8b7525924a160fcbea2561890a1b655c5151406f28a5ba18ace401240bbbf730"
+    },
+    {
+      "path": "output/passage/improvement-20261004-sequence-diagnosis-source.json",
+      "sha256": "07fc3d01b65880cc63f1b17f1318f367ca64517b652016b9342bd4d5fba89de0"
+    },
+    {
+      "path": "output/passage/improvement-20261004-followup-training-source.json",
+      "sha256": "0d537f61ec62475ce76cc201ae1a35800f059f286ecba00ad4a9d353fbc01dbe"
+    },
+    {
+      "path": "output/passage/improvement-20261004-near-camera-worlds-source.json",
+      "sha256": "689dac7dc994854bef08ab027308e624c6d31aa07f0fb425b6918c3f3e2a5379"
     }
   ],
   "cleanup": {
     "retired_tracked_checkpoint": "P047 removed after freezing identical baseline bytes under output.",
     "temporary_diagnostics": "Sources captured in inert JSON, then removed from scratch; rejected movement weights remain evaluation evidence under ignored output, with no live route.",
-    "preserved": "Reviewed labels, raw recorded observations, source recordings and frozen procedural training caches."
-  }
+    "preserved": "Reviewed labels, raw recorded observations, source recordings and frozen procedural training caches.",
+    "follow_up_cleanup": "P050 and P051 executable prototypes retired after inert source snapshots. Automatic approval review rejected removal of 352 redundant independent-namespace synthetic cache files with only 'blocked by policy'; those files remain ignored under output. The 352 verified original-development worlds remain useful for further counting experiments.",
+    "sensor_diagnosis": {
+      "finished_probe_executables_retired": 11,
+      "source_evidence": "output/passage/improvement-20261004-sensor-diagnosis-source.json",
+      "active_off_path_work": [
+        "P052 coverage run",
+        "vector projection parity prototype"
+      ],
+      "owner_runtime_changed": false
+    }
+  },
+  "follow_up_experiments": [
+    {
+      "experiment": "P050 learned movement features within one crossing model",
+      "decision": "Reject complete replacement; preserve P048. Test source-motion support separately rather than treating feature fusion as sufficient.",
+      "data_policy": "Same frozen procedural 952 training / 352 development worlds as P048; movement probabilities come from P049 synthetic-only pretraining. No real training or calibration.",
+      "parameters": 212740,
+      "trainable_parameters": 209153,
+      "selected_epoch": 9,
+      "selected_dev_loss": 0.006086703522444741,
+      "calibration": {
+        "thresholds": [
+          [
+            0.45,
+            0.45
+          ],
+          [
+            0.55,
+            0.55
+          ]
+        ],
+        "peak_prominence": 0.2
+      },
+      "real": {
+        "tp": 169,
+        "fp": 14,
+        "fn": 57,
+        "duplicates": 6,
+        "wrong_direction": 1,
+        "truth_events": 226,
+        "emitted_events": 238,
+        "unlabelled_emitted_events": 55,
+        "ambiguous_emitted_events": 0,
+        "precision_on_reviewed_event_coverage": 0.923497,
+        "recall": 0.747788,
+        "f1": 0.826406
+      },
+      "comparison": {
+        "entry_tp": 107,
+        "exit_tp": 62,
+        "p048_entry_tp": 107,
+        "p048_exit_tp": 64,
+        "gained_crossings": [
+          {
+            "session": "20260923_075556_2a3f219f",
+            "event": "entry-00001867-00003667"
+          },
+          {
+            "session": "20260923_085835_7d36618b",
+            "event": "exit-00229067-00230867"
+          },
+          {
+            "session": "20260923_085835_7d36618b",
+            "event": "exit-00229800-00231667"
+          },
+          {
+            "session": "20260923_085835_7d36618b",
+            "event": "exit-00285133-00287467"
+          },
+          {
+            "session": "20260923_090339_f1fc32d7",
+            "event": "exit-00031400-00034267"
+          },
+          {
+            "session": "20260926_083147_f264d15d",
+            "event": "exit-00022067-00023133"
+          },
+          {
+            "session": "20260926_095952_0f954166",
+            "event": "exit-00023133-00024333"
+          },
+          {
+            "session": "20260926_103146_a2f5d2ee",
+            "event": "exit-00002867-00003667"
+          },
+          {
+            "session": "20260929_072502_82475790",
+            "event": "entry-00001867-00003067"
+          },
+          {
+            "session": "20260929_084635_5a16453e",
+            "event": "exit-00241000-00242733"
+          },
+          {
+            "session": "20260929_085735_151476de",
+            "event": "exit-00039000-00040867"
+          },
+          {
+            "session": "20260930_072638_08797036",
+            "event": "entry-00002333-00003733"
+          },
+          {
+            "session": "20261001_100435_aff2beb5",
+            "event": "exit-00078000-00079067"
+          },
+          {
+            "session": "20261001_103435_eea4e230",
+            "event": "exit-00106667-00108067"
+          }
+        ],
+        "lost_crossings": [
+          {
+            "session": "20260923_075209_87c0284c",
+            "event": "exit-00002600-00004667"
+          },
+          {
+            "session": "20260923_100938_e11c0284",
+            "event": "exit-00005867-00007400"
+          },
+          {
+            "session": "20260926_090154_25efd59b",
+            "event": "entry-00001333-00002400"
+          },
+          {
+            "session": "20260926_090154_25efd59b",
+            "event": "entry-00003067-00003933"
+          },
+          {
+            "session": "20260928_155235_507bf49e",
+            "event": "exit-00010600-00012400"
+          },
+          {
+            "session": "20260929_084635_5a16453e",
+            "event": "exit-00164667-00166733"
+          },
+          {
+            "session": "20260929_084635_5a16453e",
+            "event": "exit-00239667-00241733"
+          },
+          {
+            "session": "20260929_085835_526ce5ae",
+            "event": "exit-00142333-00144400"
+          },
+          {
+            "session": "20260929_094635_4056d1af",
+            "event": "exit-00024000-00025400"
+          },
+          {
+            "session": "20260929_102235_7652d850",
+            "event": "exit-00194333-00195733"
+          },
+          {
+            "session": "20260929_102235_7652d850",
+            "event": "exit-00214667-00216400"
+          },
+          {
+            "session": "20260929_102835_ebd21d6e",
+            "event": "entry-00006333-00008067"
+          },
+          {
+            "session": "20260930_085835_5de6c168",
+            "event": "exit-00204000-00205733"
+          },
+          {
+            "session": "20261001_083435_7351d296",
+            "event": "exit-00274667-00276067"
+          },
+          {
+            "session": "20261001_094635_be0ef9a8",
+            "event": "exit-00158667-00160067"
+          },
+          {
+            "session": "20261002_094023_f06b26a2",
+            "event": "exit-00003000-00004400"
+          }
+        ],
+        "wrong_directions_p048_then_p050": [
+          4,
+          1
+        ],
+        "duplicates_p048_then_p050": [
+          3,
+          6
+        ]
+      },
+      "targeted_cases": {
+        "20260923_085835_7d36618b": {
+          "p048_tp_fp_fn": [
+            1,
+            1,
+            4
+          ],
+          "p050_tp_fp_fn": [
+            4,
+            0,
+            1
+          ]
+        },
+        "20260929_102235_7652d850": {
+          "p048_tp_fp_fn": [
+            5,
+            0,
+            9
+          ],
+          "p050_tp_fp_fn": [
+            3,
+            0,
+            11
+          ]
+        }
+      },
+      "verification": {
+        "batch_step_ticks": 96,
+        "max_logit_error": 5.960464477539062e-07,
+        "production_owner_changed": false,
+        "deployed": false
+      },
+      "evidence": [
+        {
+          "path": "output/passage/improvement-20261004-semantic-encoder-train.json",
+          "sha256": "fc4a5695b669cc5209b1c3bf5ed1edc80ef886f24aea91b5ab83673e50830889"
+        },
+        {
+          "path": "output/passage/improvement-20261004-semantic-encoder-real.json",
+          "sha256": "8affe4372f8d212bdd70163c5150d3b2e55ae601366782a09ea3852a504c98f3"
+        },
+        {
+          "path": "output/passage/improvement-20261004-semantic-encoder-source.json",
+          "sha256": "bc7b664fc4f53a852f74a740440c5c5d27168d0cb70d10f2fac4b16ced22d150"
+        },
+        {
+          "path": "output/passage/scene-crossing-p050-semantic-encoder.pt",
+          "sha256": "a24886033105440684294551c0d2310cdd3804fb48e074bc47f9d36037bf9bb1"
+        }
+      ]
+    },
+    {
+      "experiment": "P051 motion source support",
+      "decision": "rejected; P048 remains configured and deployed",
+      "question": "Can learned near-door source approach replace population-departure support while retaining P048 scene decisions and destination count arrivals?",
+      "data_policy": "P048 crossing and P049 movement weights frozen; operating settings selected on synthetic full runtime only; real labels joined after emission",
+      "calibration": {
+        "settings": {
+          "roles": [
+            0
+          ],
+          "probability": 0.55,
+          "height": 0.45,
+          "hold_ms": 100.0
+        },
+        "baseline": {
+          "tp": 311,
+          "fp": 15,
+          "fn": 75
+        },
+        "selected": {
+          "tp": 268,
+          "fp": 10,
+          "fn": 118
+        },
+        "worlds": 352,
+        "truth_events": 386,
+        "unchanged_crossing_thresholds": [
+          [
+            0.45,
+            0.45
+          ],
+          [
+            0.55,
+            0.55
+          ]
+        ],
+        "unchanged_peak_prominence": 0.25
+      },
+      "real": {
+        "tp": 152,
+        "fp": 12,
+        "fn": 74,
+        "duplicates": 3,
+        "wrong_direction": 4,
+        "truth_events": 226,
+        "emitted_events": 199,
+        "unlabelled_emitted_events": 35,
+        "ambiguous_emitted_events": 0,
+        "precision_on_reviewed_event_coverage": 0.926829,
+        "recall": 0.672566,
+        "f1": 0.779487
+      },
+      "comparison": {
+        "baseline": {
+          "ambiguous_emitted_events": 0,
+          "duplicates": 3,
+          "emitted_events": 223,
+          "f1": 0.836186,
+          "fn": 55,
+          "fp": 12,
+          "precision_on_reviewed_event_coverage": 0.934426,
+          "recall": 0.756637,
+          "tp": 171,
+          "truth_events": 226,
+          "unlabelled_emitted_events": 40,
+          "wrong_direction": 4
+        },
+        "gained": [
+          [
+            "20260925_101035_b960532a",
+            "exit-00201600-00205000"
+          ],
+          [
+            "20260926_095952_0f954166",
+            "exit-00029600-00031200"
+          ],
+          [
+            "20260926_100059_24f86057",
+            "exit-00006067-00007667"
+          ],
+          [
+            "20260926_100625_5fa4d982",
+            "exit-00003600-00005133"
+          ],
+          [
+            "20260928_155202_c41bad36",
+            "exit-00002067-00003667"
+          ]
+        ],
+        "lost": [
+          [
+            "20260923_100938_e11c0284",
+            "exit-00014067-00015667"
+          ],
+          [
+            "20260925_101035_b960532a",
+            "exit-00036933-00038533"
+          ],
+          [
+            "20260925_113950_211bde38",
+            "exit-00001733-00003533"
+          ],
+          [
+            "20260926_085631_7cea1b22",
+            "exit-00004067-00005667"
+          ],
+          [
+            "20260926_101050_3958a246",
+            "exit-00008533-00010067"
+          ],
+          [
+            "20260926_104315_2bcffb06",
+            "exit-00007867-00009400"
+          ],
+          [
+            "20260928_165235_1714c7e5",
+            "exit-00119000-00121133"
+          ],
+          [
+            "20260928_165843_c662e3da",
+            "exit-00010400-00012067"
+          ],
+          [
+            "20260929_084635_5a16453e",
+            "exit-00135333-00137067"
+          ],
+          [
+            "20260929_084635_5a16453e",
+            "exit-00155667-00157733"
+          ],
+          [
+            "20260929_084635_5a16453e",
+            "exit-00239667-00241733"
+          ],
+          [
+            "20260929_085835_526ce5ae",
+            "exit-00191000-00193067"
+          ],
+          [
+            "20260929_094635_4056d1af",
+            "exit-00024000-00025400"
+          ],
+          [
+            "20260929_102235_7652d850",
+            "exit-00196667-00198067"
+          ],
+          [
+            "20260929_102235_7652d850",
+            "exit-00254333-00255733"
+          ],
+          [
+            "20260930_103435_0636ad65",
+            "exit-00093667-00095400"
+          ],
+          [
+            "20261001_071130_40d0d1e4",
+            "exit-00001000-00002400"
+          ],
+          [
+            "20261001_072825_ea36124f",
+            "exit-00013067-00014400"
+          ],
+          [
+            "20261001_100435_aff2beb5",
+            "exit-00017333-00018400"
+          ],
+          [
+            "20261001_110151_418c5fed",
+            "exit-00001333-00002400"
+          ],
+          [
+            "20261001_121023_597e8c29",
+            "exit-00009000-00010400"
+          ],
+          [
+            "20261002_094023_f06b26a2",
+            "exit-00003000-00004400"
+          ],
+          [
+            "20261002_112320_96f45ffb",
+            "exit-00008000-00009400"
+          ],
+          [
+            "20261002_112320_96f45ffb",
+            "exit-00009000-00010400"
+          ]
+        ],
+        "gained_direction_counts": {
+          "exit": 5
+        },
+        "lost_direction_counts": {
+          "exit": 24
+        },
+        "base_direction_counts": {
+          "entry": 107,
+          "exit": 64
+        },
+        "candidate_direction_counts": {
+          "entry": 107,
+          "exit": 45
+        }
+      },
+      "verification": {
+        "frozen_dev_cache_sha256": "eb5b576e7239cb2917ba4bb77eb4a58138816b04cdd9c8b5975ad5905d03dfee",
+        "regenerated_worlds_bit_identical": 352,
+        "incremental_checked_families": [
+          "dense_crowd",
+          "local_multiplicity",
+          "ordinary",
+          "reconstruction:classroom-hallway-independent-activity",
+          "reconstruction:crowded-room-exit-crossing"
+        ],
+        "incremental_checked_ticks": 1188,
+        "batch_incremental_max_logit_error": 1.430511474609375e-06,
+        "selected_counting_events_identical": true,
+        "prototype_sha256": "fc4e3f5e56b470bf79cf3bce20d5219e6b8592eb9a0ca97ae2e1dd953a7aa4fb",
+        "supervision_cache_parity": {
+          "regenerated_worlds": 352,
+          "physical_truth_bit_identical": true,
+          "observable_keys_identical": true,
+          "settlement_endpoint_edges_identical": true,
+          "scope": "Synthetic-only cache verification; no training or real replay."
+        }
+      },
+      "lesson": "Replacing source count support with one learned near-approach episode lost crossings without improving reviewed false-event count. Movement as a complementary, capacity-sharing source may still be worth testing; simple replacement is not supported.",
+      "prototype_corrections": [
+        "Mapped reconstruction names to Windows-safe cache filenames before calibration.",
+        "Corrected split namespace to scene-crossing-dev and verified all 352 feature tapes against the frozen P048 data.",
+        "Kept first qualified approach timestamp instead of moving source evidence after the destination arrival."
+      ],
+      "live_deployment": false,
+      "evidence": [
+        {
+          "path": "output/passage/improvement-20261004-motion-source-support-calibration.json",
+          "sha256": "dbefdc5d888ba4c995bd643f254a8f872ac070a61ff5ead0ef261285e22aec69"
+        },
+        {
+          "path": "output/passage/improvement-20261004-motion-source-support-real.json",
+          "sha256": "ae57f974e177bc2b38fd3fad7181de9a448ce96570b8fcc963c20f3c5e3af4fd"
+        },
+        {
+          "path": "output/passage/improvement-20261004-motion-source-support-parity.json",
+          "sha256": "c7d47a855682889b52da84ea41e8e32a91372bc8f22dbb2398295e047458b0c0"
+        },
+        {
+          "path": "output/passage/improvement-20261004-motion-source-support-source.json",
+          "sha256": "576793421c525f96ede499ab3dca02e7288b8466de7c02a0dae6137387f879da"
+        },
+        {
+          "path": "output/passage/improvement-20261004-motion-source-support-refreshed-calibration.json",
+          "sha256": "67e22437764d8d243232aea2f0f1a321d0b17ba9a7e9a002121543d15535582f"
+        },
+        {
+          "path": "output/passage/improvement-20261004-motion-source-support-independent-calibration.json",
+          "sha256": "ba032e7812b2d688d2fe34c137ad9e498728f4f068a535e5f1be19b8e37cd338"
+        },
+        {
+          "path": "output/passage/scene-crossing-p051-motion-source-support.pt",
+          "sha256": "346be35c14a18c006d682949ae0ea5d2fdcd1a3ad1235c82f5f9062870bfd8c7"
+        },
+        {
+          "path": "output/passage/improvement-20261004-goal-cache-supervision-parity.json",
+          "sha256": "e46d0ae745ec6058ab6d976c415ecc569016bb34da71f92d9753a4ed7a15f5c1"
+        }
+      ]
+    },
+    {
+      "experiment": "P052 fourfold native goal-world coverage at fixed model cost",
+      "decision": "Reject replacement; keep P048 deployed. Larger volume reduced wrong directions but lost net crossings, principally entries.",
+      "data_policy": "Freshly initialized model; procedural synthetic optimizer, epoch choice and settlement calibration only. Full frozen P048 synthetic dev verified against regeneration, physical truth, observability and endpoint edges. Real recordings only benchmark transfer.",
+      "parameters": 209348,
+      "trainable_parameters": 209348,
+      "selected_epoch": 8,
+      "selected_dev_loss": 0.006117039746999621,
+      "train": {
+        "families": {
+          "archive_failure": 48,
+          "continuous_stream": 24,
+          "crowded": 72,
+          "dense_crowd": 512,
+          "handoff_robustness": 64,
+          "local_multiplicity": 96,
+          "mirrored_crowded": 72,
+          "multi_crossing": 64,
+          "ordinary": 96,
+          "reconstruction:classroom-hallway-independent-activity": 192,
+          "reconstruction:crowded-room-entry-crossing": 192,
+          "reconstruction:crowded-room-entry-independent-activity": 192,
+          "reconstruction:crowded-room-exit-crossing": 192,
+          "reconstruction:crowded-room-exit-independent-activity": 192,
+          "reverse_edge_negative": 24,
+          "slow_out_and_back": 24
+        },
+        "ignored_supervision_values": 0,
+        "observable_truth_events": 1872,
+        "peak_targets": {
+          "overflow": {
+            "entry": 54,
+            "exit": 50
+          },
+          "primary": {
+            "entry": 959,
+            "exit": 992
+          }
+        },
+        "supervised_truth_events": 2055,
+        "ticks": 536039,
+        "truth_events": 2055,
+        "unobservable_truth_by_family": {
+          "archive_failure": 4,
+          "crowded": 5,
+          "dense_crowd": 64,
+          "handoff_robustness": 2,
+          "local_multiplicity": 11,
+          "mirrored_crowded": 17,
+          "multi_crossing": 33,
+          "ordinary": 1,
+          "reconstruction:crowded-room-entry-crossing": 22,
+          "reconstruction:crowded-room-exit-crossing": 24
+        },
+        "unobservable_truth_events": 183,
+        "unsupervised_truth_events": 0,
+        "worlds": 2056
+      },
+      "dev": {
+        "families": {
+          "archive_failure": 18,
+          "continuous_stream": 8,
+          "crowded": 27,
+          "dense_crowd": 48,
+          "handoff_robustness": 24,
+          "local_multiplicity": 32,
+          "mirrored_crowded": 27,
+          "multi_crossing": 24,
+          "ordinary": 36,
+          "reconstruction:classroom-hallway-independent-activity": 18,
+          "reconstruction:crowded-room-entry-crossing": 18,
+          "reconstruction:crowded-room-entry-independent-activity": 18,
+          "reconstruction:crowded-room-exit-crossing": 18,
+          "reconstruction:crowded-room-exit-independent-activity": 18,
+          "reverse_edge_negative": 9,
+          "slow_out_and_back": 9
+        },
+        "ignored_supervision_values": 0,
+        "observable_truth_events": 348,
+        "peak_targets": {
+          "overflow": {
+            "entry": 14,
+            "exit": 15
+          },
+          "primary": {
+            "entry": 177,
+            "exit": 180
+          }
+        },
+        "supervised_truth_events": 386,
+        "ticks": 80204,
+        "truth_events": 386,
+        "unobservable_truth_by_family": {
+          "archive_failure": 2,
+          "continuous_stream": 1,
+          "crowded": 5,
+          "dense_crowd": 3,
+          "handoff_robustness": 1,
+          "local_multiplicity": 5,
+          "mirrored_crowded": 2,
+          "multi_crossing": 16,
+          "reconstruction:crowded-room-entry-crossing": 2,
+          "reconstruction:crowded-room-exit-crossing": 1
+        },
+        "unobservable_truth_events": 38,
+        "unsupervised_truth_events": 0,
+        "worlds": 352
+      },
+      "training_seconds": 4586.748590400006,
+      "calibration": {
+        "thresholds": [
+          [
+            0.45,
+            0.45
+          ],
+          [
+            0.55,
+            0.55
+          ]
+        ],
+        "peak_prominence": 0.15
+      },
+      "real": {
+        "ambiguous_emitted_events": 0,
+        "duplicates": 6,
+        "emitted_events": 228,
+        "f1": 0.80303,
+        "fn": 67,
+        "fp": 11,
+        "precision_on_reviewed_event_coverage": 0.935294,
+        "recall": 0.70354,
+        "tp": 159,
+        "truth_events": 226,
+        "unlabelled_emitted_events": 58,
+        "wrong_direction": 0
+      },
+      "comparison": {
+        "baseline_direction_tp": {
+          "entry": 107,
+          "exit": 64
+        },
+        "candidate_direction_tp": {
+          "entry": 94,
+          "exit": 65
+        },
+        "gains": [
+          {
+            "session_id": "20260923_075556_2a3f219f",
+            "event_id": "entry-00001867-00003667",
+            "direction": "entry"
+          },
+          {
+            "session_id": "20260923_085835_7d36618b",
+            "event_id": "exit-00229067-00230867",
+            "direction": "exit"
+          },
+          {
+            "session_id": "20260923_090339_f1fc32d7",
+            "event_id": "exit-00031400-00034267",
+            "direction": "exit"
+          },
+          {
+            "session_id": "20260923_090339_f1fc32d7",
+            "event_id": "exit-00033400-00035267",
+            "direction": "exit"
+          },
+          {
+            "session_id": "20260925_101035_b960532a",
+            "event_id": "exit-00021467-00022867",
+            "direction": "exit"
+          },
+          {
+            "session_id": "20260925_101035_b960532a",
+            "event_id": "exit-00201600-00205000",
+            "direction": "exit"
+          },
+          {
+            "session_id": "20260926_083147_f264d15d",
+            "event_id": "exit-00022067-00023133",
+            "direction": "exit"
+          },
+          {
+            "session_id": "20260926_084428_d9584a9b",
+            "event_id": "entry-00003867-00005133",
+            "direction": "entry"
+          },
+          {
+            "session_id": "20260926_085631_7cea1b22",
+            "event_id": "exit-00002333-00004933",
+            "direction": "exit"
+          },
+          {
+            "session_id": "20260926_095952_0f954166",
+            "event_id": "exit-00023133-00024333",
+            "direction": "exit"
+          },
+          {
+            "session_id": "20260926_095952_0f954166",
+            "event_id": "exit-00029867-00035133",
+            "direction": "exit"
+          },
+          {
+            "session_id": "20260929_072502_82475790",
+            "event_id": "entry-00001867-00003067",
+            "direction": "entry"
+          },
+          {
+            "session_id": "20260929_084635_5a16453e",
+            "event_id": "exit-00241000-00242733",
+            "direction": "exit"
+          },
+          {
+            "session_id": "20260929_085735_151476de",
+            "event_id": "exit-00039000-00040867",
+            "direction": "exit"
+          },
+          {
+            "session_id": "20260929_102235_7652d850",
+            "event_id": "exit-00171667-00173067",
+            "direction": "exit"
+          },
+          {
+            "session_id": "20260929_102235_7652d850",
+            "event_id": "exit-00185667-00187400",
+            "direction": "exit"
+          },
+          {
+            "session_id": "20260929_102235_7652d850",
+            "event_id": "exit-00192667-00194067",
+            "direction": "exit"
+          },
+          {
+            "session_id": "20261001_100435_aff2beb5",
+            "event_id": "exit-00078000-00079067",
+            "direction": "exit"
+          },
+          {
+            "session_id": "20261002_133117_bd661a7f",
+            "event_id": "exit-00000333-00001067",
+            "direction": "exit"
+          }
+        ],
+        "losses": [
+          {
+            "session_id": "20260923_072804_1a5648fb",
+            "event_id": "entry-00001600-00003667",
+            "direction": "entry"
+          },
+          {
+            "session_id": "20260923_085835_7d36618b",
+            "event_id": "exit-00222800-00224400",
+            "direction": "exit"
+          },
+          {
+            "session_id": "20260923_090435_ae250d5b",
+            "event_id": "entry-00002333-00004133",
+            "direction": "entry"
+          },
+          {
+            "session_id": "20260923_090435_ae250d5b",
+            "event_id": "entry-00005600-00007133",
+            "direction": "entry"
+          },
+          {
+            "session_id": "20260923_090435_ae250d5b",
+            "event_id": "exit-00127467-00129267",
+            "direction": "exit"
+          },
+          {
+            "session_id": "20260923_092139_8c05a946",
+            "event_id": "entry-00009333-00011133",
+            "direction": "entry"
+          },
+          {
+            "session_id": "20260923_100938_e11c0284",
+            "event_id": "exit-00005867-00007400",
+            "direction": "exit"
+          },
+          {
+            "session_id": "20260925_113654_2375865c",
+            "event_id": "entry-00019733-00022267",
+            "direction": "entry"
+          },
+          {
+            "session_id": "20260925_114149_dd541aaa",
+            "event_id": "exit-00003800-00005600",
+            "direction": "exit"
+          },
+          {
+            "session_id": "20260926_090154_25efd59b",
+            "event_id": "entry-00001333-00002400",
+            "direction": "entry"
+          },
+          {
+            "session_id": "20260926_095108_0206225c",
+            "event_id": "entry-00002867-00004133",
+            "direction": "entry"
+          },
+          {
+            "session_id": "20260928_152835_778c690d",
+            "event_id": "exit-00176000-00177067",
+            "direction": "exit"
+          },
+          {
+            "session_id": "20260929_071405_64a40155",
+            "event_id": "entry-00001667-00003933",
+            "direction": "entry"
+          },
+          {
+            "session_id": "20260929_072529_74ff9678",
+            "event_id": "entry-00002000-00004067",
+            "direction": "entry"
+          },
+          {
+            "session_id": "20260929_072605_0f074fda",
+            "event_id": "entry-00003000-00004400",
+            "direction": "entry"
+          },
+          {
+            "session_id": "20260929_074334_53bcbc48",
+            "event_id": "entry-00001467-00003400",
+            "direction": "entry"
+          },
+          {
+            "session_id": "20260929_084635_5a16453e",
+            "event_id": "exit-00196667-00198733",
+            "direction": "exit"
+          },
+          {
+            "session_id": "20260929_085835_526ce5ae",
+            "event_id": "exit-00142333-00144400",
+            "direction": "exit"
+          },
+          {
+            "session_id": "20260929_094635_4056d1af",
+            "event_id": "exit-00024000-00025400",
+            "direction": "exit"
+          },
+          {
+            "session_id": "20260929_102235_7652d850",
+            "event_id": "exit-00214667-00216400",
+            "direction": "exit"
+          },
+          {
+            "session_id": "20260930_095735_ab7965ce",
+            "event_id": "exit-00013667-00015067",
+            "direction": "exit"
+          },
+          {
+            "session_id": "20261001_071110_33b301e0",
+            "event_id": "entry-00004667-00006067",
+            "direction": "entry"
+          },
+          {
+            "session_id": "20261001_073012_609c24ff",
+            "event_id": "entry-00001000-00002400",
+            "direction": "entry"
+          },
+          {
+            "session_id": "20261001_083335_91aaa017",
+            "event_id": "entry-00000067-00001067",
+            "direction": "entry"
+          },
+          {
+            "session_id": "20261001_083945_cff129ca",
+            "event_id": "exit-00002000-00003400",
+            "direction": "exit"
+          },
+          {
+            "session_id": "20261001_084619_65b805df",
+            "event_id": "exit-00004667-00006067",
+            "direction": "exit"
+          },
+          {
+            "session_id": "20261001_094635_be0ef9a8",
+            "event_id": "exit-00158667-00160067",
+            "direction": "exit"
+          },
+          {
+            "session_id": "20261001_100435_aff2beb5",
+            "event_id": "entry-00247000-00248067",
+            "direction": "entry"
+          },
+          {
+            "session_id": "20261001_110110_1076ce7d",
+            "event_id": "exit-00006333-00007733",
+            "direction": "exit"
+          },
+          {
+            "session_id": "20261002_085630_6cf6dfda",
+            "event_id": "entry-00001667-00003067",
+            "direction": "entry"
+          },
+          {
+            "session_id": "20261002_094023_f06b26a2",
+            "event_id": "exit-00003000-00004400",
+            "direction": "exit"
+          }
+        ]
+      },
+      "model": {
+        "path": "output\\passage\\scene-crossing-p052-more-goal-worlds.pt",
+        "sha256": "81e24daf8bb785dc6574a57f8fb522c74e5fa194efdd0d292dad9b103b4eaffe"
+      },
+      "source_sha256": {
+        "pipeline/src/smartcampus/passage/__init__.py": "990d1776ac5fdbe08c90c30e1c1050a23c16959cd5620b9ef9b52ab4f1d1dd08",
+        "pipeline/src/smartcampus/passage/features.py": "b96b15a921fb5fb85b8287f6edf8a41694419a96afa708da9d51b8a80ea20326",
+        "pipeline/src/smartcampus/passage/scene_crossing.py": "35e9267d857bb519a317b012c96f4a521168e60b6f36d04819200d3d53f53f21",
+        "pipeline/src/smartcampus/passage/settlement.py": "d15a27aef186c56d570e8a4ce0970048f73979f24da448fb7ae595abd8e33cb9",
+        "pipeline/src/smartcampus/passage/track_sequence.py": "8e3e89450bb70855e3f4c1225eb359494cc4fc948147b0f421225ad634104370",
+        "pipeline/src/smartcampus/passage/training/__init__.py": "658d9ab25e69b75846a457ea1d2338fb861660d7679bcf45f9130480b95039b7",
+        "pipeline/src/smartcampus/passage/training/__main__.py": "773c5b4112be3fc0a173c66051314cc124cafe2e463a88d681e9cd836c51d122",
+        "pipeline/src/smartcampus/passage/training/crowd_motion.py": "e40ef8533356d33b1e830f50208440850f80eb963fe6ae8b06f4e6ec0e3f6a73",
+        "pipeline/src/smartcampus/passage/training/crowded_worlds.py": "6a57f640fd7b577d9fd8bcfab284463c5b98e0249151b0b6f52c2947e74d2fa3",
+        "pipeline/src/smartcampus/passage/training/curriculum.py": "2f2ccefa7529ae525b42d9eba7a2e8aa7c44759382cb1848923569727415d33f",
+        "pipeline/src/smartcampus/passage/training/event_diagnostics.py": "f350a56918a713e2d61aa7cbe9b223be50a9d9a25625d2e05953a9a6740ce026",
+        "pipeline/src/smartcampus/passage/training/failure_reconstruction.py": "aea04e9aaabc880b50eb6da0e6f077d48d0ef3996388e4602b47d7228da63026",
+        "pipeline/src/smartcampus/passage/training/geometry.py": "dbe985a5f514f4f1493b5183f1b530530b74db9b1f82295e6360bafd182c3f43",
+        "pipeline/src/smartcampus/passage/training/installed_benchmark.py": "79110ec8f18642910b0931c2faf25da6dd849ff3b6445e89bbe46e36df3f6c73",
+        "pipeline/src/smartcampus/passage/training/installed_evaluation.py": "7af39aadd493d5d0a9c5d77b877ac3552b75b9d86c65924457c3afc6ba2d641e",
+        "pipeline/src/smartcampus/passage/training/installed_replay.py": "8ff4a63218c43bc8c6bb445bd6997d9a8062d971470042790da309eee85cb739",
+        "pipeline/src/smartcampus/passage/training/metrics.py": "11aea953213da09f750422bb676de01105b9cfbfd7cdea62d2d096ccf4acc0b0",
+        "pipeline/src/smartcampus/passage/training/motion.py": "a827c6a38d24791772ab9d5480b9702a87132066016f9e208b854483b9e020c2",
+        "pipeline/src/smartcampus/passage/training/physical_worlds.py": "90729cad9442f5aba8c0cc08eb3c2dc9ff9382c3ef5c85d38c2302fec31552ed",
+        "pipeline/src/smartcampus/passage/training/recording_evidence.py": "6b983e209defc88fd5d21b2c7fb0b5662833431598877f64d055d3e5433136c4",
+        "pipeline/src/smartcampus/passage/training/resource_policy.py": "44bcdbbedf3b2e288666699f83a0cb60f7f2c96274b5882100504e4b7502a50f",
+        "pipeline/src/smartcampus/passage/training/runtime_replay.py": "172b691a0db4bec6a478641ef0709557a2e7c872c30c553fea937d89cb573328",
+        "pipeline/src/smartcampus/passage/training/runtime_tape.py": "0fad33fa840ae6d638a16924ad604c63e0420f53e89dfac8042201540ecf54b8",
+        "pipeline/src/smartcampus/passage/training/scene_crossing.py": "39c3f7c9649880616d2f03c74a06da0c7bf8ac094a27bc6493c21aae62f2db21",
+        "pipeline/src/smartcampus/passage/training/source_binding.py": "0a93942fde28319333ceb1ba9a605460b820dfcbba5addcc07015a9ab4a9c495",
+        "pipeline/src/smartcampus/passage/training/synthetic.py": "da9dd0a9b92f2a5dea6b7e3c2baee520c0f76981f37c09fde3f2a794aa847697",
+        "pipeline/src/smartcampus/passage/training/synthetic_runtime_evaluation.py": "e34164cfd2890153d7ba0a5b032b2d51862191d5195fe27a10ac60b5f6a1db89",
+        "pipeline/src/smartcampus/passage/training/timing.py": "f0f5c149b9cb4d7190a4c9680ea2ac7bca2c7d7f06403b801b2296b579bfc9ae",
+        "pipeline/src/smartcampus/passage/training/train.py": "42839f9ee721b3611a387f3ab8d328ce00bc84e66c853989bac2199ea9ae5175",
+        "pipeline/src/smartcampus/passage/training/worlds.py": "c6037d9c342780aeb2c240527a50991e82daf7c7ff1ed37c8275a6873310ab3b",
+        "pipeline/src/smartcampus/person/__init__.py": "0694f4ef07b6fbd150bde0f86eeeb6c012a38afcd8ea3403f419a021a5001a73",
+        "pipeline/src/smartcampus/person/body_pose.py": "2f08bf33d5f23c9356025ed895853f036022c0a3840d2b7ec83950308ae97e34",
+        "pipeline/src/smartcampus/person/fasttrack.yaml": "0d121e949e4ed4ed413e683eda3ab3f88e6155ad6a52130eb7be6a10a1932abd",
+        "pipeline/src/smartcampus/person/pose.py": "a53321facde7987b66aff2b3c46f570c54ef46cda0bb804313d456ef369b5b26",
+        "pipeline/src/smartcampus/person/rtmpose_topdown.py": "56a0a87738a86683f0c36b495bd60934bf9c5c8cefab034a34d1bf50b07c1229",
+        "pipeline/src/smartcampus/person/sfsort.yaml": "ac7091404b1d6f154e17988c86430acfde1221e5efcf9de37ea99a5cbc67099c",
+        "pipeline/src/smartcampus/person/sfsort_adapter.py": "41c7283b0ab882243a7bf47d2d1727abe9492690d62eb0a33a21837ca022af71",
+        "pipeline/src/smartcampus/person/topdown_pose.py": "fc9509cd35524cd4dc17f94175d5060ff10ee9c353819fceb51224dcf220936a",
+        "pipeline/src/smartcampus/person/ultralytics_batched.py": "32f433b1663a0d06640a331ed42cc9cb0fabca21f531a80c7f8c38f13e81ba10",
+        "pipeline/src/smartcampus/person/ultralytics_tracker.py": "21cae5f0dda2372d5367656c6987a71c6c37dfbdc71f4afc887b078b24a6a788",
+        "pipeline/src/smartcampus/person/vendor/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "pipeline/src/smartcampus/person/vendor/sfsort.py": "70552864b400b1037272afd796945ba89785783597966d835aebb1548462d0e2",
+        "pipeline/src/smartcampus/person/yolo_pose_frame.py": "67ff09b2accf2caa9e44031baed05c827d99a7d4ebf8da1e90fc072524301b2c",
+        "pipeline/src/smartcampus/person/yolo_pose_grid.py": "df5c4460721638f79ce17f22b4fd9573909f36d876746886c299836f3af404e4",
+        "pipeline/src/smartcampus/types.py": "88079f9f548dc057f465236328c772246726a3c77a6ae2358feb1acc1e265dec"
+      },
+      "prototype_sha256": "5df5b2784131cc8b7cffa04f476c4dab6ba2fe33857be7f11e0605009b3b63f9",
+      "deployed": false,
+      "limitation": "A single deterministic seed and inspected development suite. Scaling this particular mixture does not establish that volume or longer training cannot help improved observations."
+    },
+    {
+      "experiment": "P053 permanently remove pose input columns at the current model size",
+      "decision": "Reject: 2 net crossings lost, 6 additional false events and 8 additional duplicates versus P048.",
+      "data_policy": "Synthetic-only optimization, epoch selection and full settlement calibration; same P052 mixed training worlds and exact frozen P048 synthetic development. Real recordings evaluate transfer only.",
+      "parameters": 209348,
+      "inactive_input_weights": 3264,
+      "effective_input_columns": 42,
+      "train": {
+        "families": {
+          "archive_failure": 48,
+          "continuous_stream": 24,
+          "crowded": 72,
+          "dense_crowd": 512,
+          "handoff_robustness": 64,
+          "local_multiplicity": 96,
+          "mirrored_crowded": 72,
+          "multi_crossing": 64,
+          "ordinary": 96,
+          "reconstruction:classroom-hallway-independent-activity": 192,
+          "reconstruction:crowded-room-entry-crossing": 192,
+          "reconstruction:crowded-room-entry-independent-activity": 192,
+          "reconstruction:crowded-room-exit-crossing": 192,
+          "reconstruction:crowded-room-exit-independent-activity": 192,
+          "reverse_edge_negative": 24,
+          "slow_out_and_back": 24
+        },
+        "ignored_supervision_values": 0,
+        "observable_truth_events": 1872,
+        "peak_targets": {
+          "overflow": {
+            "entry": 54,
+            "exit": 50
+          },
+          "primary": {
+            "entry": 959,
+            "exit": 992
+          }
+        },
+        "supervised_truth_events": 2055,
+        "ticks": 536039,
+        "truth_events": 2055,
+        "unobservable_truth_by_family": {
+          "archive_failure": 4,
+          "crowded": 5,
+          "dense_crowd": 64,
+          "handoff_robustness": 2,
+          "local_multiplicity": 11,
+          "mirrored_crowded": 17,
+          "multi_crossing": 33,
+          "ordinary": 1,
+          "reconstruction:crowded-room-entry-crossing": 22,
+          "reconstruction:crowded-room-exit-crossing": 24
+        },
+        "unobservable_truth_events": 183,
+        "unsupervised_truth_events": 0,
+        "worlds": 2056
+      },
+      "dev": {
+        "families": {
+          "archive_failure": 18,
+          "continuous_stream": 8,
+          "crowded": 27,
+          "dense_crowd": 48,
+          "handoff_robustness": 24,
+          "local_multiplicity": 32,
+          "mirrored_crowded": 27,
+          "multi_crossing": 24,
+          "ordinary": 36,
+          "reconstruction:classroom-hallway-independent-activity": 18,
+          "reconstruction:crowded-room-entry-crossing": 18,
+          "reconstruction:crowded-room-entry-independent-activity": 18,
+          "reconstruction:crowded-room-exit-crossing": 18,
+          "reconstruction:crowded-room-exit-independent-activity": 18,
+          "reverse_edge_negative": 9,
+          "slow_out_and_back": 9
+        },
+        "ignored_supervision_values": 0,
+        "observable_truth_events": 348,
+        "peak_targets": {
+          "overflow": {
+            "entry": 14,
+            "exit": 15
+          },
+          "primary": {
+            "entry": 177,
+            "exit": 180
+          }
+        },
+        "supervised_truth_events": 386,
+        "ticks": 80204,
+        "truth_events": 386,
+        "unobservable_truth_by_family": {
+          "archive_failure": 2,
+          "continuous_stream": 1,
+          "crowded": 5,
+          "dense_crowd": 3,
+          "handoff_robustness": 1,
+          "local_multiplicity": 5,
+          "mirrored_crowded": 2,
+          "multi_crossing": 16,
+          "reconstruction:crowded-room-entry-crossing": 2,
+          "reconstruction:crowded-room-exit-crossing": 1
+        },
+        "unobservable_truth_events": 38,
+        "unsupervised_truth_events": 0,
+        "worlds": 352
+      },
+      "experiment_provenance": {
+        "question": "Do pose coordinates/confidences encourage synthetic shortcuts that hurt real crossing transfer?",
+        "baseline_report": "D:\\Project\\SmartCampus2\\output\\passage\\improvement-20261004-more-goal-worlds-train.json",
+        "baseline_report_sha256": "884795ebc60abd1ecbd33b66eb6b185e56e3462439cddbbcb4bf80d566ca50fa",
+        "synthetic_only": true,
+        "architecture_and_runtime_unchanged": true,
+        "zeroed_person_input_columns": [
+          7,
+          58
+        ],
+        "permanently_inactive_first_layer_weights": 3264,
+        "source_sha256": {
+          "pipeline/src/smartcampus/passage/__init__.py": "990d1776ac5fdbe08c90c30e1c1050a23c16959cd5620b9ef9b52ab4f1d1dd08",
+          "pipeline/src/smartcampus/passage/features.py": "b96b15a921fb5fb85b8287f6edf8a41694419a96afa708da9d51b8a80ea20326",
+          "pipeline/src/smartcampus/passage/scene_crossing.py": "35e9267d857bb519a317b012c96f4a521168e60b6f36d04819200d3d53f53f21",
+          "pipeline/src/smartcampus/passage/settlement.py": "d15a27aef186c56d570e8a4ce0970048f73979f24da448fb7ae595abd8e33cb9",
+          "pipeline/src/smartcampus/passage/track_sequence.py": "8e3e89450bb70855e3f4c1225eb359494cc4fc948147b0f421225ad634104370",
+          "pipeline/src/smartcampus/passage/training/__init__.py": "658d9ab25e69b75846a457ea1d2338fb861660d7679bcf45f9130480b95039b7",
+          "pipeline/src/smartcampus/passage/training/__main__.py": "773c5b4112be3fc0a173c66051314cc124cafe2e463a88d681e9cd836c51d122",
+          "pipeline/src/smartcampus/passage/training/crowd_motion.py": "e40ef8533356d33b1e830f50208440850f80eb963fe6ae8b06f4e6ec0e3f6a73",
+          "pipeline/src/smartcampus/passage/training/crowded_worlds.py": "6a57f640fd7b577d9fd8bcfab284463c5b98e0249151b0b6f52c2947e74d2fa3",
+          "pipeline/src/smartcampus/passage/training/curriculum.py": "2f2ccefa7529ae525b42d9eba7a2e8aa7c44759382cb1848923569727415d33f",
+          "pipeline/src/smartcampus/passage/training/event_diagnostics.py": "f350a56918a713e2d61aa7cbe9b223be50a9d9a25625d2e05953a9a6740ce026",
+          "pipeline/src/smartcampus/passage/training/failure_reconstruction.py": "aea04e9aaabc880b50eb6da0e6f077d48d0ef3996388e4602b47d7228da63026",
+          "pipeline/src/smartcampus/passage/training/geometry.py": "dbe985a5f514f4f1493b5183f1b530530b74db9b1f82295e6360bafd182c3f43",
+          "pipeline/src/smartcampus/passage/training/installed_benchmark.py": "79110ec8f18642910b0931c2faf25da6dd849ff3b6445e89bbe46e36df3f6c73",
+          "pipeline/src/smartcampus/passage/training/installed_evaluation.py": "7af39aadd493d5d0a9c5d77b877ac3552b75b9d86c65924457c3afc6ba2d641e",
+          "pipeline/src/smartcampus/passage/training/installed_replay.py": "8ff4a63218c43bc8c6bb445bd6997d9a8062d971470042790da309eee85cb739",
+          "pipeline/src/smartcampus/passage/training/metrics.py": "11aea953213da09f750422bb676de01105b9cfbfd7cdea62d2d096ccf4acc0b0",
+          "pipeline/src/smartcampus/passage/training/motion.py": "a827c6a38d24791772ab9d5480b9702a87132066016f9e208b854483b9e020c2",
+          "pipeline/src/smartcampus/passage/training/physical_worlds.py": "90729cad9442f5aba8c0cc08eb3c2dc9ff9382c3ef5c85d38c2302fec31552ed",
+          "pipeline/src/smartcampus/passage/training/recording_evidence.py": "6b983e209defc88fd5d21b2c7fb0b5662833431598877f64d055d3e5433136c4",
+          "pipeline/src/smartcampus/passage/training/resource_policy.py": "44bcdbbedf3b2e288666699f83a0cb60f7f2c96274b5882100504e4b7502a50f",
+          "pipeline/src/smartcampus/passage/training/runtime_replay.py": "172b691a0db4bec6a478641ef0709557a2e7c872c30c553fea937d89cb573328",
+          "pipeline/src/smartcampus/passage/training/runtime_tape.py": "0fad33fa840ae6d638a16924ad604c63e0420f53e89dfac8042201540ecf54b8",
+          "pipeline/src/smartcampus/passage/training/scene_crossing.py": "39c3f7c9649880616d2f03c74a06da0c7bf8ac094a27bc6493c21aae62f2db21",
+          "pipeline/src/smartcampus/passage/training/source_binding.py": "0a93942fde28319333ceb1ba9a605460b820dfcbba5addcc07015a9ab4a9c495",
+          "pipeline/src/smartcampus/passage/training/synthetic.py": "da9dd0a9b92f2a5dea6b7e3c2baee520c0f76981f37c09fde3f2a794aa847697",
+          "pipeline/src/smartcampus/passage/training/synthetic_runtime_evaluation.py": "e34164cfd2890153d7ba0a5b032b2d51862191d5195fe27a10ac60b5f6a1db89",
+          "pipeline/src/smartcampus/passage/training/timing.py": "f0f5c149b9cb4d7190a4c9680ea2ac7bca2c7d7f06403b801b2296b579bfc9ae",
+          "pipeline/src/smartcampus/passage/training/train.py": "42839f9ee721b3611a387f3ab8d328ce00bc84e66c853989bac2199ea9ae5175",
+          "pipeline/src/smartcampus/passage/training/worlds.py": "c6037d9c342780aeb2c240527a50991e82daf7c7ff1ed37c8275a6873310ab3b",
+          "pipeline/src/smartcampus/person/__init__.py": "0694f4ef07b6fbd150bde0f86eeeb6c012a38afcd8ea3403f419a021a5001a73",
+          "pipeline/src/smartcampus/person/body_pose.py": "2f08bf33d5f23c9356025ed895853f036022c0a3840d2b7ec83950308ae97e34",
+          "pipeline/src/smartcampus/person/fasttrack.yaml": "0d121e949e4ed4ed413e683eda3ab3f88e6155ad6a52130eb7be6a10a1932abd",
+          "pipeline/src/smartcampus/person/pose.py": "a53321facde7987b66aff2b3c46f570c54ef46cda0bb804313d456ef369b5b26",
+          "pipeline/src/smartcampus/person/rtmpose_topdown.py": "56a0a87738a86683f0c36b495bd60934bf9c5c8cefab034a34d1bf50b07c1229",
+          "pipeline/src/smartcampus/person/sfsort.yaml": "ac7091404b1d6f154e17988c86430acfde1221e5efcf9de37ea99a5cbc67099c",
+          "pipeline/src/smartcampus/person/sfsort_adapter.py": "41c7283b0ab882243a7bf47d2d1727abe9492690d62eb0a33a21837ca022af71",
+          "pipeline/src/smartcampus/person/topdown_pose.py": "fc9509cd35524cd4dc17f94175d5060ff10ee9c353819fceb51224dcf220936a",
+          "pipeline/src/smartcampus/person/ultralytics_batched.py": "32f433b1663a0d06640a331ed42cc9cb0fabca21f531a80c7f8c38f13e81ba10",
+          "pipeline/src/smartcampus/person/ultralytics_tracker.py": "21cae5f0dda2372d5367656c6987a71c6c37dfbdc71f4afc887b078b24a6a788",
+          "pipeline/src/smartcampus/person/vendor/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "pipeline/src/smartcampus/person/vendor/sfsort.py": "70552864b400b1037272afd796945ba89785783597966d835aebb1548462d0e2",
+          "pipeline/src/smartcampus/person/yolo_pose_frame.py": "67ff09b2accf2caa9e44031baed05c827d99a7d4ebf8da1e90fc072524301b2c",
+          "pipeline/src/smartcampus/person/yolo_pose_grid.py": "df5c4460721638f79ce17f22b4fd9573909f36d876746886c299836f3af404e4",
+          "pipeline/src/smartcampus/types.py": "88079f9f548dc057f465236328c772246726a3c77a6ae2358feb1acc1e265dec"
+        },
+        "prototype_sha256": "d57db85c18a781672ac44f1bae610e8b57e05a66dfc70ab548d2a7b497e07b48",
+        "dev_reuse_prototype_sha256": "5df5b2784131cc8b7cffa04f476c4dab6ba2fe33857be7f11e0605009b3b63f9",
+        "arguments": [
+          "train",
+          "--train-scale",
+          ".08",
+          "--dev-scale",
+          ".03",
+          "--train-seed",
+          "202610035",
+          "--dev-seed",
+          "202610036",
+          "--train-multi-crossing",
+          "64",
+          "--dev-multi-crossing",
+          "24",
+          "--train-continuous-stream",
+          "24",
+          "--dev-continuous-stream",
+          "8",
+          "--train-local-multiplicity",
+          "96",
+          "--dev-local-multiplicity",
+          "32",
+          "--train-handoff-robustness",
+          "64",
+          "--dev-handoff-robustness",
+          "24",
+          "--train-dense-crowd",
+          "512",
+          "--dev-dense-crowd",
+          "48",
+          "--source-fps",
+          "15",
+          "20",
+          "30",
+          "--family-spec",
+          "D:\\Project\\SmartCampus2\\pipeline\\validation\\reconstructions\\crowded_room",
+          "--train-family-count",
+          "192",
+          "--dev-family-count",
+          "18",
+          "--epochs",
+          "32",
+          "--batch-size",
+          "16",
+          "--learning-rate",
+          ".0008",
+          "--device",
+          "cuda",
+          "--checkpoint",
+          "D:\\Project\\SmartCampus2\\output\\passage\\scene-crossing-p053-pose-ablation.pt",
+          "--report",
+          "D:\\Project\\SmartCampus2\\output\\passage\\improvement-20261004-pose-ablation-train.json"
+        ]
+      },
+      "real": {
+        "ambiguous_emitted_events": 0,
+        "duplicates": 11,
+        "emitted_events": 231,
+        "f1": 0.818402,
+        "fn": 57,
+        "fp": 18,
+        "precision_on_reviewed_event_coverage": 0.903743,
+        "recall": 0.747788,
+        "tp": 169,
+        "truth_events": 226,
+        "unlabelled_emitted_events": 44,
+        "wrong_direction": 0
+      },
+      "comparison": {
+        "baseline_direction_tp": {
+          "entry": 107,
+          "exit": 64
+        },
+        "candidate_direction_tp": {
+          "entry": 99,
+          "exit": 70
+        },
+        "gains": [
+          {
+            "session_id": "20260923_075556_2a3f219f",
+            "event_id": "entry-00001867-00003667",
+            "direction": "entry"
+          },
+          {
+            "session_id": "20260923_085835_7d36618b",
+            "event_id": "exit-00229067-00230867",
+            "direction": "exit"
+          },
+          {
+            "session_id": "20260923_085835_7d36618b",
+            "event_id": "exit-00229800-00231667",
+            "direction": "exit"
+          },
+          {
+            "session_id": "20260923_085835_7d36618b",
+            "event_id": "exit-00282400-00284200",
+            "direction": "exit"
+          },
+          {
+            "session_id": "20260923_090339_f1fc32d7",
+            "event_id": "exit-00031400-00034267",
+            "direction": "exit"
+          },
+          {
+            "session_id": "20260923_090339_f1fc32d7",
+            "event_id": "exit-00033400-00035267",
+            "direction": "exit"
+          },
+          {
+            "session_id": "20260923_090435_ae250d5b",
+            "event_id": "exit-00132467-00135000",
+            "direction": "exit"
+          },
+          {
+            "session_id": "20260925_101035_b960532a",
+            "event_id": "exit-00021467-00022867",
+            "direction": "exit"
+          },
+          {
+            "session_id": "20260926_083147_f264d15d",
+            "event_id": "exit-00005333-00006133",
+            "direction": "exit"
+          },
+          {
+            "session_id": "20260926_083147_f264d15d",
+            "event_id": "exit-00007067-00007933",
+            "direction": "exit"
+          },
+          {
+            "session_id": "20260926_083147_f264d15d",
+            "event_id": "exit-00029867-00030933",
+            "direction": "exit"
+          },
+          {
+            "session_id": "20260926_085631_7cea1b22",
+            "event_id": "exit-00002333-00004933",
+            "direction": "exit"
+          },
+          {
+            "session_id": "20260926_095952_0f954166",
+            "event_id": "exit-00029867-00035133",
+            "direction": "exit"
+          },
+          {
+            "session_id": "20260926_100059_24f86057",
+            "event_id": "exit-00013600-00016400",
+            "direction": "exit"
+          },
+          {
+            "session_id": "20260926_103146_a2f5d2ee",
+            "event_id": "exit-00002867-00003667",
+            "direction": "exit"
+          },
+          {
+            "session_id": "20260928_155202_c41bad36",
+            "event_id": "exit-00002067-00003667",
+            "direction": "exit"
+          },
+          {
+            "session_id": "20260929_072502_82475790",
+            "event_id": "entry-00001867-00003067",
+            "direction": "entry"
+          },
+          {
+            "session_id": "20260929_084635_5a16453e",
+            "event_id": "exit-00241000-00242733",
+            "direction": "exit"
+          },
+          {
+            "session_id": "20260929_085735_151476de",
+            "event_id": "exit-00039000-00040867",
+            "direction": "exit"
+          },
+          {
+            "session_id": "20260929_102235_7652d850",
+            "event_id": "exit-00195667-00197067",
+            "direction": "exit"
+          },
+          {
+            "session_id": "20260930_095235_abed7908",
+            "event_id": "exit-00190333-00191733",
+            "direction": "exit"
+          },
+          {
+            "session_id": "20261002_133117_bd661a7f",
+            "event_id": "exit-00000333-00001067",
+            "direction": "exit"
+          }
+        ],
+        "losses": [
+          {
+            "session_id": "20260923_090435_ae250d5b",
+            "event_id": "entry-00002333-00004133",
+            "direction": "entry"
+          },
+          {
+            "session_id": "20260923_090435_ae250d5b",
+            "event_id": "entry-00005600-00007133",
+            "direction": "entry"
+          },
+          {
+            "session_id": "20260923_092139_8c05a946",
+            "event_id": "entry-00009333-00011133",
+            "direction": "entry"
+          },
+          {
+            "session_id": "20260925_114149_dd541aaa",
+            "event_id": "exit-00003800-00005600",
+            "direction": "exit"
+          },
+          {
+            "session_id": "20260925_134519_cd526b2b",
+            "event_id": "entry-00000067-00003200",
+            "direction": "entry"
+          },
+          {
+            "session_id": "20260926_085631_7cea1b22",
+            "event_id": "exit-00004067-00005667",
+            "direction": "exit"
+          },
+          {
+            "session_id": "20260926_090154_25efd59b",
+            "event_id": "entry-00001333-00002400",
+            "direction": "entry"
+          },
+          {
+            "session_id": "20260926_095108_0206225c",
+            "event_id": "entry-00002867-00004133",
+            "direction": "entry"
+          },
+          {
+            "session_id": "20260926_100059_24f86057",
+            "event_id": "exit-00007867-00009667",
+            "direction": "exit"
+          },
+          {
+            "session_id": "20260928_152835_778c690d",
+            "event_id": "exit-00176000-00177067",
+            "direction": "exit"
+          },
+          {
+            "session_id": "20260928_155235_507bf49e",
+            "event_id": "exit-00010600-00012400",
+            "direction": "exit"
+          },
+          {
+            "session_id": "20260929_072529_74ff9678",
+            "event_id": "entry-00002000-00004067",
+            "direction": "entry"
+          },
+          {
+            "session_id": "20260929_072605_0f074fda",
+            "event_id": "entry-00003000-00004400",
+            "direction": "entry"
+          },
+          {
+            "session_id": "20260929_094635_4056d1af",
+            "event_id": "exit-00024000-00025400",
+            "direction": "exit"
+          },
+          {
+            "session_id": "20260929_102235_7652d850",
+            "event_id": "exit-00194333-00195733",
+            "direction": "exit"
+          },
+          {
+            "session_id": "20260929_102235_7652d850",
+            "event_id": "exit-00196667-00198067",
+            "direction": "exit"
+          },
+          {
+            "session_id": "20260929_102235_7652d850",
+            "event_id": "exit-00214667-00216400",
+            "direction": "exit"
+          },
+          {
+            "session_id": "20260930_081635_31045742",
+            "event_id": "exit-00193333-00195067",
+            "direction": "exit"
+          },
+          {
+            "session_id": "20260930_085835_5de6c168",
+            "event_id": "exit-00204000-00205733",
+            "direction": "exit"
+          },
+          {
+            "session_id": "20260930_095735_ab7965ce",
+            "event_id": "exit-00013667-00015067",
+            "direction": "exit"
+          },
+          {
+            "session_id": "20261001_072825_ea36124f",
+            "event_id": "exit-00013067-00014400",
+            "direction": "exit"
+          },
+          {
+            "session_id": "20261001_083335_91aaa017",
+            "event_id": "entry-00000067-00001067",
+            "direction": "entry"
+          },
+          {
+            "session_id": "20261001_083435_7351d296",
+            "event_id": "exit-00274667-00276067",
+            "direction": "exit"
+          },
+          {
+            "session_id": "20261001_084035_f811c3d3",
+            "event_id": "entry-00288667-00290400",
+            "direction": "entry"
+          }
+        ],
+        "false_outcomes": 18,
+        "decision": "Reject: 2 net crossings lost, 6 additional false events and 8 additional duplicates versus P048."
+      },
+      "trained_checkpoint_contract": {
+        "actual_trained_checkpoint_sha256": "c71c64f487f5c73cc3538851643071590c1e9342fec2e055f18da279b7ebf143",
+        "standard_loader": true,
+        "pose_columns_exactly_zero": true,
+        "finite_pose_perturbation_output_bit_identical": true,
+        "batch_incremental_ticks": 96,
+        "batch_incremental_max_error": 1.9073486328125e-06,
+        "owner_sources": {
+          "pipeline/src/smartcampus/passage/__init__.py": "990d1776ac5fdbe08c90c30e1c1050a23c16959cd5620b9ef9b52ab4f1d1dd08",
+          "pipeline/src/smartcampus/passage/features.py": "b96b15a921fb5fb85b8287f6edf8a41694419a96afa708da9d51b8a80ea20326",
+          "pipeline/src/smartcampus/passage/scene_crossing.py": "35e9267d857bb519a317b012c96f4a521168e60b6f36d04819200d3d53f53f21",
+          "pipeline/src/smartcampus/passage/settlement.py": "d15a27aef186c56d570e8a4ce0970048f73979f24da448fb7ae595abd8e33cb9",
+          "pipeline/src/smartcampus/passage/track_sequence.py": "8e3e89450bb70855e3f4c1225eb359494cc4fc948147b0f421225ad634104370",
+          "pipeline/src/smartcampus/passage/training/__init__.py": "658d9ab25e69b75846a457ea1d2338fb861660d7679bcf45f9130480b95039b7",
+          "pipeline/src/smartcampus/passage/training/__main__.py": "773c5b4112be3fc0a173c66051314cc124cafe2e463a88d681e9cd836c51d122",
+          "pipeline/src/smartcampus/passage/training/crowd_motion.py": "e40ef8533356d33b1e830f50208440850f80eb963fe6ae8b06f4e6ec0e3f6a73",
+          "pipeline/src/smartcampus/passage/training/crowded_worlds.py": "6a57f640fd7b577d9fd8bcfab284463c5b98e0249151b0b6f52c2947e74d2fa3",
+          "pipeline/src/smartcampus/passage/training/curriculum.py": "2f2ccefa7529ae525b42d9eba7a2e8aa7c44759382cb1848923569727415d33f",
+          "pipeline/src/smartcampus/passage/training/event_diagnostics.py": "f350a56918a713e2d61aa7cbe9b223be50a9d9a25625d2e05953a9a6740ce026",
+          "pipeline/src/smartcampus/passage/training/failure_reconstruction.py": "aea04e9aaabc880b50eb6da0e6f077d48d0ef3996388e4602b47d7228da63026",
+          "pipeline/src/smartcampus/passage/training/geometry.py": "dbe985a5f514f4f1493b5183f1b530530b74db9b1f82295e6360bafd182c3f43",
+          "pipeline/src/smartcampus/passage/training/installed_benchmark.py": "79110ec8f18642910b0931c2faf25da6dd849ff3b6445e89bbe46e36df3f6c73",
+          "pipeline/src/smartcampus/passage/training/installed_evaluation.py": "7af39aadd493d5d0a9c5d77b877ac3552b75b9d86c65924457c3afc6ba2d641e",
+          "pipeline/src/smartcampus/passage/training/installed_replay.py": "8ff4a63218c43bc8c6bb445bd6997d9a8062d971470042790da309eee85cb739",
+          "pipeline/src/smartcampus/passage/training/metrics.py": "11aea953213da09f750422bb676de01105b9cfbfd7cdea62d2d096ccf4acc0b0",
+          "pipeline/src/smartcampus/passage/training/motion.py": "a827c6a38d24791772ab9d5480b9702a87132066016f9e208b854483b9e020c2",
+          "pipeline/src/smartcampus/passage/training/physical_worlds.py": "90729cad9442f5aba8c0cc08eb3c2dc9ff9382c3ef5c85d38c2302fec31552ed",
+          "pipeline/src/smartcampus/passage/training/recording_evidence.py": "6b983e209defc88fd5d21b2c7fb0b5662833431598877f64d055d3e5433136c4",
+          "pipeline/src/smartcampus/passage/training/resource_policy.py": "44bcdbbedf3b2e288666699f83a0cb60f7f2c96274b5882100504e4b7502a50f",
+          "pipeline/src/smartcampus/passage/training/runtime_replay.py": "172b691a0db4bec6a478641ef0709557a2e7c872c30c553fea937d89cb573328",
+          "pipeline/src/smartcampus/passage/training/runtime_tape.py": "0fad33fa840ae6d638a16924ad604c63e0420f53e89dfac8042201540ecf54b8",
+          "pipeline/src/smartcampus/passage/training/scene_crossing.py": "39c3f7c9649880616d2f03c74a06da0c7bf8ac094a27bc6493c21aae62f2db21",
+          "pipeline/src/smartcampus/passage/training/source_binding.py": "0a93942fde28319333ceb1ba9a605460b820dfcbba5addcc07015a9ab4a9c495",
+          "pipeline/src/smartcampus/passage/training/synthetic.py": "da9dd0a9b92f2a5dea6b7e3c2baee520c0f76981f37c09fde3f2a794aa847697",
+          "pipeline/src/smartcampus/passage/training/synthetic_runtime_evaluation.py": "e34164cfd2890153d7ba0a5b032b2d51862191d5195fe27a10ac60b5f6a1db89",
+          "pipeline/src/smartcampus/passage/training/timing.py": "f0f5c149b9cb4d7190a4c9680ea2ac7bca2c7d7f06403b801b2296b579bfc9ae",
+          "pipeline/src/smartcampus/passage/training/train.py": "42839f9ee721b3611a387f3ab8d328ce00bc84e66c853989bac2199ea9ae5175",
+          "pipeline/src/smartcampus/passage/training/worlds.py": "c6037d9c342780aeb2c240527a50991e82daf7c7ff1ed37c8275a6873310ab3b",
+          "pipeline/src/smartcampus/person/__init__.py": "0694f4ef07b6fbd150bde0f86eeeb6c012a38afcd8ea3403f419a021a5001a73",
+          "pipeline/src/smartcampus/person/body_pose.py": "2f08bf33d5f23c9356025ed895853f036022c0a3840d2b7ec83950308ae97e34",
+          "pipeline/src/smartcampus/person/fasttrack.yaml": "0d121e949e4ed4ed413e683eda3ab3f88e6155ad6a52130eb7be6a10a1932abd",
+          "pipeline/src/smartcampus/person/pose.py": "a53321facde7987b66aff2b3c46f570c54ef46cda0bb804313d456ef369b5b26",
+          "pipeline/src/smartcampus/person/rtmpose_topdown.py": "56a0a87738a86683f0c36b495bd60934bf9c5c8cefab034a34d1bf50b07c1229",
+          "pipeline/src/smartcampus/person/sfsort.yaml": "ac7091404b1d6f154e17988c86430acfde1221e5efcf9de37ea99a5cbc67099c",
+          "pipeline/src/smartcampus/person/sfsort_adapter.py": "41c7283b0ab882243a7bf47d2d1727abe9492690d62eb0a33a21837ca022af71",
+          "pipeline/src/smartcampus/person/topdown_pose.py": "fc9509cd35524cd4dc17f94175d5060ff10ee9c353819fceb51224dcf220936a",
+          "pipeline/src/smartcampus/person/ultralytics_batched.py": "32f433b1663a0d06640a331ed42cc9cb0fabca21f531a80c7f8c38f13e81ba10",
+          "pipeline/src/smartcampus/person/ultralytics_tracker.py": "21cae5f0dda2372d5367656c6987a71c6c37dfbdc71f4afc887b078b24a6a788",
+          "pipeline/src/smartcampus/person/vendor/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "pipeline/src/smartcampus/person/vendor/sfsort.py": "70552864b400b1037272afd796945ba89785783597966d835aebb1548462d0e2",
+          "pipeline/src/smartcampus/person/yolo_pose_frame.py": "67ff09b2accf2caa9e44031baed05c827d99a7d4ebf8da1e90fc072524301b2c",
+          "pipeline/src/smartcampus/person/yolo_pose_grid.py": "df5c4460721638f79ce17f22b4fd9573909f36d876746886c299836f3af404e4",
+          "pipeline/src/smartcampus/types.py": "88079f9f548dc057f465236328c772246726a3c77a6ae2358feb1acc1e265dec"
+        }
+      },
+      "limitation": "Removing all pose does not isolate which pose channels transfer poorly; direction gains and duplicate losses need independent realism diagnosis. P048 remains configured and deployed."
+    }
+  ]
 }
