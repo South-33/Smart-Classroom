@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "date": "2026-10-04",
-  "decision": "Retain P048 as a provisional pilot improvement at unchanged architecture/runtime size; reject the complete P049 movement-chain replacement, retain its complementary exit diagnosis.",
+  "decision": "Retain P048 as the provisional pilot model. Reject P055 close-view fine-tuning and P056 precision-constrained calibration because their real recall regressed; continue with a confidence-aware representation hypothesis.",
   "production_ready": false,
   "data_policy": "Optimizer, epoch selection and operating settings use procedural synthetic observations only. Reviewed real boxes/poses are diagnostic/evaluation evidence only. No ReID, additional live classifier or vision model.",
   "limits": [
@@ -36,6 +36,18 @@
     "p049_rejected_diagnostic": {
       "path": "output/passage/movement-chain-p049.pt",
       "sha256": "12e977c1472236237193de2edbde3edf43cb6f62b8779dc748dc1ad20766b03b"
+    },
+    "p055_rejected_close_view": {
+      "path": "output/passage/scene-crossing-p055-near-camera-worlds.pt",
+      "sha256": "e592a44d03aa63df707950eb62628f65502509baf3ab3a5140644d53b312f744"
+    },
+    "p056_rejected_precision_setting": {
+      "path": "output/passage/scene-crossing-p056-precision-operating-point.pt",
+      "sha256": "571678c10a199a1741b28672809445f129978fe021281691a620305d5fc47179"
+    },
+    "p057_candidate": {
+      "path": "output/passage/scene-crossing-p057-pose-confidence.pt",
+      "sha256": "52c89fda6442881f9a497bacb0a02da84f7ab322b8dd84796586fc1d7893280f"
     }
   },
   "training": {
@@ -1136,14 +1148,7 @@
         "selected_dev_loss": 0.3308274745941162
       }
     },
-    "next_shot": {
-      "experiment": "P055 close-view procedural coverage",
-      "status": "Generating fresh train/dev worlds; no result or deployment claim.",
-      "training": "952 retained synthetic baseline worlds plus 320 fresh jointly simulated close-view worlds; 352 baseline synthetic dev plus 100 independent close-view dev. Initialize P048, 24 epochs at 0.00015. Epoch and full settlement calibration remain synthetic only.",
-      "runtime": "Same 209348-parameter V46 architecture and feature schema; no additional service or model.",
-      "limitation": "Unmeasured camera parameters are uncertainty hypotheses. Real replay must verify gains and regressions before retention.",
-      "prototype_sha256": "d9a34ca03b88812469e9b98e27ea39a7f2d999e5c8600547223c3c3efc6e7883"
-    },
+    "next_shot": "P057 confidence-weighted pose coordinates trained on the same P052 2056/352 synthetic worlds. Synthetic epoch selection chose epoch 8; full-settlement calibration chose primary .45, overflow .55 and prominence .25. Trained batch/incremental parity passed. Real benchmarking is in progress; no transfer, deployment or Jetson cost claim.",
     "near_sensor_envelope": {
       "scope": "Real observations diagnose synthetic realism only, never optimizer, epoch choice or threshold calibration.",
       "review_owned_near_frames": 20839,
@@ -1985,6 +1990,375 @@
         }
       },
       "conclusion": "Native near-door box size and detector confidence remain similar when training population increases from 368 to 1472 native worlds. More independently seeded copies preserve the mismatched envelope."
+    },
+    "close_view_transfer": {
+      "reconstruction_check": {
+        "new_dev_physical_crossings": 80,
+        "p048_tp": 71,
+        "p048_fp": 0,
+        "p048_fn": 9,
+        "p055_tp": 75,
+        "p055_fp": 0,
+        "p055_fn": 5
+      },
+      "retained_dev": {
+        "physical_crossings": 386,
+        "p048_tp": 311,
+        "p048_fp": 15,
+        "p048_fn": 75,
+        "p055_tp": 305,
+        "p055_fp": 6,
+        "p055_fn": 81
+      },
+      "lesson": "P055 improved its close-view family by four crossings, lost six in the retained synthetic family and twenty-one net real crossings. A model-visible marginal match is not sufficient evidence that a real failure mechanism was reproduced."
+    },
+    "pose_estimate_domain": {
+      "scope": "Near height>=0.5 and bottom>=0.9, large-near height>=0.75. Real reviewed owned crossing fragments versus all synthetic near tokens including controls; population composition is not matched.",
+      "roles": {
+        "inside": {
+          "real_owned": {
+            "hips:very_low": {
+              "groups": 113,
+              "joints": 91.89380530973452,
+              "fraction": 0.8551281873095666,
+              "mean_confidence": 0.0009115574635082106,
+              "bbox_x_mean": 0.4605512297258968,
+              "bbox_y_mean": 0.9537473136344842,
+              "image_edge_fraction": 0.42924549919525734,
+              "outside_bbox_fraction": 0.4440160896107231,
+              "fraction_when_present": 0.8626956933919522,
+              "joint_estimates_total": 10384
+            },
+            "hips:confident": {
+              "groups": 6,
+              "joints": 2.0,
+              "fraction": 0.0007729439055644175,
+              "mean_confidence": 0.6292589008808136,
+              "bbox_x_mean": 0.4765544074277083,
+              "bbox_y_mean": 0.6935667196909586,
+              "image_edge_fraction": 0.0,
+              "outside_bbox_fraction": 0.0,
+              "fraction_when_present": 0.014685934205723934,
+              "joint_estimates_total": 12
+            },
+            "ankles:very_low": {
+              "groups": 114,
+              "joints": 100.95614035087719,
+              "fraction": 0.913361688548306,
+              "mean_confidence": 0.001622828124821178,
+              "bbox_x_mean": 0.5034300130710267,
+              "bbox_y_mean": 0.8841274574137571,
+              "image_edge_fraction": 0.15151922996267747,
+              "outside_bbox_fraction": 0.1588785817250254,
+              "fraction_when_present": 0.913361688548306,
+              "joint_estimates_total": 11509
+            },
+            "shoulders:confident": {
+              "groups": 99,
+              "joints": 66.1919191919192,
+              "fraction": 0.47780300400158926,
+              "mean_confidence": 0.8083017089150168,
+              "bbox_x_mean": 0.5315634066408331,
+              "bbox_y_mean": 0.7942290998468495,
+              "image_edge_fraction": 0.022006875911717627,
+              "outside_bbox_fraction": 0.027276621787785612,
+              "fraction_when_present": 0.5501973985472846,
+              "joint_estimates_total": 6553
+            }
+          },
+          "original_training:native": {
+            "hips:very_low": {
+              "groups": 37,
+              "joints": 7.675675675675675,
+              "fraction": 0.9916344916344916,
+              "mean_confidence": 0.0010000000474974513,
+              "bbox_x_mean": 0.07810016939018513,
+              "bbox_y_mean": 0.984823278478674,
+              "image_edge_fraction": 0.9263513513513513,
+              "outside_bbox_fraction": 0.8451415701415701,
+              "fraction_when_present": 0.9916344916344916,
+              "joint_estimates_total": 284
+            },
+            "hips:confident": {},
+            "ankles:very_low": {
+              "groups": 37,
+              "joints": 7.675675675675675,
+              "fraction": 0.9916344916344916,
+              "mean_confidence": 0.0010000000474974513,
+              "bbox_x_mean": 0.2912415751834979,
+              "bbox_y_mean": 0.7980319519300718,
+              "image_edge_fraction": 0.5709240084240084,
+              "outside_bbox_fraction": 0.5338905463905463,
+              "fraction_when_present": 0.9916344916344916,
+              "joint_estimates_total": 284
+            },
+            "shoulders:confident": {
+              "groups": 33,
+              "joints": 5.9393939393939394,
+              "fraction": 0.6075611325611324,
+              "mean_confidence": 0.9102051908319647,
+              "bbox_x_mean": 0.4541432046416131,
+              "bbox_y_mean": 0.6920992704955015,
+              "image_edge_fraction": 0.0,
+              "outside_bbox_fraction": 0.03933288933288933,
+              "fraction_when_present": 0.681204906204906,
+              "joint_estimates_total": 196
+            }
+          },
+          "close_view_training:native": {
+            "hips:very_low": {
+              "groups": 182,
+              "joints": 111.03846153846153,
+              "fraction": 0.22163897515719921,
+              "mean_confidence": 0.001000000061569633,
+              "bbox_x_mean": 0.5711039073028408,
+              "bbox_y_mean": 0.9620107274789077,
+              "image_edge_fraction": 0.8742299398781826,
+              "outside_bbox_fraction": 0.7408276027293244,
+              "fraction_when_present": 0.2703508378291111,
+              "joint_estimates_total": 20209
+            },
+            "hips:confident": {
+              "groups": 219,
+              "joints": 257.675799086758,
+              "fraction": 0.7455565879274167,
+              "mean_confidence": 0.8857573205477571,
+              "bbox_x_mean": 0.505844711985218,
+              "bbox_y_mean": 0.7349598753397868,
+              "image_edge_fraction": 0.0011979757861172173,
+              "outside_bbox_fraction": 0.008814120509108118,
+              "fraction_when_present": 0.7557696918716279,
+              "joint_estimates_total": 56431
+            },
+            "ankles:very_low": {
+              "groups": 205,
+              "joints": 304.2926829268293,
+              "fraction": 0.7728763671855354,
+              "mean_confidence": 0.0010000000946314596,
+              "bbox_x_mean": 0.569810572557333,
+              "bbox_y_mean": 1.019157223294421,
+              "image_edge_fraction": 0.9774649477548755,
+              "outside_bbox_fraction": 0.8996061237229381,
+              "fraction_when_present": 0.8369685537326287,
+              "joint_estimates_total": 62380
+            },
+            "shoulders:confident": {
+              "groups": 222,
+              "joints": 322.86036036036035,
+              "fraction": 0.9157183010576465,
+              "mean_confidence": 0.8820356404459154,
+              "bbox_x_mean": 0.5068318976072578,
+              "bbox_y_mean": 0.33602636956886667,
+              "image_edge_fraction": 0.0003132771976212848,
+              "outside_bbox_fraction": 0.0424897903547683,
+              "fraction_when_present": 0.9157183010576465,
+              "joint_estimates_total": 71675
+            }
+          }
+        },
+        "outside": {
+          "real_owned": {
+            "hips:very_low": {
+              "groups": 97,
+              "joints": 69.23711340206185,
+              "fraction": 0.8253002740947736,
+              "mean_confidence": 0.001660553645687634,
+              "bbox_x_mean": 0.5536592633453841,
+              "bbox_y_mean": 0.9590890825409251,
+              "image_edge_fraction": 0.42557030337881807,
+              "outside_bbox_fraction": 0.42488626313300765,
+              "fraction_when_present": 0.8423167745915731,
+              "joint_estimates_total": 6716
+            },
+            "hips:confident": {
+              "groups": 3,
+              "joints": 4.333333333333333,
+              "fraction": 0.001534182403747621,
+              "mean_confidence": 0.6556803385416666,
+              "bbox_x_mean": 0.5885463257630666,
+              "bbox_y_mean": 0.6547283033529917,
+              "image_edge_fraction": 0.05555555555555555,
+              "outside_bbox_fraction": 0.05555555555555555,
+              "fraction_when_present": 0.050628019323671496,
+              "joint_estimates_total": 13
+            },
+            "ankles:very_low": {
+              "groups": 98,
+              "joints": 72.75510204081633,
+              "fraction": 0.8765682048876832,
+              "mean_confidence": 0.002258974226068097,
+              "bbox_x_mean": 0.5412934735721472,
+              "bbox_y_mean": 0.8820917010307312,
+              "image_edge_fraction": 0.09384822185018081,
+              "outside_bbox_fraction": 0.09433169943898978,
+              "fraction_when_present": 0.8855127784069452,
+              "joint_estimates_total": 7130
+            },
+            "shoulders:confident": {
+              "groups": 87,
+              "joints": 43.50574712643678,
+              "fraction": 0.38383441320387224,
+              "mean_confidence": 0.7819878321954574,
+              "bbox_x_mean": 0.4158396626683487,
+              "bbox_y_mean": 0.8381270927259292,
+              "image_edge_fraction": 0.051880180918993615,
+              "outside_bbox_fraction": 0.061673684831218024,
+              "fraction_when_present": 0.43677709088716493,
+              "joint_estimates_total": 3785
+            }
+          },
+          "original_training:native": {
+            "hips:very_low": {
+              "groups": 73,
+              "joints": 36.38356164383562,
+              "fraction": 0.9469856456875884,
+              "mean_confidence": 0.001000000034739608,
+              "bbox_x_mean": 0.6670732065422894,
+              "bbox_y_mean": 1.017313882096173,
+              "image_edge_fraction": 1.0,
+              "outside_bbox_fraction": 0.9073985212769765,
+              "fraction_when_present": 0.9729304578982072,
+              "joint_estimates_total": 2656
+            },
+            "hips:confident": {
+              "groups": 2,
+              "joints": 16.0,
+              "fraction": 0.01299719887955182,
+              "mean_confidence": 0.7668915092945099,
+              "bbox_x_mean": 0.3927254378795624,
+              "bbox_y_mean": 0.9534952938556671,
+              "image_edge_fraction": 0.020833333333333332,
+              "outside_bbox_fraction": 0.020833333333333332,
+              "fraction_when_present": 0.48739495798319327,
+              "joint_estimates_total": 32
+            },
+            "ankles:very_low": {
+              "groups": 73,
+              "joints": 36.821917808219176,
+              "fraction": 0.9599828445671399,
+              "mean_confidence": 0.0010000000379290688,
+              "bbox_x_mean": 0.6546530424527925,
+              "bbox_y_mean": 1.0083720553411197,
+              "image_edge_fraction": 0.9835944436881714,
+              "outside_bbox_fraction": 0.9191318372986904,
+              "fraction_when_present": 0.9862837444182945,
+              "joint_estimates_total": 2688
+            },
+            "shoulders:confident": {
+              "groups": 71,
+              "joints": 28.704225352112676,
+              "fraction": 0.6296330343277114,
+              "mean_confidence": 0.8683127467061432,
+              "bbox_x_mean": 0.3687374756054979,
+              "bbox_y_mean": 0.6554866550673901,
+              "image_edge_fraction": 0.0007559345790410947,
+              "outside_bbox_fraction": 0.03476117390634492,
+              "fraction_when_present": 0.6651053179518078,
+              "joint_estimates_total": 2038
+            }
+          },
+          "close_view_training:native": {
+            "hips:very_low": {
+              "groups": 169,
+              "joints": 50.83431952662722,
+              "fraction": 0.19120657856189285,
+              "mean_confidence": 0.0010000000557636281,
+              "bbox_x_mean": 0.4990607619990964,
+              "bbox_y_mean": 0.9338370632137772,
+              "image_edge_fraction": 0.792857584449807,
+              "outside_bbox_fraction": 0.6684801994380203,
+              "fraction_when_present": 0.28284996828682374,
+              "joint_estimates_total": 8591
+            },
+            "hips:confident": {
+              "groups": 239,
+              "joints": 275.30962343096235,
+              "fraction": 0.7768539598734482,
+              "mean_confidence": 0.8766205904374063,
+              "bbox_x_mean": 0.41948952435449577,
+              "bbox_y_mean": 0.7075405624621084,
+              "image_edge_fraction": 0.0005733375357013357,
+              "outside_bbox_fraction": 0.00995265488663103,
+              "fraction_when_present": 0.8126087446374981,
+              "joint_estimates_total": 65799
+            },
+            "ankles:very_low": {
+              "groups": 250,
+              "joints": 236.644,
+              "fraction": 0.8063243619473586,
+              "mean_confidence": 0.0010000000819563866,
+              "bbox_x_mean": 0.3212313120663166,
+              "bbox_y_mean": 1.0213531713485717,
+              "image_edge_fraction": 0.9884062449963197,
+              "outside_bbox_fraction": 0.9195575016727362,
+              "fraction_when_present": 0.8063243619473586,
+              "joint_estimates_total": 59161
+            },
+            "shoulders:confident": {
+              "groups": 250,
+              "joints": 283.496,
+              "fraction": 0.9058622086650809,
+              "mean_confidence": 0.8748111171722412,
+              "bbox_x_mean": 0.4804049727022648,
+              "bbox_y_mean": 0.32772702661156655,
+              "image_edge_fraction": 0.0003553136944054373,
+              "outside_bbox_fraction": 0.029726656318545975,
+              "fraction_when_present": 0.9058622086650809,
+              "joint_estimates_total": 70874
+            }
+          }
+        }
+      },
+      "lesson": "The close-view change greatly increased confident-hip prevalence. Uncertain synthetic ankle estimates are much more concentrated on image edges. Treat these as feature-envelope warnings, not real pose accuracy/error-rate estimates.",
+      "aggregation": "Bin prevalence includes zero-occurrence groups; conditional coordinate/confidence means only include groups in which the bin occurs. Completion uses saved sufficient statistics rather than rereplaying raw data."
+    },
+    "mount_and_pose": {
+      "scope": "Same twenty task worlds, sixteen physical crossings per variant; shared detector confidence. Real data is diagnostic only.",
+      "proposed_shift_12cm": "Rejected by physical guard because it would move a lens inside Scene.doorway_max_x=3.07.",
+      "accepted_probe": "One centimeter clearance beyond the jamb, preserving lens separation and existing optics; applied positions recorded for all twenty worlds.",
+      "p048_runtime": {
+        "near_mount": {
+          "tp": 14,
+          "fp": 0,
+          "fn": 2
+        },
+        "near_nominal": {
+          "tp": 15,
+          "fp": 0,
+          "fn": 1
+        },
+        "downward_pitch": {
+          "tp": 15,
+          "fp": 3,
+          "fn": 1
+        }
+      },
+      "exit_inside_means": {
+        "near_mount_cleaner_confidence": {
+          "max_width": 0.37903645634651184,
+          "max_height": 0.6378472186625004,
+          "peak_shoulder_bbox_y": 0.842096358537674,
+          "peak_hip_confidence": 0.0009821429048315622
+        },
+        "near_nominal_cleaner_confidence": {
+          "max_width": 0.3427083343267441,
+          "max_height": 0.5998842567205429,
+          "peak_shoulder_bbox_y": 0.7904870808124542,
+          "peak_hip_confidence": 0.0009732143371365964
+        },
+        "near_downward_pitch_cleaner_confidence": {
+          "max_width": 0.5303385443985462,
+          "max_height": 0.9151620492339134,
+          "peak_shoulder_bbox_y": 0.5889673642814159,
+          "peak_hip_confidence": 0.036477685389399994
+        }
+      },
+      "lesson": "Closer physically valid mount clearance changed crop modestly and did not explain large real boxes. Downward optics raised box height but changed upper-body layout and added false events in the unchanged P048 probe.",
+      "limits": [
+        "These are unmeasured physical uncertainty tests, not camera calibration.",
+        "The first mount hook was unapplied; only its valid nominal/downward counterparts are explicitly reused, with generation ordering checked against all world IDs.",
+        "Scoring includes all physical truth without an observability classification."
+      ]
     }
   },
   "generator_efficiency": {
@@ -2215,7 +2589,70 @@
       "passage_person_publish": 328,
       "config_deployment_services": 32
     },
-    "p047_six_session_event_metrics_parity": true
+    "p047_six_session_event_metrics_parity": true,
+    "p055_contract": {
+      "checkpoint_sha256": "e592a44d03aa63df707950eb62628f65502509baf3ab3a5140644d53b312f744",
+      "standard_loader": true,
+      "parameters": 209348,
+      "batch_incremental_ticks": 128,
+      "batch_incremental_max_error": 9.5367431640625e-07,
+      "synthetic_cache_sha256": "2d563c57751b5ce3fa4b3a975b0d50b38b00c933afa55eccdbf1c938a523f502",
+      "owner_sources": {
+        "pipeline/src/smartcampus/passage/__init__.py": "990d1776ac5fdbe08c90c30e1c1050a23c16959cd5620b9ef9b52ab4f1d1dd08",
+        "pipeline/src/smartcampus/passage/features.py": "b96b15a921fb5fb85b8287f6edf8a41694419a96afa708da9d51b8a80ea20326",
+        "pipeline/src/smartcampus/passage/scene_crossing.py": "35e9267d857bb519a317b012c96f4a521168e60b6f36d04819200d3d53f53f21",
+        "pipeline/src/smartcampus/passage/settlement.py": "d15a27aef186c56d570e8a4ce0970048f73979f24da448fb7ae595abd8e33cb9",
+        "pipeline/src/smartcampus/passage/track_sequence.py": "8e3e89450bb70855e3f4c1225eb359494cc4fc948147b0f421225ad634104370",
+        "pipeline/src/smartcampus/passage/training/__init__.py": "658d9ab25e69b75846a457ea1d2338fb861660d7679bcf45f9130480b95039b7",
+        "pipeline/src/smartcampus/passage/training/__main__.py": "773c5b4112be3fc0a173c66051314cc124cafe2e463a88d681e9cd836c51d122",
+        "pipeline/src/smartcampus/passage/training/crowd_motion.py": "e40ef8533356d33b1e830f50208440850f80eb963fe6ae8b06f4e6ec0e3f6a73",
+        "pipeline/src/smartcampus/passage/training/crowded_worlds.py": "6a57f640fd7b577d9fd8bcfab284463c5b98e0249151b0b6f52c2947e74d2fa3",
+        "pipeline/src/smartcampus/passage/training/curriculum.py": "2f2ccefa7529ae525b42d9eba7a2e8aa7c44759382cb1848923569727415d33f",
+        "pipeline/src/smartcampus/passage/training/event_diagnostics.py": "f350a56918a713e2d61aa7cbe9b223be50a9d9a25625d2e05953a9a6740ce026",
+        "pipeline/src/smartcampus/passage/training/failure_reconstruction.py": "aea04e9aaabc880b50eb6da0e6f077d48d0ef3996388e4602b47d7228da63026",
+        "pipeline/src/smartcampus/passage/training/geometry.py": "dbe985a5f514f4f1493b5183f1b530530b74db9b1f82295e6360bafd182c3f43",
+        "pipeline/src/smartcampus/passage/training/installed_benchmark.py": "79110ec8f18642910b0931c2faf25da6dd849ff3b6445e89bbe46e36df3f6c73",
+        "pipeline/src/smartcampus/passage/training/installed_evaluation.py": "7af39aadd493d5d0a9c5d77b877ac3552b75b9d86c65924457c3afc6ba2d641e",
+        "pipeline/src/smartcampus/passage/training/installed_replay.py": "8ff4a63218c43bc8c6bb445bd6997d9a8062d971470042790da309eee85cb739",
+        "pipeline/src/smartcampus/passage/training/metrics.py": "11aea953213da09f750422bb676de01105b9cfbfd7cdea62d2d096ccf4acc0b0",
+        "pipeline/src/smartcampus/passage/training/motion.py": "a827c6a38d24791772ab9d5480b9702a87132066016f9e208b854483b9e020c2",
+        "pipeline/src/smartcampus/passage/training/physical_worlds.py": "90729cad9442f5aba8c0cc08eb3c2dc9ff9382c3ef5c85d38c2302fec31552ed",
+        "pipeline/src/smartcampus/passage/training/recording_evidence.py": "6b983e209defc88fd5d21b2c7fb0b5662833431598877f64d055d3e5433136c4",
+        "pipeline/src/smartcampus/passage/training/resource_policy.py": "44bcdbbedf3b2e288666699f83a0cb60f7f2c96274b5882100504e4b7502a50f",
+        "pipeline/src/smartcampus/passage/training/runtime_replay.py": "172b691a0db4bec6a478641ef0709557a2e7c872c30c553fea937d89cb573328",
+        "pipeline/src/smartcampus/passage/training/runtime_tape.py": "0fad33fa840ae6d638a16924ad604c63e0420f53e89dfac8042201540ecf54b8",
+        "pipeline/src/smartcampus/passage/training/scene_crossing.py": "39c3f7c9649880616d2f03c74a06da0c7bf8ac094a27bc6493c21aae62f2db21",
+        "pipeline/src/smartcampus/passage/training/source_binding.py": "0a93942fde28319333ceb1ba9a605460b820dfcbba5addcc07015a9ab4a9c495",
+        "pipeline/src/smartcampus/passage/training/synthetic.py": "da9dd0a9b92f2a5dea6b7e3c2baee520c0f76981f37c09fde3f2a794aa847697",
+        "pipeline/src/smartcampus/passage/training/synthetic_runtime_evaluation.py": "e34164cfd2890153d7ba0a5b032b2d51862191d5195fe27a10ac60b5f6a1db89",
+        "pipeline/src/smartcampus/passage/training/timing.py": "f0f5c149b9cb4d7190a4c9680ea2ac7bca2c7d7f06403b801b2296b579bfc9ae",
+        "pipeline/src/smartcampus/passage/training/train.py": "42839f9ee721b3611a387f3ab8d328ce00bc84e66c853989bac2199ea9ae5175",
+        "pipeline/src/smartcampus/passage/training/worlds.py": "c6037d9c342780aeb2c240527a50991e82daf7c7ff1ed37c8275a6873310ab3b",
+        "pipeline/src/smartcampus/person/__init__.py": "0694f4ef07b6fbd150bde0f86eeeb6c012a38afcd8ea3403f419a021a5001a73",
+        "pipeline/src/smartcampus/person/body_pose.py": "2f08bf33d5f23c9356025ed895853f036022c0a3840d2b7ec83950308ae97e34",
+        "pipeline/src/smartcampus/person/fasttrack.yaml": "0d121e949e4ed4ed413e683eda3ab3f88e6155ad6a52130eb7be6a10a1932abd",
+        "pipeline/src/smartcampus/person/pose.py": "a53321facde7987b66aff2b3c46f570c54ef46cda0bb804313d456ef369b5b26",
+        "pipeline/src/smartcampus/person/rtmpose_topdown.py": "56a0a87738a86683f0c36b495bd60934bf9c5c8cefab034a34d1bf50b07c1229",
+        "pipeline/src/smartcampus/person/sfsort.yaml": "ac7091404b1d6f154e17988c86430acfde1221e5efcf9de37ea99a5cbc67099c",
+        "pipeline/src/smartcampus/person/sfsort_adapter.py": "41c7283b0ab882243a7bf47d2d1727abe9492690d62eb0a33a21837ca022af71",
+        "pipeline/src/smartcampus/person/topdown_pose.py": "fc9509cd35524cd4dc17f94175d5060ff10ee9c353819fceb51224dcf220936a",
+        "pipeline/src/smartcampus/person/ultralytics_batched.py": "32f433b1663a0d06640a331ed42cc9cb0fabca21f531a80c7f8c38f13e81ba10",
+        "pipeline/src/smartcampus/person/ultralytics_tracker.py": "21cae5f0dda2372d5367656c6987a71c6c37dfbdc71f4afc887b078b24a6a788",
+        "pipeline/src/smartcampus/person/vendor/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "pipeline/src/smartcampus/person/vendor/sfsort.py": "70552864b400b1037272afd796945ba89785783597966d835aebb1548462d0e2",
+        "pipeline/src/smartcampus/person/yolo_pose_frame.py": "67ff09b2accf2caa9e44031baed05c827d99a7d4ebf8da1e90fc072524301b2c",
+        "pipeline/src/smartcampus/person/yolo_pose_grid.py": "df5c4460721638f79ce17f22b4fd9573909f36d876746886c299836f3af404e4",
+        "pipeline/src/smartcampus/types.py": "88079f9f548dc057f465236328c772246726a3c77a6ae2358feb1acc1e265dec"
+      }
+    },
+    "p057_preflight": {
+      "status": "Preflight passed; this is not a trained-model or real-transfer result.",
+      "evidence": "output/passage/improvement-20261004-pose-confidence-preflight.json"
+    },
+    "p057_trained_contract": {
+      "status": "Actual trained model passed prototype loader and batch/incremental parity; ordinary loader rejects the unsupported experimental version.",
+      "evidence": "output/passage/improvement-20261004-pose-confidence-trained-contract.json"
+    }
   },
   "execution_sources": {
     "p048_real_and_p049_training": {
@@ -2393,6 +2830,53 @@
       "pipeline/src/smartcampus/utils.py": "d02f5f22f48bcc73c16927e9c35caa02683b9c2bf8bbce6e71925d4e0eec09da"
     },
     "integrated_passage_runtime": {
+      "pipeline/src/smartcampus/passage/__init__.py": "990d1776ac5fdbe08c90c30e1c1050a23c16959cd5620b9ef9b52ab4f1d1dd08",
+      "pipeline/src/smartcampus/passage/features.py": "b96b15a921fb5fb85b8287f6edf8a41694419a96afa708da9d51b8a80ea20326",
+      "pipeline/src/smartcampus/passage/scene_crossing.py": "35e9267d857bb519a317b012c96f4a521168e60b6f36d04819200d3d53f53f21",
+      "pipeline/src/smartcampus/passage/settlement.py": "d15a27aef186c56d570e8a4ce0970048f73979f24da448fb7ae595abd8e33cb9",
+      "pipeline/src/smartcampus/passage/track_sequence.py": "8e3e89450bb70855e3f4c1225eb359494cc4fc948147b0f421225ad634104370",
+      "pipeline/src/smartcampus/passage/training/__init__.py": "658d9ab25e69b75846a457ea1d2338fb861660d7679bcf45f9130480b95039b7",
+      "pipeline/src/smartcampus/passage/training/__main__.py": "773c5b4112be3fc0a173c66051314cc124cafe2e463a88d681e9cd836c51d122",
+      "pipeline/src/smartcampus/passage/training/crowd_motion.py": "e40ef8533356d33b1e830f50208440850f80eb963fe6ae8b06f4e6ec0e3f6a73",
+      "pipeline/src/smartcampus/passage/training/crowded_worlds.py": "6a57f640fd7b577d9fd8bcfab284463c5b98e0249151b0b6f52c2947e74d2fa3",
+      "pipeline/src/smartcampus/passage/training/curriculum.py": "2f2ccefa7529ae525b42d9eba7a2e8aa7c44759382cb1848923569727415d33f",
+      "pipeline/src/smartcampus/passage/training/event_diagnostics.py": "f350a56918a713e2d61aa7cbe9b223be50a9d9a25625d2e05953a9a6740ce026",
+      "pipeline/src/smartcampus/passage/training/failure_reconstruction.py": "aea04e9aaabc880b50eb6da0e6f077d48d0ef3996388e4602b47d7228da63026",
+      "pipeline/src/smartcampus/passage/training/geometry.py": "dbe985a5f514f4f1493b5183f1b530530b74db9b1f82295e6360bafd182c3f43",
+      "pipeline/src/smartcampus/passage/training/installed_benchmark.py": "79110ec8f18642910b0931c2faf25da6dd849ff3b6445e89bbe46e36df3f6c73",
+      "pipeline/src/smartcampus/passage/training/installed_evaluation.py": "7af39aadd493d5d0a9c5d77b877ac3552b75b9d86c65924457c3afc6ba2d641e",
+      "pipeline/src/smartcampus/passage/training/installed_replay.py": "8ff4a63218c43bc8c6bb445bd6997d9a8062d971470042790da309eee85cb739",
+      "pipeline/src/smartcampus/passage/training/metrics.py": "11aea953213da09f750422bb676de01105b9cfbfd7cdea62d2d096ccf4acc0b0",
+      "pipeline/src/smartcampus/passage/training/motion.py": "a827c6a38d24791772ab9d5480b9702a87132066016f9e208b854483b9e020c2",
+      "pipeline/src/smartcampus/passage/training/physical_worlds.py": "90729cad9442f5aba8c0cc08eb3c2dc9ff9382c3ef5c85d38c2302fec31552ed",
+      "pipeline/src/smartcampus/passage/training/recording_evidence.py": "6b983e209defc88fd5d21b2c7fb0b5662833431598877f64d055d3e5433136c4",
+      "pipeline/src/smartcampus/passage/training/resource_policy.py": "44bcdbbedf3b2e288666699f83a0cb60f7f2c96274b5882100504e4b7502a50f",
+      "pipeline/src/smartcampus/passage/training/runtime_replay.py": "172b691a0db4bec6a478641ef0709557a2e7c872c30c553fea937d89cb573328",
+      "pipeline/src/smartcampus/passage/training/runtime_tape.py": "0fad33fa840ae6d638a16924ad604c63e0420f53e89dfac8042201540ecf54b8",
+      "pipeline/src/smartcampus/passage/training/scene_crossing.py": "39c3f7c9649880616d2f03c74a06da0c7bf8ac094a27bc6493c21aae62f2db21",
+      "pipeline/src/smartcampus/passage/training/source_binding.py": "0a93942fde28319333ceb1ba9a605460b820dfcbba5addcc07015a9ab4a9c495",
+      "pipeline/src/smartcampus/passage/training/synthetic.py": "da9dd0a9b92f2a5dea6b7e3c2baee520c0f76981f37c09fde3f2a794aa847697",
+      "pipeline/src/smartcampus/passage/training/synthetic_runtime_evaluation.py": "e34164cfd2890153d7ba0a5b032b2d51862191d5195fe27a10ac60b5f6a1db89",
+      "pipeline/src/smartcampus/passage/training/timing.py": "f0f5c149b9cb4d7190a4c9680ea2ac7bca2c7d7f06403b801b2296b579bfc9ae",
+      "pipeline/src/smartcampus/passage/training/train.py": "42839f9ee721b3611a387f3ab8d328ce00bc84e66c853989bac2199ea9ae5175",
+      "pipeline/src/smartcampus/passage/training/worlds.py": "c6037d9c342780aeb2c240527a50991e82daf7c7ff1ed37c8275a6873310ab3b",
+      "pipeline/src/smartcampus/person/__init__.py": "0694f4ef07b6fbd150bde0f86eeeb6c012a38afcd8ea3403f419a021a5001a73",
+      "pipeline/src/smartcampus/person/body_pose.py": "2f08bf33d5f23c9356025ed895853f036022c0a3840d2b7ec83950308ae97e34",
+      "pipeline/src/smartcampus/person/fasttrack.yaml": "0d121e949e4ed4ed413e683eda3ab3f88e6155ad6a52130eb7be6a10a1932abd",
+      "pipeline/src/smartcampus/person/pose.py": "a53321facde7987b66aff2b3c46f570c54ef46cda0bb804313d456ef369b5b26",
+      "pipeline/src/smartcampus/person/rtmpose_topdown.py": "56a0a87738a86683f0c36b495bd60934bf9c5c8cefab034a34d1bf50b07c1229",
+      "pipeline/src/smartcampus/person/sfsort.yaml": "ac7091404b1d6f154e17988c86430acfde1221e5efcf9de37ea99a5cbc67099c",
+      "pipeline/src/smartcampus/person/sfsort_adapter.py": "41c7283b0ab882243a7bf47d2d1727abe9492690d62eb0a33a21837ca022af71",
+      "pipeline/src/smartcampus/person/topdown_pose.py": "fc9509cd35524cd4dc17f94175d5060ff10ee9c353819fceb51224dcf220936a",
+      "pipeline/src/smartcampus/person/ultralytics_batched.py": "32f433b1663a0d06640a331ed42cc9cb0fabca21f531a80c7f8c38f13e81ba10",
+      "pipeline/src/smartcampus/person/ultralytics_tracker.py": "21cae5f0dda2372d5367656c6987a71c6c37dfbdc71f4afc887b078b24a6a788",
+      "pipeline/src/smartcampus/person/vendor/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "pipeline/src/smartcampus/person/vendor/sfsort.py": "70552864b400b1037272afd796945ba89785783597966d835aebb1548462d0e2",
+      "pipeline/src/smartcampus/person/yolo_pose_frame.py": "67ff09b2accf2caa9e44031baed05c827d99a7d4ebf8da1e90fc072524301b2c",
+      "pipeline/src/smartcampus/person/yolo_pose_grid.py": "df5c4460721638f79ce17f22b4fd9573909f36d876746886c299836f3af404e4",
+      "pipeline/src/smartcampus/types.py": "88079f9f548dc057f465236328c772246726a3c77a6ae2358feb1acc1e265dec"
+    },
+    "p055_and_p056_real": {
       "pipeline/src/smartcampus/passage/__init__.py": "990d1776ac5fdbe08c90c30e1c1050a23c16959cd5620b9ef9b52ab4f1d1dd08",
       "pipeline/src/smartcampus/passage/features.py": "b96b15a921fb5fb85b8287f6edf8a41694419a96afa708da9d51b8a80ea20326",
       "pipeline/src/smartcampus/passage/scene_crossing.py": "35e9267d857bb519a317b012c96f4a521168e60b6f36d04819200d3d53f53f21",
@@ -2624,6 +3108,82 @@
     {
       "path": "output/passage/improvement-20261004-near-camera-worlds-source.json",
       "sha256": "689dac7dc994854bef08ab027308e624c6d31aa07f0fb425b6918c3f3e2a5379"
+    },
+    {
+      "path": "output/passage/improvement-20261004-near-camera-worlds-train.json",
+      "sha256": "b337393fc317cb829a185ffdadeeda3f73d68a0e000f0640566ab42b24c2887c"
+    },
+    {
+      "path": "output/passage/improvement-20261004-near-camera-worlds-real.json",
+      "sha256": "e46d54ba1f0c54681c9803cf52e08621e955184c0be44f7958c1d6e681883b44"
+    },
+    {
+      "path": "output/passage/improvement-20261004-near-camera-worlds-diff.json",
+      "sha256": "e59260e3c463a7b426176ec5ed9f33d934eb5a1d01f986efe6fc8dfa3e13e585"
+    },
+    {
+      "path": "output/passage/improvement-20261004-near-camera-worlds-contract.json",
+      "sha256": "380a88565c4c4a052774775f600985ccef04a71cfa73c56d5dd40d780594749c"
+    },
+    {
+      "path": "output/passage/improvement-20261004-precision-operating-point-plan.json",
+      "sha256": "3ddc046ce26dd7ab61f2eb93d3613e17cb57f5da7b9ce43a8a336b2180146c75"
+    },
+    {
+      "path": "output/passage/improvement-20261004-precision-operating-point-calibration.json",
+      "sha256": "31cc6aba01d9dfd1768c24b4721128254bfcc953bc9574973a3a9ef445c9023e"
+    },
+    {
+      "path": "output/passage/improvement-20261004-precision-operating-point-real.json",
+      "sha256": "64ae4a841d8ea7d6b3b58be2808bfef4929fe37d32c2cfac18793af5ca7957d0"
+    },
+    {
+      "path": "output/passage/improvement-20261004-precision-operating-point-diff.json",
+      "sha256": "84a19a2564065f282c66267a3742bf2ef41288fd1df69ac746c43988e2964be2"
+    },
+    {
+      "path": "output/passage/improvement-20261004-pose-estimate-domain.json",
+      "sha256": "29aea58b92cb53553fd29fdcaf58ce8c41c02ba3a35c1a69f7d442289de4e07f"
+    },
+    {
+      "path": "output/passage/improvement-20261004-close-view-baseline-check.json",
+      "sha256": "260ad7a45df3af48ef0b8a1aa76cb5d4e74470365e2655504da47cc5ffe5d954"
+    },
+    {
+      "path": "output/passage/improvement-20261004-mount-pose-probe.json",
+      "sha256": "5c582c185678f36d8500f79523a496c51b4cbf9425605c0ea86b3ea188aebc7c"
+    },
+    {
+      "path": "output/passage/improvement-20261004-mount-pose-unapplied.json",
+      "sha256": "865e8673a7b650b386ca6f029e22ecad10e6df364cf6cd06a8403a31a0c21b01"
+    },
+    {
+      "path": "output/passage/improvement-20261004-mount-pose-first-source.json",
+      "sha256": "5e7934331f86283577d358880387e3ca9bb042bafbeedc7780ceee1fa14ceed1"
+    },
+    {
+      "path": "output/passage/improvement-20261004-mount-pose-guarded-source.json",
+      "sha256": "b4ce136511611e4c3355614926a59f811f99a7c4240eb89b8cbf0ee7871d1afa"
+    },
+    {
+      "path": "output/passage/improvement-20261004-close-view-transfer-source.json",
+      "sha256": "0062ef607f08a01c74c96619f1a35c06aecb26f86f1c7a23ba99b87ff3280702"
+    },
+    {
+      "path": "output/passage/improvement-20261004-pose-confidence-source.json",
+      "sha256": "c2f035c6616d2738b01547e2549b65f06d85074e6eb9b42ad256261b29b8b0fa"
+    },
+    {
+      "path": "output/passage/improvement-20261004-pose-confidence-preflight.json",
+      "sha256": "246f19b097b1a00894c051dbf53588147ff2214f075424716df3f9774ce17aa6"
+    },
+    {
+      "path": "output/passage/improvement-20261004-pose-confidence-train.json",
+      "sha256": "d6c423d5ccb52c7e83f233373ea622057fd8080964a09d52dec749ae23544948"
+    },
+    {
+      "path": "output/passage/improvement-20261004-pose-confidence-trained-contract.json",
+      "sha256": "1cb9b3018554fb0106334206e43dfe0391ee2fcba9621f85081b8ecd4c74a9e7"
     }
   ],
   "cleanup": {
@@ -2639,6 +3199,13 @@
         "vector projection parity prototype"
       ],
       "owner_runtime_changed": false
+    },
+    "close_view_transfer": {
+      "completed_sources": "Captured in output/passage/improvement-20261004-close-view-transfer-source.json",
+      "attempted_action": "Delete eight finished diagnostic .py files from the verified output/passage/scratch directory.",
+      "approval_review": "Rejected: blocked by policy. Files remain; no deletion workaround attempted.",
+      "active_work": "P057 uses pose_confidence.py and more_goal_worlds.py. Other scripts are inactive experiments; no additional production route was introduced.",
+      "preserved": "Original real footage, labels and observation tapes remain unchanged."
     }
   },
   "follow_up_experiments": [
@@ -4124,6 +4691,116 @@
         }
       },
       "limitation": "Removing all pose does not isolate which pose channels transfer poorly; direction gains and duplicate losses need independent realism diagnosis. P048 remains configured and deployed."
+    },
+    {
+      "name": "P055 physical close-view coverage",
+      "decision": "Rejected; P048 remains live.",
+      "question": "Does physically consistent close-view synthetic coverage transfer beyond adding more copies of the original envelope?",
+      "training": {
+        "worlds": 1272,
+        "retained_worlds": 952,
+        "new_native_worlds": 320,
+        "native_worlds": 688,
+        "analytic_worlds": 584,
+        "ticks": 305349,
+        "physical_crossings": 1300,
+        "dev_worlds": 452,
+        "epochs": 24,
+        "selected_epoch": 2,
+        "selected_dev_loss": 0.005461292116874479,
+        "initial_model": "P048",
+        "learning_rate": 0.00015
+      },
+      "synthetic_calibration": {
+        "thresholds": [
+          [
+            0.45,
+            0.45
+          ],
+          [
+            0.55,
+            0.55
+          ]
+        ],
+        "peak_prominence": 0.2
+      },
+      "real": {
+        "ambiguous_emitted_events": 0,
+        "duplicates": 3,
+        "emitted_events": 198,
+        "f1": 0.78534,
+        "fn": 76,
+        "fp": 6,
+        "precision_on_reviewed_event_coverage": 0.961538,
+        "recall": 0.663717,
+        "tp": 150,
+        "truth_events": 226,
+        "unlabelled_emitted_events": 42,
+        "wrong_direction": 0
+      },
+      "by_direction": {
+        "entry": 91,
+        "exit": 59
+      },
+      "gained_crossings": 7,
+      "lost_crossings": 28,
+      "gain_directions": {
+        "exit": 6,
+        "entry": 1
+      },
+      "loss_directions": {
+        "exit": 11,
+        "entry": 17
+      },
+      "loss_primary_scores_below_threshold": 22,
+      "lesson": "Closer marginal box height/confidence and improved synthetic family recall did not transfer. Pose crop/visibility and temporal observations must be matched together; the data/initialization changes are coupled.",
+      "limitation": "Same inspected real development suite, no untouched or production-readiness claim. No deployment or new Jetson measurement for this rejected candidate."
+    },
+    {
+      "name": "P056 precision-constrained operating point",
+      "decision": "Rejected; insufficient real recall and precision below production goal.",
+      "question": "Can a preregistered synthetic precision constraint improve real false-count control?",
+      "weights_identical_to": "P055",
+      "preregistered_selection": "Maximum synthetic full-runtime recall among rows with precision >=0.99; frozen before either candidate real result.",
+      "synthetic": {
+        "tp": 361,
+        "fp": 3,
+        "fn": 105,
+        "precision": 0.9917582417582418,
+        "recall": 0.7746781115879828,
+        "primary_threshold": 0.55,
+        "overflow_threshold": 0.55,
+        "peak_prominence": 0.25
+      },
+      "real": {
+        "ambiguous_emitted_events": 0,
+        "duplicates": 2,
+        "emitted_events": 168,
+        "f1": 0.756757,
+        "fn": 86,
+        "fp": 4,
+        "precision_on_reviewed_event_coverage": 0.972222,
+        "recall": 0.619469,
+        "tp": 140,
+        "truth_events": 226,
+        "unlabelled_emitted_events": 24,
+        "wrong_direction": 0
+      },
+      "by_direction": {
+        "entry": 85,
+        "exit": 55
+      },
+      "gained_crossings": 7,
+      "lost_crossings": 38,
+      "gain_directions": {
+        "exit": 6,
+        "entry": 1
+      },
+      "loss_directions": {
+        "exit": 15,
+        "entry": 23
+      },
+      "lesson": "99% synthetic precision does not guarantee 99% real precision; conservative settings lost too many crossings. No real calibration was performed."
     }
   ]
 }
