@@ -44,7 +44,7 @@ COCO_KEYPOINT_NAMES = (
 
 FacingMode = Literal["travel", "side_left", "side_right", "backward", "turn"]
 ArmMode = Literal["swing", "wave", "t_pose"]
-VerticalMode = Literal["normal", "crouch", "jump", "skip", "run"]
+VerticalMode = Literal["normal", "crouch", "jump", "skip", "run", "lean"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -83,6 +83,7 @@ MOTION_STRESS_STYLES = (
     MotionStyle("jump", vertical="jump"),
     MotionStyle("skip", vertical="skip", stride_scale=1.15),
     MotionStyle("run", vertical="run", stride_scale=1.55),
+    MotionStyle("lean", vertical="lean"),
     MotionStyle("pause", pause_non_crossing=True),
 )
 
@@ -401,6 +402,28 @@ def articulated_actor_frame(
 
         keypoints = tuple(seated_point(p) for p in keypoints)
         surface = [seated_point(p) for p in surface]
+
+    if style.vertical == "lean":
+        # A posture stress changes the projected body without moving its floor
+        # trajectory or feet. Rotate the upper body around the hips instead of
+        # translating the entire actor across the crossing plane. Both boxes
+        # and optional keypoints use this same body; this is not a new label.
+        angle = .32 * math.sin((effective_ms - actor.start_ms) / 700.0 * math.tau)
+        cosine, sine = math.cos(angle), math.sin(angle)
+        pivot_z = height * (.51 - (.22 if getattr(actor, "seated", False) else 0))
+
+        def leaning_point(p):
+            if p[2] <= pivot_z:
+                return p
+            dx, dy, dz = p[0] - cx, p[1] - cy, p[2] - pivot_z
+            depth = dx * forward[0] + dy * forward[1]
+            shifted_depth = depth * cosine + dz * sine
+            delta = shifted_depth - depth
+            return (p[0] + forward[0] * delta, p[1] + forward[1] * delta,
+                    pivot_z + dz * cosine - depth * sine)
+
+        keypoints = tuple(leaning_point(p) for p in keypoints)
+        surface = [leaning_point(p) for p in surface]
 
     return ArticulatedActorFrame(
         center=center,

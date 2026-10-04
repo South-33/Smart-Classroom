@@ -33,14 +33,8 @@ def test_dense_crowd_worlds_reach_model_capacity_and_include_controls() -> None:
     assert all(6 <= len(world.actors) <= 16 for world in worlds)
     assert any(len(world.actors) > 8 for world in worlds)
     assert all(actor.scenario == "goal_walk" for world in worlds for actor in world.actors)
-    assert Counter(world.pattern for world in worlds) == {
-        "dense_entry": 2,
-        "dense_exit": 2,
-        "dense_double_entry": 2,
-        "dense_double_exit": 2,
-        "dense_counterflow": 2,
-        "dense_no_crossing": 2,
-    }
+    assert {world.pattern for world in worlds} >= {"dense_entry", "dense_exit", "dense_double_entry",
+        "dense_double_exit", "dense_counterflow", "dense_no_crossing", "dense_shuttle", "dense_turnback"}
     truth_by_pattern = {
         pattern: [
             [truth.direction for truth in truth_for_crowded_world(world)]
@@ -53,7 +47,8 @@ def test_dense_crowd_worlds_reach_model_capacity_and_include_controls() -> None:
     # rather than assuming every task completed in the finite horizon.
     allowed = {"dense_entry": {"entry"}, "dense_exit": {"exit"},
                "dense_double_entry": {"entry"}, "dense_double_exit": {"exit"},
-               "dense_counterflow": {"entry", "exit"}, "dense_no_crossing": set()}
+               "dense_counterflow": {"entry", "exit"}, "dense_no_crossing": set(),
+               "dense_shuttle": {"entry", "exit"}, "dense_turnback": set()}
     for pattern, rows in truth_by_pattern.items():
         assert all(set(row) <= allowed[pattern] for row in rows)
     assert sum(map(len, truth_by_pattern["dense_entry"])) > 0

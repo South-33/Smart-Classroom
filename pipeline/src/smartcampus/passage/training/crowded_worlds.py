@@ -69,6 +69,8 @@ CrowdPattern = Literal[
     "dense_double_exit",
     "dense_counterflow",
     "dense_no_crossing",
+    "dense_shuttle",
+    "dense_turnback",
 ]
 
 
@@ -267,61 +269,95 @@ def generate_multi_crossing_worlds(
 def generate_dense_crowd_worlds(
     count: int, *, split: str, base_seed: int = 20261001,
 ) -> list[CrowdedWorld]:
-    """Give a room population goals; simulate its realized movement jointly.
+    """Simulate ongoing tasks, resampling worlds with invalid body motion.
 
-    Population and crowd side vary independently of entry/exit. Some people
-    stay seated, others walk within their side, and one to three request a
-    crossing. A blocked or unfinished trip contributes no crossing truth.
+    Room and hallway activity varies independently of entry/exit. Goals do not
+    prescribe paths or labels. Invalid solver paths are never repaired or
+    rendered; bounded retries draw new independent starts, goals and bodies.
     """
-    from .crowd_motion import GoalWalker, scene_for_walkers, simulate_goal_walkers
-    from .worlds import Actor as GoalActor
+    from .crowd_motion import GoalMotionCollision
 
     if count <= 0:
         raise ValueError("count must be positive")
-    patterns = ("dense_entry", "dense_exit", "dense_double_entry",
-                "dense_double_exit", "dense_counterflow", "dense_no_crossing")
+    patterns: tuple[CrowdPattern, ...] = (
+        "dense_entry", "dense_exit", "dense_double_entry", "dense_double_exit",
+        "dense_counterflow", "dense_no_crossing", "dense_shuttle", "dense_turnback",
+    )
     worlds = []
     for index in range(count):
         pattern = patterns[index % len(patterns)]
-        seed = _world_seed(base_seed, f"{split}:{pattern}", index)
-        rng = random.Random(seed)
-        requested = {"dense_entry": ("entry",), "dense_exit": ("exit",),
-                     "dense_double_entry": ("entry", "entry"),
-                     "dense_double_exit": ("exit", "exit"),
-                     "dense_counterflow": ("entry", "exit"),
-                     "dense_no_crossing": ()}[pattern]
-        population = rng.randint(6, 16)
-        crowd_inside = rng.choice((True, False))
-        walkers = []
-
-        def point(inside):
-            return (rng.uniform(-1.8, 4.3), rng.uniform(.65, 4.5) if inside else rng.uniform(-2.8, -.65))
-
-        for person in range(population):
-            crossing = person < len(requested)
-            inside = requested[person] == "exit" if crossing else crowd_inside
-            # Keep initial bodies disjoint; every actor belongs to one world,
-            # including those waiting for their delayed task to start.
-            for _ in range(200):
-                start = point(inside)
-                if all(math.dist(start, w.start) >= .58 for w in walkers):
-                    break
+        for attempt in range(8):
+            namespace = f"{split}:{pattern}" if attempt == 0 else f"{split}:{pattern}:retry:{attempt}"
+            seed = _world_seed(base_seed, namespace, index)
+            try:
+                world = _dense_goal_world(index, pattern=pattern, seed=seed, split=split)
+            except GoalMotionCollision:
+                if attempt == 7:
+                    raise
             else:
-                raise RuntimeError("could not place the synthetic room population")
-            seated = not crossing and inside and rng.random() < .55
-            goal = point(not inside if crossing else inside)
-            if seated or (not crossing and rng.random() < .35):
-                goal = start
-            actor = GoalActor(actor_id=f"dense-{index:04d}-{person}", scenario="goal_walk",
-                x=start[0], height=rng.uniform(1.48, 1.98),
-                start_ms=rng.uniform(1000, 2200) + person * rng.uniform(0, 650) if crossing else 0,
-                seated=seated)
-            walkers.append(GoalWalker(actor, start, goal, rng.uniform(.65, 1.55), rng.uniform(.20, .26)))
-        scene = scene_for_walkers(walkers, seed=seed)
-        actors = simulate_goal_walkers(walkers, seed=seed, seconds=14, scene=scene)
-        worlds.append(CrowdedWorld(world_id=f"{split}-{index:04d}", split=split,
-                                  seed=seed, pattern=pattern, actors=actors, scene=scene))
+                worlds.append(world)
+                break
     return worlds
+
+
+def _dense_goal_world(index: int, *, pattern: CrowdPattern, seed: int, split: str) -> CrowdedWorld:
+    from .crowd_motion import GoalWalker, scene_for_walkers, simulate_goal_walkers
+    from .worlds import Actor as GoalActor
+
+    rng = random.Random(seed)
+    requested = {"dense_entry": ("entry",), "dense_exit": ("exit",),
+                 "dense_double_entry": ("entry", "entry"),
+                 "dense_double_exit": ("exit", "exit"),
+                 "dense_counterflow": ("entry", "exit"),
+                 "dense_no_crossing": (), "dense_shuttle": ("entry", "exit"),
+                 "dense_turnback": ()}[pattern]
+    population = rng.randint(6, 16)
+    inside_probability = rng.uniform(.65, .95)
+    walkers = []
+
+    def point(inside):
+        return (rng.uniform(-1.8, 4.3), rng.uniform(.65, 4.5) if inside else rng.uniform(-2.8, -.65))
+
+    for person in range(population):
+        crossing = person < len(requested)
+        inside = requested[person] == "exit" if crossing else rng.random() < inside_probability
+        # Keep initial bodies disjoint; every actor belongs to one world,
+        # including those waiting for their delayed task to start.
+        for _ in range(200):
+            start = point(inside)
+            if all(math.dist(start, w.start) >= .58 for w in walkers):
+                break
+        else:
+            raise RuntimeError("could not place the synthetic room population")
+        seated = not crossing and inside and rng.random() < .55
+        goal = point(not inside if crossing else inside)
+        if seated or (not crossing and rng.random() < (.35 if inside else .1)):
+            goal = start
+        subsequent = ()
+        if pattern == "dense_shuttle" and crossing:
+            # Short alternating trips still use the same pedestrian solver.
+            # They may queue, turn slowly, or remain unfinished.
+            goal = (rng.uniform(2.0, 2.7), rng.uniform(.45, .9) * (1 if not inside else -1))
+            subsequent = tuple((rng.uniform(2.0, 2.7), rng.uniform(.45, .9) *
+                                (1 if (inside if task % 2 == 0 else not inside) else -1))
+                               for task in range(rng.randint(3, 7)))
+        elif pattern == "dense_turnback" and person == 0:
+            seated = False
+            goal = (rng.uniform(2.0, 2.7), rng.uniform(.3, .5) * (1 if inside else -1))
+            subsequent = (start, goal, start)
+        elif goal != start:
+            destination_inside = not inside if crossing else inside
+            subsequent = tuple(point(destination_inside) for _ in range(rng.randint(2, 5)))
+        actor = GoalActor(actor_id=f"dense-{index:04d}-{person}", scenario="goal_walk",
+            x=start[0], height=rng.uniform(1.48, 1.98),
+            start_ms=rng.uniform(1000, 2200) + person * rng.uniform(0, 650) if crossing else 0,
+            seated=seated)
+        walkers.append(GoalWalker(actor, start, goal, rng.uniform(.65, 1.55), rng.uniform(.20, .26),
+                                  subsequent, rng.uniform(0, .8)))
+    scene = scene_for_walkers(walkers, seed=seed)
+    actors = simulate_goal_walkers(walkers, seed=seed, seconds=rng.uniform(20, 28), scene=scene)
+    return CrowdedWorld(world_id=f"{split}-{index:04d}", split=split,
+                              seed=seed, pattern=pattern, actors=actors, scene=scene)
 
 
 def generate_continuous_stream_worlds(

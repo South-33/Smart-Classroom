@@ -51,6 +51,50 @@ def test_body_clearance_holds_between_steps_and_traffic_changes_motion():
             assert math.dist(a[1:], b[1:]) <= walkers[int(actor.actor_id)].speed_m_s * duration + 1e-9
 
 
+def test_repeated_goals_keep_one_body_and_label_each_actual_traversal():
+    walker = replace(_walker(0, (2.35, .8), (2.35, -.8), 1.4),
+                     subsequent_destinations=((2.35, .8), (2.35, -.8), (2.35, .8)), goal_dwell_s=.2)
+    actor, = simulate_goal_walkers([walker], seed=5, seconds=12)
+    assert [event.direction for event in _truth([actor])] == ["exit", "entry", "exit", "entry"]
+    for a, b in zip(actor.floor_trajectory, actor.floor_trajectory[1:]):
+        assert _wall_clear(a[1:], b[1:], walker.radius_m, Scene())
+        assert math.dist(a[1:], b[1:]) <= .05 * walker.speed_m_s + 1e-9
+    assert len(actor.floor_trajectory) == 241
+    assert simulate_goal_walkers([walker], seed=5, seconds=12) == (actor,)
+    with pytest.raises(ValueError, match="overlaps"):
+        simulate_goal_walkers([replace(walker, subsequent_destinations=((1, .1),))], seed=5)
+
+
+def test_dense_goal_worlds_keep_bodies_separate_after_changing_tasks(monkeypatch):
+    import numpy as np
+    from shapely.geometry import LineString, Point
+    from smartcampus.passage.training import crowd_motion
+    from smartcampus.passage.training.crowded_worlds import generate_dense_crowd_worlds
+
+    radii = {}
+    original = crowd_motion.simulate_goal_walkers
+
+    def remember(walkers, **kwargs):
+        actors = original(walkers, **kwargs)
+        radii[kwargs["seed"]] = {w.actor.actor_id: w.radius_m for w in walkers}
+        return actors
+
+    monkeypatch.setattr(crowd_motion, "simulate_goal_walkers", remember)
+    # This independent seed previously produced sustained overlap between two
+    # background walkers after they changed goals, despite safe initial bodies.
+    worlds = generate_dense_crowd_worlds(8, split="live-box-contract-dense-crowd", base_seed=202610209)
+    assert worlds[6].seed != 8028513924161193773
+    for world in worlds:
+        paths = [np.asarray(a.floor_trajectory)[:, 1:] for a in world.actors]
+        for i, actor in enumerate(world.actors):
+            for j, other in enumerate(world.actors[i + 1:], start=i + 1):
+                n = min(len(paths[i]), len(paths[j]))
+                # The shared suffix has the same simulator clock. Distance to
+                # its relative-motion polyline checks between ticks as well.
+                relative = LineString(paths[i][-n:] - paths[j][-n:])
+                assert relative.distance(Point(0, 0)) >= radii[world.seed][actor.actor_id] + radii[world.seed][other.actor_id] - 1e-6
+
+
 def test_wall_requires_body_clearance_not_just_a_center_point():
     scene = Scene()
     assert not _wall_clear((1, 1), (1, -1), .24, scene)
@@ -69,6 +113,28 @@ def test_stopping_on_partition_is_not_crossing_until_the_side_changes():
     assert _truth([actor]) == []
     crossing = replace(actor, floor_trajectory=actor.floor_trajectory[:-1] + ((1, 2.35, -1),))
     assert _truth([crossing])[0].timestamp_ms == pytest.approx(700)
+
+
+def test_repeated_body_lean_changes_projection_without_a_passage():
+    from smartcampus.passage.training.physical_worlds import project_body
+    from smartcampus.passage.training.worlds import installed_research_cameras
+
+    # Feet stay on one side while the upper body leans across the doorway.
+    actor, = simulate_goal_walkers([_walker(0, (2.35, .27), (2.35, .27))], seed=5, seconds=5)
+    first = articulated_actor_frame(actor, timestamp_ms=actor.start_ms + 175, style=MotionStyle("lean", vertical="lean"))
+    second = articulated_actor_frame(actor, timestamp_ms=actor.start_ms + 525, style=MotionStyle("lean", vertical="lean"))
+    assert first is not None and second is not None
+    assert first.center == second.center
+    assert first.keypoints[11:13] == second.keypoints[11:13]
+    assert first.keypoints[13:] == second.keypoints[13:]
+    assert abs(first.keypoints[0][1] - second.keypoints[0][1]) > .4
+    assert _truth([actor]) == []
+    camera = dict(installed_research_cameras())["inside"]
+    boxes = [project_body(camera, p.surface_points, scene=Scene()) for p in (first, second)]
+    # The near-lens body may enter or leave this view as it leans. Neither a
+    # changed box nor disappearing detector evidence is crossing truth.
+    assert any(box is not None for box in boxes)
+    assert boxes[0] != boxes[1]
 
 
 def test_dynamic_family_uses_existing_bbox_pose_and_tracker_path():

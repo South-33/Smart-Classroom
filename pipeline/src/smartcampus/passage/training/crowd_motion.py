@@ -23,6 +23,44 @@ class GoalWalker:
     destination: tuple[float, float]
     speed_m_s: float
     radius_m: float = 0.24
+    subsequent_destinations: tuple[tuple[float, float], ...] = ()
+    goal_dwell_s: float = 0.0
+
+
+class GoalMotionCollision(ValueError):
+    """A realized solver path violates coarse body or floor clearance."""
+
+
+def _paths_are_clear(tapes, walkers: Sequence[GoalWalker], floor) -> bool:
+    """Check swept disks before paths become boxes, pose or crossing truth."""
+    import numpy as np
+    import shapely
+
+    paths = {index: np.asarray(tape, dtype=np.float64) for index, tape in tapes.items()}
+    for index, path in paths.items():
+        if len(path) < 2:
+            continue
+        segments = shapely.linestrings(np.stack((path[:-1, 1:], path[1:, 1:]), axis=1))
+        if (not np.all(shapely.covers(floor, segments))
+                or np.any(shapely.distance(segments, floor.boundary) < walkers[index].radius_m - 1e-6)):
+            return False
+    for index, a in paths.items():
+        for other, b in paths.items():
+            if other <= index:
+                continue
+            count = min(len(a), len(b))
+            if count < 2:
+                continue
+            # All spawned paths end on the same simulator tick. Their common
+            # suffix gives simultaneous positions, including between steps.
+            relative = a[-count:, 1:] - b[-count:, 1:]
+            delta = np.diff(relative, axis=0)
+            fraction = np.clip(-np.sum(relative[:-1] * delta, axis=1)
+                               / np.maximum(1e-15, np.sum(delta * delta, axis=1)), 0, 1)
+            minimum_distance = np.linalg.norm(relative[:-1] + fraction[:, None] * delta, axis=1)
+            if np.any(minimum_distance < walkers[index].radius_m + walkers[other].radius_m - 1e-6):
+                return False
+    return True
 
 
 def scene_for_walkers(walkers: Sequence[GoalWalker], *, seed: int) -> Scene:
@@ -48,7 +86,7 @@ def scene_for_walkers(walkers: Sequence[GoalWalker], *, seed: int) -> Scene:
             continue
         if any(desk.min_x - w.radius_m - .03 < p[0] < desk.max_x + w.radius_m + .03
                and desk.min_y - w.radius_m - .03 < p[1] < desk.max_y + w.radius_m + .03
-               for w in walkers for p in (w.start, w.destination)):
+               for w in walkers for p in (w.start, w.destination, *w.subsequent_destinations)):
             continue
         if any(desk.min_x - .1 < other.max_x and desk.max_x + .1 > other.min_x
                and desk.min_y - .1 < other.max_y and desk.max_y + .1 > other.min_y for other in desks):
@@ -88,8 +126,9 @@ def simulate_goal_walkers(
     """Return bounded, jointly simulated trajectories with no identity repair.
 
     A person whose spawn is occupied waits to appear until space is available.
-    Reaching a goal means standing there, not disappearing. The horizon may end
-    before a trip completes; truth follows actual motion, never the destination.
+    Reaching a goal starts a bounded dwell before the next task, or leaves the
+    person standing after the final task. Goals never prescribe paths or labels.
+    The horizon may end before a trip completes; truth follows actual motion.
     """
     scene = scene or Scene()
     if not 1 <= len(walkers) <= 30 or not math.isfinite(seconds) or not 2 <= seconds <= 30:
@@ -105,13 +144,18 @@ def simulate_goal_walkers(
 
     rng = random.Random(seed)
     for w in walkers:
-        if (not all(math.isfinite(v) for v in (*w.start, *w.destination, w.speed_m_s, w.radius_m, w.actor.start_ms))
+        if (not all(math.isfinite(v) for v in (*w.start, *w.destination, w.speed_m_s, w.radius_m, w.actor.start_ms, w.goal_dwell_s))
                 or not .1 <= w.speed_m_s <= 4 or not .15 <= w.radius_m <= .4
-                or w.actor.start_ms < 0 or w.actor.scenario != "goal_walk"):
+                or w.actor.start_ms < 0 or w.actor.scenario != "goal_walk"
+                or not 0 <= w.goal_dwell_s <= 10 or len(w.subsequent_destinations) > 16):
             raise ValueError("goal walkers require finite positions, speed 0.1..4, radius 0.15..0.4 and nonnegative start")
-        if not _wall_clear(w.start, w.start, w.radius_m, scene) or not _wall_clear(w.destination, w.destination, w.radius_m, scene):
+        goals = (w.destination, *w.subsequent_destinations)
+        if any(len(p) != 2 or not all(math.isfinite(v) for v in p) for p in goals):
+            raise ValueError("goal destinations require finite floor coordinates")
+        if any(not _wall_clear(p, p, w.radius_m, scene) for p in (w.start, *goals)):
             raise ValueError("spawn/destination body overlaps the partition or room wall")
-        if ((w.start[1] - scene.partition_y) * (w.destination[1] - scene.partition_y) < 0
+        if (any((a[1] - scene.partition_y) * (b[1] - scene.partition_y) < 0
+                for a, b in zip((w.start, *goals), goals))
                 and scene.doorway_max_x - scene.doorway_min_x <= 2 * w.radius_m):
             raise ValueError("walker body cannot fit through doorway")
 
@@ -126,9 +170,13 @@ def simulate_goal_walkers(
     simulation = jps.Simulation(model=jps.CollisionFreeSpeedModelV3(), geometry=floor, dt=dt)
     journeys = []
     for w in walkers:
-        stage = simulation.add_waypoint_stage(w.destination, .08)
-        journeys.append((simulation.add_journey(jps.JourneyDescription([stage])), stage))
+        tasks = []
+        for destination in (w.destination, *w.subsequent_destinations):
+            stage = simulation.add_waypoint_stage(destination, .08)
+            tasks.append((simulation.add_journey(jps.JourneyDescription([stage])), stage))
+        journeys.append(tasks)
     active, tapes = {}, {}
+    goal_indexes, resume_at_ms = {}, {}
     order = list(range(len(walkers)))
     rng.shuffle(order)
     time_gaps = [rng.uniform(.45, .9) for _ in walkers]
@@ -150,21 +198,32 @@ def simulate_goal_walkers(
             if any(math.dist(w.start, simulation.agent(agent_id).position) < w.radius_m + walkers[other].radius_m + dt * (w.speed_m_s + walkers[other].speed_m_s) + .03
                    for other, agent_id in active.items()):
                 continue
-            journey, stage = journeys[index]
+            journey, stage = journeys[index][0]
             active[index] = simulation.add_agent(jps.CollisionFreeSpeedModelV3AgentParameters(
                 position=w.start, desired_speed=w.speed_m_s if timestamp >= w.actor.start_ms else 0.0, radius=w.radius_m,
                 journey_id=journey, stage_id=stage, time_gap=time_gaps[index], agent_buffer=.015))
             tapes[index] = []
+            goal_indexes[index] = 0
         for index, agent_id in active.items():
+            walker = walkers[index]
             agent = simulation.agent(agent_id)
-            agent.model.desired_speed = walkers[index].speed_m_s if timestamp >= walkers[index].actor.start_ms else 0.0
+            if index in resume_at_ms and timestamp >= resume_at_ms[index]:
+                goal_indexes[index] += 1
+                journey, stage = journeys[index][goal_indexes[index]]
+                simulation.switch_agent_journey(agent_id, journey, stage)
+                del resume_at_ms[index]
+            agent.model.desired_speed = walker.speed_m_s if timestamp >= walker.actor.start_ms and index not in resume_at_ms else 0.0
             tapes[index].append((timestamp, *agent.position))
-            if math.dist(agent.position, walkers[index].destination) < .08:
-                # Keep the person in the world after arrival. Removing them at
-                # the door would teach false disappearance/retirement evidence.
+            destination = (walker.destination, *walker.subsequent_destinations)[goal_indexes[index]]
+            if math.dist(agent.position, destination) < .08:
                 agent.model.desired_speed = 0.0
+                if goal_indexes[index] + 1 < len(journeys[index]) and index not in resume_at_ms:
+                    resume_at_ms[index] = timestamp + walker.goal_dwell_s * 1000
         if step < steps:
             simulation.iterate()
+
+    if not _paths_are_clear(tapes, walkers, floor):
+        raise GoalMotionCollision("simulated body overlaps another walker, a wall or furniture")
 
     output = []
     for index in sorted(tapes):
