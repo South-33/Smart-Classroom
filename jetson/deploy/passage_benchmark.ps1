@@ -42,6 +42,32 @@ if (-not $EvaluationArgs -or $EvaluationArgs.Count -eq 0) {
     throw "Pass synthetic evaluator arguments, for example --scene-crossing-model <model> --scale 0.02"
 }
 
+# Experimental checkpoints belong under output/. Stage the explicitly selected
+# file alongside source instead of requiring a copy into the production package.
+$modelIndex = [Array]::IndexOf($EvaluationArgs, "--scene-crossing-model")
+if ($modelIndex -lt 0 -or $modelIndex + 1 -ge $EvaluationArgs.Count) {
+    throw "Pass --scene-crossing-model followed by a checkpoint path inside the repository."
+}
+$modelArgument = $EvaluationArgs[$modelIndex + 1]
+$modelPath = [IO.Path]::GetFullPath($(if ([IO.Path]::IsPathRooted($modelArgument)) {
+    $modelArgument
+} else {
+    Join-Path $repoRoot $modelArgument
+}))
+$rootPrefix = $repoRoot.Path.TrimEnd([IO.Path]::DirectorySeparatorChar) + [IO.Path]::DirectorySeparatorChar
+if (-not $modelPath.StartsWith($rootPrefix, [StringComparison]::OrdinalIgnoreCase)) {
+    throw "The Passage benchmark checkpoint must be inside the repository."
+}
+if (-not (Test-Path -LiteralPath $modelPath -PathType Leaf)) {
+    throw "Passage benchmark checkpoint does not exist: $modelPath"
+}
+$modelRelative = $modelPath.Substring($rootPrefix.Length).Replace("\", "/")
+$EvaluationArgs[$modelIndex + 1] = $modelRelative
+$extraModel = @()
+if (-not $modelRelative.StartsWith("pipeline/src/smartcampus/", [StringComparison]::OrdinalIgnoreCase)) {
+    $extraModel = @($modelRelative)
+}
+
 if (-not $Output) {
     $stamp = Get-Date -Format "yyyyMMdd-HHmmss"
     $Output = "output/passage/jetson/current-runtime-$stamp.json"
@@ -88,7 +114,8 @@ try {
             pipeline/validation/reconstructions `
             $preparedRelative `
             config.json `
-            dev.ps1
+            dev.ps1 `
+            @extraModel
         if ($LASTEXITCODE -ne 0) {
             throw "Could not package the current Passage benchmark source."
         }
