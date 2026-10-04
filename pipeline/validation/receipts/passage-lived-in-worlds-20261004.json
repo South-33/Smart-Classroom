@@ -56,6 +56,16 @@
     "p059_rejected_movement_auxiliary": {
       "path": "output/passage/scene-crossing-p059-movement-auxiliary.pt",
       "sha256": "bbd589994027b9eb207a723767deb5f7df82ef45cf8e182d5c7c4316dc20044c"
+    },
+    "p060_rejected_calibration_control": {
+      "path": "output/passage/scene-crossing-p060-exit-calibration-control.pt",
+      "sha256": "492d84345c1d5255a0570cf11e32cd6fa14faa6afaa56df039dec7f3625de246",
+      "installed": false
+    },
+    "p061_development_exit_correction": {
+      "path": "output/passage/scene-crossing-p061-frozen-exit-residual.pt",
+      "sha256": "2a8eee575c5fdc3327151706be3ad882810a0b80596d17f786ba659f4769fe6b",
+      "installed": false
     }
   },
   "training": {
@@ -991,6 +1001,344 @@
       "p50": 766.848,
       "p95": 1167.8269999999993,
       "max": 2567.4389999999985
+    },
+    "p060_rejected_calibration_control": {
+      "overall": {
+        "ambiguous_emitted_events": 0,
+        "duplicates": 3,
+        "emitted_events": 238,
+        "f1": 0.836983,
+        "fn": 54,
+        "fp": 13,
+        "precision_on_reviewed_event_coverage": 0.92973,
+        "recall": 0.761062,
+        "tp": 172,
+        "truth_events": 226,
+        "unlabelled_emitted_events": 53,
+        "wrong_direction": 4
+      },
+      "true_positive_directions": {
+        "entry": 107,
+        "exit": 65
+      },
+      "gained": [
+        {
+          "session_id": "20260923_085835_7d36618b",
+          "event_id": "exit-00229800-00231667",
+          "direction": "exit"
+        },
+        {
+          "session_id": "20260923_090339_f1fc32d7",
+          "event_id": "exit-00031400-00034267",
+          "direction": "exit"
+        },
+        {
+          "session_id": "20260923_090435_ae250d5b",
+          "event_id": "exit-00132467-00135000",
+          "direction": "exit"
+        },
+        {
+          "session_id": "20260926_083147_f264d15d",
+          "event_id": "exit-00022067-00023133",
+          "direction": "exit"
+        },
+        {
+          "session_id": "20260926_095952_0f954166",
+          "event_id": "exit-00023133-00024333",
+          "direction": "exit"
+        },
+        {
+          "session_id": "20260926_100059_24f86057",
+          "event_id": "exit-00009600-00011667",
+          "direction": "exit"
+        },
+        {
+          "session_id": "20260929_085735_151476de",
+          "event_id": "exit-00039000-00040867",
+          "direction": "exit"
+        },
+        {
+          "session_id": "20260929_102235_7652d850",
+          "event_id": "exit-00171667-00173067",
+          "direction": "exit"
+        }
+      ],
+      "lost": [
+        {
+          "session_id": "20260923_100938_e11c0284",
+          "event_id": "exit-00005867-00007400",
+          "direction": "exit"
+        },
+        {
+          "session_id": "20260928_152835_778c690d",
+          "event_id": "exit-00176000-00177067",
+          "direction": "exit"
+        },
+        {
+          "session_id": "20260928_165235_1714c7e5",
+          "event_id": "exit-00119000-00121133",
+          "direction": "exit"
+        },
+        {
+          "session_id": "20260929_102235_7652d850",
+          "event_id": "exit-00214667-00216400",
+          "direction": "exit"
+        },
+        {
+          "session_id": "20261001_083435_7351d296",
+          "event_id": "exit-00274667-00276067",
+          "direction": "exit"
+        },
+        {
+          "session_id": "20261001_084619_65b805df",
+          "event_id": "exit-00004667-00006067",
+          "direction": "exit"
+        },
+        {
+          "session_id": "20261001_100435_aff2beb5",
+          "event_id": "exit-00234000-00235067",
+          "direction": "exit"
+        }
+      ],
+      "gained_by_direction": {
+        "exit": 8
+      },
+      "lost_by_direction": {
+        "exit": 7
+      },
+      "hard_sessions": [
+        {
+          "session_id": "20260923_085835_7d36618b",
+          "metrics": {
+            "ambiguous_emitted_events": 0,
+            "duplicates": 0,
+            "emitted_events": 6,
+            "f1": 0.5,
+            "fn": 3,
+            "fp": 1,
+            "precision_on_reviewed_event_coverage": 0.666667,
+            "recall": 0.4,
+            "tp": 2,
+            "truth_events": 5,
+            "unlabelled_emitted_events": 3,
+            "wrong_direction": 1
+          }
+        },
+        {
+          "session_id": "20260926_083147_f264d15d",
+          "metrics": {
+            "ambiguous_emitted_events": 0,
+            "duplicates": 0,
+            "emitted_events": 10,
+            "f1": 0.545454,
+            "fn": 4,
+            "fp": 1,
+            "precision_on_reviewed_event_coverage": 0.75,
+            "recall": 0.428571,
+            "tp": 3,
+            "truth_events": 7,
+            "unlabelled_emitted_events": 6,
+            "wrong_direction": 1
+          }
+        },
+        {
+          "session_id": "20260929_102235_7652d850",
+          "metrics": {
+            "ambiguous_emitted_events": 0,
+            "duplicates": 0,
+            "emitted_events": 12,
+            "f1": 0.526316,
+            "fn": 9,
+            "fp": 0,
+            "precision_on_reviewed_event_coverage": 1.0,
+            "recall": 0.357143,
+            "tp": 5,
+            "truth_events": 14,
+            "unlabelled_emitted_events": 7,
+            "wrong_direction": 0
+          }
+        }
+      ],
+      "source_report_sha256": "fef8d88a37315185e681273b9fb0d74f96bf02ad444793db8f1ce54923ea01fb"
+    },
+    "p061_development_exit_correction": {
+      "overall": {
+        "ambiguous_emitted_events": 0,
+        "duplicates": 4,
+        "emitted_events": 233,
+        "f1": 0.848193,
+        "fn": 50,
+        "fp": 13,
+        "precision_on_reviewed_event_coverage": 0.931217,
+        "recall": 0.778761,
+        "tp": 176,
+        "truth_events": 226,
+        "unlabelled_emitted_events": 44,
+        "wrong_direction": 4
+      },
+      "true_positive_directions": {
+        "entry": 107,
+        "exit": 69
+      },
+      "gained": [
+        {
+          "session_id": "20260923_085835_7d36618b",
+          "event_id": "exit-00229800-00231667",
+          "direction": "exit"
+        },
+        {
+          "session_id": "20260923_085835_7d36618b",
+          "event_id": "exit-00285133-00287467",
+          "direction": "exit"
+        },
+        {
+          "session_id": "20260923_090339_f1fc32d7",
+          "event_id": "exit-00031400-00034267",
+          "direction": "exit"
+        },
+        {
+          "session_id": "20260923_090339_f1fc32d7",
+          "event_id": "exit-00033400-00035267",
+          "direction": "exit"
+        },
+        {
+          "session_id": "20260926_083147_f264d15d",
+          "event_id": "exit-00022067-00023133",
+          "direction": "exit"
+        },
+        {
+          "session_id": "20260926_100059_24f86057",
+          "event_id": "exit-00009600-00011667",
+          "direction": "exit"
+        },
+        {
+          "session_id": "20260929_084635_5a16453e",
+          "event_id": "exit-00168667-00170733",
+          "direction": "exit"
+        },
+        {
+          "session_id": "20260929_084635_5a16453e",
+          "event_id": "exit-00241000-00242733",
+          "direction": "exit"
+        },
+        {
+          "session_id": "20260929_085735_151476de",
+          "event_id": "exit-00039000-00040867",
+          "direction": "exit"
+        },
+        {
+          "session_id": "20260929_102235_7652d850",
+          "event_id": "exit-00171667-00173067",
+          "direction": "exit"
+        },
+        {
+          "session_id": "20260929_102235_7652d850",
+          "event_id": "exit-00185667-00187400",
+          "direction": "exit"
+        },
+        {
+          "session_id": "20261001_103435_eea4e230",
+          "event_id": "exit-00106667-00108067",
+          "direction": "exit"
+        }
+      ],
+      "lost": [
+        {
+          "session_id": "20260923_100938_e11c0284",
+          "event_id": "exit-00005867-00007400",
+          "direction": "exit"
+        },
+        {
+          "session_id": "20260923_100938_e11c0284",
+          "event_id": "exit-00014067-00015667",
+          "direction": "exit"
+        },
+        {
+          "session_id": "20260928_152835_778c690d",
+          "event_id": "exit-00176000-00177067",
+          "direction": "exit"
+        },
+        {
+          "session_id": "20260928_165235_1714c7e5",
+          "event_id": "exit-00119000-00121133",
+          "direction": "exit"
+        },
+        {
+          "session_id": "20260929_102235_7652d850",
+          "event_id": "exit-00220000-00221733",
+          "direction": "exit"
+        },
+        {
+          "session_id": "20261001_084619_65b805df",
+          "event_id": "exit-00004667-00006067",
+          "direction": "exit"
+        },
+        {
+          "session_id": "20261001_100435_aff2beb5",
+          "event_id": "exit-00017333-00018400",
+          "direction": "exit"
+        }
+      ],
+      "gained_by_direction": {
+        "exit": 12
+      },
+      "lost_by_direction": {
+        "exit": 7
+      },
+      "hard_sessions": [
+        {
+          "session_id": "20260923_085835_7d36618b",
+          "metrics": {
+            "ambiguous_emitted_events": 0,
+            "duplicates": 0,
+            "emitted_events": 6,
+            "f1": 0.666667,
+            "fn": 2,
+            "fp": 1,
+            "precision_on_reviewed_event_coverage": 0.75,
+            "recall": 0.6,
+            "tp": 3,
+            "truth_events": 5,
+            "unlabelled_emitted_events": 2,
+            "wrong_direction": 1
+          }
+        },
+        {
+          "session_id": "20260926_083147_f264d15d",
+          "metrics": {
+            "ambiguous_emitted_events": 0,
+            "duplicates": 0,
+            "emitted_events": 9,
+            "f1": 0.545454,
+            "fn": 4,
+            "fp": 1,
+            "precision_on_reviewed_event_coverage": 0.75,
+            "recall": 0.428571,
+            "tp": 3,
+            "truth_events": 7,
+            "unlabelled_emitted_events": 5,
+            "wrong_direction": 1
+          }
+        },
+        {
+          "session_id": "20260929_102235_7652d850",
+          "metrics": {
+            "ambiguous_emitted_events": 0,
+            "duplicates": 0,
+            "emitted_events": 12,
+            "f1": 0.6,
+            "fn": 8,
+            "fp": 0,
+            "precision_on_reviewed_event_coverage": 1.0,
+            "recall": 0.428571,
+            "tp": 6,
+            "truth_events": 14,
+            "unlabelled_emitted_events": 6,
+            "wrong_direction": 0
+          }
+        }
+      ],
+      "source_report_sha256": "3ade4423aca5000ef7c8498e3aa3f39f76f619aaad705b1c0168ac0a7079fc18"
     }
   },
   "diagnosis": {
@@ -1156,7 +1504,7 @@
         "selected_dev_loss": 0.3308274745941162
       }
     },
-    "next_shot": "All current shots are complete and rejected except the generation speedup. Next reconstruct crowded streams with jointly matched body crop, uncertain pose estimates, destination history, handoff and persistent model-visible background population; retain the P048 curriculum and entry behavior. A direction-specific learned correction is another hypothesis if a reproduced score failure justifies it. No claim that extra context, more fixed epochs or a movement auxiliary head solves the current gap.",
+    "next_shot": "P061 is a modest development gain with the entry function preserved, not a production result. Keep P048 installed and compare both frozen candidates. The combined high-confidence/large-box/uncertain-hip pattern is still rare in generated inputs. Test physical mount clearance beyond the jamb together with near-door tasks, coherent body footprint/proportions, observation continuity and handoff; compare truth-owned joint coverage and matched independent activity before scaling. Do not repeat centroid densification/head-surface fixes as an explanation for width, assume longer context from total recording crossings, or select settings on real labels.",
     "near_sensor_envelope": {
       "scope": "Real observations diagnose synthetic realism only, never optimizer, epoch choice or threshold calibration.",
       "review_owned_near_frames": 20839,
@@ -2476,6 +2824,47 @@
         "Synthetic physical truth includes unobservable crossings. These are data coverage statistics, not predicted model counts."
       ],
       "lesson": "All 952 P048 worlds contain at most three physical crossings; its 368 native goal worlds contain at most two. Real reviewed recordings contain up to fourteen, but the local 6.3-second maximum is four, not fourteen. Burst coverage matters together with saturated background populations and observable motion; these statistics do not establish that a longer neural context is required."
+    },
+    "joint_feature_coverage": {
+      "condition": "Near height>=0.5 and bottom>=0.9; large width>=0.5 and height>=0.75; detector confidence>=0.75; mean hip confidence<=0.05.",
+      "original_actual_training_inside": {
+        "worlds": 952,
+        "worlds_with_at_least_five_joint_samples": 2,
+        "near_samples": 21978,
+        "joint_samples": 23
+      },
+      "fresh_close_body_development_inside": {
+        "worlds": 80,
+        "worlds_with_at_least_five_joint_samples": 2,
+        "near_samples": 7432,
+        "joint_samples": 51
+      },
+      "reviewed_truth_owned_inside": {
+        "two_hard_recordings_crossings": 12,
+        "crossings_with_at_least_five_joint_samples": 11,
+        "three_hard_recordings_crossings": 26,
+        "three_hard_recordings_joint_crossings": 14,
+        "p048_joint_crossings_matched": 4,
+        "p061_joint_crossings_matched": 6
+      },
+      "interpretation": "The actual training distribution almost omits a combined near-body pattern common in these inspected real exits. Marginal box/hip improvements still leave that pattern rare. This supports further reconstruction before volume alone; it does not isolate the causal failure or measure pose accuracy.",
+      "limits": "Real records are truth-owned crossers in three previously inspected hard recordings. Synthetic records cover every admitted live person, including controls, at the 20Hz feature clock. These different populations are not an estimated domain-distance or joint accuracy measure. At least five samples is cumulative, not necessarily consecutive. The three real recordings were previously inspected development cases; neither this condition nor their data entered an optimizer or operating-setting search."
+    },
+    "combined_task_reconstruction": {
+      "question": "Reconstruct body crop, uncertain hips, motion history, camera handoff and a persistent crowd together.",
+      "physical_policy": "Existing JuPedSim goals; narrow pedestrian radius, taller walkers, bounded upward inside optics and milder whole-world detector stress, with independent activity controls. No real trajectories/feature rows replayed.",
+      "outcome": "Closer body/hip marginals and fixed-model misses in a two-exit task and a four-person exit stream were reproduced. Joint coverage, uncapped population and destination history remain incomplete.",
+      "rejected_observation_alternatives": [
+        "Denser centroid rays barely widen boxes.",
+        "Connected head/neck surface increases crop height with little width change; sample-count visibility/confidence also change.",
+        "Exposed-head rectangular occlusion changed visible population only slightly.",
+        "Mean-joint pose candidate confidence is an inaccurate object-confidence assumption, but it affects only a small matcher tie breaker; it is not established as a major cause."
+      ],
+      "surface_probe_p048_confusion_all_three_variants": {
+        "tp": 7,
+        "fp": 0,
+        "fn": 1
+      }
     }
   },
   "generator_efficiency": {
@@ -2704,7 +3093,49 @@
       "mean_ms": 7,
       "p95_ms": 10
     },
-    "shared_capacity_evidence": "pipeline/validation/receipts/passage-goal-worlds-20261004.json"
+    "shared_capacity_evidence": "pipeline/validation/receipts/passage-goal-worlds-20261004.json",
+    "p061_off_path": {
+      "model_sha256": "2a8eee575c5fdc3327151706be3ad882810a0b80596d17f786ba659f4769fe6b",
+      "worlds": 32,
+      "max_camera_population": 13,
+      "worker_compute_ms": {
+        "ordinary": {
+          "count": 5835,
+          "mean": 2.2934,
+          "p50": 2.6412,
+          "p95": 3.7094,
+          "p99": 4.0862,
+          "max": 8.1694
+        },
+        "crowded": {
+          "count": 3823,
+          "mean": 3.2286,
+          "p50": 3.6118,
+          "p95": 4.5198,
+          "p99": 4.9604,
+          "max": 6.3548
+        },
+        "over_budget": {
+          "count": 1512,
+          "mean": 3.4456,
+          "p50": 3.8927,
+          "p95": 4.7002,
+          "p99": 4.9858,
+          "max": 5.6254
+        }
+      },
+      "timing_scope": "observe both cameras, feature building, forward, settlement and snapshot; excludes tape IO, worker queue and first 20 batches per world; runs beside live services",
+      "live_after_benchmark": {
+        "health": "PASS",
+        "all_five_services": "active",
+        "restart_counts": 0,
+        "camera_a_fps": 30,
+        "camera_b_fps": 30,
+        "available_memory_gib": 3.5,
+        "inside_vision": "DEGRADED: dark inside view; therefore not representative of busy live perception or enrollment"
+      },
+      "live_configuration": "P048 unchanged; no deployment/service restart."
+    }
   },
   "verification": {
     "tests": {
@@ -2951,6 +3382,22 @@
         "pipeline/src/smartcampus/person/yolo_pose_grid.py": "df5c4460721638f79ce17f22b4fd9573909f36d876746886c299836f3af404e4",
         "pipeline/src/smartcampus/types.py": "88079f9f548dc057f465236328c772246726a3c77a6ae2358feb1acc1e265dec"
       }
+    },
+    "p061_trained_contract": {
+      "checkpoint_sha256": "2a8eee575c5fdc3327151706be3ad882810a0b80596d17f786ba659f4769fe6b",
+      "base_weight_identity": true,
+      "entry_logit_bit_identity": true,
+      "batch_step_max_error": 1.6689300537109375e-06,
+      "parameters": 212584,
+      "residual_exit_weight_norm": 0.4812659025192261
+    },
+    "off_path_checkpoint_harness": {
+      "existing_off_path_pytest": "1 passed, 20 deselected",
+      "existing_external_path_rejected_before_preparation": true,
+      "missing_repository_model_rejected_before_preparation": true,
+      "absolute_output_checkpoint_normalized_and_packaged": true,
+      "remote_checkpoint_sha256": "2a8eee575c5fdc3327151706be3ad882810a0b80596d17f786ba659f4769fe6b",
+      "helper_sha256": "cebf79c38ff29b1fcfdd476167a8209a59b7176bf97ba57fe27f1801d8b2cdf7"
     }
   },
   "execution_sources": {
@@ -3221,6 +3668,58 @@
       "pipeline/src/smartcampus/person/yolo_pose_frame.py": "67ff09b2accf2caa9e44031baed05c827d99a7d4ebf8da1e90fc072524301b2c",
       "pipeline/src/smartcampus/person/yolo_pose_grid.py": "df5c4460721638f79ce17f22b4fd9573909f36d876746886c299836f3af404e4",
       "pipeline/src/smartcampus/types.py": "88079f9f548dc057f465236328c772246726a3c77a6ae2358feb1acc1e265dec"
+    },
+    "p060_p061_and_joint_tracking_diagnosis": {
+      "owner_sources": {
+        "pipeline/src/smartcampus/passage/__init__.py": "990d1776ac5fdbe08c90c30e1c1050a23c16959cd5620b9ef9b52ab4f1d1dd08",
+        "pipeline/src/smartcampus/passage/features.py": "b96b15a921fb5fb85b8287f6edf8a41694419a96afa708da9d51b8a80ea20326",
+        "pipeline/src/smartcampus/passage/scene_crossing.py": "35e9267d857bb519a317b012c96f4a521168e60b6f36d04819200d3d53f53f21",
+        "pipeline/src/smartcampus/passage/settlement.py": "d15a27aef186c56d570e8a4ce0970048f73979f24da448fb7ae595abd8e33cb9",
+        "pipeline/src/smartcampus/passage/track_sequence.py": "8e3e89450bb70855e3f4c1225eb359494cc4fc948147b0f421225ad634104370",
+        "pipeline/src/smartcampus/passage/training/__init__.py": "658d9ab25e69b75846a457ea1d2338fb861660d7679bcf45f9130480b95039b7",
+        "pipeline/src/smartcampus/passage/training/__main__.py": "773c5b4112be3fc0a173c66051314cc124cafe2e463a88d681e9cd836c51d122",
+        "pipeline/src/smartcampus/passage/training/crowd_motion.py": "e40ef8533356d33b1e830f50208440850f80eb963fe6ae8b06f4e6ec0e3f6a73",
+        "pipeline/src/smartcampus/passage/training/crowded_worlds.py": "6a57f640fd7b577d9fd8bcfab284463c5b98e0249151b0b6f52c2947e74d2fa3",
+        "pipeline/src/smartcampus/passage/training/curriculum.py": "2f2ccefa7529ae525b42d9eba7a2e8aa7c44759382cb1848923569727415d33f",
+        "pipeline/src/smartcampus/passage/training/event_diagnostics.py": "f350a56918a713e2d61aa7cbe9b223be50a9d9a25625d2e05953a9a6740ce026",
+        "pipeline/src/smartcampus/passage/training/failure_reconstruction.py": "aea04e9aaabc880b50eb6da0e6f077d48d0ef3996388e4602b47d7228da63026",
+        "pipeline/src/smartcampus/passage/training/geometry.py": "14739ef1d88e5aab4b8ee06eb191eac9622764a8e8a64831aab7ba0de066f83b",
+        "pipeline/src/smartcampus/passage/training/installed_benchmark.py": "79110ec8f18642910b0931c2faf25da6dd849ff3b6445e89bbe46e36df3f6c73",
+        "pipeline/src/smartcampus/passage/training/installed_evaluation.py": "7af39aadd493d5d0a9c5d77b877ac3552b75b9d86c65924457c3afc6ba2d641e",
+        "pipeline/src/smartcampus/passage/training/installed_replay.py": "8ff4a63218c43bc8c6bb445bd6997d9a8062d971470042790da309eee85cb739",
+        "pipeline/src/smartcampus/passage/training/metrics.py": "11aea953213da09f750422bb676de01105b9cfbfd7cdea62d2d096ccf4acc0b0",
+        "pipeline/src/smartcampus/passage/training/motion.py": "a827c6a38d24791772ab9d5480b9702a87132066016f9e208b854483b9e020c2",
+        "pipeline/src/smartcampus/passage/training/physical_worlds.py": "90729cad9442f5aba8c0cc08eb3c2dc9ff9382c3ef5c85d38c2302fec31552ed",
+        "pipeline/src/smartcampus/passage/training/recording_evidence.py": "6b983e209defc88fd5d21b2c7fb0b5662833431598877f64d055d3e5433136c4",
+        "pipeline/src/smartcampus/passage/training/resource_policy.py": "44bcdbbedf3b2e288666699f83a0cb60f7f2c96274b5882100504e4b7502a50f",
+        "pipeline/src/smartcampus/passage/training/runtime_replay.py": "172b691a0db4bec6a478641ef0709557a2e7c872c30c553fea937d89cb573328",
+        "pipeline/src/smartcampus/passage/training/runtime_tape.py": "0fad33fa840ae6d638a16924ad604c63e0420f53e89dfac8042201540ecf54b8",
+        "pipeline/src/smartcampus/passage/training/scene_crossing.py": "39c3f7c9649880616d2f03c74a06da0c7bf8ac094a27bc6493c21aae62f2db21",
+        "pipeline/src/smartcampus/passage/training/source_binding.py": "0a93942fde28319333ceb1ba9a605460b820dfcbba5addcc07015a9ab4a9c495",
+        "pipeline/src/smartcampus/passage/training/synthetic.py": "da9dd0a9b92f2a5dea6b7e3c2baee520c0f76981f37c09fde3f2a794aa847697",
+        "pipeline/src/smartcampus/passage/training/synthetic_runtime_evaluation.py": "e34164cfd2890153d7ba0a5b032b2d51862191d5195fe27a10ac60b5f6a1db89",
+        "pipeline/src/smartcampus/passage/training/timing.py": "f0f5c149b9cb4d7190a4c9680ea2ac7bca2c7d7f06403b801b2296b579bfc9ae",
+        "pipeline/src/smartcampus/passage/training/train.py": "42839f9ee721b3611a387f3ab8d328ce00bc84e66c853989bac2199ea9ae5175",
+        "pipeline/src/smartcampus/passage/training/worlds.py": "c6037d9c342780aeb2c240527a50991e82daf7c7ff1ed37c8275a6873310ab3b",
+        "pipeline/src/smartcampus/person/__init__.py": "0694f4ef07b6fbd150bde0f86eeeb6c012a38afcd8ea3403f419a021a5001a73",
+        "pipeline/src/smartcampus/person/body_pose.py": "2f08bf33d5f23c9356025ed895853f036022c0a3840d2b7ec83950308ae97e34",
+        "pipeline/src/smartcampus/person/fasttrack.yaml": "0d121e949e4ed4ed413e683eda3ab3f88e6155ad6a52130eb7be6a10a1932abd",
+        "pipeline/src/smartcampus/person/pose.py": "a53321facde7987b66aff2b3c46f570c54ef46cda0bb804313d456ef369b5b26",
+        "pipeline/src/smartcampus/person/rtmpose_topdown.py": "56a0a87738a86683f0c36b495bd60934bf9c5c8cefab034a34d1bf50b07c1229",
+        "pipeline/src/smartcampus/person/sfsort.yaml": "ac7091404b1d6f154e17988c86430acfde1221e5efcf9de37ea99a5cbc67099c",
+        "pipeline/src/smartcampus/person/sfsort_adapter.py": "41c7283b0ab882243a7bf47d2d1727abe9492690d62eb0a33a21837ca022af71",
+        "pipeline/src/smartcampus/person/topdown_pose.py": "fc9509cd35524cd4dc17f94175d5060ff10ee9c353819fceb51224dcf220936a",
+        "pipeline/src/smartcampus/person/ultralytics_batched.py": "32f433b1663a0d06640a331ed42cc9cb0fabca21f531a80c7f8c38f13e81ba10",
+        "pipeline/src/smartcampus/person/ultralytics_tracker.py": "21cae5f0dda2372d5367656c6987a71c6c37dfbdc71f4afc887b078b24a6a788",
+        "pipeline/src/smartcampus/person/vendor/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "pipeline/src/smartcampus/person/vendor/sfsort.py": "70552864b400b1037272afd796945ba89785783597966d835aebb1548462d0e2",
+        "pipeline/src/smartcampus/person/yolo_pose_frame.py": "67ff09b2accf2caa9e44031baed05c827d99a7d4ebf8da1e90fc072524301b2c",
+        "pipeline/src/smartcampus/person/yolo_pose_grid.py": "df5c4460721638f79ce17f22b4fd9573909f36d876746886c299836f3af404e4",
+        "pipeline/src/smartcampus/types.py": "88079f9f548dc057f465236328c772246726a3c77a6ae2358feb1acc1e265dec"
+      },
+      "prototype_source_snapshot": "output/passage/improvement-20261004-joint-tracking-experiment-sources.json",
+      "prototype_source_snapshot_sha256": "01af66bb9ac4eb3ca116200c9715b26f5e3e0a1a2116ebaefd6d9836de38d1cc",
+      "benchmark_settings_frozen_before_real_replay": true
     }
   },
   "evidence": [
@@ -3551,6 +4050,54 @@
     {
       "path": "output/passage/improvement-20261004-movement-auxiliary-diff.json",
       "sha256": "2cfbd8ae33ad86740341531e3ded54f6d704c491f9126fa1e022bbb9716133e3"
+    },
+    {
+      "path": "output/passage/improvement-20261004-surface-sampling-probe.json",
+      "sha256": "cd0f714822da1abbac91c93d6244b552f3433ee5d3c6c840c70b37206c8f493b"
+    },
+    {
+      "path": "output/passage/improvement-20261004-combined-goal-probe.json",
+      "sha256": "dca79b80ee86264db5c31105b37df9c2da8cc2da9329adb0019d0f3805dd886e"
+    },
+    {
+      "path": "output/passage/improvement-20261004-joint-feature-coverage.json",
+      "sha256": "aa2f18589f4753fc7257f10fc57db13e598104bdad1da380a46996b9f2a875c8"
+    },
+    {
+      "path": "output/passage/improvement-20261004-exit-calibration-control-train.json",
+      "sha256": "e5e6026d6a19db6260ddf32bff32874b972b2e9d11b8ec25fd12c9b1d21684c5"
+    },
+    {
+      "path": "output/passage/improvement-20261004-frozen-exit-residual-train.json",
+      "sha256": "f7cc42812bd6d24f65958dd961d89a6baaf27170eb351448b0cac2c86d5412e7"
+    },
+    {
+      "path": "output/passage/improvement-20261004-frozen-exit-benchmark-plan.json",
+      "sha256": "6bb916d9029a321451e62cf5a716747cb701ebb1286a209590d56280f0cc9338"
+    },
+    {
+      "path": "output/passage/improvement-20261004-exit-calibration-control-real.json",
+      "sha256": "fef8d88a37315185e681273b9fb0d74f96bf02ad444793db8f1ce54923ea01fb"
+    },
+    {
+      "path": "output/passage/improvement-20261004-frozen-exit-residual-real.json",
+      "sha256": "3ade4423aca5000ef7c8498e3aa3f39f76f619aaad705b1c0168ac0a7079fc18"
+    },
+    {
+      "path": "output/passage/improvement-20261004-frozen-exit-diff.json",
+      "sha256": "476152bc3c5b0341f862fe8033ee60c046562c9a9dd0b87621ebe0c4a3141e32"
+    },
+    {
+      "path": "output/passage/improvement-20261004-connected-body-surface-probe.json",
+      "sha256": "b7ac047a2406576d67c6a93bbe3826c05c49fe713a083e47f69bc7eeaea1df30"
+    },
+    {
+      "path": "output/passage/improvement-20261004-jetson-p061.json",
+      "sha256": "bbf91ea77553f6354fb7ba4f00182ca5e11172fc672920fb42c9a9678c51a2eb"
+    },
+    {
+      "path": "output/passage/improvement-20261004-joint-tracking-experiment-sources.json",
+      "sha256": "01af66bb9ac4eb3ca116200c9715b26f5e3e0a1a2116ebaefd6d9836de38d1cc"
     }
   ],
   "cleanup": {
@@ -3578,7 +4125,8 @@
       "completed_source_snapshots": "Uncertain-pose and movement-auxiliary source JSON artifacts preserve completed experiments.",
       "temporary_executables": "Finished ignored diagnostic scripts remain; the earlier automatic-review deletion rejection is preserved and has not been bypassed.",
       "active_models": "Configured P048 remains the only live Passage model; rejected outputs are ignored development artifacts."
-    }
+    },
+    "joint_tracking_experiments": "Finished sources are frozen in an inert source snapshot. P061 and reusable synthetic caches remain under ignored output for continued development. No rejected production route was added. Earlier policy-denied scratch targets remain untouched; no deletion workaround was used."
   },
   "follow_up_experiments": [
     {
@@ -5490,6 +6038,74 @@
         "url": "https://arxiv.org/abs/1503.02531",
         "scope": "Soft-target knowledge distillation supports the principle of transferring an offline teacher into a deployable model. This training-only movement readout is our hypothesis, not a claimed reproduction or established Passage improvement."
       }
+    },
+    {
+      "id": "p060",
+      "question": "Can synthetic-only asymmetric exit calibration solve the transfer gap while entry settings remain fixed?",
+      "decision": "rejected",
+      "real": {
+        "tp": 172,
+        "fp": 13,
+        "fn": 54,
+        "entry_tp": 107,
+        "exit_tp": 65,
+        "gained_exits": 8,
+        "lost_exits": 7
+      },
+      "reason": "Net one crossing and one extra false event, with substantially more unlabelled emits. Not a meaningful retained improvement."
+    },
+    {
+      "id": "p061",
+      "question": "Can a compact frozen-base exit residual learn the coupled procedural observations while preserving entries?",
+      "decision": "retain_development_candidate_not_deployed",
+      "training": {
+        "synthetic_only": true,
+        "real_rows_used_for_training_selection_calibration": false,
+        "train_worlds": 1192,
+        "train_ticks": 283925,
+        "physical_truth_crossings": 1341,
+        "observable_crossings": 1238,
+        "dev_worlds": 432,
+        "dev_ticks": 102909,
+        "dev_crossings": 480,
+        "parameters": 212584,
+        "trainable_parameters": 3236,
+        "epochs": 32,
+        "selected_epoch": 13,
+        "selected_dev_focal_plus_preservation": 0.006413697269174837,
+        "source_preservation_weight": 0.05,
+        "entry_weights_and_logits_bit_identical": true,
+        "entry_thresholds_and_shared_prominence_fixed": true,
+        "thresholds": [
+          [
+            0.45,
+            0.45
+          ],
+          [
+            0.55,
+            0.55
+          ]
+        ],
+        "prominence": 0.25,
+        "synthetic_selected_confusion": {
+          "tp": 389,
+          "fp": 18,
+          "fn": 91
+        }
+      },
+      "real": {
+        "tp": 176,
+        "fp": 13,
+        "fn": 50,
+        "entry_tp": 107,
+        "exit_tp": 69,
+        "gained_exits": 12,
+        "lost_exits": 7,
+        "duplicates": 4,
+        "wrong_direction": 4,
+        "unlabelled_emits": 44
+      },
+      "reason": "All 107 matched entries and entry error categories are preserved. Net five exits at the cost of one added exit duplicate; precision slightly decreases. The inspected development gain is useful for continued direction-specific experiments, insufficient to justify replacing the installed pilot yet."
     }
   ]
 }
