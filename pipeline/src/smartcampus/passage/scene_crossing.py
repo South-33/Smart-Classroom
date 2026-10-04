@@ -197,6 +197,7 @@ class SceneCrossingStepState:
     kernel: Any = None
     adapter_block_inputs: tuple[deque[torch.Tensor], ...] = ()
     timed_block_inputs: tuple[deque[tuple[float, torch.Tensor]], ...] = ()
+    direction_state: tuple[torch.Tensor, torch.Tensor] | None = None
 
 
 class _SceneCrossingStepKernel(nn.Module):
@@ -391,6 +392,80 @@ class SceneCrossingModel(nn.Module):
         for history, layer_input in zip(state.block_inputs, inputs.unbind(), strict=True):
             history.append(layer_input.detach())
         return value
+
+
+class _SceneCrossingDirectionalStepKernel(nn.Module):
+    """Advance both functions and their causal rings in one compiled call."""
+
+    def __init__(self, model: SceneCrossingDirectionalModel) -> None:
+        super().__init__()
+        self.entry = _SceneCrossingStepKernel(model)
+        self.exit = _SceneCrossingStepKernel(model.exit_expert)
+        self.history_size = 2 * max(model.DILATIONS)
+        self.register_buffer("layers", torch.arange(len(model.DILATIONS)).unsqueeze(-1))
+        self.register_buffer("delays", torch.tensor([(2 * d, d) for d in model.DILATIONS]))
+
+    def forward(self, people, people_mask, camera_meta, history, index):
+        taps = history[:, self.layers, (index - self.delays) % self.history_size, :]
+        entry, entry_inputs = self.entry(people, people_mask, camera_meta, taps[0])
+        exit, exit_inputs = self.exit(people, people_mask, camera_meta, taps[1])
+        logits = torch.stack((
+            self.entry.model.head(entry).reshape(len(DIRECTIONS), len(EVENT_LANES))[0],
+            self.exit.model.head(exit).reshape(len(DIRECTIONS), len(EVENT_LANES))[1],
+        ))
+        history[:, :, index, :] = torch.stack((entry_inputs, exit_inputs))
+        return logits, history, (index + 1) % self.history_size
+
+
+class SceneCrossingDirectionalModel(SceneCrossingModel):
+    """Keep independently learned entry and exit functions in one runtime.
+
+    Both branches see the same paired-camera features and keep bounded causal
+    state. Their logits feed the existing single decoder and settlement owner.
+    """
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.exit_expert = SceneCrossingModel()
+
+    def forward(
+        self, people: torch.Tensor, people_mask: torch.Tensor,
+        camera_meta: torch.Tensor, lifecycle_events: torch.Tensor | None = None,
+    ) -> torch.Tensor:
+        entry = super().forward(people, people_mask, camera_meta, lifecycle_events)
+        exit = self.exit_expert(people, people_mask, camera_meta, lifecycle_events)
+        return torch.stack((entry[..., 0, :], exit[..., 1, :]), dim=-2)
+
+    def new_step_state(self) -> SceneCrossingStepState:
+        reference = self.person[0].weight
+        history = reference.new_zeros((2, len(self.temporal), 2 * max(self.DILATIONS), JOINT_DIM))
+        index = torch.zeros((), dtype=torch.long, device=reference.device)
+        with torch.inference_mode():
+            kernel = torch.jit.freeze(torch.jit.trace(
+                _SceneCrossingDirectionalStepKernel(self).eval(),
+                (
+                    reference.new_zeros((len(CAMERA_ROLES), MAX_PEOPLE, PERSON_DIM)),
+                    torch.zeros((len(CAMERA_ROLES), MAX_PEOPLE), dtype=torch.bool, device=reference.device),
+                    reference.new_zeros((len(CAMERA_ROLES), CAMERA_META_DIM)),
+                    history.clone(), index.clone(),
+                ),
+                check_trace=False,
+            ))
+        return SceneCrossingStepState(block_inputs=(), kernel=kernel,
+                                      direction_state=(history, index))
+
+    def forward_step(
+        self, people: torch.Tensor, people_mask: torch.Tensor,
+        camera_meta: torch.Tensor, state: SceneCrossingStepState,
+        lifecycle_events: torch.Tensor | None = None, *,
+        timestamp_ms: float | None = None,
+    ) -> torch.Tensor:
+        del lifecycle_events, timestamp_ms
+        if state.direction_state is None:
+            raise ValueError("directional scene model requires entry and exit state")
+        logits, history, index = state.kernel(people, people_mask, camera_meta, *state.direction_state)
+        state.direction_state = (history, index)
+        return logits
 
 
 class SceneCrossingWallClockModel(SceneCrossingModel):
@@ -1764,7 +1839,13 @@ def load_scene_crossing_checkpoint(
     if not isinstance(state_dict, Mapping):
         raise ValueError("scene crossing checkpoint is missing state_dict")
     adapter_kind = architecture.get("residual_adapter_kind")
-    if adapter_kind is None:
+    direction_experts = architecture.get("direction_experts")
+    if direction_experts is not None:
+        if (not isinstance(direction_experts, int) or direction_experts != 2 or isinstance(direction_experts, bool)
+                or adapter_kind is not None or checkpoint_version != V46_CHECKPOINT_VERSION):
+            raise ValueError("directional scene checkpoint requires two V46 experts without a residual adapter")
+        model = SceneCrossingDirectionalModel()
+    elif adapter_kind is None:
         model = (
             SceneCrossingWallClockModel()
             if checkpoint_version == TIME_AWARE_CHECKPOINT_VERSION

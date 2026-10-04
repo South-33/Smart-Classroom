@@ -1,0 +1,1669 @@
+{
+  "schema_version": 1,
+  "kind": "passage_box_stream_development_checkpoint",
+  "recorded_at_utc": "2026-10-04T23:04:55.906566+00:00",
+  "decision": "Retain P048's exact entry function and P063's boxes-only exit function as P065 for a provisional pilot. This recovers substantially more exits while preserving every baseline-matched entry, with additional false events. Reject the all-directions P063 and matched smaller GRU replacements.",
+  "objective": "Useful classroom arrival/departure history and times. Correct final outcome takes priority over intermediate rapid doorway oscillations; no fixed dwell rule, opposite-event cancellation or new suppression target was introduced.",
+  "policy": {
+    "optimizer_epoch_and_threshold_data": "synthetic_only",
+    "real_use": "Visual/data diagnosis, reconstruction envelopes, architecture selection and frozen evaluation. The real development suite guided direction composition; it is not an untouched generalization test.",
+    "live_inputs": "Reuse existing YOLO/SFSORT/pose stream, no new vision model or ReID. Exit learned function excludes confidence, pose and association columns; entry remains P048. Confidence still affects upstream tracking and person admission.",
+    "production_ready": false
+  },
+  "real_evaluation": {
+    "manifest": {
+      "path": "pipeline/validation/ground_truth/passage_current_real_benchmark.json",
+      "sha256": "99aa2f4b3a825fa1c20c8b33aa136fb48121b4ff4586c009481180296a2036f1"
+    },
+    "review_inventory": {
+      "recordings": 223,
+      "physical_crossings": 229,
+      "entries": 117,
+      "exits": 112,
+      "hard_negative_intervals": 152
+    },
+    "replayed_recordings": 219,
+    "aggregate_recordings": 197,
+    "aggregate_truth": {
+      "physical_crossings": 226,
+      "entries": 115,
+      "exits": 111,
+      "hard_negative_intervals": 132
+    },
+    "scope": "Inspected real development evidence. Three low-rate positive cases remain diagnostic; four recordings are deferred. Filtered recordings are not certified negative truth. Unlabelled emitted events are reported separately, never invented false positives. No final-side target was relabeled.",
+    "candidates": {
+      "p048": {
+        "model_sha256": "2ca04d096bb239ec20c77b0cd9279413d028d7099aca6d139969cce5e9c21005",
+        "overall": {
+          "ambiguous_emitted_events": 0,
+          "duplicates": 3,
+          "emitted_events": 223,
+          "f1": 0.836186,
+          "fn": 55,
+          "fp": 12,
+          "precision_on_reviewed_event_coverage": 0.934426,
+          "recall": 0.756637,
+          "tp": 171,
+          "truth_events": 226,
+          "unlabelled_emitted_events": 40,
+          "wrong_direction": 4
+        },
+        "matched_by_direction": {
+          "entry": 107,
+          "exit": 64
+        },
+        "gains_by_direction": {},
+        "losses_by_direction": {}
+      },
+      "p063": {
+        "model_sha256": "49b9f547b9231bf70744b7bc811876395978986d1a787ef26e3538ae669fe039",
+        "overall": {
+          "ambiguous_emitted_events": 0,
+          "duplicates": 13,
+          "emitted_events": 303,
+          "f1": 0.860361,
+          "fn": 35,
+          "fp": 27,
+          "precision_on_reviewed_event_coverage": 0.876147,
+          "recall": 0.845133,
+          "tp": 191,
+          "truth_events": 226,
+          "unlabelled_emitted_events": 85,
+          "wrong_direction": 8
+        },
+        "matched_by_direction": {
+          "entry": 100,
+          "exit": 91
+        },
+        "gains_by_direction": {
+          "exit": 32,
+          "entry": 3
+        },
+        "losses_by_direction": {
+          "exit": 5,
+          "entry": 10
+        }
+      },
+      "p064": {
+        "model_sha256": "cf27a3e2e1085dd384dac30e525a6027c46a94f4b05bb84c48a4e67f4acfbc38",
+        "overall": {
+          "ambiguous_emitted_events": 0,
+          "duplicates": 9,
+          "emitted_events": 234,
+          "f1": 0.797029,
+          "fn": 65,
+          "fp": 17,
+          "precision_on_reviewed_event_coverage": 0.904494,
+          "recall": 0.712389,
+          "tp": 161,
+          "truth_events": 226,
+          "unlabelled_emitted_events": 56,
+          "wrong_direction": 2
+        },
+        "matched_by_direction": {
+          "entry": 101,
+          "exit": 60
+        },
+        "gains_by_direction": {
+          "exit": 19,
+          "entry": 5
+        },
+        "losses_by_direction": {
+          "exit": 23,
+          "entry": 11
+        }
+      },
+      "p065": {
+        "model_sha256": "7e8b5cd075401a44b329b71eba74b3447b61e7517ceb5373b517e8302edf15e9",
+        "overall": {
+          "ambiguous_emitted_events": 0,
+          "duplicates": 7,
+          "emitted_events": 272,
+          "f1": 0.897959,
+          "fn": 28,
+          "fp": 17,
+          "precision_on_reviewed_event_coverage": 0.92093,
+          "recall": 0.876106,
+          "tp": 198,
+          "truth_events": 226,
+          "unlabelled_emitted_events": 57,
+          "wrong_direction": 5
+        },
+        "matched_by_direction": {
+          "entry": 107,
+          "exit": 91
+        },
+        "gains_by_direction": {
+          "exit": 32
+        },
+        "losses_by_direction": {
+          "exit": 5
+        }
+      }
+    },
+    "owned_p065": {
+      "ambiguous_emitted_events": 0,
+      "duplicates": 7,
+      "emitted_events": 272,
+      "f1": 0.897959,
+      "fn": 28,
+      "fp": 17,
+      "precision_on_reviewed_event_coverage": 0.92093,
+      "recall": 0.876106,
+      "tp": 198,
+      "truth_events": 226,
+      "unlabelled_emitted_events": 57,
+      "wrong_direction": 5
+    },
+    "full_prototype_per_session_event_parity": true,
+    "retained_gained_truth_events": [
+      {
+        "session_id": "20260923_085835_7d36618b",
+        "truth_event_id": "exit-00229800-00231667",
+        "direction": "exit"
+      },
+      {
+        "session_id": "20260923_085835_7d36618b",
+        "truth_event_id": "exit-00282400-00284200",
+        "direction": "exit"
+      },
+      {
+        "session_id": "20260923_085835_7d36618b",
+        "truth_event_id": "exit-00285133-00287467",
+        "direction": "exit"
+      },
+      {
+        "session_id": "20260923_090339_f1fc32d7",
+        "truth_event_id": "exit-00031400-00034267",
+        "direction": "exit"
+      },
+      {
+        "session_id": "20260923_090339_f1fc32d7",
+        "truth_event_id": "exit-00033400-00035267",
+        "direction": "exit"
+      },
+      {
+        "session_id": "20260923_090435_ae250d5b",
+        "truth_event_id": "exit-00132467-00135000",
+        "direction": "exit"
+      },
+      {
+        "session_id": "20260923_092139_8c05a946",
+        "truth_event_id": "exit-00017333-00019133",
+        "direction": "exit"
+      },
+      {
+        "session_id": "20260923_100938_e11c0284",
+        "truth_event_id": "exit-00007867-00009933",
+        "direction": "exit"
+      },
+      {
+        "session_id": "20260925_101035_b960532a",
+        "truth_event_id": "exit-00021467-00022867",
+        "direction": "exit"
+      },
+      {
+        "session_id": "20260925_101035_b960532a",
+        "truth_event_id": "exit-00201600-00205000",
+        "direction": "exit"
+      },
+      {
+        "session_id": "20260926_083147_f264d15d",
+        "truth_event_id": "exit-00022067-00023133",
+        "direction": "exit"
+      },
+      {
+        "session_id": "20260926_085631_7cea1b22",
+        "truth_event_id": "exit-00002333-00004933",
+        "direction": "exit"
+      },
+      {
+        "session_id": "20260926_095952_0f954166",
+        "truth_event_id": "exit-00023133-00024333",
+        "direction": "exit"
+      },
+      {
+        "session_id": "20260926_095952_0f954166",
+        "truth_event_id": "exit-00027133-00028933",
+        "direction": "exit"
+      },
+      {
+        "session_id": "20260926_095952_0f954166",
+        "truth_event_id": "exit-00029867-00035133",
+        "direction": "exit"
+      },
+      {
+        "session_id": "20260926_100059_24f86057",
+        "truth_event_id": "exit-00009600-00011667",
+        "direction": "exit"
+      },
+      {
+        "session_id": "20260926_100059_24f86057",
+        "truth_event_id": "exit-00013600-00016400",
+        "direction": "exit"
+      },
+      {
+        "session_id": "20260926_103146_a2f5d2ee",
+        "truth_event_id": "exit-00002867-00003667",
+        "direction": "exit"
+      },
+      {
+        "session_id": "20260928_155202_c41bad36",
+        "truth_event_id": "exit-00002067-00003667",
+        "direction": "exit"
+      },
+      {
+        "session_id": "20260929_084635_5a16453e",
+        "truth_event_id": "exit-00241000-00242733",
+        "direction": "exit"
+      },
+      {
+        "session_id": "20260929_102235_7652d850",
+        "truth_event_id": "exit-00171667-00173067",
+        "direction": "exit"
+      },
+      {
+        "session_id": "20260929_102235_7652d850",
+        "truth_event_id": "exit-00174333-00175733",
+        "direction": "exit"
+      },
+      {
+        "session_id": "20260929_102235_7652d850",
+        "truth_event_id": "exit-00185667-00187400",
+        "direction": "exit"
+      },
+      {
+        "session_id": "20260929_102235_7652d850",
+        "truth_event_id": "exit-00189000-00190733",
+        "direction": "exit"
+      },
+      {
+        "session_id": "20260929_102235_7652d850",
+        "truth_event_id": "exit-00192667-00194067",
+        "direction": "exit"
+      },
+      {
+        "session_id": "20260929_102235_7652d850",
+        "truth_event_id": "exit-00195667-00197067",
+        "direction": "exit"
+      },
+      {
+        "session_id": "20260930_095235_abed7908",
+        "truth_event_id": "exit-00190333-00191733",
+        "direction": "exit"
+      },
+      {
+        "session_id": "20261001_100435_aff2beb5",
+        "truth_event_id": "exit-00078000-00079067",
+        "direction": "exit"
+      },
+      {
+        "session_id": "20261001_101635_81d3b9ef",
+        "truth_event_id": "exit-00204333-00205733",
+        "direction": "exit"
+      },
+      {
+        "session_id": "20261001_103435_eea4e230",
+        "truth_event_id": "exit-00106667-00108067",
+        "direction": "exit"
+      },
+      {
+        "session_id": "20261002_100435_33e7a205",
+        "truth_event_id": "exit-00003000-00004400",
+        "direction": "exit"
+      },
+      {
+        "session_id": "20261002_133117_bd661a7f",
+        "truth_event_id": "exit-00000333-00001067",
+        "direction": "exit"
+      }
+    ],
+    "retained_lost_truth_events": [
+      {
+        "session_id": "20260926_083147_f264d15d",
+        "truth_event_id": "exit-00001333-00004133",
+        "direction": "exit"
+      },
+      {
+        "session_id": "20260929_094635_4056d1af",
+        "truth_event_id": "exit-00024000-00025400",
+        "direction": "exit"
+      },
+      {
+        "session_id": "20260929_102235_7652d850",
+        "truth_event_id": "exit-00194333-00195733",
+        "direction": "exit"
+      },
+      {
+        "session_id": "20261001_071130_40d0d1e4",
+        "truth_event_id": "exit-00001000-00002400",
+        "direction": "exit"
+      },
+      {
+        "session_id": "20261001_072825_ea36124f",
+        "truth_event_id": "exit-00011667-00013067",
+        "direction": "exit"
+      }
+    ],
+    "plain_hard_negative_false_events": {
+      "p048": 5,
+      "p065": 5
+    },
+    "decision_delay_interval_bounds": {
+      "matched_events": 198,
+      "p50_lower_bound_ms": -66.742,
+      "p50_upper_bound_ms": 1568.584,
+      "p95_lower_bound_ms": 682.819,
+      "p95_upper_bound_ms": 2741.381,
+      "certainly_over_one_second": 6,
+      "possibly_over_one_second": 187,
+      "scope": "Emission capture-clock time minus reviewed crossing interval endpoints, mapped with the exact recorded-media-to-capture interpolation used by installed evaluation. Only matched events. Wide truth bounds do not locate the exact physical instant. Offline replay excludes live queue/network delay. This is an interval-bound diagnostic, not exact production latency or accuracy for missed events."
+    },
+    "delay_audit": {
+      "source": "def delay_bounds(report):\n    bounds = []\n    for session in report[\"sessions\"]:\n        if session.get(\"aggregate_metrics\") is None:\n            continue\n        truth = json.loads(Path(session[\"ground_truth\"]).read_text(encoding=\"utf-8\"))\n        trace = Path(session[\"trace_dir\"])\n        replay = json.loads((trace / \"report.json\").read_text(encoding=\"utf-8\"))\n        if replay.get(\"origin\") == \"recorded_person_metadata\":\n            tape, _ = _combined_recorded_runtime_tape(trace_dir=trace, truth=truth,\n                                                     normalize_legacy_to_master=False)\n            inside = sorted((s for s in tape.camera_samples if s.slot_id == \"A\"),\n                            key=lambda s: s.frame_index)\n            fps = float(truth[\"source_videos\"][\"inside\"][\"fps\"])\n            def capture_seconds(media_seconds):\n                position = media_seconds * fps\n                if len(inside) == 1:\n                    return inside[0].timestamp_ms / 1000 + media_seconds\n                index = min(len(inside) - 2, max(0, int(np.floor(position))))\n                first, second = inside[index:index + 2]\n                return (first.timestamp_ms + (position - index) *\n                        (second.timestamp_ms - first.timestamp_ms)) / 1000\n            for event in truth[\"events\"]:\n                event[\"start_seconds\"] = capture_seconds(event[\"start_seconds\"])\n                event[\"end_seconds\"] = capture_seconds(event[\"end_seconds\"])\n        events = {e[\"event_id\"]: e for e in truth[\"events\"]}\n        for outcome in session[\"event_outcomes\"]:\n            if outcome[\"outcome\"] != \"tp\":\n                continue\n            event = events[outcome[\"matched_truth_event_id\"]]\n            emitted = outcome[\"emitted_at_ms\"]\n            bounds.append((emitted - event[\"end_seconds\"] * 1000,\n                           emitted - event[\"start_seconds\"] * 1000))\n    values = np.asarray(bounds)\n    return {\n        \"matched_events\": len(bounds),\n        \"p50_lower_bound_ms\": round(float(np.percentile(values[:, 0], 50)), 3),\n        \"p50_upper_bound_ms\": round(float(np.percentile(values[:, 1], 50)), 3),\n        \"p95_lower_bound_ms\": round(float(np.percentile(values[:, 0], 95)), 3),\n        \"p95_upper_bound_ms\": round(float(np.percentile(values[:, 1], 95)), 3),\n        \"certainly_over_one_second\": int(np.sum(values[:, 0] > 1000)),\n        \"possibly_over_one_second\": int(np.sum(values[:, 1] > 1000)),\n        \"scope\": \"Emission capture-clock time minus reviewed crossing interval endpoints, mapped with the exact recorded-media-to-capture interpolation used by installed evaluation. Only matched events. Wide truth bounds do not locate the exact physical instant. Offline replay excludes live queue/network delay. This is an interval-bound diagnostic, not exact production latency or accuracy for missed events.\",\n    }\n",
+      "original_report": {
+        "path": "output/passage/improvement-20261005-owned-direction-real.json",
+        "sha256": "8daa55f9ce8ab1a4877fa107579a46e69d11e6686a296e6a7b22883cde2b3333"
+      },
+      "reuse": "Compiled runtime has exact per-session event and emission-time parity, so the correctly mapped delay bounds remain identical."
+    },
+    "provenance_audit": {
+      "valid": true,
+      "errors": 0,
+      "warnings": 0,
+      "aggregate_quality_issues": 0
+    }
+  },
+  "diagnosis": {
+    "real_input_shape": "Camera-local boxes/pose/association and capture clocks. IDs may linger while the same physical crosser is already visible on the other camera. Near-door bodies rapidly fill and clip views; background churn is substantial. Disappearance is not mandatory crossing evidence.",
+    "streaming_shape": "Existing joint causal TCN already advances live on paired updates, without track-death clips or whole-window inference. It stores 126 prior updates, nominally 6.3 seconds at 20 Hz; lower cadence increases elapsed span.",
+    "synthetic_gaps": "Independent ten-world traces remain distinguishable, especially narrow near-door boxes, clipping, estimator confidence/pose plateaus and handoff dynamics. Fixing marginal averages did not establish transfer. The exit-only input reduction bypasses some learned observer shortcuts but does not prove which input or simulation change caused the gain.",
+    "architecture": "The identical synthetic tapes with a smaller GRU regressed; extending training beyond the synthetic-selected TCN epoch increased development loss. No evidence supports scaling steps or swapping recurrence as the current fix.",
+    "counting": "Shared existing settlement is unchanged. Retained duplicates rise from three to seven and wrong direction from four to five. Five baseline exits regress. These are priority regressions for the next experiment."
+  },
+  "synthetic_training": {
+    "p048_entry": {
+      "worlds": 952,
+      "development_worlds": 352,
+      "selected_epoch": 9,
+      "epochs": 32,
+      "model_sha256": "2ca04d096bb239ec20c77b0cd9279413d028d7099aca6d139969cce5e9c21005"
+    },
+    "p063_exit": {
+      "training": {
+        "adaptation": {
+          "base_frozen": false,
+          "kind": "shared_parameter_finetune",
+          "residual_adapter_hidden": null
+        },
+        "batch_size": 16,
+        "data_policy": "synthetic_only",
+        "decoder_calibration_only": false,
+        "decoder_selection": "minimum_synthetic_full_runtime_fp_plus_fn_then_early_wrong_duplicate",
+        "dev_continuous_stream": 0,
+        "dev_dense_crowd": 0,
+        "dev_handoff_robustness": 0,
+        "dev_local_multiplicity": 0,
+        "dev_multi_crossing": 36,
+        "dev_reconstruction_worlds_per_family": 0,
+        "dev_scale": 0.03,
+        "dev_seed": 202610122,
+        "epoch_selection": "minimum_synthetic_dev_focal_loss",
+        "epochs": 48,
+        "event_focal_gamma": 2.0,
+        "event_heatmap_negative_beta": 4.0,
+        "event_heatmap_radius_ms": 225.0,
+        "event_heatmap_sigma_ms": 75.0,
+        "event_lane_reuse_ms": 600.0,
+        "event_lane_target_policy": "oldest_reusable_lane_then_oldest_lane",
+        "event_loss": "reusable_two_lane_temporal_heatmap_focal_hard_negative_weighted",
+        "event_observability_contract": "physical_truth",
+        "event_runtime_support_policy": "directional_count_edges_entry_source_motion_qualified_plus_balanced_counterflow",
+        "event_supervision_policy": "physical_truth_fixed_delay",
+        "event_support_lookback_ms": 6300.0,
+        "event_support_max_delay_ms": 3000.0,
+        "event_support_role_slack_ms": 300.0,
+        "event_target_min_delay_ms": 700.0,
+        "hard_negative_sequence_weight": 2.0,
+        "initialization_policy": "deterministic_random",
+        "learning_rate": 0.0008,
+        "model_seed": 202610121,
+        "reconstruction_case_ids": [],
+        "reconstruction_specs_sha256": {},
+        "selected_dev_loss": 0.007764099804831279,
+        "selected_epoch": 12,
+        "source_fps_domain_randomization": {
+          "explicit_family_fps_preserved": true,
+          "policy": "disabled",
+          "values": []
+        },
+        "source_function_preservation": {
+          "policy": "disabled",
+          "source_model": null,
+          "weight": 0.0
+        },
+        "source_model": null,
+        "source_training": null,
+        "train_continuous_stream": 0,
+        "train_dense_crowd": 0,
+        "train_handoff_robustness": 0,
+        "train_local_multiplicity": 0,
+        "train_multi_crossing": 96,
+        "train_reconstruction_worlds_per_family": 0,
+        "train_scale": 0.08,
+        "train_seed": 202610121,
+        "window_policy": "production_joint_feature_clock"
+      },
+      "train": {
+        "families": {
+          "archive_failure": 16,
+          "crowded": 32,
+          "dense_crowd": 384,
+          "handoff_robustness": 32,
+          "mirrored_crowded": 32,
+          "multi_crossing": 64,
+          "ordinary": 64,
+          "reverse_edge_negative": 16,
+          "slow_out_and_back": 16
+        },
+        "worlds": 656,
+        "ticks": 237376,
+        "truth_events": 989,
+        "observable_truth_events": 761,
+        "unobservable_truth_events": 228
+      },
+      "dev": {
+        "families": {
+          "archive_failure": 8,
+          "crowded": 12,
+          "dense_crowd": 128,
+          "handoff_robustness": 16,
+          "mirrored_crowded": 12,
+          "multi_crossing": 24,
+          "ordinary": 24,
+          "reverse_edge_negative": 8,
+          "slow_out_and_back": 8
+        },
+        "worlds": 240,
+        "ticks": 84642,
+        "truth_events": 349,
+        "observable_truth_events": 263,
+        "unobservable_truth_events": 86
+      },
+      "thresholds": [
+        [
+          0.45,
+          0.45
+        ],
+        [
+          0.35,
+          0.35
+        ]
+      ],
+      "prominence": 0.25,
+      "parameters": 209348,
+      "epoch_metrics": [
+        {
+          "dev_focal_loss": 0.01775335151692065,
+          "dev_loss": 0.01775335151692065,
+          "dev_source_preservation_kl": 0.0,
+          "epoch": 1,
+          "train_loss": 0.0320642032475571
+        },
+        {
+          "dev_focal_loss": 0.012218618193758905,
+          "dev_loss": 0.012218618193758905,
+          "dev_source_preservation_kl": 0.0,
+          "epoch": 2,
+          "train_loss": 0.015094769249073096
+        },
+        {
+          "dev_focal_loss": 0.010750167247455946,
+          "dev_loss": 0.010750167247455946,
+          "dev_source_preservation_kl": 0.0,
+          "epoch": 3,
+          "train_loss": 0.011280454859456602
+        },
+        {
+          "dev_focal_loss": 0.009380578861905308,
+          "dev_loss": 0.009380578861905308,
+          "dev_source_preservation_kl": 0.0,
+          "epoch": 4,
+          "train_loss": 0.009473782689920386
+        },
+        {
+          "dev_focal_loss": 0.009459358983723791,
+          "dev_loss": 0.009459358983723791,
+          "dev_source_preservation_kl": 0.0,
+          "epoch": 5,
+          "train_loss": 0.008540415846693395
+        },
+        {
+          "dev_focal_loss": 0.008383693046029544,
+          "dev_loss": 0.008383693046029544,
+          "dev_source_preservation_kl": 0.0,
+          "epoch": 6,
+          "train_loss": 0.007862065767574752
+        },
+        {
+          "dev_focal_loss": 0.008656197163584988,
+          "dev_loss": 0.008656197163584988,
+          "dev_source_preservation_kl": 0.0,
+          "epoch": 7,
+          "train_loss": 0.007411464908625295
+        },
+        {
+          "dev_focal_loss": 0.00870208298871296,
+          "dev_loss": 0.00870208298871296,
+          "dev_source_preservation_kl": 0.0,
+          "epoch": 8,
+          "train_loss": 0.006923135221199322
+        },
+        {
+          "dev_focal_loss": 0.00819621010440826,
+          "dev_loss": 0.00819621010440826,
+          "dev_source_preservation_kl": 0.0,
+          "epoch": 9,
+          "train_loss": 0.006775748183484038
+        },
+        {
+          "dev_focal_loss": 0.00813961287727684,
+          "dev_loss": 0.00813961287727684,
+          "dev_source_preservation_kl": 0.0,
+          "epoch": 10,
+          "train_loss": 0.006243286743449783
+        },
+        {
+          "dev_focal_loss": 0.008026280893672934,
+          "dev_loss": 0.008026280893672934,
+          "dev_source_preservation_kl": 0.0,
+          "epoch": 11,
+          "train_loss": 0.005816053984116214
+        },
+        {
+          "dev_focal_loss": 0.007764099804831279,
+          "dev_loss": 0.007764099804831279,
+          "dev_source_preservation_kl": 0.0,
+          "epoch": 12,
+          "train_loss": 0.005430715246609247
+        },
+        {
+          "dev_focal_loss": 0.008669120308169841,
+          "dev_loss": 0.008669120308169841,
+          "dev_source_preservation_kl": 0.0,
+          "epoch": 13,
+          "train_loss": 0.005132846391519614
+        },
+        {
+          "dev_focal_loss": 0.008333553738190478,
+          "dev_loss": 0.008333553738190478,
+          "dev_source_preservation_kl": 0.0,
+          "epoch": 14,
+          "train_loss": 0.004965349042482366
+        },
+        {
+          "dev_focal_loss": 0.008874626287391595,
+          "dev_loss": 0.008874626287391595,
+          "dev_source_preservation_kl": 0.0,
+          "epoch": 15,
+          "train_loss": 0.004903960703625613
+        },
+        {
+          "dev_focal_loss": 0.0079452709517899,
+          "dev_loss": 0.0079452709517899,
+          "dev_source_preservation_kl": 0.0,
+          "epoch": 16,
+          "train_loss": 0.0043476028632952165
+        },
+        {
+          "dev_focal_loss": 0.008758683828042287,
+          "dev_loss": 0.008758683828042287,
+          "dev_source_preservation_kl": 0.0,
+          "epoch": 17,
+          "train_loss": 0.004045361944350936
+        },
+        {
+          "dev_focal_loss": 0.009989578479483324,
+          "dev_loss": 0.009989578479483324,
+          "dev_source_preservation_kl": 0.0,
+          "epoch": 18,
+          "train_loss": 0.00361008937481522
+        },
+        {
+          "dev_focal_loss": 0.00936608417476678,
+          "dev_loss": 0.00936608417476678,
+          "dev_source_preservation_kl": 0.0,
+          "epoch": 19,
+          "train_loss": 0.003325715433698264
+        },
+        {
+          "dev_focal_loss": 0.009670875280130116,
+          "dev_loss": 0.009670875280130116,
+          "dev_source_preservation_kl": 0.0,
+          "epoch": 20,
+          "train_loss": 0.0031966834326716577
+        },
+        {
+          "dev_focal_loss": 0.01110141894302995,
+          "dev_loss": 0.01110141894302995,
+          "dev_source_preservation_kl": 0.0,
+          "epoch": 21,
+          "train_loss": 0.0025073126511308552
+        },
+        {
+          "dev_focal_loss": 0.013075686217326975,
+          "dev_loss": 0.013075686217326975,
+          "dev_source_preservation_kl": 0.0,
+          "epoch": 22,
+          "train_loss": 0.0019434030574052724
+        },
+        {
+          "dev_focal_loss": 0.011949565350064403,
+          "dev_loss": 0.011949565350064403,
+          "dev_source_preservation_kl": 0.0,
+          "epoch": 23,
+          "train_loss": 0.002137097853105557
+        },
+        {
+          "dev_focal_loss": 0.01153451386372819,
+          "dev_loss": 0.01153451386372819,
+          "dev_source_preservation_kl": 0.0,
+          "epoch": 24,
+          "train_loss": 0.002397617144322097
+        },
+        {
+          "dev_focal_loss": 0.014811625376750666,
+          "dev_loss": 0.014811625376750666,
+          "dev_source_preservation_kl": 0.0,
+          "epoch": 25,
+          "train_loss": 0.002075826117028794
+        },
+        {
+          "dev_focal_loss": 0.01236029673429884,
+          "dev_loss": 0.01236029673429884,
+          "dev_source_preservation_kl": 0.0,
+          "epoch": 26,
+          "train_loss": 0.001735662603127376
+        },
+        {
+          "dev_focal_loss": 0.01622872194329725,
+          "dev_loss": 0.01622872194329725,
+          "dev_source_preservation_kl": 0.0,
+          "epoch": 27,
+          "train_loss": 0.0018697345693243802
+        },
+        {
+          "dev_focal_loss": 0.015888785574527234,
+          "dev_loss": 0.015888785574527234,
+          "dev_source_preservation_kl": 0.0,
+          "epoch": 28,
+          "train_loss": 0.0012084845450481196
+        },
+        {
+          "dev_focal_loss": 0.01888120410238592,
+          "dev_loss": 0.01888120410238592,
+          "dev_source_preservation_kl": 0.0,
+          "epoch": 29,
+          "train_loss": 0.0011216029707158198
+        },
+        {
+          "dev_focal_loss": 0.019500043447794036,
+          "dev_loss": 0.019500043447794036,
+          "dev_source_preservation_kl": 0.0,
+          "epoch": 30,
+          "train_loss": 0.0008720497654430222
+        },
+        {
+          "dev_focal_loss": 0.018605025532432692,
+          "dev_loss": 0.018605025532432692,
+          "dev_source_preservation_kl": 0.0,
+          "epoch": 31,
+          "train_loss": 0.000886314689246134
+        },
+        {
+          "dev_focal_loss": 0.021050731040918636,
+          "dev_loss": 0.021050731040918636,
+          "dev_source_preservation_kl": 0.0,
+          "epoch": 32,
+          "train_loss": 0.0009692650538234026
+        },
+        {
+          "dev_focal_loss": 0.026308153841434763,
+          "dev_loss": 0.026308153841434763,
+          "dev_source_preservation_kl": 0.0,
+          "epoch": 33,
+          "train_loss": 0.0007226719289175032
+        },
+        {
+          "dev_focal_loss": 0.024122903649582656,
+          "dev_loss": 0.024122903649582656,
+          "dev_source_preservation_kl": 0.0,
+          "epoch": 34,
+          "train_loss": 0.0004954648220431057
+        },
+        {
+          "dev_focal_loss": 0.02568616474514978,
+          "dev_loss": 0.02568616474514978,
+          "dev_source_preservation_kl": 0.0,
+          "epoch": 35,
+          "train_loss": 0.0004672963141176437
+        },
+        {
+          "dev_focal_loss": 0.022966675944650097,
+          "dev_loss": 0.022966675944650097,
+          "dev_source_preservation_kl": 0.0,
+          "epoch": 36,
+          "train_loss": 0.0005880718439703281
+        },
+        {
+          "dev_focal_loss": 0.021780490291288757,
+          "dev_loss": 0.021780490291288757,
+          "dev_source_preservation_kl": 0.0,
+          "epoch": 37,
+          "train_loss": 0.0008841881571447501
+        },
+        {
+          "dev_focal_loss": 0.018047521130787083,
+          "dev_loss": 0.018047521130787083,
+          "dev_source_preservation_kl": 0.0,
+          "epoch": 38,
+          "train_loss": 0.001722446883567578
+        },
+        {
+          "dev_focal_loss": 0.01528931582477363,
+          "dev_loss": 0.01528931582477363,
+          "dev_source_preservation_kl": 0.0,
+          "epoch": 39,
+          "train_loss": 0.0014409137640989307
+        },
+        {
+          "dev_focal_loss": 0.017999665452363377,
+          "dev_loss": 0.017999665452363377,
+          "dev_source_preservation_kl": 0.0,
+          "epoch": 40,
+          "train_loss": 0.0017560816226842553
+        },
+        {
+          "dev_focal_loss": 0.024490643965003094,
+          "dev_loss": 0.024490643965003094,
+          "dev_source_preservation_kl": 0.0,
+          "epoch": 41,
+          "train_loss": 0.0006763673929381905
+        },
+        {
+          "dev_focal_loss": 0.026890554831403905,
+          "dev_loss": 0.026890554831403905,
+          "dev_source_preservation_kl": 0.0,
+          "epoch": 42,
+          "train_loss": 0.0004382542229834524
+        },
+        {
+          "dev_focal_loss": 0.02885665056853967,
+          "dev_loss": 0.02885665056853967,
+          "dev_source_preservation_kl": 0.0,
+          "epoch": 43,
+          "train_loss": 0.000278209961759022
+        },
+        {
+          "dev_focal_loss": 0.034264056644205294,
+          "dev_loss": 0.034264056644205294,
+          "dev_source_preservation_kl": 0.0,
+          "epoch": 44,
+          "train_loss": 0.00021501431272917366
+        },
+        {
+          "dev_focal_loss": 0.03544612902415043,
+          "dev_loss": 0.03544612902415043,
+          "dev_source_preservation_kl": 0.0,
+          "epoch": 45,
+          "train_loss": 0.00013070098502879798
+        },
+        {
+          "dev_focal_loss": 0.03577352421440883,
+          "dev_loss": 0.03577352421440883,
+          "dev_source_preservation_kl": 0.0,
+          "epoch": 46,
+          "train_loss": 0.00014587085890633718
+        },
+        {
+          "dev_focal_loss": 0.0341045785683233,
+          "dev_loss": 0.0341045785683233,
+          "dev_source_preservation_kl": 0.0,
+          "epoch": 47,
+          "train_loss": 0.00020897904857536617
+        },
+        {
+          "dev_focal_loss": 0.03790452790786509,
+          "dev_loss": 0.03790452790786509,
+          "dev_source_preservation_kl": 0.0,
+          "epoch": 48,
+          "train_loss": 0.0001141037973710852
+        }
+      ],
+      "model_source_bindings": {
+        "pipeline/src/smartcampus/passage/__init__.py": "990d1776ac5fdbe08c90c30e1c1050a23c16959cd5620b9ef9b52ab4f1d1dd08",
+        "pipeline/src/smartcampus/passage/features.py": "b96b15a921fb5fb85b8287f6edf8a41694419a96afa708da9d51b8a80ea20326",
+        "pipeline/src/smartcampus/passage/scene_crossing.py": "35e9267d857bb519a317b012c96f4a521168e60b6f36d04819200d3d53f53f21",
+        "pipeline/src/smartcampus/passage/settlement.py": "d15a27aef186c56d570e8a4ce0970048f73979f24da448fb7ae595abd8e33cb9",
+        "pipeline/src/smartcampus/passage/track_sequence.py": "8e3e89450bb70855e3f4c1225eb359494cc4fc948147b0f421225ad634104370",
+        "pipeline/src/smartcampus/passage/training/__init__.py": "658d9ab25e69b75846a457ea1d2338fb861660d7679bcf45f9130480b95039b7",
+        "pipeline/src/smartcampus/passage/training/__main__.py": "773c5b4112be3fc0a173c66051314cc124cafe2e463a88d681e9cd836c51d122",
+        "pipeline/src/smartcampus/passage/training/crowd_motion.py": "c80c2e315e4f734cbc79c7716ef5096661b7924531cbe28b9476977aed4b0146",
+        "pipeline/src/smartcampus/passage/training/crowded_worlds.py": "4f9c0c75a6b36f6534d604ea24a6dfce53f97bda2eccdaea722da668e1622fc1",
+        "pipeline/src/smartcampus/passage/training/curriculum.py": "2f2ccefa7529ae525b42d9eba7a2e8aa7c44759382cb1848923569727415d33f",
+        "pipeline/src/smartcampus/passage/training/event_diagnostics.py": "f350a56918a713e2d61aa7cbe9b223be50a9d9a25625d2e05953a9a6740ce026",
+        "pipeline/src/smartcampus/passage/training/failure_reconstruction.py": "aea04e9aaabc880b50eb6da0e6f077d48d0ef3996388e4602b47d7228da63026",
+        "pipeline/src/smartcampus/passage/training/geometry.py": "14739ef1d88e5aab4b8ee06eb191eac9622764a8e8a64831aab7ba0de066f83b",
+        "pipeline/src/smartcampus/passage/training/installed_benchmark.py": "79110ec8f18642910b0931c2faf25da6dd849ff3b6445e89bbe46e36df3f6c73",
+        "pipeline/src/smartcampus/passage/training/installed_evaluation.py": "7af39aadd493d5d0a9c5d77b877ac3552b75b9d86c65924457c3afc6ba2d641e",
+        "pipeline/src/smartcampus/passage/training/installed_replay.py": "8ff4a63218c43bc8c6bb445bd6997d9a8062d971470042790da309eee85cb739",
+        "pipeline/src/smartcampus/passage/training/metrics.py": "11aea953213da09f750422bb676de01105b9cfbfd7cdea62d2d096ccf4acc0b0",
+        "pipeline/src/smartcampus/passage/training/motion.py": "9a12563dabab39e8312c20d51dd39278091dd43828118172522319c87ec4085f",
+        "pipeline/src/smartcampus/passage/training/physical_worlds.py": "90729cad9442f5aba8c0cc08eb3c2dc9ff9382c3ef5c85d38c2302fec31552ed",
+        "pipeline/src/smartcampus/passage/training/recording_evidence.py": "6b983e209defc88fd5d21b2c7fb0b5662833431598877f64d055d3e5433136c4",
+        "pipeline/src/smartcampus/passage/training/resource_policy.py": "44bcdbbedf3b2e288666699f83a0cb60f7f2c96274b5882100504e4b7502a50f",
+        "pipeline/src/smartcampus/passage/training/runtime_replay.py": "172b691a0db4bec6a478641ef0709557a2e7c872c30c553fea937d89cb573328",
+        "pipeline/src/smartcampus/passage/training/runtime_tape.py": "0fad33fa840ae6d638a16924ad604c63e0420f53e89dfac8042201540ecf54b8",
+        "pipeline/src/smartcampus/passage/training/scene_crossing.py": "b85e491c23c339e04fde6d45b0ba7463278e4db4072bb7f96e258a4ddb2cf7d4",
+        "pipeline/src/smartcampus/passage/training/source_binding.py": "0a93942fde28319333ceb1ba9a605460b820dfcbba5addcc07015a9ab4a9c495",
+        "pipeline/src/smartcampus/passage/training/synthetic.py": "da9dd0a9b92f2a5dea6b7e3c2baee520c0f76981f37c09fde3f2a794aa847697",
+        "pipeline/src/smartcampus/passage/training/synthetic_runtime_evaluation.py": "e34164cfd2890153d7ba0a5b032b2d51862191d5195fe27a10ac60b5f6a1db89",
+        "pipeline/src/smartcampus/passage/training/timing.py": "f0f5c149b9cb4d7190a4c9680ea2ac7bca2c7d7f06403b801b2296b579bfc9ae",
+        "pipeline/src/smartcampus/passage/training/train.py": "42839f9ee721b3611a387f3ab8d328ce00bc84e66c853989bac2199ea9ae5175",
+        "pipeline/src/smartcampus/passage/training/worlds.py": "c6037d9c342780aeb2c240527a50991e82daf7c7ff1ed37c8275a6873310ab3b",
+        "pipeline/src/smartcampus/person/__init__.py": "0694f4ef07b6fbd150bde0f86eeeb6c012a38afcd8ea3403f419a021a5001a73",
+        "pipeline/src/smartcampus/person/body_pose.py": "2f08bf33d5f23c9356025ed895853f036022c0a3840d2b7ec83950308ae97e34",
+        "pipeline/src/smartcampus/person/fasttrack.yaml": "0d121e949e4ed4ed413e683eda3ab3f88e6155ad6a52130eb7be6a10a1932abd",
+        "pipeline/src/smartcampus/person/pose.py": "a53321facde7987b66aff2b3c46f570c54ef46cda0bb804313d456ef369b5b26",
+        "pipeline/src/smartcampus/person/rtmpose_topdown.py": "56a0a87738a86683f0c36b495bd60934bf9c5c8cefab034a34d1bf50b07c1229",
+        "pipeline/src/smartcampus/person/sfsort.yaml": "ac7091404b1d6f154e17988c86430acfde1221e5efcf9de37ea99a5cbc67099c",
+        "pipeline/src/smartcampus/person/sfsort_adapter.py": "41c7283b0ab882243a7bf47d2d1727abe9492690d62eb0a33a21837ca022af71",
+        "pipeline/src/smartcampus/person/topdown_pose.py": "fc9509cd35524cd4dc17f94175d5060ff10ee9c353819fceb51224dcf220936a",
+        "pipeline/src/smartcampus/person/ultralytics_batched.py": "32f433b1663a0d06640a331ed42cc9cb0fabca21f531a80c7f8c38f13e81ba10",
+        "pipeline/src/smartcampus/person/ultralytics_tracker.py": "21cae5f0dda2372d5367656c6987a71c6c37dfbdc71f4afc887b078b24a6a788",
+        "pipeline/src/smartcampus/person/vendor/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "pipeline/src/smartcampus/person/vendor/sfsort.py": "70552864b400b1037272afd796945ba89785783597966d835aebb1548462d0e2",
+        "pipeline/src/smartcampus/person/yolo_pose_frame.py": "67ff09b2accf2caa9e44031baed05c827d99a7d4ebf8da1e90fc072524301b2c",
+        "pipeline/src/smartcampus/person/yolo_pose_grid.py": "df5c4460721638f79ce17f22b4fd9573909f36d876746886c299836f3af404e4",
+        "pipeline/src/smartcampus/types.py": "88079f9f548dc057f465236328c772246726a3c77a6ae2358feb1acc1e265dec"
+      },
+      "dataset_sha256": {
+        "train": "3a4a95dcc0543f0b99e00455ad6f1d1e09960edd591e2194b8e31646125f30f9",
+        "dev": "261e48ab0d8b84bbf6f7c02a3ee39c858e99de0480dc80ea31a1613f152ce2a2"
+      },
+      "helper_sha256": "b87c1cbf50c7cb0a461312fa3bbe0774099466c37157044f1e9fdda5f29a42b5",
+      "helper_source": "\"\"\"Fresh synthetic streaming worlds; an ordinary checkpoint using boxes only.\"\"\"\nimport json\nimport random\nimport time\nfrom concurrent.futures import ProcessPoolExecutor\nfrom dataclasses import replace\nfrom pathlib import Path\n\nfrom smartcampus.passage.training.resource_policy import configure_development_environment, initialize_cpu_worker\nconfigure_development_environment()\nimport torch\nfrom smartcampus.passage import scene_crossing as live\nfrom smartcampus.passage.training import scene_crossing as training, train\nfrom smartcampus.passage.training.curriculum import CurriculumCounts, build_curriculum\nfrom smartcampus.passage.training.source_binding import source_bindings, sha256_file\nfrom smartcampus.passage.training.__main__ import main as passage_main\n\nROOT=Path(__file__).resolve().parents[3]\nOUT=ROOT/'output/passage'\nREPORT=OUT/'improvement-20261005-live-boxes-train.json'\nCHECKPOINT=OUT/'scene-crossing-p063-live-boxes.pt'\nORIGINAL_MODEL=training.SceneCrossingModel\nORIGINAL_SAMPLES=train.samples_for_world\nPROVENANCE={}\n\n\nclass BoxesOnlyModel(ORIGINAL_MODEL):\n    def __init__(self):\n        super().__init__()\n        with torch.no_grad():self.person[0].weight[:,6:68].zero_()\n        def exclude(gradient):\n            result=gradient.clone();result[:,6:68]=0;return result\n        self.person[0].weight.register_hook(exclude)\n\n\ndef generate_example(item):\n    def without_pose(*args,**kwargs):\n        kwargs['include_pose']=False\n        return ORIGINAL_SAMPLES(*args,**kwargs)\n    training.samples_for_world=without_pose\n    result=training._example_for_item(item)\n    assert torch.count_nonzero(result.people[...,7:58]).item()==0\n    return result\n\n\ndef build_examples(**kwargs):\n    split='train' if kwargs['split']=='scene-crossing-train' else 'dev'\n    assert kwargs['split'] in ('scene-crossing-train','scene-crossing-dev')\n    counts=(CurriculumCounts(ordinary=64,crowded=32,mirrored_crowded=32,reverse_edge_negative=16,\n        slow_out_and_back=16,archive_failure_per_pattern=8,multi_crossing=64,handoff_robustness=32,dense_crowd=384)\n        if split=='train' else CurriculumCounts(ordinary=24,crowded=12,mirrored_crowded=12,reverse_edge_negative=8,\n        slow_out_and_back=8,archive_failure_per_pattern=4,multi_crossing=24,handoff_robustness=16,dense_crowd=128))\n    seed=202610121 if split=='train' else 202610122\n    binding=dict(owner_sources=source_bindings(scored_runtime_only=True),helper_sha256=sha256_file(Path(__file__)),\n        counts={k:getattr(counts,k) for k in counts.__dataclass_fields__},seed=seed,split=split,\n        policy='fresh_procedural_boxes_only_goal_streams_v1',source_fps=[15.,20.,30.],\n        camera_timing='Existing +/-45 ms capture-skew envelope, with independent missing camera updates. Gaps are robustness stresses, not measured delivery latency.')\n    binding['posture_stress']='Repeated upper-body lean on positive and negative worlds. Feet and physical crossing truth stay unchanged; no arbitrary same-side timer.'\n    cache=OUT/f'scene-crossing-datasets/p063-fresh-live-boxes-{split}.pt'\n    if cache.exists():\n        payload=torch.load(cache,map_location='cpu',weights_only=True,mmap=True)\n        assert payload['binding']==binding\n        examples=[training._example_from_cache(row,supervision_policy=kwargs['supervision_policy']) for row in payload['examples']]\n    else:\n        items=build_curriculum(split=f'p063-{split}',counts=counts,base_seed=seed)\n        varied=[]\n        for i,item in enumerate(items):\n            # Authored fragmentation mechanisms keep their existing perception\n            # contract. Ordinary worlds receive independent source-frame gaps.\n            if not item.observation_options:\n                rng=random.Random(f'live-box-timing:{item.world.seed}')\n                options={'fps':(15.,20.,30.)[i%3]}\n                if rng.random()<.75:\n                    options['cadence']=dict(gap_start_probability=rng.uniform(.02,.08),gap_min_ms=66.,gap_max_ms=267.)\n                item=replace(item,observation_options=options)\n            # Posture is an explicit robustness stress, not a fitted prevalence.\n            # Apply it across directions and negatives rather than making the\n            # lean itself a label shortcut. The projected body still owns boxes.\n            if i%4==0 or getattr(item.world,'pattern',None)=='dense_turnback':\n                actors=item.world.actors if hasattr(item.world,'actors') else (item.world.actor,)\n                options=dict(item.observation_options or {})\n                styles=dict(options.get('motion_styles',{}));styles[actors[0].actor_id]='lean'\n                options['motion_styles']=styles\n                item=replace(item,observation_options=options)\n            varied.append(item)\n        examples=[];started=time.perf_counter()\n        with ProcessPoolExecutor(max_workers=kwargs['dataset_workers'],initializer=initialize_cpu_worker) as pool:\n            for example in pool.map(generate_example,varied,chunksize=1):\n                examples.append(example)\n                if len(examples)%32==0 or len(examples)==len(varied):\n                    print(json.dumps(dict(phase='fresh_boxes_build',split=split,worlds=len(examples),total=len(varied),seconds=round(time.perf_counter()-started,2))),flush=True)\n        assert binding['owner_sources']==source_bindings(scored_runtime_only=True)\n        cache.parent.mkdir(parents=True,exist_ok=True)\n        torch.save(dict(binding=binding,examples=[training._example_to_cache(e) for e in examples]),cache)\n    PROVENANCE[split]=dict(worlds=len(examples),cache=str(cache),cache_sha256=sha256_file(cache),binding=binding)\n    return examples\n\n\ndef verify(path):\n    model,meta,digest=live.load_scene_crossing_checkpoint(path)\n    assert torch.count_nonzero(model.person[0].weight[:,6:68]).item()==0\n    g=torch.Generator().manual_seed(202610123)\n    people=torch.randn(1,140,2,8,93,generator=g)\n    mask=torch.rand(1,140,2,8,generator=g)>.3;camera=torch.rand(1,140,2,4,generator=g)\n    altered=people.clone();altered[...,6:68]=torch.randn(altered[...,6:68].shape,generator=g)*10\n    with torch.inference_mode():\n        batch=model(people,mask,camera)\n        assert torch.equal(batch,model(altered,mask,camera))\n        state=model.new_step_state();step=torch.stack([model.forward_step(people[0,i],mask[0,i],camera[0,i],state) for i in range(140)]).unsqueeze(0)\n    error=float((batch-step).abs().max());assert error<1e-5\n    return dict(checkpoint_sha256=digest,excluded_field_invariance=True,batch_step_max_error=error,\n        learned_features='6 box-derived geometry + 25 causal bbox-motion/presence features; camera role/age/freshness/count. Numeric IDs never learned.',\n        excluded_columns=[6,68],excluded_fields=['detector confidence','all pose coordinates/confidences','association diagnostics'],\n        scope='This learned-network invariant does not remove upstream SFSORT confidence filtering or encoder admission ranking.')\n\n\ndef main():\n    torch.set_num_threads(1);before=source_bindings(scored_runtime_only=True)\n    args=['train','--epochs','48','--batch-size','16','--learning-rate','.0008','--device','cuda',\n        '--dataset-workers','2','--train-seed','202610121','--dev-seed','202610122',\n        '--checkpoint',str(CHECKPOINT),'--report',str(REPORT)]\n    training.SceneCrossingModel=BoxesOnlyModel;training.build_examples=build_examples\n    passage_main(args)\n    assert before==source_bindings(scored_runtime_only=True)\n    contract=verify(CHECKPOINT)\n    report=json.loads(REPORT.read_text())\n    report['experiment']=dict(question='Can fresh ongoing procedural worlds, matched non-crossing body motion and a strict boxes-only learned network transfer without pose/confidence/association shortcuts?',\n        owner_sources=before,helper_sha256=sha256_file(Path(__file__)),helper_source=Path(__file__).read_text(),\n        datasets=PROVENANCE,contract=contract,synthetic_only=True,fresh_generated_observations=True,initialization='from scratch',\n        frozen_architecture='Existing causal scene TCN for the first controlled input/data shot. No new loader, vision model or live feature route.',\n        arguments=args,limitations=['Data and learned input contract change together; this is not an isolated pose ablation.',\n            'Existing full-runtime synthetic settlement selects thresholds. Simplifying event emission is a separate comparison.',\n            'Some physically realized crossings lack sufficient camera evidence; this candidate retains existing physical-truth supervision.'])\n    REPORT.write_text(json.dumps(report,indent=2)+'\\n',encoding='utf-8')\n    print(json.dumps(dict(phase='live_boxes_complete',contract=contract)),flush=True)\n\n\nif __name__=='__main__':main()\n",
+      "input_contract": {
+        "checkpoint_sha256": "49b9f547b9231bf70744b7bc811876395978986d1a787ef26e3538ae669fe039",
+        "excluded_field_invariance": true,
+        "batch_step_max_error": 1.1920928955078125e-06,
+        "learned_features": "6 box-derived geometry + 25 causal bbox-motion/presence features; camera role/age/freshness/count. Numeric IDs never learned.",
+        "excluded_columns": [
+          6,
+          68
+        ],
+        "excluded_fields": [
+          "detector confidence",
+          "all pose coordinates/confidences",
+          "association diagnostics"
+        ],
+        "scope": "This learned-network invariant does not remove upstream SFSORT confidence filtering or encoder admission ranking."
+      },
+      "timing_variation": "Independent source FPS 15/20/30, camera capture skew up to +/-45ms, missing-frame gaps 66..267ms in 75% of worlds. These are capture cadence/skew envelopes, not measured delivery delay."
+    },
+    "p064_gru": {
+      "parameters": 97604,
+      "selected_epoch": 45,
+      "epochs": 48,
+      "selected_dev_loss": 0.008556131725891394,
+      "question": "Matched cache/seed/optimizer/calibration, replacing six TCN blocks with one 96-wide GRU."
+    },
+    "historical_generator": {
+      "limitation": "P063 training predates strict swept-disk validation. Restore these source patches only to reproduce that historical experiment; new training must regenerate with the current validated generator.",
+      "source_reconstruction": {
+        "pipeline/src/smartcampus/passage/training/crowd_motion.py": {
+          "current_file_sha256": "6acaf32798069d034e1b35e68bc36b7948500b9e44dd17c6983bb4c3b6e1b406",
+          "historical_source_utf8_sha256": "07200f95bbaeac52eb9890c3d2bc904b7db71c2b43b194110f6e1f262435f5c5",
+          "restore_historical_source_patch": "--- pipeline/src/smartcampus/passage/training/crowd_motion.py\n+++ pipeline/src/smartcampus/passage/training/crowd_motion.py\n@@ -25,42 +25,6 @@\n     radius_m: float = 0.24\n     subsequent_destinations: tuple[tuple[float, float], ...] = ()\n     goal_dwell_s: float = 0.0\n-\n-\n-class GoalMotionCollision(ValueError):\n-    \"\"\"A realized solver path violates coarse body or floor clearance.\"\"\"\n-\n-\n-def _paths_are_clear(tapes, walkers: Sequence[GoalWalker], floor) -> bool:\n-    \"\"\"Check swept disks before paths become boxes, pose or crossing truth.\"\"\"\n-    import numpy as np\n-    import shapely\n-\n-    paths = {index: np.asarray(tape, dtype=np.float64) for index, tape in tapes.items()}\n-    for index, path in paths.items():\n-        if len(path) < 2:\n-            continue\n-        segments = shapely.linestrings(np.stack((path[:-1, 1:], path[1:, 1:]), axis=1))\n-        if (not np.all(shapely.covers(floor, segments))\n-                or np.any(shapely.distance(segments, floor.boundary) < walkers[index].radius_m - 1e-6)):\n-            return False\n-    for index, a in paths.items():\n-        for other, b in paths.items():\n-            if other <= index:\n-                continue\n-            count = min(len(a), len(b))\n-            if count < 2:\n-                continue\n-            # All spawned paths end on the same simulator tick. Their common\n-            # suffix gives simultaneous positions, including between steps.\n-            relative = a[-count:, 1:] - b[-count:, 1:]\n-            delta = np.diff(relative, axis=0)\n-            fraction = np.clip(-np.sum(relative[:-1] * delta, axis=1)\n-                               / np.maximum(1e-15, np.sum(delta * delta, axis=1)), 0, 1)\n-            minimum_distance = np.linalg.norm(relative[:-1] + fraction[:, None] * delta, axis=1)\n-            if np.any(minimum_distance < walkers[index].radius_m + walkers[other].radius_m - 1e-6):\n-                return False\n-    return True\n \n \n def scene_for_walkers(walkers: Sequence[GoalWalker], *, seed: int) -> Scene:\n@@ -222,9 +186,6 @@\n         if step < steps:\n             simulation.iterate()\n \n-    if not _paths_are_clear(tapes, walkers, floor):\n-        raise GoalMotionCollision(\"simulated body overlaps another walker, a wall or furniture\")\n-\n     output = []\n     for index in sorted(tapes):\n         tape = tapes[index]\n"
+        },
+        "pipeline/src/smartcampus/passage/training/crowded_worlds.py": {
+          "current_file_sha256": "4f38040c1c479b67b1d66f670db45cb0f66ff77f2f992a5d62fc90ad6a41b847",
+          "historical_source_utf8_sha256": "47f9558192bd758861b1666a4ca4f4f0e717805d4fda06e93687bc07cb81fae7",
+          "restore_historical_source_patch": "--- pipeline/src/smartcampus/passage/training/crowded_worlds.py\n+++ pipeline/src/smartcampus/passage/training/crowded_worlds.py\n@@ -269,95 +269,79 @@\n def generate_dense_crowd_worlds(\n     count: int, *, split: str, base_seed: int = 20261001,\n ) -> list[CrowdedWorld]:\n-    \"\"\"Simulate ongoing tasks, resampling worlds with invalid body motion.\n-\n-    Room and hallway activity varies independently of entry/exit. Goals do not\n-    prescribe paths or labels. Invalid solver paths are never repaired or\n-    rendered; bounded retries draw new independent starts, goals and bodies.\n+    \"\"\"Give a room population goals; simulate its realized movement jointly.\n+\n+    Room and hallway activity varies independently of entry/exit. People retain\n+    a sequence of tasks instead of ending the scene after their first trip.\n+    A blocked or unfinished trip contributes no crossing truth.\n     \"\"\"\n-    from .crowd_motion import GoalMotionCollision\n+    from .crowd_motion import GoalWalker, scene_for_walkers, simulate_goal_walkers\n+    from .worlds import Actor as GoalActor\n \n     if count <= 0:\n         raise ValueError(\"count must be positive\")\n-    patterns: tuple[CrowdPattern, ...] = (\n-        \"dense_entry\", \"dense_exit\", \"dense_double_entry\", \"dense_double_exit\",\n-        \"dense_counterflow\", \"dense_no_crossing\", \"dense_shuttle\", \"dense_turnback\",\n-    )\n+    patterns = (\"dense_entry\", \"dense_exit\", \"dense_double_entry\",\n+                \"dense_double_exit\", \"dense_counterflow\", \"dense_no_crossing\",\n+                \"dense_shuttle\", \"dense_turnback\")\n     worlds = []\n     for index in range(count):\n         pattern = patterns[index % len(patterns)]\n-        for attempt in range(8):\n-            namespace = f\"{split}:{pattern}\" if attempt == 0 else f\"{split}:{pattern}:retry:{attempt}\"\n-            seed = _world_seed(base_seed, namespace, index)\n-            try:\n-                world = _dense_goal_world(index, pattern=pattern, seed=seed, split=split)\n-            except GoalMotionCollision:\n-                if attempt == 7:\n-                    raise\n+        seed = _world_seed(base_seed, f\"{split}:{pattern}\", index)\n+        rng = random.Random(seed)\n+        requested = {\"dense_entry\": (\"entry\",), \"dense_exit\": (\"exit\",),\n+                     \"dense_double_entry\": (\"entry\", \"entry\"),\n+                     \"dense_double_exit\": (\"exit\", \"exit\"),\n+                     \"dense_counterflow\": (\"entry\", \"exit\"),\n+                     \"dense_no_crossing\": (), \"dense_shuttle\": (\"entry\", \"exit\"),\n+                     \"dense_turnback\": ()}[pattern]\n+        population = rng.randint(6, 16)\n+        inside_probability = rng.uniform(.65, .95)\n+        walkers = []\n+\n+        def point(inside):\n+            return (rng.uniform(-1.8, 4.3), rng.uniform(.65, 4.5) if inside else rng.uniform(-2.8, -.65))\n+\n+        for person in range(population):\n+            crossing = person < len(requested)\n+            inside = requested[person] == \"exit\" if crossing else rng.random() < inside_probability\n+            # Keep initial bodies disjoint; every actor belongs to one world,\n+            # including those waiting for their delayed task to start.\n+            for _ in range(200):\n+                start = point(inside)\n+                if all(math.dist(start, w.start) >= .58 for w in walkers):\n+                    break\n             else:\n-                worlds.append(world)\n-                break\n+                raise RuntimeError(\"could not place the synthetic room population\")\n+            seated = not crossing and inside and rng.random() < .55\n+            goal = point(not inside if crossing else inside)\n+            if seated or (not crossing and rng.random() < (.35 if inside else .1)):\n+                goal = start\n+            subsequent = ()\n+            if pattern == \"dense_shuttle\" and crossing:\n+                # Short alternating trips still use the same pedestrian solver.\n+                # They may queue, turn slowly, or remain unfinished.\n+                goal = (rng.uniform(2.0, 2.7), rng.uniform(.45, .9) * (1 if not inside else -1))\n+                subsequent = tuple((rng.uniform(2.0, 2.7), rng.uniform(.45, .9) *\n+                                    (1 if (inside if task % 2 == 0 else not inside) else -1))\n+                                   for task in range(rng.randint(3, 7)))\n+            elif pattern == \"dense_turnback\" and person == 0:\n+                seated = False\n+                goal = (rng.uniform(2.0, 2.7), rng.uniform(.3, .5) * (1 if inside else -1))\n+                subsequent = (start, goal, start)\n+            elif goal != start:\n+                destination_inside = not inside if crossing else inside\n+                subsequent = tuple(point(destination_inside) for _ in range(rng.randint(2, 5)))\n+            actor = GoalActor(actor_id=f\"dense-{index:04d}-{person}\", scenario=\"goal_walk\",\n+                x=start[0], height=rng.uniform(1.48, 1.98),\n+                start_ms=rng.uniform(1000, 2200) + person * rng.uniform(0, 650) if crossing else 0,\n+                seated=seated)\n+            walkers.append(GoalWalker(actor, start, goal, rng.uniform(.65, 1.55), rng.uniform(.20, .26),\n+                                      subsequent, rng.uniform(0, .8)))\n+        scene = scene_for_walkers(walkers, seed=seed)\n+        actors = simulate_goal_walkers(walkers, seed=seed, seconds=rng.uniform(20, 28), scene=scene)\n+        worlds.append(CrowdedWorld(world_id=f\"{split}-{index:04d}\", split=split,\n+                                  seed=seed, pattern=pattern, actors=actors, scene=scene))\n     return worlds\n-\n-\n-def _dense_goal_world(index: int, *, pattern: CrowdPattern, seed: int, split: str) -> CrowdedWorld:\n-    from .crowd_motion import GoalWalker, scene_for_walkers, simulate_goal_walkers\n-    from .worlds import Actor as GoalActor\n-\n-    rng = random.Random(seed)\n-    requested = {\"dense_entry\": (\"entry\",), \"dense_exit\": (\"exit\",),\n-                 \"dense_double_entry\": (\"entry\", \"entry\"),\n-                 \"dense_double_exit\": (\"exit\", \"exit\"),\n-                 \"dense_counterflow\": (\"entry\", \"exit\"),\n-                 \"dense_no_crossing\": (), \"dense_shuttle\": (\"entry\", \"exit\"),\n-                 \"dense_turnback\": ()}[pattern]\n-    population = rng.randint(6, 16)\n-    inside_probability = rng.uniform(.65, .95)\n-    walkers = []\n-\n-    def point(inside):\n-        return (rng.uniform(-1.8, 4.3), rng.uniform(.65, 4.5) if inside else rng.uniform(-2.8, -.65))\n-\n-    for person in range(population):\n-        crossing = person < len(requested)\n-        inside = requested[person] == \"exit\" if crossing else rng.random() < inside_probability\n-        # Keep initial bodies disjoint; every actor belongs to one world,\n-        # including those waiting for their delayed task to start.\n-        for _ in range(200):\n-            start = point(inside)\n-            if all(math.dist(start, w.start) >= .58 for w in walkers):\n-                break\n-        else:\n-            raise RuntimeError(\"could not place the synthetic room population\")\n-        seated = not crossing and inside and rng.random() < .55\n-        goal = point(not inside if crossing else inside)\n-        if seated or (not crossing and rng.random() < (.35 if inside else .1)):\n-            goal = start\n-        subsequent = ()\n-        if pattern == \"dense_shuttle\" and crossing:\n-            # Short alternating trips still use the same pedestrian solver.\n-            # They may queue, turn slowly, or remain unfinished.\n-            goal = (rng.uniform(2.0, 2.7), rng.uniform(.45, .9) * (1 if not inside else -1))\n-            subsequent = tuple((rng.uniform(2.0, 2.7), rng.uniform(.45, .9) *\n-                                (1 if (inside if task % 2 == 0 else not inside) else -1))\n-                               for task in range(rng.randint(3, 7)))\n-        elif pattern == \"dense_turnback\" and person == 0:\n-            seated = False\n-            goal = (rng.uniform(2.0, 2.7), rng.uniform(.3, .5) * (1 if inside else -1))\n-            subsequent = (start, goal, start)\n-        elif goal != start:\n-            destination_inside = not inside if crossing else inside\n-            subsequent = tuple(point(destination_inside) for _ in range(rng.randint(2, 5)))\n-        actor = GoalActor(actor_id=f\"dense-{index:04d}-{person}\", scenario=\"goal_walk\",\n-            x=start[0], height=rng.uniform(1.48, 1.98),\n-            start_ms=rng.uniform(1000, 2200) + person * rng.uniform(0, 650) if crossing else 0,\n-            seated=seated)\n-        walkers.append(GoalWalker(actor, start, goal, rng.uniform(.65, 1.55), rng.uniform(.20, .26),\n-                                  subsequent, rng.uniform(0, .8)))\n-    scene = scene_for_walkers(walkers, seed=seed)\n-    actors = simulate_goal_walkers(walkers, seed=seed, seconds=rng.uniform(20, 28), scene=scene)\n-    return CrowdedWorld(world_id=f\"{split}-{index:04d}\", split=split,\n-                              seed=seed, pattern=pattern, actors=actors, scene=scene)\n \n \n def generate_continuous_stream_worlds(\n"
+        }
+      }
+    }
+  },
+  "owned_runtime_contract": {
+    "model_path": "pipeline/src/smartcampus/passage/scene_crossing_p065_frozen_direction_heads.pt",
+    "model_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+    "prototype_sha256": "7e8b5cd075401a44b329b71eba74b3447b61e7517ceb5373b517e8302edf15e9",
+    "state_dict_bit_identity": true,
+    "thresholds": [
+      [
+        0.45,
+        0.45
+      ],
+      [
+        0.55,
+        0.35
+      ]
+    ],
+    "prominence": 0.25,
+    "parameters": 418696,
+    "batch_step_max_error": 1.430511474609375e-06,
+    "exit_excluded_field_invariance": true,
+    "owner_sources": {
+      "pipeline/src/smartcampus/passage/__init__.py": "990d1776ac5fdbe08c90c30e1c1050a23c16959cd5620b9ef9b52ab4f1d1dd08",
+      "pipeline/src/smartcampus/passage/features.py": "b96b15a921fb5fb85b8287f6edf8a41694419a96afa708da9d51b8a80ea20326",
+      "pipeline/src/smartcampus/passage/scene_crossing.py": "31b0ca522cf224c510bff6f9e7ca5c04e475583425c4e6b4da6816b9f05057b3",
+      "pipeline/src/smartcampus/passage/settlement.py": "d15a27aef186c56d570e8a4ce0970048f73979f24da448fb7ae595abd8e33cb9",
+      "pipeline/src/smartcampus/passage/track_sequence.py": "8e3e89450bb70855e3f4c1225eb359494cc4fc948147b0f421225ad634104370",
+      "pipeline/src/smartcampus/passage/training/__init__.py": "658d9ab25e69b75846a457ea1d2338fb861660d7679bcf45f9130480b95039b7",
+      "pipeline/src/smartcampus/passage/training/__main__.py": "773c5b4112be3fc0a173c66051314cc124cafe2e463a88d681e9cd836c51d122",
+      "pipeline/src/smartcampus/passage/training/crowd_motion.py": "6acaf32798069d034e1b35e68bc36b7948500b9e44dd17c6983bb4c3b6e1b406",
+      "pipeline/src/smartcampus/passage/training/crowded_worlds.py": "4f38040c1c479b67b1d66f670db45cb0f66ff77f2f992a5d62fc90ad6a41b847",
+      "pipeline/src/smartcampus/passage/training/curriculum.py": "2f2ccefa7529ae525b42d9eba7a2e8aa7c44759382cb1848923569727415d33f",
+      "pipeline/src/smartcampus/passage/training/event_diagnostics.py": "f350a56918a713e2d61aa7cbe9b223be50a9d9a25625d2e05953a9a6740ce026",
+      "pipeline/src/smartcampus/passage/training/failure_reconstruction.py": "aea04e9aaabc880b50eb6da0e6f077d48d0ef3996388e4602b47d7228da63026",
+      "pipeline/src/smartcampus/passage/training/geometry.py": "14739ef1d88e5aab4b8ee06eb191eac9622764a8e8a64831aab7ba0de066f83b",
+      "pipeline/src/smartcampus/passage/training/installed_benchmark.py": "79110ec8f18642910b0931c2faf25da6dd849ff3b6445e89bbe46e36df3f6c73",
+      "pipeline/src/smartcampus/passage/training/installed_evaluation.py": "7af39aadd493d5d0a9c5d77b877ac3552b75b9d86c65924457c3afc6ba2d641e",
+      "pipeline/src/smartcampus/passage/training/installed_replay.py": "8ff4a63218c43bc8c6bb445bd6997d9a8062d971470042790da309eee85cb739",
+      "pipeline/src/smartcampus/passage/training/metrics.py": "11aea953213da09f750422bb676de01105b9cfbfd7cdea62d2d096ccf4acc0b0",
+      "pipeline/src/smartcampus/passage/training/motion.py": "9a12563dabab39e8312c20d51dd39278091dd43828118172522319c87ec4085f",
+      "pipeline/src/smartcampus/passage/training/physical_worlds.py": "90729cad9442f5aba8c0cc08eb3c2dc9ff9382c3ef5c85d38c2302fec31552ed",
+      "pipeline/src/smartcampus/passage/training/recording_evidence.py": "6b983e209defc88fd5d21b2c7fb0b5662833431598877f64d055d3e5433136c4",
+      "pipeline/src/smartcampus/passage/training/resource_policy.py": "44bcdbbedf3b2e288666699f83a0cb60f7f2c96274b5882100504e4b7502a50f",
+      "pipeline/src/smartcampus/passage/training/runtime_replay.py": "172b691a0db4bec6a478641ef0709557a2e7c872c30c553fea937d89cb573328",
+      "pipeline/src/smartcampus/passage/training/runtime_tape.py": "0fad33fa840ae6d638a16924ad604c63e0420f53e89dfac8042201540ecf54b8",
+      "pipeline/src/smartcampus/passage/training/scene_crossing.py": "b85e491c23c339e04fde6d45b0ba7463278e4db4072bb7f96e258a4ddb2cf7d4",
+      "pipeline/src/smartcampus/passage/training/source_binding.py": "0a93942fde28319333ceb1ba9a605460b820dfcbba5addcc07015a9ab4a9c495",
+      "pipeline/src/smartcampus/passage/training/synthetic.py": "da9dd0a9b92f2a5dea6b7e3c2baee520c0f76981f37c09fde3f2a794aa847697",
+      "pipeline/src/smartcampus/passage/training/synthetic_runtime_evaluation.py": "e34164cfd2890153d7ba0a5b032b2d51862191d5195fe27a10ac60b5f6a1db89",
+      "pipeline/src/smartcampus/passage/training/timing.py": "f0f5c149b9cb4d7190a4c9680ea2ac7bca2c7d7f06403b801b2296b579bfc9ae",
+      "pipeline/src/smartcampus/passage/training/train.py": "42839f9ee721b3611a387f3ab8d328ce00bc84e66c853989bac2199ea9ae5175",
+      "pipeline/src/smartcampus/passage/training/worlds.py": "c6037d9c342780aeb2c240527a50991e82daf7c7ff1ed37c8275a6873310ab3b",
+      "pipeline/src/smartcampus/person/__init__.py": "0694f4ef07b6fbd150bde0f86eeeb6c012a38afcd8ea3403f419a021a5001a73",
+      "pipeline/src/smartcampus/person/body_pose.py": "2f08bf33d5f23c9356025ed895853f036022c0a3840d2b7ec83950308ae97e34",
+      "pipeline/src/smartcampus/person/fasttrack.yaml": "0d121e949e4ed4ed413e683eda3ab3f88e6155ad6a52130eb7be6a10a1932abd",
+      "pipeline/src/smartcampus/person/pose.py": "a53321facde7987b66aff2b3c46f570c54ef46cda0bb804313d456ef369b5b26",
+      "pipeline/src/smartcampus/person/rtmpose_topdown.py": "56a0a87738a86683f0c36b495bd60934bf9c5c8cefab034a34d1bf50b07c1229",
+      "pipeline/src/smartcampus/person/sfsort.yaml": "ac7091404b1d6f154e17988c86430acfde1221e5efcf9de37ea99a5cbc67099c",
+      "pipeline/src/smartcampus/person/sfsort_adapter.py": "41c7283b0ab882243a7bf47d2d1727abe9492690d62eb0a33a21837ca022af71",
+      "pipeline/src/smartcampus/person/topdown_pose.py": "fc9509cd35524cd4dc17f94175d5060ff10ee9c353819fceb51224dcf220936a",
+      "pipeline/src/smartcampus/person/ultralytics_batched.py": "32f433b1663a0d06640a331ed42cc9cb0fabca21f531a80c7f8c38f13e81ba10",
+      "pipeline/src/smartcampus/person/ultralytics_tracker.py": "21cae5f0dda2372d5367656c6987a71c6c37dfbdc71f4afc887b078b24a6a788",
+      "pipeline/src/smartcampus/person/vendor/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "pipeline/src/smartcampus/person/vendor/sfsort.py": "70552864b400b1037272afd796945ba89785783597966d835aebb1548462d0e2",
+      "pipeline/src/smartcampus/person/yolo_pose_frame.py": "67ff09b2accf2caa9e44031baed05c827d99a7d4ebf8da1e90fc072524301b2c",
+      "pipeline/src/smartcampus/person/yolo_pose_grid.py": "df5c4460721638f79ce17f22b4fd9573909f36d876746886c299836f3af404e4",
+      "pipeline/src/smartcampus/types.py": "88079f9f548dc057f465236328c772246726a3c77a6ae2358feb1acc1e265dec"
+    }
+  },
+  "physical_worlds": {
+    "retained_mechanisms": "JuPedSim routes multiple independent tasks and bounded destination waits through one floor, doorway and coarse desks. Same solved body drives gait, boxes, optional pose and truth. Swept-disk validation rejects/resamples invalid paths in the same family, at most eight attempts. Lean is explicit posture stress with fixed feet/hips, not measured prevalence or event suppression.",
+    "rejected_probes": "Smaller timestep, larger buffer and alternate V2 solver did not reliably eliminate body/floor violations across fresh worlds; they are not retained production options.",
+    "exploratory_fresh_world_checks": [
+      {
+        "evidence": {
+          "path": "output/passage/improvement-20261005-qualified-floor-n80-s202610139.json",
+          "sha256": "63d96a256b5691bda4dfc9f6254e8069e94c4daaeaf6abceabe1b25e4b298c9a"
+        },
+        "worlds": 80,
+        "base_seed": 202610139,
+        "rejected_attempts": 8,
+        "physical_crossings": 159,
+        "scope": "Exploratory strict swept-disk checker and fresh-world retries, before integration into owned generator. Final-owned ten-world audit below independently checks actual retained paths."
+      },
+      {
+        "evidence": {
+          "path": "output/passage/improvement-20261005-qualified-floor-n240-s202610149.json",
+          "sha256": "6be994e89fc98016d4281c6d2ffeeebe2e8002a7af904c542e3d9c2fadc967cc"
+        },
+        "worlds": 240,
+        "base_seed": 202610149,
+        "rejected_attempts": 20,
+        "physical_crossings": 405,
+        "scope": "Exploratory strict swept-disk checker and fresh-world retries, before integration into owned generator. Final-owned ten-world audit below independently checks actual retained paths."
+      }
+    ],
+    "final_owned_reference_audit": {
+      "worlds": [
+        {
+          "world": "live-box-contract-dense-crowd-0000",
+          "seed": 15519774386072331980,
+          "pattern": "dense_entry",
+          "actors": 9,
+          "floor_wall_or_furniture_overlap_segments": 0,
+          "minimum_swept_disk_wall_gap_m": 0.02657637786908068,
+          "conservative_square_jamb_check_failures": 2,
+          "minimum_swept_disk_gap_m": 0.06331826248328609,
+          "overlapping_swept_disk_pair_segments": 0,
+          "articulated_frames": 2286,
+          "limb_skeleton_partition_intersection_frames": 0,
+          "limitations": "Disk checks use exact swept-segment distance to the simulator floor polygon boundary and coarse furniture. The older square-jamb clearance rule is more conservative around corners and is reported separately. Limb checks cover bone segments at 10 Hz against the partition only; they do not prove full mesh/body collision freedom."
+        },
+        {
+          "world": "live-box-contract-dense-crowd-0001",
+          "seed": 10048018203106662040,
+          "pattern": "dense_exit",
+          "actors": 14,
+          "floor_wall_or_furniture_overlap_segments": 0,
+          "minimum_swept_disk_wall_gap_m": 0.08291780930299797,
+          "conservative_square_jamb_check_failures": 0,
+          "minimum_swept_disk_gap_m": 0.0039028306106174138,
+          "overlapping_swept_disk_pair_segments": 0,
+          "articulated_frames": 3556,
+          "limb_skeleton_partition_intersection_frames": 0,
+          "limitations": "Disk checks use exact swept-segment distance to the simulator floor polygon boundary and coarse furniture. The older square-jamb clearance rule is more conservative around corners and is reported separately. Limb checks cover bone segments at 10 Hz against the partition only; they do not prove full mesh/body collision freedom."
+        },
+        {
+          "world": "live-box-contract-dense-crowd-0002",
+          "seed": 8076672085195396079,
+          "pattern": "dense_double_entry",
+          "actors": 16,
+          "floor_wall_or_furniture_overlap_segments": 0,
+          "minimum_swept_disk_wall_gap_m": 0.04463557855058556,
+          "conservative_square_jamb_check_failures": 5,
+          "minimum_swept_disk_gap_m": 0.01500000000000204,
+          "overlapping_swept_disk_pair_segments": 0,
+          "articulated_frames": 4016,
+          "limb_skeleton_partition_intersection_frames": 0,
+          "limitations": "Disk checks use exact swept-segment distance to the simulator floor polygon boundary and coarse furniture. The older square-jamb clearance rule is more conservative around corners and is reported separately. Limb checks cover bone segments at 10 Hz against the partition only; they do not prove full mesh/body collision freedom."
+        },
+        {
+          "world": "live-box-contract-dense-crowd-0003",
+          "seed": 7489205770732466735,
+          "pattern": "dense_double_exit",
+          "actors": 12,
+          "floor_wall_or_furniture_overlap_segments": 0,
+          "minimum_swept_disk_wall_gap_m": 0.05259255944452135,
+          "conservative_square_jamb_check_failures": 4,
+          "minimum_swept_disk_gap_m": 0.0023446431402603662,
+          "overlapping_swept_disk_pair_segments": 0,
+          "articulated_frames": 2732,
+          "limb_skeleton_partition_intersection_frames": 0,
+          "limitations": "Disk checks use exact swept-segment distance to the simulator floor polygon boundary and coarse furniture. The older square-jamb clearance rule is more conservative around corners and is reported separately. Limb checks cover bone segments at 10 Hz against the partition only; they do not prove full mesh/body collision freedom."
+        },
+        {
+          "world": "live-box-contract-dense-crowd-0004",
+          "seed": 7800322173918758304,
+          "pattern": "dense_counterflow",
+          "actors": 11,
+          "floor_wall_or_furniture_overlap_segments": 0,
+          "minimum_swept_disk_wall_gap_m": 0.03217487130704455,
+          "conservative_square_jamb_check_failures": 6,
+          "minimum_swept_disk_gap_m": 0.015000000000000485,
+          "overlapping_swept_disk_pair_segments": 0,
+          "articulated_frames": 2882,
+          "limb_skeleton_partition_intersection_frames": 0,
+          "limitations": "Disk checks use exact swept-segment distance to the simulator floor polygon boundary and coarse furniture. The older square-jamb clearance rule is more conservative around corners and is reported separately. Limb checks cover bone segments at 10 Hz against the partition only; they do not prove full mesh/body collision freedom."
+        },
+        {
+          "world": "live-box-contract-dense-crowd-0005",
+          "seed": 10445742168485980719,
+          "pattern": "dense_no_crossing",
+          "actors": 16,
+          "floor_wall_or_furniture_overlap_segments": 0,
+          "minimum_swept_disk_wall_gap_m": 0.46380529653028674,
+          "conservative_square_jamb_check_failures": 0,
+          "minimum_swept_disk_gap_m": 1.887654795362792e-06,
+          "overlapping_swept_disk_pair_segments": 0,
+          "articulated_frames": 3619,
+          "limb_skeleton_partition_intersection_frames": 0,
+          "limitations": "Disk checks use exact swept-segment distance to the simulator floor polygon boundary and coarse furniture. The older square-jamb clearance rule is more conservative around corners and is reported separately. Limb checks cover bone segments at 10 Hz against the partition only; they do not prove full mesh/body collision freedom."
+        },
+        {
+          "world": "live-box-contract-dense-crowd-0006",
+          "seed": 8387805198785880797,
+          "pattern": "dense_shuttle",
+          "actors": 6,
+          "floor_wall_or_furniture_overlap_segments": 0,
+          "minimum_swept_disk_wall_gap_m": 0.04546023248273434,
+          "conservative_square_jamb_check_failures": 0,
+          "minimum_swept_disk_gap_m": 0.013572514075000958,
+          "overlapping_swept_disk_pair_segments": 0,
+          "articulated_frames": 1524,
+          "limb_skeleton_partition_intersection_frames": 0,
+          "limitations": "Disk checks use exact swept-segment distance to the simulator floor polygon boundary and coarse furniture. The older square-jamb clearance rule is more conservative around corners and is reported separately. Limb checks cover bone segments at 10 Hz against the partition only; they do not prove full mesh/body collision freedom."
+        },
+        {
+          "world": "live-box-contract-dense-crowd-0007",
+          "seed": 10615429170258566296,
+          "pattern": "dense_turnback",
+          "actors": 15,
+          "floor_wall_or_furniture_overlap_segments": 0,
+          "minimum_swept_disk_wall_gap_m": 0.21483040191363129,
+          "conservative_square_jamb_check_failures": 0,
+          "minimum_swept_disk_gap_m": 0.01500000000000598,
+          "overlapping_swept_disk_pair_segments": 0,
+          "articulated_frames": 3870,
+          "limb_skeleton_partition_intersection_frames": 0,
+          "limitations": "Disk checks use exact swept-segment distance to the simulator floor polygon boundary and coarse furniture. The older square-jamb clearance rule is more conservative around corners and is reported separately. Limb checks cover bone segments at 10 Hz against the partition only; they do not prove full mesh/body collision freedom."
+        },
+        {
+          "world": "live-box-contract-dense-crowd-0008",
+          "seed": 2229593030939425185,
+          "pattern": "dense_entry",
+          "actors": 14,
+          "floor_wall_or_furniture_overlap_segments": 0,
+          "minimum_swept_disk_wall_gap_m": 0.2693700069806645,
+          "conservative_square_jamb_check_failures": 0,
+          "minimum_swept_disk_gap_m": 0.001064701520248984,
+          "overlapping_swept_disk_pair_segments": 0,
+          "articulated_frames": 3024,
+          "limb_skeleton_partition_intersection_frames": 0,
+          "limitations": "Disk checks use exact swept-segment distance to the simulator floor polygon boundary and coarse furniture. The older square-jamb clearance rule is more conservative around corners and is reported separately. Limb checks cover bone segments at 10 Hz against the partition only; they do not prove full mesh/body collision freedom."
+        },
+        {
+          "world": "live-box-contract-dense-crowd-0009",
+          "seed": 15586359461970328304,
+          "pattern": "dense_exit",
+          "actors": 12,
+          "floor_wall_or_furniture_overlap_segments": 0,
+          "minimum_swept_disk_wall_gap_m": 0.03075414976600263,
+          "conservative_square_jamb_check_failures": 2,
+          "minimum_swept_disk_gap_m": 0.0012569344239195812,
+          "overlapping_swept_disk_pair_segments": 0,
+          "articulated_frames": 3300,
+          "limb_skeleton_partition_intersection_frames": 0,
+          "limitations": "Disk checks use exact swept-segment distance to the simulator floor polygon boundary and coarse furniture. The older square-jamb clearance rule is more conservative around corners and is reported separately. Limb checks cover bone segments at 10 Hz against the partition only; they do not prove full mesh/body collision freedom."
+        }
+      ],
+      "owners": {
+        "pipeline/src/smartcampus/passage/__init__.py": "990d1776ac5fdbe08c90c30e1c1050a23c16959cd5620b9ef9b52ab4f1d1dd08",
+        "pipeline/src/smartcampus/passage/features.py": "b96b15a921fb5fb85b8287f6edf8a41694419a96afa708da9d51b8a80ea20326",
+        "pipeline/src/smartcampus/passage/scene_crossing.py": "dfe8fa83e752ce17dad85cd814ff4c77c0f695b12a4b7c7b2ebc7060f17d8845",
+        "pipeline/src/smartcampus/passage/settlement.py": "d15a27aef186c56d570e8a4ce0970048f73979f24da448fb7ae595abd8e33cb9",
+        "pipeline/src/smartcampus/passage/track_sequence.py": "8e3e89450bb70855e3f4c1225eb359494cc4fc948147b0f421225ad634104370",
+        "pipeline/src/smartcampus/passage/training/__init__.py": "658d9ab25e69b75846a457ea1d2338fb861660d7679bcf45f9130480b95039b7",
+        "pipeline/src/smartcampus/passage/training/__main__.py": "773c5b4112be3fc0a173c66051314cc124cafe2e463a88d681e9cd836c51d122",
+        "pipeline/src/smartcampus/passage/training/crowd_motion.py": "6acaf32798069d034e1b35e68bc36b7948500b9e44dd17c6983bb4c3b6e1b406",
+        "pipeline/src/smartcampus/passage/training/crowded_worlds.py": "4f38040c1c479b67b1d66f670db45cb0f66ff77f2f992a5d62fc90ad6a41b847",
+        "pipeline/src/smartcampus/passage/training/curriculum.py": "2f2ccefa7529ae525b42d9eba7a2e8aa7c44759382cb1848923569727415d33f",
+        "pipeline/src/smartcampus/passage/training/event_diagnostics.py": "f350a56918a713e2d61aa7cbe9b223be50a9d9a25625d2e05953a9a6740ce026",
+        "pipeline/src/smartcampus/passage/training/failure_reconstruction.py": "aea04e9aaabc880b50eb6da0e6f077d48d0ef3996388e4602b47d7228da63026",
+        "pipeline/src/smartcampus/passage/training/geometry.py": "14739ef1d88e5aab4b8ee06eb191eac9622764a8e8a64831aab7ba0de066f83b",
+        "pipeline/src/smartcampus/passage/training/installed_benchmark.py": "79110ec8f18642910b0931c2faf25da6dd849ff3b6445e89bbe46e36df3f6c73",
+        "pipeline/src/smartcampus/passage/training/installed_evaluation.py": "7af39aadd493d5d0a9c5d77b877ac3552b75b9d86c65924457c3afc6ba2d641e",
+        "pipeline/src/smartcampus/passage/training/installed_replay.py": "8ff4a63218c43bc8c6bb445bd6997d9a8062d971470042790da309eee85cb739",
+        "pipeline/src/smartcampus/passage/training/metrics.py": "11aea953213da09f750422bb676de01105b9cfbfd7cdea62d2d096ccf4acc0b0",
+        "pipeline/src/smartcampus/passage/training/motion.py": "9a12563dabab39e8312c20d51dd39278091dd43828118172522319c87ec4085f",
+        "pipeline/src/smartcampus/passage/training/physical_worlds.py": "90729cad9442f5aba8c0cc08eb3c2dc9ff9382c3ef5c85d38c2302fec31552ed",
+        "pipeline/src/smartcampus/passage/training/recording_evidence.py": "6b983e209defc88fd5d21b2c7fb0b5662833431598877f64d055d3e5433136c4",
+        "pipeline/src/smartcampus/passage/training/resource_policy.py": "44bcdbbedf3b2e288666699f83a0cb60f7f2c96274b5882100504e4b7502a50f",
+        "pipeline/src/smartcampus/passage/training/runtime_replay.py": "172b691a0db4bec6a478641ef0709557a2e7c872c30c553fea937d89cb573328",
+        "pipeline/src/smartcampus/passage/training/runtime_tape.py": "0fad33fa840ae6d638a16924ad604c63e0420f53e89dfac8042201540ecf54b8",
+        "pipeline/src/smartcampus/passage/training/scene_crossing.py": "b85e491c23c339e04fde6d45b0ba7463278e4db4072bb7f96e258a4ddb2cf7d4",
+        "pipeline/src/smartcampus/passage/training/source_binding.py": "0a93942fde28319333ceb1ba9a605460b820dfcbba5addcc07015a9ab4a9c495",
+        "pipeline/src/smartcampus/passage/training/synthetic.py": "da9dd0a9b92f2a5dea6b7e3c2baee520c0f76981f37c09fde3f2a794aa847697",
+        "pipeline/src/smartcampus/passage/training/synthetic_runtime_evaluation.py": "e34164cfd2890153d7ba0a5b032b2d51862191d5195fe27a10ac60b5f6a1db89",
+        "pipeline/src/smartcampus/passage/training/timing.py": "f0f5c149b9cb4d7190a4c9680ea2ac7bca2c7d7f06403b801b2296b579bfc9ae",
+        "pipeline/src/smartcampus/passage/training/train.py": "42839f9ee721b3611a387f3ab8d328ce00bc84e66c853989bac2199ea9ae5175",
+        "pipeline/src/smartcampus/passage/training/worlds.py": "c6037d9c342780aeb2c240527a50991e82daf7c7ff1ed37c8275a6873310ab3b",
+        "pipeline/src/smartcampus/person/__init__.py": "0694f4ef07b6fbd150bde0f86eeeb6c012a38afcd8ea3403f419a021a5001a73",
+        "pipeline/src/smartcampus/person/body_pose.py": "2f08bf33d5f23c9356025ed895853f036022c0a3840d2b7ec83950308ae97e34",
+        "pipeline/src/smartcampus/person/fasttrack.yaml": "0d121e949e4ed4ed413e683eda3ab3f88e6155ad6a52130eb7be6a10a1932abd",
+        "pipeline/src/smartcampus/person/pose.py": "a53321facde7987b66aff2b3c46f570c54ef46cda0bb804313d456ef369b5b26",
+        "pipeline/src/smartcampus/person/rtmpose_topdown.py": "56a0a87738a86683f0c36b495bd60934bf9c5c8cefab034a34d1bf50b07c1229",
+        "pipeline/src/smartcampus/person/sfsort.yaml": "ac7091404b1d6f154e17988c86430acfde1221e5efcf9de37ea99a5cbc67099c",
+        "pipeline/src/smartcampus/person/sfsort_adapter.py": "41c7283b0ab882243a7bf47d2d1727abe9492690d62eb0a33a21837ca022af71",
+        "pipeline/src/smartcampus/person/topdown_pose.py": "fc9509cd35524cd4dc17f94175d5060ff10ee9c353819fceb51224dcf220936a",
+        "pipeline/src/smartcampus/person/ultralytics_batched.py": "32f433b1663a0d06640a331ed42cc9cb0fabca21f531a80c7f8c38f13e81ba10",
+        "pipeline/src/smartcampus/person/ultralytics_tracker.py": "21cae5f0dda2372d5367656c6987a71c6c37dfbdc71f4afc887b078b24a6a788",
+        "pipeline/src/smartcampus/person/vendor/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "pipeline/src/smartcampus/person/vendor/sfsort.py": "70552864b400b1037272afd796945ba89785783597966d835aebb1548462d0e2",
+        "pipeline/src/smartcampus/person/yolo_pose_frame.py": "67ff09b2accf2caa9e44031baed05c827d99a7d4ebf8da1e90fc072524301b2c",
+        "pipeline/src/smartcampus/person/yolo_pose_grid.py": "df5c4460721638f79ce17f22b4fd9573909f36d876746886c299836f3af404e4",
+        "pipeline/src/smartcampus/types.py": "88079f9f548dc057f465236328c772246726a3c77a6ae2358feb1acc1e265dec"
+      },
+      "scope": "Same ten independent procedural floor worlds used in the boxes-only sequence audit. No real trajectories. Ordinary body style only; explicit lean stress is covered by separate fixed-feet tests."
+    },
+    "limits": "Coarse disks and ordinary sampled limb skeletons do not certify full mesh or explicit leaning-body collision freedom. Projected boxes may legitimately overlap."
+  },
+  "jetson_compute": {
+    "model": {
+      "path": "pipeline/src/smartcampus/passage/scene_crossing_p065_frozen_direction_heads.pt",
+      "sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3"
+    },
+    "environment": {
+      "machine": "aarch64",
+      "torch_version": "2.8.0",
+      "torch_threads": 1,
+      "process_nice": 10
+    },
+    "worlds": 54,
+    "max_observed_camera_population": 10,
+    "worker_compute_ms": {
+      "ordinary": {
+        "count": 11241,
+        "mean": 2.7808,
+        "p50": 3.5149,
+        "p95": 4.5858,
+        "p99": 5.011,
+        "max": 9.5799
+      },
+      "crowded": {
+        "count": 4253,
+        "mean": 3.9283,
+        "p50": 4.7884,
+        "p95": 5.7145,
+        "p99": 6.1145,
+        "max": 7.5911
+      },
+      "over_budget": {
+        "count": 647,
+        "mean": 4.2247,
+        "p50": 5.0662,
+        "p95": 5.993,
+        "p99": 6.3144,
+        "max": 6.6934
+      }
+    },
+    "original_two_call_worker_compute_ms": {
+      "ordinary": {
+        "count": 11241,
+        "mean": 3.2303,
+        "p50": 4.1405,
+        "p95": 5.3618,
+        "p99": 5.9976,
+        "max": 9.9415
+      },
+      "crowded": {
+        "count": 4253,
+        "mean": 4.4604,
+        "p50": 5.4767,
+        "p95": 6.6028,
+        "p99": 7.0105,
+        "max": 8.7235
+      },
+      "over_budget": {
+        "count": 647,
+        "mean": 4.7738,
+        "p50": 5.8075,
+        "p95": 6.9178,
+        "p99": 7.2522,
+        "max": 7.6023
+      }
+    },
+    "same_workload_event_parity": true,
+    "execution": "Both independent direction functions, fixed-size causal history rings and event readouts advance in a single frozen TorchScript call. No weight, epoch or threshold change. 480-tick batch/step parity and independent/reset state checks passed.",
+    "timing_scope": "observe both cameras, feature building, forward, settlement and snapshot; excludes tape IO, worker queue and first 20 batches per world; runs beside live services",
+    "allocation_ms": {
+      "mean": 7,
+      "p95": 10
+    },
+    "limit": "Runs beside dark live services with prepared synthetic observations. Busy real scenes, queueing, enrollment contention and real event-delay qualification remain outstanding. No allocation increase was made to fit the candidate."
+  },
+  "pilot_deployment": {
+    "attestation": {
+      "recorded_at_utc": "2026-10-04T23:01:33.068946+00:00",
+      "model_path": "pipeline/src/smartcampus/passage/scene_crossing_p065_frozen_direction_heads.pt",
+      "model_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+      "scene_source_sha256": "31b0ca522cf224c510bff6f9e7ca5c04e475583425c4e6b4da6816b9f05057b3",
+      "config_sha256": "2e67e723447999abfaf9a9181587db8b7ae6b14ac7ca4bb56b3908857984f60f",
+      "live_candidate_id": "scene-crossing-77dd5dfa8ae9",
+      "services": {
+        "engine": "active",
+        "recorder": "active",
+        "remote": "active",
+        "terminal": "active",
+        "telemetry": "active"
+      },
+      "worker": {
+        "state": "running",
+        "queue_depth": 0,
+        "queue_capacity": 8,
+        "submitted_batches": 9740,
+        "processed_batches": 9739,
+        "dropped_batches": 0,
+        "max_queue_depth": 5,
+        "last_processed_timestamp_ms": 2025638951.617213,
+        "last_completed_age_seconds": 0.039,
+        "last_drop_age_seconds": null,
+        "compute_ms": {
+          "current_2s": 4.225,
+          "p50_30s": 4.113,
+          "p95_30s": 8.012,
+          "lifetime_mean": 3.884,
+          "lifetime_min": 0.367,
+          "lifetime_max": 127.546,
+          "lifetime_count": 9739
+        },
+        "lag_ms": {
+          "current_2s": 4.909,
+          "p50_30s": 4.387,
+          "p95_30s": 8.435,
+          "lifetime_mean": 4.256,
+          "lifetime_min": 0.604,
+          "lifetime_max": 161.25,
+          "lifetime_count": 9739
+        },
+        "error": null
+      },
+      "scope": "Exact deployed payload and fresh live worker status. Dark room, no enrollment or crossing-quality qualification."
+    },
+    "engine_only_restarts": 2,
+    "recorder_restarted": false,
+    "quiet_soak": {
+      "duration_seconds": 60.014,
+      "sample_count": 58,
+      "passed": true,
+      "pair_rate": {
+        "min": 29.933,
+        "median": 29.967,
+        "max": 29.967,
+        "last": 29.967
+      },
+      "combined_fps": {
+        "min": 60.0,
+        "median": 60.0,
+        "max": 61.0,
+        "last": 61.0
+      },
+      "service_pid_changes": {
+        "telemetry": 0,
+        "engine": 0,
+        "recorder": 0,
+        "remote": 0,
+        "terminal": 0
+      },
+      "service_restart_counters": {
+        "telemetry": {
+          "start": 0,
+          "end": 0,
+          "minimum": 0,
+          "maximum": 0,
+          "changed": false
+        },
+        "engine": {
+          "start": 0,
+          "end": 0,
+          "minimum": 0,
+          "maximum": 0,
+          "changed": false
+        },
+        "recorder": {
+          "start": 0,
+          "end": 0,
+          "minimum": 0,
+          "maximum": 0,
+          "changed": false
+        },
+        "remote": {
+          "start": 0,
+          "end": 0,
+          "minimum": 0,
+          "maximum": 0,
+          "changed": false
+        },
+        "terminal": {
+          "start": 0,
+          "end": 0,
+          "minimum": 0,
+          "maximum": 0,
+          "changed": false
+        }
+      },
+      "available_memory_mib": {
+        "min": 3563.77,
+        "median": 3566.658,
+        "max": 3584.992,
+        "last": 3576.348
+      },
+      "stable_comparison": {
+        "initial_window_seconds": [
+          6.0,
+          18.0
+        ],
+        "final_window_seconds": [
+          48.0,
+          60.0
+        ],
+        "initial_combined_fps_median": 60.0,
+        "final_combined_fps_median": 60.0,
+        "final_pair_rate_median": 29.967,
+        "detector_timing_metric": "yolo_call_ms (legacy yolo_ms fallback)",
+        "initial_detector_call_p50_ms": 4.805,
+        "final_detector_call_p50_ms": 4.878,
+        "rss_growth_after_stabilization_mib": 0.0,
+        "max_temperature_c": 58.2,
+        "max_board_power_w": 9.825,
+        "oc3_start": 0,
+        "oc3_end": 0
+      }
+    },
+    "worker_over_quiet_soak": {
+      "sample_count": 58,
+      "states": [
+        "running"
+      ],
+      "errors": [],
+      "dropped_batches": {
+        "start": 0,
+        "end": 0,
+        "minimum": 0,
+        "maximum": 0,
+        "changed": false
+      },
+      "queue_depth": {
+        "min": 0.0,
+        "median": 0.0,
+        "max": 0.0,
+        "last": 0.0
+      },
+      "queue_capacity": {
+        "min": 8.0,
+        "median": 8.0,
+        "max": 8.0,
+        "last": 8.0
+      },
+      "submitted_batches": {
+        "start": 1899,
+        "end": 3677,
+        "minimum": 1899,
+        "maximum": 3677,
+        "changed": true
+      },
+      "processed_batches": {
+        "start": 1899,
+        "end": 3677,
+        "minimum": 1899,
+        "maximum": 3677,
+        "changed": true
+      },
+      "compute_ms": {
+        "p50_30s": {
+          "min": 4.087,
+          "median": 4.11,
+          "max": 4.141,
+          "last": 4.122
+        },
+        "p95_30s": {
+          "min": 7.7,
+          "median": 8.428,
+          "max": 8.895,
+          "last": 8.761
+        }
+      },
+      "lag_ms": {
+        "p50_30s": {
+          "min": 4.344,
+          "median": 4.375,
+          "max": 4.403,
+          "last": 4.39
+        },
+        "p95_30s": {
+          "min": 8.223,
+          "median": 8.789,
+          "max": 9.15,
+          "last": 9.016
+        }
+      }
+    },
+    "original_two_call_worker_over_quiet_soak": {
+      "sample_count": 58,
+      "states": [
+        "running"
+      ],
+      "errors": [],
+      "dropped_batches": {
+        "start": 0,
+        "end": 0,
+        "minimum": 0,
+        "maximum": 0,
+        "changed": false
+      },
+      "queue_depth": {
+        "min": 0.0,
+        "median": 0.0,
+        "max": 0.0,
+        "last": 0.0
+      },
+      "queue_capacity": {
+        "min": 8.0,
+        "median": 8.0,
+        "max": 8.0,
+        "last": 8.0
+      },
+      "submitted_batches": {
+        "start": 1897,
+        "end": 3692,
+        "minimum": 1897,
+        "maximum": 3692,
+        "changed": true
+      },
+      "processed_batches": {
+        "start": 1896,
+        "end": 3691,
+        "minimum": 1896,
+        "maximum": 3691,
+        "changed": true
+      },
+      "compute_ms": {
+        "p50_30s": {
+          "min": 5.295,
+          "median": 5.354,
+          "max": 5.402,
+          "last": 5.313
+        },
+        "p95_30s": {
+          "min": 11.146,
+          "median": 11.424,
+          "max": 12.637,
+          "last": 11.576
+        }
+      },
+      "lag_ms": {
+        "p50_30s": {
+          "min": 5.569,
+          "median": 5.618,
+          "max": 5.683,
+          "last": 5.578
+        },
+        "p95_30s": {
+          "min": 11.462,
+          "median": 11.804,
+          "max": 13.393,
+          "last": 11.831
+        }
+      }
+    },
+    "limits": "Dark empty room; inside inference suppressed. Soak summarizes rolling percentile windows, not pooled frame quantiles. Lifetime worker maxima include initialization; no busy-scene, enrollment, named attendance or real event-delay qualification is claimed."
+  },
+  "validation": {
+    "passage_tests_before_execution_optimization": {
+      "passed": 282,
+      "seconds": 89.74
+    },
+    "scene_tests_after_compiled_ring_optimization": {
+      "passed": 67,
+      "seconds": 11.5
+    },
+    "selective_deployment_tests": {
+      "passed": 21,
+      "seconds": 0.12
+    },
+    "batch_incremental_tolerance": 2e-06,
+    "passage_tests_after_final_compiled_and_reset_state_checks": {
+      "passed": 282,
+      "seconds": 76.62
+    }
+  },
+  "evidence": {
+    "improvement-20261005-owned-direction-real.json": {
+      "path": "output/passage/improvement-20261005-owned-direction-real.json",
+      "sha256": "8daa55f9ce8ab1a4877fa107579a46e69d11e6686a296e6a7b22883cde2b3333"
+    },
+    "improvement-20261005-owned-direction-freeze.json": {
+      "path": "output/passage/improvement-20261005-owned-direction-freeze.json",
+      "sha256": "b7f3eaf6fd6faee8ebe755f1bb391d1cdc2ace585ef5fae50d48bde64cf58b55"
+    },
+    "improvement-20261005-owned-direction-contract.json": {
+      "path": "output/passage/improvement-20261005-owned-direction-contract.json",
+      "sha256": "c6dacb8857a865b62946bfae00e6992a6709a2cd4c4e5c12e39ffdf8a5c6621d"
+    },
+    "improvement-20261005-fused-direction-real.json": {
+      "path": "output/passage/improvement-20261005-fused-direction-real.json",
+      "sha256": "a73eafa61e13fd16f8f537117d59b8408ad84ece42cd4ef5d17450dd139a1870"
+    },
+    "improvement-20261005-fused-direction-freeze.json": {
+      "path": "output/passage/improvement-20261005-fused-direction-freeze.json",
+      "sha256": "cb8732847a5e04578dcf3a78b17fb37d0f0f222d6873b76ef4fc240008bc809e"
+    },
+    "improvement-20261005-fused-direction-contract.json": {
+      "path": "output/passage/improvement-20261005-fused-direction-contract.json",
+      "sha256": "97460bdb03d4d330fa0cc063408ea7eaa2ada2149cb20038b2a47834abb749af"
+    },
+    "improvement-20261005-fused-pilot-attestation.json": {
+      "path": "output/passage/improvement-20261005-fused-pilot-attestation.json",
+      "sha256": "ade9916871c56d101f3e54b0b0e756cf15cd95dc862d2c646425d3dbd5b1a6a1"
+    },
+    "improvement-20261005-fused-pilot-soak.json": {
+      "path": "output/passage/improvement-20261005-fused-pilot-soak.json",
+      "sha256": "e7948ab50069e842029be043443c1f58971a9b8895b10e90f95aaf5f3bc9a9a9"
+    },
+    "improvement-20261005-pilot-soak.json": {
+      "path": "output/passage/improvement-20261005-pilot-soak.json",
+      "sha256": "89990828edd6e2bb88481d7d30f99fe34c68193a8ddfb70585bb209e6d547f59"
+    },
+    "improvement-20261005-live-boxes-train.json": {
+      "path": "output/passage/improvement-20261005-live-boxes-train.json",
+      "sha256": "9b3553eb3a43f5c2fa6416c50d5cf127005152a3c64ae4b0d6956669065ca4b0"
+    },
+    "improvement-20261005-live-boxes-gru-train.json": {
+      "path": "output/passage/improvement-20261005-live-boxes-gru-train.json",
+      "sha256": "5ef4fb44acbf6df576424a52cf0a4b015b416ad30849973203661ed01f45a40e"
+    },
+    "improvement-20261005-live-boxes-comparison.json": {
+      "path": "output/passage/improvement-20261005-live-boxes-comparison.json",
+      "sha256": "d5d8ee121c6a60f00e6f9225442fb1a6e135901c35cbd48d6a24e3e91ea69069"
+    },
+    "improvement-20261005-training-generator-snapshot.json": {
+      "path": "output/passage/improvement-20261005-training-generator-snapshot.json",
+      "sha256": "21f21fbaab6ee2c298404425fbfe666f200cf8a14e37fd3e84ed459a218f5da5"
+    },
+    "improvement-20261005-qualified-world-physics.json": {
+      "path": "output/passage/improvement-20261005-qualified-world-physics.json",
+      "sha256": "8fd466f9c46098569acbfd0003f2887ec59351a3442a3af85414ea3a4ba03f04"
+    },
+    "improvement-20261005-live-box-contract.json": {
+      "path": "output/passage/improvement-20261005-live-box-contract.json",
+      "sha256": "fa2982ce91d1a35cfa6c92e4957804a6531f80f3be92f2f525d93569a6492e4c"
+    },
+    "improvement-20261005-box-stream-viewer.json": {
+      "path": "output/passage/improvement-20261005-box-stream-viewer.json",
+      "sha256": "c920073cd4aba07c2d837ecbd2c566fcd45228810a055d12ffc5db6ddacea571"
+    },
+    "jetson/improvement-20261005-owned-direction-worker.json": {
+      "path": "output/passage/jetson/improvement-20261005-owned-direction-worker.json",
+      "sha256": "b9c821ef2ca498d82a0fe3f8a5de919804c2574b4791ced852bf6e8d402b5ffa"
+    },
+    "jetson/improvement-20261005-fused-direction-worker.json": {
+      "path": "output/passage/jetson/improvement-20261005-fused-direction-worker.json",
+      "sha256": "6ff65fca41630d1681f2fcb7dcecd3e37fc581d727e1bca857b82474ce383b57"
+    }
+  },
+  "next_experiment": "Regenerate validated goal worlds and jointly improve clipped near-door boxes and camera handoff continuity, retaining matched no-crossing activity. Test a fresh boxes-only exit function against P065 with duplicate/exit-regression breakdowns. Keep inspected-suite gains separate from new candidate-blind days and final-side/attendance correctness."
+}

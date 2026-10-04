@@ -988,6 +988,7 @@ trap - EXIT
             "pipeline/src/smartcampus/continuity.py",
             "pipeline/src/smartcampus/passage/scene_crossing.py",
             "pipeline/src/smartcampus/passage/scene_crossing_p048_lived_in_goal_worlds.pt",
+            "pipeline/src/smartcampus/passage/scene_crossing_p065_frozen_direction_heads.pt",
             "pipeline/src/smartcampus/passage/features.py",
             "pipeline/src/smartcampus/pipeline_contract.py",
             "pipeline/src/smartcampus/types.py",

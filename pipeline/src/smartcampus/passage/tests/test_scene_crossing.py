@@ -50,6 +50,7 @@ from smartcampus.passage.scene_crossing import (
     SceneCrossingFeatureStream,
     SceneCrossingFrame,
     SceneCrossingDecoder,
+    SceneCrossingDirectionalModel,
     SceneCrossingModel,
     SceneCrossingResidualModel,
     SceneCrossingRuntime,
@@ -160,6 +161,46 @@ def _random_inputs(steps: int):
     people_mask = torch.rand(1, steps, 2, MAX_PEOPLE) > 0.55
     camera_meta = torch.rand(1, steps, 2, CAMERA_META_DIM)
     return people, people_mask, camera_meta
+
+
+def test_directional_scene_checkpoint_preserves_functions_and_streaming(tmp_path: Path) -> None:
+    path = _checkpoint(tmp_path / "directional.pt")
+    payload = torch.load(path, map_location="cpu", weights_only=True)
+    entry = SceneCrossingModel().eval()
+    exit = SceneCrossingModel().eval()
+    # The deployed exit function excludes detector confidence, pose and
+    # association diagnostics, while the entry function keeps its inputs.
+    with torch.no_grad():
+        exit.person[0].weight[:, 6:68].zero_()
+    model = SceneCrossingDirectionalModel().eval()
+    model.load_state_dict({**entry.state_dict(), **{"exit_expert." + k: v for k, v in exit.state_dict().items()}})
+    payload["state_dict"] = model.state_dict()
+    payload["architecture"]["direction_experts"] = 2
+    torch.save(payload, path)
+    loaded, _, _ = load_scene_crossing_checkpoint(path)
+    people, mask, camera = _random_inputs(144)
+    with torch.inference_mode():
+        expected = torch.stack((entry(people, mask, camera)[..., 0, :], exit(people, mask, camera)[..., 1, :]), dim=-2)
+        assert torch.equal(loaded(people, mask, camera), expected)
+        state = loaded.new_step_state()
+        actual = torch.stack([loaded.forward_step(people[0, i], mask[0, i], camera[0, i], state,
+                                                   torch.zeros(LIFECYCLE_EVENT_DIM)) for i in range(143)]).unsqueeze(0)
+        assert torch.allclose(actual, expected[:, :143], atol=1e-5, rtol=1e-5)
+        fresh = loaded.new_step_state()
+        assert torch.equal(loaded.forward_step(people[0, 0], mask[0, 0], camera[0, 0], fresh), actual[0, 0])
+        tail = loaded.forward_step(people[0, 143], mask[0, 143], camera[0, 143], state)
+        assert torch.allclose(tail, expected[0, 143], atol=1e-5, rtol=1e-5)
+        changed = people.clone()
+        changed[..., 6:68] = torch.randn_like(changed[..., 6:68]) * 20
+        assert torch.equal(loaded(changed, mask, camera)[..., 1, :], expected[..., 1, :])
+        assert not torch.equal(loaded(changed, mask, camera)[..., 0, :], expected[..., 0, :])
+        with pytest.raises(ValueError, match="entry and exit state"):
+            loaded.forward_step(people[0, 0], mask[0, 0], camera[0, 0], entry.new_step_state())
+    for count in (1, 2.0, 3, True):
+        payload["architecture"]["direction_experts"] = count
+        torch.save(payload, path)
+        with pytest.raises(ValueError, match="two V46 experts"):
+            load_scene_crossing_checkpoint(path)
 
 
 def _record_runtime_support(

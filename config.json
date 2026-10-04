@@ -252,7 +252,7 @@
   },
   "passage": {
     "enabled": true,
-    "model_path": "pipeline/src/smartcampus/passage/scene_crossing_p048_lived_in_goal_worlds.pt"
+    "model_path": "pipeline/src/smartcampus/passage/scene_crossing_p065_frozen_direction_heads.pt"
   },
   "resources": {
     "memory_warning_mib": 1024,
