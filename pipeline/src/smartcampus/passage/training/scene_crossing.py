@@ -1471,6 +1471,39 @@ def select_decoder(
 
 def _summary(examples: Sequence[SceneCrossingExample]) -> dict[str, Any]:
     family_counts = Counter(example.family for example in examples)
+    input_coverage = {}
+    for camera_index, role in enumerate(CAMERA_ROLES):
+        counts = Counter()
+        near_sums = Counter()
+        for example in examples:
+            people = example.people[:, camera_index]
+            admitted = example.people_mask[:, camera_index]
+            live = admitted & (people[..., BASE_PERSON_DIM] >= 0.0)
+            near = live & (people[..., 3] >= 0.5) & (
+                people[..., 1] + 0.5 * people[..., 3] >= 0.9
+            )
+            hip_confidence = people[..., 7:58].reshape(*people.shape[:-1], 17, 3)[..., 11:13, 2].mean(-1)
+            joint = near & (people[..., 2] >= 0.5) & (people[..., 3] >= 0.75) & (
+                people[..., 6] >= 0.75
+            ) & (hip_confidence <= 0.05)
+            counts.update(
+                live_rows=int(live.sum()), lost_rows=int((admitted & ~live).sum()),
+                near_rows=int(near.sum()), joint_rows=int(joint.sum()),
+                worlds_with_at_least_5_joint_rows=int(joint.sum() >= 5),
+            )
+            for name, values in (
+                ("width", people[..., 2]), ("height", people[..., 3]),
+                ("detector_confidence", people[..., 6]), ("hip_confidence", hip_confidence),
+                ("usable_750ms_history", people[..., BASE_PERSON_DIM + 13]),
+            ):
+                near_sums[name] += float(values[near].sum())
+        input_coverage[role] = {
+            **counts,
+            "near_means": {
+                name: value / counts["near_rows"] if counts["near_rows"] else None
+                for name, value in near_sums.items()
+            },
+        }
     peak_targets = {
         lane: {direction: 0 for direction in DIRECTIONS} for lane in EVENT_LANES
     }
@@ -1514,6 +1547,12 @@ def _summary(examples: Sequence[SceneCrossingExample]) -> dict[str, Any]:
         ),
         "families": dict(sorted(family_counts.items())),
         "peak_targets": peak_targets,
+        "input_coverage": {
+            "sample_hz": SAMPLE_HZ,
+            "population": "Admitted live people, including non-crossing controls. Rows are model-clock person samples; five joint rows need not be consecutive or belong to one person.",
+            "joint_condition": "Near height>=0.5 and bottom>=0.9; width>=0.5, height>=0.75, detector confidence>=0.75, mean hip confidence<=0.05.",
+            "cameras": input_coverage,
+        },
     }
 
 

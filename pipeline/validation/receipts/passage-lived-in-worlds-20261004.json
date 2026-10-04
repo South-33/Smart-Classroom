@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "date": "2026-10-04",
-  "decision": "Retain P048 as the provisional pilot model. Reject closer box marginals, precision-only calibration, confidence-weighted pose and uncertain-joint-only training because their real recall regressed. Match body crop, observable motion and persistent crowded populations before more scaling.",
+  "decision": "Retain P048 as the provisional installed pilot and P061 as a development exit candidate. Reject P062 slow-close adaptation after full real regressions and a fixed-operating control. Retain input-coverage reporting, source-bound native sequence inspection and independently sampled domain/physical audits. Work world by world on generic observer mechanisms before average matching or scaling; no production-readiness claim.",
   "production_ready": false,
   "data_policy": "Optimizer, epoch selection and operating settings use procedural synthetic observations only. Reviewed real boxes/poses are diagnostic/evaluation evidence only. No ReID, additional live classifier or vision model.",
   "limits": [
@@ -65,6 +65,16 @@
     "p061_development_exit_correction": {
       "path": "output/passage/scene-crossing-p061-frozen-exit-residual.pt",
       "sha256": "2a8eee575c5fdc3327151706be3ad882810a0b80596d17f786ba659f4769fe6b",
+      "installed": false
+    },
+    "p062_rejected_slow_close": {
+      "path": "output/passage/scene-crossing-p062-slow-close-exit.pt",
+      "sha256": "184bd6a4b5e281d1e505155a2648f75bcb6bcae146af84039b255246d4fcb3e7",
+      "installed": false
+    },
+    "p062_rejected_operating_control": {
+      "path": "output/passage/scene-crossing-p062-p061-operating-control.pt",
+      "sha256": "f1536d9b215a9b229dd07717312e6074b205756af43cca84ed965cfe4c4ad508",
       "installed": false
     }
   },
@@ -1504,7 +1514,7 @@
         "selected_dev_loss": 0.3308274745941162
       }
     },
-    "next_shot": "P061 is a modest development gain with the entry function preserved, not a production result. Keep P048 installed and compare both frozen candidates. The combined high-confidence/large-box/uncertain-hip pattern is still rare in generated inputs. Test physical mount clearance beyond the jamb together with near-door tasks, coherent body footprint/proportions, observation continuity and handoff; compare truth-owned joint coverage and matched independent activity before scaling. Do not repeat centroid densification/head-surface fixes as an explanation for width, assume longer context from total recording crossings, or select settings on real labels.",
+    "next_shot": "Work world by world on the fixed ten real and ten independently simulated sequences. Preserve native observations, account for startup/cadence/task context, and check temporal detector-quality uncertainty together with its changed SFSORT admission, hidden-joint estimate dynamics and near-door crop before extrapolating. Test generic rules against the same physical worlds and the unchanged-model failure with matched non-crossings. No copied real trajectories, real-label optimizer/calibration, or claim that cosmetic indistinguishability implies crossing accuracy.",
     "near_sensor_envelope": {
       "scope": "Real observations diagnose synthetic realism only, never optimizer, epoch choice or threshold calibration.",
       "review_owned_near_frames": 20839,
@@ -2865,6 +2875,1929 @@
         "fp": 0,
         "fn": 1
       }
+    },
+    "independent_world_domain_audit": {
+      "date": "2026-10-05",
+      "scope": "Ten uniformly sampled eligible real recordings, independently selected contiguous 14-second windows, versus ten independent native JuPedSim goal worlds with mixed 15/20/30 FPS. Existing 93-dimensional inputs at 20 Hz; no classifier or model fitted on real data.",
+      "near_definition": "Live admitted height>=0.5 and bottom>=0.9; includes controls. Seven real and eight synthetic worlds have inside near rows.",
+      "differences": [
+        {
+          "feature": "inside:near_detection_confidence_mean",
+          "real_worlds": 7,
+          "synthetic_worlds": 8,
+          "real_median": 0.8809495568275452,
+          "synthetic_median": 0.48602478206157684,
+          "real_higher_pairwise_ordering_auc": 1.0,
+          "ecdf_distance": 1.0,
+          "real_range": [
+            0.8272082805633545,
+            0.9211095571517944
+          ],
+          "synthetic_range": [
+            0.35825860500335693,
+            0.7272153496742249
+          ]
+        },
+        {
+          "feature": "inside:near_detection_confidence_p50",
+          "real_worlds": 7,
+          "synthetic_worlds": 8,
+          "real_median": 0.91845703125,
+          "synthetic_median": 0.5227523148059845,
+          "real_higher_pairwise_ordering_auc": 1.0,
+          "ecdf_distance": 1.0,
+          "real_range": [
+            0.88427734375,
+            0.9365234375
+          ],
+          "synthetic_range": [
+            0.3736405670642853,
+            0.7781062126159668
+          ]
+        },
+        {
+          "feature": "inside:source_fresh_fraction",
+          "real_worlds": 10,
+          "synthetic_worlds": 10,
+          "real_median": 0.7125000059604645,
+          "synthetic_median": 0.967857152223587,
+          "real_higher_pairwise_ordering_auc": 0.0,
+          "ecdf_distance": 1.0,
+          "real_range": [
+            0.6511628031730652,
+            0.7318840622901917
+          ],
+          "synthetic_range": [
+            0.75,
+            1.0
+          ]
+        },
+        {
+          "feature": "outside:near_height_mean",
+          "real_worlds": 6,
+          "synthetic_worlds": 5,
+          "real_median": 0.8868963420391083,
+          "synthetic_median": 0.5601851940155029,
+          "real_higher_pairwise_ordering_auc": 1.0,
+          "ecdf_distance": 1.0,
+          "real_range": [
+            0.7354108691215515,
+            0.9879398345947266
+          ],
+          "synthetic_range": [
+            0.532037079334259,
+            0.633843183517456
+          ]
+        },
+        {
+          "feature": "outside:near_height_p50",
+          "real_worlds": 6,
+          "synthetic_worlds": 5,
+          "real_median": 0.9564814865589142,
+          "synthetic_median": 0.5601851940155029,
+          "real_higher_pairwise_ordering_auc": 1.0,
+          "ecdf_distance": 1.0,
+          "real_range": [
+            0.7231481075286865,
+            0.9888888597488403
+          ],
+          "synthetic_range": [
+            0.5305555462837219,
+            0.6361111402511597
+          ]
+        },
+        {
+          "feature": "outside:source_fresh_fraction",
+          "real_worlds": 10,
+          "synthetic_worlds": 10,
+          "real_median": 0.7125000059604645,
+          "synthetic_median": 0.967857152223587,
+          "real_higher_pairwise_ordering_auc": 0.0,
+          "ecdf_distance": 1.0,
+          "real_range": [
+            0.6511628031730652,
+            0.7318840622901917
+          ],
+          "synthetic_range": [
+            0.75,
+            1.0
+          ]
+        },
+        {
+          "feature": "inside:near_height_mean",
+          "real_worlds": 7,
+          "synthetic_worlds": 8,
+          "real_median": 0.6915438771247864,
+          "synthetic_median": 0.5328896641731262,
+          "real_higher_pairwise_ordering_auc": 0.9821428571428571,
+          "ecdf_distance": 0.875,
+          "real_range": [
+            0.563805341720581,
+            0.9494479894638062
+          ],
+          "synthetic_range": [
+            0.5113425850868225,
+            0.5644747018814087
+          ]
+        },
+        {
+          "feature": "inside:near_height_p50",
+          "real_worlds": 7,
+          "synthetic_worlds": 8,
+          "real_median": 0.6342592835426331,
+          "synthetic_median": 0.5266203880310059,
+          "real_higher_pairwise_ordering_auc": 0.9642857142857143,
+          "ecdf_distance": 0.875,
+          "real_range": [
+            0.5435185432434082,
+            0.9888888597488403
+          ],
+          "synthetic_range": [
+            0.5111111402511597,
+            0.5685185194015503
+          ]
+        }
+      ],
+      "observer_fingerprints": {
+        "real": {
+          "detector_confidence_fp16_fraction": 1.0,
+          "positive_pose_confidence_fp16_fraction": 1.0,
+          "pose_confidence_exact_0_001_fraction": 0.0
+        },
+        "synthetic": {
+          "detector_confidence_fp16_fraction": 0.0,
+          "positive_pose_confidence_fp16_fraction": 0.13445378151260504,
+          "pose_confidence_exact_0_001_fraction": 0.37043893699611824
+        }
+      },
+      "archived_source_cadence": {
+        "nominal_fps": 15,
+        "median_effective_capture_hz": 14.80978688110725,
+        "median_gap_ms": 66.73151749999988,
+        "note": "Actual gap spread includes approximately 33/67/100 ms. This archive evidence is not current live Jetson throughput."
+      },
+      "confidence_interventions": {
+        "global_confidence": {
+          "inside:near_detection_confidence_p50": {
+            "real": {
+              "worlds": 7,
+              "median": 0.91845703125
+            },
+            "baseline": {
+              "worlds": 8,
+              "median": 0.5227523148059845
+            },
+            "central_confidence": {
+              "worlds": 8,
+              "median": 0.9253295361995697
+            }
+          },
+          "inside:near_detection_confidence_mean": {
+            "real": {
+              "worlds": 7,
+              "median": 0.8809495568275452
+            },
+            "baseline": {
+              "worlds": 8,
+              "median": 0.48602478206157684
+            },
+            "central_confidence": {
+              "worlds": 8,
+              "median": 0.8782811462879181
+            }
+          },
+          "inside:near_width_p50": {
+            "real": {
+              "worlds": 7,
+              "median": 0.29895833134651184
+            },
+            "baseline": {
+              "worlds": 8,
+              "median": 0.18046875298023224
+            },
+            "central_confidence": {
+              "worlds": 8,
+              "median": 0.18281249701976776
+            }
+          },
+          "inside:near_height_p50": {
+            "real": {
+              "worlds": 7,
+              "median": 0.6342592835426331
+            },
+            "baseline": {
+              "worlds": 8,
+              "median": 0.5266203880310059
+            },
+            "central_confidence": {
+              "worlds": 8,
+              "median": 0.5305555462837219
+            }
+          },
+          "inside:live_people_mean": {
+            "real": {
+              "worlds": 10,
+              "median": 6.135714285714286
+            },
+            "baseline": {
+              "worlds": 10,
+              "median": 5.967857142857143
+            },
+            "central_confidence": {
+              "worlds": 10,
+              "median": 7.178571428571429
+            }
+          },
+          "inside:lost_admitted_fraction": {
+            "real": {
+              "worlds": 10,
+              "median": 0.059069864099441316
+            },
+            "baseline": {
+              "worlds": 10,
+              "median": 0.0612293532105074
+            },
+            "central_confidence": {
+              "worlds": 10,
+              "median": 0.018406339111091206
+            }
+          },
+          "inside:source_fresh_fraction": {
+            "real": {
+              "worlds": 10,
+              "median": 0.7125000059604645
+            },
+            "baseline": {
+              "worlds": 10,
+              "median": 0.967857152223587
+            },
+            "central_confidence": {
+              "worlds": 10,
+              "median": 0.967857152223587
+            }
+          },
+          "outside:near_detection_confidence_p50": {
+            "real": {
+              "worlds": 6,
+              "median": 0.9056396484375
+            },
+            "baseline": {
+              "worlds": 5,
+              "median": 0.5353474617004395
+            },
+            "central_confidence": {
+              "worlds": 5,
+              "median": 0.9206133484840393
+            }
+          },
+          "outside:near_detection_confidence_mean": {
+            "real": {
+              "worlds": 6,
+              "median": 0.8142536580562592
+            },
+            "baseline": {
+              "worlds": 5,
+              "median": 0.5184395909309387
+            },
+            "central_confidence": {
+              "worlds": 5,
+              "median": 0.8839817643165588
+            }
+          },
+          "outside:near_width_p50": {
+            "real": {
+              "worlds": 6,
+              "median": 0.37187500298023224
+            },
+            "baseline": {
+              "worlds": 5,
+              "median": 0.15729166567325592
+            },
+            "central_confidence": {
+              "worlds": 5,
+              "median": 0.171875
+            }
+          },
+          "outside:near_height_p50": {
+            "real": {
+              "worlds": 6,
+              "median": 0.9564814865589142
+            },
+            "baseline": {
+              "worlds": 5,
+              "median": 0.5601851940155029
+            },
+            "central_confidence": {
+              "worlds": 5,
+              "median": 0.5629629492759705
+            }
+          },
+          "outside:live_people_mean": {
+            "real": {
+              "worlds": 10,
+              "median": 0.1761904761904762
+            },
+            "baseline": {
+              "worlds": 10,
+              "median": 0.22678571428571428
+            },
+            "central_confidence": {
+              "worlds": 10,
+              "median": 0.22857142857142856
+            }
+          },
+          "outside:lost_admitted_fraction": {
+            "real": {
+              "worlds": 10,
+              "median": 0.43066956628277386
+            },
+            "baseline": {
+              "worlds": 10,
+              "median": 0.16558306178864302
+            },
+            "central_confidence": {
+              "worlds": 10,
+              "median": 0.15230568467870215
+            }
+          },
+          "outside:source_fresh_fraction": {
+            "real": {
+              "worlds": 10,
+              "median": 0.7125000059604645
+            },
+            "baseline": {
+              "worlds": 10,
+              "median": 0.967857152223587
+            },
+            "central_confidence": {
+              "worlds": 10,
+              "median": 0.967857152223587
+            }
+          }
+        },
+        "size_dependent": {
+          "inside:near_detection_confidence_p50": {
+            "real": {
+              "worlds": 7,
+              "median": 0.91845703125
+            },
+            "baseline": {
+              "worlds": 8,
+              "median": 0.5227523148059845
+            },
+            "central_confidence": {
+              "worlds": 8,
+              "median": 0.943964958190918
+            }
+          },
+          "inside:near_detection_confidence_mean": {
+            "real": {
+              "worlds": 7,
+              "median": 0.8809495568275452
+            },
+            "baseline": {
+              "worlds": 8,
+              "median": 0.48602478206157684
+            },
+            "central_confidence": {
+              "worlds": 8,
+              "median": 0.915384829044342
+            }
+          },
+          "inside:near_width_p50": {
+            "real": {
+              "worlds": 7,
+              "median": 0.29895833134651184
+            },
+            "baseline": {
+              "worlds": 8,
+              "median": 0.18046875298023224
+            },
+            "central_confidence": {
+              "worlds": 8,
+              "median": 0.18268229067325592
+            }
+          },
+          "inside:near_height_p50": {
+            "real": {
+              "worlds": 7,
+              "median": 0.6342592835426331
+            },
+            "baseline": {
+              "worlds": 8,
+              "median": 0.5266203880310059
+            },
+            "central_confidence": {
+              "worlds": 8,
+              "median": 0.5268518626689911
+            }
+          },
+          "inside:live_people_mean": {
+            "real": {
+              "worlds": 10,
+              "median": 6.135714285714286
+            },
+            "baseline": {
+              "worlds": 10,
+              "median": 5.967857142857143
+            },
+            "central_confidence": {
+              "worlds": 10,
+              "median": 6.342857142857143
+            }
+          },
+          "inside:lost_admitted_fraction": {
+            "real": {
+              "worlds": 10,
+              "median": 0.059069864099441316
+            },
+            "baseline": {
+              "worlds": 10,
+              "median": 0.0612293532105074
+            },
+            "central_confidence": {
+              "worlds": 10,
+              "median": 0.06099853961299745
+            }
+          },
+          "inside:source_fresh_fraction": {
+            "real": {
+              "worlds": 10,
+              "median": 0.7125000059604645
+            },
+            "baseline": {
+              "worlds": 10,
+              "median": 0.967857152223587
+            },
+            "central_confidence": {
+              "worlds": 10,
+              "median": 0.967857152223587
+            }
+          },
+          "outside:near_detection_confidence_p50": {
+            "real": {
+              "worlds": 6,
+              "median": 0.9056396484375
+            },
+            "baseline": {
+              "worlds": 5,
+              "median": 0.5353474617004395
+            },
+            "central_confidence": {
+              "worlds": 5,
+              "median": 0.9321110844612122
+            }
+          },
+          "outside:near_detection_confidence_mean": {
+            "real": {
+              "worlds": 6,
+              "median": 0.8142536580562592
+            },
+            "baseline": {
+              "worlds": 5,
+              "median": 0.5184395909309387
+            },
+            "central_confidence": {
+              "worlds": 5,
+              "median": 0.9208449721336365
+            }
+          },
+          "outside:near_width_p50": {
+            "real": {
+              "worlds": 6,
+              "median": 0.37187500298023224
+            },
+            "baseline": {
+              "worlds": 5,
+              "median": 0.15729166567325592
+            },
+            "central_confidence": {
+              "worlds": 5,
+              "median": 0.171875
+            }
+          },
+          "outside:near_height_p50": {
+            "real": {
+              "worlds": 6,
+              "median": 0.9564814865589142
+            },
+            "baseline": {
+              "worlds": 5,
+              "median": 0.5601851940155029
+            },
+            "central_confidence": {
+              "worlds": 5,
+              "median": 0.5620370507240295
+            }
+          },
+          "outside:live_people_mean": {
+            "real": {
+              "worlds": 10,
+              "median": 0.1761904761904762
+            },
+            "baseline": {
+              "worlds": 10,
+              "median": 0.22678571428571428
+            },
+            "central_confidence": {
+              "worlds": 10,
+              "median": 0.22857142857142856
+            }
+          },
+          "outside:lost_admitted_fraction": {
+            "real": {
+              "worlds": 10,
+              "median": 0.43066956628277386
+            },
+            "baseline": {
+              "worlds": 10,
+              "median": 0.16558306178864302
+            },
+            "central_confidence": {
+              "worlds": 10,
+              "median": 0.15341760227325374
+            }
+          },
+          "outside:source_fresh_fraction": {
+            "real": {
+              "worlds": 10,
+              "median": 0.7125000059604645
+            },
+            "baseline": {
+              "worlds": 10,
+              "median": 0.967857152223587
+            },
+            "central_confidence": {
+              "worlds": 10,
+              "median": 0.967857152223587
+            }
+          }
+        }
+      },
+      "physical_audit": {
+        "worlds": 10,
+        "actors": 113,
+        "floor_wall_or_furniture_overlap_segments": 0,
+        "overlapping_swept_disk_pair_segments": 0,
+        "minimum_swept_disk_wall_gap_m": 0.02861609743569704,
+        "minimum_swept_disk_gap_m": 0.005778599082700342,
+        "conservative_square_jamb_check_failures": 30,
+        "limb_skeleton_partition_intersection_frames": 0,
+        "articulated_frames": 15933,
+        "limitation": "Exact swept disk checks against simulator polygon/furniture; sampled bone segments against partition only. No full mesh/body collision proof."
+      },
+      "lesson": "The generic observer under-confidences near-door people and underrepresents large crops. Globally increasing confidence closes its median gap but changes tracking/population. Size-dependent confidence preserves inside churn more closely while crop, pose, outside history and cadence remain unmatched. Numerical fingerprints can trivially identify synthetic traces without diagnosing physical fidelity.",
+      "limits": [
+        "Small random sample from a contact-selected, previously inspected development suite; not a population prevalence or production generalization claim.",
+        "Uniform windows may contain no crossing. Ordinary task/camera/population mixtures differ; identify these context differences before interpreting observation physics.",
+        "Near-row summaries include controls and use top-eight admission. They are not truth-owned crossing summaries.",
+        "Synthetic mixed source cadence is preserved; real source histories are warmed from the beginning of each recording.",
+        "No model, classifier or operating setting is trained on the real rows. Descriptive AUC does not measure Passage accuracy.",
+        "Blind atlas removes domain and ID labels but is not a completed human discrimination study.",
+        "Per-world summaries include admitted controls, not only truth-owned crossers.",
+        "Confidence affects production tracking and admission, so observed boxes/counts can change even with identical physical bodies.",
+        "This is input-realism evidence on ten worlds, not a model accuracy or population-prevalence claim. Crop/pose/cadence gaps remain.",
+        "This ignores possible near-body difficult-confidence regimes and has not trained or benchmarked a replacement model; it is diagnostic observer evidence only."
+      ]
+    },
+    "individual_sequence_audit": {
+      "date": "2026-10-05",
+      "scope": "Controlled diagnostic window change only: same ten worlds, cameras, seed, physical paths, observer and tracker. Same real starts, 12-second presentation in both domains. No training or calibration.",
+      "window_correction": [
+        {
+          "world_id": "random-world-domain-audit-dense-crowd-0000",
+          "raw_prefix_identical": true,
+          "new_window_left_ms": 2439.341360334025
+        },
+        {
+          "world_id": "random-world-domain-audit-dense-crowd-0001",
+          "raw_prefix_identical": true,
+          "new_window_left_ms": 2595.118565180056
+        },
+        {
+          "world_id": "random-world-domain-audit-dense-crowd-0002",
+          "raw_prefix_identical": true,
+          "new_window_left_ms": 1632.4700037996786
+        },
+        {
+          "world_id": "random-world-domain-audit-dense-crowd-0003",
+          "raw_prefix_identical": true,
+          "new_window_left_ms": 1430.475380044685
+        },
+        {
+          "world_id": "random-world-domain-audit-dense-crowd-0004",
+          "raw_prefix_identical": true,
+          "new_window_left_ms": 1481.60439578856
+        },
+        {
+          "world_id": "random-world-domain-audit-dense-crowd-0005",
+          "raw_prefix_identical": true,
+          "new_window_left_ms": 1715.486579788702
+        },
+        {
+          "world_id": "random-world-domain-audit-dense-crowd-0006",
+          "raw_prefix_identical": true,
+          "new_window_left_ms": 2768.7483773613735
+        },
+        {
+          "world_id": "random-world-domain-audit-dense-crowd-0007",
+          "raw_prefix_identical": true,
+          "new_window_left_ms": 1844.3928723690915
+        },
+        {
+          "world_id": "random-world-domain-audit-dense-crowd-0008",
+          "raw_prefix_identical": true,
+          "new_window_left_ms": 2490.861690952155
+        },
+        {
+          "world_id": "random-world-domain-audit-dense-crowd-0009",
+          "raw_prefix_identical": true,
+          "new_window_left_ms": 1844.2639108963842
+        }
+      ],
+      "sequences": [
+        {
+          "world_id": "20260929_090342_126b2373",
+          "domain": "real",
+          "cameras": {
+            "outside": [
+              {
+                "track_id": 131,
+                "observations": 24,
+                "peak_area_fraction": 0.6520486111111111,
+                "peak_ms": 8381.089,
+                "longest_exact_confidence_run_ms": 33.598,
+                "peak_hips_normalized": [
+                  [
+                    0.43046875,
+                    0.9861111111111112,
+                    0.00014650821685791016
+                  ],
+                  [
+                    0.75546875,
+                    1.0,
+                    0.0
+                  ]
+                ]
+              }
+            ],
+            "inside": [
+              {
+                "track_id": 1220,
+                "observations": 40,
+                "peak_area_fraction": 0.7439274691358024,
+                "peak_ms": 7607.259,
+                "longest_exact_confidence_run_ms": 100.07,
+                "peak_hips_normalized": [
+                  [
+                    0.22890625,
+                    1.0,
+                    0.00032019615173339844
+                  ],
+                  [
+                    0.533984375,
+                    0.9381944444444444,
+                    0.0006117820739746094
+                  ]
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "world_id": "20260923_074900_dbdbe15e",
+          "domain": "real",
+          "cameras": {
+            "outside": [
+              {
+                "track_id": 1557,
+                "observations": 29,
+                "peak_area_fraction": 0.9944444444444445,
+                "peak_ms": 808.602,
+                "longest_exact_confidence_run_ms": 67.872,
+                "peak_hips_normalized": [
+                  [
+                    0.4921875,
+                    0.8993055555555556,
+                    0.0010986328125
+                  ],
+                  [
+                    0.809375,
+                    0.9548611111111112,
+                    0.0023784637451171875
+                  ]
+                ]
+              }
+            ],
+            "inside": [
+              {
+                "track_id": 2540,
+                "observations": 122,
+                "peak_area_fraction": 0.5444299768518519,
+                "peak_ms": 3578.086,
+                "longest_exact_confidence_run_ms": 0.0,
+                "peak_hips_normalized": [
+                  [
+                    0.15947265625,
+                    0.8895833333333333,
+                    0.001590728759765625
+                  ],
+                  [
+                    0.405859375,
+                    0.9152777777777777,
+                    0.0003485679626464844
+                  ]
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "world_id": "20260926_093455_b407993b",
+          "domain": "real",
+          "cameras": {
+            "outside": [
+              {
+                "track_id": 233,
+                "observations": 32,
+                "peak_area_fraction": 0.07550925925925926,
+                "peak_ms": 2124.277,
+                "longest_exact_confidence_run_ms": 0.0,
+                "peak_hips_normalized": [
+                  [
+                    0.093359375,
+                    0.9965277777777778,
+                    0.0069580078125
+                  ],
+                  [
+                    0.09208984375,
+                    0.9569444444444445,
+                    0.00775146484375
+                  ]
+                ]
+              }
+            ],
+            "inside": [
+              {
+                "track_id": 478,
+                "observations": 172,
+                "peak_area_fraction": 0.08950617283950617,
+                "peak_ms": 7243.175,
+                "longest_exact_confidence_run_ms": 166.717,
+                "peak_hips_normalized": [
+                  [
+                    0.173046875,
+                    0.9868055555555556,
+                    0.1619873046875
+                  ],
+                  [
+                    0.178125,
+                    1.0,
+                    0.189208984375
+                  ]
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "world_id": "20260923_075556_2a3f219f",
+          "domain": "real",
+          "cameras": {
+            "outside": [
+              {
+                "track_id": 1574,
+                "observations": 35,
+                "peak_area_fraction": 0.7808101851851852,
+                "peak_ms": 1207.305,
+                "longest_exact_confidence_run_ms": 0.0,
+                "peak_hips_normalized": [
+                  [
+                    0.74140625,
+                    0.8791666666666667,
+                    0.0032596588134765625
+                  ],
+                  [
+                    0.45390625,
+                    0.875,
+                    0.006900787353515625
+                  ]
+                ]
+              }
+            ],
+            "inside": [
+              {
+                "track_id": 2608,
+                "observations": 136,
+                "peak_area_fraction": 0.8212152777777778,
+                "peak_ms": 3208.694,
+                "longest_exact_confidence_run_ms": 66.967,
+                "peak_hips_normalized": [
+                  [
+                    0.186328125,
+                    0.7159722222222222,
+                    0.0008230209350585938
+                  ],
+                  [
+                    0.54609375,
+                    0.7402777777777778,
+                    9.840726852416992e-05
+                  ]
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "world_id": "20261002_090222_96e64432",
+          "domain": "real",
+          "cameras": {
+            "outside": [
+              {
+                "track_id": 68,
+                "observations": 25,
+                "peak_area_fraction": 0.5688425925925926,
+                "peak_ms": 3401.638,
+                "longest_exact_confidence_run_ms": 0.0,
+                "peak_hips_normalized": [
+                  [
+                    0.772265625,
+                    1.0,
+                    2.562999725341797e-05
+                  ],
+                  [
+                    0.53203125,
+                    1.0,
+                    3.5643577575683594e-05
+                  ]
+                ]
+              }
+            ],
+            "inside": [
+              {
+                "track_id": 2,
+                "observations": 38,
+                "peak_area_fraction": 0.820973186728395,
+                "peak_ms": 1702.445,
+                "longest_exact_confidence_run_ms": 134.27,
+                "peak_hips_normalized": [
+                  [
+                    0.56015625,
+                    1.0,
+                    2.4497509002685547e-05
+                  ],
+                  [
+                    0.2021484375,
+                    0.9715277777777778,
+                    0.0
+                  ]
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "world_id": "20260929_094635_4056d1af",
+          "domain": "real",
+          "cameras": {
+            "outside": [
+              {
+                "track_id": 145,
+                "observations": 40,
+                "peak_area_fraction": 0.6172092013888889,
+                "peak_ms": 6456.125,
+                "longest_exact_confidence_run_ms": 100.273,
+                "peak_hips_normalized": [
+                  [
+                    0.6421875,
+                    0.8541666666666666,
+                    0.0006513595581054688
+                  ],
+                  [
+                    0.70703125,
+                    0.9784722222222222,
+                    0.0002491474151611328
+                  ]
+                ]
+              }
+            ],
+            "inside": [
+              {
+                "track_id": 1765,
+                "observations": 54,
+                "peak_area_fraction": 0.8390104166666666,
+                "peak_ms": 8438.185,
+                "longest_exact_confidence_run_ms": 64.881,
+                "peak_hips_normalized": [
+                  [
+                    0.2353515625,
+                    0.8881944444444444,
+                    0.00033283233642578125
+                  ],
+                  [
+                    0.6296875,
+                    0.8763888888888889,
+                    4.6133995056152344e-05
+                  ]
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "world_id": "20260926_140836_70d468a5",
+          "domain": "real",
+          "cameras": {
+            "outside": [
+              {
+                "track_id": 118,
+                "observations": 15,
+                "peak_area_fraction": 0.0967115162037037,
+                "peak_ms": 375.466,
+                "longest_exact_confidence_run_ms": 0.0,
+                "peak_hips_normalized": [
+                  [
+                    0.737109375,
+                    0.9875,
+                    0.0020275115966796875
+                  ],
+                  [
+                    0.9015625,
+                    0.975,
+                    0.0018815994262695312
+                  ]
+                ]
+              }
+            ],
+            "inside": [
+              {
+                "track_id": 30,
+                "observations": 158,
+                "peak_area_fraction": 0.2187519290123457,
+                "peak_ms": 6286.38,
+                "longest_exact_confidence_run_ms": 199.988,
+                "peak_hips_normalized": [
+                  [
+                    0.81796875,
+                    1.0,
+                    0.00677490234375
+                  ],
+                  [
+                    0.754296875,
+                    1.0,
+                    0.0089111328125
+                  ]
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "world_id": "20260929_071216_995f9081",
+          "domain": "real",
+          "cameras": {
+            "outside": [
+              {
+                "track_id": 10,
+                "observations": 14,
+                "peak_area_fraction": 0.3923239776234568,
+                "peak_ms": -47.634,
+                "longest_exact_confidence_run_ms": 66.301,
+                "peak_hips_normalized": [
+                  [
+                    0.653515625,
+                    0.9409722222222222,
+                    0.001377105712890625
+                  ],
+                  [
+                    0.8765625,
+                    0.8958333333333334,
+                    0.00257110595703125
+                  ]
+                ]
+              }
+            ],
+            "inside": [
+              {
+                "track_id": 21,
+                "observations": 155,
+                "peak_area_fraction": 0.5908680555555555,
+                "peak_ms": 3087.046,
+                "longest_exact_confidence_run_ms": 69.798,
+                "peak_hips_normalized": [
+                  [
+                    0.542578125,
+                    1.0,
+                    0.00015354156494140625
+                  ],
+                  [
+                    0.37421875,
+                    1.0,
+                    0.00010228157043457031
+                  ]
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "world_id": "20260926_083123_10924f2b",
+          "domain": "real",
+          "cameras": {
+            "outside": [
+              {
+                "track_id": 128,
+                "observations": 89,
+                "peak_area_fraction": 0.10760223765432099,
+                "peak_ms": 6431.326,
+                "longest_exact_confidence_run_ms": 233.355,
+                "peak_hips_normalized": [
+                  [
+                    0.28359375,
+                    0.9923611111111111,
+                    0.261962890625
+                  ],
+                  [
+                    0.3556640625,
+                    0.9895833333333334,
+                    0.279541015625
+                  ]
+                ]
+              }
+            ],
+            "inside": [
+              {
+                "track_id": 3,
+                "observations": 89,
+                "peak_area_fraction": 0.14068287037037036,
+                "peak_ms": 378.987,
+                "longest_exact_confidence_run_ms": 135.092,
+                "peak_hips_normalized": [
+                  [
+                    0.4203125,
+                    0.9722222222222222,
+                    0.61376953125
+                  ],
+                  [
+                    0.44765625,
+                    0.9555555555555556,
+                    0.5048828125
+                  ]
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "world_id": "20260929_102835_ebd21d6e",
+          "domain": "real",
+          "cameras": {
+            "outside": [],
+            "inside": [
+              {
+                "track_id": 2477,
+                "observations": 179,
+                "peak_area_fraction": 0.03796296296296296,
+                "peak_ms": 3280.767,
+                "longest_exact_confidence_run_ms": 68.008,
+                "peak_hips_normalized": [
+                  [
+                    0.095703125,
+                    0.825,
+                    0.85498046875
+                  ],
+                  [
+                    0.06865234375,
+                    0.8125,
+                    0.91015625
+                  ]
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "world_id": "random-world-domain-audit-dense-crowd-0000",
+          "domain": "synthetic",
+          "cameras": {
+            "outside": [
+              {
+                "track_id": 0,
+                "observations": 161,
+                "peak_area_fraction": 0.1673707561728395,
+                "peak_ms": 8098.691,
+                "longest_exact_confidence_run_ms": 2002.587,
+                "peak_hips_normalized": [
+                  [
+                    0.7203247706095378,
+                    1.0,
+                    0.0010000000474974513
+                  ],
+                  [
+                    0.9675322850545247,
+                    1.0,
+                    0.0010000000474974513
+                  ]
+                ]
+              }
+            ],
+            "inside": []
+          }
+        },
+        {
+          "world_id": "random-world-domain-audit-dense-crowd-0001",
+          "domain": "synthetic",
+          "cameras": {
+            "outside": [],
+            "inside": [
+              {
+                "track_id": 1,
+                "observations": 227,
+                "peak_area_fraction": 0.18073688271604937,
+                "peak_ms": 8605.979,
+                "longest_exact_confidence_run_ms": 792.265,
+                "peak_hips_normalized": [
+                  [
+                    0.9090282440185546,
+                    1.0,
+                    0.0010000000474974513
+                  ],
+                  [
+                    0.7744206110636394,
+                    1.0,
+                    0.0010000000474974513
+                  ]
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "world_id": "random-world-domain-audit-dense-crowd-0002",
+          "domain": "synthetic",
+          "cameras": {
+            "outside": [
+              {
+                "track_id": 1,
+                "observations": 16,
+                "peak_area_fraction": 0.19918016975308642,
+                "peak_ms": 1603.207,
+                "longest_exact_confidence_run_ms": 0.0,
+                "peak_hips_normalized": [
+                  [
+                    0.5031485239664714,
+                    1.0,
+                    0.0010000000474974513
+                  ],
+                  [
+                    0.0,
+                    1.0,
+                    0.0010000000474974513
+                  ]
+                ]
+              }
+            ],
+            "inside": [
+              {
+                "track_id": 2,
+                "observations": 359,
+                "peak_area_fraction": 0.19083333333333333,
+                "peak_ms": 2398.002,
+                "longest_exact_confidence_run_ms": 935.195,
+                "peak_hips_normalized": [
+                  [
+                    0.12364173730214437,
+                    1.0,
+                    0.0010000000474974513
+                  ],
+                  [
+                    0.18979454040527344,
+                    0.72833901864511,
+                    0.0010000000474974513
+                  ]
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "world_id": "random-world-domain-audit-dense-crowd-0003",
+          "domain": "synthetic",
+          "cameras": {
+            "outside": [],
+            "inside": [
+              {
+                "track_id": 13,
+                "observations": 76,
+                "peak_area_fraction": 0.08530381944444444,
+                "peak_ms": 4755.791,
+                "longest_exact_confidence_run_ms": 400.299,
+                "peak_hips_normalized": [
+                  [
+                    0.05456416209538777,
+                    1.0,
+                    0.0010000000474974513
+                  ],
+                  [
+                    0.06981508731842041,
+                    1.0,
+                    0.0010000000474974513
+                  ]
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "world_id": "random-world-domain-audit-dense-crowd-0004",
+          "domain": "synthetic",
+          "cameras": {
+            "outside": [
+              {
+                "track_id": 0,
+                "observations": 28,
+                "peak_area_fraction": 0.6354865933641975,
+                "peak_ms": 1270.864,
+                "longest_exact_confidence_run_ms": 101.204,
+                "peak_hips_normalized": [
+                  [
+                    0.768779182434082,
+                    1.0,
+                    0.0010000000474974513
+                  ],
+                  [
+                    0.5746864954630534,
+                    1.0,
+                    0.0010000000474974513
+                  ]
+                ]
+              }
+            ],
+            "inside": [
+              {
+                "track_id": 11,
+                "observations": 46,
+                "peak_area_fraction": 0.20361496913580246,
+                "peak_ms": 1817.314,
+                "longest_exact_confidence_run_ms": 248.132,
+                "peak_hips_normalized": [
+                  [
+                    0.25603036880493163,
+                    1.0,
+                    0.0010000000474974513
+                  ],
+                  [
+                    0.32784830729166664,
+                    1.0,
+                    0.0010000000474974513
+                  ]
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "world_id": "random-world-domain-audit-dense-crowd-0005",
+          "domain": "synthetic",
+          "cameras": {
+            "outside": [],
+            "inside": [
+              {
+                "track_id": 0,
+                "observations": 353,
+                "peak_area_fraction": 0.024966242283950616,
+                "peak_ms": 7846.116,
+                "longest_exact_confidence_run_ms": 535.202,
+                "peak_hips_normalized": [
+                  [
+                    0.6525710423787435,
+                    0.9749317310474537,
+                    1.0
+                  ],
+                  [
+                    0.6162508010864258,
+                    0.9436866477683739,
+                    1.0
+                  ]
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "world_id": "random-world-domain-audit-dense-crowd-0006",
+          "domain": "synthetic",
+          "cameras": {
+            "outside": [],
+            "inside": [
+              {
+                "track_id": 11,
+                "observations": 22,
+                "peak_area_fraction": 0.12378472222222223,
+                "peak_ms": 1646.147,
+                "longest_exact_confidence_run_ms": 266.794,
+                "peak_hips_normalized": [
+                  [
+                    0.06292330026626587,
+                    1.0,
+                    0.0010000000474974513
+                  ],
+                  [
+                    0.1654327710469564,
+                    0.9862449363425926,
+                    0.96976238489151
+                  ]
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "world_id": "random-world-domain-audit-dense-crowd-0007",
+          "domain": "synthetic",
+          "cameras": {
+            "outside": [
+              {
+                "track_id": 1,
+                "observations": 211,
+                "peak_area_fraction": 0.4420138888888889,
+                "peak_ms": 2016.825,
+                "longest_exact_confidence_run_ms": 2342.535,
+                "peak_hips_normalized": [
+                  [
+                    0.25007432301839194,
+                    1.0,
+                    0.0010000000474974513
+                  ],
+                  [
+                    0.46055914560953776,
+                    1.0,
+                    0.0010000000474974513
+                  ]
+                ]
+              }
+            ],
+            "inside": [
+              {
+                "track_id": 0,
+                "observations": 32,
+                "peak_area_fraction": 0.2926466049382716,
+                "peak_ms": 1438.407,
+                "longest_exact_confidence_run_ms": 850.16,
+                "peak_hips_normalized": [
+                  [
+                    0.15074342091878254,
+                    1.0,
+                    0.0010000000474974513
+                  ],
+                  [
+                    0.0,
+                    1.0,
+                    0.0010000000474974513
+                  ]
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "world_id": "random-world-domain-audit-dense-crowd-0008",
+          "domain": "synthetic",
+          "cameras": {
+            "outside": [
+              {
+                "track_id": 0,
+                "observations": 57,
+                "peak_area_fraction": 0.27273292824074075,
+                "peak_ms": 2207.709,
+                "longest_exact_confidence_run_ms": 301.846,
+                "peak_hips_normalized": [
+                  [
+                    1.0,
+                    1.0,
+                    0.0010000000474974513
+                  ],
+                  [
+                    0.7453689575195312,
+                    1.0,
+                    0.0010000000474974513
+                  ]
+                ]
+              }
+            ],
+            "inside": [
+              {
+                "track_id": 1,
+                "observations": 316,
+                "peak_area_fraction": 0.15293836805555555,
+                "peak_ms": 3239.976,
+                "longest_exact_confidence_run_ms": 3592.73,
+                "peak_hips_normalized": [
+                  [
+                    0.4541474342346191,
+                    1.0,
+                    0.0010000000474974513
+                  ],
+                  [
+                    0.5882481257120769,
+                    1.0,
+                    0.0010000000474974513
+                  ]
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "world_id": "random-world-domain-audit-dense-crowd-0009",
+          "domain": "synthetic",
+          "cameras": {
+            "outside": [
+              {
+                "track_id": 0,
+                "observations": 172,
+                "peak_area_fraction": 0.08506896219135802,
+                "peak_ms": 8623.856,
+                "longest_exact_confidence_run_ms": 872.428,
+                "peak_hips_normalized": [
+                  [
+                    0.4705946604410807,
+                    1.0,
+                    0.0010000000474974513
+                  ],
+                  [
+                    0.3989329973856608,
+                    1.0,
+                    0.0010000000474974513
+                  ]
+                ]
+              }
+            ],
+            "inside": [
+              {
+                "track_id": 0,
+                "observations": 50,
+                "peak_area_fraction": 0.12491174768518519,
+                "peak_ms": 2692.407,
+                "longest_exact_confidence_run_ms": 398.537,
+                "peak_hips_normalized": [
+                  [
+                    0.16317758560180665,
+                    1.0,
+                    0.0010000000474974513
+                  ],
+                  [
+                    0.04277455012003581,
+                    1.0,
+                    0.0010000000474974513
+                  ]
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "limits": [
+        "Window correction removes an unfair startup separator; it does not prove improved training, physical fidelity or event accuracy.",
+        "Real selection remains contact-biased. Population/tasks and camera geometry differ across independent worlds.",
+        "Top tracks selected by their own observed peak box area. Numeric IDs route within-camera fragments only.",
+        "Atlases hold the latest camera sample; the final 12 s column may hold a sample immediately before the display end.",
+        "Hidden-joint coordinates are estimator outputs; no real joint truth is available to measure their error."
+      ],
+      "interpretation": "Inspect individual worlds before averages. Startup was an unfair sequence-comparison artifact; exact raw-prefix parity holds for all ten generated worlds. Long exact detector-confidence plateaus and hard frame-edge/0.001 hidden-joint estimates remain observable differences. Those estimates have no real joint ground truth, so this does not measure pose accuracy. Different tasks/populations across independent worlds are context, not physical mistakes.",
+      "example": {
+        "synthetic_world_9_inside_longest_exact_confidence_run_ms": 3592.73,
+        "real_world_9_inside_longest_exact_confidence_run_ms": 135.092,
+        "note": "Each is that world's own largest-box track, not a matched person or trajectory."
+      }
+    },
+    "temporal_detector_quality_probe": {
+      "date": "2026-10-05",
+      "question": "Can a temporally coherent generic measurement-quality process remove the long exact-confidence plateaus without altering physical geometry or dropout draws?",
+      "observer_rule": "Dedicated per-detector-state RNG; zero-centered logit OU quality, stationary initial draw, source-FPS-aware time constant. No real confidence values, event labels, trajectories or optimizer are used.",
+      "checks": {
+        "calls": 66904,
+        "confidence_changed_rows": 28251,
+        "geometry_or_dropout_changes": 0
+      },
+      "per_world": [
+        {
+          "world_id": "random-world-domain-audit-dense-crowd-0000",
+          "native_observation_counts": {
+            "outside": {
+              "baseline": 357,
+              "candidate": 362
+            },
+            "inside": {
+              "baseline": 0,
+              "candidate": 0
+            }
+          },
+          "cameras": {
+            "outside": {
+              "baseline": [
+                {
+                  "track_id": 0,
+                  "peak_area_fraction": 0.1673707561728395,
+                  "longest_exact_confidence_run_ms": 2002.587
+                }
+              ],
+              "candidate": [
+                {
+                  "track_id": 0,
+                  "peak_area_fraction": 0.1673707561728395,
+                  "longest_exact_confidence_run_ms": 0.0
+                }
+              ]
+            },
+            "inside": {
+              "baseline": [],
+              "candidate": []
+            }
+          }
+        },
+        {
+          "world_id": "random-world-domain-audit-dense-crowd-0001",
+          "native_observation_counts": {
+            "outside": {
+              "baseline": 0,
+              "candidate": 0
+            },
+            "inside": {
+              "baseline": 2336,
+              "candidate": 2299
+            }
+          },
+          "cameras": {
+            "outside": {
+              "baseline": [],
+              "candidate": []
+            },
+            "inside": {
+              "baseline": [
+                {
+                  "track_id": 1,
+                  "peak_area_fraction": 0.18073688271604937,
+                  "longest_exact_confidence_run_ms": 792.265
+                }
+              ],
+              "candidate": [
+                {
+                  "track_id": 1,
+                  "peak_area_fraction": 0.18073688271604937,
+                  "longest_exact_confidence_run_ms": 0.0
+                }
+              ]
+            }
+          }
+        },
+        {
+          "world_id": "random-world-domain-audit-dense-crowd-0002",
+          "native_observation_counts": {
+            "outside": {
+              "baseline": 81,
+              "candidate": 81
+            },
+            "inside": {
+              "baseline": 2191,
+              "candidate": 2185
+            }
+          },
+          "cameras": {
+            "outside": {
+              "baseline": [
+                {
+                  "track_id": 1,
+                  "peak_area_fraction": 0.19918016975308642,
+                  "longest_exact_confidence_run_ms": 0.0
+                }
+              ],
+              "candidate": [
+                {
+                  "track_id": 1,
+                  "peak_area_fraction": 0.19918016975308642,
+                  "longest_exact_confidence_run_ms": 0.0
+                }
+              ]
+            },
+            "inside": {
+              "baseline": [
+                {
+                  "track_id": 2,
+                  "peak_area_fraction": 0.19083333333333333,
+                  "longest_exact_confidence_run_ms": 935.195
+                }
+              ],
+              "candidate": [
+                {
+                  "track_id": 2,
+                  "peak_area_fraction": 0.19083333333333333,
+                  "longest_exact_confidence_run_ms": 0.0
+                }
+              ]
+            }
+          }
+        },
+        {
+          "world_id": "random-world-domain-audit-dense-crowd-0003",
+          "native_observation_counts": {
+            "outside": {
+              "baseline": 0,
+              "candidate": 0
+            },
+            "inside": {
+              "baseline": 2120,
+              "candidate": 2109
+            }
+          },
+          "cameras": {
+            "outside": {
+              "baseline": [],
+              "candidate": []
+            },
+            "inside": {
+              "baseline": [
+                {
+                  "track_id": 13,
+                  "peak_area_fraction": 0.08530381944444444,
+                  "longest_exact_confidence_run_ms": 400.299
+                }
+              ],
+              "candidate": [
+                {
+                  "track_id": 13,
+                  "peak_area_fraction": 0.08530381944444444,
+                  "longest_exact_confidence_run_ms": 0.0
+                }
+              ]
+            }
+          }
+        },
+        {
+          "world_id": "random-world-domain-audit-dense-crowd-0004",
+          "native_observation_counts": {
+            "outside": {
+              "baseline": 155,
+              "candidate": 153
+            },
+            "inside": {
+              "baseline": 2304,
+              "candidate": 2342
+            }
+          },
+          "cameras": {
+            "outside": {
+              "baseline": [
+                {
+                  "track_id": 0,
+                  "peak_area_fraction": 0.6354865933641975,
+                  "longest_exact_confidence_run_ms": 101.204
+                }
+              ],
+              "candidate": [
+                {
+                  "track_id": 0,
+                  "peak_area_fraction": 0.6354865933641975,
+                  "longest_exact_confidence_run_ms": 0.0
+                }
+              ]
+            },
+            "inside": {
+              "baseline": [
+                {
+                  "track_id": 11,
+                  "peak_area_fraction": 0.20361496913580246,
+                  "longest_exact_confidence_run_ms": 248.132
+                }
+              ],
+              "candidate": [
+                {
+                  "track_id": 11,
+                  "peak_area_fraction": 0.2926273148148148,
+                  "longest_exact_confidence_run_ms": 0.0
+                }
+              ]
+            }
+          }
+        },
+        {
+          "world_id": "random-world-domain-audit-dense-crowd-0005",
+          "native_observation_counts": {
+            "outside": {
+              "baseline": 0,
+              "candidate": 0
+            },
+            "inside": {
+              "baseline": 984,
+              "candidate": 2751
+            }
+          },
+          "cameras": {
+            "outside": {
+              "baseline": [],
+              "candidate": []
+            },
+            "inside": {
+              "baseline": [
+                {
+                  "track_id": 0,
+                  "peak_area_fraction": 0.024966242283950616,
+                  "longest_exact_confidence_run_ms": 535.202
+                }
+              ],
+              "candidate": [
+                {
+                  "track_id": 3,
+                  "peak_area_fraction": 0.0558984375,
+                  "longest_exact_confidence_run_ms": 0.0
+                }
+              ]
+            }
+          }
+        },
+        {
+          "world_id": "random-world-domain-audit-dense-crowd-0006",
+          "native_observation_counts": {
+            "outside": {
+              "baseline": 0,
+              "candidate": 0
+            },
+            "inside": {
+              "baseline": 1288,
+              "candidate": 1262
+            }
+          },
+          "cameras": {
+            "outside": {
+              "baseline": [],
+              "candidate": []
+            },
+            "inside": {
+              "baseline": [
+                {
+                  "track_id": 11,
+                  "peak_area_fraction": 0.12378472222222223,
+                  "longest_exact_confidence_run_ms": 266.794
+                }
+              ],
+              "candidate": [
+                {
+                  "track_id": 11,
+                  "peak_area_fraction": 0.12378472222222223,
+                  "longest_exact_confidence_run_ms": 0.0
+                }
+              ]
+            }
+          }
+        },
+        {
+          "world_id": "random-world-domain-audit-dense-crowd-0007",
+          "native_observation_counts": {
+            "outside": {
+              "baseline": 451,
+              "candidate": 451
+            },
+            "inside": {
+              "baseline": 32,
+              "candidate": 32
+            }
+          },
+          "cameras": {
+            "outside": {
+              "baseline": [
+                {
+                  "track_id": 1,
+                  "peak_area_fraction": 0.4420138888888889,
+                  "longest_exact_confidence_run_ms": 2342.535
+                }
+              ],
+              "candidate": [
+                {
+                  "track_id": 1,
+                  "peak_area_fraction": 0.4420138888888889,
+                  "longest_exact_confidence_run_ms": 0.0
+                }
+              ]
+            },
+            "inside": {
+              "baseline": [
+                {
+                  "track_id": 0,
+                  "peak_area_fraction": 0.2926466049382716,
+                  "longest_exact_confidence_run_ms": 850.16
+                }
+              ],
+              "candidate": [
+                {
+                  "track_id": 0,
+                  "peak_area_fraction": 0.2926466049382716,
+                  "longest_exact_confidence_run_ms": 0.0
+                }
+              ]
+            }
+          }
+        },
+        {
+          "world_id": "random-world-domain-audit-dense-crowd-0008",
+          "native_observation_counts": {
+            "outside": {
+              "baseline": 57,
+              "candidate": 57
+            },
+            "inside": {
+              "baseline": 3014,
+              "candidate": 3004
+            }
+          },
+          "cameras": {
+            "outside": {
+              "baseline": [
+                {
+                  "track_id": 0,
+                  "peak_area_fraction": 0.27273292824074075,
+                  "longest_exact_confidence_run_ms": 301.846
+                }
+              ],
+              "candidate": [
+                {
+                  "track_id": 0,
+                  "peak_area_fraction": 0.27273292824074075,
+                  "longest_exact_confidence_run_ms": 0.0
+                }
+              ]
+            },
+            "inside": {
+              "baseline": [
+                {
+                  "track_id": 1,
+                  "peak_area_fraction": 0.15293836805555555,
+                  "longest_exact_confidence_run_ms": 3592.73
+                }
+              ],
+              "candidate": [
+                {
+                  "track_id": 1,
+                  "peak_area_fraction": 0.15293836805555555,
+                  "longest_exact_confidence_run_ms": 0.0
+                }
+              ]
+            }
+          }
+        },
+        {
+          "world_id": "random-world-domain-audit-dense-crowd-0009",
+          "native_observation_counts": {
+            "outside": {
+              "baseline": 250,
+              "candidate": 608
+            },
+            "inside": {
+              "baseline": 95,
+              "candidate": 109
+            }
+          },
+          "cameras": {
+            "outside": {
+              "baseline": [
+                {
+                  "track_id": 0,
+                  "peak_area_fraction": 0.08506896219135802,
+                  "longest_exact_confidence_run_ms": 872.428
+                }
+              ],
+              "candidate": [
+                {
+                  "track_id": 1,
+                  "peak_area_fraction": 0.2762210648148148,
+                  "longest_exact_confidence_run_ms": 0.0
+                }
+              ]
+            },
+            "inside": {
+              "baseline": [
+                {
+                  "track_id": 0,
+                  "peak_area_fraction": 0.12491174768518519,
+                  "longest_exact_confidence_run_ms": 398.537
+                }
+              ],
+              "candidate": [
+                {
+                  "track_id": 0,
+                  "peak_area_fraction": 0.12491174768518519,
+                  "longest_exact_confidence_run_ms": 0.0
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "limits": [
+        "Detector confidence changes SFSORT admission/continuity. Pixel-detector geometry and dropout draws stay identical, but tracked row sets can differ.",
+        "This isolates temporal confidence only. It does not fix physical crop, hidden-joint estimates, numerical precision, task mixture or cadence differences.",
+        "No Passage candidate trained or benchmarked from this rule yet; no real accuracy improvement or indistinguishability claim."
+      ],
+      "decision": "Retain as a diagnostic generic observer hypothesis only. It removes long confidence plateaus, but confidence thresholds change SFSORT population substantially in some worlds; no trained-model or real-accuracy gain established."
     }
   },
   "generator_efficiency": {
@@ -3398,6 +5331,21 @@
       "absolute_output_checkpoint_normalized_and_packaged": true,
       "remote_checkpoint_sha256": "2a8eee575c5fdc3327151706be3ad882810a0b80596d17f786ba659f4769fe6b",
       "helper_sha256": "cebf79c38ff29b1fcfdd476167a8209a59b7176bf97ba57fe27f1801d8b2cdf7"
+    },
+    "input_coverage_reporting": {
+      "check": "Original 952-world cache summary matches the earlier independent joint audit; read-only reporting excludes padding/lost from near and joint samples.",
+      "test": "dev.ps1 test pipeline/src/smartcampus/passage/tests/test_active_training_surface.py -q: 3 passed",
+      "fresh_p048_real_parity": {
+        "tp": 171,
+        "fp": 12,
+        "fn": 55
+      },
+      "fresh_p061_real_parity": {
+        "tp": 176,
+        "fp": 13,
+        "fn": 50
+      },
+      "sources_changed": "Training summary only; no model features, supervision, parameters or real replay semantics changed."
     }
   },
   "execution_sources": {
@@ -4098,6 +6046,126 @@
     {
       "path": "output/passage/improvement-20261004-joint-tracking-experiment-sources.json",
       "sha256": "01af66bb9ac4eb3ca116200c9715b26f5e3e0a1a2116ebaefd6d9836de38d1cc"
+    },
+    {
+      "path": "output/passage/improvement-20261004-coupled-mount-goal-probe.json",
+      "sha256": "e294a84acd8fda4dc19a744024f5c56109699f5a73ffbc7b5dc7751c3925d107"
+    },
+    {
+      "path": "output/passage/improvement-20261004-upward-close-optics-probe.json",
+      "sha256": "19c0c3028487923ccec8020b42a8e69050956f8e8b489b2903ebdf96caf1d911"
+    },
+    {
+      "path": "output/passage/improvement-20261005-aperture-mount-probe.json",
+      "sha256": "500cf5ab6c3ef213390998fed74867a8c6654ddda9f9a285f968b8e00c1f7558"
+    },
+    {
+      "path": "output/passage/improvement-20261005-slow-close-goal-probe.json",
+      "sha256": "9ec0faf432dfa21ce78993e7dc2c3d426b68593bfccde03bc19be9d3794c40e4"
+    },
+    {
+      "path": "output/passage/improvement-20261005-slow-close-exit-train.json",
+      "sha256": "44c7e90793a320b9fd160199acdc0ba5e4429e52de82002da1e29cb9193a7c2e"
+    },
+    {
+      "path": "output/passage/improvement-20261005-slow-close-exit-source.json",
+      "sha256": "f75618fa84c3661138414c3f39b5040882b4e6eb340fbaaed2f7de76d26c949d"
+    },
+    {
+      "path": "output/passage/improvement-20261005-slow-close-exit-benchmark-plan.json",
+      "sha256": "6e69149a2190d472e62ea948d0c93cc89dd99e96e0f3714f8cbad1642cbe0fa4"
+    },
+    {
+      "path": "output/passage/improvement-20261005-p048-current-real.json",
+      "sha256": "1077909b1e2f0a385ad5c8a63170cb899bccf83672cab9993c07d13e7ec16f16"
+    },
+    {
+      "path": "output/passage/improvement-20261005-p061-current-real.json",
+      "sha256": "d8757ea78f622c54d015ff1c2f3815d3584e65e48dea73417e9e5dc44a48f522"
+    },
+    {
+      "path": "output/passage/improvement-20261005-p062-slow-close-exit-real.json",
+      "sha256": "9bdca32e4978a36dc48478693fdc5566a493dbe9237c1c510e9a5071f0bd71f7"
+    },
+    {
+      "path": "output/passage/improvement-20261005-p062-operating-control-real.json",
+      "sha256": "bfef3ba4e8b326af9f4335060dc34c8010004f7641df485b6d3c6cabf1789896"
+    },
+    {
+      "path": "output/passage/improvement-20261005-input-coverage-report-check.json",
+      "sha256": "53fef71fedbab90f642e813c50ce26ead9dc7cc80c42e39d125ff4da16d7cf4c"
+    },
+    {
+      "path": "output/passage/improvement-20261005-random-world-domain-plan-v2.json",
+      "sha256": "1cfc8a57d70b12f08c687fbbdce5f55c3ebabaef05bc03bb5b988fd1043757e5"
+    },
+    {
+      "path": "output/passage/improvement-20261005-random-world-domain-audit.json",
+      "sha256": "987eafd4ceed973c6e83653232d2d482d3765e1b6c11d44a3d52567ef2efe890"
+    },
+    {
+      "path": "output/passage/improvement-20261005-random-world-inputs.npz",
+      "sha256": "aee7b413f709a9ce5fe5ba29a4d9d74775ef0976535f390d47f5ddac2158dcc4"
+    },
+    {
+      "path": "output/passage/improvement-20261005-random-world-blind-atlas.png",
+      "sha256": "7e21b4fa30a9cae332b7d3928d898298ba74f317d2b64374ef302f117365376a"
+    },
+    {
+      "path": "output/passage/improvement-20261005-random-world-real-preparation.json",
+      "sha256": "d421cf8ff85782b7dc4d4a5e54b5326905c6be3cb2b019265b278dbc74f9acfb"
+    },
+    {
+      "path": "output/passage/improvement-20261005-random-world-real-inputs.npz",
+      "sha256": "242e029dddaf211220d2d5d1cbae0682219fae300f2d38d7d3f9dd3a147e6077"
+    },
+    {
+      "path": "output/passage/improvement-20261005-random-world-observer-audit.json",
+      "sha256": "05f502ef477da7550897ec373c07d4ea849d03a6ee265cbe071fced25885d8ac"
+    },
+    {
+      "path": "output/passage/improvement-20261005-random-world-audit.pstats",
+      "sha256": "350b2bed88f463d40d7948b03f83850278878dcbb9c9f9f19d58fb45cc7397a4"
+    },
+    {
+      "path": "output/passage/improvement-20261005-ordinary-confidence-probe.json",
+      "sha256": "1b86f57c813e32f7f16ad3b215629ea30865a3717d782929de9debe1536b2b86"
+    },
+    {
+      "path": "output/passage/improvement-20261005-near-confidence-probe.json",
+      "sha256": "b577dd96232ed535f3c883b80b800564e3aadceb428d64c3e83e6adc9d431558"
+    },
+    {
+      "path": "output/passage/improvement-20261005-world-sequences-cache.json",
+      "sha256": "97525b953b1514c3fab75e6ee0b1fedc89b3fb1b53f18e8f63d91f289a6443fd"
+    },
+    {
+      "path": "output/passage/improvement-20261005-world-sequences-raw.json.gz",
+      "sha256": "1109ae4af0635738287dd4965de2544bae621d0d8daa5b4e2e77a16159440328"
+    },
+    {
+      "path": "output/passage/improvement-20261005-world-sequences-viewer.json",
+      "sha256": "72b7475e57de447bfe163576b6d3b3ba5f44ed7bdb8d417c46aa8e0dc730136d"
+    },
+    {
+      "path": "output/passage/improvement-20261005-world-sequences-viewer-check.json",
+      "sha256": "0451bdc3317f61a2421d7052b0b65a3a83c76d8595dc254059790036f8c21078"
+    },
+    {
+      "path": "output/passage/improvement-20261005-warm-world-sequences-audit.json",
+      "sha256": "43c2ae1e639ba425a668e396b75f89574c88c7f0da130db6d85110efc6e8f91a"
+    },
+    {
+      "path": "output/passage/improvement-20261005-warm-world-sequences-raw.json.gz",
+      "sha256": "6cdeaf5ec187218fabd7d41e8b471178a86a43bd5b0922596b93b8a0ff2348f7"
+    },
+    {
+      "path": "output/passage/improvement-20261005-temporal-detector-quality-probe.json",
+      "sha256": "cc4b2f715201cdcecc49e7be9527ec4590f893c5a2af9ba635472438d9f508ad"
+    },
+    {
+      "path": "output/passage/improvement-20261005-temporal-detector-quality-raw.json.gz",
+      "sha256": "06717af8f5729480c992cf60d0ce7afb549792fbca28c4e5e299c403486b8317"
     }
   ],
   "cleanup": {
@@ -6106,6 +8174,212 @@
         "unlabelled_emits": 44
       },
       "reason": "All 107 matched entries and entry error categories are preserved. Net five exits at the cost of one added exit duplicate; precision slightly decreases. The inspected development gain is useful for continued direction-specific experiments, insufficient to justify replacing the installed pilot yet."
+    },
+    {
+      "id": "p062",
+      "question": "Does additional slower, close-body goal coverage transfer through the existing frozen-entry exit residual?",
+      "decision": "rejected_not_deployed",
+      "training": {
+        "synthetic_only": true,
+        "real_rows_used_for_training_selection_calibration": false,
+        "train_worlds": 1592,
+        "train_ticks": 452331,
+        "physical_truth_crossings": 1791,
+        "observable_crossings": 1684,
+        "dev_worlds": 552,
+        "dev_ticks": 153437,
+        "dev_crossings": 612,
+        "fresh_train_worlds": 400,
+        "fresh_dev_worlds": 120,
+        "reused_train_worlds": 1192,
+        "reused_dev_worlds": 432,
+        "epochs": 24,
+        "selected_epoch": 23,
+        "selected_dev_focal_plus_preservation": 0.006061916605330771,
+        "source_preservation_weight": 0.05,
+        "parameters": 212584,
+        "trainable_parameters": 3236,
+        "thresholds": [
+          [
+            0.45,
+            0.45
+          ],
+          [
+            0.55,
+            0.65
+          ]
+        ],
+        "prominence": 0.25,
+        "contract": {
+          "checkpoint_sha256": "184bd6a4b5e281d1e505155a2648f75bcb6bcae146af84039b255246d4fcb3e7",
+          "base_weight_identity": true,
+          "entry_logit_bit_identity": true,
+          "batch_step_max_error": 1.9073486328125e-06,
+          "parameters": 212584,
+          "residual_exit_weight_norm": 0.9679498076438904
+        },
+        "input_coverage": {
+          "cameras": {
+            "inside": {
+              "joint_rows": 11416,
+              "live_rows": 1778561,
+              "lost_rows": 363329,
+              "near_means": {
+                "detector_confidence": 0.8188518569967261,
+                "height": 0.6484488754159693,
+                "hip_confidence": 0.12575578565972326,
+                "usable_750ms_history": 0.8866916958101899,
+                "width": 0.3064255495107696
+              },
+              "near_rows": 116664,
+              "worlds_with_at_least_5_joint_rows": 138
+            },
+            "outside": {
+              "joint_rows": 688,
+              "live_rows": 346738,
+              "lost_rows": 108420,
+              "near_means": {
+                "detector_confidence": 0.8175320415207961,
+                "height": 0.6172549624607558,
+                "hip_confidence": 0.2659970022433125,
+                "usable_750ms_history": 0.8974470200171705,
+                "width": 0.20284870233627297
+              },
+              "near_rows": 221310,
+              "worlds_with_at_least_5_joint_rows": 53
+            }
+          },
+          "joint_condition": "Near height>=0.5 and bottom>=0.9; width>=0.5, height>=0.75, detector confidence>=0.75, mean hip confidence<=0.05.",
+          "population": "Admitted live people, including non-crossing controls. Rows are model-clock person samples; five joint rows need not be consecutive or belong to one person.",
+          "sample_hz": 20.0
+        }
+      },
+      "real": {
+        "p048-current": {
+          "ambiguous_emitted_events": 0,
+          "duplicates": 3,
+          "emitted_events": 223,
+          "f1": 0.836186,
+          "fn": 55,
+          "fp": 12,
+          "precision_on_reviewed_event_coverage": 0.934426,
+          "recall": 0.756637,
+          "tp": 171,
+          "truth_events": 226,
+          "unlabelled_emitted_events": 40,
+          "wrong_direction": 4
+        },
+        "p061-current": {
+          "ambiguous_emitted_events": 0,
+          "duplicates": 4,
+          "emitted_events": 233,
+          "f1": 0.848193,
+          "fn": 50,
+          "fp": 13,
+          "precision_on_reviewed_event_coverage": 0.931217,
+          "recall": 0.778761,
+          "tp": 176,
+          "truth_events": 226,
+          "unlabelled_emitted_events": 44,
+          "wrong_direction": 4
+        },
+        "p062-slow-close-exit": {
+          "ambiguous_emitted_events": 0,
+          "duplicates": 7,
+          "emitted_events": 239,
+          "f1": 0.834533,
+          "fn": 52,
+          "fp": 17,
+          "precision_on_reviewed_event_coverage": 0.910995,
+          "recall": 0.769912,
+          "tp": 174,
+          "truth_events": 226,
+          "unlabelled_emitted_events": 48,
+          "wrong_direction": 4
+        },
+        "p062-operating-control": {
+          "ambiguous_emitted_events": 0,
+          "duplicates": 7,
+          "emitted_events": 239,
+          "f1": 0.834533,
+          "fn": 52,
+          "fp": 17,
+          "precision_on_reviewed_event_coverage": 0.910995,
+          "recall": 0.769912,
+          "tp": 174,
+          "truth_events": 226,
+          "unlabelled_emitted_events": 48,
+          "wrong_direction": 4
+        }
+      },
+      "comparison": {
+        "matched_directions": {
+          "p048-current": {
+            "entry": 107,
+            "exit": 64
+          },
+          "p061-current": {
+            "entry": 107,
+            "exit": 69
+          },
+          "p062-slow-close-exit": {
+            "entry": 107,
+            "exit": 67
+          },
+          "p062-operating-control": {
+            "entry": 107,
+            "exit": 67
+          }
+        },
+        "gained_vs_p061": [
+          {
+            "session": "20260928_165235_1714c7e5",
+            "event": "exit-00119000-00121133",
+            "direction": "exit"
+          },
+          {
+            "session": "20260929_102235_7652d850",
+            "event": "exit-00195667-00197067",
+            "direction": "exit"
+          },
+          {
+            "session": "20260929_102235_7652d850",
+            "event": "exit-00220000-00221733",
+            "direction": "exit"
+          }
+        ],
+        "lost_vs_p061": [
+          {
+            "session": "20260923_075209_87c0284c",
+            "event": "exit-00002600-00004667",
+            "direction": "exit"
+          },
+          {
+            "session": "20260923_090339_f1fc32d7",
+            "event": "exit-00033400-00035267",
+            "direction": "exit"
+          },
+          {
+            "session": "20260926_083147_f264d15d",
+            "event": "exit-00022067-00023133",
+            "direction": "exit"
+          },
+          {
+            "session": "20260926_085631_7cea1b22",
+            "event": "exit-00004067-00005667",
+            "direction": "exit"
+          },
+          {
+            "session": "20260929_102235_7652d850",
+            "event": "exit-00194333-00195733",
+            "direction": "exit"
+          }
+        ],
+        "entry_matches_preserved": true,
+        "fixed_operating_control_same_event_metrics_and_matches": true
+      },
+      "reason": "Three exits gained and five previously correct exits lost versus P061; additional exit duplicates and a false exit. All 107 matched entries stayed intact. The P061 operating-settings control gives identical event metrics/matches, so this tested calibration change does not explain the regression.",
+      "limits": "Same inspected 197-session, 226-crossing development suite. No untouched-day, production-readiness or new Jetson timing claim. Old synthetic cache sources/SHA remain explicit; no claim all training worlds were regenerated."
     }
   ]
 }
