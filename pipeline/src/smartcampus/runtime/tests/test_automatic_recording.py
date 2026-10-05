@@ -23,7 +23,7 @@ from smartcampus.runtime.automatic_recording import (
     activity_from_status,
     recover_interrupted_sessions,
 )
-from smartcampus.runtime.doorway import recording_doorway_relevant
+from smartcampus.runtime.doorway import touches_bottom
 from smartcampus.runtime.recording_ipc import RecordingFrame
 from smartcampus.runtime.recording_sessions import (
     RECORDING_COMPLETE_MARKER,
@@ -47,6 +47,7 @@ def _policy(tmp_path: Path, **overrides):
 def _status(*, tracks=False, pending=0, event=None, events=None, memory="healthy", rate=29.0, ring=0):
     return {
         "state": "running",
+        "published_at_monotonic_ns": 10_000_000_000,
         "health": {
             "memory_pressure": memory,
             "cpu_temp_c": 58.0,
@@ -58,12 +59,12 @@ def _status(*, tracks=False, pending=0, event=None, events=None, memory="healthy
                 "camera": {"role": "inside_cam" if slot == "A" else "outside_cam"},
                 "processed": {"current_2s": rate},
                 "capture_health": {"ring_no_free_slots": ring},
+                "last_bottom_contact_at_ns": 10_000_000_000 if tracks else 0,
                 "tracks": (
                     [
                         {
                             "track_id": 1,
                             "pose_keypoints": [[1.0, 1.0, 0.9]],
-                            "doorway_recording_relevant": True,
                         }
                     ]
                     if tracks and slot == "A"
@@ -182,13 +183,13 @@ def test_recorder_waits_for_real_deadlines_instead_of_polling_at_50hz(tmp_path, 
     assert recorder._seconds_until_next_work() == pytest.approx(0.01)
 
 
-def test_activity_promotes_doorway_people():
+def test_activity_promotes_paired_bottom_contact():
     active, reasons = activity_from_status(_status(tracks=True))
     assert active
-    assert reasons == ("doorway_person",)
+    assert reasons == ("paired_bottom_contact",)
 
 
-def test_activity_promotes_continuity_rescue_candidate_for_evidence_capture():
+def test_tracker_recovery_without_paired_contact_does_not_trigger_recording():
     status = _status()
     status["streams"]["B"]["tracks"] = [
         {
@@ -199,8 +200,8 @@ def test_activity_promotes_continuity_rescue_candidate_for_evidence_capture():
 
     active, reasons = activity_from_status(status)
 
-    assert active
-    assert reasons == ("continuity_rescue_candidate",)
+    assert not active
+    assert reasons == ()
 
 
 def test_engine_run_change_does_not_reschedule_independent_validation_audit(tmp_path, monkeypatch):
@@ -226,7 +227,7 @@ def test_engine_run_change_does_not_reschedule_independent_validation_audit(tmp_
     assert recorder.validation_audit_until == 20.0
 
 
-def test_activity_uses_shared_doorway_signal_not_pose_alone():
+def test_activity_requires_both_cameras_not_pose_or_one_contact():
     far = _status()
     far["streams"]["A"]["tracks"] = [
         {"track_id": 1, "pose_keypoints": [[1.0, 1.0, 0.9]]}
@@ -240,23 +241,35 @@ def test_activity_uses_shared_doorway_signal_not_pose_alone():
     assert activity_from_status(outside_walk_by) == (False, ())
 
     outside_near_door = _status()
-    outside_near_door["streams"]["B"]["tracks"] = [
-        {"track_id": 2, "doorway_recording_relevant": True}
-    ]
-    assert activity_from_status(outside_near_door) == (True, ("doorway_person",))
+    outside_near_door["streams"]["B"]["last_bottom_contact_at_ns"] = 10_000_000_000
+    assert activity_from_status(outside_near_door) == (False, ())
+    inside_near_door = _status(tracks=True)
+    inside_near_door["streams"]["B"]["last_bottom_contact_at_ns"] = 0
+    assert activity_from_status(inside_near_door) == (False, ())
 
 
-def test_doorway_recording_relevance_does_not_treat_inside_pose_as_geometry():
-    assert not recording_doorway_relevant(
-        "inside",
-        (700, 100, 900, 500),
-        (1920, 1080),
+@pytest.mark.parametrize("inside,outside,published,active", [
+    (8_000_000_000, 10_000_000_000, 10_100_000_000, True),
+    (10_000_000_000, 8_000_000_000, 10_100_000_000, True),
+    (7_999_999_999, 10_000_000_000, 10_100_000_000, False),
+    (10_000_000_000, 10_000_000_000, 12_000_000_001, False),
+    (10_000_000_000, 10_000_000_000, 9_000_000_000, False),
+])
+def test_contact_pairing_uses_source_time_and_expires(inside, outside, published, active):
+    status = _status()
+    status["streams"]["A"]["last_bottom_contact_at_ns"] = inside
+    status["streams"]["B"]["last_bottom_contact_at_ns"] = outside
+    status["published_at_monotonic_ns"] = published
+    # The contact can have disappeared from current tracks before status polls.
+    assert activity_from_status(status) == (
+        (True, ("paired_bottom_contact",)) if active else (False, ())
     )
-    assert recording_doorway_relevant(
-        "inside",
-        (600, 300, 1300, 1070),
-        (1920, 1080),
-    )
+
+
+def test_bottom_contact_has_no_height_or_horizontal_position_gate():
+    assert not touches_bottom((700, 100, 900, 500), 1080)
+    assert touches_bottom((0, 1000, 100, 1070), 1080)
+    assert touches_bottom((1800, 1000, 1920, 1070), 1080)
 
 
 def test_health_gate_degrades_before_it_suspends(tmp_path):
@@ -409,14 +422,14 @@ def test_event_metadata_contains_only_current_trigger_state(tmp_path):
         ipc_dir=tmp_path / "ipc",
         status_path=tmp_path / "status.json",
     )
-    recorder.event_reasons.add("doorway_person")
+    recorder.event_reasons.add("paired_bottom_contact")
     recorder._event_group_id = "group-a"
 
     metadata = recorder._event_link_metadata(RETENTION_EVENT)
 
     assert metadata == {
         "retention_class": RETENTION_EVENT,
-        "trigger_reasons": ["doorway_person"],
+        "trigger_reasons": ["paired_bottom_contact"],
         "event_group_id": "group-a",
     }
 
@@ -1118,7 +1131,7 @@ def test_event_promotes_recent_context_without_attaching_later_passages_to_old_f
     recorder._rotate_background(62.0)
     third = recorder.current_session
 
-    recorder.event_reasons.add("continuity_rescue_candidate")
+    recorder.event_reasons.add("paired_bottom_contact")
     recorder._enter_event(70.0)
     event = recorder.current_session
     assert first is not None and second is not None and third is not None and event is not None
@@ -1132,10 +1145,10 @@ def test_event_promotes_recent_context_without_attaching_later_passages_to_old_f
     third_context = load_json(third)["metadata"]
     assert second_context["event_group_id"] == load_json(event)["metadata"]["event_group_id"]
     assert third_context["event_group_id"] == load_json(event)["metadata"]["event_group_id"]
-    assert second_context["trigger_reasons"] == ["continuity_rescue_candidate"]
-    assert third_context["trigger_reasons"] == ["continuity_rescue_candidate"]
+    assert second_context["trigger_reasons"] == ["paired_bottom_contact"]
+    assert third_context["trigger_reasons"] == ["paired_bottom_contact"]
     event_metadata = load_json(event)["metadata"]
-    assert "continuity_rescue_candidate" in event_metadata["trigger_reasons"]
+    assert "paired_bottom_contact" in event_metadata["trigger_reasons"]
     assert "linked_event_ids" not in event_metadata
     assert "linked_events" not in event_metadata
     recorder._close_session()
@@ -2215,7 +2228,7 @@ def test_event_rotation_keeps_one_group_without_backfilling_late_passage_ids(tmp
     recorder.latest_status = _status()
     recorder.mode = "background"
     recorder._start_session(0.0, RETENTION_BACKGROUND)
-    recorder.event_reasons.add("doorway_person")
+    recorder.event_reasons.add("paired_bottom_contact")
     recorder._enter_event(10.0)
     first_event = recorder.current_session
     group_id = recorder._event_group_id
@@ -2229,8 +2242,8 @@ def test_event_rotation_keeps_one_group_without_backfilling_late_passage_ids(tmp
     second_metadata = load_json(second_event)["metadata"]
     assert first_metadata["event_group_id"] == group_id
     assert second_metadata["event_group_id"] == group_id
-    assert first_metadata["trigger_reasons"] == ["doorway_person"]
-    assert second_metadata["trigger_reasons"] == ["doorway_person"]
+    assert first_metadata["trigger_reasons"] == ["paired_bottom_contact"]
+    assert second_metadata["trigger_reasons"] == ["paired_bottom_contact"]
     assert "linked_event_ids" not in first_metadata
     assert "linked_event_ids" not in second_metadata
     recorder._close_session()

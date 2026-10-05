@@ -183,6 +183,16 @@ Capture and recording writers must not block inference/capture. Ring exhaustion 
 
 Recording uses the engine's recording IPC. Metadata travels with the exact frame and must not be reconstructed from the slower `status.json` stream.
 
+High-rate recording is candidate acquisition, not a confirmed crossing. It starts
+when person boxes reach the bottom 5% of both views within two source seconds,
+in either order, and retains post-roll. The engine remembers contacts from every
+processed frame using capture monotonic time; slow status polling must not miss
+a brief contact or reconstruct its timing. Height, horizontal position, pose and
+tracker recovery do not add recording conditions. Review shares the same geometry.
+Passage supplies entry/exit predictions separately. Pre-roll is existing 2 FPS
+background footage; 15 FPS acquisition begins after paired contact, so it cannot
+retroactively recover higher-rate approach frames.
+
 The Jetson is also the authority for recorded wall time. Attendance events carry one epoch timestamp, while saved footage maps that timestamp to media through `timing.coverage_started_at`, source-indexed coverage intervals, and `timing.jsonl`. Cross-surface navigation is strict: Attendance links to footage only when that exact timestamp is still retained. Missing 14:16 footage must stay unavailable rather than opening a nearby 14:18 clip.
 
 The host clock is disciplined by the operating system, not by SmartCampus. Keep the Jetson timezone at `Asia/Phnom_Penh` and systemd NTP enabled/synchronized; do not add a second application cron or clock-correction loop. Recording timestamps use the Jetson clock plus monotonic/source timing so NTP corrections do not rewrite media order.

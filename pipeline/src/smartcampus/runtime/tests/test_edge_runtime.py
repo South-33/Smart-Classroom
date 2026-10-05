@@ -21,6 +21,7 @@ from smartcampus.runtime.engine import (
     _camera_role,
     _refresh_pose_metering_faces,
     _sync_exposure_if_capture_changed,
+    _update_bottom_contact,
 )
 from smartcampus.runtime.runtime_metrics import RollingMetric
 from smartcampus.runtime.gpu_queue import EnrollmentEmbedderProxy, LowPriorityGpuQueue
@@ -51,6 +52,28 @@ from jetson.services import soak as soak_jetson_stack
 def _production_payload() -> dict:
     path = Path(__file__).resolve().parents[5] / "config.json"
     return json.loads(path.read_text(encoding="utf-8"))
+
+
+def test_bottom_contact_remembers_capture_time_and_undoes_detector_padding() -> None:
+    stream = SimpleNamespace(last_bottom_contact_at_ns=0)
+    packet = SimpleNamespace(frame=np.zeros((1080, 1920, 3), dtype=np.uint8), captured_at=8.125)
+    # 1080p content occupies y=12..372 in the prepared 384x640 canvas.
+    # A short left-edge detection qualifies without acquiring a tracker ID.
+    detections = SimpleNamespace(
+        detection_rows=np.array([[0, 340, 40, 358, .2, 0]], dtype=np.float32),
+        detection_frame_shape=(384, 640),
+    )
+    _update_bottom_contact(stream, packet, detections)
+    assert stream.last_bottom_contact_at_ns == 8_125_000_000
+
+    packet.captured_at = 8.2
+    detections.detection_rows[0, 3] = 350
+    _update_bottom_contact(stream, packet, detections)
+    assert stream.last_bottom_contact_at_ns == 8_125_000_000
+
+    # The slow status consumer still sees the remembered brief contact.
+    _update_bottom_contact(stream, packet, SimpleNamespace(detection_rows=None))
+    assert stream.last_bottom_contact_at_ns == 8_125_000_000
 
 
 def test_inside_exposure_refreshes_metering_face_from_current_pose(monkeypatch) -> None:

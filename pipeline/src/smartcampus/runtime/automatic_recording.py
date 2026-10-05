@@ -18,6 +18,7 @@ from uuid import uuid4
 
 import cv2
 
+from .doorway import PASSAGE_CONTACT_PAIR_SECONDS
 from .preview_ipc import default_ipc_dir, read_status
 from .recording_ipc import RecordingFrame, RecordingStreamReader, request_recording_pair
 from .recorder_status import default_recorder_status_path
@@ -43,7 +44,6 @@ RETENTION_BACKGROUND = "background"
 RETENTION_CONTEXT = "context"
 RETENTION_EVENT = "event"
 RETENTION_CLASSES = (RETENTION_BACKGROUND, RETENTION_CONTEXT, RETENTION_EVENT)
-CONTINUITY_RESCUE_TRIGGER_REASON = "continuity_rescue_candidate"
 
 
 def _review_lease_protected(session_dir: Path, *, now_unix: float) -> bool:
@@ -543,27 +543,18 @@ class RecorderHealthGate:
 
 
 def activity_from_status(status: Mapping[str, Any]) -> tuple[bool, tuple[str, ...]]:
-    """Return current high-rate recording activity from shared engine state."""
-    reasons: list[str] = []
+    """Both cameras touched bottom within two source seconds, in either order."""
     streams = status.get("streams") if isinstance(status.get("streams"), Mapping) else {}
-    doorway_person = False
-    continuity_rescue_candidate = False
-    for stream in streams.values():
-        if not isinstance(stream, Mapping):
-            continue
-        tracks = [track for track in (stream.get("tracks") or ()) if isinstance(track, Mapping)]
-        if any(
-            isinstance(track.get("appearance_recovery_candidate"), Mapping)
-            for track in tracks
-        ):
-            continuity_rescue_candidate = True
-        if any(bool(track.get("doorway_recording_relevant")) for track in tracks):
-            doorway_person = True
-    if doorway_person:
-        reasons.append("doorway_person")
-    if continuity_rescue_candidate:
-        reasons.append(CONTINUITY_RESCUE_TRIGGER_REASON)
-    return bool(reasons), tuple(reasons)
+    inside = int(streams.get("A", {}).get("last_bottom_contact_at_ns") or 0)
+    outside = int(streams.get("B", {}).get("last_bottom_contact_at_ns") or 0)
+    published = int(status.get("published_at_monotonic_ns") or 0)
+    pair_ns = int(PASSAGE_CONTACT_PAIR_SECONDS * 1_000_000_000)
+    paired = (
+        min(inside, outside) > 0
+        and abs(inside - outside) <= pair_ns
+        and 0 <= published - max(inside, outside) <= pair_ns
+    )
+    return (True, ("paired_bottom_contact",)) if paired else (False, ())
 
 
 def _recording_metadata(manifest: Mapping[str, Any]) -> dict[str, Any]:

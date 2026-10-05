@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
 from .cameras import CameraDevice, discover_linux_cameras, select_two_cameras
-from .doorway import recording_doorway_relevant
+from .doorway import touches_bottom
 from .inference_batch import (
     DEFERRED_ANTI_SPOOF_BATCH_SIZE,
     DEFERRED_RECOGNITION_BATCH_SIZE,
@@ -48,6 +48,7 @@ from .recording_publish import (
 from .recognition import RecognitionPipeline, RecognitionSnapshot
 from .scheduler import FramePacket, LatestFrameScheduler
 from ..person.ultralytics_batched import AuxiliaryDetection
+from ..person.ultralytics_tracker import detector_to_original_xyxy
 from ..cameras.adaptive_exposure import AdaptiveExposureController
 from ..cameras.camera_reader_process import CameraReaderProcess
 from ..config import AppConfig
@@ -99,6 +100,7 @@ class StreamRuntime:
     latest_snapshots: tuple[RecognitionSnapshot, ...] = ()
     latest_frame_index: int = -1
     latest_captured_at: float = 0.0
+    last_bottom_contact_at_ns: int = 0
     latest_frame_size: tuple[int, int] | None = None
     latest_auxiliary_detections: tuple[AuxiliaryDetection, ...] = ()
     exposure_capture_state: tuple[int, int] | None = None
@@ -124,6 +126,19 @@ class StreamRuntime:
             )
         )
     )
+
+
+def _update_bottom_contact(stream: StreamRuntime, packet: FramePacket, tracked_result: Any) -> None:
+    """Remember brief source contacts between the slower status publications."""
+    rows = getattr(tracked_result, "detection_rows", None)
+    if rows is None or not len(rows):
+        return
+    bbox = rows[int(rows[:, 3].argmax()), :4]
+    detector_shape = tracked_result.detection_frame_shape
+    if detector_shape is not None:
+        bbox = detector_to_original_xyxy(bbox, detector_shape, packet.frame.shape[:2])
+    if touches_bottom(bbox, packet.frame.shape[0]):
+        stream.last_bottom_contact_at_ns = int(packet.captured_at * 1_000_000_000)
 
 
 def _refresh_pose_metering_faces(
@@ -1168,6 +1183,7 @@ class ProductionEngine:
                 stream.latest_frame_index = packet.frame_index
                 stream.latest_captured_at = packet.captured_at
                 stream.latest_frame_size = (packet.frame.shape[1], packet.frame.shape[0])
+                _update_bottom_contact(stream, packet, tracked_result)
                 stream.processed_rate.mark()
                 assert self.preview is not None
                 preview_frame = packet.frame
@@ -1525,26 +1541,6 @@ class ProductionEngine:
                 return batch
         return 0
 
-    def _status_track_payload(
-        self,
-        slot_id: str,
-        snapshot: RecognitionSnapshot,
-    ) -> dict[str, Any]:
-        payload = snapshot.payload()
-        stream = self.streams.get(slot_id)
-        if stream is not None and stream.latest_frame_size is not None:
-            camera_role = _camera_role(stream.device.role)
-            payload["doorway_recording_relevant"] = (
-                False
-                if camera_role is None
-                else recording_doorway_relevant(
-                    camera_role,
-                    snapshot.bbox,
-                    stream.latest_frame_size,
-                )
-            )
-        return payload
-
     def _pairing_ratio(self) -> float:
         return 0.0 if not self.batch_count else self.paired_batch_count / self.batch_count
 
@@ -1646,7 +1642,7 @@ class ProductionEngine:
                     else {"mode": "scrfd"}
                 ),
                 "tracks": [
-                    self._status_track_payload(slot_id, snapshot)
+                    snapshot.payload()
                     for snapshot in stream.latest_snapshots
                 ],
                 "anti_spoof_auxiliary_detections": [
@@ -1659,6 +1655,7 @@ class ProductionEngine:
                     for auxiliary in stream.latest_auxiliary_detections
                 ],
                 "frame_index": stream.latest_frame_index,
+                "last_bottom_contact_at_ns": stream.last_bottom_contact_at_ns,
                 "frame_size": stream.latest_frame_size,
                 # Exposure metering stays on the current camera frame, but
                 # payload serialization is status work rather than inference

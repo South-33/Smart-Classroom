@@ -21,6 +21,16 @@
       "owner": "pipeline/src/smartcampus/face/anti_spoof.py",
       "problem": "PAD required a fixed 10 ms slack allowance regardless of device or ready batch size.",
       "decision": "Measure B1-B6 at startup and refresh measured cost on actual calls. PAD and AdaFace share batch admission using measured cost plus 2 ms headroom, reducing ready batches to fit without waiting to fill."
+    },
+    {
+      "owner": "pipeline/src/smartcampus/runtime/doorway.py, engine.py, automatic_recording.py and recording_sessions.py",
+      "problem": "Recording was triggered by either camera independently, arbitrary box-height/horizontal-position checks or a tracker recovery candidate. Its instantaneous status flags also missed brief contacts between status polls.",
+      "decision": "Use one recording/review geometry: person-box bottom at least 95% of native frame height on both cameras within two source seconds, in either order. Remember capture-monotonic contact times from already-decoded detector rows on every processed frame. Remove the height, position and recovery triggers and per-track status wrapper."
+    },
+    {
+      "owner": "pipeline/src/smartcampus/runtime/automatic_recording.py and jetson/deploy/install_services.sh",
+      "problem": "The recorder reserved essentially all remaining disk space; the installer could also rewrite an explicit reserve override.",
+      "decision": "Reserve 24 GiB instead of 64 GiB, allowing another 40 GiB of retained recordings. Preserve explicit device overrides. Storage measurements and the recorder-only check are in recording-storage-20261005.json."
     }
   ],
   "retained": [
@@ -63,11 +73,48 @@
     "paired_camera_fps_observed": 30.0,
     "recorder_restart_count": 0,
     "recorder_schedule_preserved": true,
-    "passage_model_and_identity_thresholds_changed": false
+    "passage_model_and_identity_thresholds_changed": false,
+    "recording_rule_followup": {
+      "tests": {
+        "recorder_engine_import_tests_passed": 167,
+        "skipped": 1,
+        "recording_review_tests_passed": 180,
+        "existing_torch_deprecation_warnings": 3
+      },
+      "deployment": {
+        "engine_run_id": "16a4eb20cead45c292df0f484f2ac86d",
+        "engine_pid": 3639301,
+        "recorder_pid": 3639711,
+        "active_services": 5,
+        "paired_camera_fps_observed": 30,
+        "recorder_mode": "background",
+        "recorder_fps": 2,
+        "recorder_health_allowed": true,
+        "recorder_writer_drops": 0,
+        "recorder_error": null,
+        "validation_schedule_sha256_preserved": "2f7f93cdcec8330b9c59060e4eef0c438dc45a4ed8519bc51f997dd048fe8565",
+        "normalized_source_sha256": {
+          "pipeline/src/smartcampus/runtime/engine.py": "b3cb870bae8a9c0dc0ab0f4f5d3c6f644ba9677c1c4ba5eb255f1a7589055687",
+          "pipeline/src/smartcampus/runtime/doorway.py": "8c94b074184a110ee69e212ffc70a329ee2ffd638dcf575595e2fbcd00855f4b",
+          "pipeline/src/smartcampus/runtime/automatic_recording.py": "7ee14ea758347566767311a7197077bd9e2363646ee85a6e305e4788edea5f8a",
+          "pipeline/src/smartcampus/runtime/recording_sessions.py": "0b9411763d88d93e469e5867552671d13c495574a6094fe1af57c61990ad88af"
+        }
+      },
+      "outside_only_contact_observation": {
+        "published_at_monotonic_ns": 2078191016845863,
+        "inside_last_bottom_contact_at_ns": 0,
+        "outside_last_bottom_contact_at_ns": 2078179490537423,
+        "recorder_mode": "background",
+        "method": "Read existing anonymous source-contact state; inside had no contact since engine start."
+      },
+      "passage_weights_identity_thresholds_and_saved_labels_changed": false
+    }
   },
   "limits": [
     "Queue tests establish the starvation fix. A quiet Jetson check establishes deployment and service health, not busy-scene recognition accuracy.",
     "The reported episode also contains weak or ambiguous visual/track evidence. Scheduling changes cannot guarantee those faces become accepted identities.",
+    "Paired bottom contact selects high-rate recording candidates; it does not establish a true crossing, direction or identity. Existing independent validation captures can still record high-rate footage without this trigger.",
+    "Event pre-roll remains existing 2 FPS background footage. High-rate acquisition starts after paired contact and cannot retroactively restore a higher-rate approach. The recording-rule checks do not certify busy-scene accuracy or qualify Passage's remaining decoder thresholds.",
     "Older stored predictions remain predictions. No new names, arrivals or visually certified crossings were inferred or inserted."
   ]
 }

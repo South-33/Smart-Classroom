@@ -15,6 +15,7 @@ from uuid import uuid4
 
 import cv2
 
+from .doorway import PASSAGE_BOTTOM_CONTACT_RATIO, PASSAGE_CONTACT_PAIR_SECONDS
 from .preview_ipc import PreviewFrame
 from .recording_ipc import RecordingFrame
 from .recording_sidecars import (
@@ -33,8 +34,6 @@ from .recording_timing import (
 
 SCHEMA_VERSION = 2
 DEFAULT_RECORDING_FPS = 10.0
-PASSAGE_BOTTOM_CONTACT_RATIO = 0.95
-PASSAGE_CONTACT_PAIR_SECONDS = 2.0
 REVIEW_SUMMARY_VERSION = 8
 RECORDING_COMPLETE_MARKER = "recording.complete"
 VALIDATION_AUDIT_MARKER = "validation_audit.marker"

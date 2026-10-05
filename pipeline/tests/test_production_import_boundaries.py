@@ -35,14 +35,12 @@ print(json.dumps(sorted(
     assert json.loads(result.stdout) == []
 
 
-def test_runtime_doorway_recording_policy_does_not_restore_historical_pose_gate() -> None:
-    from smartcampus.runtime.doorway import recording_doorway_relevant as production
+def test_runtime_bottom_contact_does_not_restore_historical_position_gate() -> None:
+    from smartcampus.runtime.doorway import touches_bottom
 
     far_inside = (100, 500, 300, 800)
-    frame_size = (1000, 1000)
-    assert not production("inside", far_inside, frame_size)
+    assert not touches_bottom(far_inside, 1000)
 
-    assert production("inside", (100, 350, 450, 1000), frame_size)
-    assert production("outside", (600, 500, 900, 1000), frame_size)
-    assert not production("outside", (50, 500, 350, 1000), frame_size)
-    assert not production("unknown", (0, 0, 100, 100), frame_size)
+    assert touches_bottom((100, 950, 450, 1000), 1000)
+    assert touches_bottom((600, 500, 900, 1000), 1000)
+    assert touches_bottom((50, 500, 350, 1000), 1000)
