@@ -329,7 +329,6 @@ class RecognitionPipeline:
         self.states: dict[int, IdentityEvidence] = {}
         self.hard_identities: dict[str, HardIdentityLineage] = {}
         self.last_boxes: dict[int, tuple[int, int, int, int]] = {}
-        self._retired: list[tuple[int, tuple[int, int, int, int], IdentityEvidence]] = []
         self._sequence = -1
         self._next_unknown = 1
         self._matcher = enrollment_store.snapshot()
@@ -490,7 +489,6 @@ class RecognitionPipeline:
             track_id: IdentityEvidence(unknown_label=state.unknown_label)
             for track_id, state in self.states.items()
         }
-        self._retired.clear()
         self.hard_identities.clear()
         self._pending_face_searches.clear()
         self._pending_faces.clear()
@@ -521,12 +519,6 @@ class RecognitionPipeline:
                 bbox=old_box,
                 timestamp_ms=timestamp_ms,
             )
-            if old_box is not None:
-                self._retired.append((self._sequence, old_box, state))
-        self._retired = [
-            item for item in self._retired
-            if self._sequence - item[0] <= 15
-        ][-32:]
 
     def _suppress_duplicates(self, tracks: list[PersonTrack]) -> list[PersonTrack]:
         kept: list[PersonTrack] = []
@@ -1812,7 +1804,6 @@ class RecognitionPipeline:
 
     def close(self) -> None:
         self.states.clear()
-        self._retired.clear()
         self.hard_identities.clear()
         self.appearance_identity.clear()
         self._pending_face_searches.clear()
