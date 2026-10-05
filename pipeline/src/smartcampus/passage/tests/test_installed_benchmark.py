@@ -43,6 +43,41 @@ def test_empty_benchmark_audits_without_claiming_model_accuracy(tmp_path: Path) 
         )
 
 
+@pytest.mark.parametrize("action", ("bench", "audit"))
+def test_installed_report_binds_manifest_read_before_new_reviews(
+    tmp_path: Path, action: str,
+) -> None:
+    traces, truth = _session_files(tmp_path, "original-review")
+    manifest = _write_manifest(tmp_path, [{
+        "session_id": "original-review", "split": "development",
+        "trace_dir": str(traces), "ground_truth": str(truth),
+    }])
+    original_sha = hashlib.sha256(manifest.read_bytes()).hexdigest()
+    model = tmp_path / "scene.pt"
+    model.write_bytes(b"scene")
+
+    def reviews_change_while_processing(*_args, **_kwargs) -> bool:
+        _write_manifest(tmp_path, [])
+        return True
+
+    with patch(
+        "smartcampus.passage.training.installed_benchmark._aggregate_session_metrics",
+        side_effect=reviews_change_while_processing,
+    ), patch(
+        "smartcampus.passage.training.installed_benchmark.evaluate_installed_scene_crossing",
+        return_value={"metrics": {}},
+    ):
+        result = (
+            benchmark_installed_scene_crossing_suite(manifest_path=manifest, model_path=model)
+            if action == "bench" else audit_installed_suite(manifest_path=manifest)
+        )
+
+    assert result["session_count"] == 1
+    assert result["sessions"][0]["session_id"] == "original-review"
+    assert result["manifest"]["sha256"] == original_sha
+    assert hashlib.sha256(manifest.read_bytes()).hexdigest() != original_sha
+
+
 def test_installed_benchmark_aggregates_scene_crossing_events(tmp_path: Path) -> None:
     model = tmp_path / "scene.pt"
     model.write_bytes(b"scene")

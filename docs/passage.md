@@ -42,7 +42,7 @@ Start model work when a reviewed failure can be reproduced and the suite can exp
 .\dev.ps1 jetson passage-benchmark --help
 ```
 
-The audit checks provenance and source/replay binding without loading a model. An empty manifest is not a perfect score. Score only explicitly reviewed spans. Additional predictions matching an already matched event are duplicates; predictions in unlabeled spans are not invented false positives. Event scoring measures crossings, not person-association accuracy.
+The audit checks provenance and source/replay binding without loading a model. Each report identifies the manifest loaded at the start; reviews saved during a run belong to the next comparison. Compare candidates on one frozen session list. An empty manifest is not a perfect score. Score only explicitly reviewed spans. Additional predictions matching an already matched event are duplicates; predictions in unlabeled spans are not invented false positives. Event scoring measures crossings, not person-association accuracy.
 
 ### Inputs and current direction
 

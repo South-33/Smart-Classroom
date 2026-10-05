@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 from collections import defaultdict
+import hashlib
 import json
 import math
 from pathlib import Path
@@ -199,7 +200,8 @@ def benchmark_installed_scene_crossing_suite(
     """Score one explicit real-camera suite with the complete joint-scene runtime."""
     if max_sessions <= 0 or max_sessions > 4096:
         raise ValueError("max_sessions must be between 1 and 4096")
-    manifest = json.loads(manifest_path.read_text(encoding="utf-8-sig"))
+    manifest_bytes = manifest_path.read_bytes()
+    manifest = json.loads(manifest_bytes)
     if not isinstance(manifest, Mapping):
         raise ValueError("installed benchmark manifest must be a JSON object")
     raw_sessions = manifest.get("sessions", [])
@@ -323,7 +325,7 @@ def benchmark_installed_scene_crossing_suite(
         "purpose": "bounded installed-camera Passage development benchmark",
         "evaluation_mode": "scene_crossing",
         "evidence_scope": "explicit reviewed-real development/heldout/diagnostic suite",
-        "manifest": {"path": str(manifest_path), "sha256": sha256_file(manifest_path)},
+        "manifest": {"path": str(manifest_path), "sha256": hashlib.sha256(manifest_bytes).hexdigest()},
         "model": {"path": str(model_path), "sha256": sha256_file(model_path)},
         "fixed_feature_hz": fixed_feature_hz,
         "session_count": len(sessions),
@@ -358,7 +360,8 @@ def audit_installed_suite(
     """Validate benchmark provenance without loading or scoring a model."""
     if max_sessions <= 0 or max_sessions > 4096:
         raise ValueError("max_sessions must be between 1 and 4096")
-    manifest = json.loads(manifest_path.read_text(encoding="utf-8-sig"))
+    manifest_bytes = manifest_path.read_bytes()
+    manifest = json.loads(manifest_bytes)
     if not isinstance(manifest, Mapping):
         raise ValueError("installed benchmark manifest must be a JSON object")
     raw_sessions = manifest.get("sessions", [])
@@ -621,7 +624,7 @@ def audit_installed_suite(
     return {
         "schema_version": 1,
         "purpose": "Passage real-benchmark provenance audit",
-        "manifest": {"path": str(manifest_path), "sha256": sha256_file(manifest_path)},
+        "manifest": {"path": str(manifest_path), "sha256": hashlib.sha256(manifest_bytes).hexdigest()},
         "valid": not errors,
         "session_count": len(raw_sessions),
         "aggregate_session_count": sum(1 for row in rows if row.get("aggregate_metrics")),
