@@ -1,6 +1,6 @@
 # Engineering notes
 
-This file owns the shared runtime architecture. Domain workflows live in their owning documents; measurements and retired experiments belong in receipts or Git history.
+This file owns the shared runtime architecture. Domain workflows live in their owning documents. Retain receipts for reusable benchmark measurements; Git history owns retired experiments and one-off checks.
 
 ## Sources of truth
 
@@ -137,8 +137,6 @@ Cleared faces get the next available recognition slot before another PAD sample;
 repeated ambiguous PAD results must not starve an already-cleared face.
 PAD and AdaFace use the same measured batch admission; a fixed PAD allowance is
 not a device timing measurement. Smaller ready batches can use shorter camera slack.
-The [October 5 rule audit](../jetson/receipts/pipeline-rules-20261005.json) records the
-confirmed scheduling failures and why the remaining evidence checks were kept.
 
 Recordings preserve native face boxes and their source-frame age, decision reasons,
 candidate margins, face check counts and quality rejection reasons from the exact

@@ -20,7 +20,7 @@ This is the project's AGENTS.md
 | Jetson deployment, operations or recovery | [jetson/jetson.md](jetson/jetson.md) |
 | Classroom devices or automation | [classroom-automation/classroom-automation.md](classroom-automation/classroom-automation.md) |
 
-Read both owners when work crosses domains. Update the owner when a decision changes; keep measurements in receipts and current inventories in their status/audit commands. Keep `README.md` public-facing and this file limited to actionable working memory.
+Read both owners when work crosses domains. Update the owner when a decision changes; retain receipts only for reusable measurements needed to compare or reproduce a result. One-off checks belong in Git history; current inventories belong in status/audit commands. Keep `README.md` public-facing and this file limited to actionable working memory.
 
 ## Easy-to-miss boundaries
 

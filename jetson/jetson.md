@@ -74,7 +74,7 @@ cat yolo26n-pose.engine.json
 
 The recorder reads the paired 960x540 recording IPC stream. It does not open cameras or load models.
 
-The recorder uses one root, `output/automatic_recordings`, and one free-space reserve, `SMARTCAMPUS_RECORDING_RESERVE_GIB` (default 24 GiB). Behavior settings live in `~/.config/smartcampus/recorder.env`; [engineering](../docs/engineering.md#recording-and-telemetry) owns pre-roll, timing, protection and retention semantics. The Jetson has one NVMe filesystem, so separate mount selection or per-class storage quotas add no useful boundary. The [October 5 allocation check](receipts/recording-storage-20261005.json) explains the reserve and verifies the recorder-only update.
+The recorder uses one root, `output/automatic_recordings`, and one free-space reserve, `SMARTCAMPUS_RECORDING_RESERVE_GIB` (default 24 GiB). Behavior settings live in `~/.config/smartcampus/recorder.env`; [engineering](../docs/engineering.md#recording-and-telemetry) owns pre-roll, timing, protection and retention semantics. The Jetson has one NVMe filesystem, so separate mount selection or per-class storage quotas add no useful boundary. The reserve leaves operating/deployment headroom; the former 64 GiB reserve unnecessarily expired footage while leaving that space unused. Explicit device overrides survive installation.
 
 Check recorder state with:
 
