@@ -8,7 +8,6 @@ import yaml
 from smartcampus.pipeline_contract import (
     CANONICAL_ADAFACE_MODEL_SOURCE,
     CANONICAL_DETECTOR_MAX_SIDE,
-    CANONICAL_FACE_DET_SIZE,
     CANONICAL_FACE_PATH_MODE,
     CANONICAL_TOPDOWN_ADAPTIVE_CONFIRM,
     CANONICAL_TOPDOWN_DETECT_EVERY,
@@ -48,7 +47,6 @@ def _canonical_kwargs() -> dict[str, object]:
         "topdown_pose_cache_frames": CANONICAL_TOPDOWN_POSE_CACHE_FRAMES,
         "topdown_adaptive_confirm": CANONICAL_TOPDOWN_ADAPTIVE_CONFIRM,
         "adaface_model_path": CANONICAL_ADAFACE_MODEL_SOURCE,
-        "face_det_size": CANONICAL_FACE_DET_SIZE,
         "face_path_mode": CANONICAL_FACE_PATH_MODE,
     }
 
@@ -92,13 +90,6 @@ def test_repo_config_uses_the_active_passage_model() -> None:
     assert result["issues"] == []
     assert result["effective"]["detector_max_side"] == CANONICAL_DETECTOR_MAX_SIDE
     assert result["effective"]["topdown_pose_input"] == CANONICAL_TOPDOWN_POSE_INPUT
-
-
-
-
-
-
-
 
 
 def test_sfsort_production_settings_are_locked() -> None:
@@ -176,7 +167,6 @@ def test_pad_mode_matches_contract() -> None:
     valid_issues = canonical_anti_spoof_issues(
         {
             "enabled": True,
-            "mode": "enforce",
             "model": "minifas_v2",
             "model_path": "pipeline/src/smartcampus/face/models/minifasnetv2.onnx",
             "runtime": "tensorrt",
@@ -194,8 +184,7 @@ def test_pad_mode_matches_contract() -> None:
 
     invalid_issues = canonical_anti_spoof_issues(
         {
-            "enabled": True,
-            "mode": "shadow",
+            "enabled": False,
             "model": "minifas_v2",
             "model_path": "pipeline/src/smartcampus/face/models/minifasnetv2.onnx",
             "runtime": "tensorrt",
@@ -209,4 +198,4 @@ def test_pad_mode_matches_contract() -> None:
             "retry_ms": 150.0,
         }
     )
-    assert any("mode" in issue for issue in invalid_issues)
+    assert any("enabled" in issue for issue in invalid_issues)

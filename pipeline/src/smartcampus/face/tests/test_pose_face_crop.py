@@ -71,9 +71,9 @@ def test_three_point_alignment_maps_to_ad_face_canvas() -> None:
     np.testing.assert_allclose(landmarks[:3], source, atol=1.0)
 
 
-def test_three_point_alignment_uses_scrfd_landmark_order() -> None:
+def test_three_point_alignment_uses_eye_eye_nose_order() -> None:
     frame = np.full((720, 1280, 3), 128, dtype=np.uint8)
-    scrfd_landmarks = np.asarray(
+    face_landmarks = np.asarray(
         [
             [285.0, 205.0],
             [355.0, 205.0],
@@ -84,14 +84,14 @@ def test_three_point_alignment_uses_scrfd_landmark_order() -> None:
         dtype=np.float32,
     )
 
-    result = align_from_three_points(frame, scrfd_landmarks)
+    result = align_from_three_points(frame, face_landmarks)
 
     assert result is not None
     _aligned, landmarks = result
-    np.testing.assert_allclose(landmarks[:3], scrfd_landmarks[:3], atol=1.0)
+    np.testing.assert_allclose(landmarks[:3], face_landmarks[:3], atol=1.0)
 
 
-def test_pose_face_detection_produces_quality_gate_compatible_candidate() -> None:
+def test_pose_face_detection_preserves_native_geometry() -> None:
     frame = np.full((720, 1280, 3), 128, dtype=np.uint8)
     track = PersonTrack(
         track_id=7,

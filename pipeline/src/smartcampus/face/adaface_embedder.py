@@ -1,38 +1,25 @@
 from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import logging
 import os
 from pathlib import Path
 import threading
 import time
 import tempfile
-from typing import Any
 import urllib.request
 
-import cv2
 import numpy as np
 import torch
 
 from . import adaface_backend_id_for_model
-from .detection import FaceDetection
 from .adaface_net import build_model
-from .scrfd_batched import (
-    BatchedScrfdDetector,
-    PreparedScrfdBatch,
-    configured_scrfd_batch_limit,
-    verified_scrfd_batch_model,
-)
-from .scrfd_runtime import resolve_face_providers
 from ..config import FaceConfig
 from ..timing_trace import stage_marker
 from ..jetson_performance import is_jetson
-from ..logging_config import concise_insightface_startup
 from ..pipeline_contract import CANONICAL_ADAFACE_MODEL_SOURCE
-from ..person.pose import estimate_face_pose
-from ..types import FaceObservation, FaceSearchResult
-from ..utils import blur_score, brightness_score, clamp_box
+from ..types import FaceObservation
 
 
 # ---------------------------------------------------------------------------
@@ -41,13 +28,7 @@ from ..utils import blur_score, brightness_score, clamp_box
 
 @dataclass(frozen=True)
 class _FaceDetection:
-    """Internal: SCRFD detection result before AdaFace embedding.
-
-    Produced by AdaFaceEmbedder.detect_best(); consumed by embed_detection().
-    Carries the aligned 112x112 crop so AdaFace can be called separately
-    without re-running SCRFD.
-    bbox: crop-relative face coordinates (not full-frame).
-    """
+    """Pose-derived native crop and aligned AdaFace input, before embedding."""
     bbox: tuple[int, int, int, int]
     confidence: float
     blur_score: float
@@ -55,30 +36,17 @@ class _FaceDetection:
     crop: np.ndarray       # raw BGR face crop
     aligned: np.ndarray    # 112x112 aligned BGR crop before model conversion
     pose: object           # FacePose | None
-    landmarks: np.ndarray  # crop-relative 5-point landmarks
+    landmarks: np.ndarray  # source-frame eyes/nose and inferred mouth points
+    metrics: dict[str, float | int | None] = field(default_factory=dict)
 
 
 ADAFACE_MODEL_URL = "https://huggingface.co/minchul/cvlface_adaface_ir101_webface12m/resolve/main/pretrained_model/model.pt"
 DEFAULT_ADAFACE_MODEL_PATH = Path(__file__).resolve().parents[4] / CANONICAL_ADAFACE_MODEL_SOURCE
-ADAFACE_ALIGNMENT_PADDING_RATIO = 0.00
 # The active CVLFace IR101 checkpoints publish ``color_space: RGB``.  Capture,
-# SCRFD, and OpenCV quality code remain BGR; conversion happens once at this
+# OpenCV crops remain BGR; conversion happens once at this
 # model boundary so persisted embeddings follow the checkpoint contract.
 ADAFACE_INPUT_COLOR_SPACE = "RGB"
-_ARCFACE_REFERENCE_POINTS = np.asarray(
-    [
-        [38.2946, 51.6963],
-        [73.5318, 51.5014],
-        [56.0252, 71.7366],
-        [41.5493, 92.3655],
-        [70.7299, 92.2041]
-    ],
-    dtype=np.float32
-)
-_ALIGNMENT_OUTPUT_CENTER = np.asarray([56.0, 56.0], dtype=np.float32)
-# Four face crops fit comfortably in the validated Jetson unified-memory
-# budget and avoid serializing heavy multi-person scenes into serial batch-2 calls.
-# Keep the environment override for rollback and controlled hardware probes.
+# Four aligned crops fit the measured Jetson budget.
 JETSON_ADAFACE_MAX_BATCH_SIZE = 4
 ADAFACE_MAX_BATCH_ENV = "SMARTCAMPUS_ADAFACE_MAX_BATCH_SIZE"
 logger = logging.getLogger(__name__)
@@ -108,61 +76,17 @@ class AdaFaceEmbedder:
 
     def __init__(
         self,
-        det_size: tuple[int, int],
-        providers: tuple[str, ...],
         model_path: str | None,
         face_config: FaceConfig,
         engine_path: str | None = None,
         require_tensorrt: bool = False,
         shared_embedding_source: "AdaFaceEmbedder | None" = None,
-        detection_enabled: bool = True,
     ) -> None:
         self.face_config = face_config
         self.device = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")
         self.max_embedding_batch_size = _embedding_batch_limit(self.device)
-        self.max_detection_batch_size = 1
-        self.detector = None
-        self._detector_lock = threading.RLock()
         self._owns_model = shared_embedding_source is None
         if shared_embedding_source is None:
-            if detection_enabled:
-                batch_model = verified_scrfd_batch_model() if is_jetson() else None
-                if batch_model is not None:
-                    self.max_detection_batch_size = configured_scrfd_batch_limit()
-                    self.detector = BatchedScrfdDetector(
-                        batch_model,
-                        providers=providers,
-                        max_batch_size=self.max_detection_batch_size,
-                    )
-                    logger.info(
-                        "Using verified dynamic-batch SCRFD detector through B%d",
-                        self.max_detection_batch_size,
-                    )
-                else:
-                    try:
-                        from insightface.app import FaceAnalysis
-                    except ImportError as exc:
-                        raise RuntimeError("SCRFD diagnostics require InsightFace; production uses pose crops.") from exc
-
-                    resolved_providers = resolve_face_providers(providers)
-                    with concise_insightface_startup():
-                        self.detector = FaceAnalysis(
-                            name="buffalo_l",
-                            providers=resolved_providers,
-                            allowed_modules=["detection"],
-                        )
-                        self.detector.prepare(ctx_id=0, det_size=det_size)
-                # SCRFD/TensorRT can defer its largest workspace allocation until
-                # the first real face arrives.  Allocate it during startup when
-                # SCRFD is actually part of this runtime.
-                self._warm_up_face_detector(det_size)
-                try:
-                    active_providers = self.detector.models["detection"].session.get_providers()
-                    if "TensorrtExecutionProvider" in providers and "TensorrtExecutionProvider" not in active_providers:
-                        print("WARNING: TensorrtExecutionProvider was requested in config, but failed to load.")
-                        print(f"Active providers are: {active_providers}. SCRFD face detector will run with degraded performance.")
-                except Exception:
-                    pass
             self.model_path = self._ensure_model_file(model_path)
             self.backend_id = adaface_backend_id_for_model(self.model_path)
             self._tensorrt_runner = None
@@ -210,7 +134,7 @@ class AdaFaceEmbedder:
                 if self.device.type == "cuda"
                 else None
             )
-            # AdaFace is called with only batch 1 or 4 on the Jetson. Reuse
+            # AdaFace uses ready batches from B1 through B4 on the Jetson. Reuse
             # one normalized CUDA input tensor per shape so the allocator does
             # not create and discard a copy for every face check.
             self._cuda_input_buffers: dict[tuple[int, ...], torch.Tensor] = {}
@@ -218,14 +142,6 @@ class AdaFaceEmbedder:
             if self._model_executor is not None:
                 self._warm_up_cuda_model()
         else:
-            if detection_enabled:
-                self.detector = shared_embedding_source.detector
-                self._detector_lock = shared_embedding_source._detector_lock
-                self.max_detection_batch_size = getattr(
-                    shared_embedding_source,
-                    "max_detection_batch_size",
-                    1,
-                )
             self.model_path = shared_embedding_source.model_path
             self.backend_id = getattr(shared_embedding_source, "backend_id", None)
             if self.backend_id is None:
@@ -294,241 +210,9 @@ class AdaFaceEmbedder:
             ", ".join(str(value) for value in sorted(batch_sizes)),
         )
 
-    def _warm_up_face_detector(self, det_size: tuple[int, int]) -> None:
-        """Materialize SCRFD provider workspaces before capture starts."""
-
-        width, height = (max(32, int(value)) for value in det_size)
-        warmup_frame = np.zeros((height, width, 3), dtype=np.uint8)
-        with self._detector_lock:
-            batch_getter = getattr(self.detector, "get_batch", None)
-            if callable(batch_getter) and self.max_detection_batch_size > 1:
-                warm_sizes = {1, self.max_detection_batch_size}
-                if self.max_detection_batch_size >= 3:
-                    warm_sizes.add(3)
-                for batch_size in sorted(warm_sizes):
-                    batch_getter([warmup_frame] * batch_size)
-            else:
-                self.detector.get(warmup_frame)
-        logger.info(
-            "SCRFD face detector warmed at %sx%s through B%d",
-            width,
-            height,
-            self.max_detection_batch_size,
-        )
-
-    def _require_detector(self) -> Any:
-        if self.detector is None:
-            raise RuntimeError("This AdaFace runtime was created without a face detector")
-        return self.detector
-
-
-    def detect_best(
-        self, frame: np.ndarray
-    ) -> tuple[_FaceDetection | None, str | None]:
-        """Run SCRFD + quality gates; return the best face WITHOUT embedding.
-
-        This is the fast first stage of the two-step pipeline API:
-            detection, rejection = embedder.detect_best(crop)
-            if detection is None: ...  # propagate rejection
-            observation = embedder.embed_detection(detection)  # GPU: AdaFace
-
-        Returns (detection, None) on success or (None, rejection_reason) on failure.
-        """
-        detector = self._require_detector()
-        with self._detector_lock:
-            faces = detector.get(frame)
-        return self._best_detection_from_faces(frame, faces)
-
-    def detect_best_batch(
-        self,
-        frames: list[np.ndarray],
-    ) -> list[tuple[_FaceDetection | None, str | None]]:
-        """Run a true SCRFD batch when the verified dynamic detector is active."""
-        if not frames:
-            return []
-        if len(frames) > self.max_detection_batch_size:
-            raise ValueError(
-                f"SCRFD batch {len(frames)} exceeds maximum {self.max_detection_batch_size}"
-            )
-        detector = self._require_detector()
-        prepare = getattr(detector, "prepare_batch", None)
-        if not callable(prepare):
-            return [self.detect_best(frame) for frame in frames]
-        prepared = prepare(frames)
-        return self.detect_prepared_batch(frames, prepared)
-
-    def prepare_detection_batch(self, frames: list[np.ndarray]) -> PreparedScrfdBatch:
-        """CPU-only SCRFD preparation, safe to execute outside the GPU queue."""
-        detector = self._require_detector()
-        prepare = getattr(detector, "prepare_batch", None)
-        if not callable(prepare):
-            raise RuntimeError("The active SCRFD detector does not support true batching")
-        return prepare(frames)
-
-    def detect_prepared_batch(
-        self,
-        frames: list[np.ndarray],
-        prepared: PreparedScrfdBatch,
-    ) -> list[tuple[_FaceDetection | None, str | None]]:
-        outputs = self.forward_prepared_detection_batch(prepared)
-        return self.finish_prepared_detection_batch(frames, prepared, outputs)
-
-    def forward_prepared_detection_batch(
-        self,
-        prepared: PreparedScrfdBatch,
-    ) -> list[np.ndarray]:
-        detector = self._require_detector()
-        detector_call = getattr(detector, "forward_prepared", None)
-        if not callable(detector_call):
-            raise RuntimeError("The active SCRFD detector does not support prepared batching")
-        with self._detector_lock:
-            return detector_call(prepared)
-
-    def finish_prepared_detection_batch(
-        self,
-        frames: list[np.ndarray],
-        prepared: PreparedScrfdBatch,
-        outputs: list[np.ndarray],
-    ) -> list[tuple[_FaceDetection | None, str | None]]:
-        detector = self._require_detector()
-        decoder = getattr(detector, "decode_prepared_batch", None)
-        if not callable(decoder):
-            raise RuntimeError("The active SCRFD detector does not support prepared batching")
-        with self._detector_lock:
-            face_batches = decoder(frames, prepared, outputs)
-        return [
-            self._best_detection_from_faces(frame, faces)
-            for frame, faces in zip(frames, face_batches, strict=True)
-        ]
-
-    def _best_detection_from_faces(
-        self,
-        frame: np.ndarray,
-        faces: list[Any],
-    ) -> tuple[_FaceDetection | None, str | None]:
-        if not faces:
-            if brightness_score(frame) < 45.0:
-                return None, "Track crop too dark for a usable face"
-            return None, "No face detected in track crop"
-
-        frame_height, frame_width = frame.shape[:2]
-        best: _FaceDetection | None = None
-        best_key: tuple[float, float] = (-1.0, -1.0)
-        saw_large_face = False
-        saw_confident_face = False
-
-        for face in faces:
-            det_score = float(getattr(face, "det_score", 0.0))
-            x1, y1, x2, y2 = [int(round(v)) for v in getattr(face, "bbox", (0, 0, 0, 0))]
-            x1, y1, x2, y2 = clamp_box((x1, y1, x2, y2), frame_width, frame_height)
-            width = max(0, x2 - x1)
-            height = max(0, y2 - y1)
-            if width < self.face_config.min_face_size or height < self.face_config.min_face_size:
-                continue
-            saw_large_face = True
-            if det_score < self.face_config.min_det_score:
-                continue
-            saw_confident_face = True
-
-            crop = frame[y1:y2, x1:x2]
-            if crop.size == 0:
-                continue
-
-            crop_blur = blur_score(crop)
-            if crop_blur < self.face_config.min_blur_score:
-                continue
-            crop_brightness = brightness_score(crop)
-            landmarks = (
-                np.asarray(getattr(face, "kps", None), dtype=np.float32)
-                if getattr(face, "kps", None) is not None else None
-            )
-            aligned = None if landmarks is None else self._align_face(frame, landmarks)
-            if aligned is None:
-                continue
-            pose = estimate_face_pose(
-                landmarks, frame.shape[:2], min(width, height), self.face_config.enrollment_pose
-            )
-            key = (det_score, crop_blur)
-            if best is None or key > best_key:
-                best = _FaceDetection(
-                    bbox=(x1, y1, x2, y2),
-                    confidence=det_score,
-                    blur_score=crop_blur,
-                    brightness_score=crop_brightness,
-                    crop=crop,
-                    aligned=aligned,
-                    pose=pose,
-                    landmarks=np.asarray(landmarks, dtype=np.float32),
-                )
-                best_key = key
-
-        if best is None:
-            if not saw_large_face:
-                return None, "Face too small"
-            if not saw_confident_face:
-                if brightness_score(frame) < 55.0:
-                    return None, "Track crop too dark for a usable face"
-                return None, "Face confidence below minimum"
-            return None, "Face too blurry"
-
-        return best, None
-
-    def materialize_detection(
-        self,
-        frame: np.ndarray,
-        detection: FaceDetection,
-    ) -> tuple[_FaceDetection | None, str | None]:
-        """Turn detector-only geometry into one AdaFace-ready candidate.
-
-        This is the detector-independent seam between face acquisition and
-        recognition. YuNet, SCRFD, or another detector may own geometry; the
-        AdaFace owner keeps crop quality, alignment, and embedding input rules.
-        """
-
-        frame_height, frame_width = frame.shape[:2]
-        x1, y1, x2, y2 = clamp_box(detection.bbox, frame_width, frame_height)
-        width = max(0, x2 - x1)
-        height = max(0, y2 - y1)
-        if width < self.face_config.min_face_size or height < self.face_config.min_face_size:
-            return None, "Face too small"
-        if detection.score < self.face_config.min_det_score:
-            if brightness_score(frame) < 55.0:
-                return None, "Track crop too dark for a usable face"
-            return None, "Face confidence below minimum"
-
-        crop = frame[y1:y2, x1:x2]
-        if crop.size == 0:
-            return None, "Face crop unavailable"
-        crop_blur = blur_score(crop)
-        if crop_blur < self.face_config.min_blur_score:
-            return None, "Face too blurry"
-        crop_brightness = brightness_score(crop)
-        landmarks = np.asarray(detection.landmarks, dtype=np.float32).reshape(5, 2)
-        aligned = self._align_face(frame, landmarks)
-        if aligned is None:
-            return None, "Face landmarks could not be aligned"
-        pose = estimate_face_pose(
-            landmarks,
-            frame.shape[:2],
-            min(width, height),
-            self.face_config.enrollment_pose,
-        )
-        return (
-            _FaceDetection(
-                bbox=(x1, y1, x2, y2),
-                confidence=float(detection.score),
-                blur_score=float(crop_blur),
-                brightness_score=float(crop_brightness),
-                crop=crop,
-                aligned=aligned,
-                pose=pose,
-                landmarks=landmarks,
-            ),
-            None,
-        )
 
     def embed_detection(self, det: _FaceDetection) -> FaceObservation:
-        """Compute an AdaFace embedding from an existing SCRFD detection."""
+        """Compute an AdaFace embedding from an aligned pose crop."""
         embedding, embedding_norm = self._encode(det.aligned)
         return FaceObservation(
             embedding=embedding,
@@ -542,12 +226,6 @@ class AdaFaceEmbedder:
             embedding_norm=embedding_norm,
         )
 
-    def best_face(self, frame: np.ndarray) -> FaceSearchResult:
-        """Run SCRFD and AdaFace in one call for archived replay tooling."""
-        det, rejection = self.detect_best(frame)
-        if det is None:
-            return FaceSearchResult(observation=None, rejection_reason=rejection)
-        return FaceSearchResult(observation=self.embed_detection(det), rejection_reason=None)
 
     def _ensure_model_file(self, model_path: str | None) -> Path:
         if model_path is None:
@@ -595,15 +273,6 @@ class AdaFaceEmbedder:
         model = model.to(self.device)
         return model
 
-    def _align_face(self, frame: np.ndarray, landmarks: np.ndarray) -> np.ndarray | None:
-        points = np.asarray(landmarks, dtype=np.float32).reshape(-1, 2)
-        if points.shape[0] < 5:
-            return None
-        target_points = _alignment_reference_points_with_padding(ADAFACE_ALIGNMENT_PADDING_RATIO)
-        transform, _ = cv2.estimateAffinePartial2D(points[:5], target_points, method=cv2.LMEDS)
-        if transform is None:
-            return None
-        return cv2.warpAffine(frame, transform, (112, 112), borderMode=cv2.BORDER_CONSTANT, borderValue=0.0)
 
     def _forward_model(self, cpu_batch: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
         """Run a model forward on the embedder's single persistent CUDA thread."""
@@ -688,7 +357,7 @@ class AdaFaceEmbedder:
     def embed_detections_batch(self, dets: list[_FaceDetection]) -> list[FaceObservation]:
         """Embed a list of pre-detected faces in a single GPU call.
 
-        Accepts the opaque _FaceDetection objects returned by detect_best().
+        Accepts already aligned pose crops, preserving their source evidence.
         Returns one FaceObservation per detection, in the same order.
         """
         if not dets:
@@ -708,8 +377,3 @@ class AdaFaceEmbedder:
             )
             for det, emb, embedding_norm in zip(dets, embeddings, embedding_norms)
         ]
-
-
-def _alignment_reference_points_with_padding(padding_ratio: float) -> np.ndarray:
-    scale = max(0.6, min(1.0, 1.0 - padding_ratio))
-    return _ALIGNMENT_OUTPUT_CENTER + ((_ARCFACE_REFERENCE_POINTS - _ALIGNMENT_OUTPUT_CENTER) * scale)

@@ -91,12 +91,9 @@ def _status_with_inside_signal(*, usable: bool | None, enabled: bool = True):
     }
     status["passage"].update(
         {
-            "mode": "retirement_residual",
-            "candidate_id": "retirement-residual-h512-h025-s421",
-            "shadow": True,
+            "mode": "production",
+            "candidate_id": "production-candidate",
             "model_sha256": "a" * 64,
-            "parent_model_sha256": "a" * 64,
-            "retirement_start_model_sha256": "b" * 64,
         }
     )
     return status
@@ -777,6 +774,33 @@ def test_retention_keeps_passage_evidence_after_ordinary_event(tmp_path, monkeyp
     assert not ordinary.exists()
     assert result["deleted"] == ["ordinary-event"]
     assert result["passage_evidence_count"] == 1
+
+
+def test_retention_preserves_recognized_event_context_and_recent_background(tmp_path, monkeypatch):
+    old = _session(tmp_path, "old", RETENTION_BACKGROUND, "2026-09-01T00:00:00+00:00", 8000)
+    recent = _session(tmp_path, "recent", RETENTION_BACKGROUND, "2026-09-08T23:00:00+00:00", 8000)
+    ordinary = _session(tmp_path, "ordinary", RETENTION_CONTEXT, "2026-09-08T23:30:00+00:00", 8000)
+    known = _session(tmp_path, "known", RETENTION_EVENT, "2026-09-01T00:00:00+00:00", 8000, event_group_id="known-group")
+    context = _session(tmp_path, "context", RETENTION_CONTEXT, "2026-09-01T00:00:00+00:00", 8000, event_group_id="known-group")
+    manifest_path = known / "manifest.json"
+    manifest = json.loads(manifest_path.read_text())
+    manifest["review_summary"] = {"known_presence": [{"camera": "A"}]}
+    manifest_path.write_text(json.dumps(manifest))
+
+    class Disk:
+        total = 100000
+
+        @property
+        def free(self):
+            return 0 if ordinary.exists() else 10000
+
+    monkeypatch.setattr("smartcampus.runtime.automatic_recording.shutil.disk_usage", lambda _path: Disk())
+    result = RecordingRetention(_policy(tmp_path, recording_reserve_bytes=1)).enforce(
+        now=datetime(2026, 9, 9, tzinfo=timezone.utc),
+    )
+    assert result["deleted"] == ["old", "ordinary"]
+    assert not old.exists()
+    assert recent.exists() and known.exists() and context.exists()
 
 
 def test_retention_keeps_passage_group_context_with_its_event(tmp_path, monkeypatch):
@@ -1465,12 +1489,9 @@ def test_input_qualified_audit_skips_unusable_inside_signal_without_rotating_vid
     assert [row["disposition"] for row in rows] == ["input_unavailable"]
     assert rows[0]["input"]["usable"] is False
     assert rows[0]["runtime_binding"] == {
-        "mode": "retirement_residual",
-        "candidate_id": "retirement-residual-h512-h025-s421",
-        "shadow": True,
+        "mode": "production",
+        "candidate_id": "production-candidate",
         "model_sha256": "a" * 64,
-        "parent_model_sha256": "a" * 64,
-        "retirement_start_model_sha256": "b" * 64,
     }
     # The opportunity ledger is deliberately blind to semantic runtime state.
     serialized = json.dumps(rows)
@@ -2348,10 +2369,8 @@ def test_validation_audit_output_size_is_audit_only(tmp_path):
     recorder.latest_status["passage"].update(
         {
             "enabled": True,
-            "mode": "retirement_residual",
-            "candidate_id": "retirement-residual-h512-h025-s421",
-            "parent_model_sha256": "parent-sha",
-            "retirement_start_model_sha256": "short-sha",
+            "mode": "production",
+            "candidate_id": "production-candidate",
             "recent_decisions": [{"debug": "not-manifest-provenance"}],
         }
     )
@@ -2362,10 +2381,8 @@ def test_validation_audit_output_size_is_audit_only(tmp_path):
     manifest = json.loads((recorder.current_session / "manifest.json").read_text(encoding="utf-8"))
     assert manifest["metadata"]["passage"] == {
         "enabled": True,
-        "mode": "retirement_residual",
-        "candidate_id": "retirement-residual-h512-h025-s421",
-        "parent_model_sha256": "parent-sha",
-        "retirement_start_model_sha256": "short-sha",
+        "mode": "production",
+        "candidate_id": "production-candidate",
     }
     assert manifest["metadata"]["inference"] == {
         "config_sha256": "config-sha",

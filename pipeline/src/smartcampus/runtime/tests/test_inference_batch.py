@@ -170,7 +170,7 @@ def test_model_batch_contract_records_adapter_and_exact_input_shape() -> None:
         stream_order=("A", "B"),
         stream_indices=(0, 1),
         frame_rates=(30.0, 30.0),
-        face_path_mode="scrfd",
+        face_path_mode="pose",
         config_sha256="config",
         adapter_source_sha256="adapter",
         shared_module_sha256="shared",

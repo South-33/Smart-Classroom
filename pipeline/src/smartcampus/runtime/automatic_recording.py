@@ -86,7 +86,6 @@ RECORDING_TRACK_FIELDS = (
     "face_confidence",
     "face_blur_score",
     "face_brightness_score",
-    "face_quality_score",
     "face_quality_metrics",
     "face_checks",
     "face_rejection_reason",
@@ -108,12 +107,9 @@ PASSAGE_PROVENANCE_FIELDS = (
     "enabled",
     "mode",
     "candidate_id",
-    "shadow",
     "run_id",
     "model_sha256",
     "profile_sha256",
-    "parent_model_sha256",
-    "retirement_start_model_sha256",
 )
 VALIDATION_AUDIT_PASSAGE_BINDING_FIELDS = tuple(
     field
@@ -671,6 +667,8 @@ class RecordingRetention:
                     "class": retention_class,
                     "event_group_id": _event_group_id(manifest),
                     "passage_direct": _has_passage_evidence(manifest),
+                    "recognized_event": retention_class != RETENTION_BACKGROUND
+                    and bool((manifest.get("review_summary") or {}).get("known_presence")),
                     "started_at": str(manifest.get("started_at") or ""),
                     "bytes": (
                         int(cached_bytes)
@@ -690,7 +688,14 @@ class RecordingRetention:
             for item in all_sessions
             if item.get("passage_direct") and item.get("event_group_id")
         }
+        recognized_groups = {
+            str(item["event_group_id"]) for item in all_sessions
+            if item["recognized_event"] and item.get("event_group_id")
+        }
         for item in all_sessions:
+            item["recognized_event"] = item["recognized_event"] or (
+                str(item.get("event_group_id")) in recognized_groups
+            )
             item["passage_evidence"] = bool(
                 item.get("passage_direct")
                 or (
@@ -741,20 +746,20 @@ class RecordingRetention:
                 free_bytes += int(item["bytes"])
             return True
 
-        # Keep one disk reserve, but spend it on the most useful evidence.
-        # Passage-linked sessions (including pre-roll context in the same
-        # event group) outlive ordinary event footage because those clips are
-        # directly useful for crossing review and later evaluation. Within a
-        # value tier, overwrite oldest-first. Recent validation audits remain
-        # last because they serve an independent coverage contract.
+        # Recent background helps reconstruct missed events. Its 48-hour target
+        # yields to events and the disk reserve; it is not a separate quota.
         def evidence_priority(item: Mapping[str, Any]) -> int:
             if bool(item.get("passage_evidence")):
-                return 3
+                return 5
+            if bool(item.get("recognized_event")):
+                return 4
+            if item["class"] == RETENTION_BACKGROUND and younger_than(item, 48 * 3600):
+                return 2
             return {
                 RETENTION_BACKGROUND: 0,
                 RETENTION_CONTEXT: 1,
-                RETENTION_EVENT: 2,
-            }.get(str(item["class"]), 2)
+                RETENTION_EVENT: 3,
+            }.get(str(item["class"]), 3)
 
         ordinary = [item for item in sessions if not reserve_protects_validation_audit(item)]
         recent_audits = [item for item in sessions if reserve_protects_validation_audit(item)]

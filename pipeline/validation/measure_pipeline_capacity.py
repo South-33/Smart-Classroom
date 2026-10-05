@@ -83,7 +83,6 @@ from smartcampus.config import (  # noqa: E402
     load_production_config,
     preferred_runtime_artifact,
 )
-from smartcampus.face.face_quality import FaceQualityGate  # noqa: E402
 from smartcampus.face.identity import EnrollmentSnapshot  # noqa: E402
 from smartcampus.jetson_performance import JetsonPerformanceLease, is_jetson  # noqa: E402
 from smartcampus.types import PersonTrack  # noqa: E402
@@ -495,7 +494,6 @@ def _benchmark_camera_prepare(
                 "metrics": {"wall_ms": _summary(timings[name]), "cpu_ms": _summary(cpu_timings[name])},
             })
     return points
-
 
 
 def _benchmark_recording_encode(warmup: int, iterations: int, videos: Sequence[Path] | None = None) -> list[dict[str, object]]:
@@ -1337,7 +1335,6 @@ def _benchmark_face_harvest(
     iterations: int,
 ) -> list[dict[str, object]]:
     height, width = frame.shape[:2]
-    gate = FaceQualityGate(config.face_quality)
     calibration = PoseFaceCalibration()
     results: list[dict[str, object]] = []
     for count in counts:
@@ -1348,7 +1345,6 @@ def _benchmark_face_harvest(
 
         def operation() -> dict[str, float]:
             align_ms = 0.0
-            quality_ms = 0.0
             for track in tracks:
                 started = time.perf_counter()
                 detection, _rejection = pose_face_detection(
@@ -1358,21 +1354,8 @@ def _benchmark_face_harvest(
                     calibration,
                 )
                 align_ms += (time.perf_counter() - started) * 1000.0
-                if detection is None:
-                    continue
-                started = time.perf_counter()
-                quality = gate.evaluate(
-                    frame=frame,
-                    face_bbox=detection.bbox,
-                    face_crop=detection.crop,
-                    landmarks=detection.landmarks,
-                    geometry_already_validated=True,
-                )
-                quality_ms += (time.perf_counter() - started) * 1000.0
-                _ = quality.usable_for_face_id
             return {
                 "pose_face_crop_ms": align_ms,
-                "quality_ms": quality_ms,
             }
 
         accepted_candidates = 0
@@ -1380,14 +1363,7 @@ def _benchmark_face_harvest(
             detection, _rejection = pose_face_detection(frame, track, config.face, calibration)
             if detection is None:
                 continue
-            quality = gate.evaluate(
-                frame=frame,
-                face_bbox=detection.bbox,
-                face_crop=detection.crop,
-                landmarks=detection.landmarks,
-                geometry_already_validated=True,
-            )
-            accepted_candidates += int(quality.usable_for_face_id)
+            accepted_candidates += 1
         metrics = _measure(operation, warmup=warmup, iterations=iterations)
         results.append(
             {
@@ -1598,8 +1574,6 @@ def _scenario(args: argparse.Namespace) -> dict[str, object]:
         pose_runner = _build_pose_runner(config)
         if requested_adaface_faces > 0:
             embedder = AdaFaceEmbedder(
-                det_size=config.model.face_det_size,
-                providers=config.model.face_providers,
                 model_path=config.model.adaface_model_path,
                 engine_path=config.model.adaface_engine_path,
                 face_config=config.face,
@@ -1627,7 +1601,6 @@ def _scenario(args: argparse.Namespace) -> dict[str, object]:
                 engine_path=anti_spoof_engine,
             )
 
-        gate = FaceQualityGate(config.face_quality)
         calibration = PoseFaceCalibration()
         fixed_detections = [
             _synthetic_face_detection(index)
@@ -1701,13 +1674,6 @@ def _scenario(args: argparse.Namespace) -> dict[str, object]:
                     )
                     if detection is None:
                         continue
-                    gate.evaluate(
-                        frame=frame,
-                        face_bbox=detection.bbox,
-                        face_crop=detection.crop,
-                        landmarks=detection.landmarks,
-                        geometry_already_validated=True,
-                    )
 
             def face_harvest_once() -> None:
                 for track in face_tracks:
@@ -2097,8 +2063,6 @@ def _benchmark(args: argparse.Namespace) -> dict[str, object]:
         if "adaface" in stages:
             started = time.perf_counter()
             embedder = AdaFaceEmbedder(
-                det_size=config.model.face_det_size,
-                providers=config.model.face_providers,
                 model_path=config.model.adaface_model_path,
                 engine_path=config.model.adaface_engine_path,
                 face_config=config.face,

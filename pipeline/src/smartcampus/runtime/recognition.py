@@ -8,11 +8,9 @@ import numpy as np
 
 from ..config import AntiSpoofPolicy, AppConfig
 from ..face.anti_spoof import AntiSpoofResult, expanded_face_crop
-from ..face.face_quality import FaceQualityGate
 from ..face.identity import EnrollmentStore
 from ..person.body_pose import PoseKeypoints
 from ..types import FaceObservation, PersonTrack, track_association_is_ambiguous
-from ..utils import clamp_box
 from .appearance_identity import AppearanceIdentityRecovery
 
 
@@ -34,7 +32,6 @@ class IdentityEvidence:
     last_face_confidence: float = 0.0
     last_face_blur: float = 0.0
     last_face_brightness: float = 0.0
-    last_face_quality: float | None = None
     last_face_quality_metrics: dict[str, float | int | None] = field(default_factory=dict)
     last_face_rejection: str | None = None
     last_match_label: str | None = None
@@ -51,10 +48,6 @@ class IdentityEvidence:
     pad_spoof_hits: int = 0
     pad_device_overlap: float = 0.0
     pad_device_class: str | None = None
-    # Pose-first hybrid can defer an expensive SCRFD recovery to the next
-    # normal recognition opportunity when the pose crop looked visually usable
-    # but AdaFace itself could not produce a strong identity match.
-    force_scrfd_next_check: bool = False
     association_ambiguous: bool = False
 
 
@@ -90,7 +83,6 @@ class RecognitionSnapshot:
     face_confidence: float
     face_blur_score: float
     face_brightness_score: float
-    face_quality_score: float | None
     face_rejection_reason: str | None
     face_checks: int
     pad_status: str
@@ -141,7 +133,6 @@ class RecognitionSnapshot:
             "face_confidence": self.face_confidence,
             "face_blur_score": self.face_blur_score,
             "face_brightness_score": self.face_brightness_score,
-            "face_quality_score": self.face_quality_score,
             "face_quality_metrics": dict(self.face_quality_metrics),
             "face_rejection_reason": self.face_rejection_reason,
             "face_checks": self.face_checks,
@@ -186,7 +177,7 @@ class FaceCandidate:
     track: PersonTrack
     evidence: IdentityEvidence
     detection: Any
-    selected_path: str = "scrfd"
+    selected_path: str = "pose"
     frame_index: int | None = None
     timestamp_ms: float | None = None
 
@@ -207,27 +198,6 @@ class PendingFace:
 
 
 @dataclass(slots=True)
-class FaceSearchRequest:
-    """Small copied face-search scene that can survive the camera-ring lease.
-
-    Detector work is deliberately deferred from the mandatory A+B batch. The
-    request owns only the crop needed by the face detector; it never keeps a
-    full camera frame alive.
-    """
-
-    track: PersonTrack
-    evidence: IdentityEvidence
-    crop: np.ndarray
-    offset: tuple[int, int]
-    frame_shape: tuple[int, int, int]
-    frame_index: int
-    timestamp_ms: float
-    auxiliary_detections: tuple[Any, ...] = ()
-    score: float = 0.0
-    selected_path: str = "scrfd"
-
-
-@dataclass(slots=True)
 class AntiSpoofCandidate:
     track: PersonTrack
     evidence: IdentityEvidence
@@ -243,7 +213,7 @@ class PreparedRecognition:
     labels: dict[int, str]
     candidates: list[FaceCandidate]
     started_at: float
-    scrfd_ms: float
+    face_candidate_ms: float
     quality_ms: float
     face_path_metrics: dict[str, float] = field(default_factory=dict)
     match_ms: float = 0.0
@@ -316,16 +286,13 @@ class RecognitionPipeline:
         face_embedder: Any,
         anti_spoof_policy: AntiSpoofPolicy | None = None,
         *,
-        defer_face_search: bool = False,
         face_acquisition_enabled: bool = True,
     ) -> None:
         self.config = config
         self.enrollment_store = enrollment_store
         self.face_embedder = face_embedder
-        self.defer_face_search = bool(defer_face_search)
         self.face_acquisition_enabled = bool(face_acquisition_enabled)
         self.anti_spoof_policy = anti_spoof_policy or AntiSpoofPolicy()
-        self.quality_gate = FaceQualityGate(config.face_quality)
         self.states: dict[int, IdentityEvidence] = {}
         self.hard_identities: dict[str, HardIdentityLineage] = {}
         self.last_boxes: dict[int, tuple[int, int, int, int]] = {}
@@ -335,8 +302,6 @@ class RecognitionPipeline:
         self._store_revision = self._matcher.revision
         self._last_attempted_track_id: int | None = None
         self._last_pad_track_id: int | None = None
-        self._last_face_search_track_id: int | None = None
-        self._pending_face_searches: dict[int, FaceSearchRequest] = {}
         self._pending_faces: dict[int, PendingFace] = {}
         self._approved_faces: dict[int, PendingFace] = {}
         # Once an empty frame has retired any previous track state, later empty
@@ -373,12 +338,7 @@ class RecognitionPipeline:
         state = self.states.get(track_id)
         if state is None or state.association_ambiguous:
             return False
-        shadow_pad_needs_sample = bool(
-            self.anti_spoof_policy.enabled
-            and self.anti_spoof_policy.mode == "shadow"
-            and state.pad_status not in {"live", "spoof"}
-        )
-        return shadow_pad_needs_sample or self._should_check(state)
+        return self._should_check(state)
 
     def _localize_hard_identity(
         self,
@@ -479,7 +439,6 @@ class RecognitionPipeline:
             self.states[track_id] = state
         self._pending_faces.pop(track_id, None)
         self._approved_faces.pop(track_id, None)
-        self._pending_face_searches.pop(track_id, None)
         return state
 
     def _sync_store_revision(self) -> None:
@@ -490,7 +449,6 @@ class RecognitionPipeline:
             for track_id, state in self.states.items()
         }
         self.hard_identities.clear()
-        self._pending_face_searches.clear()
         self._pending_faces.clear()
         self._approved_faces.clear()
         self.appearance_identity.clear()
@@ -558,66 +516,7 @@ class RecognitionPipeline:
         frame: np.ndarray,
         track: PersonTrack,
     ) -> tuple[Any | None, tuple[int, int], str | None]:
-        track_detector = getattr(self.face_embedder, "detect_best_for_track", None)
-        if track_detector is not None:
-            return track_detector(frame, track)
-        frame_height, frame_width = frame.shape[:2]
-        x1, y1, x2, y2 = clamp_box(track.bbox, frame_width, frame_height)
-        head_height = max(
-            self.config.face.min_face_size,
-            min(y2 - y1, round((y2 - y1) * 0.72)),
-        )
-        crop = frame[y1 : y1 + head_height, x1:x2]
-        if (
-            crop.size == 0
-            or crop.shape[0] < self.config.face.min_face_size
-            or crop.shape[1] < self.config.face.min_face_size
-        ):
-            return None, (x1, y1), "Track crop unavailable"
-        detection, rejection = self.face_embedder.detect_best(crop)
-        return detection, (x1, y1), rejection
-
-    def _queue_face_search(
-        self,
-        frame: np.ndarray,
-        track: PersonTrack,
-        state: IdentityEvidence,
-        *,
-        frame_index: int,
-        timestamp_ms: float,
-        auxiliary_detections: Any,
-    ) -> bool:
-        """Copy one bounded upper-person ROI for later SCRFD work."""
-        frame_height, frame_width = frame.shape[:2]
-        x1, y1, x2, y2 = clamp_box(track.bbox, frame_width, frame_height)
-        head_height = max(
-            self.config.face.min_face_size,
-            min(y2 - y1, round((y2 - y1) * 0.72)),
-        )
-        crop = frame[y1 : y1 + head_height, x1:x2]
-        if (
-            crop.size == 0
-            or crop.shape[0] < self.config.face.min_face_size
-            or crop.shape[1] < self.config.face.min_face_size
-        ):
-            state.last_face_rejection = "Track crop unavailable"
-            return False
-        request = FaceSearchRequest(
-            track=track,
-            evidence=state,
-            crop=crop.copy(),
-            offset=(x1, y1),
-            frame_shape=tuple(int(value) for value in frame.shape),
-            frame_index=int(frame_index),
-            timestamp_ms=float(timestamp_ms),
-                auxiliary_detections=tuple(auxiliary_detections or ()),
-                score=float(track.confidence) * float(max(1, crop.shape[0] * crop.shape[1])),
-                selected_path="scrfd",
-            )
-        self._pending_face_searches[track.track_id] = request
-        state.last_check_sequence = self._sequence
-        state.last_face_rejection = None
-        return True
+        return self.face_embedder.detect_best_for_track(frame, track)
 
     def prepare(
         self,
@@ -648,7 +547,7 @@ class RecognitionPipeline:
                 labels={},
                 candidates=[],
                 started_at=started_at,
-                scrfd_ms=0.0,
+                face_candidate_ms=0.0,
                 quality_ms=0.0,
                 face_path_metrics={},
                 face_attempts=0,
@@ -665,38 +564,28 @@ class RecognitionPipeline:
             not tracks
             and not has_auxiliary
             and not self.states
-            and not self._pending_face_searches
             and not self._pending_faces
             and not self._approved_faces
         )
         labels: dict[int, str] = {}
         candidates: list[FaceCandidate] = []
-        scrfd_ms = 0.0
+        face_candidate_ms = 0.0
         quality_ms = 0.0
         face_path_metrics = {
             "pose_face_ms": 0.0,
-            "scrfd_fallback_ms": 0.0,
             "pose_candidates": 0.0,
-            "scrfd_fallbacks": 0.0,
-            "scrfd_fallback_recovered": 0.0,
             "anti_spoof_prepare_ms": 0.0,
         }
 
-        def record_face_path_call(*, include_pose: bool = True) -> None:
+        def record_face_path_call() -> None:
             selected_path = str(
-                getattr(self.face_embedder, "last_selected_path", "scrfd")
+                getattr(self.face_embedder, "last_selected_path", "pose")
             )
             if selected_path == "pose":
                 face_path_metrics["pose_candidates"] += 1.0
-            if include_pose:
-                face_path_metrics["pose_face_ms"] += float(
-                    getattr(self.face_embedder, "last_pose_detection_ms", 0.0)
-                )
-            face_path_metrics["scrfd_fallback_ms"] += float(
-                getattr(self.face_embedder, "last_scrfd_fallback_ms", 0.0)
+            face_path_metrics["pose_face_ms"] += float(
+                getattr(self.face_embedder, "last_pose_detection_ms", 0.0)
             )
-            if bool(getattr(self.face_embedder, "last_fallback_invoked", False)):
-                face_path_metrics["scrfd_fallbacks"] += 1.0
 
         def evaluate_quality(
             detection: Any,
@@ -713,22 +602,10 @@ class RecognitionPipeline:
                     oy + detection.bbox[3],
                 )
             )
-            landmarks = np.asarray(detection.landmarks, dtype=np.float32) + np.float32(
-                [ox, oy]
-            )
             quality_started = time.perf_counter()
-            selected_path = str(
-                getattr(self.face_embedder, "last_selected_path", "scrfd")
-            )
-            quality = self.quality_gate.evaluate(
-                frame=frame,
-                face_bbox=face_bbox,
-                face_crop=detection.crop,
-                landmarks=landmarks,
-                geometry_already_validated=selected_path == "pose",
-            )
+            metrics = detection.metrics
             quality_ms += (time.perf_counter() - quality_started) * 1000.0
-            return quality, face_bbox
+            return metrics, face_bbox
 
         for track in tracks:
             self._state_for(track)
@@ -821,32 +698,25 @@ class RecognitionPipeline:
                 labels=labels,
                 candidates=[],
                 started_at=started_at,
-                scrfd_ms=0.0,
+                face_candidate_ms=0.0,
                 quality_ms=0.0,
                 face_path_metrics=face_path_metrics,
                 face_attempts=0,
             )
 
         harvest_for_track = getattr(self.face_embedder, "harvest_for_track", None)
-        if getattr(self.face_embedder, "mode", None) == "pose" and harvest_for_track is not None:
+        if harvest_for_track is not None:
             for track in tracks:
                 state = self.states[track.track_id]
-                shadow_pad_needs_sample = bool(
-                    self.anti_spoof_policy.enabled
-                    and self.anti_spoof_policy.mode == "shadow"
-                    and state.pad_status not in {"live", "spoof"}
-                )
                 if (
                     state.association_ambiguous
                     or (
                         state.locked_label is not None
                         and track.track_id in overlapping_track_ids
-                        and not shadow_pad_needs_sample
                     )
                     or (
                         state.locked_label is not None
                         and not self._should_check(state)
-                        and not shadow_pad_needs_sample
                     )
                     or track.pose_keypoints is None
                 ):
@@ -854,7 +724,7 @@ class RecognitionPipeline:
                 harvest_started = time.perf_counter()
                 opportunity, rejection = harvest_for_track(frame, track)
                 elapsed_ms = (time.perf_counter() - harvest_started) * 1000.0
-                scrfd_ms += elapsed_ms
+                face_candidate_ms += elapsed_ms
                 face_path_metrics["pose_face_ms"] += elapsed_ms
                 if opportunity is None:
                     if track.track_id not in self._pending_faces:
@@ -927,60 +797,10 @@ class RecognitionPipeline:
                 labels=labels,
                 candidates=[],
                 started_at=started_at,
-                scrfd_ms=scrfd_ms,
+                face_candidate_ms=face_candidate_ms,
                 quality_ms=0.0,
                 face_path_metrics=face_path_metrics,
                 face_attempts=0,
-            )
-
-        if self.defer_face_search:
-            ordered_tracks = list(tracks)
-            if self._last_face_search_track_id is not None:
-                for index, track in enumerate(ordered_tracks):
-                    if track.track_id == self._last_face_search_track_id:
-                        ordered_tracks = ordered_tracks[index + 1 :] + ordered_tracks[: index + 1]
-                        break
-            face_attempts = 0
-            for track in ordered_tracks:
-                state = self.states[track.track_id]
-                shadow_pad_needs_sample = bool(
-                    self.anti_spoof_policy.enabled
-                    and self.anti_spoof_policy.mode == "shadow"
-                    and state.pad_status not in {"live", "spoof"}
-                )
-                if state.association_ambiguous:
-                    continue
-                if (
-                    state.locked_label is not None
-                    and track.track_id in overlapping_track_ids
-                    and not shadow_pad_needs_sample
-                ):
-                    continue
-                if not self._should_check(state) and not shadow_pad_needs_sample:
-                    continue
-                if face_attempt_budget is not None and face_attempts >= face_attempt_budget:
-                    break
-                if self._queue_face_search(
-                    frame,
-                    track,
-                    state,
-                    frame_index=frame_index,
-                    timestamp_ms=timestamp_ms,
-                    auxiliary_detections=auxiliary_detections,
-                ):
-                    face_attempts += 1
-                    self._last_face_search_track_id = track.track_id
-            return PreparedRecognition(
-                frame_index=frame_index,
-                timestamp_ms=timestamp_ms,
-                tracks=tracks,
-                labels=labels,
-                candidates=[],
-                started_at=started_at,
-                scrfd_ms=0.0,
-                quality_ms=0.0,
-                face_path_metrics=face_path_metrics,
-                face_attempts=face_attempts,
             )
 
         ordered_tracks = list(tracks)
@@ -999,8 +819,7 @@ class RecognitionPipeline:
                 # while another person's pixels are inside the body crop.
                 continue
             if (
-                getattr(self.face_embedder, "mode", None) == "pose"
-                and track.pose_keypoints is None
+                track.pose_keypoints is None
             ):
                 continue
             if not self._should_check(state):
@@ -1011,28 +830,8 @@ class RecognitionPipeline:
             self._last_attempted_track_id = track.track_id
 
             detect_started = time.perf_counter()
-            forced_scrfd = bool(
-                state.force_scrfd_next_check
-                and bool(getattr(self.face_embedder, "allows_scrfd_fallback", False))
-            )
-            if forced_scrfd:
-                fallback_detector = getattr(
-                    self.face_embedder,
-                    "detect_scrfd_for_track",
-                    None,
-                )
-                if fallback_detector is None:
-                    detection, offset, rejection = self._detect_face(frame, track)
-                else:
-                    detection, offset, rejection = fallback_detector(
-                        frame,
-                        track,
-                        trigger_reason="Pose identity recovery after weak match",
-                    )
-                    state.force_scrfd_next_check = False
-            else:
-                detection, offset, rejection = self._detect_face(frame, track)
-            scrfd_ms += (time.perf_counter() - detect_started) * 1000.0
+            detection, offset, rejection = self._detect_face(frame, track)
+            face_candidate_ms += (time.perf_counter() - detect_started) * 1000.0
             record_face_path_call()
             state.face_checks += 1
             state.last_check_sequence = self._sequence
@@ -1040,72 +839,14 @@ class RecognitionPipeline:
             if detection is None:
                 continue
 
-            quality, face_bbox = evaluate_quality(detection, offset)
-            selected_path = str(
-                getattr(self.face_embedder, "last_selected_path", "scrfd")
-            )
-            if (
-                not quality.usable_for_face_id
-                and selected_path == "pose"
-                and bool(getattr(self.face_embedder, "allows_scrfd_fallback", False))
-            ):
-                fallback_detector = getattr(
-                    self.face_embedder,
-                    "detect_scrfd_for_track",
-                    None,
-                )
-                if fallback_detector is not None:
-                    fallback_reason = (
-                        "Pose quality: "
-                        + (", ".join(quality.reasons) or "low quality")
-                    )
-                    fallback_started = time.perf_counter()
-                    fallback_detection, fallback_offset, fallback_rejection = (
-                        fallback_detector(
-                            frame,
-                            track,
-                            trigger_reason=fallback_reason,
-                        )
-                    )
-                    scrfd_ms += (time.perf_counter() - fallback_started) * 1000.0
-                    record_face_path_call(include_pose=False)
-                    if fallback_detection is not None:
-                        fallback_quality, fallback_bbox = evaluate_quality(
-                            fallback_detection,
-                            fallback_offset,
-                        )
-                        detection = fallback_detection
-                        offset = fallback_offset
-                        quality = fallback_quality
-                        face_bbox = fallback_bbox
-                    else:
-                        if fallback_rejection:
-                            rejection = fallback_rejection
-
-            if bool(getattr(self.face_embedder, "last_fallback_invoked", False)):
-                getattr(
-                    self.face_embedder,
-                    "mark_fallback_quality_recovered",
-                    lambda _recovered: None,
-                )(quality.usable_for_face_id)
-                if quality.usable_for_face_id:
-                    face_path_metrics["scrfd_fallback_recovered"] += 1.0
-
-            state.last_face_quality = quality.quality_score
-            state.last_face_quality_metrics = dict(quality.metrics)
+            metrics, face_bbox = evaluate_quality(detection, offset)
+            state.last_face_quality_metrics = dict(metrics)
             state.last_face_confidence = detection.confidence
             state.last_face_blur = detection.blur_score
             state.last_face_brightness = detection.brightness_score
             state.last_face_bbox = face_bbox
             state.last_face_track_bbox = track.bbox
             state.last_face_frame_index = frame_index
-            if not quality.usable_for_face_id:
-                state.face_checks -= 1
-                state.last_face_rejection = (
-                    "Face quality deferred: "
-                    + (", ".join(quality.reasons) or "low quality")
-                )
-                continue
             state.last_face_rejection = None
             candidates.append(
                 FaceCandidate(
@@ -1113,7 +854,7 @@ class RecognitionPipeline:
                     evidence=state,
                     detection=detection,
                     selected_path=str(
-                        getattr(self.face_embedder, "last_selected_path", "scrfd")
+                        getattr(self.face_embedder, "last_selected_path", "pose")
                     ),
                     frame_index=frame_index,
                     timestamp_ms=timestamp_ms,
@@ -1127,7 +868,7 @@ class RecognitionPipeline:
             labels=labels,
             candidates=candidates,
             started_at=started_at,
-            scrfd_ms=scrfd_ms,
+            face_candidate_ms=face_candidate_ms,
             quality_ms=quality_ms,
             face_path_metrics=face_path_metrics,
             face_attempts=face_attempts,
@@ -1160,15 +901,15 @@ class RecognitionPipeline:
             self._store_best_face(self._pending_faces, track_id, pending)
             return
         state = pending.evidence
-        if state.pad_status == "live" or (state.pad_status == "spoof" and policy.mode == "shadow"):
+        if state.pad_status == "live":
             self._store_best_face(self._approved_faces, track_id, pending)
             return
-        if state.pad_status == "spoof" and policy.mode == "enforce":
+        if state.pad_status == "spoof":
             return
         if pending.anti_spoof_crop is None:
             # A clipped/tiny source patch must never become an implicit spoof
             # decision.  Record that PAD was unavailable and fail open to the
-            # existing identity quality gate.
+            # normal identity matcher.
             state.pad_status = "unavailable"
             self._store_best_face(self._approved_faces, track_id, pending)
             return
@@ -1185,112 +926,6 @@ class RecognitionPipeline:
     def pending_face_count(self) -> int:
         return len(self._pending_faces) + len(self._approved_faces)
 
-    def pending_face_search_count(self) -> int:
-        return len(self._pending_face_searches)
-
-    def pop_pending_face_search_request(self) -> FaceSearchRequest | None:
-        if not self._pending_face_searches:
-            return None
-        track_ids = list(self._pending_face_searches)
-        if self._last_face_search_track_id in track_ids:
-            start = track_ids.index(self._last_face_search_track_id) + 1
-            track_ids = track_ids[start:] + track_ids[:start]
-        for track_id in track_ids:
-            request = self._pending_face_searches.pop(track_id, None)
-            if request is None:
-                continue
-            self._last_face_search_track_id = track_id
-            return request
-        return None
-
-    def resolve_face_search(
-        self,
-        request: FaceSearchRequest,
-        detection: Any | None,
-        rejection: str | None,
-    ) -> bool:
-        """Turn one deferred face-detector result into PAD/AdaFace-ready evidence."""
-        state = request.evidence
-        state.face_checks += 1
-        state.last_face_rejection = rejection
-        if detection is None:
-            return False
-
-        ox, oy = request.offset
-        face_bbox = tuple(
-            int(value)
-            for value in (
-                ox + detection.bbox[0],
-                oy + detection.bbox[1],
-                ox + detection.bbox[2],
-                oy + detection.bbox[3],
-            )
-        )
-        landmarks = np.asarray(detection.landmarks, dtype=np.float32) + np.float32([ox, oy])
-        quality = self.quality_gate.evaluate(
-            frame=request.crop,
-            face_bbox=face_bbox,
-            face_crop=detection.crop,
-            landmarks=landmarks,
-            source_frame_shape=request.frame_shape,
-        )
-        state.last_face_quality = quality.quality_score
-        state.last_face_quality_metrics = dict(quality.metrics)
-        state.last_face_confidence = detection.confidence
-        state.last_face_blur = detection.blur_score
-        state.last_face_brightness = detection.brightness_score
-        state.last_face_bbox = face_bbox
-        state.last_face_track_bbox = request.track.bbox
-        state.last_face_frame_index = request.frame_index
-        if not quality.usable_for_face_id:
-            state.face_checks -= 1
-            state.last_face_rejection = (
-                "Face quality deferred: " + (", ".join(quality.reasons) or "low quality")
-            )
-            return False
-
-        anti_spoof_priority = 0.0
-        for auxiliary in request.auxiliary_detections:
-            auxiliary_bbox = getattr(auxiliary, "bbox", None)
-            if auxiliary_bbox is None:
-                continue
-            overlap = _intersection_over_smaller(
-                face_bbox,
-                tuple(int(value) for value in auxiliary_bbox),
-            )
-            if overlap <= anti_spoof_priority:
-                continue
-            anti_spoof_priority = overlap
-            if overlap > state.pad_device_overlap:
-                state.pad_device_overlap = overlap
-                state.pad_device_class = str(getattr(auxiliary, "class_name", "display"))
-
-        anti_spoof_crop = None
-        if self.anti_spoof_policy.enabled:
-            anti_spoof_crop = expanded_face_crop(
-                request.crop,
-                tuple(int(value) for value in detection.bbox),
-                scale=self.anti_spoof_policy.crop_scale,
-                output_size=self.anti_spoof_policy.input_size,
-            )
-        state.last_face_rejection = None
-        self._store_pending_face(
-            request.track.track_id,
-            PendingFace(
-                track=request.track,
-                evidence=state,
-                opportunity=None,
-                detection=detection,
-                face_bbox=face_bbox,
-                score=float(quality.quality_score) * float(detection.confidence),
-                selected_path=request.selected_path,
-                frame_index=request.frame_index,
-                timestamp_ms=request.timestamp_ms,
-                anti_spoof_crop=anti_spoof_crop,
-                anti_spoof_priority=anti_spoof_priority,
-            ),
-        )
-        return True
 
     def pending_anti_spoof_count(self) -> int:
         return len(self._pending_faces) if self.anti_spoof_policy.enabled else 0
@@ -1321,16 +956,10 @@ class RecognitionPipeline:
             if pending is None:
                 continue
             state = pending.evidence
-            if (
-                state.locked_label is not None
-                and not (
-                    policy.mode == "shadow"
-                    and state.pad_status not in {"live", "spoof"}
-                )
-            ):
+            if state.locked_label is not None:
                 self._pending_faces.pop(track_id, None)
                 continue
-            if state.pad_status == "spoof" and policy.mode == "enforce":
+            if state.pad_status == "spoof":
                 self._pending_faces.pop(track_id, None)
                 continue
             if (
@@ -1395,8 +1024,7 @@ class RecognitionPipeline:
             state.pad_spoof_hits = 0
 
         allow_identity = (
-            policy.mode == "shadow"
-            or state.pad_status in {"live", "ambiguous", "unavailable"}
+            state.pad_status in {"live", "ambiguous", "unavailable"}
         )
         if allow_identity:
             self._store_best_face(
@@ -1445,28 +1073,14 @@ class RecognitionPipeline:
             if opportunity is None or materialize is None:
                 continue
             detection = materialize(opportunity)
-            quality = self.quality_gate.evaluate(
-                frame=opportunity.crop,
-                face_bbox=opportunity.bbox,
-                face_crop=detection.crop,
-                landmarks=opportunity.landmarks,
-                geometry_already_validated=True,
-                source_frame_shape=opportunity.frame_shape,
-            )
-            state.last_face_quality = quality.quality_score
-            state.last_face_quality_metrics = dict(quality.metrics)
+            metrics = detection.metrics
+            state.last_face_quality_metrics = dict(metrics)
             state.last_face_confidence = detection.confidence
             state.last_face_blur = detection.blur_score
             state.last_face_brightness = detection.brightness_score
             state.last_face_bbox = pending.face_bbox
             state.last_face_track_bbox = pending.track.bbox
             state.last_face_frame_index = pending.frame_index
-            if not quality.usable_for_face_id:
-                state.last_face_rejection = (
-                    "Face quality deferred: "
-                    + (", ".join(quality.reasons) or "low quality")
-                )
-                continue
             state.face_checks += 1
             state.last_check_sequence = self._sequence
             state.last_face_rejection = None
@@ -1497,51 +1111,21 @@ class RecognitionPipeline:
         state.last_second_label = match.second_label
         state.last_second_score = match.second_score
         state.last_match_margin = match.score_margin
-        locked_before = state.locked_label
-        strong_identity_match = bool(
-            match.best_label is not None
-            and match.best_score is not None
-            and match.best_score >= self.config.face.match_threshold
-            and (
-                match.second_label is None
-                or match.score_margin is None
-                or match.score_margin >= self.config.face.match_margin
-            )
-        )
-        if (
-            candidate.selected_path == "pose"
-            and bool(getattr(self.face_embedder, "allows_scrfd_fallback", False))
-            and match.best_label is not None
-            and (
-                not strong_identity_match
-                or (
-                    locked_before is not None
-                    and match.best_label != locked_before
-                )
-            )
-        ):
-            state.force_scrfd_next_check = True
-        elif candidate.selected_path == "pose" and strong_identity_match:
-            state.force_scrfd_next_check = False
-        # Body appearance is only provisional continuity evidence. A useful
-        # face observation is allowed to disprove it before enough face hits
-        # have accumulated to create a new hard identity.
+        # Face evidence can disprove provisional body continuity before enough
+        # observations have accumulated for an accepted identity.
         appearance_link = self.appearance_identity.link(
             candidate.track.track_id,
-            timestamp_ms=(
-                0.0 if candidate.timestamp_ms is None else float(candidate.timestamp_ms)
-            ),
+            timestamp_ms=float(candidate.timestamp_ms or 0.0),
         )
         if appearance_link is not None and match.best_score is not None:
-            face_rejects_soft_label = bool(
-                match.best_score < self.config.face.hold_threshold
-                or (
-                    strong_identity_match
-                    and match.best_label is not None
-                    and match.best_label != appearance_link.label
-                )
+            strong_match = (
+                match.best_score >= self.config.face.match_threshold
+                and (match.second_label is None or match.score_margin is None
+                     or match.score_margin >= self.config.face.match_margin)
             )
-            if face_rejects_soft_label:
+            if match.best_score < self.config.face.hold_threshold or (
+                strong_match and match.best_label != appearance_link.label
+            ):
                 self.appearance_identity.clear_link(candidate.track.track_id)
         self._apply_match(candidate.track.track_id, state, match)
 
@@ -1706,10 +1290,6 @@ class RecognitionPipeline:
         # No face, weak score, or a close runner-up is not evidence that the
         # tracker changed bodies. Keep the lock and try again at the normal
         # low-rate verification cadence.
-        if state.force_scrfd_next_check:
-            # A weak pose recheck earns one immediate SCRFD confirmation rather
-            # than waiting the full locked-identity interval again.
-            state.last_check_sequence = -1
         state.decision_status = "accepted"
         state.decision_label = locked_label
         state.decision_score = state.locked_score
@@ -1767,7 +1347,6 @@ class RecognitionPipeline:
             face_confidence=state.last_face_confidence,
             face_blur_score=state.last_face_blur,
             face_brightness_score=state.last_face_brightness,
-            face_quality_score=state.last_face_quality,
             face_quality_metrics=dict(state.last_face_quality_metrics),
             face_rejection_reason=state.last_face_rejection,
             face_checks=state.face_checks,
@@ -1806,6 +1385,5 @@ class RecognitionPipeline:
         self.states.clear()
         self.hard_identities.clear()
         self.appearance_identity.clear()
-        self._pending_face_searches.clear()
         self._pending_faces.clear()
         self._approved_faces.clear()

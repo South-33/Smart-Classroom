@@ -66,7 +66,6 @@ def create_face_embedder(
     config: AppConfig,
     *,
     shared_embedding_source=None,
-    with_detector: bool = True,
 ):
     if config.model.face_backend != "adaface":
         raise ValueError("The production face backend must be 'adaface'")
@@ -83,12 +82,9 @@ def create_face_embedder(
             "Jetson production AdaFace requires its TensorRT engine; " + detail
         )
     return AdaFaceEmbedder(
-        det_size=config.model.face_det_size,
-        providers=config.model.face_providers,
         model_path=config.model.adaface_model_path,
         engine_path=engine_path,
         require_tensorrt=require_tensorrt,
         face_config=config.face,
         shared_embedding_source=shared_embedding_source,
-        detection_enabled=with_detector,
     )

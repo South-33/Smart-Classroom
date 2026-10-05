@@ -130,10 +130,6 @@ def evaluate_runtime(
 
     anti_spoof = _mapping(health.get("anti_spoof"))
     if anti_spoof.get("enabled"):
-        if str(anti_spoof.get("mode") or "").strip().lower() != "enforce":
-            failures.append(
-                f"anti-spoof mode is {anti_spoof.get('mode')!r}, not enforced"
-            )
         if not str(anti_spoof.get("runtime") or "").startswith("tensorrt-fp16/"):
             failures.append(
                 f"anti-spoof runtime is {anti_spoof.get('runtime')!r}, not TensorRT FP16"

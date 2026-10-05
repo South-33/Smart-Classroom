@@ -9,7 +9,6 @@ from .face.enrollment_pose_targets import BACKEND_VERTICAL_PITCH_MIN_DEG
 from .pipeline_contract import (
     CANONICAL_DETECTOR_MAX_SIDE,
     CANONICAL_DETECTOR_SOURCE,
-    CANONICAL_FACE_DET_SIZE,
     CANONICAL_FACE_PATH_MODE,
     CANONICAL_TOPDOWN_ADAPTIVE_CONFIRM,
     CANONICAL_TOPDOWN_DETECT_EVERY,
@@ -52,8 +51,6 @@ class ModelConfig:
     topdown_pose_cache_frames: int = CANONICAL_TOPDOWN_POSE_CACHE_FRAMES
     topdown_adaptive_confirm: bool = CANONICAL_TOPDOWN_ADAPTIVE_CONFIRM
     face_backend: str = "adaface"
-    face_det_size: tuple[int, int] = CANONICAL_FACE_DET_SIZE
-    face_providers: tuple[str, ...] = ("CUDAExecutionProvider", "CPUExecutionProvider")
     adaface_model_path: str | None = None
     adaface_engine_path: str | None = None
 
@@ -76,8 +73,6 @@ class EnrollmentPoseConfig:
 @dataclass(slots=True)
 class FaceConfig:
     min_face_size: int = 50
-    min_det_score: float = 0.3
-    min_blur_score: float = 3.0
     hold_threshold: float = 0.42
     match_threshold: float = 0.62
     match_margin: float = 0.08
@@ -86,26 +81,6 @@ class FaceConfig:
     identity_association_min_margin: float = 0.175
     appearance_soft_recovery_enabled: bool = False
     enrollment_pose: EnrollmentPoseConfig = field(default_factory=EnrollmentPoseConfig)
-
-
-@dataclass(slots=True)
-class FaceQualityConfig:
-    enabled: bool = True
-    min_face_box_px: int = 42
-    min_inter_eye_distance_px: float = 24.0
-    max_nose_offset_ratio: float = 0.58
-    max_crop_edge_touch_ratio: float = 0.08
-    blur_laplacian_reject_below: float = 3.0
-    blur_laplacian_good_above: float = 45.0
-    mean_luma_reject_below: float = 28.0
-    mean_luma_reject_above: float = 242.0
-    contrast_std_reject_below: float = 12.0
-    contrast_std_good_above: float = 38.0
-    black_clip_ratio_reject_above: float = 0.55
-    white_clip_ratio_reject_above: float = 0.45
-    entropy_reject_below: float = 2.4
-    entropy_good_above: float = 5.0
-    min_quality_score_for_face_id: float = 0.60
 
 
 @dataclass(slots=True)
@@ -263,7 +238,6 @@ class AppConfig:
     model: ModelConfig = field(default_factory=ModelConfig)
     face: FaceConfig = field(default_factory=FaceConfig)
     camera: CameraConfig = field(default_factory=CameraConfig)
-    face_quality: FaceQualityConfig = field(default_factory=FaceQualityConfig)
 
 
 def default_app_config() -> AppConfig:
@@ -381,8 +355,6 @@ def _parse_model(payload: Mapping[str, Any]) -> ModelConfig:
             payload.get("topdown_adaptive_confirm", default.topdown_adaptive_confirm)
         ),
         face_backend=str(payload.get("face_backend", default.face_backend)),
-        face_det_size=tuple(int(value) for value in payload.get("face_det_size", default.face_det_size)),
-        face_providers=tuple(str(value) for value in payload.get("face_providers", default.face_providers)),
         adaface_model_path=(
             None
             if payload.get("adaface_model_path") is None
@@ -404,8 +376,6 @@ def _parse_face(payload: Mapping[str, Any]) -> FaceConfig:
     )
     return FaceConfig(
         min_face_size=int(payload.get("min_face_size", default.min_face_size)),
-        min_det_score=float(payload.get("min_det_score", default.min_det_score)),
-        min_blur_score=float(payload.get("min_blur_score", default.min_blur_score)),
         hold_threshold=float(payload.get("hold_threshold", default.hold_threshold)),
         match_threshold=float(payload.get("match_threshold", default.match_threshold)),
         match_margin=float(payload.get("match_margin", default.match_margin)),
@@ -518,10 +488,6 @@ def load_config_payload(
         model=_parse_model(_mapping(source.get("model"))),
         face=_parse_face(_mapping(source.get("face"))),
         camera=_parse_camera(_mapping(source.get("camera"))),
-        face_quality=_scalar_dataclass(
-            FaceQualityConfig(),
-            _mapping(source.get("face_quality")),
-        ),
     )
     _validate(config)
     if base_dir is not None:
@@ -648,11 +614,8 @@ def _validate(config: AppConfig) -> None:
         raise ValueError("model.topdown_pose_model requires model.yolo_task='detect'")
     if model.face_backend != "adaface":
         raise ValueError("model.face_backend must be 'adaface'")
-    if len(model.face_det_size) != 2 or min(model.face_det_size) < 32:
-        raise ValueError("model.face_det_size must contain two values >= 32")
-
     face = config.face
-    if face.min_face_size < 1 or not 0.0 <= face.min_det_score <= 1.0:
+    if face.min_face_size < 1:
         raise ValueError("face detector thresholds are invalid")
     if not 0.0 <= face.hold_threshold <= face.match_threshold <= 1.0:
         raise ValueError("face thresholds must satisfy 0 <= hold <= match <= 1")
@@ -675,14 +638,6 @@ def _validate(config: AppConfig) -> None:
         pose.depth_face_size_delta_ratio,
     ) < 0:
         raise ValueError("face.enrollment_pose thresholds are invalid")
-
-    quality = config.face_quality
-    if quality.min_face_box_px < 1 or quality.min_inter_eye_distance_px < 1:
-        raise ValueError("face quality geometry thresholds are invalid")
-    if not 0 <= quality.mean_luma_reject_below < quality.mean_luma_reject_above <= 255:
-        raise ValueError("face quality luma thresholds are invalid")
-    if not 0 <= quality.min_quality_score_for_face_id <= 1:
-        raise ValueError("face quality score threshold must be in [0, 1]")
 
     camera = config.camera
     if camera.profile_id != "default" and camera.profile_id not in camera.profiles:
@@ -746,7 +701,6 @@ PRODUCTION_SECTIONS = frozenset(
         "version",
         "model",
         "face",
-        "face_quality",
         "camera",
         "recognition",
         "anti_spoof",
@@ -800,7 +754,6 @@ class RecognitionPolicy:
 @dataclass(frozen=True, slots=True)
 class AntiSpoofPolicy:
     enabled: bool = False
-    mode: str = "shadow"
     model: str = "minifas_v2"
     model_path: str | None = None
     runtime: str = "tensorrt"
@@ -814,8 +767,6 @@ class AntiSpoofPolicy:
     retry_ms: float = 150.0
 
     def __post_init__(self) -> None:
-        if self.mode not in {"shadow", "enforce"}:
-            raise ValueError("anti_spoof.mode must be 'shadow' or 'enforce'")
         if self.model != "minifas_v2":
             raise ValueError("anti_spoof.model must be 'minifas_v2'")
         if self.runtime not in {"cpu", "tensorrt"}:
@@ -933,7 +884,7 @@ def load_production_config(path: str | Path) -> ProductionConfig:
 
     app_payload = {
         name: _production_section(payload, name)
-        for name in ("model", "face", "face_quality", "camera")
+        for name in ("model", "face", "camera")
     }
     app = load_config_payload(app_payload, base_dir=config_path.parent)
 
@@ -992,7 +943,6 @@ def load_production_config(path: str | Path) -> ProductionConfig:
 
     anti_spoof_policy = AntiSpoofPolicy(
         enabled=bool(anti_spoof.get("enabled", False)),
-        mode=str(anti_spoof.get("mode", "shadow")).strip().lower(),
         model=str(anti_spoof.get("model", "minifas_v2")).strip().lower(),
         model_path=_optional_config_path(
             config_path,

@@ -101,12 +101,6 @@ def test_engine_only_runtime_check_ignores_recorder_storage_state() -> None:
     assert report["failures"] == []
 
 
-
-
-
-
-
-
 def test_production_runtime_reports_historical_drops_without_failing_running_worker() -> None:
     status = _healthy_status()
     status["passage"].update(
@@ -209,23 +203,6 @@ def test_production_runtime_requires_accelerated_pad_only_when_enabled() -> None
     report = evaluate_runtime(status, _healthy_recorder())
 
     assert any("anti-spoof runtime" in failure for failure in report["failures"])
-
-
-def test_production_runtime_requires_pad_enforcement_when_enabled() -> None:
-    status = _healthy_status()
-    status["health"]["anti_spoof"] = {
-        "enabled": True,
-        "mode": "shadow",
-        "runtime": "tensorrt-fp16/10.3.0",
-    }
-
-    report = evaluate_runtime(status, _healthy_recorder())
-
-    assert any("anti-spoof mode" in failure for failure in report["failures"])
-
-
-
-
 
 
 def test_runtime_environment_contract_compares_qualified_boundaries() -> None:

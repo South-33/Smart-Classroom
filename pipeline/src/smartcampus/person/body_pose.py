@@ -36,7 +36,7 @@ def estimate_pose_direction(
 ) -> str:
     """Return a conservative camera-relative direction from COCO keypoints.
 
-    This is a UI/entry-policy hint, not a substitute for SCRFD face landmarks
+    This is a UI/entry-policy hint, not a substitute for validated face geometry
     or a calibrated 3D pose estimator.
     """
     if len(keypoints) < 13:

@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-import sys
 import threading
 from types import SimpleNamespace
 
@@ -20,15 +19,10 @@ from smartcampus.face.backend_ids import (
 )
 from smartcampus.face.adaface_embedder import (
     AdaFaceEmbedder,
-    _ALIGNMENT_OUTPUT_CENTER,
-    _ARCFACE_REFERENCE_POINTS,
-    _alignment_reference_points_with_padding,
     _embedding_batch_limit,
     _prepare_adaface_input,
 )
 from smartcampus.runtime import backends as factory
-from smartcampus.face.scrfd_batched import prepare_scrfd_batch
-from smartcampus.face import scrfd_runtime
 from smartcampus.person.ultralytics_tracker import (
     detector_imgsz_for_shape,
     detector_to_original_points,
@@ -82,40 +76,6 @@ def test_jetson_adaface_default_batch_limit_is_four(monkeypatch) -> None:
     assert _embedding_batch_limit(torch.device("cuda")) == 4
 
 
-def test_create_face_embedder_selects_adaface(monkeypatch) -> None:
-    captured: dict[str, object] = {}
-
-    class DummyAdaFace:
-        def __init__(self, **kwargs) -> None:
-            captured.update(kwargs)
-
-    monkeypatch.setattr(factory, "AdaFaceEmbedder", DummyAdaFace)
-    monkeypatch.setattr(factory, "is_jetson", lambda: False)
-
-    embedder = factory.create_face_embedder(make_config("adaface"))
-
-    assert isinstance(embedder, DummyAdaFace)
-    assert captured["model_path"] == "pipeline/src/smartcampus/face/models/adaface_ir101_ms1mv2.pt"
-    assert captured["engine_path"] is None
-    assert captured["require_tensorrt"] is False
-    assert captured["detection_enabled"] is True
-
-
-def test_create_face_embedder_can_skip_resident_face_detector(monkeypatch) -> None:
-    captured: dict[str, object] = {}
-
-    class DummyAdaFace:
-        def __init__(self, **kwargs) -> None:
-            captured.update(kwargs)
-
-    monkeypatch.setattr(factory, "AdaFaceEmbedder", DummyAdaFace)
-    monkeypatch.setattr(factory, "is_jetson", lambda: False)
-
-    factory.create_face_embedder(make_config("adaface"), with_detector=False)
-
-    assert captured["detection_enabled"] is False
-
-
 def test_create_face_embedder_requires_existing_tensorrt_engine_on_jetson(
     monkeypatch, tmp_path: Path
 ) -> None:
@@ -165,63 +125,11 @@ def test_create_face_embedder_forwards_shared_adaface_embedding_source(monkeypat
     assert captured["shared_embedding_source"] is shared_source
 
 
-def test_adaface_required_tensorrt_failure_never_loads_pytorch(
-    monkeypatch, tmp_path: Path
-) -> None:
-    import smartcampus.face.adaface_embedder as module
-
-    class DummyDetector:
-        def __init__(self, *_args, **_kwargs) -> None:
-            self.models = {}
-
-        def get(self, _frame):
-            return []
-
-    class FailingRunner:
-        def __init__(self, *_args, **_kwargs) -> None:
-            raise RuntimeError("bad TensorRT engine")
-
-    monkeypatch.setattr(module, "is_jetson", lambda: True)
-    monkeypatch.setattr(module, "verified_scrfd_batch_model", lambda: "scrfd.onnx")
-    monkeypatch.setattr(module, "configured_scrfd_batch_limit", lambda: 1)
-    monkeypatch.setattr(module, "BatchedScrfdDetector", DummyDetector)
-    monkeypatch.setattr(AdaFaceEmbedder, "_warm_up_face_detector", lambda *_args: None)
-    monkeypatch.setattr(
-        AdaFaceEmbedder,
-        "_ensure_model_file",
-        lambda _self, _path: tmp_path / "adaface_ir101_webface12m.pt",
-    )
-
-    def fail_pytorch(*_args, **_kwargs):
-        pytest.fail("required TensorRT failure must not load the PyTorch model")
-
-    monkeypatch.setattr(AdaFaceEmbedder, "_load_model", fail_pytorch)
-    monkeypatch.setitem(
-        sys.modules,
-        "smartcampus.face.adaface_tensorrt",
-        SimpleNamespace(TensorRTAdaFaceRunner=FailingRunner),
-    )
-
-    with pytest.raises(RuntimeError, match="TensorRT is required"):
-        AdaFaceEmbedder(
-            det_size=(320, 320),
-            providers=("CUDAExecutionProvider",),
-            model_path="adaface.pt",
-            face_config=FaceConfig(),
-            engine_path=str(tmp_path / "adaface.engine"),
-            require_tensorrt=True,
-        )
-
-
-def test_shared_adaface_source_reuses_detector_and_model() -> None:
-    detector = object()
+def test_shared_adaface_source_reuses_model_and_executor() -> None:
     model = object()
-    detector_lock = threading.RLock()
     model_lock = threading.RLock()
     model_executor = object()
     source = SimpleNamespace(
-        detector=detector,
-        _detector_lock=detector_lock,
         model_path="shared.pt",
         backend_id=ADAFACE_MS1MV2_BACKEND_ID,
         model=model,
@@ -231,15 +139,11 @@ def test_shared_adaface_source_reuses_detector_and_model() -> None:
     )
 
     shared = AdaFaceEmbedder(
-        det_size=(320, 320),
-        providers=("CPUExecutionProvider",),
         model_path=None,
         face_config=FaceConfig(),
         shared_embedding_source=source,
     )
 
-    assert shared.detector is detector
-    assert shared._detector_lock is detector_lock
     assert shared.model is model
     assert shared._model_lock is model_lock
     assert shared._model_executor is model_executor
@@ -370,63 +274,6 @@ def test_adaface_embedding_batch_limit_preserves_order(monkeypatch) -> None:
     assert calls == [[0, 1], [2, 3], [4]]
     assert [int(embedding[0]) for embedding in embeddings] == [0, 1, 2, 3, 4]
     assert norms == [0.0, 1.0, 2.0, 3.0, 4.0]
-
-
-def test_tensor_rt_face_provider_uses_fp16_engine_cache(monkeypatch, tmp_path) -> None:
-    monkeypatch.setattr(scrfd_runtime.os, "name", "posix")
-    monkeypatch.setenv(scrfd_runtime.TRT_CACHE_ENV, str(tmp_path))
-
-    providers = scrfd_runtime.resolve_face_providers(
-        ("TensorrtExecutionProvider", "CUDAExecutionProvider", "CPUExecutionProvider")
-    )
-
-    provider_name, options = providers[0]
-    assert provider_name == "TensorrtExecutionProvider"
-    assert options["trt_engine_cache_enable"] is True
-    assert options["trt_engine_cache_path"] == str(tmp_path)
-    assert options["trt_timing_cache_enable"] is True
-    assert options["trt_fp16_enable"] is True
-    assert options["trt_max_workspace_size"] == 256 * 1024 * 1024
-    assert options["trt_auxiliary_streams"] == 0
-    assert options["trt_context_memory_sharing_enable"] is True
-    assert options["trt_engine_cache_prefix"] == "smartcampus_scrfd_fp16_mem256_v1"
-
-
-def test_tensor_rt_face_provider_sets_dynamic_scrfd_profile(monkeypatch, tmp_path) -> None:
-    monkeypatch.setattr(scrfd_runtime.os, "name", "posix")
-    monkeypatch.setenv(scrfd_runtime.TRT_CACHE_ENV, str(tmp_path))
-
-    providers = scrfd_runtime.resolve_face_providers(
-        ("TensorrtExecutionProvider", "CUDAExecutionProvider", "CPUExecutionProvider"),
-        scrfd_profile_max_batch=4,
-    )
-
-    _provider_name, options = providers[0]
-    assert options["trt_profile_min_shapes"] == "input.1:1x3x320x320"
-    assert options["trt_profile_opt_shapes"] == "input.1:4x3x320x320"
-    assert options["trt_profile_max_shapes"] == "input.1:4x3x320x320"
-    assert options["trt_engine_cache_prefix"].endswith("_batch4")
-
-
-def test_prepare_scrfd_batch_preserves_batch_and_aspect_ratio() -> None:
-    frames = [
-        np.full((180, 320, 3), 40, dtype=np.uint8),
-        np.full((320, 180, 3), 90, dtype=np.uint8),
-    ]
-
-    prepared = prepare_scrfd_batch(frames)
-
-    assert prepared.blob.shape == (2, 3, 320, 320)
-    assert prepared.blob.dtype == np.float32
-    assert prepared.scales == (1.0, 1.0)
-
-
-def test_adaface_alignment_padding_keeps_template_centered() -> None:
-    padded = _alignment_reference_points_with_padding(0.12)
-
-    assert padded.shape == (5, 2)
-    assert np.allclose(padded.mean(axis=0), _ARCFACE_REFERENCE_POINTS.mean(axis=0), atol=3.0)
-    assert np.linalg.norm(padded[0] - _ALIGNMENT_OUTPUT_CENTER) < np.linalg.norm(_ARCFACE_REFERENCE_POINTS[0] - _ALIGNMENT_OUTPUT_CENTER)
 
 
 def test_detector_imgsz_for_shape_caps_longest_side_preserving_aspect_ratio() -> None:

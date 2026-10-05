@@ -69,87 +69,6 @@ def test_profiler_aggregates_label_redacted_continuity_replay_evidence() -> None
     assert "Alice" not in json.dumps(result)
 
 
-def test_scrfd_profile_uses_deferred_face_search_for_pad_contract(tmp_path: Path) -> None:
-    class Args:
-        config = tmp_path / "config.json"
-        registry = tmp_path / "registry.json"
-        sample_fps = 0.0
-        warmup_pairs = 15
-        max_pairs = 600
-        cpu_max_khz = 1_497_600
-        deferred_recognition_batch_size = 2
-        face_scan_hz = 10.0
-        face_scan_max_edge = 224
-        profile = False
-        telemetry_interval = 0.05
-        tegrastats = False
-        gpu_profiles = ["turbo"]
-        performance_lease = True
-        target_label = None
-        tracker_config = None
-        calibration_json = None
-        pose_max_nose_offset_ratio = None
-        pose_max_calibration_disagreement_ratio = None
-        topdown_pose = None
-
-    command = PROFILE._replay_command(
-        args=Args(),
-        workload={
-            "video_a": tmp_path / "a.mp4",
-            "video_b": tmp_path / "b.mp4",
-            "name": "hard",
-            "scene_class": "hard",
-        },
-        gpu_profile="turbo",
-        face_path="scrfd",
-        report_path=tmp_path / "report.json",
-        pair_log_path=tmp_path / "pairs.jsonl",
-    )
-
-    assert "--deferred-face-search" in command
-
-
-def test_profile_can_measure_pose_free_architecture(tmp_path: Path) -> None:
-    class Args:
-        config = tmp_path / "config.json"
-        registry = tmp_path / "registry.json"
-        sample_fps = 0.0
-        warmup_pairs = 15
-        max_pairs = 600
-        cpu_max_khz = 1_497_600
-        deferred_recognition_batch_size = 2
-        face_scan_hz = 10.0
-        face_scan_max_edge = 224
-        profile = False
-        telemetry_interval = 0.05
-        tegrastats = False
-        gpu_profiles = ["turbo"]
-        performance_lease = True
-        target_label = None
-        tracker_config = None
-        calibration_json = None
-        pose_max_nose_offset_ratio = None
-        pose_max_calibration_disagreement_ratio = None
-        topdown_pose = False
-
-    command = PROFILE._replay_command(
-        args=Args(),
-        workload={
-            "video_a": tmp_path / "a.mp4",
-            "video_b": tmp_path / "b.mp4",
-            "name": "hard",
-            "scene_class": "hard",
-        },
-        gpu_profile="turbo",
-        face_path="scrfd",
-        report_path=tmp_path / "report.json",
-        pair_log_path=tmp_path / "pairs.jsonl",
-    )
-
-    assert "--deferred-face-search" in command
-    assert "--no-topdown-pose" in command
-
-
 def test_nvpmodel_guard_temporarily_selects_maxn_super_and_restores(
     tmp_path: Path, monkeypatch
 ) -> None:
@@ -333,7 +252,7 @@ def test_comparison_groups_runs_without_a_fixed_fps_threshold() -> None:
         [
             {
                 "scene_class": "hard",
-                "face_path": "scrfd",
+                "face_path": "pose",
                 "run_index": 1,
                 "exit_code": 0,
                 "report": {
@@ -361,11 +280,11 @@ def test_comparison_groups_runs_without_a_fixed_fps_threshold() -> None:
         ]
     )
 
-    assert comparison["hard::scrfd"]["pipeline_pairs_per_second"]["median"] == 10.0
-    assert comparison["hard::scrfd"]["max_gpu_temp_c"]["max"] == 60.0
-    assert comparison["hard::scrfd"]["max_board_power_w"]["max"] == 9.0
-    assert comparison["hard::scrfd"]["max_process_pss_mib"]["max"] == 2500.0
-    assert comparison["hard::scrfd"]["execution_contract_ok"] is True
+    assert comparison["hard::pose"]["pipeline_pairs_per_second"]["median"] == 10.0
+    assert comparison["hard::pose"]["max_gpu_temp_c"]["max"] == 60.0
+    assert comparison["hard::pose"]["max_board_power_w"]["max"] == 9.0
+    assert comparison["hard::pose"]["max_process_pss_mib"]["max"] == 2500.0
+    assert comparison["hard::pose"]["execution_contract_ok"] is True
 
 
 def test_comparison_rejects_missing_adapter_contract_metadata() -> None:
@@ -373,7 +292,7 @@ def test_comparison_rejects_missing_adapter_contract_metadata() -> None:
         [
             {
                 "scene_class": "hard",
-                "face_path": "scrfd",
+                "face_path": "pose",
                 "run_index": 1,
                 "exit_code": 0,
                 "report": {
@@ -384,7 +303,7 @@ def test_comparison_rejects_missing_adapter_contract_metadata() -> None:
         ]
     )
 
-    assert comparison["hard::scrfd"]["execution_contract_ok"] is False
+    assert comparison["hard::pose"]["execution_contract_ok"] is False
 
 
 def test_trace_summary_preserves_failed_run_terminal_evidence(tmp_path: Path) -> None:
@@ -617,7 +536,7 @@ def test_trace_summary_preserves_tail_attribution_fields(tmp_path: Path) -> None
     assert slowest["unattributed_pipeline_ms"] == 5.5
     assert slowest["predict_breakdown_ms"]["inference"] == 8.0
     assert slowest["tracking_ms_by_stream"] == [0.8, 0.9]
-    assert slowest["scrfd_ms_by_stream"] == [None, None]
+    assert slowest["face_candidate_ms_by_stream"] == [None, None]
     assert slowest["quality_ms_by_stream"] == [None, None]
     assert slowest["face_checks_by_stream"] == [None, None]
     assert slowest["candidate_count_by_stream"] == [None, None]
@@ -748,11 +667,11 @@ def test_console_summary_keeps_full_pair_evidence_out_of_terminal(tmp_path: Path
         {
             "qualification": {"passed": True},
             "service": {"restored_and_verified": True},
-            "comparison": {"hard::scrfd": {"runs": 1}},
+            "comparison": {"hard::pose": {"runs": 1}},
             "runs": [
                 {
                     "workload": "hard",
-                    "effective_face_path": "scrfd",
+                    "effective_face_path": "pose",
                     "run_index": 1,
                     "exit_code": 0,
                     "duration_seconds": 12.0,
@@ -796,7 +715,7 @@ def _gpu_report(
         "completed_normally": True,
         "detector_model": "yolo.pt",
         "detector_task": "pose",
-        "face_path": "scrfd",
+        "face_path": "pose",
         "workload": {"scene_name": "crowd", "scene_class": "hard"},
         "input_videos": [{"sha256": "a"}, {"sha256": "b"}],
         "warmup_pairs": 1,
@@ -957,21 +876,21 @@ def test_gpu_clock_sensitivity_aggregate_requires_every_pair() -> None:
     records = [
         {
             "workload": "crowd",
-            "effective_face_path": "scrfd",
+            "effective_face_path": "pose",
             "run_index": 1,
             "gpu_profile": "balanced",
             "report": balanced,
         },
         {
             "workload": "crowd",
-            "effective_face_path": "scrfd",
+            "effective_face_path": "pose",
             "run_index": 1,
             "gpu_profile": "boosted",
             "report": boosted,
         },
         {
             "workload": "crowd",
-            "effective_face_path": "scrfd",
+            "effective_face_path": "pose",
             "run_index": 2,
             "gpu_profile": "balanced",
             "report": balanced,
@@ -982,9 +901,9 @@ def test_gpu_clock_sensitivity_aggregate_requires_every_pair() -> None:
         records,
         requested_profiles=["balanced", "boosted"],
         expected_pairs=[
-            ("crowd", 1, "scrfd"),
-            ("crowd", 2, "scrfd"),
-            ("crowd", 3, "scrfd"),
+            ("crowd", 1, "pose"),
+            ("crowd", 2, "pose"),
+            ("crowd", 3, "pose"),
         ],
     )
 
@@ -1004,14 +923,14 @@ def test_gpu_clock_sensitivity_exposes_missing_replay_report() -> None:
         [
             {
                 "workload": "crowd",
-                "effective_face_path": "scrfd",
+                "effective_face_path": "pose",
                 "run_index": 1,
                 "gpu_profile": "balanced",
                 "report": _gpu_report("balanced"),
             },
             {
                 "workload": "crowd",
-                "effective_face_path": "scrfd",
+                "effective_face_path": "pose",
                 "run_index": 1,
                 "gpu_profile": "boosted",
                 "report": None,
@@ -1031,7 +950,7 @@ def test_gpu_clock_sensitivity_aggregate_exposes_invalid_pair() -> None:
     records = [
         {
             "workload": "crowd",
-            "effective_face_path": "scrfd",
+            "effective_face_path": "pose",
             "run_index": run_index,
             "gpu_profile": profile,
             "report": report,
@@ -1067,7 +986,6 @@ def test_execution_contract_accepts_current_optional_features() -> None:
     }
 
     assert PROFILE._execution_contract_ok(report) is True
-
 
 
 def test_execution_contract_rejects_enabled_passage() -> None:

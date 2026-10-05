@@ -1,6 +1,6 @@
 """Legacy emergency reset for an explicitly authorized identity cutover.
 
-Normal checkpoint changes use ``migrate_adaface_webface12m.py``.  This tool is
+This tool is
 kept only for an intentional global reset and now performs a read-only
 retirement preflight for every backend before making any mutation.  The Convex
 guards refuse the active backend or identities without verified source media.

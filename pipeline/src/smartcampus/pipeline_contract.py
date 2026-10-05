@@ -31,10 +31,8 @@ CANONICAL_ADAFACE_MODEL_NAME = "adaface_ir101_webface12m.pt"
 CANONICAL_ADAFACE_MODEL_SOURCE = (
     f"pipeline/src/smartcampus/face/models/{CANONICAL_ADAFACE_MODEL_NAME}"
 )
-CANONICAL_FACE_DET_SIZE = (320, 320)
 CANONICAL_FACE_PATH_MODE = "pose"
 CANONICAL_ANTI_SPOOF_ENABLED = True
-CANONICAL_ANTI_SPOOF_MODE = "enforce"
 CANONICAL_ANTI_SPOOF_MODEL = "minifas_v2"
 CANONICAL_ANTI_SPOOF_MODEL_SOURCE = (
     "pipeline/src/smartcampus/face/models/minifasnetv2.onnx"
@@ -101,8 +99,6 @@ def canonical_anti_spoof_issues(section: Mapping[str, Any]) -> list[str]:
     issues: list[str] = []
     if bool(section.get("enabled", CANONICAL_ANTI_SPOOF_ENABLED)) is not CANONICAL_ANTI_SPOOF_ENABLED:
         issues.append(f"anti_spoof.enabled must be {CANONICAL_ANTI_SPOOF_ENABLED}")
-    if str(section.get("mode", CANONICAL_ANTI_SPOOF_MODE)).strip().lower() != CANONICAL_ANTI_SPOOF_MODE:
-        issues.append(f"anti_spoof.mode must be {CANONICAL_ANTI_SPOOF_MODE!r}")
     if str(section.get("model", CANONICAL_ANTI_SPOOF_MODEL)).strip().lower() != CANONICAL_ANTI_SPOOF_MODEL:
         issues.append(f"anti_spoof.model must be {CANONICAL_ANTI_SPOOF_MODEL!r}")
     if not anti_spoof_model_matches_contract(
@@ -149,7 +145,6 @@ def canonical_pipeline_issues(
     topdown_pose_cache_frames: int | None,
     topdown_adaptive_confirm: bool | None,
     adaface_model_path: str | Path | None,
-    face_det_size: tuple[int, int] | list[int] | None = None,
     face_path_mode: str | None = None,
 ) -> list[str]:
     issues: list[str] = []
@@ -182,8 +177,6 @@ def canonical_pipeline_issues(
         issues.append(f"topdown_adaptive_confirm must be {CANONICAL_TOPDOWN_ADAPTIVE_CONFIRM}")
     if not adaface_model_matches_contract(adaface_model_path):
         issues.append(f"AdaFace model must be {CANONICAL_ADAFACE_MODEL_NAME!r}")
-    if face_det_size is not None and tuple(int(value) for value in face_det_size) != CANONICAL_FACE_DET_SIZE:
-        issues.append(f"face_det_size must be {list(CANONICAL_FACE_DET_SIZE)}")
     if face_path_mode is not None and str(face_path_mode).strip().lower() != CANONICAL_FACE_PATH_MODE:
         issues.append(f"recognition face_path_mode must be {CANONICAL_FACE_PATH_MODE!r}")
     return issues
@@ -209,9 +202,6 @@ def contract_payload() -> dict[str, Any]:
             "pose_cache_frames": CANONICAL_TOPDOWN_POSE_CACHE_FRAMES,
             "adaptive_confirm": CANONICAL_TOPDOWN_ADAPTIVE_CONFIRM,
         },
-        "face": {
-            "det_size": list(CANONICAL_FACE_DET_SIZE),
-        },
         "recognition": {
             "embedding_model": CANONICAL_ADAFACE_MODEL_SOURCE,
             "face_path_mode": CANONICAL_FACE_PATH_MODE,
@@ -219,7 +209,6 @@ def contract_payload() -> dict[str, Any]:
         },
         "anti_spoof": {
             "enabled": CANONICAL_ANTI_SPOOF_ENABLED,
-            "mode": CANONICAL_ANTI_SPOOF_MODE,
             "model": CANONICAL_ANTI_SPOOF_MODEL,
             "model_path": CANONICAL_ANTI_SPOOF_MODEL_SOURCE,
             "runtime": CANONICAL_ANTI_SPOOF_RUNTIME,
@@ -281,7 +270,6 @@ def check_config_payload(payload: Mapping[str, Any]) -> dict[str, Any]:
             "topdown_adaptive_confirm", CANONICAL_TOPDOWN_ADAPTIVE_CONFIRM
         ),
         "adaface_model_path": model.get("adaface_model_path", CANONICAL_ADAFACE_MODEL_SOURCE),
-        "face_det_size": model.get("face_det_size", CANONICAL_FACE_DET_SIZE),
     }
     issues = canonical_pipeline_issues(
         **effective_model,

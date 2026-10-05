@@ -886,7 +886,7 @@ def _trace_summary(path: Path | None) -> dict[str, object]:
             "adaface_embed_ms": record.get("adaface_embed_ms"),
             "matching_ms": record.get("matching_ms"),
             "face_batch_size": record.get("face_batch_size"),
-            "scrfd_ms_by_stream": [stream.get("scrfd_ms") for stream in stream_dicts],
+            "face_candidate_ms_by_stream": [stream.get("face_candidate_ms") for stream in stream_dicts],
             "quality_ms_by_stream": [stream.get("quality_ms") for stream in stream_dicts],
             "face_checks_by_stream": [stream.get("face_checks") for stream in stream_dicts],
             "candidate_count_by_stream": [
@@ -1302,20 +1302,8 @@ def _arguments() -> argparse.Namespace:
     parser.add_argument(
         "--face-paths",
         nargs="+",
-        choices=("production", "scrfd", "three-point-scrfd", "pose", "hybrid", "scene"),
+        choices=("production", "pose"),
         default=["production"],
-    )
-    parser.add_argument(
-        "--face-scan-hz",
-        type=float,
-        default=10.0,
-        help="Scene-face detector cadence per camera when --face-paths includes scene.",
-    )
-    parser.add_argument(
-        "--face-scan-max-edge",
-        type=int,
-        default=320,
-        help="Maximum YuNet scene-crop input edge when --face-paths includes scene.",
     )
     parser.add_argument(
         "--gpu-profiles",
@@ -1422,8 +1410,6 @@ def _arguments() -> argparse.Namespace:
         parser.error("--telemetry-interval cannot be negative")
     if args.deferred_recognition_batch_size < 0:
         parser.error("--deferred-recognition-batch-size cannot be negative")
-    if args.face_scan_hz <= 0.0 or args.face_scan_max_edge <= 0:
-        parser.error("scene face scan cadence and max edge must be positive")
     return args
 
 
@@ -1467,21 +1453,6 @@ def _replay_command(
         "--output",
         str(report_path),
     ]
-    if face_path == "scene":
-        command.extend(
-            [
-                "--face-scan-hz",
-                str(args.face_scan_hz),
-                "--face-scan-max-edge",
-                str(args.face_scan_max_edge),
-            ]
-        )
-    elif face_path == "scrfd":
-        # Canonical PAD-enabled SCRFD comparison must keep detector work out of
-        # the mandatory A+B camera batch.  The replay rejects synchronous
-        # SCRFD+PAD, so make the production-valid scheduling mode implicit here
-        # instead of requiring a second easy-to-forget profiler flag.
-        command.append("--deferred-face-search")
     if args.profile:
         command.extend(
             [

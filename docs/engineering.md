@@ -129,17 +129,28 @@ cross-camera identity, or mark hallway passers-by present to improve attendance 
 
 PAD and AdaFace are not allowed to make the detector wait for stale frames. Live recognition and enrollment share measured AdaFace admission; live uses up to B2 and enrollment up to B4, reducing batches to fit camera slack. [The B1–B4 hardware comparison](../jetson/receipts/enrollment-batching-20261002.json) records the throughput/latency tradeoff; startup warmup measures the device budget. Do not replace that budget with a fixed admission delay: a passing face can disappear before it gets enough recognition attempts.
 
-Unidentified tracks keep trying from each new usable pose crop; accepted identities
+Unidentified tracks keep trying from each new valid pose crop; accepted identities
 are rechecked at a lower rate. Pose confidence, eye spacing in native source pixels
-and crop quality determine face eligibility, rather than person-box bottom contact
+and alignment geometry determine face eligibility, rather than person-box bottom contact
 or estimated distance. The 112-pixel aligned input does not imply 112 native pixels.
+Once geometry produces a crop, lighting, blur, contrast and clipping are diagnostic
+measurements, not another admission policy. They are computed once with the crop;
+PAD then AdaFace reuse that source evidence. Guided enrollment ranks valid samples
+for its templates but has no photometric rejection floor.
+PAD has one behavior: two independent strong spoof samples withhold face ID;
+ambiguous or unavailable evidence stays inconclusive. This confirmation rule limits
+one-sample rejection, but its real false-positive rate still needs labeled PAD truth.
+SCRFD, hybrid recovery, scene detectors and PAD shadow modes are retired, including
+their replay routes and standalone cache/migration/calibration helpers. Persisted
+embedding namespace strings retain their old spelling so existing enrollment vectors
+remain accessible; those names do not select a detector.
 Cleared faces get the next available recognition slot before another PAD sample;
 repeated ambiguous PAD results must not starve an already-cleared face.
 PAD and AdaFace use the same measured batch admission; a fixed PAD allowance is
 not a device timing measurement. Smaller ready batches can use shorter camera slack.
 
 Recordings preserve native face boxes and their source-frame age, decision reasons,
-candidate margins, face check counts and quality rejection reasons from the exact
+candidate margins, face check counts and crop/identity decision reasons from the exact
 frame. Inspect those before changing identity thresholds; visible face geometry alone
 does not prove accepted identity.
 The [October 5 device check](../jetson/receipts/attendance-recognition-20261005.json)
@@ -206,8 +217,8 @@ run only for requested frames.
 
 Face evidence retains candidate/runner-up scores, crop size, eye spacing, blur,
 brightness, clipping, contrast, entropy and PAD scores. `match_frame_index` locates
-the crop that produced the match; `face_age_frames` locates the latest quality-tested
-crop. Those can differ after a new crop fails quality. The session's `inference`
+the crop that produced the match; `face_age_frames` locates the latest materialized
+crop. The session's `inference`
 metadata binds the configuration hash, engine hash, model routes and effective face,
 pose-crop and PAD policies once. It contains no enrollment vectors or credentials.
 Older missing fields stay unknown; current policy must not be substituted for them.
@@ -222,7 +233,17 @@ Automatic recordings have one production root: `output/automatic_recordings`. Ea
 
 The recorder appends the already-prepared 960x540 BGR frames to one MPEG-4 encoder per camera. Fragmented MP4 commits approximately one second at a time; JSONL stores metadata, never pixels. On interrupted recording, recovery retains only the prefix present in both videos, samples and timing. An unfinished fragment can be lost. This improves recoverability, not encoder CPU cost; the [Jetson receipt](../jetson/receipts/recording-review-20261002.json) records both measurements.
 
-Background records continuously at 2 FPS and remains available until storage pressure requires deletion. Physical files remain short: 30 seconds for background, 60 seconds for events. They bound recovery and allow selective retention; the dashboard presents continuous coverage periods on one day timeline. Rotation jitter joins adjacent files, while indexed gaps, interruptions and deleted coverage split periods. Inside low light skips raw inside pixels and inference; a cached placeholder preserves A/B timing while outside footage continues. The live preview and recorder card show this decision from the engine's signal gate. The two preceding background chunks can be promoted to event context, and event footage includes post-roll. Under storage pressure, delete background first, ordinary context next, ordinary events after that, and Passage-linked groups last; oldest wins inside a tier. A Passage-linked group includes its promoted context. Active recordings and review leases are protected. Recent validation audits retain their configured minimum window except during a true low-space emergency.
+Background records continuously at 2 FPS and remains available until storage pressure requires deletion. Physical files remain short: 30 seconds for background, 60 seconds for events. They bound recovery and allow selective retention; the dashboard presents continuous coverage periods on one day timeline. Rotation jitter joins adjacent files, while indexed gaps, interruptions and deleted coverage split periods. Inside low light skips raw inside pixels and inference; a cached placeholder preserves A/B timing while outside footage continues. The live preview and recorder card show this decision from the engine's signal gate. The two preceding background chunks can be promoted to event context, and event footage includes post-roll.
+
+One disk reserve owns retention. Under pressure delete background older than 48
+hours, ordinary context, recent background, ordinary events, recognized event groups,
+then Passage groups. Oldest wins within each tier, and event-group priority includes
+its context. The 48-hour background target is best effort, not a second quota or a
+reason to exhaust the disk. Without pressure, keep all available coverage. Recognized
+event priority comes from accepted observations already in the recording summary;
+it creates no new identity or attendance claim. Active recordings and review leases
+are protected. Independent validation audits retain their configured minimum window
+except during a true low-space emergency.
 
 Telemetry is health history only. Engine run/configuration IDs and observed source
 frame indices link its sampled timings, queues, Passage worker lag/drops and exposure

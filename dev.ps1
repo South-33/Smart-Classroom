@@ -35,7 +35,6 @@ $validationCommands = [ordered]@{
     "profile" = @{ Args = @("pipeline/validation/run_workload_profile.py"); Summary = "Run a named workload regression profile" }
     "capacity" = @{ Args = @("pipeline/validation/measure_pipeline_capacity.py"); Summary = "Measure synthetic pipeline capacity" }
     "remote" = @{ Args = @("ui/remote/client.py"); Summary = "Exercise remote previews during a Jetson soak" }
-    "enrollment" = @{ Args = @("pipeline/src/smartcampus/face/validation/evaluate_enrollment_templates.py"); Summary = "Compare enrollment template strategies" }
     "record" = @{ Args = @("pipeline/src/smartcampus/cameras/validation/record_dual_camera_dataset.py"); Summary = "Record synchronized doorway cameras" }
     "inspect" = @{ Args = @("pipeline/validation/inspect_production_replay.py"); Summary = "Build the synchronized replay viewer" }
 }

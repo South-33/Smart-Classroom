@@ -449,7 +449,6 @@ def test_production_config_projection_excludes_experiment_sections(tmp_path: Pat
     assert config.recognition.pose_calibration_path is None
     assert config.recognition.pose_max_nose_offset_ratio == 0.58
     assert config.anti_spoof.enabled is True
-    assert config.anti_spoof.mode == "enforce"
     assert config.anti_spoof.runtime == "tensorrt"
     assert config.anti_spoof.max_batch_size == 6
     assert config.anti_spoof.confirm_spoof_hits == 2
@@ -1898,4 +1897,3 @@ def test_system_uptime_seconds(tmp_path: Path) -> None:
     # Missing path falls back to OS-level call or None
     fallback = system_uptime_seconds(uptime_path=tmp_path / "missing")
     assert fallback is None or isinstance(fallback, float)
-

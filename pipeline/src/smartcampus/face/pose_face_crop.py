@@ -1,16 +1,7 @@
-"""Face candidates derived from production pose keypoints.
-
-COCO pose provides eyes and nose, but not the five face landmarks used by
-SCRFD.  The
-helpers below therefore produce a calibrated three-point alignment and expose
-the same detection shape consumed by :class:`AdaFaceEmbedder`. Production uses
-the direct pose path; the hybrid wrapper remains available for controlled
-SCRFD recovery experiments and rollback.
-"""
+"""Three-point face alignment from the shared production pose output."""
 
 from __future__ import annotations
 
-from collections import Counter
 from dataclasses import dataclass, replace
 import json
 from pathlib import Path
@@ -23,7 +14,8 @@ from ..config import FaceConfig
 from ..person.pose import estimate_face_pose
 from ..types import PersonTrack
 from ..pipeline_contract import CANONICAL_TOPDOWN_POSE_ENGINE_BATCH
-from ..utils import blur_score, brightness_score, clamp_box
+from ..utils import clamp_box
+from .face_diagnostics import measure_face_crop
 from .adaface_embedder import _FaceDetection, AdaFaceEmbedder
 
 
@@ -84,7 +76,7 @@ class PoseFaceCalibration:
         (73.5318, 51.5014),
         (56.0252, 71.7366),
     )
-    # Optional diagnostic model fitted from pose points to SCRFD's five-point
+    # Optional diagnostic model fitted from pose points to the five-point alignment
     # landmarks.  It is deliberately not populated by the production config.
     # The tuple form keeps this calibration immutable and JSON-friendly.
     landmark_coefficients: tuple[tuple[float, ...], ...] | None = None
@@ -283,7 +275,7 @@ def _solve_three_point_landmarks(
         points = np.asarray(source_landmarks, dtype=np.float32)
     except (TypeError, ValueError):
         return None
-    # SCRFD returns [left eye, right eye, nose, left mouth, right mouth].
+    # Alignment expects [left eye, right eye, nose, left mouth, right mouth].
     # Callers of this helper therefore use the first three points directly.
     ordered = _normalize_eye_nose(points)
     if ordered is None:
@@ -477,15 +469,17 @@ def materialize_pose_face(
         face_size,
         face_config.enrollment_pose,
     )
+    metrics = measure_face_crop(opportunity.crop, opportunity.bbox, opportunity.landmarks, opportunity.frame_shape)
     return _FaceDetection(
         bbox=opportunity.bbox,
         confidence=opportunity.confidence,
-        blur_score=float(blur_score(opportunity.crop)),
-        brightness_score=float(brightness_score(opportunity.crop)),
+        blur_score=float(metrics["laplacian_var"]),
+        brightness_score=float(metrics["mean_luma"]),
         crop=opportunity.crop,
         aligned=aligned,
         pose=pose,
         landmarks=opportunity.landmarks,
+        metrics=metrics,
     )
 
 
@@ -495,7 +489,7 @@ def pose_face_detection(
     face_config: FaceConfig,
     calibration: PoseFaceCalibration | None = None,
 ) -> tuple[_FaceDetection | None, str | None]:
-    """Create an AdaFace-compatible candidate without invoking SCRFD."""
+    """Create an AdaFace-compatible candidate from existing pose landmarks."""
     geometry, rejection = pose_face_geometry(
         track,
         frame.shape,
@@ -522,16 +516,18 @@ def pose_face_detection(
         face_size,
         face_config.enrollment_pose,
     )
+    metrics = measure_face_crop(crop, geometry.bbox, geometry.landmarks, frame.shape)
     return (
         _FaceDetection(
             bbox=geometry.bbox,
             confidence=geometry.confidence,
-            blur_score=float(blur_score(crop)),
-            brightness_score=float(brightness_score(crop)),
+            blur_score=float(metrics["laplacian_var"]),
+            brightness_score=float(metrics["mean_luma"]),
             crop=crop,
             aligned=aligned,
             pose=pose,
             landmarks=geometry.landmarks,
+            metrics=metrics,
         ),
         None,
     )
@@ -593,44 +589,17 @@ class PoseEnrollmentDetector:
         return results
 
 
-def _track_crop(
-    frame: np.ndarray,
-    track: PersonTrack,
-    face_config: FaceConfig,
-) -> tuple[np.ndarray | None, tuple[int, int], str | None]:
-    """Match RecognitionPipeline's existing SCRFD crop exactly."""
-    frame_height, frame_width = frame.shape[:2]
-    x1, y1, x2, y2 = clamp_box(track.bbox, frame_width, frame_height)
-    head_height = max(
-        face_config.min_face_size,
-        min(y2 - y1, round((y2 - y1) * 0.72)),
-    )
-    crop = frame[y1 : y1 + head_height, x1:x2]
-    if (
-        crop.size == 0
-        or crop.shape[0] < face_config.min_face_size
-        or crop.shape[1] < face_config.min_face_size
-    ):
-        return None, (x1, y1), "Track crop unavailable"
-    return crop, (x1, y1), None
-
-
 class PoseKeypointFaceEmbedder:
-    """Delegate AdaFace to an owner while selecting pose or SCRFD candidates."""
+    """Derive pose crops and delegate embedding to the shared AdaFace owner."""
 
     def __init__(
         self,
         source: AdaFaceEmbedder,
         *,
-        mode: str = "pose",
         calibration: PoseFaceCalibration | None = None,
         stream_index: int | None = None,
     ) -> None:
-        if mode not in {"pose", "hybrid"}:
-            raise ValueError("mode must be 'pose' or 'hybrid'")
         self.source = source
-        self.mode = mode
-        self.allows_scrfd_fallback = mode == "hybrid"
         self.calibration = calibration or PoseFaceCalibration()
         self.stream_index = stream_index
         self.face_config = source.face_config
@@ -638,64 +607,31 @@ class PoseKeypointFaceEmbedder:
         self.pose_attempts = 0
         self.pose_accepted = 0
         self.pose_rejected = 0
-        self.scrfd_fallbacks = 0
         self.pose_detection_ms = 0.0
         self.pose_detection_samples = 0
-        self.scrfd_fallback_ms = 0.0
-        self.scrfd_fallback_samples = 0
-        self.fallback_detection_count = 0
-        self.fallback_quality_recovered = 0
-        self.fallback_quality_rejected = 0
-        self.fallback_reasons: Counter[str] = Counter()
-        self.last_selected_path = "scrfd"
+        self.last_selected_path = "pose"
         self.last_pose_detection_ms = 0.0
-        self.last_scrfd_fallback_ms = 0.0
-        self.last_fallback_invoked = False
-        self.last_fallback_reason: str | None = None
 
     def reset_path_metrics(self) -> None:
         """Drop warm-up timing so replay reports represent timed pairs."""
         self.pose_attempts = 0
         self.pose_accepted = 0
         self.pose_rejected = 0
-        self.scrfd_fallbacks = 0
         self.pose_detection_ms = 0.0
         self.pose_detection_samples = 0
-        self.scrfd_fallback_ms = 0.0
-        self.scrfd_fallback_samples = 0
-        self.fallback_detection_count = 0
-        self.fallback_quality_recovered = 0
-        self.fallback_quality_rejected = 0
-        self.fallback_reasons.clear()
         self._reset_last_call()
 
     def _reset_last_call(self) -> None:
-        self.last_selected_path = "scrfd"
+        self.last_selected_path = "pose"
         self.last_pose_detection_ms = 0.0
-        self.last_scrfd_fallback_ms = 0.0
-        self.last_fallback_invoked = False
-        self.last_fallback_reason = None
 
-    def mark_fallback_quality_recovered(self, recovered: bool) -> None:
-        """Record the quality-gate result for the most recent SCRFD fallback."""
-        if not self.last_fallback_invoked:
-            return
-        if recovered:
-            self.fallback_quality_recovered += 1
-        else:
-            self.fallback_quality_rejected += 1
 
     def path_metrics_snapshot(self) -> dict[str, object]:
         return {
-            "mode": self.mode,
+            "crop_source": "pose",
             "pose_attempts": self.pose_attempts,
             "pose_accepted": self.pose_accepted,
             "pose_rejected": self.pose_rejected,
-            "scrfd_fallbacks": self.scrfd_fallbacks,
-            "fallback_detections": self.fallback_detection_count,
-            "fallback_quality_recovered": self.fallback_quality_recovered,
-            "fallback_quality_rejected": self.fallback_quality_rejected,
-            "fallback_reasons": dict(self.fallback_reasons),
         }
 
     def harvest_for_track(
@@ -752,95 +688,7 @@ class PoseKeypointFaceEmbedder:
             self.pose_accepted += 1
             return detection, (0, 0), None
         self.pose_rejected += 1
-        if self.mode != "hybrid":
-            self.last_selected_path = "pose"
-            return None, (0, 0), rejection
-        return self.detect_scrfd_for_track(
-            frame,
-            track,
-            trigger_reason=rejection or "Pose candidate unavailable",
-        )
-
-    def detect_scrfd_for_track(
-        self,
-        frame: np.ndarray,
-        track: PersonTrack,
-        *,
-        trigger_reason: str | None = None,
-    ) -> tuple[_FaceDetection | None, tuple[int, int], str | None]:
-        """Run the exact production SCRFD crop as a guarded fallback."""
-        self.last_selected_path = "scrfd"
-        if trigger_reason is not None:
-            self.last_fallback_invoked = True
-            self.last_fallback_reason = trigger_reason
-            self.fallback_reasons[trigger_reason] += 1
-        crop, offset, crop_rejection = _track_crop(frame, track, self.face_config)
-        if crop is None:
-            return None, offset, crop_rejection
-        if trigger_reason is not None:
-            self.scrfd_fallbacks += 1
-        scrfd_started = time.perf_counter()
-        detection, scrfd_rejection = self.source.detect_best(crop)
-        scrfd_elapsed_ms = (time.perf_counter() - scrfd_started) * 1000.0
-        self.last_scrfd_fallback_ms = scrfd_elapsed_ms
-        if trigger_reason is not None:
-            self.scrfd_fallback_ms += scrfd_elapsed_ms
-            self.scrfd_fallback_samples += 1
-            if detection is not None:
-                self.fallback_detection_count += 1
-        return (
-            detection,
-            offset,
-            None
-            if detection is not None
-            else scrfd_rejection or crop_rejection or trigger_reason,
-        )
-
-    def embed_detections_batch(self, detections: list[_FaceDetection]):
-        return self.source.embed_detections_batch(detections)
-
-    def close(self) -> None:
-        self.source.close()
-
-
-class ThreePointScrfdFaceEmbedder:
-    """SCRFD detector with three-point alignment as a controlled experiment."""
-
-    def __init__(
-        self,
-        source: AdaFaceEmbedder,
-        calibration: PoseFaceCalibration | None = None,
-    ) -> None:
-        self.source = source
-        self.calibration = calibration or PoseFaceCalibration()
-        self.face_config = source.face_config
-        self.backend_id = source.backend_id
-
-    def detect_best(self, frame: np.ndarray):
-        detection, rejection = self.source.detect_best(frame)
-        if detection is None:
-            return None, rejection
-        aligned_result = align_from_three_points(
-            detection.crop,
-            detection.landmarks,
-            self.calibration,
-        )
-        if aligned_result is None:
-            return None, "SCRFD three-point alignment unavailable"
-        aligned, _predicted = aligned_result
-        return (
-            _FaceDetection(
-                bbox=detection.bbox,
-                confidence=detection.confidence,
-                blur_score=detection.blur_score,
-                brightness_score=detection.brightness_score,
-                crop=detection.crop,
-                aligned=aligned,
-                pose=detection.pose,
-                landmarks=detection.landmarks,
-            ),
-            None,
-        )
+        return None, (0, 0), rejection
 
     def embed_detections_batch(self, detections: list[_FaceDetection]):
         return self.source.embed_detections_batch(detections)

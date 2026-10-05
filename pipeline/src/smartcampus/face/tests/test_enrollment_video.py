@@ -88,7 +88,7 @@ class _ProfileEmbedder:
 def _config() -> AppConfig:
     return AppConfig(
         model=ModelConfig(face_backend="adaface"),
-        face=FaceConfig(min_face_size=40, min_det_score=0.3, min_blur_score=3.0),
+        face=FaceConfig(min_face_size=40),
         camera=CameraConfig(),
     )
 
@@ -105,10 +105,6 @@ def test_three_landmark_crop_uses_validated_browser_pose_and_requires_it(monkeyp
             observation.pose = None
             return observation
 
-    monkeypatch.setattr(
-        "smartcampus.face.enrollment_video.FaceQualityGate",
-        lambda config: SimpleNamespace(evaluate=lambda **kwargs: SimpleNamespace(usable_for_face_id=True, reasons=[])),
-    )
     for trusted in (False, True):
         result = SimpleNamespace(rejection_counts={}, latest_rejection_reason=None)
         sample = _evaluate_frame(
@@ -389,10 +385,6 @@ def test_uploaded_enrollment_batches_adaface_embeddings(
                 )
             return observations
 
-    monkeypatch.setattr(
-        "smartcampus.face.enrollment_video.FaceQualityGate",
-        AlwaysUsableQualityGate,
-    )
     frame_paths: list[Path] = []
     for index, _entry in enumerate(CAPTURE_PLAN):
         path = tmp_path / f"frame-{index}.jpg"

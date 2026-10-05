@@ -146,12 +146,8 @@ Check the exact production capture boundary:
 python jetson/hardware/camera_diagnostics.py --config config.json
 ```
 
-Run face-lighting calibration at the real recognition distance:
-
-```bash
-python jetson/calibration/live_face_exposure.py
-```
-
-A useful face calibration needs visible faces across several actuator values. A run with no detected faces should not change persistent targets.
+Use recorded pose-crop measurements and the engine's exposure readbacks when
+comparing lighting at recognition distance. The retired standalone face-lighting
+sweep loaded a separate face detector and did not represent the live pose route.
 
 When changing camera defaults, compare bright and low-light examples and restore the original controls after isolated tests. Shutter and gain limits protect motion and stability. Luma and face quality are the actual objective.

@@ -1,9 +1,8 @@
 from __future__ import annotations
 
-from contextlib import contextmanager, redirect_stdout
+from contextlib import contextmanager
 import ctypes
 import importlib
-import io
 import logging
 import os
 import sys
@@ -16,14 +15,6 @@ _ORT_DRM_WARNING_MARKERS = (
     "/sys/class/drm/card",
     "/device/vendor",
 )
-_INSIGHTFACE_STARTUP_PREFIXES = (
-    "Applied providers:",
-    "find model:",
-    "model ignore:",
-    "set det-size:",
-)
-
-
 def configure_application_logging() -> None:
     """Install one concise, operator-oriented logging format for desktop runs."""
     level_name = os.environ.get("SMARTCAMPUS_LOG_LEVEL", "INFO").strip().upper()
@@ -78,7 +69,7 @@ def preload_onnxruntime() -> object:
         # The import-time DRM probe is captured above. Keep later provider
         # discovery from printing the same known Jetson warning again while
         # preserving errors; provider fallback is checked explicitly where
-        # the SCRFD session is created.
+        # the model session is created.
         set_severity = getattr(module, "set_default_logger_severity", None)
         if callable(set_severity):
             set_severity(3)
@@ -94,16 +85,3 @@ def preload_onnxruntime() -> object:
         else:
             print(line, file=sys.stderr)
     return module
-
-
-@contextmanager
-def concise_insightface_startup() -> Iterator[None]:
-    """Hide InsightFace's provider-option dump while preserving unknown output."""
-    captured = io.StringIO()
-    with redirect_stdout(captured):
-        yield
-    for line in captured.getvalue().splitlines():
-        if line.startswith(_INSIGHTFACE_STARTUP_PREFIXES):
-            logging.getLogger(__name__).debug("InsightFace startup: %s", line)
-        else:
-            print(line)

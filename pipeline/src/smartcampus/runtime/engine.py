@@ -108,13 +108,9 @@ class StreamRuntime:
         default_factory=lambda: MetricSet(
             (
                 "tracking_ms",
-                "scrfd_ms",
                 "face_candidate_ms",
                 "pose_face_ms",
-                "scrfd_fallback_ms",
                 "pose_candidates",
-                "scrfd_fallbacks",
-                "scrfd_fallback_recovered",
                 "quality_ms",
                 "anti_spoof_prepare_ms",
                 "anti_spoof_ms",
@@ -692,7 +688,7 @@ class ProductionEngine:
             self.config,
             frame_rates=[nominal_fps["A"], nominal_fps["B"]],
         )
-        self.face_embedder = create_face_embedder(self.config, with_detector=False)
+        self.face_embedder = create_face_embedder(self.config)
         anti_spoof_policy = self.production_config.anti_spoof
         if anti_spoof_policy.enabled:
             from ..face.anti_spoof import MiniFasRunner
@@ -722,7 +718,7 @@ class ProductionEngine:
             else PoseFaceCalibration(**calibration_kwargs)
         )
         # Record policy once per run, separately from exact-frame evidence.
-        # App face/quality settings contain no credentials or enrollment data.
+        # Face settings contain no credentials or enrollment data.
         from ..face.pose_face_crop import MIN_POSE_EYE_SPAN_PX
 
         self.recording_evidence = {
@@ -734,15 +730,13 @@ class ProductionEngine:
             },
             "face_path": recognition_policy.face_path_mode,
             "face_policy": asdict(self.config.face),
-            "face_quality_policy": asdict(self.config.face_quality),
             "pose_face_geometry": {
                 **asdict(pose_calibration),
                 "min_eye_span_px": MIN_POSE_EYE_SPAN_PX,
             },
             "anti_spoof_policy": {
-                key: getattr(anti_spoof_policy, key)
-                for key in ("enabled", "mode", "live_threshold", "spoof_threshold",
-                            "confirm_spoof_hits", "retry_ms")
+                key: value for key, value in asdict(anti_spoof_policy).items()
+                if key not in ("model_path", "engine_path")
             },
         }
         self.tracker.enrollment_gpu_queue = self.gpu_queue
@@ -788,7 +782,6 @@ class ProductionEngine:
             )
             recognition_face_embedder = PoseKeypointFaceEmbedder(
                 self.face_embedder,
-                mode="pose",
                 calibration=pose_calibration,
                 stream_index=SLOT_INDEX[slot_id],
             )
@@ -1124,12 +1117,7 @@ class ProductionEngine:
                     getattr(tracked_result, "auxiliary_detections", ())
                 )
                 stream.stage_metrics.add("tracking_ms", tracking_ms)
-                # ``scrfd_ms`` is retained in the internal replay contract for
-                # compatibility, but in pose mode it measures cheap candidate
-                # preparation rather than SCRFD. Publish an honestly named
-                # status metric for desktop-facing diagnostics.
-                stream.stage_metrics.add("scrfd_ms", item.scrfd_ms)
-                stream.stage_metrics.add("face_candidate_ms", item.scrfd_ms)
+                stream.stage_metrics.add("face_candidate_ms", item.face_candidate_ms)
                 for metric_name, metric_value in item.face_path_metrics.items():
                     stream.stage_metrics.add(metric_name, metric_value)
                 stream.stage_metrics.add("quality_ms", item.quality_ms)
@@ -1639,7 +1627,7 @@ class ProductionEngine:
                 "face_path": (
                     stream.recognition_face_embedder.path_metrics_snapshot()
                     if hasattr(stream.recognition_face_embedder, "path_metrics_snapshot")
-                    else {"mode": "scrfd"}
+                    else {"crop_source": "pose"}
                 ),
                 "tracks": [
                     snapshot.payload()
@@ -1739,7 +1727,6 @@ class ProductionEngine:
                 if self.production_config is None
                 else {
                     "enabled": self.production_config.anti_spoof.enabled,
-                    "mode": self.production_config.anti_spoof.mode,
                     "model": self.production_config.anti_spoof.model,
                     "live_threshold": self.production_config.anti_spoof.live_threshold,
                     "spoof_threshold": self.production_config.anti_spoof.spoof_threshold,

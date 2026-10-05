@@ -42,22 +42,11 @@ from smartcampus.runtime_env import configure_inference_process_environment  # n
 configure_inference_process_environment()
 
 import cv2  # noqa: E402
-import numpy as np  # noqa: E402
 from smartcampus.runtime.backends import create_face_embedder, create_person_tracker  # noqa: E402
 from smartcampus.face.anti_spoof import MiniFasRunner  # noqa: E402
-from smartcampus.face.scene_scanner import (  # noqa: E402
-    FaceSceneTrack,
-    LatestFaceSceneScanner,
-    associate_faces_to_tracks,
-)
-from smartcampus.face.yunet import (  # noqa: E402
-    DEFAULT_YUNET_MODEL_PATH,
-    YuNetFaceDetector,
-)
 from smartcampus.face.pose_face_crop import (  # noqa: E402
     PoseFaceCalibration,
     PoseKeypointFaceEmbedder,
-    ThreePointScrfdFaceEmbedder,
 )
 from smartcampus.person.ultralytics_batched import UltralyticsBatchedByteTracker  # noqa: E402
 from smartcampus.person.ultralytics_tracker import prepare_detector_frame  # noqa: E402
@@ -68,14 +57,12 @@ from smartcampus.config import (  # noqa: E402
 )
 from smartcampus.runtime.inference_batch import (  # noqa: E402
     DEFERRED_ANTI_SPOOF_BATCH_SIZE,
-    DEFERRED_FACE_SEARCH_BATCH_SIZE,
     DEFERRED_RECOGNITION_BATCH_SIZE,
     PRODUCTION_BATCH_EXECUTION_CONTRACT,
     RecognitionWorkScheduler,
     build_model_batch_contract,
     build_model_batch_input_manifest,
     pop_pending_anti_spoof_batch,
-    pop_pending_face_search_batch,
     pop_pending_recognition_batch,
     process_model_batch,
     sha256_file,
@@ -86,7 +73,7 @@ from smartcampus.runtime_provenance import (  # noqa: E402
     build_runtime_provenance,
 )
 from smartcampus.config import load_production_config  # noqa: E402
-from smartcampus.runtime.recognition import FaceSearchRequest, RecognitionPipeline  # noqa: E402
+from smartcampus.runtime.recognition import RecognitionPipeline  # noqa: E402
 from smartcampus.timing_trace import stage_marker  # noqa: E402
 from smartcampus.face.identity import EnrollmentRegistry, EnrollmentStore  # noqa: E402
 from smartcampus.jetson_performance import (  # noqa: E402
@@ -884,11 +871,6 @@ def _runtime_metadata(
     anti_spoof_engine_required = bool(
         anti_spoof_enabled and anti_spoof_runtime == "tensorrt"
     )
-    yunet_model = (
-        Path(getattr(args, "yunet_model"))
-        if getattr(args, "face_path", None) == "scene"
-        else None
-    )
 
     artifact_specs = [
         ArtifactSpec("config", args.config),
@@ -908,7 +890,6 @@ def _runtime_metadata(
             required=has_full_runtime_contract,
         ),
         ArtifactSpec("pose_runtime", pose_runtime, required=pose_runtime is not None),
-        ArtifactSpec("yunet_model", yunet_model, required=yunet_model is not None),
         ArtifactSpec("adaface_model", getattr(source_embedder, "model_path", model_path)),
         ArtifactSpec("adaface_engine", adaface_engine, required=adaface_engine is not None),
         ArtifactSpec(
@@ -973,8 +954,6 @@ def _runtime_metadata(
         "adaface_model_path": str(model_path),
         "adaface_model_sha256": _file_sha256(model_path),
         "face_detector_resident": getattr(source_embedder, "detector", None) is not None,
-        "yunet_model_path": None if yunet_model is None else str(yunet_model),
-        "yunet_model_sha256": None if yunet_model is None else _file_sha256(yunet_model),
         "benchmark_source_sha256": _file_sha256(Path(__file__).resolve()),
         "production_adapter_source_sha256": _file_sha256(
             SRC / "smartcampus" / "runtime" / "engine.py"
@@ -1559,41 +1538,10 @@ def _arguments() -> argparse.Namespace:
     parser.add_argument("--loop", action="store_true", help="Loop each clip until --max-pairs is reached.")
     parser.add_argument(
         "--face-path",
-        choices=("production", "scrfd", "three-point-scrfd", "pose", "hybrid", "scene"),
+        choices=("production", "pose"),
         default="production",
         help=(
-            "Face candidate path: production derives the deployed path from the "
-            "production config; otherwise choose SCRFD, three-point "
-            "alignment control; pose-keypoint crop; pose with SCRFD fallback; "
-            "or one latest-only YuNet scene scan over current face-eligible people."
-        ),
-    )
-    parser.add_argument(
-        "--face-scan-hz",
-        type=float,
-        default=10.0,
-        help="Scene-path scan cadence per camera. Work remains latest-only and no-wait.",
-    )
-    parser.add_argument(
-        "--face-scan-max-edge",
-        type=int,
-        default=320,
-        help="Maximum YuNet detector input edge for the dynamic scene crop.",
-    )
-    parser.add_argument(
-        "--yunet-model",
-        type=Path,
-        default=DEFAULT_YUNET_MODEL_PATH,
-        help="YuNet ONNX artifact used by --face-path scene.",
-    )
-    parser.add_argument(
-        "--deferred-face-search",
-        action=argparse.BooleanOptionalAction,
-        default=False,
-        help=(
-            "Queue SCRFD track crops and run face detection as a bounded ancillary batch "
-            "instead of synchronously inside process_model_batch. Valid only with "
-            "--face-path scrfd."
+            "Replay the production pose crop geometry. No alternate face detector."
         ),
     )
     parser.add_argument(
@@ -1643,7 +1591,7 @@ def _arguments() -> argparse.Namespace:
         "--pose-max-nose-offset-ratio",
         type=float,
         default=None,
-        help="Optional frontal gate; rejected pose candidates can fall back to SCRFD.",
+        help="Optional frontal pose geometry limit.",
     )
     parser.add_argument(
         "--pose-max-calibration-disagreement-ratio",
@@ -1673,12 +1621,6 @@ def _arguments() -> argparse.Namespace:
             "Validation-only PAD override. By default replay follows anti_spoof.enabled "
             "from the production config without modifying config.json."
         ),
-    )
-    parser.add_argument(
-        "--anti-spoof-mode",
-        choices=("shadow", "enforce"),
-        default=None,
-        help="Validation-only PAD policy override; defaults to production config.",
     )
     parser.add_argument(
         "--anti-spoof-runtime",
@@ -1806,8 +1748,6 @@ def _arguments() -> argparse.Namespace:
         parser.error("--no-topdown-pose cannot be combined with --topdown-pose-model")
     if args.topdown_pose_model is not None and args.detector_task not in {None, "detect"}:
         parser.error("--topdown-pose-model requires --detector-task detect")
-    if args.deferred_face_search and args.face_path != "scrfd":
-        parser.error("--deferred-face-search requires --face-path scrfd")
     if args.face_scan_hz <= 0.0:
         parser.error("--face-scan-hz must be positive")
     if args.face_scan_max_edge <= 0:
@@ -1912,10 +1852,6 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
         config.model.tracker = str(args.tracker_config.expanduser().resolve())
     if args.detector_task == "pose":
         config.model.topdown_pose_model = None
-    if args.face_path == "scene":
-        # The scene candidate is intentionally a pose-free architecture probe.
-        # Do not pay for body pose while measuring whether YuNet can replace it.
-        config.model.topdown_pose_model = None
     if args.topdown_pose is False:
         config.model.topdown_pose_model = None
     elif args.topdown_pose_model is not None:
@@ -1938,7 +1874,7 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
     args.requested_face_path = args.face_path
     if args.face_path == "production":
         args.face_path = _resolve_face_path(args.face_path, production_config)
-        if args.face_path in {"pose", "hybrid"}:
+        if args.face_path in {"pose"}:
             if (
                 args.calibration_json is None
                 and production_config.recognition.pose_calibration_path is not None
@@ -1955,8 +1891,6 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
     anti_spoof_policy = production_config.anti_spoof
     if args.anti_spoof is not None:
         anti_spoof_policy = replace(anti_spoof_policy, enabled=bool(args.anti_spoof))
-    if args.anti_spoof_mode is not None:
-        anti_spoof_policy = replace(anti_spoof_policy, mode=str(args.anti_spoof_mode))
     if args.anti_spoof_runtime is not None:
         anti_spoof_policy = replace(
             anti_spoof_policy,
@@ -1966,14 +1900,6 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
         anti_spoof_policy = replace(
             anti_spoof_policy,
             max_batch_size=int(args.anti_spoof_max_batch_size),
-        )
-    if anti_spoof_policy.enabled and not (
-        args.face_path in {"pose", "scene"}
-        or (args.face_path == "scrfd" and args.deferred_face_search)
-    ):
-        raise ValueError(
-            "anti-spoof replay requires a deferred face path: production pose, scene, "
-            "or --face-path scrfd --deferred-face-search"
         )
     captures = [cv2.VideoCapture(str(path)) for path in (args.video_a, args.video_b)]
     if not all(capture.isOpened() for capture in captures):
@@ -2011,7 +1937,6 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
     tracker.set_forensic_trace(args.pair_log is not None)
     source_embedder = create_face_embedder(
         config,
-        with_detector=args.face_path != "scene",
     )
     source_embedder.set_forensic_trace(args.pair_log is not None)
     anti_spoof_runner: MiniFasRunner | None = None
@@ -2038,33 +1963,10 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
             max_calibration_disagreement_ratio=args.pose_max_calibration_disagreement_ratio,
         )
     )
-    scene_detector = None
-    scene_scanners: list[LatestFaceSceneScanner] = []
-    if args.face_path == "scene":
-        scene_detector = YuNetFaceDetector(
-            args.yunet_model,
-            max_input_edge=int(args.face_scan_max_edge),
-        )
-        scene_scanners = [
-            LatestFaceSceneScanner(scene_detector, scan_hz=float(args.face_scan_hz))
-            for _stream_index in range(2)
-        ]
-        pipeline_embedders = [source_embedder, source_embedder]
-    elif args.face_path == "scrfd":
-        pipeline_embedders = [source_embedder, source_embedder]
-    elif args.face_path == "three-point-scrfd":
-        three_point_embedder = ThreePointScrfdFaceEmbedder(source_embedder, calibration)
-        pipeline_embedders = [three_point_embedder, three_point_embedder]
-    else:
-        pipeline_embedders = [
-            PoseKeypointFaceEmbedder(
-                source_embedder,
-                mode=args.face_path,
-                calibration=calibration,
-                stream_index=stream_index,
-            )
-            for stream_index in range(2)
-        ]
+    pipeline_embedders = [
+        PoseKeypointFaceEmbedder(source_embedder, calibration=calibration, stream_index=index)
+        for index in range(2)
+    ]
     registry = EnrollmentRegistry.load(args.registry)
     if not registry.stores:
         legacy_store = EnrollmentStore.load(args.registry)
@@ -2083,8 +1985,6 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
             store,
             pipeline_embedders[index],
             anti_spoof_policy=anti_spoof_policy,
-            defer_face_search=bool(args.deferred_face_search),
-            face_acquisition_enabled=args.face_path != "scene",
         )
         for index in range(2)
     ]
@@ -2105,14 +2005,6 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
     cycle_times = samples()
     core_cycle_times = samples()
     baseline_mandatory_cycle_times = samples()
-    scene_face_publish_times = samples()
-    scene_face_scan_times = samples()
-    scene_face_track_counts = samples()
-    scene_face_crop_long_edges = samples()
-    scene_face_crop_area_ratios = samples()
-    scene_face_detector_scales = samples()
-    deferred_face_search_times = samples()
-    deferred_face_search_batch_sizes = samples()
     deferred_embed_times = samples()
     deferred_match_times = samples()
     synchronous_embed_times = samples()
@@ -2125,7 +2017,7 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
     cadence_overrun_times = samples()
     tracker_times = samples()
     prepare_times = samples()
-    scrfd_times = samples()
+    face_candidate_times = samples()
     quality_times = samples()
     embed_times = samples()
     match_times = samples()
@@ -2146,17 +2038,9 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
     target_first_acceptances: list[dict[str, object]] = []
     accepted_label_frames: dict[str, int] = {}
     candidate_label_frames: dict[str, int] = {}
-    scene_face_scan_start_index = 0
-    deferred_face_search_start_index = 0
     deferred_recognition_start_index = 0
     deferred_anti_spoof_start_index = 0
     cadence_overrun_count = 0
-    scene_face_scan_pairs = 0
-    scene_face_multi_track_scans = 0
-    scene_face_detections = 0
-    scene_face_assigned = 0
-    scene_face_accepted = 0
-    deferred_face_search_pairs = 0
     deferred_recognition_pairs = 0
     anti_spoof_pairs = 0
     anti_spoof_checks_by_stream = [0, 0]
@@ -2167,7 +2051,6 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
         "ambiguous": 0,
     }
     peak_pending_anti_spoof = 0
-    peak_pending_face_search = 0
     peak_pending_faces = 0
     identity_timeline: list[dict[str, object]] = []
     continuity_rescue_evidence = ContinuityRescueReplayEvidence()
@@ -2255,9 +2138,8 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
     tegrastats_capture.start()
 
     def reset_policies() -> None:
-        nonlocal pipelines, scene_face_scan_start_index, deferred_face_search_start_index
+        nonlocal pipelines
         nonlocal deferred_recognition_start_index, deferred_anti_spoof_start_index
-        nonlocal scene_scanners
         tracker.reset()
         if recognition_scheduler is not None:
             recognition_scheduler.reset()
@@ -2270,234 +2152,12 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
                 store,
                 pipeline_embedders[index],
                 anti_spoof_policy=anti_spoof_policy,
-                defer_face_search=bool(args.deferred_face_search),
-                face_acquisition_enabled=args.face_path != "scene",
-            )
+                    )
             for index in range(2)
         ]
-        if scene_detector is not None:
-            scene_scanners = [
-                LatestFaceSceneScanner(scene_detector, scan_hz=float(args.face_scan_hz))
-                for _stream_index in range(2)
-            ]
-        scene_face_scan_start_index = 0
-        deferred_face_search_start_index = 0
         deferred_recognition_start_index = 0
         deferred_anti_spoof_start_index = 0
 
-    def publish_scene_face_requests(
-        frames: list[np.ndarray],
-        processed_batch: Any,
-        frame_indices: list[int],
-        timestamps_ms: list[float],
-    ) -> dict[str, object]:
-        result: dict[str, object] = {
-            "enabled": bool(scene_scanners),
-            "published_by_stream": [False, False],
-            "eligible_tracks_by_stream": [0, 0],
-            "publish_ms": 0.0,
-            "pending_by_stream": [0, 0],
-        }
-        if not scene_scanners:
-            return result
-        started = time.perf_counter()
-        published: list[bool] = []
-        eligible_counts: list[int] = []
-        for index, scanner in enumerate(scene_scanners):
-            tracked_result = processed_batch.tracked[index]
-            eligible = [
-                FaceSceneTrack(track.track_id, track.bbox)
-                for track in tracked_result.person_tracks
-                if pipelines[index].needs_face_acquisition(track.track_id)
-            ]
-            eligible_counts.append(len(eligible))
-            published.append(
-                scanner.publish(
-                    frames[index],
-                    eligible,
-                    frame_index=int(frame_indices[index]),
-                    timestamp_ms=float(timestamps_ms[index]),
-                    auxiliary_detections=getattr(tracked_result, "auxiliary_detections", ()),
-                )
-            )
-        elapsed_ms = (time.perf_counter() - started) * 1000.0
-        result.update(
-            {
-                "published_by_stream": published,
-                "eligible_tracks_by_stream": eligible_counts,
-                "publish_ms": elapsed_ms,
-                "pending_by_stream": [scanner.pending_count for scanner in scene_scanners],
-            }
-        )
-        return result
-
-    def service_scene_face_scan(
-        processed_batch: Any,
-        *,
-        allow: bool = True,
-    ) -> dict[str, object]:
-        nonlocal scene_face_scan_start_index
-        pending_before = [scanner.pending_count for scanner in scene_scanners]
-        result: dict[str, object] = {
-            "active": False,
-            "stream": None,
-            "detector_ms": 0.0,
-            "detections": 0,
-            "assigned": 0,
-            "accepted": 0,
-            "eligible_track_count": 0,
-            "crop_long_edge": 0,
-            "crop_area_ratio": 0.0,
-            "detector_scale": 0.0,
-            "pending_before_by_stream": pending_before,
-            "pending_after_by_stream": pending_before,
-            "skipped_for_ready_pair": bool(not allow and any(pending_before)),
-        }
-        if not allow or not scene_scanners or not any(pending_before):
-            return result
-        count = len(scene_scanners)
-        for offset in range(count):
-            index = (scene_face_scan_start_index + offset) % count
-            if not scene_scanners[index].pending_count:
-                continue
-            started = time.perf_counter()
-            scanned = scene_scanners[index].scan_latest()
-            detector_ms = (time.perf_counter() - started) * 1000.0
-            scene_face_scan_start_index = (index + 1) % count
-            if scanned is None:
-                continue
-            request, detections = scanned
-            crop_height, crop_width = request.crop.shape[:2]
-            source_height, source_width = request.source_shape[:2]
-            crop_long_edge = max(crop_width, crop_height)
-            detector_scale = min(
-                1.0,
-                float(args.face_scan_max_edge) / float(max(1, crop_long_edge)),
-            )
-            crop_area_ratio = (
-                float(crop_width * crop_height)
-                / float(max(1, source_width * source_height))
-            )
-            assigned = associate_faces_to_tracks(request, detections)
-            current_tracks = {
-                track.track_id: track
-                for track in processed_batch.tracked[index].person_tracks
-            }
-            accepted = 0
-            for track_id, detection in assigned.items():
-                track = current_tracks.get(track_id)
-                state = pipelines[index].states.get(track_id)
-                if (
-                    track is None
-                    or state is None
-                    or not pipelines[index].needs_face_acquisition(track_id)
-                ):
-                    continue
-                materialized, rejection = source_embedder.materialize_detection(
-                    request.crop,
-                    detection,
-                )
-                search_request = FaceSearchRequest(
-                    track=track,
-                    evidence=state,
-                    crop=request.crop,
-                    offset=request.offset,
-                    frame_shape=request.source_shape,
-                    frame_index=request.frame_index,
-                    timestamp_ms=request.timestamp_ms,
-                    auxiliary_detections=request.auxiliary_detections,
-                    score=float(detection.score),
-                    selected_path="yunet",
-                )
-                accepted += int(
-                    pipelines[index].resolve_face_search(
-                        search_request,
-                        materialized,
-                        rejection,
-                    )
-                )
-            result.update(
-                {
-                    "active": True,
-                    "stream": index,
-                    "detector_ms": detector_ms,
-                    "detections": len(detections),
-                    "assigned": len(assigned),
-                    "accepted": accepted,
-                    "eligible_track_count": len(request.tracks),
-                    "crop_long_edge": crop_long_edge,
-                    "crop_area_ratio": crop_area_ratio,
-                    "detector_scale": detector_scale,
-                    "pending_after_by_stream": [
-                        scanner.pending_count for scanner in scene_scanners
-                    ],
-                }
-            )
-            return result
-        return result
-
-    def service_deferred_face_search(*, allow: bool = True) -> dict[str, object]:
-        nonlocal deferred_face_search_start_index
-        pending_before = [pipeline.pending_face_search_count() for pipeline in pipelines]
-        result: dict[str, object] = {
-            "batch_size": 0,
-            "batch_count_by_stream": [0 for _pipeline in pipelines],
-            "scrfd_ms": 0.0,
-            "accepted_searches": 0,
-            "pending_before_by_stream": pending_before,
-            "pending_after_by_stream": pending_before,
-            "skipped_for_ready_pair": bool(not allow and any(pending_before)),
-        }
-        if not allow or not args.deferred_face_search or not any(pending_before):
-            return result
-        batch_limit = min(
-            DEFERRED_FACE_SEARCH_BATCH_SIZE,
-            max(1, int(getattr(source_embedder, "max_detection_batch_size", 1) or 1)),
-        )
-        popped, deferred_face_search_start_index = pop_pending_face_search_batch(
-            pipelines,
-            batch_size=batch_limit,
-            start_index=deferred_face_search_start_index,
-        )
-        if not popped:
-            result["pending_after_by_stream"] = [
-                pipeline.pending_face_search_count() for pipeline in pipelines
-            ]
-            return result
-        started = time.perf_counter()
-        detections = source_embedder.detect_best_batch(
-            [request.crop for _index, request in popped]
-        )
-        scrfd_ms = (time.perf_counter() - started) * 1000.0
-        if len(detections) != len(popped):
-            raise RuntimeError("deferred SCRFD did not return one result per search request")
-        batch_count_by_stream = [0 for _pipeline in pipelines]
-        accepted_searches = 0
-        for (pipeline_index, request), (detection, rejection) in zip(
-            popped,
-            detections,
-            strict=True,
-        ):
-            accepted_searches += int(
-                pipelines[pipeline_index].resolve_face_search(
-                    request,
-                    detection,
-                    rejection,
-                )
-            )
-            batch_count_by_stream[pipeline_index] += 1
-        result.update(
-            {
-                "batch_size": len(popped),
-                "batch_count_by_stream": batch_count_by_stream,
-                "scrfd_ms": scrfd_ms,
-                "accepted_searches": accepted_searches,
-                "pending_after_by_stream": [
-                    pipeline.pending_face_search_count() for pipeline in pipelines
-                ],
-            }
-        )
-        return result
 
     def service_deferred_anti_spoof(*, allow: bool = True) -> dict[str, object]:
         nonlocal deferred_anti_spoof_start_index
@@ -2808,12 +2468,6 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
                 recognition_scheduler=recognition_scheduler,
                 trace_timeline=pair_log_handle is not None,
             )
-            scene_publish = publish_scene_face_requests(
-                frames,
-                processed,
-                batch_frame_indices,
-                batch_timestamps_ms,
-            )
             mark_pair("pipeline_end")
             core_cycle_ms = (time.perf_counter() - cycle_started) * 1000.0
             tracked = processed.tracked
@@ -2826,42 +2480,16 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
             baseline_mandatory_cycle_ms = core_cycle_ms
             cadence_budget_ms = 1000.0 / max(1.0, effective_sample_fps)
             ancillary_allowed = baseline_mandatory_cycle_ms < cadence_budget_ms
-            if args.face_path == "scene":
-                face_search = service_deferred_face_search(allow=False)
-                anti_spoof = service_deferred_anti_spoof(allow=ancillary_allowed)
-                mark_pair("deferred_anti_spoof_end")
-                deferred = service_deferred_recognition(
-                    allow=(ancillary_allowed and int(anti_spoof["batch_size"]) == 0),
-                    skipped_for_anti_spoof=int(anti_spoof["batch_size"]) > 0,
-                )
-                mark_pair("deferred_recognition_end")
-                scene_scan = service_scene_face_scan(
-                    processed,
-                    allow=(
-                        ancillary_allowed
-                        and int(anti_spoof["batch_size"]) == 0
-                        and int(deferred["batch_size"]) == 0
-                    ),
-                )
-                mark_pair("scene_face_scan_end")
-                mark_pair("deferred_face_search_end")
-            else:
-                scene_scan = service_scene_face_scan(processed, allow=False)
-                face_search = service_deferred_face_search(allow=ancillary_allowed)
-                mark_pair("deferred_face_search_end")
-                anti_spoof = service_deferred_anti_spoof(
-                    allow=(ancillary_allowed and int(face_search["batch_size"]) == 0)
-                )
-                mark_pair("deferred_anti_spoof_end")
-                deferred = service_deferred_recognition(
-                    allow=(
-                        ancillary_allowed
-                        and int(face_search["batch_size"]) == 0
-                        and int(anti_spoof["batch_size"]) == 0
-                    ),
-                    skipped_for_anti_spoof=int(anti_spoof["batch_size"]) > 0,
-                )
-                mark_pair("deferred_recognition_end")
+            # Match the live engine: finish a cleared face before taking
+            # another PAD sample, which might remain ambiguous indefinitely.
+            deferred = service_deferred_recognition(
+                allow=ancillary_allowed,
+            )
+            mark_pair("deferred_recognition_end")
+            anti_spoof = service_deferred_anti_spoof(
+                allow=ancillary_allowed and int(deferred["batch_size"]) == 0,
+            )
+            mark_pair("deferred_anti_spoof_end")
             production_cycle_ms = (time.perf_counter() - cycle_started) * 1000.0
             cadence_overrun_ms = max(0.0, production_cycle_ms - cadence_budget_ms)
 
@@ -2877,15 +2505,6 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
             continuity_rescue_evidence.observe(snapshots_by_stream)
             if cadence_overrun_ms > 0.0:
                 cadence_overrun_count += 1
-            if bool(scene_scan["active"]):
-                scene_face_scan_pairs += 1
-                if int(scene_scan["eligible_track_count"]) > 1:
-                    scene_face_multi_track_scans += 1
-            scene_face_detections += int(scene_scan["detections"])
-            scene_face_assigned += int(scene_scan["assigned"])
-            scene_face_accepted += int(scene_scan["accepted"])
-            if int(face_search["batch_size"]) > 0:
-                deferred_face_search_pairs += 1
             if int(deferred["batch_size"]) > 0:
                 deferred_recognition_pairs += 1
             if int(anti_spoof["batch_size"]) > 0:
@@ -2900,10 +2519,6 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
                 peak_pending_anti_spoof,
                 sum(int(value) for value in anti_spoof["pending_before_by_stream"]),
             )
-            peak_pending_face_search = max(
-                peak_pending_face_search,
-                sum(int(value) for value in face_search["pending_before_by_stream"]),
-            )
             peak_pending_faces = max(
                 peak_pending_faces,
                 sum(int(value) for value in deferred["pending_before_by_stream"]),
@@ -2911,15 +2526,6 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
             cycle_times.append(production_cycle_ms)
             core_cycle_times.append(core_cycle_ms)
             baseline_mandatory_cycle_times.append(baseline_mandatory_cycle_ms)
-            scene_face_publish_times.append(float(scene_publish["publish_ms"]))
-            scene_face_scan_times.append(float(scene_scan["detector_ms"]))
-            if bool(scene_scan["active"]):
-                scene_face_track_counts.append(float(scene_scan["eligible_track_count"]))
-                scene_face_crop_long_edges.append(float(scene_scan["crop_long_edge"]))
-                scene_face_crop_area_ratios.append(float(scene_scan["crop_area_ratio"]))
-                scene_face_detector_scales.append(float(scene_scan["detector_scale"]))
-            deferred_face_search_times.append(float(face_search["scrfd_ms"]))
-            deferred_face_search_batch_sizes.append(float(face_search["batch_size"]))
             deferred_embed_times.append(float(deferred["adaface_ms"]))
             deferred_match_times.append(float(deferred["matching_ms"]))
             deferred_batch_sizes.append(float(deferred["batch_size"]))
@@ -2928,7 +2534,7 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
             cadence_overrun_times.append(cadence_overrun_ms)
             tracker_times.append(tracker_ms)
             prepare_times.append(prepare_ms)
-            scrfd_times.append(sum(item.scrfd_ms for item in prepared))
+            face_candidate_times.append(sum(item.face_candidate_ms for item in prepared))
             quality_times.append(sum(item.quality_ms for item in prepared))
             synchronous_embed_times.append(embed_ms)
             synchronous_match_times.append(resolve_match_ms)
@@ -2980,7 +2586,6 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
                                 "association_reciprocal": snapshot.association_reciprocal,
                                 "association_ambiguous": snapshot.association_ambiguous,
                                 "face_checks": snapshot.face_checks,
-                                "face_quality_score": snapshot.face_quality_score,
                                 "face_rejection_reason": snapshot.face_rejection_reason,
                                 "pad_status": snapshot.pad_status,
                                 "pad_checks": snapshot.pad_checks,
@@ -3038,11 +2643,6 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
                     "count": len(snapshots),
                     "accepted": sum(snapshot.decision_status == "accepted" for snapshot in snapshots),
                     "known": sum(bool(snapshot.is_known) for snapshot in snapshots),
-                    "face_quality_scores": [
-                        snapshot.face_quality_score
-                        for snapshot in snapshots
-                        if snapshot.face_quality_score is not None
-                    ],
                     "decision_scores": [
                         snapshot.decision_score
                         for snapshot in snapshots
@@ -3076,23 +2676,6 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
                 "cadence_overrun_ms": round(cadence_overrun_ms, 3),
                 "full_pair_ms": round(full_pair_ms, 3),
                 "recognition_prepare_ms": round(prepare_ms, 3),
-                "scene_face_publish": {
-                    "enabled": bool(scene_publish["enabled"]),
-                    "published_by_stream": scene_publish["published_by_stream"],
-                    "eligible_tracks_by_stream": scene_publish["eligible_tracks_by_stream"],
-                    "publish_ms": round(float(scene_publish["publish_ms"]), 3),
-                    "pending_by_stream": scene_publish["pending_by_stream"],
-                },
-                "scene_face_scan": {
-                    "active": bool(scene_scan["active"]),
-                    "stream": scene_scan["stream"],
-                    "detector_ms": round(float(scene_scan["detector_ms"]), 3),
-                    "detections": int(scene_scan["detections"]),
-                    "assigned": int(scene_scan["assigned"]),
-                    "quality_accepted": int(scene_scan["accepted"]),
-                    "pending_before_by_stream": scene_scan["pending_before_by_stream"],
-                    "pending_after_by_stream": scene_scan["pending_after_by_stream"],
-                },
                 "stage_sum_ms": round(
                     tracker_ms
                     + prepare_ms
@@ -3138,19 +2721,8 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
                 "adaface_embed_ms": round(embed_ms + float(deferred["adaface_ms"]), 3),
                 "matching_ms": round(resolve_match_ms + float(deferred["matching_ms"]), 3),
                 "synchronous_adaface_embed_ms": round(embed_ms, 3),
-                "deferred_face_search": {
-                    "enabled": bool(args.deferred_face_search),
-                    "batch_size": int(face_search["batch_size"]),
-                    "batch_count_by_stream": face_search["batch_count_by_stream"],
-                    "scrfd_ms": round(float(face_search["scrfd_ms"]), 3),
-                    "accepted_searches": int(face_search["accepted_searches"]),
-                    "skipped_for_ready_pair": bool(face_search["skipped_for_ready_pair"]),
-                    "pending_before_by_stream": face_search["pending_before_by_stream"],
-                    "pending_after_by_stream": face_search["pending_after_by_stream"],
-                },
                 "anti_spoof": {
                     "enabled": bool(anti_spoof_policy.enabled),
-                    "mode": anti_spoof_policy.mode,
                     "runtime": anti_spoof_policy.runtime,
                     "batch_size": int(anti_spoof["batch_size"]),
                     "batch_count_by_stream": anti_spoof["batch_count_by_stream"],
@@ -3246,7 +2818,7 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
                         "face_checks": sum(
                             candidate.evidence.face_checks > 0 for candidate in item.candidates
                         ),
-                        "scrfd_ms": round(float(item.scrfd_ms), 3),
+                        "face_candidate_ms": round(float(item.face_candidate_ms), 3),
                         "quality_ms": round(float(item.quality_ms), 3),
                         "matching_ms": round(float(item.match_ms), 3),
                         "face_path_metrics": {
@@ -3255,7 +2827,6 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
                         },
                         "face_path_counts": {
                             "pose_candidates": int(item.face_path_metrics.get("pose_candidates", 0.0)),
-                            "scrfd_fallbacks": int(item.face_path_metrics.get("scrfd_fallbacks", 0.0)),
                             "quality_pass_candidates": len(item.candidates),
                         },
                         "identity": snapshot_counts(snapshots_by_stream[index]),
@@ -3429,7 +3000,6 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
         "continuity_rescue_evidence": continuity_rescue_evidence.payload(),
         "anti_spoof": {
             "enabled": bool(anti_spoof_policy.enabled),
-            "mode": anti_spoof_policy.mode,
             "runtime": anti_spoof_policy.runtime,
             "runtime_name": (
                 None
@@ -3510,10 +3080,6 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
             "cycle": len(cycle_times),
             "core_cycle": len(core_cycle_times),
             "baseline_mandatory_cycle": len(baseline_mandatory_cycle_times),
-            "scene_face_publish": len(scene_face_publish_times),
-            "scene_face_scan": len(scene_face_scan_times),
-            "deferred_face_search": len(deferred_face_search_times),
-            "deferred_face_search_batch_size": len(deferred_face_search_batch_sizes),
             "deferred_adaface": len(deferred_embed_times),
             "deferred_matching": len(deferred_match_times),
             "deferred_batch_size": len(deferred_batch_sizes),
@@ -3525,7 +3091,7 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
             "read_stream_b": len(read_times_by_stream[1]),
             "tracker": len(tracker_times),
             "prepare": len(prepare_times),
-            "scrfd": len(scrfd_times),
+            "face_candidate": len(face_candidate_times),
             "quality": len(quality_times),
             "adaface_embed": len(embed_times),
             "matching": len(match_times),
@@ -3536,33 +3102,6 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
         "cycle_ms": _summary(cycle_times),
         "core_cycle_ms": _summary(core_cycle_times),
         "baseline_mandatory_cycle_ms": _summary(baseline_mandatory_cycle_times),
-        "scene_face_scan": {
-            "enabled": args.face_path == "scene",
-            "configured_hz_per_camera": float(args.face_scan_hz),
-            "max_input_edge": int(args.face_scan_max_edge),
-            "active_pair_count": scene_face_scan_pairs,
-            "active_pair_ratio": scene_face_scan_pairs / max(1, timed_pairs),
-            "multi_track_scan_count": scene_face_multi_track_scans,
-            "publish_ms": _summary(scene_face_publish_times),
-            "detector_ms": _summary(scene_face_scan_times),
-            "eligible_tracks_per_scan": _value_summary(scene_face_track_counts),
-            "crop_long_edge_px": _value_summary(scene_face_crop_long_edges),
-            "crop_area_ratio": _value_summary(scene_face_crop_area_ratios),
-            "detector_scale": _value_summary(scene_face_detector_scales),
-            "detections": scene_face_detections,
-            "unambiguous_assignments": scene_face_assigned,
-            "quality_accepted": scene_face_accepted,
-            "replaced_requests": sum(scanner.replaced_requests for scanner in scene_scanners),
-        },
-        "deferred_face_search": {
-            "enabled": bool(args.deferred_face_search),
-            "configured_batch_size": DEFERRED_FACE_SEARCH_BATCH_SIZE,
-            "active_pair_count": deferred_face_search_pairs,
-            "active_pair_ratio": deferred_face_search_pairs / max(1, timed_pairs),
-            "batch_size": _summary(deferred_face_search_batch_sizes),
-            "scrfd_ms": _summary(deferred_face_search_times),
-            "peak_pending_searches": peak_pending_face_search,
-        },
         "deferred_recognition": {
             "configured_batch_size": args.deferred_recognition_batch_size,
             "active_pair_count": deferred_recognition_pairs,
@@ -3588,16 +3127,16 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
         "topdown_pose_batch_size": _summary(pose_batch_sizes),
         "tracking_ms": _summary(tracking_times),
         "recognition_prepare_ms": _summary(prepare_times),
-        "scrfd_ms": _summary(scrfd_times),
+        "face_candidate_ms": _summary(face_candidate_times),
         "timing_semantics": {
             "cycle_ms": (
                 "Production-order compute cycle: shared camera model batch, then bounded ancillary "
-                "PAD/AdaFace work only when source cadence has slack. Scene mode finishes pending "
-                "PAD/AdaFace before a new CPU face scan; the SCRFD control keeps its detector-first order. "
+                "PAD/AdaFace work only when source cadence has slack. "
+                "PAD/AdaFace follow the shared pose candidate queue. "
                 "Compare this with cadence.budget_ms."
             ),
             "core_cycle_ms": (
-                "A/B tracker and recognition-preparation cycle plus any required latest scene-crop copy, "
+                "A/B tracker and recognition-preparation cycle, "
                 "before ancillary face/PAD work."
             ),
             "baseline_mandatory_cycle_ms": (
@@ -3606,10 +3145,7 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
             ),
             "cadence_overrun_ms": "Production compute cycle minus the source cadence budget.",
             "adaface_embed_ms": "Total synchronous plus deferred AdaFace time for the cycle.",
-            "scrfd_ms": (
-                "Synchronous face-candidate preparation time inside process_model_batch. "
-                "Deferred SCRFD is reported separately under deferred_face_search."
-            ),
+            "face_candidate_ms": "CPU pose geometry and candidate preparation.",
         },
         "quality_ms": _summary(quality_times),
         "adaface_embed_ms": _summary(embed_times),
@@ -3688,16 +3224,10 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
         if isinstance(embedder, PoseKeypointFaceEmbedder)
     ]
     if pose_embedders:
-        fallback_reasons: dict[str, int] = {}
-        for embedder in pose_embedders:
-            for reason, count in embedder.fallback_reasons.items():
-                fallback_reasons[reason] = fallback_reasons.get(reason, 0) + int(count)
         result["pose_path_counts"] = {
             "attempts": sum(embedder.pose_attempts for embedder in pose_embedders),
             "accepted": sum(embedder.pose_accepted for embedder in pose_embedders),
             "rejected": sum(embedder.pose_rejected for embedder in pose_embedders),
-            "scrfd_fallbacks": sum(embedder.scrfd_fallbacks for embedder in pose_embedders),
-            "fallback_reasons": fallback_reasons,
         }
         result["pose_path_timing_ms"] = [
             {
@@ -3705,11 +3235,6 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
                 "pose_candidate_mean": (
                     embedder.pose_detection_ms / embedder.pose_detection_samples
                     if embedder.pose_detection_samples
-                    else None
-                ),
-                "scrfd_fallback_mean": (
-                    embedder.scrfd_fallback_ms / embedder.scrfd_fallback_samples
-                    if embedder.scrfd_fallback_samples
                     else None
                 ),
             }
@@ -3723,8 +3248,6 @@ def _compact_replay_summary(result: dict[str, object], output: Path) -> dict[str
 
     identity = result.get("identity_outcomes")
     identity = identity if isinstance(identity, dict) else {}
-    scene_scan = result.get("scene_face_scan")
-    scene_scan = scene_scan if isinstance(scene_scan, dict) else {}
     cycle = result.get("cycle_ms")
     cycle = cycle if isinstance(cycle, dict) else {}
     return {
@@ -3736,22 +3259,6 @@ def _compact_replay_summary(result: dict[str, object], output: Path) -> dict[str
         "candidate_label_frame_counts": identity.get("candidate_label_frame_counts", {}),
         "accepted_label_frame_counts": identity.get("accepted_label_frame_counts", {}),
         "target_first_acceptances": identity.get("target_first_acceptances", []),
-        "scene_face_scan": {
-            key: scene_scan.get(key)
-            for key in (
-                "active_pair_count",
-                "multi_track_scan_count",
-                "detections",
-                "unambiguous_assignments",
-                "quality_accepted",
-                "replaced_requests",
-                "eligible_tracks_per_scan",
-                "crop_long_edge_px",
-                "crop_area_ratio",
-                "detector_scale",
-            )
-            if key in scene_scan
-        },
         "output": str(output),
     }
 

@@ -21,7 +21,7 @@ powershell -ExecutionPolicy Bypass -File jetson\deploy\jetson.ps1 plan
 #>
 param(
     [Parameter(Position = 0)]
-    [ValidateSet("deploy", "alignment", "passage-benchmark", "passage-review", "passage-video", "engine-deploy", "recorder-deploy", "recorder-audit-policy", "recorder-audit-from-policy", "continuity-replay", "check", "doctor", "calibrate", "health", "diagnose", "soak", "profile", "capacity", "verify-restarts", "shell", "plan", "sync", "pull", "exec", "script", "run", "readiness", "help")]
+    [ValidateSet("deploy", "alignment", "passage-benchmark", "passage-review", "passage-video", "engine-deploy", "recorder-deploy", "recorder-audit-policy", "recorder-audit-from-policy", "continuity-replay", "check", "doctor", "health", "diagnose", "soak", "profile", "capacity", "verify-restarts", "shell", "plan", "sync", "pull", "exec", "script", "run", "readiness", "help")]
     [string]$Action = "help",
 
     [Parameter(Position = 1, ValueFromRemainingArguments = $true)]
@@ -371,7 +371,6 @@ function Show-Help {
     Write-Host "  .\dev.ps1 jetson profile      Run canonical recorded workloads with regression gates (args optional)"
     Write-Host "  .\dev.ps1 jetson capacity ... Run synthetic pipeline capacity checks"
     Write-Host "  .\dev.ps1 jetson verify-restarts  Verify engine/UI restart isolation"
-    Write-Host "  .\dev.ps1 jetson calibrate    Run the guided physical face-lighting sweep"
     Write-Host ""
     Write-Host "Advanced commands: plan, sync, pull, shell, exec, script, and readiness"
     Write-Host "  .\dev.ps1 jetson plan <paths...>  Preview a non-destructive selective sync"
@@ -1011,6 +1010,10 @@ trap - EXIT
             "pipeline/src/smartcampus/tensorrt_graph.py",
             "pipeline/src/smartcampus/runtime/backends.py",
             "pipeline/src/smartcampus/face/adaface_embedder.py",
+            "pipeline/src/smartcampus/face/pose_face_crop.py",
+            "pipeline/src/smartcampus/face/enrollment_video.py",
+            "pipeline/src/smartcampus/face/face_diagnostics.py",
+            "pipeline/src/smartcampus/logging_config.py",
             "pipeline/src/smartcampus/face/anti_spoof.py",
             "jetson/services/check_production_runtime.py"
         )
@@ -1869,21 +1872,6 @@ rm -f "$backup" "$schedule_backup"
     }
     "doctor" {
         Invoke-Doctor
-    }
-    "calibrate" {
-        . $PSScriptRoot\jetson_env.ps1
-        Assert-JetsonClientTools
-        $remoteArgs = @($ForwardArgs | ForEach-Object { Quote-BashArgument $_ }) -join " "
-        $remotePath = Quote-BashArgument $JetsonDefaults.RemotePath
-        $command = "cd $remotePath && . .venv/bin/activate && python jetson/calibration/live_face_exposure.py"
-        if ($remoteArgs) { $command += " $remoteArgs" }
-        Invoke-JetsonNative "ssh" @(
-            "-t", "-i", $JetsonDefaults.KeyPath,
-            "-o", "ConnectTimeout=7",
-            "-o", "StrictHostKeyChecking=accept-new",
-            "$($JetsonDefaults.User)@$($JetsonDefaults.HostName)",
-            $command
-        ) "Jetson face-lighting calibration failed"
     }
     "help" {
         Show-Help

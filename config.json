@@ -13,8 +13,6 @@
   },
   "face": {
     "min_face_size": 50,
-    "min_det_score": 0.3,
-    "min_blur_score": 3.0,
     "hold_threshold": 0.42,
     "match_threshold": 0.5,
     "match_margin": 0.06,
@@ -22,24 +20,6 @@
     "locked_face_recheck_interval": 180,
     "identity_association_min_margin": 0.175,
     "appearance_soft_recovery_enabled": true
-  },
-  "face_quality": {
-    "enabled": true,
-    "min_face_box_px": 42,
-    "min_inter_eye_distance_px": 24.0,
-    "max_nose_offset_ratio": 0.58,
-    "max_crop_edge_touch_ratio": 0.08,
-    "blur_laplacian_reject_below": 3.0,
-    "blur_laplacian_good_above": 45.0,
-    "mean_luma_reject_below": 28.0,
-    "mean_luma_reject_above": 242.0,
-    "contrast_std_reject_below": 12.0,
-    "contrast_std_good_above": 38.0,
-    "black_clip_ratio_reject_above": 0.55,
-    "white_clip_ratio_reject_above": 0.45,
-    "entropy_reject_below": 2.4,
-    "entropy_good_above": 5.0,
-    "min_quality_score_for_face_id": 0.6
   },
   "recognition": {
     "face_path_mode": "pose",
@@ -51,7 +31,6 @@
   },
   "anti_spoof": {
     "enabled": true,
-    "mode": "enforce",
     "model": "minifas_v2",
     "model_path": "pipeline/src/smartcampus/face/models/minifasnetv2.onnx",
     "runtime": "tensorrt",

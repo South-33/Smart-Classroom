@@ -17,7 +17,6 @@ from .enrollment_pose_targets import (
     pitch_matches_backend_vertical_target,
     yaw_matches_full_profile_target,
 )
-from .face_quality import FaceQualityGate
 from .identity import EnrollmentSample, EnrollmentStore
 from ..types import FaceObservation
 from ..utils import cosine_similarity, l2_normalize
@@ -35,7 +34,6 @@ CAPTURE_PLAN: tuple[tuple[str, int, str], ...] = (
 TARGET_SAMPLE_COUNT = sum(target for _bucket, target, _instruction in CAPTURE_PLAN)
 MAX_SAMPLES_PER_BUCKET = 5
 MIN_SAMPLE_GAP_SECONDS = 0.35
-MIN_QUALITY_SCORE = 0.45
 DUPLICATE_SIMILARITY = 0.985
 OUTLIER_SIMILARITY = 0.85
 # Browser enrollment currently produces JPEG frames from a 1080p camera.  Keep
@@ -622,20 +620,6 @@ def _prepare_frame_detection_result(
         _reject(result, _pose_rejection(detection.pose, target_bucket))
         return None
 
-    quality = FaceQualityGate(config.face_quality).evaluate(
-        frame=frame,
-        face_bbox=detection.bbox,
-        face_crop=detection.crop,
-        landmarks=getattr(detection, "landmarks", None),
-    )
-    if not quality.usable_for_face_id and not _trusted_pose_quality_is_usable(
-        quality.reasons,
-        target_bucket,
-        pose_ok,
-    ):
-        reason = ", ".join(quality.reasons) if quality.reasons else "low_quality_score"
-        _reject(result, f"Face quality deferred: {reason}")
-        return None
     return detection
 
 
@@ -652,10 +636,6 @@ def _sample_from_observation(
     source_metadata: dict[str, Any] | None,
 ) -> VideoEnrollmentSample | None:
     quality_score, face_size = _quality_score(config, observation)
-    if quality_score < MIN_QUALITY_SCORE:
-        _reject(result, f"Quality score {quality_score:.2f} below enrollment floor")
-        return None
-
     pose = observation.pose
     pose_bucket = None if pose is None else pose.bucket
     if trust_target_pose and (pose_bucket is None or pose_bucket == "unknown"):
@@ -773,26 +753,12 @@ def _pose_rejection(pose: Any, target_bucket: str) -> str:
     return f"{reason} for {target_bucket} prompt"
 
 
-def _trusted_pose_quality_is_usable(reasons: list[str], target_bucket: str, trust_target_pose: bool) -> bool:
-    if not trust_target_pose:
-        return False
-    if target_bucket not in {"left_34", "left", "right_34", "right"}:
-        return False
-    return bool(reasons) and set(reasons) <= {"profile_or_cheek"}
-
-
 def _quality_score(config: AppConfig, observation: FaceObservation) -> tuple[float, int]:
     x1, y1, x2, y2 = observation.bbox
     face_size = max(0, min(x2 - x1, y2 - y1))
     size_score = min(1.0, face_size / max(float(config.face.min_face_size * 2), 1.0))
-    confidence_score = max(
-        0.0,
-        min(1.0, (observation.confidence - config.face.min_det_score) / max(1e-6, 1.0 - config.face.min_det_score)),
-    )
-    blur_score = max(
-        0.0,
-        min(1.0, (observation.blur_score - config.face.min_blur_score) / max(1.0, config.face.min_blur_score * 2.0)),
-    )
+    confidence_score = max(0.0, min(1.0, observation.confidence))
+    blur_score = max(0.0, observation.blur_score) / (max(0.0, observation.blur_score) + 45.0)
     brightness_score = max(0.0, 1.0 - (abs(observation.brightness_score - 135.0) / 135.0))
     total = confidence_score * 0.30 + blur_score * 0.25 + size_score * 0.25 + brightness_score * 0.20
     return float(total), int(face_size)
