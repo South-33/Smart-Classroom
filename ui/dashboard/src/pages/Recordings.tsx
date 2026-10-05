@@ -821,9 +821,6 @@ export function RecordingsPage({
   const selectedPassageConfirmed = String(selectedPassage?.status || "").toLowerCase() === "confirmed";
   const selectedPassageReason = String(selectedPassage?.reason || "").trim();
   const reviewTitle = selectedEvent ? eventPrimaryLabel(selectedEvent) : "Saved footage";
-  const reviewContext = selectedEvent
-    ? `${formatClockPrecise(selectedEvent.markerMs)} · ${eventLocationLabel(selectedEvent)}`
-    : `${formatDayValue(date)} · ${formatClockPrecise(positionMs || timelineStartMs)}`;
   const currentCameras = currentSegment
     ? (["A", "B"] as const).filter((camera) => currentSegment.item.videos?.[camera] !== false)
     : [];
@@ -882,9 +879,6 @@ export function RecordingsPage({
           {gapNotice ? <div className="recording-gap-notice" role="status"><strong>{(gapNotice.durationMs / 1000).toFixed(gapNotice.durationMs < 10_000 ? 1 : 0)}s recording gap</strong><span>{gapNotice.reason ? `${gapNotice.reason}. ` : ""}Showing the next available frame.</span></div> : null}
 
           <div className="recording-rail-playback">
-            <div className="recording-rail-context" aria-live="polite">
-              <span><strong>{reviewTitle}</strong><small>{reviewContext}</small></span>
-            </div>
             <div className="recording-playback-bar">
               <div className="recording-transport" aria-label="Playback controls">
                 <button type="button" onClick={() => void jumpBy(-10)} aria-label="Back 10 seconds">-10</button>

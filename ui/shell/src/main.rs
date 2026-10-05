@@ -1,8 +1,10 @@
+#![windows_subsystem = "windows"]
+
 use std::{env, process};
 
 use tauri::{
     webview::{NewWindowResponse, WebviewWindowBuilder},
-    Manager, Url, WebviewUrl,
+    Url, WebviewUrl,
 };
 
 fn dashboard_url() -> Result<Url, String> {
@@ -43,9 +45,6 @@ fn main() {
 
     tauri::Builder::default()
         .setup(move |app| {
-            let popup_app = app.handle().clone();
-            let popup_origin = allowed_origin.clone();
-
             WebviewWindowBuilder::new(app, "main", WebviewUrl::External(dashboard.clone()))
                 .title("SmartCampus")
                 .inner_size(1500.0, 920.0)
@@ -53,30 +52,7 @@ fn main() {
                 .resizable(true)
                 .center()
                 .on_navigation(move |url| same_origin(&allowed_origin, url))
-                .on_new_window(move |url, features| {
-                    if !same_origin(&popup_origin, &url) {
-                        return NewWindowResponse::Deny;
-                    }
-                    let label = if url.query_pairs().any(|(key, value)| key == "window" && value == "lcd") {
-                        "lcd"
-                    } else {
-                        "secondary"
-                    };
-                    if let Some(existing) = popup_app.get_webview_window(label) {
-                        let _ = existing.set_focus();
-                        return NewWindowResponse::Deny;
-                    }
-                    let window = WebviewWindowBuilder::new(
-                        &popup_app,
-                        label,
-                        WebviewUrl::External("about:blank".parse().expect("valid blank URL")),
-                    )
-                    .window_features(features)
-                    .title("SmartCampus")
-                    .build()
-                    .expect("could not create SmartCampus window");
-                    NewWindowResponse::Create { window }
-                })
+                .on_new_window(|_url, _features| NewWindowResponse::Deny)
                 .build()?;
             Ok(())
         })

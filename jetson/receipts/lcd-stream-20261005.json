@@ -1,0 +1,46 @@
+{
+  "date": "2026-10-05",
+  "device": "Jetson Orin Nano",
+  "decision": "Capture the actual X11 display with installed Pillow, then share one on-demand JPEG stream through the existing remote service. A dashboard dialog replaces the simulated terminal page and separate popup window.",
+  "settings": {"fps": 4, "max_width": 540, "jpeg_quality": 75, "demand_lease_seconds": 2},
+  "selection_probe": {
+    "method": "Six samples per setting, actual 1080x1920 X11 display; elapsed time includes capture, resize and JPEG. Short sequential samples are not a controlled optimality proof.",
+    "previous_one_shot_ffmpeg_ms": 765.77,
+    "pillow": [
+      {"width": 540, "quality": 60, "mean_ms": 43.23, "mean_kib": 28.41},
+      {"width": 540, "quality": 75, "mean_ms": 36.52, "mean_kib": 35.24},
+      {"width": 720, "quality": 60, "mean_ms": 50.51, "mean_kib": 44.85},
+      {"width": 720, "quality": 75, "mean_ms": 52.76, "mean_kib": 55.30}
+    ],
+    "reason": "540-pixel portrait JPEG at quality 75 kept the terminal readable without the larger resize/network cost. Four updates per second are adequate for viewing the physical status screen."
+  },
+  "live_transport_probe": {
+    "method": "Use the existing framed preview reader; decode the actual 52-byte protocol header. Camera streams remain open while LCD opens, gains a second viewer and closes. No temporary media files on Jetson.",
+    "engine_run_id": "3c4b2f73812b4a6ab516364bad599952",
+    "engine_pid_unchanged": true,
+    "screen_width_height": [540, 960],
+    "phases": [
+      {"phase": "camera_baseline", "seconds": 6, "camera_delivery_fps": [15.05, 15.05], "paired_inference_fps": 30.0, "lcd_active": false},
+      {"phase": "camera_and_lcd", "seconds": 8, "camera_delivery_fps": [15.06, 15.06], "lcd_delivery_fps": 4.01, "paired_inference_fps": 30.0, "lcd_encode_ms": 38.244, "lcd_jpeg_kib": 27.252},
+      {"phase": "two_lcd_viewers", "seconds": 6, "camera_delivery_fps": [15.2, 15.2], "lcd_delivery_fps": [4.15, 4.16], "server_lcd_encode_fps": 4.0, "paired_inference_fps": 30.0, "lcd_encode_ms": 39.55},
+      {"phase": "lcd_closed", "settle_seconds": 3, "seconds": 5, "camera_delivery_fps": [15.19, 15.19], "paired_inference_fps": 30.0, "lcd_active": false, "lcd_encode_fps": 0.0}
+    ],
+    "all_five_services_active": true,
+    "interpretation": "Two viewers consume the same encoded captures. After the demand lease expires, screen capture sleeps. Short delivery windows can include an initial cached frame and therefore slightly exceed target FPS."
+  },
+  "verification": {
+    "remote_and_scheduler_tests": "passed; capture demand, failure isolation, first-response failure and shared frames covered",
+    "dashboard_tests": {"passed": 69},
+    "dashboard_typecheck_and_build": "passed",
+    "native_shell_cargo_check_locked": "passed",
+    "preview_client_tests": {"passed": 9},
+    "final_deployed_payloads_verified": 7,
+    "deployed_dashboard_assets": ["index-DQ-N9eRT.js", "index-DWk8iDJN.css"],
+    "deployed_browser": "Actual portrait screen visible; Escape closes dialog and restores focus; no browser errors observed"
+  },
+  "limits": [
+    "Live samples were taken with quiet cameras and unusable inside illumination. They do not establish busy-scene throughput or recognition accuracy.",
+    "X11 display capture requires the remote service user to access the active display. Failure is visible and does not stop the camera worker."
+  ],
+  "reference": "https://pillow.readthedocs.io/en/stable/reference/ImageGrab.html"
+}

@@ -4,8 +4,10 @@ import argparse
 import asyncio
 from dataclasses import dataclass
 import hmac
+from io import BytesIO
 import ipaddress
 import json
+import logging
 import os
 from pathlib import Path
 import socket
@@ -16,6 +18,7 @@ from typing import Any
 from uuid import uuid4
 
 import cv2
+from PIL import Image, ImageGrab
 from starlette.applications import Starlette
 from starlette.concurrency import run_in_threadpool
 from starlette.requests import Request
@@ -46,6 +49,10 @@ DEFAULT_JPEG_QUALITY = 72
 DEFAULT_PREVIEW_MAX_AGE_SECONDS = 1.0
 ENGINE_SERVICE = "smartcampus-engine.service"
 AUTO_ROOM_CONTROLLER = object()
+LCD_FPS = 4.0
+LCD_MAX_WIDTH = 540
+LCD_JPEG_QUALITY = 75
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True, slots=True)
@@ -83,14 +90,20 @@ class RemotePreviewEncoder:
         self._stream_generations: dict[str, int] = {slot_id: 0 for slot_id in self.slot_ids}
         self._instance_id = uuid4().hex
         self._latest: dict[str, EncodedPreview] = {}
+        self._terminal_sequence = 0
+        self._terminal_demand_until = 0.0
+        self._terminal_error: str | None = None
+        self._display = os.environ.get("DISPLAY", ":0")
         self._metrics = MetricSet(
             tuple(
                 name
-                for slot_id in self.slot_ids
+                for slot_id in (*self.slot_ids, "TERMINAL")
                 for name in (f"encode_{slot_id}_ms", f"jpeg_{slot_id}_kib")
             )
         )
-        self._output_rates = {slot_id: RollingRate() for slot_id in self.slot_ids}
+        self._output_rates = {
+            slot_id: RollingRate() for slot_id in (*self.slot_ids, "TERMINAL")
+        }
         self._condition = threading.Condition()
         self._demand_until = 0.0
         self._stop = threading.Event()
@@ -99,10 +112,17 @@ class RemotePreviewEncoder:
             name="remote-preview-encoder",
             daemon=True,
         )
+        self._terminal_thread = threading.Thread(
+            target=self._terminal_run,
+            name="remote-terminal-grabber",
+            daemon=True,
+        )
 
     def start(self) -> None:
         if not self._thread.is_alive():
             self._thread.start()
+        if not self._terminal_thread.is_alive():
+            self._terminal_thread.start()
 
     def close(self) -> None:
         self._stop.set()
@@ -110,6 +130,8 @@ class RemotePreviewEncoder:
             self._condition.notify_all()
         if self._thread.ident is not None:
             self._thread.join(timeout=2.0)
+        if self._terminal_thread.ident is not None:
+            self._terminal_thread.join(timeout=2.0)
         for reader in self.readers.values():
             reader.close()
 
@@ -129,7 +151,11 @@ class RemotePreviewEncoder:
             # Do not spend CPU JPEG-encoding when nobody is watching. A
             # request keeps the encoder warm briefly so normal long-polling
             # remains smooth without an always-on background encode tax.
-            self._demand_until = max(self._demand_until, time.monotonic() + 2.0)
+            now = time.monotonic()
+            if slot == "TERMINAL":
+                self._terminal_demand_until = max(self._terminal_demand_until, now + 2.0)
+            else:
+                self._demand_until = max(self._demand_until, now + 2.0)
             self._condition.notify_all()
             while not self._stop.is_set():
                 item = self._latest.get(slot)
@@ -156,10 +182,18 @@ class RemotePreviewEncoder:
         now = time.monotonic()
         with self._condition:
             active = now < self._demand_until
+            terminal_active = now < self._terminal_demand_until
         return {
             "target_fps": self.fps,
             "jpeg_quality": self.jpeg_quality,
             "active": active,
+            "terminal": {
+                "active": terminal_active,
+                "target_fps": LCD_FPS,
+                "max_width": LCD_MAX_WIDTH,
+                "jpeg_quality": LCD_JPEG_QUALITY,
+                "error": self._terminal_error,
+            },
             "metrics": self._metrics.snapshot(now=now),
             "output_fps": {
                 slot_id: rate.snapshot(now=now)
@@ -176,6 +210,7 @@ class RemotePreviewEncoder:
         poll_seconds = min(0.005, interval / 4.0)
         next_encode = {slot_id: time.monotonic() for slot_id in self.slot_ids}
         encode_params = [int(cv2.IMWRITE_JPEG_QUALITY), self.jpeg_quality]
+
         while not self._stop.is_set():
             with self._condition:
                 if time.monotonic() >= self._demand_until:
@@ -228,11 +263,62 @@ class RemotePreviewEncoder:
                 with self._condition:
                     self._latest[slot_id] = item
                     self._condition.notify_all()
+
             # Even when one slot encoded, the other camera may publish a few
             # milliseconds later. A short bounded poll avoids phase aliasing
             # without busy-spinning or adding meaningful idle CPU cost.
             self._stop.wait(poll_seconds if not encoded_any else min(0.002, poll_seconds))
 
+    def _terminal_run(self) -> None:
+        interval = 1.0 / LCD_FPS
+        while not self._stop.is_set():
+            with self._condition:
+                self._condition.wait_for(
+                    lambda: self._stop.is_set() or time.monotonic() < self._terminal_demand_until
+                )
+            if self._stop.is_set():
+                return
+            started = time.monotonic()
+            captured_at_ns = time.monotonic_ns()
+            try:
+                # Capture the actual X11 display, including its native dimensions.
+                # Explicit xdisplay avoids Pillow spawning screenshot fallbacks.
+                frame = ImageGrab.grab(xdisplay=self._display)
+                frame.thumbnail(
+                    (LCD_MAX_WIDTH, round(LCD_MAX_WIDTH * frame.height / frame.width)),
+                    Image.Resampling.BILINEAR,
+                )
+                with BytesIO() as buffer:
+                    frame.save(buffer, format="JPEG", quality=LCD_JPEG_QUALITY)
+                    jpeg = buffer.getvalue()
+            except Exception as exc:
+                error = str(exc) or type(exc).__name__
+                with self._condition:
+                    if error != self._terminal_error:
+                        logger.warning("LCD capture unavailable: %s", error)
+                    self._terminal_error = error
+                    self._condition.notify_all()
+                self._stop.wait(1.0)
+                continue
+
+            elapsed = time.monotonic() - started
+            self._metrics.add("encode_TERMINAL_ms", elapsed * 1000.0)
+            self._metrics.add("jpeg_TERMINAL_kib", len(jpeg) / 1024.0)
+            self._output_rates["TERMINAL"].mark()
+            with self._condition:
+                self._terminal_sequence += 1
+                self._terminal_error = None
+                self._latest["TERMINAL"] = EncodedPreview(
+                    slot_id="TERMINAL",
+                    generation_key=f"{self._instance_id}{0:016x}",
+                    sequence=self._terminal_sequence,
+                    frame_index=self._terminal_sequence,
+                    captured_at_ns=captured_at_ns,
+                    published_at_ns=time.monotonic_ns(),
+                    jpeg=jpeg,
+                )
+                self._condition.notify_all()
+            self._stop.wait(max(0.0, interval - elapsed))
 
 class _ServerHandle:
     def __init__(self, owner: "RemoteServer", server_port: int) -> None:
@@ -625,9 +711,10 @@ class RemoteServer:
         if error := self._auth_error(request):
             return error
         slot_id = str(request.path_params["slot_id"]).upper()
-        if slot_id not in self.previews.slot_ids:
+        if slot_id not in self.previews.slot_ids and slot_id != "TERMINAL":
             return self._json({"error": "unknown preview slot"}, status_code=404)
         first_item: EncodedPreview | None = None
+        deadline = time.monotonic() + 5.0
         while first_item is None:
             first_item = await run_in_threadpool(
                 self.previews.snapshot,
@@ -636,6 +723,10 @@ class RemoteServer:
             )
             if await request.is_disconnected():
                 return Response(status_code=499)
+            if slot_id == "TERMINAL" and first_item is None and (
+                self.previews._terminal_error or time.monotonic() >= deadline
+            ):
+                return self._json({"error": "Jetson screen unavailable"}, status_code=503)
         generation = first_item.generation_key
 
         def frames():

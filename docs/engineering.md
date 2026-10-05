@@ -53,6 +53,12 @@ so adding a viewer increases network/socket work but does not add another model
 owner or JPEG encoder. Status remains a cheap serial 1 Hz request and hidden
 pages stop their page-specific polling.
 
+LCD reads the physical X11 display in the remote service, on demand. One worker
+captures and encodes each screen image for all viewers; it never runs inference
+or rebuilds the terminal UI. Closing LCD stops capture after its short demand lease.
+The [device check](../jetson/receipts/lcd-stream-20261005.json) records readability,
+capture cost and simultaneous camera/LCD delivery.
+
 ## Hot-path rules
 
 ### Always process fresh camera pairs

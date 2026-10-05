@@ -17,7 +17,7 @@ export function CameraPreview({
   emptyLabel,
   resetKey,
 }: {
-  slot: "A" | "B";
+  slot: "A" | "B" | "TERMINAL";
   active: boolean;
   role?: string;
   showCaption?: boolean;
@@ -95,13 +95,13 @@ export function CameraPreview({
   return (
     <figure className={`camera-preview ${className}`.trim()}>
       <div className="camera-image-wrap">
-        {displaySrc ? <img src={displaySrc} alt={`Camera ${slot} preview`} /> : <div className="camera-empty">{displayEmpty}</div>}
+        {displaySrc ? <img src={displaySrc} alt={slot === "TERMINAL" ? "Jetson screen" : `Camera ${slot} preview`} /> : <div className="camera-empty">{displayEmpty}</div>}
         {!supplied && displaySrc && unavailable && <div className="camera-stale" role="status">Reconnecting - showing last frame</div>}
         {!unavailable && notice && <div className="camera-notice" role="status">{notice}</div>}
       </div>
       {showCaption && (
         <figcaption>
-          <span>Camera {slot}</span>
+          <span>{slot === "TERMINAL" ? "LCD" : `Camera ${slot}`}</span>
           <span>{displayStatus}</span>
         </figcaption>
       )}

@@ -172,8 +172,8 @@ class RemotePreviewStreamReader:
     def __init__(self, base_url: str, slot_id: str, *, token: str = "") -> None:
         self.base_url = normalize_remote_url(base_url)
         self.slot_id = str(slot_id).upper()
-        if self.slot_id not in {"A", "B"}:
-            raise ValueError("preview slot_id must be A or B")
+        if self.slot_id not in {"A", "B", "TERMINAL"}:
+            raise ValueError("preview slot_id must be A, B or TERMINAL")
         self.token = str(token or "")
         self._parsed = urlsplit(self.base_url)
         self._latest: PreviewFrame | None = None

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { apiGet, getLaunchConfig, openLcdWindow, sendControl, serviceAction, setConnection } from "./api";
+import { apiGet, getLaunchConfig, sendControl, serviceAction, setConnection } from "./api";
 import { CameraPreview } from "./components/CameraPreview";
 import { Switch } from "./components/Controls";
 import { record, text } from "./lib/data";
@@ -39,6 +39,7 @@ export default function App() {
   const [connectionReady, setConnectionReady] = useState(false);
   const [connectionRevision, setConnectionRevision] = useState(0);
   const [connectionOpen, setConnectionOpen] = useState(false);
+  const [lcdOpen, setLcdOpen] = useState(false);
   const [serviceWorking, setServiceWorking] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [overlayOverrides, setOverlayOverrides] = useState<Partial<Record<OverlayName, boolean>>>({});
@@ -50,6 +51,7 @@ export default function App() {
   const overlayRequestId = useRef<Record<OverlayName, number>>({ boxes: 0, pose: 0, labels: 0 });
   const recordingRequestId = useRef(0);
   const connectionGeneration = useRef(0);
+  const lcdDialog = useRef<HTMLDialogElement>(null);
   const [recordingOpenRequest, setRecordingOpenRequest] = useState<RecordingOpenRequest | null>(null);
   const [recordingPreviewHost, setRecordingPreviewHost] = useState<HTMLDivElement | null>(null);
 
@@ -58,6 +60,10 @@ export default function App() {
     document.addEventListener("visibilitychange", update);
     return () => document.removeEventListener("visibilitychange", update);
   }, []);
+
+  useEffect(() => {
+    if (lcdOpen && lcdDialog.current && !lcdDialog.current.open) lcdDialog.current.showModal();
+  }, [lcdOpen]);
 
   useEffect(() => {
     let cancelled = false;
@@ -230,12 +236,6 @@ export default function App() {
           <Switch checked={activeOverlayChecked("pose")} onChange={(value) => setActiveOverlay("pose", value)} label="Pose" disabled={page !== "recordings" && !running} />
           <Switch checked={activeOverlayChecked("labels")} onChange={(value) => setActiveOverlay("labels", value)} label="Names" disabled={page !== "recordings" && !running} />
         </div>
-        <div className="rail-foot">
-          <button className="connection-button" onClick={() => setConnectionOpen(true)}>
-            <span className={`status-dot ${status ? "good" : statusError ? "bad" : "idle"}`} />
-            <span><strong>{status ? "Jetson connected" : "Connection"}</strong><small>{connection.remoteUrl.replace(/^https?:\/\//, "") || "Not configured"}</small></span>
-          </button>
-        </div>
       </aside>
 
       <div className="app-main">
@@ -246,11 +246,11 @@ export default function App() {
             ))}
           </nav>
           <div className="topbar-actions">
-            <button className="topbar-button" onClick={() => void openLcdWindow()}>LCD</button>
-            <div className="topbar-state" title={statusError || undefined}>
+            <button className={`topbar-button ${lcdOpen ? "active" : ""}`} aria-haspopup="dialog" aria-expanded={lcdOpen} onClick={() => setLcdOpen((prev) => !prev)}>LCD</button>
+            <button className="topbar-state" aria-label="Connection settings" title={statusError || "Connection settings"} onClick={() => setConnectionOpen(true)}>
               <span className={`status-dot ${running ? "good" : status ? "warn" : "bad"}`} />
               <span>{running ? "Running" : status ? text(status.state, "Idle") : "Offline"}</span>
-            </div>
+            </button>
             <details className="engine-menu">
               <summary>Engine</summary>
               <div className="popover-menu">
@@ -306,6 +306,24 @@ export default function App() {
             <div className="modal-actions">{connectionReady && <button type="button" className="secondary-button" onClick={() => setConnectionOpen(false)}>Cancel</button>}<button className="primary-button" type="submit">Connect</button></div>
           </form>
         </div>
+      )}
+
+      {lcdOpen && (
+        <dialog ref={lcdDialog} className="lcd-modal" aria-label="Jetson screen" onClose={() => setLcdOpen(false)} onClick={(event) => { if (event.target === event.currentTarget) setLcdOpen(false); }}>
+          <header className="lcd-modal-header">
+            <span>LCD</span>
+            <button type="button" className="text-button" onClick={() => setLcdOpen(false)}>Close</button>
+          </header>
+          <div className="lcd-modal-body">
+            <CameraPreview
+              slot="TERMINAL"
+              active={lcdOpen && visible}
+              role="Jetson screen"
+              showCaption={false}
+              resetKey={connectionRevision}
+            />
+          </div>
+        </dialog>
       )}
 
       {toast && <div className="toast" role="status">{toast}</div>}

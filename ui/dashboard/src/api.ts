@@ -187,7 +187,7 @@ function u64(view: DataView, offset: number): number {
 }
 
 export async function streamPreview(
-  slot: "A" | "B",
+  slot: "A" | "B" | "TERMINAL",
   signal: AbortSignal,
   onFrame: (packet: PreviewPacket) => void,
 ): Promise<void> {
@@ -365,9 +365,3 @@ export const setRecordingPassageIdentity = (
   event_id: eventId,
   identity_label: identityLabel,
 });
-
-export async function openLcdWindow(): Promise<void> {
-  const url = new URL(window.location.href);
-  url.searchParams.set("window", "lcd");
-  window.open(url.toString(), "smartcampus_lcd", "width=600,height=1024,resizable=no,scrollbars=no");
-}

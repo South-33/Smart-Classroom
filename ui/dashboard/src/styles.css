@@ -45,7 +45,7 @@ p { margin-top: 0; }
 /* Shell: cameras are persistent context; navigation is not. */
 .app-shell {
   display: grid;
-  grid-template-columns: clamp(560px, 36vw, 680px) minmax(0, 1fr);
+  grid-template-columns: min(clamp(480px, calc((100vh - 160px) * 8 / 9 + 24px), 750px), 44vw) minmax(0, 1fr);
   width: 100%;
   height: 100%;
   background: var(--paper);
@@ -53,19 +53,30 @@ p { margin-top: 0; }
 .camera-rail {
   min-width: 0;
   min-height: 0;
+  height: 100%;
   padding: 12px;
   background: #e8e8e4;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 8px;
   border-right: 1px solid #cdcdc7;
+  overflow: hidden;
 }
-.camera-stack { display: grid; gap: 12px; }
-.camera-preview { margin: 0; min-width: 0; }
+.camera-stack {
+  min-height: 0;
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+}
+.camera-preview { margin: 0; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 .camera-image-wrap {
   position: relative;
   background: #10100f;
   aspect-ratio: 16 / 9;
+  width: 100%;
+  height: auto;
   display: grid;
   place-items: center;
   overflow: hidden;
@@ -90,26 +101,10 @@ p { margin-top: 0; }
   justify-content: space-between;
   gap: 8px;
   padding: 8px 2px;
+  margin-top: auto;
 }
 .rail-overlays .switch-row { gap: 5px; font-size: 11px; }
 .rail-overlays .switch { transform: scale(.88); transform-origin: right center; }
-.rail-foot { margin-top: auto; padding-top: 8px; }
-.connection-button {
-  border: 0;
-  background: transparent;
-  padding: 7px 2px;
-  display: grid;
-  grid-template-columns: 10px minmax(0,1fr);
-  align-items: center;
-  gap: 8px;
-  text-align: left;
-  width: 100%;
-  cursor: pointer;
-}
-.connection-button strong,
-.connection-button small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.connection-button strong { font-size: 11px; font-weight: 650; }
-.connection-button small { color: var(--muted); font-size: 11px; margin-top: 2px; }
 .status-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #aaa; }
 .status-dot.good { background: var(--good); }
 .status-dot.warn { background: #b17c24; }
@@ -141,6 +136,8 @@ p { margin-top: 0; }
 .topnav button.active { color: var(--ink); border-bottom-color: var(--ink); }
 .topbar-actions { display: flex; align-items: center; height: 100%; gap: 3px; }
 .topbar-state { display: flex; align-items: center; gap: 7px; height: 100%; padding: 0 9px; color: var(--muted); font-size: 11px; }
+button.topbar-state { border: 0; background: transparent; cursor: pointer; }
+button.topbar-state:hover { color: var(--ink); background: var(--soft); }
 .topbar-button,
 .engine-menu > summary {
   list-style: none;
@@ -1656,16 +1653,11 @@ input::placeholder { color: #a1a19b; }
 .modal-actions { display: flex; justify-content: flex-end; gap: 7px; margin-top: 22px; }
 .toast { position: fixed; right: 20px; bottom: 18px; z-index: 220; background: #242422; color: #fff; padding: 10px 13px; font-size: 11px; max-width: 400px; box-shadow: 0 10px 25px rgba(20,20,18,.15); }
 
-@media (max-width: 1700px) {
-}
-
 @media (max-width: 1500px) {
-  .app-shell { grid-template-columns: 500px minmax(0,1fr); }
   .topnav button { padding-left: 8px; padding-right: 8px; font-size: 11px; }
 }
 
 @media (max-width: 1280px) {
-  .app-shell { grid-template-columns: 420px minmax(0,1fr); }
   .page { width: calc(100% - 32px); }
   .topnav button { padding-left: 8px; padding-right: 8px; font-size: 11px; }
   .pipeline-grid { grid-template-columns: repeat(4,1fr); }
@@ -1680,7 +1672,8 @@ input::placeholder { color: #a1a19b; }
   .camera-rail { padding: 8px; }
   .topbar { padding-left: 10px; padding-right: 8px; }
   .topnav button { padding-left: 6px; padding-right: 6px; font-size: 11px; }
-  .topbar-state { display: none; }
+  .topbar-state { padding: 0 6px; }
+  .topbar-state span:last-child { display: none; }
   .pipeline-grid { grid-template-columns: repeat(3,1fr); }
   .resource-grid { grid-template-columns: repeat(2,1fr); }
   .enrollment-workspace { grid-template-columns: 250px minmax(0,1fr); }
@@ -2399,37 +2392,45 @@ day-first roster ----------------------------------- */
   padding: 0;
 }
 
-.camera-rail.recording-rail { gap: 10px; }
+.camera-rail.recording-rail { gap: 8px; }
 .recording-rail-host {
   min-width: 0;
   min-height: 0;
   flex: 1 1 auto;
-  overflow-y: auto;
-  overflow-x: hidden;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
-.recording-rail-preview { min-width: 0; display: grid; gap: 10px; }
-.recording-rail-preview .recording-gap-notice { margin: 0; }
+.recording-rail-preview {
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow: hidden;
+}
+.recording-rail-preview .recording-gap-notice {
+  margin: 0;
+  flex: 0 0 auto;
+}
 .recording-rail-playback {
+  flex: 0 0 auto;
   border: 1px solid #d8d8d3;
   background: #f7f7f4;
 }
-.recording-rail-context {
-  min-height: 42px;
-  padding: 7px 8px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  border-bottom: 1px solid #dededa;
+.recording-rail-playback .recording-playback-bar {
+  min-height: 36px;
+  padding: 4px 8px;
 }
-.recording-rail-context > span { min-width: 0; }
-.recording-rail-context strong,
-.recording-rail-context small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.recording-rail-context strong { font-size: 10px; font-weight: 650; }
-.recording-rail-context small { margin-top: 2px; color: #85857f; font-size: 8.5px; }
-.recording-rail-playback .recording-playback-bar { min-height: 38px; padding: 5px 7px; }
-.recording-rail-playback .recording-timeline-panel { padding: 6px 8px 7px; }
-.recording-rail-playback .recording-timeline-legend { gap: 9px; }
+.recording-rail-playback .recording-timeline-panel {
+  padding: 5px 8px 6px;
+}
+.recording-rail-playback .recording-timeline-legend {
+  gap: 9px;
+  margin-top: 3px;
+}
 .recording-rail-empty {
   min-height: 170px;
   display: grid;
@@ -2441,6 +2442,45 @@ day-first roster ----------------------------------- */
   font-size: 9px;
 }
 .recording-rail-empty strong { color: #343431; font-size: 11px; }
+
+.lcd-modal {
+  margin: auto;
+  padding: 0;
+  background: #141414;
+  border: 1px solid #333330;
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.5);
+  flex-direction: column;
+  width: min(420px, calc((92dvh - 40px) * 9 / 16));
+  max-height: 92dvh;
+  max-width: 90vw;
+  overflow: hidden;
+}
+.lcd-modal[open] { display: flex; }
+.lcd-modal::backdrop { background: rgba(10, 10, 10, .72); }
+.lcd-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 14px;
+  background: #1c1c1b;
+  border-bottom: 1px solid #2e2e2c;
+  color: #dcdcd6;
+  font-size: 12px;
+  font-weight: 650;
+}
+.lcd-modal-body {
+  background: #000;
+  overflow: hidden;
+}
+.lcd-modal .camera-image-wrap {
+  width: 100%;
+  height: 100%;
+  aspect-ratio: 9 / 16;
+}
+.topbar-button.active {
+  background: var(--ink);
+  color: #fff;
+}
 
 @media (max-width: 1200px) {
   .attendance-calendar-day { height: 44px; padding: 4px; }
