@@ -1316,6 +1316,51 @@ def _calibration_frames(example: SceneCrossingExample) -> tuple[SceneCrossingFra
             example.people.unbind(), example.people_mask.unbind(), example.camera_meta.unbind(), strict=True))
 
 
+class _CalibrationSupportCapture(SceneCrossingSettlement):
+    """Prepare score-independent count transitions through their live owner."""
+
+    def __init__(self, *, run_id: str) -> None:
+        super().__init__(run_id=run_id, thresholds=((0.5, 0.5), (0.5, 0.5)),
+                         peak_prominence=0.0)
+        self.transitions: list[dict[str, Any]] = []
+
+    def _append_support_edge(self, **kwargs: Any) -> None:
+        self.transitions.append(dict(kwargs))
+        super()._append_support_edge(**kwargs)
+
+
+def _calibration_support_steps(
+    example: SceneCrossingExample,
+    frames: Sequence[SceneCrossingFrame],
+) -> tuple[tuple[float, tuple[dict[str, Any], ...]], ...]:
+    if example.endpoint_edges and len(example.endpoint_edges) != len(frames):
+        raise ValueError("calibration frames and lifecycle edges must align")
+    capture = _CalibrationSupportCapture(run_id=example.world_id)
+    steps = []
+    for index, frame in enumerate(frames):
+        if example.endpoint_edges:
+            capture._record_support_endpoint_lifecycle(example.endpoint_edges[index])
+        capture.transitions.clear()
+        capture._record_support(frame)
+        steps.append((float(frame.timestamp_ms), tuple(capture.transitions)))
+    return tuple(steps)
+
+
+class _PreparedCalibrationSettlement(SceneCrossingSettlement):
+    """Reuse prepared transitions; pairing, capacity and settlement stay live."""
+
+    def __init__(self, *, support_steps, **kwargs: Any) -> None:
+        super().__init__(**kwargs)
+        self._support_steps = iter(support_steps)
+
+    def _record_support(self, frame: SceneCrossingFrame) -> None:
+        timestamp_ms, transitions = next(self._support_steps)
+        if timestamp_ms != float(frame.timestamp_ms):
+            raise ValueError("prepared calibration support clock differs from frames")
+        for transition in transitions:
+            self._append_support_edge(**transition)
+
+
 def _events_for_logits(
     example: SceneCrossingExample,
     event_logits: torch.Tensor,
@@ -1324,16 +1369,23 @@ def _events_for_logits(
     peak_prominence: float,
     frames: Sequence[SceneCrossingFrame] | None = None,
     probabilities=None,
+    support_steps=None,
 ) -> tuple[SettledEvent, ...]:
     """Replay cached neural scores through production counting and settlement."""
     frames = _calibration_frames(example) if frames is None else frames
     probabilities = torch.sigmoid(event_logits.detach().cpu()).tolist() if probabilities is None else probabilities
     if len(frames) != len(probabilities) or (example.endpoint_edges and len(example.endpoint_edges) != len(frames)):
         raise ValueError("calibration frames, scores and lifecycle edges must align")
-    settlement = SceneCrossingSettlement(run_id=example.world_id, thresholds=thresholds,
-                                        peak_prominence=peak_prominence)
+    if support_steps is None:
+        settlement = SceneCrossingSettlement(run_id=example.world_id, thresholds=thresholds,
+                                            peak_prominence=peak_prominence)
+    else:
+        if len(support_steps) != len(frames):
+            raise ValueError("prepared calibration support must match frames")
+        settlement = _PreparedCalibrationSettlement(support_steps=support_steps,
+            run_id=example.world_id, thresholds=thresholds, peak_prominence=peak_prominence)
     for index, (frame, scores) in enumerate(zip(frames, probabilities, strict=True)):
-        if example.endpoint_edges:
+        if example.endpoint_edges and support_steps is None:
             settlement._record_support_endpoint_lifecycle(example.endpoint_edges[index])
         settlement.settle_frame(frame, scores)
     if frames:
@@ -1349,6 +1401,7 @@ def _evaluate_logits(
     peak_prominence: float,
     frames_rows=None,
     probability_rows=None,
+    support_steps_rows=None,
 ) -> dict[str, Any]:
     if len(examples) != len(logits_rows):
         raise ValueError("scene crossing example/logit counts differ")
@@ -1365,6 +1418,7 @@ def _evaluate_logits(
                 peak_prominence=peak_prominence,
                 frames=None if frames_rows is None else frames_rows[index],
                 probabilities=None if probability_rows is None else probability_rows[index],
+                support_steps=None if support_steps_rows is None else support_steps_rows[index],
             )
         )
         truth.extend(example.truth_events)
@@ -1407,6 +1461,8 @@ def select_decoder(
     rows: list[dict[str, Any]] = []
     frames_rows = [_calibration_frames(example) for example in examples]
     probability_rows = [torch.sigmoid(logits).tolist() for logits in logits_rows]
+    support_steps_rows = [_calibration_support_steps(example, frames)
+        for example, frames in zip(examples, frames_rows, strict=True)]
     primary_options = (0.25, 0.35, 0.45, 0.55, 0.65, 0.75)
     overflow_options = (0.35, 0.45, 0.55, 0.65, 0.75)
     prominence_options = (0.0, 0.05, 0.10, 0.15, 0.20, 0.25, 0.30)
@@ -1426,6 +1482,7 @@ def select_decoder(
                     peak_prominence=peak_prominence,
                     frames_rows=frames_rows,
                     probability_rows=probability_rows,
+                    support_steps_rows=support_steps_rows,
                 )
                 confusion = metrics["confusion"]
                 rows.append(

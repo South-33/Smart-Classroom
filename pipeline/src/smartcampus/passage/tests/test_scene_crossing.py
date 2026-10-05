@@ -2184,6 +2184,7 @@ def test_calibration_replays_live_settlement_and_cache_preserves_endpoints(tmp_p
     from smartcampus.passage.training.worlds import Actor
     from smartcampus.passage.training.scene_crossing import (
         _example_for_item, _example_to_cache, _example_from_cache, _events_for_logits,
+        _calibration_frames, _calibration_support_steps,
     )
     from smartcampus.passage.training.train import samples_for_world
     from smartcampus.passage.training.runtime_replay import replay_runtime_tape, settled_events_from_snapshot
@@ -2212,5 +2213,86 @@ def test_calibration_replays_live_settlement_and_cache_preserves_endpoints(tmp_p
     live = tuple(settled_events_from_snapshot(replay_runtime_tape(runtime, build.tape), stream_id=world.world_id))
     calibrated = _events_for_logits(cached, logits, thresholds=runtime.thresholds,
                                    peak_prominence=runtime.peak_prominence)
+    frames = _calibration_frames(cached)
+    prepared = _events_for_logits(cached, logits, thresholds=runtime.thresholds,
+        peak_prominence=runtime.peak_prominence, frames=frames,
+        support_steps=_calibration_support_steps(cached, frames))
     assert len(live) == 1
-    assert calibrated == live
+    assert prepared == calibrated == live
+
+
+@pytest.mark.parametrize("source_vx", [0.0, 2.0])
+def test_prepared_calibration_keeps_endpoint_veto_and_masked_source(source_vx: float) -> None:
+    from dataclasses import replace
+    from smartcampus.passage.training.scene_crossing import (
+        _calibration_frames, _calibration_support_steps, _events_for_logits,
+    )
+
+    timestamps = torch.arange(0, 5_000, 50, dtype=torch.float64)
+    count_rows = []
+    endpoints = []
+    for timestamp in timestamps.tolist():
+        inside = 1 + int(timestamp >= 1_100)
+        outside = int(timestamp < 900 or timestamp >= 2_000)
+        count_rows.append([[1, 1, 0, inside / MAX_PEOPLE], [1, 1, 0, outside / MAX_PEOPLE]])
+        edges = []
+        if timestamp == 900:
+            edge = _endpoint_lifecycle_edge(kind="loss", camera_role="outside",
+                track_id=1, timestamp_ms=timestamp)
+            edges.append(replace(edge, snapshot=replace(edge.snapshot, vx_750=source_vx)))
+        if timestamp == 1_500:
+            edges.extend((_endpoint_lifecycle_edge(kind="loss", camera_role="inside",
+                track_id=2, timestamp_ms=timestamp),
+                _endpoint_lifecycle_edge(kind="birth", camera_role="inside",
+                track_id=3, timestamp_ms=timestamp)))
+        endpoints.append(tuple(edges))
+    example = SceneCrossingExample(world_id="prepared-endpoints", family="test",
+        timestamps_ms=timestamps, people=torch.zeros(len(timestamps), 2, MAX_PEOPLE, PERSON_DIM),
+        people_mask=torch.zeros(len(timestamps), 2, MAX_PEOPLE, dtype=torch.bool),
+        camera_meta=torch.tensor(count_rows), event_labels=torch.zeros(len(timestamps), 2, 2),
+        event_supervision_mask=torch.ones(len(timestamps), 2, 2), truth_events=(),
+        observable_event_keys=frozenset(), endpoint_edges=tuple(endpoints))
+    logits = torch.full_like(example.event_labels, -10.0)
+    logits[34, DIRECTIONS.index("entry"), 0] = 10.0
+    logits[44, DIRECTIONS.index("exit"), 0] = 10.0
+    frames = _calibration_frames(example)
+    steps = _calibration_support_steps(example, frames)
+    arguments = dict(thresholds=((0.5, 0.5), (0.5, 0.5)), peak_prominence=0.25, frames=frames)
+    ordinary = _events_for_logits(example, logits, **arguments)
+    prepared = _events_for_logits(example, logits, support_steps=steps, **arguments)
+    assert prepared == ordinary
+    assert [event.direction for event in prepared] == (["entry", "exit"] if source_vx == 0 else ["exit"])
+
+
+def test_prepared_calibration_keeps_counterflow_and_capacity_after_queue_wrap() -> None:
+    from smartcampus.passage.training.scene_crossing import (
+        _calibration_frames, _calibration_support_steps, _events_for_logits,
+    )
+
+    timestamps = torch.arange(0, 40_000, 50, dtype=torch.float64)
+    counts = []
+    for timestamp in timestamps.tolist():
+        if timestamp < 30_000:
+            inside = outside = int((timestamp // 50) % 2)
+        else:
+            inside = 2 if timestamp < 31_000 else 0
+            outside = 0 if timestamp < 31_200 else 2
+        counts.append([[1, 1, 0, inside / MAX_PEOPLE], [1, 1, 0, outside / MAX_PEOPLE]])
+    example = SceneCrossingExample(world_id="prepared-capacity", family="test",
+        timestamps_ms=timestamps, people=torch.zeros(len(timestamps), 2, MAX_PEOPLE, PERSON_DIM),
+        people_mask=torch.zeros(len(timestamps), 2, MAX_PEOPLE, dtype=torch.bool),
+        camera_meta=torch.tensor(counts), event_labels=torch.zeros(len(timestamps), 2, 2),
+        event_supervision_mask=torch.ones(len(timestamps), 2, 2), truth_events=(),
+        observable_event_keys=frozenset())
+    logits = torch.full_like(example.event_labels, -10.0)
+    logits[638, DIRECTIONS.index("exit"), :] = 10.0
+    # No new count edges corroborate these opposites; the live counterflow
+    # fallback must retain them after earlier support has been consumed.
+    logits[700, :, 0] = 10.0
+    frames = _calibration_frames(example)
+    arguments = dict(thresholds=((0.5, 0.5), (0.5, 0.5)), peak_prominence=0.25, frames=frames)
+    ordinary = _events_for_logits(example, logits, **arguments)
+    prepared = _events_for_logits(example, logits,
+        support_steps=_calibration_support_steps(example, frames), **arguments)
+    assert prepared == ordinary
+    assert [event.direction for event in prepared] == ["exit", "exit", "entry", "exit"]
