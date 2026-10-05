@@ -719,6 +719,12 @@ def test_prepared_detector_frames_restore_tracks_to_original_pixels() -> None:
 
     assert result.person_tracks[0].bbox == (0, 0, 1920, 1080)
     assert np.allclose(backend.last_detection_records[0][0][:4], (0.0, 0.0, 1920.0, 1080.0))
+    backend.forensic_trace_enabled = False
+    recorded = backend.track_frames([raw], detector_frames=[prepared])[0]
+    assert backend.last_detection_records == ([],)
+    assert recorded.detection_rows is not None
+    assert recorded.detection_rows.shape == (1, 6)
+    assert recorded.detection_frame_shape == prepared.shape[:2]
 
 
 def test_fasttrack_does_not_receive_image_pixels() -> None:

@@ -188,9 +188,13 @@ def test_full_frame_pose_runs_for_small_far_tracked_person() -> None:
         appearance_encoder = None
         detector_max_side = 640
         last_prepared_model_input = None
+        detection_rows = np.asarray([[100, 100, 140, 180, .88, 0]], dtype=np.float32)
 
         def track_frames(self, frames, *, stream_indices=None, detector_frames=None, **_kwargs):
-            return [BatchedTrackResult(person_tracks=[], detector_imgsz=(384, 640))]
+            return [BatchedTrackResult(
+                person_tracks=[], detector_imgsz=(384, 640),
+                detection_rows=self.detection_rows, detection_frame_shape=(384, 640),
+            )]
 
     class PoseRunner:
         backend_name = "yolo_pose_frame"
@@ -227,3 +231,5 @@ def test_full_frame_pose_runs_for_small_far_tracked_person() -> None:
 
     assert runner.calls == 1
     assert [track.track_id for track in result[0].person_tracks] == [7]
+    assert result[0].detection_rows is tracker.base.detection_rows
+    assert result[0].detection_frame_shape == (384, 640)

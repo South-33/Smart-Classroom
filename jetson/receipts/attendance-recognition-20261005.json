@@ -36,6 +36,60 @@
     "native_eye_spacing_cutoff_px": 20,
     "cutoff_changed": false
   },
+  "capture_followup": {
+    "changes": [
+      "Reuse decoded detector rows and retain every Passage tracker input, including tracks excluded from face recognition.",
+      "Preserve native face-quality measurements, candidate and runner-up scores, PAD evidence and the source frame of the last match.",
+      "Bind effective inference policies and configuration/engine hashes once per recording session.",
+      "Keep sampled stage timings, queues, exposure decisions and Passage lag/drops in existing health telemetry without identity data.",
+      "Frozen anonymous review observations retain detector rows and availability after disposable pixels are deleted."
+    ],
+    "validation": {
+      "python_passed": 417,
+      "python_skipped": 1,
+      "warnings": "Three existing TorchScript deprecation warnings during installed model replay.",
+      "normalized_payload_hashes_verified": 15,
+      "deployed_dashboard_asset": "index-CvvSGdEk.js",
+      "jetson_services": "passed",
+      "jetson_camera_fps_at_final_engine_restart": 30.0,
+      "recorder_schedule_preserved": true,
+      "telemetry_fields_observed": true,
+      "new_recordings_checked": [
+        "20261005_162125_8643ca07",
+        "20261005_162155_24238c13"
+      ],
+      "paired_run_ids_agree": true,
+      "native_detection_rows_observed": true,
+      "source_dimensions": [1920, 1080]
+    },
+    "historical_attendance_audit": {
+      "retained_dates_checked": 13,
+      "journal_reads_complete": true,
+      "restored_older_anonymous_model_events": 370,
+      "additional_recoverable_named_observations_before_today": 0,
+      "today_additional_recording_derived_inside_observations": 2,
+      "method": "Read the existing attendance journal and source-bound recording evidence through the owned merge. The two current-day observations are read-derived, not imported into SQLite. No new image identification or anonymous-to-name assignment."
+    },
+    "reported_episode_checks": [
+      {
+        "session_id": "20261005_142544_22d3aa78",
+        "saved_anonymous_entry_predictions": 4,
+        "accepted_inside_observation_for_reported_outside_label": false
+      },
+      {
+        "session_id": "20261005_150258_9218a52b",
+        "saved_anonymous_entry_predictions": 0,
+        "both_cameras_available": true,
+        "paired_bottom_contact_present": true,
+        "accepted_inside_observation_for_reported_outside_label": false
+      }
+    ],
+    "limits": [
+      "Movement predictions and bottom-contact candidates are not visually verified crossing truth.",
+      "The older recordings do not retain enough match/crop diagnostics to establish their exact face acceptance veto.",
+      "Live checks confirm payload capture and healthy operation, not recognition accuracy or busy-scene performance guarantees."
+    ]
+  },
   "limits": [
     "Live health checks are not a controlled throughput comparison or an identity accuracy benchmark.",
     "The original missed-label recording omitted match margins and rejection reasons. It cannot establish the exact acceptance veto retrospectively.",

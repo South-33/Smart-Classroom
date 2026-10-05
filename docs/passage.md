@@ -206,6 +206,11 @@ Across a native `powershell -File` boundary, raw JSON quotes can be stripped; us
 
 The Jetson recorder owns original footage retention. Review saves do not delete that archive. Local review videos are disposable; saved labels and source-bound non-pixel observations are durable locally and on the Jetson. The single committed `passage_current_real_benchmark.json` manifest selects active evaluation evidence. Do not keep parallel label inventories or duplicate benchmark videos.
 
+Frozen observations also retain native detector rows and camera availability when
+recorded, so tracker/perception failures can be replayed after pixels expire. They
+preserve every tracker input to Passage; face duplicate suppression must not remove
+those inputs. Identity candidates and enrollment vectors remain excluded.
+
 Aggregate claims require candidate predictions hidden before truth, candidate-blind selection provenance and at least 10 FPS source footage. Lower-rate or uncertain-provenance cases remain useful diagnostics without aggregate metrics. Audit checks binding, not the visual correctness of a label. A reviewer's same-person grouping is truth evidence, never an extra runtime identity input.
 
 Keep current weights and useful synthetic mechanisms. Remove rejected outputs after recording their lesson; Git history owns retired results. Temporary probes belong under `output/passage/scratch/` and should be cleaned when finished.

@@ -74,15 +74,33 @@ RECORDING_TRACK_FIELDS = (
     "decision_label",
     "decision_score",
     "decision_reason",
+    "candidate_label",
+    "candidate_score",
+    "second_candidate_label",
+    "second_candidate_score",
     "candidate_margin",
+    "match_frame_index",
     "face_bbox",
+    "metering_face_bbox",
     "face_age_frames",
+    "face_confidence",
+    "face_blur_score",
+    "face_brightness_score",
+    "face_quality_score",
+    "face_quality_metrics",
     "face_checks",
     "face_rejection_reason",
     "passage_identity",
     "appearance_identity",
+    "appearance_recovery_candidate",
     "pad_status",
+    "pad_checks",
+    "pad_live_score",
+    "pad_spoof_score",
+    "pad_device_overlap",
+    "pad_device_class",
     "pose_keypoints",
+    "pose_direction",
     "track_association",
 )
 
@@ -1808,6 +1826,11 @@ class AutomaticRecorder:
         passage_provenance = self._passage_provenance(status)
         if passage_provenance:
             metadata["passage"] = passage_provenance
+        health = status.get("health")
+        health = health if isinstance(health, Mapping) else {}
+        inference = health.get("recording_evidence")
+        if isinstance(inference, Mapping):
+            metadata["inference"] = dict(inference)
         try:
             self.current_session = recorder.start(
                 camera_metadata=self._camera_metadata(status),

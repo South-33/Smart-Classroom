@@ -1000,6 +1000,10 @@ class DualPreviewRecorder:
                     if isinstance(value, int)
                 ],
             }
+        detections = metadata.get("detections")
+        if isinstance(detections, list):
+            # Native pixels; rows are [x1, y1, x2, y2, confidence, class_id].
+            payload["detections"] = detections
         return payload
 
     def _finish_manifest(self) -> None:

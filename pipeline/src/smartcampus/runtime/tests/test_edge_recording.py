@@ -76,6 +76,7 @@ def _recording_frame(
                 "active_track_ids": [99],
                 "lost_track_ids": [41],
             },
+            "detections": [[1, 2, 3, 4, .9, 0]],
         },
     )
 
@@ -124,6 +125,7 @@ def test_recorder_persists_frame_identity_and_availability_metadata(tmp_path, mo
             "active_track_ids": [99],
             "lost_track_ids": [41],
         },
+        "detections": [[1, 2, 3, 4, .9, 0]],
     }
     assert sample["B"]["recording_available"] is True
     assert "tracks" not in sample["A"]

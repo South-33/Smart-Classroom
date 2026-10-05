@@ -5451,6 +5451,9 @@ def freeze_recording_observations(session: Path, truth_path: Path, output_dir: P
                                   "engine_run_id": camera.get("engine_run_id"),
                                   "tracker_lifecycle": camera.get("tracker_lifecycle")},
                            "tracks": {slot: {"frame_index": count, "frame_size": stream["frame_size"], "tracks": tracks}}}
+                    for key in ("detections", "recording_available", "recording_unavailable_reason", "detector_signal"):
+                        if key in camera:
+                            row[slot][key] = camera[key]
                     handles[slot].write(json.dumps(row, separators=(",", ":")) + "\n")
                 count += 1
     finally:

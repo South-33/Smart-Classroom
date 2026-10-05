@@ -43,6 +43,7 @@ from smartcampus.runtime.recording_publish import (
 from smartcampus.runtime.recording_ipc import request_recording_pair
 from smartcampus.runtime.scheduler import FramePacket, LatestFrameScheduler
 from smartcampus.person.body_pose import estimate_pose_direction
+from smartcampus.types import PersonTrack
 from smartcampus.cameras.frame_lease import FrameLease
 from smartcampus.face.identity import EnrollmentRegistry, EnrollmentStore
 from jetson.services import soak as soak_jetson_stack
@@ -990,7 +991,7 @@ def test_recording_demand_skips_unused_work_and_keeps_exact_pair(tmp_path: Path)
     readers = {slot: RecordingStreamReader(slot, ipc_dir=tmp_path) for slot in ("A", "B")}
     source = np.arange(8 * 12 * 3, dtype=np.uint8).reshape(8, 12, 3)
     payload_calls = []
-    snapshot = SimpleNamespace(payload=lambda: payload_calls.append(1) or {"track_id": 7})
+    snapshot = SimpleNamespace(track_id=7, payload=lambda: payload_calls.append(1) or {"track_id": 7})
 
     def submit(index):
         released = [threading.Event(), threading.Event()]
@@ -1037,6 +1038,7 @@ def test_recording_metadata_is_built_on_publisher_thread(tmp_path: Path) -> None
     caller_thread = threading.get_ident()
     payload_threads: list[int] = []
     snapshot = SimpleNamespace(
+        track_id=7,
         payload=lambda: (
             payload_threads.append(threading.get_ident())
             or {"track_id": 7}
@@ -1082,6 +1084,46 @@ def test_recording_metadata_is_built_on_publisher_thread(tmp_path: Path) -> None
         assert payload_threads and payload_threads[0] != caller_thread
     finally:
         publisher.close()
+
+
+def test_recording_preserves_detector_rows_and_tracks_excluded_from_face_id(tmp_path: Path) -> None:
+    from smartcampus.runtime.recording_ipc import RecordingStreamReader
+
+    publisher = RecordingPublisher(("A",), ipc_dir=tmp_path)
+    reader = RecordingStreamReader("A", ipc_dir=tmp_path)
+    rows = np.asarray([[10, 20, 50, 80, .9, 0]], dtype=np.float32)
+    before = rows.copy()
+    recognized = SimpleNamespace(
+        track_id=7,
+        payload=lambda: {"track_id": 7, "bbox": [60, 120, 300, 480], "is_known": True},
+    )
+    excluded = PersonTrack(9, (70, 130, 290, 470), .85, pose_keypoints=((1, 2, .9),))
+    request_recording_pair(tmp_path)
+    publisher.start()
+    try:
+        publisher.submit(RecordingPublishItem(
+            "A", 42, 1.0, np.zeros((18, 32, 3), dtype=np.uint8), (1920, 1080),
+            (recognized,), person_tracks=(PersonTrack(7, (60, 120, 300, 480), .9), excluded),
+            detection_rows=rows, detection_frame_shape=(180, 320),
+        ))
+        deadline = time.monotonic() + 1.0
+        saved = reader.read()
+        while saved is None and time.monotonic() < deadline:
+            time.sleep(.01)
+            saved = reader.read()
+        assert saved is not None
+        np.testing.assert_allclose(saved.metadata["detections"][0], [60, 120, 300, 480, .9, 0])
+        np.testing.assert_array_equal(rows, before)
+        tracks = saved.metadata["tracks"]
+        assert [track["track_id"] for track in tracks] == [7, 9]
+        assert tracks[0]["is_known"] is True
+        assert tracks[1]["bbox"] == list(excluded.bbox)
+        assert tracks[1]["pose_keypoints"] == [[1, 2, .9]]
+        assert "is_known" not in tracks[1] and "label" not in tracks[1]
+        assert tracks[1]["frame_index"] == 42
+    finally:
+        publisher.close()
+        reader.close()
 
 
 def test_recording_resize_runs_off_caller_thread_and_releases_frame_lease(tmp_path: Path) -> None:

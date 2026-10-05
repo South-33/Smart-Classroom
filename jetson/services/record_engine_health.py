@@ -67,6 +67,7 @@ def _stream_record(stream: Any) -> dict[str, Any]:
     exposure = stream.get("exposure")
     exposure = exposure if isinstance(exposure, dict) else {}
     return {
+        "source_frame_index": stream.get("frame_index"),
         "processed_fps_2s": processed.get("current_2s"),
         "processed_fps_30s": processed.get("current_30s"),
         "capture_fps_2s": capture.get("current_2s"),
@@ -93,11 +94,13 @@ def _stream_record(stream: Any) -> dict[str, Any]:
         "exposure": {
             key: exposure.get(f"adaptive_exposure_{key}")
             for key in (
-                "enabled", "control_name", "source", "measured_luma",
-                "target_luma", "exposure", "max_exposure",
+                "enabled", "control_name", "source", "decision", "error",
+                "raw_measured_luma", "measured_luma", "target_luma",
+                "exposure", "requested_exposure", "min_exposure", "max_exposure",
                 "shutter_exposure", "max_shutter_exposure",
                 "scene_clipped_fraction", "firmware_low_light_active",
                 "firmware_exposure", "firmware_shutter_exposure",
+                "write_in_flight", "stale_frames", "measurement_samples", "updates",
             )
         },
     }
@@ -154,6 +157,10 @@ def build_health_record(
     batch_wait = batch_wait if isinstance(batch_wait, dict) else {}
     passage_state = status.get("passage")
     passage_state = passage_state if isinstance(passage_state, dict) else {}
+    passage_worker = passage_state.get("worker")
+    passage_worker = passage_worker if isinstance(passage_worker, dict) else {}
+    anti_spoof = health.get("anti_spoof")
+    anti_spoof = anti_spoof if isinstance(anti_spoof, dict) else {}
     streams = status.get("streams")
     streams = streams if isinstance(streams, dict) else {}
     safe_streams = {
@@ -186,6 +193,9 @@ def build_health_record(
             "engine": {
                 "state": status.get("state"),
                 "pid": status.get("pid"),
+                "run_id": status.get("engine_run_id"),
+                "config_sha256": health.get("effective_config_sha256"),
+                "published_at_monotonic_ns": published_at_ns,
                 "uptime_seconds": health.get("uptime_seconds"),
                 "error_present": bool(status.get("error")),
             },
@@ -199,6 +209,38 @@ def build_health_record(
                 "batch_total_p95_ms_30s": batch_total.get("p95_30s"),
                 "batch_wait_p50_ms_30s": batch_wait.get("p50_30s"),
                 "passage_enabled": passage_state.get("enabled"),
+                "stages_ms": {
+                    label: {
+                        key: _metric_value(stages.get(name), key)
+                        for key in ("current_2s", "p50_30s", "p95_30s")
+                    }
+                    for label, name in (
+                        ("pose", "pose_decode_ms"),
+                        ("tracking", "tracking_ms"),
+                        ("face_preparation", "recognition_ms"),
+                        ("face_inference", "deferred_adaface_ms"),
+                        ("face_matching", "deferred_matching_ms"),
+                        ("anti_spoof", "anti_spoof_ms"),
+                        ("passage_submission", "passage_ms"),
+                    )
+                },
+                "face_queue": {
+                    key: anti_spoof.get(key)
+                    for key in ("pending", "approved_for_id")
+                },
+                "passage_worker": {
+                    **{
+                        key: passage_worker.get(key)
+                        for key in ("state", "queue_depth", "dropped_batches", "last_completed_age_seconds")
+                    },
+                    **{
+                        name: {
+                            key: _metric_value(passage_worker.get(name), key)
+                            for key in ("current_2s", "p50_30s", "p95_30s")
+                        }
+                        for name in ("compute_ms", "lag_ms")
+                    },
+                },
             },
             "resources": {
                 "memory_available_bytes": health.get("memory_available_bytes"),

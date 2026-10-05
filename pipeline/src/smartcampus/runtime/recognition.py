@@ -35,12 +35,14 @@ class IdentityEvidence:
     last_face_blur: float = 0.0
     last_face_brightness: float = 0.0
     last_face_quality: float | None = None
+    last_face_quality_metrics: dict[str, float | int | None] = field(default_factory=dict)
     last_face_rejection: str | None = None
     last_match_label: str | None = None
     last_match_score: float | None = None
     last_second_label: str | None = None
     last_second_score: float | None = None
     last_match_margin: float | None = None
+    last_match_frame_index: int | None = None
     pad_status: str = "untested"
     pad_checks: int = 0
     pad_last_live_score: float | None = None
@@ -100,6 +102,8 @@ class RecognitionSnapshot:
     pose_keypoints: PoseKeypoints | None
     pose_direction: str | None
     face_age_frames: int | None = None
+    face_quality_metrics: dict[str, float | int | None] = field(default_factory=dict)
+    match_frame_index: int | None = None
     appearance_identity_label: str | None = None
     appearance_identity_status: str | None = None
     appearance_identity_confidence: float | None = None
@@ -129,6 +133,7 @@ class RecognitionSnapshot:
             "second_candidate_label": self.second_candidate_label,
             "second_candidate_score": self.second_candidate_score,
             "candidate_margin": self.candidate_margin,
+            "match_frame_index": self.match_frame_index,
             "face_bbox": None if self.face_bbox is None else list(self.face_bbox),
             "metering_face_bbox": (
                 None if self.metering_face_bbox is None else list(self.metering_face_bbox)
@@ -137,6 +142,7 @@ class RecognitionSnapshot:
             "face_blur_score": self.face_blur_score,
             "face_brightness_score": self.face_brightness_score,
             "face_quality_score": self.face_quality_score,
+            "face_quality_metrics": dict(self.face_quality_metrics),
             "face_rejection_reason": self.face_rejection_reason,
             "face_checks": self.face_checks,
             "pad_status": self.pad_status,
@@ -1094,6 +1100,7 @@ class RecognitionPipeline:
                     face_path_metrics["scrfd_fallback_recovered"] += 1.0
 
             state.last_face_quality = quality.quality_score
+            state.last_face_quality_metrics = dict(quality.metrics)
             state.last_face_confidence = detection.confidence
             state.last_face_blur = detection.blur_score
             state.last_face_brightness = detection.brightness_score
@@ -1236,6 +1243,7 @@ class RecognitionPipeline:
             source_frame_shape=request.frame_shape,
         )
         state.last_face_quality = quality.quality_score
+        state.last_face_quality_metrics = dict(quality.metrics)
         state.last_face_confidence = detection.confidence
         state.last_face_blur = detection.blur_score
         state.last_face_brightness = detection.brightness_score
@@ -1454,6 +1462,7 @@ class RecognitionPipeline:
                 source_frame_shape=opportunity.frame_shape,
             )
             state.last_face_quality = quality.quality_score
+            state.last_face_quality_metrics = dict(quality.metrics)
             state.last_face_confidence = detection.confidence
             state.last_face_blur = detection.blur_score
             state.last_face_brightness = detection.brightness_score
@@ -1492,6 +1501,7 @@ class RecognitionPipeline:
         )
         state.last_match_label = match.best_label
         state.last_match_score = match.best_score
+        state.last_match_frame_index = candidate.frame_index
         state.last_second_label = match.second_label
         state.last_second_score = match.second_score
         state.last_match_margin = match.score_margin
@@ -1759,12 +1769,14 @@ class RecognitionPipeline:
             second_candidate_label=state.last_second_label,
             second_candidate_score=state.last_second_score,
             candidate_margin=state.last_match_margin,
+            match_frame_index=state.last_match_frame_index,
             face_bbox=state.last_face_bbox,
             metering_face_bbox=metering_face,
             face_confidence=state.last_face_confidence,
             face_blur_score=state.last_face_blur,
             face_brightness_score=state.last_face_brightness,
             face_quality_score=state.last_face_quality,
+            face_quality_metrics=dict(state.last_face_quality_metrics),
             face_rejection_reason=state.last_face_rejection,
             face_checks=state.face_checks,
             pad_status=state.pad_status,

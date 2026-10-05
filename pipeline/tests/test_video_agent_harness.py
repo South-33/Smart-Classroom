@@ -883,6 +883,8 @@ def test_saved_recorded_observations_benchmark_after_pixels_are_deleted(tmp_path
         row = {"sample_index": index, "tracks": {}}
         for slot, skew in (("A", 0), ("B", 5_000_000)):
             row[slot] = {"frame_index": 100 + index, "captured_at_ns": timestamp + skew,
+                         "detections": [[10, 12, 25, 38, .9, 0]],
+                         "recording_available": True,
                          "engine_run_id": "test-run", "tracker_lifecycle": {
                              "active_track_ids": [1], "lost_track_ids": []}}
             row["tracks"][slot] = {"frame_size": [96, 54], "tracks": [{
@@ -914,19 +916,22 @@ def test_saved_recorded_observations_benchmark_after_pixels_are_deleted(tmp_path
     assert frozen[11]["A"]["captured_at_ns"] == 3_375_000_000
     assert frozen[11]["A"]["frame_index"] == 11
     assert frozen[11]["A"]["source_frame_index"] == 111
+    assert frozen[11]["A"]["detections"] == [[10, 12, 25, 38, .9, 0]]
+    assert frozen[11]["A"]["recording_available"] is True
     assert frozen[11]["tracks"]["A"]["tracks"][0]["track_association"]["cost"] == .1
     audit = audit_installed_suite(manifest_path=manifest)
     assert audit["errors"] == []
+    model_path = Path(json.loads(Path("config.json").read_text())["passage"]["model_path"])
     result = evaluate_installed_scene_crossing(
         trace_dir=observations, ground_truth_path=Path(row["ground_truth"]),
-        model_path=Path("pipeline/src/smartcampus/passage/scene_crossing_p047_fresh_goal_worlds.pt"))
+        model_path=model_path)
     assert "original capture cadence" in result["evidence_scope"]
     assert json.loads(truth_path.read_text())["hard_negative_intervals"][0]["end_seconds"] == 1.5
     (observations / "camera_A.samples.jsonl.gz").write_bytes(b"changed")
     with pytest.raises(ValueError, match="observation bytes"):
         evaluate_installed_scene_crossing(
             trace_dir=observations, ground_truth_path=truth_path,
-            model_path=Path("pipeline/src/smartcampus/passage/scene_crossing_p047_fresh_goal_worlds.pt"))
+            model_path=model_path)
 
 
 def test_completed_deferred_review_is_not_requeued(tmp_path: Path) -> None:

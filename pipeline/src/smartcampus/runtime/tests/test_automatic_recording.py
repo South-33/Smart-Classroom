@@ -335,6 +335,11 @@ def test_track_metadata_comes_from_the_exact_recording_frame(tmp_path):
                     "face_age_frames": 3,
                     "face_checks": 2,
                     "face_rejection_reason": "Face quality deferred: blurry",
+                    "face_quality_metrics": {"inter_eye_distance_px": 24.5},
+                    "second_candidate_score": 0.48,
+                    "match_frame_index": 115,
+                    "pad_live_score": 0.92,
+                    "embedding": [0.1, 0.2],
                 }],
                 "recording_available": slot != "A",
                 "recording_unavailable_reason": "low_light" if slot == "A" else None,
@@ -379,7 +384,12 @@ def test_track_metadata_comes_from_the_exact_recording_frame(tmp_path):
     assert payload["B"]["tracks"][0]["face_age_frames"] == 3
     assert payload["B"]["tracks"][0]["face_checks"] == 2
     assert payload["B"]["tracks"][0]["face_rejection_reason"] == "Face quality deferred: blurry"
-    assert "face_blur_score" not in payload["B"]["tracks"][0]
+    assert payload["B"]["tracks"][0]["face_blur_score"] == 123.0
+    assert payload["B"]["tracks"][0]["face_quality_metrics"]["inter_eye_distance_px"] == 24.5
+    assert payload["B"]["tracks"][0]["second_candidate_score"] == 0.48
+    assert payload["B"]["tracks"][0]["match_frame_index"] == 115
+    assert payload["B"]["tracks"][0]["pad_live_score"] == 0.92
+    assert "embedding" not in payload["B"]["tracks"][0]
     assert payload["passage"] == {
         "events": [
             {
@@ -2318,6 +2328,10 @@ def test_validation_audit_output_size_is_audit_only(tmp_path):
         status_path=tmp_path / "status.json",
     )
     recorder.latest_status = _status()
+    recorder.latest_status["health"]["recording_evidence"] = {
+        "config_sha256": "config-sha",
+        "face_policy": {"match_threshold": 0.5},
+    }
     recorder.latest_status["passage"].update(
         {
             "enabled": True,
@@ -2339,6 +2353,10 @@ def test_validation_audit_output_size_is_audit_only(tmp_path):
         "candidate_id": "retirement-residual-h512-h025-s421",
         "parent_model_sha256": "parent-sha",
         "retirement_start_model_sha256": "short-sha",
+    }
+    assert manifest["metadata"]["inference"] == {
+        "config_sha256": "config-sha",
+        "face_policy": {"match_threshold": 0.5},
     }
     recorder._close_session()
 

@@ -17,12 +17,14 @@ def _status(*, published_at_ns: int) -> dict[str, object]:
         "published_at_monotonic_ns": published_at_ns,
         "state": "running",
         "pid": 4321,
+        "engine_run_id": "run-123",
         "error": None,
         "health": {
             "uptime_seconds": 3600.0,
             "batching_ratio": 1.0,
             "batch_rate": {"current_2s": 28.5},
             "global_stages": {
+                "deferred_adaface_ms": {"current_2s": 10.2, "p95_30s": 12.3},
                 "yolo_call_ms": {"p50_30s": 14.5, "p95_30s": 18.0},
                 "yolo_ms": {"p50_30s": 0.0, "p95_30s": 16.0},
                 "batch_total_ms": {"p50_30s": 26.0, "p95_30s": 36.0},
@@ -49,6 +51,8 @@ def _status(*, published_at_ns: int) -> dict[str, object]:
             "oc3_count": 18,
             "performance_profile_active": True,
             "performance_oc3_fallback_mhz": 816,
+            "effective_config_sha256": "config-sha",
+            "anti_spoof": {"pending": 2, "approved_for_id": 1, "private": "Private Person"},
         },
         "streams": {
             "A": {
@@ -76,6 +80,7 @@ def _status(*, published_at_ns: int) -> dict[str, object]:
                 "tracks": [{"decision_label": "Private Person"}],
             },
             "B": {
+                "frame_index": 42,
                 "processed": {"current_2s": 28.5, "current_30s": 28.4},
                 "exposure": {
                     "adaptive_exposure_enabled": True,
@@ -89,6 +94,8 @@ def _status(*, published_at_ns: int) -> dict[str, object]:
                     "adaptive_exposure_firmware_low_light_active": True,
                     "adaptive_exposure_firmware_exposure": 800,
                     "adaptive_exposure_firmware_shutter_exposure": 330,
+                    "adaptive_exposure_decision": "endpoint",
+                    "adaptive_exposure_write_in_flight": False,
                     "unrecognized_private_field": "Private Person",
                 },
                 "detector_signal": {
@@ -114,6 +121,8 @@ def _status(*, published_at_ns: int) -> dict[str, object]:
         "enrollment": {"identities": ["Private Person"]},
         "passage": {
             "enabled": True,
+            "worker": {"state": "running", "queue_depth": 0, "dropped_batches": 2,
+                       "compute_ms": {"p95_30s": 6.2}, "private": "Private Person"},
             "mode": "pilot",
             "candidate_id": "candidate-private-but-nonidentity",
             "occupancy": {"named": ["Private Person"]},
@@ -139,11 +148,17 @@ def test_health_record_is_useful_and_excludes_identity_data() -> None:
         "age_seconds": 0.5,
     }
     assert record["engine"]["pid"] == 4321
+    assert record["engine"]["run_id"] == "run-123"
+    assert record["engine"]["config_sha256"] == "config-sha"
+    assert record["streams"]["B"]["source_frame_index"] == 42
+    assert record["pipeline"]["stages_ms"]["face_inference"]["current_2s"] == 10.2
+    assert record["pipeline"]["face_queue"] == {"pending": 2, "approved_for_id": 1}
     assert record["pipeline"]["combined_processed_fps_2s"] == 57.0
     assert record["pipeline"]["detector_p50_ms_30s"] == 14.5
     assert record["pipeline"]["detector_p95_ms_30s"] == 18.0
     assert record["pipeline"]["passage_enabled"] is True
-    assert not any("passage_" in key and key != "passage_enabled" for key in record["pipeline"])
+    assert record["pipeline"]["passage_worker"]["compute_ms"]["p95_30s"] == 6.2
+    assert record["pipeline"]["passage_worker"]["dropped_batches"] == 2
     assert record["resources"]["oc3_count"] == 18
     assert record["resources"]["board_power_w"] == 11.25
     assert record["resources"]["performance_oc3_fallback_mhz"] == 816
@@ -161,6 +176,8 @@ def test_health_record_is_useful_and_excludes_identity_data() -> None:
     assert exposure["shutter_exposure"] == exposure["max_shutter_exposure"] == 180
     assert exposure["firmware_low_light_active"] is True
     assert exposure["firmware_shutter_exposure"] == 330
+    assert exposure["decision"] == "endpoint"
+    assert exposure["write_in_flight"] is False
     assert set(record) == {
         "schema_version",
         "record_type",

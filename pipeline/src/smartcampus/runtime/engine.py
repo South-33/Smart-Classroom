@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from copy import deepcopy
-from dataclasses import dataclass, field, replace
+from dataclasses import asdict, dataclass, field, replace
 import json
 import logging
 import os
@@ -480,6 +480,7 @@ class ProductionEngine:
         self.registry_path = Path(registry_path)
         self.ipc_dir = default_ipc_dir() if ipc_dir is None else Path(ipc_dir)
         self.effective_config_sha256: str | None = None
+        self.recording_evidence: dict[str, Any] = {}
         self.started_at = time.monotonic()
         self.run_id = uuid4().hex
         self.stop_event = threading.Event()
@@ -706,6 +707,30 @@ class ProductionEngine:
             if recognition_policy.pose_calibration_path is not None
             else PoseFaceCalibration(**calibration_kwargs)
         )
+        # Record policy once per run, separately from exact-frame evidence.
+        # App face/quality settings contain no credentials or enrollment data.
+        from ..face.pose_face_crop import MIN_POSE_EYE_SPAN_PX
+
+        self.recording_evidence = {
+            "config_sha256": self.effective_config_sha256,
+            "engine_sha256": sha256_file(Path(__file__)),
+            "models": {
+                **asdict(self.config.model),
+                "face_backend_id": self.face_embedder.backend_id,
+            },
+            "face_path": recognition_policy.face_path_mode,
+            "face_policy": asdict(self.config.face),
+            "face_quality_policy": asdict(self.config.face_quality),
+            "pose_face_geometry": {
+                **asdict(pose_calibration),
+                "min_eye_span_px": MIN_POSE_EYE_SPAN_PX,
+            },
+            "anti_spoof_policy": {
+                key: getattr(anti_spoof_policy, key)
+                for key in ("enabled", "mode", "live_threshold", "spoof_threshold",
+                            "confirm_spoof_hits", "retry_ms")
+            },
+        }
         self.tracker.enrollment_gpu_queue = self.gpu_queue
         self.tracker.enrollment_pose_capacity = self._enrollment_pose_capacity
         self.enrollment = EdgeEnrollmentService.from_env(
@@ -1103,11 +1128,12 @@ class ProductionEngine:
             total_candidate_count = sum(
                 len(item.candidates) for item in processed.prepared
             )
-            for packet, item, snapshots, detector_signal_usable in zip(
+            for packet, item, snapshots, detector_signal_usable, tracked_result in zip(
                 packets,
                 processed.prepared,
                 processed.snapshots,
                 inference_enabled,
+                processed.tracked,
                 strict=True,
             ):
                 candidate_count = len(item.candidates)
@@ -1201,6 +1227,9 @@ class ProductionEngine:
                         frame=packet.frame if recording_available else None,
                         source_frame_size=(packet.frame.shape[1], packet.frame.shape[0]),
                         snapshots=snapshot_tuple if recording_available else (),
+                        person_tracks=tuple(tracked_result.person_tracks) if recording_available else (),
+                        detection_rows=getattr(tracked_result, "detection_rows", None) if recording_available else None,
+                        detection_frame_shape=getattr(tracked_result, "detection_frame_shape", None),
                         engine_run_id=self.run_id,
                         dispatch_id=recording_dispatch_id,
                         recording_available=recording_available,
@@ -1688,6 +1717,7 @@ class ProductionEngine:
                 else getattr(self.tracker.pose, "runtime", None)
             ),
             "effective_config_sha256": self.effective_config_sha256,
+            "recording_evidence": self.recording_evidence,
             "face_path_mode": (
                 CANONICAL_FACE_PATH_MODE
                 if self.production_config is None

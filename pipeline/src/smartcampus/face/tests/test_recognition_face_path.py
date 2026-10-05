@@ -311,7 +311,10 @@ def test_pose_mode_does_not_retry_scrfd_after_pose_quality_rejection(monkeypatch
     config.model.yolo_task = "pose"
     pipeline = RecognitionPipeline(config, EnrollmentStore(), embedder)
     pipeline.quality_gate = SimpleNamespace(
-        evaluate=lambda **_kwargs: FaceQualityResult(False, False, 0.2, ["blurry"])
+        evaluate=lambda **_kwargs: FaceQualityResult(
+            False, False, 0.2, ["blurry"],
+            {"inter_eye_distance_px": 70.0, "laplacian_var": 3.2},
+        )
     )
 
     prepared = pipeline.prepare(
@@ -324,6 +327,16 @@ def test_pose_mode_does_not_retry_scrfd_after_pose_quality_rejection(monkeypatch
     assert prepared.candidates == []
     assert source.detect_calls == 0
     assert prepared.face_path_metrics["scrfd_fallbacks"] == 0.0
+    assert pipeline.pop_pending_candidate() is None
+    snapshot = pipeline.resolve(prepared, [])[0]
+    evidence = snapshot.payload()
+    assert evidence["face_quality_metrics"] == {
+        "inter_eye_distance_px": 70.0, "laplacian_var": 3.2,
+    }
+    assert evidence["face_age_frames"] == 0
+    assert evidence["match_frame_index"] is None
+    pipeline.states[7].last_face_quality_metrics["laplacian_var"] = 9.0
+    assert snapshot.face_quality_metrics["laplacian_var"] == 3.2
 
 
 def test_low_quality_faces_are_rechecked_on_new_frames() -> None:

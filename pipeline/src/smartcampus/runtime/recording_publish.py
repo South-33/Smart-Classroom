@@ -10,6 +10,8 @@ import cv2
 import numpy as np
 
 from ..cameras.frame_lease import FrameLease
+from ..types import PersonTrack
+from ..person.ultralytics_tracker import detector_to_original_xyxy
 from .preview_publish import resize_preview
 from .recognition import RecognitionSnapshot
 from .recording_ipc import RecordingStreamWriter, REQUEST_FILENAME
@@ -30,10 +32,39 @@ class RecordingPublishItem:
     detector_signal: Mapping[str, Any] | None = None
     tracker_lifecycle: Mapping[str, Any] | None = None
     lease: FrameLease | None = None
+    person_tracks: tuple[PersonTrack, ...] = ()
+    detection_rows: np.ndarray | None = None
+    detection_frame_shape: tuple[int, int] | None = None
 
     def release(self) -> None:
         if self.lease is not None:
             self.lease.release()
+
+    def track_payloads(self) -> list[dict[str, Any]]:
+        """Keep Passage's tracker inputs, enriched with available face evidence."""
+        payloads = {snapshot.track_id: snapshot.payload() for snapshot in self.snapshots}
+        for track in self.person_tracks:
+            if track.track_id in payloads:
+                continue
+            # Face duplicate suppression must not erase a model input. No
+            # accepted identity or match is invented for this excluded track.
+            payloads[track.track_id] = {
+                "track_id": track.track_id,
+                "frame_index": self.frame_index,
+                "timestamp_ms": self.captured_at * 1000.0,
+                "bbox": list(track.bbox),
+                "confidence": track.confidence,
+                "pose_keypoints": track.pose_keypoints,
+                "pose_direction": track.pose_direction,
+                "decision_reason": "Duplicate track excluded from face recognition",
+                "track_association": {
+                    "stage": track.association_stage,
+                    "cost": track.association_cost,
+                    "margin": track.association_margin,
+                    "reciprocal": track.association_reciprocal,
+                },
+            }
+        return list(payloads.values())
 
 
 def tracker_lifecycle_snapshot(tracker: object) -> dict[str, list[int]]:
@@ -257,7 +288,7 @@ class RecordingPublisher:
                     metadata = {
                         "source_frame_size": list(item.source_frame_size),
                         "tracks": (
-                            [snapshot.payload() for snapshot in item.snapshots]
+                            item.track_payloads()
                             if item.recording_available
                             else []
                         ),
@@ -272,6 +303,18 @@ class RecordingPublisher:
                         metadata["detector_signal"] = dict(item.detector_signal)
                     if item.tracker_lifecycle is not None:
                         metadata["tracker_lifecycle"] = dict(item.tracker_lifecycle)
+                    if item.detection_rows is not None:
+                        # Decode was already paid for by tracking. Convert only
+                        # requested recordings here, without another GPU copy.
+                        rows = item.detection_rows.copy()
+                        if item.detection_frame_shape is not None:
+                            source_width, source_height = item.source_frame_size
+                            for row in rows:
+                                row[:4] = detector_to_original_xyxy(
+                                    row[:4], item.detection_frame_shape,
+                                    (source_height, source_width),
+                                )
+                        metadata["detections"] = rows.tolist()
                     if item.engine_run_id:
                         metadata["engine_run_id"] = item.engine_run_id
                         metadata["frame_key"] = (

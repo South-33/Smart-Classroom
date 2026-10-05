@@ -82,6 +82,8 @@ class BatchedTrackResult:
     auxiliary_detections: tuple[AuxiliaryDetection, ...] = ()
     tracker_active_ids: tuple[int, ...] = ()
     tracker_lost_ids: tuple[int, ...] = ()
+    detection_rows: np.ndarray | None = None
+    detection_frame_shape: tuple[int, int] | None = None
 
 
 def common_detector_imgsz(
@@ -614,6 +616,7 @@ class UltralyticsBatchedByteTracker:
                     detection_records.append([])
             else:
                 detection_records.append([])
+                decoded_records = np.empty((0, 6), dtype=np.float32)
             detection_count = 0 if suppress_detections else len(result.boxes)
             detection_counts.append(detection_count)
             empty_scene = detection_count == 0
@@ -805,6 +808,11 @@ class UltralyticsBatchedByteTracker:
                     auxiliary_detections=tuple(auxiliary_detections),
                     tracker_active_ids=tracker_active_ids,
                     tracker_lost_ids=tracker_lost_ids,
+                    detection_rows=decoded_records,
+                    detection_frame_shape=(
+                        tuple(int(value) for value in model_frame.shape[:2])
+                        if use_prepared_detector_frames else None
+                    ),
                 )
             )
         self.last_pose_decode_ms = output_decode_ms

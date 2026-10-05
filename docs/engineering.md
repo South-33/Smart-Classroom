@@ -177,6 +177,21 @@ The host clock is disciplined by the operating system, not by SmartCampus. Keep 
 
 `samples.jsonl` is evidence, not a second clock. It preserves the saved per-frame detector/tracker/pose/identity state used by review overlays and offline validation. Media alignment comes from the timing index; clients must not reconstruct wall time from encoded frame number when source timing exists.
 
+Record the outputs already computed, without rerunning a model for diagnostics.
+Native detector rows are `[x1,y1,x2,y2,confidence,class_id]` before tracking. The one
+track list preserves every tracker input sent to Passage, including duplicates
+excluded from face recognition, and adds face evidence where it exists. Detection
+coordinate conversion and JSON serialization belong to the recording worker and
+run only for requested frames.
+
+Face evidence retains candidate/runner-up scores, crop size, eye spacing, blur,
+brightness, clipping, contrast, entropy and PAD scores. `match_frame_index` locates
+the crop that produced the match; `face_age_frames` locates the latest quality-tested
+crop. Those can differ after a new crop fails quality. The session's `inference`
+metadata binds the configuration hash, engine hash, model routes and effective face,
+pose-crop and PAD policies once. It contains no enrollment vectors or credentials.
+Older missing fields stay unknown; current policy must not be substituted for them.
+
 Recording review uses source-indexed still-frame requests because the UI needs exact
 wall-clock seeking, paired-camera alignment, and overlays from saved evidence. The day
 catalog has a compact review view plus revision checks so paused polling does not resend
@@ -189,7 +204,10 @@ The recorder appends the already-prepared 960x540 BGR frames to one MPEG-4 encod
 
 Background records continuously at 2 FPS and remains available until storage pressure requires deletion. Physical files remain short: 30 seconds for background, 60 seconds for events. They bound recovery and allow selective retention; the dashboard presents continuous coverage periods on one day timeline. Rotation jitter joins adjacent files, while indexed gaps, interruptions and deleted coverage split periods. Inside low light skips raw inside pixels and inference; a cached placeholder preserves A/B timing while outside footage continues. The live preview and recorder card show this decision from the engine's signal gate. The two preceding background chunks can be promoted to event context, and event footage includes post-roll. Under storage pressure, delete background first, ordinary context next, ordinary events after that, and Passage-linked groups last; oldest wins inside a tier. A Passage-linked group includes its promoted context. Active recordings and review leases are protected. Recent validation audits retain their configured minimum window except during a true low-space emergency.
 
-Telemetry is health history only. It must not become another event, identity, frame, or image store.
+Telemetry is health history only. Engine run/configuration IDs and observed source
+frame indices link its sampled timings, queues, Passage worker lag/drops and exposure
+decisions to recordings. Keep it free of people, identities, events and pixels.
+Its status age matters: health samples are not exact-frame inference evidence.
 
 ## Validation rules
 
