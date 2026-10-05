@@ -216,7 +216,6 @@ def test_hybrid_retries_scrfd_on_next_check_after_weak_pose_identity_match(monke
     )
     config = default_app_config()
     config.model.yolo_task = "pose"
-    config.face.face_check_interval = 3
     pipeline = RecognitionPipeline(config, EnrollmentStore(), embedder)
     pipeline.quality_gate = SimpleNamespace(
         evaluate=lambda **_kwargs: FaceQualityResult(True, True, 0.9, [])
@@ -241,9 +240,7 @@ def test_hybrid_retries_scrfd_on_next_check_after_weak_pose_identity_match(monke
     pipeline.resolve(first, [_observation()])
     assert pipeline.states[7].force_scrfd_next_check is True
 
-    assert pipeline.prepare(frame, [_track()], frame_index=2, timestamp_ms=66.0).candidates == []
-    assert pipeline.prepare(frame, [_track()], frame_index=3, timestamp_ms=99.0).candidates == []
-    recovered = pipeline.prepare(frame, [_track()], frame_index=4, timestamp_ms=132.0)
+    recovered = pipeline.prepare(frame, [_track()], frame_index=2, timestamp_ms=66.0)
 
     assert len(recovered.candidates) == 1
     assert recovered.candidates[0].selected_path == "scrfd"
@@ -329,11 +326,10 @@ def test_pose_mode_does_not_retry_scrfd_after_pose_quality_rejection(monkeypatch
     assert prepared.face_path_metrics["scrfd_fallbacks"] == 0.0
 
 
-def test_low_quality_face_retry_uses_fixed_cadence() -> None:
+def test_low_quality_faces_are_rechecked_on_new_frames() -> None:
     source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
     config = default_app_config()
     config.model.yolo_task = "detect"
-    config.face.face_check_interval = 3
     pipeline = RecognitionPipeline(config, EnrollmentStore(), source)
     pipeline.quality_gate = SimpleNamespace(
         evaluate=lambda **_kwargs: FaceQualityResult(False, False, 0.2, ["blurry"])
@@ -349,11 +345,11 @@ def test_low_quality_face_retry_uses_fixed_cadence() -> None:
         )
         assert prepared.candidates == []
 
-    assert source.detect_calls == 10
+    assert source.detect_calls == 30
     assert pipeline.states[7].face_checks == 0
 
 
-def test_unmatched_face_retry_uses_fixed_cadence() -> None:
+def test_unmatched_faces_keep_trying_on_new_frames() -> None:
     source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
     config = default_app_config()
     config.model.yolo_task = "detect"
@@ -385,8 +381,8 @@ def test_unmatched_face_retry_uses_fixed_cadence() -> None:
         if prepared.candidates:
             pipeline.resolve(prepared, [_observation()])
 
-    assert source.detect_calls == 10
-    assert pipeline.states[7].face_checks == 10
+    assert source.detect_calls == 30
+    assert pipeline.states[7].face_checks == 30
 
 
 def test_strong_match_progress_keeps_fast_identity_cadence() -> None:
@@ -424,7 +420,7 @@ def test_strong_match_progress_keeps_fast_identity_cadence() -> None:
             candidate_frames.append(frame_index)
             pipeline.resolve(prepared, [_observation()])
 
-    assert candidate_frames == [1, 4, 7]
+    assert candidate_frames == [1, 2, 3]
     assert pipeline.states[7].locked_label == "Known"
 
 
@@ -436,7 +432,6 @@ def test_pose_mode_harvests_only_tracks_with_pose_and_defers_adaface() -> None:
         calibration=PoseFaceCalibration(),
     )
     config = default_app_config()
-    config.face.face_check_interval = 1
     pipeline = RecognitionPipeline(config, EnrollmentStore(), embedder)
     pipeline.quality_gate = SimpleNamespace(
         evaluate=lambda **_kwargs: FaceQualityResult(True, True, 0.9, [])
@@ -465,7 +460,6 @@ def test_pose_mode_harvests_only_tracks_with_pose_and_defers_adaface() -> None:
 def test_deferred_scrfd_copies_only_track_roi_and_skips_detector_in_hot_path() -> None:
     source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
     config = default_app_config()
-    config.face.face_check_interval = 1
     pipeline = RecognitionPipeline(
         config,
         EnrollmentStore(),
@@ -491,7 +485,6 @@ def test_deferred_scrfd_result_flows_to_adaface_queue_with_full_frame_face_box()
     detection = _detection(bbox=(20, 20, 120, 120))
     source = _SourceEmbedder(detection)
     config = default_app_config()
-    config.face.face_check_interval = 1
     pipeline = RecognitionPipeline(
         config,
         EnrollmentStore(),
@@ -519,7 +512,6 @@ def test_deferred_scrfd_result_uses_existing_pad_queue() -> None:
     detection = _detection(bbox=(20, 20, 120, 120))
     source = _SourceEmbedder(detection)
     config = default_app_config()
-    config.face.face_check_interval = 1
     pipeline = RecognitionPipeline(
         config,
         EnrollmentStore(),
@@ -559,7 +551,6 @@ def _anti_spoof_pipeline(*, mode: str) -> RecognitionPipeline:
     source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
     embedder = PoseKeypointFaceEmbedder(source, mode="pose")
     config = default_app_config()
-    config.face.face_check_interval = 1
     return RecognitionPipeline(
         config,
         EnrollmentStore(),
@@ -653,7 +644,6 @@ def test_saved_pose_face_survives_track_disappearance_until_adaface_runs() -> No
     source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
     embedder = PoseKeypointFaceEmbedder(source, mode="pose")
     config = default_app_config()
-    config.face.face_check_interval = 1
     pipeline = RecognitionPipeline(config, EnrollmentStore(), embedder)
     pipeline.quality_gate = SimpleNamespace(
         evaluate=lambda **_kwargs: FaceQualityResult(True, True, 0.9, [])
@@ -1025,7 +1015,6 @@ def test_hard_identity_survives_occlusion_unlocalized_and_face_relocalizes_it() 
     source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
     config = default_app_config()
     config.model.yolo_task = "detect"
-    config.face.face_check_interval = 1
     config.face.min_track_face_hits = 1
     pipeline = RecognitionPipeline(config, EnrollmentStore(), source)
     pipeline.quality_gate = SimpleNamespace(
@@ -1438,7 +1427,6 @@ def test_weak_face_match_revokes_soft_identity_but_ambiguous_match_does_not() ->
     config = default_app_config()
     config.model.yolo_task = "detect"
     config.face.appearance_soft_recovery_enabled = True
-    config.face.face_check_interval = 1
     pipeline = RecognitionPipeline(config, EnrollmentStore(), source)
     pipeline.quality_gate = SimpleNamespace(
         evaluate=lambda **_kwargs: FaceQualityResult(True, True, 0.9, [])
@@ -1535,7 +1523,6 @@ def test_face_attempt_budget_rotates_fairly_across_unlocked_tracks() -> None:
     source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
     config = default_app_config()
     config.model.yolo_task = "detect"
-    config.face.face_check_interval = 1
     pipeline = RecognitionPipeline(config, EnrollmentStore(), source)
     pipeline.quality_gate = SimpleNamespace(
         evaluate=lambda **_kwargs: FaceQualityResult(True, True, 0.9, [])

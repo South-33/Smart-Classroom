@@ -19,7 +19,6 @@
     "match_threshold": 0.5,
     "match_margin": 0.06,
     "min_track_face_hits": 3,
-    "face_check_interval": 3,
     "locked_face_recheck_interval": 180,
     "identity_association_min_margin": 0.175,
     "appearance_soft_recovery_enabled": true

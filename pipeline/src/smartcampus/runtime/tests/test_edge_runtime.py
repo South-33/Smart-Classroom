@@ -464,7 +464,7 @@ def test_slack_scheduler_runs_only_one_ancillary_unit() -> None:
     calls: list[str] = []
     engine.scheduler = SimpleNamespace(has_nominal_slack=lambda _minimum: True)
     engine._service_anti_spoof = lambda: calls.append("pad") or True
-    engine._service_recognition_gpu = lambda: calls.append("adaface") or True
+    engine._service_recognition_gpu = lambda **_kwargs: calls.append("adaface") or True
     engine._service_enrollment_gpu = lambda: calls.append("enrollment") or True
 
     assert engine._service_one_slack_unit() is True
@@ -478,8 +478,12 @@ def test_slack_scheduler_runs_enrollment_after_face_work() -> None:
     )
     calls: list[str] = []
     engine.scheduler = SimpleNamespace(has_nominal_slack=lambda _minimum: True)
+    engine.face_embedder = SimpleNamespace(batch_seconds={1: .008})
+    engine.streams = {"A": SimpleNamespace(recognition=SimpleNamespace(
+        pending_anti_spoof_count=lambda: 0, approved_face_count=lambda: 1,
+    ))}
     engine._service_anti_spoof = lambda: calls.append("pad") or False
-    engine._service_recognition_gpu = lambda: calls.append("adaface") or False
+    engine._service_recognition_gpu = lambda **_kwargs: calls.append("adaface") or False
     engine._service_enrollment_gpu = lambda: calls.append("enrollment") or True
 
     assert engine._service_one_slack_unit() is True
@@ -497,12 +501,35 @@ def test_slack_scheduler_skips_adaface_when_camera_deadline_is_close() -> None:
         return minimum <= PAD_MIN_NOMINAL_SLACK_SECONDS
 
     engine.scheduler = SimpleNamespace(has_nominal_slack=has_nominal_slack)
+    engine.face_embedder = SimpleNamespace(batch_seconds={1: .020})
+    engine._last_recognition_service_at = time.monotonic()
+    engine.streams = {"A": SimpleNamespace(recognition=SimpleNamespace(
+        pending_anti_spoof_count=lambda: 0, approved_face_count=lambda: 1,
+    ))}
     engine._service_anti_spoof = lambda: calls.append("pad") or False
-    engine._service_recognition_gpu = lambda: calls.append("adaface") or True
+    engine._service_recognition_gpu = lambda **_kwargs: calls.append("adaface") or True
     engine._service_enrollment_gpu = lambda: False
 
     assert engine._service_one_slack_unit() is False
     assert calls == ["pad"]
+
+
+@pytest.mark.parametrize("remaining,expected", [(.012, 1), (.015, 2), (.008, 0)])
+def test_live_recognition_uses_measured_cost_and_smaller_batches_before_faces_pass(remaining, expected) -> None:
+    engine = ProductionEngine(config_path=Path("config.json"), registry_path=Path("registry.json"))
+    engine.face_embedder = SimpleNamespace(batch_seconds={1: .008, 2: .011})
+    engine.streams = {"B": SimpleNamespace(recognition=SimpleNamespace(
+        pending_anti_spoof_count=lambda: 0, approved_face_count=lambda: 2,
+    ))}
+    engine.scheduler = SimpleNamespace(has_nominal_slack=lambda required: required <= remaining)
+    engine._last_recognition_service_at = time.monotonic()
+    batches = []
+    engine._service_anti_spoof = lambda: False
+    engine._service_recognition_gpu = lambda *, batch_size: batches.append(batch_size) or True
+    engine._service_enrollment_gpu = lambda: False
+
+    assert engine._service_one_slack_unit() is bool(expected)
+    assert batches == ([expected] if expected else [])
 
 
 def test_slack_scheduler_bounds_adaface_starvation_without_queued_camera_work() -> None:
@@ -520,11 +547,13 @@ def test_slack_scheduler_bounds_adaface_starvation_without_queued_camera_work() 
         has_waiting_frame=lambda: False,
     )
     engine._last_recognition_service_at = 0.0
-    engine._service_recognition_gpu = lambda: True
+    batches = []
+    engine._service_recognition_gpu = lambda *, batch_size: batches.append(batch_size) or True
     engine._service_enrollment_gpu = lambda: False
 
     assert engine._service_one_slack_unit() is True
     assert engine._last_recognition_service_at > 0.0
+    assert batches == [1]
 
 
 def test_slack_scheduler_never_forces_adaface_over_waiting_camera_frame() -> None:

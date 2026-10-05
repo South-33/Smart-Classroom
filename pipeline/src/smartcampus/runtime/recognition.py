@@ -547,14 +547,9 @@ class RecognitionPipeline:
         return [track for track in tracks if track.track_id in kept_ids]
 
     def _should_check(self, state: IdentityEvidence) -> bool:
-        interval = max(
-            1,
-            int(
-                self.config.face.locked_face_recheck_interval
-                if state.locked_label is not None
-                else self.config.face.face_check_interval
-            ),
-        )
+        if state.locked_label is None:
+            return True
+        interval = max(1, int(self.config.face.locked_face_recheck_interval))
         return (
             state.last_check_sequence < 0
             or self._sequence - state.last_check_sequence >= interval

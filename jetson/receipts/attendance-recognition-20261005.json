@@ -1,0 +1,44 @@
+{
+  "date": "2026-10-05",
+  "device": "Jetson Orin Nano",
+  "changes": [
+    "Source-timed recording summaries feed movement counts without retired group flags; shadow predictions stay excluded.",
+    "Outside-only sightings display observation times without counting classroom attendance.",
+    "Live and enrollment AdaFace batches share device-measured admission; unknown tracks retry from new eligible crops without a frame interval.",
+    "Recordings retain native face box and age, match margin, check count, decision and crop rejection reasons.",
+    "The dashboard face ID headline shows GPU inference instead of CPU preparation."
+  ],
+  "validation": {
+    "python_passed": 272,
+    "python_skipped": 1,
+    "dashboard_attendance_passed": 23,
+    "dashboard_typecheck": "passed",
+    "dashboard_production_build": "passed",
+    "jetson_services": "passed",
+    "jetson_camera_fps_observed": [
+      28.5,
+      30.5
+    ],
+    "memory_pressure": "normal"
+  },
+  "retained_event_check": {
+    "days": 13,
+    "previous_visible_model_events": 0,
+    "restored_older_live_model_events": 370,
+    "visible_live_model_events_at_check": 394,
+    "method": "Retained recording summaries, deduplicated by source event ID. These are recorded model predictions, not visually certified crossing totals."
+  },
+  "native_pixel_check": {
+    "period": "14:00-14:59 local",
+    "method": "Every fifth retained sample with confident nose and eyes; no identity inference or gallery comparison. Original source coordinates, not preview dimensions.",
+    "samples": 2065,
+    "below_20_pixel_eye_spacing": 1668,
+    "native_eye_spacing_cutoff_px": 20,
+    "cutoff_changed": false
+  },
+  "limits": [
+    "Live health checks are not a controlled throughput comparison or an identity accuracy benchmark.",
+    "The original missed-label recording omitted match margins and rejection reasons. It cannot establish the exact acceptance veto retrospectively.",
+    "Restoring recorded events does not relabel old unknown identities or attribute anonymous crossings to names."
+  ]
+}

@@ -326,7 +326,16 @@ def test_track_metadata_comes_from_the_exact_recording_frame(tmp_path):
             frame=np.zeros((24, 32, 3), dtype=np.uint8),
             metadata={
                 "source_frame_size": [1920, 1080],
-                "tracks": [] if slot == "A" else [{"track_id": 8, "face_blur_score": 123.0}],
+                "tracks": [] if slot == "A" else [{
+                    "track_id": 8,
+                    "face_blur_score": 123.0,
+                    "decision_reason": "Need 1 more strong sample(s)",
+                    "candidate_margin": 0.12,
+                    "face_bbox": [100, 200, 220, 340],
+                    "face_age_frames": 3,
+                    "face_checks": 2,
+                    "face_rejection_reason": "Face quality deferred: blurry",
+                }],
                 "recording_available": slot != "A",
                 "recording_unavailable_reason": "low_light" if slot == "A" else None,
                 "detector_signal": {
@@ -364,6 +373,12 @@ def test_track_metadata_comes_from_the_exact_recording_frame(tmp_path):
     assert payload["A"]["detector_signal"]["luma"] == 8.5
     assert payload["B"]["recording_available"] is True
     assert payload["B"]["tracks"][0]["track_id"] == 8
+    assert payload["B"]["tracks"][0]["decision_reason"] == "Need 1 more strong sample(s)"
+    assert payload["B"]["tracks"][0]["candidate_margin"] == 0.12
+    assert payload["B"]["tracks"][0]["face_bbox"] == [100, 200, 220, 340]
+    assert payload["B"]["tracks"][0]["face_age_frames"] == 3
+    assert payload["B"]["tracks"][0]["face_checks"] == 2
+    assert payload["B"]["tracks"][0]["face_rejection_reason"] == "Face quality deferred: blurry"
     assert "face_blur_score" not in payload["B"]["tracks"][0]
     assert payload["passage"] == {
         "events": [

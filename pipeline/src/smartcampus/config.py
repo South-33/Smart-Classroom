@@ -82,7 +82,6 @@ class FaceConfig:
     match_threshold: float = 0.62
     match_margin: float = 0.08
     min_track_face_hits: int = 3
-    face_check_interval: int = 3
     locked_face_recheck_interval: int = 180
     identity_association_min_margin: float = 0.175
     appearance_soft_recovery_enabled: bool = False
@@ -413,9 +412,6 @@ def _parse_face(payload: Mapping[str, Any]) -> FaceConfig:
         min_track_face_hits=int(
             payload.get("min_track_face_hits", default.min_track_face_hits)
         ),
-        face_check_interval=int(
-            payload.get("face_check_interval", default.face_check_interval)
-        ),
         locked_face_recheck_interval=int(
             payload.get(
                 "locked_face_recheck_interval",
@@ -662,8 +658,6 @@ def _validate(config: AppConfig) -> None:
         raise ValueError("face thresholds must satisfy 0 <= hold <= match <= 1")
     if face.match_margin < 0.0 or face.min_track_face_hits < 1:
         raise ValueError("face match policy is invalid")
-    if face.face_check_interval < 1:
-        raise ValueError("face.face_check_interval must be >= 1")
     if face.locked_face_recheck_interval < 1:
         raise ValueError("face.locked_face_recheck_interval must be >= 1")
     if not 0.0 <= face.identity_association_min_margin <= 1.0:

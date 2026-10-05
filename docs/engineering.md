@@ -97,6 +97,11 @@ named `entered` records. An outside sighting alone does not establish classroom 
 Passage events are anonymous; named attendance requires accepted face observations.
 A crossing event alone does not identify a person.
 
+Source-timed recording summaries own historical movement counts. Group trigger flags
+must not gate their events. Outside-only sightings appear in the roster and timeline,
+but do not count as classroom attendance. Archived shadow predictions remain research
+evidence and do not enter attendance totals.
+
 Attendance history has one resolved event stream. Journal observations are primary;
 recording-derived evidence may fill gaps but must not replace a journal timestamp for
 the same fact. The remote server owns that precedence and exact-footage enrichment.
@@ -116,7 +121,19 @@ cross-camera identity, or mark hallway passers-by present to improve attendance 
 
 ### Recognition uses slack
 
-PAD and AdaFace are not allowed to make the detector wait for stale frames. Deferred recognition runs only when the scheduler has room. Enrollment submits up to B4 and the engine chooses the portion that fits, rechecking camera readiness between forwards. [The B1–B4 hardware comparison](../jetson/receipts/enrollment-batching-20261002.json) records the throughput/latency tradeoff; startup warmup and subsequent forwards measure the actual device budget.
+PAD and AdaFace are not allowed to make the detector wait for stale frames. Live recognition and enrollment share measured AdaFace admission; live uses up to B2 and enrollment up to B4, reducing batches to fit camera slack. [The B1–B4 hardware comparison](../jetson/receipts/enrollment-batching-20261002.json) records the throughput/latency tradeoff; startup warmup measures the device budget. Do not replace that budget with a fixed admission delay: a passing face can disappear before it gets enough recognition attempts.
+
+Unidentified tracks keep trying from each new usable pose crop; accepted identities
+are rechecked at a lower rate. Pose confidence, eye spacing in native source pixels
+and crop quality determine face eligibility, rather than person-box bottom contact
+or estimated distance. The 112-pixel aligned input does not imply 112 native pixels.
+
+Recordings preserve native face boxes and their source-frame age, decision reasons,
+candidate margins, face check counts and quality rejection reasons from the exact
+frame. Inspect those before changing identity thresholds; visible face geometry alone
+does not prove accepted identity.
+The [October 5 device check](../jetson/receipts/attendance-recognition-20261005.json)
+records the restored historical counts and pixel-size sampling, with its accuracy limits.
 
 Convex engine subscriptions must use the async Python iterator. The synchronous iterator holds the GIL while waiting and freezes inference.
 

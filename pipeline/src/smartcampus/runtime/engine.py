@@ -84,7 +84,6 @@ RECORDING_SOURCE_FPS = 30.0
 RECORDING_MAX_WIDTH = 960
 RECORDING_MAX_HEIGHT = 540
 PAD_MIN_NOMINAL_SLACK_SECONDS = 0.010
-ADAFACE_MIN_NOMINAL_SLACK_SECONDS = 0.018
 ADAFACE_MAX_DEFER_SECONDS = 0.5
 
 
@@ -1306,25 +1305,25 @@ class ProductionEngine:
         ):
             return False
 
-        recognition_pending = any(
-            stream.recognition.approved_face_count() > 0
+        recognition_count = sum(
+            stream.recognition.approved_face_count()
             for stream in self.streams.values()
         )
-        recognition_has_slack = self.scheduler.has_nominal_slack(
-            ADAFACE_MIN_NOMINAL_SLACK_SECONDS
+        recognition_capacity = self._embedding_capacity(
+            min(recognition_count, DEFERRED_RECOGNITION_BATCH_SIZE)
         )
         recognition_due = (
-            recognition_pending
+            recognition_count > 0
             and time.monotonic() - self._last_recognition_service_at
             >= ADAFACE_MAX_DEFER_SECONDS
         )
-        if recognition_has_slack or (
+        if recognition_capacity or (
             recognition_due and not self.scheduler.has_waiting_frame()
         ):
-            if self._service_recognition_gpu():
+            if self._service_recognition_gpu(batch_size=recognition_capacity or 1):
                 self._last_recognition_service_at = time.monotonic()
                 return True
-        elif recognition_pending:
+        elif recognition_count:
             return False
 
         if not self.scheduler.has_nominal_slack(0.0):
@@ -1368,14 +1367,14 @@ class ProductionEngine:
             )
         return True
 
-    def _service_recognition_gpu(self) -> bool:
-        """Use an idle GPU slot for at most one measured-sweet-spot B2 face batch."""
+    def _service_recognition_gpu(self, *, batch_size: int = DEFERRED_RECOGNITION_BATCH_SIZE) -> bool:
+        """Run one ready face batch sized to the available camera slack."""
         if self.face_embedder is None or not self.streams:
             return False
         slot_ids = list(SLOT_IDS)
         popped, self._next_recognition_stream_index = pop_pending_recognition_batch(
             [self.streams[slot_id].recognition for slot_id in slot_ids],
-            batch_size=DEFERRED_RECOGNITION_BATCH_SIZE,
+            batch_size=batch_size,
             start_index=self._next_recognition_stream_index,
         )
         work = [
@@ -1448,7 +1447,7 @@ class ProductionEngine:
             self.face_embedder,
             pose_runner=self.tracker.pose,
             pose_capacity=self._enrollment_pose_capacity(0),
-            embedding_capacity=self._enrollment_embedding_capacity(),
+            embedding_capacity=self._embedding_capacity(),
         )
         if method is None:
             return False
@@ -1477,10 +1476,12 @@ class ProductionEngine:
                 return batch - camera_count
         return 0
 
-    def _enrollment_embedding_capacity(self) -> int:
+    def _embedding_capacity(self, max_batch_size: int = 4) -> int:
+        """Share measured AdaFace admission between live and enrollment work."""
         assert self.scheduler is not None
-        assert self.face_embedder is not None
-        for batch in range(4, 0, -1):
+        if self.face_embedder is None:
+            return 0
+        for batch in range(max_batch_size, 0, -1):
             seconds = self.face_embedder.batch_seconds.get(batch)
             if seconds is not None and self.scheduler.has_nominal_slack(seconds + .002):
                 return batch

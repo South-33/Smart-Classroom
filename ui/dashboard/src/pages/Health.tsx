@@ -323,11 +323,10 @@ export function HealthPage({ status }: { status: SmartCampusStatus | null }) {
           />
           <PipelineMetric label="Tracking" value={tracking} warn={3} bad={8} />
           <PipelineMetric
-            label="Recognition"
-            value={recognition}
-            warn={3}
-            bad={8}
+            label="Face ID (GPU)"
+            value={deferredAda}
             details={[
+              { label: "CPU preparation / resolution", value: fmtMetric(recognition) },
               { label: "Prepare", value: fmtMetric(recognitionPrepare) },
               { label: "Resolve", value: fmtMetric(recognitionResolve) },
               { label: "Inline AdaFace", value: fmtMetric(inlineAda) },
