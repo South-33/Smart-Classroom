@@ -45,8 +45,8 @@ WorldLike = World | CrowdedWorld
 
 
 _ISOLATED_FRAGMENTATION_DETECTOR: dict[str, float | int] = {
-    # This matched pair already injects a deterministic 1.75-1.90 s detector
-    # blackout to force production SFSORT retirement. Stacking the generic
+    # These matched probes already inject detector blackouts to force
+    # production SFSORT retirement/reacquisition. Stacking the generic
     # random detector-stress envelope on top can erase the entire intended
     # post-retirement source fragment, changing the mechanism under test from
     # "retire then respawn before handoff" to "camera never observed handoff".
@@ -329,6 +329,10 @@ def build_curriculum(
                         for base in (0.078, 0.288, 0.578, 0.788)
                     )
                 observation_options = {
+                    # The blackout owns this matched churn mechanism. A random
+                    # low-confidence regime can otherwise remove every detection
+                    # before SFSORT, so no retirement or reacquisition is tested.
+                    "detector": dict(_ISOLATED_FRAGMENTATION_DETECTOR, confidence_scale=1.0),
                     "visibility": {
                         "forced_actor_blackout_progress": (
                             (

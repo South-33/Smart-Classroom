@@ -1663,7 +1663,1992 @@
     "jetson/improvement-20261005-fused-direction-worker.json": {
       "path": "output/passage/jetson/improvement-20261005-fused-direction-worker.json",
       "sha256": "6ff65fca41630d1681f2fcb7dcecd3e37fc581d727e1bca857b82474ce383b57"
+    },
+    "improvement-20261005-box-handoff-optics.json": {
+      "path": "output/passage/improvement-20261005-box-handoff-optics.json",
+      "sha256": "10a0fda338b2c585d702be13fb04b81e3ff2f3d17ef4e2e270d8a4b270dedea9"
+    },
+    "improvement-20261005-silhouette-clipping.json": {
+      "path": "output/passage/improvement-20261005-silhouette-clipping.json",
+      "sha256": "cb95f9ee21afbadbcd1126be8b9bffca81f28a3d7153ef6cf5e21a9c16489bf7"
+    },
+    "improvement-20261005-near-door-tasks.json": {
+      "path": "output/passage/improvement-20261005-near-door-tasks.json",
+      "sha256": "f66800e98d9a1eb571338da5c6aba788fe0409b53b7e1bc6363177fac6f0f2e0"
+    },
+    "improvement-20261005-body-attention-geometry.json": {
+      "path": "output/passage/improvement-20261005-body-attention-geometry.json",
+      "sha256": "377d6f6a2f9e6532e494fda998456da13697c9a3f4920528d075080fdb76a016"
+    },
+    "improvement-20261005-near-stream-viewer.json": {
+      "path": "output/passage/improvement-20261005-near-stream-viewer.json",
+      "sha256": "981c43281a573f341930948e7d4bc16807d31531d2c9fbcfe05de712c97dec51"
+    },
+    "improvement-20261005-near-stream-viewer-check.json": {
+      "path": "output/passage/improvement-20261005-near-stream-viewer-check.json",
+      "sha256": "e567a95112db753ec0cb8c2745556e352b8d85151cdb5553509256546d86e4f8"
+    },
+    "improvement-20261005-near-door-boxes-train.json": {
+      "path": "output/passage/improvement-20261005-near-door-boxes-train.json",
+      "sha256": "89391eda2b320c6b02234ebf69efeb5407c3d43cd0721e4697ae81a8fa09757d"
+    },
+    "improvement-20261005-near-door-directions-freeze.json": {
+      "path": "output/passage/improvement-20261005-near-door-directions-freeze.json",
+      "sha256": "aab08c2f10a39cd10a56064293614ebe8e0ac2d8becde38a3e1529189d5492f5"
+    },
+    "improvement-20261005-near-door-directions-real.json": {
+      "path": "output/passage/improvement-20261005-near-door-directions-real.json",
+      "sha256": "3dd68f9592c32b53074490249e94b6299ca431b65284d5a4b09ffff2ecf66db4"
+    },
+    "improvement-20261005-near-door-directions-comparison.json": {
+      "path": "output/passage/improvement-20261005-near-door-directions-comparison.json",
+      "sha256": "36a714b2a7d317a6f24ac2da3b71e89aeae4db6e2a65b996370a80df78575992"
+    },
+    "improvement-20261005-near-door-finetune-train.json": {
+      "path": "output/passage/improvement-20261005-near-door-finetune-train.json",
+      "sha256": "3bb6e79352d36ca66facf3fa96418aea4fcdfeba7fbf6cb755247d75b3dc226e"
+    },
+    "improvement-20261005-near-door-finetune-directions-freeze.json": {
+      "path": "output/passage/improvement-20261005-near-door-finetune-directions-freeze.json",
+      "sha256": "0d3cd439a7120720ff68e87ff11d54a93601317405b473f741614df0035fa39a"
+    },
+    "improvement-20261005-near-door-finetune-directions-real.json": {
+      "path": "output/passage/improvement-20261005-near-door-finetune-directions-real.json",
+      "sha256": "66379b1dbc358d4955e7879ee9fd02c2cc1f004f37db0b0d27cf07f1f4b8dbf3"
+    },
+    "improvement-20261005-near-door-finetune-directions-comparison.json": {
+      "path": "output/passage/improvement-20261005-near-door-finetune-directions-comparison.json",
+      "sha256": "e399259b6dfb5110459bf17abaf0c2934442bce335233a8b76799cb3ffab9e3b"
     }
   },
-  "next_experiment": "Regenerate validated goal worlds and jointly improve clipped near-door boxes and camera handoff continuity, retaining matched no-crossing activity. Test a fresh boxes-only exit function against P065 with duplicate/exit-regression breakdowns. Keep inspected-suite gains separate from new candidate-blind days and final-side/attendance correctness."
+  "next_experiment": "Trace the retained entry hard negatives and wrong-direction events through observed motion, scores and settlement, while protecting its 107 matched successes as a comparison target. For simulation, test independent near-object attention in continuous solved crowds with matched crossings/retreats and separate articulation validity before another volume/step increase. Reproduce the unchanged-model failure, then use synthetic-only selection and the full real suite. New days and final-side accuracy remain separate qualification work.",
+  "near_door_followup": {
+    "recorded_at_utc": "2026-10-05T00:28:40.640213+00:00",
+    "decision": "Keep P065. P067 recovered four exits but lost 25; P069 recovered four but lost ten. P069 removes four duplicate exits and one wrong-direction exit while retaining the two plain false exits. Its six additional misses are a worse attendance-outcome tradeoff. Do not deploy either replacement.",
+    "objective": "Arrival/departure outcomes and times remain primary; brief intermediate oscillation accuracy is secondary. No fixed dwell or oscillation prohibition was introduced.",
+    "real_scope": "Same inspected 219-recording development replay with 197 aggregate recordings and 226 truth events; no newly untouched qualification day.",
+    "physical_probes": {
+      "matched_optics": "Ten independent dense task families, same accepted worlds at current inside optics and 80 degrees. Narrower FOV alone did not repair large clipped-body coverage. Outside optics unchanged.",
+      "silhouette": "Convex silhouette/image intersection repairs an analytical full-image enclosure that the sampled projection misses, but paired ten-world traces scarcely change the main width gap. Not retained in the owned observer.",
+      "near_tasks": "Independent same-side approaches and cross-door source/destination goals, followed by onward tasks, reproduce frozen exit misses/duplicates and no-crossing false exits. JuPedSim solves paths; strict swept-disk validity and bounded retries remain active. World-wide near counts include controls.",
+      "reference": "All ten three-way temporal atlases inspected. The newer viewer contains ten independent real windows and ten strict-valid near-task worlds at 80-degree inside FOV; it is a diagnostic probe, not the P066 mixture or optical calibration.",
+      "body_attention": {
+        "summary": [
+          {
+            "orientation": "toward_door",
+            "hfov_deg": 80.0,
+            "samples": 48,
+            "projected_without_sampled_wall_intersection": 40,
+            "large_clipped_boxes": 5,
+            "max_width": 0.5725074001671087
+          },
+          {
+            "orientation": "toward_door",
+            "hfov_deg": 100.0,
+            "samples": 48,
+            "projected_without_sampled_wall_intersection": 46,
+            "large_clipped_boxes": 2,
+            "max_width": 0.5195792991645939
+          },
+          {
+            "orientation": "toward_door",
+            "hfov_deg": 120.0,
+            "samples": 48,
+            "projected_without_sampled_wall_intersection": 48,
+            "large_clipped_boxes": 0,
+            "max_width": 0.47650466413200154
+          },
+          {
+            "orientation": "toward_near_object",
+            "hfov_deg": 80.0,
+            "samples": 48,
+            "projected_without_sampled_wall_intersection": 44,
+            "large_clipped_boxes": 8,
+            "max_width": 0.7239177953603044
+          },
+          {
+            "orientation": "toward_near_object",
+            "hfov_deg": 100.0,
+            "samples": 48,
+            "projected_without_sampled_wall_intersection": 47,
+            "large_clipped_boxes": 6,
+            "max_width": 0.6595934637995191
+          },
+          {
+            "orientation": "toward_near_object",
+            "hfov_deg": 120.0,
+            "samples": 48,
+            "projected_without_sampled_wall_intersection": 48,
+            "large_clipped_boxes": 3,
+            "max_width": 0.6011390853891673
+          }
+        ],
+        "conclusion": "At matched static foot positions, current lean articulation toward a nearby object expands boxes more than facing the door. Candidate mechanism for independently sampled attention behavior, not validated moving-crowd fidelity or a retained training rule.",
+        "limits": "No solver path, crowd occlusion, production tracker or event supervision. Hip-to-surface wall checks do not establish full mesh collision freedom."
+      },
+      "real_pixel_evidence": [
+        {
+          "session": "20261001_072923_7c2c4d1d",
+          "source_frames": [
+            0,
+            4,
+            8,
+            11,
+            15,
+            19,
+            22,
+            26,
+            30,
+            34,
+            38,
+            41
+          ],
+          "mechanism": "Inside face approaches and recedes while an independently visible outside person remains stationary. Existing reviewed no-crossing labels unchanged; inspected page is not a new whole-clip negative certificate."
+        },
+        {
+          "session": "20261001_071130_40d0d1e4",
+          "source_frames": [
+            0,
+            4,
+            8,
+            11,
+            15,
+            19,
+            22,
+            26,
+            30,
+            34,
+            38,
+            41
+          ],
+          "mechanism": "Close inside head leaves view, then outside appearance/recession. Existing reviewed exit labels unchanged; source frames are authoritative, slowed playback seconds are not label times."
+        }
+      ]
+    },
+    "confirmed_curriculum_fix": {
+      "mechanism": "Generic low-confidence stress erased every detection in an independently seeded authored fragmentation control, so production SFSORT never exercised retirement or reacquisition.",
+      "seed": 1884355349890580863,
+      "world": "p066-train-handoff-robustness-0000",
+      "before": {
+        "fragmented_actor_role_pairs": 0,
+        "max_track_ids_per_actor_role": 0
+      },
+      "after": {
+        "fragmented_actor_role_pairs": 1,
+        "max_track_ids_per_actor_role": 5,
+        "observations": 259
+      },
+      "retained": "Reuse the existing isolated detector profile for matched authored blackout controls. Same profile in positive/negative pairs. Broad random detector regimes remain in ordinary/goal worlds.",
+      "checks": {
+        "synthetic_tests_passed": 41,
+        "seconds": 67.38,
+        "fresh_authored_train_controls": 32,
+        "fresh_authored_dev_controls": 16,
+        "pyflakes": "passed"
+      }
+    },
+    "fresh_synthetic_data": {
+      "train": {
+        "families": {
+          "archive_failure": 16,
+          "crowded": 32,
+          "dense_crowd": 384,
+          "handoff_robustness": 32,
+          "mirrored_crowded": 32,
+          "multi_crossing": 64,
+          "ordinary": 64,
+          "reverse_edge_negative": 16,
+          "slow_out_and_back": 16
+        },
+        "ignored_supervision_values": 0,
+        "input_coverage": {
+          "cameras": {
+            "inside": {
+              "joint_rows": 187,
+              "live_rows": 906465,
+              "lost_rows": 220669,
+              "near_means": {
+                "detector_confidence": 0.54839042435321,
+                "height": 0.5894227786869295,
+                "hip_confidence": 0.0,
+                "usable_750ms_history": 0.9108868938852255,
+                "width": 0.21606569645171106
+              },
+              "near_rows": 37761,
+              "worlds_with_at_least_5_joint_rows": 9
+            },
+            "outside": {
+              "joint_rows": 6,
+              "live_rows": 159442,
+              "lost_rows": 75399,
+              "near_means": {
+                "detector_confidence": 0.5741826325441404,
+                "height": 0.590344114747507,
+                "hip_confidence": 0.0,
+                "usable_750ms_history": 0.8706068365786173,
+                "width": 0.16954587101892166
+              },
+              "near_rows": 58187,
+              "worlds_with_at_least_5_joint_rows": 1
+            }
+          },
+          "joint_condition": "Near height>=0.5 and bottom>=0.9; width>=0.5, height>=0.75, detector confidence>=0.75, mean hip confidence<=0.05.",
+          "population": "Admitted live people, including non-crossing controls. Rows are model-clock person samples; five joint rows need not be consecutive or belong to one person.",
+          "sample_hz": 20.0
+        },
+        "observable_truth_events": 679,
+        "peak_targets": {
+          "overflow": {
+            "entry": 16,
+            "exit": 22
+          },
+          "primary": {
+            "entry": 420,
+            "exit": 411
+          }
+        },
+        "supervised_truth_events": 869,
+        "ticks": 237791,
+        "truth_events": 869,
+        "unobservable_truth_by_family": {
+          "crowded": 5,
+          "dense_crowd": 140,
+          "mirrored_crowded": 5,
+          "multi_crossing": 40
+        },
+        "unobservable_truth_events": 190,
+        "unsupervised_truth_events": 0,
+        "worlds": 656
+      },
+      "dev": {
+        "families": {
+          "archive_failure": 8,
+          "crowded": 12,
+          "dense_crowd": 128,
+          "handoff_robustness": 16,
+          "mirrored_crowded": 12,
+          "multi_crossing": 24,
+          "ordinary": 24,
+          "reverse_edge_negative": 8,
+          "slow_out_and_back": 8
+        },
+        "ignored_supervision_values": 0,
+        "input_coverage": {
+          "cameras": {
+            "inside": {
+              "joint_rows": 26,
+              "live_rows": 290069,
+              "lost_rows": 73037,
+              "near_means": {
+                "detector_confidence": 0.5608939274709849,
+                "height": 0.5755012688616766,
+                "hip_confidence": 0.0,
+                "usable_750ms_history": 0.9065945792132034,
+                "width": 0.22098317012342406
+              },
+              "near_rows": 14057,
+              "worlds_with_at_least_5_joint_rows": 2
+            },
+            "outside": {
+              "joint_rows": 0,
+              "live_rows": 53743,
+              "lost_rows": 26550,
+              "near_means": {
+                "detector_confidence": 0.5505891964762687,
+                "height": 0.5862132588353859,
+                "hip_confidence": 0.0,
+                "usable_750ms_history": 0.8654689287075867,
+                "width": 0.1741777449831
+              },
+              "near_rows": 20984,
+              "worlds_with_at_least_5_joint_rows": 0
+            }
+          },
+          "joint_condition": "Near height>=0.5 and bottom>=0.9; width>=0.5, height>=0.75, detector confidence>=0.75, mean hip confidence<=0.05.",
+          "population": "Admitted live people, including non-crossing controls. Rows are model-clock person samples; five joint rows need not be consecutive or belong to one person.",
+          "sample_hz": 20.0
+        },
+        "observable_truth_events": 261,
+        "peak_targets": {
+          "overflow": {
+            "entry": 4,
+            "exit": 10
+          },
+          "primary": {
+            "entry": 152,
+            "exit": 152
+          }
+        },
+        "supervised_truth_events": 318,
+        "ticks": 83738,
+        "truth_events": 318,
+        "unobservable_truth_by_family": {
+          "crowded": 3,
+          "dense_crowd": 34,
+          "mirrored_crowded": 3,
+          "multi_crossing": 16,
+          "ordinary": 1
+        },
+        "unobservable_truth_events": 57,
+        "unsupervised_truth_events": 0,
+        "worlds": 240
+      },
+      "datasets": {
+        "train": {
+          "worlds": 656,
+          "near_task_worlds": 195,
+          "cache": "D:\\Project\\SmartCampus2\\output\\passage\\scene-crossing-datasets\\p066-fresh-near-door-boxes-train.pt",
+          "cache_sha256": "8fdd1be9f7d079ba320eab6019275ce97b7ab24979ce9933f933fb2ca91237c6",
+          "binding": {
+            "owner_sources": {
+              "pipeline/src/smartcampus/passage/__init__.py": "990d1776ac5fdbe08c90c30e1c1050a23c16959cd5620b9ef9b52ab4f1d1dd08",
+              "pipeline/src/smartcampus/passage/features.py": "b96b15a921fb5fb85b8287f6edf8a41694419a96afa708da9d51b8a80ea20326",
+              "pipeline/src/smartcampus/passage/scene_crossing.py": "31b0ca522cf224c510bff6f9e7ca5c04e475583425c4e6b4da6816b9f05057b3",
+              "pipeline/src/smartcampus/passage/settlement.py": "d15a27aef186c56d570e8a4ce0970048f73979f24da448fb7ae595abd8e33cb9",
+              "pipeline/src/smartcampus/passage/track_sequence.py": "8e3e89450bb70855e3f4c1225eb359494cc4fc948147b0f421225ad634104370",
+              "pipeline/src/smartcampus/passage/training/__init__.py": "658d9ab25e69b75846a457ea1d2338fb861660d7679bcf45f9130480b95039b7",
+              "pipeline/src/smartcampus/passage/training/__main__.py": "773c5b4112be3fc0a173c66051314cc124cafe2e463a88d681e9cd836c51d122",
+              "pipeline/src/smartcampus/passage/training/crowd_motion.py": "6acaf32798069d034e1b35e68bc36b7948500b9e44dd17c6983bb4c3b6e1b406",
+              "pipeline/src/smartcampus/passage/training/crowded_worlds.py": "4f38040c1c479b67b1d66f670db45cb0f66ff77f2f992a5d62fc90ad6a41b847",
+              "pipeline/src/smartcampus/passage/training/curriculum.py": "a36652778089aa98b86c1727b3ead30d5779d3133ad22ee13aee23ba1bc96f67",
+              "pipeline/src/smartcampus/passage/training/event_diagnostics.py": "f350a56918a713e2d61aa7cbe9b223be50a9d9a25625d2e05953a9a6740ce026",
+              "pipeline/src/smartcampus/passage/training/failure_reconstruction.py": "aea04e9aaabc880b50eb6da0e6f077d48d0ef3996388e4602b47d7228da63026",
+              "pipeline/src/smartcampus/passage/training/geometry.py": "14739ef1d88e5aab4b8ee06eb191eac9622764a8e8a64831aab7ba0de066f83b",
+              "pipeline/src/smartcampus/passage/training/installed_benchmark.py": "79110ec8f18642910b0931c2faf25da6dd849ff3b6445e89bbe46e36df3f6c73",
+              "pipeline/src/smartcampus/passage/training/installed_evaluation.py": "7af39aadd493d5d0a9c5d77b877ac3552b75b9d86c65924457c3afc6ba2d641e",
+              "pipeline/src/smartcampus/passage/training/installed_replay.py": "8ff4a63218c43bc8c6bb445bd6997d9a8062d971470042790da309eee85cb739",
+              "pipeline/src/smartcampus/passage/training/metrics.py": "11aea953213da09f750422bb676de01105b9cfbfd7cdea62d2d096ccf4acc0b0",
+              "pipeline/src/smartcampus/passage/training/motion.py": "9a12563dabab39e8312c20d51dd39278091dd43828118172522319c87ec4085f",
+              "pipeline/src/smartcampus/passage/training/physical_worlds.py": "90729cad9442f5aba8c0cc08eb3c2dc9ff9382c3ef5c85d38c2302fec31552ed",
+              "pipeline/src/smartcampus/passage/training/recording_evidence.py": "6b983e209defc88fd5d21b2c7fb0b5662833431598877f64d055d3e5433136c4",
+              "pipeline/src/smartcampus/passage/training/resource_policy.py": "44bcdbbedf3b2e288666699f83a0cb60f7f2c96274b5882100504e4b7502a50f",
+              "pipeline/src/smartcampus/passage/training/runtime_replay.py": "172b691a0db4bec6a478641ef0709557a2e7c872c30c553fea937d89cb573328",
+              "pipeline/src/smartcampus/passage/training/runtime_tape.py": "0fad33fa840ae6d638a16924ad604c63e0420f53e89dfac8042201540ecf54b8",
+              "pipeline/src/smartcampus/passage/training/scene_crossing.py": "b85e491c23c339e04fde6d45b0ba7463278e4db4072bb7f96e258a4ddb2cf7d4",
+              "pipeline/src/smartcampus/passage/training/source_binding.py": "0a93942fde28319333ceb1ba9a605460b820dfcbba5addcc07015a9ab4a9c495",
+              "pipeline/src/smartcampus/passage/training/synthetic.py": "da9dd0a9b92f2a5dea6b7e3c2baee520c0f76981f37c09fde3f2a794aa847697",
+              "pipeline/src/smartcampus/passage/training/synthetic_runtime_evaluation.py": "e34164cfd2890153d7ba0a5b032b2d51862191d5195fe27a10ac60b5f6a1db89",
+              "pipeline/src/smartcampus/passage/training/timing.py": "f0f5c149b9cb4d7190a4c9680ea2ac7bca2c7d7f06403b801b2296b579bfc9ae",
+              "pipeline/src/smartcampus/passage/training/train.py": "42839f9ee721b3611a387f3ab8d328ce00bc84e66c853989bac2199ea9ae5175",
+              "pipeline/src/smartcampus/passage/training/worlds.py": "c6037d9c342780aeb2c240527a50991e82daf7c7ff1ed37c8275a6873310ab3b",
+              "pipeline/src/smartcampus/person/__init__.py": "0694f4ef07b6fbd150bde0f86eeeb6c012a38afcd8ea3403f419a021a5001a73",
+              "pipeline/src/smartcampus/person/body_pose.py": "2f08bf33d5f23c9356025ed895853f036022c0a3840d2b7ec83950308ae97e34",
+              "pipeline/src/smartcampus/person/fasttrack.yaml": "0d121e949e4ed4ed413e683eda3ab3f88e6155ad6a52130eb7be6a10a1932abd",
+              "pipeline/src/smartcampus/person/pose.py": "a53321facde7987b66aff2b3c46f570c54ef46cda0bb804313d456ef369b5b26",
+              "pipeline/src/smartcampus/person/rtmpose_topdown.py": "56a0a87738a86683f0c36b495bd60934bf9c5c8cefab034a34d1bf50b07c1229",
+              "pipeline/src/smartcampus/person/sfsort.yaml": "ac7091404b1d6f154e17988c86430acfde1221e5efcf9de37ea99a5cbc67099c",
+              "pipeline/src/smartcampus/person/sfsort_adapter.py": "41c7283b0ab882243a7bf47d2d1727abe9492690d62eb0a33a21837ca022af71",
+              "pipeline/src/smartcampus/person/topdown_pose.py": "fc9509cd35524cd4dc17f94175d5060ff10ee9c353819fceb51224dcf220936a",
+              "pipeline/src/smartcampus/person/ultralytics_batched.py": "32f433b1663a0d06640a331ed42cc9cb0fabca21f531a80c7f8c38f13e81ba10",
+              "pipeline/src/smartcampus/person/ultralytics_tracker.py": "21cae5f0dda2372d5367656c6987a71c6c37dfbdc71f4afc887b078b24a6a788",
+              "pipeline/src/smartcampus/person/vendor/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "pipeline/src/smartcampus/person/vendor/sfsort.py": "70552864b400b1037272afd796945ba89785783597966d835aebb1548462d0e2",
+              "pipeline/src/smartcampus/person/yolo_pose_frame.py": "67ff09b2accf2caa9e44031baed05c827d99a7d4ebf8da1e90fc072524301b2c",
+              "pipeline/src/smartcampus/person/yolo_pose_grid.py": "df5c4460721638f79ce17f22b4fd9573909f36d876746886c299836f3af404e4",
+              "pipeline/src/smartcampus/types.py": "88079f9f548dc057f465236328c772246726a3c77a6ae2358feb1acc1e265dec"
+            },
+            "helper_sha256": "5e61c3cbe00bb070a33eb752217ad2bd2aad18ab3cf341a8065d934b4a04719c",
+            "counts": {
+              "ordinary": 64,
+              "crowded": 32,
+              "mirrored_crowded": 32,
+              "reverse_edge_negative": 16,
+              "slow_out_and_back": 16,
+              "archive_failure_per_pattern": 8,
+              "near_jamb_transfer": 0,
+              "inside_edge_entry_transfer": 0,
+              "multi_crossing": 64,
+              "continuous_stream": 0,
+              "local_multiplicity": 0,
+              "handoff_robustness": 32,
+              "dense_crowd": 384
+            },
+            "seed": 202610221,
+            "split": "train",
+            "policy": "validated_near_door_joint_coverage_v1",
+            "source_fps": [
+              15.0,
+              20.0,
+              30.0
+            ],
+            "camera_timing": "Existing +/-45 ms capture-skew envelope, with independent missing camera updates. Gaps are robustness stresses, not measured delivery latency.",
+            "posture_stress": "Existing broad lean stress plus independent 25% moving-body lean in near-task worlds, across both directions and controls. Feet and crossing truth remain unchanged.",
+            "task_extension": {
+              "helper_sha256": "bd25e2833d43a7fa248faf8873f0c2349fbfc2948c0f0239aa46cc5376a52b03",
+              "world_fraction": 0.5,
+              "source": "Independent approach/side goals before onward tasks; current swept-disk validity and bounded retries remain active.",
+              "inside_hfov_deg": [
+                80.0,
+                120.0
+              ],
+              "outside": "Existing nominal 88-degree bounded envelope unchanged.",
+              "calibration": "Coverage hypotheses, not fitted frequencies or installed optical calibration."
+            },
+            "authored_controls": "Keep authored handoff-body postures and the owned isolated detector profile. Generic posture variation is covered by independent ordinary and goal worlds."
+          }
+        },
+        "dev": {
+          "worlds": 240,
+          "near_task_worlds": 76,
+          "cache": "D:\\Project\\SmartCampus2\\output\\passage\\scene-crossing-datasets\\p066-fresh-near-door-boxes-dev.pt",
+          "cache_sha256": "78d9a25607d248eb080df7d0a0e25d388238e3baa206ca6577f200e4f4035684",
+          "binding": {
+            "owner_sources": {
+              "pipeline/src/smartcampus/passage/__init__.py": "990d1776ac5fdbe08c90c30e1c1050a23c16959cd5620b9ef9b52ab4f1d1dd08",
+              "pipeline/src/smartcampus/passage/features.py": "b96b15a921fb5fb85b8287f6edf8a41694419a96afa708da9d51b8a80ea20326",
+              "pipeline/src/smartcampus/passage/scene_crossing.py": "31b0ca522cf224c510bff6f9e7ca5c04e475583425c4e6b4da6816b9f05057b3",
+              "pipeline/src/smartcampus/passage/settlement.py": "d15a27aef186c56d570e8a4ce0970048f73979f24da448fb7ae595abd8e33cb9",
+              "pipeline/src/smartcampus/passage/track_sequence.py": "8e3e89450bb70855e3f4c1225eb359494cc4fc948147b0f421225ad634104370",
+              "pipeline/src/smartcampus/passage/training/__init__.py": "658d9ab25e69b75846a457ea1d2338fb861660d7679bcf45f9130480b95039b7",
+              "pipeline/src/smartcampus/passage/training/__main__.py": "773c5b4112be3fc0a173c66051314cc124cafe2e463a88d681e9cd836c51d122",
+              "pipeline/src/smartcampus/passage/training/crowd_motion.py": "6acaf32798069d034e1b35e68bc36b7948500b9e44dd17c6983bb4c3b6e1b406",
+              "pipeline/src/smartcampus/passage/training/crowded_worlds.py": "4f38040c1c479b67b1d66f670db45cb0f66ff77f2f992a5d62fc90ad6a41b847",
+              "pipeline/src/smartcampus/passage/training/curriculum.py": "a36652778089aa98b86c1727b3ead30d5779d3133ad22ee13aee23ba1bc96f67",
+              "pipeline/src/smartcampus/passage/training/event_diagnostics.py": "f350a56918a713e2d61aa7cbe9b223be50a9d9a25625d2e05953a9a6740ce026",
+              "pipeline/src/smartcampus/passage/training/failure_reconstruction.py": "aea04e9aaabc880b50eb6da0e6f077d48d0ef3996388e4602b47d7228da63026",
+              "pipeline/src/smartcampus/passage/training/geometry.py": "14739ef1d88e5aab4b8ee06eb191eac9622764a8e8a64831aab7ba0de066f83b",
+              "pipeline/src/smartcampus/passage/training/installed_benchmark.py": "79110ec8f18642910b0931c2faf25da6dd849ff3b6445e89bbe46e36df3f6c73",
+              "pipeline/src/smartcampus/passage/training/installed_evaluation.py": "7af39aadd493d5d0a9c5d77b877ac3552b75b9d86c65924457c3afc6ba2d641e",
+              "pipeline/src/smartcampus/passage/training/installed_replay.py": "8ff4a63218c43bc8c6bb445bd6997d9a8062d971470042790da309eee85cb739",
+              "pipeline/src/smartcampus/passage/training/metrics.py": "11aea953213da09f750422bb676de01105b9cfbfd7cdea62d2d096ccf4acc0b0",
+              "pipeline/src/smartcampus/passage/training/motion.py": "9a12563dabab39e8312c20d51dd39278091dd43828118172522319c87ec4085f",
+              "pipeline/src/smartcampus/passage/training/physical_worlds.py": "90729cad9442f5aba8c0cc08eb3c2dc9ff9382c3ef5c85d38c2302fec31552ed",
+              "pipeline/src/smartcampus/passage/training/recording_evidence.py": "6b983e209defc88fd5d21b2c7fb0b5662833431598877f64d055d3e5433136c4",
+              "pipeline/src/smartcampus/passage/training/resource_policy.py": "44bcdbbedf3b2e288666699f83a0cb60f7f2c96274b5882100504e4b7502a50f",
+              "pipeline/src/smartcampus/passage/training/runtime_replay.py": "172b691a0db4bec6a478641ef0709557a2e7c872c30c553fea937d89cb573328",
+              "pipeline/src/smartcampus/passage/training/runtime_tape.py": "0fad33fa840ae6d638a16924ad604c63e0420f53e89dfac8042201540ecf54b8",
+              "pipeline/src/smartcampus/passage/training/scene_crossing.py": "b85e491c23c339e04fde6d45b0ba7463278e4db4072bb7f96e258a4ddb2cf7d4",
+              "pipeline/src/smartcampus/passage/training/source_binding.py": "0a93942fde28319333ceb1ba9a605460b820dfcbba5addcc07015a9ab4a9c495",
+              "pipeline/src/smartcampus/passage/training/synthetic.py": "da9dd0a9b92f2a5dea6b7e3c2baee520c0f76981f37c09fde3f2a794aa847697",
+              "pipeline/src/smartcampus/passage/training/synthetic_runtime_evaluation.py": "e34164cfd2890153d7ba0a5b032b2d51862191d5195fe27a10ac60b5f6a1db89",
+              "pipeline/src/smartcampus/passage/training/timing.py": "f0f5c149b9cb4d7190a4c9680ea2ac7bca2c7d7f06403b801b2296b579bfc9ae",
+              "pipeline/src/smartcampus/passage/training/train.py": "42839f9ee721b3611a387f3ab8d328ce00bc84e66c853989bac2199ea9ae5175",
+              "pipeline/src/smartcampus/passage/training/worlds.py": "c6037d9c342780aeb2c240527a50991e82daf7c7ff1ed37c8275a6873310ab3b",
+              "pipeline/src/smartcampus/person/__init__.py": "0694f4ef07b6fbd150bde0f86eeeb6c012a38afcd8ea3403f419a021a5001a73",
+              "pipeline/src/smartcampus/person/body_pose.py": "2f08bf33d5f23c9356025ed895853f036022c0a3840d2b7ec83950308ae97e34",
+              "pipeline/src/smartcampus/person/fasttrack.yaml": "0d121e949e4ed4ed413e683eda3ab3f88e6155ad6a52130eb7be6a10a1932abd",
+              "pipeline/src/smartcampus/person/pose.py": "a53321facde7987b66aff2b3c46f570c54ef46cda0bb804313d456ef369b5b26",
+              "pipeline/src/smartcampus/person/rtmpose_topdown.py": "56a0a87738a86683f0c36b495bd60934bf9c5c8cefab034a34d1bf50b07c1229",
+              "pipeline/src/smartcampus/person/sfsort.yaml": "ac7091404b1d6f154e17988c86430acfde1221e5efcf9de37ea99a5cbc67099c",
+              "pipeline/src/smartcampus/person/sfsort_adapter.py": "41c7283b0ab882243a7bf47d2d1727abe9492690d62eb0a33a21837ca022af71",
+              "pipeline/src/smartcampus/person/topdown_pose.py": "fc9509cd35524cd4dc17f94175d5060ff10ee9c353819fceb51224dcf220936a",
+              "pipeline/src/smartcampus/person/ultralytics_batched.py": "32f433b1663a0d06640a331ed42cc9cb0fabca21f531a80c7f8c38f13e81ba10",
+              "pipeline/src/smartcampus/person/ultralytics_tracker.py": "21cae5f0dda2372d5367656c6987a71c6c37dfbdc71f4afc887b078b24a6a788",
+              "pipeline/src/smartcampus/person/vendor/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "pipeline/src/smartcampus/person/vendor/sfsort.py": "70552864b400b1037272afd796945ba89785783597966d835aebb1548462d0e2",
+              "pipeline/src/smartcampus/person/yolo_pose_frame.py": "67ff09b2accf2caa9e44031baed05c827d99a7d4ebf8da1e90fc072524301b2c",
+              "pipeline/src/smartcampus/person/yolo_pose_grid.py": "df5c4460721638f79ce17f22b4fd9573909f36d876746886c299836f3af404e4",
+              "pipeline/src/smartcampus/types.py": "88079f9f548dc057f465236328c772246726a3c77a6ae2358feb1acc1e265dec"
+            },
+            "helper_sha256": "5e61c3cbe00bb070a33eb752217ad2bd2aad18ab3cf341a8065d934b4a04719c",
+            "counts": {
+              "ordinary": 24,
+              "crowded": 12,
+              "mirrored_crowded": 12,
+              "reverse_edge_negative": 8,
+              "slow_out_and_back": 8,
+              "archive_failure_per_pattern": 4,
+              "near_jamb_transfer": 0,
+              "inside_edge_entry_transfer": 0,
+              "multi_crossing": 24,
+              "continuous_stream": 0,
+              "local_multiplicity": 0,
+              "handoff_robustness": 16,
+              "dense_crowd": 128
+            },
+            "seed": 202610222,
+            "split": "dev",
+            "policy": "validated_near_door_joint_coverage_v1",
+            "source_fps": [
+              15.0,
+              20.0,
+              30.0
+            ],
+            "camera_timing": "Existing +/-45 ms capture-skew envelope, with independent missing camera updates. Gaps are robustness stresses, not measured delivery latency.",
+            "posture_stress": "Existing broad lean stress plus independent 25% moving-body lean in near-task worlds, across both directions and controls. Feet and crossing truth remain unchanged.",
+            "task_extension": {
+              "helper_sha256": "bd25e2833d43a7fa248faf8873f0c2349fbfc2948c0f0239aa46cc5376a52b03",
+              "world_fraction": 0.5,
+              "source": "Independent approach/side goals before onward tasks; current swept-disk validity and bounded retries remain active.",
+              "inside_hfov_deg": [
+                80.0,
+                120.0
+              ],
+              "outside": "Existing nominal 88-degree bounded envelope unchanged.",
+              "calibration": "Coverage hypotheses, not fitted frequencies or installed optical calibration."
+            },
+            "authored_controls": "Keep authored handoff-body postures and the owned isolated detector profile. Generic posture variation is covered by independent ordinary and goal worlds."
+          }
+        }
+      },
+      "source": "Independently sampled and solved procedural observations only. No recorded trajectories or features in optimizer batches.",
+      "generator_source": "\"\"\"Fresh validated worlds with near-door tasks and boxes-only learning.\"\"\"\nimport json\nimport random\nimport time\nfrom concurrent.futures import ProcessPoolExecutor\nfrom dataclasses import replace\nfrom pathlib import Path\n\nfrom smartcampus.passage.training.resource_policy import configure_development_environment, initialize_cpu_worker\nconfigure_development_environment()\nimport torch\nfrom smartcampus.passage import scene_crossing as live\nfrom smartcampus.passage.training import scene_crossing as training, train\nfrom smartcampus.passage.training.curriculum import CurriculumCounts, build_curriculum\nfrom smartcampus.passage.training.source_binding import source_bindings, sha256_file\nfrom smartcampus.passage.training.__main__ import main as passage_main\n\nROOT=Path(__file__).resolve().parents[3]\nOUT=ROOT/'output/passage'\nREPORT=OUT/'improvement-20261005-near-door-boxes-train.json'\nCHECKPOINT=OUT/'scene-crossing-p066-near-door-boxes.pt'\nORIGINAL_MODEL=training.SceneCrossingModel\nORIGINAL_SAMPLES=train.samples_for_world\nPROVENANCE={}\nfrom smartcampus.passage.training import crowd_motion\nimport probe_near_door_tasks as tasks\nNEAR_SEEDS=set()\n\n\ndef coverage_walkers(walkers, *, seed, **kwargs):\n    if random.Random(f'near-task-mixture:{seed}').random() < .5:\n        actors=tasks.near_door_tasks(walkers, seed=seed, **kwargs)\n        NEAR_SEEDS.add(seed)\n        return actors\n    return tasks.ORIGINAL(walkers, seed=seed, **kwargs)\n\n\ncrowd_motion.simulate_goal_walkers=coverage_walkers\n\n\n\nclass BoxesOnlyModel(ORIGINAL_MODEL):\n    def __init__(self):\n        super().__init__()\n        with torch.no_grad():self.person[0].weight[:,6:68].zero_()\n        def exclude(gradient):\n            result=gradient.clone();result[:,6:68]=0;return result\n        self.person[0].weight.register_hook(exclude)\n\n\ndef generate_example(item):\n    def without_pose(*args,**kwargs):\n        kwargs['include_pose']=False\n        return ORIGINAL_SAMPLES(*args,**kwargs)\n    training.samples_for_world=without_pose\n    result=training._example_for_item(item)\n    assert torch.count_nonzero(result.people[...,7:58]).item()==0\n    return result\n\n\ndef build_examples(**kwargs):\n    split='train' if kwargs['split']=='scene-crossing-train' else 'dev'\n    assert kwargs['split'] in ('scene-crossing-train','scene-crossing-dev')\n    counts=(CurriculumCounts(ordinary=64,crowded=32,mirrored_crowded=32,reverse_edge_negative=16,\n        slow_out_and_back=16,archive_failure_per_pattern=8,multi_crossing=64,handoff_robustness=32,dense_crowd=384)\n        if split=='train' else CurriculumCounts(ordinary=24,crowded=12,mirrored_crowded=12,reverse_edge_negative=8,\n        slow_out_and_back=8,archive_failure_per_pattern=4,multi_crossing=24,handoff_robustness=16,dense_crowd=128))\n    seed=202610221 if split=='train' else 202610222\n    binding=dict(owner_sources=source_bindings(scored_runtime_only=True),helper_sha256=sha256_file(Path(__file__)),\n        counts={k:getattr(counts,k) for k in counts.__dataclass_fields__},seed=seed,split=split,\n        policy='validated_near_door_joint_coverage_v1',source_fps=[15.,20.,30.],\n        camera_timing='Existing +/-45 ms capture-skew envelope, with independent missing camera updates. Gaps are robustness stresses, not measured delivery latency.')\n    binding['posture_stress']='Existing broad lean stress plus independent 25% moving-body lean in near-task worlds, across both directions and controls. Feet and crossing truth remain unchanged.'\n    binding['task_extension']=dict(helper_sha256=sha256_file(Path(tasks.__file__)),\n        world_fraction=.5,source='Independent approach/side goals before onward tasks; current swept-disk validity and bounded retries remain active.',\n        inside_hfov_deg=[80.,120.],outside='Existing nominal 88-degree bounded envelope unchanged.',\n        calibration='Coverage hypotheses, not fitted frequencies or installed optical calibration.')\n    binding['authored_controls']='Keep authored handoff-body postures and the owned isolated detector profile. Generic posture variation is covered by independent ordinary and goal worlds.'\n    cache=OUT/f'scene-crossing-datasets/p066-fresh-near-door-boxes-{split}.pt'\n    if cache.exists():\n        payload=torch.load(cache,map_location='cpu',weights_only=True,mmap=True)\n        assert payload['binding']==binding\n        examples=[training._example_from_cache(row,supervision_policy=kwargs['supervision_policy']) for row in payload['examples']]\n        near_worlds=payload['near_task_worlds']\n    else:\n        items=build_curriculum(split=f'p066-{split}',counts=counts,base_seed=seed)\n        varied=[]\n        for i,item in enumerate(items):\n            # Authored fragmentation mechanisms keep their existing perception\n            # contract. Ordinary worlds receive independent source-frame gaps.\n            if not item.observation_options:\n                rng=random.Random(f'live-box-timing:{item.world.seed}')\n                options={'fps':(15.,20.,30.)[i%3]}\n                if rng.random()<.75:\n                    options['cadence']=dict(gap_start_probability=rng.uniform(.02,.08),gap_min_ms=66.,gap_max_ms=267.)\n                item=replace(item,observation_options=options)\n            if item.world.seed in NEAR_SEEDS:\n                options=dict(item.observation_options or {})\n                rng=random.Random(f'near-body-observation:{item.world.seed}')\n                options['camera']=dict(options.get('camera',{}),inside_hfov_deg=rng.uniform(80.,120.))\n                actors=item.world.actors if hasattr(item.world,'actors') else (item.world.actor,)\n                styles=dict(options.get('motion_styles',{}))\n                for actor in actors:\n                    if not getattr(actor,'seated',False) and rng.random()<.25:\n                        styles[actor.actor_id]='lean'\n                options['motion_styles']=styles\n                item=replace(item,observation_options=options)\n            # Posture is an explicit robustness stress, not a fitted prevalence.\n            # Apply it across directions and negatives rather than making the\n            # lean itself a label shortcut. The projected body still owns boxes.\n            if item.family!='handoff_robustness' and (i%4==0 or getattr(item.world,'pattern',None)=='dense_turnback'):\n                actors=item.world.actors if hasattr(item.world,'actors') else (item.world.actor,)\n                options=dict(item.observation_options or {})\n                styles=dict(options.get('motion_styles',{}));styles[actors[0].actor_id]='lean'\n                options['motion_styles']=styles\n                item=replace(item,observation_options=options)\n            varied.append(item)\n        near_worlds=[dict(world_id=item.world.world_id,seed=item.world.seed,pattern=item.world.pattern,\n            camera=dict(item.observation_options['camera'])) for item in varied if item.world.seed in NEAR_SEEDS]\n        examples=[];started=time.perf_counter()\n        with ProcessPoolExecutor(max_workers=kwargs['dataset_workers'],initializer=initialize_cpu_worker) as pool:\n            for example in pool.map(generate_example,varied,chunksize=1):\n                examples.append(example)\n                if len(examples)%32==0 or len(examples)==len(varied):\n                    print(json.dumps(dict(phase='near_door_boxes_build',split=split,worlds=len(examples),total=len(varied),seconds=round(time.perf_counter()-started,2))),flush=True)\n        assert binding['owner_sources']==source_bindings(scored_runtime_only=True)\n        cache.parent.mkdir(parents=True,exist_ok=True)\n        torch.save(dict(binding=binding,near_task_worlds=near_worlds,examples=[training._example_to_cache(e) for e in examples]),cache)\n    PROVENANCE[split]=dict(worlds=len(examples),near_task_worlds=near_worlds,cache=str(cache),cache_sha256=sha256_file(cache),binding=binding)\n    return examples\n\n\ndef verify(path):\n    model,meta,digest=live.load_scene_crossing_checkpoint(path)\n    assert torch.count_nonzero(model.person[0].weight[:,6:68]).item()==0\n    g=torch.Generator().manual_seed(202610223)\n    people=torch.randn(1,140,2,8,93,generator=g)\n    mask=torch.rand(1,140,2,8,generator=g)>.3;camera=torch.rand(1,140,2,4,generator=g)\n    altered=people.clone();altered[...,6:68]=torch.randn(altered[...,6:68].shape,generator=g)*10\n    with torch.inference_mode():\n        batch=model(people,mask,camera)\n        assert torch.equal(batch,model(altered,mask,camera))\n        state=model.new_step_state();step=torch.stack([model.forward_step(people[0,i],mask[0,i],camera[0,i],state) for i in range(140)]).unsqueeze(0)\n    error=float((batch-step).abs().max());assert error<1e-5\n    return dict(checkpoint_sha256=digest,excluded_field_invariance=True,batch_step_max_error=error,\n        learned_features='6 box-derived geometry + 25 causal bbox-motion/presence features; camera role/age/freshness/count. Numeric IDs never learned.',\n        excluded_columns=[6,68],excluded_fields=['detector confidence','all pose coordinates/confidences','association diagnostics'],\n        scope='This learned-network invariant does not remove upstream SFSORT confidence filtering or encoder admission ranking.')\n\n\ndef main():\n    torch.set_num_threads(1);before=source_bindings(scored_runtime_only=True)\n    args=['train','--epochs','48','--batch-size','16','--learning-rate','.0008','--device','cuda',\n        '--dataset-workers','2','--train-seed','202610221','--dev-seed','202610222',\n        '--checkpoint',str(CHECKPOINT),'--report',str(REPORT)]\n    training.SceneCrossingModel=BoxesOnlyModel;training.build_examples=build_examples\n    passage_main(args)\n    assert before==source_bindings(scored_runtime_only=True)\n    contract=verify(CHECKPOINT)\n    report=json.loads(REPORT.read_text())\n    report['experiment']=dict(question='Can validated near-jamb task coverage, uncertain inside optics and close-body posture controls improve the boxes-only exit function while retaining the broad mixture?' ,\n        owner_sources=before,helper_sha256=sha256_file(Path(__file__)),helper_source=Path(__file__).read_text(),\n        task_helper_source=Path(tasks.__file__).read_text(),task_helper_sha256=sha256_file(Path(tasks.__file__)),datasets=PROVENANCE,contract=contract,synthetic_only=True,fresh_generated_observations=True,initialization='from scratch',\n        frozen_architecture='Existing causal scene TCN for the first controlled input/data shot. No new loader, vision model or live feature route.',\n        arguments=args,limitations=['Joint task/optics/body coverage trial, not isolation of one optical parameter. Fresh seeds and strict physical validation differ from historic P063 data.',\n            'Existing full-runtime synthetic settlement selects thresholds. Simplifying event emission is a separate comparison.',\n            'Some physically realized crossings lack sufficient camera evidence; this candidate retains existing physical-truth supervision.'])\n    REPORT.write_text(json.dumps(report,indent=2)+'\\n',encoding='utf-8')\n    print(json.dumps(dict(phase='live_boxes_complete',contract=contract)),flush=True)\n\n\nif __name__=='__main__':main()\n",
+      "task_extension_source": "\"\"\"Near-door task coverage with independent goal-solver paths and controls.\"\"\"\nimport gzip\nimport json\nimport math\nimport random\nfrom dataclasses import fields, replace\nfrom pathlib import Path\nfrom concurrent.futures import ProcessPoolExecutor\n\nfrom smartcampus.passage.training.resource_policy import configure_development_environment, initialize_cpu_worker\nconfigure_development_environment()\nimport torch\nfrom smartcampus.passage.training import crowd_motion\nfrom smartcampus.passage.training.curriculum import CurriculumCounts, build_curriculum\nfrom smartcampus.passage.training.source_binding import source_bindings, sha256_file\nfrom smartcampus.passage.training.worlds import Scene\nimport probe_box_handoff_realism as probe\n\nROOT = Path(__file__).resolve().parents[3]\nOUT = ROOT / 'output/passage'\nPREFIX = 'improvement-20261005-near-door-tasks'\nORIGINAL = crowd_motion.simulate_goal_walkers\nGOAL_BINDINGS = {}\n\n\ndef near_door_tasks(walkers, *, seed, scene=None, **kwargs):\n    scene = scene or Scene()\n    rng = random.Random(f'near-door-tasks:{seed}')\n    varied = []\n    for walker in walkers:\n        opposite = walker.start[1] * walker.destination[1] < 0\n        # Same-side approaches are not crossing labels. Their timing and other\n        # camera activity remain independently drawn, not joined by fiat.\n        if walker.actor.seated or (not opposite and rng.random() >= .4):\n            varied.append(walker)\n            continue\n        # Use either jamb, with body clearance. The camera jamb is deliberately\n        # overrepresented as a robustness probe, not a measured prevalence.\n        right = rng.random() < .75\n        inset = walker.radius_m + rng.uniform(.025, .12)\n        x = scene.doorway_max_x - inset if right else scene.doorway_min_x + inset\n        side = 1 if walker.start[1] > scene.partition_y else -1\n        source = (x, scene.partition_y + side * rng.uniform(.30, .60))\n        goals = (source,)\n        if opposite:\n            goals += ((x, scene.partition_y - side * rng.uniform(.30, .65)),)\n        goals += (walker.destination, *walker.subsequent_destinations)\n        varied.append(replace(walker, destination=goals[0], subsequent_destinations=goals[1:]))\n    result = ORIGINAL(varied, seed=seed, scene=scene, **kwargs)\n    GOAL_BINDINGS[seed] = dict(tasks=[dict(actor=w.actor.actor_id,start=w.start,\n        goals=[w.destination,*w.subsequent_destinations],radius=w.radius_m) for w in varied])\n    return result\n\n\ndef main():\n    torch.set_num_threads(1)\n    owners = source_bindings(scored_runtime_only=True)\n    counts = CurriculumCounts(**{f.name:10 if f.name=='dense_crowd' else 0 for f in fields(CurriculumCounts)})\n    crowd_motion.simulate_goal_walkers = near_door_tasks\n    items = build_curriculum(split='live-box-contract',counts=counts,base_seed=202610120)\n    # Workers consume the solved actor paths, with the normal detector and\n    # production SFSORT observer. The active projection is unchanged.\n    jobs = [(item,variant) for variant in ('baseline','inside_80deg') for item in items]\n    generated=[]\n    with ProcessPoolExecutor(max_workers=2, initializer=initialize_cpu_worker) as pool:\n        for raw,summary in pool.map(probe.generate,jobs,chunksize=1):\n            summary['variant']='near_tasks' if summary['variant']=='baseline' else 'near_tasks_inside80'\n            raw['evidence']['variant']=summary['variant']\n            generated.append((raw,summary))\n            print(json.dumps(dict(phase='near_door_tasks',completed=len(generated),total=len(jobs))),flush=True)\n    assert owners == source_bindings(scored_runtime_only=True)\n    raw_path=OUT/f'{PREFIX}-raw.json.gz'\n    with gzip.open(raw_path,'wt',encoding='utf-8') as handle:\n        json.dump(dict(synthetic=[r for r,_ in generated]),handle,separators=(',',':'))\n    path=OUT/f'{PREFIX}.json'\n    path.write_text(json.dumps(dict(scope='Independent procedural task variation. Real trajectories are never used. JuPedSim solves every near approach, onward trip and same-side control; swept-body validity remains mandatory. Eight bounded resamples may change an accepted seed.',\n        owners=owners,helper_sha256=sha256_file(Path(__file__)),helper_source=Path(__file__).read_text(),\n        raw_sha256=sha256_file(raw_path),tasks=GOAL_BINDINGS,synthetic=[s for _,s in generated],\n        limits=['Inside 80-degree FOV and right-jamb task frequency are coverage hypotheses, not optical calibration or fitted prevalence.',\n                'Pose-free entry outputs are not an entry qualification; frozen boxes-only exit diagnosis is valid.',\n                'Whole-world near counts include controls. Check temporal crosser sequences before training.']),indent=2)+'\\n')\n    print(json.dumps(dict(report=str(path))),flush=True)\n\n\nif __name__=='__main__':main()\n"
+    },
+    "trials": {
+      "p067": {
+        "retained": false,
+        "exit_checkpoint": "p066-near-door-boxes",
+        "exit_sha256": "afba0848ef6a89da88515a1c18c4935a538f0c43c793f8e51576ac3e841bd590",
+        "selected_epoch": 14,
+        "epochs": 48,
+        "synthetic_selected_loss": 0.00781064235445634,
+        "training_policy": {
+          "adaptation": {
+            "base_frozen": false,
+            "kind": "shared_parameter_finetune",
+            "residual_adapter_hidden": null
+          },
+          "batch_size": 16,
+          "data_policy": "synthetic_only",
+          "decoder_calibration_only": false,
+          "decoder_selection": "minimum_synthetic_full_runtime_fp_plus_fn_then_early_wrong_duplicate",
+          "dev_continuous_stream": 0,
+          "dev_dense_crowd": 0,
+          "dev_handoff_robustness": 0,
+          "dev_local_multiplicity": 0,
+          "dev_multi_crossing": 36,
+          "dev_reconstruction_worlds_per_family": 0,
+          "dev_scale": 0.03,
+          "dev_seed": 202610222,
+          "epoch_selection": "minimum_synthetic_dev_focal_loss",
+          "epochs": 48,
+          "event_focal_gamma": 2.0,
+          "event_heatmap_negative_beta": 4.0,
+          "event_heatmap_radius_ms": 225.0,
+          "event_heatmap_sigma_ms": 75.0,
+          "event_lane_reuse_ms": 600.0,
+          "event_lane_target_policy": "oldest_reusable_lane_then_oldest_lane",
+          "event_loss": "reusable_two_lane_temporal_heatmap_focal_hard_negative_weighted",
+          "event_observability_contract": "physical_truth",
+          "event_runtime_support_policy": "directional_count_edges_entry_source_motion_qualified_plus_balanced_counterflow",
+          "event_supervision_policy": "physical_truth_fixed_delay",
+          "event_support_lookback_ms": 6300.0,
+          "event_support_max_delay_ms": 3000.0,
+          "event_support_role_slack_ms": 300.0,
+          "event_target_min_delay_ms": 700.0,
+          "hard_negative_sequence_weight": 2.0,
+          "initialization_policy": "deterministic_random",
+          "learning_rate": 0.0008,
+          "model_seed": 202610221,
+          "reconstruction_case_ids": [],
+          "reconstruction_specs_sha256": {},
+          "selected_dev_loss": 0.00781064235445634,
+          "selected_epoch": 14,
+          "source_fps_domain_randomization": {
+            "explicit_family_fps_preserved": true,
+            "policy": "disabled",
+            "values": []
+          },
+          "source_function_preservation": {
+            "policy": "disabled",
+            "source_model": null,
+            "weight": 0.0
+          },
+          "source_model": null,
+          "source_training": null,
+          "train_continuous_stream": 0,
+          "train_dense_crowd": 0,
+          "train_handoff_robustness": 0,
+          "train_local_multiplicity": 0,
+          "train_multi_crossing": 96,
+          "train_reconstruction_worlds_per_family": 0,
+          "train_scale": 0.08,
+          "train_seed": 202610221,
+          "window_policy": "production_joint_feature_clock"
+        },
+        "contract": {
+          "checkpoint_sha256": "afba0848ef6a89da88515a1c18c4935a538f0c43c793f8e51576ac3e841bd590",
+          "excluded_field_invariance": true,
+          "batch_step_max_error": 1.430511474609375e-06,
+          "learned_features": "6 box-derived geometry + 25 causal bbox-motion/presence features; camera role/age/freshness/count. Numeric IDs never learned.",
+          "excluded_columns": [
+            6,
+            68
+          ],
+          "excluded_fields": [
+            "detector confidence",
+            "all pose coordinates/confidences",
+            "association diagnostics"
+          ],
+          "scope": "This learned-network invariant does not remove upstream SFSORT confidence filtering or encoder admission ranking."
+        },
+        "overall": {
+          "ambiguous_emitted_events": 0,
+          "duplicates": 3,
+          "emitted_events": 229,
+          "f1": 0.850962,
+          "fn": 49,
+          "fp": 13,
+          "precision_on_reviewed_event_coverage": 0.931579,
+          "recall": 0.783186,
+          "tp": 177,
+          "truth_events": 226,
+          "unlabelled_emitted_events": 39,
+          "wrong_direction": 4
+        },
+        "directions": {
+          "entry:tp": 107,
+          "entry:unlabelled": 15,
+          "exit:tp": 70,
+          "entry:wrong_direction": 4,
+          "exit:unlabelled": 24,
+          "entry:duplicate": 3,
+          "exit:fp": 3,
+          "entry:fp": 3
+        },
+        "matched_truth_gains": [
+          {
+            "session": "20260923_085835_7d36618b",
+            "truth_id": "exit-00229067-00230867",
+            "event": {
+              "direction": "exit",
+              "emitted_at_ms": 234519.336,
+              "evidence_ids": [
+                "20260923_085835_7d36618b:joint-scene:primary:2:0"
+              ],
+              "evidence_timestamps_ms": [
+                233752.89
+              ],
+              "matched_truth_event_id": "exit-00229067-00230867",
+              "negative_matches": [],
+              "outcome": "tp",
+              "positive_matches": [
+                "exit-00229067-00230867",
+                "exit-00229800-00231667"
+              ],
+              "review_edge_tolerance_ms": 66.666667,
+              "settlement": "joint_scene",
+              "status": "positive_candidate",
+              "wrong_direction_matches": []
+            }
+          },
+          {
+            "session": "20260926_083147_f264d15d",
+            "truth_id": "exit-00019067-00020133",
+            "event": {
+              "direction": "exit",
+              "emitted_at_ms": 21277.527,
+              "evidence_ids": [
+                "20260926_083147_f264d15d:joint-scene:primary:5:0"
+              ],
+              "evidence_timestamps_ms": [
+                20702.594
+              ],
+              "matched_truth_event_id": "exit-00019067-00020133",
+              "negative_matches": [],
+              "outcome": "tp",
+              "positive_matches": [
+                "exit-00019067-00020133"
+              ],
+              "review_edge_tolerance_ms": 66.666667,
+              "settlement": "joint_scene",
+              "status": "positive_candidate",
+              "wrong_direction_matches": []
+            }
+          },
+          {
+            "session": "20260926_100625_5fa4d982",
+            "truth_id": "exit-00003600-00005133",
+            "event": {
+              "direction": "exit",
+              "emitted_at_ms": 5086.573,
+              "evidence_ids": [
+                "20260926_100625_5fa4d982:joint-scene:primary:0:0"
+              ],
+              "evidence_timestamps_ms": [
+                4321.292
+              ],
+              "matched_truth_event_id": "exit-00003600-00005133",
+              "negative_matches": [],
+              "outcome": "tp",
+              "positive_matches": [
+                "exit-00003600-00005133"
+              ],
+              "review_edge_tolerance_ms": 66.666667,
+              "settlement": "joint_scene",
+              "status": "positive_candidate",
+              "wrong_direction_matches": []
+            }
+          },
+          {
+            "session": "20261001_071130_40d0d1e4",
+            "truth_id": "exit-00001000-00002400",
+            "event": {
+              "direction": "exit",
+              "emitted_at_ms": 2201.673,
+              "evidence_ids": [
+                "20261001_071130_40d0d1e4:joint-scene:primary:0:0"
+              ],
+              "evidence_timestamps_ms": [
+                1401.826
+              ],
+              "matched_truth_event_id": "exit-00001000-00002400",
+              "negative_matches": [],
+              "outcome": "tp",
+              "positive_matches": [
+                "exit-00001000-00002400"
+              ],
+              "review_edge_tolerance_ms": 66.666667,
+              "settlement": "joint_scene",
+              "status": "positive_candidate",
+              "wrong_direction_matches": []
+            }
+          }
+        ],
+        "matched_truth_losses": [
+          {
+            "session": "20260923_075209_87c0284c",
+            "truth_id": "exit-00002600-00004667",
+            "event": {
+              "direction": "exit",
+              "emitted_at_ms": 4306.174,
+              "evidence_ids": [
+                "20260923_075209_87c0284c:joint-scene:primary:0:0"
+              ],
+              "evidence_timestamps_ms": [
+                3511.051
+              ],
+              "matched_truth_event_id": "exit-00002600-00004667",
+              "negative_matches": [],
+              "outcome": "tp",
+              "positive_matches": [
+                "exit-00002600-00004667"
+              ],
+              "review_edge_tolerance_ms": 66.666667,
+              "settlement": "joint_scene",
+              "status": "positive_candidate",
+              "wrong_direction_matches": []
+            }
+          },
+          {
+            "session": "20260923_085835_7d36618b",
+            "truth_id": "exit-00229800-00231667",
+            "event": {
+              "direction": "exit",
+              "emitted_at_ms": 234920.249,
+              "evidence_ids": [
+                "20260923_085835_7d36618b:joint-scene:primary:3:0"
+              ],
+              "evidence_timestamps_ms": [
+                234141.311
+              ],
+              "matched_truth_event_id": "exit-00229800-00231667",
+              "negative_matches": [],
+              "outcome": "tp",
+              "positive_matches": [
+                "exit-00229067-00230867",
+                "exit-00229800-00231667"
+              ],
+              "review_edge_tolerance_ms": 66.666667,
+              "settlement": "joint_scene",
+              "status": "positive_candidate",
+              "wrong_direction_matches": []
+            }
+          },
+          {
+            "session": "20260923_085835_7d36618b",
+            "truth_id": "exit-00285133-00287467",
+            "event": {
+              "direction": "exit",
+              "emitted_at_ms": 291974.951,
+              "evidence_ids": [
+                "20260923_085835_7d36618b:joint-scene:primary:10:0"
+              ],
+              "evidence_timestamps_ms": [
+                291174.885
+              ],
+              "matched_truth_event_id": "exit-00285133-00287467",
+              "negative_matches": [],
+              "outcome": "tp",
+              "positive_matches": [
+                "exit-00285133-00287467"
+              ],
+              "review_edge_tolerance_ms": 66.666667,
+              "settlement": "joint_scene",
+              "status": "positive_candidate",
+              "wrong_direction_matches": []
+            }
+          },
+          {
+            "session": "20260923_090339_f1fc32d7",
+            "truth_id": "exit-00031400-00034267",
+            "event": {
+              "direction": "exit",
+              "emitted_at_ms": 35092.831,
+              "evidence_ids": [
+                "20260923_090339_f1fc32d7:joint-scene:primary:0:0"
+              ],
+              "evidence_timestamps_ms": [
+                34326.182
+              ],
+              "matched_truth_event_id": "exit-00031400-00034267",
+              "negative_matches": [],
+              "outcome": "tp",
+              "positive_matches": [
+                "exit-00031400-00034267",
+                "exit-00033400-00035267"
+              ],
+              "review_edge_tolerance_ms": 66.666667,
+              "settlement": "joint_scene",
+              "status": "positive_candidate",
+              "wrong_direction_matches": []
+            }
+          },
+          {
+            "session": "20260923_090339_f1fc32d7",
+            "truth_id": "exit-00033400-00035267",
+            "event": {
+              "direction": "exit",
+              "emitted_at_ms": 36387.126,
+              "evidence_ids": [
+                "20260923_090339_f1fc32d7:joint-scene:primary:1:0"
+              ],
+              "evidence_timestamps_ms": [
+                35593.921
+              ],
+              "matched_truth_event_id": "exit-00033400-00035267",
+              "negative_matches": [],
+              "outcome": "tp",
+              "positive_matches": [
+                "exit-00033400-00035267"
+              ],
+              "review_edge_tolerance_ms": 66.666667,
+              "settlement": "joint_scene",
+              "status": "positive_candidate",
+              "wrong_direction_matches": []
+            }
+          },
+          {
+            "session": "20260923_092139_8c05a946",
+            "truth_id": "exit-00017333-00019133",
+            "event": {
+              "direction": "exit",
+              "emitted_at_ms": 19371.939,
+              "evidence_ids": [
+                "20260923_092139_8c05a946:joint-scene:primary:3:0"
+              ],
+              "evidence_timestamps_ms": [
+                18627.145
+              ],
+              "matched_truth_event_id": "exit-00017333-00019133",
+              "negative_matches": [],
+              "outcome": "tp",
+              "positive_matches": [
+                "exit-00017333-00019133"
+              ],
+              "review_edge_tolerance_ms": 66.666667,
+              "settlement": "joint_scene",
+              "status": "positive_candidate",
+              "wrong_direction_matches": []
+            }
+          },
+          {
+            "session": "20260923_100938_e11c0284",
+            "truth_id": "exit-00007867-00009933",
+            "event": {
+              "direction": "exit",
+              "emitted_at_ms": 9164.785,
+              "evidence_ids": [
+                "20260923_100938_e11c0284:joint-scene:primary:1:0"
+              ],
+              "evidence_timestamps_ms": [
+                8387.344
+              ],
+              "matched_truth_event_id": "exit-00007867-00009933",
+              "negative_matches": [],
+              "outcome": "tp",
+              "positive_matches": [
+                "exit-00007867-00009933"
+              ],
+              "review_edge_tolerance_ms": 66.666667,
+              "settlement": "joint_scene",
+              "status": "positive_candidate",
+              "wrong_direction_matches": []
+            }
+          },
+          {
+            "session": "20260926_083147_f264d15d",
+            "truth_id": "exit-00022067-00023133",
+            "event": {
+              "direction": "exit",
+              "emitted_at_ms": 24842.952,
+              "evidence_ids": [
+                "20260926_083147_f264d15d:joint-scene:primary:6:0"
+              ],
+              "evidence_timestamps_ms": [
+                24070.913
+              ],
+              "matched_truth_event_id": "exit-00022067-00023133",
+              "negative_matches": [],
+              "outcome": "tp",
+              "positive_matches": [
+                "exit-00022067-00023133"
+              ],
+              "review_edge_tolerance_ms": 66.666667,
+              "settlement": "joint_scene",
+              "status": "positive_candidate",
+              "wrong_direction_matches": []
+            }
+          },
+          {
+            "session": "20260926_085631_7cea1b22",
+            "truth_id": "exit-00002333-00004933",
+            "event": {
+              "direction": "exit",
+              "emitted_at_ms": 5969.943,
+              "evidence_ids": [
+                "20260926_085631_7cea1b22:joint-scene:primary:0:0"
+              ],
+              "evidence_timestamps_ms": [
+                4675.906
+              ],
+              "matched_truth_event_id": "exit-00002333-00004933",
+              "negative_matches": [],
+              "outcome": "tp",
+              "positive_matches": [
+                "exit-00002333-00004933"
+              ],
+              "review_edge_tolerance_ms": 66.666667,
+              "settlement": "joint_scene",
+              "status": "positive_candidate",
+              "wrong_direction_matches": []
+            }
+          },
+          {
+            "session": "20260926_095410_069d71e1",
+            "truth_id": "exit-00002333-00004400",
+            "event": {
+              "direction": "exit",
+              "emitted_at_ms": 4448.154,
+              "evidence_ids": [
+                "20260926_095410_069d71e1:joint-scene:primary:0:0"
+              ],
+              "evidence_timestamps_ms": [
+                3672.09
+              ],
+              "matched_truth_event_id": "exit-00002333-00004400",
+              "negative_matches": [],
+              "outcome": "tp",
+              "positive_matches": [
+                "exit-00002333-00004400"
+              ],
+              "review_edge_tolerance_ms": 66.666667,
+              "settlement": "joint_scene",
+              "status": "positive_candidate",
+              "wrong_direction_matches": []
+            }
+          },
+          {
+            "session": "20260926_095952_0f954166",
+            "truth_id": "exit-00023133-00024333",
+            "event": {
+              "direction": "exit",
+              "emitted_at_ms": 25543.725,
+              "evidence_ids": [
+                "20260926_095952_0f954166:joint-scene:primary:2:0"
+              ],
+              "evidence_timestamps_ms": [
+                24762.679
+              ],
+              "matched_truth_event_id": "exit-00023133-00024333",
+              "negative_matches": [],
+              "outcome": "tp",
+              "positive_matches": [
+                "exit-00023133-00024333"
+              ],
+              "review_edge_tolerance_ms": 66.666667,
+              "settlement": "joint_scene",
+              "status": "positive_candidate",
+              "wrong_direction_matches": []
+            }
+          },
+          {
+            "session": "20260926_095952_0f954166",
+            "truth_id": "exit-00027133-00028933",
+            "event": {
+              "direction": "exit",
+              "emitted_at_ms": 29961.888,
+              "evidence_ids": [
+                "20260926_095952_0f954166:joint-scene:primary:3:0"
+              ],
+              "evidence_timestamps_ms": [
+                29197.035
+              ],
+              "matched_truth_event_id": "exit-00027133-00028933",
+              "negative_matches": [],
+              "outcome": "tp",
+              "positive_matches": [
+                "exit-00027133-00028933"
+              ],
+              "review_edge_tolerance_ms": 66.666667,
+              "settlement": "joint_scene",
+              "status": "positive_candidate",
+              "wrong_direction_matches": []
+            }
+          },
+          {
+            "session": "20260926_100059_24f86057",
+            "truth_id": "exit-00009600-00011667",
+            "event": {
+              "direction": "exit",
+              "emitted_at_ms": 12112.473,
+              "evidence_ids": [
+                "20260926_100059_24f86057:joint-scene:primary:2:0"
+              ],
+              "evidence_timestamps_ms": [
+                11345.022
+              ],
+              "matched_truth_event_id": "exit-00009600-00011667",
+              "negative_matches": [],
+              "outcome": "tp",
+              "positive_matches": [
+                "exit-00009600-00011667"
+              ],
+              "review_edge_tolerance_ms": 66.666667,
+              "settlement": "joint_scene",
+              "status": "positive_candidate",
+              "wrong_direction_matches": []
+            }
+          },
+          {
+            "session": "20260926_104315_2bcffb06",
+            "truth_id": "exit-00007867-00009400",
+            "event": {
+              "direction": "exit",
+              "emitted_at_ms": 9692.484,
+              "evidence_ids": [
+                "20260926_104315_2bcffb06:joint-scene:primary:1:0"
+              ],
+              "evidence_timestamps_ms": [
+                8924.726
+              ],
+              "matched_truth_event_id": "exit-00007867-00009400",
+              "negative_matches": [],
+              "outcome": "tp",
+              "positive_matches": [
+                "exit-00007867-00009400"
+              ],
+              "review_edge_tolerance_ms": 66.666667,
+              "settlement": "joint_scene",
+              "status": "positive_candidate",
+              "wrong_direction_matches": []
+            }
+          },
+          {
+            "session": "20260929_084635_5a16453e",
+            "truth_id": "exit-00135333-00137067",
+            "event": {
+              "direction": "exit",
+              "emitted_at_ms": 138703.09,
+              "evidence_ids": [
+                "20260929_084635_5a16453e:joint-scene:primary:0:0"
+              ],
+              "evidence_timestamps_ms": [
+                137771.532
+              ],
+              "matched_truth_event_id": "exit-00135333-00137067",
+              "negative_matches": [],
+              "outcome": "tp",
+              "positive_matches": [
+                "exit-00135333-00137067"
+              ],
+              "review_edge_tolerance_ms": 66.666667,
+              "settlement": "joint_scene",
+              "status": "positive_candidate",
+              "wrong_direction_matches": []
+            }
+          },
+          {
+            "session": "20260929_084635_5a16453e",
+            "truth_id": "exit-00164667-00166733",
+            "event": {
+              "direction": "exit",
+              "emitted_at_ms": 170165.449,
+              "evidence_ids": [
+                "20260929_084635_5a16453e:joint-scene:primary:4:0"
+              ],
+              "evidence_timestamps_ms": [
+                168528.82
+              ],
+              "matched_truth_event_id": "exit-00164667-00166733",
+              "negative_matches": [],
+              "outcome": "tp",
+              "positive_matches": [
+                "exit-00164667-00166733"
+              ],
+              "review_edge_tolerance_ms": 66.666667,
+              "settlement": "joint_scene",
+              "status": "positive_candidate",
+              "wrong_direction_matches": []
+            }
+          },
+          {
+            "session": "20260929_084635_5a16453e",
+            "truth_id": "exit-00239667-00241733",
+            "event": {
+              "direction": "exit",
+              "emitted_at_ms": 244773.969,
+              "evidence_ids": [
+                "20260929_084635_5a16453e:joint-scene:primary:7:0"
+              ],
+              "evidence_timestamps_ms": [
+                244008.322
+              ],
+              "matched_truth_event_id": "exit-00239667-00241733",
+              "negative_matches": [],
+              "outcome": "tp",
+              "positive_matches": [
+                "exit-00239667-00241733"
+              ],
+              "review_edge_tolerance_ms": 66.666667,
+              "settlement": "joint_scene",
+              "status": "positive_candidate",
+              "wrong_direction_matches": []
+            }
+          },
+          {
+            "session": "20260929_084635_5a16453e",
+            "truth_id": "exit-00241000-00242733",
+            "event": {
+              "direction": "exit",
+              "emitted_at_ms": 245765.222,
+              "evidence_ids": [
+                "20260929_084635_5a16453e:joint-scene:primary:8:0"
+              ],
+              "evidence_timestamps_ms": [
+                245008.801
+              ],
+              "matched_truth_event_id": "exit-00241000-00242733",
+              "negative_matches": [],
+              "outcome": "tp",
+              "positive_matches": [
+                "exit-00239667-00241733",
+                "exit-00241000-00242733"
+              ],
+              "review_edge_tolerance_ms": 66.666667,
+              "settlement": "joint_scene",
+              "status": "positive_candidate",
+              "wrong_direction_matches": []
+            }
+          },
+          {
+            "session": "20260929_085835_526ce5ae",
+            "truth_id": "exit-00142333-00144400",
+            "event": {
+              "direction": "exit",
+              "emitted_at_ms": 146171.088,
+              "evidence_ids": [
+                "20260929_085835_526ce5ae:joint-scene:primary:5:0"
+              ],
+              "evidence_timestamps_ms": [
+                145370.949
+              ],
+              "matched_truth_event_id": "exit-00142333-00144400",
+              "negative_matches": [],
+              "outcome": "tp",
+              "positive_matches": [
+                "exit-00142333-00144400"
+              ],
+              "review_edge_tolerance_ms": 66.666667,
+              "settlement": "joint_scene",
+              "status": "positive_candidate",
+              "wrong_direction_matches": []
+            }
+          },
+          {
+            "session": "20260929_085835_526ce5ae",
+            "truth_id": "exit-00191000-00193067",
+            "event": {
+              "direction": "exit",
+              "emitted_at_ms": 195390.631,
+              "evidence_ids": [
+                "20260929_085835_526ce5ae:joint-scene:primary:6:0"
+              ],
+              "evidence_timestamps_ms": [
+                194537.8
+              ],
+              "matched_truth_event_id": "exit-00191000-00193067",
+              "negative_matches": [],
+              "outcome": "tp",
+              "positive_matches": [
+                "exit-00191000-00193067"
+              ],
+              "review_edge_tolerance_ms": 66.666667,
+              "settlement": "joint_scene",
+              "status": "positive_candidate",
+              "wrong_direction_matches": []
+            }
+          },
+          {
+            "session": "20260929_102235_7652d850",
+            "truth_id": "exit-00171667-00173067",
+            "event": {
+              "direction": "exit",
+              "emitted_at_ms": 175186.159,
+              "evidence_ids": [
+                "20260929_102235_7652d850:joint-scene:primary:4:0"
+              ],
+              "evidence_timestamps_ms": [
+                174413.839
+              ],
+              "matched_truth_event_id": "exit-00171667-00173067",
+              "negative_matches": [],
+              "outcome": "tp",
+              "positive_matches": [
+                "exit-00171667-00173067"
+              ],
+              "review_edge_tolerance_ms": 66.666667,
+              "settlement": "joint_scene",
+              "status": "positive_candidate",
+              "wrong_direction_matches": []
+            }
+          },
+          {
+            "session": "20260929_102235_7652d850",
+            "truth_id": "exit-00174333-00175733",
+            "event": {
+              "direction": "exit",
+              "emitted_at_ms": 178257.325,
+              "evidence_ids": [
+                "20260929_102235_7652d850:joint-scene:primary:6:0"
+              ],
+              "evidence_timestamps_ms": [
+                177491.734
+              ],
+              "matched_truth_event_id": "exit-00174333-00175733",
+              "negative_matches": [],
+              "outcome": "tp",
+              "positive_matches": [
+                "exit-00174333-00175733"
+              ],
+              "review_edge_tolerance_ms": 66.666667,
+              "settlement": "joint_scene",
+              "status": "positive_candidate",
+              "wrong_direction_matches": []
+            }
+          },
+          {
+            "session": "20260929_102235_7652d850",
+            "truth_id": "exit-00185667-00187400",
+            "event": {
+              "direction": "exit",
+              "emitted_at_ms": 190979.147,
+              "evidence_ids": [
+                "20260929_102235_7652d850:joint-scene:primary:11:0"
+              ],
+              "evidence_timestamps_ms": [
+                189777.853
+              ],
+              "matched_truth_event_id": "exit-00185667-00187400",
+              "negative_matches": [],
+              "outcome": "tp",
+              "positive_matches": [
+                "exit-00185667-00187400"
+              ],
+              "review_edge_tolerance_ms": 66.666667,
+              "settlement": "joint_scene",
+              "status": "positive_candidate",
+              "wrong_direction_matches": []
+            }
+          },
+          {
+            "session": "20260929_102235_7652d850",
+            "truth_id": "exit-00189000-00190733",
+            "event": {
+              "direction": "exit",
+              "emitted_at_ms": 193312.261,
+              "evidence_ids": [
+                "20260929_102235_7652d850:joint-scene:primary:13:0"
+              ],
+              "evidence_timestamps_ms": [
+                192478.528
+              ],
+              "matched_truth_event_id": "exit-00189000-00190733",
+              "negative_matches": [],
+              "outcome": "tp",
+              "positive_matches": [
+                "exit-00189000-00190733"
+              ],
+              "review_edge_tolerance_ms": 66.666667,
+              "settlement": "joint_scene",
+              "status": "positive_candidate",
+              "wrong_direction_matches": []
+            }
+          },
+          {
+            "session": "20261002_133117_bd661a7f",
+            "truth_id": "exit-00000333-00001067",
+            "event": {
+              "direction": "exit",
+              "emitted_at_ms": 1110.833,
+              "evidence_ids": [
+                "20261002_133117_bd661a7f:joint-scene:primary:0:0"
+              ],
+              "evidence_timestamps_ms": [
+                342.954
+              ],
+              "matched_truth_event_id": "exit-00000333-00001067",
+              "negative_matches": [],
+              "outcome": "tp",
+              "positive_matches": [
+                "exit-00000333-00001067"
+              ],
+              "review_edge_tolerance_ms": 66.666667,
+              "settlement": "joint_scene",
+              "status": "positive_candidate",
+              "wrong_direction_matches": []
+            }
+          }
+        ],
+        "plain_false_exits": [
+          {
+            "session": "20260929_075517_26dc0189",
+            "direction": "exit",
+            "emitted_at_ms": 6676.432,
+            "evidence_ids": [
+              "20260929_075517_26dc0189:joint-scene:primary:0:0"
+            ],
+            "evidence_timestamps_ms": [
+              5943.067
+            ],
+            "negative_matches": [
+              0
+            ],
+            "outcome": "fp",
+            "positive_matches": [],
+            "review_edge_tolerance_ms": 66.666667,
+            "settlement": "joint_scene",
+            "status": "reviewed_negative",
+            "wrong_direction_matches": []
+          },
+          {
+            "session": "20261001_072923_7c2c4d1d",
+            "direction": "exit",
+            "emitted_at_ms": 3622.521,
+            "evidence_ids": [
+              "20261001_072923_7c2c4d1d:joint-scene:primary:0:0"
+            ],
+            "evidence_timestamps_ms": [
+              2488.897
+            ],
+            "negative_matches": [
+              0
+            ],
+            "outcome": "fp",
+            "positive_matches": [],
+            "review_edge_tolerance_ms": 66.666667,
+            "settlement": "joint_scene",
+            "status": "reviewed_negative",
+            "wrong_direction_matches": []
+          },
+          {
+            "session": "20261001_101035_209a4a3d",
+            "direction": "exit",
+            "emitted_at_ms": 79784.764,
+            "evidence_ids": [
+              "20261001_101035_209a4a3d:joint-scene:primary:0:0"
+            ],
+            "evidence_timestamps_ms": [
+              79017.878
+            ],
+            "negative_matches": [
+              1
+            ],
+            "outcome": "fp",
+            "positive_matches": [],
+            "review_edge_tolerance_ms": 66.666667,
+            "settlement": "joint_scene",
+            "status": "reviewed_negative",
+            "wrong_direction_matches": []
+          }
+        ]
+      },
+      "p069": {
+        "retained": false,
+        "exit_checkpoint": "p068-near-door-finetune",
+        "exit_sha256": "3e99c1ba6844daa58b6a4dfac6f6c25843920e539634e0a9d95656446384880f",
+        "selected_epoch": 8,
+        "epochs": 24,
+        "synthetic_selected_loss": 0.007629566149662806,
+        "training_policy": {
+          "adaptation": {
+            "base_frozen": false,
+            "kind": "shared_parameter_finetune",
+            "residual_adapter_hidden": null
+          },
+          "batch_size": 16,
+          "data_policy": "synthetic_only",
+          "decoder_calibration_only": false,
+          "decoder_selection": "minimum_synthetic_full_runtime_fp_plus_fn_then_early_wrong_duplicate",
+          "dev_continuous_stream": 0,
+          "dev_dense_crowd": 0,
+          "dev_handoff_robustness": 0,
+          "dev_local_multiplicity": 0,
+          "dev_multi_crossing": 36,
+          "dev_reconstruction_worlds_per_family": 0,
+          "dev_scale": 0.03,
+          "dev_seed": 202610222,
+          "epoch_selection": "minimum_synthetic_dev_focal_plus_source_preservation",
+          "epochs": 24,
+          "event_focal_gamma": 2.0,
+          "event_heatmap_negative_beta": 4.0,
+          "event_heatmap_radius_ms": 225.0,
+          "event_heatmap_sigma_ms": 75.0,
+          "event_lane_reuse_ms": 600.0,
+          "event_lane_target_policy": "oldest_reusable_lane_then_oldest_lane",
+          "event_loss": "reusable_two_lane_temporal_heatmap_focal_hard_negative_weighted",
+          "event_observability_contract": "physical_truth",
+          "event_runtime_support_policy": "directional_count_edges_entry_source_motion_qualified_plus_balanced_counterflow",
+          "event_supervision_policy": "physical_truth_fixed_delay",
+          "event_support_lookback_ms": 6300.0,
+          "event_support_max_delay_ms": 3000.0,
+          "event_support_role_slack_ms": 300.0,
+          "event_target_min_delay_ms": 700.0,
+          "hard_negative_sequence_weight": 2.0,
+          "initialization_policy": "compatible_checkpoint_epoch0_preserved",
+          "learning_rate": 0.0002,
+          "model_seed": 202610221,
+          "reconstruction_case_ids": [],
+          "reconstruction_specs_sha256": {},
+          "selected_dev_loss": 0.007629566149662806,
+          "selected_epoch": 8,
+          "source_fps_domain_randomization": {
+            "explicit_family_fps_preserved": true,
+            "policy": "disabled",
+            "values": []
+          },
+          "source_function_preservation": {
+            "policy": "frozen_source_full_kl_plus_negative_reconstruction_noincrease",
+            "source_model": "D:\\Project\\SmartCampus2\\output\\passage\\scene-crossing-p063-live-boxes.pt",
+            "weight": 0.25
+          },
+          "source_model": "D:\\Project\\SmartCampus2\\output\\passage\\scene-crossing-p063-live-boxes.pt",
+          "source_training": {
+            "adaptation": {
+              "base_frozen": false,
+              "kind": "shared_parameter_finetune",
+              "residual_adapter_hidden": null
+            },
+            "batch_size": 16,
+            "data_policy": "synthetic_only",
+            "decoder_calibration_only": false,
+            "decoder_selection": "minimum_synthetic_full_runtime_fp_plus_fn_then_early_wrong_duplicate",
+            "dev_continuous_stream": 0,
+            "dev_dense_crowd": 0,
+            "dev_handoff_robustness": 0,
+            "dev_local_multiplicity": 0,
+            "dev_multi_crossing": 36,
+            "dev_reconstruction_worlds_per_family": 0,
+            "dev_scale": 0.03,
+            "dev_seed": 202610122,
+            "epoch_selection": "minimum_synthetic_dev_focal_loss",
+            "epochs": 48,
+            "event_focal_gamma": 2.0,
+            "event_heatmap_negative_beta": 4.0,
+            "event_heatmap_radius_ms": 225.0,
+            "event_heatmap_sigma_ms": 75.0,
+            "event_lane_reuse_ms": 600.0,
+            "event_lane_target_policy": "oldest_reusable_lane_then_oldest_lane",
+            "event_loss": "reusable_two_lane_temporal_heatmap_focal_hard_negative_weighted",
+            "event_observability_contract": "physical_truth",
+            "event_runtime_support_policy": "directional_count_edges_entry_source_motion_qualified_plus_balanced_counterflow",
+            "event_supervision_policy": "physical_truth_fixed_delay",
+            "event_support_lookback_ms": 6300.0,
+            "event_support_max_delay_ms": 3000.0,
+            "event_support_role_slack_ms": 300.0,
+            "event_target_min_delay_ms": 700.0,
+            "hard_negative_sequence_weight": 2.0,
+            "initialization_policy": "deterministic_random",
+            "learning_rate": 0.0008,
+            "model_seed": 202610121,
+            "reconstruction_case_ids": [],
+            "reconstruction_specs_sha256": {},
+            "selected_dev_loss": 0.007764099804831279,
+            "selected_epoch": 12,
+            "source_fps_domain_randomization": {
+              "explicit_family_fps_preserved": true,
+              "policy": "disabled",
+              "values": []
+            },
+            "source_function_preservation": {
+              "policy": "disabled",
+              "source_model": null,
+              "weight": 0.0
+            },
+            "source_model": null,
+            "source_training": null,
+            "train_continuous_stream": 0,
+            "train_dense_crowd": 0,
+            "train_handoff_robustness": 0,
+            "train_local_multiplicity": 0,
+            "train_multi_crossing": 96,
+            "train_reconstruction_worlds_per_family": 0,
+            "train_scale": 0.08,
+            "train_seed": 202610121,
+            "window_policy": "production_joint_feature_clock"
+          },
+          "train_continuous_stream": 0,
+          "train_dense_crowd": 0,
+          "train_handoff_robustness": 0,
+          "train_local_multiplicity": 0,
+          "train_multi_crossing": 96,
+          "train_reconstruction_worlds_per_family": 0,
+          "train_scale": 0.08,
+          "train_seed": 202610221,
+          "window_policy": "production_joint_feature_clock"
+        },
+        "contract": {
+          "checkpoint_sha256": "3e99c1ba6844daa58b6a4dfac6f6c25843920e539634e0a9d95656446384880f",
+          "excluded_field_invariance": true,
+          "batch_step_max_error": 9.5367431640625e-07,
+          "learned_features": "6 box-derived geometry + 25 causal bbox-motion/presence features; camera role/age/freshness/count. Numeric IDs never learned.",
+          "excluded_columns": [
+            6,
+            68
+          ],
+          "excluded_fields": [
+            "detector confidence",
+            "all pose coordinates/confidences",
+            "association diagnostics"
+          ],
+          "scope": "This learned-network invariant does not remove upstream SFSORT confidence filtering or encoder admission ranking."
+        },
+        "overall": {
+          "ambiguous_emitted_events": 0,
+          "duplicates": 3,
+          "emitted_events": 250,
+          "f1": 0.893023,
+          "fn": 34,
+          "fp": 12,
+          "precision_on_reviewed_event_coverage": 0.941176,
+          "recall": 0.849558,
+          "tp": 192,
+          "truth_events": 226,
+          "unlabelled_emitted_events": 46,
+          "wrong_direction": 4
+        },
+        "directions": {
+          "entry:tp": 107,
+          "exit:tp": 85,
+          "entry:unlabelled": 15,
+          "exit:unlabelled": 31,
+          "entry:wrong_direction": 4,
+          "entry:duplicate": 3,
+          "entry:fp": 3,
+          "exit:fp": 2
+        },
+        "matched_truth_gains": [
+          {
+            "session": "20260923_085835_7d36618b",
+            "truth_id": "exit-00229067-00230867",
+            "event": {
+              "direction": "exit",
+              "emitted_at_ms": 234519.336,
+              "evidence_ids": [
+                "20260923_085835_7d36618b:joint-scene:primary:2:0"
+              ],
+              "evidence_timestamps_ms": [
+                233752.89
+              ],
+              "matched_truth_event_id": "exit-00229067-00230867",
+              "negative_matches": [],
+              "outcome": "tp",
+              "positive_matches": [
+                "exit-00229067-00230867",
+                "exit-00229800-00231667"
+              ],
+              "review_edge_tolerance_ms": 66.666667,
+              "settlement": "joint_scene",
+              "status": "positive_candidate",
+              "wrong_direction_matches": []
+            }
+          },
+          {
+            "session": "20260926_100625_5fa4d982",
+            "truth_id": "exit-00003600-00005133",
+            "event": {
+              "direction": "exit",
+              "emitted_at_ms": 5620.552,
+              "evidence_ids": [
+                "20260926_100625_5fa4d982:joint-scene:primary:0:0"
+              ],
+              "evidence_timestamps_ms": [
+                4854.08
+              ],
+              "matched_truth_event_id": "exit-00003600-00005133",
+              "negative_matches": [],
+              "outcome": "tp",
+              "positive_matches": [
+                "exit-00003600-00005133"
+              ],
+              "review_edge_tolerance_ms": 66.666667,
+              "settlement": "joint_scene",
+              "status": "positive_candidate",
+              "wrong_direction_matches": []
+            }
+          },
+          {
+            "session": "20260929_085735_151476de",
+            "truth_id": "exit-00039000-00040867",
+            "event": {
+              "direction": "exit",
+              "emitted_at_ms": 40828.739,
+              "evidence_ids": [
+                "20260929_085735_151476de:joint-scene:primary:0:0"
+              ],
+              "evidence_timestamps_ms": [
+                40093.87
+              ],
+              "matched_truth_event_id": "exit-00039000-00040867",
+              "negative_matches": [],
+              "outcome": "tp",
+              "positive_matches": [
+                "exit-00039000-00040867"
+              ],
+              "review_edge_tolerance_ms": 66.666667,
+              "settlement": "joint_scene",
+              "status": "positive_candidate",
+              "wrong_direction_matches": []
+            }
+          },
+          {
+            "session": "20260929_102235_7652d850",
+            "truth_id": "exit-00175333-00177067",
+            "event": {
+              "direction": "exit",
+              "emitted_at_ms": 179580.337,
+              "evidence_ids": [
+                "20260929_102235_7652d850:joint-scene:primary:3:0"
+              ],
+              "evidence_timestamps_ms": [
+                178793.026
+              ],
+              "matched_truth_event_id": "exit-00175333-00177067",
+              "negative_matches": [],
+              "outcome": "tp",
+              "positive_matches": [
+                "exit-00175333-00177067"
+              ],
+              "review_edge_tolerance_ms": 66.666667,
+              "settlement": "joint_scene",
+              "status": "positive_candidate",
+              "wrong_direction_matches": []
+            }
+          }
+        ],
+        "matched_truth_losses": [
+          {
+            "session": "20260923_085835_7d36618b",
+            "truth_id": "exit-00229800-00231667",
+            "event": {
+              "direction": "exit",
+              "emitted_at_ms": 234920.249,
+              "evidence_ids": [
+                "20260923_085835_7d36618b:joint-scene:primary:3:0"
+              ],
+              "evidence_timestamps_ms": [
+                234141.311
+              ],
+              "matched_truth_event_id": "exit-00229800-00231667",
+              "negative_matches": [],
+              "outcome": "tp",
+              "positive_matches": [
+                "exit-00229067-00230867",
+                "exit-00229800-00231667"
+              ],
+              "review_edge_tolerance_ms": 66.666667,
+              "settlement": "joint_scene",
+              "status": "positive_candidate",
+              "wrong_direction_matches": []
+            }
+          },
+          {
+            "session": "20260923_090339_f1fc32d7",
+            "truth_id": "exit-00031400-00034267",
+            "event": {
+              "direction": "exit",
+              "emitted_at_ms": 35092.831,
+              "evidence_ids": [
+                "20260923_090339_f1fc32d7:joint-scene:primary:0:0"
+              ],
+              "evidence_timestamps_ms": [
+                34326.182
+              ],
+              "matched_truth_event_id": "exit-00031400-00034267",
+              "negative_matches": [],
+              "outcome": "tp",
+              "positive_matches": [
+                "exit-00031400-00034267",
+                "exit-00033400-00035267"
+              ],
+              "review_edge_tolerance_ms": 66.666667,
+              "settlement": "joint_scene",
+              "status": "positive_candidate",
+              "wrong_direction_matches": []
+            }
+          },
+          {
+            "session": "20260923_090339_f1fc32d7",
+            "truth_id": "exit-00033400-00035267",
+            "event": {
+              "direction": "exit",
+              "emitted_at_ms": 36387.126,
+              "evidence_ids": [
+                "20260923_090339_f1fc32d7:joint-scene:primary:1:0"
+              ],
+              "evidence_timestamps_ms": [
+                35593.921
+              ],
+              "matched_truth_event_id": "exit-00033400-00035267",
+              "negative_matches": [],
+              "outcome": "tp",
+              "positive_matches": [
+                "exit-00033400-00035267"
+              ],
+              "review_edge_tolerance_ms": 66.666667,
+              "settlement": "joint_scene",
+              "status": "positive_candidate",
+              "wrong_direction_matches": []
+            }
+          },
+          {
+            "session": "20260923_100938_e11c0284",
+            "truth_id": "exit-00007867-00009933",
+            "event": {
+              "direction": "exit",
+              "emitted_at_ms": 9164.785,
+              "evidence_ids": [
+                "20260923_100938_e11c0284:joint-scene:primary:1:0"
+              ],
+              "evidence_timestamps_ms": [
+                8387.344
+              ],
+              "matched_truth_event_id": "exit-00007867-00009933",
+              "negative_matches": [],
+              "outcome": "tp",
+              "positive_matches": [
+                "exit-00007867-00009933"
+              ],
+              "review_edge_tolerance_ms": 66.666667,
+              "settlement": "joint_scene",
+              "status": "positive_candidate",
+              "wrong_direction_matches": []
+            }
+          },
+          {
+            "session": "20260926_085631_7cea1b22",
+            "truth_id": "exit-00002333-00004933",
+            "event": {
+              "direction": "exit",
+              "emitted_at_ms": 5969.943,
+              "evidence_ids": [
+                "20260926_085631_7cea1b22:joint-scene:primary:0:0"
+              ],
+              "evidence_timestamps_ms": [
+                4675.906
+              ],
+              "matched_truth_event_id": "exit-00002333-00004933",
+              "negative_matches": [],
+              "outcome": "tp",
+              "positive_matches": [
+                "exit-00002333-00004933"
+              ],
+              "review_edge_tolerance_ms": 66.666667,
+              "settlement": "joint_scene",
+              "status": "positive_candidate",
+              "wrong_direction_matches": []
+            }
+          },
+          {
+            "session": "20260929_102235_7652d850",
+            "truth_id": "exit-00171667-00173067",
+            "event": {
+              "direction": "exit",
+              "emitted_at_ms": 175186.159,
+              "evidence_ids": [
+                "20260929_102235_7652d850:joint-scene:primary:4:0"
+              ],
+              "evidence_timestamps_ms": [
+                174413.839
+              ],
+              "matched_truth_event_id": "exit-00171667-00173067",
+              "negative_matches": [],
+              "outcome": "tp",
+              "positive_matches": [
+                "exit-00171667-00173067"
+              ],
+              "review_edge_tolerance_ms": 66.666667,
+              "settlement": "joint_scene",
+              "status": "positive_candidate",
+              "wrong_direction_matches": []
+            }
+          },
+          {
+            "session": "20260929_102235_7652d850",
+            "truth_id": "exit-00174333-00175733",
+            "event": {
+              "direction": "exit",
+              "emitted_at_ms": 178257.325,
+              "evidence_ids": [
+                "20260929_102235_7652d850:joint-scene:primary:6:0"
+              ],
+              "evidence_timestamps_ms": [
+                177491.734
+              ],
+              "matched_truth_event_id": "exit-00174333-00175733",
+              "negative_matches": [],
+              "outcome": "tp",
+              "positive_matches": [
+                "exit-00174333-00175733"
+              ],
+              "review_edge_tolerance_ms": 66.666667,
+              "settlement": "joint_scene",
+              "status": "positive_candidate",
+              "wrong_direction_matches": []
+            }
+          },
+          {
+            "session": "20260929_102235_7652d850",
+            "truth_id": "exit-00185667-00187400",
+            "event": {
+              "direction": "exit",
+              "emitted_at_ms": 190979.147,
+              "evidence_ids": [
+                "20260929_102235_7652d850:joint-scene:primary:11:0"
+              ],
+              "evidence_timestamps_ms": [
+                189777.853
+              ],
+              "matched_truth_event_id": "exit-00185667-00187400",
+              "negative_matches": [],
+              "outcome": "tp",
+              "positive_matches": [
+                "exit-00185667-00187400"
+              ],
+              "review_edge_tolerance_ms": 66.666667,
+              "settlement": "joint_scene",
+              "status": "positive_candidate",
+              "wrong_direction_matches": []
+            }
+          },
+          {
+            "session": "20260929_102235_7652d850",
+            "truth_id": "exit-00196667-00198067",
+            "event": {
+              "direction": "exit",
+              "emitted_at_ms": 200656.568,
+              "evidence_ids": [
+                "20260929_102235_7652d850:joint-scene:primary:17:0"
+              ],
+              "evidence_timestamps_ms": [
+                199875.712
+              ],
+              "matched_truth_event_id": "exit-00196667-00198067",
+              "negative_matches": [],
+              "outcome": "tp",
+              "positive_matches": [
+                "exit-00195667-00197067",
+                "exit-00196667-00198067"
+              ],
+              "review_edge_tolerance_ms": 66.666667,
+              "settlement": "joint_scene",
+              "status": "positive_candidate",
+              "wrong_direction_matches": []
+            }
+          },
+          {
+            "session": "20261002_133117_bd661a7f",
+            "truth_id": "exit-00000333-00001067",
+            "event": {
+              "direction": "exit",
+              "emitted_at_ms": 1110.833,
+              "evidence_ids": [
+                "20261002_133117_bd661a7f:joint-scene:primary:0:0"
+              ],
+              "evidence_timestamps_ms": [
+                342.954
+              ],
+              "matched_truth_event_id": "exit-00000333-00001067",
+              "negative_matches": [],
+              "outcome": "tp",
+              "positive_matches": [
+                "exit-00000333-00001067"
+              ],
+              "review_edge_tolerance_ms": 66.666667,
+              "settlement": "joint_scene",
+              "status": "positive_candidate",
+              "wrong_direction_matches": []
+            }
+          }
+        ],
+        "plain_false_exits": [
+          {
+            "session": "20261001_072923_7c2c4d1d",
+            "direction": "exit",
+            "emitted_at_ms": 3622.521,
+            "evidence_ids": [
+              "20261001_072923_7c2c4d1d:joint-scene:primary:0:0"
+            ],
+            "evidence_timestamps_ms": [
+              2555.375
+            ],
+            "negative_matches": [
+              0
+            ],
+            "outcome": "fp",
+            "positive_matches": [],
+            "review_edge_tolerance_ms": 66.666667,
+            "settlement": "joint_scene",
+            "status": "reviewed_negative",
+            "wrong_direction_matches": []
+          },
+          {
+            "session": "20261001_101035_209a4a3d",
+            "direction": "exit",
+            "emitted_at_ms": 79717.878,
+            "evidence_ids": [
+              "20261001_101035_209a4a3d:joint-scene:primary:0:0"
+            ],
+            "evidence_timestamps_ms": [
+              78917.513
+            ],
+            "negative_matches": [
+              1
+            ],
+            "outcome": "fp",
+            "positive_matches": [],
+            "review_edge_tolerance_ms": 66.666667,
+            "settlement": "joint_scene",
+            "status": "reviewed_negative",
+            "wrong_direction_matches": []
+          }
+        ]
+      }
+    },
+    "overfitting": {
+      "p066_selected_epoch": 14,
+      "p066_selected_dev_loss": 0.00781064235445634,
+      "p066_epoch48": {
+        "dev_focal_loss": 0.051015692702661056,
+        "dev_loss": 0.051015692702661056,
+        "dev_source_preservation_kl": 0.0,
+        "epoch": 48,
+        "train_loss": 2.8770893304788882e-05
+      },
+      "conclusion": "Training loss approached zero while independent synthetic development loss worsened. More steps on this fixed sample did not improve generalization."
+    },
+    "p068_adaptation": {
+      "source_checkpoint_sha256": "49b9f547b9231bf70744b7bc811876395978986d1a787ef26e3538ae669fe039",
+      "helper_source": "\"\"\"Prospective source-preserving adaptation on the exact P066 synthetic tapes.\"\"\"\nimport json\nfrom pathlib import Path\nimport train_near_door_boxes as data\nfrom smartcampus.passage.training.source_binding import source_bindings, sha256_file\n\nOUT=data.OUT\nREPORT=OUT/'improvement-20261005-near-door-finetune-train.json'\nCHECKPOINT=OUT/'scene-crossing-p068-near-door-finetune.pt'\nSOURCE=OUT/'scene-crossing-p063-live-boxes.pt'\nDATA_REPORT=OUT/'improvement-20261005-near-door-boxes-train.json'\n\n\ndef main():\n    data.torch.set_num_threads(1)\n    owners=source_bindings(scored_runtime_only=True)\n    reference=json.loads(DATA_REPORT.read_text())\n    assert reference['experiment']['owner_sources']==owners\n    assert reference['experiment']['synthetic_only']\n    assert not REPORT.exists() and not CHECKPOINT.exists()\n    assert SOURCE.exists()\n    initial,metadata,digest=data.live.load_scene_crossing_checkpoint(SOURCE)\n    assert metadata['training']['data_policy']=='synthetic_only'\n    assert data.torch.count_nonzero(initial.person[0].weight[:,6:68]).item()==0\n    args=['train','--epochs','24','--batch-size','16','--learning-rate','.0002',\n          '--device','cuda','--dataset-workers','2','--train-seed','202610221',\n          '--dev-seed','202610222','--init-model',str(SOURCE),\n          '--source-preservation-weight','.25','--checkpoint',str(CHECKPOINT),\n          '--report',str(REPORT)]\n    # The owned loader constructs this subclass, so loaded source weights keep\n    # the same explicit excluded-column gradient hook during adaptation.\n    data.training.SceneCrossingModel=data.BoxesOnlyModel\n    data.training.build_examples=data.build_examples\n    data.passage_main(args)\n    assert owners==source_bindings(scored_runtime_only=True)\n    assert digest==sha256_file(SOURCE)\n    assert reference['experiment']['datasets']==data.PROVENANCE\n    contract=data.verify(CHECKPOINT)\n    report=json.loads(REPORT.read_text())\n    report['experiment']=dict(\n        question='Does adapting the proven boxes-only function retain real exit behavior better than relearning it from scratch on the same fresh near-door coverage?',\n        owner_sources=owners,synthetic_only=True,fresh_generated_observations=False,\n        cache_policy='Exact P066 source-bound independent procedural train/dev tapes; no recorded observations.',\n        datasets=data.PROVENANCE,initial_checkpoint_sha256=digest,\n        data_report_sha256=sha256_file(DATA_REPORT),contract=contract,\n        helper_sha256=sha256_file(Path(__file__)),helper_source=Path(__file__).read_text(),\n        data_helper_sha256=sha256_file(Path(data.__file__)),\n        initialization='P063 synthetic-only boxes model',arguments=args,\n        fixed_before_real='24 epochs, LR .0002 and existing source-function KL weight .25. Epoch 0 participates in synthetic selection. No real operating search.',\n        limitations=['Joint initialization/learning-rate/source-preservation trial; not an isolated causal estimate.',\n                     'No new live model branch or runtime feature contract. Same compiled direction composition and shared emitter.'])\n    REPORT.write_text(json.dumps(report,indent=2)+'\\n')\n    print(json.dumps(dict(phase='near_door_finetune_complete',contract=contract)),flush=True)\n\n\nif __name__=='__main__':main()\n",
+      "fixed_protocol": "24 epochs, LR .0002 and existing source-function KL weight .25. Epoch 0 participates in synthetic selection. No real operating search.",
+      "same_cache_identity": true
+    },
+    "prototype_freeze_sources": {
+      "p067": "\"\"\"Freeze synthetic-selected near-door exits beside the preserved entry function.\"\"\"\nimport json\nfrom pathlib import Path\nfrom smartcampus.passage.training.resource_policy import configure_development_environment\nconfigure_development_environment()\nimport torch\nfrom smartcampus.passage import scene_crossing as live\nfrom smartcampus.passage.training.installed_benchmark import benchmark_installed_scene_crossing_suite\nfrom smartcampus.passage.training.source_binding import source_bindings, sha256_file\n\nROOT=Path(__file__).resolve().parents[3]\nOUT=ROOT/'output/passage'\nENTRY=ROOT/'pipeline/src/smartcampus/passage/scene_crossing_p048_lived_in_goal_worlds.pt'\nEXIT=OUT/'scene-crossing-p066-near-door-boxes.pt'\nTRAIN=OUT/'improvement-20261005-near-door-boxes-train.json'\nMODEL=OUT/'scene-crossing-p067-near-door-directions.pt'\nFREEZE=OUT/'improvement-20261005-near-door-directions-freeze.json'\nREPORT=OUT/'improvement-20261005-near-door-directions-real.json'\n\n\ndef main():\n    torch.set_num_threads(1)\n    owners=source_bindings(scored_runtime_only=True)\n    training=json.loads(TRAIN.read_text())\n    experiment=training['experiment']\n    assert experiment['owner_sources']==owners and experiment['synthetic_only']\n    assert experiment['contract']['checkpoint_sha256']==sha256_file(EXIT)\n    a,ma,da=live.load_scene_crossing_checkpoint(ENTRY)\n    b,mb,db=live.load_scene_crossing_checkpoint(EXIT)\n    # One shared decoder owns prominence. Preserve the entry decoder and select\n    # the compatible exit thresholds from the completed synthetic-only grid.\n    prominence=ma['architecture']['peak_prominence']\n    rows=[r for r in training['dev_thresholds'] if r['peak_prominence']==prominence]\n    assert rows\n    selected=min(rows,key=lambda r:(r['fp']+r['fn'],r['early_predictions'],\n        r['wrong_direction'],r['duplicates'],-r['f1']))\n    exit_thresholds=[selected['primary_threshold'],selected['overflow_threshold']]\n    payload=torch.load(ENTRY,map_location='cpu',weights_only=True)\n    payload['architecture']=dict(payload['architecture'],direction_experts=2)\n    payload['state_dict']={**a.state_dict(),**{'exit_expert.'+k:v for k,v in b.state_dict().items()}}\n    payload['thresholds']=[[ma['thresholds'][lane][0],exit_thresholds[lane]] for lane in range(2)]\n    payload['training']=dict(payload['training'],direction_composition=dict(\n        entry_checkpoint_sha256=da,exit_checkpoint_sha256=db,synthetic_only=True,\n        exit_training_report_sha256=sha256_file(TRAIN),\n        shared_prominence=prominence,exit_calibration='Minimum synthetic full-runtime FP+FN at the fixed entry prominence; same documented tie-breakers.',\n        scope='Exact P048 entry function and synthetic-selected P066 exit function. No real epoch or threshold selection. Owned compiled two-direction graph and shared emitter.'))\n    assert not MODEL.exists() and not FREEZE.exists() and not REPORT.exists()\n    torch.save(payload,MODEL)\n    model,metadata,digest=live.load_scene_crossing_checkpoint(MODEL)\n    assert isinstance(model,live.SceneCrossingDirectionalModel)\n    rng=torch.Generator().manual_seed(202610225)\n    people=torch.randn(1,200,2,live.MAX_PEOPLE,live.PERSON_DIM,generator=rng)\n    mask=torch.rand(1,200,2,live.MAX_PEOPLE,generator=rng)>.4\n    camera=torch.rand(1,200,2,live.CAMERA_META_DIM,generator=rng)\n    with torch.inference_mode():\n        expected=torch.stack((a(people,mask,camera)[...,0,:],b(people,mask,camera)[...,1,:]),dim=-2)\n        batch=model(people,mask,camera)\n        assert torch.equal(expected,batch)\n        state=model.new_step_state()\n        steps=torch.stack([model.forward_step(people[0,i],mask[0,i],camera[0,i],state) for i in range(200)]).unsqueeze(0)\n        error=float((batch-steps).abs().max())\n        assert error<1e-5\n        altered=people.clone();altered[...,6:68]=torch.randn_like(altered[...,6:68])*30\n        assert torch.equal(batch[...,1,:],model(altered,mask,camera)[...,1,:])\n    manifest=ROOT/'pipeline/validation/ground_truth/passage_current_real_benchmark.json'\n    frozen=dict(model_sha256=digest,manifest_sha256=sha256_file(manifest),owner_sources=owners,\n        training_report_sha256=sha256_file(TRAIN),thresholds=metadata['thresholds'],\n        exact_direction_function_identity=True,batch_step_max_error=error,exit_excluded_field_invariance=True,\n        parameters=sum(p.numel() for p in model.parameters()),entry_checkpoint_sha256=da,exit_checkpoint_sha256=db,\n        compatible_exit_calibration=selected,\n        helper_sha256=sha256_file(Path(__file__)),helper_source=Path(__file__).read_text())\n    FREEZE.write_text(json.dumps(frozen,indent=2)+'\\n')\n    print(json.dumps(dict(phase='near_door_direction_freeze',model_sha256=digest,thresholds=metadata['thresholds'])),flush=True)\n    report=benchmark_installed_scene_crossing_suite(manifest_path=manifest,model_path=MODEL,max_sessions=4096)\n    assert owners==source_bindings(scored_runtime_only=True) and digest==sha256_file(MODEL)\n    assert frozen['manifest_sha256']==report['manifest']['sha256']\n    report['frozen_before_scoring']=dict(path=str(FREEZE),sha256=sha256_file(FREEZE))\n    REPORT.write_text(json.dumps(report,indent=2,sort_keys=True)+'\\n')\n    print(json.dumps(dict(report=str(REPORT),overall=report['overall'])),flush=True)\n\n\nif __name__=='__main__':main()\n",
+      "p069": "\"\"\"Freeze synthetic-selected near-door exits beside the preserved entry function.\"\"\"\nimport json\nfrom pathlib import Path\nfrom smartcampus.passage.training.resource_policy import configure_development_environment\nconfigure_development_environment()\nimport torch\nfrom smartcampus.passage import scene_crossing as live\nfrom smartcampus.passage.training.installed_benchmark import benchmark_installed_scene_crossing_suite\nfrom smartcampus.passage.training.source_binding import source_bindings, sha256_file\n\nROOT=Path(__file__).resolve().parents[3]\nOUT=ROOT/'output/passage'\nENTRY=ROOT/'pipeline/src/smartcampus/passage/scene_crossing_p048_lived_in_goal_worlds.pt'\nEXIT=OUT/'scene-crossing-p068-near-door-finetune.pt'\nTRAIN=OUT/'improvement-20261005-near-door-finetune-train.json'\nMODEL=OUT/'scene-crossing-p069-near-door-finetune-directions.pt'\nFREEZE=OUT/'improvement-20261005-near-door-finetune-directions-freeze.json'\nREPORT=OUT/'improvement-20261005-near-door-finetune-directions-real.json'\n\n\ndef main():\n    torch.set_num_threads(1)\n    owners=source_bindings(scored_runtime_only=True)\n    training=json.loads(TRAIN.read_text())\n    experiment=training['experiment']\n    assert experiment['owner_sources']==owners and experiment['synthetic_only']\n    assert experiment['contract']['checkpoint_sha256']==sha256_file(EXIT)\n    a,ma,da=live.load_scene_crossing_checkpoint(ENTRY)\n    b,mb,db=live.load_scene_crossing_checkpoint(EXIT)\n    # One shared decoder owns prominence. Preserve the entry decoder and select\n    # the compatible exit thresholds from the completed synthetic-only grid.\n    prominence=ma['architecture']['peak_prominence']\n    rows=[r for r in training['dev_thresholds'] if r['peak_prominence']==prominence]\n    assert rows\n    selected=min(rows,key=lambda r:(r['fp']+r['fn'],r['early_predictions'],\n        r['wrong_direction'],r['duplicates'],-r['f1']))\n    exit_thresholds=[selected['primary_threshold'],selected['overflow_threshold']]\n    payload=torch.load(ENTRY,map_location='cpu',weights_only=True)\n    payload['architecture']=dict(payload['architecture'],direction_experts=2)\n    payload['state_dict']={**a.state_dict(),**{'exit_expert.'+k:v for k,v in b.state_dict().items()}}\n    payload['thresholds']=[[ma['thresholds'][lane][0],exit_thresholds[lane]] for lane in range(2)]\n    payload['training']=dict(payload['training'],direction_composition=dict(\n        entry_checkpoint_sha256=da,exit_checkpoint_sha256=db,synthetic_only=True,\n        exit_training_report_sha256=sha256_file(TRAIN),\n        shared_prominence=prominence,exit_calibration='Minimum synthetic full-runtime FP+FN at the fixed entry prominence; same documented tie-breakers.',\n        scope='Exact P048 entry function and synthetic-selected P068 exit function. No real epoch or threshold selection. Owned compiled two-direction graph and shared emitter.'))\n    assert not MODEL.exists() and not FREEZE.exists() and not REPORT.exists()\n    torch.save(payload,MODEL)\n    model,metadata,digest=live.load_scene_crossing_checkpoint(MODEL)\n    assert isinstance(model,live.SceneCrossingDirectionalModel)\n    rng=torch.Generator().manual_seed(202610225)\n    people=torch.randn(1,200,2,live.MAX_PEOPLE,live.PERSON_DIM,generator=rng)\n    mask=torch.rand(1,200,2,live.MAX_PEOPLE,generator=rng)>.4\n    camera=torch.rand(1,200,2,live.CAMERA_META_DIM,generator=rng)\n    with torch.inference_mode():\n        expected=torch.stack((a(people,mask,camera)[...,0,:],b(people,mask,camera)[...,1,:]),dim=-2)\n        batch=model(people,mask,camera)\n        assert torch.equal(expected,batch)\n        state=model.new_step_state()\n        steps=torch.stack([model.forward_step(people[0,i],mask[0,i],camera[0,i],state) for i in range(200)]).unsqueeze(0)\n        error=float((batch-steps).abs().max())\n        assert error<1e-5\n        altered=people.clone();altered[...,6:68]=torch.randn_like(altered[...,6:68])*30\n        assert torch.equal(batch[...,1,:],model(altered,mask,camera)[...,1,:])\n    manifest=ROOT/'pipeline/validation/ground_truth/passage_current_real_benchmark.json'\n    frozen=dict(model_sha256=digest,manifest_sha256=sha256_file(manifest),owner_sources=owners,\n        training_report_sha256=sha256_file(TRAIN),thresholds=metadata['thresholds'],\n        exact_direction_function_identity=True,batch_step_max_error=error,exit_excluded_field_invariance=True,\n        parameters=sum(p.numel() for p in model.parameters()),entry_checkpoint_sha256=da,exit_checkpoint_sha256=db,\n        compatible_exit_calibration=selected,\n        helper_sha256=sha256_file(Path(__file__)),helper_source=Path(__file__).read_text())\n    FREEZE.write_text(json.dumps(frozen,indent=2)+'\\n')\n    print(json.dumps(dict(phase='near_door_direction_freeze',model_sha256=digest,thresholds=metadata['thresholds'])),flush=True)\n    report=benchmark_installed_scene_crossing_suite(manifest_path=manifest,model_path=MODEL,max_sessions=4096)\n    assert owners==source_bindings(scored_runtime_only=True) and digest==sha256_file(MODEL)\n    assert frozen['manifest_sha256']==report['manifest']['sha256']\n    report['frozen_before_scoring']=dict(path=str(FREEZE),sha256=sha256_file(FREEZE))\n    REPORT.write_text(json.dumps(report,indent=2,sort_keys=True)+'\\n')\n    print(json.dumps(dict(report=str(REPORT),overall=report['overall'])),flush=True)\n\n\nif __name__=='__main__':main()\n"
+    },
+    "live_effect": "No runtime/config/checkpoint change or service restart. Existing exact P065 Jetson measurements remain scoped to their recorded payload and workload; neither rejected replacement was measured or deployed there.",
+    "production_limit": "The frozen entry function still contributes ten reviewed false events, including seven plain/wrong-direction events. Exit-only work cannot reach 99% overall precision. Preserving its successes is a comparison target, not a permanent architecture constraint."
+  }
 }

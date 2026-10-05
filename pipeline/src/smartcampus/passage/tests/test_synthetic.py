@@ -332,6 +332,31 @@ def test_fragmented_exit_handoff_splits_true_crossing_actor_before_transfer() ->
     assert ("inside", negative_actor.actor_id) in negative_build.fragmented_actor_camera_roles
 
 
+def test_authored_blackouts_survive_an_independent_low_confidence_seed() -> None:
+    from dataclasses import fields
+
+    counts = CurriculumCounts(**{
+        field.name: 4 if field.name == "handoff_robustness" else 0
+        for field in fields(CurriculumCounts)
+    })
+    items = build_curriculum(split="p066-train", counts=counts, base_seed=202610221)
+    negative = items[0]
+    # Generic detector stress previously removed every observation in this
+    # independent world, bypassing the intended retirement/respawn control.
+    assert negative.world.seed == 1884355349890580863
+    build = samples_for_world(negative, include_pose=False)
+    assert build.fragmented_actor_role_pairs >= 1
+    assert build.max_track_ids_per_actor_role >= 2
+    assert not truth_for_crowded_world(negative.world)
+    assert items[0].observation_options["detector"] == items[1].observation_options["detector"]
+
+    reacquisition = samples_for_world(items[2], include_pose=False)
+    assert reacquisition.reacquired_actor_role_pairs >= 1
+    assert reacquisition.max_same_track_gap_ms >= 500
+    assert reacquisition.fragmented_actor_role_pairs >= 1
+    assert items[2].observation_options["detector"] == items[3].observation_options["detector"]
+
+
 def test_handoff_fragmentation_curriculum_forces_real_tracker_id_breaks() -> None:
     counts = CurriculumCounts(
         ordinary=0,
