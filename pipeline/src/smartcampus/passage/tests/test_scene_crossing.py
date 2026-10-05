@@ -70,6 +70,8 @@ from smartcampus.passage.training.scene_crossing import (
     SceneCrossingExample,
     _example_cache_binding,
     _collate,
+    _event_focal_loss,
+    _event_positive_weights,
     _event_targets_for,
     _labels_for,
     _source_preservation_kl,
@@ -2033,6 +2035,55 @@ def test_scene_crossing_unobservable_event_cannot_mask_nearby_observable_heatmap
     assert torch.all(mask[labels > 0.0] == 1.0)
     unobservable_center = _target_index(timestamps, unobservable.timestamp_ms)
     assert mask[unobservable_center, 1, 0].item() == 0.0
+
+
+@pytest.mark.parametrize("masked_direction", (None, 0, 1))
+def test_scene_crossing_positive_weights_respect_supervised_labels(
+    masked_direction: int | None,
+) -> None:
+    from dataclasses import replace
+
+    labels = torch.zeros(12, len(DIRECTIONS), len(EVENT_LANES))
+    labels[:8, :, 0] = 1.0
+    labels[3:6, :, 1] = 0.5
+    supervision = torch.ones_like(labels)
+    if masked_direction is not None:
+        supervision[:, masked_direction] = 0.0
+        supervision[:4, 1 - masked_direction] = 0.0
+    example = SceneCrossingExample(
+        world_id="partially-supervised",
+        family="ordinary",
+        timestamps_ms=torch.arange(12, dtype=torch.float64) * 50.0,
+        people=torch.zeros(12, len(CAMERA_ROLES), MAX_PEOPLE, PERSON_DIM),
+        people_mask=torch.zeros(12, len(CAMERA_ROLES), MAX_PEOPLE, dtype=torch.bool),
+        camera_meta=torch.zeros(12, len(CAMERA_ROLES), CAMERA_META_DIM),
+        event_labels=labels,
+        event_supervision_mask=supervision,
+        truth_events=(),
+        observable_event_keys=frozenset(),
+    )
+    weights = _event_positive_weights((example,))
+    supervised_positives = 1.0 + (labels * supervision).sum(dim=0, dtype=torch.float64)
+    supervised_total = 2.0 + supervision.sum(dim=0, dtype=torch.float64)
+    expected = ((supervised_total - supervised_positives) / supervised_positives).sqrt()
+    assert torch.equal(weights, expected.clamp(1.0, 18.0).float())
+
+    # Changing an ignored positive to a negative must affect neither balancing
+    # nor gradients. Whole directions and individual missing ticks both occur.
+    ignored_labels_changed = torch.where(supervision == 0.0, 1.0 - labels, labels)
+    changed_example = replace(example, event_labels=ignored_labels_changed)
+    assert torch.equal(weights, _event_positive_weights((changed_example,)))
+    logits = torch.zeros_like(labels, requires_grad=True)
+    loss = _event_focal_loss(
+        logits, labels, positive_weights=weights, supervision_mask=supervision
+    )
+    changed_loss = _event_focal_loss(
+        logits, ignored_labels_changed, positive_weights=weights, supervision_mask=supervision
+    )
+    assert torch.isfinite(loss) and torch.equal(loss, changed_loss)
+    loss.backward()
+    assert torch.isfinite(logits.grad).all()
+    assert torch.all(logits.grad[supervision == 0.0] == 0.0)
 
 
 def test_scene_crossing_collate_upweights_truth_free_sequences() -> None:

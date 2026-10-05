@@ -839,7 +839,9 @@ def _event_positive_weights(
     )
     supervised_values = torch.full_like(positives, 2.0)
     for example in examples:
-        positives += example.event_labels.sum(dim=0, dtype=torch.float64)
+        positives += (example.event_labels * example.event_supervision_mask).sum(
+            dim=0, dtype=torch.float64
+        )
         supervised_values += example.event_supervision_mask.sum(dim=0, dtype=torch.float64)
     negatives = supervised_values - positives
     return torch.sqrt(negatives / positives).clamp(min=1.0, max=18.0).to(torch.float32)
