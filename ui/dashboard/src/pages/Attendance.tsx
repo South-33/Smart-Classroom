@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { apiGet } from "../api";
 import { MonthNavigator, formatDayValue, monthValue } from "../components/MonthNavigator";
 import {
+  type AttendanceDayState,
   type AttendanceSubject,
   attendanceDayState,
   attendanceTimelineChildTitle,
@@ -30,7 +31,7 @@ interface AttendanceRosterRow {
   lastSeenAt: number;
   entries: number;
   exits: number;
-  status: "inside" | "seen" | "not-seen" | "review" | "unavailable";
+  status: AttendanceDayState["status"];
   statusLabel: string;
 }
 
@@ -193,10 +194,13 @@ export function AttendancePage({
   const dayEvidenceAvailable = !(historySupported === false && recordingEvidenceAvailable === false);
   const rosterRows = useMemo<AttendanceRosterRow[]>(() => subjects.map((subject) => {
     const dayEvents = eventsForDay(subject.events, selectedDay);
-    const insideEvents = dayEvents.filter((event) => event.kind === "entered" || event.kind === "seen_inside");
+    const observations = dayEvents.filter((event) => (
+      event.kind === "entered" || event.kind === "seen_inside"
+      || event.kind === "exited" || event.kind === "seen_outside"
+    ));
     const dayState = attendanceDayState(subject, dayEvents, selectedDay === today, dayEvidenceAvailable);
-    const firstSeenAt = insideEvents.length ? number(insideEvents[0].occurred_at) : 0;
-    const lastSeenAt = insideEvents.length ? number(insideEvents[insideEvents.length - 1].occurred_at) : 0;
+    const firstSeenAt = observations.length ? number(observations[0].occurred_at) : 0;
+    const lastSeenAt = observations.length ? number(observations[observations.length - 1].occurred_at) : 0;
     const entries = dayEvents.filter((event) => event.kind === "entered").length;
     const exits = dayEvents.filter((event) => event.kind === "exited").length;
     return {
@@ -350,7 +354,7 @@ export function AttendancePage({
             <span>{presentCount} seen ? {subjects.length} enrolled</span>
           </div><div className={`attendance-roster-table ${dayLoading ? "loading" : ""}`} aria-busy={dayLoading}>
             <div className="attendance-roster-table-head">
-              <span>Person</span><span>Status</span><span>First</span><span>Last</span><span>In / out</span>
+              <span>Person</span><span>Status</span><span>First seen</span><span>Last seen</span><span>In / out</span>
             </div>
             <div className="attendance-roster-rows">
               {visibleRows.map((row) => (

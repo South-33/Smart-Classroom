@@ -121,6 +121,20 @@ describe("attendance state", () => {
     expect(subject.review).toBe(false);
   });
 
+  it("shows a saved outside sighting without counting classroom attendance", () => {
+    const events = [event("seen_outside", 100)];
+    const [subject] = deriveAttendanceSubjects(events, null, ["Alice"]);
+    expect(attendanceDayState(subject, events, false)).toMatchObject({
+      seen: false,
+      insideNow: false,
+      status: "outside",
+      statusLabel: "Seen outside",
+    });
+    expect(attendanceDayState(subject, events, false, false).status).toBe("outside");
+    expect(attendancePeriodSummary(events, () => true).attendedDays).toBe(0);
+    expect(attendanceTimelineMoments(events)).toHaveLength(1);
+  });
+
   it("ignores anonymous events completely", () => {
     expect(deriveAttendanceSubjects([event("entered", 100, "unknown:1"), event("exited", 120, "unknown:1")], null)).toEqual([]);
   });

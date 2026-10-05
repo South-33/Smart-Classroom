@@ -517,6 +517,53 @@ def test_attendance_evidence_reports_anonymous_crossings_and_review_queue(tmp_pa
     assert pending["occurred_at"] == pytest.approx(started + 1.25)
 
 
+@pytest.mark.parametrize("summary_version", [3, 8])
+def test_source_timed_passages_survive_without_retired_group_flags(tmp_path, summary_version) -> None:
+    session = _make_recording(tmp_path)
+    path = session / "manifest.json"
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+    manifest["metadata"] = {"retention_class": "event", "trigger_reasons": ["doorway_person"]}
+    manifest["review_summary"]["version"] = summary_version
+    manifest["review_summary"]["passage_events"] = [
+        {"event_id": "current-entry", "direction": "entry", "status": "confirmed", "at_seconds": 0.75},
+        {"event_id": "stale-exit", "direction": "exit", "status": "confirmed", "at_seconds": -20.0},
+    ]
+    path.write_text(json.dumps(manifest), encoding="utf-8")
+    library = RecordingLibrary(root=tmp_path)
+    try:
+        catalog = library.list_day("2026-08-25")
+        attendance = library.attendance_evidence("2026-08-25")
+    finally:
+        library.close()
+
+    assert [event["event_id"] for event in catalog["recordings"][0]["passage_events"]] == ["current-entry"]
+    assert attendance["movement_summary"] == {"entries": 1, "exits": 0, "needs_review": 0}
+    assert attendance["events"] == []  # Anonymous movement does not invent named attendance.
+
+
+def test_retired_shadow_predictions_do_not_become_attendance_facts(tmp_path) -> None:
+    session = _make_recording(tmp_path)
+    path = session / "manifest.json"
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+    manifest["metadata"]["passage"] = {"shadow": True}
+    manifest["review_summary"]["version"] = 8
+    manifest["review_summary"]["passage_events"] = [{
+        "event_id": "event-1", "direction": "entry", "status": "confirmed",
+        "identity_label": "Alice", "at_seconds": 0.75,
+    }]
+    path.write_text(json.dumps(manifest), encoding="utf-8")
+    library = RecordingLibrary(root=tmp_path)
+    try:
+        catalog = library.list_day("2026-08-25")
+        attendance = library.attendance_evidence("2026-08-25")
+    finally:
+        library.close()
+
+    assert catalog["recordings"][0]["passage_events"] == []
+    assert attendance["movement_summary"] == {"entries": 0, "exits": 0, "needs_review": 0}
+    assert attendance["events"] == []
+
+
 def test_stale_last_passage_does_not_become_a_new_group_event_or_attendance(tmp_path) -> None:
     session = _make_recording(tmp_path)
     manifest_path = session / "manifest.json"

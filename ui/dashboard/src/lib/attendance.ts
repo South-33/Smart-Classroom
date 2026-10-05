@@ -54,7 +54,7 @@ export interface AttendanceDayState {
   seen: boolean;
   review: boolean;
   insideNow: boolean;
-  status: "inside" | "seen" | "not-seen" | "review" | "unavailable";
+  status: "inside" | "seen" | "outside" | "not-seen" | "review" | "unavailable";
   statusLabel: string;
 }
 
@@ -397,6 +397,9 @@ export function attendanceDayState(
   }
   if (review) {
     return { seen, review, insideNow, status: "review", statusLabel: "Needs review" };
+  }
+  if (dayEvents.some((event) => event.kind === "seen_outside" || event.kind === "exited")) {
+    return { seen, review, insideNow, status: "outside", statusLabel: "Seen outside" };
   }
   if (!evidenceAvailable) {
     return { seen, review, insideNow, status: "unavailable", statusLabel: "Evidence unavailable" };

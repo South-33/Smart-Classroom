@@ -1672,6 +1672,9 @@ class RecordingLibrary:
         """
         metadata = manifest.get("metadata")
         metadata = metadata if isinstance(metadata, Mapping) else {}
+        passage = metadata.get("passage")
+        if isinstance(passage, Mapping) and passage.get("shadow") is True:
+            return []
         review = manifest.get("review_summary")
         review = review if isinstance(review, Mapping) else {}
         linked_event_ids = {
@@ -1683,7 +1686,11 @@ class RecordingLibrary:
             {str(reason) for reason in (metadata.get("trigger_reasons") or [])}
             & {"passage_confirmed", "passage_expired"}
         )
-        if not linked_event_ids and not passage_triggered:
+        # Version 3 added source-clock checks that discard the recent-event
+        # ring's stale history. Those summary rows are already footage-backed;
+        # current recordings do not need the retired group trigger flags.
+        source_timed_summary = (_optional_number(review.get("version")) or 0) >= 3
+        if not source_timed_summary and not linked_event_ids and not passage_triggered:
             return []
 
         duration = RecordingLibrary._coverage_duration(manifest)
@@ -1703,7 +1710,7 @@ class RecordingLibrary:
             if event is None:
                 continue
             event_id = str(event.get("event_id") or "").strip()
-            if linked_event_ids and event_id not in linked_event_ids:
+            if not source_timed_summary and linked_event_ids and event_id not in linked_event_ids:
                 continue
             if not is_near_recording(event):
                 continue
