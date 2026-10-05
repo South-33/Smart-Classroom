@@ -1,0 +1,73 @@
+{
+  "date": "2026-10-05",
+  "device": "Jetson Orin Nano",
+  "scope": "Live camera inference, face opportunities, PAD, recognition, Passage, attendance and recording admission",
+  "reported_episode": {
+    "local_time": "16:33:33-16:33:48",
+    "sources": ["20261005_163333_1b8fe5d4", "20261005_163345_4a149352"],
+    "evidence": [
+      "Stored face matches could lag their current tracker frame by 49 frames while PAD continued and approved faces remained queued.",
+      "A later strong stored match had only two strong samples before the track association became ambiguous; other crops had weak pose or match evidence."
+    ],
+    "method": "Read existing exact-frame observations and sampled scheduler telemetry. No new image identification or gallery comparison."
+  },
+  "changed": [
+    {
+      "owner": "pipeline/src/smartcampus/runtime/engine.py",
+      "problem": "PAD had unconditional priority. Repeated ambiguous PAD work could prevent an already-cleared face from receiving AdaFace service, including its bounded overdue fallback.",
+      "decision": "Give cleared faces the next eligible recognition slot before another PAD batch. Recheck camera work between bounded model units; enrollment follows live recognition."
+    },
+    {
+      "owner": "pipeline/src/smartcampus/face/anti_spoof.py",
+      "problem": "PAD required a fixed 10 ms slack allowance regardless of device or ready batch size.",
+      "decision": "Measure B1-B6 at startup and refresh measured cost on actual calls. PAD and AdaFace share batch admission using measured cost plus 2 ms headroom, reducing ready batches to fit without waiting to fill."
+    }
+  ],
+  "retained": [
+    {
+      "area": "Camera freshness and shared inference",
+      "decision": "Process fresh usable camera pairs; detector and pose reuse the same prepared GPU tensor. Ancillary work cannot wait across ticks to fill a batch or occupy a second GPU owner."
+    },
+    {
+      "area": "Detection, tracking and pose association",
+      "decision": "Keep detector/tracker noise admission and one-to-one pose association. Ambiguous track continuity clears identity state rather than carrying a potentially wrong name to another person."
+    },
+    {
+      "area": "Face opportunities",
+      "decision": "Unknown tracks retry each newly eligible pose crop. Native eye spacing, landmark confidence, frontal geometry and pixel quality determine eligibility; aligned output size and person-box bottom contact do not establish usable face detail. Accepted identities are rechecked less often to avoid repeated work."
+    },
+    {
+      "area": "PAD and identity acceptance",
+      "decision": "Keep repeated confirmed-spoof rejection, normal fail-open handling of ambiguous/unavailable PAD, match score/margin and multi-sample name acceptance. Removing these does not repair queue starvation and needs independent identity-accuracy evidence."
+    },
+    {
+      "area": "Passage decoder",
+      "decision": "Keep the current model's peak/count/motion checks during this scheduler fix. They affect evaluated crossings and cannot be declared redundant without synthetic development and reviewed-real comparison. This audit does not qualify the current Passage model."
+    },
+    {
+      "area": "Attendance",
+      "decision": "Accepted inside face observations feed attendance directly; Passage is not a prerequisite. Outside sightings do not prove classroom attendance, and anonymous crossings cannot be assigned to a name by timestamp proximity. Recording summary events no longer depend on retired recording-group gates."
+    },
+    {
+      "area": "Recording and camera quality",
+      "decision": "Keep exact frame leases/timing, unusable-inside-image rejection and resource/retention protections. Throughput alone does not disable the recorder. Exposure caps bound blur/noise at the camera cadence."
+    }
+  ],
+  "validation": {
+    "scheduler_remote_face_tests": {"passed": 131, "skipped": 1},
+    "remote_batching_attendance_recording_camera_tests": {"passed": 78},
+    "dashboard_tests": {"passed": 69},
+    "dashboard_typecheck_and_build": "passed",
+    "jetson_engine_payload_hashes": "verified",
+    "engine_run_id_after_deployment": "3c4b2f73812b4a6ab516364bad599952",
+    "paired_camera_fps_observed": 30.0,
+    "recorder_restart_count": 0,
+    "recorder_schedule_preserved": true,
+    "passage_model_and_identity_thresholds_changed": false
+  },
+  "limits": [
+    "Queue tests establish the starvation fix. A quiet Jetson check establishes deployment and service health, not busy-scene recognition accuracy.",
+    "The reported episode also contains weak or ambiguous visual/track evidence. Scheduling changes cannot guarantee those faces become accepted identities.",
+    "Older stored predictions remain predictions. No new names, arrivals or visually certified crossings were inferred or inserted."
+  ]
+}

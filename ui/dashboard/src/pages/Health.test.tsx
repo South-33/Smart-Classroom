@@ -39,6 +39,7 @@ function statusWithTracks(trackCount: number): SmartCampusStatus {
           p95_30s: hasWork ? 0.012 : 0,
         },
         inline_adaface_ms: { current_2s: 0, p50_30s: 0, p95_30s: 0 },
+        deferred_adaface_ms: { current_2s: hasWork ? 9.8 : 0, p50_30s: hasWork ? 9.5 : 0, p95_30s: hasWork ? 12 : 0 },
         passage_ms: { current_2s: 0.143, p50_30s: 0.131, p95_30s: 0.171 },
       },
     },
@@ -67,17 +68,17 @@ function pipelineCard(label: string): HTMLElement {
 it("shows zero recognition work when there are no person tracks or face candidates", async () => {
   await act(async () => root.render(<HealthPage status={statusWithTracks(0)} />));
 
-  const recognition = pipelineCard("Recognition");
+  const recognition = pipelineCard("Face ID (GPU)");
   expect(recognition.querySelector(":scope > strong")?.textContent).toBe("0.00 ms");
   expect(recognition.textContent).toContain("Prepare");
   expect(recognition.textContent).toContain("0.00 ms");
 });
 
-it("keeps Passage beside Recognition without leaking internal implementation IDs", async () => {
+it("keeps Passage beside Face ID without leaking internal implementation IDs", async () => {
   await act(async () => root.render(<HealthPage status={statusWithTracks(0)} />));
 
   const cards = [...host.querySelectorAll<HTMLElement>(".pipeline-metric")];
-  const recognitionIndex = cards.findIndex((card) => card.querySelector(":scope > span")?.textContent === "Recognition");
+  const recognitionIndex = cards.findIndex((card) => card.querySelector(":scope > span")?.textContent === "Face ID (GPU)");
   const passageIndex = cards.findIndex((card) => card.querySelector(":scope > span")?.textContent === "Passage");
   expect(passageIndex).toBe(recognitionIndex + 1);
 
@@ -111,11 +112,12 @@ it("shows actual Passage worker compute from the worker", async () => {
   expect(passage.textContent).toContain("Lag p95 / 30s");
 });
 
-it("shows recognition timing once an active person track exists", async () => {
+it("shows GPU recognition cost separately from cheap CPU preparation", async () => {
   await act(async () => root.render(<HealthPage status={statusWithTracks(1)} />));
 
-  const recognition = pipelineCard("Recognition");
-  expect(recognition.querySelector(":scope > strong")?.textContent).toBe("0.10 ms");
+  const recognition = pipelineCard("Face ID (GPU)");
+  expect(recognition.querySelector(":scope > strong")?.textContent).toBe("9.80 ms");
+  expect(recognition.textContent).toContain("Prepare");
 });
 
 it("shows recorder headroom above the protected storage reserve", async () => {

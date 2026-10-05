@@ -127,6 +127,12 @@ Unidentified tracks keep trying from each new usable pose crop; accepted identit
 are rechecked at a lower rate. Pose confidence, eye spacing in native source pixels
 and crop quality determine face eligibility, rather than person-box bottom contact
 or estimated distance. The 112-pixel aligned input does not imply 112 native pixels.
+Cleared faces get the next available recognition slot before another PAD sample;
+repeated ambiguous PAD results must not starve an already-cleared face.
+PAD and AdaFace use the same measured batch admission; a fixed PAD allowance is
+not a device timing measurement. Smaller ready batches can use shorter camera slack.
+The [October 5 rule audit](../jetson/receipts/pipeline-rules-20261005.json) records the
+confirmed scheduling failures and why the remaining evidence checks were kept.
 
 Recordings preserve native face boxes and their source-frame age, decision reasons,
 candidate margins, face check counts and quality rejection reasons from the exact

@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
+import time
 from typing import Any, Sequence
 
 import cv2
@@ -203,6 +204,7 @@ class MiniFasRunner:
             getattr(self._runner, "max_batch_size", MINIFAS_MAX_BATCH_SIZE)
         )
         self.runtime_name = self._runner.runtime_name
+        self.batch_seconds: dict[int, float] = {}
         self._warmup()
 
     def _warmup(self) -> None:
@@ -211,9 +213,21 @@ class MiniFasRunner:
         crop = np.zeros((80, 80, 3), dtype=np.uint8)
         for batch_size in range(1, self.max_batch_size + 1):
             self._runner.predict_batch((crop,) * batch_size)
+            durations = []
+            for _ in range(2):
+                started = time.monotonic()
+                self._runner.predict_batch((crop,) * batch_size)
+                durations.append(time.monotonic() - started)
+            self.batch_seconds[batch_size] = max(durations)
 
     def predict_batch(self, crops: Sequence[np.ndarray]) -> list[AntiSpoofResult]:
-        return self._runner.predict_batch(crops)
+        started = time.monotonic()
+        results = self._runner.predict_batch(crops)
+        if crops:
+            elapsed = time.monotonic() - started
+            previous = self.batch_seconds.get(len(crops), elapsed)
+            self.batch_seconds[len(crops)] = max(elapsed, previous * .98)
+        return results
 
     def close(self) -> None:
         self._runner.close()

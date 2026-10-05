@@ -83,7 +83,6 @@ HEALTH_LOG_INTERVAL_SECONDS = 10.0
 RECORDING_SOURCE_FPS = 30.0
 RECORDING_MAX_WIDTH = 960
 RECORDING_MAX_HEIGHT = 540
-PAD_MIN_NOMINAL_SLACK_SECONDS = 0.010
 ADAFACE_MAX_DEFER_SECONDS = 0.5
 
 
@@ -1324,21 +1323,12 @@ class ProductionEngine:
     def _service_one_slack_unit(self) -> bool:
         """Run at most one bounded ancillary model unit before rechecking capture."""
         assert self.scheduler is not None
-        pad_has_slack = self.scheduler.has_nominal_slack(PAD_MIN_NOMINAL_SLACK_SECONDS)
-        if pad_has_slack:
-            if self._service_anti_spoof():
-                return True
-        elif any(
-            stream.recognition.pending_anti_spoof_count() > 0
-            for stream in self.streams.values()
-        ):
-            return False
-
         recognition_count = sum(
             stream.recognition.approved_face_count()
             for stream in self.streams.values()
         )
-        recognition_capacity = self._embedding_capacity(
+        recognition_capacity = self._gpu_batch_capacity(
+            self.face_embedder,
             min(recognition_count, DEFERRED_RECOGNITION_BATCH_SIZE)
         )
         recognition_due = (
@@ -1352,14 +1342,33 @@ class ProductionEngine:
             if self._service_recognition_gpu(batch_size=recognition_capacity or 1):
                 self._last_recognition_service_at = time.monotonic()
                 return True
-        elif recognition_count:
+
+        # Finish an already-cleared face before another PAD sample. Ambiguous
+        # presentations can generate PAD work every camera tick; giving them
+        # unconditional priority strands usable faces until they leave view.
+        pad_count = sum(
+            stream.recognition.pending_anti_spoof_count()
+            for stream in self.streams.values()
+        )
+        pad_capacity = self._gpu_batch_capacity(
+            self.anti_spoof,
+            min(pad_count, DEFERRED_ANTI_SPOOF_BATCH_SIZE)
+        )
+        if pad_capacity:
+            if self._service_anti_spoof(batch_size=pad_capacity):
+                return True
+        if any(
+            stream.recognition.pending_anti_spoof_count() > 0
+            or stream.recognition.approved_face_count() > 0
+            for stream in self.streams.values()
+        ):
             return False
 
         if not self.scheduler.has_nominal_slack(0.0):
             return False
         return self._service_enrollment_gpu()
 
-    def _service_anti_spoof(self) -> bool:
+    def _service_anti_spoof(self, *, batch_size: int = DEFERRED_ANTI_SPOOF_BATCH_SIZE) -> bool:
         """Use one observation-slack slot for at most one no-wait MiniFAS B6 batch."""
         if self.anti_spoof is None or self.production_config is None or not self.streams:
             return False
@@ -1367,7 +1376,7 @@ class ProductionEngine:
         slot_ids = list(SLOT_IDS)
         popped, self._next_anti_spoof_stream_index = pop_pending_anti_spoof_batch(
             [self.streams[slot_id].recognition for slot_id in slot_ids],
-            batch_size=min(policy.max_batch_size, DEFERRED_ANTI_SPOOF_BATCH_SIZE),
+            batch_size=min(policy.max_batch_size, batch_size),
             start_index=self._next_anti_spoof_stream_index,
         )
         work = [
@@ -1476,7 +1485,7 @@ class ProductionEngine:
             self.face_embedder,
             pose_runner=self.tracker.pose,
             pose_capacity=self._enrollment_pose_capacity(0),
-            embedding_capacity=self._embedding_capacity(),
+            embedding_capacity=self._gpu_batch_capacity(self.face_embedder),
         )
         if method is None:
             return False
@@ -1505,13 +1514,13 @@ class ProductionEngine:
                 return batch - camera_count
         return 0
 
-    def _embedding_capacity(self, max_batch_size: int = 4) -> int:
-        """Share measured AdaFace admission between live and enrollment work."""
+    def _gpu_batch_capacity(self, runner: Any, max_batch_size: int = 4) -> int:
+        """Admit ready PAD or embedding batches using their measured device cost."""
         assert self.scheduler is not None
-        if self.face_embedder is None:
+        if runner is None:
             return 0
         for batch in range(max_batch_size, 0, -1):
-            seconds = self.face_embedder.batch_seconds.get(batch)
+            seconds = runner.batch_seconds.get(batch)
             if seconds is not None and self.scheduler.has_nominal_slack(seconds + .002):
                 return batch
         return 0

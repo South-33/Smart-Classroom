@@ -1011,6 +1011,7 @@ trap - EXIT
             "pipeline/src/smartcampus/tensorrt_graph.py",
             "pipeline/src/smartcampus/runtime/backends.py",
             "pipeline/src/smartcampus/face/adaface_embedder.py",
+            "pipeline/src/smartcampus/face/anti_spoof.py",
             "jetson/services/check_production_runtime.py"
         )
         $requested = @(

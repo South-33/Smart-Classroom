@@ -16,7 +16,6 @@ from smartcampus.runtime.ipc_contracts import ControlRequest, ControlResponse
 from smartcampus.config import load_production_config
 from smartcampus.runtime.control_ipc import ControlServer, send_control_request
 from smartcampus.runtime.engine import (
-    PAD_MIN_NOMINAL_SLACK_SECONDS,
     CaptureWorker,
     ProductionEngine,
     _camera_role,
@@ -464,7 +463,11 @@ def test_slack_scheduler_runs_only_one_ancillary_unit() -> None:
     )
     calls: list[str] = []
     engine.scheduler = SimpleNamespace(has_nominal_slack=lambda _minimum: True)
-    engine._service_anti_spoof = lambda: calls.append("pad") or True
+    engine.anti_spoof = SimpleNamespace(batch_seconds={1: .004})
+    engine.streams = {"A": SimpleNamespace(recognition=SimpleNamespace(
+        pending_anti_spoof_count=lambda: 1, approved_face_count=lambda: 0,
+    ))}
+    engine._service_anti_spoof = lambda **_kwargs: calls.append("pad") or True
     engine._service_recognition_gpu = lambda **_kwargs: calls.append("adaface") or True
     engine._service_enrollment_gpu = lambda: calls.append("enrollment") or True
 
@@ -480,15 +483,20 @@ def test_slack_scheduler_runs_enrollment_after_face_work() -> None:
     calls: list[str] = []
     engine.scheduler = SimpleNamespace(has_nominal_slack=lambda _minimum: True)
     engine.face_embedder = SimpleNamespace(batch_seconds={1: .008})
+    ready = [1]
     engine.streams = {"A": SimpleNamespace(recognition=SimpleNamespace(
-        pending_anti_spoof_count=lambda: 0, approved_face_count=lambda: 1,
+        pending_anti_spoof_count=lambda: 0, approved_face_count=lambda: ready[0],
     ))}
     engine._service_anti_spoof = lambda: calls.append("pad") or False
-    engine._service_recognition_gpu = lambda **_kwargs: calls.append("adaface") or False
+    def drain_unusable_face(**_kwargs: object) -> bool:
+        calls.append("adaface")
+        ready[0] = 0
+        return False
+    engine._service_recognition_gpu = drain_unusable_face
     engine._service_enrollment_gpu = lambda: calls.append("enrollment") or True
 
     assert engine._service_one_slack_unit() is True
-    assert calls == ["pad", "adaface", "enrollment"]
+    assert calls == ["adaface", "enrollment"]
 
 
 def test_slack_scheduler_skips_adaface_when_camera_deadline_is_close() -> None:
@@ -499,7 +507,7 @@ def test_slack_scheduler_skips_adaface_when_camera_deadline_is_close() -> None:
     calls: list[str] = []
 
     def has_nominal_slack(minimum: float) -> bool:
-        return minimum <= PAD_MIN_NOMINAL_SLACK_SECONDS
+        return minimum <= .010
 
     engine.scheduler = SimpleNamespace(has_nominal_slack=has_nominal_slack)
     engine.face_embedder = SimpleNamespace(batch_seconds={1: .020})
@@ -512,7 +520,41 @@ def test_slack_scheduler_skips_adaface_when_camera_deadline_is_close() -> None:
     engine._service_enrollment_gpu = lambda: False
 
     assert engine._service_one_slack_unit() is False
-    assert calls == ["pad"]
+    assert calls == []
+
+
+@pytest.mark.parametrize("remaining", [.011, .020])
+def test_cleared_face_is_not_starved_by_continuous_pad_work(remaining: float) -> None:
+    engine = ProductionEngine(config_path=Path("config.json"), registry_path=Path("registry.json"))
+    engine.face_embedder = SimpleNamespace(batch_seconds={1: .008})
+    engine.anti_spoof = SimpleNamespace(batch_seconds={1: .004, 2: .006, 3: .007})
+    engine.streams = {"A": SimpleNamespace(recognition=SimpleNamespace(
+        pending_anti_spoof_count=lambda: 3, approved_face_count=lambda: 1,
+    ))}
+    engine.scheduler = SimpleNamespace(has_nominal_slack=lambda required: required <= remaining)
+    engine._last_recognition_service_at = time.monotonic()
+    calls = []
+    engine._service_anti_spoof = lambda **_kwargs: calls.append("pad") or True
+    engine._service_recognition_gpu = lambda **_kwargs: calls.append("adaface") or True
+
+    for _ in range(5):
+        assert engine._service_one_slack_unit() is True
+    assert calls == ["adaface"] * 5
+
+
+@pytest.mark.parametrize("remaining,expected", [(.007, 1), (.010, 2), (.004, 0)])
+def test_pad_uses_measured_batch_cost_in_short_camera_slack(remaining, expected) -> None:
+    engine = ProductionEngine(config_path=Path("config.json"), registry_path=Path("registry.json"))
+    engine.anti_spoof = SimpleNamespace(batch_seconds={1: .004, 2: .007})
+    engine.streams = {"A": SimpleNamespace(recognition=SimpleNamespace(
+        pending_anti_spoof_count=lambda: 2, approved_face_count=lambda: 0,
+    ))}
+    engine.scheduler = SimpleNamespace(has_nominal_slack=lambda required: required <= remaining)
+    batches = []
+    engine._service_anti_spoof = lambda *, batch_size: batches.append(batch_size) or True
+
+    assert engine._service_one_slack_unit() is bool(expected)
+    assert batches == ([expected] if expected else [])
 
 
 @pytest.mark.parametrize("remaining,expected", [(.012, 1), (.015, 2), (.008, 0)])
