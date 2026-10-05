@@ -341,7 +341,7 @@ class AutomaticRecordingPolicy:
     health_suspend_seconds: float = 30.0
     temperature_degrade_c: float = 65.0
     temperature_suspend_c: float = 70.0
-    recording_reserve_bytes: int = 64 * GIB
+    recording_reserve_bytes: int = 24 * GIB
     enabled: bool = True
 
     def __post_init__(self) -> None:
@@ -447,7 +447,7 @@ class AutomaticRecordingPolicy:
             ),
             recording_reserve_bytes=max(
                 0,
-                _int_env("SMARTCAMPUS_RECORDING_RESERVE_GIB", 64) * GIB,
+                _int_env("SMARTCAMPUS_RECORDING_RESERVE_GIB", 24) * GIB,
             ),
             enabled=_bool_env("SMARTCAMPUS_RECORDING_ENABLED", True),
         )
