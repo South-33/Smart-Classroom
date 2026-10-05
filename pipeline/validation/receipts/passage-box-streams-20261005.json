@@ -26890,6 +26890,155 @@
         "collector_source": "\"\"\"Evaluation-only feature reuse probe; never creates training examples.\"\"\"\nfrom dataclasses import asdict\nimport json\nfrom pathlib import Path\nimport time\n\nfrom smartcampus.passage.training.resource_policy import configure_development_environment\nconfigure_development_environment()\nimport torch\nfrom smartcampus.passage import scene_crossing as live\nfrom smartcampus.passage.training.installed_evaluation import _combined_recorded_runtime_tape\nfrom smartcampus.passage.training.runtime_replay import replay_runtime_tape\nfrom smartcampus.passage.training.source_binding import source_bindings,sha256_file\n\nROOT=Path(__file__).resolve().parents[3]\nOUT=ROOT/'output/passage'\nMODEL=ROOT/'pipeline/src/smartcampus/passage/scene_crossing_p065_frozen_direction_heads.pt'\n\n\nclass Collector:\n    settle_ms=live.EVENT_SUPPORT_MAX_DELAY_MS\n    def __init__(self,features):self.features=features;self.actions=[];self.frames=[]\n    def observe_stream(self,**kwargs):\n        kwargs.pop('frame_index')\n        edges=self.features.observe_stream(**kwargs)\n        if edges:self.actions.append(('edges',edges))\n    def advance(self,timestamp_ms):\n        frame=self.features.advance(timestamp_ms)\n        if frame is not None:\n            self.actions.append(('frame',len(self.frames)));self.frames.append(frame)\n    def flush(self,timestamp_ms):self.actions.append(('flush',timestamp_ms))\n    def snapshot(self):return dict(events=[])\n\n\ndef compare(actual,expected):\n    assert len(actual)==len(expected),(len(actual),len(expected))\n    error=0.\n    for a,b in zip(actual,expected,strict=True):\n        for key in set(a)|set(b):\n            if key=='confidence':\n                error=max(error,abs(a[key]-b[key]));assert error<1e-5\n            else:assert a.get(key)==b.get(key),(key,a.get(key),b.get(key))\n    return error\n\n\ndef main():\n    torch.set_num_threads(1)\n    owners=source_bindings(scored_runtime_only=True)\n    baseline=json.loads((OUT/'improvement-20261005-p065-expanded-real.json').read_text())\n    wanted=['20260923_085835_7d36618b','20260926_083147_f264d15d','20261005_100113_d9a075a2']\n    rows=[]\n    for sid in wanted:\n        row=next(s for s in baseline['sessions'] if s['session_id']==sid)\n        truth=json.loads(Path(row['ground_truth']).read_text())\n        started=time.perf_counter()\n        tape,bindings=_combined_recorded_runtime_tape(trace_dir=Path(row['trace_dir']),truth=truth,normalize_legacy_to_master=False)\n        parse=time.perf_counter()-started\n        runtime=live.SceneCrossingRuntime(checkpoint_path=MODEL,run_id=sid)\n        collector=Collector(runtime.features)\n        started=time.perf_counter();replay_runtime_tape(collector,tape);prepare=time.perf_counter()-started\n        frames=collector.frames\n        people=torch.stack([f.people for f in frames]).unsqueeze(0)\n        mask=torch.stack([f.people_mask for f in frames]).unsqueeze(0)\n        meta=torch.stack([f.camera_meta for f in frames]).unsqueeze(0)\n        started=time.perf_counter()\n        with torch.inference_mode():logits=runtime.model(people,mask,meta)[0];scores=torch.sigmoid(logits).tolist()\n        batch=time.perf_counter()-started\n        settlement=live.SceneCrossingSettlement(run_id=sid,thresholds=runtime.thresholds,peak_prominence=runtime.peak_prominence)\n        started=time.perf_counter()\n        for kind,value in collector.actions:\n            if kind=='edges':settlement._record_support_endpoint_lifecycle(value)\n            elif kind=='frame':settlement.settle_frame(frames[value],scores[value])\n            else:settlement.flush(value)\n        settle=time.perf_counter()-started\n        expected=row['runtime']['emitted_event_diagnostics']\n        error=compare(list(settlement._events),expected)\n        rows.append(dict(session=sid,frames=len(frames),events=len(expected),\n            parse_seconds=parse,feature_seconds=prepare,batch_inference_seconds=batch,settlement_seconds=settle,\n            baseline_stream_inference_seconds=row['runtime']['inference_seconds'],\n            event_decisions_identical=True,max_event_confidence_error=error,\n            truth_sha256=sha256_file(Path(row['ground_truth'])),observations=bindings))\n        print(json.dumps(rows[-1]),flush=True)\n    assert owners==source_bindings(scored_runtime_only=True)\n    report=dict(policy='Real observations used only for evaluation. Same full replay clock, feature/lifecycle actions and production settlement. Batched model computation, no optimizer or truth-based operating search.',\n        owner_sources=owners,model_sha256=sha256_file(MODEL),cases=rows,\n        helper_source=Path(__file__).read_text(),helper_sha256=sha256_file(Path(__file__)))\n    (OUT/'improvement-20261006-evaluation-reuse-probe.json').write_text(json.dumps(report,indent=2,allow_nan=False)+'\\n')\n\n\nif __name__=='__main__':main()\n"
       },
       "scope": "Same230full real recordings, unchanged model/features/lifecycle/settlement. Compare batch mathematics and runtime bookkeeping; no Jetson/live throughput claim."
+    },
+    "owned_evaluation_batching": {
+      "evidence": {
+        "path": "output\\passage\\improvement-20261006-p065-owned-batched-real.json",
+        "sha256": "ede5b275a323bab62fb07ce29cbf89be899415d63193a5fa6629439c5015bba3"
+      },
+      "elapsed": {
+        "model": "P065",
+        "command": "dev.ps1 validate passage bench",
+        "seconds": 299.2430293,
+        "scope": "Frozen230real recordings; owned causal batch evaluation, no live performance claim"
+      },
+      "parity": [
+        {
+          "reference_sha256": "28a2aa7aa0c685ac450b0eb2ea8acb8644b25b586758dfe4a8bf8e0a15a6f14b",
+          "sessions": 230,
+          "metrics_events_clocks_and_support_counters_identical": true,
+          "max_confidence_error": 1.0000000000287557e-06
+        },
+        {
+          "reference_sha256": "45a788e93eebdef2567382fc25662ee095329d5a1d389371f63f193bda520fd6",
+          "sessions": 230,
+          "metrics_events_clocks_and_support_counters_identical": true,
+          "max_confidence_error": 0.0
+        }
+      ],
+      "source_binding": {
+        "pipeline/src/smartcampus/passage/__init__.py": "990d1776ac5fdbe08c90c30e1c1050a23c16959cd5620b9ef9b52ab4f1d1dd08",
+        "pipeline/src/smartcampus/passage/features.py": "b96b15a921fb5fb85b8287f6edf8a41694419a96afa708da9d51b8a80ea20326",
+        "pipeline/src/smartcampus/passage/scene_crossing.py": "5d5bb6f006e2ff750fb70068845fdecfc374542f6aeedfdb02dae2a5a57c1c8d",
+        "pipeline/src/smartcampus/passage/settlement.py": "d15a27aef186c56d570e8a4ce0970048f73979f24da448fb7ae595abd8e33cb9",
+        "pipeline/src/smartcampus/passage/track_sequence.py": "8e3e89450bb70855e3f4c1225eb359494cc4fc948147b0f421225ad634104370",
+        "pipeline/src/smartcampus/passage/training/__init__.py": "658d9ab25e69b75846a457ea1d2338fb861660d7679bcf45f9130480b95039b7",
+        "pipeline/src/smartcampus/passage/training/__main__.py": "773c5b4112be3fc0a173c66051314cc124cafe2e463a88d681e9cd836c51d122",
+        "pipeline/src/smartcampus/passage/training/crowd_motion.py": "6acaf32798069d034e1b35e68bc36b7948500b9e44dd17c6983bb4c3b6e1b406",
+        "pipeline/src/smartcampus/passage/training/crowded_worlds.py": "4f38040c1c479b67b1d66f670db45cb0f66ff77f2f992a5d62fc90ad6a41b847",
+        "pipeline/src/smartcampus/passage/training/curriculum.py": "a36652778089aa98b86c1727b3ead30d5779d3133ad22ee13aee23ba1bc96f67",
+        "pipeline/src/smartcampus/passage/training/event_diagnostics.py": "f350a56918a713e2d61aa7cbe9b223be50a9d9a25625d2e05953a9a6740ce026",
+        "pipeline/src/smartcampus/passage/training/failure_reconstruction.py": "aea04e9aaabc880b50eb6da0e6f077d48d0ef3996388e4602b47d7228da63026",
+        "pipeline/src/smartcampus/passage/training/geometry.py": "14739ef1d88e5aab4b8ee06eb191eac9622764a8e8a64831aab7ba0de066f83b",
+        "pipeline/src/smartcampus/passage/training/installed_benchmark.py": "67ad1547f999a3168fd2d10073b69b7f5ca26cf8e7ce50a56ff43d94270cb200",
+        "pipeline/src/smartcampus/passage/training/installed_evaluation.py": "5b881c0b4009648f64ce442ba462ebf386d63f0b62bd7489857b5a685e6e83bf",
+        "pipeline/src/smartcampus/passage/training/installed_replay.py": "8ff4a63218c43bc8c6bb445bd6997d9a8062d971470042790da309eee85cb739",
+        "pipeline/src/smartcampus/passage/training/metrics.py": "11aea953213da09f750422bb676de01105b9cfbfd7cdea62d2d096ccf4acc0b0",
+        "pipeline/src/smartcampus/passage/training/motion.py": "9a12563dabab39e8312c20d51dd39278091dd43828118172522319c87ec4085f",
+        "pipeline/src/smartcampus/passage/training/physical_worlds.py": "90729cad9442f5aba8c0cc08eb3c2dc9ff9382c3ef5c85d38c2302fec31552ed",
+        "pipeline/src/smartcampus/passage/training/recording_evidence.py": "6b983e209defc88fd5d21b2c7fb0b5662833431598877f64d055d3e5433136c4",
+        "pipeline/src/smartcampus/passage/training/resource_policy.py": "44bcdbbedf3b2e288666699f83a0cb60f7f2c96274b5882100504e4b7502a50f",
+        "pipeline/src/smartcampus/passage/training/runtime_replay.py": "172b691a0db4bec6a478641ef0709557a2e7c872c30c553fea937d89cb573328",
+        "pipeline/src/smartcampus/passage/training/runtime_tape.py": "0fad33fa840ae6d638a16924ad604c63e0420f53e89dfac8042201540ecf54b8",
+        "pipeline/src/smartcampus/passage/training/scene_crossing.py": "3f97109d1ad1a3acfcc59e8dd795c63ab59afdfff120c10dff53e4468351e9cb",
+        "pipeline/src/smartcampus/passage/training/source_binding.py": "0a93942fde28319333ceb1ba9a605460b820dfcbba5addcc07015a9ab4a9c495",
+        "pipeline/src/smartcampus/passage/training/synthetic.py": "da9dd0a9b92f2a5dea6b7e3c2baee520c0f76981f37c09fde3f2a794aa847697",
+        "pipeline/src/smartcampus/passage/training/synthetic_runtime_evaluation.py": "e34164cfd2890153d7ba0a5b032b2d51862191d5195fe27a10ac60b5f6a1db89",
+        "pipeline/src/smartcampus/passage/training/timing.py": "f0f5c149b9cb4d7190a4c9680ea2ac7bca2c7d7f06403b801b2296b579bfc9ae",
+        "pipeline/src/smartcampus/passage/training/train.py": "42839f9ee721b3611a387f3ab8d328ce00bc84e66c853989bac2199ea9ae5175",
+        "pipeline/src/smartcampus/passage/training/worlds.py": "c6037d9c342780aeb2c240527a50991e82daf7c7ff1ed37c8275a6873310ab3b",
+        "pipeline/src/smartcampus/person/__init__.py": "0694f4ef07b6fbd150bde0f86eeeb6c012a38afcd8ea3403f419a021a5001a73",
+        "pipeline/src/smartcampus/person/body_pose.py": "ae954257887bcdad5a8ca3b79f460f4b5cdaeb665fd07d4c89efa51c678ea089",
+        "pipeline/src/smartcampus/person/fasttrack.yaml": "0d121e949e4ed4ed413e683eda3ab3f88e6155ad6a52130eb7be6a10a1932abd",
+        "pipeline/src/smartcampus/person/pose.py": "a53321facde7987b66aff2b3c46f570c54ef46cda0bb804313d456ef369b5b26",
+        "pipeline/src/smartcampus/person/rtmpose_topdown.py": "559b3f949dafc9c6c78453c5118125a1aa512364ae281cdc083c8f4b4c2159aa",
+        "pipeline/src/smartcampus/person/sfsort.yaml": "ac7091404b1d6f154e17988c86430acfde1221e5efcf9de37ea99a5cbc67099c",
+        "pipeline/src/smartcampus/person/sfsort_adapter.py": "41c7283b0ab882243a7bf47d2d1727abe9492690d62eb0a33a21837ca022af71",
+        "pipeline/src/smartcampus/person/topdown_pose.py": "94f06da4cfc1d7b48e6bfb8dbbc2569102c5d0f200b8fb530cac48a4a4811c27",
+        "pipeline/src/smartcampus/person/ultralytics_batched.py": "6f50557865f7c34d0433530c33a8419daffc55ed38595bde5e8438904d3619ab",
+        "pipeline/src/smartcampus/person/ultralytics_tracker.py": "21cae5f0dda2372d5367656c6987a71c6c37dfbdc71f4afc887b078b24a6a788",
+        "pipeline/src/smartcampus/person/vendor/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "pipeline/src/smartcampus/person/vendor/sfsort.py": "70552864b400b1037272afd796945ba89785783597966d835aebb1548462d0e2",
+        "pipeline/src/smartcampus/person/yolo_pose_frame.py": "67ff09b2accf2caa9e44031baed05c827d99a7d4ebf8da1e90fc072524301b2c",
+        "pipeline/src/smartcampus/person/yolo_pose_grid.py": "df5c4460721638f79ce17f22b4fd9573909f36d876746886c299836f3af404e4",
+        "pipeline/src/smartcampus/types.py": "88079f9f548dc057f465236328c772246726a3c77a6ae2358feb1acc1e265dec"
+      },
+      "implementation": "Owned installed evaluator records exact feature/lifecycle/flush actions and batches only the known directional causal TCN. It shares Runtime.settle_frame bookkeeping and the unchanged production settlement. Other model families keep streaming evaluation.",
+      "scope": "Local offline evaluation only; no changed weights, feature clock, learned context, event policy or Jetson compute claim. Recent same-shaped streamed trials took494..500s; this is not a paired hardware timing experiment.",
+      "checks": "100targeted tests passed; both amended native/fixed-clock retirement tests then passed again. Full230recordings match the earlier prototype score diagnostics and all emitted/support decisions, and source-bound streamed metrics/events/clocks/counters.",
+      "helpers": {
+        "verification": "\"\"\"Compare the owned front-door replay with frozen streamed/batched evidence.\"\"\"\nimport json\nfrom pathlib import Path\nfrom smartcampus.passage.training.source_binding import sha256_file,source_bindings\nfrom probe_benchmark_reuse import compare,ROOT,OUT\n\n\ndef main():\n    path=OUT/'improvement-20261006-p065-owned-batched-real.json';actual=json.loads(path.read_text())\n    references=[OUT/'improvement-20261005-p065-expanded-real.json',OUT/'improvement-20261006-p065-batched-real.json']\n    proofs=[]\n    for reference in references:\n        expected=json.loads(reference.read_text());assert expected['overall']==actual['overall']\n        assert expected['manifest']['sha256']==actual['manifest']['sha256']\n        assert Path(expected['manifest']['path']).resolve()==Path(actual['manifest']['path']).resolve()\n        assert expected['failures']==actual['failures']\n        error=0.\n        for old,new in zip(expected['sessions'],actual['sessions'],strict=True):\n            assert old['session_id']==new['session_id'] and old['metrics']==new['metrics']\n            assert new['runtime']['inference_backend']=='causal_batch_evaluation'\n            error=max(error,compare(new['runtime']['emitted_event_diagnostics'],old['runtime']['emitted_event_diagnostics']))\n            for key in ('sample_total','inference_total','pending_boundary_evidence','support_confirmed_total',\n                        'support_deferred_total','support_expired_total','counterflow_confirmed_total'):\n                assert old['runtime'][key]==new['runtime'][key],(old['session_id'],key)\n            if 'batched' in reference.name:\n                assert old['score_diagnostics']==new['score_diagnostics']\n                assert old['runtime']['recent_support_decisions']==new['runtime']['recent_support_decisions']\n                assert old['runtime']['recent_support_edges']==new['runtime']['recent_support_edges']\n        proofs.append(dict(reference_sha256=sha256_file(reference),sessions=len(actual['sessions']),\n            metrics_events_clocks_and_support_counters_identical=True,max_confidence_error=error))\n    receipt=ROOT/'pipeline/validation/receipts/passage-box-streams-20261005.json'\n    retained=json.loads(receipt.read_text())\n    retained['hallway_training_followup']['owned_evaluation_batching']=dict(\n        evidence=dict(path=str(path.relative_to(ROOT)),sha256=sha256_file(path)),\n        elapsed=json.loads((OUT/'improvement-20261006-p065-owned-batched-time.json').read_text()),\n        parity=proofs,source_binding=source_bindings(scored_runtime_only=True),\n        implementation='Owned installed evaluator records exact feature/lifecycle/flush actions and batches only the known directional causal TCN. It shares Runtime.settle_frame bookkeeping and the unchanged production settlement. Other model families keep streaming evaluation.',\n        scope='Local offline evaluation only; no changed weights, feature clock, learned context, event policy or Jetson compute claim. Recent same-shaped streamed trials took494..500s; this is not a paired hardware timing experiment.',\n        checks='100targeted tests passed; both amended native/fixed-clock retirement tests then passed again. Full230recordings match the earlier prototype score diagnostics and all emitted/support decisions, and source-bound streamed metrics/events/clocks/counters.',\n        helpers=dict(verification=Path(__file__).read_text()))\n    receipt.write_text(json.dumps(retained,indent=2,allow_nan=False)+'\\n')\n    print(json.dumps(dict(parity=proofs,elapsed=retained['hallway_training_followup']['owned_evaluation_batching']['elapsed'])))\n\n\nif __name__=='__main__':main()\n"
+      },
+      "jetson_shared_runtime_check": {
+        "report_path": "output\\passage\\jetson\\improvement-20261006-p065-shared-score-worker.json",
+        "report_sha256": "67c4d2e8f6fd02d9b974a5003bb70da651ba27c26cc6abccdb4dd08fdad7db1f",
+        "model": {
+          "path": "pipeline/src/smartcampus/passage/scene_crossing_p065_frozen_direction_heads.pt",
+          "sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3"
+        },
+        "exact_current_runtime_sources_verified": true,
+        "dataset": {
+          "data_origin": "synthetic_only",
+          "worlds": 6,
+          "counts": {
+            "ordinary": 0,
+            "crowded": 0,
+            "mirrored_crowded": 0,
+            "reverse_edge_negative": 0,
+            "slow_out_and_back": 0,
+            "archive_failure_per_pattern": 0,
+            "near_jamb_transfer": 0,
+            "inside_edge_entry_transfer": 0,
+            "multi_crossing": 0,
+            "continuous_stream": 0,
+            "local_multiplicity": 0,
+            "handoff_robustness": 0,
+            "dense_crowd": 6
+          },
+          "base_seed": 202610651,
+          "family_specs": [],
+          "prepare_seconds": 31.587,
+          "prepared_dataset": {
+            "path": "output/passage/jetson/prepared-ad9f25e65a224b72bd8dc615d0fc9950.json.gz",
+            "sha256": "6c520e0467828635e9be19e487c4a37d56acfebf7db6325fa951c85b6bae0d02"
+          }
+        },
+        "environment": {
+          "machine": "aarch64",
+          "torch_version": "2.8.0",
+          "torch_threads": 1,
+          "process_nice": 10
+        },
+        "worker_compute_ms": {
+          "ordinary": {
+            "count": 1257,
+            "mean": 3.4133,
+            "p50": 4.1597,
+            "p95": 5.3282,
+            "p99": 5.6181,
+            "max": 6.2109
+          },
+          "crowded": {
+            "count": 1760,
+            "mean": 3.8659,
+            "p50": 4.722,
+            "p95": 5.7617,
+            "p99": 6.1862,
+            "max": 6.7212
+          },
+          "over_budget": {
+            "count": 1469,
+            "mean": 4.2762,
+            "p50": 5.2182,
+            "p95": 6.0999,
+            "p99": 6.4879,
+            "max": 8.2055
+          }
+        },
+        "timing_scope": "observe both cameras, feature building, forward, settlement and snapshot; excludes tape IO, worker queue and first 20 batches per world; runs beside live services",
+        "max_camera_population": 13,
+        "limitation": "Off-path synthetic replay beside live services; no busy-scene/enrollment qualification or live deployment change. Local evaluation batching does not batch live worker updates."
+      }
     }
   }
 }

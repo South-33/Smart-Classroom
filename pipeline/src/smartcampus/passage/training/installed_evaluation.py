@@ -5,8 +5,10 @@ import gzip
 import json
 import math
 from pathlib import Path
+import time
 from typing import Any, Mapping, Sequence
-from ..scene_crossing import DECISION_DELAY_MS, SceneCrossingRuntime
+import torch
+from ..scene_crossing import DECISION_DELAY_MS, SceneCrossingDirectionalModel, SceneCrossingRuntime
 from .installed_replay import _master_seconds_to_role_seconds, _timing_report
 from .runtime_tape import RuntimeTape, SettledEvent, recorded_runtime_tape
 from .runtime_replay import replay_runtime_tape, settled_events_from_snapshot
@@ -450,6 +452,79 @@ def _legacy_master_aligned_rows(
     return output
 
 
+class _SceneFeatureReplay:
+    """Record the production clock and lifecycle actions before model scoring."""
+
+    def __init__(self, runtime: SceneCrossingRuntime) -> None:
+        self.features = runtime.features
+        self.settle_ms = runtime.settle_ms
+        self.frames: list[Any] = []
+        self.actions: list[tuple[str, Any]] = []
+
+    def observe_stream(self, **kwargs: Any) -> None:
+        kwargs.pop("frame_index")
+        edges = self.features.observe_stream(**kwargs)
+        if edges:
+            self.actions.append(("edges", edges))
+
+    def advance(self, timestamp_ms: float) -> None:
+        frame = self.features.advance(timestamp_ms)
+        if frame is not None:
+            self.actions.append(("frame", len(self.frames)))
+            self.frames.append(frame)
+
+    def flush(self, timestamp_ms: float) -> None:
+        self.actions.append(("flush", timestamp_ms))
+
+    def snapshot(self) -> dict[str, Any]:
+        return {"events": []}
+
+
+@torch.inference_mode()
+def _replay_batched_scene(
+    runtime: SceneCrossingRuntime,
+    tape: RuntimeTape,
+    *,
+    on_advance=None,
+    advance_period_ms: float | None = None,
+) -> dict[str, Any]:
+    """Batch a causal TCN while replaying all settlement actions in source order.
+
+    Real observations remain evaluation-only. This changes offline execution,
+    not the live worker, feature clock, neural receptive field or event policy.
+    """
+
+    capture = _SceneFeatureReplay(runtime)
+    replay_runtime_tape(capture, tape, advance_period_ms=advance_period_ms)
+    frames = capture.frames
+    started = time.perf_counter()
+    if frames:
+        logits = runtime.model(
+            torch.stack([frame.people for frame in frames]).unsqueeze(0),
+            torch.stack([frame.people_mask for frame in frames]).unsqueeze(0),
+            torch.stack([frame.camera_meta for frame in frames]).unsqueeze(0),
+        )[0]
+        probabilities = torch.sigmoid(logits).tolist()
+    else:
+        probabilities = []
+    runtime.inference_seconds += time.perf_counter() - started
+    for kind, value in capture.actions:
+        if kind == "edges":
+            runtime._record_support_endpoint_lifecycle(value)
+        elif kind == "frame":
+            frame = frames[value]
+            runtime.sample_count += 1
+            runtime.inference_count += 1
+            runtime.settle_frame(frame, probabilities[value])
+            if on_advance is not None:
+                on_advance(frame.timestamp_ms, runtime.snapshot())
+        else:
+            runtime.flush(value)
+            if on_advance is not None:
+                on_advance(value, runtime.snapshot())
+    return runtime.snapshot()
+
+
 def evaluate_installed_scene_crossing(
     *,
     trace_dir: Path,
@@ -522,7 +597,9 @@ def evaluate_installed_scene_crossing(
     advance_period_ms = (
         None if fixed_feature_hz is None else 1_000.0 / float(fixed_feature_hz)
     )
-    snapshot = replay_runtime_tape(
+    batched = type(runtime.model) is SceneCrossingDirectionalModel
+    replay = _replay_batched_scene if batched else replay_runtime_tape
+    snapshot = replay(
         runtime,
         tape,
         on_advance=capture_scores,
@@ -555,6 +632,7 @@ def evaluate_installed_scene_crossing(
         },
         "runtime": {
             "mode": snapshot.get("mode"),
+            "inference_backend": "causal_batch_evaluation" if batched else "streaming_evaluation",
             "fixed_feature_hz": fixed_feature_hz,
             "thresholds": snapshot.get("thresholds"),
             "sample_total": snapshot.get("sample_total"),

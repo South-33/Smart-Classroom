@@ -2648,17 +2648,22 @@ class SceneCrossingRuntime(SceneCrossingSettlement):
         self.inference_seconds += time.perf_counter() - started
         self.inference_count += 1
         event_probabilities = torch.sigmoid(event_logits.detach().cpu()).tolist()
+        self.settle_frame(frame, event_probabilities)
+
+    def settle_frame(self, frame: SceneCrossingFrame, probabilities: Sequence[Sequence[float]]) -> None:
+        """Keep score diagnostics and event settlement shared with batch evaluation."""
+
         meta = frame.camera_meta.tolist()
         token_counts = frame.people_mask.sum(dim=1).tolist()
         self._latest_scores = {
             "timestamp_ms": round(float(frame.timestamp_ms), 3),
-            "entry_probability": round(float(event_probabilities[0][0]), 6),
-            "exit_probability": round(float(event_probabilities[1][0]), 6),
+            "entry_probability": round(float(probabilities[0][0]), 6),
+            "exit_probability": round(float(probabilities[1][0]), 6),
             "entry_overflow_probability": round(
-                float(event_probabilities[0][1]), 6
+                float(probabilities[0][1]), 6
             ),
             "exit_overflow_probability": round(
-                float(event_probabilities[1][1]), 6
+                float(probabilities[1][1]), 6
             ),
             "inside_people": int(
                 round(meta[0][3] * MAX_PEOPLE)
@@ -2673,7 +2678,7 @@ class SceneCrossingRuntime(SceneCrossingSettlement):
             "inside_available": bool(meta[0][0]),
             "outside_available": bool(meta[1][0]),
         }
-        self.settle_frame(frame, event_probabilities)
+        super().settle_frame(frame, probabilities)
 
     def snapshot(self) -> dict[str, Any]:
         return {

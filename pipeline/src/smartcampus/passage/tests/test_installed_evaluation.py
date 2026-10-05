@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from copy import deepcopy
 
 import pytest
 
@@ -22,6 +23,67 @@ def _truth() -> dict:
             {"start_seconds": 4.0, "end_seconds": 5.0, "description": "retreat"},
         ],
     }
+
+
+@pytest.mark.parametrize("advance_period_ms", [None, 100.0])
+def test_batched_replay_preserves_causal_scores_lifecycle_and_flush(monkeypatch, advance_period_ms) -> None:
+    import torch
+    from smartcampus.passage import scene_crossing as live
+    from smartcampus.passage.training.installed_evaluation import _replay_batched_scene
+    from smartcampus.passage.training.runtime_replay import replay_runtime_tape
+    from smartcampus.passage.training.runtime_tape import CameraSample, RuntimeTape, TrackBoundary
+
+    torch.manual_seed(813)
+    model = live.SceneCrossingDirectionalModel().eval()
+    metadata = {"checkpoint_version": live.CHECKPOINT_VERSION,
+                "thresholds": [[0.1, 0.1], [0.1, 0.1]], "architecture": {"peak_prominence": 0.0}}
+    monkeypatch.setattr(live, "load_scene_crossing_checkpoint", lambda _path: (deepcopy(model), metadata, "test"))
+    observations, samples, boundaries = [], [], []
+    for index in range(65):
+        for slot, role in (("A", "inside"), ("B", "outside")):
+            if slot == "B" and index % 9 == 0:
+                continue
+            timestamp = 1000.0 + index * 70 + (200 if index >= 30 else 0) + (15 if slot == "B" else 0)
+            samples.append(CameraSample(slot, role, timestamp, index))
+            present = index < 21 if slot == "A" else 22 <= index < 45
+            if present:
+                observations.append({"slot_id": slot, "camera_role": role, "local_track_id": 1,
+                    "frame_index": index, "timestamp_ms": timestamp, "frame_size": [640, 360],
+                    "bbox": [100 + index * 3, 30, 300 + index * 3, 350], "detection_confidence": 0.9})
+            if index == (21 if slot == "A" else 46):
+                boundaries.append(TrackBoundary(slot, role, 1, "retired", timestamp, index))
+    tape = RuntimeTape(tuple(observations), tuple(boundaries), camera_samples=tuple(samples))
+    results, traces = [], []
+    for replay in (replay_runtime_tape, _replay_batched_scene):
+        runtime = live.SceneCrossingRuntime(checkpoint_path="unused.pt", run_id="parity")
+        trace = {}
+        def collect(_timestamp, snapshot):
+            if snapshot["latest_scores"] is not None:
+                trace[snapshot["sample_total"]] = snapshot["latest_scores"]
+        result = replay(runtime, tape, on_advance=collect, advance_period_ms=advance_period_ms)
+        result.pop("inference_seconds")
+        results.append(result); traces.append(trace)
+    assert results[0]["recent_support_edges"]
+    assert traces[0].keys() == traces[1].keys()
+    for index in traces[0]:
+        assert traces[0][index] == pytest.approx(traces[1][index], abs=2e-6)
+    # Every non-numerical decision and source/evidence clock must agree, while
+    # batched matrix arithmetic may change a rounded confidence by one unit.
+    def compare(a, b):
+        if isinstance(a, dict):
+            assert a.keys() == b.keys()
+            for key in a:
+                if key.endswith("probability") or key == "confidence":
+                    assert a[key] == pytest.approx(b[key], abs=2e-6)
+                else:
+                    compare(a[key], b[key])
+        elif isinstance(a, (tuple, list)):
+            assert len(a) == len(b)
+            for left, right in zip(a, b, strict=True):
+                compare(left, right)
+        else:
+            assert a == b
+    compare(results[0], results[1])
 
 
 def test_settled_event_scoring_keeps_unreviewed_events_out_of_precision() -> None:
