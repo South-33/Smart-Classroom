@@ -27,7 +27,11 @@ def test_enrollment_fills_spare_pose_slots_without_publishing_student_tracks(act
         ]
 
         def track_frames(self, frames, **kwargs):
-            return [BatchedTrackResult(person_tracks=[], detector_imgsz=(384, 640)) for _ in frames]
+            return [BatchedTrackResult(
+                person_tracks=[PersonTrack(index + 1, (100, 100, 200, 300), .9)]
+                if index in active_cameras else [],
+                detector_imgsz=(384, 640),
+            ) for index, _ in enumerate(frames)]
 
     class PoseRunner:
         last_timeline = None
@@ -96,6 +100,24 @@ def test_cached_pose_remaps_with_track_bbox() -> None:
     )
 
 
+def test_pose_does_not_resurrect_a_track_absent_from_detector_output() -> None:
+    class Base:
+        task = "detect"
+        trackers = [SimpleNamespace(frame_id=2, tracked_stracks=[
+            SimpleNamespace(track_id=7, xyxy=np.asarray((100, 100, 200, 300)), score=.9,
+                            frame_id=1, is_activated=True),
+        ], lost_stracks=[])]
+
+        def track_frames(self, frames, **kwargs):
+            return [BatchedTrackResult(person_tracks=[], detector_imgsz=(384, 640))]
+
+    pose = SimpleNamespace(last_timeline=None, last_preprocess_worker_timelines=[])
+    tracker = TopDownPoseTracker(Base(), pose_runner=pose, detect_every=1, pose_schedule="all")
+    result = tracker.track_frames([np.zeros((384, 640, 3), dtype=np.uint8)])
+    assert result[0].person_tracks == []
+    assert tracker.last_topdown_pose_batch_size == 0
+
+
 def test_cached_pose_preserves_confidence() -> None:
     keypoints = ((5.0, 5.0, 0.456),)
     remapped = TopDownPoseTracker._remap_keypoints(
@@ -121,16 +143,13 @@ def test_pose_enrichment_preserves_tracker_association_evidence() -> None:
 
     enriched = TopDownPoseTracker._with_pose(
         base_track,
-        track_id=17,
-        bbox=(102, 122, 302, 622),
-        confidence=0.89,
         keypoints=None,
     )
 
     assert enriched is base_track
     assert enriched.track_id == 17
-    assert enriched.bbox == (102, 122, 302, 622)
-    assert enriched.confidence == 0.89
+    assert enriched.bbox == (100, 120, 300, 620)
+    assert enriched.confidence == 0.91
     assert enriched.association_stage == "high"
     assert enriched.association_cost == 0.12
     assert enriched.association_margin == 0.03
@@ -192,7 +211,8 @@ def test_full_frame_pose_runs_for_small_far_tracked_person() -> None:
 
         def track_frames(self, frames, *, stream_indices=None, detector_frames=None, **_kwargs):
             return [BatchedTrackResult(
-                person_tracks=[], detector_imgsz=(384, 640),
+                person_tracks=[PersonTrack(7, (100, 100, 140, 180), .88)],
+                detector_imgsz=(384, 640),
                 detection_rows=self.detection_rows, detection_frame_shape=(384, 640),
             )]
 

@@ -285,6 +285,34 @@ def test_saved_pose_face_survives_track_disappearance_until_adaface_runs() -> No
     assert candidate.track.track_id == 7
 
 
+def test_late_saved_face_records_evidence_without_owning_an_expired_track() -> None:
+    source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
+    config = default_app_config()
+    config.face.min_track_face_hits = 1
+    pipeline = RecognitionPipeline(config, EnrollmentStore(), PoseKeypointFaceEmbedder(source))
+    pipeline._matcher = SimpleNamespace(match=lambda *_args: MatchResult(
+        best_label="Known", best_score=.9, second_label=None, second_score=None,
+        score_margin=None, accepted_label="Known", is_known=True, status="accepted",
+    ))
+    frame = np.zeros((720, 1280, 3), dtype=np.uint8)
+    pipeline.prepare(frame, [_track()], frame_index=1, timestamp_ms=33.0)
+    pipeline.prepare(frame, [], frame_index=2, timestamp_ms=66.0)
+    candidate = pipeline.pop_pending_candidate()
+    assert candidate is not None
+    pipeline.resolve_candidate(candidate, _observation())
+    assert candidate.evidence.locked_label == "Known"
+    assert 7 not in pipeline.states
+    assert pipeline.hard_identity("Known") is None
+
+    pipeline.prepare(
+        frame, [replace(_track(), track_id=8)], frame_index=3, timestamp_ms=99.0,
+    )
+    candidate = pipeline.pop_pending_candidate()
+    assert candidate is not None
+    pipeline.resolve_candidate(candidate, _observation())
+    assert pipeline.hard_identity("Known").current_track_id == 8
+
+
 def test_side_by_side_overlap_keeps_hard_identities_when_association_is_clear() -> None:
     source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
     config = default_app_config()
@@ -911,6 +939,30 @@ def test_pose_mode_harvests_locked_identity_when_recheck_is_due() -> None:
     candidate = pipeline.pop_pending_candidate()
     assert candidate is not None
     assert candidate.track.track_id == 7
+
+
+def test_same_tracker_recovers_identity_until_sfsort_expires_it() -> None:
+    source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
+    pipeline = RecognitionPipeline(default_app_config(), EnrollmentStore(), source)
+    frame = np.zeros((720, 1280, 3), dtype=np.uint8)
+    pipeline.prepare(frame, [_track()], frame_index=1, timestamp_ms=33.0, face_attempt_budget=0)
+    state = pipeline.states[7]
+    state.locked_label = "Known"
+    state.locked_score = 0.9
+    pipeline.prepare(
+        frame, [], frame_index=2, timestamp_ms=66.0, lost_track_ids=(7,), face_attempt_budget=0,
+    )
+    assert pipeline.states[7] is state
+    recovered = pipeline.prepare(
+        frame, [_track()], frame_index=3, timestamp_ms=99.0, face_attempt_budget=0,
+    )
+    assert recovered.labels[7] == "Known"
+    pipeline.prepare(frame, [], frame_index=4, timestamp_ms=132.0, face_attempt_budget=0)
+    assert 7 not in pipeline.states
+    reused = pipeline.prepare(
+        frame, [_track()], frame_index=5, timestamp_ms=165.0, face_attempt_budget=0,
+    )
+    assert reused.labels[7].startswith("Unknown-")
 
 
 def test_new_tracker_id_does_not_inherit_retired_identity_by_position() -> None:

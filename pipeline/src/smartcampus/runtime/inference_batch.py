@@ -507,6 +507,9 @@ def process_model_batch(
         auxiliary_detections = getattr(tracked[index], "auxiliary_detections", ())
         if auxiliary_detections:
             prepare_kwargs["auxiliary_detections"] = auxiliary_detections
+        lost_track_ids = getattr(tracked[index], "tracker_lost_ids", ())
+        if lost_track_ids:
+            prepare_kwargs["lost_track_ids"] = lost_track_ids
         if recognition_scheduler is not None:
             prepare_kwargs["face_attempt_budget"] = remaining_attempts
         item = pipeline.prepare(

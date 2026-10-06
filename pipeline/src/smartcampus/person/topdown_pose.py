@@ -6,7 +6,6 @@ from typing import Any
 import numpy as np
 
 from .ultralytics_batched import BatchedTrackResult, UltralyticsBatchedByteTracker
-from .ultralytics_tracker import detector_to_original_xyxy
 from .body_pose import PoseKeypoints, estimate_pose_direction
 from ..types import PersonTrack
 from ..pipeline_contract import CANONICAL_TOPDOWN_POSE_ENGINE_BATCH
@@ -108,49 +107,6 @@ class TopDownPoseTracker:
         self.base.set_frame_rates(frame_rates)
 
     @staticmethod
-    def _tracker_rois(
-        tracker: object,
-        *,
-        include_recent_lost: bool,
-        detector_shape: tuple[int, int] | None = None,
-        original_shape: tuple[int, int] | None = None,
-    ) -> dict[int, tuple[tuple[float, float, float, float], float]]:
-        current_frame = int(getattr(tracker, "frame_id", 0))
-        output: dict[int, tuple[tuple[float, float, float, float], float]] = {}
-        for track in getattr(tracker, "tracked_stracks", ()):
-            if not bool(getattr(track, "is_activated", True)):
-                continue
-            age = current_frame - int(getattr(track, "frame_id", current_frame))
-            if age > 1:
-                continue
-            box = np.asarray(getattr(track, "xyxy"), dtype=np.float32).reshape(-1)[:4]
-            box_tuple = tuple(float(value) for value in box)
-            if detector_shape is not None and original_shape is not None:
-                box_tuple = detector_to_original_xyxy(box_tuple, detector_shape, original_shape)
-            output[int(track.track_id)] = (
-                box_tuple,
-                float(getattr(track, "score", 0.0)),
-            )
-        if include_recent_lost:
-            for track in getattr(tracker, "lost_stracks", ()):
-                if not bool(getattr(track, "is_activated", True)):
-                    continue
-                if current_frame - int(getattr(track, "end_frame", current_frame)) > 1:
-                    continue
-                track_id = int(track.track_id)
-                if track_id in output:
-                    continue
-                box = np.asarray(getattr(track, "xyxy"), dtype=np.float32).reshape(-1)[:4]
-                box_tuple = tuple(float(value) for value in box)
-                if detector_shape is not None and original_shape is not None:
-                    box_tuple = detector_to_original_xyxy(box_tuple, detector_shape, original_shape)
-                output[track_id] = (
-                    box_tuple,
-                    float(getattr(track, "score", 0.0)),
-                )
-        return output
-
-    @staticmethod
     def _remap_keypoints(
         keypoints: PoseKeypoints,
         old_bbox: tuple[float, float, float, float],
@@ -185,32 +141,15 @@ class TopDownPoseTracker:
 
     @staticmethod
     def _with_pose(
-        base_track: PersonTrack | None,
+        base_track: PersonTrack,
         *,
-        track_id: int,
-        bbox: tuple[int, int, int, int],
-        confidence: float,
         keypoints: PoseKeypoints | None,
     ) -> PersonTrack:
-        direction = None if keypoints is None else estimate_pose_direction(keypoints, bbox)
-        if base_track is not None:
-            # The base result is local to this wrapper and is discarded after
-            # pose enrichment. Update that existing slotted track instead of
-            # allocating a second PersonTrack for every active person/frame.
-            base_track.bbox = bbox
-            base_track.confidence = confidence
-            base_track.pose_keypoints = keypoints
-            base_track.pose_direction = direction
-            return base_track
-        return PersonTrack(
-            track_id=track_id,
-            bbox=bbox,
-            confidence=confidence,
-            class_id=0,
-            class_name="person",
-            pose_keypoints=keypoints,
-            pose_direction=direction,
+        base_track.pose_keypoints = keypoints
+        base_track.pose_direction = (
+            None if keypoints is None else estimate_pose_direction(keypoints, base_track.bbox)
         )
+        return base_track
 
     def _sync_metrics(self) -> None:
         self.last_predict_ms = float(getattr(self.base, "last_predict_ms", 0.0))
@@ -278,27 +217,10 @@ class TopDownPoseTracker:
             self._force_detect = False
         self._sync_metrics()
 
-        rois_by_output: list[dict[int, tuple[tuple[float, float, float, float], float]]] = []
-        for output_index, stream_index in enumerate(stream_indices):
-            tracker = self.base.trackers[min(int(stream_index), len(self.base.trackers) - 1)]
-            detector_shape = (
-                tuple(int(value) for value in detector_frames[output_index].shape[:2])
-                if detector_frames is not None
-                else None
-            )
-            original_shape = (
-                tuple(int(value) for value in frames[output_index].shape[:2])
-                if detector_shape is not None
-                else None
-            )
-            rois_by_output.append(
-                self._tracker_rois(
-                    tracker,
-                    include_recent_lost=not detect_now,
-                    detector_shape=detector_shape,
-                    original_shape=original_shape,
-                )
-            )
+        rois_by_output = [
+            {track.track_id: (track.bbox, track.confidence) for track in result.person_tracks}
+            for result in base_results
+        ]
 
         fresh_poses: dict[tuple[int, int], PoseKeypoints] = {}
         self.pose.last_timeline = None
@@ -398,10 +320,9 @@ class TopDownPoseTracker:
         ):
             person_tracks: list[PersonTrack] = []
             tracked_ids = tracked_ids_by_output[output_index]
-            base_tracks_by_id = {
-                int(track.track_id): track for track in base_result.person_tracks
-            }
-            for track_id, (bbox_float, score) in rois_by_output[output_index].items():
+            for track in base_result.person_tracks:
+                track_id = track.track_id
+                bbox_float = track.bbox
                 key = (int(stream_index), int(track_id))
                 keypoints = fresh_poses.get(key) if track_id in tracked_ids else None
                 if keypoints is not None:
@@ -409,13 +330,9 @@ class TopDownPoseTracker:
                 elif track_id in tracked_ids:
                     keypoints = self._cached_pose(int(stream_index), int(track_id), bbox_float)
                     cached_count += int(keypoints is not None)
-                bbox = tuple(int(round(value)) for value in bbox_float)
                 person_tracks.append(
                     self._with_pose(
-                        base_tracks_by_id.get(int(track_id)),
-                        track_id=int(track_id),
-                        bbox=bbox,
-                        confidence=float(score),
+                        track,
                         keypoints=keypoints,
                     )
                 )

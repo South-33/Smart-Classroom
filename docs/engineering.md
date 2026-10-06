@@ -89,6 +89,14 @@ Status JSON construction, percentile calculation, and Jetson memory/power/therma
 
 YOLO person boxes feed SFSORT. Pose decorates existing tracks with keypoints. Recognition may attach identity state, but identity logic must not silently become a second tracker.
 
+The prepared end-to-end detector applies the configured overlap filter to person
+rows before tracking. Low-confidence recovery rows can otherwise contain duplicate
+boxes that falsely make one body's association look contested.
+
+Recognition retains evidence for the same ID while SFSORT marks it temporarily lost,
+and retires it when SFSORT expires it. Missing faces or turning away do not clear a
+confirmed name; ambiguous physical association still requires fresh face evidence.
+
 Short-lived CPU appearance recovery is provisional only. Hard identity requires the normal face/association rules.
 
 Live recognition and guided enrollment share the pose runner and face crop geometry. Enrollment uses validated browser MediaPipe metadata for head-angle labels: inferred mouth points in a three-landmark crop cannot independently verify those angles. Enrollment disables the live frontal-only gate because its capture sweep includes profiles. Do not add a second learned Body ReID system to the live runtime.

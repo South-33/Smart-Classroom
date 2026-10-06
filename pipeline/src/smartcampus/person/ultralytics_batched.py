@@ -34,6 +34,7 @@ def split_prepared_end2end_rows(
     *,
     confidence: float,
     person_confidence: float | None = None,
+    person_iou: float | None = None,
     person_limit: int = 50,
     auxiliary_limit: int = 12,
 ) -> tuple[np.ndarray, np.ndarray]:
@@ -61,6 +62,23 @@ def split_prepared_end2end_rows(
     people = values[
         (scores > tracker_confidence) & (class_ids == 0.0)
     ][: max(0, int(person_limit))]
+    if person_iou is not None and len(people) > 1:
+        # Low-score recovery exposes duplicate end-to-end predictions. Apply
+        # the configured detector overlap policy before they compete in SFSORT.
+        order = np.argsort(-people[:, 4], kind="stable")
+        area = np.prod(np.maximum(people[:, 2:4] - people[:, :2], 0), axis=1)
+        keep = []
+        while len(order):
+            index = order[0]
+            keep.append(index)
+            others = order[1:]
+            intersection = np.prod(np.maximum(
+                np.minimum(people[index, 2:4], people[others, 2:4])
+                - np.maximum(people[index, :2], people[others, :2]), 0,
+            ), axis=1)
+            iou = intersection / np.maximum(area[index] + area[others] - intersection, 1e-7)
+            order = others[iou <= person_iou]
+        people = people[keep]
     return (
         np.asarray(people, dtype=np.float32),
         np.asarray(auxiliary, dtype=np.float32),
@@ -412,6 +430,7 @@ class UltralyticsBatchedByteTracker:
                 person_confidence=float(
                     getattr(self, "tracking_confidence", self.confidence)
                 ),
+                person_iou=self.detector_iou,
             )
             compact = np.asarray(people, dtype=np.float32)
             results.append(

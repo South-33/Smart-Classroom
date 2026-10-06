@@ -460,9 +460,14 @@ class RecognitionPipeline:
         tracks: list[PersonTrack],
         *,
         timestamp_ms: float,
+        lost_track_ids: tuple[int, ...] = (),
     ) -> None:
         active_ids = {track.track_id for track in tracks}
+        # SFSORT owns lifetime, including brief detector dropouts. Retain the
+        # same ID's evidence until SFSORT expires it; never transfer by location.
         for track_id in set(self.states) - active_ids:
+            if track_id in lost_track_ids:
+                continue
             state = self.states.pop(track_id)
             old_box = self.last_boxes.pop(track_id, None)
             if state.locked_label is not None:
@@ -527,6 +532,7 @@ class RecognitionPipeline:
         timestamp_ms: float,
         face_attempt_budget: int | None = None,
         auxiliary_detections: Any = (),
+        lost_track_ids: tuple[int, ...] = (),
     ) -> PreparedRecognition:
         started_at = time.perf_counter()
         self._sequence += 1
@@ -555,7 +561,9 @@ class RecognitionPipeline:
 
         self._sync_store_revision()
         tracks = self._suppress_duplicates(tracks)
-        self._retire_missing_tracks(tracks, timestamp_ms=timestamp_ms)
+        self._retire_missing_tracks(
+            tracks, timestamp_ms=timestamp_ms, lost_track_ids=lost_track_ids,
+        )
         self.appearance_identity.note_active_tracks(
             {track.track_id for track in tracks},
             timestamp_ms=timestamp_ms,
@@ -1187,6 +1195,16 @@ class RecognitionPipeline:
             state.decision_status = "hold"
             state.decision_reason = f"Need {required - len(scores)} more strong sample(s)"
             return True
+        if self.states.get(track_id) is not state:
+            # The saved crop still proves a source-timed observation, but an
+            # expired tracker must not claim live identity ownership afterward.
+            state.locked_label = match.best_label
+            state.locked_score = sum(scores) / len(scores)
+            state.decision_status = "accepted"
+            state.decision_label = state.locked_label
+            state.decision_score = state.locked_score
+            state.decision_reason = "Accepted source face after tracker retirement"
+            return True
         lineage = self.hard_identities.get(match.best_label)
         existing_owner = (
             None
@@ -1257,11 +1275,12 @@ class RecognitionPipeline:
             if len(scores) > 8:
                 del scores[:-8]
             state.locked_score = sum(scores) / len(scores)
-            self._localize_hard_identity(
-                label=locked_label,
-                track_id=track_id,
-                score=state.locked_score,
-            )
+            if self.states.get(track_id) is state:
+                self._localize_hard_identity(
+                    label=locked_label,
+                    track_id=track_id,
+                    score=state.locked_score,
+                )
             state.decision_status = "accepted"
             state.decision_label = locked_label
             state.decision_score = state.locked_score
