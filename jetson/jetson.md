@@ -62,6 +62,14 @@ disables its proactive roaming on interface-up, retaining expired-link/resume
 recovery. This is a fixed-appliance setting, not a reconnect watchdog or AP pin.
 `roam_flags` under `/proc/net/rtl88x2ce/<interface>/` should keep bit 2 clear.
 
+Wi-Fi power saving is also disabled on the current stationary appliance's active
+NetworkManager profile (`802-11-wireless.powersave=2`), with `iw` applying it to the
+live interface. Check `iw dev <interface> get power_save` after reconnecting.
+Roaming suppression alone did not stop the October 6 disconnects. The device also
+went offline with power saving off while the physical terminal kept updating.
+Power saving off is a reversible trial, not a confirmed fix. Compare supplicant
+transitions and delivered frame gaps; a short smooth stream does not prove stability.
+
 Useful service commands:
 
 ```bash
