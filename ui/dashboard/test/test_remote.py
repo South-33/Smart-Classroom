@@ -12,7 +12,7 @@ import pytest
 
 from smartcampus.runtime.control_ipc import ControlServer
 from smartcampus.runtime.attendance import AttendanceStore
-from ui.remote.client import RemoteClient, normalize_remote_url
+from ui.dashboard.client.client import RemoteClient, normalize_remote_url
 from smartcampus.runtime.remote_server import RemoteServer
 from smartcampus.runtime.preview_ipc import PreviewStreamWriter, write_status
 

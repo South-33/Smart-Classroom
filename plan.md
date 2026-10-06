@@ -11,6 +11,10 @@ Working plan from the repo review, updated 2026-10-07. Keep this file during the
 - Track answers here as the discussion continues. Keep unanswered questions separate from ideas deliberately left for later.
 - Pre-implementation review on 2026-10-07 used `1912796` (tracker/pose overlap committed). `dev.ps1 check` passed. This confirms the current local config/contract; it is not a full-device performance result. The user's Jetson measurement instruction in AGENTS.md is retained.
 
+## Implementation checkpoints
+
+- Classroom code and tests now live under `classroom/`. Hosted enrollment is under `ui/web`; dashboard clients, terminal and desktop wrapper are under `ui/dashboard`. Owner documents moved out of root `docs/`. Launch/build/deploy callers and document links moved together. Both web builds, the desktop check and local production config check pass. Behavior and live services are unchanged.
+
 ## Decisions
 
 - Organize by responsibility: `pipeline`, `jetson`, `classroom`, `backend`, and `ui`.

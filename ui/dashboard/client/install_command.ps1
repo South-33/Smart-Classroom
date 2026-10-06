@@ -3,7 +3,7 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
-$repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
+$repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..\..")).Path
 $binDir = Join-Path $env:USERPROFILE ".local\bin"
 $target = Join-Path $binDir "smartcampus.cmd"
 
@@ -14,7 +14,7 @@ if ($Uninstall) {
 }
 
 New-Item -ItemType Directory -Path $binDir -Force | Out-Null
-$remoteScript = Join-Path $repoRoot "ui\remote\launch.ps1"
+$remoteScript = Join-Path $repoRoot "ui\dashboard\client\launch.ps1"
 & $remoteScript -ForceBuild -BuildOnly
 if ($LASTEXITCODE -ne 0) {
     throw "SmartCampus native shell build failed."

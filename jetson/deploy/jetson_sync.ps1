@@ -178,12 +178,13 @@ function Test-SyncExcluded {
     if (-not $WithTests -and ($path -match '(^|/)tests?(/|$)' -or $path -match '(^|/)test_[^/]+\.py$')) {
         return $true
     }
-    # The Jetson only needs the prebuilt dashboard. Keep TypeScript, package
-    # metadata, and frontend tests on the development machine.
+    # Deploy the browser build and Python service/terminal clients. Frontend
+    # sources and laptop-only wrappers stay on the development machine.
     if (
         $dirPath.StartsWith("ui/dashboard/") -and
-        $dirPath -ne "ui/dashboard/" -and
-        -not $dirPath.StartsWith("ui/dashboard/dist/")
+        -not $dirPath.StartsWith("ui/dashboard/dist/") -and
+        -not $dirPath.StartsWith("ui/dashboard/terminal/") -and
+        -not $dirPath.StartsWith("ui/dashboard/server/")
     ) {
         return $true
     }
@@ -195,10 +196,10 @@ function Test-SyncExcluded {
         ".pytest_cache/",
         ".vercel/",
         ".venv/",
-        "ui/enrollment/",
+        "ui/web/",
         "backend/",
-        "classroom-automation/private/",
-        "classroom-automation/reference/",
+        "classroom/private/",
+        "classroom/reference/",
         "output/",
         "tmp/",
         "Arducam Noise/",

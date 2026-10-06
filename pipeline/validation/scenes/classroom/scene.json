@@ -544,7 +544,7 @@
   "camera_origin_source": "Approximate lens-front coordinates surviving from the archived STEP scene; both lie on the room side of the fixed glass. No glTF optical cameras were supplied.",
   "limitations": [
     "Room and hall dimensions are supplied estimates.",
-    "Mount mesh name says 20 degrees; current reported directions in docs/cameras.md take precedence.",
+    "Mount mesh name says 20 degrees; current reported directions in pipeline/src/smartcampus/cameras/cameras.md take precedence.",
     "HFOV, vertical tilt and lens distortion remain uncalibrated.",
     "Supplied opposite hall wall is full height; doorway photo shows an open balcony/parapet. Its height is not measured.",
     "No furniture was supplied in the mesh; room photo supplies qualitative layout only."

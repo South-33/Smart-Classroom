@@ -8,7 +8,7 @@ import threading
 import time
 from typing import Any
 
-from jetson.services.tuya_ac import (
+from classroom.tuya.ac import (
     DEFAULT_ENV_FILE,
     FAN_CODES,
     MODE_CODES,
@@ -18,7 +18,7 @@ from jetson.services.tuya_ac import (
     require_env,
     send_state as send_ac_state,
 )
-from jetson.services.tuya_panel import (
+from classroom.tuya.panel import (
     LOAD_CODES,
     get_relay_snapshot,
     set_relay,

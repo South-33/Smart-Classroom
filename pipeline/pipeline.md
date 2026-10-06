@@ -12,8 +12,8 @@ Use one owner for each kind of decision:
 | Tunable application settings | `config.json` |
 | Jetson software boundary | `jetson/runtime-contract.json` |
 | Jetson operation and recovery | `jetson/jetson.md` |
-| Camera/exposure behavior | `docs/cameras.md` |
-| Passage work | `docs/passage.md` |
+| Camera/exposure behavior | `pipeline/src/smartcampus/cameras/cameras.md` |
+| Passage work | `pipeline/passage/passage.md` |
 
 Do not copy fixed production values into new scripts or docs. Import the contract in Python, or make the deployment helper read the same canonical default.
 
@@ -45,7 +45,7 @@ Jetson remote service. Starlette owns routing/static files and Uvicorn owns the
 HTTP server. The Jetson does not run Node, Rust/Tauri, a second frontend
 process, or cross-origin API plumbing.
 
-Operator laptops may wrap that same URL in `ui/shell`, a deliberately thin
+Operator laptops may wrap that same URL in `ui/dashboard/desktop`, a deliberately thin
 Tauri window. The shell owns no API calls, auth, camera transport, application
 state, or frontend assets. It exists only so `smartcampus` behaves as a native
 application instead of opening the user's browser.
@@ -113,7 +113,7 @@ when changing a policy. Experiments do not select live behavior.
 | --- | --- | --- |
 | One engine owns cameras and GPU models; clients borrow published frames | Avoid duplicate work and competing camera/model state | `engine.py`, IPC contracts; health stages and run ID |
 | Newest complete pairs, bounded queues, stale-camera cutoff | Keep inference current instead of processing a growing backlog | `scheduler.py`, engine config; frame age, camera state, capture counters |
-| Inside darkness gate before resize/inference | Avoid processing sensor noise and recording unusable inside pixels | [Cameras](cameras.md#capture-behavior); frame `detector_signal` and availability reason |
+| Inside darkness gate before resize/inference | Avoid processing sensor noise and recording unusable inside pixels | [Cameras](src/smartcampus/cameras/cameras.md#capture-behavior); frame `detector_signal` and availability reason |
 | One prepared GPU tensor for detector and pose | Avoid a second upload/resize/normalization | Production contract and `backends.py`; model batch manifest |
 | Detector finishes, then same-frame pose GPU work overlaps TrackTrack CPU association; both join before recognition/publication | Use independent CPU/GPU resources without adding a frame of latency or changing identity order | `topdown_pose.py`, `ultralytics_batched.py`; `batch_model_overlap_ms`, paired replay parity |
 | Detector person-confidence admission and overlap suppression before tracking | Keep low-score recovery evidence while removing duplicate detector rows | `ultralytics_batched.py`, model config; saved detector rows and source hash |
@@ -129,12 +129,12 @@ when changing a policy. Experiments do not select live behavior.
 | Score threshold, runner-up separation and repeated strong matches confirm identity | Avoid accepting a single weak/ambiguous face match | `recognition.py`, face config; candidate scores/margin and decision reason |
 | Confirmed names follow the same TrackTrack ID, including its lost state | Looking away or weak face samples do not prove another body | Recognition state and recorded tracker lifecycle; retirement or contradictory strong face evidence can revoke localization |
 | A face identity has one local owner; enrollment revision clears old evidence | Avoid simultaneous hard claims and stale enrollment decisions | `recognition.py`; localized-elsewhere / enrollment revision. This does not improve TrackTrack's association |
-| Passage consumes anonymous observations in its own bounded worker | Avoid adding another vision model or blocking camera inference | [Passage](passage.md#runtime-decision-rules); model hash, queue/lag/drop and settlement reasons |
+| Passage consumes anonymous observations in its own bounded worker | Avoid adding another vision model or blocking camera inference | [Passage](passage/passage.md#runtime-decision-rules); model hash, queue/lag/drop and settlement reasons |
 | Presence comes from usable inside vision; attendance from accepted face observations | Unavailable vision is not an empty room; outside recognition is not classroom entry | `presence.py`, `attendance.py`, server history resolver; unavailable reason and event provenance |
 | Paired bottom contact within two source seconds starts high-rate event acquisition | Capture likely doorway activity cheaply, without calling it a confirmed crossing | `doorway.py`, recorder; paired-contact timestamps, trigger reasons and post-roll |
 | Background/event rates, file rotation, pre/post-roll and disk retention tiers | Bound recovery loss and protect useful evidence without duplicate storage quotas | [Recording and telemetry](#recording-and-telemetry); manifests and recorder health/retention status |
-| Review filters metadata; unknown/gapped coverage remains reviewable; source frames bind labels | Skip obvious inactivity without inventing truth or losing boundary context | [Recording review](passage.md#recording-review); filter reasons, review coverage and benchmark audit |
-| Camera-specific metering, shutter/gain bounds and settling | Balance usable exposure, motion smear and stable feedback | [Exposure policy](cameras.md#exposure-policy); luma, decision, limits, applied/firmware controls |
+| Review filters metadata; unknown/gapped coverage remains reviewable; source frames bind labels | Skip obvious inactivity without inventing truth or losing boundary context | [Recording review](passage/passage.md#recording-review); filter reasons, review coverage and benchmark audit |
+| Camera-specific metering, shutter/gain bounds and settling | Balance usable exposure, motion smear and stable feedback | [Exposure policy](src/smartcampus/cameras/cameras.md#exposure-policy); luma, decision, limits, applied/firmware controls |
 | Preview box smoothing is presentation-only and bypassed during Diagnostics/pose display | Reduce display jitter without feeding changed geometry to any model | Preview config and `preview_publish.py`; compare raw boxes in Diagnostics |
 | Memory/thermal/capture faults can suspend recording; queues/caches remain bounded | Protect the appliance rather than exhausting resources to preserve footage | Resource config, recorder protection and telemetry; explicit health/suspension reason |
 | Preview is encode-once; LCD capture is demand-driven; stalled streams reconnect | Multiple viewers must not steal frames or freeze inference | [Dashboard boundary](#dashboard-boundary); encoder delivery, reconnect state and journals |

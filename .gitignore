@@ -46,5 +46,5 @@ node_modules/
 dist/
 *.tsbuildinfo
 backend/convex/_generated/ai/
-ui/shell/target/
-ui/shell/gen/schemas/
+ui/dashboard/desktop/target/
+ui/dashboard/desktop/gen/schemas/

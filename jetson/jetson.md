@@ -1,6 +1,6 @@
 # Jetson operations
 
-This is the operational runbook for the SmartCampus Jetson. Keep it short. Architecture belongs in [`../docs/engineering.md`](../docs/engineering.md), camera behavior in [`../docs/cameras.md`](../docs/cameras.md), and Passage work in [`../docs/passage.md`](../docs/passage.md).
+This is the operational runbook for the SmartCampus Jetson. Keep it short. Architecture belongs in [`../pipeline/pipeline.md`](../pipeline/pipeline.md), camera behavior in [`../pipeline/src/smartcampus/cameras/cameras.md`](../pipeline/src/smartcampus/cameras/cameras.md), and Passage work in [`../pipeline/passage/passage.md`](../pipeline/passage/passage.md).
 
 ## Normal workflow
 
@@ -92,7 +92,7 @@ journalctl --user -u smartcampus-recorder.service -n 100 --no-pager
 
 ## Device-local engines
 
-Deployment prepares the engines selected by `config.json` using `pipeline_contract.py`. Read [engineering](../docs/engineering.md#detector-and-pose-share-one-production-geometry) for shared detector/pose geometry and timing semantics. Rebuild target-local TensorRT artifacts when their manifests are stale; do not edit manifests to bypass a mismatch.
+Deployment prepares the engines selected by `config.json` using `pipeline_contract.py`. Read [engineering](../pipeline/pipeline.md#detector-and-pose-share-one-production-geometry) for shared detector/pose geometry and timing semantics. Rebuild target-local TensorRT artifacts when their manifests are stale; do not edit manifests to bypass a mismatch.
 
 Inspect installed manifests with:
 
@@ -105,7 +105,7 @@ cat yolo26n-pose.engine.json
 
 The recorder reads the paired 960x540 recording IPC stream. It does not open cameras or load models.
 
-The recorder uses one root, `output/automatic_recordings`, and one free-space reserve, `SMARTCAMPUS_RECORDING_RESERVE_GIB` (default 24 GiB). Behavior settings live in `~/.config/smartcampus/recorder.env`; [engineering](../docs/engineering.md#recording-and-telemetry) owns pre-roll, timing, protection and retention semantics. The Jetson has one NVMe filesystem, so separate mount selection or per-class storage quotas add no useful boundary. The reserve leaves operating/deployment headroom; the former 64 GiB reserve unnecessarily expired footage while leaving that space unused. Explicit device overrides survive installation.
+The recorder uses one root, `output/automatic_recordings`, and one free-space reserve, `SMARTCAMPUS_RECORDING_RESERVE_GIB` (default 24 GiB). Behavior settings live in `~/.config/smartcampus/recorder.env`; [engineering](../pipeline/pipeline.md#recording-and-telemetry) owns pre-roll, timing, protection and retention semantics. The Jetson has one NVMe filesystem, so separate mount selection or per-class storage quotas add no useful boundary. The reserve leaves operating/deployment headroom; the former 64 GiB reserve unnecessarily expired footage while leaving that space unused. Explicit device overrides survive installation.
 
 Check recorder state with:
 
@@ -190,7 +190,7 @@ Common commands:
 .\dev.ps1 jetson verify-restarts
 ```
 
-Passage-specific qualification stays in `docs/passage.md` and the dedicated Jetson Passage helpers.
+Passage-specific qualification stays in `pipeline/passage/passage.md` and the dedicated Jetson Passage helpers.
 
 ## Recovery
 

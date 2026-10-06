@@ -14,11 +14,11 @@ This is the project's AGENTS.md
 
 | Change | Read first |
 | --- | --- |
-| Shared inference, scheduling, tracking, pose, recognition, recording or validation | [docs/engineering.md](docs/engineering.md) |
-| Passage runtime, review, training or evaluation | [docs/passage.md](docs/passage.md) |
-| Cameras or exposure | [docs/cameras.md](docs/cameras.md) |
+| Shared inference, scheduling, tracking, pose, recognition, recording or validation | [pipeline/pipeline.md](pipeline/pipeline.md) |
+| Passage runtime, review, training or evaluation | [pipeline/passage/passage.md](pipeline/passage/passage.md) |
+| Cameras or exposure | [pipeline/src/smartcampus/cameras/cameras.md](pipeline/src/smartcampus/cameras/cameras.md) |
 | Jetson deployment, operations or recovery | [jetson/jetson.md](jetson/jetson.md) |
-| Classroom devices or automation | [classroom-automation/classroom-automation.md](classroom-automation/classroom-automation.md) |
+| Classroom devices or automation | [classroom/classroom.md](classroom/classroom.md) |
 
 Read both owners when work crosses domains. Update the owner when a decision changes; retain receipts only for reusable measurements needed to compare or reproduce a result. One-off checks belong in Git history; current inventories belong in status/audit commands. Keep `README.md` public-facing and this file limited to actionable working memory.
 
@@ -26,5 +26,5 @@ Read both owners when work crosses domains. Update the owner when a decision cha
 
 - Passage trains and calibrates on synthetic data only. Real recordings are visual-review and evaluation evidence; reproduce failures synthetically before model work. The Jetson archive is the primary source for expanding coverage, not just the committed benchmark.
 - Zeroed Passage input weights can regrow when an expert is unfrozen; preserve intended exclusions during optimization and verify field invariance afterward.
-- Review and labeling follow [Recording review](docs/passage.md#recording-review), including the buffered loop and source-frame label contract. Saved labels/observations are durable; `output/passage/video_reviews/` is disposable.
+- Review and labeling follow [Recording review](pipeline/passage/passage.md#recording-review), including the buffered loop and source-frame label contract. Saved labels/observations are durable; `output/passage/video_reviews/` is disposable.
 - Vercel CLI runs from the repo root, where `vercel.json` owns the build. Use previews unless production is requested. CLI deployment requires the Git commit author's linked Vercel identity to have project access; GitHub integration is the normal path.

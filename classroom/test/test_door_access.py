@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from jetson.services.door_access import DoorAccess, LogicalDoorActuator, _validated_policy
+from classroom.door import DoorAccess, LogicalDoorActuator, _validated_policy
 
 
 def pose(eye_distance: float = 20.0):

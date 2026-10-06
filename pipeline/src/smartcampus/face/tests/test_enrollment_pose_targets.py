@@ -27,7 +27,7 @@ ROOT = Path(__file__).resolve().parents[5]
 
 
 def _browser_pitch_range(bucket: str) -> tuple[float, float]:
-    source = (ROOT / "ui" / "enrollment" / "src" / "faceGuidance.ts").read_text(encoding="utf-8")
+    source = (ROOT / "ui" / "web" / "src" / "faceGuidance.ts").read_text(encoding="utf-8")
     match = re.search(
         rf'\{{ bucket: "{bucket}"[^\n]+pitch: \[(-?\d+(?:\.\d+)?), (-?\d+(?:\.\d+)?)\]',
         source,
@@ -73,7 +73,7 @@ def test_backend_vertical_tolerance_contains_browser_target_without_becoming_unb
 
 
 def test_backend_full_profile_range_matches_browser_sweep() -> None:
-    source = (ROOT / "ui" / "enrollment" / "src" / "App.tsx").read_text(encoding="utf-8")
+    source = (ROOT / "ui" / "web" / "src" / "App.tsx").read_text(encoding="utf-8")
     assert "match: yaw >= -65 && yaw <= -38" in source
     assert "match: yaw >= 38 && yaw <= 65" in source
     assert FULL_PROFILE_YAW_MIN_DEG == 38.0

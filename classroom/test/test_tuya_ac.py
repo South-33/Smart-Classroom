@@ -4,8 +4,8 @@ from pathlib import Path
 
 import pytest
 
-import jetson.services.tuya_ac as tuya_ac
-from jetson.services.tuya_ac import FAN_CODES, MODE_CODES, TuyaClient, load_env_file
+import classroom.tuya.ac as tuya_ac
+from classroom.tuya.ac import FAN_CODES, MODE_CODES, TuyaClient, load_env_file
 
 
 def test_signature_matches_tuya_request_shape() -> None:

@@ -448,7 +448,7 @@ def _hosted_enrollment_env(env_paths: list[Path] | None = None) -> dict[str, str
     paths = [
         ROOT_DIR / ".env.local",
         ROOT_DIR / ".codex" / "jetson.env",
-        ROOT_DIR / "ui" / "enrollment" / ".env.local",
+        ROOT_DIR / "ui" / "web" / ".env.local",
         ROOT_DIR / "backend" / ".env.local",
     ] if env_paths is None else env_paths
     for path in paths:

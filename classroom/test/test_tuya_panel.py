@@ -1,7 +1,7 @@
 import pytest
 
-from jetson.services.tuya_ac import TuyaError
-from jetson.services.tuya_panel import get_relay_snapshot, load_code, set_relays
+from classroom.tuya.ac import TuyaError
+from classroom.tuya.panel import get_relay_snapshot, load_code, set_relays
 
 
 @pytest.mark.parametrize(

@@ -38,9 +38,9 @@ from .remote_protocol import STREAM_HEADER, STREAM_MAGIC, STREAM_VERSION
 from .remote_resources import HostResourceSampler
 from .preview_ipc import PreviewStreamReader, default_ipc_dir, read_status
 
-from jetson.services.room_control import RoomController
-from jetson.services.room_automation import RoomAutomation
-from jetson.services.door_access import DoorAccess, LogicalDoorActuator
+from classroom.control import RoomController
+from classroom.automation import RoomAutomation
+from classroom.door import DoorAccess, LogicalDoorActuator
 
 
 DEFAULT_PORT = 8765

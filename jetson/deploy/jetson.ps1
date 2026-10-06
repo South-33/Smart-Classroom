@@ -627,7 +627,7 @@ trap - EXIT
     "passage-review" {
         if (-not $ForwardArgs -or $ForwardArgs.Count -eq 0 -or ([string]$ForwardArgs[0]).ToLowerInvariant() -eq "help" -or ($ForwardArgs -contains "--help") -or ($ForwardArgs -contains "-h")) {
             Write-Host "Passage review for agents"
-            Write-Host "Workflow and save examples: docs/passage.md#recording-review"
+            Write-Host "Workflow and save examples: pipeline/passage/passage.md#recording-review"
             Write-Host "  .\dev.ps1 jetson passage-review status [--date YYYY-MM-DD]"
             Write-Host "      Read current retained-session coverage from saved review state and benchmark truth."
             Write-Host "      Pull returns one video per recording, with selected windows joined and source-clock gaps visible."
@@ -655,7 +655,7 @@ trap - EXIT
         $reviewAction = ([string]$ForwardArgs[0]).ToLowerInvariant()
         $inventoryOnly = $reviewAction -eq "status"
         if ($reviewAction -notin @("status", "pull", "next", "save", "refine", "inspect")) {
-            throw "passage-review supports status, pull, save, refine and inspect. See --help and docs/passage.md#recording-review."
+            throw "passage-review supports status, pull, save, refine and inspect. See --help and pipeline/passage/passage.md#recording-review."
         }
         $reviewArgs = [System.Collections.Generic.List[string]]::new()
         foreach ($value in @($ForwardArgs | Select-Object -Skip 1)) {

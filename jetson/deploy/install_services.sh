@@ -145,7 +145,7 @@ output_rotation="\${SMARTCAMPUS_TERMINAL_OUTPUT_ROTATION:-normal}"
 if [[ -n "\$output" ]]; then
   /usr/bin/xrandr --output "\$output" --rotate "\$output_rotation"
 fi
-exec $(printf '%q' "$python") -m ui.terminal.app \\
+exec $(printf '%q' "$python") -m ui.dashboard.terminal.app \\
   --width "\${SMARTCAMPUS_TERMINAL_WIDTH:-600}" \\
   --height "\${SMARTCAMPUS_TERMINAL_HEIGHT:-1024}" \\
   --refresh-fps "\${SMARTCAMPUS_TERMINAL_REFRESH_FPS:-30}"

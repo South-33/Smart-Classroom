@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 
-from jetson.services.room_automation import RoomAutomation, _validated_policy
+from classroom.automation import RoomAutomation, _validated_policy
 
 
 class FakeController:

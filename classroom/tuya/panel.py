@@ -7,22 +7,13 @@ import argparse
 import json
 from pathlib import Path
 
-try:
-    from jetson.services.tuya_ac import (
-        DEFAULT_ENV_FILE,
-        TuyaClient,
-        TuyaError,
-        load_env_file,
-        require_env,
-    )
-except ModuleNotFoundError:  # Direct execution from jetson/services.
-    from tuya_ac import (  # type: ignore[no-redef]
-        DEFAULT_ENV_FILE,
-        TuyaClient,
-        TuyaError,
-        load_env_file,
-        require_env,
-    )
+from classroom.tuya.ac import (
+    DEFAULT_ENV_FILE,
+    TuyaClient,
+    TuyaError,
+    load_env_file,
+    require_env,
+)
 
 
 LOAD_CODES = {"front": "switch_1", "back": "switch_2"}

@@ -34,7 +34,7 @@ $validationCommands = [ordered]@{
     "replay" = @{ Args = @("pipeline/validation/run_production_replay.py"); Summary = "Replay recorded video through production inference" }
     "profile" = @{ Args = @("pipeline/validation/run_workload_profile.py"); Summary = "Run a named workload regression profile" }
     "capacity" = @{ Args = @("pipeline/validation/measure_pipeline_capacity.py"); Summary = "Measure synthetic pipeline capacity" }
-    "remote" = @{ Args = @("ui/remote/client.py"); Summary = "Exercise remote previews during a Jetson soak" }
+    "remote" = @{ Args = @("ui/dashboard/client/client.py"); Summary = "Exercise remote previews during a Jetson soak" }
     "record" = @{ Args = @("pipeline/src/smartcampus/cameras/validation/record_dual_camera_dataset.py"); Summary = "Record synchronized doorway cameras" }
     "inspect" = @{ Args = @("pipeline/validation/inspect_production_replay.py"); Summary = "Build the synchronized replay viewer" }
 }
@@ -49,7 +49,7 @@ function Show-Help {
     Write-Host "  .\dev.ps1 validate passage --help  Passage model-development commands"
     Write-Host "  .\dev.ps1 jetson passage-review --help  Pull recordings, review, and save labels"
     Write-Host "  .\dev.ps1 dashboard           Open the configured Jetson in the native SmartCampus window"
-    Write-Host "  smartcampus                    Open the native SmartCampus app globally (after ui/remote/install_command.ps1)"
+    Write-Host "  smartcampus                    Open the native SmartCampus app globally (after ui/dashboard/client/install_command.ps1)"
     Write-Host "  .\dev.ps1 test [pytest args]   Run tests in the repo virtual environment"
     Write-Host "      Example: .\dev.ps1 test pipeline/tests/test_production_replay.py -q"
     Write-Host "  .\dev.ps1 verify              Check Python, both web frontends, and the native shell"
@@ -272,7 +272,7 @@ function Invoke-PythonTests {
             "pipeline/src/smartcampus/passage/tests",
             "pipeline/src/smartcampus/person/tests",
             "pipeline/src/smartcampus/runtime/tests",
-            "ui/tests",
+            "ui/dashboard/test",
             "jetson/tests"
         )) {
             Write-Host ("Tests: {0}" -f $domain)
@@ -319,7 +319,7 @@ function Invoke-Verify {
         & $runStep "Backend types" {
             Invoke-NativeChecked "pnpm" @("--dir", "backend", "typecheck") "Backend typecheck failed"
         }
-        foreach ($project in @("ui/enrollment", "ui/dashboard")) {
+        foreach ($project in @("ui/web", "ui/dashboard")) {
             Write-Host "Checking $project tests and build (including typechecks)..."
             & $runStep "$project tests" {
                 Invoke-NativeChecked "pnpm" @("--dir", $project, "test") "$project tests failed"
@@ -340,7 +340,7 @@ function Invoke-Verify {
                 "check",
                 "--locked",
                 "--manifest-path",
-                "ui/shell/Cargo.toml"
+                "ui/dashboard/desktop/Cargo.toml"
             ) "Native SmartCampus shell check failed"
         }
     }
@@ -395,7 +395,7 @@ function Invoke-Doctor {
         }
     }
 
-    foreach ($path in @("config.json", "ui\enrollment\package.json", "backend\package.json", "jetson\deploy\jetson.ps1")) {
+    foreach ($path in @("config.json", "ui\web\package.json", "backend\package.json", "jetson\deploy\jetson.ps1")) {
         if (-not (Test-Path -LiteralPath (Join-Path $repoRoot $path))) {
             $failures.Add("required project file is missing: $path")
         }
@@ -419,7 +419,7 @@ function Invoke-Doctor {
 
 function Remove-DisposableCaches {
     $targets = [System.Collections.Generic.List[string]]::new()
-    foreach ($relative in @(".pytest_cache", "tmp", "ui\enrollment\dist", "ui\dashboard\dist", "ui\shell\target")) {
+    foreach ($relative in @(".pytest_cache", "tmp", "ui\web\dist", "ui\dashboard\dist", "ui\dashboard\desktop\target")) {
         $path = Join-Path $repoRoot $relative
         if (Test-Path -LiteralPath $path) { $targets.Add($path) }
     }
@@ -567,7 +567,7 @@ try {
             Invoke-NativeChecked $venvPython (@($commandArgs) + $validationArgs) "Validation command failed"
         }
         "dashboard" {
-            $dashboardLauncher = Join-Path $repoRoot "ui\remote\launch.ps1"
+            $dashboardLauncher = Join-Path $repoRoot "ui\dashboard\client\launch.ps1"
             & $dashboardLauncher @ActionArgs
             if ($LASTEXITCODE -ne 0) { throw "Dashboard launch failed with exit code $LASTEXITCODE" }
         }
@@ -577,7 +577,7 @@ try {
         "verify" { Invoke-Verify }
         "web-build" {
             if (-not (Test-ExternalCommand "pnpm")) { throw "pnpm is not available on PATH." }
-            Invoke-NativeChecked "pnpm" @("--dir", "ui/enrollment", "build") "Enrollment build failed"
+            Invoke-NativeChecked "pnpm" @("--dir", "ui/web", "build") "Enrollment build failed"
         }
         "clean" { Remove-DisposableCaches }
         "link" { Invoke-Link }

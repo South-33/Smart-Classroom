@@ -51,8 +51,9 @@ testpaths = [
   "pipeline/src/smartcampus/passage/tests",
   "pipeline/src/smartcampus/person/tests",
   "pipeline/src/smartcampus/runtime/tests",
-  "ui/tests",
+  "ui/dashboard/test",
   "jetson/tests",
+  "classroom/test",
 ]
 pythonpath = [".", "pipeline", "pipeline/src"]
 filterwarnings = [

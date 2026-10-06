@@ -21,7 +21,7 @@ not optical calibration. Vertical tilt, inside FOV, and exact wall-relative lens
 remain unmeasured; Passage must not substitute a corridor-facing B axis for this report.
 
 On Oct 6 the owner recovered a LiDAR-informed authored classroom and STEP mount
-in [the classroom reference](../pipeline/validation/scenes/classroom/scene.json).
+in [the classroom reference](../../../validation/scenes/classroom/scene.json).
 The mount sits on the fixed **18 cm glass panel** beside the open door. Both
 approximate lens fronts are on its room side, and B looks outward through the
 glass. Glass blocks pedestrians but passes sight; an opaque partition centered

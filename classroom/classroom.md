@@ -1,7 +1,7 @@
 # Classroom automation
 
 Operational reference for the NUM Room 5 Smart Life integration. Code lives in
-`jetson/services/`; this folder holds site-specific facts, the prior handoff,
+`classroom/`; this folder holds code, tests, site-specific facts, the prior handoff,
 and ignored credentials.
 
 ## System boundary
@@ -134,16 +134,16 @@ connectivity so the occupied room does not unexpectedly change:
 
 ```powershell
 .\dev.ps1 jetson health
-.\dev.ps1 jetson exec "python jetson/services/tuya_panel.py status"
-.\dev.ps1 jetson exec "python jetson/services/tuya_ac.py status"
+.\dev.ps1 jetson exec "python -m classroom.tuya.panel status"
+.\dev.ps1 jetson exec "python -m classroom.tuya.ac status"
 ```
 
 Targeted manual commands:
 
 ```powershell
-.\dev.ps1 jetson exec "python jetson/services/tuya_panel.py set --load front --state on"
-.\dev.ps1 jetson exec "python jetson/services/tuya_panel.py set --load back --state off"
-.\dev.ps1 jetson exec "python jetson/services/tuya_ac.py set --temperature 22 --mode cool --fan medium"
+.\dev.ps1 jetson exec "python -m classroom.tuya.panel set --load front --state on"
+.\dev.ps1 jetson exec "python -m classroom.tuya.panel set --load back --state off"
+.\dev.ps1 jetson exec "python -m classroom.tuya.ac set --temperature 22 --mode cool --fan medium"
 ```
 
 If lights disappear from Smart Life while `Air` remains online, check GW006
@@ -156,8 +156,8 @@ targeted Jetson tests, and restart only the remote bridge; the inference engine
 does not need a restart:
 
 ```powershell
-.\dev.ps1 jetson sync -Only "jetson/services/room_automation.py,jetson/services/room_control.py,jetson/services/tuya_panel.py"
-.\dev.ps1 jetson exec ".venv/bin/python -m pytest jetson/tests/test_room_automation.py jetson/tests/test_room_control.py jetson/tests/test_tuya_panel.py -q"
+.\dev.ps1 jetson sync -Only "classroom/automation.py,classroom/control.py,classroom/tuya/panel.py"
+.\dev.ps1 jetson exec ".venv/bin/python -m pytest classroom/test/test_room_automation.py classroom/test/test_room_control.py classroom/test/test_tuya_panel.py -q"
 .\dev.ps1 jetson exec "systemctl --user restart smartcampus-remote.service && systemctl --user is-active smartcampus-remote.service"
 ```
 
@@ -165,10 +165,10 @@ does not need a restart:
 
 Real credentials and identifiers stay out of Git:
 
-- laptop staging: `classroom-automation/private/tuya.env`;
+- laptop staging: `classroom/private/tuya.env`;
 - Jetson runtime: `~/.config/smartcampus/tuya.env`, mode `0600`;
-- device IDs/account UID: `classroom-automation/private/device-inventory.md`;
-- site/Wi-Fi notes: `classroom-automation/private/site.env`.
+- device IDs/account UID: `classroom/private/device-inventory.md`;
+- site/Wi-Fi notes: `classroom/private/site.env`.
 
 [`tuya.env.example`](tuya.env.example) documents variable names. Never copy
 values into root config, tracked Markdown, `AGENTS.md`, or Git history.

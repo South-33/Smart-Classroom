@@ -2,8 +2,8 @@ from __future__ import annotations
 
 import pytest
 
-from jetson.services.room_control import RoomController
-from jetson.services.tuya_ac import TuyaError
+from classroom.control import RoomController
+from classroom.tuya.ac import TuyaError
 
 
 class FakeTuyaClient:
@@ -133,7 +133,7 @@ def test_room_batch_keeps_ac_independent_when_light_gateway_fails(monkeypatch) -
     def offline(*_args, **_kwargs):
         raise TuyaError("Classroom light gateway is offline")
 
-    monkeypatch.setattr("jetson.services.room_control.set_relays", offline)
+    monkeypatch.setattr("classroom.control.set_relays", offline)
     results = room.control_many(
         [
             {"target": "light", "load": "front", "state": False},

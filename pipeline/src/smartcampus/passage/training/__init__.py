@@ -1,1 +1,1 @@
-"""Offline Passage training. Start with docs/passage.md; never import into the engine."""
+"""Offline Passage training. Start with pipeline/passage/passage.md; never import into the engine."""

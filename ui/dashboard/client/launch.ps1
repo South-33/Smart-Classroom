@@ -6,7 +6,7 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
-$repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
+$repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..\..")).Path
 . (Join-Path $repoRoot "jetson\deploy\jetson_env.ps1")
 
 $targetHost = if ($HostName) { $HostName } else { $JetsonDefaults.HostName }
@@ -14,7 +14,7 @@ if (-not $targetHost) {
     throw "No Jetson host is configured."
 }
 
-$shellRoot = Join-Path $repoRoot "ui\shell"
+$shellRoot = Join-Path $repoRoot "ui\dashboard\desktop"
 $manifest = Join-Path $shellRoot "Cargo.toml"
 $exe = Join-Path $shellRoot "target\release\smartcampus-shell.exe"
 

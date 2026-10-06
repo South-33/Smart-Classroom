@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from ui.terminal.layout import (
+from ui.dashboard.terminal.layout import (
     attendance_canvas,
     attendance_signature,
     inside_count,

@@ -20,7 +20,7 @@ def test_telemetry_service_is_bounded_and_precedes_engine() -> None:
     assert "UMask=0077" in installer
     assert "export PYTHONPATH=" in installer
     assert "-m smartcampus.runtime.run --config config.json" in installer
-    assert "-m ui.terminal.app" in installer
+    assert "-m ui.dashboard.terminal.app" in installer
     assert "-m ui.desktop.app" not in installer
     assert "tools/run_production_engine.py" not in installer
     assert "tools/run_terminal_display.py" not in installer
@@ -89,7 +89,7 @@ def test_dedicated_terminal_session_avoids_unused_desktop_background_work() -> N
 
 
 def test_terminal_app_runs_fullscreen_capable() -> None:
-    terminal_app = (ROOT / "ui/terminal/app.py").read_text(
+    terminal_app = (ROOT / "ui/dashboard/terminal/app.py").read_text(
         encoding="utf-8"
     )
     assert "showFullScreen" in terminal_app
@@ -177,7 +177,7 @@ def test_windows_sync_writes_a_lf_only_tar_file_list() -> None:
     assert 'Invoke-JetsonNative "tar" @("-czf", $archive, "-T", $fileList)' in sync_script
     assert "--force-local" not in sync_script
     assert "Set-Content -LiteralPath $fileList" not in sync_script
-    assert '        "ui/enrollment/",' in sync_script
+    assert '        "ui/web/",' in sync_script
     assert '        "backend/",' in sync_script
 
 

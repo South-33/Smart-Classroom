@@ -12,10 +12,10 @@
 /pipeline/
 /tmp/
 /ui/dashboard/
-/ui/shell/
-/ui/terminal/
-/ui/remote/
-/ui/tests/
+/ui/dashboard/desktop/
+/ui/dashboard/terminal/
+/ui/dashboard/client/
+/ui/dashboard/test/
 *.pt
 *.onnx
 *.engine

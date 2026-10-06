@@ -12,7 +12,10 @@ DOCUMENTS = [
     PROJECT_ROOT / "README.md",
     PROJECT_ROOT / "AGENTS.md",
     PROJECT_ROOT / "jetson" / "jetson.md",
-    *sorted((PROJECT_ROOT / "docs").glob("*.md")),
+    PROJECT_ROOT / "pipeline/pipeline.md",
+    PROJECT_ROOT / "pipeline/passage/passage.md",
+    PROJECT_ROOT / "pipeline/src/smartcampus/cameras/cameras.md",
+    PROJECT_ROOT / "classroom/classroom.md",
 ]
 LOCAL_LINK = re.compile(r"\[[^\]]+\]\((?!https?://|mailto:|#)([^)#]+)(?:#[^)]+)?\)")
 
@@ -55,9 +58,9 @@ def test_runtime_and_private_workspaces_are_not_tracked() -> None:
 
 def test_dashboard_transport_and_terminal_ui_do_not_import_the_ai_runtime() -> None:
     ui_files = (
-        PROJECT_ROOT / "ui" / "terminal" / "app.py",
-        PROJECT_ROOT / "ui" / "terminal" / "view.py",
-        PROJECT_ROOT / "ui" / "remote" / "client.py",
+        PROJECT_ROOT / "ui" / "dashboard" / "terminal" / "app.py",
+        PROJECT_ROOT / "ui" / "dashboard" / "terminal" / "view.py",
+        PROJECT_ROOT / "ui" / "dashboard" / "client" / "client.py",
     )
     forbidden = ("torch", "onnxruntime", "ultralytics", "SmartCampusRuntime")
     violations = [

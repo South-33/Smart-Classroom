@@ -966,7 +966,7 @@ def map_review_decisions(package_path: Path, payload: Any) -> dict[str, Any]:
             resolved = []
             for bounded in row.pop("tracks"):
                 if not isinstance(bounded, dict) or not all(key in bounded for key in ("ref", "start_frame", "end_frame")):
-                    raise ValueError(f"decision {decision_index}: each track needs {{ref,start_frame,end_frame}}; bare IDs cannot define person ownership. See docs/passage.md#labels-and-saving")
+                    raise ValueError(f"decision {decision_index}: each track needs {{ref,start_frame,end_frame}}; bare IDs cannot define person ownership. See pipeline/passage/passage.md#labels-and-saving")
                 fragment = fragments.get(bounded.get("ref"))
                 if fragment is None:
                     raise ValueError(f"decision {decision_index}: unknown printed track reference {bounded['ref']!r}")
