@@ -64,6 +64,31 @@ class Furniture:
 
 
 @dataclass(frozen=True, slots=True)
+class StaticObstacle:
+    """Collidable scene volume; transparent glass is excluded from sight rays."""
+
+    name: str
+    min_x: float
+    max_x: float
+    min_y: float
+    max_y: float
+    min_z: float
+    max_z: float
+    opaque: bool = True
+
+    def __post_init__(self) -> None:
+        if (not self.name or not all(math.isfinite(v) for v in
+                (self.min_x, self.max_x, self.min_y, self.max_y, self.min_z, self.max_z))
+                or self.min_x >= self.max_x or self.min_y >= self.max_y or self.min_z >= self.max_z):
+            raise ValueError("static obstacles require a name and finite nonempty bounds")
+
+    @property
+    def footprint(self) -> tuple[tuple[float, float], ...]:
+        return ((self.min_x, self.min_y), (self.max_x, self.min_y),
+                (self.max_x, self.max_y), (self.min_x, self.max_y))
+
+
+@dataclass(frozen=True, slots=True)
 class Scene:
     doorway_min_x: float = 1.63
     doorway_max_x: float = 3.07
@@ -74,6 +99,11 @@ class Scene:
     floor_min_y: float = -4.0
     floor_max_y: float = 7.0
     furniture: tuple[Furniture, ...] = ()
+    # Explicit solids replace the historical implicit partition when supplied.
+    # Headers above people affect sight, but do not block the floor underneath.
+    obstacles: tuple[StaticObstacle, ...] = ()
+    camera_origins: tuple[tuple[Role, tuple[float, float, float]], ...] = ()
+    floor_outline: tuple[tuple[float, float], ...] = ()
 
 
 @dataclass(frozen=True)

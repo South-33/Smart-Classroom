@@ -398,6 +398,7 @@ def camera_domain_variants(
     values: Mapping[str, float],
     *,
     world_seed: int | None = None,
+    scene: Scene | None = None,
 ) -> dict[str, Camera]:
     """Vary one shared mount, then apply explicit family optical overrides.
 
@@ -413,6 +414,11 @@ def camera_domain_variants(
         rng = random.Random(_derived_seed(world_seed, "passage-camera-mount:v1"))
         shift_x, shift_y = rng.uniform(-0.02, 0.02), rng.uniform(-0.005, 0.005)
         shift_z, spacing_scale = rng.uniform(-0.08, 0.08), rng.uniform(0.8, 1.2)
+        if scene is not None and scene.camera_origins:
+            # Lens fronts at the glass cannot move through a fixed pane. Vary
+            # height/lateral mounting and optics; longitudinal spacing requires
+            # a corresponding physical mount/glass reconstruction first.
+            shift_y, spacing_scale = 0.0, 1.0
         center_y = sum(camera.origin[1] for camera in cameras.values()) / len(cameras)
         output = {
             role: dataclasses.replace(camera, origin=(

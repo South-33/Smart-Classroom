@@ -20,6 +20,15 @@ from the hallway (the same physical jamb; lower end of the blue doorway in the o
 not optical calibration. Vertical tilt, inside FOV, and exact wall-relative lens positions
 remain unmeasured; Passage must not substitute a corridor-facing B axis for this report.
 
+On Oct 6 the owner recovered a LiDAR-informed authored classroom and STEP mount
+in [the classroom reference](../pipeline/validation/scenes/classroom/scene.json).
+The mount sits on the fixed **18 cm glass panel** beside the open door. Both
+approximate lens fronts are on its room side, and B looks outward through the
+glass. Glass blocks pedestrians but passes sight; an opaque partition centered
+between the lenses misrepresents this mount. The recovered mesh's old 20-degree
+name does not override the reported 30/5-degree directions above. The source
+coordinates are approximate geometry, not new optical calibration.
+
 The B0497 must enumerate at USB SuperSpeed, at least 5000 Mb/s. The current Jetson has the B0497 on the USB 3 hub and the ELP on the USB 2 hub. Treat repeated USB or UVC warnings as a hardware fault. Test cable and port changes before changing capture quality to hide the problem.
 
 Both cameras report `exposure_time_absolute` in 100 us units. One count is 0.1 ms.

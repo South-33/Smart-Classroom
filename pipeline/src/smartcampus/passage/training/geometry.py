@@ -8,7 +8,9 @@ cannot silently turn uncertain optics into claimed calibration.
 from __future__ import annotations
 
 import dataclasses
+import json
 import math
+from pathlib import Path
 from typing import Iterable, Sequence
 
 import numpy as np
@@ -19,6 +21,7 @@ from .worlds import (
     Scene,
     installed_research_cameras,
 )
+from .physical_worlds import StaticObstacle
 
 
 CAMERA_GEOMETRY_PROFILE = "installed_orientation_v3"
@@ -30,6 +33,66 @@ INSIDE_EFFECTIVE_YAW_DEG = 30.0
 INSIDE_EFFECTIVE_PITCH_DEG = 10.0
 INSIDE_EFFECTIVE_HFOV_DEG = 120.0
 NOMINAL_MOUNT_HEIGHT_M = 1.60
+CLASSROOM_REFERENCE = Path(__file__).resolve().parents[5] / "pipeline/validation/scenes/classroom/scene.json"
+
+
+def reference_classroom(
+    *, hallway_extent_x_m: tuple[float, float] | None = None,
+    hallway_depth_m: float | None = None,
+) -> tuple[Scene, dict[str, Camera]]:
+    """Load the owner's rough room and mount in their shared physical frame.
+
+    Source geometry is data, not a second simulator. Navigation uses its solid
+    footprints; projection uses only opaque volumes. Optics retain the existing
+    uncertainty assumptions and current reported directions, not the mesh's old
+    20-degree name or a fabricated default glTF viewer camera.
+    """
+    data = json.loads(CLASSROOM_REFERENCE.read_text(encoding="utf-8"))
+    objects = data["objects"]
+    room_floor = next(row["bounds_m"] for row in objects if row["name"] == "classroom_floor")
+    hall_floor = next(row["bounds_m"] for row in objects if row["name"] == "hallway_floor")
+    hall_x = hallway_extent_x_m or (hall_floor[0][0], hall_floor[1][0])
+    hall_depth = -hall_floor[0][1] if hallway_depth_m is None else float(hallway_depth_m)
+    wall_thickness = data["source_manifest"]["dimensions"]["wall_thickness"]
+    if (not all(math.isfinite(v) for v in (*hall_x, hall_depth))
+            or hall_x[0] > hall_floor[0][0] or hall_x[1] < hall_floor[1][0]
+            or hall_depth <= wall_thickness):
+        raise ValueError("hallway extent must include the supplied segment and depth must exceed wall thickness")
+    # Extend one physical corridor, not the classroom or its camera/door frame.
+    # Its floor and opposite wall move together; reference bytes stay unchanged.
+    objects = [dict(row, bounds_m=[list(p) for p in row["bounds_m"]]) for row in objects]
+    for row in objects:
+        lo, hi = row["bounds_m"]
+        if row["name"] == "hallway_floor":
+            lo[0], hi[0], lo[1] = hall_x[0], hall_x[1], -hall_depth
+        elif row["name"] == "hallway_opposite_wall":
+            lo[0], hi[0], lo[1], hi[1] = hall_x[0], hall_x[1], -hall_depth, -hall_depth + wall_thickness
+    floor = [row["bounds_m"] for row in objects if row["walkable"]]
+    solids = []
+    for row in objects:
+        if not row["collision"]:
+            continue
+        lo, hi = row["bounds_m"]
+        solids.append(StaticObstacle(row["name"], lo[0], hi[0], lo[1], hi[1],
+                                     lo[2], hi[2], opaque=row["opaque"]))
+    scene = Scene(
+        doorway_min_x=data["source_manifest"]["doorway_bounds_world_x"][0],
+        doorway_max_x=data["source_manifest"]["doorway_bounds_world_x"][1],
+        doorway_height=data["source_manifest"]["dimensions"]["doorway_height"],
+        floor_min_x=min(bounds[0][0] for bounds in floor),
+        floor_max_x=max(bounds[1][0] for bounds in floor),
+        floor_min_y=min(bounds[0][1] for bounds in floor),
+        floor_max_y=max(bounds[1][1] for bounds in floor),
+        obstacles=tuple(solids),
+        camera_origins=tuple((role, tuple(data["cameras"][role]["origin_m"])) for role in ("inside", "outside")),
+        floor_outline=tuple(dict.fromkeys((
+            (hall_x[0], -hall_depth), (hall_x[1], -hall_depth),
+            (hall_x[1], 0.0), (room_floor[1][0], 0.0),
+            (room_floor[1][0], room_floor[1][1]), (room_floor[0][0], room_floor[1][1]),
+            (room_floor[0][0], 0.0), (hall_x[0], 0.0),
+        ))),
+    )
+    return scene, recording_constrained_cameras(scene=scene)
 
 
 def _rotate_horizontal(
@@ -55,7 +118,7 @@ def _rotate_horizontal(
     )
 
 
-def recording_constrained_cameras() -> dict[str, Camera]:
+def recording_constrained_cameras(*, scene: Scene | None = None) -> dict[str, Camera]:
     """Use reported horizontal directions in a consistent partition frame.
 
     The owner reports a nearly back-to-back mount at about 1.60 m, A about
@@ -67,15 +130,19 @@ def recording_constrained_cameras() -> dict[str, Camera]:
     The active scene instead puts the partition at y=0. Center that plane
     between the opposing lenses, preserving their separation and x values.
     This is an explicit synthetic placement assumption, not measured wall
-    thickness or optical calibration. Pitch and inside FOV remain uncertain.
+    thickness or optical calibration. A supplied scene's lens origins replace
+    that historical assumption. Pitch and inside FOV remain uncertain.
     """
 
     cameras = installed_research_cameras()
+    origins = dict(scene.camera_origins) if scene is not None else {}
+    if origins and set(origins) != set(cameras):
+        raise ValueError("scene camera origins require both inside and outside")
     partition_y = (cameras["inside"].origin[1] + cameras["outside"].origin[1]) * 0.5
     cameras = {
         role: dataclasses.replace(
             camera,
-            origin=(camera.origin[0], camera.origin[1] - partition_y, NOMINAL_MOUNT_HEIGHT_M),
+            origin=origins.get(role, (camera.origin[0], camera.origin[1] - partition_y, NOMINAL_MOUNT_HEIGHT_M)),
         )
         for role, camera in cameras.items()
     }
@@ -106,6 +173,11 @@ def recording_constrained_cameras() -> dict[str, Camera]:
             "centered partition and pitch are synthetic assumptions, not optical calibration"
         ),
     )
+    if origins:
+        cameras = {role: dataclasses.replace(camera, hfov_source=(
+            "shared physical scene lens-frame reference; current owner-reported yaw; "
+            "FOV, tilt and approximate lens origins are not optical calibration"))
+            for role, camera in cameras.items()}
     return cameras
 
 
@@ -146,12 +218,11 @@ def camera_geometry_variant(
 def point_visible_to_camera(camera: Camera, point: Sequence[float], scene: Scene) -> bool:
     """Trace the same partition and furniture used by floor navigation."""
 
-    for desk in scene.furniture:
-        if min(camera.origin[2], float(point[2])) > desk.height:
+    for min_x, max_x, min_y, max_y, min_z, max_z in _opaque_bounds(scene):
+        if min(camera.origin[2], float(point[2])) > max_z:
             continue
         enter, leave = 0.0, 1.0
-        for axis, low, high in ((0, desk.min_x, desk.max_x),
-                                (1, desk.min_y, desk.max_y), (2, 0.0, desk.height)):
+        for axis, low, high in ((0, min_x, max_x), (1, min_y, max_y), (2, min_z, max_z)):
             origin = camera.origin[axis]
             delta = float(point[axis]) - origin
             if abs(delta) <= 1e-12:
@@ -165,6 +236,9 @@ def point_visible_to_camera(camera: Camera, point: Sequence[float], scene: Scene
                     break
         if enter < leave and leave > 1e-6 and enter < 1.0 - 1e-6:
             return False
+
+    if scene.obstacles:
+        return True
 
     camera_y = float(camera.origin[1])
     point_y = float(point[1])
@@ -182,6 +256,14 @@ def point_visible_to_camera(camera: Camera, point: Sequence[float], scene: Scene
         scene.doorway_min_x <= x <= scene.doorway_max_x
         and 0.0 <= z <= scene.doorway_height
     )
+
+
+def _opaque_bounds(scene: Scene):
+    for desk in scene.furniture:
+        yield (desk.min_x, desk.max_x, desk.min_y, desk.max_y, 0.0, desk.height)
+    for solid in scene.obstacles:
+        if solid.opaque:
+            yield (solid.min_x, solid.max_x, solid.min_y, solid.max_y, solid.min_z, solid.max_z)
 
 
 def _dense_detector_surface(
@@ -245,13 +327,13 @@ def project_visible_body(
     dense = np.concatenate((source, interior.reshape(-1, 3)), axis=0)
 
     visible = np.ones(len(dense), dtype=bool)
-    for desk in scene.furniture:
-        possible = np.minimum(camera.origin[2], dense[:, 2]) <= desk.height
+    for min_x, max_x, min_y, max_y, min_z, max_z in _opaque_bounds(scene):
+        possible = np.minimum(camera.origin[2], dense[:, 2]) <= max_z
         if not possible.any():
             continue
         enter, leave = np.zeros(len(dense)), np.ones(len(dense))
         for axis, low, high in (
-            (0, desk.min_x, desk.max_x), (1, desk.min_y, desk.max_y), (2, 0.0, desk.height)
+            (0, min_x, max_x), (1, min_y, max_y), (2, min_z, max_z)
         ):
             origin = camera.origin[axis]
             delta = dense[:, axis] - origin
@@ -264,17 +346,18 @@ def project_visible_body(
                 enter[parallel], leave[parallel] = 1.0, 0.0
         visible &= ~(possible & (enter < leave) & (leave > 1e-6) & (enter < 1.0 - 1e-6))
 
-    camera_y = float(camera.origin[1])
-    denominator = dense[:, 1] - camera_y
-    across = (camera_y - scene.partition_y) * (dense[:, 1] - scene.partition_y) < 0.0
-    fraction = (scene.partition_y - camera_y) / np.where(np.abs(denominator) <= 1e-12, 1.0, denominator)
-    across &= (np.abs(denominator) > 1e-12) & (fraction > 0.0) & (fraction < 1.0)
-    wall_x = camera.origin[0] + (dense[:, 0] - camera.origin[0]) * fraction
-    wall_z = camera.origin[2] + (dense[:, 2] - camera.origin[2]) * fraction
-    visible &= ~across | (
-        (wall_x >= scene.doorway_min_x) & (wall_x <= scene.doorway_max_x)
-        & (wall_z >= 0.0) & (wall_z <= scene.doorway_height)
-    )
+    if not scene.obstacles:
+        camera_y = float(camera.origin[1])
+        denominator = dense[:, 1] - camera_y
+        across = (camera_y - scene.partition_y) * (dense[:, 1] - scene.partition_y) < 0.0
+        fraction = (scene.partition_y - camera_y) / np.where(np.abs(denominator) <= 1e-12, 1.0, denominator)
+        across &= (np.abs(denominator) > 1e-12) & (fraction > 0.0) & (fraction < 1.0)
+        wall_x = camera.origin[0] + (dense[:, 0] - camera.origin[0]) * fraction
+        wall_z = camera.origin[2] + (dense[:, 2] - camera.origin[2]) * fraction
+        visible &= ~across | (
+            (wall_x >= scene.doorway_min_x) & (wall_x <= scene.doorway_max_x)
+            & (wall_z >= 0.0) & (wall_z <= scene.doorway_height)
+        )
 
     dx, dy, dz = (dense[:, axis] - camera.origin[axis] for axis in range(3))
     forward, right, up = camera.forward, camera.right, camera.up

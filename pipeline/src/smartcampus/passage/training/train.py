@@ -445,10 +445,10 @@ def samples_for_world(
     world = _as_crowded_world(prepared)
     options = item.observation_options or {}
     styles = {style.name: style for style in (*MOTION_STRESS_STYLES, *NORMAL_MOTION_STYLES)}
-    cameras = recording_constrained_cameras()
+    cameras = recording_constrained_cameras(scene=world.scene)
     if camera_pitch_sensitivity:
         cameras = camera_pitch_variants(cameras, world_seed=world.seed)
-    cameras = camera_domain_variants(cameras, options.get("camera", {}), world_seed=world.seed)
+    cameras = camera_domain_variants(cameras, options.get("camera", {}), world_seed=world.seed, scene=world.scene)
     fps = float(options.get("fps", 30.0))
     pair_skew = camera_pair_source_skew_ms(
         world_seed=world.seed,

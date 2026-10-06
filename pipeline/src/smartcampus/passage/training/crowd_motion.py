@@ -63,13 +63,13 @@ def _paths_are_clear(tapes, walkers: Sequence[GoalWalker], floor) -> bool:
     return True
 
 
-def scene_for_walkers(walkers: Sequence[GoalWalker], *, seed: int) -> Scene:
+def scene_for_walkers(walkers: Sequence[GoalWalker], *, seed: int, scene: Scene | None = None) -> Scene:
     """Place varied desks ahead of seated people, preserving a clear door aisle.
 
     Dimensions are a coverage envelope rather than measured classroom layout.
     Every actor's initial and destination body must remain outside furniture.
     """
-    scene = Scene()
+    scene = scene or Scene()
     rng = random.Random(f"desks:{seed}")
     desks = []
     for walker in walkers:
@@ -103,7 +103,11 @@ def _wall_clear(a, b, radius: float, scene: Scene) -> bool:
         return False
     # Distance between an interpolated disk path and each axis-aligned footprint.
     # Exact segment/rectangle clearance keeps validation independent of JPS.
-    from shapely.geometry import LineString, Polygon
+    from shapely.geometry import LineString, Point, Polygon
+    if scene.obstacles:
+        floor = walkable_floor(scene)
+        path = LineString([a, b]) if a != b else Point(a)
+        return floor.covers(path) and path.distance(floor.boundary) >= radius - 1e-8
     if scene.furniture and any(LineString([a, b]).distance(Polygon(d.footprint)) < radius - 1e-8
                                for d in scene.furniture):
         return False
@@ -117,6 +121,27 @@ def _wall_clear(a, b, radius: float, scene: Scene) -> bool:
         low, high = max(0.0, edges[0]), min(1.0, edges[1])
     xs = [a[0] + (b[0] - a[0]) * t for t in (low, high)]
     return min(xs) >= scene.doorway_min_x + radius and max(xs) <= scene.doorway_max_x - radius
+
+
+def walkable_floor(scene: Scene):
+    """Use the same explicit wall/glass/furniture footprints as observation.
+
+    The historic implicit partition remains for previous curriculum worlds.
+    Volumes above the doorway are overhead, not obstacles at floor level.
+    """
+    from shapely.geometry import Polygon, box
+    from shapely.ops import unary_union
+    xmin, xmax, ymin, ymax = scene.floor_min_x, scene.floor_max_x, scene.floor_min_y, scene.floor_max_y
+    if scene.obstacles:
+        floor = Polygon(scene.floor_outline) if scene.floor_outline else box(xmin, ymin, xmax, ymax)
+        holes = [box(s.min_x, s.min_y, s.max_x, s.max_y) for s in scene.obstacles if s.min_z <= 0 < s.max_z]
+        holes.extend(Polygon(desk.footprint) for desk in scene.furniture)
+        return floor.difference(unary_union(holes))
+    left, right, below, above = scene.doorway_min_x, scene.doorway_max_x, scene.partition_y - .01, scene.partition_y + .01
+    geometry = [(xmin, ymin), (xmax, ymin), (xmax, below), (right, below),
+                (right, above), (xmax, above), (xmax, ymax), (xmin, ymax),
+                (xmin, above), (left, above), (left, below), (xmin, below)]
+    return Polygon(geometry, holes=[desk.footprint for desk in scene.furniture])
 
 
 def simulate_goal_walkers(
@@ -159,14 +184,8 @@ def simulate_goal_walkers(
                 and scene.doorway_max_x - scene.doorway_min_x <= 2 * w.radius_m):
             raise ValueError("walker body cannot fit through doorway")
 
-    xmin, xmax, ymin, ymax = scene.floor_min_x, scene.floor_max_x, scene.floor_min_y, scene.floor_max_y
-    left, right, below, above = scene.doorway_min_x, scene.doorway_max_x, scene.partition_y - .01, scene.partition_y + .01
-    geometry = [(xmin, ymin), (xmax, ymin), (xmax, below), (right, below),
-                (right, above), (xmax, above), (xmax, ymax), (xmin, ymax),
-                (xmin, above), (left, above), (left, below), (xmin, below)]
     dt = .05
-    from shapely.geometry import Polygon
-    floor = Polygon(geometry, holes=[desk.footprint for desk in scene.furniture])
+    floor = walkable_floor(scene)
     simulation = jps.Simulation(model=jps.CollisionFreeSpeedModelV3(), geometry=floor, dt=dt)
     journeys = []
     for w in walkers:

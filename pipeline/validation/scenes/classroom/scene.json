@@ -1,0 +1,552 @@
+{
+  "schema_version": 1,
+  "units": "metres",
+  "coordinate_system": "Passage: X lateral, Y classroom positive/hallway negative, Z up",
+  "glb_coordinate_system": "glTF Y-up; Passage (x,y,z) = glTF (x,-z,y)",
+  "provenance": {
+    "source_name": "labeled_color_coded_classroom_scene.glb",
+    "source_sha256": "027fdb9ab6f1b835c79a8275393be3f866693cd1e0415157971f8395ddfdb154",
+    "reference_sha256": "36e71c2a015bb5210a3de36de1e490408a7aa2b3db4bf81f13d49a0837fb0b2e",
+    "recovered_on": "2026-10-06",
+    "source": "Owner-provided LiDAR-informed authored classroom and STEP camera mount; approximate, not a surveyed calibration",
+    "photos": {
+      "room.png": "2e2c2813b70ceb7082f02694b35dc701ce20248878d23586afbdda9cd80b169a",
+      "doorway.png": "9b4b67b3a5264c85a3b986eb1da1a5ab24329d1e962683082215bbac1bae364b"
+    },
+    "cleanup": "Removed display labels/legend swatches and unreferenced shared vertices; preserved indexed geometry, transforms and semantic colors; made glass alpha blending explicit.",
+    "skipped": "OBJ duplicates the GLB and refers to a missing material.mtl; supplied preview/screenshot duplicates retained geometry.",
+    "removed_nodes": [
+      "LABEL_18CM_GLASS",
+      "LABEL_CAMERAS_LOCK",
+      "LABEL_CLASSROOM",
+      "LABEL_HALLWAY",
+      "LABEL_OPEN_DOORWAY",
+      "LEGEND_SWATCH_CLASSROOM_GREEN",
+      "LEGEND_SWATCH_GLASS_CYAN",
+      "LEGEND_SWATCH_HALLWAY_AMBER",
+      "LEGEND_SWATCH_WALL_WHITE"
+    ]
+  },
+  "source_manifest": {
+    "units": "metres",
+    "coordinate_system": {
+      "x": "left/right in top view",
+      "y": "classroom is +Y; hallway is -Y",
+      "z": "up",
+      "student_facing_direction": "-Y",
+      "student_left_direction": "+X"
+    },
+    "dimensions": {
+      "classroom_width": 8.0,
+      "classroom_depth": 8.0,
+      "hallway_depth": 1.8,
+      "wall_thickness": 0.25,
+      "wall_height": 2.7,
+      "doorway_width": 1.44,
+      "doorway_height": 2.35,
+      "glass_width": 0.18
+    },
+    "semantic_colors": {
+      "classroom_floor": {
+        "rgba": [
+          83,
+          160,
+          103,
+          255
+        ],
+        "meaning": "walkable classroom"
+      },
+      "hallway_floor": {
+        "rgba": [
+          236,
+          177,
+          74,
+          255
+        ],
+        "meaning": "walkable hallway"
+      },
+      "walls": {
+        "rgba": [
+          212,
+          212,
+          207,
+          255
+        ],
+        "meaning": "static collision"
+      },
+      "glass": {
+        "rgba": [
+          26,
+          184,
+          242,
+          107
+        ],
+        "meaning": "transparent glass collision"
+      },
+      "camera_assembly": {
+        "rgba": [
+          145,
+          145,
+          140,
+          255
+        ],
+        "meaning": "sensor hardware"
+      },
+      "door_lock": {
+        "rgba": [
+          30,
+          38,
+          44,
+          255
+        ],
+        "meaning": "terminal lock"
+      }
+    },
+    "objects": {
+      "CLASSROOM_Floor": {
+        "collision": true,
+        "walkable": true
+      },
+      "HALLWAY_Floor": {
+        "collision": true,
+        "walkable": true
+      },
+      "Fixed_18cm_Glass_Student_Left": {
+        "collision": true,
+        "transparent": true,
+        "width": 0.18
+      },
+      "ACTUAL_STEP_Two_Camera_ELP_Assembly_20deg_Opposite": {
+        "collision": false,
+        "sensor_hardware": true
+      },
+      "Terminal_Door_Lock": {
+        "collision": false
+      },
+      "open_doorway": {
+        "collision": false,
+        "navigation_opening": true,
+        "width": 1.44,
+        "height": 2.35
+      }
+    },
+    "doorway_bounds_world_x": [
+      1.63,
+      3.07
+    ],
+    "glass_bounds_world_x": [
+      3.07,
+      3.25
+    ],
+    "scene_version": "labeled-color-coded-3d",
+    "visible_3d_labels": [
+      "LABEL_CLASSROOM",
+      "LABEL_HALLWAY",
+      "LABEL_OPEN_DOORWAY",
+      "LABEL_18CM_GLASS",
+      "LABEL_CAMERAS_LOCK"
+    ],
+    "renamed_geometry": {
+      "CLASSROOM_Floor": "FLOOR_CLASSROOM_GREEN",
+      "HALLWAY_Floor": "FLOOR_HALLWAY_AMBER",
+      "Classroom_Left_Wall": "WALL_CLASSROOM_LEFT_WHITE",
+      "Classroom_Right_Wall": "WALL_CLASSROOM_RIGHT_WHITE",
+      "Classroom_Back_Wall": "WALL_CLASSROOM_BACK_WHITE",
+      "Hallway_Opposite_Wall": "WALL_HALLWAY_OPPOSITE_WHITE",
+      "SIM_WALL_PARTITION_LEFT": "WALL_PARTITION_LEFT_WHITE",
+      "SIM_WALL_PARTITION_RIGHT": "WALL_PARTITION_RIGHT_WHITE",
+      "SIM_WALL_HEADER_ABOVE_OPENING": "WALL_HEADER_ABOVE_OPENING_WHITE",
+      "Fixed_18cm_Glass_Student_Left": "GLASS_PANE_18CM_CYAN_TRANSPARENT",
+      "ACTUAL_STEP_Two_Camera_ELP_Assembly_20deg_Opposite": "CAMERA_ASSEMBLY_ACTUAL_STEP_SILVER",
+      "Terminal_Door_Lock": "TERMINAL_DOOR_LOCK_DARK",
+      "LCD_Face_Glass_Contact_Layer": "LCD_FACE_CONTACT_CLEAR"
+    },
+    "material_key": {
+      "white": "all walls and partition geometry",
+      "green": "classroom walkable floor",
+      "amber": "hallway walkable floor",
+      "cyan transparent": "18 cm fixed glass pane",
+      "silver": "actual STEP two-camera assembly",
+      "dark charcoal": "terminal door lock"
+    }
+  },
+  "objects": [
+    {
+      "name": "camera_mount",
+      "source_node": "CAMERA_ASSEMBLY_ACTUAL_STEP_SILVER",
+      "bounds_m": [
+        [
+          3.091949,
+          0.138,
+          1.4350441
+        ],
+        [
+          3.2280519,
+          0.223652,
+          1.7
+        ]
+      ],
+      "collision": false,
+      "opaque": false,
+      "walkable": false,
+      "rgba": [
+        145,
+        145,
+        140,
+        255
+      ],
+      "faces": 71020,
+      "vertices": 34640
+    },
+    {
+      "name": "classroom_back_wall",
+      "source_node": "WALL_CLASSROOM_BACK_WHITE",
+      "bounds_m": [
+        [
+          -4.0,
+          7.75,
+          0.0
+        ],
+        [
+          4.0,
+          8.0,
+          2.7
+        ]
+      ],
+      "collision": true,
+      "opaque": true,
+      "walkable": false,
+      "rgba": [
+        212,
+        212,
+        207,
+        255
+      ],
+      "faces": 12,
+      "vertices": 8
+    },
+    {
+      "name": "classroom_floor",
+      "source_node": "FLOOR_CLASSROOM_GREEN",
+      "bounds_m": [
+        [
+          -4.0,
+          0.0,
+          -0.03
+        ],
+        [
+          4.0,
+          8.0,
+          0.0
+        ]
+      ],
+      "collision": true,
+      "opaque": true,
+      "walkable": true,
+      "rgba": [
+        83,
+        160,
+        103,
+        255
+      ],
+      "faces": 12,
+      "vertices": 8
+    },
+    {
+      "name": "classroom_left_wall",
+      "source_node": "WALL_CLASSROOM_LEFT_WHITE",
+      "bounds_m": [
+        [
+          -4.0,
+          0.0,
+          0.0
+        ],
+        [
+          -3.75,
+          8.0,
+          2.7
+        ]
+      ],
+      "collision": true,
+      "opaque": true,
+      "walkable": false,
+      "rgba": [
+        212,
+        212,
+        207,
+        255
+      ],
+      "faces": 12,
+      "vertices": 8
+    },
+    {
+      "name": "classroom_right_wall",
+      "source_node": "WALL_CLASSROOM_RIGHT_WHITE",
+      "bounds_m": [
+        [
+          3.75,
+          0.0,
+          0.0
+        ],
+        [
+          4.0,
+          8.0,
+          2.7
+        ]
+      ],
+      "collision": true,
+      "opaque": true,
+      "walkable": false,
+      "rgba": [
+        212,
+        212,
+        207,
+        255
+      ],
+      "faces": 12,
+      "vertices": 8
+    },
+    {
+      "name": "display_glass",
+      "source_node": "LCD_FACE_CONTACT_CLEAR",
+      "bounds_m": [
+        [
+          3.091949,
+          0.137,
+          1.4350441
+        ],
+        [
+          3.2280519,
+          0.138,
+          1.7
+        ]
+      ],
+      "collision": false,
+      "opaque": false,
+      "walkable": false,
+      "rgba": [
+        26,
+        184,
+        242,
+        107
+      ],
+      "faces": 12,
+      "vertices": 8
+    },
+    {
+      "name": "door_header",
+      "source_node": "WALL_HEADER_ABOVE_OPENING_WHITE",
+      "bounds_m": [
+        [
+          1.63,
+          -0.125,
+          2.3499999
+        ],
+        [
+          3.25,
+          0.125,
+          2.7
+        ]
+      ],
+      "collision": true,
+      "opaque": true,
+      "walkable": false,
+      "rgba": [
+        212,
+        212,
+        207,
+        255
+      ],
+      "faces": 12,
+      "vertices": 8
+    },
+    {
+      "name": "door_lock",
+      "source_node": "TERMINAL_DOOR_LOCK_DARK",
+      "bounds_m": [
+        [
+          3.066,
+          0.141,
+          1.115
+        ],
+        [
+          3.141,
+          0.196,
+          1.285
+        ]
+      ],
+      "collision": false,
+      "opaque": false,
+      "walkable": false,
+      "rgba": [
+        30,
+        38,
+        44,
+        255
+      ],
+      "faces": 12,
+      "vertices": 8
+    },
+    {
+      "name": "fixed_glass",
+      "source_node": "GLASS_PANE_18CM_CYAN_TRANSPARENT",
+      "bounds_m": [
+        [
+          3.0699999,
+          0.125,
+          0.0
+        ],
+        [
+          3.25,
+          0.137,
+          2.3499999
+        ]
+      ],
+      "collision": true,
+      "opaque": false,
+      "walkable": false,
+      "rgba": [
+        26,
+        184,
+        242,
+        107
+      ],
+      "faces": 12,
+      "vertices": 8
+    },
+    {
+      "name": "hallway_floor",
+      "source_node": "FLOOR_HALLWAY_AMBER",
+      "bounds_m": [
+        [
+          -4.0,
+          -1.8,
+          -0.03
+        ],
+        [
+          4.0,
+          0.0,
+          0.0
+        ]
+      ],
+      "collision": true,
+      "opaque": true,
+      "walkable": true,
+      "rgba": [
+        236,
+        177,
+        74,
+        255
+      ],
+      "faces": 12,
+      "vertices": 8
+    },
+    {
+      "name": "hallway_opposite_wall",
+      "source_node": "WALL_HALLWAY_OPPOSITE_WHITE",
+      "bounds_m": [
+        [
+          -4.0,
+          -1.8,
+          0.0
+        ],
+        [
+          4.0,
+          -1.55,
+          2.7
+        ]
+      ],
+      "collision": true,
+      "opaque": true,
+      "walkable": false,
+      "rgba": [
+        212,
+        212,
+        207,
+        255
+      ],
+      "faces": 12,
+      "vertices": 8
+    },
+    {
+      "name": "partition_left",
+      "source_node": "WALL_PARTITION_LEFT_WHITE",
+      "bounds_m": [
+        [
+          -4.0,
+          -0.125,
+          0.0
+        ],
+        [
+          1.63,
+          0.125,
+          2.7
+        ]
+      ],
+      "collision": true,
+      "opaque": true,
+      "walkable": false,
+      "rgba": [
+        212,
+        212,
+        207,
+        255
+      ],
+      "faces": 12,
+      "vertices": 8
+    },
+    {
+      "name": "partition_right",
+      "source_node": "WALL_PARTITION_RIGHT_WHITE",
+      "bounds_m": [
+        [
+          3.25,
+          -0.125,
+          0.0
+        ],
+        [
+          4.0,
+          0.125,
+          2.7
+        ]
+      ],
+      "collision": true,
+      "opaque": true,
+      "walkable": false,
+      "rgba": [
+        212,
+        212,
+        207,
+        255
+      ],
+      "faces": 12,
+      "vertices": 8
+    }
+  ],
+  "cameras": {
+    "inside": {
+      "slot": "A",
+      "origin_m": [
+        3.1537,
+        0.2211,
+        1.616
+      ]
+    },
+    "outside": {
+      "slot": "B",
+      "origin_m": [
+        3.15988824,
+        0.138,
+        1.681
+      ]
+    }
+  },
+  "camera_origin_source": "Approximate lens-front coordinates surviving from the archived STEP scene; both lie on the room side of the fixed glass. No glTF optical cameras were supplied.",
+  "limitations": [
+    "Room and hall dimensions are supplied estimates.",
+    "Mount mesh name says 20 degrees; current reported directions in docs/cameras.md take precedence.",
+    "HFOV, vertical tilt and lens distortion remain uncalibrated.",
+    "Supplied opposite hall wall is full height; doorway photo shows an open balcony/parapet. Its height is not measured.",
+    "No furniture was supplied in the mesh; room photo supplies qualitative layout only."
+  ]
+}

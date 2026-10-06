@@ -88,7 +88,10 @@ def source_bindings(
         paths.update(root / name for name in ("config.json", "dev.ps1"))
     return {
         path.relative_to(root).as_posix(): sha256_file(path)
-        for path in sorted(paths)
+        for path in sorted(paths | {
+            path for path in (root / "pipeline/validation/scenes").glob("*/scene.json")
+            if path.is_file()
+        })
     }
 
 
