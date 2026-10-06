@@ -29,6 +29,12 @@ between the lenses misrepresents this mount. The recovered mesh's old 20-degree
 name does not override the reported 30/5-degree directions above. The source
 coordinates are approximate geometry, not new optical calibration.
 
+The owner reports that people usually slide the door away from the camera-side
+handle only far enough to pass. The open gap therefore often stays near that
+jamb; a fully open doorway also permits paths outside A's FOV. Treat opening
+width and view coverage as variable, not measured constants or a guarantee that
+every crossing appears in both cameras.
+
 The B0497 must enumerate at USB SuperSpeed, at least 5000 Mb/s. The current Jetson has the B0497 on the USB 3 hub and the ELP on the USB 2 hub. Treat repeated USB or UVC warnings as a hardware fault. Test cable and port changes before changing capture quality to hide the problem.
 
 Both cameras report `exposure_time_absolute` in 100 us units. One count is 0.1 ms.

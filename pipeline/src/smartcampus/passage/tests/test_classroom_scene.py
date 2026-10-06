@@ -145,3 +145,24 @@ def test_extended_hallway_preserves_classroom_walls_glass_and_mount():
     truth = truth_for_crowded_world(CrowdedWorld("hallway", "unit", 61, "dense_exit", actors, bigger))
     assert [e.direction for e in truth] == ["exit"]
     assert actors[0].floor_trajectory[-1][1] > 6.
+
+
+def test_partial_sliding_door_keeps_the_gap_near_the_camera_side():
+    original, original_cameras = reference_classroom()
+    scene, cameras = reference_classroom(door_opening_m=.9)
+    assert cameras == original_cameras
+    assert scene.doorway_max_x == original.doorway_max_x
+    assert scene.doorway_min_x == pytest.approx(scene.doorway_max_x - .9)
+    panel, = [s for s in scene.obstacles if s.name == "sliding_glass"]
+    assert not panel.opaque
+    assert panel.max_x - panel.min_x == pytest.approx(1.44)
+    assert panel.max_x == pytest.approx(scene.doorway_min_x)
+    assert _wall_clear((2., .7), (2., -.8), .24, original)
+    assert not _wall_clear((2., .7), (2., -.8), .24, scene)
+    assert _wall_clear((2.65, .7), (2.65, -.8), .24, scene)
+    walker = GoalWalker(Actor("depart", "goal_walk", 2., 1.7), (2., 2.), (3.5, -1.), 1.2, .3)
+    actors = simulate_goal_walkers([walker], seed=61, seconds=10, scene=scene)
+    truth = truth_for_crowded_world(CrowdedWorld("partial-door", "unit", 61, "dense_exit", actors, scene))
+    assert [event.direction for event in truth] == ["exit"]
+    with pytest.raises(ValueError, match="door opening"):
+        reference_classroom(door_opening_m=1.5)

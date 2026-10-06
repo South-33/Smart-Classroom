@@ -1,0 +1,187 @@
+{
+  "schema_version": 1,
+  "author": "Quaternius",
+  "retrieved_on": "2026-10-06",
+  "license": "CC0-1.0",
+  "coordinates": "glTF Y-up, metres; adapt root motion into the physical world once, without double-applying it",
+  "purpose": "Offline rendered-observation pilot assets; not wired into active generation yet.",
+  "cleanup": "Selected classroom-relevant clips; retained all original rig/mesh/material data and exact referenced buffer bytes. Removed unused clips and buffers; omitted duplicate FBX/in-place exports, setup pictures and unrelated actions.",
+  "selected_exports_have_identical_node_rigs": true,
+  "assets": [
+    {
+      "path": "locomotion.glb",
+      "sha256": "86be4c003ef661cbd118c33ea3c882239e3923572c8a5c9345715882b326b2b6",
+      "bytes": 4246904,
+      "source": "https://quaternius.itch.io/universal-animation-library",
+      "source_zip_sha256": "cc73fc4e495b82958207316596317a3f40b9fa38065bde1027937452da537724",
+      "source_member": "Universal Animation Library[Standard]/Unreal-Godot/UAL1_Standard_RM.glb",
+      "source_glb_sha256": "be684571ed655a1b892c2c07e6e2aeca053b606c442d34004adaf1d944090d01",
+      "license": "CC0-1.0",
+      "authored_animation_and_retained_buffer_bytes_unchanged": true,
+      "root_motion": "retained from source RM export",
+      "skin_joints": [
+        65
+      ],
+      "clips": [
+        {
+          "name": "A_TPose",
+          "start_s": 0,
+          "end_s": 2.5
+        },
+        {
+          "name": "Crouch_Fwd_Loop",
+          "start_s": 0,
+          "end_s": 2
+        },
+        {
+          "name": "Crouch_Idle_Loop",
+          "start_s": 0,
+          "end_s": 2.933333333333333
+        },
+        {
+          "name": "Dance_Loop",
+          "start_s": 0,
+          "end_s": 1
+        },
+        {
+          "name": "Idle_Loop",
+          "start_s": 0,
+          "end_s": 2.5
+        },
+        {
+          "name": "Idle_Talking_Loop",
+          "start_s": 0,
+          "end_s": 2.933333333333333
+        },
+        {
+          "name": "Interact",
+          "start_s": 0,
+          "end_s": 2
+        },
+        {
+          "name": "Jog_Fwd_Loop",
+          "start_s": 0,
+          "end_s": 0.9333333333333333
+        },
+        {
+          "name": "Jump_Land",
+          "start_s": 0,
+          "end_s": 1.2666666666666666
+        },
+        {
+          "name": "Jump_Loop",
+          "start_s": 0,
+          "end_s": 2.5
+        },
+        {
+          "name": "Jump_Start",
+          "start_s": 0,
+          "end_s": 1.3333333333333333
+        },
+        {
+          "name": "PickUp_Table",
+          "start_s": 0,
+          "end_s": 0.8333333333333334
+        },
+        {
+          "name": "Push_Loop",
+          "start_s": 0,
+          "end_s": 2.6666666666666665
+        },
+        {
+          "name": "Sitting_Enter",
+          "start_s": 0,
+          "end_s": 1.3
+        },
+        {
+          "name": "Sitting_Exit",
+          "start_s": 0,
+          "end_s": 1.0333333333333334
+        },
+        {
+          "name": "Sitting_Idle_Loop",
+          "start_s": 0,
+          "end_s": 1.6666666666666667
+        },
+        {
+          "name": "Sitting_Talking_Loop",
+          "start_s": 0,
+          "end_s": 2.933333333333333
+        },
+        {
+          "name": "Sprint_Loop",
+          "start_s": 0,
+          "end_s": 0.6666666666666666
+        },
+        {
+          "name": "Walk_Formal_Loop",
+          "start_s": 0,
+          "end_s": 1.3333333333333333
+        },
+        {
+          "name": "Walk_Loop",
+          "start_s": 0,
+          "end_s": 1.3333333333333333
+        }
+      ]
+    },
+    {
+      "path": "gestures.glb",
+      "sha256": "9c33a54d49abad007ad49965dd856ad9669360cadf5b8f50f76ccae2f7552630",
+      "bytes": 2116040,
+      "source": "https://quaternius.itch.io/universal-animation-library-2",
+      "source_zip_sha256": "4008ea208a604773a2b2177d965f0f5d3195498b5bf838c3f5785d68e95f2a68",
+      "source_member": "Universal Animation Library 2[Standard]/Unreal-Godot/UAL2_Standard_RM.glb",
+      "source_glb_sha256": "814eee878f82934992d3ea746c539df25e981487109c591f5efbb8dd03286f99",
+      "license": "CC0-1.0",
+      "authored_animation_and_retained_buffer_bytes_unchanged": true,
+      "root_motion": "retained from source RM export",
+      "skin_joints": [
+        65
+      ],
+      "clips": [
+        {
+          "name": "A_TPose",
+          "start_s": 0,
+          "end_s": 2.5
+        },
+        {
+          "name": "Consume",
+          "start_s": 0,
+          "end_s": 1.3333333333333333
+        },
+        {
+          "name": "Idle_FoldArms_Loop",
+          "start_s": 0,
+          "end_s": 2.5
+        },
+        {
+          "name": "Idle_No_Loop",
+          "start_s": 0,
+          "end_s": 2.5
+        },
+        {
+          "name": "Idle_TalkingPhone_Loop",
+          "start_s": 0,
+          "end_s": 2.933333333333333
+        },
+        {
+          "name": "Walk_Carry_Loop",
+          "start_s": 0,
+          "end_s": 2
+        },
+        {
+          "name": "Yes",
+          "start_s": 0,
+          "end_s": 2.5
+        }
+      ]
+    }
+  ],
+  "limitations": [
+    "Mannequin appearance is a rig/animation starting point, not real-camera detector fidelity.",
+    "No dedicated backward-walk or turning/spinning clip in the selected free exports; acquire compatible clips or validate retargeted blends before claiming coverage.",
+    "Clips require route-speed matching, transitions, contact/collision validation and synthetic camera observation.",
+    "CC0 is verified from these specific downloaded pack licenses, not assumed for the author's other assets."
+  ]
+}

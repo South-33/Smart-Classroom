@@ -39,6 +39,7 @@ CLASSROOM_REFERENCE = Path(__file__).resolve().parents[5] / "pipeline/validation
 def reference_classroom(
     *, hallway_extent_x_m: tuple[float, float] | None = None,
     hallway_depth_m: float | None = None,
+    door_opening_m: float | None = None,
 ) -> tuple[Scene, dict[str, Camera]]:
     """Load the owner's rough room and mount in their shared physical frame.
 
@@ -75,9 +76,21 @@ def reference_classroom(
         lo, hi = row["bounds_m"]
         solids.append(StaticObstacle(row["name"], lo[0], hi[0], lo[1], hi[1],
                                      lo[2], hi[2], opaque=row["opaque"]))
+    doorway_left, doorway_right = data["source_manifest"]["doorway_bounds_world_x"]
+    if door_opening_m is not None:
+        opening = float(door_opening_m)
+        if not math.isfinite(opening) or not 0 < opening <= doorway_right - doorway_left:
+            raise ValueError("door opening must be positive and no wider than the supplied doorway")
+        # The owner reports opening from the handle beside the camera, sliding
+        # the panel away from that jamb. The resulting gap stays near the mount.
+        # Use the fixed glass's plane/thickness as an explicit rough assumption.
+        glass = next(s for s in solids if s.name == "fixed_glass")
+        solids.append(StaticObstacle("sliding_glass", doorway_left - opening, doorway_right - opening,
+                                     glass.min_y, glass.max_y, glass.min_z, glass.max_z, opaque=False))
+        doorway_left = doorway_right - opening
     scene = Scene(
-        doorway_min_x=data["source_manifest"]["doorway_bounds_world_x"][0],
-        doorway_max_x=data["source_manifest"]["doorway_bounds_world_x"][1],
+        doorway_min_x=doorway_left,
+        doorway_max_x=doorway_right,
         doorway_height=data["source_manifest"]["dimensions"]["doorway_height"],
         floor_min_x=min(bounds[0][0] for bounds in floor),
         floor_max_x=max(bounds[1][0] for bounds in floor),
