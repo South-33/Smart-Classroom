@@ -55,37 +55,37 @@ except ImportError:  # pragma: no cover - Jetson/Linux is the primary target
 
 ROOT = Path(__file__).resolve().parents[2]
 PIPELINE_ROOT = ROOT / "pipeline"
-SRC = PIPELINE_ROOT / "src"
+SRC = ROOT
 for path in (ROOT, PIPELINE_ROOT, SRC):
     if str(path) not in sys.path:
         sys.path.insert(0, str(path))
 
-from smartcampus.runtime_env import configure_inference_process_environment  # noqa: E402
+from pipeline.production.runtime_env import configure_inference_process_environment  # noqa: E402
 
 configure_inference_process_environment()
 
 import numpy as np  # noqa: E402
 import torch  # noqa: E402
 
-from validation.run_workload_profile import _EngineGuard  # noqa: E402
-from smartcampus.face.adaface_embedder import AdaFaceEmbedder, _FaceDetection  # noqa: E402
-from smartcampus.face.anti_spoof import MiniFasRunner  # noqa: E402
-from smartcampus.face.pose_face_crop import (  # noqa: E402
+from pipeline.validation.run_workload_profile import _EngineGuard  # noqa: E402
+from pipeline.production.recognition.adaface_embedder import AdaFaceEmbedder, _FaceDetection  # noqa: E402
+from pipeline.production.recognition.anti_spoof import MiniFasRunner  # noqa: E402
+from pipeline.production.recognition.pose_face_crop import (
     PoseFaceCalibration,
     pose_face_detection,
     pose_face_geometry,
 )
 from pipeline.experiments.vision.tracker_comparison import ComparisonPersonTracker  # noqa: E402
-from smartcampus.person.ultralytics_tracker import prepare_detector_frame  # noqa: E402
-from smartcampus.config import (  # noqa: E402
+from pipeline.production.detection.prepare import prepare_detector_frame  # noqa: E402
+from pipeline.production.config import (
     AppConfig,
     load_config,
     load_production_config,
     preferred_runtime_artifact,
 )
-from smartcampus.face.identity import EnrollmentSnapshot  # noqa: E402
-from smartcampus.jetson_performance import JetsonPerformanceLease, is_jetson  # noqa: E402
-from smartcampus.types import PersonTrack  # noqa: E402
+from pipeline.production.recognition.identity import EnrollmentSnapshot  # noqa: E402
+from pipeline.production.jetson_performance import JetsonPerformanceLease, is_jetson  # noqa: E402
+from pipeline.production.types import PersonTrack  # noqa: E402
 
 
 DEFAULT_COUNTS = (0, 1, 2, 3, 4, 5, 6, 7, 8, 12, 16, 24, 32, 36)
@@ -109,7 +109,7 @@ def _build_pose_runner(config: AppConfig):
     """Build the one qualified shared-frame production pose backend."""
     if config.model.topdown_pose_backend != "yolo_pose_frame":
         raise ValueError("capacity profiling supports the production yolo_pose_frame backend only")
-    from smartcampus.person.yolo_pose_frame import YoloPoseFrameRunner
+    from pipeline.production.pose.yolo_pose_frame import YoloPoseFrameRunner
 
     return YoloPoseFrameRunner(
         preferred_runtime_artifact(
@@ -437,7 +437,7 @@ def _benchmark_camera_prepare(
     """
     import cv2
     import threading
-    from smartcampus.person.ultralytics_tracker import detector_imgsz_for_shape
+    from pipeline.production.detection.prepare import detector_imgsz_for_shape
 
     def reference(frame: np.ndarray) -> np.ndarray:
         target = detector_imgsz_for_shape(frame.shape, max_side)
@@ -501,8 +501,8 @@ def _benchmark_recording_encode(warmup: int, iterations: int, videos: Sequence[P
     import cv2
     import tempfile
 
-    from smartcampus.runtime.recording_ipc import RecordingFrame
-    from smartcampus.runtime.recording_sessions import DualPreviewRecorder
+    from pipeline.production.recording.ipc import RecordingFrame
+    from pipeline.production.recording.writer import DualPreviewRecorder
 
     texture = _synthetic_texture(1920, 1080)
     sources = [np.roll(texture, shift, axis=1) for shift in (0, 7, 15, 24)]
@@ -592,7 +592,7 @@ def _benchmark_recording_encode(warmup: int, iterations: int, videos: Sequence[P
 def _benchmark_recording_ipc(warmup: int, iterations: int) -> list[dict[str, object]]:
     """Compare snapshot ownership without cameras or a second engine owner."""
     import tempfile
-    from smartcampus.runtime.recording_ipc import RecordingStreamReader, RecordingStreamWriter
+    from pipeline.production.recording.ipc import RecordingStreamReader, RecordingStreamWriter
 
     with tempfile.TemporaryDirectory(prefix="smartcampus-ipc-") as directory:
         root = Path(directory)

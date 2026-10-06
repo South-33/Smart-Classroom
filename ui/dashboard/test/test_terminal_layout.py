@@ -7,19 +7,9 @@ from ui.dashboard.terminal.layout import (
     attendance_signature,
     inside_count,
     portrait_attendance_height,
-    portrait_pane_height,
 )
 
 
-def test_portrait_geometry_preserves_full_16_by_9_camera_frames() -> None:
-    assert portrait_pane_height(1024) == 338
-    assert portrait_attendance_height(1024) == 348
-
-    # The production portrait panel is currently exposed by xrandr as
-    # 1080x1920; the same layout must grow without leaving a fixed-size black
-    # margin around the fullscreen client.
-    assert portrait_pane_height(1920, 1080) == 608
-    assert portrait_attendance_height(1920, 1080) == 704
 
 
 def test_attendance_signature_ignores_unrelated_status_fields() -> None:

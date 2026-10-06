@@ -14,7 +14,7 @@ DOCUMENTS = [
     PROJECT_ROOT / "jetson" / "jetson.md",
     PROJECT_ROOT / "pipeline/pipeline.md",
     PROJECT_ROOT / "pipeline/passage/passage.md",
-    PROJECT_ROOT / "pipeline/src/smartcampus/cameras/cameras.md",
+    PROJECT_ROOT / "pipeline/production/cameras/cameras.md",
     PROJECT_ROOT / "classroom/classroom.md",
 ]
 LOCAL_LINK = re.compile(r"\[[^\]]+\]\((?!https?://|mailto:|#)([^)#]+)(?:#[^)]+)?\)")

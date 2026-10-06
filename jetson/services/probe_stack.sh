@@ -57,7 +57,7 @@ if [[ "$?" -ne 0 ]]; then
   production_failures=1
 fi
 echo '--- processes ---'
-ps -eo pid,rss,%cpu,cmd --sort=-rss | grep -E 'smartcampus.runtime.run|automatic_recording|remote_server|ui.dashboard.terminal.app' | grep -v grep || true
+ps -eo pid,rss,%cpu,cmd --sort=-rss | grep -E 'pipeline.production.run|automatic_recording|remote_server|ui.dashboard.terminal.app' | grep -v grep || true
 echo '--- memory ---'
 free -h
 

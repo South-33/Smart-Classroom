@@ -16,7 +16,7 @@ This is the project's AGENTS.md
 | --- | --- |
 | Shared inference, scheduling, tracking, pose, recognition, recording or validation | [pipeline/pipeline.md](pipeline/pipeline.md) |
 | Passage runtime, review, training or evaluation | [pipeline/passage/passage.md](pipeline/passage/passage.md) |
-| Cameras or exposure | [pipeline/src/smartcampus/cameras/cameras.md](pipeline/src/smartcampus/cameras/cameras.md) |
+| Cameras or exposure | [pipeline/production/cameras/cameras.md](pipeline/production/cameras/cameras.md) |
 | Jetson deployment, operations or recovery | [jetson/jetson.md](jetson/jetson.md) |
 | Classroom devices or automation | [classroom/classroom.md](classroom/classroom.md) |
 

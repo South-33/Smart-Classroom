@@ -12,11 +12,11 @@ import cv2
 import numpy as np
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
-SRC_DIR = ROOT_DIR / "pipeline" / "src"
+SRC_DIR = ROOT_DIR / "."
 if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
-from smartcampus.cameras.camera_controls import (  # noqa: E402
+from pipeline.production.cameras.camera_controls import (
     camera_control_bounds,
     read_camera_control,
     write_camera_control,

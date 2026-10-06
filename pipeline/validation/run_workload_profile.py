@@ -27,13 +27,13 @@ for path in (ROOT, PIPELINE_ROOT, SRC):
     if str(path) not in sys.path:
         sys.path.insert(0, str(path))
 
-from smartcampus.runtime.inference_batch import (  # noqa: E402
+from pipeline.production.inference_batch import (
     DEFERRED_RECOGNITION_BATCH_SIZE,
     PRODUCTION_BATCH_EXECUTION_CONTRACT,
 )
-from smartcampus.runtime_provenance import compare_runtime_provenance  # noqa: E402
-from smartcampus.runtime.recorder_status import read_recorder_status  # noqa: E402
-from smartcampus.jetson_performance import DEFAULT_HELPER, HELPER_ENV  # noqa: E402
+from pipeline.production.runtime_provenance import compare_runtime_provenance  # noqa: E402
+from pipeline.production.recording.status import read_recorder_status  # noqa: E402
+from pipeline.production.jetson_performance import DEFAULT_HELPER, HELPER_ENV  # noqa: E402
 
 # Keep workload profiling on the same recorded-video path used by direct replay.
 BENCHMARK = PIPELINE_ROOT / "validation" / "run_production_replay.py"

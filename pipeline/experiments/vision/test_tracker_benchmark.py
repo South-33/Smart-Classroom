@@ -29,7 +29,7 @@ def test_finalist_configs_construct_without_reid(name: str, kind: str) -> None:
 
 
 def test_production_tracktrack_constructs() -> None:
-    config = ROOT / "pipeline" / "src" / "smartcampus" / "person" / "tracktrack.yaml"
+    config = ROOT / "pipeline" / "production" / "tracking" / "tracktrack.yaml"
     loaded_kind, tracker, _ = tracker_benchmark.new_tracker(config, 30.0)
 
     assert loaded_kind == "tracktrack"

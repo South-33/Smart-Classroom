@@ -18,11 +18,11 @@ warnings.filterwarnings(
 
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
-SRC_DIR = ROOT_DIR / "pipeline" / "src"
+SRC_DIR = ROOT_DIR / "."
 if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
-from smartcampus.pipeline_contract import (  # noqa: E402
+from pipeline.production.pipeline_contract import (
     CANONICAL_DETECTOR_SOURCE,
     CANONICAL_DETECTOR_NMS,
     CANONICAL_YOLO_EXPORT_IMGSZ,

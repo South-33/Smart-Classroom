@@ -9,7 +9,7 @@ import threading
 import time
 from typing import Any, Callable, Protocol
 
-from smartcampus.face.identity import IDENTITY_ROLES
+from pipeline.production.recognition.identity import IDENTITY_ROLES
 
 
 FRONTMOST_MARGIN = 1.10

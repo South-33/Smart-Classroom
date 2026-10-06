@@ -12,13 +12,13 @@ import cv2
 
 
 ROOT = Path(__file__).resolve().parents[2]
-SRC = ROOT / "pipeline" / "src"
+SRC = ROOT / "."
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from smartcampus.cameras.camera_reader_process import CameraReaderProcess  # noqa: E402
-from smartcampus.config import load_config, load_production_config  # noqa: E402
-from smartcampus.runtime.cameras import discover_linux_cameras  # noqa: E402
+from pipeline.production.cameras.camera_reader_process import CameraReaderProcess  # noqa: E402
+from pipeline.production.config import load_config, load_production_config  # noqa: E402
+from pipeline.production.cameras.devices import discover_linux_cameras  # noqa: E402
 
 
 def _summary(values: list[float]) -> dict[str, float | None]:

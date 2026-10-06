@@ -15,10 +15,10 @@ import torch
 
 
 ROOT = Path(__file__).resolve().parents[2]
-SRC = ROOT / "pipeline" / "src"
+SRC = ROOT / "."
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
-DEFAULT_MODEL = ROOT / "pipeline/src/smartcampus/face/models/adaface_ir101_webface12m.pt"
+DEFAULT_MODEL = ROOT / "pipeline/production/recognition/models/adaface_ir101_webface12m.pt"
 DEFAULT_ENGINE = ROOT / "adaface_ir101_webface12m_fp16.engine"
 MAX_BATCH = 4
 
@@ -32,7 +32,7 @@ def _sha256(path: Path) -> str:
 
 
 def _model(checkpoint: Path):
-    from smartcampus.face.adaface_net import build_model
+    from pipeline.production.recognition.adaface_net import build_model
 
     payload = torch.load(checkpoint, map_location="cpu")
     state = {key[4:]: value for key, value in payload.items() if key.startswith("net.")}

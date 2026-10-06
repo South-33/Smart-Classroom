@@ -2,7 +2,7 @@ from __future__ import annotations
 
 
 from pipeline.experiments.vision.rtmpose_topdown import RTMPoseCudaRunner, TopDownPoseTracker
-from smartcampus.types import PersonTrack
+from pipeline.production.types import PersonTrack
 
 
 def test_cached_pose_remaps_with_track_bbox() -> None:

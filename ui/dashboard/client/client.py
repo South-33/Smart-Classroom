@@ -11,9 +11,9 @@ from urllib.parse import urlsplit
 import cv2
 import numpy as np
 
-from smartcampus.runtime.ipc_contracts import ControlRequest, ControlResponse
-from smartcampus.runtime.remote_protocol import STREAM_HEADER, STREAM_MAGIC, STREAM_VERSION
-from smartcampus.runtime.preview_ipc import PreviewFrame
+from pipeline.production.ipc_contracts import ControlRequest, ControlResponse
+from ui.dashboard.server.protocol import STREAM_HEADER, STREAM_MAGIC, STREAM_VERSION
+from pipeline.production.preview.ipc import PreviewFrame
 
 
 DEFAULT_REMOTE_PORT = 8765

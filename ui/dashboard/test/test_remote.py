@@ -10,11 +10,11 @@ import cv2
 import numpy as np
 import pytest
 
-from smartcampus.runtime.control_ipc import ControlServer
-from smartcampus.runtime.attendance import AttendanceStore
+from pipeline.production.control_ipc import ControlServer
+from pipeline.production.attendance.store import AttendanceStore
 from ui.dashboard.client.client import RemoteClient, normalize_remote_url
-from smartcampus.runtime.remote_server import RemoteServer
-from smartcampus.runtime.preview_ipc import PreviewStreamWriter, write_status
+from ui.dashboard.server.server import RemoteServer
+from pipeline.production.preview.ipc import PreviewStreamWriter, write_status
 
 
 def _wait_for_preview(reader, *, timeout: float = 3.0):
@@ -404,7 +404,7 @@ def test_remote_control_reports_reconnecting_engine_channel_cleanly(tmp_path, mo
         raise FileNotFoundError("control.sock")
 
     monkeypatch.setattr(
-        "smartcampus.runtime.remote_server.send_control_request",
+        "ui.dashboard.server.server.send_control_request",
         missing_control_socket,
     )
     server = RemoteServer(

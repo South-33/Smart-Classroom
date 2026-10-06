@@ -12,15 +12,12 @@ from typing import Any
 
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
-SRC_DIR = ROOT_DIR / "pipeline" / "src"
+SRC_DIR = ROOT_DIR / "."
 if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
-from smartcampus.runtime.preview_ipc import default_ipc_dir, read_status  # noqa: E402
-from smartcampus.runtime.recorder_status import (  # noqa: E402
-    default_recorder_status_path,
-    read_recorder_status,
-)
+from pipeline.production.preview.ipc import default_ipc_dir, read_status  # noqa: E402
+from pipeline.production.recording.status import default_recorder_status_path, read_recorder_status
 
 
 REQUIRED_SLOTS = ("A", "B")

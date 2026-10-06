@@ -8,18 +8,18 @@ import sys
 
 
 ROOT = Path(__file__).resolve().parents[2]
-SRC = ROOT / "pipeline" / "src"
+SRC = ROOT / "."
 
 
 def test_live_engine_import_does_not_load_retired_optional_perception() -> None:
     script = """
 import json
 import sys
-import smartcampus.runtime.engine
+import pipeline.production.engine
 
 print(json.dumps(sorted(
     name for name in sys.modules
-    if name.startswith('smartcampus.passage')
+    if name.startswith('pipeline.passage')
 )))
 """
     env = dict(os.environ)
@@ -36,7 +36,7 @@ print(json.dumps(sorted(
 
 
 def test_runtime_bottom_contact_does_not_restore_historical_position_gate() -> None:
-    from smartcampus.runtime.doorway import touches_bottom
+    from pipeline.production.doorway import touches_bottom
 
     far_inside = (100, 500, 300, 800)
     assert not touches_bottom(far_inside, 1000)

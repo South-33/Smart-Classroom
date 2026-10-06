@@ -37,25 +37,31 @@ test = [
   "pyflakes>=4.0.2"
 ]
 [tool.setuptools]
-package-dir = {"" = "pipeline/src"}
+package-dir = {"" = "."}
 
 [tool.setuptools.packages.find]
-where = ["pipeline/src"]
+where = ["."]
+include = ["pipeline*", "jetson*", "classroom*", "ui.dashboard*"]
+namespaces = false
+
+[tool.setuptools.package-data]
+"pipeline.passage" = ["*.pt"]
+"pipeline.production.tracking" = ["*.yaml"]
+"pipeline.production.detection" = ["models/*.pt"]
 
 [tool.pytest.ini_options]
 testpaths = [
-    "pipeline/experiments/vision",
+  "pipeline/experiments/vision",
   "pipeline/tests",
-  "pipeline/src/smartcampus/cameras/tests",
-  "pipeline/src/smartcampus/face/tests",
-  "pipeline/src/smartcampus/passage/tests",
-  "pipeline/src/smartcampus/person/tests",
-  "pipeline/src/smartcampus/runtime/tests",
+  "pipeline/production",
+  "pipeline/passage/test",
   "ui/dashboard/test",
+  "ui/dashboard/server/test",
   "jetson/tests",
   "classroom/test",
 ]
-pythonpath = [".", "pipeline", "pipeline/src"]
+pythonpath = ["."]
+norecursedirs = [".*", "node_modules", "output", "data", "models", "dist", "target"]
 filterwarnings = [
   "ignore:Setting the shape on a NumPy array has been deprecated.*:DeprecationWarning:joblib.numpy_pickle",
 ]

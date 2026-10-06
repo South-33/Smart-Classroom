@@ -12,13 +12,13 @@ from typing import Any
 
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
-SRC_DIR = ROOT_DIR / "pipeline" / "src"
+SRC_DIR = ROOT_DIR / "."
 for path in (ROOT_DIR, SRC_DIR):
     if str(path) not in sys.path:
         sys.path.insert(0, str(path))
 
-from smartcampus.logging_config import preload_onnxruntime  # noqa: E402
-from smartcampus.pipeline_contract import (  # noqa: E402
+from pipeline.production.logging_config import preload_onnxruntime  # noqa: E402
+from pipeline.production.pipeline_contract import (
     CANONICAL_ADAFACE_MODEL_SOURCE,
     CANONICAL_DETECTOR_ENGINE,
     CANONICAL_DETECTOR_NMS,
@@ -188,13 +188,13 @@ def _missing_model_files(models: dict[str, Any]) -> list[str]:
 
 def _project_import_info() -> dict[str, Any]:
     modules = [
-        "smartcampus.config",
-        "smartcampus.runtime.engine",
+        "pipeline.production.config",
+        "pipeline.production.engine",
         "ui.dashboard.terminal.app",
         "ui.dashboard.client.client",
-        "smartcampus.cameras.camera_reader_process",
-        "smartcampus.person.ultralytics_batched",
-        "smartcampus.face.adaface_embedder",
+        "pipeline.production.cameras.camera_reader_process",
+        "pipeline.production.tracking.tracker",
+        "pipeline.production.recognition.adaface_embedder",
     ]
     return {name: _module_status(name) for name in modules}
 

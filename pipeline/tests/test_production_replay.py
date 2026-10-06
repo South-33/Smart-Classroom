@@ -5,7 +5,7 @@ import os
 from pathlib import Path
 from types import SimpleNamespace
 
-from smartcampus.runtime.inference_batch import pop_pending_recognition_batch
+from pipeline.production.inference_batch import pop_pending_recognition_batch
 
 
 MODULE_PATH = Path(__file__).parents[1] / "validation" / "run_production_replay.py"

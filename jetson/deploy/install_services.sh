@@ -96,36 +96,36 @@ cat >"$bin_dir/smartcampus-engine" <<EOF
 #!/usr/bin/env bash
 set -euo pipefail
 cd $(printf '%q' "$repo_root")
-export PYTHONPATH=$(printf '%q' "$repo_root/pipeline/src:$repo_root")
-exec $(printf '%q' "$python") -m smartcampus.runtime.run --config config.json
+export PYTHONPATH=$(printf '%q' "$repo_root/.:$repo_root")
+exec $(printf '%q' "$python") -m pipeline.production.run --config config.json
 EOF
 
 cat >"$bin_dir/smartcampus-recorder" <<EOF
 #!/usr/bin/env bash
 set -euo pipefail
 cd $(printf '%q' "$repo_root")
-export PYTHONPATH=$(printf '%q' "$repo_root/pipeline/src:$repo_root")
+export PYTHONPATH=$(printf '%q' "$repo_root/.:$repo_root")
 settings="\$HOME/.config/smartcampus/recorder.env"
 if [[ -f "\$settings" ]]; then
   set -a
   source "\$settings"
   set +a
 fi
-exec $(printf '%q' "$python") -m smartcampus.runtime.automatic_recording
+exec $(printf '%q' "$python") -m pipeline.production.recording.recorder
 EOF
 
 cat >"$bin_dir/smartcampus-remote" <<EOF
 #!/usr/bin/env bash
 set -euo pipefail
 cd $(printf '%q' "$repo_root")
-export PYTHONPATH=$(printf '%q' "$repo_root/pipeline/src:$repo_root")
+export PYTHONPATH=$(printf '%q' "$repo_root/.:$repo_root")
 settings="\$HOME/.config/smartcampus/remote.env"
 if [[ -f "\$settings" ]]; then
   set -a
   source "\$settings"
   set +a
 fi
-exec $(printf '%q' "$python") -m smartcampus.runtime.remote_server \\
+exec $(printf '%q' "$python") -m ui.dashboard.server.server \\
   --host "\${SMARTCAMPUS_REMOTE_HOST:-tailscale}" \\
   --port "\${SMARTCAMPUS_REMOTE_PORT:-8765}" \\
   --preview-fps "\${SMARTCAMPUS_REMOTE_PREVIEW_FPS:-15}" \\
@@ -137,7 +137,7 @@ cat >"$bin_dir/smartcampus-terminal" <<EOF
 #!/usr/bin/env bash
 set -euo pipefail
 cd $(printf '%q' "$repo_root")
-export PYTHONPATH=$(printf '%q' "$repo_root/pipeline/src:$repo_root")
+export PYTHONPATH=$(printf '%q' "$repo_root/.:$repo_root")
 settings="\$HOME/.config/smartcampus/terminal.env"
 [[ ! -f "\$settings" ]] || source "\$settings"
 output="\${SMARTCAMPUS_TERMINAL_OUTPUT:-}"

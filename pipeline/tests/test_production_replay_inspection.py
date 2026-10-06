@@ -1,4 +1,4 @@
-from validation.inspect_production_replay import _build_payload, _html
+from pipeline.validation.inspect_production_replay import _build_payload, _html
 
 
 def _pair(pair_index: int, time_ms: float) -> dict[str, object]:

@@ -1,0 +1,473 @@
+import json
+import shutil
+import time
+
+import cv2
+
+import numpy as np
+import pytest
+
+from pipeline.production.recording.writer import (
+    DualPreviewRecorder,
+    RecordingReviewSummary,
+    passage_review_windows,
+    load_manifest,
+    FragmentedVideoWriter,
+    recover_fragmented_recording,
+)
+from pipeline.production.preview.ipc import PreviewFrame
+from pipeline.production.recording.ipc import RecordingFrame
+
+
+class _FakeWriter:
+    def __init__(self) -> None:
+        self.frames = 0
+
+    def write(self, _frame: np.ndarray) -> None:
+        self.frames += 1
+
+    def release(self) -> None:
+        pass
+
+
+def _preview(slot: str, sequence: int, captured_at_ns: int) -> PreviewFrame:
+    return PreviewFrame(
+        slot_id=slot,
+        sequence=sequence,
+        frame_index=sequence // 2,
+        captured_at_ns=captured_at_ns,
+        published_at_ns=captured_at_ns + 1,
+        frame=np.full((24, 32, 3), sequence, dtype=np.uint8),
+    )
+
+
+def _recording_frame(
+    slot: str,
+    sequence: int,
+    captured_at_ns: int,
+    *,
+    available: bool,
+) -> RecordingFrame:
+    frame_index = sequence // 2
+    run_id = "run-123"
+    return RecordingFrame(
+        slot_id=slot,
+        sequence=sequence,
+        frame_index=frame_index,
+        captured_at_ns=captured_at_ns,
+        published_at_ns=captured_at_ns + 1,
+        frame=np.full((18, 32, 3), sequence, dtype=np.uint8),
+        metadata={
+            "source_frame_size": [1920, 1080],
+            "tracks": [{"track_id": 99}],
+            "request_token": 77,
+            "recording_available": available,
+            "recording_unavailable_reason": None if available else "low_light",
+            "detector_signal": {
+                "enabled": True,
+                "usable": available,
+                "luma": 24.0 if available else 8.5,
+                "contrast": 14.0 if available else 3.0,
+            },
+            "engine_run_id": run_id,
+            "frame_key": f"{run_id}:{slot}:{frame_index}",
+            "dispatch_id": f"{run_id}:42",
+            "tracker_lifecycle": {
+                "active_track_ids": [99],
+                "lost_track_ids": [41],
+            },
+            "detections": [[1, 2, 3, 4, .9, 0]],
+        },
+    )
+
+
+def test_recorder_persists_frame_identity_and_availability_metadata(tmp_path, monkeypatch):
+    recorder = DualPreviewRecorder(tmp_path, queue_size=2)
+
+    def open_writer(item):
+        path = recorder.session_dir / f"camera_{item.slot_id.lower()}.mp4"
+        path.touch()
+        return _FakeWriter(), path
+
+    monkeypatch.setattr(recorder, "_open_writer", open_writer)
+    session_dir = recorder.start()
+    assert recorder.submit(
+        _recording_frame("A", 10, 1_000, available=False),
+        _recording_frame("B", 12, 1_100, available=True),
+        tracks={"A": {"frame_size": [1920, 1080], "tracks": []}, "B": {}},
+    )
+    recorder.stop()
+
+    manifest = load_manifest(session_dir)
+    assert manifest["source_frame_sizes"] == {"A": [1920, 1080], "B": [1920, 1080]}
+    sample = json.loads(
+        (session_dir / manifest["samples_file"]).read_text(encoding="utf-8").splitlines()[0]
+    )
+
+    assert sample["A"] == {
+        "sequence": 10,
+        "frame_index": 5,
+        "captured_at_ns": 1_000,
+        "published_at_ns": 1_001,
+        "source_frame_size": [1920, 1080],
+        "engine_run_id": "run-123",
+        "frame_key": "run-123:A:5",
+        "dispatch_id": "run-123:42",
+        "recording_available": False,
+        "recording_unavailable_reason": "low_light",
+        "detector_signal": {
+            "enabled": True,
+            "usable": False,
+            "luma": 8.5,
+            "contrast": 3.0,
+        },
+        "tracker_lifecycle": {
+            "active_track_ids": [99],
+            "lost_track_ids": [41],
+        },
+        "detections": [[1, 2, 3, 4, .9, 0]],
+    }
+    assert sample["B"]["recording_available"] is True
+    assert "tracks" not in sample["A"]
+    assert "request_token" not in sample["A"]
+
+
+def test_recorder_keeps_only_new_pairs_and_writes_manifest(tmp_path, monkeypatch):
+    recorder = DualPreviewRecorder(tmp_path, queue_size=2)
+
+    def open_writer(item):
+        path = recorder.session_dir / f"camera_{item.slot_id.lower()}.mp4"
+        path.touch()
+        return _FakeWriter(), path
+
+    monkeypatch.setattr(recorder, "_open_writer", open_writer)
+    session_dir = recorder.start(camera_metadata={"A": {"role": "inside"}})
+    assert recorder.submit(
+        _preview("A", 2, 1_000),
+        _preview("B", 2, 1_100),
+        tracks={
+            "A": {
+                "matched": True,
+                "tracks": [
+                    {
+                        "track_id": 7,
+                        "passage_identity": {
+                            "event_id": "passage-3",
+                            "label": "Alice",
+                            "status": "provisional",
+                            "confidence": 0.91,
+                        },
+                    }
+                ],
+            },
+            "B": {},
+        },
+    )
+    assert not recorder.submit(_preview("A", 2, 1_000), _preview("B", 2, 1_100))
+    assert recorder.submit(_preview("A", 4, 2_000), _preview("B", 4, 2_300))
+    recorder.stop()
+
+    manifest = load_manifest(session_dir)
+    assert manifest["state"] == "complete"
+    assert manifest["paired_samples"] == 2
+    assert manifest["cameras"]["A"]["role"] == "inside"
+    assert manifest["videos"] == {"A": "camera_a.mp4", "B": "camera_b.mp4"}
+    assert manifest["review_summary"]["has_people"] is True
+    assert manifest["review_summary"]["peak_people"] == 1
+    assert manifest["review_summary"]["cameras"]["A"]["unique_tracks"] == 1
+    assert manifest["samples_file"] == "samples.jsonl"
+    samples = (session_dir / manifest["samples_file"]).read_text(encoding="utf-8").splitlines()
+    assert len(samples) == 2
+    saved_track = json.loads(samples[0])["tracks"]["A"]["tracks"][0]
+    assert saved_track["track_id"] == 7
+    assert saved_track["passage_identity"] == {
+        "event_id": "passage-3",
+        "label": "Alice",
+        "status": "provisional",
+        "confidence": 0.91,
+    }
+
+
+def test_review_summary_keeps_first_passage_time_while_identity_updates() -> None:
+    summary = RecordingReviewSummary(4.0)
+    first = {
+        "passage": {
+            "last_event": {
+                "event_id": "event-1",
+                "direction": "entry",
+                "status": "confirmed",
+                "timestamp_ms": 99_500.0,
+                "identity_label": None,
+                "source": {"slot_id": "B", "camera_role": "outside"},
+                "arrival": {"slot_id": "A", "camera_role": "inside"},
+            }
+        }
+    }
+    summary.observe(0, first, captured_at_ns=100_000_000_000)
+
+    resolved = json.loads(json.dumps(first))
+    resolved["passage"]["last_event"]["identity_label"] = "Alice"
+    summary.observe(4, resolved, captured_at_ns=101_000_000_000)
+
+    payload = summary.payload()
+    event = payload["passage_events"][0]
+    assert event["sample_index"] == 0
+    assert event["at_seconds"] == pytest.approx(-0.5)
+    assert event["identity_label"] == "Alice"
+
+    conflicted = json.loads(json.dumps(resolved))
+    conflicted["passage"]["last_event"]["identity_label"] = None
+    summary.observe(8, conflicted, captured_at_ns=102_000_000_000)
+
+    event = summary.payload()["passage_events"][0]
+    assert event["sample_index"] == 0
+    assert event["identity_label"] is None
+
+
+def test_review_summary_consumes_the_recent_passage_event_ring() -> None:
+    summary = RecordingReviewSummary(4.0)
+    first = {
+        "event_id": "event-1",
+        "direction": "entry",
+        "status": "confirmed",
+        "timestamp_ms": 100_000.0,
+        "source": {"slot_id": "B", "camera_role": "outside"},
+        "arrival": {"slot_id": "A", "camera_role": "inside"},
+    }
+    second = {
+        "event_id": "event-2",
+        "direction": "exit",
+        "status": "confirmed",
+        "timestamp_ms": 100_100.0,
+        "source": {"slot_id": "A", "camera_role": "inside"},
+        "arrival": {"slot_id": "B", "camera_role": "outside"},
+    }
+
+    summary.observe(
+        0,
+        {"passage": {"events": [first, second], "last_event": second}},
+        captured_at_ns=100_200_000_000,
+    )
+
+    assert [event["event_id"] for event in summary.payload()["passage_events"]] == [
+        "event-1",
+        "event-2",
+    ]
+
+
+def test_review_summary_ignores_stale_events_from_recent_passage_ring() -> None:
+    summary = RecordingReviewSummary(4.0)
+    stale = {
+        "event_id": "old-event",
+        "direction": "entry",
+        "status": "confirmed",
+        "timestamp_ms": 90_000.0,
+    }
+    current = {
+        "event_id": "current-event",
+        "direction": "exit",
+        "status": "confirmed",
+        "timestamp_ms": 100_000.0,
+    }
+
+    summary.observe(
+        0,
+        {"passage": {"events": [stale, current], "last_event": current}},
+        captured_at_ns=100_200_000_000,
+    )
+
+    events = summary.payload()["passage_events"]
+    assert [event["event_id"] for event in events] == ["current-event"]
+    assert events[0]["at_seconds"] == pytest.approx(-0.2)
+
+
+def test_review_summary_compacts_accepted_known_presence() -> None:
+    summary = RecordingReviewSummary(2.0)
+    accepted = {
+        "A": {
+            "tracks": [{
+                "track_id": 7,
+                "is_known": True,
+                "label": "Alice",
+                "decision_status": "accepted",
+                "decision_label": "Alice",
+                "decision_score": 0.91,
+            }]
+        }
+    }
+    summary.observe(4, accepted)
+    summary.observe(8, accepted)
+
+    payload = summary.payload()
+    assert payload["known_presence"] == [{
+        "identity_label": "Alice",
+        "camera": "A",
+        "first_at_seconds": 2.0,
+        "last_at_seconds": 4.0,
+        "first_confidence": 0.91,
+        "last_confidence": 0.91,
+        "samples": 2,
+    }]
+
+
+def test_review_summary_records_bottom_contact_from_bbox_only() -> None:
+    summary = RecordingReviewSummary(10.0)
+    summary.observe(0, {
+        "A": {
+            "frame_size": [1920, 1080],
+            "tracks": [{
+                "track_id": 1,
+                "bbox": [100, 400, 300, 1080],
+                "pose_keypoints": [[200, 920, 0.9]],
+            }],
+        },
+        "B": {
+            "frame_size": [1920, 1080],
+            "tracks": [{
+                "track_id": 2,
+                "bbox": [100, 200, 300, 600],
+                "pose_keypoints": [[200, 1080, 0.8]],
+            }],
+        },
+    }, at_seconds=1.25)
+
+    payload = summary.payload()
+    assert payload["cameras"]["A"]["has_bottom_contact"] is True
+    assert payload["cameras"]["B"]["has_bottom_contact"] is False
+    assert payload["cameras"]["A"]["samples_with_bottom_contact"] == 1
+    assert payload["cameras"]["B"]["samples_with_bottom_contact"] == 0
+    assert payload["cameras"]["A"]["first_bottom_contact_at_seconds"] == pytest.approx(1.25)
+    assert payload["cameras"]["B"]["max_bottom_ratio"] == pytest.approx(600 / 1080, abs=1e-6)
+
+
+def test_recorder_recovers_when_sequence_resets(tmp_path, monkeypatch):
+    recorder = DualPreviewRecorder(tmp_path, queue_size=8)
+
+    def open_writer(item):
+        path = recorder.session_dir / f"camera_{item.slot_id.lower()}.mp4"
+        path.touch()
+        return _FakeWriter(), path
+
+    monkeypatch.setattr(recorder, "_open_writer", open_writer)
+    session_dir = recorder.start()
+    assert recorder.submit(_preview("A", 2, 1_000), _preview("B", 2, 1_100))
+    assert recorder.submit(_preview("A", 4, 2_000), _preview("B", 4, 2_300))
+    # Engine restart mid-recording causes sequence reset (e.g. 4 -> 2)
+    assert recorder.submit(_preview("A", 2, 3_000), _preview("B", 2, 3_100))
+    assert recorder.submit(_preview("A", 4, 4_000), _preview("B", 4, 4_100))
+    recorder.stop()
+
+    manifest = load_manifest(session_dir)
+    assert manifest["state"] == "complete"
+    assert manifest["paired_samples"] == 4
+
+
+def test_recorder_downscales_saved_video_but_keeps_source_geometry(tmp_path, monkeypatch):
+    recorder = DualPreviewRecorder(tmp_path, queue_size=4, output_size=(16, 12))
+    written_shapes: dict[str, list[tuple[int, ...]]] = {"A": [], "B": []}
+
+    class ShapeWriter:
+        def __init__(self, slot_id: str) -> None:
+            self.slot_id = slot_id
+
+        def write(self, frame: np.ndarray) -> None:
+            written_shapes[self.slot_id].append(frame.shape)
+
+        def release(self) -> None:
+            pass
+
+    def open_writer(item):
+        path = recorder.session_dir / f"camera_{item.slot_id.lower()}.mp4"
+        path.touch()
+        return ShapeWriter(item.slot_id), path
+
+    monkeypatch.setattr(recorder, "_open_writer", open_writer)
+    session_dir = recorder.start()
+    assert recorder.submit(_preview("A", 2, 1_000), _preview("B", 2, 1_100))
+    recorder.stop()
+
+    assert written_shapes == {"A": [(12, 16, 3)], "B": [(12, 16, 3)]}
+    manifest = load_manifest(session_dir)
+    assert manifest["saved_video_size"] == [16, 12]
+    assert manifest["source_frame_sizes"] == {"A": [32, 24], "B": [32, 24]}
+    assert manifest["sample_coordinate_space"] == "source_frame_pixels"
+
+
+def test_recorder_rejects_partial_or_nonpositive_output_size(tmp_path):
+    with pytest.raises(ValueError, match="output_size dimensions must be positive"):
+        DualPreviewRecorder(tmp_path, output_size=(16, 0))
+
+
+def test_doorway_windows_use_source_time_for_proximity_and_frame_indices_for_video() -> None:
+    summary = RecordingReviewSummary(10.0)
+    person = {"frame_size": [100, 100], "tracks": [{"track_id": 1, "bbox": [0, 0, 90, 100]}]}
+    for index in range(250):
+        at = index * .3 if index <= 100 else 30 + (index - 100) * .5 if index <= 200 else 80 + (index - 200) * 3
+        summary.observe(index, {}, at_seconds=at)
+    # Saved media is compressed relative to source time. Opposite cameras within
+    # Two source seconds share a window; the later unrelated activity does not.
+    summary.observe(100, {"A": person}, at_seconds=30.0)
+    summary.observe(104, {"B": person}, at_seconds=32.0)
+    summary.observe(200, {"A": person}, at_seconds=80.0)
+    summary.observe(210, {"B": person}, at_seconds=110.0)
+    windows = passage_review_windows(summary.payload(), fps=10.0, duration_seconds=25.0)
+    assert windows == [{"start_seconds": 9.4, "end_seconds": 10.9}]
+    assert passage_review_windows({"cameras": {"A": {}, "B": {}}}, fps=10, duration_seconds=25) is None
+
+
+def test_stationary_bottom_contact_does_not_select_five_minutes() -> None:
+    summary = RecordingReviewSummary(1)
+    person = {"frame_size": [100, 100], "tracks": [{"track_id": 1, "bbox": [0, 0, 90, 100]}]}
+    for index in range(300):
+        summary.observe(index, {"A": person, "B": person}, at_seconds=index)
+    windows = passage_review_windows(summary.payload(), fps=1, duration_seconds=300)
+    assert windows == [{"start_seconds": 0, "end_seconds": 3}, {"start_seconds": 297, "end_seconds": 300}]
+
+
+def test_one_sided_contact_near_file_edge_is_retained_for_adjacent_review() -> None:
+    summary = RecordingReviewSummary(1)
+    person = {"frame_size": [100, 100], "tracks": [{"track_id": 1, "bbox": [0, 0, 90, 100]}]}
+    for index in range(300):
+        summary.observe(index, {"A": person} if index in (100, 298) else {}, at_seconds=index)
+    payload = summary.payload()
+    assert payload["boundary_context_required"] is True
+    assert passage_review_windows(payload, fps=1, duration_seconds=300) == [{"start_seconds": 296, "end_seconds": 300}]
+
+
+def test_motion_within_a_long_lived_track_keeps_the_doorway_window() -> None:
+    summary = RecordingReviewSummary(1)
+    for index in range(300):
+        x = 20 if 150 <= index < 160 else 0
+        person = {"frame_size": [100, 100], "tracks": [{"track_id": 1, "bbox": [x, 0, 90, 100]}]}
+        summary.observe(index, {"A": person, "B": person}, at_seconds=index)
+    windows = passage_review_windows(summary.payload(), fps=1, duration_seconds=300)
+    assert any(row["start_seconds"] <= 150 < row["end_seconds"] for row in windows)
+    assert any(row["start_seconds"] <= 160 < row["end_seconds"] for row in windows)
+
+
+@pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="recording requires ffmpeg")
+def test_interrupted_append_keeps_both_cameras_and_metadata_on_one_decodable_prefix(tmp_path) -> None:
+    manifest = {"target_fps": 10, "paired_samples": 35}
+    for slot in ("a", "b"):
+        writer = FragmentedVideoWriter(tmp_path / f"camera_{slot}.mp4", 10, (96, 54))
+        for index in range(35):
+            writer.write(np.full((54, 96, 3), index * 5, dtype=np.uint8))
+        writer._process.stdin.flush()
+        time.sleep(.1)
+        writer._process.kill()
+        writer._process.wait()
+        writer._process.stdin.close()
+        writer._process.stderr.close()
+    for name in ("samples.jsonl", "timing.jsonl"):
+        (tmp_path / name).write_text("".join(json.dumps({"sample_index": index}) + "\n" for index in range(35)))
+    recover_fragmented_recording(tmp_path, manifest)
+    assert 0 < manifest["paired_samples"] < 35
+    for slot in ("a", "b"):
+        capture = cv2.VideoCapture(str(tmp_path / f"camera_{slot}.mp4"))
+        decoded = 0
+        while capture.read()[0]:
+            decoded += 1
+        capture.release()
+        assert decoded == manifest["paired_samples"]
+    for name in ("samples.jsonl", "timing.jsonl"):
+        assert len((tmp_path / name).read_text().splitlines()) == manifest["paired_samples"]

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
-from smartcampus import logging_config
+from pipeline.production import logging_config
 
 
 def test_preload_onnxruntime_keeps_native_errors_but_suppresses_later_warnings(monkeypatch) -> None:

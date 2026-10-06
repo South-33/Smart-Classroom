@@ -5,7 +5,7 @@ Working plan from the repo review, updated 2026-10-07. Keep this file during the
 ## Status
 
 - Agreed decisions are listed below. The detailed layout and implementation sections are proposals unless a decision explicitly settles them.
-- The repo/tool inventory and initial Passage benchmark audit are complete. The drill, sweeps, and folder moves are not implemented.
+- The repo/tool inventory and initial Passage benchmark audit are complete. The first owner moves are implemented; the full-device drill, sweeps, configuration consolidation and remaining cleanup are still in progress.
 - The user delegated sweep ranges, phase duration, sampling interval, and other engineering choices. Choose them from the code and measurements rather than asking for arbitrary numbers.
 - Ask only questions that change this pass's scope or ownership. Product behavior, dashboard redesign, and extra classroom rules are later work. Use ordinary chat, not the question prompt. No planning HTML tests are needed.
 - Track answers here as the discussion continues. Keep unanswered questions separate from ideas deliberately left for later.
@@ -14,6 +14,8 @@ Working plan from the repo review, updated 2026-10-07. Keep this file during the
 ## Implementation checkpoints
 
 - Classroom code and tests now live under `classroom/`. Hosted enrollment is under `ui/web`; dashboard clients, terminal and desktop wrapper are under `ui/dashboard`. Owner documents moved out of root `docs/`. Launch/build/deploy callers and document links moved together. Both web builds, the desktop check and local production config check pass. Behavior and live services are unchanged.
+- Production stages and their tests now live directly under `pipeline/production`; Passage lives under `pipeline/passage`; HTTP/dashboard server code lives under `ui/dashboard/server`. Packaging, imports, service launchers and source evidence paths follow these owners. The former tracked source tree is retired; automatic approval review blocked removal of its ignored cache directory, which remains excluded from normal inventories.
+- Removed 36 Python tests that pinned selected policy, defaults, source text or pixel layout. Removed unused attendance-duration estimates and ten associated UI tests. Validation: 844 relevant Python checks and 120 Passage runtime checks passed; one hardware-dependent test skipped. All 248 Passage evidence bindings audit cleanly. Dashboard build and 63 remaining UI tests pass; static checks cover 251 owned Python files. These are local behavior checks, not Jetson performance measurements. Live services still use the previous payload until deployment migration is ready.
 
 ## Decisions
 
@@ -26,6 +28,7 @@ Working plan from the repo review, updated 2026-10-07. Keep this file during the
 - Agents choose and apply useful settings within the task's authorization. Do not add an automatic tuning policy or an approval step just because a tool produces a recommendation.
 - Organization comes first: establish owners, combine overlapping tools, put tests/docs/output with their owners, and design the shared benchmark path. Do not expand this work into a dashboard or classroom feature overhaul.
 - Rewrites and deletions are allowed when they remove unnecessary work or improve behavior. Preserve useful capabilities and durable data; use Git history for retired code.
+- Review tests with each owner during the overhaul. Remove baggage, combine repeated cases, and favor a few useful behavior/integration checks. Tests must catch a real failure rather than repeat selected filenames, defaults, source text, or directory layouts. Ordinary model selection and deployment must not require editing matching test expectations or passing shadow/research qualification stages.
 - Target 30 FPS on each camera. Measure Jetson performance on the Jetson.
 - Use one synthetic full-device drill and the real production runtime. Sweep settings through the same harness.
 - Pause the pilot for performance runs and restore the services that were running afterward.
@@ -393,6 +396,19 @@ Keep native code inside the stage that owns it, with one build command. Avoid a 
 - Keep each setting in one owned place. Commands, deployment, and benchmarks read that setting. Generated engine metadata describes the artifact; it is not another hand-edited policy file.
 - Audit repeated version/model values in package declarations, the runtime contract, production contracts, tests, and docs. Keep distinct facts only where needed: supported requirement, selected policy, or actual installed/built state.
 - Make setup and deployment derive what they can from the owners. Retain checks for actual hardware/API/artifact compatibility; remove duplicated policy gates.
+
+## Useful tests, fewer gates
+
+Review the tests while changing their owner, not as a separate cleanup campaign after the move. Ask which realistic regression each test catches and whether another check already covers it. Remove a check when its only purpose is to mirror implementation text, a chosen model name, a default setting, a path map, or retired behavior.
+
+- Prefer behavior through the normal owner APIs: a frame/result makes it through the runtime; a crossing preserves identity; a saved sample opens at the correct source time; an attendance correction survives restart and footage retention; an interrupted write recovers usable paired evidence.
+- Combine cases that exercise one rule into a concise parameterized check. Keep a small unit check where it isolates a difficult failure more cheaply and clearly than a full run. Do not replace useful geometry, buffer-ownership, causal-state, or numerical checks with a huge mocked end-to-end test.
+- Remove source-code substring assertions, frozen UI layout checks, repeated policy/default assertions, tests for discarded alternatives, and parallel tests of the same wrapper. Preserve any real runtime failure they exposed in a behavior check first.
+- Run the affected owner checks during iteration. Run broader integration checks when imports, packaging, service paths, or shared interfaces change. Avoid repeating the whole suite for every edit.
+- Normal deployment selects the current config, prepares required artifacts, applies the affected payload/services, and reports actual state. Keep checks for real executable/artifact compatibility and protected data. Remove promotion modes and qualification chains that only enforce a pilot process.
+- The full-device drill measures real workload cost. It is available when performance evidence is needed, not a mandatory gate for every deploy. A small deployment should remain a small job.
+
+Success means fewer tests and less maintenance with clearer failure evidence. No arbitrary retained test count or coverage target. Do not add another testing framework, checklist service, or test catalog to manage this reduction.
 
 ## Tools that an agent can use directly
 

@@ -18,13 +18,16 @@ from typing import Any
 
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
-SRC_DIR = ROOT_DIR / "pipeline" / "src"
+SRC_DIR = ROOT_DIR / "."
 if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
-from smartcampus.face.hosted_enrollment import ConvexHttpClient, _hosted_enrollment_env  # noqa: E402
-from smartcampus.face.identity import EnrollmentRegistry  # noqa: E402
-from smartcampus.pipeline_contract import CANONICAL_ADAFACE_MODEL_SOURCE  # noqa: E402
+from pipeline.production.recognition.hosted_enrollment import (
+    ConvexHttpClient,
+    _hosted_enrollment_env,
+)  # noqa: E402
+from pipeline.production.recognition.identity import EnrollmentRegistry  # noqa: E402
+from pipeline.production.pipeline_contract import CANONICAL_ADAFACE_MODEL_SOURCE  # noqa: E402
 
 
 DEFAULT_CONFIG = ROOT_DIR / "config.json"

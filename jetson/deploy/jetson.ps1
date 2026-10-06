@@ -479,12 +479,12 @@ fi
 printf 'Remote venv : OK - '
 '$($JetsonDefaults.RemotePath)/.venv/bin/python' --version
 cd '$($JetsonDefaults.RemotePath)'
-if [ ! -d '$($JetsonDefaults.RemotePath)/pipeline/src' ]; then
-  echo 'Package     : MISSING - $($JetsonDefaults.RemotePath)/pipeline/src' >&2
+if [ ! -d '$($JetsonDefaults.RemotePath)/pipeline/production' ]; then
+  echo 'Package     : MISSING - $($JetsonDefaults.RemotePath)/.' >&2
   exit 22
 fi
-export PYTHONPATH='$($JetsonDefaults.RemotePath)/pipeline/src:$($JetsonDefaults.RemotePath)'
-.venv/bin/python -c "import smartcampus; print('Package     : OK - ' + smartcampus.__file__)"
+export PYTHONPATH='$($JetsonDefaults.RemotePath)/.:$($JetsonDefaults.RemotePath)'
+.venv/bin/python -c "import pipeline.production as production; print('Package     : OK - ' + production.__file__)"
 "@
     # Reuse the script transport so Windows CRLF and PowerShell's native-pipe
     # encoding never leak into the Bash input stream.
@@ -1014,41 +1014,41 @@ trap - EXIT
     }
     "engine-deploy" {
         if (-not $ForwardArgs -or $ForwardArgs.Count -eq 0) {
-            throw "Usage: .\dev.ps1 jetson engine-deploy config.json pipeline/src/smartcampus/runtime/engine.py [other engine-owned paths]"
+            throw "Usage: .\dev.ps1 jetson engine-deploy config.json pipeline/production/engine.py [other engine-owned paths]"
         }
         $allowedEngineFiles = @(
             "config.json",
-            "pipeline/src/smartcampus/config.py",
-            "pipeline/src/smartcampus/continuity.py",
-            "pipeline/src/smartcampus/passage/scene_crossing.py",
-            "pipeline/src/smartcampus/passage/scene_crossing_p048_lived_in_goal_worlds.pt",
-            "pipeline/src/smartcampus/passage/scene_crossing_p065_frozen_direction_heads.pt",
-            "pipeline/src/smartcampus/passage/features.py",
-            "pipeline/src/smartcampus/pipeline_contract.py",
-            "pipeline/src/smartcampus/types.py",
-            "pipeline/src/smartcampus/runtime/attendance.py",
-            "pipeline/src/smartcampus/runtime/doorway.py",
-            "pipeline/src/smartcampus/runtime/engine.py",
-            "pipeline/src/smartcampus/runtime/inference_batch.py",
-            "pipeline/src/smartcampus/runtime/preview_publish.py",
-            "pipeline/src/smartcampus/runtime/passage_publish.py",
-            "pipeline/src/smartcampus/runtime/run.py",
-            "pipeline/src/smartcampus/runtime/recording_publish.py",
-            "pipeline/src/smartcampus/runtime/recognition.py",
-            "pipeline/src/smartcampus/runtime/scheduler.py",
-            "pipeline/src/smartcampus/cameras/adaptive_exposure.py",
-            "pipeline/src/smartcampus/person/topdown_pose.py",
-            "pipeline/src/smartcampus/person/ultralytics_tracker.py",
-            "pipeline/src/smartcampus/person/ultralytics_batched.py",
-            "pipeline/src/smartcampus/person/yolo_pose_frame.py",
-            "pipeline/src/smartcampus/tensorrt_graph.py",
-            "pipeline/src/smartcampus/runtime/backends.py",
-            "pipeline/src/smartcampus/face/adaface_embedder.py",
-            "pipeline/src/smartcampus/face/pose_face_crop.py",
-            "pipeline/src/smartcampus/face/enrollment_video.py",
-            "pipeline/src/smartcampus/face/face_diagnostics.py",
-            "pipeline/src/smartcampus/logging_config.py",
-            "pipeline/src/smartcampus/face/anti_spoof.py",
+            "pipeline/production/config.py",
+            "pipeline/production/continuity.py",
+            "pipeline/passage/scene_crossing.py",
+            "pipeline/passage/scene_crossing_p048_lived_in_goal_worlds.pt",
+            "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt",
+            "pipeline/passage/features.py",
+            "pipeline/production/pipeline_contract.py",
+            "pipeline/production/types.py",
+            "pipeline/production/attendance/store.py",
+            "pipeline/production/doorway.py",
+            "pipeline/production/engine.py",
+            "pipeline/production/inference_batch.py",
+            "pipeline/production/preview/publish.py",
+            "pipeline/production/passage_publish.py",
+            "pipeline/production/run.py",
+            "pipeline/production/recording/publish.py",
+            "pipeline/production/recognition/live.py",
+            "pipeline/production/scheduler.py",
+            "pipeline/production/cameras/adaptive_exposure.py",
+            "pipeline/production/pose/topdown_pose.py",
+            "pipeline/production/detection/prepare.py",
+            "pipeline/production/tracking/tracker.py",
+            "pipeline/production/pose/yolo_pose_frame.py",
+            "pipeline/production/tensorrt_graph.py",
+            "pipeline/production/backends.py",
+            "pipeline/production/recognition/adaface_embedder.py",
+            "pipeline/production/recognition/pose_face_crop.py",
+            "pipeline/production/recognition/enrollment_video.py",
+            "pipeline/production/recognition/face_diagnostics.py",
+            "pipeline/production/logging_config.py",
+            "pipeline/production/recognition/anti_spoof.py",
             "jetson/services/check_production_runtime.py"
         )
         $requested = @(
@@ -1096,7 +1096,7 @@ echo '[2/4] Checking source and recorder boundary'
 __SOURCE_HASH_CHECKS__
 __COMPILE_COMMAND__
 .venv/bin/python - <<'PY'
-from smartcampus.runtime.recorder_status import read_recorder_status
+from pipeline.production.recording.status import read_recorder_status
 
 status = read_recorder_status(max_age_seconds=15.0)
 if not status:
@@ -1121,8 +1121,8 @@ python jetson/services/check_production_runtime.py --engine-only --wait-seconds 
 
 echo '[4/4] Verifying engine feature ownership and recorder isolation'
 .venv/bin/python - <<'PY'
-from smartcampus.config import load_production_config
-from smartcampus.runtime.preview_ipc import read_status
+from pipeline.production.config import load_production_config
+from pipeline.production.preview.ipc import read_status
 
 status = read_status(max_age_seconds=5.0)
 if not status:
@@ -1171,14 +1171,14 @@ echo "recorder_pid=$recorder_pid_after recorder_restarts=$recorder_restarts_afte
     }
     "recorder-deploy" {
         if (-not $ForwardArgs -or $ForwardArgs.Count -eq 0) {
-            throw "Usage: .\dev.ps1 jetson recorder-deploy pipeline/src/smartcampus/runtime/automatic_recording.py [other recorder runtime .py paths]"
+            throw "Usage: .\dev.ps1 jetson recorder-deploy pipeline/production/recording/recorder.py [other recorder runtime .py paths]"
         }
         $allowedRecorderFiles = @(
-            "pipeline/src/smartcampus/runtime/automatic_recording.py",
-            "pipeline/src/smartcampus/runtime/recording_sessions.py",
-            "pipeline/src/smartcampus/runtime/recording_ipc.py",
-            "pipeline/src/smartcampus/runtime/recording_timing.py",
-            "pipeline/src/smartcampus/runtime/recorder_status.py"
+            "pipeline/production/recording/recorder.py",
+            "pipeline/production/recording/writer.py",
+            "pipeline/production/recording/ipc.py",
+            "pipeline/production/recording/timing.py",
+            "pipeline/production/recording/status.py"
         )
         $requested = @(
             $ForwardArgs |
@@ -1350,7 +1350,7 @@ local_utc_offset_minutes=__LOCAL_UTC_OFFSET_MINUTES__
 audit_weekdays='__AUDIT_WEEKDAYS__'
 audit_local_windows='__AUDIT_LOCAL_WINDOWS__'
 expected_collector_sha=__COLLECTOR_SHA__
-collector_source="pipeline/src/smartcampus/runtime/automatic_recording.py"
+collector_source="pipeline/production/recording/recorder.py"
 backup_env=$(mktemp)
 backup_schedule=$(mktemp)
 success=0

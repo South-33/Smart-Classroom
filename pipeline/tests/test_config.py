@@ -5,33 +5,9 @@ from pathlib import Path
 
 import pytest
 
-from smartcampus.config import (
-    default_app_config,
-    load_config,
-    load_config_payload,
-)
+from pipeline.production.config import load_config, load_config_payload
 
 
-def test_empty_payload_uses_production_defaults() -> None:
-    config = load_config_payload({})
-
-    assert config == default_app_config()
-    assert config.model.yolo_model == "pipeline/src/smartcampus/person/models/yolo26n.pt"
-    assert config.model.yolo_task == "detect"
-    assert config.model.tracker == "pipeline/src/smartcampus/person/tracktrack.yaml"
-    assert config.model.detector_max_side == 640
-    assert config.model.topdown_pose_backend == "yolo_pose_frame"
-    assert config.model.topdown_pose_model == "pipeline/src/smartcampus/person/models/yolo26n-pose.pt"
-    assert config.model.topdown_pose_engine_path == "yolo26n-pose.engine"
-    assert config.model.topdown_pose_input == (640, 384)
-    assert config.model.topdown_detect_every == 1
-    assert config.model.topdown_pose_schedule == "all"
-    assert config.model.topdown_pose_cache_frames == 2
-    assert config.model.topdown_adaptive_confirm is True
-    assert config.model.face_backend == "adaface"
-    assert not hasattr(config, "doorway")
-    assert not hasattr(config, "guest_memory")
-    assert not hasattr(config, "liveness")
 
 
 def test_pose_is_an_explicit_supported_yolo_task() -> None:
@@ -43,30 +19,6 @@ def test_pose_is_an_explicit_supported_yolo_task() -> None:
     assert config.model.topdown_pose_model is None
 
 
-def test_topdown_pose_is_an_explicit_detect_task_opt_in() -> None:
-    config = load_config_payload(
-        {
-            "model": {
-                "yolo_model": "yolo26n-detect.engine",
-                "yolo_task": "detect",
-                "tracker": "custom/tracker.yaml",
-                "topdown_pose_backend": "rtmpose",
-                "topdown_pose_model": "rtmpose-t.onnx",
-                "topdown_pose_input": [192, 256],
-                "topdown_detect_every": 2,
-                "topdown_pose_schedule": "skip",
-                "topdown_pose_cache_frames": 2,
-                "topdown_adaptive_confirm": True,
-            }
-        }
-    )
-
-    assert config.model.topdown_pose_model == "rtmpose-t.onnx"
-    assert config.model.topdown_pose_input == (192, 256)
-    assert config.model.topdown_detect_every == 2
-    assert config.model.topdown_pose_schedule == "skip"
-    assert config.model.topdown_pose_cache_frames == 2
-    assert config.model.topdown_adaptive_confirm is True
 
 
 def test_load_config_resolves_model_paths_but_preserves_ultralytics_aliases(

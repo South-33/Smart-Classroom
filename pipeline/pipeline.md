@@ -8,11 +8,11 @@ Use one owner for each kind of decision:
 
 | Concern | Source of truth |
 | --- | --- |
-| Production model and runtime invariants | `pipeline/src/smartcampus/pipeline_contract.py` |
+| Production model and runtime invariants | `pipeline/production/pipeline_contract.py` |
 | Tunable application settings | `config.json` |
 | Jetson software boundary | `jetson/runtime-contract.json` |
 | Jetson operation and recovery | `jetson/jetson.md` |
-| Camera/exposure behavior | `pipeline/src/smartcampus/cameras/cameras.md` |
+| Camera/exposure behavior | `pipeline/production/cameras/cameras.md` |
 | Passage work | `pipeline/passage/passage.md` |
 
 Do not copy fixed production values into new scripts or docs. Import the contract in Python, or make the deployment helper read the same canonical default.
@@ -113,7 +113,7 @@ when changing a policy. Experiments do not select live behavior.
 | --- | --- | --- |
 | One engine owns cameras and GPU models; clients borrow published frames | Avoid duplicate work and competing camera/model state | `engine.py`, IPC contracts; health stages and run ID |
 | Newest complete pairs, bounded queues, stale-camera cutoff | Keep inference current instead of processing a growing backlog | `scheduler.py`, engine config; frame age, camera state, capture counters |
-| Inside darkness gate before resize/inference | Avoid processing sensor noise and recording unusable inside pixels | [Cameras](src/smartcampus/cameras/cameras.md#capture-behavior); frame `detector_signal` and availability reason |
+| Inside darkness gate before resize/inference | Avoid processing sensor noise and recording unusable inside pixels | [Cameras](production/cameras/cameras.md#capture-behavior); frame `detector_signal` and availability reason |
 | One prepared GPU tensor for detector and pose | Avoid a second upload/resize/normalization | Production contract and `backends.py`; model batch manifest |
 | Detector finishes, then same-frame pose GPU work overlaps TrackTrack CPU association; both join before recognition/publication | Use independent CPU/GPU resources without adding a frame of latency or changing identity order | `topdown_pose.py`, `ultralytics_batched.py`; `batch_model_overlap_ms`, paired replay parity |
 | Detector person-confidence admission and overlap suppression before tracking | Keep low-score recovery evidence while removing duplicate detector rows | `ultralytics_batched.py`, model config; saved detector rows and source hash |
@@ -134,7 +134,7 @@ when changing a policy. Experiments do not select live behavior.
 | Paired bottom contact within two source seconds starts high-rate event acquisition | Capture likely doorway activity cheaply, without calling it a confirmed crossing | `doorway.py`, recorder; paired-contact timestamps, trigger reasons and post-roll |
 | Background/event rates, file rotation, pre/post-roll and disk retention tiers | Bound recovery loss and protect useful evidence without duplicate storage quotas | [Recording and telemetry](#recording-and-telemetry); manifests and recorder health/retention status |
 | Review filters metadata; unknown/gapped coverage remains reviewable; source frames bind labels | Skip obvious inactivity without inventing truth or losing boundary context | [Recording review](passage/passage.md#recording-review); filter reasons, review coverage and benchmark audit |
-| Camera-specific metering, shutter/gain bounds and settling | Balance usable exposure, motion smear and stable feedback | [Exposure policy](src/smartcampus/cameras/cameras.md#exposure-policy); luma, decision, limits, applied/firmware controls |
+| Camera-specific metering, shutter/gain bounds and settling | Balance usable exposure, motion smear and stable feedback | [Exposure policy](production/cameras/cameras.md#exposure-policy); luma, decision, limits, applied/firmware controls |
 | Preview box smoothing is presentation-only and bypassed during Diagnostics/pose display | Reduce display jitter without feeding changed geometry to any model | Preview config and `preview_publish.py`; compare raw boxes in Diagnostics |
 | Memory/thermal/capture faults can suspend recording; queues/caches remain bounded | Protect the appliance rather than exhausting resources to preserve footage | Resource config, recorder protection and telemetry; explicit health/suspension reason |
 | Preview is encode-once; LCD capture is demand-driven; stalled streams reconnect | Multiple viewers must not steal frames or freeze inference | [Dashboard boundary](#dashboard-boundary); encoder delivery, reconnect state and journals |

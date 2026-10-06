@@ -15,11 +15,11 @@ import time
 from typing import Any
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
-SRC_DIR = ROOT_DIR / "pipeline" / "src"
+SRC_DIR = ROOT_DIR / "."
 if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
-from smartcampus.runtime.preview_ipc import default_ipc_dir, read_status  # noqa: E402
+from pipeline.production.preview.ipc import default_ipc_dir, read_status  # noqa: E402
 
 
 SERVICES = {
@@ -67,8 +67,8 @@ def _recording_stress(ipc_dir: Path, fps: float):
     if fps <= 0:
         yield None
         return
-    from smartcampus.runtime.recording_ipc import RecordingStreamReader, request_recording_pair
-    from smartcampus.runtime.recording_sessions import DualPreviewRecorder
+    from pipeline.production.recording.ipc import RecordingStreamReader, request_recording_pair
+    from pipeline.production.recording.writer import DualPreviewRecorder
 
     stop = threading.Event()
     report = {"target_fps": fps, "submitted_pairs": 0, "source_misses": 0, "error": None}

@@ -1,0 +1,89 @@
+"""One front door for Passage development and evaluation."""
+
+from __future__ import annotations
+
+import argparse
+from importlib import import_module
+import json
+from pathlib import Path
+import sys
+from typing import Sequence
+
+from pipeline.passage.training.resource_policy import (
+    configure_development_environment,
+    exclusive_heavy_job,
+    lower_current_process_priority,
+    print_resource_summary,
+    with_default_dataset_workers,
+)
+
+_REPO_ROOT = Path(__file__).resolve().parents[3]
+_CURRENT_MANIFEST = _REPO_ROOT / "pipeline" / "validation" / "ground_truth" / "passage_current_real_benchmark.json"
+
+COMMANDS = {
+    "status": (None, "Show the configured model and reviewed-real benchmark inventory"),
+    "bench": ("installed_benchmark", "Audit or score the canonical reviewed-real benchmark"),
+    "train": ("scene_crossing", "Train the current model from synthetic data only"),
+}
+
+def _status() -> None:
+    config = json.loads((_REPO_ROOT / "config.json").read_text(encoding="utf-8-sig"))
+    passage = config.get("passage") or {}
+    model_path = str(passage.get("model_path") or "")
+    manifest = json.loads(_CURRENT_MANIFEST.read_text(encoding="utf-8-sig")) if _CURRENT_MANIFEST.is_file() else {"sessions": []}
+    sessions = manifest.get("sessions") or []
+    aggregate = [row for row in sessions if row.get("aggregate_metrics", True)]
+    print(json.dumps({
+        "branch_contract": "main",
+        "production": {
+            "enabled": passage.get("enabled"),
+            "model_path": passage.get("model_path"),
+            "model_present": bool(model_path) and (_REPO_ROOT / model_path).is_file(),
+        },
+        "real_benchmark": {
+            "manifest": str(_CURRENT_MANIFEST.relative_to(_REPO_ROOT)),
+            "session_count": len(sessions),
+            "aggregate_session_count": len(aggregate),
+        },
+        "workflow": ["jetson passage-review", "bench", "train", "jetson deploy"],
+    }, indent=2))
+
+
+def main(argv: Sequence[str] | None = None) -> None:
+    argv = list(sys.argv[1:] if argv is None else argv)
+    parser = argparse.ArgumentParser(
+        prog="dev.ps1 validate passage",
+        description="Passage model and benchmark tools.",
+    )
+    actions = parser.add_subparsers(dest="action")
+    for name, (_, description) in COMMANDS.items():
+        actions.add_parser(name, add_help=False, help=description)
+    args, remaining = parser.parse_known_args(argv)
+    if args.action is None:
+        if remaining:
+            parser.error(f"unrecognized arguments: {' '.join(remaining)}")
+        parser.print_help()
+        return
+
+    if args.action == "status":
+        if remaining and remaining != ["--help"]:
+            parser.error("status takes no arguments")
+        _status()
+        return
+    module_name, _ = COMMANDS[args.action]
+    if module_name is None:
+        raise RuntimeError(f"no dispatch target for {args.action}")
+    if remaining in (["--help"], ["-h"]) or (args.action == "bench" and "--audit" in remaining):
+        import_module(f".{module_name}", package=__package__).main(remaining)
+        return
+    configure_development_environment()
+    lower_current_process_priority()
+    print_resource_summary()
+    if args.action == "train":
+        remaining = with_default_dataset_workers(remaining)
+    with exclusive_heavy_job(_REPO_ROOT, action=args.action):
+        import_module(f".{module_name}", package=__package__).main(remaining)
+
+
+if __name__ == "__main__":
+    main()

@@ -11,7 +11,7 @@ commands, heredocs, regexes, or anything containing quotes/$ expansion.
 powershell -ExecutionPolicy Bypass -File jetson\deploy\jetson_exec.ps1 -Command @'
 cd ~/SmartCampus
 .venv/bin/python - <<'PY'
-from smartcampus.config import load_production_config
+from pipeline.production.config import load_production_config
 print(load_production_config("config.json").version)
 PY
 '@
@@ -72,7 +72,7 @@ if (-not $NoCd) {
     $quotedRemotePath = Quote-Remote $RemotePath
     $preamble += "if [ ! -d $quotedRemotePath ]; then echo 'SmartCampus remote repo is missing: $RemotePath' >&2; exit 20; fi"
     $preamble += "cd $quotedRemotePath"
-    $quotedPythonPath = Quote-Remote "$RemotePath/pipeline/src:$RemotePath"
+    $quotedPythonPath = Quote-Remote "$RemotePath/.:$RemotePath"
     $preamble += "export PYTHONPATH=$quotedPythonPath"
 }
 if (-not $NoVenv) {

@@ -51,7 +51,7 @@ from pipeline.validation.video_agent_harness import (
     _build_dense_overviews,
     _compact_cli_result,
 )
-from smartcampus.runtime.recording_sessions import REVIEW_LEASE_MARKER
+from pipeline.production.recording.writer import REVIEW_LEASE_MARKER
 
 
 def test_batch_save_preserves_durable_truth_until_wiring_and_keeps_group_details(tmp_path: Path) -> None:
@@ -871,8 +871,8 @@ def test_wire_passage_benchmark_truth_keeps_low_rate_review_diagnostic(tmp_path:
 
 
 def test_saved_recorded_observations_benchmark_after_pixels_are_deleted(tmp_path: Path) -> None:
-    from smartcampus.passage.training.installed_benchmark import audit_installed_suite
-    from smartcampus.passage.training.installed_evaluation import evaluate_installed_scene_crossing
+    from pipeline.passage.training.installed_benchmark import audit_installed_suite
+    from pipeline.passage.training.installed_evaluation import evaluate_installed_scene_crossing
     session = tmp_path / "20261001_120000_observations"
     session.mkdir()
     _write_video(session / "camera_a.mp4", fps=10, frames=20)
@@ -1223,7 +1223,7 @@ def test_navigation_resolves_file_edges_from_metadata_before_pixels(tmp_path: Pa
 
 
 def test_claim_refreshes_neighbor_metadata_before_downloading_one_sided_passby(tmp_path: Path) -> None:
-    from smartcampus.runtime.recording_sessions import REVIEW_SUMMARY_VERSION
+    from pipeline.production.recording.writer import REVIEW_SUMMARY_VERSION
     root = tmp_path / "recordings"
     previous = "20260923_075959_previous"
     target = "20260923_080000_passby"

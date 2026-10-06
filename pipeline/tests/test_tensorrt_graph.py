@@ -3,7 +3,7 @@ from types import SimpleNamespace
 import pytest
 import torch
 
-from smartcampus.tensorrt_graph import YoloCudaGraphs, _camera_shapes
+from pipeline.production.tensorrt_graph import YoloCudaGraphs, _camera_shapes
 
 
 @pytest.mark.parametrize("declared,profile,expected", [

@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 import torch
 
-from smartcampus.face.backend_ids import (
+from pipeline.production.recognition.backend_ids import (
     ADAFACE_MS1MV2_BACKEND_ID,
     ADAFACE_WEBFACE12M_BACKEND_ID,
     LEGACY_ADAFACE_MS1MV2_BACKEND_ID,
@@ -17,31 +17,28 @@ from smartcampus.face.backend_ids import (
     adaface_backend_id_for_model,
     backend_id_for_name,
 )
-from smartcampus.face.adaface_embedder import (
+from pipeline.production.recognition.adaface_embedder import (
     AdaFaceEmbedder,
     _embedding_batch_limit,
     _prepare_adaface_input,
 )
-from smartcampus.runtime import backends as factory
-from smartcampus.person.ultralytics_tracker import (
+from pipeline.production import backends as factory
+from pipeline.production.detection.prepare import (
     detector_imgsz_for_shape,
     detector_to_original_points,
     detector_to_original_xyxy,
     prepare_detector_frame,
     warmup_tensorrt_detector,
 )
-from smartcampus.person.ultralytics_batched import (
-    BatchedPersonTracker,
-    common_detector_imgsz,
-)
-from smartcampus.config import AppConfig, CameraConfig, FaceConfig, ModelConfig
+from pipeline.production.tracking.tracker import BatchedPersonTracker, common_detector_imgsz
+from pipeline.production.config import AppConfig, CameraConfig, FaceConfig, ModelConfig
 
 
 def make_config(face_backend: str) -> AppConfig:
     return AppConfig(
         model=ModelConfig(
             face_backend=face_backend,
-            adaface_model_path="pipeline/src/smartcampus/face/models/adaface_ir101_ms1mv2.pt",
+            adaface_model_path="pipeline/production/recognition/models/adaface_ir101_ms1mv2.pt",
         ),
         face=FaceConfig(),
         camera=CameraConfig()
@@ -55,13 +52,13 @@ def test_backend_id_for_name_supports_production_backend() -> None:
 def test_adaface_checkpoint_variants_use_distinct_embedding_namespaces() -> None:
     assert (
         adaface_backend_id_for_model(
-            "pipeline/src/smartcampus/face/models/adaface_ir101_ms1mv2.pt"
+            "pipeline/production/recognition/models/adaface_ir101_ms1mv2.pt"
         )
         == ADAFACE_MS1MV2_BACKEND_ID
     )
     assert (
         adaface_backend_id_for_model(
-            "pipeline/src/smartcampus/face/models/adaface_ir101_webface12m.pt"
+            "pipeline/production/recognition/models/adaface_ir101_webface12m.pt"
         )
         == ADAFACE_WEBFACE12M_BACKEND_ID
     )
@@ -71,7 +68,7 @@ def test_adaface_checkpoint_variants_use_distinct_embedding_namespaces() -> None
 
 def test_jetson_adaface_default_batch_limit_is_four(monkeypatch) -> None:
     monkeypatch.delenv("SMARTCAMPUS_ADAFACE_MAX_BATCH_SIZE", raising=False)
-    monkeypatch.setattr("smartcampus.face.adaface_embedder.is_jetson", lambda: True)
+    monkeypatch.setattr("pipeline.production.recognition.adaface_embedder.is_jetson", lambda: True)
 
     assert _embedding_batch_limit(torch.device("cuda")) == 4
 

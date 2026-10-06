@@ -11,7 +11,19 @@ import cv2
 import numpy as np
 import pytest
 
-from pipeline.validation.video_review_harness import clean_packages, inspect_images, map_refinement_time, map_review_decisions, map_saved_session, map_video_time, package_inventory, prepare_review_video, refine_review_video, retire_package, stage_agent_workspace
+from pipeline.validation.video_review_harness import (
+    clean_packages,
+    inspect_images,
+    map_refinement_time,
+    map_review_decisions,
+    map_saved_session,
+    map_video_time,
+    package_inventory,
+    prepare_review_video,
+    refine_review_video,
+    retire_package,
+    stage_agent_workspace,
+)
 
 
 pytestmark = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg is required")
@@ -117,7 +129,7 @@ def test_prepare_reuses_matching_cached_package(tmp_path: Path) -> None:
 
 
 def test_prepare_encodes_only_the_planners_resolved_windows(tmp_path: Path) -> None:
-    from smartcampus.runtime.recording_sessions import REVIEW_SUMMARY_VERSION
+    from pipeline.production.recording.writer import REVIEW_SUMMARY_VERSION
     session = tmp_path / "session"
     session.mkdir()
     for name in ("camera_a.mp4", "camera_b.mp4"):
@@ -336,7 +348,7 @@ def test_current_benchmark_materialization_uses_canonical_output_roots() -> None
 
 @pytest.mark.parametrize("fps", [10, 15])
 def test_trimmed_review_maps_labels_without_covering_omitted_gaps(tmp_path: Path, fps: int) -> None:
-    from smartcampus.runtime.recording_sessions import RecordingReviewSummary
+    from pipeline.production.recording.writer import RecordingReviewSummary
     session = tmp_path / "session"
     session.mkdir()
     _write_video(session / "camera_a.mp4", fps=fps, frames=16 * fps)
@@ -444,7 +456,7 @@ def test_long_clips_map_local_and_refined_times_without_reviewer_math(tmp_path: 
 
 
 def _write_clock_session(session: Path) -> None:
-    from smartcampus.runtime.recording_sessions import REVIEW_SUMMARY_VERSION
+    from pipeline.production.recording.writer import REVIEW_SUMMARY_VERSION
     session.mkdir()
     _write_video(session / "camera_a.mp4", fps=15, frames=30)
     _write_video(session / "camera_b.mp4", fps=15, frames=30, offset=40)
@@ -554,7 +566,11 @@ def test_source_frames_remain_usable_without_inventing_a_wall_clock(tmp_path: Pa
 
 
 def test_identity_segments_survive_id_reuse_and_durable_promotion(tmp_path: Path) -> None:
-    from pipeline.validation.video_agent_harness import init_review_state, apply_review_decisions, promote_passage_review
+    from pipeline.validation.video_agent_harness import (
+        init_review_state,
+        apply_review_decisions,
+        promote_passage_review,
+    )
     session = tmp_path / "source"
     _write_clock_session(session)
     directory = tmp_path / "package"
@@ -614,7 +630,11 @@ def test_track_references_survive_missing_detections_but_not_tracker_restarts() 
 
 
 def test_absolute_clock_and_track_membership_survive_durable_truth_promotion(tmp_path: Path) -> None:
-    from pipeline.validation.video_agent_harness import init_review_state, apply_review_decisions, promote_passage_review
+    from pipeline.validation.video_agent_harness import (
+        init_review_state,
+        apply_review_decisions,
+        promote_passage_review,
+    )
     session = tmp_path / "source"
     _write_clock_session(session)
     directory = tmp_path / "package"
@@ -633,7 +653,7 @@ def test_absolute_clock_and_track_membership_survive_durable_truth_promotion(tmp
 
 
 def test_absolute_clock_maps_every_trimmed_clip_boundary(tmp_path: Path) -> None:
-    from smartcampus.runtime.recording_sessions import REVIEW_SUMMARY_VERSION
+    from pipeline.production.recording.writer import REVIEW_SUMMARY_VERSION
     session = tmp_path / "source"
     session.mkdir()
     for name in ("camera_a.mp4", "camera_b.mp4"):

@@ -17,11 +17,11 @@ import time
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[3]
-SRC = ROOT / "pipeline" / "src"
+SRC = ROOT / "."
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from smartcampus.runtime_env import configure_inference_process_environment
+from pipeline.production.runtime_env import configure_inference_process_environment
 
 # Tracker replay is tiny-matrix CPU work. Match the production process policy
 # before NumPy/OpenCV/Torch load so Jetson results are not distorted by BLAS
@@ -136,8 +136,8 @@ def tracker_settings(config: object) -> dict[str, object]:
 
 
 def cache_detections(args: argparse.Namespace) -> int:
-    from smartcampus.person.ultralytics_batched import BatchedPersonTracker
-    from smartcampus.person.ultralytics_tracker import prepare_detector_frame_for_shape
+    from pipeline.production.tracking.tracker import BatchedPersonTracker
+    from pipeline.production.detection.prepare import prepare_detector_frame_for_shape
 
     manifest = json.loads(args.manifest.read_text())
     detector = manifest["detector"]
@@ -146,7 +146,7 @@ def cache_detections(args: argparse.Namespace) -> int:
     if not model_path.is_absolute():
         model_path = ROOT / model_path
     tracker_path = (
-        ROOT / "pipeline" / "src" / "smartcampus" / "person" / "tracktrack.yaml"
+        ROOT / "pipeline" / "production" / "tracking" / "tracktrack.yaml"
     )
 
     backend = BatchedPersonTracker(

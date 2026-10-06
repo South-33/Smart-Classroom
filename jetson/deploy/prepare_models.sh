@@ -3,10 +3,10 @@ set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 service=smartcampus-engine.service
-yolo_pose_model="pipeline/src/smartcampus/person/models/yolo26n-pose.pt"
+yolo_pose_model="pipeline/production/pose/models/yolo26n-pose.pt"
 yolo_pose_sha256="eb3bb8268828aeaf515cec23a4bfafd793944a86fe9af94ba7823609c14522a9"
 yolo_pose_url="https://github.com/ultralytics/assets/releases/download/v8.4.0/yolo26n-pose.pt"
-minifas_model="pipeline/src/smartcampus/face/models/minifasnetv2.onnx"
+minifas_model="pipeline/production/recognition/models/minifasnetv2.onnx"
 minifas_sha256="b32929adc2d9c34b9486f8c4c7bc97c1b69bc0ea9befefc380e4faae4e463907"
 minifas_url="https://github.com/yakhyo/face-anti-spoofing/releases/download/weights/MiniFASNetV2.onnx"
 was_active=0
@@ -26,12 +26,12 @@ restore_service() {
 trap restore_service EXIT
 
 cd "$repo_root"
-test -f pipeline/src/smartcampus/person/models/yolo26n.pt || {
-  echo "Missing pipeline/src/smartcampus/person/models/yolo26n.pt; deploy once with -WithModels." >&2
+test -f pipeline/production/detection/models/yolo26n.pt || {
+  echo "Missing pipeline/production/detection/models/yolo26n.pt; deploy once with -WithModels." >&2
   exit 31
 }
-test -f pipeline/src/smartcampus/face/models/adaface_ir101_webface12m.pt || {
-  echo "Missing pipeline/src/smartcampus/face/models/adaface_ir101_webface12m.pt; deploy once with -WithModels." >&2
+test -f pipeline/production/recognition/models/adaface_ir101_webface12m.pt || {
+  echo "Missing pipeline/production/recognition/models/adaface_ir101_webface12m.pt; deploy once with -WithModels." >&2
   exit 32
 }
 

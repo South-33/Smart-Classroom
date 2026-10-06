@@ -23,19 +23,19 @@ param(
 $ErrorActionPreference = "Stop"
 $repoRoot = $PSScriptRoot
 $venvPython = Join-Path $repoRoot ".venv\Scripts\python.exe"
-$src = Join-Path $repoRoot "pipeline\src"
+$src = Join-Path $repoRoot "."
 $env:PYTHONPATH = if ($env:PYTHONPATH) { "$src;$($env:PYTHONPATH)" } else { $src }
 
 # This catalog owns both validation dispatch and its help. Domain CLIs own
 # their subcommands, so adding a Passage action does not require editing here.
 $validationCommands = [ordered]@{
-    "passage" = @{ Args = @("-m", "smartcampus.passage.training"); Summary = "Passage status, reviewed-real benchmark and synthetic training" }
+    "passage" = @{ Args = @("-m", "pipeline.passage.training"); Summary = "Passage status, reviewed-real benchmark and synthetic training" }
     "video" = @{ Args = @("pipeline/validation/video_agent_harness.py"); Summary = "Recording diagnostics and frozen-label audits; normal review uses jetson passage-review" }
     "replay" = @{ Args = @("pipeline/validation/run_production_replay.py"); Summary = "Replay recorded video through production inference" }
     "profile" = @{ Args = @("pipeline/validation/run_workload_profile.py"); Summary = "Run a named workload regression profile" }
     "capacity" = @{ Args = @("pipeline/validation/measure_pipeline_capacity.py"); Summary = "Measure synthetic pipeline capacity" }
     "remote" = @{ Args = @("ui/dashboard/client/client.py"); Summary = "Exercise remote previews during a Jetson soak" }
-    "record" = @{ Args = @("pipeline/src/smartcampus/cameras/validation/record_dual_camera_dataset.py"); Summary = "Record synchronized doorway cameras" }
+    "record" = @{ Args = @("pipeline/production/cameras/validation/record_dual_camera_dataset.py"); Summary = "Record synchronized doorway cameras" }
     "inspect" = @{ Args = @("pipeline/validation/inspect_production_replay.py"); Summary = "Build the synchronized replay viewer" }
 }
 
@@ -210,7 +210,7 @@ function Invoke-PythonTests {
     Write-Host "Checking Python static analysis and tests..."
     # Keep static analysis scoped to the same owned Python surface as pytest.
     # Pytest accepts directories as first-class targets, and our most common
-    # domain loops use them (for example `test pipeline/src/smartcampus/passage`).
+    # domain loops use them (for example `test pipeline/passage`).
     # Treating only explicit *.py arguments as targeted made those directory
     # loops pay for a full-repository pyflakes scan on every iteration.
     $specificPythonTargets = [System.Collections.Generic.List[string]]::new()
@@ -243,7 +243,7 @@ function Invoke-PythonTests {
         # PowerShell so Python source never has to survive Windows `-c` quoting.
         # Run pyflakes in bounded batches to stay below command-line length limits.
         $pythonSources = @(
-            & git ls-files --cached --others --exclude-standard -- pipeline jetson ui |
+            & git ls-files --cached --others --exclude-standard -- pipeline jetson classroom ui |
                 Where-Object { $_ -like '*.py' -and (Test-Path -LiteralPath $_ -PathType Leaf) } |
                 Sort-Object -Unique
         )
@@ -265,16 +265,15 @@ function Invoke-PythonTests {
         $PytestArgs | Where-Object { $_ -and -not $_.StartsWith("-") }
     ).Count -gt 0
     if ($specificPythonTargets.Count -eq 0 -and -not $hasPositionalPytestArg) {
-        foreach ($domain in @(
-            "pipeline/tests",
-            "pipeline/src/smartcampus/cameras/tests",
-            "pipeline/src/smartcampus/face/tests",
-            "pipeline/src/smartcampus/passage/tests",
-            "pipeline/src/smartcampus/person/tests",
-            "pipeline/src/smartcampus/runtime/tests",
-            "ui/dashboard/test",
-            "jetson/tests"
-        )) {
+        $testOwners = @(
+            "pipeline/tests", "pipeline/passage/test", "pipeline/production/test",
+            "pipeline/experiments/vision", "ui/dashboard/test", "ui/dashboard/server/test",
+            "jetson/tests", "classroom/test"
+        )
+        $testOwners += Get-ChildItem -LiteralPath (Join-Path $repoRoot "pipeline/production") -Directory |
+            ForEach-Object { Join-Path $_.FullName "test" } |
+            Where-Object { Test-Path -LiteralPath $_ -PathType Container }
+        foreach ($domain in $testOwners) {
             Write-Host ("Tests: {0}" -f $domain)
             Invoke-NativeChecked $venvPython (@("-m", "pytest", $domain) + $PytestArgs) "$domain tests failed"
         }
@@ -359,7 +358,7 @@ function Invoke-Doctor {
     if (Test-Path -LiteralPath $venvPython -PathType Leaf) {
         $version = & $venvPython --version 2>&1
         Write-Host ("Python     : OK - {0}" -f $version)
-        & $venvPython -c "import smartcampus; print('Package    : OK - ' + smartcampus.__file__)"
+        & $venvPython -c "import pipeline.production; print('Package    : OK - ' + pipeline.production.__file__)"
         if ($LASTEXITCODE -ne 0) { $failures.Add("smartcampus is not importable from .venv") }
         $torchStatus = @(& $venvPython -c "import json, torch; print(json.dumps({'version':torch.__version__,'cuda_available':torch.cuda.is_available(),'cuda_build':torch.version.cuda,'device':torch.cuda.get_device_name(0) if torch.cuda.is_available() else None}))" 2>$null)
         if ($LASTEXITCODE -eq 0 -and $torchStatus.Count) {
@@ -545,7 +544,7 @@ try {
         "doctor" { Invoke-Doctor }
         "check" {
             Require-VenvPython
-            Invoke-NativeChecked $venvPython @("-m", "smartcampus.pipeline_contract", "--config", "config.json") "Pipeline contract check failed"
+            Invoke-NativeChecked $venvPython @("-m", "pipeline.production.pipeline_contract", "--config", "config.json") "Pipeline contract check failed"
         }
         "validate" {
             $validationAction = if ($ActionArgs.Count) { $ActionArgs[0].ToLowerInvariant() } else { "help" }
@@ -585,7 +584,7 @@ try {
             $jetsonAction = if ($ActionArgs.Count) { [string]$ActionArgs[0] } else { "help" }
             if ($jetsonAction.ToLowerInvariant() -in @("deploy", "engine-deploy")) {
                 Require-VenvPython
-                $contractArgs = @("-m", "smartcampus.pipeline_contract", "--config", "config.json")
+                $contractArgs = @("-m", "pipeline.production.pipeline_contract", "--config", "config.json")
                 Invoke-NativeChecked $venvPython $contractArgs "Refusing Jetson deployment because the pipeline contract is not deployable"
             }
             $jetson = Join-Path $repoRoot "jetson\deploy\jetson.ps1"

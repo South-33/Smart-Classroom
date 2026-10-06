@@ -18,7 +18,11 @@ import time
 from typing import Any, Mapping
 
 try:
-    from .video_review_harness import map_refinement_time, map_review_decisions, map_video_time
+    from pipeline.validation.video_review_harness import (
+        map_refinement_time,
+        map_review_decisions,
+        map_video_time,
+    )
 except ImportError:  # Direct script execution.
     from video_review_harness import map_refinement_time, map_review_decisions, map_video_time
 

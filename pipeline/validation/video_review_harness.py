@@ -25,12 +25,17 @@ from typing import Any, Mapping, Sequence
 import cv2
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
-_PIPELINE_SRC = _REPO_ROOT / "pipeline" / "src"
+_PIPELINE_SRC = _REPO_ROOT / "."
 if str(_PIPELINE_SRC) not in sys.path:
     sys.path.insert(0, str(_PIPELINE_SRC))
 
-from smartcampus.runtime.recording_sessions import PASSAGE_BOTTOM_CONTACT_RATIO, REVIEW_SUMMARY_VERSION, build_recording_review_summary, passage_review_windows
-from smartcampus.runtime.recording_sidecars import open_jsonl_text, samples_path
+from pipeline.production.recording.writer import (
+    PASSAGE_BOTTOM_CONTACT_RATIO,
+    REVIEW_SUMMARY_VERSION,
+    build_recording_review_summary,
+    passage_review_windows,
+)
+from pipeline.production.recording.sidecars import open_jsonl_text, samples_path
 
 
 PACKAGE_FILENAME = "package.json"

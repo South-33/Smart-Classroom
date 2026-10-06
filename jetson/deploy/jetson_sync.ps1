@@ -125,8 +125,8 @@ function Test-SyncSourceAllowed {
     }
     if ($WithGit -and ($path -eq ".git" -or $path.StartsWith(".git/"))) { return $true }
     if ($WithModels) {
-        if ($path.StartsWith("pipeline/src/smartcampus/person/models/")) { return $true }
-        if ($path.StartsWith("pipeline/src/smartcampus/face/models/")) { return $true }
+        if ($path.StartsWith("pipeline/production/detection/models/")) { return $true }
+        if ($path.StartsWith("pipeline/production/recognition/models/")) { return $true }
         if (-not $path.Contains("/") -and $path -match '\.(engine|onnx|pt)$') { return $true }
     }
     if ($WithDataModels -and $path.StartsWith("data/models/")) { return $true }
@@ -175,6 +175,7 @@ function Test-SyncExcluded {
     # copy and never let rsync --delete remove the Jetson copy.
     if ($path -match '(^|/)\.env($|\.)') { return $true }
     if ($path -like "*.pyc" -or $path -like "*.ps1") { return $true }
+    if ($path -match '(^|/)(output|tmp|experiment|node_modules|target)(/|$)') { return $true }
     if (-not $WithTests -and ($path -match '(^|/)tests?(/|$)' -or $path -match '(^|/)test_[^/]+\.py$')) {
         return $true
     }
@@ -221,8 +222,9 @@ function Test-SyncExcluded {
 
     if (-not $WithGit -and $dirPath.StartsWith(".git/")) { return $true }
     if (-not $WithModels) {
-        if ($dirPath.StartsWith("pipeline/src/smartcampus/person/models/")) { return $true }
-        if ($dirPath.StartsWith("pipeline/src/smartcampus/face/models/")) { return $true }
+        if ($dirPath.StartsWith("pipeline/production/detection/models/")) { return $true }
+        if ($dirPath.StartsWith("pipeline/production/pose/models/")) { return $true }
+        if ($dirPath.StartsWith("pipeline/production/recognition/models/")) { return $true }
         if (-not $path.Contains("/") -and $path -match '\.(engine|onnx|pt)$') { return $true }
     }
 
@@ -470,6 +472,14 @@ try {
         "/.codex/",
         "/.venv/",
         "/output/",
+        "**/output/**",
+        "**/tmp/**",
+        "**/experiment/**",
+        "**/data/**",
+        "**/node_modules/**",
+        "**/target/**",
+        "/pipeline/src/smartcampus/person/models/",
+        "/pipeline/src/smartcampus/face/models/",
         "/*.engine",
         "/*.engine.json",
         "/*.onnx",
@@ -494,8 +504,9 @@ try {
     }
     if (-not $WithGit) { $deleteProtect += "/.git/" }
     if (-not $WithModels) {
-        $deleteProtect += "/pipeline/src/smartcampus/person/models/"
-        $deleteProtect += "/pipeline/src/smartcampus/face/models/"
+        $deleteProtect += "/pipeline/production/detection/models/"
+        $deleteProtect += "/pipeline/production/pose/models/"
+        $deleteProtect += "/pipeline/production/recognition/models/"
     }
     if (-not ($WithDataModels -or $WithDataBenchmarks -or $WithDataJobs)) {
         $deleteProtect += "/data/"

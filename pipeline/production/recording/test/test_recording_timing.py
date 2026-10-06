@@ -1,0 +1,199 @@
+from __future__ import annotations
+
+from types import SimpleNamespace
+
+import pytest
+
+from pipeline.production.recording.timing import (
+    build_timing_summary,
+    capture_clock_anchor,
+    select_timing_sample,
+    timing_row,
+)
+
+
+def _frame(
+    slot: str,
+    captured_ns: int,
+    published_ns: int | None = None,
+    *,
+    metadata: dict[str, str] | None = None,
+):
+    return SimpleNamespace(
+        slot_id=slot,
+        captured_at_ns=captured_ns,
+        published_at_ns=captured_ns + 1_000_000 if published_ns is None else published_ns,
+        metadata=dict(metadata or {}),
+    )
+
+
+ANCHOR = {
+    "wall_time": "2026-09-05T05:00:00.000+00:00",
+    "wall_unix_ns": "1788584400000000000",
+    "monotonic_ns": "100000000000",
+    "boot_id": "boot-a",
+}
+
+
+def test_clock_anchor_records_sync_provenance_fields() -> None:
+    anchor = capture_clock_anchor()
+
+    assert "wall_unix_ns" in anchor
+    assert "monotonic_ns" in anchor
+    assert "ntp_synchronized" in anchor
+    assert "timezone" in anchor
+
+
+def test_timing_rows_keep_source_wall_and_encoded_positions_separate() -> None:
+    row = timing_row(
+        sample_index=7,
+        video_index=7,
+        fps=2.0,
+        anchor=ANCHOR,
+        recorded_wall_ns=1_788_584_401_250_000_000,
+        recorded_monotonic_ns=101_250_000_000,
+        camera_a=_frame("A", 101_000_000_000),
+        camera_b=_frame("B", 101_020_000_000),
+    )
+
+    assert row["encoded_at_seconds"] == pytest.approx(3.5)
+    assert row["pair_source_offset_ms"] == pytest.approx(1020.0)
+    assert row["pair_skew_ms"] == pytest.approx(20.0)
+    assert row["recorded_monotonic_offset_ms"] == pytest.approx(1250.0)
+    assert row["wall_clock_error_ms"] == pytest.approx(0.0)
+    assert row["pairing_quality"] == "legacy_latest"
+
+
+def test_timing_rows_persist_engine_dispatch_pair_provenance() -> None:
+    common = {"engine_run_id": "run-a", "dispatch_id": "run-a:42"}
+    row = timing_row(
+        sample_index=0,
+        video_index=0,
+        fps=10.0,
+        anchor=ANCHOR,
+        recorded_wall_ns=1_788_584_400_100_000_000,
+        recorded_monotonic_ns=100_100_000_000,
+        camera_a=_frame(
+            "A",
+            100_080_000_000,
+            metadata={**common, "frame_key": "run-a:A:11"},
+        ),
+        camera_b=_frame(
+            "B",
+            100_090_000_000,
+            metadata={**common, "frame_key": "run-a:B:17"},
+        ),
+    )
+
+    assert row["engine_run_id"] == "run-a"
+    assert row["dispatch_id"] == "run-a:42"
+    assert row["pairing_quality"] == "engine_dispatch"
+    assert row["cameras"]["A"]["frame_key"] == "run-a:A:11"
+    assert row["cameras"]["B"]["frame_key"] == "run-a:B:17"
+
+
+def test_coverage_starts_at_first_saved_source_and_exposes_real_missing_gap() -> None:
+    rows = [
+        {"sample_index": 0, "video_index": 0, "pair_source_offset_ms": 2000.0, "wall_clock_error_ms": 0.0},
+        {"sample_index": 1, "video_index": 1, "pair_source_offset_ms": 2500.0, "wall_clock_error_ms": 0.0},
+        {"sample_index": 2, "video_index": 2, "pair_source_offset_ms": 5000.0, "wall_clock_error_ms": 0.0},
+    ]
+
+    summary = build_timing_summary(rows, anchor=ANCHOR, fps=2.0)
+
+    assert summary["coverage_started_at"] == "2026-09-05T05:00:02.000+00:00"
+    assert summary["coverage_duration_seconds"] == pytest.approx(3.5)
+    assert summary["coverage_intervals"] == [
+        {"start_seconds": 0.0, "end_seconds": 1.0},
+        {"start_seconds": 3.0, "end_seconds": 3.5},
+    ]
+    assert summary["coverage_gaps"] == [
+        {
+            "start_seconds": 1.0,
+            "end_seconds": 3.0,
+            "duration_seconds": 2.0,
+            "reason": "missing_samples",
+        }
+    ]
+
+
+def test_sparse_background_cadence_is_continuous_at_its_declared_rate() -> None:
+    rows = [
+        {"sample_index": 0, "video_index": 0, "pair_source_offset_ms": 0.0, "wall_clock_error_ms": 0.0},
+        {"sample_index": 1, "video_index": 1, "pair_source_offset_ms": 500.0, "wall_clock_error_ms": 0.0},
+        {"sample_index": 2, "video_index": 2, "pair_source_offset_ms": 1000.0, "wall_clock_error_ms": 0.0},
+    ]
+
+    summary = build_timing_summary(rows, anchor=ANCHOR, fps=2.0)
+
+    assert summary["coverage_intervals"] == [{"start_seconds": 0.0, "end_seconds": 1.5}]
+    assert summary["coverage_gaps"] == []
+
+
+def test_wall_clock_correction_is_flagged_but_does_not_rewrite_source_time() -> None:
+    rows = [
+        {"sample_index": 0, "video_index": 0, "pair_source_offset_ms": 0.0, "wall_clock_error_ms": 0.0},
+        {"sample_index": 1, "video_index": 1, "pair_source_offset_ms": 1000.0, "wall_clock_error_ms": -900.0},
+    ]
+
+    summary = build_timing_summary(rows, anchor=ANCHOR, fps=1.0)
+
+    assert summary["coverage_duration_seconds"] == pytest.approx(2.0)
+    assert summary["wall_clock_adjusted"] is True
+    assert summary["max_wall_clock_error_ms"] == pytest.approx(900.0)
+
+
+def test_wall_mapping_uses_first_saved_sample_after_pre_capture_clock_step() -> None:
+    rows = [
+        {"sample_index": 0, "video_index": 0, "pair_source_offset_ms": 2000.0, "wall_clock_error_ms": 1000.0},
+        {"sample_index": 1, "video_index": 1, "pair_source_offset_ms": 3000.0, "wall_clock_error_ms": 1000.0},
+    ]
+
+    summary = build_timing_summary(rows, anchor=ANCHOR, fps=1.0)
+
+    assert summary["coverage_started_at"] == "2026-09-05T05:00:03.000+00:00"
+    assert summary["coverage_duration_seconds"] == pytest.approx(2.0)
+    assert summary["wall_mapping_source"] == "first_saved_sample"
+
+
+def test_selection_uses_source_time_and_ignores_truncated_video_tail() -> None:
+    rows = [
+        {
+            "sample_index": 0,
+            "video_index": 0,
+            "encoded_at_seconds": 0.0,
+            "pair_source_offset_ms": 2000.0,
+            "pair_skew_ms": 5.0,
+            "cameras": {"A": {"source_offset_ms": 1995.0}},
+        },
+        {
+            "sample_index": 1,
+            "video_index": 1,
+            "encoded_at_seconds": 0.5,
+            "pair_source_offset_ms": 2500.0,
+            "pair_skew_ms": 6.0,
+            "cameras": {"A": {"source_offset_ms": 2494.0}},
+        },
+        {
+            "sample_index": 2,
+            "video_index": 2,
+            "encoded_at_seconds": 1.0,
+            "pair_source_offset_ms": 5000.0,
+            "pair_skew_ms": 7.0,
+            "cameras": {"A": {"source_offset_ms": 4993.0}},
+        },
+    ]
+
+    selected = select_timing_sample(
+        rows,
+        requested_at_seconds=3.0,
+        slot="A",
+        frame_count=2,
+    )
+
+    assert selected is not None
+    assert selected.sample_index == 1
+    assert selected.video_index == 1
+    assert selected.at_seconds == pytest.approx(0.5)
+    assert selected.camera_at_seconds == pytest.approx(0.494)
+    assert selected.encoded_at_seconds == pytest.approx(0.5)

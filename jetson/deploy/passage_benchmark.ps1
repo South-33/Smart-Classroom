@@ -12,7 +12,7 @@ Use it when you want Jetson evidence without changing the live pilot. Its output
 off-path benchmark evidence, not a live-service result.
 
 .EXAMPLE
-.\dev.ps1 jetson passage-benchmark -Output output/passage/jetson/candidate.json --scene-crossing-model pipeline/src/smartcampus/passage/scene_crossing_p048_lived_in_goal_worlds.pt --scale 0.02
+.\dev.ps1 jetson passage-benchmark -Output output/passage/jetson/candidate.json --scene-crossing-model pipeline/passage/scene_crossing_p048_lived_in_goal_worlds.pt --scale 0.02
 #>
 param(
     [string]$Output,
@@ -34,7 +34,7 @@ if ($EvaluationArgs -contains "--report") {
 if ($EvaluationArgs.Count -eq 1 -and $EvaluationArgs[0] -in @("help", "--help", "-h")) {
     Write-Host "Jetson off-path Passage benchmark"
     Write-Host "  .\\dev.ps1 jetson passage-benchmark -Output output/passage/jetson/candidate.json --scene-crossing-model <model> [synthetic evaluator args]"
-    Write-Host "  Internally stages smartcampus.passage.training.synthetic_runtime_evaluation; it is not a separate public Passage command."
+    Write-Host "  Internally stages pipeline.passage.training.synthetic_runtime_evaluation; it is not a separate public Passage command."
     Write-Host "  Current source is staged under /tmp; live checkout and services are untouched."
     return
 }
@@ -64,7 +64,7 @@ if (-not (Test-Path -LiteralPath $modelPath -PathType Leaf)) {
 $modelRelative = $modelPath.Substring($rootPrefix.Length).Replace("\", "/")
 $EvaluationArgs[$modelIndex + 1] = $modelRelative
 $extraModel = @()
-if (-not $modelRelative.StartsWith("pipeline/src/smartcampus/", [StringComparison]::OrdinalIgnoreCase)) {
+if (-not $modelRelative.StartsWith("pipeline/", [StringComparison]::OrdinalIgnoreCase)) {
     $extraModel = @($modelRelative)
 }
 
@@ -101,16 +101,17 @@ try {
     # Native pedestrian simulation belongs on the development host. Replay the
     # exact generated observations on ARM, without installing training tools.
     $localPython = Join-Path $repoRoot ".venv/Scripts/python.exe"
-    & $localPython -m smartcampus.passage.training.synthetic_runtime_evaluation @EvaluationArgs `
+    & $localPython -m pipeline.passage.training.synthetic_runtime_evaluation @EvaluationArgs `
         --prepare-only $preparedPath --report $outputPath
     if ($LASTEXITCODE -ne 0) { throw "Could not prepare the synthetic Passage benchmark observations." }
     Push-Location $repoRoot
     try {
         & tar -czf $archive `
-            --exclude="pipeline/src/smartcampus/face/models" `
-            --exclude="pipeline/src/smartcampus/person/models" `
+            --exclude="pipeline/production/recognition/models" `
+            --exclude="pipeline/production/detection/models" `
             --exclude="*/__pycache__" `
-            pipeline/src/smartcampus `
+            pipeline/production `
+            pipeline/passage `
             pipeline/validation/reconstructions `
             $preparedRelative `
             config.json `
@@ -140,7 +141,7 @@ try {
         "mkdir -p $(Quote-BashArgument $remoteStage)",
         "tar -xzf $(Quote-BashArgument $remoteArchive) -C $(Quote-BashArgument $remoteStage)",
         "cd $(Quote-BashArgument $remoteStage)",
-        "PYTHONPATH=$(Quote-BashArgument "$remoteStage/pipeline/src") nice -n $Nice $(Quote-BashArgument $remotePython) -m smartcampus.passage.training.synthetic_runtime_evaluation $($quotedArgs -join ' ') --prepared-dataset $(Quote-BashArgument $preparedRelative) --report $(Quote-BashArgument $remoteReport)"
+        "PYTHONPATH=$(Quote-BashArgument "$remoteStage/.") nice -n $Nice $(Quote-BashArgument $remotePython) -m pipeline.passage.training.synthetic_runtime_evaluation $($quotedArgs -join ' ') --prepared-dataset $(Quote-BashArgument $preparedRelative) --report $(Quote-BashArgument $remoteReport)"
     ) -join "`n"
     Invoke-JetsonSshScript -ScriptText $command -FailureMessage "Off-path Passage benchmark failed"
 

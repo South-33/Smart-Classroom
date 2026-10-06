@@ -12,7 +12,7 @@ import time
 
 
 ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_MODEL = ROOT / "pipeline/src/smartcampus/face/models/minifasnetv2.onnx"
+DEFAULT_MODEL = ROOT / "pipeline/production/recognition/models/minifasnetv2.onnx"
 DEFAULT_ENGINE = ROOT / "minifasnetv2_fp16.engine"
 MAX_BATCH = 6
 

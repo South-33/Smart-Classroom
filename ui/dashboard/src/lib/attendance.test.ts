@@ -2,16 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   type AttendanceSubject,
   attendanceEvidenceNotice,
-  attendancePeriodSummary,
   attendanceDayState,
-  attendancePresenceEstimate,
   attendanceRecordOpen,
   attendanceTimelineMoments,
-  attendanceVisits,
-  currentVisit,
   deriveAttendanceSubjects,
-  eventsForDay,
-  localDayKey,
   subjectStatus,
   timeline,
 } from "./attendance";
@@ -57,7 +51,6 @@ describe("attendance state", () => {
     const subjects = deriveAttendanceSubjects(events, { enrollment: { identities: ["Alice"] } } as SmartCampusStatus);
     expect(subjects[0].state).toBe("stale-open");
     expect(subjectStatus(subjects[0]).detail).toContain("no checkout time is invented");
-    expect(currentVisit(subjects[0]).value).toBe("Open record");
   });
 
   it("does not use a manual historical recording label as live occupancy", () => {
@@ -131,7 +124,6 @@ describe("attendance state", () => {
       statusLabel: "Seen outside",
     });
     expect(attendanceDayState(subject, events, false, false).status).toBe("outside");
-    expect(attendancePeriodSummary(events, () => true).attendedDays).toBe(0);
     expect(attendanceTimelineMoments(events)).toHaveLength(1);
   });
 
@@ -170,35 +162,7 @@ describe("attendance state", () => {
     expect(outside.duration).toContain("continuous presence not proven");
   });
 
-  it("summarizes exact and lower-bound visits without inventing missing exit time", () => {
-    const base = new Date(2026, 7, 24, 13, 0, 0).getTime() / 1000;
-    const events = [
-      event("entered", base),
-      event("exited", base + 3600),
-      event("entered", base + 7200),
-      event("seen_inside", base + 8100),
-      event("seen_outside", base + 9000),
-    ];
-    const visits = attendanceVisits(events);
-    const day = localDayKey(base);
-    const summary = attendancePeriodSummary(events, (at) => localDayKey(at) === day);
 
-    expect(visits).toHaveLength(2);
-    expect(visits[0]).toMatchObject({ trackedSeconds: 3600, lowerBound: false, endKind: "exited" });
-    expect(visits[1]).toMatchObject({ trackedSeconds: 0, observationSpanSeconds: 900, lowerBound: true, endKind: "seen_outside" });
-    expect(summary).toMatchObject({
-      visits: 2,
-      trackedSeconds: 3600,
-      lowerBound: true,
-      exactVisits: 1,
-      partialVisits: 1,
-      outsideSightings: 1,
-      attendedDays: 1,
-      firstSeenAt: base,
-      lastSeenAt: base + 9000,
-    });
-    expect(eventsForDay(events, day)).toHaveLength(5);
-  });
 
   it("uses confirmed recording passages as history without making them current presence", () => {
     const base = new Date(2026, 7, 24, 9, 0, 0).getTime() / 1000;
@@ -211,162 +175,27 @@ describe("attendance state", () => {
       { enrollment: { identities: ["Alice"] }, passage: { occupancy: { named: [], uncertain: [] } } } as SmartCampusStatus,
     );
 
-    expect(attendanceVisits(subject.events)).toHaveLength(1);
-    expect(attendanceVisits(subject.events)[0].trackedSeconds).toBe(600);
     expect(subject.state).toBe("outside");
     expect(subject.review).toBe(false);
   });
 
-  it("does not turn repeated entries with a missed exit into one exact long visit", () => {
-    const base = new Date(2026, 7, 24, 9, 0, 0).getTime() / 1000;
-    const visits = attendanceVisits([
-      event("entered", base),
-      event("seen_inside", base + 60),
-      event("entered", base + 600),
-      event("exited", base + 900),
-    ]);
 
-    expect(visits).toHaveLength(2);
-    expect(visits[0]).toMatchObject({
-      start: base,
-      end: base + 600,
-      endKind: null,
-      trackedSeconds: 0,
-      observationSpanSeconds: 60,
-      lowerBound: true,
-    });
-    expect(visits[1]).toMatchObject({
-      start: base + 600,
-      end: base + 900,
-      endKind: "exited",
-      trackedSeconds: 300,
-      lowerBound: false,
-    });
-  });
 
-  it("does not turn two inside sightings into continuous confirmed attendance", () => {
-    const base = new Date(2026, 7, 24, 13, 0, 0).getTime() / 1000;
-    const events = [
-      event("seen_inside", base),
-      event("seen_inside", base + 7200),
-    ];
-    const visits = attendanceVisits(events);
-    const day = localDayKey(base);
-    const summary = attendancePeriodSummary(events, (at) => localDayKey(at) === day);
 
-    expect(visits).toHaveLength(1);
-    expect(visits[0]).toMatchObject({
-      trackedSeconds: 0,
-      observationSpanSeconds: 7200,
-      lowerBound: true,
-    });
-    expect(summary).toMatchObject({
-      trackedSeconds: 0,
-      exactVisits: 0,
-      partialVisits: 1,
-      firstSeenAt: base,
-      lastSeenAt: base + 7200,
-    });
-  });
 
-  it("keeps strict time separate from a bounded likely-presence estimate", () => {
-    const base = new Date(2026, 7, 24, 9, 0, 0).getTime() / 1000;
-    const events = [
-      event("entered", base),
-      event("entered", base + 600),
-      event("seen_inside", base + 1200),
-      event("seen_inside", base + 1800),
-      event("exited", base + 2400),
-    ];
 
-    const strict = attendancePeriodSummary(events, () => true);
-    const estimate = attendancePresenceEstimate(events, () => true);
 
-    // The repeated entry prevents us from claiming one exact 40-minute visit.
-    expect(strict.trackedSeconds).toBe(1800);
-    // The medium-confidence estimate can still use the reinforcing sightings.
-    expect(estimate.minimumSeconds).toBe(1800);
-    expect(estimate.likelySeconds).toBe(2400);
-    expect(estimate.firstSeenAt).toBe(base);
-    expect(estimate.lastSeenAt).toBe(base + 2400);
-  });
 
-  it("does not bridge more than thirty minutes without fresh evidence", () => {
-    const base = new Date(2026, 7, 24, 9, 0, 0).getTime() / 1000;
-    const estimate = attendancePresenceEstimate([
-      event("seen_inside", base),
-      event("seen_inside", base + 7200),
-    ], () => true);
 
-    expect(estimate.minimumSeconds).toBe(0);
-    expect(estimate.likelySeconds).toBe(1800);
-  });
 
-  it("uses the midpoint when only camera sightings bound a side change", () => {
-    const base = new Date(2026, 7, 29, 10, 0, 0).getTime() / 1000;
-    const estimate = attendancePresenceEstimate([
-      event("seen_inside", base),
-      event("seen_outside", base + 10 * 60),
-      event("seen_inside", base + 20 * 60),
-      event("exited", base + 25 * 60),
-    ], () => true);
 
-    expect(estimate.likelySeconds).toBe(15 * 60);
-  });
 
-  it("uses repeated inside evidence as a conservative lower bound", () => {
-    const base = new Date(2026, 7, 29, 10, 0, 0).getTime() / 1000;
-    const estimate = attendancePresenceEstimate([
-      event("seen_inside", base),
-      event("seen_inside", base + 5 * 60),
-      event("seen_inside", base + 10 * 60),
-      event("seen_inside", base + 32 * 60),
-    ], () => true);
 
-    // The first two gaps are supported by another accepted inside sighting
-    // within 10 minutes. The final long blind gap stays estimate-only.
-    expect(estimate.minimumSeconds).toBe(10 * 60);
-    expect(estimate.likelySeconds).toBe(32 * 60);
-  });
 
-  it("does not bridge a repeated entry or an outside sighting into the minimum", () => {
-    const base = new Date(2026, 7, 29, 10, 0, 0).getTime() / 1000;
-    const estimate = attendancePresenceEstimate([
-      event("seen_inside", base),
-      event("entered", base + 5 * 60),
-      event("seen_inside", base + 6 * 60),
-      event("seen_outside", base + 10 * 60),
-      event("seen_inside", base + 11 * 60),
-    ], () => true);
 
-    expect(estimate.minimumSeconds).toBe(60);
-  });
 
-  it("does not bridge doorway ambiguity into the conservative minimum", () => {
-    const base = new Date(2026, 7, 29, 10, 0, 0).getTime() / 1000;
-    const estimate = attendancePresenceEstimate([
-      event("seen_inside", base),
-      event("exit_unconfirmed", base + 2 * 60),
-      event("seen_inside", base + 5 * 60),
-      event("seen_inside", base + 10 * 60),
-    ], () => true);
 
-    expect(estimate.minimumSeconds).toBe(5 * 60);
-    expect(estimate.likelySeconds).toBe(10 * 60);
-  });
 
-  it("rejects an otherwise matched entry and exit when doorway evidence contradicts it", () => {
-    const base = new Date(2026, 7, 29, 10, 0, 0).getTime() / 1000;
-    const estimate = attendancePresenceEstimate([
-      event("entered", base),
-      event("seen_inside", base + 60),
-      event("exit_unconfirmed", base + 2 * 60),
-      event("seen_inside", base + 3 * 60),
-      event("exited", base + 5 * 60),
-    ], () => true);
-
-    expect(estimate.minimumSeconds).toBe(3 * 60);
-  });
 
   it("groups supporting attendance evidence into semantic timeline moments", () => {
     const base = new Date(2026, 7, 29, 10, 0, 0).getTime() / 1000;

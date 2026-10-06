@@ -8,8 +8,8 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-import validation.measure_pipeline_capacity as pipeline_capacity
-from validation.measure_pipeline_capacity import (
+import pipeline.validation.measure_pipeline_capacity as pipeline_capacity
+from pipeline.validation.measure_pipeline_capacity import (
     _distribute_boxes,
     _grid_boxes,
     adaface_chunk_plan,

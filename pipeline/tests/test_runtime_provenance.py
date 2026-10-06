@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from smartcampus.runtime_provenance import (
+from pipeline.production.runtime_provenance import (
     ArtifactSpec,
     build_runtime_provenance,
     build_source_manifest,
@@ -10,14 +10,14 @@ from smartcampus.runtime_provenance import (
 )
 
 
-def test_relevant_source_change_changes_digest_but_output_does_not(tmp_path: Path) -> None:
-    package = tmp_path / "pipeline" / "src" / "smartcampus"
+def test_source_manifest_excludes_trials_and_tracks_runtime_changes(tmp_path: Path) -> None:
+    package = tmp_path / "pipeline" / "production"
     package.mkdir(parents=True)
     source = package / "recognition.py"
     source.write_text("VALUE = 1\n", encoding="utf-8")
     tracker = package / "person.yaml"
     tracker.write_text("tracker_type: tracktrack\n", encoding="utf-8")
-    output = tmp_path / "output" / "report.json"
+    output = package / "experiment" / "trial.py"
     output.parent.mkdir()
     output.write_text("one", encoding="utf-8")
 

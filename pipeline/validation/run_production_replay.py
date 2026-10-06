@@ -32,34 +32,34 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parents[2]
 PIPELINE_ROOT = ROOT / "pipeline"
-SRC = PIPELINE_ROOT / "src"
+SRC = ROOT
 for path in (ROOT, PIPELINE_ROOT, SRC):
     if str(path) not in sys.path:
         sys.path.insert(0, str(path))
 
-from smartcampus.runtime_env import configure_inference_process_environment  # noqa: E402
+from pipeline.production.runtime_env import configure_inference_process_environment  # noqa: E402
 
 configure_inference_process_environment()
 
 import cv2  # noqa: E402
-from smartcampus.runtime.backends import create_face_embedder, create_person_tracker  # noqa: E402
-from smartcampus.face.anti_spoof import MiniFasRunner  # noqa: E402
-from smartcampus.face.pose_face_crop import (  # noqa: E402
+from pipeline.production.backends import create_face_embedder, create_person_tracker  # noqa: E402
+from pipeline.production.recognition.anti_spoof import MiniFasRunner  # noqa: E402
+from pipeline.production.recognition.pose_face_crop import (
     PoseFaceCalibration,
     PoseKeypointFaceEmbedder,
 )
-from smartcampus.person.ultralytics_batched import BatchedPersonTracker  # noqa: E402
-from smartcampus.person.ultralytics_tracker import (  # noqa: E402
+from pipeline.production.tracking.tracker import BatchedPersonTracker  # noqa: E402
+from pipeline.production.detection.prepare import (
     prepare_detector_frame,
     prepare_detector_frame_for_shape,
 )
-from smartcampus.config import (  # noqa: E402
+from pipeline.production.config import (
     available_runtime_artifact,
     load_config,
     preferred_runtime_artifact,
 )
-from smartcampus.pipeline_contract import tracker_config_matches_contract  # noqa: E402
-from smartcampus.runtime.inference_batch import (  # noqa: E402
+from pipeline.production.pipeline_contract import tracker_config_matches_contract  # noqa: E402
+from pipeline.production.inference_batch import (
     DEFERRED_ANTI_SPOOF_BATCH_SIZE,
     DEFERRED_RECOGNITION_BATCH_SIZE,
     PRODUCTION_BATCH_EXECUTION_CONTRACT,
@@ -72,21 +72,18 @@ from smartcampus.runtime.inference_batch import (  # noqa: E402
     sha256_file,
     validate_model_batch_contract,
 )
-from smartcampus.runtime_provenance import (  # noqa: E402
-    ArtifactSpec,
-    build_runtime_provenance,
-)
-from smartcampus.config import load_production_config  # noqa: E402
-from smartcampus.runtime.recognition import RecognitionPipeline  # noqa: E402
-from smartcampus.timing_trace import stage_marker  # noqa: E402
-from smartcampus.face.identity import EnrollmentRegistry, EnrollmentStore  # noqa: E402
-from smartcampus.jetson_performance import (  # noqa: E402
+from pipeline.production.runtime_provenance import ArtifactSpec, build_runtime_provenance
+from pipeline.production.config import load_production_config  # noqa: E402
+from pipeline.production.recognition.live import RecognitionPipeline  # noqa: E402
+from pipeline.production.timing_trace import stage_marker  # noqa: E402
+from pipeline.production.recognition.identity import EnrollmentRegistry, EnrollmentStore  # noqa: E402
+from pipeline.production.jetson_performance import (
     DEFAULT_HELPER,
     HELPER_ENV,
     JetsonPerformanceLease,
     is_jetson,
 )
-from smartcampus.system_resources import (  # noqa: E402
+from pipeline.production.system_resources import (
     jetson_clock_snapshot,
     jetson_power_snapshot,
     jetson_thermal_snapshot,
@@ -829,7 +826,7 @@ def _runtime_metadata(
 ) -> dict[str, object]:
     model_config = config.model
     model_path = Path(str(model_config.adaface_model_path))
-    shared_execution_module = SRC / "smartcampus" / "runtime" / "inference_batch.py"
+    shared_execution_module = SRC / "pipeline" / "production" / "inference_batch.py"
     has_full_runtime_contract = bool(
         production_config is not None
         and anti_spoof_policy is not None
@@ -928,7 +925,7 @@ def _runtime_metadata(
         artifact_specs.append(ArtifactSpec(name, manifest_path, required=bool(required)))
 
     runtime_provenance = build_runtime_provenance(
-        source_root=SRC / "smartcampus",
+        source_root=ROOT / "pipeline",
         repo_root=ROOT,
         extra_source_files=(Path(__file__).resolve(),),
         artifacts=artifact_specs,
@@ -955,7 +952,7 @@ def _runtime_metadata(
         "face_detector_resident": getattr(source_embedder, "detector", None) is not None,
         "benchmark_source_sha256": _file_sha256(Path(__file__).resolve()),
         "production_adapter_source_sha256": _file_sha256(
-            SRC / "smartcampus" / "runtime" / "engine.py"
+            SRC / "pipeline" / "production" / "engine.py"
         ),
         "shared_execution_module_sha256": _file_sha256(shared_execution_module),
         "runtime_provenance": runtime_provenance,
@@ -1818,7 +1815,7 @@ def _create_replay_person_tracker(
     if not tracker_config_matches_contract(config.model.tracker):
         # Alternate associations belong to an explicit offline experiment.
         from pipeline.experiments.vision.tracker_comparison import ComparisonPersonTracker
-        from smartcampus.runtime.backends import attach_pose
+        from pipeline.production.backends import attach_pose
 
         base = ComparisonPersonTracker(
             model_name=preferred_runtime_artifact(config.model.yolo_model, config.model.yolo_engine_path),

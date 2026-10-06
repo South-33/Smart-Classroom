@@ -4,7 +4,7 @@ from pathlib import Path
 from types import SimpleNamespace
 import time
 
-from smartcampus import jetson_performance
+from pipeline.production import jetson_performance
 
 
 def test_non_jetson_does_not_invoke_helper(monkeypatch, tmp_path: Path) -> None:

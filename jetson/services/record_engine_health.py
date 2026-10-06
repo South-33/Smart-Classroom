@@ -24,7 +24,7 @@ DEFAULT_BACKUP_COUNT = 8
 def default_status_path() -> Path:
     shared_memory = Path("/dev/shm")
     if shared_memory.is_dir():
-        return shared_memory / "smartcampus" / "status.json"
+        return shared_memory / "pipeline" / "production" / "status.json"
     return Path(tempfile.gettempdir()) / "smartcampus-ipc" / "status.json"
 
 

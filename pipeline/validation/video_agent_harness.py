@@ -33,12 +33,18 @@ import cv2
 import numpy as np
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
-_PIPELINE_SRC = _REPO_ROOT / "pipeline" / "src"
+_PIPELINE_SRC = _REPO_ROOT / "."
 if str(_PIPELINE_SRC) not in sys.path:
     sys.path.insert(0, str(_PIPELINE_SRC))
 
-from smartcampus.runtime.recording_sidecars import open_jsonl_text
-from smartcampus.runtime.recording_sessions import PASSAGE_CONTACT_PAIR_SECONDS, REVIEW_LEASE_MARKER, REVIEW_SUMMARY_VERSION, passage_review_windows, build_recording_review_summary
+from pipeline.production.recording.sidecars import open_jsonl_text
+from pipeline.production.recording.writer import (
+    PASSAGE_CONTACT_PAIR_SECONDS,
+    REVIEW_LEASE_MARKER,
+    REVIEW_SUMMARY_VERSION,
+    passage_review_windows,
+    build_recording_review_summary,
+)
 
 VIDEO_NAMES = ("camera_a.mp4", "camera_b.mp4")
 DEFAULT_BATCH_SOURCE_BYTES = 96 * 1024 * 1024

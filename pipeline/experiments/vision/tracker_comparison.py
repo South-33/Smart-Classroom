@@ -1,7 +1,7 @@
 """Offline tracker comparisons. The live runtime never imports this module."""
 from __future__ import annotations
 
-from smartcampus.person.ultralytics_batched import BatchedPersonTracker
+from pipeline.production.tracking.tracker import BatchedPersonTracker
 
 
 class ComparisonPersonTracker(BatchedPersonTracker):
