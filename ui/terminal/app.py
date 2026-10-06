@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import logging
+import subprocess
 from pathlib import Path
 import sys
 import time
@@ -78,6 +79,13 @@ def run_terminal(
     }
     latest_sequences = {"A": -1, "B": -1}
     app = QApplication.instance() or QApplication(sys.argv)
+    if fullscreen and app.platformName() == "xcb":
+        # This display is an appliance. Disable X11 blanking once per session;
+        # preview clients only read its output and cannot keep it awake.
+        try:
+            subprocess.run(["xset", "s", "off", "-dpms"], check=True, timeout=3)
+        except (OSError, subprocess.SubprocessError):
+            logger.exception("Could not disable X11 display blanking")
     window = _TerminalWindow()
     window.setWindowTitle(WINDOW_NAME)
     window.setStyleSheet("background: black;")

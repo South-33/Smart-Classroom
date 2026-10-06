@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { apiGet, getLaunchConfig, setConnection, streamPreview } from "./api";
 
 const jsonResponse = (payload: unknown, init: ResponseInit = {}) =>
@@ -16,6 +16,8 @@ beforeEach(async () => {
   await setConnection(window.location.origin, "");
   vi.restoreAllMocks();
 });
+
+afterEach(() => vi.useRealTimers());
 
 it("uses the dashboard origin and persists only the access token", async () => {
   const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(jsonResponse({ ok: true }));
@@ -67,6 +69,26 @@ it("retries failed requests after the in-flight request is cleared", async () =>
   expect(fetchMock).toHaveBeenCalledTimes(2);
 });
 
+it("releases a stalled status request so polling can recover", async () => {
+  vi.useFakeTimers();
+  // Node's native timeout uses its own clock rather than Vitest's fake timers.
+  vi.spyOn(AbortSignal, "timeout").mockImplementation((ms) => {
+    const controller = new AbortController();
+    setTimeout(() => controller.abort(new DOMException("Timed out", "TimeoutError")), ms);
+    return controller.signal;
+  });
+  const fetchMock = vi.spyOn(globalThis, "fetch")
+    .mockImplementationOnce((_url, init) => new Promise((_resolve, reject) => {
+      init?.signal?.addEventListener("abort", () => reject(init.signal!.reason));
+    }))
+    .mockResolvedValueOnce(jsonResponse({ state: "running" }));
+  const assertion = expect(apiGet("/api/v1/status")).rejects.toThrow();
+  await vi.advanceTimersByTimeAsync(10_000);
+  await assertion;
+  expect(await apiGet("/api/v1/status")).toEqual({ state: "running" });
+  expect(fetchMock).toHaveBeenCalledTimes(2);
+});
+
 it("parses fragmented binary preview frames from one streaming request", async () => {
   const bytes = new Uint8Array(55);
   bytes.set([0x53, 0x43, 0x4a, 0x46, 2], 0);
@@ -103,4 +125,63 @@ it("parses fragmented binary preview frames from one streaming request", async (
   expect(frames).toHaveLength(1);
   expect(frames[0]).toMatchObject({ sequence: 7, frameIndex: 42, sourceAgeMs: 12 });
   expect(objectUrl).toHaveBeenCalledTimes(1);
+});
+
+it("cancels a stalled partial frame without aborting the viewer", async () => {
+  vi.useFakeTimers();
+  const cancelled = vi.fn();
+  const body = new ReadableStream<Uint8Array>({
+    start(controller) { controller.enqueue(new Uint8Array([0x53])); },
+    cancel: cancelled,
+  });
+  vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(body, {
+    headers: { "X-SmartCampus-Generation": "abcdef" },
+  }));
+  const viewer = new AbortController();
+  const result = streamPreview("A", viewer.signal, vi.fn());
+  const assertion = expect(result).rejects.toThrow("Preview stopped sending frames");
+  await vi.advanceTimersByTimeAsync(5_000);
+  await assertion;
+  expect(cancelled).toHaveBeenCalled();
+  expect(viewer.signal.aborted).toBe(false);
+});
+
+it("bounds the initial connection without cancelling the viewer", async () => {
+  vi.useFakeTimers();
+  vi.spyOn(globalThis, "fetch").mockImplementation((_url, init) => new Promise((_resolve, reject) => {
+    init?.signal?.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")));
+  }));
+  const viewer = new AbortController();
+  const assertion = expect(streamPreview("TERMINAL", viewer.signal, vi.fn()))
+    .rejects.toThrow("Preview stopped sending frames");
+  await vi.advanceTimersByTimeAsync(5_000);
+  await assertion;
+  expect(viewer.signal.aborted).toBe(false);
+});
+
+it("keeps a healthy stream open beyond the inactivity deadline", async () => {
+  vi.useFakeTimers();
+  const bytes = new Uint8Array(55);
+  bytes.set([0x53, 0x43, 0x4a, 0x46, 2]);
+  const view = new DataView(bytes.buffer);
+  view.setBigUint64(8, 1n);
+  view.setBigUint64(24, 1n);
+  view.setBigUint64(32, 1n);
+  view.setUint32(48, 3);
+  let source!: ReadableStreamDefaultController<Uint8Array>;
+  vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(new ReadableStream<Uint8Array>({
+    start(controller) { source = controller; },
+  }), { headers: { "X-SmartCampus-Generation": "abcdef" } }));
+  vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:preview");
+  const viewer = new AbortController();
+  const frames = vi.fn();
+  const result = streamPreview("A", viewer.signal, frames);
+  for (let i = 0; i < 3; i++) {
+    await vi.advanceTimersByTimeAsync(4_000);
+    source.enqueue(bytes);
+    await vi.advanceTimersByTimeAsync(0);
+  }
+  expect(frames).toHaveBeenCalledTimes(3);
+  viewer.abort();
+  await result;
 });

@@ -120,7 +120,8 @@ async function request(path: string, init: RequestInit = {}): Promise<Response> 
 export async function apiGet<T = JsonObject>(path: string): Promise<T> {
   let current = pendingGets.get(path);
   if (!current) {
-    current = request(path).then((response) => response.json() as Promise<T>);
+    current = request(path, { signal: AbortSignal.timeout(10_000) })
+      .then((response) => response.json() as Promise<T>);
     pendingGets.set(path, current);
     const ownedRequest = current;
     void current.finally(() => {
@@ -191,19 +192,37 @@ export async function streamPreview(
   signal: AbortSignal,
   onFrame: (packet: PreviewPacket) => void,
 ): Promise<void> {
-  const response = await request(`/api/v1/stream/${slot}`, {
-    signal,
-    headers: { Accept: "application/x-smartcampus-preview" },
-  });
-  const generation = response.headers.get("X-SmartCampus-Generation") ?? "";
-  if (!generation || !/^[0-9a-f]+$/i.test(generation)) {
-    throw new Error("Preview stream returned an invalid generation");
-  }
-  if (!response.body) throw new Error("Preview streaming is unavailable in this browser");
-
-  const bytes = new StreamBytes(response.body);
-  const started = performance.now();
+  const connection = new AbortController();
+  let bytes: StreamBytes | undefined;
+  let stalled = false;
+  let deadline: ReturnType<typeof setTimeout> | undefined;
+  const abort = () => {
+    connection.abort();
+    bytes?.cancel();
+  };
+  const armDeadline = () => {
+    clearTimeout(deadline);
+    deadline = setTimeout(() => {
+      stalled = true;
+      abort();
+    }, 5_000);
+  };
+  signal.addEventListener("abort", abort, { once: true });
+  if (signal.aborted) abort();
+  armDeadline();
   try {
+    const response = await request(`/api/v1/stream/${slot}`, {
+      signal: connection.signal,
+      headers: { Accept: "application/x-smartcampus-preview" },
+    });
+    const generation = response.headers.get("X-SmartCampus-Generation") ?? "";
+    if (!generation || !/^[0-9a-f]+$/i.test(generation)) {
+      throw new Error("Preview stream returned an invalid generation");
+    }
+    if (!response.body) throw new Error("Preview streaming is unavailable in this browser");
+
+    bytes = new StreamBytes(response.body);
+    const started = performance.now();
     while (!signal.aborted) {
       const header = await bytes.read(PREVIEW_HEADER_BYTES);
       if (
@@ -223,6 +242,7 @@ export async function streamPreview(
         throw new Error("Preview stream returned invalid frame metadata");
       }
       const jpeg = await bytes.read(jpegBytes);
+      armDeadline();
       onFrame({
         dataUrl: URL.createObjectURL(new Blob([Uint8Array.from(jpeg).buffer], { type: "image/jpeg" })),
         generation,
@@ -234,8 +254,14 @@ export async function streamPreview(
         requestMs: performance.now() - started,
       });
     }
+  } catch (reason) {
+    if (stalled) throw new Error("Preview stopped sending frames; reconnecting");
+    if (!signal.aborted) throw reason;
   } finally {
-    bytes.cancel();
+    clearTimeout(deadline);
+    signal.removeEventListener("abort", abort);
+    connection.abort();
+    bytes?.cancel();
   }
 }
 

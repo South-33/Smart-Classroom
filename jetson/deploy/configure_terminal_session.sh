@@ -68,6 +68,11 @@ pkill -x gsd-print-notifications 2>/dev/null || true
 # Do not allow generic OS notification banners on the physical terminal. The
 # terminal itself still shows SmartCampus state such as pipeline/camera faults.
 if command -v gsettings >/dev/null 2>&1; then
+  gsettings set org.gnome.desktop.session idle-delay 0
+  gsettings set org.gnome.desktop.screensaver lock-enabled false
+  gsettings set org.gnome.settings-daemon.plugins.power idle-dim false
+  gsettings set org.gnome.settings-daemon.plugins.power sleep-inactive-ac-type 'nothing'
+  gsettings set org.gnome.settings-daemon.plugins.power sleep-inactive-battery-type 'nothing'
   gsettings set com.ubuntu.update-notifier no-show-notifications true >/dev/null 2>&1 || true
   gsettings set org.gnome.software download-updates-notify false >/dev/null 2>&1 || true
   gsettings set org.gnome.desktop.notifications show-banners false >/dev/null 2>&1 || true

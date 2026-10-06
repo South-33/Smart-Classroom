@@ -53,11 +53,19 @@ so adding a viewer increases network/socket work but does not add another model
 owner or JPEG encoder. Status remains a cheap serial 1 Hz request and hidden
 pages stop their page-specific polling.
 
+The viewer reconnects when a stream delivers no complete frame for five seconds;
+stalled GET requests expire after ten seconds so polling can resume. The last image
+is marked as reconnecting rather than silently appearing live. Compare delivered
+frame gaps with engine frame counters before attributing a freeze to inference.
+
 LCD reads the physical X11 display in the remote service, on demand. One worker
 captures and encodes each screen image for all viewers; it never runs inference
 or rebuilds the terminal UI. Closing LCD stops capture after its short demand lease.
 The [device check](../jetson/receipts/lcd-stream-20261005.json) records readability,
 capture cost and simultaneous camera/LCD delivery.
+The fullscreen terminal disables X11 blanking at startup; the appliance session
+also disables desktop dimming and idle suspension. Screen capture is a reader,
+not a mechanism for keeping the physical display awake.
 
 ## Hot-path rules
 

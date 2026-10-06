@@ -50,6 +50,11 @@ The appliance normally runs:
 
 Only the engine may open production cameras or own live inference models. Everything else is a client.
 
+For a blank physical display with healthy services, check `xset q` in the terminal's
+X11 session and the GNOME power settings. `configure_terminal_session.sh` owns
+desktop idle behavior; the fullscreen terminal disables X11 blanking on startup.
+Opening dashboard LCD only reads the display and should not be needed to wake it.
+
 Useful service commands:
 
 ```bash
