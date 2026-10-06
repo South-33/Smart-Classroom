@@ -76,32 +76,3 @@ def test_rtmpose_batch_plan_uses_fixed_graph_sizes() -> None:
     assert RTMPoseCudaRunner._batch_plan(10) == (8, 2)
     assert RTMPoseCudaRunner._batch_plan(11) == (8, 2, 1)
     assert RTMPoseCudaRunner._batch_plan(16) == (8, 8)
-
-
-def test_topdown_tracker_accepts_an_injected_pose_runner() -> None:
-    class Base:
-        task = "detect"
-        trackers = []
-        tracker_type = "fasttrack"
-        frame_rates = (30, 30)
-        appearance_encoder = None
-
-    class PoseRunner:
-        backend_name = "yolo_pose_grid"
-        forensic_trace_enabled = False
-        last_timeline = None
-        last_preprocess_worker_timelines = []
-
-        def close(self) -> None:
-            pass
-
-    runner = PoseRunner()
-    tracker = TopDownPoseTracker(
-        Base(),
-        pose_runner=runner,
-        detect_every=1,
-        pose_schedule="all",
-    )
-
-    assert tracker.pose is runner
-    assert tracker.pose_backend == "yolo_pose_grid"

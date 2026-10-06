@@ -573,9 +573,9 @@ def _validate(config: AppConfig) -> None:
     # backends. Production startup applies the stricter canonical contract
     # before importing model code, so keeping these readers here does not make
     # them production-capable.
-    if model.topdown_pose_backend not in {"rtmpose", "yolo_pose_grid", "yolo_pose_frame"}:
+    if model.topdown_pose_backend not in {"rtmpose", "yolo_pose_frame"}:
         raise ValueError(
-            "model.topdown_pose_backend must be 'rtmpose', 'yolo_pose_grid', or 'yolo_pose_frame'"
+            "model.topdown_pose_backend must be 'rtmpose' or 'yolo_pose_frame'"
         )
     if len(model.topdown_pose_input) != 2 or min(model.topdown_pose_input) < 32:
         raise ValueError("model.topdown_pose_input must contain two values >= 32")
@@ -586,23 +586,11 @@ def _validate(config: AppConfig) -> None:
     if model.topdown_pose_cache_frames < 0:
         raise ValueError("model.topdown_pose_cache_frames must be >= 0")
     if (
-        model.topdown_pose_backend == "yolo_pose_grid"
-        and model.yolo_task == "detect"
-        and model.topdown_pose_model is None
-    ):
-        raise ValueError("model.topdown_pose_model is required for yolo_pose_grid")
-    if (
         model.topdown_pose_backend == "yolo_pose_frame"
         and model.yolo_task == "detect"
         and model.topdown_pose_model is None
     ):
         raise ValueError("model.topdown_pose_model is required for yolo_pose_frame")
-    if (
-        model.topdown_pose_backend == "yolo_pose_grid"
-        and model.topdown_pose_model is not None
-        and model.topdown_pose_input[0] != model.topdown_pose_input[1]
-    ):
-        raise ValueError("model.topdown_pose_input must be square for yolo_pose_grid")
     if model.topdown_pose_model is not None and model.yolo_task != "detect":
         raise ValueError("model.topdown_pose_model requires model.yolo_task='detect'")
     if model.face_backend != "adaface":

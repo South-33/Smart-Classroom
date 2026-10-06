@@ -34,6 +34,10 @@ Outside camera ---/             |
 
 The engine owns cameras, live inference, tracking state, recognition state, and the live status snapshot. The recorder, dashboard service, terminal UI, and telemetry are clients. They must not open cameras or load a second copy of the live models.
 
+Pose receives whole-camera tensors, never person-crop tiles or mosaics. Its boxes
+only associate landmarks to existing detector/SFSORT tracks; they never replace
+those boxes or create IDs. Face/PAD crops are extracted afterward from landmarks.
+
 ### Dashboard boundary
 
 The dashboard is one React/Vite browser-compatible app served from the existing
