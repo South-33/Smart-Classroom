@@ -1005,8 +1005,28 @@ def test_raw_detector_overlay_is_optional_and_does_not_modify_source(tmp_path: P
                 time.sleep(.01)
             assert frame_index in rendered
         assert not rendered[1].any() and not rendered[3].any()
-        np.testing.assert_array_equal(rendered[2][50, 20], [255, 255, 0])
+        np.testing.assert_array_equal(rendered[2][35, 20], [255, 255, 0])
+        np.testing.assert_array_equal(rendered[2][50, 20], [0, 0, 0])
         assert not source.any()
+    finally:
+        publisher.close()
+
+
+def test_diagnostics_distinguishes_same_id_recovery_from_new_visible_id(tmp_path: Path) -> None:
+    publisher = PreviewPublisher(("A", "B"), ipc_dir=tmp_path)
+    def item(frame, active, lost=(), slot="A"):
+        return PreviewItem(slot, frame, float(frame), np.zeros((100, 100, 3), dtype=np.uint8),
+                           tuple(SimpleNamespace(track_id=track_id) for track_id in active),
+                           tracker_lost_ids=lost)
+    try:
+        assert "IDs 3" in publisher._diagnostic_lines(item(1, [3]))[0]
+        assert "DISAPPEARED ID 3" in publisher._diagnostic_lines(item(2, [], [3]))[-1]
+        assert "RECOVERED same ID 3" in publisher._diagnostic_lines(item(3, [3]))[-1]
+        publisher._diagnostic_lines(item(4, [], [3]))
+        assert "NEW visible ID 4" in publisher._diagnostic_lines(item(5, [4], [3]))[-1]
+        assert len(publisher._diagnostic_lines(item(6, [4], [3]))) == 3
+        assert len(publisher._diagnostic_lines(item(7, [4], slot="B"))) == 1
+        assert len(publisher._diagnostic_lines(item(20, [4], [3]))) == 1
     finally:
         publisher.close()
 
@@ -1374,6 +1394,38 @@ def test_preview_label_shows_only_identity_name() -> None:
 
     assert _preview_label(known) == "Alice"
     assert _preview_label(unknown) is None
+
+
+def test_diagnostics_names_scores_and_geometry_stay_distinct(monkeypatch) -> None:
+    import cv2
+
+    snapshot = SimpleNamespace(
+        pose_keypoints=None, bbox=(40, 150, 160, 300), is_known=True,
+        label="Test Person", track_id=3, confidence=.87,
+        candidate_score=.67, candidate_margin=.08, match_frame_index=99,
+        pad_status="live", pad_live_score=.98,
+        association_cost=.12, association_margin=None,
+    )
+    texts = []
+    original_put_text = cv2.putText
+    def capture(image, text, *args, **kwargs):
+        texts.append(text)
+        return original_put_text(image, text, *args, **kwargs)
+    monkeypatch.setattr(cv2, "putText", capture)
+    frame = np.zeros((360, 640, 3), dtype=np.uint8)
+
+    rendered = annotate_preview(frame, (snapshot,), scale=1, show_diagnostics=True)
+    assert "ID 3 | Test Person" in texts
+    assert "YOLO 87% | Face score 0.67 gap 0.08 @F99" in texts
+    assert "PAD live score 0.98" in texts
+    assert "SFSORT cost 0.120 | no competitor" in texts
+    np.testing.assert_array_equal(rendered[250, 40], [255, 255, 255])
+    assert not frame.any()
+
+    texts.clear()
+    annotate_preview(frame, (snapshot,), scale=1, show_diagnostics=True, show_labels=False)
+    assert "ID 3 | Confirmed" in texts
+    assert all("Test Person" not in text for text in texts)
 
 
 def test_preview_marks_appearance_identity_as_yellow_and_uncertain() -> None:

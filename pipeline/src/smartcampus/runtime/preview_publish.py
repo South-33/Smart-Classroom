@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections import deque
 from dataclasses import dataclass
 from pathlib import Path
 import threading
@@ -202,7 +203,7 @@ def annotate_preview(
         return frame
     rendered = frame.copy() if copy else frame
     prepared_badges: list[
-        tuple[str, tuple[int, int, int, int], tuple[int, int, int], int, int, int]
+        tuple[str, tuple[int, int, int, int], tuple[int, int, int], int, int, int, tuple[str, ...]]
     ] = []
 
     # Draw geometry first. Badges are laid out and rendered in a second pass so
@@ -247,18 +248,38 @@ def annotate_preview(
         )
         color = _preview_color(snapshot)
         if show_boxes:
-            cv2.rectangle(rendered, (x1, y1), (x2, y2), color, 1)
+            box_color = (255, 255, 255) if show_diagnostics else color
+            cv2.rectangle(rendered, (x1, y1), (x2, y2), box_color, 1)
 
-        # PAD uses box color only. Only a resolved known identity earns a text
-        # badge, which keeps the preview quiet and predictable.
+        # Normal previews only label identities. Diagnostics labels every ID
+        # and keeps the detector, recognition and association evidence separate.
         label_text = _preview_label(snapshot) if show_labels else None
+        details: tuple[str, ...] = ()
         if show_diagnostics:
-            margin = snapshot.association_margin
-            margin_text = "-" if margin is None else f"{margin:.3f}"
-            state = "known" if snapshot.is_known else "unknown"
-            if snapshot.association_ambiguous:
-                state += " competing match"
-            label_text = f"T{snapshot.track_id} {state} m={margin_text}"
+            identity = label_text or ("Confirmed" if snapshot.is_known else "Unknown")
+            label_text = f"ID {snapshot.track_id} | {identity}"
+            score = getattr(snapshot, "candidate_score", None)
+            face = "no sample" if score is None else f"score {score:.2f}"
+            face_gap = getattr(snapshot, "candidate_margin", None)
+            if score is not None and face_gap is not None:
+                face += f" gap {face_gap:.2f}"
+            match_frame = getattr(snapshot, "match_frame_index", None)
+            if score is not None and match_frame is not None:
+                face += f" @F{match_frame}"
+            pad = str(getattr(snapshot, "pad_status", "untested"))
+            pad_score = getattr(snapshot, "pad_spoof_score" if pad == "spoof" else "pad_live_score", None)
+            if pad_score is not None:
+                pad += f" score {pad_score:.2f}"
+            cost = getattr(snapshot, "association_cost", None)
+            margin = getattr(snapshot, "association_margin", None)
+            association = "match not recorded" if cost is None else f"cost {cost:.3f}"
+            if cost is not None:
+                association += " | no competitor" if margin is None else f" | gap {margin:.3f}"
+            details = (
+                f"YOLO {snapshot.confidence:.0%} | Face {face}",
+                f"PAD {pad}",
+                f"SFSORT {association}",
+            )
         if label_text is None:
             continue
         font_scale = 0.62
@@ -269,21 +290,24 @@ def annotate_preview(
             font_scale,
             text_thickness,
         )
+        if details:
+            text_w = max(text_w, *(cv2.getTextSize(line, cv2.FONT_HERSHEY_SIMPLEX, .42, 1)[0][0] for line in details))
         prepared_badges.append(
-            (label_text, (x1, y1, x2, y2), color, text_w, text_h, 6)
+            (label_text, (x1, y1, x2, y2), color, text_w, text_h, 6, details)
         )
 
     occupied: list[tuple[int, int, int, int]] = []
     # Stable spatial order keeps the small overlap adjustments deterministic
     # frame to frame without sending labels into distant collision-free lanes.
     prepared_badges.sort(key=lambda item: (item[1][1], item[1][0], item[1][2]))
-    for label_text, bbox, color, text_w, text_h, vertical_padding in prepared_badges:
+    for label_text, bbox, color, text_w, text_h, vertical_padding, details in prepared_badges:
         x1, y1, _x2, _y2 = bbox
+        badge_height = text_h + vertical_padding + 15 * len(details)
         rect = _place_preview_badge(
             anchor_x=x1,
-            anchor_y=y1,
+            anchor_y=max(y1, 54 + badge_height) if show_diagnostics else y1,
             width=text_w + 10,
-            height=text_h + vertical_padding,
+            height=badge_height,
             frame_width=rendered.shape[1],
             frame_height=rendered.shape[0],
             occupied=occupied,
@@ -314,13 +338,16 @@ def annotate_preview(
         cv2.putText(
             rendered,
             label_text,
-            (badge_x1 + 5, badge_y2 - 3),
+            (badge_x1 + 5, badge_y1 + text_h + 3),
             cv2.FONT_HERSHEY_SIMPLEX,
             0.62,
             (255, 255, 255),
             2,
             cv2.LINE_AA,
         )
+        for index, line in enumerate(details, start=1):
+            cv2.putText(rendered, line, (badge_x1 + 5, badge_y1 + text_h + 3 + 15 * index),
+                        cv2.FONT_HERSHEY_SIMPLEX, .42, (230, 230, 230), 1, cv2.LINE_AA)
     return rendered
 
 
@@ -345,6 +372,8 @@ class PreviewPublisher:
             raise ValueError("bbox_smoothing_beta must be in (0, 1]")
         self._box_states: dict[tuple[str, int], _PreviewBoxState] = {}
         self._resize_buffers: dict[str, np.ndarray] = {}
+        self._diagnostic_membership: dict[str, tuple[set[int], set[int]]] = {}
+        self._diagnostic_history: dict[str, deque[tuple[float, str]]] = {}
         self.timing_callback = timing_callback
         self._overlay_lock = threading.Lock()
         # Operator preview defaults to identity/track information without the
@@ -383,6 +412,33 @@ class PreviewPublisher:
     def _record_error(self, exc: Exception) -> None:
         with self._error_lock:
             self._error = f"{type(exc).__name__}: {exc}"
+
+    def _diagnostic_lines(self, item: PreviewItem) -> list[str]:
+        """Describe observed ID transitions, never infer same-person ownership."""
+        active = {snapshot.track_id for snapshot in item.snapshots}
+        lost = set(item.tracker_lost_ids)
+        previous = self._diagnostic_membership.get(item.slot_id)
+        history = self._diagnostic_history.setdefault(item.slot_id, deque(maxlen=2))
+        if previous is not None:
+            old_active, old_lost = previous
+            changes = [
+                (old_active - active, "DISAPPEARED"),
+                (active & old_lost, "RECOVERED same"),
+                (active - old_active - old_lost, "NEW visible"),
+            ]
+            for ids, action in changes:
+                for track_id in sorted(ids):
+                    history.append((item.captured_at, f"F{item.frame_index}: {action} ID {track_id}"))
+        self._diagnostic_membership[item.slot_id] = (active, lost)
+        while history and item.captured_at - history[0][0] > 12:
+            history.popleft()
+
+        def id_list(ids: set[int]) -> str:
+            ordered = sorted(ids)
+            return ",".join(map(str, ordered[:8])) + ("..." if len(ordered) > 8 else "") if ids else "none"
+
+        return [f"F{item.frame_index} | YOLO candidates {len(item.detector_boxes)} | IDs {id_list(active)} | Lost IDs {id_list(lost)}",
+                *(line for _timestamp, line in history)]
 
     def overlay_options(self) -> dict[str, bool]:
         with self._overlay_lock:
@@ -541,6 +597,9 @@ class PreviewPublisher:
             started = time.perf_counter()
             try:
                 overlays = self.overlay_options()
+                if not overlays["diagnostics"]:
+                    self._diagnostic_membership.clear()
+                    self._diagnostic_history.clear()
             except Exception as exc:
                 self._record_error(exc)
                 for item in items.values():
@@ -569,9 +628,19 @@ class PreviewPublisher:
                     if overlays["diagnostics"]:
                         for row in item.detector_boxes:
                             x1, y1, x2, y2 = (int(round(v * scale)) for v in row[:4])
-                            cv2.rectangle(preview, (x1, y1), (x2, y2), (255, 255, 0), 1)
-                            cv2.putText(preview, f"Y {row[4]:.2f}", (x1, max(12, y2 - 3)),
-                                        cv2.FONT_HERSHEY_SIMPLEX, .4, (255, 255, 0), 1, cv2.LINE_AA)
+                            length = max(2, min(10, (x2 - x1) // 3, (y2 - y1) // 3))
+                            for x, y, dx, dy in ((x1, y1, 1, 1), (x2, y1, -1, 1),
+                                                  (x1, y2, 1, -1), (x2, y2, -1, -1)):
+                                cv2.line(preview, (x, y), (x + dx * length, y), (255, 255, 0), 2)
+                                cv2.line(preview, (x, y), (x, y + dy * length), (255, 255, 0), 2)
+                            text = f"YOLO {row[4]:.0%}"
+                            text_width = cv2.getTextSize(text, cv2.FONT_HERSHEY_SIMPLEX, .42, 1)[0][0]
+                            origin = (max(0, min(x1 + 3, preview.shape[1] - text_width)),
+                                      max(12, min(y2 - 3, preview.shape[0] - 3)))
+                            cv2.putText(preview, text, origin, cv2.FONT_HERSHEY_SIMPLEX,
+                                        .42, (0, 0, 0), 3, cv2.LINE_AA)
+                            cv2.putText(preview, text, origin, cv2.FONT_HERSHEY_SIMPLEX,
+                                        .42, (255, 255, 0), 1, cv2.LINE_AA)
                     preview = annotate_preview(
                         preview,
                         item.snapshots,
@@ -584,11 +653,12 @@ class PreviewPublisher:
                         bbox_overrides=presentation_boxes,
                     )
                     if overlays["diagnostics"]:
-                        text = (f"F{item.frame_index}  YOLO {len(item.detector_boxes)}  "
-                                f"tracks {len(item.snapshots)}  lost {','.join(map(str, item.tracker_lost_ids)) or '-'}")
-                        width = min(preview.shape[1], cv2.getTextSize(text, cv2.FONT_HERSHEY_SIMPLEX, .45, 1)[0][0] + 8)
-                        cv2.rectangle(preview, (0, 0), (width, 19), (0, 0, 0), -1)
-                        cv2.putText(preview, text, (4, 14), cv2.FONT_HERSHEY_SIMPLEX, .45, (255, 255, 255), 1, cv2.LINE_AA)
+                        for index, text in enumerate(self._diagnostic_lines(item)):
+                            y = 18 * index
+                            width = min(preview.shape[1], cv2.getTextSize(text, cv2.FONT_HERSHEY_SIMPLEX, .45, 1)[0][0] + 8)
+                            cv2.rectangle(preview, (0, y), (width, y + 18), (0, 0, 0), -1)
+                            cv2.putText(preview, text, (4, y + 13), cv2.FONT_HERSHEY_SIMPLEX,
+                                        .45, (255, 255, 255), 1, cv2.LINE_AA)
                     self.writers[item.slot_id].publish(
                         preview,
                         frame_index=item.frame_index,

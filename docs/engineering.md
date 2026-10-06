@@ -58,10 +58,18 @@ stalled GET requests expire after ten seconds so polling can resume. The last im
 is marked as reconnecting rather than silently appearing live. Compare delivered
 frame gaps with engine frame counters before attributing a freeze to inference.
 
-The live Diagnostics overlay shows source frame, detector count, active/lost IDs,
-raw cyan YOLO boxes and per-track association margins. Cyan `Y` is detector output;
-the colored `T` box is SFSORT output. These are two diagnostic layers for the same
-person, not two tracks or pose boxes. Disabling Diagnostics hides the raw layer. It decorates previews only,
+The live Diagnostics overlay shows source frame, raw YOLO candidate count,
+active/lost numeric IDs and two recent ID transitions for twelve seconds. These
+are transitions observed in published previews, not proof of physical identity;
+short transitions between previews can be missed. Cyan corners and `YOLO %` mark
+detector candidates; one solid white box marks each SFSORT track. Pose only draws
+landmarks. Each track badge shows `ID n | Name`, or its identity state when Names
+is disabled. Badge color indicates recognition state, not another box owner.
+The badge separates YOLO confidence, the last face similarity/gap/source frame,
+PAD result/score and SFSORT cost/gap. Lower association cost and a larger gap mean
+a clearer geometric assignment, not a calibrated identity probability.
+`no competitor` means there was no alternative assignment; absent evidence says
+`match not recorded` or `no sample`. Disabling Diagnostics hides the raw layer. It decorates previews only,
 is off after engine restart, and can be enabled through `preview.overlay.set` or
 the dashboard switch. The remote preview FPS override can be set to 30 for this
 inspection; the normal default remains 15. Neither changes camera capture FPS.
@@ -116,7 +124,7 @@ when changing a policy. Experiments do not select live behavior.
 | Question | Read first |
 | --- | --- |
 | Did capture or the network freeze? | Source frame advance, capture freshness/restarts and preview delivery; then engine/remote and NetworkManager journals |
-| Did YOLO miss, or SFSORT lose/change an ID? | Diagnostics `Y` versus `T`; saved `detections`, `tracker_lifecycle` and `track_association` on the same source frames |
+| Did YOLO miss, or SFSORT lose/change an ID? | Diagnostics cyan YOLO corners versus white tracked boxes and numeric ID transitions; saved `detections`, `tracker_lifecycle` and `track_association` on the same source frames |
 | Why was a face not processed or accepted? | Native face geometry, `face_rejection_reason`, PAD checks/scores, candidate scores and `decision_reason` |
 | Why did Passage emit or withhold an event? | Frozen model/profile hash, support decisions/edges and queue drops; then source-bound replay |
 | Why is attendance absent? | Accepted face observation, inside/outside role, journal and recording provenance; do not infer identity from anonymous Passage |
@@ -168,6 +176,14 @@ the live factory never imports or selects those implementations.
 The prepared end-to-end detector applies the configured overlap filter to person
 rows before tracking. Low-confidence recovery rows can otherwise contain duplicate
 boxes that falsely make one body's association look contested.
+The deployed YOLO26 artifacts use the NMS-free head (`end2end: true`, `nms: false`
+in their embedded metadata). NMS-free does not guarantee perfect detections:
+small false person boxes can survive high-IoU duplicate suppression. Scores from
+0.05 to 0.30 can recover existing tracks but cannot start new ones. A nested box
+alone cannot distinguish a duplicate from another overlapping person. Compare
+detector heads on representative source-bound footage before changing the export;
+the [Ultralytics guide](https://docs.ultralytics.com/guides/end2end-detection)
+explains head selection, and loading options cannot rebuild an exported graph.
 
 Recognition retains evidence for the same ID while SFSORT marks it temporarily lost,
 and retires it when SFSORT expires it. Missing faces, turning away and association
