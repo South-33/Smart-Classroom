@@ -55,6 +55,13 @@ X11 session and the GNOME power settings. `configure_terminal_session.sh` owns
 desktop idle behavior; the fullscreen terminal disables X11 blanking on startup.
 Opening dashboard LCD only reads the display and should not be needed to wake it.
 
+For dashboard freezes with advancing engine frames, inspect NetworkManager's
+supplicant transitions. The installed Realtek driver repeatedly roamed to another
+AP and disconnected even with a NetworkManager BSSID lock. Service installation
+disables its proactive roaming on interface-up, retaining expired-link/resume
+recovery. This is a fixed-appliance setting, not a reconnect watchdog or AP pin.
+`roam_flags` under `/proc/net/rtl88x2ce/<interface>/` should keep bit 2 clear.
+
 Useful service commands:
 
 ```bash

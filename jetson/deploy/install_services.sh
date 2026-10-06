@@ -47,6 +47,17 @@ if sudo -n true >/dev/null 2>&1; then
   # This also refreshes its narrow sudoers rule, which is required by recorded
   # power-mode experiments without granting the engine arbitrary root access.
   sudo -n bash "$repo_root/jetson/deploy/install_performance_profile.sh" "$(id -un)"
+  # This fixed appliance must not proactively bounce between classroom APs.
+  # Realtek flags: bit 0 = expired-link recovery, bit 1 = resume, bit 2 = active roam.
+  # Preserve recovery; apply once when NetworkManager brings the interface up.
+  sudo -n install -m 0755 /dev/stdin /etc/NetworkManager/dispatcher.d/70-smartcampus-wifi <<'WIFI'
+#!/bin/sh
+[ "$2" = up ] || exit 0
+flags="/proc/net/rtl88x2ce/$1/roam_flags"
+[ -w "$flags" ] || exit 0
+read -r value < "$flags"
+printf '%x\n' "$((value & ~4))" > "$flags"
+WIFI
 else
   echo "WARNING: passwordless sudo unavailable; system service trim and the Jetson performance helper were not refreshed" >&2
 fi
@@ -179,10 +190,7 @@ SMARTCAMPUS_REMOTE_TOKEN=
 SMARTCAMPUS_TUYA_ENV_FILE=
 EOF
 fi
-sed -i \
-  -e 's/^SMARTCAMPUS_REMOTE_PREVIEW_FPS=18$/SMARTCAMPUS_REMOTE_PREVIEW_FPS=15/' \
-  -e 's/^SMARTCAMPUS_REMOTE_PREVIEW_FPS=30$/SMARTCAMPUS_REMOTE_PREVIEW_FPS=15/' \
-  "$settings_dir/remote.env"
+# Preserve deliberate preview-rate overrides, including 30 FPS diagnostics.
 
 if [[ ! -f "$settings_dir/terminal.env" ]]; then
   cat >"$settings_dir/terminal.env" <<'EOF'
