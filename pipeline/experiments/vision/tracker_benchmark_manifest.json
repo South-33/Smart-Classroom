@@ -1,6 +1,7 @@
 {
   "schema_version": 1,
-  "purpose": "SmartCampus physical-ID continuity stress set. Real recordings are evaluation evidence only.",
+  "purpose": "SmartCampus physical-ID continuity stress and control set. Real recordings are evaluation evidence only.",
+  "control_truth_source": "pipeline/validation/ground_truth/passage_current_real_benchmark.json",
   "detector": {
     "model": "pipeline/src/smartcampus/person/models/yolo26n.pt",
     "confidence_floor": 0.05,
@@ -8,18 +9,28 @@
     "max_side": 640
   },
   "clips": [
-    {"name":"crowd-a-061","session":"20260923_085835_7d36618b","camera":"a","start_s":59.5,"end_s":64.0,"tags":["crowd","overlap"]},
-    {"name":"crowd-a-145","session":"20260923_085835_7d36618b","camera":"a","start_s":142.0,"end_s":148.0,"tags":["crowd","close-walk"]},
-    {"name":"crowd-a-176","session":"20260923_085835_7d36618b","camera":"a","start_s":171.0,"end_s":181.0,"tags":["crowd","overlap","crossing"]},
-    {"name":"crowd-a-204","session":"20260923_085835_7d36618b","camera":"a","start_s":190.0,"end_s":208.0,"tags":["crowd","overlap","close-walk"]},
-    {"name":"crowd-a-237","session":"20260923_085835_7d36618b","camera":"a","start_s":233.0,"end_s":242.0,"tags":["crowd","strong-overlap"]},
-    {"name":"door-b-009","session":"20260926_083147_f264d15d","camera":"b","start_s":7.0,"end_s":12.0,"tags":["overlap","crossing"]},
-    {"name":"door-a-016","session":"20260926_083147_f264d15d","camera":"a","start_s":13.5,"end_s":18.5,"tags":["overlap","crossing"]},
-    {"name":"door-a-023","session":"20260926_083147_f264d15d","camera":"a","start_s":20.0,"end_s":25.0,"tags":["overlap","close-walk"]},
-    {"name":"dense-a-full","session":"20260929_072739_d76282c1","camera":"a","start_s":0.0,"end_s":10.2,"tags":["crowd","repeated-overlap","crossing"]},
-    {"name":"hall-a-219","session":"20261001_081035_5140e564","camera":"a","start_s":216.0,"end_s":222.0,"tags":["overlap","close-walk"]},
-    {"name":"hall-b-270","session":"20261001_081035_5140e564","camera":"b","start_s":267.0,"end_s":274.0,"tags":["strong-overlap","crossing"]},
-    {"name":"pair-b-113","session":"20261001_101035_209a4a3d","camera":"b","start_s":101.0,"end_s":116.0,"tags":["sustained-overlap","two-person"]},
-    {"name":"fresh-a-002","session":"20261006_072057_82caf37c","camera":"a","start_s":0.0,"end_s":6.0,"tags":["fresh","three-person","overlap"]}
+    {"name":"crowd-a-061","role":"stress","session":"20260923_085835_7d36618b","camera":"a","start_s":59.5,"end_s":64.0,"tags":["crowd","overlap"]},
+    {"name":"crowd-a-145","role":"stress","session":"20260923_085835_7d36618b","camera":"a","start_s":142.0,"end_s":148.0,"tags":["crowd","close-walk"]},
+    {"name":"crowd-a-176","role":"stress","session":"20260923_085835_7d36618b","camera":"a","start_s":171.0,"end_s":181.0,"tags":["crowd","overlap","crossing"]},
+    {"name":"crowd-a-204","role":"stress","session":"20260923_085835_7d36618b","camera":"a","start_s":190.0,"end_s":208.0,"tags":["crowd","overlap","close-walk"]},
+    {"name":"crowd-a-237","role":"stress","session":"20260923_085835_7d36618b","camera":"a","start_s":233.0,"end_s":242.0,"tags":["crowd","strong-overlap"]},
+    {"name":"door-b-009","role":"stress","session":"20260926_083147_f264d15d","camera":"b","start_s":7.0,"end_s":12.0,"tags":["overlap","crossing"]},
+    {"name":"door-a-016","role":"stress","session":"20260926_083147_f264d15d","camera":"a","start_s":13.5,"end_s":18.5,"tags":["overlap","crossing"]},
+    {"name":"door-a-023","role":"stress","session":"20260926_083147_f264d15d","camera":"a","start_s":20.0,"end_s":25.0,"tags":["overlap","close-walk"]},
+    {"name":"dense-a-full","role":"stress","session":"20260929_072739_d76282c1","camera":"a","start_s":0.0,"end_s":10.2,"tags":["crowd","repeated-overlap","crossing"]},
+    {"name":"hall-a-219","role":"stress","session":"20261001_081035_5140e564","camera":"a","start_s":216.0,"end_s":222.0,"tags":["overlap","close-walk"]},
+    {"name":"hall-b-270","role":"stress","session":"20261001_081035_5140e564","camera":"b","start_s":267.0,"end_s":274.0,"tags":["strong-overlap","crossing"]},
+    {"name":"pair-b-113","role":"stress","session":"20261001_101035_209a4a3d","camera":"b","start_s":101.0,"end_s":116.0,"tags":["sustained-overlap","two-person"]},
+    {"name":"fresh-a-002","role":"stress","session":"20261006_072057_82caf37c","camera":"a","start_s":0.0,"end_s":6.0,"tags":["fresh","three-person","overlap"]},
+    {"name":"neg-080100-a-0","role":"control","session":"20260923_080100_df2b5f35","camera":"a","start_s":0.0,"end_s":3.933333,"tags":["reviewed-hard-negative","no-passage-event"]},
+    {"name":"neg-080100-b-9","role":"control","session":"20260923_080100_df2b5f35","camera":"b","start_s":9.133333,"end_s":11.533333,"tags":["reviewed-hard-negative","no-passage-event"]},
+    {"name":"neg-080953-a-0","role":"control","session":"20260923_080953_b1d335a0","camera":"a","start_s":0.0,"end_s":5.533333,"tags":["reviewed-hard-negative","no-passage-event"]},
+    {"name":"neg-080953-b-9","role":"control","session":"20260923_080953_b1d335a0","camera":"b","start_s":9.2,"end_s":11.866667,"tags":["reviewed-hard-negative","no-passage-event"]},
+    {"name":"neg-100345-a-0","role":"control","session":"20260925_100345_2b6288b1","camera":"a","start_s":0.0,"end_s":3.0,"tags":["reviewed-hard-negative","no-passage-event"]},
+    {"name":"neg-100345-b-0","role":"control","session":"20260925_100345_2b6288b1","camera":"b","start_s":0.0,"end_s":3.0,"tags":["reviewed-hard-negative","no-passage-event"]},
+    {"name":"neg-151035-a-9","role":"control","session":"20260925_151035_8665c90a","camera":"a","start_s":8.866667,"end_s":18.6,"tags":["reviewed-hard-negative","no-passage-event","long-idle"]},
+    {"name":"neg-151035-b-9","role":"control","session":"20260925_151035_8665c90a","camera":"b","start_s":8.866667,"end_s":18.6,"tags":["reviewed-hard-negative","no-passage-event","long-idle"]},
+    {"name":"neg-152220-a-0","role":"control","session":"20260925_152220_9fff010c","camera":"a","start_s":0.0,"end_s":3.8,"tags":["reviewed-hard-negative","no-passage-event"]},
+    {"name":"neg-152220-b-0","role":"control","session":"20260925_152220_9fff010c","camera":"b","start_s":0.0,"end_s":3.8,"tags":["reviewed-hard-negative","no-passage-event"]}
   ]
 }

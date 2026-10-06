@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
@@ -34,3 +35,22 @@ def test_sfsort_baseline_constructs() -> None:
 
     assert loaded_kind == "sfsort"
     assert tracker is not None
+
+
+def test_manifest_has_stress_and_reviewed_controls() -> None:
+    manifest = (
+        ROOT
+        / "pipeline"
+        / "experiments"
+        / "vision"
+        / "tracker_benchmark_manifest.json"
+    )
+    clips = json.loads(manifest.read_text())["clips"]
+
+    assert sum(clip["role"] == "stress" for clip in clips) >= 10
+    assert sum(clip["role"] == "control" for clip in clips) >= 5
+    assert all(
+        "reviewed-hard-negative" in clip["tags"]
+        for clip in clips
+        if clip["role"] == "control"
+    )

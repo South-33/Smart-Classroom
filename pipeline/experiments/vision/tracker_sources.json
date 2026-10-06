@@ -1,11 +1,11 @@
 {
   "schema_version": 1,
-  "note": "Benchmark source provenance. The laptop benchmark used Ultralytics 8.4.95 while pyproject.toml pins 8.4.87. Do not promote a candidate until the production dependency is deliberately reconciled and revalidated.",
-  "ultralytics_benchmark_version": "8.4.95",
+  "note": "Qualification replay uses the repo-pinned Ultralytics 8.4.87. An exploratory 8.4.95 run produced identical SFSORT and TrackTrack records but different ByteTrack/OC-SORT records, so final comparisons use 8.4.87.",
+  "ultralytics_benchmark_version": "8.4.87",
   "trackers": {
     "bytetrack": {
       "module": "ultralytics.trackers.byte_tracker",
-      "sha256": "f1ede617fcbbe669935a9fe4dcc2d5c7e82f6a5d6403b62a4652a6a6b87f3ecb"
+      "sha256": "0d208cbd23e98eb1951943ea420be17f448252405875d64f5248fc74166a4383"
     },
     "ocsort": {
       "module": "ultralytics.trackers.oc_sort",
@@ -13,7 +13,7 @@
     },
     "tracktrack": {
       "module": "ultralytics.trackers.track_tracker",
-      "sha256": "c9ccd5ed3275093a75b874813acde95fc2cd4af251df17cee00c98ff9415977a"
+      "sha256": "19ca8edc777d44318fd44d2b8ba7fa831e1b7c52dd1bb3d4526f59298c890795"
     },
     "sfsort": {
       "module": "pipeline.src.smartcampus.person.vendor.sfsort",
