@@ -4,15 +4,17 @@ export function Switch({
   disabled,
   label,
   ariaLabel,
+  title,
 }: {
   checked: boolean;
   onChange: (value: boolean) => void;
   disabled?: boolean;
   label?: string;
   ariaLabel?: string;
+  title?: string;
 }) {
   return (
-    <label className={`switch-row ${disabled ? "disabled" : ""}`}>
+    <label className={`switch-row ${disabled ? "disabled" : ""}`} title={title}>
       {label && <span>{label}</span>}
       <button
         type="button"

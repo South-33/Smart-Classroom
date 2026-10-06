@@ -62,26 +62,38 @@ stalled GET requests expire after ten seconds so polling can resume. The last im
 is marked as reconnecting rather than silently appearing live. Compare delivered
 frame gaps with engine frame counters before attributing a freeze to inference.
 
-The live Diagnostics overlay shows source frame, raw YOLO candidate count,
+All live overlay switches change the same shared Jetson preview, with immediate
+local switch feedback and rollback if the request fails. They are not per-viewer
+renderers; recorded-footage overlays are independent viewer choices.
+
+The live Diagnostics overlay shows source frame, admitted YOLO candidate count,
 active/lost numeric IDs and two recent ID transitions for twelve seconds.
-Disappearance history retains the raw YOLO count from that observed frame; zero
-means no detector candidate, while a positive count requires checking matching
+Disappearance history retains the admitted YOLO count from that observed frame;
+zero means no person candidate survived detector confidence filtering and NMS,
+not necessarily zero model outputs. A positive count requires checking matching
 and which person the candidates represent. These
 are transitions observed in published previews, not proof of physical identity;
 short transitions between previews can be missed. Cyan corners and `YOLO %` mark
 detector candidates; one solid white box marks each SFSORT track. Pose only draws
 landmarks. Each track badge shows `ID n | Name`, or its identity state when Names
 is disabled. Badge color indicates recognition state, not another box owner.
-The badge separates YOLO confidence, the last face similarity/gap/source frame,
+The badge separates YOLO confidence, the last face attempt's similarity/gap/source frame,
 PAD result/score/source frame, face queue stage and SFSORT cost/gap. Crop
 rejections describe the current crop attempt, independently of queued earlier crops.
+A poor later face attempt does not erase an already confirmed name on the same
+tracker ID; its score is not confidence in that retained identity.
 Lower association cost and a larger gap mean
 a clearer geometric assignment, not a calibrated identity probability.
 `no competitor` means there was no alternative assignment; absent evidence says
-`match not recorded` or `no sample`. Disabling Diagnostics hides the raw layer. It decorates previews only,
+`match not recorded` or `no sample`. Disabling Diagnostics hides the candidate layer. It decorates previews only,
 is off after engine restart, and can be enabled through `preview.overlay.set` or
 the dashboard switch. The remote preview FPS override can be set to 30 for this
 inspection; the normal default remains 15. Neither changes camera capture FPS.
+Diagnostics rerun no models and write no separate frame log. State is bounded:
+one queued preview per camera, two recent transition messages per camera, and
+only the latest active/lost ID sets. Drawing caches expire retired IDs after 15
+source frames; switching Diagnostics off clears its history. Close releases
+cached images and history. Normal recording retention still governs sidecars.
 
 LCD reads the physical X11 display in the remote service, on demand. One worker
 captures and encodes each screen image for all viewers; it never runs inference

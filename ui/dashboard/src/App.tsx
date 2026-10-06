@@ -13,7 +13,8 @@ import { RoomPage } from "./pages/Room";
 import type { RecordingOpenRequest, SmartCampusStatus } from "./types";
 
 type Page = "health" | "attendance" | "room" | "cameras" | "recordings" | "enrollment";
-type OverlayName = "boxes" | "pose" | "labels";
+type RecordingOverlayName = "boxes" | "pose" | "labels";
+type OverlayName = RecordingOverlayName | "diagnostics";
 
 const nav: Array<{ page: Page; label: string }> = [
   { page: "health", label: "Health" },
@@ -43,12 +44,12 @@ export default function App() {
   const [serviceWorking, setServiceWorking] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [overlayOverrides, setOverlayOverrides] = useState<Partial<Record<OverlayName, boolean>>>({});
-  const [recordingOverlays, setRecordingOverlays] = useState<Record<OverlayName, boolean>>({
+  const [recordingOverlays, setRecordingOverlays] = useState<Record<RecordingOverlayName, boolean>>({
     boxes: true,
     pose: false,
     labels: true,
   });
-  const overlayRequestId = useRef<Record<OverlayName, number>>({ boxes: 0, pose: 0, labels: 0 });
+  const overlayRequestId = useRef<Record<OverlayName, number>>({ boxes: 0, pose: 0, labels: 0, diagnostics: 0 });
   const recordingRequestId = useRef(0);
   const connectionGeneration = useRef(0);
   const lcdDialog = useRef<HTMLDialogElement>(null);
@@ -116,7 +117,7 @@ export default function App() {
   const health = record(status?.health);
   const overlays = record(health.preview_overlays);
   const serverOverlay = (name: OverlayName): boolean => {
-    if (name === "pose") return Boolean(overlays.pose);
+    if (name === "pose" || name === "diagnostics") return Boolean(overlays[name]);
     return overlays[name] !== false;
   };
   const overlayChecked = (name: OverlayName): boolean => overlayOverrides[name] ?? serverOverlay(name);
@@ -133,7 +134,7 @@ export default function App() {
       });
       return changed ? next : current;
     });
-  }, [overlays.boxes, overlays.pose, overlays.labels]);
+  }, [overlays.boxes, overlays.pose, overlays.labels, overlays.diagnostics]);
   const cameraRoles = useMemo(() => ({
     A: text(record(record(streams.A).camera).role, "Inside").replace("_cam", "").replaceAll("_", " "),
     B: text(record(record(streams.B).camera).role, "Outside").replace("_cam", "").replaceAll("_", " "),
@@ -209,7 +210,7 @@ export default function App() {
     setPage("recordings");
   }
 
-  function setActiveOverlay(name: OverlayName, enabled: boolean) {
+  function setActiveOverlay(name: RecordingOverlayName, enabled: boolean) {
     if (page === "recordings") {
       setRecordingOverlays((current) => ({ ...current, [name]: enabled }));
       return;
@@ -217,7 +218,7 @@ export default function App() {
     void toggleOverlay(name, enabled);
   }
 
-  const activeOverlayChecked = (name: OverlayName): boolean => (
+  const activeOverlayChecked = (name: RecordingOverlayName): boolean => (
     page === "recordings" ? recordingOverlays[name] : overlayChecked(name)
   );
   return (
@@ -231,13 +232,13 @@ export default function App() {
             <CameraPreview slot="B" active={livePreviewActive} role={cameraRoles.B} className="rail-camera" resetKey={connectionRevision} />
           </div>
         )}
-        <div className="rail-overlays" aria-label={page === "recordings" ? "Recording overlays" : "Preview overlays"}>
+        <div className="rail-overlays" aria-label={page === "recordings" ? "Recording overlays" : "Preview overlays"} title={page === "recordings" ? undefined : "These controls change the shared live preview for all viewers."}>
           <Switch checked={activeOverlayChecked("boxes")} onChange={(value) => setActiveOverlay("boxes", value)} label="Boxes" disabled={page !== "recordings" && !running} />
           <Switch checked={activeOverlayChecked("pose")} onChange={(value) => setActiveOverlay("pose", value)} label="Pose" disabled={page !== "recordings" && !running} />
           <Switch checked={activeOverlayChecked("labels")} onChange={(value) => setActiveOverlay("labels", value)} label="Names" disabled={page !== "recordings" && !running} />
-          {page !== "recordings" && <Switch checked={Boolean(overlays.diagnostics)} onChange={(enabled) => {
-            void sendControl("preview.overlay.set", { name: "diagnostics", enabled }).catch((reason) => setToast(String(reason)));
-          }} label="Diagnostics" disabled={!running} />}
+          {page !== "recordings" && <Switch checked={overlayChecked("diagnostics")} onChange={(enabled) => {
+            void toggleOverlay("diagnostics", enabled);
+          }} label="Diagnostics" title="Live evidence only. Cyan corners: YOLO candidates. White boxes: tracker IDs. Face/PAD values are the latest attempts, not confidence in a retained name. Two recent ID changes are shown for up to 12 seconds." disabled={!running} />}
         </div>
       </aside>
 

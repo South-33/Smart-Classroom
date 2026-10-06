@@ -1035,8 +1035,16 @@ def test_diagnostics_distinguishes_same_id_recovery_from_new_visible_id(tmp_path
         assert len(publisher._diagnostic_lines(item(6, [4], [3]))) == 3
         assert len(publisher._diagnostic_lines(item(7, [4], slot="B"))) == 1
         assert len(publisher._diagnostic_lines(item(20, [4], [3]))) == 1
+        # Repeated new IDs replace membership, not an ever-growing ID ledger.
+        for frame in range(21, 2021):
+            publisher._diagnostic_lines(item(frame, [frame], [frame - 1]))
+        assert len(publisher._diagnostic_membership) == 2
+        assert publisher._diagnostic_membership["A"] == ({2020}, {2019})
+        assert len(publisher._diagnostic_history["A"]) == 2
     finally:
         publisher.close()
+    assert not publisher._diagnostic_membership
+    assert not publisher._diagnostic_history
 
 
 def test_preview_recovers_after_publish_error(tmp_path: Path) -> None:
@@ -1425,7 +1433,7 @@ def test_diagnostics_names_scores_and_geometry_stay_distinct(monkeypatch) -> Non
 
     rendered = annotate_preview(frame, (snapshot,), scale=1, show_diagnostics=True)
     assert "ID 3 | Test Person" in texts
-    assert "YOLO 87% | Face score 0.67 gap 0.08 @F99" in texts
+    assert "YOLO 87% | Last face score 0.67 gap 0.08 @F99" in texts
     assert "PAD live score 0.98 @F98 | confirmed" in texts
     assert "SFSORT cost 0.120 | no competitor" in texts
     np.testing.assert_array_equal(rendered[250, 40], [255, 255, 255])

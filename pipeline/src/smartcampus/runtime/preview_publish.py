@@ -286,7 +286,7 @@ def annotate_preview(
             if cost is not None:
                 association += " | no competitor" if margin is None else f" | gap {margin:.3f}"
             details = (
-                f"YOLO {snapshot.confidence:.0%} | Face {face}",
+                f"YOLO {snapshot.confidence:.0%} | Last face {face}",
                 f"PAD {pad} | {progress}",
                 f"SFSORT {association}",
             )
@@ -595,6 +595,9 @@ class PreviewPublisher:
         for item in pending:
             item.release()
         self._box_states.clear()
+        self._resize_buffers.clear()
+        self._diagnostic_membership.clear()
+        self._diagnostic_history.clear()
         for writer in self.writers.values():
             writer.close()
 
