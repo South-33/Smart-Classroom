@@ -1,6 +1,5 @@
 {
-  "installCommand": "npx --yes pnpm@10.26.2 install --frozen-lockfile",
-  "buildCommand": "npx --yes pnpm@10.26.2 --dir ui/enrollment run build",
+  "buildCommand": "pnpm --filter smartcampus-enrollment build",
   "outputDirectory": "ui/enrollment/dist",
   "headers": [
     {
