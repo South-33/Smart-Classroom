@@ -37,6 +37,19 @@ bash "$repo_root/jetson/deploy/configure_terminal_session.sh"
 # camera throughput, or the validated Jetson clock state. Keep NetworkManager,
 # ssh, tailscaled, GDM/Xorg, and the SmartCampus units untouched here.
 if sudo -n true >/dev/null 2>&1; then
+  # Keep failure evidence across a power cycle without unbounded disk or RAM logs.
+  sudo -n mkdir -p /etc/systemd/journald.conf.d
+  sudo -n install -m 0644 /dev/stdin /etc/systemd/journald.conf.d/70-smartcampus.conf <<'JOURNAL'
+[Journal]
+Storage=persistent
+SystemMaxUse=128M
+RuntimeMaxUse=32M
+MaxRetentionSec=7day
+SyncIntervalSec=30s
+JOURNAL
+  sudo -n systemd-tmpfiles --create --prefix /var/log/journal
+  sudo -n systemctl restart systemd-journald
+  sudo -n journalctl --flush
   sudo -n systemctl disable --now \
     docker.service docker.socket containerd.service \
     bluetooth.service ModemManager.service \

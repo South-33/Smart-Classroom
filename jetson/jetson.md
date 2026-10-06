@@ -70,6 +70,15 @@ went offline with power saving off while the physical terminal kept updating.
 Power saving off is a reversible trial, not a confirmed fix. Compare supplicant
 transitions and delivered frame gaps; a short smooth stream does not prove stability.
 
+Service installation enables persistent systemd journals with a 128 MiB disk
+budget, 32 MiB runtime budget and seven-day retention. This preserves failure
+evidence across reboot without an extra logger. Writes sync every 30 seconds;
+an abrupt power loss may lose the final unsynced messages. The October 6 outage
+before this change cannot be diagnosed retrospectively because its journal was
+volatile. After a recurrence, inspect both the previous boot's NetworkManager /
+supplicant messages and kernel journal (`journalctl -b -1 -k`), alongside engine
+frame freshness. Keep the network cause unconfirmed until those records show it.
+
 Useful service commands:
 
 ```bash
