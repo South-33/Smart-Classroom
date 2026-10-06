@@ -2,8 +2,11 @@
   "schema_version": 1,
   "purpose": "SmartCampus physical-ID continuity stress and control set. Real recordings are evaluation evidence only.",
   "control_truth_source": "pipeline/validation/ground_truth/passage_current_real_benchmark.json",
+  "qualification_note": "The .pt model below is the portable fallback. Final production tracker tuning uses --model with the deployed TensorRT detector engine; that cache is authoritative.",
   "detector": {
     "model": "pipeline/src/smartcampus/person/models/yolo26n.pt",
+    "nms": false,
+    "input_shape": [384, 640],
     "confidence_floor": 0.05,
     "person_iou": 0.78,
     "max_side": 640

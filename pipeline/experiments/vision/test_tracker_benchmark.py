@@ -44,10 +44,13 @@ def test_manifest_has_stress_and_reviewed_controls() -> None:
         / "vision"
         / "tracker_benchmark_manifest.json"
     )
-    clips = json.loads(manifest.read_text())["clips"]
+    payload = json.loads(manifest.read_text())
+    clips = payload["clips"]
 
     assert sum(clip["role"] == "stress" for clip in clips) >= 10
     assert sum(clip["role"] == "control" for clip in clips) >= 5
+    assert payload["detector"]["nms"] is False
+    assert payload["detector"]["input_shape"] == [384, 640]
     assert all(
         "reviewed-hard-negative" in clip["tags"]
         for clip in clips

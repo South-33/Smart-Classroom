@@ -11,7 +11,6 @@ from ..face.anti_spoof import AntiSpoofResult, expanded_face_crop
 from ..face.identity import EnrollmentStore
 from ..person.body_pose import PoseKeypoints
 from ..types import FaceObservation, PersonTrack, track_association_is_ambiguous
-from .appearance_identity import AppearanceIdentityRecovery
 
 
 @dataclass(slots=True)
@@ -94,11 +93,6 @@ class RecognitionSnapshot:
     face_age_frames: int | None = None
     face_quality_metrics: dict[str, float | int | None] = field(default_factory=dict)
     match_frame_index: int | None = None
-    appearance_identity_label: str | None = None
-    appearance_identity_status: str | None = None
-    appearance_identity_confidence: float | None = None
-    appearance_identity_source_track_id: int | None = None
-    appearance_recovery_source_track_ids: tuple[int, ...] = ()
     association_stage: str | None = None
     association_cost: float | None = None
     association_margin: float | None = None
@@ -147,23 +141,6 @@ class RecognitionSnapshot:
             "pose_keypoints": self.pose_keypoints,
             "pose_direction": self.pose_direction,
             "face_age_frames": self.face_age_frames,
-            "appearance_identity": (
-                None
-                if self.appearance_identity_label is None
-                else {
-                    "label": self.appearance_identity_label,
-                    "status": self.appearance_identity_status,
-                    "confidence": self.appearance_identity_confidence,
-                    "source_track_id": self.appearance_identity_source_track_id,
-                }
-            ),
-            "appearance_recovery_candidate": (
-                None
-                if not self.appearance_recovery_source_track_ids
-                else {
-                    "source_track_ids": list(self.appearance_recovery_source_track_ids),
-                }
-            ),
             "track_association": {
                 "stage": self.association_stage,
                 "cost": self.association_cost,
@@ -296,7 +273,6 @@ class RecognitionPipeline:
         self.anti_spoof_policy = anti_spoof_policy or AntiSpoofPolicy()
         self.states: dict[int, IdentityEvidence] = {}
         self.hard_identities: dict[str, HardIdentityLineage] = {}
-        self.last_boxes: dict[int, tuple[int, int, int, int]] = {}
         self._sequence = -1
         self._next_unknown = 1
         self._matcher = enrollment_store.snapshot()
@@ -310,9 +286,6 @@ class RecognitionPipeline:
         # The next real track (or enrollment revision) automatically leaves
         # this fast path.
         self._idle_clean = True
-        self.appearance_identity = AppearanceIdentityRecovery(
-            enabled=config.face.appearance_soft_recovery_enabled
-        )
 
     def _new_state(self) -> IdentityEvidence:
         state = IdentityEvidence(unknown_label=f"Unknown-{self._next_unknown}")
@@ -384,11 +357,9 @@ class RecognitionPipeline:
             if score is not None:
                 lineage.score = score
 
-
-    def _overlapping_track_ids(
-        self,
-        tracks: list[PersonTrack],
-    ) -> set[int]:
+    @staticmethod
+    def _overlapping_track_ids(tracks: list[PersonTrack]) -> set[int]:
+        """Return tracks whose body boxes overlap enough to taint face sampling."""
         overlapping: set[int] = set()
         for index, first in enumerate(tracks):
             for second in tracks[index + 1 :]:
@@ -402,7 +373,6 @@ class RecognitionPipeline:
         return overlapping
 
 
-
     def _sync_store_revision(self) -> None:
         if self.enrollment_store.revision == self._store_revision:
             return
@@ -413,7 +383,6 @@ class RecognitionPipeline:
         self.hard_identities.clear()
         self._pending_faces.clear()
         self._approved_faces.clear()
-        self.appearance_identity.clear()
         self._matcher = self.enrollment_store.snapshot()
         self._store_revision = self._matcher.revision
 
@@ -431,19 +400,12 @@ class RecognitionPipeline:
             if track_id in lost_track_ids:
                 continue
             state = self.states.pop(track_id)
-            old_box = self.last_boxes.pop(track_id, None)
             if state.locked_label is not None:
                 self._unlocalize_hard_identity(
                     label=state.locked_label,
                     track_id=track_id,
                     score=state.locked_score,
                 )
-            self.appearance_identity.retire_verified(
-                track_id=track_id,
-                label=state.locked_label,
-                bbox=old_box,
-                timestamp_ms=timestamp_ms,
-            )
 
 
     def _should_check(self, state: IdentityEvidence) -> bool:
@@ -502,10 +464,6 @@ class RecognitionPipeline:
         self._retire_missing_tracks(
             tracks, timestamp_ms=timestamp_ms, lost_track_ids=lost_track_ids,
         )
-        self.appearance_identity.note_active_tracks(
-            {track.track_id for track in tracks},
-            timestamp_ms=timestamp_ms,
-        )
         self._idle_clean = bool(
             not tracks
             and not has_auxiliary
@@ -556,57 +514,9 @@ class RecognitionPipeline:
         for track in tracks:
             self._state_for(track)
 
-        overlapping_track_ids = self._overlapping_track_ids(tracks)
-        active_verified_labels = {
-            state.locked_label
-            for state in self.states.values()
-            if state.locked_label is not None
-        }
-        appearance_refresh_tracks: list[PersonTrack] = []
         for track in tracks:
             state = self.states[track.track_id]
-            if (
-                state.locked_label is None
-                and track.track_id not in overlapping_track_ids
-            ):
-                self.appearance_identity.recover(
-                    track,
-                    frame,
-                    timestamp_ms=timestamp_ms,
-                    blocked_labels={
-                        label for label in active_verified_labels if label is not None
-                    },
-                )
-            elif state.locked_label is not None:
-                # A verified track never needs a soft label. Keep its last
-                # clean appearance signature, though, when it is currently
-                # overlapping another person so an occlusion-induced tracker
-                # break can still use the pre-overlap pixels as the source.
-                self.appearance_identity.clear_link(track.track_id)
-            if (
-                state.locked_label is not None
-                and track.track_id not in overlapping_track_ids
-            ):
-                appearance_refresh_tracks.append(track)
-            self.last_boxes[track.track_id] = track.bbox
             labels[track.track_id] = state.locked_label or state.unknown_label
-
-        # Cap body-signature work to two verified tracks per camera frame. The
-        # start index rotates, so 30 people are refreshed in 15 frames instead
-        # of adding 30 image operations to every frame. Each track also has a
-        # short time throttle inside AppearanceIdentityRecovery.
-        if appearance_refresh_tracks:
-            refresh_count = min(2, len(appearance_refresh_tracks))
-            start_index = (self._sequence * refresh_count) % len(appearance_refresh_tracks)
-            for offset in range(refresh_count):
-                track = appearance_refresh_tracks[
-                    (start_index + offset) % len(appearance_refresh_tracks)
-                ]
-                self.appearance_identity.remember_verified(
-                    track,
-                    frame,
-                    timestamp_ms=timestamp_ms,
-                )
 
         if not self.face_acquisition_enabled:
             return PreparedRecognition(
@@ -622,6 +532,7 @@ class RecognitionPipeline:
                 face_attempts=0,
             )
 
+        overlapping_track_ids = self._overlapping_track_ids(tracks)
         harvest_for_track = getattr(self.face_embedder, "harvest_for_track", None)
         if harvest_for_track is not None:
             for track in tracks:
@@ -966,22 +877,6 @@ class RecognitionPipeline:
         state.last_second_label = match.second_label
         state.last_second_score = match.second_score
         state.last_match_margin = match.score_margin
-        # Face evidence can disprove provisional body continuity before enough
-        # observations have accumulated for an accepted identity.
-        appearance_link = self.appearance_identity.link(
-            candidate.track.track_id,
-            timestamp_ms=float(candidate.timestamp_ms or 0.0),
-        )
-        if appearance_link is not None and match.best_score is not None:
-            strong_match = (
-                match.best_score >= self.config.face.match_threshold
-                and (match.second_label is None or match.score_margin is None
-                     or match.score_margin >= self.config.face.match_margin)
-            )
-            if match.best_score < self.config.face.hold_threshold or (
-                strong_match and match.best_label != appearance_link.label
-            ):
-                self.appearance_identity.clear_link(candidate.track.track_id)
         self._apply_match(candidate.track.track_id, state, match)
 
     def resolve(
@@ -1167,18 +1062,6 @@ class RecognitionPipeline:
         track: PersonTrack,
     ) -> RecognitionSnapshot:
         state = self._state_for(track)
-        appearance_link = (
-            None
-            if state.locked_label is not None
-            else self.appearance_identity.link(
-                track.track_id,
-                timestamp_ms=prepared.timestamp_ms,
-            )
-        )
-        recovery_candidate = self.appearance_identity.recovery_candidate(
-            track.track_id,
-            timestamp_ms=prepared.timestamp_ms,
-        )
         face_age = prepared.frame_index - state.last_face_frame_index
         if track.track_id in self._approved_faces:
             face_work_status = "waiting_id"
@@ -1232,21 +1115,6 @@ class RecognitionPipeline:
             pose_keypoints=track.pose_keypoints,
             pose_direction=track.pose_direction,
             face_age_frames=(None if state.last_face_frame_index < 0 else max(0, face_age)),
-            appearance_identity_label=(
-                None if appearance_link is None else appearance_link.label
-            ),
-            appearance_identity_status=(
-                None if appearance_link is None else "provisional"
-            ),
-            appearance_identity_confidence=(
-                None if appearance_link is None else appearance_link.confidence
-            ),
-            appearance_identity_source_track_id=(
-                None if appearance_link is None else appearance_link.source_track_id
-            ),
-            appearance_recovery_source_track_ids=(
-                () if recovery_candidate is None else recovery_candidate.source_track_ids
-            ),
             association_stage=track.association_stage,
             association_cost=track.association_cost,
             association_margin=track.association_margin,
@@ -1257,6 +1125,5 @@ class RecognitionPipeline:
     def close(self) -> None:
         self.states.clear()
         self.hard_identities.clear()
-        self.appearance_identity.clear()
         self._pending_faces.clear()
         self._approved_faces.clear()

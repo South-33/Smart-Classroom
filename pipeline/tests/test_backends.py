@@ -469,7 +469,10 @@ def test_prepared_detector_frames_restore_tracks_to_original_pixels() -> None:
         lost_stracks = []
 
         def update(self, boxes, *, img):
-            assert isinstance(boxes, NumericBoxes)
+            assert np.allclose(
+                np.asarray(boxes.data),
+                [[0.0, 5.0, 608.0, 347.0, 0.9, 0.0]],
+            )
             assert img is None
             return np.asarray([[0.0, 5.0, 608.0, 347.0, 1.0, 0.9, 0.0]], dtype=np.float32)
 

@@ -146,11 +146,8 @@ def build_health_record(
     health = health if isinstance(health, dict) else {}
     stages = health.get("global_stages")
     stages = stages if isinstance(stages, dict) else {}
-    yolo_call = stages.get("yolo_call_ms")
-    yolo_call = yolo_call if isinstance(yolo_call, dict) else {}
-    yolo_amortized = stages.get("yolo_ms")
-    yolo_amortized = yolo_amortized if isinstance(yolo_amortized, dict) else {}
-    yolo = yolo_call or yolo_amortized
+    yolo = stages.get("yolo_ms")
+    yolo = yolo if isinstance(yolo, dict) else {}
     batch_total = stages.get("batch_total_ms")
     batch_total = batch_total if isinstance(batch_total, dict) else {}
     batch_wait = stages.get("batch_wait_ms")

@@ -1,8 +1,6 @@
 """Offline tracker comparisons. The live runtime never imports this module."""
 from __future__ import annotations
 
-import numpy as np
-
 from smartcampus.person.ultralytics_batched import BatchedPersonTracker
 
 
@@ -16,14 +14,12 @@ class ComparisonPersonTracker(BatchedPersonTracker):
     def _configure_tracker(self) -> None:
         from ultralytics.trackers.bot_sort import BOTSORT
         from ultralytics.trackers.byte_tracker import BYTETracker
-        from ultralytics.trackers.fast_tracker import FASTTracker
         from ultralytics.trackers.oc_sort import OCSORT
         from ultralytics.trackers.track_tracker import TRACKTRACK
 
         types = {
             "bytetrack": BYTETracker,
             "botsort": BOTSORT,
-            "fasttrack": FASTTracker,
             "ocsort": OCSORT,
             "tracktrack": TRACKTRACK,
         }
@@ -46,14 +42,6 @@ class ComparisonPersonTracker(BatchedPersonTracker):
         return tracker
 
     def _update_tracker(self, tracker, boxes, frame):
-        threshold = getattr(getattr(tracker, "args", None), "new_track_thresh", None)
-        if (
-            self.tracker_type == "fasttrack" and threshold is not None
-            and not self._tracker_has_live_state(tracker)
-            and len(boxes) and np.all(boxes.data[:, 4] < float(threshold))
-        ):
-            tracker.frame_id += 1
-            return np.empty((0, 7), dtype=np.float32)
         return tracker.update(
             boxes, img=frame if self.tracker_type in {"botsort", "ocsort"} else None,
         )

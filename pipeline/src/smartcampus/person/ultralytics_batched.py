@@ -18,6 +18,7 @@ from .ultralytics_tracker import (
 )
 from .body_pose import PoseKeypoints, estimate_pose_direction
 from ..timing_trace import stage_marker
+from ..pipeline_contract import CANONICAL_DETECTOR_NMS
 from ..types import PersonTrack
 
 
@@ -237,6 +238,76 @@ class BatchedPersonTracker:
     def _update_tracker(self, tracker, boxes, frame):
         # Fixed-camera TrackTrack runs motion-only: no GMC and no body ReID.
         return tracker.update(boxes, img=None)
+
+    def _predict_kwargs(
+        self,
+        *,
+        imgsz: tuple[int, int] | None = None,
+    ) -> dict[str, Any]:
+        """Return the one canonical Ultralytics prediction policy."""
+        task = str(getattr(self, "task", "detect"))
+        predict_kwargs: dict[str, Any] = {
+            "conf": float(getattr(self, "tracking_confidence", self.confidence)),
+            "classes": [0, 62, 63, 67] if task == "detect" else [0],
+            "max_det": 50,
+            "verbose": False,
+        }
+        if task == "detect":
+            predict_kwargs["nms"] = CANONICAL_DETECTOR_NMS
+        if self.detector_iou is not None:
+            predict_kwargs["iou"] = float(self.detector_iou)
+        if imgsz is not None:
+            predict_kwargs["imgsz"] = imgsz
+        return predict_kwargs
+
+    def _compact_detect_results(
+        self,
+        results: list[Any],
+        frames: list[np.ndarray],
+    ) -> list[Any]:
+        """Normalize generic Ultralytics detect results to the production row policy."""
+        if str(getattr(self, "task", "detect")) != "detect":
+            return results
+
+        from ultralytics.engine.results import Boxes
+
+        compact_results: list[Any] = []
+        for frame, result in zip(frames, results, strict=True):
+            if len(result.boxes) == 0:
+                # Preserve the empty-scene fast path: callers can skip both
+                # host transfer and tracker update when no live track exists.
+                compact_results.append(result)
+                continue
+            raw_boxes = result.boxes.cpu().numpy()
+            raw_data = getattr(raw_boxes, "data", raw_boxes)
+            if not isinstance(raw_data, (np.ndarray, torch.Tensor)):
+                # Synthetic/alternate wrappers may expose only the object the
+                # tracker consumes. They cannot be normalized, but remain
+                # valid for the generic tracker path.
+                compact_results.append(result)
+                continue
+            rows = np.asarray(raw_data, dtype=np.float32).reshape(-1, 6)
+            people, auxiliary = split_prepared_end2end_rows(
+                rows,
+                confidence=self.confidence,
+                person_confidence=float(
+                    getattr(self, "tracking_confidence", self.confidence)
+                ),
+                person_iou=self.detector_iou,
+            )
+            compact_results.append(
+                SimpleNamespace(
+                    boxes=Boxes(
+                        np.asarray(people, dtype=np.float32),
+                        orig_shape=frame.shape[:2],
+                    ),
+                    keypoints=None,
+                    names=getattr(result, "names", {0: PERSON_CLASS_NAME}),
+                    auxiliary_rows=np.asarray(auxiliary, dtype=np.float32),
+                    speed=getattr(result, "speed", {}),
+                )
+            )
+        return compact_results
 
     def tracker_settings(self) -> dict[str, object]:
         """Return the canonical tracker policy for run evidence."""
@@ -474,15 +545,7 @@ class BatchedPersonTracker:
         results = self._predict_prepared_end2end(model_frames)
         if results is not None:
             return results
-        predict_kwargs: dict[str, Any] = {
-            "conf": float(getattr(self, "tracking_confidence", self.confidence)),
-            "classes": [0],
-            "max_det": 50,
-            "verbose": False,
-            "imgsz": shape,
-        }
-        if self.detector_iou is not None:
-            predict_kwargs["iou"] = float(self.detector_iou)
+        predict_kwargs = self._predict_kwargs(imgsz=shape)
         self.last_predict_timeline = None
         predict_started = time.perf_counter()
         results = self.model.predict(model_frames, **predict_kwargs)
@@ -494,7 +557,7 @@ class BatchedPersonTracker:
             for name in ("preprocess", "inference", "postprocess")
             if isinstance(speed, dict) and speed.get(name) is not None
         }
-        return results
+        return self._compact_detect_results(results, model_frames)
 
     def track_frames(
         self,
@@ -536,19 +599,10 @@ class BatchedPersonTracker:
                 for frame in frames
             ]
         )
-        predict_kwargs: dict[str, Any] = {
-            "conf": float(getattr(self, "tracking_confidence", self.confidence)),
-            "classes": [0],
-            "max_det": 50,
-            "verbose": False,
-        }
-        if self.detector_iou is not None:
-            predict_kwargs["iou"] = float(self.detector_iou)
         batch_imgsz = common_detector_imgsz(detector_imgszs)
-        if batch_imgsz is not None:
-            # A mixed 4:3 + 16:9 pair at max_side=800 needs only 608x800,
-            # rather than falling back to an unnecessarily square 800x800.
-            predict_kwargs["imgsz"] = batch_imgsz
+        # A mixed 4:3 + 16:9 pair at max_side=800 needs only 608x800,
+        # rather than falling back to an unnecessarily square 800x800.
+        predict_kwargs = self._predict_kwargs(imgsz=batch_imgsz)
         use_prepared_detector_frames = bool(
             saved_detections is None
             and detector_frames is not None
@@ -574,6 +628,7 @@ class BatchedPersonTracker:
                     for name in ("preprocess", "inference", "postprocess")
                     if isinstance(speed, dict) and speed.get(name) is not None
                 }
+                results = self._compact_detect_results(results, model_frames)
         else:
             from ultralytics.engine.results import Boxes
 

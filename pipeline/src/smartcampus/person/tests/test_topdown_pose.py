@@ -160,7 +160,7 @@ def test_topdown_tracker_accepts_an_injected_pose_runner() -> None:
     class Base:
         task = "detect"
         trackers = []
-        tracker_type = "fasttrack"
+        tracker_type = "tracktrack"
         frame_rates = (30, 30)
         appearance_encoder = None
 

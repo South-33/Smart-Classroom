@@ -87,6 +87,27 @@ RECORDING_MAX_HEIGHT = 540
 FACE_GPU_MAX_DEFER_SECONDS = 0.5
 
 
+def _engine_manifest_evidence(engine_path: str | None) -> dict[str, Any] | None:
+    """Bind the runtime TensorRT bytes to their builder-owned manifest."""
+    if not engine_path:
+        return None
+    artifact_path = Path(engine_path)
+    manifest_path = artifact_path.with_suffix(".engine.json")
+    try:
+        payload = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+    if not isinstance(payload, dict) or not artifact_path.is_file():
+        return None
+    return {
+        "artifact": str(artifact_path),
+        "artifact_sha256": sha256_file(artifact_path),
+        "path": str(manifest_path),
+        "manifest_sha256": sha256_file(manifest_path),
+        "payload": payload,
+    }
+
+
 @dataclass(slots=True)
 class StreamRuntime:
     device: CameraDevice
@@ -521,7 +542,6 @@ class ProductionEngine:
         self.global_metrics = MetricSet(
             (
                 "yolo_ms",
-                "yolo_call_ms",
                 "yolo_preprocess_ms",
                 "yolo_inference_ms",
                 "yolo_postprocess_ms",
@@ -721,8 +741,9 @@ class ProductionEngine:
         from ..face.pose_face_crop import MIN_POSE_EYE_SPAN_PX
 
         self.recording_evidence = {
+            "schema_version": 1,
             "config_sha256": self.effective_config_sha256,
-            "engine_sha256": sha256_file(Path(__file__)),
+            "runtime_source_sha256": sha256_file(Path(__file__)),
             "tracking_policy": self.tracker.base.tracker_settings(),
             "perception_sources": {
                 relative: sha256_file(Path(__file__).parents[1] / relative)
@@ -735,6 +756,14 @@ class ProductionEngine:
             "models": {
                 **asdict(self.config.model),
                 "face_backend_id": self.face_embedder.backend_id,
+            },
+            "engine_manifests": {
+                name: evidence
+                for name, engine_path in (
+                    ("detector", self.config.model.yolo_engine_path),
+                    ("pose", self.config.model.topdown_pose_engine_path),
+                )
+                if (evidence := _engine_manifest_evidence(engine_path)) is not None
             },
             "face_path": recognition_policy.face_path_mode,
             "face_policy": asdict(self.config.face),
@@ -982,8 +1011,6 @@ class ProductionEngine:
             # performs pose transfer and tracking; timing that entire call
             # here double-counted tracking in the desktop diagnostics.
             self.global_metrics.add("yolo_ms", self.tracker.last_predict_ms)
-            if self.tracker.last_predict_breakdown_ms:
-                self.global_metrics.add("yolo_call_ms", self.tracker.last_predict_ms)
             for component in ("preprocess", "inference", "postprocess"):
                 value = self.tracker.last_predict_breakdown_ms.get(component)
                 if value is not None:

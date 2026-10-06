@@ -519,12 +519,7 @@ def run_soak(
                     value = (stages.get("passage_ms") or {}).get(key)
                     if isinstance(value, (int, float)):
                         values.append(float(value))
-            detector_call = (stages.get("yolo_call_ms") or {}).get("p50_30s")
-            detector = (
-                detector_call
-                if isinstance(detector_call, (int, float))
-                else (stages.get("yolo_ms") or {}).get("p50_30s")
-            )
+            detector = (stages.get("yolo_ms") or {}).get("p50_30s")
             if isinstance(detector, (int, float)):
                 detector_p50_samples.append((elapsed, float(detector)))
             for key in ("cpu_temp_c", "gpu_temp_c"):
@@ -822,7 +817,7 @@ def run_soak(
                 if not final_pair_rates
                 else round(statistics.median(final_pair_rates), 3)
             ),
-            "detector_timing_metric": "yolo_call_ms (legacy yolo_ms fallback)",
+            "detector_timing_metric": "yolo_ms",
             "initial_detector_call_p50_ms": (
                 None if initial_detector_median is None else round(initial_detector_median, 3)
             ),

@@ -59,7 +59,7 @@ def test_contract_accepts_portable_and_jetson_artifacts() -> None:
     )
     assert tracker_config_matches_contract("pipeline/src/smartcampus/person/tracktrack.yaml")
     assert tracker_config_matches_contract("/home/jetson/SmartCampus/pipeline/src/smartcampus/person/tracktrack.yaml")
-    assert not tracker_config_matches_contract("pipeline/src/smartcampus/person/fasttrack.yaml")
+    assert not tracker_config_matches_contract("pipeline/experiments/vision/bytetrack.yaml")
     assert not tracker_config_matches_contract(
         "pipeline/src/smartcampus/person/archive/tracker_configs/bytetrack.yaml"
     )
@@ -102,10 +102,8 @@ def test_tracktrack_production_settings_are_locked() -> None:
         "track_low_thresh": 0.05,
         "new_track_thresh": 0.30,
         "track_buffer": 45,
-        "match_thresh": 0.625,
+        "match_thresh": 0.675,
         "lost_match_thr": 0.0,
-        "iou_weight": 0.5,
-        "reid_weight": 0.5,
         "conf_weight": 0.1,
         "angle_weight": 0.05,
         "penalty_p": 0.2,
@@ -115,7 +113,6 @@ def test_tracktrack_production_settings_are_locked() -> None:
         "min_track_len": 3,
         "gmc_method": "none",
         "with_reid": False,
-        "model": "auto",
     }
 
 

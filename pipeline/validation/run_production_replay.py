@@ -89,11 +89,6 @@ from smartcampus.system_resources import (  # noqa: E402
     jetson_thermal_snapshot,
     system_memory_snapshot,
 )
-from pipeline.validation.continuity_rescue_replay_evidence import (  # noqa: E402
-    ContinuityRescueReplayEvidence,
-)
-
-
 _JOURNAL_FAILURE_MARKERS = (
     "out of memory",
     "nvmap",
@@ -2067,7 +2062,6 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
     peak_pending_anti_spoof = 0
     peak_pending_faces = 0
     identity_timeline: list[dict[str, object]] = []
-    continuity_rescue_evidence = ContinuityRescueReplayEvidence()
     timed_pairs = 0
     warmup_pairs = 0
     pair_index = 0
@@ -2516,7 +2510,6 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
                 continue
 
             timed_pairs += 1
-            continuity_rescue_evidence.observe(snapshots_by_stream)
             if cadence_overrun_ms > 0.0:
                 cadence_overrun_count += 1
             if int(deferred["batch_size"]) > 0:
@@ -2588,12 +2581,6 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
                                 "decision_score": snapshot.decision_score,
                                 "decision_reason": snapshot.decision_reason,
                                 "is_known": snapshot.is_known,
-                                "appearance_identity_label": snapshot.appearance_identity_label,
-                                "appearance_identity_status": snapshot.appearance_identity_status,
-                                "appearance_identity_confidence": snapshot.appearance_identity_confidence,
-                                "appearance_identity_source_track_id": (
-                                    snapshot.appearance_identity_source_track_id
-                                ),
                                 "association_stage": snapshot.association_stage,
                                 "association_cost": snapshot.association_cost,
                                 "association_margin": snapshot.association_margin,
@@ -3011,7 +2998,6 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
         "target_label": args.target_label,
         "videos": [str(args.video_a), str(args.video_b)],
         "face_path": args.face_path,
-        "continuity_rescue_evidence": continuity_rescue_evidence.payload(),
         "anti_spoof": {
             "enabled": bool(anti_spoof_policy.enabled),
             "runtime": anti_spoof_policy.runtime,

@@ -186,21 +186,6 @@ def test_activity_promotes_paired_bottom_contact():
     assert reasons == ("paired_bottom_contact",)
 
 
-def test_tracker_recovery_without_paired_contact_does_not_trigger_recording():
-    status = _status()
-    status["streams"]["B"]["tracks"] = [
-        {
-            "track_id": 12,
-            "appearance_recovery_candidate": {"source_track_ids": [7]},
-        }
-    ]
-
-    active, reasons = activity_from_status(status)
-
-    assert not active
-    assert reasons == ()
-
-
 def test_engine_run_change_does_not_reschedule_independent_validation_audit(tmp_path, monkeypatch):
     recorder = AutomaticRecorder(
         _policy(tmp_path / "recordings"),

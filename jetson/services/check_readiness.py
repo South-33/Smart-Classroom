@@ -21,7 +21,9 @@ from smartcampus.logging_config import preload_onnxruntime  # noqa: E402
 from smartcampus.pipeline_contract import (  # noqa: E402
     CANONICAL_ADAFACE_MODEL_SOURCE,
     CANONICAL_DETECTOR_ENGINE,
+    CANONICAL_DETECTOR_NMS,
     CANONICAL_DETECTOR_SOURCE,
+    CANONICAL_YOLO_TASK,
     CANONICAL_TOPDOWN_POSE_ENGINE,
     CANONICAL_TOPDOWN_POSE_ENGINE_BATCH,
     CANONICAL_TOPDOWN_POSE_MODEL_SOURCE,
@@ -141,9 +143,11 @@ def _yolo_engine_file_info(path: Path, *, task: str) -> dict[str, Any]:
         "batch": CANONICAL_TOPDOWN_POSE_ENGINE_BATCH if task == "pose" else CANONICAL_YOLO_ENGINE_BATCH,
         "dynamic": CANONICAL_YOLO_ENGINE_DYNAMIC,
     }
+    if task == CANONICAL_YOLO_TASK:
+        expected["nms"] = CANONICAL_DETECTOR_NMS
     info["manifest"] = {
         key: manifest.get(key)
-        for key in ("task", "imgsz", "batch", "dynamic", "precision")
+        for key in ("task", "imgsz", "batch", "dynamic", "nms", "precision")
     }
     info["profile_ok"] = all(manifest.get(key) == value for key, value in expected.items())
     return info

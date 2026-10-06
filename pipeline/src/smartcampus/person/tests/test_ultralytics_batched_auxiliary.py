@@ -2,7 +2,10 @@ from __future__ import annotations
 
 import numpy as np
 
-from smartcampus.person.ultralytics_batched import split_prepared_end2end_rows
+from smartcampus.person.ultralytics_batched import (
+    BatchedPersonTracker,
+    split_prepared_end2end_rows,
+)
 
 
 def test_prepared_detector_keeps_display_evidence_out_of_person_tracker() -> None:
@@ -62,3 +65,23 @@ def test_overlapping_recovery_boxes_are_deduplicated_before_tracking() -> None:
     assert people.shape == (2, 6)
     assert auxiliary.shape == (1, 6)
     assert np.allclose(people[0, :4], rows[0, :4])
+
+
+def test_detect_predict_policy_is_shared_by_portable_backends() -> None:
+    backend = object.__new__(BatchedPersonTracker)
+    backend.task = "detect"
+    backend.confidence = 0.18
+    backend.tracking_confidence = 0.05
+    backend.detector_iou = 0.78
+
+    kwargs = backend._predict_kwargs(imgsz=(384, 640))
+
+    assert kwargs == {
+        "conf": 0.05,
+        "classes": [0, 62, 63, 67],
+        "max_det": 50,
+        "verbose": False,
+        "nms": False,
+        "iou": 0.78,
+        "imgsz": (384, 640),
+    }

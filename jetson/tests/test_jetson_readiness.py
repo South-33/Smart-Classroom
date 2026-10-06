@@ -44,12 +44,12 @@ def test_yolo_engine_readiness_requires_b2_detector_and_b4_pose_profiles(tmp_pat
     detector = tmp_path / "yolo26n.engine"
     detector.write_bytes(b"engine")
     detector.with_suffix(".engine.json").write_text(
-        json.dumps({"task": "detect", "imgsz": 800, "batch": 2, "dynamic": True}),
+        json.dumps({"task": "detect", "imgsz": 800, "batch": 2, "dynamic": True, "nms": False}),
         encoding="utf-8",
     )
     assert _yolo_engine_file_info(detector, task="detect")["profile_ok"] is False
     detector.with_suffix(".engine.json").write_text(
-        json.dumps({"task": "detect", "imgsz": 640, "batch": 2, "dynamic": True}),
+        json.dumps({"task": "detect", "imgsz": 640, "batch": 2, "dynamic": True, "nms": False}),
         encoding="utf-8",
     )
     assert _yolo_engine_file_info(detector, task="detect")["profile_ok"] is True

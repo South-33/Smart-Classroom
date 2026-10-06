@@ -14,6 +14,7 @@ from pathlib import Path
 import statistics
 import sys
 import time
+from typing import Any
 
 import cv2
 import numpy as np
@@ -49,6 +50,24 @@ def timing_summary(values: list[float]) -> dict[str, float | int | None]:
         "p50": round(percentile(0.50), 4),
         "p95": round(percentile(0.95), 4),
     }
+
+
+def benchmark_video_path(source_root: Path, clip: dict[str, Any]) -> Path:
+    """Resolve either a pulled flat clip set or the Jetson session archive."""
+    flat_video = source_root / (
+        f"{clip['session']}_camera_{clip['camera']}.mp4"
+    )
+    archive_video = (
+        source_root
+        / clip["session"]
+        / f"camera_{clip['camera']}.mp4"
+    )
+    video_path = flat_video if flat_video.is_file() else archive_video
+    if not video_path.is_file():
+        raise FileNotFoundError(
+            f"missing benchmark video: tried {flat_video} and {archive_video}"
+        )
+    return video_path
 
 
 def load_tracker_config(path: Path):
@@ -105,22 +124,20 @@ def tracker_settings(config: object) -> dict[str, object]:
         "gmc_method",
         "with_reid",
         "model",
-        "match_th_first",
-        "match_th_second",
-        "track_first_margin",
-        "dynamic_tuning",
-        "marginal_timeout",
-        "central_timeout",
     )
     return {name: getattr(config, name) for name in names if hasattr(config, name)}
 
 
 def cache_detections(args: argparse.Namespace) -> int:
     from smartcampus.person.ultralytics_batched import BatchedPersonTracker
+    from smartcampus.person.ultralytics_tracker import prepare_detector_frame_for_shape
 
     manifest = json.loads(args.manifest.read_text())
     detector = manifest["detector"]
-    model_path = ROOT / detector["model"]
+    detector_shape = tuple(int(value) for value in detector["input_shape"])
+    model_path = args.model or (ROOT / detector["model"])
+    if not model_path.is_absolute():
+        model_path = ROOT / model_path
     tracker_path = (
         ROOT / "pipeline" / "src" / "smartcampus" / "person" / "tracktrack.yaml"
     )
@@ -151,11 +168,7 @@ def cache_detections(args: argparse.Namespace) -> int:
     }
 
     for index, clip in enumerate(manifest["clips"], start=1):
-        video_path = args.source_root / (
-            f"{clip['session']}_camera_{clip['camera']}.mp4"
-        )
-        if not video_path.is_file():
-            raise FileNotFoundError(video_path)
+        video_path = benchmark_video_path(args.source_root, clip)
 
         capture = cv2.VideoCapture(str(video_path))
         if not capture.isOpened():
@@ -175,7 +188,12 @@ def cache_detections(args: argparse.Namespace) -> int:
             if not ok:
                 break
 
-            backend.track_frames([frame], stream_indices=[0])
+            detector_frame = prepare_detector_frame_for_shape(frame, detector_shape)
+            backend.track_frames(
+                [frame],
+                stream_indices=[0],
+                detector_frames=[detector_frame],
+            )
             detector_ms.append(float(backend.last_predict_ms))
             records = (
                 backend.last_detection_records[0]
@@ -280,11 +298,22 @@ def replay(args: argparse.Namespace) -> int:
                 config_path,
                 float(clip["fps"]),
             )
-            capture = cv2.VideoCapture(clip["video"]["path"])
+            needs_image = bool(getattr(config, "with_reid", False)) or (
+                str(getattr(config, "gmc_method", "none")).strip().lower() != "none"
+            )
+            video_path = (
+                benchmark_video_path(args.source_root, clip)
+                if args.source_root is not None
+                else Path(clip["video"]["path"])
+            )
+            capture = cv2.VideoCapture(str(video_path))
             frame_height = int(capture.get(cv2.CAP_PROP_FRAME_HEIGHT))
             frame_width = int(capture.get(cv2.CAP_PROP_FRAME_WIDTH))
-            capture.release()
             frame_shape = (frame_height, frame_width)
+            if needs_image:
+                capture.set(cv2.CAP_PROP_POS_FRAMES, int(clip["start_frame"]))
+            else:
+                capture.release()
 
             tracker_ms: list[float] = []
             track_ids: set[int] = set()
@@ -293,11 +322,18 @@ def replay(args: argparse.Namespace) -> int:
             output_count = 0
 
             for frame_key, detections in clip["frames"].items():
+                frame = None
+                if needs_image:
+                    ok, frame = capture.read()
+                    if not ok:
+                        raise RuntimeError(
+                            f"could not read frame {frame_key} from {video_path}"
+                        )
                 detection_count += len(detections)
                 boxes = make_boxes(detections, frame_shape)
 
                 started = time.perf_counter()
-                tracked = tracker.update(boxes, img=None)
+                tracked = tracker.update(boxes, img=frame if needs_image else None)
                 tracker_ms.append((time.perf_counter() - started) * 1000.0)
 
                 array = np.asarray(tracked, dtype=np.float32)
@@ -337,6 +373,9 @@ def replay(args: argparse.Namespace) -> int:
                         "tracks": tracks,
                     }
                 )
+
+            if needs_image:
+                capture.release()
 
             if hasattr(tracker, "reset"):
                 tracker.reset()
@@ -443,11 +482,21 @@ def build_parser() -> argparse.ArgumentParser:
         default=Path(__file__).with_name("tracker_benchmark_manifest.json"),
     )
     cache_parser.add_argument("--source-root", type=Path, required=True)
+    cache_parser.add_argument(
+        "--model",
+        type=Path,
+        help="Optional detector artifact override, e.g. the Jetson TensorRT engine.",
+    )
     cache_parser.add_argument("--output", type=Path, required=True)
     cache_parser.set_defaults(func=cache_detections)
 
     replay_parser = commands.add_parser("replay")
     replay_parser.add_argument("--cache", type=Path, required=True)
+    replay_parser.add_argument(
+        "--source-root",
+        type=Path,
+        help="Optional local media root when replaying a cache captured elsewhere.",
+    )
     replay_parser.add_argument(
         "--tracker",
         type=Path,

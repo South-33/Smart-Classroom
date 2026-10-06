@@ -308,7 +308,7 @@ export function HealthPage({ status }: { status: SmartCampusStatus | null }) {
               { label: "Batch", value: fmt(yoloBatch.current_2s, 0) },
               { label: "Input prep", value: fmtMetric(yoloPre) },
               { label: "Inference wall", value: fmtMetric(yoloInfer) },
-              { label: "Decode", value: fmtMetric(yoloPost) },
+              { label: "Postprocess", value: fmtMetric(yoloPost) },
             ]}
           />
           <PipelineMetric

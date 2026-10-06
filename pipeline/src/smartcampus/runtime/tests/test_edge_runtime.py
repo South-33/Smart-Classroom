@@ -19,6 +19,7 @@ from smartcampus.runtime.engine import (
     CaptureWorker,
     ProductionEngine,
     _camera_role,
+    _engine_manifest_evidence,
     _refresh_pose_metering_faces,
     _sync_exposure_if_capture_changed,
     _update_bottom_contact,
@@ -52,6 +53,25 @@ from jetson.services import soak as soak_jetson_stack
 def _production_payload() -> dict:
     path = Path(__file__).resolve().parents[5] / "config.json"
     return json.loads(path.read_text(encoding="utf-8"))
+
+
+def test_engine_manifest_evidence_uses_builder_sidecar(tmp_path: Path) -> None:
+    engine = tmp_path / "detector.engine"
+    engine.write_bytes(b"engine")
+    manifest = engine.with_suffix(".engine.json")
+    manifest.write_text(
+        json.dumps({"task": "detect", "nms": False, "batch": 2}),
+        encoding="utf-8",
+    )
+
+    evidence = _engine_manifest_evidence(str(engine))
+
+    assert evidence is not None
+    assert evidence["artifact"] == str(engine)
+    assert len(evidence["artifact_sha256"]) == 64
+    assert evidence["path"] == str(manifest)
+    assert evidence["payload"]["nms"] is False
+    assert len(evidence["manifest_sha256"]) == 64
 
 
 def test_bottom_contact_remembers_capture_time_and_undoes_detector_padding() -> None:
@@ -1443,19 +1463,6 @@ def test_diagnostics_names_scores_and_geometry_stay_distinct(monkeypatch) -> Non
     annotate_preview(frame, (snapshot,), scale=1, show_diagnostics=True, show_labels=False)
     assert "ID 3 | Confirmed" in texts
     assert all("Test Person" not in text for text in texts)
-
-
-def test_preview_marks_appearance_identity_as_yellow_and_uncertain() -> None:
-    provisional = SimpleNamespace(
-        is_known=False,
-        label="Unknown-97",
-        appearance_identity_label="Alice",
-        appearance_identity_status="provisional",
-        pad_status="live",
-    )
-
-    assert _preview_color(provisional) == (0, 255, 255)
-    assert _preview_label(provisional) == "Alice ?"
 
 
 def test_preview_marks_confirmed_spoof_as_red_fake() -> None:

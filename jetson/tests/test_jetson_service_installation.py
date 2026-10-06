@@ -296,13 +296,10 @@ def test_jetson_front_door_owns_qualification_and_diagnostic_harnesses() -> None
     front_door = (ROOT / "jetson/deploy/jetson.ps1").read_text(encoding="utf-8")
 
     assert '"diagnose"' in front_door
-    assert '"continuity-replay"' in front_door
-    assert "Replay retained clips through current continuity logic" in front_door
     assert '"soak"' in front_door
     assert '"profile"' in front_door
     assert '"verify-restarts"' in front_door
     assert "diagnose_resources.sh" in front_door
-    assert "pipeline/validation/build_continuity_rescue_replay_manifest.py" in front_door
     assert "jetson/services/soak.py" in front_door
     assert "pipeline/validation/run_workload_profile.py" in front_door
     assert "verify_restart_isolation.sh" in front_door

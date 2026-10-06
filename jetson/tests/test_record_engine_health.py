@@ -25,8 +25,7 @@ def _status(*, published_at_ns: int) -> dict[str, object]:
             "batch_rate": {"current_2s": 28.5},
             "global_stages": {
                 "deferred_adaface_ms": {"current_2s": 10.2, "p95_30s": 12.3},
-                "yolo_call_ms": {"p50_30s": 14.5, "p95_30s": 18.0},
-                "yolo_ms": {"p50_30s": 0.0, "p95_30s": 16.0},
+                "yolo_ms": {"p50_30s": 14.5, "p95_30s": 18.0},
                 "batch_total_ms": {"p50_30s": 26.0, "p95_30s": 36.0},
                 "batch_wait_ms": {"p50_30s": 8.0},
                 "passage_ms": {

@@ -24,6 +24,7 @@ if str(SRC_DIR) not in sys.path:
 
 from smartcampus.pipeline_contract import (  # noqa: E402
     CANONICAL_DETECTOR_SOURCE,
+    CANONICAL_DETECTOR_NMS,
     CANONICAL_YOLO_EXPORT_IMGSZ,
     CANONICAL_YOLO_TASK,
     CANONICAL_YOLO_ENGINE_BATCH,
@@ -62,6 +63,7 @@ def _manifest(args: argparse.Namespace, model_path: Path) -> dict[str, Any]:
         "imgsz": int(args.imgsz),
         "batch": int(args.batch),
         "dynamic": bool(args.dynamic),
+        "nms": CANONICAL_DETECTOR_NMS if args.task == CANONICAL_YOLO_TASK else None,
         "precision": "fp16",
         "ultralytics_version": str(ultralytics.__version__),
         "tensorrt_version": tensorrt_version,
@@ -113,6 +115,11 @@ def _export_engine(args: argparse.Namespace) -> Path:
         "workspace": float(args.workspace),
         "verbose": bool(args.verbose),
     }
+    if args.task == CANONICAL_YOLO_TASK:
+        # YOLO26 now defaults to raw one-to-many output when nms is omitted.
+        # Production deliberately uses the NMS-free one-to-one head because it
+        # returns compact BxNx6 detections and avoids generic host NMS.
+        export_kwargs["nms"] = CANONICAL_DETECTOR_NMS
     try:
         exported = Path(model.export(**export_kwargs, quantize=16))
     except (TypeError, SyntaxError, ValueError):

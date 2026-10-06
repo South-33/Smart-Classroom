@@ -78,7 +78,6 @@ class FaceConfig:
     match_margin: float = 0.08
     min_track_face_hits: int = 3
     locked_face_recheck_interval: int = 180
-    appearance_soft_recovery_enabled: bool = False
     enrollment_pose: EnrollmentPoseConfig = field(default_factory=EnrollmentPoseConfig)
 
 
@@ -385,12 +384,6 @@ def _parse_face(payload: Mapping[str, Any]) -> FaceConfig:
             payload.get(
                 "locked_face_recheck_interval",
                 default.locked_face_recheck_interval,
-            )
-        ),
-        appearance_soft_recovery_enabled=bool(
-            payload.get(
-                "appearance_soft_recovery_enabled",
-                default.appearance_soft_recovery_enabled,
             )
         ),
         enrollment_pose=pose,

@@ -18,8 +18,7 @@
     "match_threshold": 0.5,
     "match_margin": 0.06,
     "min_track_face_hits": 3,
-    "locked_face_recheck_interval": 180,
-    "appearance_soft_recovery_enabled": false
+    "locked_face_recheck_interval": 180
   },
   "recognition": {
     "face_path_mode": "pose",

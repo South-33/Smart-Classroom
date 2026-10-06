@@ -1894,97 +1894,6 @@ def _gpu_clock_sensitivity(
     }
 
 
-def _continuity_replay_evidence(run_records: list[dict[str, object]]) -> dict[str, object]:
-    evidence_runs: list[dict[str, object]] = []
-    missing_runs: list[str] = []
-    coverage_states: dict[str, int] = {}
-    coverage_totals = {
-        "track_observations": 0,
-        "unique_track_count": 0,
-        "accepted_face_truth_observations": 0,
-        "accepted_face_truth_track_count": 0,
-    }
-    totals = {
-        "candidate_events": 0,
-        "later_face_proven_events": 0,
-        "same_person": 0,
-        "different_person": 0,
-        "cpu_abstentions": 0,
-        "cpu_wrong_links": 0,
-        "unresolved_residuals": 0,
-        "hard_negatives": 0,
-    }
-    for record in run_records:
-        report = record.get("report")
-        if not isinstance(report, dict):
-            missing_runs.append(str(record.get("workload") or "unknown"))
-            continue
-        evidence = report.get("continuity_rescue_evidence")
-        if not isinstance(evidence, dict):
-            missing_runs.append(str(record.get("workload") or "unknown"))
-            continue
-        summary = evidence.get("summary")
-        if not isinstance(summary, dict):
-            missing_runs.append(str(record.get("workload") or "unknown"))
-            continue
-        coverage = evidence.get("coverage")
-        coverage = coverage if isinstance(coverage, dict) else {}
-        state = str(coverage.get("state") or "missing_coverage")
-        coverage_states[state] = coverage_states.get(state, 0) + 1
-        for key in coverage_totals:
-            coverage_totals[key] += int(coverage.get(key, 0) or 0)
-        for key in totals:
-            totals[key] += int(summary.get(key, 0) or 0)
-        evidence_runs.append(
-            {
-                "workload": record.get("workload"),
-                "face_path": record.get("effective_face_path"),
-                "gpu_profile": record.get("gpu_profile_actual"),
-                "run_index": record.get("run_index"),
-                "tracker_lineage": evidence.get("tracker_lineage"),
-                "input_videos": report.get("input_videos"),
-                "model_batch_contract": report.get("model_batch_contract"),
-                "coverage": coverage,
-                "summary": summary,
-                "events": evidence.get("events") if isinstance(evidence.get("events"), list) else [],
-            }
-        )
-    return {
-        "schema_version": 1,
-        "mode": "current_tracker_continuity_replay_suite",
-        "qualification_eligible": False,
-        "decision_support": "diagnostic_only",
-        "run_count": len(evidence_runs),
-        "missing_run_count": len(missing_runs),
-        "missing_runs": missing_runs,
-        "coverage": {
-            **coverage_totals,
-            "states": dict(sorted(coverage_states.items())),
-            "truth_covered_run_count": sum(
-                count
-                for state, count in coverage_states.items()
-                if state
-                not in {
-                    "no_current_tracks",
-                    "current_tracks_without_face_truth",
-                    "missing_coverage",
-                }
-            ),
-            "insufficient_truth_run_count": sum(
-                count
-                for state, count in coverage_states.items()
-                if state in {"no_current_tracks", "current_tracks_without_face_truth"}
-            ),
-            "interpretation": (
-                "Replay is diagnostic only. A run without current accepted face truth cannot "
-                "support a negative continuity claim."
-            ),
-        },
-        "summary": totals,
-        "runs": evidence_runs,
-    }
-
-
 def run(args: argparse.Namespace) -> dict[str, object]:
     workloads = load_manifest(args.manifest)
     if args.workload_names:
@@ -2107,7 +2016,6 @@ def run(args: argparse.Namespace) -> dict[str, object]:
             {key: value for key, value in record.items() if key not in {"report"}}
             for record in run_records
         ],
-        "continuity_rescue_evidence": _continuity_replay_evidence(run_records),
         "comparison": _comparison(run_records),
         "gpu_clock_sensitivity": gpu_sensitivity,
         "limitations": [
@@ -2169,7 +2077,6 @@ def _console_summary(result: dict[str, object], output: Path) -> dict[str, objec
     return {
         "qualification": result.get("qualification"),
         "service": result.get("service"),
-        "continuity_rescue_evidence": result.get("continuity_rescue_evidence"),
         "runs": run_summaries,
         "comparison": result.get("comparison"),
         "gpu_clock_sensitivity": result.get("gpu_clock_sensitivity"),

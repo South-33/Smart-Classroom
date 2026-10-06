@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "note": "Production qualification uses the repo-pinned Ultralytics 8.4.173. TrackTrack was retuned on this exact build after the dependency upgrade.",
+  "note": "Production qualification uses repo-pinned Ultralytics 8.4.173 and cached rows from the exact deployed NMS-free TensorRT detector. Portable .pt replay is a parity check, not the final tuning authority.",
   "ultralytics_benchmark_version": "8.4.173",
   "trackers": {
     "bytetrack": {

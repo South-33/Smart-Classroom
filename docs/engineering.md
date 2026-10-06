@@ -128,7 +128,6 @@ when changing a policy. Experiments do not select live behavior.
 | Score threshold, runner-up separation and repeated strong matches confirm identity | Avoid accepting a single weak/ambiguous face match | `recognition.py`, face config; candidate scores/margin and decision reason |
 | Confirmed names follow the same TrackTrack ID, including its lost state | Looking away or weak face samples do not prove another body | Recognition state and recorded tracker lifecycle; retirement or contradictory strong face evidence can revoke localization |
 | A face identity has one local owner; enrollment revision clears old evidence | Avoid simultaneous hard claims and stale enrollment decisions | `recognition.py`; localized-elsewhere / enrollment revision. This does not improve TrackTrack's association |
-| Appearance recovery is tentative only and currently disabled | Optional clothing evidence cannot prove identity or count attendance | Face config; provisional recovery fields. It never changes TrackTrack IDs |
 | Passage consumes anonymous observations in its own bounded worker | Avoid adding another vision model or blocking camera inference | [Passage](passage.md#runtime-decision-rules); model hash, queue/lag/drop and settlement reasons |
 | Presence comes from usable inside vision; attendance from accepted face observations | Unavailable vision is not an empty room; outside recognition is not classroom entry | `presence.py`, `attendance.py`, server history resolver; unavailable reason and event provenance |
 | Paired bottom contact within two source seconds starts high-rate event acquisition | Capture likely doorway activity cheaply, without calling it a confirmed crossing | `doorway.py`, recorder; paired-contact timestamps, trigger reasons and post-roll |
@@ -204,16 +203,36 @@ real overlap cases by preferring a missing observation to attaching an establish
 to an ambiguous body. This is application evidence, not a generic best-MOT claim.
 
 Production is tuned on Ultralytics 8.4.173 with high/low/new thresholds
-0.25/0.05/0.30, match threshold 0.625 and a 45-frame buffer. Fixed cameras keep GMC
-off and body ReID remains off. The optional relaxed lost-track rebind remains off:
-it improved raw observation coverage in the sweep, but wrong-person avoidance is the
-higher-priority requirement.
+0.25/0.05/0.30, match threshold 0.675 and a 45-frame buffer. The final sweep used
+cached rows from the exact production TensorRT detector. Compared with 0.625,
+0.675 slightly increased stress-set observation coverage while reducing the
+fragmentation/churn proxy, with no control-set ghost tracks. Fixed cameras keep GMC
+off. The optional relaxed lost-track rebind remains off because wrong-person
+avoidance is more important than raw observation coverage.
+
+The final exact-engine receipt covers 2,316 frames: 13 stress clips and 10 reviewed
+controls. At 0.675, the stress fragmentation/churn proxy was 9 versus 15 at 0.625;
+control ghost outputs were zero and tracker p95 was about 1.54 ms on the benchmark
+laptop. This proxy is not labeled IDF1 and does not replace manual crossing review;
+the controlled crossing/dropout regression remains the hard no-swap check.
+
+Body ReID also remains off. On the Orin Nano, the FP16 TensorRT nano ReID encoder
+cost about 7/10.5/16.8/30.8 ms for 1/2/4/8 simultaneous people. On the real
+SmartCampus stress clips, always-on appearance matching produced only a modest proxy
+gain: the summed excess-ID proxy moved from 9 to 7 and high-overlap duplicate-track
+frames from 105 to 85, while coverage stayed essentially flat. That is not labeled
+proof of fewer wrong-person swaps, and it does not justify paying the encoder cost
+every frame. If future labeled failures justify appearance, test a bounded
+ambiguity-triggered path separately rather than turning ReID on globally.
 
 The prepared end-to-end detector applies the configured overlap filter to person
 rows before tracking. Low-confidence recovery rows can otherwise contain duplicate
 boxes that falsely make one body's association look contested.
-The deployed YOLO26 artifacts use the NMS-free head (`end2end: true`, `nms: false`
-in their embedded metadata). NMS-free does not guarantee perfect detections:
+The deployed YOLO26 detector uses the NMS-free one-to-one head. `nms: false` is an
+explicit production/export contract, not an Ultralytics default: omitting it on
+8.4.173 exports the raw one-to-many head and bypasses the compact detector fast path.
+The engine manifest and readiness check enforce this contract. NMS-free does not
+guarantee perfect detections:
 small false person boxes can survive high-IoU duplicate suppression. Scores from
 0.05 to 0.25 can recover existing tracks but cannot start new ones; new tracks must
 clear 0.30. A nested box
@@ -221,6 +240,12 @@ alone cannot distinguish a duplicate from another overlapping person. Compare
 detector heads on representative source-bound footage before changing the export;
 the [Ultralytics guide](https://docs.ultralytics.com/guides/end2end-detection)
 explains head selection, and loading options cannot rebuild an exported graph.
+
+After the 8.4.173 upgrade exposed this default change, rebuilding with the explicit
+contract restored the live detector to roughly 7 ms p50 total on the Orin Nano
+(about 1 ms preparation, 5.2 ms TensorRT inference and 0.7 ms postprocess) while both
+cameras held 30 FPS. Treat the compact output shape and manifest check as part of the
+performance contract, not just an export detail.
 
 Recognition retains evidence for the same ID while TrackTrack marks it temporarily lost,
 and retires it when TrackTrack expires it. Missing faces and turning away do not clear
@@ -230,12 +255,7 @@ A genuine ID swap carries the attached name to the wrong body. A later contradic
 face can revoke it, but another usable face may never appear. Preventing swaps is
 the tracker's job; recognition retention does not establish crowded tracking quality.
 
-Short-lived CPU appearance recovery is provisional only: `Name ?` is treated as
-unknown by attendance, presence and face acquisition. It never changes tracker IDs.
-Appearance recovery is currently disabled in `config.json`; Passage is enabled.
-Neither can modify TrackTrack continuity.
-
-Live recognition and guided enrollment share the pose runner and face crop geometry. Enrollment uses validated browser MediaPipe metadata for head-angle labels: inferred mouth points in a three-landmark crop cannot independently verify those angles. Enrollment disables the live frontal-only gate because its capture sweep includes profiles. Do not add a second learned Body ReID system to the live runtime.
+Live recognition and guided enrollment share the pose runner and face crop geometry. Enrollment uses validated browser MediaPipe metadata for head-angle labels: inferred mouth points in a three-landmark crop cannot independently verify those angles. Enrollment disables the live frontal-only gate because its capture sweep includes profiles.
 
 ### Attendance and presence
 
@@ -368,8 +388,9 @@ Face evidence retains candidate/runner-up scores, crop size, eye spacing, blur,
 brightness, clipping, contrast, entropy and PAD scores. `match_frame_index` locates
 the crop that produced the match; `face_age_frames` locates the latest materialized
 crop. The session's `inference`
-metadata binds the configuration hash, engine hash, actual tracker settings,
-perception implementation hashes, model routes and effective face, pose-crop and
+metadata binds the configuration hash, runtime source hash, actual tracker settings,
+perception implementation hashes, model routes, and each TensorRT artifact plus its
+builder-manifest hash and payload. It also records the effective face, pose-crop and
 PAD policies once. It contains no enrollment vectors or credentials.
 Older missing fields stay unknown; current policy must not be substituted for them.
 
@@ -379,7 +400,7 @@ catalog has a compact review view plus revision checks so paused polling does no
 unchanged catalogs. Do not replace this with approximate encoded-video seeking unless
 the replacement preserves the same exact source-timing contract.
 
-Automatic recordings have one production root: `output/automatic_recordings`. Each session directory is self-contained: `manifest.json` is the session/catalog summary, `timing.jsonl` owns exact wall/source/media alignment, `samples.jsonl` owns saved model/tracker/identity evidence, and the paired camera media files own pixels. Keep those roles separate; do not add a second recording database or reconstruct timing from filenames/frame numbers.
+Automatic recordings have one production root: `output/automatic_recordings`. Each session directory is self-contained: `manifest.json` is the session/catalog summary, `timing.jsonl` owns exact wall/source/media alignment, `samples.jsonl` owns saved model/tracker/identity evidence, and the paired camera media files own pixels. Keep those roles separate; do not add a second recording database or reconstruct timing from filenames/frame numbers. Run provenance in the manifest includes the effective config hash, perception-source hashes, tracker policy, and the builder-owned detector/pose TensorRT sidecar manifests so export-profile changes are auditable without duplicating their schema.
 
 The recorder appends the already-prepared 960x540 BGR frames to one MPEG-4 encoder per camera. Fragmented MP4 commits approximately one second at a time; JSONL stores metadata, never pixels. On interrupted recording, recovery retains only the prefix present in both videos, samples and timing. An unfinished fragment can be lost. This improves recoverability, not encoder CPU cost; the [Jetson receipt](../jetson/receipts/recording-review-20261002.json) records both measurements.
 

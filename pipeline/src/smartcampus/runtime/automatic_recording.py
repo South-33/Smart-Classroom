@@ -91,8 +91,6 @@ RECORDING_TRACK_FIELDS = (
     "face_rejection_reason",
     "face_work_status",
     "passage_identity",
-    "appearance_identity",
-    "appearance_recovery_candidate",
     "pad_status",
     "pad_checks",
     "pad_frame_index",
