@@ -1,7 +1,7 @@
 """Measure the production inference path on recorded dual-camera clips.
 
 The live camera and enrollment services remain stopped while this runs. The
-test uses the production ``UltralyticsBatchedByteTracker``,
+test uses the production ``BatchedPersonTracker``,
 ``RecognitionPipeline``, and shared ``AdaFaceEmbedder`` in the same order as
 ``ProductionEngine``; only the camera-reader and display stages are omitted.
 """
@@ -48,7 +48,7 @@ from smartcampus.face.pose_face_crop import (  # noqa: E402
     PoseFaceCalibration,
     PoseKeypointFaceEmbedder,
 )
-from smartcampus.person.ultralytics_batched import UltralyticsBatchedByteTracker  # noqa: E402
+from smartcampus.person.ultralytics_batched import BatchedPersonTracker  # noqa: E402
 from smartcampus.person.ultralytics_tracker import prepare_detector_frame  # noqa: E402
 from smartcampus.config import (  # noqa: E402
     available_runtime_artifact,
@@ -1821,10 +1821,25 @@ def _create_replay_person_tracker(
     detector/SFSORT base without pretending that configuration is deployable.
     """
 
+    if Path(config.model.tracker).name != "sfsort.yaml":
+        # Alternate associations belong to an explicit offline experiment.
+        from pipeline.experiments.vision.tracker_comparison import ComparisonPersonTracker
+        from smartcampus.runtime.backends import attach_pose
+
+        base = ComparisonPersonTracker(
+            model_name=preferred_runtime_artifact(config.model.yolo_model, config.model.yolo_engine_path),
+            tracker_name=config.model.tracker,
+            confidence=config.model.person_confidence,
+            task=config.model.yolo_task,
+            detector_max_side=config.model.detector_max_side,
+            detector_iou=config.model.detector_iou,
+            stream_count=len(frame_rates), frame_rates=frame_rates,
+        )
+        return attach_pose(config, base) if config.model.topdown_pose_model is not None else base
     if config.model.topdown_pose_model is not None:
         return create_person_tracker(config, frame_rates=frame_rates)
     rates = [float(rate) if rate is not None else 30.0 for rate in frame_rates]
-    return UltralyticsBatchedByteTracker(
+    return BatchedPersonTracker(
         model_name=preferred_runtime_artifact(
             config.model.yolo_model,
             config.model.yolo_engine_path,

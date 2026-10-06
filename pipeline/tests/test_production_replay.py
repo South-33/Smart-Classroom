@@ -81,7 +81,7 @@ def test_pose_free_replay_uses_detector_sfsort_base_without_weakening_production
         captured.update(kwargs)
         return "base-tracker"
 
-    monkeypatch.setattr(REPLAY, "UltralyticsBatchedByteTracker", fake_tracker)
+    monkeypatch.setattr(REPLAY, "BatchedPersonTracker", fake_tracker)
     monkeypatch.setattr(
         REPLAY,
         "preferred_runtime_artifact",

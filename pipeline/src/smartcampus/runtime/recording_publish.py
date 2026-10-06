@@ -46,8 +46,8 @@ class RecordingPublishItem:
         for track in self.person_tracks:
             if track.track_id in payloads:
                 continue
-            # Face duplicate suppression must not erase a model input. No
-            # accepted identity or match is invented for this excluded track.
+            # Preserve tracker output even when a caller has no recognition snapshot.
+            # Missing face evidence is not an identity decision.
             payloads[track.track_id] = {
                 "track_id": track.track_id,
                 "frame_index": self.frame_index,
@@ -56,7 +56,7 @@ class RecordingPublishItem:
                 "confidence": track.confidence,
                 "pose_keypoints": track.pose_keypoints,
                 "pose_direction": track.pose_direction,
-                "decision_reason": "Duplicate track excluded from face recognition",
+                "decision_reason": "No recognition snapshot for this frame",
                 "track_association": {
                     "stage": track.association_stage,
                     "cost": track.association_cost,

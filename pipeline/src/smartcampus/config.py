@@ -78,7 +78,6 @@ class FaceConfig:
     match_margin: float = 0.08
     min_track_face_hits: int = 3
     locked_face_recheck_interval: int = 180
-    identity_association_min_margin: float = 0.175
     appearance_soft_recovery_enabled: bool = False
     enrollment_pose: EnrollmentPoseConfig = field(default_factory=EnrollmentPoseConfig)
 
@@ -388,12 +387,6 @@ def _parse_face(payload: Mapping[str, Any]) -> FaceConfig:
                 default.locked_face_recheck_interval,
             )
         ),
-        identity_association_min_margin=float(
-            payload.get(
-                "identity_association_min_margin",
-                default.identity_association_min_margin,
-            )
-        ),
         appearance_soft_recovery_enabled=bool(
             payload.get(
                 "appearance_soft_recovery_enabled",
@@ -623,8 +616,6 @@ def _validate(config: AppConfig) -> None:
         raise ValueError("face match policy is invalid")
     if face.locked_face_recheck_interval < 1:
         raise ValueError("face.locked_face_recheck_interval must be >= 1")
-    if not 0.0 <= face.identity_association_min_margin <= 1.0:
-        raise ValueError("face.identity_association_min_margin must be in [0, 1]")
     pose = face.enrollment_pose
     if pose.pose_stability_frames < 1 or min(
         pose.frontal_yaw_max_deg,

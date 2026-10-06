@@ -109,7 +109,7 @@ def test_stress_pose_reuses_detector_storage_after_synthetic_tracking(monkeypatc
         def close(self):
             pass
 
-    monkeypatch.setattr(pipeline_capacity, "UltralyticsBatchedByteTracker", Base)
+    monkeypatch.setattr(pipeline_capacity, "ComparisonPersonTracker", Base)
     monkeypatch.setattr(pipeline_capacity, "_build_pose_runner", lambda _config: Pose())
     monkeypatch.setattr(sys, "argv", [
         "capacity", "scenario", "--people", "2", "--pose-counts", "2",

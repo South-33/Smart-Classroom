@@ -45,6 +45,7 @@ where = ["pipeline/src"]
 
 [tool.pytest.ini_options]
 testpaths = [
+    "pipeline/experiments/vision",
   "pipeline/tests",
   "pipeline/src/smartcampus/cameras/tests",
   "pipeline/src/smartcampus/face/tests",

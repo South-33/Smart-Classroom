@@ -11,7 +11,7 @@ import pytest
 import cv2
 import numpy as np
 
-from smartcampus.person.ultralytics_batched import UltralyticsBatchedByteTracker
+from smartcampus.person.ultralytics_batched import BatchedPersonTracker
 from smartcampus.runtime.ipc_contracts import ControlRequest, ControlResponse
 from smartcampus.config import load_production_config
 from smartcampus.runtime.control_ipc import ControlServer, send_control_request
@@ -187,6 +187,7 @@ def test_preview_publisher_defaults_pose_overlay_off(tmp_path: Path) -> None:
             "boxes": True,
             "pose": False,
             "labels": True,
+            "diagnostics": False,
         }
     finally:
         publisher.close()
@@ -452,7 +453,6 @@ def test_production_config_projection_excludes_experiment_sections(tmp_path: Pat
     assert config.anti_spoof.runtime == "tensorrt"
     assert config.anti_spoof.max_batch_size == 6
     assert config.anti_spoof.confirm_spoof_hits == 2
-    assert config.passage.enabled is True
 
 
 def test_production_config_rejects_single_hit_spoof_policy(tmp_path: Path) -> None:
@@ -983,6 +983,30 @@ def test_preview_can_take_ownership_of_prepared_frame_without_copy(tmp_path: Pat
         )
 
         assert publisher._latest["A"].frame is frame
+    finally:
+        publisher.close()
+
+
+def test_raw_detector_overlay_is_optional_and_does_not_modify_source(tmp_path: Path) -> None:
+    publisher = PreviewPublisher(("A",), ipc_dir=tmp_path, max_width=100, max_height=100)
+    source = np.zeros((100, 100, 3), dtype=np.uint8)
+    rendered = {}
+    publisher.writers["A"].publish = lambda frame, *, frame_index, captured_at_ns: rendered.setdefault(frame_index, frame.copy())
+    publisher.start()
+    try:
+        for frame_index, enabled in enumerate((False, True, False), start=1):
+            publisher.set_overlay_enabled("diagnostics", enabled)
+            publisher.submit(PreviewItem(
+                slot_id="A", frame_index=frame_index, captured_at=1.0,
+                frame=source, snapshots=(), detector_boxes=((20, 30, 80, 90, .9),),
+            ))
+            deadline = time.monotonic() + 1.0
+            while frame_index not in rendered and time.monotonic() < deadline:
+                time.sleep(.01)
+            assert frame_index in rendered
+        assert not rendered[1].any() and not rendered[3].any()
+        np.testing.assert_array_equal(rendered[2][50, 20], [255, 255, 0])
+        assert not source.any()
     finally:
         publisher.close()
 
@@ -1566,7 +1590,7 @@ def test_pose_keypoints_follow_bytetrack_detection_index() -> None:
     pose_data[1, 0] = (100.0, 50.0, 0.9)
     tracked_row = np.array([0, 0, 200, 400, 7, 0.8, 0, 1], dtype=np.float32)
 
-    keypoints = UltralyticsBatchedByteTracker._pose_for_tracked_row(
+    keypoints = BatchedPersonTracker._pose_for_tracked_row(
         tracked_row,
         pose_data,
     )

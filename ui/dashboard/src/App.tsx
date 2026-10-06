@@ -235,6 +235,9 @@ export default function App() {
           <Switch checked={activeOverlayChecked("boxes")} onChange={(value) => setActiveOverlay("boxes", value)} label="Boxes" disabled={page !== "recordings" && !running} />
           <Switch checked={activeOverlayChecked("pose")} onChange={(value) => setActiveOverlay("pose", value)} label="Pose" disabled={page !== "recordings" && !running} />
           <Switch checked={activeOverlayChecked("labels")} onChange={(value) => setActiveOverlay("labels", value)} label="Names" disabled={page !== "recordings" && !running} />
+          {page !== "recordings" && <Switch checked={Boolean(overlays.diagnostics)} onChange={(enabled) => {
+            void sendControl("preview.overlay.set", { name: "diagnostics", enabled }).catch((reason) => setToast(String(reason)));
+          }} label="Diagnostics" disabled={!running} />}
         </div>
       </aside>
 

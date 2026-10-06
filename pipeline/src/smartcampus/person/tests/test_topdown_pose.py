@@ -7,7 +7,7 @@ import time
 import numpy as np
 import pytest
 
-from smartcampus.person.topdown_pose import TopDownPoseTracker
+from smartcampus.person.topdown_pose import PoseEnricher
 from smartcampus.person.ultralytics_batched import BatchedTrackResult
 from smartcampus.person.yolo_pose_frame import PoseFrameDetections
 from smartcampus.types import PersonTrack
@@ -55,7 +55,7 @@ def test_enrollment_fills_spare_pose_slots_without_publishing_student_tracks(act
 
     queue = LowPriorityGpuQueue()
     pose = PoseRunner()
-    tracker = TopDownPoseTracker(Base(), pose_runner=pose, detect_every=1, pose_schedule="all")
+    tracker = PoseEnricher(Base(), pose_runner=pose, detect_every=1, pose_schedule="all")
     tracker.enrollment_gpu_queue = queue
     tracker.enrollment_pose_capacity = lambda camera_count: maximum - camera_count
     student_frames = [np.full((384, 640, 3), value, dtype=np.uint8) for value in (201, 202)]
@@ -88,7 +88,7 @@ def test_cached_pose_remaps_with_track_bbox() -> None:
         (50.0, 50.0, 0.8),
         (90.0, 80.0, 0.7),
     )
-    remapped = TopDownPoseTracker._remap_keypoints(
+    remapped = PoseEnricher._remap_keypoints(
         keypoints,
         (0.0, 0.0, 100.0, 100.0),
         (100.0, 200.0, 300.0, 500.0),
@@ -112,7 +112,7 @@ def test_pose_does_not_resurrect_a_track_absent_from_detector_output() -> None:
             return [BatchedTrackResult(person_tracks=[], detector_imgsz=(384, 640))]
 
     pose = SimpleNamespace(last_timeline=None, last_preprocess_worker_timelines=[])
-    tracker = TopDownPoseTracker(Base(), pose_runner=pose, detect_every=1, pose_schedule="all")
+    tracker = PoseEnricher(Base(), pose_runner=pose, detect_every=1, pose_schedule="all")
     result = tracker.track_frames([np.zeros((384, 640, 3), dtype=np.uint8)])
     assert result[0].person_tracks == []
     assert tracker.last_topdown_pose_batch_size == 0
@@ -120,7 +120,7 @@ def test_pose_does_not_resurrect_a_track_absent_from_detector_output() -> None:
 
 def test_cached_pose_preserves_confidence() -> None:
     keypoints = ((5.0, 5.0, 0.456),)
-    remapped = TopDownPoseTracker._remap_keypoints(
+    remapped = PoseEnricher._remap_keypoints(
         keypoints,
         (0.0, 0.0, 10.0, 10.0),
         (10.0, 20.0, 30.0, 40.0),
@@ -141,7 +141,7 @@ def test_pose_enrichment_preserves_tracker_association_evidence() -> None:
         association_reciprocal=False,
     )
 
-    enriched = TopDownPoseTracker._with_pose(
+    enriched = PoseEnricher._with_pose(
         base_track,
         keypoints=None,
     )
@@ -174,7 +174,7 @@ def test_topdown_tracker_accepts_an_injected_pose_runner() -> None:
             pass
 
     runner = PoseRunner()
-    tracker = TopDownPoseTracker(
+    tracker = PoseEnricher(
         Base(),
         pose_runner=runner,
         detect_every=1,
@@ -239,7 +239,7 @@ def test_full_frame_pose_runs_for_small_far_tracked_person() -> None:
             pass
 
     runner = PoseRunner()
-    tracker = TopDownPoseTracker(
+    tracker = PoseEnricher(
         Base(),
         pose_runner=runner,
         detect_every=1,

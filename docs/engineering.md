@@ -47,7 +47,7 @@ state, or frontend assets. It exists only so `smartcampus` behaves as a native
 application instead of opening the user's browser.
 
 Live camera previews stay encode-once on the Jetson. Each slot is JPEG-encoded
-at 15 FPS and the same encoded frames can be streamed to multiple viewers.
+at the configured preview rate (15 FPS by default) and the same encoded frames can be streamed to multiple viewers.
 Browsers parse the existing framed HTTP byte stream with Fetch/ReadableStream,
 so adding a viewer increases network/socket work but does not add another model
 owner or JPEG encoder. Status remains a cheap serial 1 Hz request and hidden
@@ -58,6 +58,14 @@ stalled GET requests expire after ten seconds so polling can resume. The last im
 is marked as reconnecting rather than silently appearing live. Compare delivered
 frame gaps with engine frame counters before attributing a freeze to inference.
 
+The live Diagnostics overlay shows source frame, detector count, active/lost IDs,
+raw cyan YOLO boxes and per-track association margins. Cyan `Y` is detector output;
+the colored `T` box is SFSORT output. These are two diagnostic layers for the same
+person, not two tracks or pose boxes. Disabling Diagnostics hides the raw layer. It decorates previews only,
+is off after engine restart, and can be enabled through `preview.overlay.set` or
+the dashboard switch. The remote preview FPS override can be set to 30 for this
+inspection; the normal default remains 15. Neither changes camera capture FPS.
+
 LCD reads the physical X11 display in the remote service, on demand. One worker
 captures and encodes each screen image for all viewers; it never runs inference
 or rebuilds the terminal UI. Closing LCD stops capture after its short demand lease.
@@ -66,6 +74,61 @@ capture cost and simultaneous camera/LCD delivery.
 The fullscreen terminal disables X11 blanking at startup; the appliance session
 also disables desktop dimming and idle suspension. Screen capture is a reader,
 not a mechanism for keeping the physical display awake.
+
+## Active rule register
+
+This is the index of production decisions, not another configuration. The linked
+owner supplies the executable values; change this register and that owner's reason
+when changing a policy. Experiments do not select live behavior.
+
+| Rule | Why it exists | Owner / diagnostic evidence |
+| --- | --- | --- |
+| One engine owns cameras and GPU models; clients borrow published frames | Avoid duplicate work and competing camera/model state | `engine.py`, IPC contracts; health stages and run ID |
+| Newest complete pairs, bounded queues, stale-camera cutoff | Keep inference current instead of processing a growing backlog | `scheduler.py`, engine config; frame age, camera state, capture counters |
+| Inside darkness gate before resize/inference | Avoid processing sensor noise and recording unusable inside pixels | [Cameras](cameras.md#capture-behavior); frame `detector_signal` and availability reason |
+| One prepared GPU tensor for detector and pose | Avoid a second upload/resize/normalization | Production contract and `backends.py`; model batch manifest |
+| Detector person-confidence admission and overlap suppression before tracking | Keep low-score recovery evidence while removing duplicate detector rows | `ultralytics_batched.py`, model config; saved detector rows and source hash |
+| SFSORT high/low-score association, recovery before spawn, duplicate/nested spawn guard | Recover an existing ID before creating another for the same visible body | `sfsort.yaml`, `sfsort_adapter.py`, vendored `sfsort.py`; active/lost IDs, assignment stage/cost/margin |
+| Reciprocal clear matches before global assignment; finite lost-track timeout | Preserve obvious matches and retire stale tracks | `sfsort.yaml`; settings recorded once per session. These settings still need representative crowd evaluation |
+| Pose matches landmarks onto existing tracks and briefly caches them | Provide crop geometry through short pose flicker without owning continuity | `topdown_pose.py`, `yolo_pose_frame.py`; pose confidence/missingness. Pose boxes are internal matching geometry, never new tracks or displayed boxes |
+| Native eye spacing, pose confidence, frontal geometry and valid alignment admit a crop | A resized crop cannot create missing face detail or reliable profile alignment | `pose_face_crop.py`, recognition config; face rejection reason, native crop/eye measurements |
+| Blur, luma, clipping and contrast are measurements, not face-ID vetoes | Let PAD/AdaFace assess geometrically valid crops | Crop quality metrics in frame evidence |
+| PAD needs repeated strong spoof evidence; inconclusive/unavailable evidence does not block ID | Limit single-sample false rejection without removing spoof protection | Anti-spoof contract; PAD status, checks and scores |
+| Camera work has priority; PAD/AdaFace/enrollment use measured remaining GPU time | A good face can be brief, but recognition must not make capture stale | `engine.py`, `inference_batch.py`; pending queues, admitted batches, stage timings |
+| Unknown tracks try new valid crops; known tracks use sparse face rechecks | Acquire identity promptly without repeatedly processing the same known face | Face config; face checks and source match frame |
+| Score threshold, runner-up separation and repeated strong matches confirm identity | Avoid accepting a single weak/ambiguous face match | `recognition.py`, face config; candidate scores/margin and decision reason |
+| Confirmed names follow the same SFSORT ID, including its lost state | Looking away, weak face samples or association margins do not prove another body | Recognition state and recorded tracker lifecycle; retirement or contradictory strong face evidence can revoke localization |
+| A face identity has one local owner; enrollment revision clears old evidence | Avoid simultaneous hard claims and stale enrollment decisions | `recognition.py`; localized-elsewhere / enrollment revision. This does not improve SFSORT's association |
+| Appearance recovery is tentative only and currently disabled | Optional clothing evidence cannot prove identity or count attendance | Face config; provisional recovery fields. It never changes SFSORT IDs |
+| Passage consumes anonymous observations in its own bounded worker | Avoid adding another vision model or blocking camera inference | [Passage](passage.md#runtime-decision-rules); model hash, queue/lag/drop and settlement reasons |
+| Presence comes from usable inside vision; attendance from accepted face observations | Unavailable vision is not an empty room; outside recognition is not classroom entry | `presence.py`, `attendance.py`, server history resolver; unavailable reason and event provenance |
+| Paired bottom contact within two source seconds starts high-rate event acquisition | Capture likely doorway activity cheaply, without calling it a confirmed crossing | `doorway.py`, recorder; paired-contact timestamps, trigger reasons and post-roll |
+| Background/event rates, file rotation, pre/post-roll and disk retention tiers | Bound recovery loss and protect useful evidence without duplicate storage quotas | [Recording and telemetry](#recording-and-telemetry); manifests and recorder health/retention status |
+| Review filters metadata; unknown/gapped coverage remains reviewable; source frames bind labels | Skip obvious inactivity without inventing truth or losing boundary context | [Recording review](passage.md#recording-review); filter reasons, review coverage and benchmark audit |
+| Camera-specific metering, shutter/gain bounds and settling | Balance usable exposure, motion smear and stable feedback | [Exposure policy](cameras.md#exposure-policy); luma, decision, limits, applied/firmware controls |
+| Preview box smoothing is presentation-only and bypassed during Diagnostics/pose display | Reduce display jitter without feeding changed geometry to any model | Preview config and `preview_publish.py`; compare raw boxes in Diagnostics |
+| Memory/thermal/capture faults can suspend recording; queues/caches remain bounded | Protect the appliance rather than exhausting resources to preserve footage | Resource config, recorder protection and telemetry; explicit health/suspension reason |
+| Preview is encode-once; LCD capture is demand-driven; stalled streams reconnect | Multiple viewers must not steal frames or freeze inference | [Dashboard boundary](#dashboard-boundary); encoder delivery, reconnect state and journals |
+| Appliance display does not idle-blank; Wi-Fi proactive roaming is disabled | Keep the fixed screen awake and avoid observed driver-induced network stalls | [Jetson service ownership](../jetson/jetson.md#service-ownership); X11 state and NetworkManager journal |
+
+### Following a failure
+
+| Question | Read first |
+| --- | --- |
+| Did capture or the network freeze? | Source frame advance, capture freshness/restarts and preview delivery; then engine/remote and NetworkManager journals |
+| Did YOLO miss, or SFSORT lose/change an ID? | Diagnostics `Y` versus `T`; saved `detections`, `tracker_lifecycle` and `track_association` on the same source frames |
+| Why was a face not processed or accepted? | Native face geometry, `face_rejection_reason`, PAD checks/scores, candidate scores and `decision_reason` |
+| Why did Passage emit or withhold an event? | Frozen model/profile hash, support decisions/edges and queue drops; then source-bound replay |
+| Why is attendance absent? | Accepted face observation, inside/outside role, journal and recording provenance; do not infer identity from anonymous Passage |
+| Why is footage absent? | Recording availability, trigger reasons, health suspension, retention deletions and exact timing coverage |
+
+`samples.jsonl` retains decisions for saved source frames, not every 30 FPS live
+frame. Background is 2 FPS, so a short detector gap may be absent from saved
+samples. Health history is sampled too. Do not claim a cause from missing evidence.
+Use live Diagnostics or a source-bound replay when those samples cannot settle it.
+The existing service journals own errors and lifecycle changes; recordings own
+person evidence, and bounded health JSONL owns system evidence. Do not add a
+parallel identity ledger or rerun models just to manufacture diagnostics.
 
 ## Hot-path rules
 
@@ -97,18 +160,27 @@ Status JSON construction, percentile calculation, and Jetson memory/power/therma
 
 YOLO person boxes feed SFSORT. Pose decorates existing tracks with keypoints. Recognition may attach identity state, but identity logic must not silently become a second tracker.
 
+Production constructs `BatchedPersonTracker` (SFSORT only) and `PoseEnricher`.
+Offline association comparisons and RTMPose live under `pipeline/experiments/vision/`,
+outside the installed production package. They reuse detector preparation/decoding;
+the live factory never imports or selects those implementations.
+
 The prepared end-to-end detector applies the configured overlap filter to person
 rows before tracking. Low-confidence recovery rows can otherwise contain duplicate
 boxes that falsely make one body's association look contested.
 
 Recognition retains evidence for the same ID while SFSORT marks it temporarily lost,
-and retires it when SFSORT expires it. Missing faces or turning away do not clear a
-confirmed name; ambiguous physical association still requires fresh face evidence.
+and retires it when SFSORT expires it. Missing faces, turning away and association
+margins do not clear a confirmed name. Association scores remain diagnostics;
+recognition does not veto SFSORT continuity or filter its output boxes again.
+A genuine ID swap carries the attached name to the wrong body. A later contradictory
+face can revoke it, but another usable face may never appear. Preventing swaps is
+the tracker's job; recognition retention does not establish crowded tracking quality.
 
 Short-lived CPU appearance recovery is provisional only: `Name ?` is treated as
 unknown by attendance, presence and face acquisition. It never changes tracker IDs.
-It is currently disabled in `config.json` for the live identity comparison, alongside
-Passage; re-enable these explicitly after the investigation.
+Appearance recovery is currently disabled in `config.json`; Passage is enabled.
+Neither can modify SFSORT continuity.
 
 Live recognition and guided enrollment share the pose runner and face crop geometry. Enrollment uses validated browser MediaPipe metadata for head-angle labels: inferred mouth points in a three-landmark crop cannot independently verify those angles. Enrollment disables the live frontal-only gate because its capture sweep includes profiles. Do not add a second learned Body ReID system to the live runtime.
 
@@ -229,8 +301,8 @@ The host clock is disciplined by the operating system, not by SmartCampus. Keep 
 
 Record the outputs already computed, without rerunning a model for diagnostics.
 Native detector rows are `[x1,y1,x2,y2,confidence,class_id]` before tracking. The one
-track list preserves every tracker input sent to Passage, including duplicates
-excluded from face recognition, and adds face evidence where it exists. Detection
+track list preserves every SFSORT output sent to Passage and adds face evidence
+where it exists. No consumer applies another duplicate-box filter after SFSORT. Detection
 coordinate conversion and JSON serialization belong to the recording worker and
 run only for requested frames.
 
@@ -238,8 +310,9 @@ Face evidence retains candidate/runner-up scores, crop size, eye spacing, blur,
 brightness, clipping, contrast, entropy and PAD scores. `match_frame_index` locates
 the crop that produced the match; `face_age_frames` locates the latest materialized
 crop. The session's `inference`
-metadata binds the configuration hash, engine hash, model routes and effective face,
-pose-crop and PAD policies once. It contains no enrollment vectors or credentials.
+metadata binds the configuration hash, engine hash, actual tracker settings,
+perception implementation hashes, model routes and effective face, pose-crop and
+PAD policies once. It contains no enrollment vectors or credentials.
 Older missing fields stay unknown; current policy must not be substituted for them.
 
 Recording review uses source-indexed still-frame requests because the UI needs exact

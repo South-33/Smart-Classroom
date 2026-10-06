@@ -366,11 +366,9 @@ def test_side_by_side_overlap_keeps_hard_identities_when_association_is_clear() 
     assert overlapping.labels[152] == "Bob"
     assert pipeline.states[144].locked_label == "Alice"
     assert pipeline.states[152].locked_label == "Bob"
-    assert pipeline.states[144].association_ambiguous is False
-    assert pipeline.states[152].association_ambiguous is False
 
 
-def test_foreground_keeps_hard_identity_when_only_background_association_is_ambiguous() -> None:
+def test_low_association_margin_does_not_revoke_owned_names() -> None:
     source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
     config = default_app_config()
     config.model.yolo_task = "detect"
@@ -421,247 +419,20 @@ def test_foreground_keeps_hard_identity_when_only_background_association_is_ambi
     assert {track.track_id for track in prepared.tracks} == {21, 22}
     assert prepared.labels[21] == "Foreground"
     assert pipeline.states[21].locked_label == "Foreground"
-    assert pipeline.states[21].association_ambiguous is False
-    assert prepared.labels[22].startswith("Unknown-")
-    assert pipeline.states[22].locked_label is None
-    assert pipeline.states[22].association_ambiguous is True
+    assert prepared.labels[22] == "Background"
+    assert pipeline.states[22].locked_label == "Background"
+
+    # A non-reciprocal match is diagnostic too; it is not a second tracker.
+    background = replace(background, association_margin=-0.02, association_reciprocal=False)
+    after = pipeline.prepare(frame, [foreground, background], frame_index=3,
+                             timestamp_ms=99.0, face_attempt_budget=0)
+    snapshot = {v.track_id: v for v in pipeline.resolve(after, [])}[22]
+    assert snapshot.is_known and snapshot.label == "Background"
+    assert snapshot.association_ambiguous  # Exposed without revoking identity.
 
 
-def test_genuine_ambiguous_crossing_fails_soft_and_does_not_restore_old_hard_names() -> None:
-    source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
-    config = default_app_config()
-    config.model.yolo_task = "detect"
-    pipeline = RecognitionPipeline(config, EnrollmentStore(), source)
-    frame = np.zeros((1080, 1920, 3), dtype=np.uint8)
-    first = replace(_track(), track_id=31, bbox=(500, 300, 800, 1000))
-    second = replace(_track(), track_id=32, bbox=(900, 300, 1200, 1000))
-
-    pipeline.prepare(
-        frame,
-        [first, second],
-        frame_index=1,
-        timestamp_ms=33.0,
-        face_attempt_budget=0,
-    )
-    for track_id, label in ((31, "Alice"), (32, "Bob")):
-        state = pipeline.states[track_id]
-        state.locked_label = label
-        state.locked_score = 0.9
-        state.decision_status = "accepted"
-        state.decision_label = label
-        state.scores_by_label[label] = [0.9, 0.91, 0.92]
-
-    first_cross = replace(
-        first,
-        bbox=(650, 300, 950, 1000),
-        association_stage="high",
-        association_cost=0.24,
-        association_margin=0.03,
-        association_reciprocal=True,
-    )
-    second_cross = replace(
-        second,
-        bbox=(760, 300, 1060, 1000),
-        association_stage="high",
-        association_cost=0.25,
-        association_margin=0.02,
-        association_reciprocal=True,
-    )
-
-    prepared = pipeline.prepare(
-        frame,
-        [first_cross, second_cross],
-        frame_index=2,
-        timestamp_ms=66.0,
-        face_attempt_budget=0,
-    )
-
-    assert {track.track_id for track in prepared.tracks} == {31, 32}
-    assert pipeline.states[31].locked_label is None
-    assert pipeline.states[32].locked_label is None
-    assert pipeline.states[31].association_ambiguous is True
-    assert pipeline.states[32].association_ambiguous is True
-    alice = pipeline.hard_identity("Alice")
-    bob = pipeline.hard_identity("Bob")
-    assert alice is not None and alice.current_track_id is None
-    assert bob is not None and bob.current_track_id is None
-
-    first_clear = replace(
-        first_cross,
-        bbox=(820, 300, 1120, 1000),
-        association_cost=0.04,
-        association_margin=0.45,
-    )
-    second_clear = replace(
-        second_cross,
-        bbox=(500, 300, 800, 1000),
-        association_cost=0.05,
-        association_margin=0.41,
-    )
-    after = pipeline.prepare(
-        frame,
-        [first_clear, second_clear],
-        frame_index=3,
-        timestamp_ms=99.0,
-        face_attempt_budget=0,
-    )
-
-    assert after.labels[31].startswith("Unknown-")
-    assert after.labels[32].startswith("Unknown-")
-    assert pipeline.states[31].locked_label is None
-    assert pipeline.states[32].locked_label is None
-    assert pipeline.states[31].association_ambiguous is False
-    assert pipeline.states[32].association_ambiguous is False
-    assert pipeline.hard_identity("Alice").current_track_id is None
-    assert pipeline.hard_identity("Bob").current_track_id is None
-    assert "fresh face evidence after tracker ambiguity" in pipeline.states[31].decision_reason
 
 
-def test_two_person_crossing_rebinds_only_provisional_labels_by_appearance() -> None:
-    source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
-    config = default_app_config()
-    config.model.yolo_task = "detect"
-    config.face.appearance_soft_recovery_enabled = True
-    pipeline = RecognitionPipeline(config, EnrollmentStore(), source)
-
-    alice_box = (240, 120, 480, 650)
-    bob_box = (560, 120, 800, 650)
-
-    def body_frame(
-        bodies: tuple[
-            tuple[tuple[int, int, int, int], tuple[tuple[int, int, int], ...]], ...
-        ],
-    ) -> np.ndarray:
-        frame = np.zeros((720, 1080, 3), dtype=np.uint8)
-        for bbox, colors in bodies:
-            x1, y1, x2, y2 = bbox
-            height = y2 - y1
-            for index, color in enumerate(colors):
-                band_top = y1 + index * height // len(colors)
-                band_bottom = y1 + (index + 1) * height // len(colors)
-                frame[band_top:band_bottom, x1:x2] = color
-            for y in range(y1, y2, 16):
-                stripe = frame[y : y + 3, x1:x2].astype(np.int16) + 25
-                frame[y : y + 3, x1:x2] = np.clip(stripe, 0, 255).astype(np.uint8)
-        return frame
-
-    alice_appearance = ((20, 30, 220), (30, 180, 30), (180, 40, 40))
-    bob_appearance = ((180, 180, 20), (180, 20, 180), (20, 180, 180))
-    clear_frame = body_frame(
-        ((alice_box, alice_appearance), (bob_box, bob_appearance))
-    )
-    alice_track = replace(
-        _track(),
-        track_id=31,
-        bbox=alice_box,
-        association_stage="high",
-        association_cost=0.04,
-        association_margin=0.45,
-        association_reciprocal=True,
-    )
-    bob_track = replace(
-        _track(),
-        track_id=32,
-        bbox=bob_box,
-        association_stage="high",
-        association_cost=0.04,
-        association_margin=0.45,
-        association_reciprocal=True,
-    )
-
-    pipeline.prepare(
-        clear_frame,
-        [alice_track, bob_track],
-        frame_index=1,
-        timestamp_ms=0.0,
-        face_attempt_budget=0,
-    )
-    for track_id, label in ((31, "Alice"), (32, "Bob")):
-        state = pipeline.states[track_id]
-        state.locked_label = label
-        state.locked_score = 0.92
-        state.decision_status = "accepted"
-        state.decision_label = label
-    # Capture one clean face-backed body signature for each person before the
-    # overlap. Body appearance is not allowed to create these source labels.
-    pipeline.prepare(
-        clear_frame,
-        [alice_track, bob_track],
-        frame_index=2,
-        timestamp_ms=500.0,
-        face_attempt_budget=0,
-    )
-
-    ambiguous_alice = replace(
-        alice_track,
-        bbox=(360, 120, 600, 650),
-        association_cost=0.24,
-        association_margin=0.03,
-    )
-    ambiguous_bob = replace(
-        bob_track,
-        bbox=(440, 120, 680, 650),
-        association_cost=0.25,
-        association_margin=0.02,
-    )
-    overlap_frame = body_frame(
-        (
-            (ambiguous_alice.bbox, alice_appearance),
-            (ambiguous_bob.bbox, bob_appearance),
-        )
-    )
-    ambiguous = pipeline.prepare(
-        overlap_frame,
-        [ambiguous_alice, ambiguous_bob],
-        frame_index=3,
-        timestamp_ms=1_000.0,
-        face_attempt_budget=0,
-    )
-    assert all(label not in {"Alice", "Bob"} for label in ambiguous.labels.values())
-    assert pipeline.states[31].locked_label is None
-    assert pipeline.states[32].locked_label is None
-    assert pipeline.hard_identity("Alice").current_track_id is None
-    assert pipeline.hard_identity("Bob").current_track_id is None
-
-    # After the crossing, raw SFSORT IDs follow the opposite physical bodies.
-    # The cheap body cue may re-bind a soft label, but hard identity must stay
-    # unlocalized until a fresh face observation confirms it.
-    raw_31_box = (260, 120, 500, 650)
-    raw_32_box = (540, 120, 780, 650)
-    swapped_frame = body_frame(
-        ((raw_31_box, bob_appearance), (raw_32_box, alice_appearance))
-    )
-    raw_31 = replace(
-        ambiguous_alice,
-        bbox=raw_31_box,
-        association_cost=0.04,
-        association_margin=0.45,
-    )
-    raw_32 = replace(
-        ambiguous_bob,
-        bbox=raw_32_box,
-        association_cost=0.04,
-        association_margin=0.45,
-    )
-    prepared = pipeline.prepare(
-        swapped_frame,
-        [raw_31, raw_32],
-        frame_index=4,
-        timestamp_ms=1_200.0,
-        face_attempt_budget=0,
-    )
-    snapshots = {item.track_id: item for item in pipeline.resolve(prepared, [])}
-
-    assert snapshots[31].is_known is False
-    assert snapshots[32].is_known is False
-    assert snapshots[31].appearance_identity_label == "Bob"
-    assert snapshots[31].appearance_identity_status == "provisional"
-    assert snapshots[31].appearance_identity_source_track_id == 32
-    assert snapshots[32].appearance_identity_label == "Alice"
-    assert snapshots[32].appearance_identity_status == "provisional"
-    assert snapshots[32].appearance_identity_source_track_id == 31
-    assert pipeline.hard_identity("Alice").current_track_id is None
-    assert pipeline.hard_identity("Bob").current_track_id is None
 
 
 def test_hard_identity_survives_occlusion_unlocalized_and_face_relocalizes_it() -> None:
@@ -706,14 +477,14 @@ def test_hard_identity_survives_occlusion_unlocalized_and_face_relocalizes_it() 
     )
     overlapped = pipeline.prepare(
         frame,
-        [ambiguous_moving, stationary],
+        [stationary],  # SFSORT expired the moving track.
         frame_index=2,
         timestamp_ms=66.0,
         face_attempt_budget=0,
     )
 
     assert all(label != "Alice" for label in overlapped.labels.values())
-    assert pipeline.states[7].locked_label is None
+    assert 7 not in pipeline.states
     assert pipeline.states[8].locked_label is None
     lineage = pipeline.hard_identity("Alice")
     assert lineage is not None
@@ -750,106 +521,6 @@ def test_hard_identity_survives_occlusion_unlocalized_and_face_relocalizes_it() 
     assert pipeline.states[8].locked_label is None
 
 
-def test_same_track_stationary_person_can_recover_soft_identity_after_occlusion() -> None:
-    source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
-    config = default_app_config()
-    config.model.yolo_task = "detect"
-    config.face.appearance_soft_recovery_enabled = True
-    pipeline = RecognitionPipeline(config, EnrollmentStore(), source)
-    frame = np.zeros((720, 1280, 3), dtype=np.uint8)
-    bbox = (190, 150, 450, 650)
-    frame[150:650, 190:450] = (20, 160, 220)
-    for y in range(160, 640, 24):
-        frame[y : y + 5, 190:450] = (45, 185, 245)
-
-    clear = replace(
-        _track(),
-        bbox=bbox,
-        association_stage="high",
-        association_cost=0.04,
-        association_margin=0.40,
-        association_reciprocal=True,
-    )
-    pipeline.prepare(
-        frame,
-        [clear],
-        frame_index=1,
-        timestamp_ms=0.0,
-        face_attempt_budget=0,
-    )
-    state = pipeline.states[7]
-    state.locked_label = "Known"
-    state.locked_score = 0.9
-    state.decision_status = "accepted"
-    state.decision_label = "Known"
-    state.scores_by_label["Known"] = [0.9, 0.91, 0.92]
-    pipeline.prepare(
-        frame,
-        [clear],
-        frame_index=2,
-        timestamp_ms=500.0,
-        face_attempt_budget=0,
-    )
-
-    occluder = replace(
-        _track(),
-        track_id=8,
-        # Intersects enough of track 7 to contaminate its body crop without
-        # looking like a duplicate/nested detector box.
-        bbox=(400, 100, 700, 700),
-        association_stage="high",
-        association_cost=0.03,
-        association_margin=0.50,
-        association_reciprocal=True,
-    )
-    ambiguous = replace(
-        clear,
-        association_cost=0.20,
-        association_margin=0.02,
-    )
-    pipeline.prepare(
-        frame,
-        [ambiguous, occluder],
-        frame_index=3,
-        timestamp_ms=1_500.0,
-        face_attempt_budget=0,
-    )
-    assert pipeline.states[7].locked_label is None
-    assert pipeline.states[7].association_ambiguous is True
-
-    # Association can become clear while the person is still visually
-    # overlapped. Recovery is intentionally skipped on this contaminated
-    # frame, but that must not consume the same-track recovery opportunity.
-    pipeline.prepare(
-        frame,
-        [clear, occluder],
-        frame_index=4,
-        timestamp_ms=1_600.0,
-        face_attempt_budget=0,
-    )
-    assert pipeline.states[7].association_ambiguous is False
-
-    prepared = pipeline.prepare(
-        frame,
-        [clear],
-        frame_index=5,
-        timestamp_ms=1_800.0,
-        face_attempt_budget=0,
-    )
-    snapshot = pipeline.resolve(prepared, [])[0]
-
-    assert snapshot.is_known is False
-    assert snapshot.appearance_identity_label == "Known"
-    assert snapshot.appearance_identity_status == "provisional"
-    assert snapshot.appearance_identity_source_track_id == 7
-    assert snapshot.association_ambiguous is False
-    assert snapshot.payload()["track_association"] == {
-        "stage": "high",
-        "cost": 0.04,
-        "margin": 0.40,
-        "reciprocal": True,
-        "ambiguous": False,
-    }
 
 
 def test_locked_identity_is_rechecked_at_low_rate_and_can_be_revoked() -> None:

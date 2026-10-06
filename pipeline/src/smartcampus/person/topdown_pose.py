@@ -5,7 +5,7 @@ from typing import Any
 
 import numpy as np
 
-from .ultralytics_batched import BatchedTrackResult, UltralyticsBatchedByteTracker
+from .ultralytics_batched import BatchedTrackResult, BatchedPersonTracker
 from .body_pose import PoseKeypoints, estimate_pose_direction
 from ..types import PersonTrack
 from ..pipeline_contract import CANONICAL_TOPDOWN_POSE_ENGINE_BATCH
@@ -19,7 +19,7 @@ class _PoseCacheEntry:
 
 
 
-class TopDownPoseTracker:
+class PoseEnricher:
     """Detector/tracker adapter plus the shared full-frame pose runner.
 
     Pose runs for every camera frame that currently has tracked people. The
@@ -29,20 +29,18 @@ class TopDownPoseTracker:
 
     def __init__(
         self,
-        base_tracker: UltralyticsBatchedByteTracker,
+        base_tracker: BatchedPersonTracker,
         *,
         pose_runner: Any,
-        detect_every: int = 2,
-        pose_schedule: str = "skip",
+        detect_every: int = 1,
+        pose_schedule: str = "all",
         pose_cache_frames: int = 2,
         adaptive_confirm: bool = True,
     ) -> None:
         if getattr(base_tracker, "task", None) != "detect":
-            raise ValueError("TopDownPoseTracker requires a detect-task base tracker")
-        if detect_every < 1:
-            raise ValueError("detect_every must be positive")
-        if pose_schedule not in {"all", "skip"}:
-            raise ValueError("pose_schedule must be 'all' or 'skip'")
+            raise ValueError("PoseEnricher requires a detect-task base tracker")
+        if detect_every != 1 or pose_schedule != "all" or not adaptive_confirm:
+            raise ValueError("Production processes YOLO every frame and enriches all current tracks")
         if pose_cache_frames < 0:
             raise ValueError("pose_cache_frames must be non-negative")
         self.base = base_tracker
@@ -55,8 +53,6 @@ class TopDownPoseTracker:
         self.pose_cache_frames = int(pose_cache_frames)
         self.adaptive_confirm = bool(adaptive_confirm)
         self._pair_index = 0
-        self._last_detect_pair: int | None = None
-        self._force_detect = False
         self._pose_cache: dict[tuple[int, int], _PoseCacheEntry] = {}
         self.last_topdown_pose_preprocess_ms = 0.0
         self.last_topdown_pose_inference_ms = 0.0
@@ -90,10 +86,6 @@ class TopDownPoseTracker:
     @property
     def frame_rates(self):
         return self.base.frame_rates
-
-    @property
-    def appearance_encoder(self):
-        return self.base.appearance_encoder
 
     @property
     def detector_runtime(self) -> str:
@@ -182,39 +174,17 @@ class TopDownPoseTracker:
         saved_detections: list[list[list[float]]] | None = None,
     ) -> list[BatchedTrackResult]:
         if suppress_detections or saved_detections is not None:
-            raise ValueError("benchmark detection overrides are unsupported by TopDownPoseTracker")
+            raise ValueError("benchmark detection overrides are unsupported by PoseEnricher")
         if not frames:
             return []
         if stream_indices is None:
             stream_indices = list(range(len(frames)))
         pair_index = self._pair_index
-        scheduled_detect = (
-            self._last_detect_pair is None
-            or pair_index - self._last_detect_pair >= self.detect_every
+        base_results = self.base.track_frames(
+            frames,
+            stream_indices=stream_indices,
+            detector_frames=detector_frames,
         )
-        detect_now = scheduled_detect or (self.adaptive_confirm and self._force_detect)
-        if detect_now:
-            base_results = self.base.track_frames(
-                frames,
-                stream_indices=stream_indices,
-                detector_frames=detector_frames,
-            )
-            self._last_detect_pair = pair_index
-            self._force_detect = bool(
-                self.adaptive_confirm
-                and any(
-                    not bool(getattr(track, "is_activated", True))
-                    for tracker in self.base.trackers
-                    for track in getattr(tracker, "tracked_stracks", ())
-                )
-            )
-        else:
-            base_results = self.base.track_frames(
-                frames,
-                stream_indices=stream_indices,
-                saved_detections=[[] for _ in frames],
-            )
-            self._force_detect = False
         self._sync_metrics()
 
         rois_by_output = [
@@ -226,92 +196,90 @@ class TopDownPoseTracker:
         self.pose.last_timeline = None
         pre_ms = infer_ms = post_ms = 0.0
         pose_batch_size = 0
-        run_pose = self.pose_schedule == "all" or not detect_now
         tracked_ids_by_output = [set(stream_rois) for stream_rois in rois_by_output]
 
-        if run_pose:
-            pose_output_indices = [
-                output_index
-                for output_index, tracked_ids in enumerate(tracked_ids_by_output)
-                if tracked_ids
-            ]
-            claim = (
-                self.enrollment_gpu_queue.claim_batch(
-                    "pose",
-                    self.enrollment_pose_capacity(len(pose_output_indices))
-                    if self.enrollment_pose_capacity is not None
-                    else CANONICAL_TOPDOWN_POSE_ENGINE_BATCH - len(pose_output_indices)
-                )
-                if self.enrollment_gpu_queue is not None
-                else None
+        pose_output_indices = [
+            output_index
+            for output_index, tracked_ids in enumerate(tracked_ids_by_output)
+            if tracked_ids
+        ]
+        claim = (
+            self.enrollment_gpu_queue.claim_batch(
+                "pose",
+                self.enrollment_pose_capacity(len(pose_output_indices))
+                if self.enrollment_pose_capacity is not None
+                else CANONICAL_TOPDOWN_POSE_ENGINE_BATCH - len(pose_output_indices)
             )
-            enrollment_frames = [] if claim is None else claim[1]
-            if pose_output_indices or enrollment_frames:
-                pose_batch_size = len(pose_output_indices) + len(enrollment_frames)
-                from .ultralytics_tracker import prepare_detector_frame
-                from .yolo_pose_frame import match_pose_to_tracks
+            if self.enrollment_gpu_queue is not None
+            else None
+        )
+        enrollment_frames = [] if claim is None else claim[1]
+        if pose_output_indices or enrollment_frames:
+            pose_batch_size = len(pose_output_indices) + len(enrollment_frames)
+            from .ultralytics_tracker import prepare_detector_frame
+            from .yolo_pose_frame import match_pose_to_tracks
 
-                pose_frames = [
-                    (
-                        detector_frames[output_index]
-                        if detector_frames is not None
-                        else prepare_detector_frame(
-                            frames[output_index],
-                            getattr(self.base, "detector_max_side", None),
-                        )
+            pose_frames = [
+                (
+                    detector_frames[output_index]
+                    if detector_frames is not None
+                    else prepare_detector_frame(
+                        frames[output_index],
+                        getattr(self.base, "detector_max_side", None),
                     )
-                    for output_index in pose_output_indices
-                ]
-                pose_frames.extend(enrollment_frames)
-                shared_input = getattr(self.base, "last_prepared_model_input", None)
-                pose_input = None
-                if enrollment_frames:
-                    pose_input = self.pose.prepare_mixed_input(
-                        shared_input, pose_output_indices, enrollment_frames
-                    )
-                elif shared_input is not None:
-                    if pose_output_indices == list(range(len(frames))):
-                        pose_input = shared_input
-                    elif len(pose_output_indices) == 1:
-                        output_index = pose_output_indices[0]
-                        pose_input = shared_input[output_index : output_index + 1]
+                )
+                for output_index in pose_output_indices
+            ]
+            pose_frames.extend(enrollment_frames)
+            shared_input = getattr(self.base, "last_prepared_model_input", None)
+            pose_input = None
+            if enrollment_frames:
+                pose_input = self.pose.prepare_mixed_input(
+                    shared_input, pose_output_indices, enrollment_frames
+                )
+            elif shared_input is not None:
+                if pose_output_indices == list(range(len(frames))):
+                    pose_input = shared_input
+                elif len(pose_output_indices) == 1:
+                    output_index = pose_output_indices[0]
+                    pose_input = shared_input[output_index : output_index + 1]
 
-                try:
-                    pose_detections, pre_ms, infer_ms, post_ms = self.pose.infer_frames(
-                        pose_frames,
-                        model_input=pose_input,
-                    )
-                except BaseException as exc:
-                    if claim is not None:
-                        self.enrollment_gpu_queue.finish_batch(claim[0], [], exc)
-                    raise
+            try:
+                pose_detections, pre_ms, infer_ms, post_ms = self.pose.infer_frames(
+                    pose_frames,
+                    model_input=pose_input,
+                )
+            except BaseException as exc:
                 if claim is not None:
-                    self.enrollment_gpu_queue.finish_batch(
-                        claim[0], pose_detections[len(pose_output_indices):]
+                    self.enrollment_gpu_queue.finish_batch(claim[0], [], exc)
+                raise
+            if claim is not None:
+                self.enrollment_gpu_queue.finish_batch(
+                    claim[0], pose_detections[len(pose_output_indices):]
+                )
+            for local_index, output_index in enumerate(pose_output_indices):
+                stream_index = int(stream_indices[output_index])
+                tracked_ids = tracked_ids_by_output[output_index]
+                stream_rois = rois_by_output[output_index]
+                matches = match_pose_to_tracks(
+                    pose_detections[local_index],
+                    {
+                        int(track_id): bbox
+                        for track_id, (bbox, _score) in stream_rois.items()
+                        if track_id in tracked_ids
+                    },
+                    detector_shape=tuple(int(value) for value in pose_frames[local_index].shape[:2]),
+                    original_shape=tuple(int(value) for value in frames[output_index].shape[:2]),
+                )
+                for track_id, keypoints in matches.items():
+                    key = (stream_index, int(track_id))
+                    bbox = stream_rois[int(track_id)][0]
+                    fresh_poses[key] = keypoints
+                    self._pose_cache[key] = _PoseCacheEntry(
+                        pair_index=pair_index,
+                        bbox=bbox,
+                        keypoints=keypoints,
                     )
-                for local_index, output_index in enumerate(pose_output_indices):
-                    stream_index = int(stream_indices[output_index])
-                    tracked_ids = tracked_ids_by_output[output_index]
-                    stream_rois = rois_by_output[output_index]
-                    matches = match_pose_to_tracks(
-                        pose_detections[local_index],
-                        {
-                            int(track_id): bbox
-                            for track_id, (bbox, _score) in stream_rois.items()
-                            if track_id in tracked_ids
-                        },
-                        detector_shape=tuple(int(value) for value in pose_frames[local_index].shape[:2]),
-                        original_shape=tuple(int(value) for value in frames[output_index].shape[:2]),
-                    )
-                    for track_id, keypoints in matches.items():
-                        key = (stream_index, int(track_id))
-                        bbox = stream_rois[int(track_id)][0]
-                        fresh_poses[key] = keypoints
-                        self._pose_cache[key] = _PoseCacheEntry(
-                            pair_index=pair_index,
-                            bbox=bbox,
-                            keypoints=keypoints,
-                        )
 
         outputs: list[BatchedTrackResult] = []
         fresh_count = cached_count = 0
@@ -369,8 +337,6 @@ class TopDownPoseTracker:
     def reset(self) -> None:
         self.base.reset()
         self._pair_index = 0
-        self._last_detect_pair = None
-        self._force_detect = False
         self._pose_cache.clear()
         self.last_topdown_pose_preprocess_ms = 0.0
         self.last_topdown_pose_inference_ms = 0.0

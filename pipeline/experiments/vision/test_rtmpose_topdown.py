@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 
-from smartcampus.person.rtmpose_topdown import RTMPoseCudaRunner, TopDownPoseTracker
+from pipeline.experiments.vision.rtmpose_topdown import RTMPoseCudaRunner, TopDownPoseTracker
 from smartcampus.types import PersonTrack
 
 

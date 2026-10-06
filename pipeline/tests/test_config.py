@@ -29,7 +29,6 @@ def test_empty_payload_uses_production_defaults() -> None:
     assert config.model.topdown_pose_cache_frames == 2
     assert config.model.topdown_adaptive_confirm is True
     assert config.model.face_backend == "adaface"
-    assert config.face.identity_association_min_margin == 0.175
     assert not hasattr(config, "doorway")
     assert not hasattr(config, "guest_memory")
     assert not hasattr(config, "liveness")
@@ -190,14 +189,6 @@ def test_unknown_device_profile_is_rejected() -> None:
         (
             {"model": {"yolo_task": "pose", "topdown_pose_model": "rtmpose-t.onnx"}},
             "requires model.yolo_task='detect'",
-        ),
-        (
-            {"face": {"identity_association_min_margin": -0.01}},
-            "identity_association_min_margin",
-        ),
-        (
-            {"face": {"identity_association_min_margin": 1.01}},
-            "identity_association_min_margin",
         ),
         (
             {

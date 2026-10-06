@@ -1,10 +1,9 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from typing import Any
 
 from ..face.adaface_embedder import AdaFaceEmbedder
-from ..person.ultralytics_batched import UltralyticsBatchedByteTracker
+from ..person.ultralytics_batched import BatchedPersonTracker
 from ..config import (
     AppConfig,
     available_runtime_artifact,
@@ -17,11 +16,10 @@ def create_person_tracker(
     config: AppConfig,
     *,
     frame_rates: Sequence[float | int | None],
-    appearance_encoder: Any | None = None,
 ):
     """Build the single qualified detector/tracker/pose stack used in production."""
     rates = [float(rate) if rate is not None else 30.0 for rate in frame_rates]
-    base = UltralyticsBatchedByteTracker(
+    base = BatchedPersonTracker(
         model_name=preferred_runtime_artifact(
             config.model.yolo_model,
             config.model.yolo_engine_path,
@@ -33,14 +31,18 @@ def create_person_tracker(
         detector_iou=config.model.detector_iou,
         stream_count=len(rates),
         frame_rates=rates,
-        appearance_encoder=appearance_encoder,
     )
+    return attach_pose(config, base)
+
+
+def attach_pose(config: AppConfig, base: BatchedPersonTracker):
+    """Decorate owned person tracks using the shared production pose runner."""
     if config.model.topdown_pose_model is None:
         raise ValueError("The production pose model must be configured")
     if config.model.topdown_pose_backend != "yolo_pose_frame":
         raise ValueError("The production pose backend must be 'yolo_pose_frame'")
 
-    from ..person.topdown_pose import TopDownPoseTracker
+    from ..person.topdown_pose import PoseEnricher
     from ..person.yolo_pose_frame import YoloPoseFrameRunner
 
     pose_runner = YoloPoseFrameRunner(
@@ -52,7 +54,7 @@ def create_person_tracker(
         shared_graph_inputs=base.cuda_graph_inputs(),
     )
 
-    return TopDownPoseTracker(
+    return PoseEnricher(
         base,
         pose_runner=pose_runner,
         detect_every=config.model.topdown_detect_every,

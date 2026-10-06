@@ -9,11 +9,11 @@ from typing import Any
 import cv2
 import numpy as np
 
-from .ultralytics_batched import BatchedTrackResult, UltralyticsBatchedByteTracker
-from .ultralytics_tracker import detector_to_original_xyxy
-from .body_pose import PoseKeypoints, estimate_pose_direction
-from ..timing_trace import stage_marker
-from ..types import PersonTrack
+from smartcampus.person.ultralytics_batched import BatchedTrackResult, BatchedPersonTracker
+from smartcampus.person.ultralytics_tracker import detector_to_original_xyxy
+from smartcampus.person.body_pose import PoseKeypoints, estimate_pose_direction
+from smartcampus.timing_trace import stage_marker
+from smartcampus.types import PersonTrack
 
 
 @dataclass(slots=True)
@@ -328,7 +328,7 @@ class TopDownPoseTracker:
 
     def __init__(
         self,
-        base_tracker: UltralyticsBatchedByteTracker,
+        base_tracker: BatchedPersonTracker,
         *,
         pose_model: str | Path | None = None,
         pose_runner: Any | None = None,
@@ -631,7 +631,7 @@ class TopDownPoseTracker:
                 if tracked_ids
             ]
             if pose_output_indices:
-                from .ultralytics_tracker import prepare_detector_frame
+                from smartcampus.person.ultralytics_tracker import prepare_detector_frame
                 from .yolo_pose_frame import match_pose_to_tracks
 
                 pose_frames = [

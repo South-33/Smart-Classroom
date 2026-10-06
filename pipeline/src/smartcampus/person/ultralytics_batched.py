@@ -117,7 +117,8 @@ def common_detector_imgsz(
     )
 
 
-class UltralyticsBatchedByteTracker:
+class BatchedPersonTracker:
+    """Shared YOLO inference with one SFSORT owner per camera."""
     def __init__(
         self,
         *,
@@ -130,14 +131,9 @@ class UltralyticsBatchedByteTracker:
         stream_count: int = 2,
         frame_rate: int = 30,
         frame_rates: list[float | int | None] | tuple[float | int | None, ...] | None = None,
-        appearance_encoder: Any | None = None,
     ) -> None:
         try:
             from ultralytics import YOLO
-            from ultralytics.trackers.bot_sort import BOTSORT
-            from ultralytics.trackers.byte_tracker import BYTETracker
-            from ultralytics.trackers.fast_tracker import FASTTracker
-            from ultralytics.trackers.oc_sort import OCSORT
             from ultralytics.trackers.track import YAML, check_yaml
             from ultralytics.utils import IterableSimpleNamespace
         except ImportError as exc:
@@ -174,25 +170,10 @@ class UltralyticsBatchedByteTracker:
             tracker_cfg.device = model_device
         else:
             tracker_cfg.device = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")
-        tracker_type = str(getattr(tracker_cfg, "tracker_type", "bytetrack")).strip().lower()
-        tracker_types = {
-            "bytetrack": BYTETracker,
-            "botsort": BOTSORT,
-            "fasttrack": FASTTracker,
-            "ocsort": OCSORT,
-            "sfsort": SFSORTTracker,
-        }
-        if tracker_type not in tracker_types:
-            raise ValueError(
-                f"Unsupported tracker_type '{tracker_type}' in {tracker_name!r}; "
-                f"supported types are {', '.join(sorted(tracker_types))}"
-            )
-        self.tracker_type = tracker_type
-        self._tracker_type = tracker_types[tracker_type]
         self._tracker_cfg = tracker_cfg
+        self._configure_tracker()
         self._tracker_count = max(1, int(stream_count))
         self._default_frame_rate = max(1, int(frame_rate))
-        self.appearance_encoder = appearance_encoder
         self.trackers = []
         self.frame_rates: tuple[int, ...] = ()
         self.set_frame_rates(frame_rates)
@@ -235,6 +216,18 @@ class UltralyticsBatchedByteTracker:
     def set_forensic_trace(self, enabled: bool) -> None:
         self.forensic_trace_enabled = bool(enabled)
 
+    def _configure_tracker(self) -> None:
+        if str(self._tracker_cfg.tracker_type).strip().lower() != "sfsort":
+            raise ValueError("Production tracking requires SFSORT; use pipeline/experiments/vision for comparisons")
+        self.tracker_type = "sfsort"
+
+    def _make_tracker(self, rate: int):
+        return SFSORTTracker(args=self._tracker_cfg, frame_rate=max(1, rate))
+
+    def _update_tracker(self, tracker, boxes, frame):
+        # Pixels are not part of SFSORT's association input.
+        return tracker.update(boxes, img=None)
+
     def cuda_graph_inputs(self) -> dict[tuple[int, ...], torch.Tensor] | None:
         graphs = getattr(self, "_cuda_graphs", None)
         return None if graphs is None else graphs.input_buffers()
@@ -257,21 +250,7 @@ class UltralyticsBatchedByteTracker:
                     [self._default_frame_rate] * (self._tracker_count - len(resolved_frame_rates))
                 )
             resolved_frame_rates = resolved_frame_rates[: self._tracker_count]
-        self.trackers = []
-        for rate in resolved_frame_rates:
-            try:
-                tracker = self._tracker_type(args=self._tracker_cfg)
-            except TypeError:
-                tracker = self._tracker_type(args=self._tracker_cfg, frame_rate=max(1, rate))
-            if self.appearance_encoder is not None:
-                if self.tracker_type != "botsort":
-                    raise ValueError("appearance_encoder requires a BoT-SORT tracker configuration")
-                if not bool(getattr(self._tracker_cfg, "with_reid", False)):
-                    raise ValueError("appearance_encoder requires with_reid: true")
-                # The benchmark config uses model:auto to avoid constructing a
-                # second released encoder before injecting the requested one.
-                tracker.encoder = self.appearance_encoder
-            self.trackers.append(tracker)
+        self.trackers = [self._make_tracker(rate) for rate in resolved_frame_rates]
         self.frame_rates = tuple(max(1, rate) for rate in resolved_frame_rates)
 
     def _prepared_end2end_input(
@@ -608,7 +587,7 @@ class UltralyticsBatchedByteTracker:
             decoded_records: np.ndarray | None = None
             if len(result.boxes):
                 # Decode the GPU Results box wrapper once. The same NumPy-backed
-                # Boxes object is consumed by ByteTrack below; a second
+                # Boxes object is consumed by SFSORT below; a second
                 # ``cpu().numpy()`` here was an avoidable device/host copy on
                 # every non-empty stream.
                 decoded_boxes = result.boxes.cpu().numpy()
@@ -640,45 +619,23 @@ class UltralyticsBatchedByteTracker:
             detection_counts.append(detection_count)
             empty_scene = detection_count == 0
             has_live_state = self._tracker_has_live_state(tracker)
-            new_track_threshold = getattr(
-                getattr(tracker, "args", None),
-                "new_track_thresh",
-                None,
-            )
-            below_new_track_threshold = bool(
-                not suppress_detections
-                and not has_live_state
-                and getattr(self, "tracker_type", "bytetrack") == "fasttrack"
-                and new_track_threshold is not None
-                and decoded_records is not None
-                and len(decoded_records)
-                and np.all(decoded_records[:, 4] < float(new_track_threshold))
-            )
             stream_tracking_ms = 0.0
             if empty_scene and not has_live_state:
-                # An empty update is useful only while ByteTrack has a tracked or
+                # An empty update is useful only while SFSORT has a tracked or
                 # lost object to age. Avoid the CPU transfer and tracker machinery
                 # for the common empty-scene case.
                 tracked = np.empty((0, 7), dtype=np.float32)
                 pose_data = None
-            elif below_new_track_threshold:
-                # With no tracked/lost state, FastTrack cannot create a track
-                # from detections below ``new_track_thresh``. Its only durable
-                # effect would be advancing frame_id, so preserve that clock
-                # without running masks, Kalman prediction, or association.
-                tracker.frame_id += 1
-                tracked = np.empty((0, 7), dtype=np.float32)
-                pose_data = None
             else:
                 if suppress_detections:
-                    # Keep Ultralytics' ``Boxes`` wrapper: ByteTrack and
+                    # Keep Ultralytics' ``Boxes`` wrapper: SFSORT and
                     # BoT-SORT read its ``conf``/``cls`` attributes even when
                     # the underlying tensor has zero rows.
                     boxes = result.boxes[:0].cpu().numpy()
                     pose_data = None
                 else:
                     decode_started = time.perf_counter()
-                    # ByteTrack performs many tiny masks and slices. Keeping
+                    # Tracking performs many tiny masks and slices. Keeping
                     # those operations as PyTorch CPU tensors costs roughly
                     # twice as much as NumPy on the Orin Nano for the common
                     # one-person case.
@@ -699,18 +656,7 @@ class UltralyticsBatchedByteTracker:
                     tracked = np.empty((0, 7), dtype=np.float32)
                 else:
                     tracking_started = time.perf_counter()
-                    # Only BoT-SORT consumes image pixels for GMC/ReID. ByteTrack,
-                    # FastTracker, and SFSORT are pure detection/state association here.
-                    # OC-SORT ignores pixels but receives them for parity with
-                    # the tracker-comparison harness seam.
-                    tracked = tracker.update(
-                        boxes,
-                        img=(
-                            model_frame
-                            if getattr(self, "tracker_type", "bytetrack") in ("botsort", "ocsort")
-                            else None
-                        ),
-                    )
+                    tracked = self._update_tracker(tracker, boxes, model_frame)
                     stream_tracking_ms = (time.perf_counter() - tracking_started) * 1000.0
                     tracking_ms += stream_tracking_ms
             tracking_ms_by_stream.append(stream_tracking_ms)

@@ -75,7 +75,7 @@ from smartcampus.face.pose_face_crop import (  # noqa: E402
     pose_face_detection,
     pose_face_geometry,
 )
-from smartcampus.person.ultralytics_batched import UltralyticsBatchedByteTracker  # noqa: E402
+from pipeline.experiments.vision.tracker_comparison import ComparisonPersonTracker  # noqa: E402
 from smartcampus.person.ultralytics_tracker import prepare_detector_frame  # noqa: E402
 from smartcampus.config import (  # noqa: E402
     AppConfig,
@@ -197,7 +197,7 @@ def _parse_stages(raw: str) -> tuple[str, ...]:
 
 
 def _parse_frame_size(raw: str) -> tuple[int, int]:
-    normalized = raw.lower().replace("×", "x")
+    normalized = raw.lower().replace("Ã—", "x")
     parts = normalized.split("x")
     if len(parts) != 2:
         raise ValueError("frame size must look like WIDTHxHEIGHT")
@@ -392,7 +392,7 @@ def _override_model_paths(config: AppConfig, args: argparse.Namespace) -> None:
 
 
 def _detector_engine_batch_range(
-    base: UltralyticsBatchedByteTracker,
+    base: ComparisonPersonTracker,
 ) -> tuple[int, int] | None:
     """Return the active TensorRT input profile batch range when available."""
 
@@ -747,7 +747,7 @@ def _benchmark_gpu_launch(
 
 
 def _benchmark_detector(
-    base: UltralyticsBatchedByteTracker,
+    base: ComparisonPersonTracker,
     black_frames: list[np.ndarray],
     detector_batches: tuple[int, ...],
     warmup: int,
@@ -844,7 +844,7 @@ def _measure_synchronized(
 
 
 def _benchmark_detector_runtime_paths(
-    base: UltralyticsBatchedByteTracker,
+    base: ComparisonPersonTracker,
     black_frames: list[np.ndarray],
     *,
     batch_size: int,
@@ -1224,7 +1224,7 @@ def _benchmark_detector_runtime_paths(
 
 
 def _benchmark_tracker(
-    base: UltralyticsBatchedByteTracker,
+    base: ComparisonPersonTracker,
     frames: list[np.ndarray],
     counts: tuple[int, ...],
     warmup: int,
@@ -1552,12 +1552,12 @@ def _scenario(args: argparse.Namespace) -> dict[str, object]:
     detector_frames = [prepare_detector_frame(item, config.model.detector_max_side) for item in black_frames]
     records = _distribute_boxes(people, streams, width, height)
 
-    base: UltralyticsBatchedByteTracker | None = None
+    base: ComparisonPersonTracker | None = None
     pose_runner: Any = None
     embedder: AdaFaceEmbedder | None = None
     anti_spoof_runner: MiniFasRunner | None = None
     try:
-        base = UltralyticsBatchedByteTracker(
+        base = ComparisonPersonTracker(
             model_name=preferred_runtime_artifact(
                 config.model.yolo_model,
                 config.model.yolo_engine_path,
@@ -2029,7 +2029,7 @@ def _benchmark(args: argparse.Namespace) -> dict[str, object]:
     textured_frame = _synthetic_texture(width, height)
     textured_frames = [textured_frame for _ in range(streams)]
 
-    base: UltralyticsBatchedByteTracker | None = None
+    base: ComparisonPersonTracker | None = None
     pose_runner: Any = None
     embedder: AdaFaceEmbedder | None = None
     anti_spoof_runners: list[MiniFasRunner] = []
@@ -2039,7 +2039,7 @@ def _benchmark(args: argparse.Namespace) -> dict[str, object]:
     try:
         if "detector" in stages or "tracker" in stages:
             started = time.perf_counter()
-            base = UltralyticsBatchedByteTracker(
+            base = ComparisonPersonTracker(
                 model_name=preferred_runtime_artifact(
                 config.model.yolo_model,
                 config.model.yolo_engine_path,

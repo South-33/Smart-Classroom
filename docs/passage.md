@@ -1,6 +1,30 @@
 # Passage
 
-Passage detects anonymous entry/exit events from the existing two-camera perception stream. It is currently disabled in `config.json` while investigating live identity stability; named attendance and live room presence keep running independently. Re-enable it explicitly after the comparison. The development rule is **train and calibrate on synthetic data; review and benchmark on real recordings**.
+Passage detects anonymous entry/exit events from the existing two-camera perception stream. It is enabled in production; named attendance and live room presence have independent owners. The development rule is **train and calibrate on synthetic data; review and benchmark on real recordings**.
+
+## Runtime decision rules
+
+The model and shared `scene_crossing.py` runtime own these decisions. This section
+explains their purpose; the loaded model/profile and runtime snapshot own values.
+These are existing settlement choices to evaluate, not evidence of production accuracy.
+
+| Rule | Purpose / evidence |
+| --- | --- |
+| Causal source-time sampling; stale camera observations excluded; bounded person/history capacity | Keep live and replay inputs comparable without using future pixels. Snapshot reports sample policy, camera age and population caps |
+| Camera-local IDs route motion/lifecycle histories; names and appearance are excluded | Reuse perception without injecting identity or cross-camera ReID |
+| Directional model scores pass the frozen decoder thresholds/delay and lane reuse policy | Turn temporal peaks into separate anonymous event proposals. Loaded profile owns the operating settings |
+| Population/lifecycle support limits proposal counts | Avoid turning detector churn or repeated score peaks into extra people |
+| Source departure and destination arrival support confirm direction; unsupported proposals defer then expire | Reject unsupported activity while bounding delay. `recent_support_decisions` reports status/reason and evidence times |
+| Entry-source lateral-motion veto, bounded endpoint freshness and long-history stability checks | Reject corridor pass-bys and stale/reused source support. These hand rules can also cause misses and deserve separate evaluation |
+| Balanced counterflow and one-for-one masked replacement handling | Preserve supported simultaneous flows when net counts alone hide them. `recent_support_edges` identifies support origin |
+| Bounded FIFO worker; overflow drops oldest pending work and increments counters | Protect live camera freshness and make evidence loss explicit |
+
+Recording acquisition's paired bottom-contact rule is independent of these model
+rules. It selects high-rate footage; it does not declare entry, exit or attendance.
+For a missing crossing, separate absent observations, a low model score, settlement
+withholding and worker drops before changing the model. Support diagnostics are a
+bounded live history; retained source observations and frozen-profile replay recover
+an older decision when that history has rolled over.
 
 ## Model development
 
@@ -208,7 +232,7 @@ The Jetson recorder owns original footage retention. Review saves do not delete 
 
 Frozen observations also retain native detector rows and camera availability when
 recorded, so tracker/perception failures can be replayed after pixels expire. They
-preserve every tracker input to Passage; face duplicate suppression must not remove
+preserve every tracker input to Passage; recognition must not remove
 those inputs. Identity candidates and enrollment vectors remain excluded.
 
 Aggregate claims require candidate predictions hidden before truth, candidate-blind selection provenance and at least 10 FPS source footage. Lower-rate or uncertain-provenance cases remain useful diagnostics without aggregate metrics. Audit checks binding, not the visual correctness of a label. A reviewer's same-person grouping is truth evidence, never an extra runtime identity input.

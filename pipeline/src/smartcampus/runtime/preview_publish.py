@@ -25,6 +25,8 @@ class PreviewItem:
     annotation_scale: float = 1.0
     lease: FrameLease | None = None
     copy_frame: bool = True
+    detector_boxes: tuple[tuple[float, ...], ...] = ()
+    tracker_lost_ids: tuple[int, ...] = ()
 
     def release(self) -> None:
         if self.lease is not None:
@@ -192,6 +194,7 @@ def annotate_preview(
     show_boxes: bool = True,
     show_pose: bool = True,
     show_labels: bool = True,
+    show_diagnostics: bool = False,
     bbox_overrides: dict[int, tuple[int, int, int, int]] | None = None,
 ) -> np.ndarray:
     items = list(snapshots)
@@ -249,6 +252,13 @@ def annotate_preview(
         # PAD uses box color only. Only a resolved known identity earns a text
         # badge, which keeps the preview quiet and predictable.
         label_text = _preview_label(snapshot) if show_labels else None
+        if show_diagnostics:
+            margin = snapshot.association_margin
+            margin_text = "-" if margin is None else f"{margin:.3f}"
+            state = "known" if snapshot.is_known else "unknown"
+            if snapshot.association_ambiguous:
+                state += " competing match"
+            label_text = f"T{snapshot.track_id} {state} m={margin_text}"
         if label_text is None:
             continue
         font_scale = 0.62
@@ -340,7 +350,7 @@ class PreviewPublisher:
         # Operator preview defaults to identity/track information without the
         # dense skeleton overlay. Pose inference still runs normally and the
         # overlay can be enabled interactively when debugging geometry.
-        self._overlay_options = {"boxes": True, "pose": False, "labels": True}
+        self._overlay_options = {"boxes": True, "pose": False, "labels": True, "diagnostics": False}
         self.writers = {
             slot_id: PreviewStreamWriter(
                 slot_id,
@@ -380,7 +390,7 @@ class PreviewPublisher:
 
     def set_overlay_enabled(self, name: str, enabled: bool) -> dict[str, bool]:
         if name not in self._overlay_options:
-            raise ValueError("overlay must be boxes, pose, or labels")
+            raise ValueError("overlay must be boxes, pose, labels, or diagnostics")
         with self._overlay_lock:
             self._overlay_options[name] = bool(enabled)
             return dict(self._overlay_options)
@@ -488,6 +498,8 @@ class PreviewPublisher:
             snapshots=item.snapshots,
             annotation_scale=item.annotation_scale,
             copy_frame=False,
+            detector_boxes=item.detector_boxes,
+            tracker_lost_ids=item.tracker_lost_ids,
         )
         replaced: PreviewItem | None = None
         with self._condition:
@@ -551,8 +563,15 @@ class PreviewPublisher:
                         # Pose overlay is a geometry/debug view. Keep its box
                         # aligned to the exact tracker output instead of hiding
                         # motion behind presentation smoothing.
-                        smooth=not overlays["pose"],
+                        smooth=not (overlays["pose"] or overlays["diagnostics"]),
                     )
+                    scale = item.annotation_scale * resize_scale
+                    if overlays["diagnostics"]:
+                        for row in item.detector_boxes:
+                            x1, y1, x2, y2 = (int(round(v * scale)) for v in row[:4])
+                            cv2.rectangle(preview, (x1, y1), (x2, y2), (255, 255, 0), 1)
+                            cv2.putText(preview, f"Y {row[4]:.2f}", (x1, max(12, y2 - 3)),
+                                        cv2.FONT_HERSHEY_SIMPLEX, .4, (255, 255, 0), 1, cv2.LINE_AA)
                     preview = annotate_preview(
                         preview,
                         item.snapshots,
@@ -561,8 +580,15 @@ class PreviewPublisher:
                         show_boxes=overlays["boxes"],
                         show_pose=overlays["pose"],
                         show_labels=overlays["labels"],
+                        show_diagnostics=overlays["diagnostics"],
                         bbox_overrides=presentation_boxes,
                     )
+                    if overlays["diagnostics"]:
+                        text = (f"F{item.frame_index}  YOLO {len(item.detector_boxes)}  "
+                                f"tracks {len(item.snapshots)}  lost {','.join(map(str, item.tracker_lost_ids)) or '-'}")
+                        width = min(preview.shape[1], cv2.getTextSize(text, cv2.FONT_HERSHEY_SIMPLEX, .45, 1)[0][0] + 8)
+                        cv2.rectangle(preview, (0, 0), (width, 19), (0, 0, 0), -1)
+                        cv2.putText(preview, text, (4, 14), cv2.FONT_HERSHEY_SIMPLEX, .45, (255, 255, 255), 1, cv2.LINE_AA)
                     self.writers[item.slot_id].publish(
                         preview,
                         frame_index=item.frame_index,

@@ -724,6 +724,16 @@ class ProductionEngine:
         self.recording_evidence = {
             "config_sha256": self.effective_config_sha256,
             "engine_sha256": sha256_file(Path(__file__)),
+            "tracking_policy": dict(self.tracker.base.trackers[0]._settings),
+            "perception_sources": {
+                relative: sha256_file(Path(__file__).parents[1] / relative)
+                for relative in (
+                    "person/sfsort.yaml", "person/vendor/sfsort.py",
+                    "person/sfsort_adapter.py", "person/ultralytics_batched.py",
+                    "person/topdown_pose.py", "person/yolo_pose_frame.py",
+                    "face/pose_face_crop.py", "runtime/recognition.py",
+                )
+            },
             "models": {
                 **asdict(self.config.model),
                 "face_backend_id": self.face_embedder.backend_id,
@@ -1193,6 +1203,16 @@ class ProductionEngine:
                         preview_lease.release()
                         preview_lease = None
                 preview_submit_started = time.perf_counter()
+                detector_boxes = ()
+                if self.preview.overlay_options()["diagnostics"]:
+                    rows = getattr(tracked_result, "detection_rows", None)
+                    shape = getattr(tracked_result, "detection_frame_shape", None)
+                    if rows is not None:
+                        detector_boxes = tuple(
+                            tuple(detector_to_original_xyxy(row[:4], shape, packet.frame.shape[:2])) + (float(row[4]),)
+                            if shape is not None else tuple(float(v) for v in row[:5])
+                            for row in rows
+                        )
                 self.preview.submit(
                     PreviewItem(
                         slot_id=packet.slot_id,
@@ -1203,6 +1223,8 @@ class ProductionEngine:
                         annotation_scale=preview_scale,
                         lease=preview_lease,
                         copy_frame=preview_copy_frame,
+                        detector_boxes=detector_boxes,
+                        tracker_lost_ids=tracked_result.tracker_lost_ids,
                     )
                 )
                 batch_preview_submit_ms += (
