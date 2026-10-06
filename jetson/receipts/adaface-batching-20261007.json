@@ -1,0 +1,54 @@
+{
+  "date": "2026-10-07",
+  "device": "Jetson Orin Nano",
+  "purpose": "Re-measure AdaFace batching at the current normal production clock profile after the earlier 918 MHz experiment became historical.",
+  "clocks": {
+    "gpu_mhz": 612,
+    "cpu_max_khz": 1497600,
+    "emc_mhz": 2133,
+    "emc_locked": true
+  },
+  "runtime": {
+    "backend": "tensorrt-fp16/10.3.0",
+    "max_batch_size": 4
+  },
+  "startup_warmup_ms": {
+    "1": 11.991,
+    "2": 13.549,
+    "3": 21.298,
+    "4": 22.963
+  },
+  "steady_state": {
+    "1": {
+      "forward_p50_ms": 11.261,
+      "forward_p95_ms": 11.677,
+      "encode_p50_ms": 11.496,
+      "encode_p95_ms": 11.72,
+      "forward_per_face_p50_ms": 11.261
+    },
+    "2": {
+      "forward_p50_ms": 12.945,
+      "forward_p95_ms": 13.207,
+      "encode_p50_ms": 13.401,
+      "encode_p95_ms": 13.554,
+      "forward_per_face_p50_ms": 6.473
+    },
+    "3": {
+      "forward_p50_ms": 20.547,
+      "forward_p95_ms": 20.805,
+      "encode_p50_ms": 20.746,
+      "encode_p95_ms": 21.0,
+      "forward_per_face_p50_ms": 6.849
+    },
+    "4": {
+      "forward_p50_ms": 22.057,
+      "forward_p95_ms": 22.512,
+      "encode_p50_ms": 22.478,
+      "encode_p95_ms": 22.942,
+      "forward_per_face_p50_ms": 5.514
+    }
+  },
+  "method": "Engine stopped for exclusive timing. The production performance helper held 612 MHz GPU, 1497600 kHz CPU max and locked EMC. For each B1-B4 shape the resident production TensorRT AdaFace owner received 8 warmups, 60 measured forward calls and 30 measured full encode calls using 112x112 uint8 synthetic crops. Full encode includes host tensor construction and result conversion; this is a compute benchmark, not an identity-accuracy test.",
+  "decision": "Keep live recognition capped at B2. B3/B4 are more throughput-efficient per face but consume about 21-23 ms at the current production clock, which is too close to the ordinary remaining camera-pair slack to use as the live default. Enrollment may still use B3/B4 only when measured deadline admission says the batch fits.",
+  "historical_reference": "jetson/receipts/enrollment-batching-20261002.json"
+}

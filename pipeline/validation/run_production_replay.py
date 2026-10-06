@@ -49,7 +49,10 @@ from smartcampus.face.pose_face_crop import (  # noqa: E402
     PoseKeypointFaceEmbedder,
 )
 from smartcampus.person.ultralytics_batched import BatchedPersonTracker  # noqa: E402
-from smartcampus.person.ultralytics_tracker import prepare_detector_frame  # noqa: E402
+from smartcampus.person.ultralytics_tracker import (  # noqa: E402
+    prepare_detector_frame,
+    prepare_detector_frame_for_shape,
+)
 from smartcampus.config import (  # noqa: E402
     available_runtime_artifact,
     load_config,
@@ -1743,10 +1746,6 @@ def _arguments() -> argparse.Namespace:
         parser.error("--no-topdown-pose cannot be combined with --topdown-pose-model")
     if args.topdown_pose_model is not None and args.detector_task not in {None, "detect"}:
         parser.error("--topdown-pose-model requires --detector-task detect")
-    if args.face_scan_hz <= 0.0:
-        parser.error("--face-scan-hz must be positive")
-    if args.face_scan_max_edge <= 0:
-        parser.error("--face-scan-max-edge must be positive")
     if (
         args.max_telemetry_samples <= 0
         or args.max_recorded_pairs < 0
@@ -2112,7 +2111,8 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
         ),
         reset_policy="fresh subprocess per run; one explicit reset after warmup",
         synchronization_policy=(
-            "decoded A+B pair calls process_model_batch synchronously, then at most one "
+            "decoded A+B pair runs detector first, then overlaps same-frame pose GPU work "
+            "with TrackTrack CPU association and joins before recognition; at most one "
             "ancillary GPU batch is serviced inside remaining source cadence: PAD/face work "
             "before any lower-priority enrollment work; no optional batch waits across ticks "
             "just to fill"
@@ -2457,10 +2457,18 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
                 else None
             )
 
-            detector_frames = [
-                prepare_detector_frame(frame, config.model.detector_max_side)
-                for frame in frames
-            ]
+            if topdown_pose_model is not None:
+                pose_width, pose_height = config.model.topdown_pose_input
+                detector_shape = (int(pose_height), int(pose_width))
+                detector_frames = [
+                    prepare_detector_frame_for_shape(frame, detector_shape)
+                    for frame in frames
+                ]
+            else:
+                detector_frames = [
+                    prepare_detector_frame(frame, config.model.detector_max_side)
+                    for frame in frames
+                ]
             mark_pair("detector_prepare_end")
 
             cycle_started = time.perf_counter()

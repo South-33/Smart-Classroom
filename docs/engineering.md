@@ -115,6 +115,7 @@ when changing a policy. Experiments do not select live behavior.
 | Newest complete pairs, bounded queues, stale-camera cutoff | Keep inference current instead of processing a growing backlog | `scheduler.py`, engine config; frame age, camera state, capture counters |
 | Inside darkness gate before resize/inference | Avoid processing sensor noise and recording unusable inside pixels | [Cameras](cameras.md#capture-behavior); frame `detector_signal` and availability reason |
 | One prepared GPU tensor for detector and pose | Avoid a second upload/resize/normalization | Production contract and `backends.py`; model batch manifest |
+| Detector finishes, then same-frame pose GPU work overlaps TrackTrack CPU association; both join before recognition/publication | Use independent CPU/GPU resources without adding a frame of latency or changing identity order | `topdown_pose.py`, `ultralytics_batched.py`; `batch_model_overlap_ms`, paired replay parity |
 | Detector person-confidence admission and overlap suppression before tracking | Keep low-score recovery evidence while removing duplicate detector rows | `ultralytics_batched.py`, model config; saved detector rows and source hash |
 | TrackTrack high/low-score association plus track-aware initialization | Preserve physical IDs through close walking/crossing while avoiding duplicate new IDs | `tracktrack.yaml`; active/lost IDs and fixed-input tracker benchmark |
 | Relaxed lost-track rebind disabled; finite 45-frame lost-track buffer | Prefer a short missing observation over confidently rebinding a stale ID to the wrong body | `tracktrack.yaml`; crossing/dropout regression and real overlap review |
@@ -291,7 +292,7 @@ cross-camera identity, or mark hallway passers-by present to improve attendance 
 
 ### Recognition uses slack
 
-PAD and AdaFace are not allowed to make the detector wait for stale frames. Live recognition and enrollment share measured AdaFace admission; live uses up to B2 and enrollment up to B4, reducing batches to fit camera slack. [The B1–B4 hardware comparison](../jetson/receipts/enrollment-batching-20261002.json) records the throughput/latency tradeoff; startup warmup measures the device budget. Do not replace that budget with a fixed admission delay: a passing face can disappear before it gets enough recognition attempts.
+PAD and AdaFace are not allowed to make the detector wait for stale frames. Live recognition and enrollment share measured AdaFace admission; live uses up to B2 and enrollment up to B4, reducing batches to fit camera slack. [The current 612 MHz B1-B4 measurement](../jetson/receipts/adaface-batching-20261007.json) records the production-clock throughput/latency tradeoff; startup warmup measures the device budget. Do not replace that budget with a fixed admission delay: a passing face can disappear before it gets enough recognition attempts.
 
 Unidentified tracks keep trying from each new valid pose crop; accepted identities
 are rechecked at a lower rate. Pose confidence, eye spacing in native source pixels

@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from types import SimpleNamespace
 import time
-from typing import Any
+from typing import Any, Callable
 
 import numpy as np
 import torch
@@ -567,6 +567,7 @@ class BatchedPersonTracker:
         detector_frames: list[np.ndarray] | None = None,
         suppress_detections: bool = False,
         saved_detections: list[list[list[float]]] | None = None,
+        detections_ready_callback: Callable[[list[Any]], None] | None = None,
     ) -> list[BatchedTrackResult]:
         """Run the canonical detector/tracker adapter on one batch.
 
@@ -647,6 +648,8 @@ class BatchedPersonTracker:
             self.last_predict_ms = 0.0
             self.last_predict_breakdown_ms = {}
             self.last_predict_timeline = None
+        if detections_ready_callback is not None:
+            detections_ready_callback(results)
         output_decode_ms = 0.0
         tracking_ms = 0.0
         tracking_ms_by_stream: list[float] = []

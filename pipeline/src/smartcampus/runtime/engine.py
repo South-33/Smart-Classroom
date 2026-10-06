@@ -570,6 +570,7 @@ class ProductionEngine:
                 "batch_manifest_ms",
                 "batch_model_ms",
                 "batch_model_residual_ms",
+                "batch_model_overlap_ms",
                 "batch_exposure_ms",
                 "batch_preview_submit_ms",
                 "batch_recording_hotpath_ms",
@@ -681,6 +682,8 @@ class ProductionEngine:
             reset_policy="one tracker/recognition state per engine lifetime; enrollment revision resets matcher state",
             synchronization_policy=(
                 "LatestFrameScheduler dispatches a bounded A+B observation batch; "
+                "detector inference completes first, then same-frame pose GPU work overlaps "
+                "TrackTrack CPU association and joins before recognition/publication; "
                 "production pose faces are deferred and ancillary GPU work drains only "
                 "when no fresh A+B pair is ready and the nominal camera deadline leaves "
                 "enough measured headroom"
@@ -1069,6 +1072,10 @@ class ProductionEngine:
             self.global_metrics.add(
                 "batch_model_residual_ms",
                 max(0.0, model_ms - known_model_ms),
+            )
+            self.global_metrics.add(
+                "batch_model_overlap_ms",
+                max(0.0, known_model_ms - model_ms),
             )
             self.global_metrics.add(
                 "detection_count",

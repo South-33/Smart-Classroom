@@ -16,15 +16,22 @@ import sys
 import time
 from typing import Any
 
-import cv2
-import numpy as np
-import torch
-
-
 ROOT = Path(__file__).resolve().parents[3]
 SRC = ROOT / "pipeline" / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
+
+from smartcampus.runtime_env import configure_inference_process_environment
+
+# Tracker replay is tiny-matrix CPU work. Match the production process policy
+# before NumPy/OpenCV/Torch load so Jetson results are not distorted by BLAS
+# thread fan-out.
+configure_inference_process_environment()
+
+import cv2
+import numpy as np
+import torch
+
 
 def sha256(path: Path) -> str:
     digest = hashlib.sha256()

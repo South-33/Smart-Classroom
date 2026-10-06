@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass, replace
 from typing import Any
 
@@ -65,6 +66,14 @@ class PoseEnricher:
         self.last_pose_preprocess_worker_timelines: list[
             dict[str, dict[str, object]]
         ] = []
+        # Detector GPU work completes before this worker starts. Pose then owns
+        # the GPU while TrackTrack performs CPU association on the same-frame
+        # detector rows, so neither model nor identity state becomes pipelined
+        # across camera frames.
+        self._pose_executor = ThreadPoolExecutor(
+            max_workers=1,
+            thread_name_prefix="PoseCuda",
+        )
         self._sync_metrics()
 
     def set_forensic_trace(self, enabled: bool) -> None:
@@ -73,6 +82,7 @@ class PoseEnricher:
         self.pose.forensic_trace_enabled = value
 
     def close(self) -> None:
+        self._pose_executor.shutdown(wait=True, cancel_futures=True)
         self.pose.close()
 
     @property
@@ -180,11 +190,90 @@ class PoseEnricher:
         if stream_indices is None:
             stream_indices = list(range(len(frames)))
         pair_index = self._pair_index
-        base_results = self.base.track_frames(
-            frames,
-            stream_indices=stream_indices,
-            detector_frames=detector_frames,
-        )
+        self.pose.last_timeline = None
+        pose_future: Future | None = None
+        pose_output_indices: list[int] = []
+        pose_claim = None
+        enrollment_frames: list[np.ndarray] = []
+
+        def start_pose(results: list[Any] | None = None) -> None:
+            nonlocal pose_future, pose_output_indices, pose_claim, enrollment_frames
+            if pose_future is not None:
+                return
+            if results is not None:
+                pose_output_indices = [
+                    output_index
+                    for output_index, result in enumerate(results)
+                    if len(getattr(result, "boxes", ()))
+                ]
+            claim = (
+                self.enrollment_gpu_queue.claim_batch(
+                    "pose",
+                    self.enrollment_pose_capacity(len(pose_output_indices))
+                    if self.enrollment_pose_capacity is not None
+                    else CANONICAL_TOPDOWN_POSE_ENGINE_BATCH - len(pose_output_indices)
+                )
+                if self.enrollment_gpu_queue is not None
+                else None
+            )
+            pose_claim = claim
+            enrollment_frames = [] if claim is None else claim[1]
+            if not pose_output_indices and not enrollment_frames:
+                return
+            shared_input = getattr(self.base, "last_prepared_model_input", None)
+
+            def run_pose():
+                from .ultralytics_tracker import prepare_detector_frame
+
+                pose_frames = [
+                    (
+                        detector_frames[output_index]
+                        if detector_frames is not None
+                        else prepare_detector_frame(
+                            frames[output_index],
+                            getattr(self.base, "detector_max_side", None),
+                        )
+                    )
+                    for output_index in pose_output_indices
+                ]
+                pose_frames.extend(enrollment_frames)
+                pose_input = None
+                if enrollment_frames:
+                    pose_input = self.pose.prepare_mixed_input(
+                        shared_input,
+                        pose_output_indices,
+                        enrollment_frames,
+                    )
+                elif shared_input is not None:
+                    if pose_output_indices == list(range(len(frames))):
+                        pose_input = shared_input
+                    elif len(pose_output_indices) == 1:
+                        output_index = pose_output_indices[0]
+                        pose_input = shared_input[output_index : output_index + 1]
+                detections, pre_ms, infer_ms, post_ms = self.pose.infer_frames(
+                    pose_frames,
+                    model_input=pose_input,
+                )
+                return pose_frames, detections, pre_ms, infer_ms, post_ms
+
+            pose_future = self._pose_executor.submit(run_pose)
+
+        try:
+            base_results = self.base.track_frames(
+                frames,
+                stream_indices=stream_indices,
+                detector_frames=detector_frames,
+                detections_ready_callback=start_pose,
+            )
+        except BaseException as exc:
+            if pose_future is not None:
+                try:
+                    pose_future.result()
+                except BaseException:
+                    pass
+            if pose_claim is not None:
+                self.enrollment_gpu_queue.finish_batch(pose_claim[0], [], exc)
+            raise
         self._sync_metrics()
 
         rois_by_output = [
@@ -193,69 +282,33 @@ class PoseEnricher:
         ]
 
         fresh_poses: dict[tuple[int, int], PoseKeypoints] = {}
-        self.pose.last_timeline = None
         pre_ms = infer_ms = post_ms = 0.0
         pose_batch_size = 0
         tracked_ids_by_output = [set(stream_rois) for stream_rois in rois_by_output]
 
-        pose_output_indices = [
-            output_index
-            for output_index, tracked_ids in enumerate(tracked_ids_by_output)
-            if tracked_ids
-        ]
-        claim = (
-            self.enrollment_gpu_queue.claim_batch(
-                "pose",
-                self.enrollment_pose_capacity(len(pose_output_indices))
-                if self.enrollment_pose_capacity is not None
-                else CANONICAL_TOPDOWN_POSE_ENGINE_BATCH - len(pose_output_indices)
-            )
-            if self.enrollment_gpu_queue is not None
-            else None
-        )
-        enrollment_frames = [] if claim is None else claim[1]
-        if pose_output_indices or enrollment_frames:
+        # Test doubles and portable alternate bases may not expose the
+        # detections-ready callback. Preserve their old synchronous behavior.
+        if pose_future is None:
+            pose_output_indices = [
+                output_index
+                for output_index, tracked_ids in enumerate(tracked_ids_by_output)
+                if tracked_ids
+            ]
+            start_pose()
+
+        if pose_future is not None:
             pose_batch_size = len(pose_output_indices) + len(enrollment_frames)
-            from .ultralytics_tracker import prepare_detector_frame
             from .yolo_pose_frame import match_pose_to_tracks
 
-            pose_frames = [
-                (
-                    detector_frames[output_index]
-                    if detector_frames is not None
-                    else prepare_detector_frame(
-                        frames[output_index],
-                        getattr(self.base, "detector_max_side", None),
-                    )
-                )
-                for output_index in pose_output_indices
-            ]
-            pose_frames.extend(enrollment_frames)
-            shared_input = getattr(self.base, "last_prepared_model_input", None)
-            pose_input = None
-            if enrollment_frames:
-                pose_input = self.pose.prepare_mixed_input(
-                    shared_input, pose_output_indices, enrollment_frames
-                )
-            elif shared_input is not None:
-                if pose_output_indices == list(range(len(frames))):
-                    pose_input = shared_input
-                elif len(pose_output_indices) == 1:
-                    output_index = pose_output_indices[0]
-                    pose_input = shared_input[output_index : output_index + 1]
-
             try:
-                pose_detections, pre_ms, infer_ms, post_ms = self.pose.infer_frames(
-                    pose_frames,
-                    model_input=pose_input,
-                )
+                pose_frames, pose_detections, pre_ms, infer_ms, post_ms = pose_future.result()
             except BaseException as exc:
-                if claim is not None:
-                    self.enrollment_gpu_queue.finish_batch(claim[0], [], exc)
+                if pose_claim is not None:
+                    self.enrollment_gpu_queue.finish_batch(pose_claim[0], [], exc)
                 raise
-            if claim is not None:
+            if pose_claim is not None:
                 self.enrollment_gpu_queue.finish_batch(
-                    claim[0], pose_detections[len(pose_output_indices):]
+                    pose_claim[0], pose_detections[len(pose_output_indices):]
                 )
             for local_index, output_index in enumerate(pose_output_indices):
                 stream_index = int(stream_indices[output_index])

@@ -132,6 +132,7 @@ export function HealthPage({ status }: { status: SmartCampusStatus | null }) {
   const wait = metric(status, "batch_wait_ms");
   const hot = metric(status, "batch_total_ms");
   const modelWall = metric(status, "batch_model_ms");
+  const modelOverlap = metric(status, "batch_model_overlap_ms");
   const residual = metric(status, "batch_other_ms");
   const exposure = metric(status, "batch_exposure_ms");
   const recording = metric(status, "batch_recording_hotpath_ms");
@@ -284,6 +285,7 @@ export function HealthPage({ status }: { status: SmartCampusStatus | null }) {
               { label: "Fresh-pair wait", value: fmtMetric(wait) },
               { label: "Hot path", value: fmtMetric(hot) },
               { label: "Model wall", value: fmtMetric(modelWall) },
+              { label: "Tracker + pose overlap", value: fmtMetric(modelOverlap) },
               { label: "Other / residual", value: fmtMetric(residual) },
             ]}
           />
@@ -294,6 +296,7 @@ export function HealthPage({ status }: { status: SmartCampusStatus | null }) {
             bad={33.3}
             details={[
               { label: "Model wall", value: fmtMetric(modelWall) },
+              { label: "Tracker + pose overlap", value: fmtMetric(modelOverlap) },
               { label: "Exposure", value: fmtMetric(exposure) },
               { label: "Recording handoff", value: fmtMetric(recording) },
               { label: "Residual", value: fmtMetric(residual) },
@@ -321,7 +324,7 @@ export function HealthPage({ status }: { status: SmartCampusStatus | null }) {
               { label: "Decode", value: fmtMetric(posePost) },
             ]}
           />
-          <PipelineMetric label="Tracking" value={tracking} warn={3} bad={8} />
+          <PipelineMetric label="Tracking" value={tracking} warn={12} bad={18} />
           <PipelineMetric
             label="Face ID (GPU)"
             value={deferredAda}

@@ -169,7 +169,9 @@ python jetson/hardware/camera_diagnostics.py --config config.json
 
 Production model paths are declared by the application config and constrained by `pipeline_contract.py`. Jetson TensorRT artifacts are local build products and should be rebuilt on the target platform when their manifest is stale.
 
-Guided enrollment uses the engine's resident pose model and AdaFace queue. Ready student images can join camera pose batches up to B4 when they fit before the next camera deadline; cameras and live recognition have priority.
+Guided enrollment uses the engine's resident pose model and AdaFace queue. Live AdaFace stays capped at B2; enrollment may use B3/B4 only when measured deadline admission says the batch fits. The current 612 MHz timing evidence is in `jetson/receipts/adaface-batching-20261007.json`.
+
+After detector inference completes, same-frame pose GPU work overlaps TrackTrack CPU association and joins before recognition or publication. This keeps one-frame freshness while using independent CPU/GPU resources; `batch_model_overlap_ms` explains why tracker and pose stage walls no longer add directly to model wall time.
 
 Do not add a new live model owner to solve an enrollment problem.
 

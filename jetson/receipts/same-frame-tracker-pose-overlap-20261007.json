@@ -1,0 +1,55 @@
+{
+  "date": "2026-10-07",
+  "device": "Jetson Orin Nano",
+  "change": "Run same-frame top-down pose GPU work on one persistent host thread while TrackTrack performs CPU association, joining both before recognition, Passage and publication.",
+  "production_clocks": {
+    "gpu_mhz": 612,
+    "cpu_max_khz": 1497600,
+    "emc_mhz": 2133,
+    "emc_locked": true
+  },
+  "source": {
+    "session": "20260923_085835_7d36618b",
+    "start_seconds": 170,
+    "duration_seconds": 20,
+    "fps": 15,
+    "source_camera_a_sha256": "7511c90ec5d8d153f1fd967f2cbfbd57bf6766898dfa572921aaf30e0551be41",
+    "source_camera_b_sha256": "9630af8ff39aadf37eb20e3d267551050ef5104692d42d64ea9ab8ba85f558ae",
+    "probe_camera_a_sha256": "fa1e8929493689db0a5457b153aed392e70d5dc1951d9d1b4e170b6b3e090875",
+    "probe_camera_b_sha256": "80379e5e8855d105d9eae809144a2342f2a74cf9e4d859f81033e9655e043ac1",
+    "config_sha256": "f4ffd63f36a115bc300146883922ab6f87102f8071d762fea90c815a1d259d31",
+    "processed_pairs": 180,
+    "warmup_pairs": 10,
+    "timed_pairs": 170
+  },
+  "serial_baseline": {
+    "report_sha256": "dcbe24ab567caf2c6932b2aaa4208e61c73581a34e9950256217f87ec52be02b",
+    "pipeline_pairs_per_second": 28.644789190678846,
+    "cycle_p50_ms": 34.70770899730269,
+    "cycle_p95_ms": 36.442465003347024,
+    "tracker_call_p95_ms": 34.83609700197121,
+    "tracking_p95_ms": 6.5055049999500625,
+    "pose_p95_ms": 14.72781399206724
+  },
+  "same_frame_overlap": {
+    "report_sha256": "331880ac80ad6004d950d8e6b45ac7746140992a647d24410e1f90f4df1b9d5d",
+    "pipeline_pairs_per_second": 31.30759518979157,
+    "cycle_p50_ms": 31.872332998318598,
+    "cycle_p95_ms": 33.439530998293776,
+    "tracker_call_p95_ms": 32.00721800385509,
+    "tracking_p95_ms": 8.709465000720229,
+    "pose_p95_ms": 18.76701400760794
+  },
+  "result": {
+    "throughput_gain_percent": 9.295,
+    "cycle_p95_improvement_ms": 3.003,
+    "track_observations": [1783, 0],
+    "unique_track_ids": [12, 0],
+    "semantic_stream_differences": 0,
+    "pose_batch_size_differences": 0,
+    "face_batch_size_differences": 0
+  },
+  "semantic_parity": "All 170 timed pairs matched exactly after removing timing-only fields: detector rows, track IDs, track boxes/confidence, TrackTrack lifecycle state, pose keypoints/directions, PAD state, identity state and batch sizes were identical.",
+  "interpretation": "Individual tracker and pose stage walls increase under overlap because both compete for shared memory bandwidth, but their combined model wall falls. Health telemetry therefore records batch_model_overlap_ms and treats batch_total_ms/model wall as the authoritative latency gates.",
+  "scope": "Real retained pixels and exact production detector/tracker/pose/face path. This proves execution/timing parity for this segment, not physical-person MOT ground truth or universal performance across every scene."
+}

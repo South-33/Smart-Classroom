@@ -1754,6 +1754,28 @@ def _scenario(args: argparse.Namespace) -> dict[str, object]:
                     iterations=args.iterations,
                 )
 
+            base.reset()
+            with ThreadPoolExecutor(max_workers=1, thread_name_prefix="synthetic-track") as worker:
+                def same_frame_overlap_core() -> dict[str, float]:
+                    started = time.perf_counter()
+                    detector_once()
+                    detector_ms = (time.perf_counter() - started) * 1000.0
+                    started = time.perf_counter()
+                    tracker_future = worker.submit(tracker_once)
+                    pose_once()
+                    tracker_future.result()
+                    overlap_ms = (time.perf_counter() - started) * 1000.0
+                    return {
+                        "detector_ms": detector_ms,
+                        "tracker_plus_pose_ms": overlap_ms,
+                    }
+
+                same_frame_overlap_core_metrics = _measure(
+                    same_frame_overlap_core,
+                    warmup=args.warmup,
+                    iterations=args.iterations,
+                )
+
             def measure_background_face(operation: Callable[[], None]) -> dict[str, object]:
                 """Keep observation timing independent from one bounded face worker."""
 
@@ -1934,6 +1956,7 @@ def _scenario(args: argparse.Namespace) -> dict[str, object]:
                     "serial_core": serial_core_metrics,
                     "serial_core_with_face_harvest": serial_core_harvest_metrics,
                     "overlap_core": overlap_core_metrics,
+                    "same_frame_overlap_core": same_frame_overlap_core_metrics,
                     "pose_input_calls": {
                         "shared_detector_tensor": pose_shared_input_calls,
                         "fallback": pose_fallback_input_calls,
@@ -2716,6 +2739,7 @@ def _print_scenario_summary(result: dict[str, object]) -> None:
         for name in (
             "serial_core",
             "overlap_core",
+            "same_frame_overlap_core",
             "overlap_core_with_background_face_prep",
             "overlap_core_with_background_face_harvest",
             "serial_with_recognition_stress",
