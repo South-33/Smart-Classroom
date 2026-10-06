@@ -452,17 +452,6 @@ def test_production_config_projection_excludes_experiment_sections(tmp_path: Pat
     assert config.anti_spoof.enabled is True
     assert config.anti_spoof.runtime == "tensorrt"
     assert config.anti_spoof.max_batch_size == 6
-    assert config.anti_spoof.confirm_spoof_hits == 2
-
-
-def test_production_config_rejects_single_hit_spoof_policy(tmp_path: Path) -> None:
-    payload = _production_payload()
-    payload["anti_spoof"]["confirm_spoof_hits"] = 1
-    path = tmp_path / "production.json"
-    path.write_text(json.dumps(payload), encoding="utf-8")
-
-    with pytest.raises(ValueError, match="confirm_spoof_hits"):
-        load_production_config(path)
 
 
 def test_production_config_rejects_inverted_detector_signal_hysteresis(
@@ -567,6 +556,7 @@ def test_cleared_face_is_not_starved_by_continuous_pad_work(remaining: float) ->
 @pytest.mark.parametrize("remaining,expected", [(.007, 1), (.010, 2), (.004, 0)])
 def test_pad_uses_measured_batch_cost_in_short_camera_slack(remaining, expected) -> None:
     engine = ProductionEngine(config_path=Path("config.json"), registry_path=Path("registry.json"))
+    engine._last_anti_spoof_service_at = time.monotonic()
     engine.anti_spoof = SimpleNamespace(batch_seconds={1: .004, 2: .007})
     engine.streams = {"A": SimpleNamespace(recognition=SimpleNamespace(
         pending_anti_spoof_count=lambda: 2, approved_face_count=lambda: 0,
@@ -639,6 +629,24 @@ def test_slack_scheduler_never_forces_adaface_over_waiting_camera_frame() -> Non
     engine._service_recognition_gpu = lambda: pytest.fail("AdaFace must not run")
 
     assert engine._service_one_slack_unit() is False
+
+
+@pytest.mark.parametrize("camera_waiting", [False, True])
+def test_pad_timing_spike_cannot_strand_face_work(camera_waiting: bool) -> None:
+    engine = ProductionEngine(config_path=Path("config.json"), registry_path=Path("registry.json"))
+    engine.anti_spoof = SimpleNamespace(batch_seconds={1: .020})
+    engine.streams = {"A": SimpleNamespace(recognition=SimpleNamespace(
+        pending_anti_spoof_count=lambda: 1, approved_face_count=lambda: 0,
+    ))}
+    engine.scheduler = SimpleNamespace(
+        has_nominal_slack=lambda required: required <= .005,
+        has_waiting_frame=lambda: camera_waiting,
+    )
+    engine._last_anti_spoof_service_at = 0.0
+    batches = []
+    engine._service_anti_spoof = lambda *, batch_size: batches.append(batch_size) or True
+    assert engine._service_one_slack_unit() is not camera_waiting
+    assert batches == ([] if camera_waiting else [1])
 
 
 def test_face_presence_records_attendance_directly() -> None:
@@ -1020,7 +1028,7 @@ def test_diagnostics_distinguishes_same_id_recovery_from_new_visible_id(tmp_path
                            tracker_lost_ids=lost)
     try:
         assert "IDs 3" in publisher._diagnostic_lines(item(1, [3]))[0]
-        assert "DISAPPEARED ID 3" in publisher._diagnostic_lines(item(2, [], [3]))[-1]
+        assert "F2: DISAPPEARED ID 3 | YOLO 0" in publisher._diagnostic_lines(item(2, [], [3]))[-1]
         assert "RECOVERED same ID 3" in publisher._diagnostic_lines(item(3, [3]))[-1]
         publisher._diagnostic_lines(item(4, [], [3]))
         assert "NEW visible ID 4" in publisher._diagnostic_lines(item(5, [4], [3]))[-1]
@@ -1403,7 +1411,8 @@ def test_diagnostics_names_scores_and_geometry_stay_distinct(monkeypatch) -> Non
         pose_keypoints=None, bbox=(40, 150, 160, 300), is_known=True,
         label="Test Person", track_id=3, confidence=.87,
         candidate_score=.67, candidate_margin=.08, match_frame_index=99,
-        pad_status="live", pad_live_score=.98,
+        pad_status="live", pad_live_score=.98, pad_frame_index=98,
+        face_work_status="confirmed", face_rejection_reason=None,
         association_cost=.12, association_margin=None,
     )
     texts = []
@@ -1417,7 +1426,7 @@ def test_diagnostics_names_scores_and_geometry_stay_distinct(monkeypatch) -> Non
     rendered = annotate_preview(frame, (snapshot,), scale=1, show_diagnostics=True)
     assert "ID 3 | Test Person" in texts
     assert "YOLO 87% | Face score 0.67 gap 0.08 @F99" in texts
-    assert "PAD live score 0.98" in texts
+    assert "PAD live score 0.98 @F98 | confirmed" in texts
     assert "SFSORT cost 0.120 | no competitor" in texts
     np.testing.assert_array_equal(rendered[250, 40], [255, 255, 255])
     assert not frame.any()
@@ -1452,19 +1461,6 @@ def test_preview_marks_confirmed_spoof_as_red_fake() -> None:
 
     assert _preview_color(spoof) == (40, 40, 235)
     assert _preview_label(spoof) == "Alice"
-
-
-def test_preview_does_not_alarm_on_single_suspicious_pad_sample() -> None:
-    suspicious = SimpleNamespace(
-        is_known=False,
-        label="Unknown-2",
-        pad_status="suspicious",
-        pad_live_score=0.001,
-        pad_spoof_score=0.998,
-    )
-
-    assert _preview_color(suspicious) == (0, 190, 255)
-    assert _preview_label(suspicious) is None
 
 
 def test_preview_uses_identity_state_when_pad_is_not_confirmed_fake() -> None:

@@ -176,8 +176,6 @@ def test_pad_mode_matches_contract() -> None:
             "max_batch_size": 6,
             "live_threshold": 0.95,
             "spoof_threshold": 0.995,
-            "confirm_spoof_hits": 2,
-            "retry_ms": 150.0,
         }
     )
     assert valid_issues == []
@@ -194,8 +192,6 @@ def test_pad_mode_matches_contract() -> None:
             "max_batch_size": 6,
             "live_threshold": 0.95,
             "spoof_threshold": 0.995,
-            "confirm_spoof_hits": 2,
-            "retry_ms": 150.0,
         }
     )
     assert any("enabled" in issue for issue in invalid_issues)

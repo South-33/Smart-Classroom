@@ -270,6 +270,16 @@ def annotate_preview(
             pad_score = getattr(snapshot, "pad_spoof_score" if pad == "spoof" else "pad_live_score", None)
             if pad_score is not None:
                 pad += f" score {pad_score:.2f}"
+                pad_frame = getattr(snapshot, "pad_frame_index", None)
+                if pad_frame is not None:
+                    pad += f" @F{pad_frame}"
+            work_status = getattr(snapshot, "face_work_status", "needs_crop")
+            progress = {
+                "waiting_pad": "waiting PAD",
+                "waiting_id": "waiting Face ID",
+                "needs_crop": "needs crop",
+                "confirmed": "confirmed",
+            }[work_status]
             cost = getattr(snapshot, "association_cost", None)
             margin = getattr(snapshot, "association_margin", None)
             association = "match not recorded" if cost is None else f"cost {cost:.3f}"
@@ -277,9 +287,11 @@ def annotate_preview(
                 association += " | no competitor" if margin is None else f" | gap {margin:.3f}"
             details = (
                 f"YOLO {snapshot.confidence:.0%} | Face {face}",
-                f"PAD {pad}",
+                f"PAD {pad} | {progress}",
                 f"SFSORT {association}",
             )
+            if work_status == "needs_crop" and snapshot.face_rejection_reason:
+                details += (snapshot.face_rejection_reason,)
         if label_text is None:
             continue
         font_scale = 0.62
@@ -428,7 +440,10 @@ class PreviewPublisher:
             ]
             for ids, action in changes:
                 for track_id in sorted(ids):
-                    history.append((item.captured_at, f"F{item.frame_index}: {action} ID {track_id}"))
+                    line = f"F{item.frame_index}: {action} ID {track_id}"
+                    if action == "DISAPPEARED":
+                        line += f" | YOLO {len(item.detector_boxes)}"
+                    history.append((item.captured_at, line))
         self._diagnostic_membership[item.slot_id] = (active, lost)
         while history and item.captured_at - history[0][0] > 12:
             history.popleft()

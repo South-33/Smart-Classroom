@@ -41,9 +41,7 @@
     ],
     "max_batch_size": 6,
     "live_threshold": 0.95,
-    "spoof_threshold": 0.995,
-    "confirm_spoof_hits": 2,
-    "retry_ms": 150.0
+    "spoof_threshold": 0.995
   },
   "camera": {
     "profiles": {

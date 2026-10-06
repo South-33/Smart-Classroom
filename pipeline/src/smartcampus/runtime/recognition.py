@@ -44,8 +44,7 @@ class IdentityEvidence:
     pad_checks: int = 0
     pad_last_live_score: float | None = None
     pad_last_spoof_score: float | None = None
-    pad_last_timestamp_ms: float | None = None
-    pad_spoof_hits: int = 0
+    pad_last_frame_index: int | None = None
     pad_device_overlap: float = 0.0
     pad_device_class: str | None = None
 
@@ -105,6 +104,8 @@ class RecognitionSnapshot:
     association_margin: float | None = None
     association_reciprocal: bool | None = None
     association_ambiguous: bool = False
+    face_work_status: str = "needs_crop"
+    pad_frame_index: int | None = None
 
     def payload(self) -> dict[str, Any]:
         return {
@@ -134,9 +135,11 @@ class RecognitionSnapshot:
             "face_brightness_score": self.face_brightness_score,
             "face_quality_metrics": dict(self.face_quality_metrics),
             "face_rejection_reason": self.face_rejection_reason,
+            "face_work_status": self.face_work_status,
             "face_checks": self.face_checks,
             "pad_status": self.pad_status,
             "pad_checks": self.pad_checks,
+            "pad_frame_index": self.pad_frame_index,
             "pad_live_score": self.pad_live_score,
             "pad_spoof_score": self.pad_spoof_score,
             "pad_device_overlap": self.pad_device_overlap,
@@ -641,9 +644,9 @@ class RecognitionPipeline:
                 face_candidate_ms += elapsed_ms
                 face_path_metrics["pose_face_ms"] += elapsed_ms
                 if opportunity is None:
-                    if track.track_id not in self._pending_faces:
-                        state.last_face_rejection = rejection
+                    state.last_face_rejection = rejection
                     continue
+                state.last_face_rejection = None
                 face_path_metrics["pose_candidates"] += 1.0
                 anti_spoof_crop = None
                 anti_spoof_priority = 0.0
@@ -664,30 +667,19 @@ class RecognitionPipeline:
                             state.pad_device_class = str(
                                 getattr(auxiliary, "class_name", "display")
                             )
-                    pad_needs_sample = state.pad_status not in {"live", "spoof"}
                     existing_pad = self._pending_faces.get(track.track_id)
-                    should_prepare_pad = bool(
-                        pad_needs_sample
-                        and (
-                            existing_pad is None
-                            or state.pad_status == "suspicious"
-                            or opportunity.score > existing_pad.score
-                            or anti_spoof_priority > existing_pad.anti_spoof_priority
-                        )
-                    )
-                    if pad_needs_sample and not should_prepare_pad:
+                    if existing_pad is not None and opportunity.score <= existing_pad.score:
                         continue
-                    if should_prepare_pad:
-                        pad_prepare_started = time.perf_counter()
-                        anti_spoof_crop = expanded_face_crop(
-                            frame,
-                            opportunity.bbox,
-                            scale=self.anti_spoof_policy.crop_scale,
-                            output_size=self.anti_spoof_policy.input_size,
-                        )
-                        face_path_metrics["anti_spoof_prepare_ms"] += (
-                            time.perf_counter() - pad_prepare_started
-                        ) * 1000.0
+                    pad_prepare_started = time.perf_counter()
+                    anti_spoof_crop = expanded_face_crop(
+                        frame,
+                        opportunity.bbox,
+                        scale=self.anti_spoof_policy.crop_scale,
+                        output_size=self.anti_spoof_policy.input_size,
+                    )
+                    face_path_metrics["anti_spoof_prepare_ms"] += (
+                        time.perf_counter() - pad_prepare_started
+                    ) * 1000.0
                 self._store_pending_face(
                     track.track_id,
                     PendingFace(
@@ -812,26 +804,8 @@ class RecognitionPipeline:
         if not policy.enabled:
             self._store_best_face(self._pending_faces, track_id, pending)
             return
-        state = pending.evidence
-        if state.pad_status == "live":
-            self._store_best_face(self._approved_faces, track_id, pending)
-            return
-        if state.pad_status == "spoof":
-            return
         if pending.anti_spoof_crop is None:
-            # A clipped/tiny source patch must never become an implicit spoof
-            # decision.  Record that PAD was unavailable and fail open to the
-            # normal identity matcher.
-            state.pad_status = "unavailable"
-            self._store_best_face(self._approved_faces, track_id, pending)
-            return
-        if state.pad_status == "suspicious":
-            # The confirmation must be a later presentation sample. Keeping
-            # only the visually best crop can strand a too-early sample in the
-            # retry window forever if every later frame has a lower face score.
-            existing = self._pending_faces.get(track_id)
-            if existing is None or pending.timestamp_ms > existing.timestamp_ms:
-                self._pending_faces[track_id] = pending
+            pending.evidence.last_face_rejection = "PAD crop unavailable"
             return
         self._store_best_face(self._pending_faces, track_id, pending)
 
@@ -868,23 +842,10 @@ class RecognitionPipeline:
             if pending is None:
                 continue
             state = pending.evidence
-            if state.locked_label is not None:
-                self._pending_faces.pop(track_id, None)
-                continue
-            if state.pad_status == "spoof":
-                self._pending_faces.pop(track_id, None)
-                continue
-            if (
-                state.pad_status == "suspicious"
-                and state.pad_last_timestamp_ms is not None
-                and pending.timestamp_ms - state.pad_last_timestamp_ms < policy.retry_ms
-            ):
-                continue
             crop = pending.anti_spoof_crop
             self._pending_faces.pop(track_id, None)
             if crop is None:
-                state.pad_status = "unavailable"
-                self._store_best_face(self._approved_faces, track_id, pending)
+                state.last_face_rejection = "PAD crop unavailable"
                 continue
             self._last_pad_track_id = track_id
             return AntiSpoofCandidate(
@@ -900,13 +861,7 @@ class RecognitionPipeline:
         candidate: AntiSpoofCandidate,
         result: AntiSpoofResult,
     ) -> str:
-        """Update per-presentation PAD state and return the resulting status.
-
-        The policy is intentionally asymmetric. One strong spoof sample only
-        creates a temporary suspicious state; a second independent high-score
-        sample is required to classify the presentation as spoof. Ambiguous or
-        unavailable PAD evidence never becomes a hard rejection.
-        """
+        """Check this crop independently; a strong spoof blocks only this crop."""
 
         policy = self.anti_spoof_policy
         if not policy.enabled:
@@ -915,30 +870,18 @@ class RecognitionPipeline:
         state.pad_checks += 1
         state.pad_last_live_score = float(result.live_score)
         state.pad_last_spoof_score = float(result.spoof_score)
-        state.pad_last_timestamp_ms = float(candidate.pending.timestamp_ms)
+        state.pad_last_frame_index = candidate.pending.frame_index
         strong_live = result.live_score >= policy.live_threshold
         strong_spoof = result.spoof_score >= policy.spoof_threshold
 
         if strong_live and result.live_score >= result.spoof_score:
             state.pad_status = "live"
-            state.pad_spoof_hits = 0
         elif strong_spoof and result.spoof_score > result.live_score:
-            state.pad_spoof_hits += 1
-            state.pad_status = (
-                "spoof"
-                if state.pad_spoof_hits >= policy.confirm_spoof_hits
-                else "suspicious"
-            )
+            state.pad_status = "spoof"
         else:
-            # Do not let one old suspicious sample combine with unrelated weak
-            # evidence much later and become a false hard rejection.
             state.pad_status = "ambiguous"
-            state.pad_spoof_hits = 0
 
-        allow_identity = (
-            state.pad_status in {"live", "ambiguous", "unavailable"}
-        )
-        if allow_identity:
+        if state.pad_status != "spoof":
             self._store_best_face(
                 self._approved_faces,
                 candidate.track.track_id,
@@ -1237,6 +1180,12 @@ class RecognitionPipeline:
             timestamp_ms=prepared.timestamp_ms,
         )
         face_age = prepared.frame_index - state.last_face_frame_index
+        if track.track_id in self._approved_faces:
+            face_work_status = "waiting_id"
+        elif track.track_id in self._pending_faces:
+            face_work_status = "waiting_pad" if self.anti_spoof_policy.enabled else "waiting_id"
+        else:
+            face_work_status = "confirmed" if state.locked_label is not None else "needs_crop"
         metering_face = (
             state.last_face_bbox
             if face_age == 0
@@ -1271,9 +1220,11 @@ class RecognitionPipeline:
             face_brightness_score=state.last_face_brightness,
             face_quality_metrics=dict(state.last_face_quality_metrics),
             face_rejection_reason=state.last_face_rejection,
+            face_work_status=face_work_status,
             face_checks=state.face_checks,
             pad_status=state.pad_status,
             pad_checks=state.pad_checks,
+            pad_frame_index=state.pad_last_frame_index,
             pad_live_score=state.pad_last_live_score,
             pad_spoof_score=state.pad_last_spoof_score,
             pad_device_overlap=state.pad_device_overlap,

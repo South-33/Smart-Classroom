@@ -84,7 +84,7 @@ HEALTH_LOG_INTERVAL_SECONDS = 10.0
 RECORDING_SOURCE_FPS = 30.0
 RECORDING_MAX_WIDTH = 960
 RECORDING_MAX_HEIGHT = 540
-ADAFACE_MAX_DEFER_SECONDS = 0.5
+FACE_GPU_MAX_DEFER_SECONDS = 0.5
 
 
 @dataclass(slots=True)
@@ -510,10 +510,8 @@ class ProductionEngine:
         self._next_recognition_stream_index = 0
         self._anti_spoof_status_counts: dict[str, int] = {
             "live": 0,
-            "suspicious": 0,
             "spoof": 0,
             "ambiguous": 0,
-            "unavailable": 0,
         }
         self.preview: PreviewPublisher | None = None
         self.recording_preview: RecordingPublisher | None = None
@@ -582,6 +580,7 @@ class ProductionEngine:
         self._status_resource_cache: dict[str, Any] | None = None
         self._status_resource_cache_at = 0.0
         self._last_recognition_service_at = 0.0
+        self._last_anti_spoof_service_at = 0.0
         self._status_thread = threading.Thread(
             target=self._run_status_publisher,
             name="status-publisher",
@@ -1360,7 +1359,7 @@ class ProductionEngine:
         recognition_due = (
             recognition_count > 0
             and time.monotonic() - self._last_recognition_service_at
-            >= ADAFACE_MAX_DEFER_SECONDS
+            >= FACE_GPU_MAX_DEFER_SECONDS
         )
         if recognition_capacity or (
             recognition_due and not self.scheduler.has_waiting_frame()
@@ -1380,8 +1379,14 @@ class ProductionEngine:
             self.anti_spoof,
             min(pad_count, DEFERRED_ANTI_SPOOF_BATCH_SIZE)
         )
-        if pad_capacity:
-            if self._service_anti_spoof(batch_size=pad_capacity):
+        pad_due = (
+            pad_count > 0
+            and time.monotonic() - self._last_anti_spoof_service_at
+            >= FACE_GPU_MAX_DEFER_SECONDS
+        )
+        if pad_capacity or (pad_due and not self.scheduler.has_waiting_frame()):
+            if self._service_anti_spoof(batch_size=pad_capacity or 1):
+                self._last_anti_spoof_service_at = time.monotonic()
                 return True
         if any(
             stream.recognition.pending_anti_spoof_count() > 0
@@ -1752,8 +1757,6 @@ class ProductionEngine:
                     "model": self.production_config.anti_spoof.model,
                     "live_threshold": self.production_config.anti_spoof.live_threshold,
                     "spoof_threshold": self.production_config.anti_spoof.spoof_threshold,
-                    "confirm_spoof_hits": self.production_config.anti_spoof.confirm_spoof_hits,
-                    "retry_ms": self.production_config.anti_spoof.retry_ms,
                     "runtime": (
                         None
                         if self.anti_spoof is None
@@ -1778,10 +1781,8 @@ class ProductionEngine:
                         for state in (
                             "untested",
                             "live",
-                            "suspicious",
                             "spoof",
                             "ambiguous",
-                            "unavailable",
                         )
                     },
                     "display_overlap_tracks": sum(

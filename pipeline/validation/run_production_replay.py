@@ -2061,7 +2061,6 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
     anti_spoof_checks_by_stream = [0, 0]
     anti_spoof_status_counts = {
         "live": 0,
-        "suspicious": 0,
         "spoof": 0,
         "ambiguous": 0,
     }
@@ -3024,8 +3023,6 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
             "max_batch_size": anti_spoof_policy.max_batch_size,
             "live_threshold": anti_spoof_policy.live_threshold,
             "spoof_threshold": anti_spoof_policy.spoof_threshold,
-            "confirm_spoof_hits": anti_spoof_policy.confirm_spoof_hits,
-            "retry_ms": anti_spoof_policy.retry_ms,
             "active_pair_count": anti_spoof_pairs,
             "active_pair_ratio": anti_spoof_pairs / max(1, timed_pairs),
             "checks_by_stream": anti_spoof_checks_by_stream,

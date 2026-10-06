@@ -215,7 +215,6 @@ def _anti_spoof_pipeline() -> RecognitionPipeline:
             enabled=True,
             runtime="cpu",
             model_path="unused-in-policy-test.onnx",
-            retry_ms=150.0,
         ),
     )
 
@@ -237,36 +236,51 @@ def test_anti_spoof_one_strong_live_sample_approves_identity() -> None:
     assert pipeline.approved_face_count() == 1
 
 
-def test_anti_spoof_enforce_requires_later_second_strong_spoof_sample() -> None:
+def test_each_face_crop_gets_pad_even_after_spoof_or_live_verdict() -> None:
     pipeline = _anti_spoof_pipeline()
     frame = np.zeros((720, 1280, 3), dtype=np.uint8)
-
-    pipeline.prepare(frame, [_track()], frame_index=1, timestamp_ms=33.0)
-    first = pipeline.pop_pending_anti_spoof_candidate()
-    assert first is not None
-    assert pipeline.resolve_anti_spoof(
-        first,
+    results = [
         AntiSpoofResult(live_score=0.001, spoof_score=0.998, predicted_class=0),
-    ) == "suspicious"
+        AntiSpoofResult(live_score=0.99, spoof_score=0.005, predicted_class=1),
+        AntiSpoofResult(live_score=0.8, spoof_score=0.2, predicted_class=1),
+    ]
+    for frame_index, (result, expected) in enumerate(zip(results, ["spoof", "live", "ambiguous"]), 1):
+        pipeline.prepare(frame, [_track()], frame_index=frame_index, timestamp_ms=frame_index * 33.0)
+        assert pipeline.approved_face_count() == 0
+        candidate = pipeline.pop_pending_anti_spoof_candidate()
+        assert candidate is not None
+        assert candidate.pending.frame_index == frame_index
+        assert pipeline.resolve_anti_spoof(candidate, result) == expected
+        face = pipeline.pop_pending_candidate()
+        assert (face is None) == (expected == "spoof")
+        assert pipeline.states[7].pad_last_frame_index == frame_index
+    assert pipeline.states[7].pad_checks == 3
+
+
+def test_known_identity_recheck_still_requires_pad() -> None:
+    pipeline = _anti_spoof_pipeline()
+    frame = np.zeros((720, 1280, 3), dtype=np.uint8)
+    pipeline.prepare(frame, [_track()], frame_index=1, timestamp_ms=33.0)
+    state = pipeline.states[7]
+    state.locked_label = "Alice"
+    state.pad_status = "live"
+    assert pipeline.pop_pending_anti_spoof_candidate() is not None
     assert pipeline.approved_face_count() == 0
 
-    # This observation is too soon to be independent confirmation and remains
-    # pending instead of being sent to AdaFace.
-    pipeline.prepare(frame, [_track()], frame_index=2, timestamp_ms=100.0)
-    assert pipeline.pop_pending_anti_spoof_candidate() is None
 
-    # A later observation must replace that too-early crop even when its face
-    # opportunity score is no better, otherwise the retry window can deadlock.
-    pipeline.prepare(frame, [_track()], frame_index=3, timestamp_ms=250.0)
-    second = pipeline.pop_pending_anti_spoof_candidate()
-    assert second is not None
-    assert second.pending.timestamp_ms == 250.0
-    assert pipeline.resolve_anti_spoof(
-        second,
-        AntiSpoofResult(live_score=0.001, spoof_score=0.999, predicted_class=2),
-    ) == "spoof"
-    assert pipeline.states[7].pad_spoof_hits == 2
-    assert pipeline.approved_face_count() == 0
+def test_face_queue_status_does_not_keep_a_stale_crop_rejection() -> None:
+    pipeline = _anti_spoof_pipeline()
+    frame = np.zeros((720, 1280, 3), dtype=np.uint8)
+    bad = pipeline.prepare(frame, [_track(face=False)], frame_index=1, timestamp_ms=33.0)
+    assert pipeline.resolve(bad, [])[0].face_rejection_reason is not None
+    good = pipeline.prepare(frame, [_track()], frame_index=2, timestamp_ms=66.0)
+    snapshot = pipeline.resolve(good, [])[0]
+    assert snapshot.face_rejection_reason is None
+    assert snapshot.face_work_status == "waiting_pad"
+    candidate = pipeline.pop_pending_anti_spoof_candidate()
+    assert candidate is not None
+    pipeline.resolve_anti_spoof(candidate, AntiSpoofResult(live_score=.99, spoof_score=.005, predicted_class=1))
+    assert pipeline.resolve(good, [])[0].face_work_status == "waiting_id"
 
 
 def test_saved_pose_face_survives_track_disappearance_until_adaface_runs() -> None:

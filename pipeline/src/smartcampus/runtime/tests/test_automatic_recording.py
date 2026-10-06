@@ -344,7 +344,9 @@ def test_track_metadata_comes_from_the_exact_recording_frame(tmp_path):
                     "face_bbox": [100, 200, 220, 340],
                     "face_age_frames": 3,
                     "face_checks": 2,
-                    "face_rejection_reason": "Face quality deferred: blurry",
+                    "face_rejection_reason": "Pose face keypoints below confidence",
+                    "face_work_status": "waiting_pad",
+                    "pad_frame_index": 32,
                     "face_quality_metrics": {"inter_eye_distance_px": 24.5},
                     "second_candidate_score": 0.48,
                     "match_frame_index": 115,
@@ -393,7 +395,9 @@ def test_track_metadata_comes_from_the_exact_recording_frame(tmp_path):
     assert payload["B"]["tracks"][0]["face_bbox"] == [100, 200, 220, 340]
     assert payload["B"]["tracks"][0]["face_age_frames"] == 3
     assert payload["B"]["tracks"][0]["face_checks"] == 2
-    assert payload["B"]["tracks"][0]["face_rejection_reason"] == "Face quality deferred: blurry"
+    assert payload["B"]["tracks"][0]["face_rejection_reason"] == "Pose face keypoints below confidence"
+    assert payload["B"]["tracks"][0]["face_work_status"] == "waiting_pad"
+    assert payload["B"]["tracks"][0]["pad_frame_index"] == 32
     assert payload["B"]["tracks"][0]["face_blur_score"] == 123.0
     assert payload["B"]["tracks"][0]["face_quality_metrics"]["inter_eye_distance_px"] == 24.5
     assert payload["B"]["tracks"][0]["second_candidate_score"] == 0.48

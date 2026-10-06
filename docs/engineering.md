@@ -59,14 +59,19 @@ is marked as reconnecting rather than silently appearing live. Compare delivered
 frame gaps with engine frame counters before attributing a freeze to inference.
 
 The live Diagnostics overlay shows source frame, raw YOLO candidate count,
-active/lost numeric IDs and two recent ID transitions for twelve seconds. These
+active/lost numeric IDs and two recent ID transitions for twelve seconds.
+Disappearance history retains the raw YOLO count from that observed frame; zero
+means no detector candidate, while a positive count requires checking matching
+and which person the candidates represent. These
 are transitions observed in published previews, not proof of physical identity;
 short transitions between previews can be missed. Cyan corners and `YOLO %` mark
 detector candidates; one solid white box marks each SFSORT track. Pose only draws
 landmarks. Each track badge shows `ID n | Name`, or its identity state when Names
 is disabled. Badge color indicates recognition state, not another box owner.
 The badge separates YOLO confidence, the last face similarity/gap/source frame,
-PAD result/score and SFSORT cost/gap. Lower association cost and a larger gap mean
+PAD result/score/source frame, face queue stage and SFSORT cost/gap. Crop
+rejections describe the current crop attempt, independently of queued earlier crops.
+Lower association cost and a larger gap mean
 a clearer geometric assignment, not a calibrated identity probability.
 `no competitor` means there was no alternative assignment; absent evidence says
 `match not recorded` or `no sample`. Disabling Diagnostics hides the raw layer. It decorates previews only,
@@ -98,10 +103,11 @@ when changing a policy. Experiments do not select live behavior.
 | Detector person-confidence admission and overlap suppression before tracking | Keep low-score recovery evidence while removing duplicate detector rows | `ultralytics_batched.py`, model config; saved detector rows and source hash |
 | SFSORT high/low-score association, recovery before spawn, duplicate/nested spawn guard | Recover an existing ID before creating another for the same visible body | `sfsort.yaml`, `sfsort_adapter.py`, vendored `sfsort.py`; active/lost IDs, assignment stage/cost/margin |
 | Reciprocal clear matches before global assignment; finite lost-track timeout | Preserve obvious matches and retire stale tracks | `sfsort.yaml`; settings recorded once per session. These settings still need representative crowd evaluation |
+| Only currently matched tracks are published; lost IDs remain recoverable until timeout | Avoid drawing stale boxes as observed people; one-frame gaps can recover the same ID and its face evidence | SFSORT active/lost state; disappearance/recovery frame and detector count |
 | Pose matches landmarks onto existing tracks and briefly caches them | Provide crop geometry through short pose flicker without owning continuity | `topdown_pose.py`, `yolo_pose_frame.py`; pose confidence/missingness. Pose boxes are internal matching geometry, never new tracks or displayed boxes |
 | Native eye spacing, pose confidence, frontal geometry and valid alignment admit a crop | A resized crop cannot create missing face detail or reliable profile alignment | `pose_face_crop.py`, recognition config; face rejection reason, native crop/eye measurements |
 | Blur, luma, clipping and contrast are measurements, not face-ID vetoes | Let PAD/AdaFace assess geometrically valid crops | Crop quality metrics in frame evidence |
-| PAD needs repeated strong spoof evidence; inconclusive/unavailable evidence does not block ID | Limit single-sample false rejection without removing spoof protection | Anti-spoof contract; PAD status, checks and scores |
+| Every selected face crop gets PAD before ID, including confirmed-name rechecks; strong spoof blocks only that crop | No cached live bypass or sticky spoof ban; inconclusive scores still permit matching, unavailable crops wait for a new opportunity | Anti-spoof contract; PAD checks, scores and source frame |
 | Camera work has priority; PAD/AdaFace/enrollment use measured remaining GPU time | A good face can be brief, but recognition must not make capture stale | `engine.py`, `inference_batch.py`; pending queues, admitted batches, stage timings |
 | Unknown tracks try new valid crops; known tracks use sparse face rechecks | Acquire identity promptly without repeatedly processing the same known face | Face config; face checks and source match frame |
 | Score threshold, runner-up separation and repeated strong matches confirm identity | Avoid accepting a single weak/ambiguous face match | `recognition.py`, face config; candidate scores/margin and decision reason |
@@ -244,9 +250,11 @@ Once geometry produces a crop, lighting, blur, contrast and clipping are diagnos
 measurements, not another admission policy. They are computed once with the crop;
 PAD then AdaFace reuse that source evidence. Guided enrollment ranks valid samples
 for its templates but has no photometric rejection floor.
-PAD has one behavior: two independent strong spoof samples withhold face ID;
-ambiguous or unavailable evidence stays inconclusive. This confirmation rule limits
-one-sample rejection, but its real false-positive rate still needs labeled PAD truth.
+Every selected face crop gets its own PAD check before AdaFace, including periodic
+confirmed-name rechecks. A strong spoof result blocks only that crop; the next crop
+is checked independently. There is no cached live bypass, retry interval or hit
+counter. Inconclusive scores allow identity matching; missing PAD pixels skip that
+crop without classifying the person as fake. PAD accuracy still needs labeled truth.
 SCRFD, hybrid recovery, scene detectors and PAD shadow modes are retired, including
 their replay routes and standalone cache/migration/calibration helpers. Persisted
 embedding namespace strings retain their old spelling so existing enrollment vectors
@@ -255,6 +263,9 @@ Cleared faces get the next available recognition slot before another PAD sample;
 repeated ambiguous PAD results must not starve an already-cleared face.
 PAD and AdaFace use the same measured batch admission; a fixed PAD allowance is
 not a device timing measurement. Smaller ready batches can use shorter camera slack.
+Both stages get a B1 progress attempt after 0.5 seconds without service when no
+camera frame is waiting. It may overrun the predicted next deadline; this prevents
+a timing spike from permanently stranding a crop. Queued camera frames still win.
 
 Recordings preserve native face boxes and their source-frame age, decision reasons,
 candidate margins, face check counts and crop/identity decision reasons from the exact

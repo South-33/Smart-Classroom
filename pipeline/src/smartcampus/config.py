@@ -754,8 +754,6 @@ class AntiSpoofPolicy:
     max_batch_size: int = 6
     live_threshold: float = 0.95
     spoof_threshold: float = 0.995
-    confirm_spoof_hits: int = 2
-    retry_ms: float = 150.0
 
     def __post_init__(self) -> None:
         if self.model != "minifas_v2":
@@ -776,10 +774,6 @@ class AntiSpoofPolicy:
             raise ValueError("anti_spoof.live_threshold must be in [0.5, 1]")
         if not 0.5 <= self.spoof_threshold <= 1.0:
             raise ValueError("anti_spoof.spoof_threshold must be in [0.5, 1]")
-        if self.confirm_spoof_hits < 2:
-            raise ValueError("anti_spoof.confirm_spoof_hits must be >= 2")
-        if self.retry_ms < 0.0:
-            raise ValueError("anti_spoof.retry_ms must be non-negative")
 
 
 @dataclass(frozen=True, slots=True)
@@ -969,20 +963,6 @@ def load_production_config(path: str | Path) -> ProductionConfig:
             0.995,
             minimum=0.5,
             maximum=1.0,
-        ),
-        confirm_spoof_hits=_bounded_int(
-            anti_spoof,
-            "confirm_spoof_hits",
-            2,
-            minimum=2,
-            maximum=8,
-        ),
-        retry_ms=_bounded_float(
-            anti_spoof,
-            "retry_ms",
-            150.0,
-            minimum=0.0,
-            maximum=5_000.0,
         ),
     )
     passage_policy = PassagePolicy(

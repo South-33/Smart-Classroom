@@ -44,8 +44,6 @@ CANONICAL_ANTI_SPOOF_INPUT_SIZE = (80, 80)
 CANONICAL_ANTI_SPOOF_MAX_BATCH = 6
 CANONICAL_ANTI_SPOOF_LIVE_THRESHOLD = 0.95
 CANONICAL_ANTI_SPOOF_SPOOF_THRESHOLD = 0.995
-CANONICAL_ANTI_SPOOF_CONFIRM_HITS = 2
-CANONICAL_ANTI_SPOOF_RETRY_MS = 150.0
 
 
 def detector_model_matches_contract(model_path: str | Path | None) -> bool:
@@ -123,10 +121,6 @@ def canonical_anti_spoof_issues(section: Mapping[str, Any]) -> list[str]:
         issues.append(f"anti_spoof.live_threshold must be {CANONICAL_ANTI_SPOOF_LIVE_THRESHOLD}")
     if float(section.get("spoof_threshold", CANONICAL_ANTI_SPOOF_SPOOF_THRESHOLD)) != CANONICAL_ANTI_SPOOF_SPOOF_THRESHOLD:
         issues.append(f"anti_spoof.spoof_threshold must be {CANONICAL_ANTI_SPOOF_SPOOF_THRESHOLD}")
-    if int(section.get("confirm_spoof_hits", CANONICAL_ANTI_SPOOF_CONFIRM_HITS)) != CANONICAL_ANTI_SPOOF_CONFIRM_HITS:
-        issues.append(f"anti_spoof.confirm_spoof_hits must be {CANONICAL_ANTI_SPOOF_CONFIRM_HITS}")
-    if float(section.get("retry_ms", CANONICAL_ANTI_SPOOF_RETRY_MS)) != CANONICAL_ANTI_SPOOF_RETRY_MS:
-        issues.append(f"anti_spoof.retry_ms must be {CANONICAL_ANTI_SPOOF_RETRY_MS}")
     return issues
 
 
@@ -218,9 +212,7 @@ def contract_payload() -> dict[str, Any]:
             "max_batch_size": CANONICAL_ANTI_SPOOF_MAX_BATCH,
             "live_threshold": CANONICAL_ANTI_SPOOF_LIVE_THRESHOLD,
             "spoof_threshold": CANONICAL_ANTI_SPOOF_SPOOF_THRESHOLD,
-            "confirm_spoof_hits": CANONICAL_ANTI_SPOOF_CONFIRM_HITS,
-            "retry_ms": CANONICAL_ANTI_SPOOF_RETRY_MS,
-            "note": "PAD is enforced before identity: confirmed two-hit spoofs are blocked, while ambiguous or unavailable evidence fails open. Scores and decisions remain visible in diagnostics.",
+            "note": "Each selected identity crop gets its own PAD check. A strong spoof blocks that crop; inconclusive results allow identity matching. Unavailable crops are retried from new observations.",
         },
         "optional_perception": {
             "passage_runtime": "scene_crossing",
