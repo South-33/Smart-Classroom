@@ -1,6 +1,6 @@
 # Passage
 
-Passage detects anonymous entry/exit events from the existing two-camera perception stream. It runs in the pilot engine; it is separate from named attendance and live room presence. The development rule is **train and calibrate on synthetic data; review and benchmark on real recordings**.
+Passage detects anonymous entry/exit events from the existing two-camera perception stream. It is currently disabled in `config.json` while investigating live identity stability; named attendance and live room presence keep running independently. Re-enable it explicitly after the comparison. The development rule is **train and calibrate on synthetic data; review and benchmark on real recordings**.
 
 ## Model development
 

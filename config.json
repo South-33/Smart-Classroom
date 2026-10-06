@@ -19,7 +19,7 @@
     "min_track_face_hits": 3,
     "locked_face_recheck_interval": 180,
     "identity_association_min_margin": 0.175,
-    "appearance_soft_recovery_enabled": true
+    "appearance_soft_recovery_enabled": false
   },
   "recognition": {
     "face_path_mode": "pose",
@@ -229,7 +229,7 @@
     "max_pending_sessions": 1
   },
   "passage": {
-    "enabled": true,
+    "enabled": false,
     "model_path": "pipeline/src/smartcampus/passage/scene_crossing_p065_frozen_direction_heads.pt"
   },
   "resources": {

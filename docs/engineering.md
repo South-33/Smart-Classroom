@@ -105,7 +105,10 @@ Recognition retains evidence for the same ID while SFSORT marks it temporarily l
 and retires it when SFSORT expires it. Missing faces or turning away do not clear a
 confirmed name; ambiguous physical association still requires fresh face evidence.
 
-Short-lived CPU appearance recovery is provisional only. Hard identity requires the normal face/association rules.
+Short-lived CPU appearance recovery is provisional only: `Name ?` is treated as
+unknown by attendance, presence and face acquisition. It never changes tracker IDs.
+It is currently disabled in `config.json` for the live identity comparison, alongside
+Passage; re-enable these explicitly after the investigation.
 
 Live recognition and guided enrollment share the pose runner and face crop geometry. Enrollment uses validated browser MediaPipe metadata for head-angle labels: inferred mouth points in a three-landmark crop cannot independently verify those angles. Enrollment disables the live frontal-only gate because its capture sweep includes profiles. Do not add a second learned Body ReID system to the live runtime.
 
