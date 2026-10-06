@@ -31,6 +31,42 @@ param(
 $ErrorActionPreference = "Stop"
 $repoRoot = Resolve-Path (Join-Path $PSScriptRoot "..\..")
 
+$exclusiveJetsonActions = @(
+    "deploy",
+    "engine-deploy",
+    "recorder-deploy",
+    "sync",
+    "check",
+    "soak",
+    "profile",
+    "capacity",
+    "verify-restarts",
+    "passage-benchmark"
+)
+$jetsonOperationMutex = $null
+$jetsonOperationMutexLocked = $false
+if ($Action -in $exclusiveJetsonActions) {
+    $jetsonOperationMutex = [Threading.Mutex]::new(
+        $false,
+        "Global\SmartCampusJetsonExclusiveOperation"
+    )
+    try {
+        $jetsonOperationMutexLocked = $jetsonOperationMutex.WaitOne(0)
+    }
+    catch [Threading.AbandonedMutexException] {
+        # The previous command was killed. Windows transferred the abandoned
+        # mutex to this process, so continuing is safe.
+        $jetsonOperationMutexLocked = $true
+    }
+    if (-not $jetsonOperationMutexLocked) {
+        $jetsonOperationMutex.Dispose()
+        throw (
+            "Another SmartCampus Jetson deploy/qualification operation is already running. " +
+            "Wait for it to finish before starting '$Action'."
+        )
+    }
+}
+
 function Invoke-Helper {
     param(
         [string]$Name,

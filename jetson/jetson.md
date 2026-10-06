@@ -34,6 +34,8 @@ For read-only investigation:
 
 `health` is the normal first check. `diagnose` is the larger resource snapshot. `alignment` verifies deployed bytes. `check` is more disruptive because it temporarily restarts the engine for exclusive camera diagnostics.
 
+Jetson actions that mutate the appliance or require stable live state are serialized by the Windows front door. A concurrent deploy, selective deploy, sync, soak, profile, capacity run, restart check, or Passage benchmark fails fast instead of interrupting another operation.
+
 Run `.\dev.ps1 jetson help` for the current command list instead of copying every helper into this file.
 
 ## Service ownership
