@@ -9,33 +9,32 @@ description = "Jetson edge identity engine with a browser dashboard and terminal
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
-  "convex==0.7.0",
+  "convex==0.8.1",
   "starlette==1.7.0",
   "uvicorn==0.54.0",
-  "Pillow>=10.0",
+  "Pillow>=12.3.0",
 ]
 
 [project.optional-dependencies]
 prototype = [
-  "filelock>=3.16",
-  "numpy>=1.26",
-  "opencv-python>=4.10",
-  "torch==2.14.0; sys_platform == 'win32'",
-  "torchvision==0.29.0; sys_platform == 'win32'",
-  "ultralytics==8.4.87",
-  "lap>=0.5.12",
-  "onnxruntime-gpu>=1.18"
+  "numpy>=2.5.3",
+  "opencv-python>=5.0.0.93",
+  "torch==2.14.1; sys_platform == 'win32'",
+  "torchvision==0.29.1; sys_platform == 'win32'",
+  "ultralytics==8.4.173",
+  "lap>=0.5.13",
+  "onnxruntime-gpu>=1.30.0"
 ]
 simulation = [
   "jupedsim==1.4.2"
 ]
 terminal = [
-  "PySide6>=6.8",
+  "PySide6>=6.11.2",
   "pygrabber>=0.2; platform_system == 'Windows'"
 ]
 test = [
-  "pytest>=8.3",
-  "pyflakes>=3.4"
+  "pytest>=9.1.1",
+  "pyflakes>=4.0.2"
 ]
 [tool.setuptools]
 package-dir = {"" = "pipeline/src"}

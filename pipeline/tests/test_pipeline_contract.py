@@ -57,8 +57,8 @@ def test_contract_accepts_portable_and_jetson_artifacts() -> None:
     assert not detector_model_matches_contract(
         "pipeline/src/smartcampus/person/models/yolo26n-pose.pt"
     )
-    assert tracker_config_matches_contract("pipeline/src/smartcampus/person/sfsort.yaml")
-    assert tracker_config_matches_contract("/home/jetson/SmartCampus/pipeline/src/smartcampus/person/sfsort.yaml")
+    assert tracker_config_matches_contract("pipeline/src/smartcampus/person/tracktrack.yaml")
+    assert tracker_config_matches_contract("/home/jetson/SmartCampus/pipeline/src/smartcampus/person/tracktrack.yaml")
     assert not tracker_config_matches_contract("pipeline/src/smartcampus/person/fasttrack.yaml")
     assert not tracker_config_matches_contract(
         "pipeline/src/smartcampus/person/archive/tracker_configs/bytetrack.yaml"
@@ -92,25 +92,30 @@ def test_repo_config_uses_the_active_passage_model() -> None:
     assert result["effective"]["topdown_pose_input"] == CANONICAL_TOPDOWN_POSE_INPUT
 
 
-def test_sfsort_production_settings_are_locked() -> None:
+def test_tracktrack_production_settings_are_locked() -> None:
     root = Path(__file__).resolve().parents[2]
     payload = yaml.safe_load((root / CANONICAL_TRACKER_CONFIG).read_text(encoding="utf-8"))
 
     assert payload == {
-        "tracker_type": "sfsort",
-        "track_high_thresh": 0.30,
+        "tracker_type": "tracktrack",
+        "track_high_thresh": 0.25,
         "track_low_thresh": 0.05,
         "new_track_thresh": 0.30,
-        "match_th_first": 0.67,
-        "match_th_second": 0.30,
-        "track_first_margin": 0.005,
-        "dynamic_tuning": False,
-        "marginal_timeout": 45,
-        "central_timeout": 45,
-        "frame_width": 1920,
-        "frame_height": 1080,
-        "horizontal_margin": None,
-        "vertical_margin": None,
+        "track_buffer": 45,
+        "match_thresh": 0.625,
+        "lost_match_thr": 0.0,
+        "iou_weight": 0.5,
+        "reid_weight": 0.5,
+        "conf_weight": 0.1,
+        "angle_weight": 0.05,
+        "penalty_p": 0.2,
+        "penalty_q": 0.4,
+        "reduce_step": 0.05,
+        "tai_thr": 0.55,
+        "min_track_len": 3,
+        "gmc_method": "none",
+        "with_reid": False,
+        "model": "auto",
     }
 
 

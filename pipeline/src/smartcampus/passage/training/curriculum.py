@@ -46,7 +46,7 @@ WorldLike = World | CrowdedWorld
 
 _ISOLATED_FRAGMENTATION_DETECTOR: dict[str, float | int] = {
     # These matched probes already inject detector blackouts to force
-    # production SFSORT retirement/reacquisition. Stacking the generic
+    # production TrackTrack retirement/reacquisition. Stacking the generic
     # random detector-stress envelope on top can erase the entire intended
     # post-retirement source fragment, changing the mechanism under test from
     # "retire then respawn before handoff" to "camera never observed handoff".
@@ -292,13 +292,13 @@ def build_curriculum(
                     "sparse_exit_extreme_edge_churn",
                 }:
                     # A second real failure mode happens before retirement:
-                    # SFSORT can mark a track lost for roughly a second and
+                    # TrackTrack can mark a track lost for roughly a second and
                     # then reacquire the same local ID. Mix three sub-timeout
                     # gaps with one retirement gap so the benchmark requires
                     # both same-ID reacquisition and local-ID fragmentation.
                     # Put recoverable gaps around the wanderer's lateral
                     # turning points. That keeps displacement small enough for
-                    # SFSORT to reacquire the same local ID after roughly
+                    # TrackTrack to reacquire the same local ID after roughly
                     # 0.55-0.85 s, while the middle gap still exceeds the
                     # retirement timeout and forces a later ID respawn.
                     gap_specs = (
@@ -318,7 +318,7 @@ def build_curriculum(
                     )
                 else:
                     # Repeated blackouts exceed the 45-frame / 1.5 s production
-                    # SFSORT timeout even at the minimum 15 s actor duration.
+                    # TrackTrack timeout even at the minimum 15 s actor duration.
                     blackout_windows = tuple(
                         (
                             "inside",
@@ -331,7 +331,7 @@ def build_curriculum(
                 observation_options = {
                     # The blackout owns this matched churn mechanism. A random
                     # low-confidence regime can otherwise remove every detection
-                    # before SFSORT, so no retirement or reacquisition is tested.
+                    # before TrackTrack, so no retirement or reacquisition is tested.
                     "detector": dict(_ISOLATED_FRAGMENTATION_DETECTOR, confidence_scale=1.0),
                     "visibility": {
                         "forced_actor_blackout_progress": (
@@ -357,7 +357,7 @@ def build_curriculum(
                 rng = random.Random(int(world.seed) ^ 0xA17E5)
                 # Anchor the corruption to the physical handoff, not a fixed
                 # world-progress fraction. Session4's first exit has a long
-                # enough disappearance to retire the old SFSORT ID, followed
+                # enough disappearance to retire the old TrackTrack ID, followed
                 # by roughly half a second of source-side evidence from the
                 # respawned fragment before the transfer. A fixed 0.50..0.70
                 # blackout accidentally started at the positive crossing and
@@ -377,7 +377,7 @@ def build_curriculum(
                     # positive and negative differ by crossing, not corruption
                     # timing.
                     anchor_ms = float(actor.start_ms) + 0.5 * duration_ms
-                # Production SFSORT can keep a predicted track alive for part
+                # Production TrackTrack can keep a predicted track alive for part
                 # of a detector blackout.  A ~1.5 s post-blackout observation
                 # window is therefore needed for the *realized* tracker state
                 # to match Session4: old ID retired, ~1.8 s ID-to-ID gap, then

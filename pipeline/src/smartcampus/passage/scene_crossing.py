@@ -41,6 +41,8 @@ MOTION_MAX_GAP_MS = 1_500.0
 MAX_TRACK_STATES_PER_SLOT = 32
 LOST_TRACKLET_MAX_AGE_MS = MOTION_MAX_GAP_MS
 RETIRED_TRACKLET_MAX_AGE_MS = 2_500.0
+# Frozen checkpoint architecture identifiers keep their historical SFSORT names
+# for compatibility. They describe tensor semantics, not the active tracker.
 V46_LOST_TRACKLET_POLICY = "recent_lost_sfsort_tokens_motion_marker"
 LOST_TRACKLET_POLICY = V46_LOST_TRACKLET_POLICY
 RETIRED_MEMORY_TRACKLET_POLICY = "recent_lost_and_retired_sfsort_tokens_motion_markers"
@@ -2099,7 +2101,7 @@ class SceneCrossingSettlement:
                     ),
                 )
             elif len(arrivals) == 1 and len(departures) == 1:
-                # SFSORT can lose one anonymous local track in the same sample
+                # TrackTrack can lose one anonymous local track in the same sample
                 # that a different local track is born. Net occupancy then
                 # stays unchanged even though the source-side departure is
                 # causally real. Preserve only that hidden departure as a

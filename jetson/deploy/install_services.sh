@@ -55,7 +55,12 @@ JOURNAL
     bluetooth.service ModemManager.service \
     avahi-daemon.service avahi-daemon.socket \
     power-profiles-daemon.service >/dev/null 2>&1 || true
-  sudo -n systemctl mask --now packagekit.service fwupd.service >/dev/null 2>&1 || true
+  # PackageKit is permanently blocked so it cannot take the apt/dpkg lock behind
+  # the appliance. Keep fwupd merely disabled: NVIDIA's signed JetPack
+  # bootloader OTA invokes it on demand during explicit maintenance.
+  sudo -n systemctl mask --now packagekit.service >/dev/null 2>&1 || true
+  sudo -n systemctl unmask fwupd.service >/dev/null 2>&1 || true
+  sudo -n systemctl disable --now fwupd.service >/dev/null 2>&1 || true
   # Keep the root-owned clock/power helper in lockstep with the synced source.
   # This also refreshes its narrow sudoers rule, which is required by recorded
   # power-mode experiments without granting the engine arbitrary root access.

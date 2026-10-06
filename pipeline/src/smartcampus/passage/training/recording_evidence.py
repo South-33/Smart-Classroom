@@ -4,7 +4,7 @@ This reads exact-frame recorder sidecars only. It reports runtime-visible geomet
 timing, tracker association, and pose-confidence residuals, then proves that the
 same identity-free RuntimeTape/lifecycle path accepts the recording. It never
 exports recognition identity or treats clip disappearance as tracker death. New
-sidecars can additionally confirm sampled production SFSORT retirement state.
+sidecars can additionally confirm sampled production TrackTrack retirement state.
 """
 from __future__ import annotations
 
@@ -364,10 +364,10 @@ def inspect_sessions(sessions: Sequence[Path]) -> dict[str, Any]:
         "session_count": len(rows),
         "sessions": rows,
         "limits": [
-            "sidecars preserve post-SFSORT tracks, not raw detector candidates; duplicate/merge rates are not identifiable",
+            "sidecars preserve post-TrackTrack tracks, not raw detector candidates; duplicate/merge rates are not identifiable",
             "pose sidecars preserve production-associated keypoints but no external pose ground truth; coordinate error rates are not identifiable",
             "older sidecars without tracker_lifecycle snapshots cannot confirm retirement and remain censored",
-            "recorded retirement time is the first sampled post-retirement confirmation; the exact SFSORT retirement tick is bounded by recorder cadence",
+            "recorded retirement time is the first sampled post-retirement confirmation; the exact TrackTrack retirement tick is bounded by recorder cadence",
             "camera optical-axis pitch is not measured by these sidecars",
         ],
     }

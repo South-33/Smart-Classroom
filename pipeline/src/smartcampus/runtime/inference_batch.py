@@ -413,7 +413,16 @@ def process_model_batch(
                 prepared.append(active_result.prepared[output])
                 snapshots.append(active_result.snapshots[output])
                 continue
-            tracked.append(SimpleNamespace(person_tracks=[], auxiliary_detections=()))
+            tracked.append(
+                SimpleNamespace(
+                    person_tracks=[],
+                    auxiliary_detections=(),
+                    tracker_active_ids=(),
+                    tracker_lost_ids=(),
+                    detection_rows=None,
+                    detection_frame_shape=None,
+                )
+            )
             prepared.append(
                 PreparedRecognition(
                     frame_index=int(frame_indices[index]),

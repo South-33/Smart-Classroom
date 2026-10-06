@@ -288,7 +288,7 @@ def annotate_preview(
             details = (
                 f"YOLO {snapshot.confidence:.0%} | Last face {face}",
                 f"PAD {pad} | {progress}",
-                f"SFSORT {association}",
+                f"Tracker {association}",
             )
             if work_status == "needs_crop" and snapshot.face_rejection_reason:
                 details += (snapshot.face_rejection_reason,)

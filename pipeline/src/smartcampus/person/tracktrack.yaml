@@ -1,9 +1,13 @@
+# Production TrackTrack for fixed SmartCampus cameras.
+# Tuned on Ultralytics 8.4.173 against cached SmartCampus YOLO26n detections.
+# Identity safety wins over raw coverage: missing briefly is safer than a
+# relaxed rebind onto the wrong body after an ambiguous overlap.
 tracker_type: tracktrack
 track_high_thresh: 0.25
 track_low_thresh: 0.05
 new_track_thresh: 0.30
 track_buffer: 45
-match_thresh: 0.65
+match_thresh: 0.625
 lost_match_thr: 0.0
 iou_weight: 0.5
 reid_weight: 0.5

@@ -650,7 +650,7 @@ def replay_installed_session(
                 else "The source pair lacks a validated shared replay clock, so downstream anonymous settlement must not claim timing parity."
             ),
             "Human event windows are used only after camera-local runtime tapes and lifecycle windows are built; they never repair or select runtime tracks.",
-            "Clip terminal tracks remain censored unless SFSORT retires them before the final source frame.",
+            "Clip terminal tracks remain censored unless TrackTrack retires them before the final source frame.",
             (
                 "Source-only discovery asserts no crossing or noncrossing labels; separately reviewed truth is required before scoring."
                 if ground_truth_path is None
@@ -669,7 +669,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         prog="python -m smartcampus.passage.training.installed_replay",
         description=(
             "Replay hash-bound installed-camera video through the production person stack "
-            "and preserve anonymous SFSORT lifecycle evidence."
+            "and preserve anonymous TrackTrack lifecycle evidence."
         ),
     )
     parser.add_argument("--config", type=Path, default=Path("config.json"))

@@ -193,7 +193,7 @@ def lifecycle_windows(
 
     Recorded clip boundaries are censored, so they intentionally do not create
     end decisions. Synthetic replay can emit end decisions only after production
-    SFSORT has actually retired the local track.
+    TrackTrack has actually retired the local track.
     """
 
     grouped: dict[tuple[str, int], list[Mapping[str, Any]]] = defaultdict(list)
@@ -373,7 +373,7 @@ def recorded_runtime_tape(
 ) -> RuntimeTape:
     """Strip a recording sidecar down to the active Passage observation schema.
 
-    New recordings may carry anonymous production SFSORT membership snapshots.
+    New recordings may carry anonymous production TrackTrack membership snapshots.
     A local track is retired only after a later snapshot from the same engine run
     confirms that the ID is absent from both active and lost state. The decision
     timestamp is therefore the first recorded post-retirement confirmation, not

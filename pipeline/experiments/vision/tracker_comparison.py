@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import numpy as np
 
-from smartcampus.person.sfsort_adapter import SFSORTTracker
 from smartcampus.person.ultralytics_batched import BatchedPersonTracker
 
 
@@ -19,10 +18,14 @@ class ComparisonPersonTracker(BatchedPersonTracker):
         from ultralytics.trackers.byte_tracker import BYTETracker
         from ultralytics.trackers.fast_tracker import FASTTracker
         from ultralytics.trackers.oc_sort import OCSORT
+        from ultralytics.trackers.track_tracker import TRACKTRACK
 
         types = {
-            "sfsort": SFSORTTracker, "bytetrack": BYTETracker,
-            "botsort": BOTSORT, "fasttrack": FASTTracker, "ocsort": OCSORT,
+            "bytetrack": BYTETracker,
+            "botsort": BOTSORT,
+            "fasttrack": FASTTracker,
+            "ocsort": OCSORT,
+            "tracktrack": TRACKTRACK,
         }
         self.tracker_type = str(self._tracker_cfg.tracker_type).strip().lower()
         if self.tracker_type not in types:

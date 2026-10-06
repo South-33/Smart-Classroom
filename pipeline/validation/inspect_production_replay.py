@@ -341,7 +341,7 @@ button:hover {{ border-color:#58a6ff; }} input[type=range] {{ flex:1; min-width:
 @media (max-width:850px) {{ .videos,.grid {{ grid-template-columns:1fr; }} body {{ padding:10px; }} }}
 </style></head><body>
 <h1>SmartCampus replay inspection</h1>
-<div class="muted">Synchronized dual-camera scrubber · SFSORT + pose/AdaFace face ID · replay-only inspection</div>
+<div class="muted">Synchronized dual-camera scrubber · TrackTrack + pose/AdaFace face ID · replay-only inspection</div>
 <div class="notice">This legacy capture has separate face and passage replays. The inspector attaches a name only when accepted face evidence within ±3 seconds of the passage endpoints resolves to one unique person; ambiguous events stay unresolved. Video alignment is normalized by duration because this capture predates capture-timestamp <code>sync.json</code>.</div>
 <div class="controls"><button id="play">Play</button><button id="sync">Sync</button><input id="seek" type="range" min="0" max="{payload['master_duration_seconds']:.3f}" step="0.01" value="0"><span id="clock">0.00s</span></div>
 <div class="videos">

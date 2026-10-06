@@ -1435,7 +1435,7 @@ def test_diagnostics_names_scores_and_geometry_stay_distinct(monkeypatch) -> Non
     assert "ID 3 | Test Person" in texts
     assert "YOLO 87% | Last face score 0.67 gap 0.08 @F99" in texts
     assert "PAD live score 0.98 @F98 | confirmed" in texts
-    assert "SFSORT cost 0.120 | no competitor" in texts
+    assert "Tracker cost 0.120 | no competitor" in texts
     np.testing.assert_array_equal(rendered[250, 40], [255, 255, 255])
     assert not frame.any()
 

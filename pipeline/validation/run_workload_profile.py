@@ -1315,8 +1315,8 @@ def _arguments() -> argparse.Namespace:
         default=["turbo"],
         help=(
             "Run the canonical full workload under the requested GPU clock profiles; "
-            "boosted locks 816 MHz; adaptive variants test 816-918 MHz governors; "
-            "turbo locks 918 MHz; maxn-gpu locks 1020 MHz and requires MAXN_SUPER."
+            "balanced/boosted/turbo lock 408/510/612 MHz on the current normal flash; "
+            "adaptive 816-918 MHz variants and maxn-gpu are Super-only experiments."
         ),
     )
     parser.add_argument(
@@ -1621,8 +1621,8 @@ def _gpu_sensitivity_evidence(
         return value if isinstance(value, dict) else {}
 
     for label, report, expected_profile, expected_clock in (
-        ("balanced", balanced_report, "balanced", 612),
-        ("boosted", boosted_report, "boosted", 816),
+        ("balanced", balanced_report, "balanced", 408),
+        ("boosted", boosted_report, "boosted", 510),
     ):
         profile_state = state(report)
         expected_values = {
@@ -1774,8 +1774,8 @@ def _gpu_sensitivity_evidence(
         "status": "available",
         "label": "gpu-clock-sensitivity",
         "runtime_provenance": provenance_comparison,
-        "balanced_clock_mhz": 612,
-        "boosted_clock_mhz": 816,
+        "balanced_clock_mhz": 408,
+        "boosted_clock_mhz": 510,
         "balanced_pipeline_pairs_per_second": float(balanced_throughput),
         "boosted_pipeline_pairs_per_second": float(boosted_throughput),
         "throughput_delta_pct": round(

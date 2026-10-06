@@ -3,7 +3,7 @@
 The harness has one job: turn recordings into a small number of synchronized,
 model-readable visual pages without hiding the evidence boundary. Development
 mode may use saved model metadata. Blind mode may use candidate-independent
-person-stack sidecars (YOLO/pose/SFSORT/timing) plus pixels, but never Passage
+person-stack sidecars (YOLO/pose/tracker/timing) plus pixels, but never Passage
 or identity/recognition outputs. Domain validation code still decides whether
 sampled review can support a claim; a coarse packet is never proof that an
 event is absent.
@@ -1411,7 +1411,7 @@ def day_plan(
                         "reasons": list(safe.get("reasons") or []),
                         "proximity": dict(proximity),
                         "review_status": review_status,
-                        "selection_policy": "candidate-blind YOLO/pose/SFSORT/timing navigation",
+                        "selection_policy": "candidate-blind YOLO/pose/tracker/timing navigation",
                     })
                     safe_candidate_count += 1
                 session_row["safe_metadata_candidate_count"] = safe_candidate_count
@@ -2022,7 +2022,7 @@ def triage_review_queue(
     return {
         "schema_version": 2,
         "purpose": "candidate-blind review-order triage for a coverage-balanced queue",
-        "metadata_policy": "YOLO_pose_SFSORT_timing_only; Passage_and_identity_outputs_not_read",
+        "metadata_policy": "YOLO_pose_TrackTrack_timing_only; Passage_and_identity_outputs_not_read",
         "queue": str(queue_path.resolve()),
         "summary": {
             "session_count": len(rows),
@@ -2552,7 +2552,7 @@ def plan_from_safe_samples(
     timeline_bin_seconds: float = 1.0,
     media_fps: float | None = None,
 ) -> dict[str, Any]:
-    """Compress YOLO/pose/SFSORT/timing sidecars without reading Passage/identity.
+    """Compress YOLO/pose/tracker/timing sidecars without reading Passage/identity.
 
     This is navigation evidence for blind visual review, never crossing truth.
     """
@@ -3040,7 +3040,7 @@ def plan_from_safe_samples(
     return {
         "schema_version": 2,
         "purpose": "candidate-blind person-stack review index",
-        "metadata_policy": "YOLO_pose_SFSORT_timing_only; Passage_and_identity_outputs_not_read",
+        "metadata_policy": "YOLO_pose_TrackTrack_timing_only; Passage_and_identity_outputs_not_read",
         "samples": str(samples_path.resolve()),
         "summary": {
             "sample_count": sample_count,
@@ -3217,7 +3217,7 @@ def metadata_inspect(
         "plan": plan,
         "raw_samples": raw_samples,
         "evidence_boundary": (
-            "Blind metadata view exposes candidate-independent YOLO/pose/SFSORT/timing navigation only; "
+            "Blind metadata view exposes candidate-independent YOLO/pose/tracker/timing navigation only; "
             "explicit recording/detector unavailability is unknown evidence and any tracks in such a row are ignored; "
             "Passage and identity/recognition output stays hidden. Discovery mode may expose saved candidate metadata."
         ),
@@ -6243,7 +6243,7 @@ def packet(
                 media_fps=source_fps,
             )
             plan["note"] = (
-                "blind mode used YOLO/pose/SFSORT/timing sidecars only; "
+                "blind mode used YOLO/pose/tracker/timing sidecars only; "
                 "Passage and identity/recognition outputs were not read"
             )
         else:
@@ -6420,7 +6420,7 @@ def packet(
             "visual_mode": selected_view,
             "metadata_signals_requested": list(signals) if mode == "discovery" else [],
             "safe_person_stack_metadata_used": (
-                mode == "blind" and plan.get("metadata_policy", "").startswith("YOLO_pose_SFSORT")
+                mode == "blind" and plan.get("metadata_policy", "").startswith("YOLO_pose_TrackTrack")
             ),
             "metadata_opened": plan.get("metadata_policy") != "candidate_output_metadata_not_opened",
             "metadata_policy": plan.get("metadata_policy"),
@@ -7619,7 +7619,7 @@ def main() -> None:
     p.add_argument("--claim-next", action="store_true", help=argparse.SUPPRESS)
     p.add_argument("--claim-owner", help=argparse.SUPPRESS)
     p.add_argument("--claim-ttl-seconds", type=float, default=1200.0, help=argparse.SUPPRESS)
-    p.add_argument("--deep", action="store_true", help="also rank active no-event footage from safe YOLO/pose/SFSORT sidecars")
+    p.add_argument("--deep", action="store_true", help="also rank active no-event footage from safe YOLO/pose/tracker sidecars")
     p.add_argument("--include-deferred", action="store_true", help="include previously deferred intervals for a cleanup/revisit pass")
     p.add_argument(
         "--selection-integrity",

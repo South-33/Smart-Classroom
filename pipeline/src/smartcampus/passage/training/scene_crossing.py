@@ -112,8 +112,8 @@ _EXAMPLE_CACHE_SOURCE_PATHS = (
     "pipeline/src/smartcampus/passage/training/timing.py",
     "pipeline/src/smartcampus/passage/training/worlds.py",
     "pipeline/src/smartcampus/passage/features.py",
-    "pipeline/src/smartcampus/person/sfsort_adapter.py",
-    "pipeline/src/smartcampus/person/vendor/sfsort.py",
+    "pipeline/src/smartcampus/person/tracktrack.yaml",
+    "pyproject.toml",
 )
 
 
@@ -522,7 +522,7 @@ def _example_for_item(
         ):
             raise RuntimeError(
                 "inside_fragmentation_negative did not produce one actor across "
-                "at least two production SFSORT local track IDs"
+                "at least two production TrackTrack local track IDs"
             )
     if getattr(item.world, "pattern", None) == "inside_reacquisition_negative":
         if (
@@ -532,7 +532,7 @@ def _example_for_item(
         ):
             raise RuntimeError(
                 "inside_reacquisition_negative did not produce both same-ID "
-                "SFSORT reacquisition and local-ID fragmentation: "
+                "TrackTrack reacquisition and local-ID fragmentation: "
                 f"world={item.world.world_id} seed={item.world.seed} "
                 f"reacquired_pairs={build.reacquired_actor_role_pairs} "
                 f"max_same_track_gap_ms={build.max_same_track_gap_ms:.1f} "
@@ -549,7 +549,7 @@ def _example_for_item(
         if ("inside", actor_id) not in build.fragmented_actor_camera_roles:
             raise RuntimeError(
                 "subject-fragmentation world did not split the subject across "
-                "multiple production SFSORT inside-camera IDs: "
+                "multiple production TrackTrack inside-camera IDs: "
                 f"world={item.world.world_id} seed={item.world.seed} actor={actor_id}"
             )
     collector = _FeatureCollector()
@@ -1718,7 +1718,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         prog="dev.ps1 validate passage train",
         description=(
             "Train a continuous anonymous two-camera crossing detector on production-shaped "
-            "synthetic SFSORT/pose observations only."
+            "synthetic TrackTrack/pose observations only."
         ),
     )
     parser.add_argument("--train-scale", type=float, default=0.08)

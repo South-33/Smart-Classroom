@@ -49,13 +49,7 @@ def test_prepared_detector_keeps_low_score_people_for_tracker_recovery_only() ->
     assert auxiliary[0, 4] == np.float32(0.25)
 
 
-def test_overlapping_recovery_boxes_do_not_create_false_identity_ambiguity() -> None:
-    from types import SimpleNamespace
-    from smartcampus.person.sfsort_adapter import SFSORTTracker
-    from smartcampus.types import PersonTrack, track_association_is_ambiguous
-
-    tracker = SFSORTTracker(args=SimpleNamespace())
-    tracker.update(np.asarray([[523.875, 736.5, 957.75, 1075.5, .90, 0]], dtype=np.float32))
+def test_overlapping_recovery_boxes_are_deduplicated_before_tracking() -> None:
     rows = np.asarray([
         [523.875, 736.5, 957.75, 1075.5, .176, 0],
         [556.5, 741.75, 955.5, 1080, .125, 0],
@@ -67,12 +61,4 @@ def test_overlapping_recovery_boxes_do_not_create_false_identity_ambiguity() -> 
     )
     assert people.shape == (2, 6)
     assert auxiliary.shape == (1, 6)
-    tracker.update(people)
-    state = tracker.tracked_stracks[0]
-    track = PersonTrack(
-        state.track_id, tuple(state.bbox), state.score,
-        association_stage=state.association_stage,
-        association_margin=state.association_margin,
-        association_reciprocal=state.association_reciprocal,
-    )
-    assert not track_association_is_ambiguous(track, minimum_margin=.175)
+    assert np.allclose(people[0, :4], rows[0, :4])

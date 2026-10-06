@@ -2837,7 +2837,7 @@ def test_triage_review_queue_ranks_transfer_like_safe_evidence_without_truth(tmp
     assert result["sessions"][0]["transfer_window_count"] >= 1
     assert all(row["truth"] is None for row in result["sessions"])
     assert "MUST_NOT_READ" not in rendered
-    assert result["metadata_policy"].startswith("YOLO_pose_SFSORT_timing_only")
+    assert result["metadata_policy"].startswith("YOLO_pose_TrackTrack_timing_only")
 
 
 def test_triage_review_queue_retains_metadata_when_sidecar_missing(tmp_path: Path) -> None:
@@ -2932,7 +2932,7 @@ def test_safe_sample_plan_finds_transfer_like_cues_without_candidate_fields(tmp_
     result = plan_from_safe_samples(path, max_windows=4, media_fps=10.0)
     rendered = json.dumps(result, sort_keys=True)
 
-    assert result["metadata_policy"].startswith("YOLO_pose_SFSORT_timing_only")
+    assert result["metadata_policy"].startswith("YOLO_pose_TrackTrack_timing_only")
     assert any("safe_transfer_like:A_loss_B_birth" in row["reasons"] for row in result["windows"])
     assert result["timeline"]
     assert any(

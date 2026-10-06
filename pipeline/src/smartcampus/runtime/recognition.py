@@ -425,8 +425,8 @@ class RecognitionPipeline:
         lost_track_ids: tuple[int, ...] = (),
     ) -> None:
         active_ids = {track.track_id for track in tracks}
-        # SFSORT owns lifetime, including brief detector dropouts. Retain the
-        # same ID's evidence until SFSORT expires it; never transfer by location.
+        # TrackTrack owns lifetime, including brief detector dropouts. Retain the
+        # same ID's evidence until TrackTrack expires it; never transfer by location.
         for track_id in set(self.states) - active_ids:
             if track_id in lost_track_ids:
                 continue

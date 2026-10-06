@@ -16,7 +16,6 @@ ROOT = Path(__file__).resolve().parents[3]
     [
         ("bytetrack_smartcampus.yaml", "bytetrack"),
         ("ocsort_smartcampus.yaml", "ocsort"),
-        ("tracktrack_smartcampus.yaml", "tracktrack"),
     ],
 )
 def test_finalist_configs_construct_without_reid(name: str, kind: str) -> None:
@@ -29,11 +28,11 @@ def test_finalist_configs_construct_without_reid(name: str, kind: str) -> None:
         assert cfg.with_reid is False
 
 
-def test_sfsort_baseline_constructs() -> None:
-    config = ROOT / "pipeline" / "src" / "smartcampus" / "person" / "sfsort.yaml"
+def test_production_tracktrack_constructs() -> None:
+    config = ROOT / "pipeline" / "src" / "smartcampus" / "person" / "tracktrack.yaml"
     loaded_kind, tracker, _ = tracker_benchmark.new_tracker(config, 30.0)
 
-    assert loaded_kind == "sfsort"
+    assert loaded_kind == "tracktrack"
     assert tracker is not None
 
 

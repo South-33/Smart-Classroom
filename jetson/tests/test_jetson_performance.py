@@ -194,7 +194,7 @@ def test_gpu_profile_can_be_selected_from_environment(monkeypatch, tmp_path: Pat
 
     assert lease.initial_gpu_profile == "turbo"
     assert lease.acquire() is True
-    assert calls[1][-2:] == ["--mhz", "918"]
+    assert calls[1][-2:] == ["--mhz", "612"]
     assert lease.release() is True
 
 
@@ -301,7 +301,7 @@ def test_turbo_profile_uses_explicit_gpu_set(monkeypatch, tmp_path: Path) -> Non
     assert lease.acquire() is True
     assert lease.boosted is True
     assert calls[1] == [
-        "sudo", "-n", str(helper), "gpu-set", "--owner-pid", str(lease.owner_pid), "--mhz", "918"
+        "sudo", "-n", str(helper), "gpu-set", "--owner-pid", str(lease.owner_pid), "--mhz", "612"
     ]
     assert lease.release() is True
 
@@ -388,7 +388,7 @@ def test_jetson_lease_releases_itself_after_new_overcurrent_event(monkeypatch, t
     assert calls[-1][-1] == "--all"
 
 
-def test_turbo_lease_steps_918_to_816_to_612_before_restore(
+def test_turbo_lease_steps_612_to_510_to_408_before_restore(
     monkeypatch,
     tmp_path: Path,
 ) -> None:
@@ -422,7 +422,7 @@ def test_turbo_lease_steps_918_to_816_to_612_before_restore(
 
     assert lease.acquired is True
     assert lease._oc3_fallback_active is True
-    assert lease.oc3_fallback_mhz == 816
+    assert lease.oc3_fallback_mhz == 510
     assert [call[3] for call in calls[:3]] == ["activate", "gpu-set", "boost"]
 
     counter.write_text("6\n", encoding="utf-8")
@@ -432,9 +432,9 @@ def test_turbo_lease_steps_918_to_816_to_612_before_restore(
 
     assert lease.acquired is True
     assert lease._oc3_balanced_fallback_active is True
-    assert lease.oc3_fallback_mhz == 612
+    assert lease.oc3_fallback_mhz == 408
     assert calls[-1][3] == "gpu-set"
-    assert calls[-1][-2:] == ["--mhz", "612"]
+    assert calls[-1][-2:] == ["--mhz", "408"]
 
     counter.write_text("7\n", encoding="utf-8")
     restore_deadline = time.monotonic() + 1.0

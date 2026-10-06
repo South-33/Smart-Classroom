@@ -55,6 +55,7 @@ from smartcampus.config import (  # noqa: E402
     load_config,
     preferred_runtime_artifact,
 )
+from smartcampus.pipeline_contract import tracker_config_matches_contract  # noqa: E402
 from smartcampus.runtime.inference_batch import (  # noqa: E402
     DEFERRED_ANTI_SPOOF_BATCH_SIZE,
     DEFERRED_RECOGNITION_BATCH_SIZE,
@@ -966,9 +967,9 @@ def _runtime_metadata(
 
 
 _GPU_PROFILE_CLOCK_MHZ = {
-    "balanced": 612,
-    "boosted": 816,
-    "turbo": 918,
+    "balanced": 408,
+    "boosted": 510,
+    "turbo": 612,
     "maxn-gpu": 1020,
 }
 _GPU_PROFILE_RANGES_MHZ = {
@@ -1387,10 +1388,9 @@ def _video_metadata(path: Path, capture: cv2.VideoCapture) -> dict[str, object]:
 def _serialize_tracker_track(track: Any) -> dict[str, object]:
     """Keep pair-log tracker evidence independent from face-ID diagnostics.
 
-    Passage feature replay consumes SFSORT association certainty directly from
-    ``PersonTrack``.  Persist those fields beside the ordinary box/pose fields
-    so a profiler pair log is a complete tracker-boundary artifact and does not
-    need ``--target-label`` merely to recover association metadata later.
+    Persist optional association fields beside the ordinary box/pose fields so
+    a profiler pair log remains a complete tracker-boundary artifact. TrackTrack
+    currently leaves the legacy association-detail fields unset.
     """
 
     return {
@@ -1562,10 +1562,10 @@ def _arguments() -> argparse.Namespace:
         ),
         default="turbo",
         help=(
-            "Requested Jetson GPU clock profile: balanced targets 612 MHz, boosted "
-            "targets 816 MHz; adaptive variants scale inside 816-918 MHz; turbo locks "
-            "918 MHz; maxn-gpu locks the "
-            "MAXN_SUPER-only 1020 MHz point. "
+            "Requested Jetson GPU clock profile: balanced targets 408 MHz, boosted "
+            "targets 510 MHz, and turbo locks 612 MHz on the current normal flash. "
+            "Adaptive 816-918 MHz variants and the 1020 MHz maxn-gpu point are "
+            "MAXN_SUPER-only experiments. "
             "Experimental profiles remain guarded by OC3/power/thermal rollback."
         ),
     )
@@ -1818,10 +1818,10 @@ def _create_replay_person_tracker(
     Production requires top-down pose, so ``create_person_tracker`` correctly
     rejects a missing pose model. Replay intentionally exposes pose-free
     diagnostics (``--no-topdown-pose`` and scene probes), which need the same
-    detector/SFSORT base without pretending that configuration is deployable.
+    detector/tracker base without pretending that configuration is deployable.
     """
 
-    if Path(config.model.tracker).name != "sfsort.yaml":
+    if not tracker_config_matches_contract(config.model.tracker):
         # Alternate associations belong to an explicit offline experiment.
         from pipeline.experiments.vision.tracker_comparison import ComparisonPersonTracker
         from smartcampus.runtime.backends import attach_pose
@@ -3152,7 +3152,7 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
                 "before ancillary face/PAD work."
             ),
             "baseline_mandatory_cycle_ms": (
-                "Mandatory A/B detector, SFSORT, pose and recognition-preparation work before any "
+                "Mandatory A/B detector, TrackTrack, pose and recognition-preparation work before any "
                 "slack-only ancillary model work."
             ),
             "cadence_overrun_ms": "Production compute cycle minus the source cadence budget.",
@@ -3197,7 +3197,7 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
         "passage": {
             "enabled": False,
             "status": "awaiting_new_classifier",
-            "input_contract": "reuse_existing_detector_sfsort_pose_track_state",
+            "input_contract": "reuse_existing_detector_tracker_pose_track_state",
         },
         "profile": {
             "enabled": bool(

@@ -40,10 +40,10 @@ def test_gc_trace_attributes_collection_time_without_changing_policy(monkeypatch
     assert REPLAY._timeline_trace(markers)["segments"][0]["gc_pause_ms"] == 2.0
 
 
-def test_replay_exposes_guarded_918_mhz_turbo_profile() -> None:
-    assert REPLAY._GPU_PROFILE_CLOCK_MHZ["balanced"] == 612
-    assert REPLAY._GPU_PROFILE_CLOCK_MHZ["boosted"] == 816
-    assert REPLAY._GPU_PROFILE_CLOCK_MHZ["turbo"] == 918
+def test_replay_exposes_current_normal_flash_profiles() -> None:
+    assert REPLAY._GPU_PROFILE_CLOCK_MHZ["balanced"] == 408
+    assert REPLAY._GPU_PROFILE_CLOCK_MHZ["boosted"] == 510
+    assert REPLAY._GPU_PROFILE_CLOCK_MHZ["turbo"] == 612
     assert REPLAY._GPU_PROFILE_CLOCK_MHZ["maxn-gpu"] == 1020
     assert REPLAY._GPU_PROFILE_RANGES_MHZ == {
         "adaptive": (816, 918),
@@ -72,7 +72,7 @@ def test_production_replay_uses_the_exact_deployed_face_path() -> None:
     assert REPLAY._resolve_face_path("hybrid", production_config) == "hybrid"
 
 
-def test_pose_free_replay_uses_detector_sfsort_base_without_weakening_production(
+def test_pose_free_replay_uses_production_tracker_base_without_weakening_production(
     monkeypatch,
 ) -> None:
     captured: dict[str, object] = {}
@@ -92,7 +92,7 @@ def test_pose_free_replay_uses_detector_sfsort_base_without_weakening_production
             topdown_pose_model=None,
             yolo_model="detector.pt",
             yolo_engine_path="detector.engine",
-            tracker="sfsort.yaml",
+            tracker="tracktrack.yaml",
             person_confidence=0.18,
             yolo_task="detect",
             detector_max_side=640,
@@ -105,7 +105,7 @@ def test_pose_free_replay_uses_detector_sfsort_base_without_weakening_production
     assert tracker == "base-tracker"
     assert captured == {
         "model_name": "resolved:detector.pt:detector.engine",
-        "tracker_name": "sfsort.yaml",
+        "tracker_name": "tracktrack.yaml",
         "confidence": 0.18,
         "task": "detect",
         "detector_max_side": 640,
@@ -116,7 +116,7 @@ def test_pose_free_replay_uses_detector_sfsort_base_without_weakening_production
 
 
 
-def test_pair_log_tracker_rows_preserve_sfsort_association_evidence() -> None:
+def test_pair_log_tracker_rows_preserve_available_association_evidence() -> None:
     track = SimpleNamespace(
         track_id=17,
         bbox=(10, 20, 110, 220),

@@ -490,7 +490,7 @@ restore_engine() {
 trap restore_engine EXIT
 echo '[3/$phaseCount] Refreshing qualified project metadata'
 .venv/bin/python -m pip uninstall --disable-pip-version-check --quiet --yes smartcampus-doorway >/dev/null 2>&1 || true
-.venv/bin/python -m pip install --disable-pip-version-check --quiet --only-binary=:all: convex==0.7.0 starlette==1.7.0 uvicorn==0.54.0
+.venv/bin/python -m pip install --disable-pip-version-check --quiet --only-binary=:all: convex==0.8.1 starlette==1.7.0 uvicorn==0.54.0
 .venv/bin/python -m pip install --disable-pip-version-check --quiet --no-build-isolation --no-deps --editable .
 echo '[4/$phaseCount] Preparing device-local runtime artifacts from config.json'
 # Prepare the canonical detector, top-down pose, and face runtime artifacts.

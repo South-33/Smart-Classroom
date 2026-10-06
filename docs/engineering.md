@@ -25,7 +25,7 @@ Do not copy fixed production values into new scripts or docs. Import the contrac
 Inside camera  ---\
                   +-> prepared 384x640 camera tensor
 Outside camera ---/             |
-                                +-> YOLO26n detect -> SFSORT
+                                +-> YOLO26n detect -> TrackTrack
                                 |
                                 +-> YOLO26n-pose on the same GPU tensor
                                              |
@@ -35,7 +35,7 @@ Outside camera ---/             |
 The engine owns cameras, live inference, tracking state, recognition state, and the live status snapshot. The recorder, dashboard service, terminal UI, and telemetry are clients. They must not open cameras or load a second copy of the live models.
 
 Pose receives whole-camera tensors, never person-crop tiles or mosaics. Its boxes
-only associate landmarks to existing detector/SFSORT tracks; they never replace
+only associate landmarks to existing detector/TrackTrack tracks; they never replace
 those boxes or create IDs. Face/PAD crops are extracted afterward from landmarks.
 
 ### Dashboard boundary
@@ -74,18 +74,17 @@ not necessarily zero model outputs. A positive count requires checking matching
 and which person the candidates represent. These
 are transitions observed in published previews, not proof of physical identity;
 short transitions between previews can be missed. Cyan corners and `YOLO %` mark
-detector candidates; one solid white box marks each SFSORT track. Pose only draws
+detector candidates; one solid white box marks each TrackTrack track. Pose only draws
 landmarks. Each track badge shows `ID n | Name`, or its identity state when Names
 is disabled. Badge color indicates recognition state, not another box owner.
 The badge separates YOLO confidence, the last face attempt's similarity/gap/source frame,
-PAD result/score/source frame, face queue stage and SFSORT cost/gap. Crop
+PAD result/score/source frame and face queue stage. Legacy association-detail fields
+remain optional evidence and are blank when the active tracker does not expose them. Crop
 rejections describe the current crop attempt, independently of queued earlier crops.
 A poor later face attempt does not erase an already confirmed name on the same
 tracker ID; its score is not confidence in that retained identity.
-Lower association cost and a larger gap mean
-a clearer geometric assignment, not a calibrated identity probability.
-`no competitor` means there was no alternative assignment; absent evidence says
-`match not recorded` or `no sample`. Disabling Diagnostics hides the candidate layer. It decorates previews only,
+Absent association evidence means the tracker did not expose that legacy diagnostic;
+it must not be interpreted as confidence. Disabling Diagnostics hides the candidate layer. It decorates previews only,
 is off after engine restart, and can be enabled through `preview.overlay.set` or
 the dashboard switch. The remote preview FPS override can be set to 30 for this
 inspection; the normal default remains 15. Neither changes camera capture FPS.
@@ -117,9 +116,9 @@ when changing a policy. Experiments do not select live behavior.
 | Inside darkness gate before resize/inference | Avoid processing sensor noise and recording unusable inside pixels | [Cameras](cameras.md#capture-behavior); frame `detector_signal` and availability reason |
 | One prepared GPU tensor for detector and pose | Avoid a second upload/resize/normalization | Production contract and `backends.py`; model batch manifest |
 | Detector person-confidence admission and overlap suppression before tracking | Keep low-score recovery evidence while removing duplicate detector rows | `ultralytics_batched.py`, model config; saved detector rows and source hash |
-| SFSORT high/low-score association, recovery before spawn, duplicate/nested spawn guard | Recover an existing ID before creating another for the same visible body | `sfsort.yaml`, `sfsort_adapter.py`, vendored `sfsort.py`; active/lost IDs, assignment stage/cost/margin |
-| Reciprocal clear matches before global assignment; finite lost-track timeout | Preserve obvious matches and retire stale tracks | `sfsort.yaml`; settings recorded once per session. These settings still need representative crowd evaluation |
-| Only currently matched tracks are published; lost IDs remain recoverable until timeout | Avoid drawing stale boxes as observed people; one-frame gaps can recover the same ID and its face evidence | SFSORT active/lost state; disappearance/recovery frame and detector count |
+| TrackTrack high/low-score association plus track-aware initialization | Preserve physical IDs through close walking/crossing while avoiding duplicate new IDs | `tracktrack.yaml`; active/lost IDs and fixed-input tracker benchmark |
+| Relaxed lost-track rebind disabled; finite 45-frame lost-track buffer | Prefer a short missing observation over confidently rebinding a stale ID to the wrong body | `tracktrack.yaml`; crossing/dropout regression and real overlap review |
+| Only currently matched tracks are published; lost IDs remain recoverable until timeout | Avoid drawing stale boxes as observed people while allowing ordinary short gaps to recover the same ID | TrackTrack active/lost state; disappearance/recovery frame and detector count |
 | Pose matches landmarks onto existing tracks and briefly caches them | Provide crop geometry through short pose flicker without owning continuity | `topdown_pose.py`, `yolo_pose_frame.py`; pose confidence/missingness. Pose boxes are internal matching geometry, never new tracks or displayed boxes |
 | Native eye spacing, pose confidence, frontal geometry and valid alignment admit a crop | A resized crop cannot create missing face detail or reliable profile alignment | `pose_face_crop.py`, recognition config; face rejection reason, native crop/eye measurements |
 | Blur, luma, clipping and contrast are measurements, not face-ID vetoes | Let PAD/AdaFace assess geometrically valid crops | Crop quality metrics in frame evidence |
@@ -127,9 +126,9 @@ when changing a policy. Experiments do not select live behavior.
 | Camera work has priority; PAD/AdaFace/enrollment use measured remaining GPU time | A good face can be brief, but recognition must not make capture stale | `engine.py`, `inference_batch.py`; pending queues, admitted batches, stage timings |
 | Unknown tracks try new valid crops; known tracks use sparse face rechecks | Acquire identity promptly without repeatedly processing the same known face | Face config; face checks and source match frame |
 | Score threshold, runner-up separation and repeated strong matches confirm identity | Avoid accepting a single weak/ambiguous face match | `recognition.py`, face config; candidate scores/margin and decision reason |
-| Confirmed names follow the same SFSORT ID, including its lost state | Looking away, weak face samples or association margins do not prove another body | Recognition state and recorded tracker lifecycle; retirement or contradictory strong face evidence can revoke localization |
-| A face identity has one local owner; enrollment revision clears old evidence | Avoid simultaneous hard claims and stale enrollment decisions | `recognition.py`; localized-elsewhere / enrollment revision. This does not improve SFSORT's association |
-| Appearance recovery is tentative only and currently disabled | Optional clothing evidence cannot prove identity or count attendance | Face config; provisional recovery fields. It never changes SFSORT IDs |
+| Confirmed names follow the same TrackTrack ID, including its lost state | Looking away or weak face samples do not prove another body | Recognition state and recorded tracker lifecycle; retirement or contradictory strong face evidence can revoke localization |
+| A face identity has one local owner; enrollment revision clears old evidence | Avoid simultaneous hard claims and stale enrollment decisions | `recognition.py`; localized-elsewhere / enrollment revision. This does not improve TrackTrack's association |
+| Appearance recovery is tentative only and currently disabled | Optional clothing evidence cannot prove identity or count attendance | Face config; provisional recovery fields. It never changes TrackTrack IDs |
 | Passage consumes anonymous observations in its own bounded worker | Avoid adding another vision model or blocking camera inference | [Passage](passage.md#runtime-decision-rules); model hash, queue/lag/drop and settlement reasons |
 | Presence comes from usable inside vision; attendance from accepted face observations | Unavailable vision is not an empty room; outside recognition is not classroom entry | `presence.py`, `attendance.py`, server history resolver; unavailable reason and event provenance |
 | Paired bottom contact within two source seconds starts high-rate event acquisition | Capture likely doorway activity cheaply, without calling it a confirmed crossing | `doorway.py`, recorder; paired-contact timestamps, trigger reasons and post-roll |
@@ -146,7 +145,7 @@ when changing a policy. Experiments do not select live behavior.
 | Question | Read first |
 | --- | --- |
 | Did capture or the network freeze? | Source frame advance, capture freshness/restarts and preview delivery; then engine/remote and NetworkManager journals |
-| Did YOLO miss, or SFSORT lose/change an ID? | Diagnostics cyan YOLO corners versus white tracked boxes and numeric ID transitions; saved `detections`, `tracker_lifecycle` and `track_association` on the same source frames |
+| Did YOLO miss, or TrackTrack lose/change an ID? | Diagnostics cyan YOLO corners versus white tracked boxes and numeric ID transitions; saved `detections` and `tracker_lifecycle` on the same source frames |
 | Why was a face not processed or accepted? | Native face geometry, `face_rejection_reason`, PAD checks/scores, candidate scores and `decision_reason` |
 | Why did Passage emit or withhold an event? | Frozen model/profile hash, support decisions/edges and queue drops; then source-bound replay |
 | Why is attendance absent? | Accepted face observation, inside/outside role, journal and recording provenance; do not infer identity from anonymous Passage |
@@ -186,14 +185,29 @@ Detector batch size follows the camera batch and is normally B2. Pose camera wor
 
 Status JSON construction, percentile calculation, and Jetson memory/power/thermal/clock probes stay outside the inference loop. Slow resource probes are cached because they do not need the 2 Hz status cadence.
 
-### SFSORT owns physical track continuity
+### TrackTrack owns physical track continuity
 
-YOLO person boxes feed SFSORT. Pose decorates existing tracks with keypoints. Recognition may attach identity state, but identity logic must not silently become a second tracker.
+YOLO person boxes feed TrackTrack. Pose decorates existing tracks with keypoints. Recognition may attach identity state, but identity logic must not silently become a second tracker.
 
-Production constructs `BatchedPersonTracker` (SFSORT only) and `PoseEnricher`.
+Production constructs `BatchedPersonTracker` (TrackTrack only) and `PoseEnricher`.
 Offline association comparisons and RTMPose live under `pipeline/experiments/vision/`,
 outside the installed production package. They reuse detector preparation/decoding;
 the live factory never imports or selects those implementations.
+
+TrackTrack replaced the customized SFSORT path on 2026-10-06 after a fixed-input
+bake-off on SmartCampus recordings. YOLO26n detections were cached once and the same
+rows were replayed through each candidate. The stress set covers close walking,
+crossings and sustained overlap; reviewed no-passage controls cover ordinary and idle
+footage. SFSORT reproduced a symmetric-crossing raw-ID swap. TrackTrack preserved
+physical IDs in the controlled crossing/dropout regression and was safer in inspected
+real overlap cases by preferring a missing observation to attaching an established ID
+to an ambiguous body. This is application evidence, not a generic best-MOT claim.
+
+Production is tuned on Ultralytics 8.4.173 with high/low/new thresholds
+0.25/0.05/0.30, match threshold 0.625 and a 45-frame buffer. Fixed cameras keep GMC
+off and body ReID remains off. The optional relaxed lost-track rebind remains off:
+it improved raw observation coverage in the sweep, but wrong-person avoidance is the
+higher-priority requirement.
 
 The prepared end-to-end detector applies the configured overlap filter to person
 rows before tracking. Low-confidence recovery rows can otherwise contain duplicate
@@ -201,16 +215,17 @@ boxes that falsely make one body's association look contested.
 The deployed YOLO26 artifacts use the NMS-free head (`end2end: true`, `nms: false`
 in their embedded metadata). NMS-free does not guarantee perfect detections:
 small false person boxes can survive high-IoU duplicate suppression. Scores from
-0.05 to 0.30 can recover existing tracks but cannot start new ones. A nested box
+0.05 to 0.25 can recover existing tracks but cannot start new ones; new tracks must
+clear 0.30. A nested box
 alone cannot distinguish a duplicate from another overlapping person. Compare
 detector heads on representative source-bound footage before changing the export;
 the [Ultralytics guide](https://docs.ultralytics.com/guides/end2end-detection)
 explains head selection, and loading options cannot rebuild an exported graph.
 
-Recognition retains evidence for the same ID while SFSORT marks it temporarily lost,
-and retires it when SFSORT expires it. Missing faces, turning away and association
-margins do not clear a confirmed name. Association scores remain diagnostics;
-recognition does not veto SFSORT continuity or filter its output boxes again.
+Recognition retains evidence for the same ID while TrackTrack marks it temporarily lost,
+and retires it when TrackTrack expires it. Missing faces and turning away do not clear
+a confirmed name. Recognition does not veto TrackTrack continuity or filter its output
+boxes again.
 A genuine ID swap carries the attached name to the wrong body. A later contradictory
 face can revoke it, but another usable face may never appear. Preventing swaps is
 the tracker's job; recognition retention does not establish crowded tracking quality.
@@ -218,7 +233,7 @@ the tracker's job; recognition retention does not establish crowded tracking qua
 Short-lived CPU appearance recovery is provisional only: `Name ?` is treated as
 unknown by attendance, presence and face acquisition. It never changes tracker IDs.
 Appearance recovery is currently disabled in `config.json`; Passage is enabled.
-Neither can modify SFSORT continuity.
+Neither can modify TrackTrack continuity.
 
 Live recognition and guided enrollment share the pose runner and face crop geometry. Enrollment uses validated browser MediaPipe metadata for head-angle labels: inferred mouth points in a three-landmark crop cannot independently verify those angles. Enrollment disables the live frontal-only gate because its capture sweep includes profiles. Do not add a second learned Body ReID system to the live runtime.
 
@@ -344,8 +359,8 @@ The host clock is disciplined by the operating system, not by SmartCampus. Keep 
 
 Record the outputs already computed, without rerunning a model for diagnostics.
 Native detector rows are `[x1,y1,x2,y2,confidence,class_id]` before tracking. The one
-track list preserves every SFSORT output sent to Passage and adds face evidence
-where it exists. No consumer applies another duplicate-box filter after SFSORT. Detection
+track list preserves every TrackTrack output sent to Passage and adds face evidence
+where it exists. No consumer applies another duplicate-box filter after TrackTrack. Detection
 coordinate conversion and JSON serialization belong to the recording worker and
 run only for requested frames.
 

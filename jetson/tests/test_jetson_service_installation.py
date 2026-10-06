@@ -78,7 +78,9 @@ def test_dedicated_terminal_session_avoids_unused_desktop_background_work() -> N
     assert "bluetooth.service ModemManager.service" in installer
     assert "avahi-daemon.service avahi-daemon.socket" in installer
     assert "power-profiles-daemon.service" in installer
-    assert "mask --now packagekit.service fwupd.service" in installer
+    assert "mask --now packagekit.service" in installer
+    assert "unmask fwupd.service" in installer
+    assert "disable --now fwupd.service" in installer
     assert "NetworkManager" in installer
     assert "tailscaled" in installer
     assert "no-show-notifications true" in terminal_session
@@ -274,7 +276,7 @@ def test_deploy_uses_only_canonical_layout_and_refreshes_services_before_hardwar
     assert "$RestartClients" not in deploy
     assert "$phaseCount = 8" in deploy
     assert "pip uninstall --disable-pip-version-check --quiet --yes smartcampus-doorway" in deploy
-    assert "pip install --disable-pip-version-check --quiet --only-binary=:all: convex==0.7.0" in deploy
+    assert "pip install --disable-pip-version-check --quiet --only-binary=:all: convex==0.8.1" in deploy
     assert "pip install --disable-pip-version-check --quiet --no-build-isolation --no-deps --editable ." in deploy
     assert "check_production_runtime.py --wait-seconds 120" in deploy
     assert "check_bringup.py --concise" in deploy

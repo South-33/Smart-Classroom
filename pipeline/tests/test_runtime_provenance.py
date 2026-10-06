@@ -16,7 +16,7 @@ def test_relevant_source_change_changes_digest_but_output_does_not(tmp_path: Pat
     source = package / "recognition.py"
     source.write_text("VALUE = 1\n", encoding="utf-8")
     tracker = package / "person.yaml"
-    tracker.write_text("tracker_type: sfsort\n", encoding="utf-8")
+    tracker.write_text("tracker_type: tracktrack\n", encoding="utf-8")
     output = tmp_path / "output" / "report.json"
     output.parent.mkdir()
     output.write_text("one", encoding="utf-8")

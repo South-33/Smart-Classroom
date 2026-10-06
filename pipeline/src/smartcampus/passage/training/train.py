@@ -14,7 +14,7 @@ from .runtime_tape import LifecycleWindow, RuntimeTape, SettledEvent, lifecycle_
 from .timing import DEFAULT_CAMERA_TIMING_PROFILE, DEFAULT_TEMPORAL_PHASE_PROFILE, apply_temporal_phase, camera_pair_source_skew_ms
 
 
-DEFAULT_TRACKER = Path("pipeline/src/smartcampus/person/sfsort.yaml")
+DEFAULT_TRACKER = Path("pipeline/src/smartcampus/person/tracktrack.yaml")
 
 
 DEFAULT_SAMPLE_HZ = 10.0

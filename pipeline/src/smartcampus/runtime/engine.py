@@ -723,12 +723,11 @@ class ProductionEngine:
         self.recording_evidence = {
             "config_sha256": self.effective_config_sha256,
             "engine_sha256": sha256_file(Path(__file__)),
-            "tracking_policy": dict(self.tracker.base.trackers[0]._settings),
+            "tracking_policy": self.tracker.base.tracker_settings(),
             "perception_sources": {
                 relative: sha256_file(Path(__file__).parents[1] / relative)
                 for relative in (
-                    "person/sfsort.yaml", "person/vendor/sfsort.py",
-                    "person/sfsort_adapter.py", "person/ultralytics_batched.py",
+                    "person/tracktrack.yaml", "person/ultralytics_batched.py",
                     "person/topdown_pose.py", "person/yolo_pose_frame.py",
                     "face/pose_face_crop.py", "runtime/recognition.py",
                 )

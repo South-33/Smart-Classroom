@@ -616,7 +616,7 @@ def evaluate_installed_scene_crossing(
         "session_id": str(truth.get("session_id", "")),
         "evidence_scope": evidence_scope,
         "privacy": (
-            "camera-local SFSORT boxes/confidence, bbox-normalized pose/missingness, "
+            "camera-local TrackTrack boxes/confidence, bbox-normalized pose/missingness, "
             "association diagnostics, camera role and timing only"
         ),
         "timing": timing,

@@ -735,7 +735,7 @@ def generate_handoff_robustness_worlds(
         }:
             # Session4's first real exit exposed a distinct positive-side
             # failure: the crossing person was nearly full-frame, vanished
-            # long enough for SFSORT to retire the track, then reappeared as a
+            # long enough for TrackTrack to retire the track, then reappeared as a
             # short partial new ID immediately before the handoff. Keep this
             # subject inside the overlap corridor of the two installed camera
             # models. ``fragmented_jamb_exit`` keeps the source actor visible

@@ -149,6 +149,13 @@ Telemetry history lives at `~/.local/state/smartcampus/telemetry/engine-health.j
 
 Performance clocks and power handling are owned by the runtime performance helper and service setup. Diagnose them with `jetson diagnose`; do not duplicate clock values into new startup scripts.
 
+The deployed Orin Nano currently runs JetPack 6.2.3 / L4T 36.5.2. The in-place
+36.4.7 -> 36.5.2 maintenance update exposes the normal Orin Nano clock table on
+this flash, so production uses only clocks advertised by the active BSP/nvpmodel.
+The old Super-only 816/918/1020 MHz GPU assumptions are not production settings.
+Restoring the higher Super table requires a planned NVIDIA Super configuration
+reflash/reimage; do not emulate it with config-file or sysfs hacks.
+
 For hardware-specific checks:
 
 ```bash

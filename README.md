@@ -6,16 +6,16 @@ SmartCampus uses one camera inside a room and one outside. It tracks people in b
 
 ```text
 Inside camera  ---\
-                  +-> YOLO26n Detect -> SFSORT -> shared-frame YOLO26n-pose -> MiniFAS PAD -> AdaFace
+                  +-> YOLO26n Detect -> TrackTrack -> shared-frame YOLO26n-pose -> MiniFAS PAD -> AdaFace
 Outside camera ---/
 ```
 
 ## What it does
 
 - Tracks multiple people across two 1080p cameras at about 30 paired frames per second.
-- Uses SFSORT for ordinary same-camera continuity and a conservative CPU appearance cue for short-lived provisional recovery after rare tracker fragmentation or ambiguity.
-- Runs Passage from the existing SFSORT + pose stack without identity features or a second perception system.
-- Runs YOLO26n, SFSORT, YOLO26n-pose on the same detector-sized camera tensor, MiniFAS PAD, and AdaFace on the Jetson with TensorRT and CUDA.
+- Uses TrackTrack for ordinary same-camera physical continuity, tuned to prefer a brief missing observation over rebinding an established ID to the wrong body.
+- Runs Passage from the existing TrackTrack + pose stack without identity features or a second perception system.
+- Runs YOLO26n, TrackTrack, YOLO26n-pose on the same detector-sized camera tensor, MiniFAS PAD, and AdaFace on the Jetson with TensorRT and CUDA.
 - Keeps face recognition off the critical path. AdaFace runs when there is GPU room instead of delaying fresh camera frames.
 - Runs passive presentation-attack detection (PAD) before identity acceptance; confirmed spoof evidence blocks recognition while ambiguous or unavailable PAD evidence fails open.
 - Supports guided browser enrollment with React, Convex, shared YOLO pose crops, and AdaFace.
@@ -27,7 +27,7 @@ Outside camera ---/
 | Part | Used for |
 | --- | --- |
 | YOLO26n | Person detection |
-| SFSORT | Multi-person tracking from YOLO person boxes only |
+| TrackTrack | Multi-person tracking from YOLO person boxes only; body ReID and GMC are disabled for the fixed cameras |
 | YOLO26n-pose | Body pose and live face alignment, reusing the detector-sized camera frame |
 | MiniFASNetV2 | Passive presentation-attack detection (PAD) |
 | AdaFace IR101 | Face recognition |

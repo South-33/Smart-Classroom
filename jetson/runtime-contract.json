@@ -2,7 +2,7 @@
   "schema_version": 1,
   "machine": "aarch64",
   "python": "3.10.12",
-  "l4t_release": "36.4.7",
+  "l4t_release": "36.5.2",
   "project": {
     "distribution": "smartcampus-edge",
     "version": "1.0.0"
@@ -15,7 +15,7 @@
     "torch_version": "12.6"
   },
   "packages": {
-    "convex": "0.7.0",
+    "convex": "0.8.1",
     "lap": "0.5.13",
     "numpy": "1.26.4",
     "onnxruntime": "1.24.0",
@@ -24,7 +24,7 @@
     "tensorrt": "10.3.0",
     "torch": "2.8.0",
     "torchvision": "0.23.0",
-    "ultralytics": "8.4.87"
+    "ultralytics": "8.4.173"
   },
   "opencv": {
     "version": "4.8.0",

@@ -202,7 +202,7 @@ def test_full_frame_pose_runs_for_small_far_tracked_person() -> None:
     class Base:
         task = "detect"
         trackers = [tracker_state]
-        tracker_type = "sfsort"
+        tracker_type = "tracktrack"
         frame_rates = (30,)
         appearance_encoder = None
         detector_max_side = 640

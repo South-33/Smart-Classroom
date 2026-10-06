@@ -22,7 +22,8 @@ from typing import Any, Mapping, Sequence
 
 import numpy as np
 
-from smartcampus.person.sfsort_adapter import SFSORTTracker
+from ultralytics.engine.results import Boxes
+from ultralytics.trackers.track_tracker import TRACKTRACK, TTSTrack
 from smartcampus.person.yolo_pose_frame import PoseFrameDetections, match_pose_to_tracks
 
 from .worlds import (
@@ -94,7 +95,7 @@ class SyntheticPoseProfile:
     confidence_jitter: float = 0.14
     overlap_confidence_penalty: float = 0.18
     candidate_box_jitter_fraction: float = 0.0
-    # Semantic corruption rates are likewise not identifiable from post-SFSORT
+    # Semantic corruption rates are likewise not identifiable from post-TrackTrack
     # sidecars. Keep them disabled ordinarily and force them in named stresses.
     left_right_swap_probability: float = 0.0
     confidently_wrong_joint_probability: float = 0.0
@@ -137,7 +138,7 @@ class SyntheticPoseProfile:
 class SyntheticCadenceProfile:
     """Bounded gaps in camera updates processed by the normal stack.
 
-    Frames are skipped before pose and SFSORT so one stressor exercises tracker
+    Frames are skipped before pose and TrackTrack so one stressor exercises tracker
     continuity and PassageNet timing together. The next processed observation
     keeps its real source timestamp; no fake frame, box, or identity is added.
     The envelope is a robustness stress, not a fitted camera law.
@@ -237,7 +238,7 @@ def _actor_progress(actor: Actor, timestamp_ms: float) -> float:
 
 @dataclass(frozen=True, slots=True)
 class SyntheticDetectorArtifactProfile:
-    """Small detector-output artifacts applied before production SFSORT."""
+    """Small detector-output artifacts applied before production TrackTrack."""
 
     name: str = "forced_detector_artifacts_v1"
     duplicate_probability: float = 0.0
@@ -1047,21 +1048,25 @@ def runtime_track_replay(
 ) -> tuple[RuntimeTape, list[dict[str, Any]]]:
     """Replay synthetic detections through production tracking and pose matching.
 
-    Detector rows enter production SFSORT. Independently generated full-frame
+    Detector rows enter production TrackTrack. Independently generated full-frame
     pose candidates then enter the production one-to-one pose matcher. Synthetic
     actor identity remains in a scorer-only ledger and is never used to repair
     tracker fragments or choose a pose match.
 
     When ``retire_tracks`` is true, the synthetic camera continues with empty
-    post-roll frames until SFSORT actually expires its lost tracks. When false,
+    post-roll frames until TrackTrack actually expires its lost tracks. When false,
     live tracks at the clip boundary are explicitly censored instead of being
     treated as deaths.
     """
 
     fps = float(detection_stream["fps"])
     frame_period_ms = 1000.0 / fps
+    # Ultralytics track IDs use a process-global counter. Synthetic replay is a
+    # deterministic isolated experiment, so start each replay from the same ID
+    # state instead of leaking IDs from a previous generated world.
+    TTSTrack.reset_id()
     trackers = {
-        role: SFSORTTracker(args=tracker_args, frame_rate=round(fps))
+        role: TRACKTRACK(args=tracker_args)
         for role in cameras
     }
     pose_observer = (
@@ -1150,7 +1155,11 @@ def runtime_track_replay(
             )
 
         before = known_track_ids(role)
-        tracked = trackers[role].update(detections)
+        tracker_boxes = Boxes(
+            detections,
+            orig_shape=(int(camera.height), int(camera.width)),
+        )
+        tracked = trackers[role].update(tracker_boxes, img=None)
         after = known_track_ids(role)
         for retired_id in sorted(before - after):
             boundaries.append(
@@ -1190,7 +1199,7 @@ def runtime_track_replay(
             detection_index = int(row[7])
             if not 0 <= detection_index < len(detections):
                 raise RuntimeError(
-                    "SFSORT output detector index cannot be resolved to the synthetic observation"
+                    "TrackTrack output detector index cannot be resolved to the synthetic observation"
                 )
             local_track_id = int(row[4])
             confidence = float(row[5])
@@ -1280,7 +1289,7 @@ def runtime_track_replay(
             1,
         )
         # This is only a safety bound. The loop exits as soon as production
-        # SFSORT has no active/lost tracks. A 100% cadence-gap stress still has
+        # TrackTrack has no active/lost tracks. A 100% cadence-gap stress still has
         # enough wall time to execute every required tracker update.
         maximum_postroll_ms = max(
             5_000.0,

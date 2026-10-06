@@ -22,9 +22,11 @@ DEFAULT_OC_COUNTER_ROOT = Path("/sys/class/hwmon")
 MAX_BOARD_POWER_W = 25.0
 MAX_TEMPERATURE_C = 70.0
 GPU_PROFILE_MHZ = {
-    "balanced": 612,
-    "boosted": 816,
-    "turbo": 918,
+    # JetPack 6.2.3 / L4T 36.5.2 normal Orin Nano 8 GB flash.
+    # Super-only clocks remain benchmark options, not production defaults.
+    "balanced": 408,
+    "boosted": 510,
+    "turbo": 612,
     "maxn-gpu": 1020,
 }
 GPU_PROFILE_RANGES = {
@@ -135,16 +137,13 @@ class JetsonPerformanceLease:
                         if boosted is None
                         else (boosted.stderr.strip() or boosted.stdout.strip())
                     )
-                    logger.warning(
-                        "Jetson fixed 816 MHz GPU profile was not activated: %s",
-                        detail,
-                    )
+                    logger.warning("Jetson boosted GPU profile was not activated: %s", detail)
                     self._run("restore")
                     self.acquired = False
                     return False
                 self._boosted = True
             elif self.initial_gpu_profile == "balanced":
-                # activate() already selects the controlled 612 MHz baseline.
+                # activate() already selects the platform-derived balanced floor.
                 self._boosted = False
             elif self.initial_gpu_profile in GPU_PROFILE_MHZ:
                 boosted = self._run_gpu_set(GPU_PROFILE_MHZ[self.initial_gpu_profile])
@@ -209,12 +208,14 @@ class JetsonPerformanceLease:
                 str(value) for value in GPU_PROFILE_RANGES[self.initial_gpu_profile][:2]
             )
         )
-        cpu_label_mhz = (self.cpu_max_khz or 1_728_000) / 1000.0
+        cpu_label = (
+            f"{self.cpu_max_khz / 1000.0:.1f} MHz"
+            if self.cpu_max_khz is not None
+            else "platform-max"
+        )
         logger.info(
-            "Jetson %.1f MHz CPU max + %s MHz GPU + locked EMC inference profile active for pid %s",
-            cpu_label_mhz,
-            gpu_label,
-            self.owner_pid,
+            "Jetson %s CPU max + %s MHz GPU + locked EMC inference profile active for pid %s",
+            cpu_label, gpu_label, self.owner_pid,
         )
         return True
 
@@ -289,7 +290,7 @@ class JetsonPerformanceLease:
                         self._boosted = True
                         self._oc3_fallback_active = True
                         logger.warning(
-                            "Jetson GPU fell back to the qualified 816 MHz profile after OC3; "
+                            "Jetson GPU fell back to the boosted profile after OC3; "
                             "CPU/EMC lease remains active"
                         )
                         continue
@@ -298,7 +299,7 @@ class JetsonPerformanceLease:
                         if completed is None
                         else (completed.stderr.strip() or completed.stdout.strip())
                     )
-                    logger.error("Jetson 816 MHz OC3 fallback failed: %s", fallback_detail)
+                    logger.error("Jetson boosted-profile OC3 fallback failed: %s", fallback_detail)
                 if (
                     kind == "oc3"
                     and self.initial_gpu_profile in {"turbo", *GPU_PROFILE_RANGES}
@@ -311,7 +312,7 @@ class JetsonPerformanceLease:
                         self._boosted = False
                         self._oc3_balanced_fallback_active = True
                         logger.warning(
-                            "Jetson GPU fell back to the qualified 612 MHz profile after a second OC3; "
+                            "Jetson GPU fell back to the balanced profile after a second OC3; "
                             "CPU/EMC lease remains active"
                         )
                         continue
@@ -320,7 +321,7 @@ class JetsonPerformanceLease:
                         if completed is None
                         else (completed.stderr.strip() or completed.stdout.strip())
                     )
-                    logger.error("Jetson 612 MHz OC3 fallback failed: %s", fallback_detail)
+                    logger.error("Jetson balanced-profile OC3 fallback failed: %s", fallback_detail)
                 completed = self._restore_all()
                 if completed is not None and completed.returncode == 0:
                     self.acquired = False

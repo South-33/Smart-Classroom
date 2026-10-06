@@ -22,12 +22,6 @@ EMC_LOCK = Path("/sys/kernel/debug/bpmp/debug/clk/emc/mrq_rate_locked")
 BWMGR_HALT = Path("/sys/kernel/debug/bpmp/debug/bwmgr/bwmgr_halt")
 CPUFREQ_ROOT = Path("/sys/devices/system/cpu/cpufreq")
 CPU_GOVERNOR = "performance"
-# The Orin Nano Super advertises 1.728 GHz in the cpufreq table even while the
-# stock 25 W nvpmodel caps scaling_max_freq at 1.344 GHz.  Device A/B testing
-# showed that lifting only this reversible CPU ceiling recovers the MAXN_SUPER
-# CPU-side latency improvement. That A/B held GPU at 816 MHz and EMC at 3199 MHz;
-# GPU frequency is qualified independently.
-CPU_MAX_TARGET_KHZ = 1_728_000
 DEFAULT_STATE = Path("/run/smartcampus/performance-profile.json")
 NVP_MODEL = Path("/usr/sbin/nvpmodel")
 NVP_MODEL_ALLOWED_MODES = {0, 1, 2}
@@ -427,11 +421,10 @@ class JetsonPerformanceProfile:
                 raise RuntimeError(
                     "CPU policy topology changed during performance-profile activation"
                 )
-            self._validate_cpu_target(paths)
-        # Keep balanced/boosted as deterministic 612/816 MHz control points and
-        # as the runtime OC3 fallback. Production's qualified 918 MHz profile is
-        # selected explicitly through gpu-set rather than by changing what the
-        # legacy boost action means.
+            cpu_target = self._cpu_activation_target(paths)
+        # Derive the balanced/boosted control points from the active BSP's
+        # frequency table. Super and normal Orin Nano flashes expose different
+        # legal clocks, so production must not hard-code a flash-specific step.
         floor = (
             self._activity_gpu_floor(gpu_max)
             if boosted
@@ -444,7 +437,7 @@ class JetsonPerformanceProfile:
         self._write(EMC_RATE, emc_cap)
         if set_cpu_governors:
             for path in paths:
-                self._write(path.parent / "scaling_max_freq", str(CPU_MAX_TARGET_KHZ))
+                self._write(path.parent / "scaling_max_freq", str(cpu_target))
                 self._write(path, CPU_GOVERNOR)
 
     @staticmethod
@@ -464,7 +457,7 @@ class JetsonPerformanceProfile:
 
     @staticmethod
     def _activity_gpu_floor(gpu_max: int) -> int:
-        """Return the deterministic 816 MHz control/fallback step below the cap."""
+        """Return the deterministic boosted control/fallback step below the cap."""
         if not GPU_AVAILABLE.exists():
             return max(1, (gpu_max * 3) // 4)
         frequencies = sorted(
@@ -542,10 +535,17 @@ class JetsonPerformanceProfile:
     def _cpu_max_frequency_paths(cls) -> tuple[Path, ...]:
         return tuple(path.parent / "scaling_max_freq" for path in cls._cpu_governor_paths())
 
-    @staticmethod
-    def _validate_cpu_target(governor_paths: tuple[Path, ...]) -> None:
+    @classmethod
+    def _cpu_activation_target(cls, governor_paths: tuple[Path, ...]) -> int:
+        """Return the highest CPU step allowed by every active cpufreq policy.
+
+        JetPack updates can legitimately change the available clock table.  The
+        lease must never assume a Super-mode frequency that the currently
+        flashed nvpmodel/BSP does not expose.
+        """
         if not governor_paths:
-            return
+            return 0
+        targets: list[int] = []
         for governor_path in governor_paths:
             policy = governor_path.parent
             max_path = policy / "scaling_max_freq"
@@ -559,10 +559,14 @@ class JetsonPerformanceProfile:
                 for value in available_path.read_text(encoding="utf-8").split()
                 if value.isdigit()
             }
-            if CPU_MAX_TARGET_KHZ not in available:
+            current_max = int(cls._read(max_path))
+            eligible = [value for value in available if value <= current_max]
+            if not eligible:
                 raise RuntimeError(
-                    f"CPU target {CPU_MAX_TARGET_KHZ} kHz is unavailable for {policy}"
+                    f"No CPU frequency is allowed by the current nvpmodel for {policy}"
                 )
+            targets.append(max(eligible))
+        return min(targets)
 
     @staticmethod
     def _snapshot_cpu_governor_paths(snapshot: object) -> tuple[Path, ...]:

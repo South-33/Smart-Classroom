@@ -17,7 +17,6 @@ from .ultralytics_tracker import (
     warmup_tensorrt_detector,
 )
 from .body_pose import PoseKeypoints, estimate_pose_direction
-from .sfsort_adapter import SFSORTTracker
 from ..timing_trace import stage_marker
 from ..types import PersonTrack
 
@@ -64,7 +63,7 @@ def split_prepared_end2end_rows(
     ][: max(0, int(person_limit))]
     if person_iou is not None and len(people) > 1:
         # Low-score recovery exposes duplicate end-to-end predictions. Apply
-        # the configured detector overlap policy before they compete in SFSORT.
+        # the configured detector overlap policy before they compete in tracking.
         order = np.argsort(-people[:, 4], kind="stable")
         area = np.prod(np.maximum(people[:, 2:4] - people[:, :2], 0), axis=1)
         keep = []
@@ -118,7 +117,7 @@ def common_detector_imgsz(
 
 
 class BatchedPersonTracker:
-    """Shared YOLO inference with one SFSORT owner per camera."""
+    """Shared YOLO inference with one TrackTrack owner per camera."""
     def __init__(
         self,
         *,
@@ -217,16 +216,42 @@ class BatchedPersonTracker:
         self.forensic_trace_enabled = bool(enabled)
 
     def _configure_tracker(self) -> None:
-        if str(self._tracker_cfg.tracker_type).strip().lower() != "sfsort":
-            raise ValueError("Production tracking requires SFSORT; use pipeline/experiments/vision for comparisons")
-        self.tracker_type = "sfsort"
+        from ultralytics.trackers.track_tracker import TRACKTRACK
+
+        if str(self._tracker_cfg.tracker_type).strip().lower() != "tracktrack":
+            raise ValueError(
+                "Production tracking requires TrackTrack; "
+                "use pipeline/experiments/vision for comparisons"
+            )
+        if bool(getattr(self._tracker_cfg, "with_reid", False)):
+            raise ValueError("Production TrackTrack must keep body ReID disabled")
+        if str(getattr(self._tracker_cfg, "gmc_method", "none")).strip().lower() != "none":
+            raise ValueError("Production TrackTrack must keep GMC disabled for fixed cameras")
+        self.tracker_type = "tracktrack"
+        self._tracker_type = TRACKTRACK
 
     def _make_tracker(self, rate: int):
-        return SFSORTTracker(args=self._tracker_cfg, frame_rate=max(1, rate))
+        del rate
+        return self._tracker_type(args=self._tracker_cfg)
 
     def _update_tracker(self, tracker, boxes, frame):
-        # Pixels are not part of SFSORT's association input.
+        # Fixed-camera TrackTrack runs motion-only: no GMC and no body ReID.
         return tracker.update(boxes, img=None)
+
+    def tracker_settings(self) -> dict[str, object]:
+        """Return the canonical tracker policy for run evidence."""
+        names = (
+            "tracker_type", "track_high_thresh", "track_low_thresh",
+            "new_track_thresh", "track_buffer", "match_thresh",
+            "lost_match_thr", "iou_weight", "reid_weight", "conf_weight",
+            "angle_weight", "penalty_p", "penalty_q", "reduce_step",
+            "tai_thr", "min_track_len", "gmc_method", "with_reid", "model",
+        )
+        return {
+            name: getattr(self._tracker_cfg, name)
+            for name in names
+            if hasattr(self._tracker_cfg, name)
+        }
 
     def cuda_graph_inputs(self) -> dict[tuple[int, ...], torch.Tensor] | None:
         graphs = getattr(self, "_cuda_graphs", None)
@@ -587,7 +612,7 @@ class BatchedPersonTracker:
             decoded_records: np.ndarray | None = None
             if len(result.boxes):
                 # Decode the GPU Results box wrapper once. The same NumPy-backed
-                # Boxes object is consumed by SFSORT below; a second
+                # Boxes object is consumed by TrackTrack below; a second
                 # ``cpu().numpy()`` here was an avoidable device/host copy on
                 # every non-empty stream.
                 decoded_boxes = result.boxes.cpu().numpy()
@@ -621,15 +646,15 @@ class BatchedPersonTracker:
             has_live_state = self._tracker_has_live_state(tracker)
             stream_tracking_ms = 0.0
             if empty_scene and not has_live_state:
-                # An empty update is useful only while SFSORT has a tracked or
+                # An empty update is useful only while the tracker has a tracked or
                 # lost object to age. Avoid the CPU transfer and tracker machinery
                 # for the common empty-scene case.
                 tracked = np.empty((0, 7), dtype=np.float32)
                 pose_data = None
             else:
                 if suppress_detections:
-                    # Keep Ultralytics' ``Boxes`` wrapper: SFSORT and
-                    # BoT-SORT read its ``conf``/``cls`` attributes even when
+                    # Keep Ultralytics' Boxes wrapper because the tracker reads
+                    # conf/cls attributes even when
                     # the underlying tensor has zero rows.
                     boxes = result.boxes[:0].cpu().numpy()
                     pose_data = None

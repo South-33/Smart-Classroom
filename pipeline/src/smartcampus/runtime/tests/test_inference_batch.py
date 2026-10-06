@@ -124,6 +124,10 @@ def test_dark_stream_skips_detector_and_recognition_without_blocking_peer() -> N
 
     assert events == ["track:1:[1]", "prepare:1:10.0", "embed:1", "resolve:1"]
     assert result.tracked[0].person_tracks == []
+    assert result.tracked[0].tracker_active_ids == ()
+    assert result.tracked[0].tracker_lost_ids == ()
+    assert result.tracked[0].detection_rows is None
+    assert result.tracked[0].detection_frame_shape is None
     assert result.prepared[0].tracks == []
     assert result.snapshots[0] == []
     assert len(result.prepared[1].candidates) == 1

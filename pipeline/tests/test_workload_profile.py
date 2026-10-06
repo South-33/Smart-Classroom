@@ -702,13 +702,13 @@ def _gpu_report(
     throughput: float = 10.0,
     timed_pairs: int = 3,
 ) -> dict[str, object]:
-    clock = 612 if profile == "balanced" else 816
+    clock = 408 if profile == "balanced" else 510
     timed_snapshot = {
         "gpu_clock_mhz": clock,
         "emc_clock_mhz": 3199,
         "emc_locked": True,
         "cpu_governors": {"policy0": "performance"},
-        "cpu_max_mhz": {"policy0": 1728.0},
+        "cpu_max_mhz": {"policy0": 1497.6},
     }
     return {
         "pipeline_execution_contract": PROFILE.PRODUCTION_BATCH_EXECUTION_CONTRACT,
@@ -859,10 +859,10 @@ def test_gpu_clock_sensitivity_fails_closed_when_profile_not_reached() -> None:
 def test_gpu_clock_sensitivity_fails_closed_when_terminal_clock_drops() -> None:
     balanced = _gpu_report("balanced")
     boosted = _gpu_report("boosted")
-    boosted["gpu_profile"]["clock_mhz_at_timed_end"] = 612
+    boosted["gpu_profile"]["clock_mhz_at_timed_end"] = 408
     boosted["gpu_profile"]["reached_at_timed_end"] = False
     boosted["gpu_profile"]["timed_interval_verified"] = False
-    boosted["gpu_profile"]["timed_end"]["gpu_clock_mhz"] = 612
+    boosted["gpu_profile"]["timed_end"]["gpu_clock_mhz"] = 408
 
     evidence = PROFILE._gpu_sensitivity_evidence(balanced, boosted)
 

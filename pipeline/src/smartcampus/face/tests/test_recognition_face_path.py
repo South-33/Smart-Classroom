@@ -491,7 +491,7 @@ def test_hard_identity_survives_occlusion_unlocalized_and_face_relocalizes_it() 
     )
     overlapped = pipeline.prepare(
         frame,
-        [stationary],  # SFSORT expired the moving track.
+        [stationary],  # The tracker expired the moving track.
         frame_index=2,
         timestamp_ms=66.0,
         face_attempt_budget=0,
@@ -626,7 +626,7 @@ def test_pose_mode_harvests_locked_identity_when_recheck_is_due() -> None:
     assert candidate.track.track_id == 7
 
 
-def test_same_tracker_recovers_identity_until_sfsort_expires_it() -> None:
+def test_same_tracker_recovers_identity_until_tracker_expires_it() -> None:
     source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
     pipeline = RecognitionPipeline(default_app_config(), EnrollmentStore(), source)
     frame = np.zeros((720, 1280, 3), dtype=np.uint8)

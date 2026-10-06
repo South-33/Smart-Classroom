@@ -130,8 +130,8 @@ function Invoke-LocalSetup {
     $torchReady = (
         $LASTEXITCODE -eq 0 -and
         $torchTag.Count -eq 2 -and
-        [string]$torchTag[0] -like "2.14.0$targetTag*" -and
-        [string]$torchTag[1] -like "0.29.0$targetTag*"
+        [string]$torchTag[0] -like "2.14.1$targetTag*" -and
+        [string]$torchTag[1] -like "0.29.1$targetTag*"
     )
     if (-not $torchReady) {
         $indexUrl = if ($useGpu) { "https://download.pytorch.org/whl/cu130" } else { "https://download.pytorch.org/whl/cpu" }
@@ -141,7 +141,7 @@ function Invoke-LocalSetup {
         # below owns shared Python dependencies and avoids needless churn.
         Invoke-NativeChecked $venvPython @(
             "-m", "pip", "install", "--disable-pip-version-check", "--force-reinstall", "--no-deps",
-            "torch==2.14.0", "torchvision==0.29.0", "--index-url", $indexUrl
+            "torch==2.14.1", "torchvision==0.29.1", "--index-url", $indexUrl
         ) "$backendName PyTorch install failed"
     }
     else {

@@ -13,12 +13,12 @@
     "typecheck": "tsc --noEmit --pretty false -p convex/tsconfig.json"
   },
   "dependencies": {
-    "@aws-sdk/client-s3": "^3.1109.0",
-    "@aws-sdk/s3-request-presigner": "^3.1109.0",
-    "convex": "^1.43.0"
+    "@aws-sdk/client-s3": "^3.1146.0",
+    "@aws-sdk/s3-request-presigner": "^3.1146.0",
+    "convex": "^1.46.0"
   },
   "devDependencies": {
-    "@types/node": "^26.2.0",
+    "@types/node": "^26.6.4",
     "typescript": "^7.0.2"
   }
 }

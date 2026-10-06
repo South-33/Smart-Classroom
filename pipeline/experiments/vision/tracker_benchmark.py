@@ -25,9 +25,6 @@ SRC = ROOT / "pipeline" / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from smartcampus.person.sfsort_adapter import SFSORTTracker
-
-
 def sha256(path: Path) -> str:
     digest = hashlib.sha256()
     with path.open("rb") as handle:
@@ -71,7 +68,6 @@ def new_tracker(path: Path, fps: float):
     config = load_tracker_config(path)
     tracker_type = str(config.tracker_type).lower()
     tracker_class = {
-        "sfsort": SFSORTTracker,
         "bytetrack": BYTETracker,
         "ocsort": OCSORT,
         "tracktrack": TRACKTRACK,
@@ -125,11 +121,13 @@ def cache_detections(args: argparse.Namespace) -> int:
     manifest = json.loads(args.manifest.read_text())
     detector = manifest["detector"]
     model_path = ROOT / detector["model"]
-    sfsort_path = ROOT / "pipeline" / "src" / "smartcampus" / "person" / "sfsort.yaml"
+    tracker_path = (
+        ROOT / "pipeline" / "src" / "smartcampus" / "person" / "tracktrack.yaml"
+    )
 
     backend = BatchedPersonTracker(
         model_name=str(model_path),
-        tracker_name=str(sfsort_path),
+        tracker_name=str(tracker_path),
         confidence=float(detector["confidence_floor"]),
         detector_max_side=int(detector["max_side"]),
         detector_iou=float(detector["person_iou"]),
@@ -283,10 +281,10 @@ def replay(args: argparse.Namespace) -> int:
                 float(clip["fps"]),
             )
             capture = cv2.VideoCapture(clip["video"]["path"])
-            capture.set(
-                cv2.CAP_PROP_POS_FRAMES,
-                int(clip["start_frame"]),
-            )
+            frame_height = int(capture.get(cv2.CAP_PROP_FRAME_HEIGHT))
+            frame_width = int(capture.get(cv2.CAP_PROP_FRAME_WIDTH))
+            capture.release()
+            frame_shape = (frame_height, frame_width)
 
             tracker_ms: list[float] = []
             track_ids: set[int] = set()
@@ -295,12 +293,8 @@ def replay(args: argparse.Namespace) -> int:
             output_count = 0
 
             for frame_key, detections in clip["frames"].items():
-                ok, frame = capture.read()
-                if not ok:
-                    break
-
                 detection_count += len(detections)
-                boxes = make_boxes(detections, frame.shape[:2])
+                boxes = make_boxes(detections, frame_shape)
 
                 started = time.perf_counter()
                 tracked = tracker.update(boxes, img=None)
@@ -344,7 +338,6 @@ def replay(args: argparse.Namespace) -> int:
                     }
                 )
 
-            capture.release()
             if hasattr(tracker, "reset"):
                 tracker.reset()
 

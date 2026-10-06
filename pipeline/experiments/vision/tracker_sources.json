@@ -1,23 +1,19 @@
 {
   "schema_version": 1,
-  "note": "Qualification replay uses the repo-pinned Ultralytics 8.4.87. An exploratory 8.4.95 run produced identical SFSORT and TrackTrack records but different ByteTrack/OC-SORT records, so final comparisons use 8.4.87.",
-  "ultralytics_benchmark_version": "8.4.87",
+  "note": "Production qualification uses the repo-pinned Ultralytics 8.4.173. TrackTrack was retuned on this exact build after the dependency upgrade.",
+  "ultralytics_benchmark_version": "8.4.173",
   "trackers": {
     "bytetrack": {
       "module": "ultralytics.trackers.byte_tracker",
-      "sha256": "0d208cbd23e98eb1951943ea420be17f448252405875d64f5248fc74166a4383"
+      "sha256": "7efb1474decb1a244b4f94cd5bdf363288f6994c965d4130a2ce67164cb36590"
     },
     "ocsort": {
       "module": "ultralytics.trackers.oc_sort",
-      "sha256": "d563e5c9a36fb5ff15d35f92bae04939a2f1774baaff3e287ad15fb97d06f652"
+      "sha256": "f0753118dda372e41462d09c79f0ff52015915b336b0297a8dc2d1d1c9593ee8"
     },
     "tracktrack": {
       "module": "ultralytics.trackers.track_tracker",
-      "sha256": "19ca8edc777d44318fd44d2b8ba7fa831e1b7c52dd1bb3d4526f59298c890795"
-    },
-    "sfsort": {
-      "module": "pipeline.src.smartcampus.person.vendor.sfsort",
-      "note": "Production baseline remains the SmartCampus vendored/customized SFSORT implementation."
+      "sha256": "7cf2d435918695d330821e0f182104f4af6a34e94d72e4a68bc870c99ddd6334"
     }
   }
 }

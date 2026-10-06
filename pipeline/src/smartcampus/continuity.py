@@ -231,7 +231,7 @@ class _BodyEvidence:
 class ContinuityOwner:
     """Own anonymous physical continuity and optional soft body evidence.
 
-    SFSORT still owns observation association. This class adds only normalized
+    TrackTrack still owns observation association. This class adds only normalized
     trajectory state and a bounded missing-track memory so recognition,
     passage, and diagnostics can consume the same physical features. Optional
     body embeddings stay private here and are exposed only as soft anonymous

@@ -104,8 +104,8 @@ def test_activation_and_final_restore_are_exact(profile) -> None:
     assert _read(PROFILE.EMC_RATE) == "3199000000"
     assert _read(PROFILE.CPUFREQ_ROOT / "policy0" / "scaling_governor") == "performance"
     assert _read(PROFILE.CPUFREQ_ROOT / "policy4" / "scaling_governor") == "performance"
-    assert _read(PROFILE.CPUFREQ_ROOT / "policy0" / "scaling_max_freq") == "1728000"
-    assert _read(PROFILE.CPUFREQ_ROOT / "policy4" / "scaling_max_freq") == "1728000"
+    assert _read(PROFILE.CPUFREQ_ROOT / "policy0" / "scaling_max_freq") == "1344000"
+    assert _read(PROFILE.CPUFREQ_ROOT / "policy4" / "scaling_max_freq") == "1344000"
 
     profile.set_boost(101, enabled=True)
     assert _read(PROFILE.GPU_MIN) == "816000000"
@@ -211,21 +211,20 @@ def test_experimental_gpu_range_can_swap_and_restore_governor(profile) -> None:
     assert _read(PROFILE.GPU_MAX) == "918000000"
 
 
-def test_activation_rejects_missing_1728_cpu_step_and_rolls_back(profile) -> None:
+def test_activation_uses_highest_frequency_allowed_by_current_nvpmodel(profile) -> None:
     for policy_name in ("policy0", "policy4"):
         (PROFILE.CPUFREQ_ROOT / policy_name / "scaling_available_frequencies").write_text(
             "729600 960000 1344000\n",
             encoding="utf-8",
         )
 
-    with pytest.raises(RuntimeError, match="1728000 kHz is unavailable"):
-        profile.activate(101)
-
-    assert not profile.state_path.exists()
-    assert _read(PROFILE.GPU_MIN) == "306000000"
-    assert _read(PROFILE.GPU_MAX) == "918000000"
+    profile.activate(101)
+    assert profile.state_path.exists()
     assert _read(PROFILE.CPUFREQ_ROOT / "policy0" / "scaling_max_freq") == "1344000"
     assert _read(PROFILE.CPUFREQ_ROOT / "policy4" / "scaling_max_freq") == "1344000"
+
+    profile.restore(101)
+    assert not profile.state_path.exists()
 
 
 def test_power_mode_switch_refuses_an_active_clock_lease(profile) -> None:
