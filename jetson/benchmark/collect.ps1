@@ -35,6 +35,9 @@ else {
     $copied = Join-Path $staging $runName
 }
 foreach ($entry in $snapshot.files.PSObject.Properties) {
+    # After release, these two reports can be rebuilt from the verified source
+    # evidence. The initial copy still verifies every file before deletion.
+    if ($snapshot.released -and $entry.Name -in @("summary.json", "report.html")) { continue }
     $file = [IO.Path]::GetFullPath((Join-Path $copied $entry.Name))
     if (-not $file.StartsWith($copied + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) { throw "Collection file is outside its run" }
     if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLowerInvariant() -ne $entry.Value) { throw "Collection hash mismatch: $($entry.Name). Device evidence is retained." }
@@ -44,7 +47,7 @@ if ($copied -ne $destination) {
     [IO.Directory]::Move($copied, $destination) # Fails if another destination appeared.
     [IO.Directory]::Delete($staging) # Remove only the empty transfer directory.
 }
-if ($snapshot.released) { Write-Host "Run already collected; laptop files verified again: $destination"; return }
+if ($snapshot.released) { Write-Host "Run already collected; laptop source evidence verified again: $destination"; return }
 $released = Invoke-Collector "release" $snapshot.sha256
 $released | Set-Content (Join-Path $destination "collection.json") -Encoding utf8
 Write-Host "Collected and SHA-256 verified $(@($snapshot.files.PSObject.Properties).Count) files: $destination"
