@@ -1,0 +1,39 @@
+{
+  "date": "2026-10-08",
+  "decision": "Keep the 24-GiB floor. Use one 3-GiB working allowance: cleanup starts below 25.5 GiB and refills to 27 GiB. Check actual disk space each status poll; stop deletion if free space cannot be read.",
+  "measurement": {
+    "elapsed_seconds": 931.414900302887,
+    "video_bytes_added": 393417435,
+    "other_bytes_added": 4369921,
+    "removed_files": 0,
+    "free_before": 25393676288,
+    "free_after": 25769848832,
+    "mode_before": "background",
+    "mode_after": "background",
+    "effective_fps_after": 2.0,
+    "retention_runs_before": 2,
+    "retention_runs_after": 3,
+    "retention_last_duration_seconds": 5.24,
+    "drops_before": 0,
+    "drops_after": 0,
+    "last_error": null,
+    "total_mib_per_minute": 24.43763255354744
+  },
+  "method": "Read-only positive file growth in the recent archive window. Original source pixels and saved evidence were not manually removed. An existing periodic cleanup ran elsewhere in the archive; its net disk-space increase is not counted as negative writing.",
+  "benchmark_media_bytes": {
+    "shared_policy": 361078833,
+    "face_geometry": 371615088,
+    "preview_rate_15": 366541772,
+    "preview_quality_50": 360876877
+  },
+  "allocation_reason": "At the measured 24.4 MiB/minute, half the allowance lasts about an hour, longer than the existing 30-minute periodic interval. Cleanup took about five seconds. The default benchmark needs about 0.5 GiB; startup allows 1 GiB above the early cleanup trigger. No additional quotas or archive database.",
+  "limits": [
+    "One quiet low-light window; this is not a peak write-rate guarantee.",
+    "High-motion and continuous event scenes can consume working room faster; current disk checks and worker wakeup remain necessary.",
+    "Raw camera pairs, source clocks and anonymous observations stay with recording. Labels and saved observations stay with Passage; local review pixels are disposable.",
+    "Existing evidence priority, active-session and valid-review protection remain. Recent audits yield only below the hard floor."
+  ],
+  "deployment": {
+    "state": "not yet checked"
+  }
+}

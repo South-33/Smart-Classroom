@@ -471,6 +471,8 @@ class RecordingRetention:
         protected = {Path(path) for path in protected_paths}
         now_unix = current_time.timestamp()
         root.mkdir(parents=True, exist_ok=True)
+        # Unknown free space must never become a request to delete evidence.
+        free_bytes = int(shutil.disk_usage(root).free)
         all_sessions: list[dict[str, Any]] = []
         for session_dir, manifest in iter_recordings(root):
             retention_class = _retention_class(manifest)
@@ -522,6 +524,7 @@ class RecordingRetention:
         sessions = [item for item in all_sessions if not item["active"]]
 
         deleted: list[str] = []
+        cleanup_target = self.policy.recording_reserve_bytes + self.policy.recording_working_bytes
 
         def younger_than(item: Mapping[str, Any], minimum_age: float) -> bool:
             if minimum_age <= 0.0:
@@ -541,10 +544,6 @@ class RecordingRetention:
                 return False
             return younger_than(item, float(self.policy.validation_audit_min_retention_seconds))
 
-        try:
-            free_bytes = int(shutil.disk_usage(root).free)
-        except OSError:
-            free_bytes = 0
         def remove_session(item: Mapping[str, Any]) -> bool:
             nonlocal free_bytes
             path = Path(item["path"])
@@ -552,14 +551,12 @@ class RecordingRetention:
                 not path.exists()
                 or path in protected
                 or bool(item.get("review_lease_protected"))
+                or _review_lease_protected(path, now_unix=time.time())
             ):
                 return False
             shutil.rmtree(path, ignore_errors=False)
             deleted.append(path.name)
-            try:
-                free_bytes = int(shutil.disk_usage(root).free)
-            except OSError:
-                free_bytes += int(item["bytes"])
+            free_bytes = int(shutil.disk_usage(root).free)
             return True
 
         # Recent background helps reconstruct missed events. Its 48-hour target
@@ -587,7 +584,9 @@ class RecordingRetention:
         )
         recent_audits.sort(key=lambda item: str(item["started_at"]))
         for victim in [*ordinary, *recent_audits]:
-            if free_bytes >= self.policy.recording_reserve_bytes:
+            if free_bytes >= cleanup_target:
+                break
+            if reserve_protects_validation_audit(victim) and free_bytes >= self.policy.recording_reserve_bytes:
                 break
             remove_session(victim)
 
@@ -749,19 +748,20 @@ class AutomaticRecorder:
         self._effective_fps = 0.0
         self._last_error: str | None = None
         self._last_retention: dict[str, Any] = {}
+        self._storage: dict[str, Any] = {}
         self._retention_running = False
         self._retention_run_count = 0
         self._retention_last_duration_seconds: float | None = None
         self._retention_last_started_at: str | None = None
         self._retention_last_completed_at: str | None = None
-        self._retention_stop_event = threading.Event()
+        self._retention_wake = threading.Event()
         self._retention_thread: threading.Thread | None = None
         self._last_source_pair_at = 0.0
         self.engine_run_id: str | None = None
 
     def request_stop(self, *_args: Any) -> None:
         self.stop_event.set()
-        self._retention_stop_event.set()
+        self._retention_wake.set()
 
     def _run_retention_once(self, *, raise_on_error: bool = False) -> None:
         """Run archive maintenance without making it part of the sample clock."""
@@ -795,10 +795,12 @@ class AutomaticRecorder:
 
     def _run_retention_worker(self) -> None:
         interval = self.policy.retention_check_seconds
-        while not self._retention_stop_event.is_set():
+        while not self.stop_event.is_set():
             now = time.monotonic()
             wait_seconds = max(0.0, self.next_retention_at - now)
-            if self._retention_stop_event.wait(wait_seconds):
+            self._retention_wake.wait(wait_seconds)
+            self._retention_wake.clear()
+            if self.stop_event.is_set():
                 return
             started_at = time.monotonic()
             # Preserve the old start-to-start cadence. A slow maintenance pass
@@ -818,7 +820,7 @@ class AutomaticRecorder:
         self._retention_thread.start()
 
     def _stop_retention_worker(self) -> None:
-        self._retention_stop_event.set()
+        self.request_stop()
         thread = self._retention_thread
         if thread is not None and thread.ident is not None:
             thread.join(timeout=5.0)
@@ -929,8 +931,34 @@ class AutomaticRecorder:
         status = read_status(ipc_dir=self.ipc_dir, max_age_seconds=2.0)
         self.latest_status = status
         health = self.health_gate.evaluate(status, now=now)
-        if bool(self._last_retention.get("storage_pressure")):
-            reasons = tuple(dict.fromkeys((*health.reasons, "storage_pressure")))
+        needed_cleanup = bool(self._storage.get("cleanup_needed"))
+        try:
+            root = self.policy.root
+            disk = shutil.disk_usage(root if root.exists() else root.parent)
+            self._storage = {
+                "disk_free_bytes": int(disk.free),
+                "disk_total_bytes": int(disk.total),
+                "storage_pressure": disk.free < self.policy.recording_reserve_bytes,
+                "cleanup_needed": disk.free < (
+                    self.policy.recording_reserve_bytes + self.policy.recording_working_bytes // 2
+                ),
+            }
+            storage_reason = "storage_pressure"
+        except OSError:
+            self._storage = {
+                "disk_free_bytes": None,
+                "disk_total_bytes": None,
+                "storage_pressure": True,
+                "cleanup_needed": False,
+            }
+            storage_reason = "storage_unavailable"
+        # Disk availability is cheap and current; an archive walk may be old.
+        # Wake its existing worker once on pressure, without blocking sampling
+        # or repeatedly scanning an archive whose remaining data is protected.
+        if self._storage["cleanup_needed"] and not needed_cleanup:
+            self._retention_wake.set()
+        if self._storage["storage_pressure"]:
+            reasons = tuple(dict.fromkeys((*health.reasons, storage_reason)))
             health = RecorderHealthDecision(False, 0.0, reasons)
         self._last_health = health
         if status is None:
@@ -1919,6 +1947,7 @@ class AutomaticRecorder:
             return
         self.next_state_publish_at = now + 1.0
         retention = self._status_retention(self._last_retention or self.retention.snapshot())
+        retention.update(self._storage)
         recorder = self.recorder
         source_age_seconds = (
             None

@@ -1,6 +1,6 @@
 {
   "date": "2026-10-08",
-  "decision": "Keep the current MPEG-4 Q3 encoder pending useful-detail and whole-workload evidence. H.264 CRF28 is a candidate, not an accepted replacement.",
+  "decision": "Keep MPEG-4 Q3. The H.264 CRF28 trial saves isolated CPU but does not establish better whole-device behavior or retained detail.",
   "scope": "Isolated Jetson encoding CPU and file size; pilot active. No full-device throughput claim.",
   "reference_sources": [
     {
@@ -316,5 +316,170 @@
     "Two short source excerpts; wider temporal coverage and quality inspection are needed.",
     "A new encoder must pass interrupted-write/pair recovery and the complete device workload before acceptance.",
     "Reference source files are SHA-256 verified on the laptop, under the same recording owner. No real device footage or selected settings changed."
-  ]
+  ],
+  "detail_and_recovery": {
+    "source": "pipeline/production/recording/data/20260923_083353_8a514ddc/camera_a.mp4",
+    "start_frame": 118,
+    "frames": 48,
+    "detail": {
+      "mpeg4_q3": {
+        "standing_person": {
+          "bbox_saved_pixels": [
+            398,
+            267,
+            450,
+            331
+          ],
+          "psnr_db": 37.24617338647091
+        },
+        "small_seated_face": {
+          "bbox_saved_pixels": [
+            374,
+            313,
+            413,
+            351
+          ],
+          "psnr_db": 36.83988839167321
+        },
+        "doorway_person": {
+          "bbox_saved_pixels": [
+            803,
+            269,
+            852,
+            333
+          ],
+          "psnr_db": 37.57283279864632
+        }
+      },
+      "h264_crf28": {
+        "standing_person": {
+          "bbox_saved_pixels": [
+            398,
+            267,
+            450,
+            331
+          ],
+          "psnr_db": 35.76392928738513
+        },
+        "small_seated_face": {
+          "bbox_saved_pixels": [
+            374,
+            313,
+            413,
+            351
+          ],
+          "psnr_db": 34.877658709803704
+        },
+        "doorway_person": {
+          "bbox_saved_pixels": [
+            803,
+            269,
+            852,
+            333
+          ],
+          "psnr_db": 36.164838600604355
+        }
+      }
+    },
+    "recovery": [
+      {
+        "variant": "mpeg4_q3",
+        "fps": 2,
+        "submitted": {
+          "a": 15,
+          "b": 13
+        },
+        "decoded_before": [
+          14,
+          12
+        ],
+        "sidecar_rows_before": 11,
+        "paired_prefix": 11,
+        "decoded_after": [
+          11,
+          11
+        ],
+        "sidecar_rows_after": [
+          11,
+          11
+        ],
+        "second_recovery_preserved_prefix": true
+      },
+      {
+        "variant": "mpeg4_q3",
+        "fps": 15,
+        "submitted": {
+          "a": 112,
+          "b": 98
+        },
+        "decoded_before": [
+          105,
+          90
+        ],
+        "sidecar_rows_before": 82,
+        "paired_prefix": 82,
+        "decoded_after": [
+          82,
+          82
+        ],
+        "sidecar_rows_after": [
+          82,
+          82
+        ],
+        "second_recovery_preserved_prefix": true
+      },
+      {
+        "variant": "h264_crf28",
+        "fps": 2,
+        "submitted": {
+          "a": 15,
+          "b": 13
+        },
+        "decoded_before": [
+          12,
+          10
+        ],
+        "sidecar_rows_before": 11,
+        "paired_prefix": 10,
+        "decoded_after": [
+          10,
+          10
+        ],
+        "sidecar_rows_after": [
+          10,
+          10
+        ],
+        "second_recovery_preserved_prefix": true
+      },
+      {
+        "variant": "h264_crf28",
+        "fps": 15,
+        "submitted": {
+          "a": 112,
+          "b": 98
+        },
+        "decoded_before": [
+          105,
+          90
+        ],
+        "sidecar_rows_before": 82,
+        "paired_prefix": 82,
+        "decoded_after": [
+          82,
+          82
+        ],
+        "sidecar_rows_after": [
+          82,
+          82
+        ],
+        "second_recovery_preserved_prefix": true
+      }
+    ],
+    "limits": [
+      "Re-encoded saved pixels; no native sensor or recognition accuracy claim.",
+      "One event segment does not cover all doorway movements.",
+      "Encoder process termination is not a physical power-cut test."
+    ],
+    "visual_review": "Compared three paired crops at source frame 118, enlarged without smoothing. Person outlines remain visible; small faces are already dark/limited in the source, with more regional pixel error after H.264. This is not identity or crossing accuracy evidence."
+  }
 }

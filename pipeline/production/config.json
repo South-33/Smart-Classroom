@@ -263,6 +263,7 @@
     "validation_audit_local_utc_offset_minutes": 420,
     "validation_audit_weekdays": [1, 2, 3, 4, 5],
     "validation_audit_local_windows": ["08:00-11:00", "14:00-17:00"],
-    "recording_reserve_bytes": 25769803776
+    "recording_reserve_bytes": 25769803776,
+    "recording_working_bytes": 3221225472
   }
 }

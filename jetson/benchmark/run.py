@@ -751,14 +751,20 @@ def run(config: Path, root: Path, definition: dict) -> dict:
     (root/"service-settings.json").write_text(json.dumps(settings,indent=2))
     policy = AutomaticRecordingPolicy.from_config(config)
     free_bytes = shutil.disk_usage(root).free
+    duration = definition["warmup_seconds"] + len(definition["phases"]) * definition["phase_seconds"]
+    # Complete 230-second runs used about 0.5 GiB including traces. Allow twice
+    # that footprint, scaled with duration, above the recorder's cleanup trigger.
+    estimated_bytes = int(1024**3 * max(1.0, duration / 230.0))
+    required_free = policy.recording_reserve_bytes + policy.recording_working_bytes // 2 + estimated_bytes
     (root/"recording-preflight.json").write_text(json.dumps({
         "free_bytes":free_bytes,"reserve_bytes":policy.recording_reserve_bytes,
+        "estimated_run_bytes":estimated_bytes,"required_free_bytes":required_free,
         "settings":policy.payload(),
     },indent=2))
     if not policy.enabled:
         raise RuntimeError("Recording is disabled. A full-device benchmark needs the selected recorder enabled.")
-    if free_bytes <= policy.recording_reserve_bytes:
-        raise RuntimeError("Recording would stop below its disk reserve. Remove disposable benchmark videos before retrying; keep real recordings.")
+    if free_bytes <= required_free:
+        raise RuntimeError("The saved workload needs more recording space above the cleanup trigger. Collect disposable benchmark runs or let normal archive maintenance refill working room; keep real evidence.")
     os.environ.update(settings["engine"]["environment"])
     os.nice(settings["engine"]["nice"]-os.getpriority(os.PRIO_PROCESS, 0))
     from pipeline.production.engine import ProductionEngine, CaptureWorker

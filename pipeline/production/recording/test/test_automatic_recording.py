@@ -275,15 +275,28 @@ def test_health_gate_does_not_hide_evidence_for_engine_throughput_dips(tmp_path)
         assert decision.reasons == ()
 
 
-def test_storage_pressure_uses_existing_recorder_suspension_path(tmp_path, monkeypatch):
+@pytest.mark.parametrize("unavailable", [False, True])
+def test_storage_pressure_uses_current_disk_and_recovers_without_waiting_for_cleanup(tmp_path, monkeypatch, unavailable):
     recorder = AutomaticRecorder(
-        _policy(tmp_path / "recordings"),
+        _policy(tmp_path / "recordings", recording_reserve_bytes=100, recording_working_bytes=200),
         ipc_dir=tmp_path / "ipc",
         status_path=tmp_path / "status.json",
     )
     status = _status()
     status["engine_run_id"] = "run-a"
-    recorder._last_retention = {"storage_pressure": True}
+    recorder._last_retention = {"storage_pressure": False, "disk_free_bytes": 1000}
+    free = 50
+
+    class Disk:
+        total = 2000
+
+        @property
+        def free(self):
+            if unavailable:
+                raise OSError("disk unavailable")
+            return free
+
+    monkeypatch.setattr("pipeline.production.recording.recorder.shutil.disk_usage", lambda _path: Disk())
     monkeypatch.setattr(
         "pipeline.production.recording.recorder.read_status",
         lambda **_kwargs: status,
@@ -293,9 +306,26 @@ def test_storage_pressure_uses_existing_recorder_suspension_path(tmp_path, monke
     recorder._service_mode(10.0)
 
     assert recorder._last_health.allowed is False
-    assert recorder._last_health.reasons == ("storage_pressure",)
+    assert recorder._last_health.reasons == ("storage_unavailable" if unavailable else "storage_pressure",)
     assert recorder.mode == "suspended"
     assert recorder.current_session is None
+    assert recorder._retention_wake.is_set() == (not unavailable)
+    recorder._retention_wake.clear()
+    recorder._poll_status(10.25)
+    assert not recorder._retention_wake.is_set()
+    # Old cleanup results must not keep a now-healthy disk suspended either.
+    recorder._last_retention = {"storage_pressure": True, "disk_free_bytes": 50}
+    free, unavailable = 200, False
+    recorder._poll_status(10.5)
+    assert recorder._last_health.allowed
+    recorder._publish_state(force=True)
+    assert json.loads((tmp_path / "status.json").read_text())["retention"]["disk_free_bytes"] == 200
+    # Entering working room wakes cleanup before the protected floor is hit.
+    recorder._retention_wake.clear()
+    free = 150
+    recorder._poll_status(10.75)
+    assert recorder._last_health.allowed
+    assert recorder._retention_wake.is_set()
 
 
 def test_track_metadata_comes_from_the_exact_recording_frame(tmp_path):
@@ -691,7 +721,8 @@ def test_retention_keeps_continuous_background_without_storage_pressure(tmp_path
     assert result["pre_roll_chunk_seconds"] == 30.0
 
 
-def test_retention_prefers_background_over_older_event_evidence(tmp_path, monkeypatch):
+@pytest.mark.parametrize("working_bytes", [0, 200, None])
+def test_retention_refills_working_room_with_background_before_event_evidence(tmp_path, monkeypatch, working_bytes):
     old_event = _session(
         tmp_path,
         "old-event",
@@ -706,16 +737,23 @@ def test_retention_prefers_background_over_older_event_evidence(tmp_path, monkey
         "2026-01-02T00:00:00+00:00",
         8_000,
     )
-    retention = RecordingRetention(_policy(tmp_path, recording_reserve_bytes=1))
+    retention = RecordingRetention(_policy(tmp_path, recording_reserve_bytes=100, recording_working_bytes=working_bytes or 0))
 
     class Disk:
         total = 100_000
 
         @property
         def free(self):
-            return 0 if newer_background.exists() else 10_000
+            if working_bytes is None:
+                raise OSError("disk unavailable")
+            return (150 if working_bytes else 0) if newer_background.exists() else 400
 
     monkeypatch.setattr("pipeline.production.recording.recorder.shutil.disk_usage", lambda _path: Disk())
+    if working_bytes is None:
+        with pytest.raises(OSError, match="disk unavailable"):
+            retention.enforce()
+        assert newer_background.exists() and old_event.exists()
+        return
     result = retention.enforce()
 
     assert not newer_background.exists()
@@ -829,7 +867,8 @@ def test_retention_keeps_passage_group_context_with_its_event(tmp_path, monkeypa
     assert result["passage_evidence_count"] == 2
 
 
-def test_retention_tries_recent_validation_audit_last(tmp_path, monkeypatch):
+@pytest.mark.parametrize("working_bytes", [0, 20_000])
+def test_retention_keeps_recent_validation_audit_when_only_working_room_is_low(tmp_path, monkeypatch, working_bytes):
     audit = _session(
         tmp_path,
         "audit",
@@ -849,6 +888,7 @@ def test_retention_tries_recent_validation_audit_last(tmp_path, monkeypatch):
         _policy(
             tmp_path,
             recording_reserve_bytes=1,
+            recording_working_bytes=working_bytes,
             validation_audit_min_retention_seconds=7 * 24 * 60 * 60,
         )
     )
@@ -1065,9 +1105,10 @@ def test_retention_expires_stale_review_lease_marker(tmp_path, monkeypatch):
     assert not session.exists()
 
 
-def test_periodic_retention_runs_off_the_recorder_sampling_thread(tmp_path, monkeypatch):
+@pytest.mark.parametrize("pressure_wake", [False, True])
+def test_retention_runs_off_the_sampling_thread_on_deadline_or_pressure(tmp_path, monkeypatch, pressure_wake):
     recorder = AutomaticRecorder(
-        _policy(tmp_path / "recordings", retention_check_seconds=0.02),
+        _policy(tmp_path / "recordings", retention_check_seconds=600 if pressure_wake else 0.02),
         ipc_dir=tmp_path / "ipc",
         status_path=tmp_path / "status.json",
     )
@@ -1092,6 +1133,8 @@ def test_periodic_retention_runs_off_the_recorder_sampling_thread(tmp_path, monk
     recorder._last_retention = {"state": "ready"}
     recorder._start_retention_worker()
     try:
+        if pressure_wake:
+            recorder._retention_wake.set()
         assert started.wait(timeout=1.0)
         assert recorder._retention_running
         assert retention_threads == [recorder._retention_thread.ident]
@@ -1108,7 +1151,7 @@ def test_periodic_retention_runs_off_the_recorder_sampling_thread(tmp_path, monk
         # production start-to-start cadence, a pass that runs longer than this
         # test's 20 ms interval is immediately due again; releasing first makes
         # a second run race the shutdown assertion.
-        recorder._retention_stop_event.set()
+        recorder.request_stop()
         release.set()
         deadline = time.monotonic() + 1.0
         while recorder._retention_running and time.monotonic() < deadline:

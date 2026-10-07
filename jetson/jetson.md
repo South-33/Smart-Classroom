@@ -34,6 +34,8 @@ For read-only investigation:
 
 `health` is the normal first check. `diagnose` is the larger resource snapshot. `alignment` verifies deployed bytes. `check` is more disruptive because it temporarily restarts the engine for exclusive camera diagnostics.
 
+Benchmark startup reserves estimated output space above the recorder's early cleanup trigger. Complete default runs used about 0.5 GiB; the estimate allows 1 GiB and scales with scenario duration. It is a storage estimate, not a workload-capacity claim. Use `benchmark collect` for closed runs rather than deleting real footage to make space.
+
 Jetson actions that mutate the appliance or require stable live state are serialized by the Windows front door. A concurrent deploy, selective deploy, sync, soak, device benchmark, restart check, or Passage benchmark fails fast instead of interrupting another operation.
 
 Run `.\dev.ps1 jetson help` for the current command list instead of copying every helper into this file.

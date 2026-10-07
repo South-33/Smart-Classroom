@@ -73,6 +73,9 @@ class AutomaticRecordingPolicy:
     temperature_degrade_c: float = 65.0
     temperature_suspend_c: float = 70.0
     recording_reserve_bytes: int = 24 * GIB
+    # Working room above the floor. Cleanup starts halfway into this allowance
+    # and refills it; zero preserves floor-only cleanup for explicit policies.
+    recording_working_bytes: int = 0
     enabled: bool = True
     origins: dict[str, str] = field(default_factory=dict, compare=False)
 
