@@ -149,7 +149,7 @@ def _ensure_trace(
             f"benchmark source session mismatch for {session_id}: {resolved_session_id!r}"
         )
     replay_installed_session(
-        config_path=_REPO_ROOT / "config.json",
+        config_path=_REPO_ROOT / "pipeline/production/config.json",
         inside_video=inside_video,
         outside_video=outside_video,
         ground_truth_path=ground_truth,

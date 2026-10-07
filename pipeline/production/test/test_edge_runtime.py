@@ -51,7 +51,7 @@ from jetson.services import soak as soak_jetson_stack
 
 
 def _production_payload() -> dict:
-    path = Path(__file__).resolve().parents[3] / "config.json"
+    path = Path(__file__).resolve().parents[3] / "pipeline/production/config.json"
     return json.loads(path.read_text(encoding="utf-8"))
 
 
@@ -144,7 +144,7 @@ def test_exposure_resyncs_once_per_capture_state() -> None:
 def test_enabling_adaptive_restarts_only_inside_capture() -> None:
     events: list[object] = []
     engine = ProductionEngine(
-        config_path=Path("config.json"),
+        config_path=Path("pipeline/production/config.json"),
         registry_path=Path("registry.json"),
     )
     engine.streams = {
@@ -174,7 +174,7 @@ def test_enabling_adaptive_restarts_only_inside_capture() -> None:
 def test_enabling_adaptive_does_not_restart_outside_capture() -> None:
     events: list[object] = []
     engine = ProductionEngine(
-        config_path=Path("config.json"),
+        config_path=Path("pipeline/production/config.json"),
         registry_path=Path("registry.json"),
     )
     engine.streams = {
@@ -489,7 +489,7 @@ def test_production_config_rejects_inverted_detector_signal_hysteresis(
 
 def test_slack_scheduler_runs_only_one_ancillary_unit() -> None:
     engine = ProductionEngine(
-        config_path=Path("config.json"),
+        config_path=Path("pipeline/production/config.json"),
         registry_path=Path("registry.json"),
     )
     calls: list[str] = []
@@ -508,7 +508,7 @@ def test_slack_scheduler_runs_only_one_ancillary_unit() -> None:
 
 def test_slack_scheduler_runs_enrollment_after_face_work() -> None:
     engine = ProductionEngine(
-        config_path=Path("config.json"),
+        config_path=Path("pipeline/production/config.json"),
         registry_path=Path("registry.json"),
     )
     calls: list[str] = []
@@ -532,7 +532,7 @@ def test_slack_scheduler_runs_enrollment_after_face_work() -> None:
 
 def test_slack_scheduler_skips_adaface_when_camera_deadline_is_close() -> None:
     engine = ProductionEngine(
-        config_path=Path("config.json"),
+        config_path=Path("pipeline/production/config.json"),
         registry_path=Path("registry.json"),
     )
     calls: list[str] = []
@@ -556,7 +556,7 @@ def test_slack_scheduler_skips_adaface_when_camera_deadline_is_close() -> None:
 
 @pytest.mark.parametrize("remaining", [.011, .020])
 def test_cleared_face_is_not_starved_by_continuous_pad_work(remaining: float) -> None:
-    engine = ProductionEngine(config_path=Path("config.json"), registry_path=Path("registry.json"))
+    engine = ProductionEngine(config_path=Path("pipeline/production/config.json"), registry_path=Path("registry.json"))
     engine.face_embedder = SimpleNamespace(batch_seconds={1: .008})
     engine.anti_spoof = SimpleNamespace(batch_seconds={1: .004, 2: .006, 3: .007})
     engine.streams = {"A": SimpleNamespace(recognition=SimpleNamespace(
@@ -575,7 +575,7 @@ def test_cleared_face_is_not_starved_by_continuous_pad_work(remaining: float) ->
 
 @pytest.mark.parametrize("remaining,expected", [(.007, 1), (.010, 2), (.004, 0)])
 def test_pad_uses_measured_batch_cost_in_short_camera_slack(remaining, expected) -> None:
-    engine = ProductionEngine(config_path=Path("config.json"), registry_path=Path("registry.json"))
+    engine = ProductionEngine(config_path=Path("pipeline/production/config.json"), registry_path=Path("registry.json"))
     engine._last_anti_spoof_service_at = time.monotonic()
     engine.anti_spoof = SimpleNamespace(batch_seconds={1: .004, 2: .007})
     engine.streams = {"A": SimpleNamespace(recognition=SimpleNamespace(
@@ -591,7 +591,7 @@ def test_pad_uses_measured_batch_cost_in_short_camera_slack(remaining, expected)
 
 @pytest.mark.parametrize("remaining,expected", [(.012, 1), (.015, 2), (.008, 0)])
 def test_live_recognition_uses_measured_cost_and_smaller_batches_before_faces_pass(remaining, expected) -> None:
-    engine = ProductionEngine(config_path=Path("config.json"), registry_path=Path("registry.json"))
+    engine = ProductionEngine(config_path=Path("pipeline/production/config.json"), registry_path=Path("registry.json"))
     engine.face_embedder = SimpleNamespace(batch_seconds={1: .008, 2: .011})
     engine.streams = {"B": SimpleNamespace(recognition=SimpleNamespace(
         pending_anti_spoof_count=lambda: 0, approved_face_count=lambda: 2,
@@ -609,7 +609,7 @@ def test_live_recognition_uses_measured_cost_and_smaller_batches_before_faces_pa
 
 def test_slack_scheduler_bounds_adaface_starvation_without_queued_camera_work() -> None:
     engine = ProductionEngine(
-        config_path=Path("config.json"),
+        config_path=Path("pipeline/production/config.json"),
         registry_path=Path("registry.json"),
     )
     recognition = SimpleNamespace(
@@ -633,7 +633,7 @@ def test_slack_scheduler_bounds_adaface_starvation_without_queued_camera_work() 
 
 def test_slack_scheduler_never_forces_adaface_over_waiting_camera_frame() -> None:
     engine = ProductionEngine(
-        config_path=Path("config.json"),
+        config_path=Path("pipeline/production/config.json"),
         registry_path=Path("registry.json"),
     )
     recognition = SimpleNamespace(
@@ -653,7 +653,7 @@ def test_slack_scheduler_never_forces_adaface_over_waiting_camera_frame() -> Non
 
 @pytest.mark.parametrize("camera_waiting", [False, True])
 def test_pad_timing_spike_cannot_strand_face_work(camera_waiting: bool) -> None:
-    engine = ProductionEngine(config_path=Path("config.json"), registry_path=Path("registry.json"))
+    engine = ProductionEngine(config_path=Path("pipeline/production/config.json"), registry_path=Path("registry.json"))
     engine.anti_spoof = SimpleNamespace(batch_seconds={1: .020})
     engine.streams = {"A": SimpleNamespace(recognition=SimpleNamespace(
         pending_anti_spoof_count=lambda: 1, approved_face_count=lambda: 0,
@@ -671,7 +671,7 @@ def test_pad_timing_spike_cannot_strand_face_work(camera_waiting: bool) -> None:
 
 def test_face_presence_records_attendance_directly() -> None:
     engine = ProductionEngine(
-        config_path=Path("config.json"),
+        config_path=Path("pipeline/production/config.json"),
         registry_path=Path("registry.json"),
     )
     recorded: list[dict[str, object]] = []
@@ -1637,7 +1637,7 @@ def test_engine_can_publish_starting_status_before_config_is_loaded(
     assert status["health"]["yolo_runtime_artifact"] is None
     assert status["health"]["board_power_w"] is None
     assert status["health"]["human_pose_backend"] == "yolo_pose_frame"
-    assert status["health"]["topdown_pose_model"] == "pipeline/production/pose/models/yolo26n-pose.pt"
+    assert status["health"]["topdown_pose_model"] is None
     assert status["health"]["topdown_pose_runtime"] is None
     assert status["passage"]["enabled"] is False
 
@@ -1913,7 +1913,7 @@ def test_enrollment_embedding_request_waits_and_splits_to_fit_available_time() -
 
 @pytest.mark.parametrize("remaining,expected", [(.030, 2), (.023, 1), (.013, 0)])
 def test_enrollment_pose_admission_keeps_live_b2_and_uses_only_remaining_camera_time(remaining, expected) -> None:
-    engine = ProductionEngine(config_path=Path("config.json"), registry_path=Path("registry.json"))
+    engine = ProductionEngine(config_path=Path("pipeline/production/config.json"), registry_path=Path("registry.json"))
     engine.tracker = SimpleNamespace(pose=SimpleNamespace(batch_seconds={1: .008, 2: .013, 3: .018, 4: .023}, enrollment_prepare_seconds=.001))
     engine.scheduler = SimpleNamespace(has_nominal_slack=lambda required: required <= remaining)
     assert engine._enrollment_pose_capacity(2) == expected

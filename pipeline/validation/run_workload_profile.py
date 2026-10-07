@@ -1266,7 +1266,7 @@ def _arguments() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Profile fixed easy/hard video workloads through the production replay benchmark."
     )
-    default_config = ROOT / "config.json"
+    default_config = ROOT / "pipeline/production/config.json"
     default_output_dir = (
         ROOT
         / "output"

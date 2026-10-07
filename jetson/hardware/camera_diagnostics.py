@@ -47,7 +47,7 @@ def main() -> int:
     parser.add_argument(
         "--config",
         type=Path,
-        default=ROOT / "config.json",
+        default=ROOT / "pipeline/production/config.json",
     )
     parser.add_argument("--camera", type=int, nargs="*")
     parser.add_argument("--preview-frames", type=int, default=120)

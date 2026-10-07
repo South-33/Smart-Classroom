@@ -8,16 +8,16 @@ Use one owner for each kind of decision:
 
 | Concern | Source of truth |
 | --- | --- |
-| Production model and runtime invariants | `pipeline/production/pipeline_contract.py` |
-| Tunable application settings | `config.json` |
+| Selected models and application settings | `pipeline/production/config.json` |
+| Supported interfaces and typed settings | `pipeline/production/config.py` |
 | Jetson software boundary | `jetson/runtime-contract.json` |
 | Jetson operation and recovery | `jetson/jetson.md` |
 | Camera/exposure behavior | `pipeline/production/cameras/cameras.md` |
 | Passage work | `pipeline/passage/passage.md` |
 
-Do not copy fixed production values into new scripts or docs. Import the contract in Python, or make the deployment helper read the same canonical default.
+Read selected settings through the config loader. Model preparation, runtime and benchmarks use this loader. Compatible model names and tunable values do not need a second policy check.
 
-`operator` and `kiosk` are retired UI product names, not commands or compatibility aliases. Root `config.json` is the only production policy; target-local TensorRT artifacts are build products, not another configuration.
+`operator` and `kiosk` are retired UI product names. `pipeline/production/config.json` is the selected production policy. TensorRT engines are device build products. Paths in the config are relative to its folder.
 
 ## Production flow
 
@@ -171,7 +171,7 @@ Both YOLO TensorRT engines use FP16 and the canonical 640 export size. Detection
 
 Pose receives the detector's already-prepared GPU tensor. It must not upload, recolor, normalize, or resize the camera image again on the production path.
 
-`prepare_yolo_engine.py`, readiness checks, CUDA graph capture, and the pose runner all read the same canonical geometry from `pipeline_contract.py`. A detector engine built around a different export size is a readiness failure.
+The detector builder, readiness check, CUDA graph capture and pose runner read selected geometry from the config. Model builders live beside their stage. `jetson/deploy/prepare_models.py` calls them with the selected source and engine paths. A stale build manifest triggers a rebuild; filenames do not enforce model selection.
 
 The smaller 608 experiment regressed overlap behavior; changing production geometry needs representative evidence rather than an isolated throughput win.
 

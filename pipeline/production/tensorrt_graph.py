@@ -9,7 +9,7 @@ import numpy as np
 import torch
 
 from pipeline.production.jetson_performance import is_jetson
-from pipeline.production.pipeline_contract import CANONICAL_TOPDOWN_POSE_INPUT
+from pipeline.production.config import DEFAULT_TOPDOWN_POSE_INPUT
 
 
 def copy_to_reusable_cpu(
@@ -33,7 +33,7 @@ def _camera_shapes(engine: Any, max_batch_size: int = 2) -> tuple[tuple[int, ...
         engine.get_tensor_profile_shape("images", 0)
         if -1 in declared else (declared, declared, declared)
     )
-    width, height = CANONICAL_TOPDOWN_POSE_INPUT
+    width, height = DEFAULT_TOPDOWN_POSE_INPUT
     spatial = (3, height, width)
     if len(optimum) != 4 or any(
         not low <= size <= high

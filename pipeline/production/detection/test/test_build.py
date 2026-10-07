@@ -4,11 +4,11 @@ import json
 from pathlib import Path
 
 
-from jetson.deploy.prepare_yolo_engine import _current
+from pipeline.production.detection.build import _current
 
 
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 
 
 

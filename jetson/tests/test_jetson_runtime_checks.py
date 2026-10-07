@@ -179,7 +179,7 @@ def test_production_runtime_reports_exhausted_low_light_headroom_as_degraded() -
 def test_production_runtime_rejects_fallback_and_stale_clients() -> None:
     status = _healthy_status()
     status["health"]["topdown_pose_runtime"] = "pytorch"
-    status["streams"]["B"]["processed"]["current_2s"] = 20.0
+    status["streams"]["B"]["processed"]["current_2s"] = 0.0
     recorder = _healthy_recorder()
     recorder["mode"] = "suspended"
     recorder["health_allowed"] = False

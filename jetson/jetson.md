@@ -12,7 +12,7 @@ Connection settings live in ignored `.codex/jetson.env`; start from `jetson/env.
 .\dev.ps1 jetson health
 ```
 
-Use `deploy` for a normal production update. It syncs the production payload, validates the runtime contract, prepares required Jetson-local engines, refreshes services, and runs the production health gate.
+Use `deploy` for a normal update. It syncs the payload, builds selected device engines, refreshes services, then checks running state and deployed bytes. Full camera and environment diagnostics are separate checks. Throughput is reported, not used as a model-promotion step. The benchmark establishes performance.
 
 For a narrow change, use the owner-specific path instead of a full deploy:
 
@@ -92,7 +92,7 @@ journalctl --user -u smartcampus-recorder.service -n 100 --no-pager
 
 ## Device-local engines
 
-Deployment prepares the engines selected by `config.json` using `pipeline_contract.py`. Read [engineering](../pipeline/pipeline.md#detector-and-pose-share-one-production-geometry) for shared detector/pose geometry and timing semantics. Rebuild target-local TensorRT artifacts when their manifests are stale; do not edit manifests to bypass a mismatch.
+Deployment builds the artifacts selected by `pipeline/production/config.json`. Stage builders own their model formats. Paths are relative to the config folder. Rebuild device artifacts when their manifests are stale. Do not edit manifests to hide a mismatch.
 
 Inspect installed manifests with:
 
@@ -162,12 +162,12 @@ For hardware-specific checks:
 
 ```bash
 python jetson/hardware/check_acceleration.py
-python jetson/hardware/camera_diagnostics.py --config config.json
+python jetson/hardware/camera_diagnostics.py --config pipeline/production/config.json
 ```
 
 ## Models and enrollment
 
-Production model paths are declared by the application config and constrained by `pipeline_contract.py`. Jetson TensorRT artifacts are local build products and should be rebuilt on the target platform when their manifest is stale.
+Production model paths come from the selected config. Compatible names and thresholds can change there. Device TensorRT artifacts are build products, rebuilt when their manifests are stale.
 
 Guided enrollment uses the engine's resident pose model and AdaFace queue. Live AdaFace stays capped at B2; enrollment may use B3/B4 only when measured deadline admission says the batch fits. The current 612 MHz timing evidence is in `jetson/receipts/adaface-batching-20261007.json`.
 

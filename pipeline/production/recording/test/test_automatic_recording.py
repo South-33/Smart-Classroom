@@ -2398,11 +2398,11 @@ def test_validation_audit_output_size_environment_is_bound_as_a_pair(monkeypatch
         AutomaticRecordingPolicy.from_environment()
 
 
-def test_pre_roll_environment_defaults_are_bounded(monkeypatch):
-    monkeypatch.delenv("SMARTCAMPUS_RECORDING_BACKGROUND_CHUNK_SECONDS", raising=False)
-    monkeypatch.delenv("SMARTCAMPUS_RECORDING_PRE_ROLL_CHUNKS", raising=False)
-
-    policy = AutomaticRecordingPolicy.from_environment()
-
-    assert policy.background_chunk_seconds == 30.0
-    assert policy.pre_roll_chunks == 2
+def test_recording_selection_and_device_override_are_reported(tmp_path):
+    path = tmp_path / "selected.json"
+    path.write_text(json.dumps({"recording": {"event_fps": 12, "root": "archive"}}))
+    policy = AutomaticRecordingPolicy.from_config(path, environment={"SMARTCAMPUS_RECORDING_EVENT_FPS": "9"})
+    assert policy.event_fps == 9
+    assert policy.root == tmp_path / "archive"
+    assert policy.payload()["origins"]["event_fps"] == "environment:SMARTCAMPUS_RECORDING_EVENT_FPS"
+    assert AutomaticRecordingPolicy.from_config(path, environment={}).event_fps == 12

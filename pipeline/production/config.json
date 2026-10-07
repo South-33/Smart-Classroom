@@ -1,16 +1,27 @@
 {
   "version": 1,
   "model": {
-    "yolo_model": "pipeline/production/detection/models/yolo26n.pt",
-    "yolo_engine_path": "yolo26n.engine",
-    "tracker": "pipeline/production/tracking/tracktrack.yaml",
+    "yolo_model": "detection/models/yolo26n.pt",
+    "yolo_engine_path": "detection/models/yolo26n.engine",
+    "tracker": "tracking/tracktrack.yaml",
     "person_confidence": 0.18,
     "detector_iou": 0.78,
-    "topdown_pose_model": "pipeline/production/pose/models/yolo26n-pose.pt",
-    "topdown_pose_engine_path": "yolo26n-pose.engine",
+    "topdown_pose_model": "pose/models/yolo26n-pose.pt",
+    "topdown_pose_engine_path": "pose/models/yolo26n-pose.engine",
     "face_backend": "adaface",
-    "adaface_model_path": "pipeline/production/recognition/models/adaface_ir101_webface12m.pt",
-    "adaface_engine_path": "adaface_ir101_webface12m_fp16.engine"
+    "adaface_model_path": "recognition/models/adaface_ir101_webface12m.pt",
+    "adaface_engine_path": "recognition/models/adaface_ir101_webface12m_fp16.engine",
+    "yolo_task": "detect",
+    "detector_max_side": 640,
+    "topdown_pose_backend": "yolo_pose_frame",
+    "topdown_pose_input": [
+      640,
+      384
+    ],
+    "topdown_detect_every": 1,
+    "topdown_pose_schedule": "all",
+    "topdown_pose_cache_frames": 2,
+    "topdown_adaptive_confirm": true
   },
   "face": {
     "min_face_size": 50,
@@ -31,9 +42,9 @@
   "anti_spoof": {
     "enabled": true,
     "model": "minifas_v2",
-    "model_path": "pipeline/production/recognition/models/minifasnetv2.onnx",
+    "model_path": "recognition/models/minifasnetv2.onnx",
     "runtime": "tensorrt",
-    "engine_path": "minifasnetv2_fp16.engine",
+    "engine_path": "recognition/models/minifasnetv2_fp16.engine",
     "crop_scale": 2.7,
     "input_size": [
       80,
@@ -227,10 +238,20 @@
   },
   "passage": {
     "enabled": true,
-    "model_path": "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt"
+    "model_path": "../passage/scene_crossing_p065_frozen_direction_heads.pt"
   },
   "resources": {
     "memory_warning_mib": 1024,
     "memory_critical_mib": 512
+  },
+  "recording": {
+    "background_fps": 2,
+    "event_fps": 15,
+    "degraded_event_fps": 5,
+    "background_chunk_seconds": 30,
+    "pre_roll_chunks": 2,
+    "event_chunk_seconds": 60,
+    "event_post_roll_seconds": 10,
+    "recording_reserve_bytes": 25769803776
   }
 }

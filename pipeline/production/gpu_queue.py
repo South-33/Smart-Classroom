@@ -5,7 +5,7 @@ import threading
 import time
 from typing import Any, Callable
 
-from pipeline.production.pipeline_contract import CANONICAL_TOPDOWN_POSE_ENGINE_BATCH
+from pipeline.production.config import DEFAULT_TOPDOWN_POSE_ENGINE_BATCH
 
 
 @dataclass(slots=True)
@@ -97,7 +97,7 @@ class LowPriorityGpuQueue:
                 self._pending = None
                 self._condition.notify_all()
 
-    def process_one(self, target: Any, *, pose_runner: Any = None, pose_capacity: int = CANONICAL_TOPDOWN_POSE_ENGINE_BATCH, embedding_capacity: int = 4) -> str | None:
+    def process_one(self, target: Any, *, pose_runner: Any = None, pose_capacity: int = DEFAULT_TOPDOWN_POSE_ENGINE_BATCH, embedding_capacity: int = 4) -> str | None:
         for method, capacity in (("pose", pose_capacity), ("embed_detections_batch", embedding_capacity)):
             claim = self.claim_batch(method, capacity)
             if claim is None:
@@ -140,7 +140,7 @@ class EnrollmentEmbedderProxy:
         gpu_queue: LowPriorityGpuQueue,
         *,
         max_embedding_batch_size: int | None = None,
-        max_detection_batch_size: int = CANONICAL_TOPDOWN_POSE_ENGINE_BATCH,
+        max_detection_batch_size: int = DEFAULT_TOPDOWN_POSE_ENGINE_BATCH,
         detection_preparer: Callable[[list[Any]], Any],
         detection_finisher: Callable[[list[Any], Any, list[Any]], list[Any]],
     ) -> None:

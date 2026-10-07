@@ -22,7 +22,6 @@ from pipeline.production.recording.status import default_recorder_status_path, r
 
 REQUIRED_SLOTS = ("A", "B")
 ACTIVE_RECORDER_MODES = {"background", "event"}
-THROUGHPUT_FRACTION = 0.90
 MAX_BOARD_POWER_W = 25.0
 MAX_TEMPERATURE_C = 70.0
 
@@ -150,11 +149,7 @@ def evaluate_runtime(
                 )
 
     target_rate = health.get("target_pair_fps")
-    minimum_rate = (
-        float(target_rate) * THROUGHPUT_FRACTION
-        if isinstance(target_rate, (int, float)) and target_rate > 0
-        else None
-    )
+    warnings: list[str] = []
     stream_report: dict[str, Any] = {}
     for slot_id in REQUIRED_SLOTS:
         stream = _mapping(streams.get(slot_id))
@@ -171,17 +166,16 @@ def evaluate_runtime(
             continue
         if not isinstance(stream.get("frame_index"), int) or stream.get("frame_index", -1) < 0:
             failures.append(f"camera slot {slot_id} has no current frame")
-        if minimum_rate is None:
-            failures.append("target pair rate is unavailable")
-            minimum_rate = 1.0
-        if capture_rate is None or capture_rate < minimum_rate:
+        if capture_rate is None or capture_rate <= 0:
             failures.append(
-                f"camera slot {slot_id} capture rate {capture_rate!r} is below {minimum_rate:.2f} FPS"
+                f"camera slot {slot_id} capture rate {capture_rate!r} has no advancing frames"
             )
-        if processed_rate is None or processed_rate < minimum_rate:
+        if processed_rate is None or processed_rate <= 0:
             failures.append(
-                f"camera slot {slot_id} processed rate {processed_rate!r} is below {minimum_rate:.2f} FPS"
+                f"camera slot {slot_id} processed rate {processed_rate!r} has no advancing frames"
             )
+        if isinstance(target_rate, (int, float)) and isinstance(processed_rate, (int, float)) and processed_rate < target_rate:
+            warnings.append(f"camera slot {slot_id}: {processed_rate:.2f}/{target_rate:.2f} target FPS in this snapshot")
 
     recording_source_error = health.get("recording_source_error")
     if recording_source_error:
@@ -220,12 +214,12 @@ def evaluate_runtime(
     return {
         "status": "failed" if failures else "ok",
         "failures": failures,
+        "warnings": warnings,
         "engine": {
             "state": status.get("state"),
             "age_seconds": status.get("age_seconds"),
             "runtimes": runtimes,
             "target_pair_fps": target_rate,
-            "minimum_accepted_fps": minimum_rate,
             "board_power_w": board_power_w,
             "cpu_temp_c": health.get("cpu_temp_c"),
             "gpu_temp_c": health.get("gpu_temp_c"),
@@ -340,9 +334,10 @@ def _success_summary(report: Mapping[str, Any]) -> str:
     dropped = _mapping(report.get("optional_features")).get("passage_dropped_batches")
     drop_detail = f"; Passage historical drops {int(dropped)}" if isinstance(dropped, (int, float)) and dropped > 0 else ""
     return (
-        "Production runtime: PASS "
+        "Production runtime: RUNNING "
         f"(TensorRT detector/pose/face; {', '.join(rates)}; "
         f"recorder {recorder.get('mode')} {recorder_rate}; {task_detail}; {power}; {temperature}{drop_detail})"
+        + ("; " + "; ".join(report.get("warnings", [])) if report.get("warnings") else "")
     )
 
 

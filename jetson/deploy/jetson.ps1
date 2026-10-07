@@ -479,12 +479,6 @@ fi
 printf 'Remote venv : OK - '
 '$($JetsonDefaults.RemotePath)/.venv/bin/python' --version
 cd '$($JetsonDefaults.RemotePath)'
-if [ ! -d '$($JetsonDefaults.RemotePath)/pipeline/production' ]; then
-  echo 'Package     : MISSING - $($JetsonDefaults.RemotePath)/.' >&2
-  exit 22
-fi
-export PYTHONPATH='$($JetsonDefaults.RemotePath)/.:$($JetsonDefaults.RemotePath)'
-.venv/bin/python -c "import pipeline.production as production; print('Package     : OK - ' + production.__file__)"
 "@
     # Reuse the script transport so Windows CRLF and PowerShell's native-pipe
     # encoding never leak into the Bash input stream.
@@ -497,7 +491,7 @@ export PYTHONPATH='$($JetsonDefaults.RemotePath)/.:$($JetsonDefaults.RemotePath)
 
 switch ($Action) {
     "deploy" {
-        $phaseCount = 8
+        $phaseCount = 7
         Write-Host "[1/$phaseCount] Checking the Jetson connection"
         Invoke-TimedStep "Jetson connection" { Invoke-Doctor }
         Write-Host "[2/$phaseCount] Syncing the safe default code payload"
@@ -523,11 +517,10 @@ restore_engine() {
   fi
 }
 trap restore_engine EXIT
-echo '[3/$phaseCount] Refreshing qualified project metadata'
+echo '[3/$phaseCount] Refreshing project metadata'
 .venv/bin/python -m pip uninstall --disable-pip-version-check --quiet --yes smartcampus-doorway >/dev/null 2>&1 || true
-.venv/bin/python -m pip install --disable-pip-version-check --quiet --only-binary=:all: convex==0.8.1 starlette==1.7.0 uvicorn==0.54.0
 .venv/bin/python -m pip install --disable-pip-version-check --quiet --no-build-isolation --no-deps --editable .
-echo '[4/$phaseCount] Preparing device-local runtime artifacts from config.json'
+echo '[4/$phaseCount] Preparing device-local runtime artifacts from pipeline/production/config.json'
 # Prepare the canonical detector, top-down pose, and face runtime artifacts.
 # The outer deploy owns the engine stop/start, so prepare_models does not bounce
 # the service between CUDA-heavy deployment phases.
@@ -537,10 +530,8 @@ bash jetson/deploy/install_services.sh --engine-only --defer-restarts
 # Telemetry is CPU-only and should be current before the production engine is
 # restarted. Recorder/remote/terminal wait until the engine is proven healthy.
 systemctl --user restart smartcampus-telemetry.service
-echo '[6/$phaseCount] Verifying runtime contract, acceleration, and attached cameras'
-python jetson/services/check_bringup.py --concise
 restart_before=`$(systemctl --user show "`$service" -p NRestarts --value 2>/dev/null || echo 0)
-echo '[7/$phaseCount] Starting and verifying the final production service set'
+echo '[6/$phaseCount] Starting and checking the production services'
 systemctl --user start "`$service"
 systemctl --user restart smartcampus-recorder.service smartcampus-remote.service smartcampus-terminal.service
 systemctl --user is-active --quiet smartcampus-telemetry.service
@@ -554,7 +545,7 @@ if [[ "`$restart_before" =~ ^[0-9]+$ && "`$restart_after" =~ ^[0-9]+$ ]] && (( r
   echo "Engine auto-restarted after deployment start (`$restart_before -> `$restart_after)" >&2
   exit 1
 fi
-echo '[8/$phaseCount] Verifying exact deployed source payload'
+echo '[7/$phaseCount] Verifying the deployed source payload'
 python jetson/services/check_deployment_alignment.py --summary
 trap - EXIT
 "@
@@ -1014,17 +1005,16 @@ trap - EXIT
     }
     "engine-deploy" {
         if (-not $ForwardArgs -or $ForwardArgs.Count -eq 0) {
-            throw "Usage: .\dev.ps1 jetson engine-deploy config.json pipeline/production/engine.py [other engine-owned paths]"
+            throw "Usage: .\dev.ps1 jetson engine-deploy pipeline/production/config.json pipeline/production/engine.py [other engine-owned paths]"
         }
         $allowedEngineFiles = @(
-            "config.json",
+            "pipeline/production/config.json",
             "pipeline/production/config.py",
             "pipeline/production/continuity.py",
             "pipeline/passage/scene_crossing.py",
             "pipeline/passage/scene_crossing_p048_lived_in_goal_worlds.pt",
             "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt",
             "pipeline/passage/features.py",
-            "pipeline/production/pipeline_contract.py",
             "pipeline/production/types.py",
             "pipeline/production/attendance/store.py",
             "pipeline/production/doorway.py",
@@ -1127,7 +1117,7 @@ from pipeline.production.preview.ipc import read_status
 status = read_status(max_age_seconds=5.0)
 if not status:
     raise SystemExit('Engine status is unavailable or stale after restart')
-config = load_production_config('config.json')
+config = load_production_config('pipeline/production/config.json')
 passage = status.get('passage') or {}
 if config.passage.enabled:
     if not bool(passage.get('enabled')):

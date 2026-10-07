@@ -80,8 +80,8 @@ else
   echo "WARNING: passwordless sudo unavailable; system service trim and the Jetson performance helper were not refreshed" >&2
 fi
 
-if [[ ! -f "$repo_root/config.json" ]]; then
-  echo "Tracked production config is missing: $repo_root/config.json" >&2
+if [[ ! -f "$repo_root/pipeline/production/config.json" ]]; then
+  echo "Tracked production config is missing: $repo_root/pipeline/production/config.json" >&2
   exit 4
 fi
 
@@ -97,7 +97,7 @@ cat >"$bin_dir/smartcampus-engine" <<EOF
 set -euo pipefail
 cd $(printf '%q' "$repo_root")
 export PYTHONPATH=$(printf '%q' "$repo_root/.:$repo_root")
-exec $(printf '%q' "$python") -m pipeline.production.run --config config.json
+exec $(printf '%q' "$python") -m pipeline.production.run --config pipeline/production/config.json
 EOF
 
 cat >"$bin_dir/smartcampus-recorder" <<EOF
@@ -158,42 +158,8 @@ chmod 0755 \
   "$bin_dir/smartcampus-remote" \
   "$bin_dir/smartcampus-terminal"
 
-if [[ ! -f "$settings_dir/recorder.env" ]]; then
-  cat >"$settings_dir/recorder.env" <<'EOF'
-SMARTCAMPUS_RECORDING_ENABLED=1
-SMARTCAMPUS_RECORDING_BACKGROUND_FPS=2
-SMARTCAMPUS_RECORDING_EVENT_FPS=15
-SMARTCAMPUS_RECORDING_DEGRADED_EVENT_FPS=5
-SMARTCAMPUS_RECORDING_BACKGROUND_CHUNK_SECONDS=30
-SMARTCAMPUS_RECORDING_PRE_ROLL_CHUNKS=2
-SMARTCAMPUS_RECORDING_EVENT_CHUNK_SECONDS=60
-SMARTCAMPUS_RECORDING_POST_ROLL_SECONDS=10
-SMARTCAMPUS_RECORDING_RETENTION_CHECK_SECONDS=1800
-SMARTCAMPUS_RECORDING_RESERVE_GIB=24
-EOF
-fi
-# Migrate only the old shipped defaults; preserve deliberate local overrides.
-sed -i \
-  -e 's/^SMARTCAMPUS_RECORDING_EVENT_FPS=10$/SMARTCAMPUS_RECORDING_EVENT_FPS=15/' \
-  -e 's/^SMARTCAMPUS_RECORDING_EVENT_FPS=20$/SMARTCAMPUS_RECORDING_EVENT_FPS=15/' \
-  -e 's/^SMARTCAMPUS_RECORDING_EVENT_FPS=16$/SMARTCAMPUS_RECORDING_EVENT_FPS=15/' \
-  -e 's/^SMARTCAMPUS_RECORDING_BACKGROUND_CHUNK_SECONDS=300$/SMARTCAMPUS_RECORDING_BACKGROUND_CHUNK_SECONDS=30/' \
-  -e 's/^SMARTCAMPUS_RECORDING_RETENTION_CHECK_SECONDS=300$/SMARTCAMPUS_RECORDING_RETENTION_CHECK_SECONDS=1800/' \
-  -e '/^SMARTCAMPUS_RECORDING_ROOT=/d' \
-  -e '/^SMARTCAMPUS_RECORDING_BACKGROUND_GIB=/d' \
-  -e '/^SMARTCAMPUS_RECORDING_CONTEXT_GIB=/d' \
-  -e '/^SMARTCAMPUS_RECORDING_EVENT_GIB=/d' \
-  -e '/^SMARTCAMPUS_RECORDING_MIN_FREE_GIB=/d' \
-  "$settings_dir/recorder.env"
-if ! grep -q '^SMARTCAMPUS_RECORDING_RESERVE_GIB=' "$settings_dir/recorder.env"; then
-  printf '%s\n' 'SMARTCAMPUS_RECORDING_RESERVE_GIB=24' >>"$settings_dir/recorder.env"
-fi
-if ! grep -q '^SMARTCAMPUS_RECORDING_EVENT_CHUNK_SECONDS=' "$settings_dir/recorder.env"; then
-  printf '%s\n' 'SMARTCAMPUS_RECORDING_EVENT_CHUNK_SECONDS=60' >>"$settings_dir/recorder.env"
-fi
-if ! grep -q '^SMARTCAMPUS_RECORDING_PRE_ROLL_CHUNKS=' "$settings_dir/recorder.env"; then
-  printf '%s\n' 'SMARTCAMPUS_RECORDING_PRE_ROLL_CHUNKS=2' >>"$settings_dir/recorder.env"
-fi
+# Recording policy lives in pipeline/production/config.json.
+# Existing device overrides are read and reported without numeric rewrites.
 
 if [[ ! -f "$settings_dir/remote.env" ]]; then
   cat >"$settings_dir/remote.env" <<'EOF'

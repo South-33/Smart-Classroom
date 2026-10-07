@@ -15,7 +15,7 @@ from typing import Any, BinaryIO, Mapping, Sequence
 import cv2
 
 from pipeline.production.pose.body_pose import COCO_SKELETON
-from pipeline.production.recording.recorder import default_automatic_recordings_dir
+from pipeline.production.recording.policy import default_automatic_recordings_dir
 from pipeline.production.recording.status import read_recorder_status
 from pipeline.production.recording.writer import load_manifest, update_recording_metadata
 from pipeline.production.recording.sidecars import open_jsonl_binary, open_jsonl_text

@@ -14,12 +14,15 @@ import time
 import torch
 
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 SRC = ROOT / "."
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
-DEFAULT_MODEL = ROOT / "pipeline/production/recognition/models/adaface_ir101_webface12m.pt"
-DEFAULT_ENGINE = ROOT / "adaface_ir101_webface12m_fp16.engine"
+from pipeline.production.config import PRODUCTION_CONFIG_PATH, load_production_config
+
+_SELECTED = load_production_config(PRODUCTION_CONFIG_PATH).app.model
+DEFAULT_MODEL = Path(_SELECTED.adaface_model_path)
+DEFAULT_ENGINE = Path(_SELECTED.adaface_engine_path)
 MAX_BATCH = 4
 
 

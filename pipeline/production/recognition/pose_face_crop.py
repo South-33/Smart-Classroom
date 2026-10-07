@@ -13,7 +13,7 @@ import numpy as np
 from pipeline.production.config import FaceConfig
 from pipeline.production.pose.pose import estimate_face_pose
 from pipeline.production.types import PersonTrack
-from pipeline.production.pipeline_contract import CANONICAL_TOPDOWN_POSE_ENGINE_BATCH
+from pipeline.production.config import DEFAULT_TOPDOWN_POSE_ENGINE_BATCH
 from pipeline.production.utils import clamp_box
 from pipeline.production.recognition.face_diagnostics import measure_face_crop
 from pipeline.production.recognition.adaface_embedder import _FaceDetection, AdaFaceEmbedder
@@ -536,7 +536,7 @@ def pose_face_detection(
 class PoseEnrollmentDetector:
     """CPU preparation/alignment around the engine's existing pose runner."""
 
-    max_detection_batch_size = CANONICAL_TOPDOWN_POSE_ENGINE_BATCH
+    max_detection_batch_size = DEFAULT_TOPDOWN_POSE_ENGINE_BATCH
 
     def __init__(self, pose_runner, face_config: FaceConfig, calibration: PoseFaceCalibration, *, person_confidence: float) -> None:
         self.input_size = pose_runner.input_size

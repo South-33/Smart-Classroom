@@ -64,7 +64,7 @@ def source_bindings(
 
     smartcampus = root / "pipeline/production"
     if scored_runtime_only:
-        roots = (smartcampus / "passage", smartcampus / "person")
+        roots = (root / "pipeline/passage", smartcampus / "tracking", smartcampus / "detection")
         paths = {
             path
             for source_root in roots
@@ -72,7 +72,7 @@ def source_bindings(
             for path in source_root.rglob("*")
             if path.is_file()
             and path.suffix in {".py", ".yaml", ".yml"}
-            and "tests" not in path.relative_to(source_root).parts
+            and not set(path.relative_to(source_root).parts) & {"test", "tests", "experiment", "output", "tmp", "data", "__pycache__"}
         }
         shared_types = smartcampus / "types.py"
         if shared_types.is_file():
@@ -80,12 +80,13 @@ def source_bindings(
     else:
         paths = {
             path
-            for path in smartcampus.rglob("*")
+            for source_root in (smartcampus, root / "pipeline/passage")
+            for path in source_root.rglob("*")
             if path.is_file()
             and path.suffix in {".py", ".yaml", ".yml"}
-            and "tests" not in path.relative_to(smartcampus).parts
+            and not set(path.relative_to(source_root).parts) & {"test", "tests", "experiment", "output", "tmp", "data", "__pycache__"}
         }
-        paths.update(root / name for name in ("config.json", "dev.ps1"))
+        paths.update(root / name for name in ("pipeline/production/config.json", "dev.ps1"))
     return {
         path.relative_to(root).as_posix(): sha256_file(path)
         for path in sorted(paths | {

@@ -11,7 +11,7 @@ import cv2
 
 from pipeline.production.config import load_production_config
 from pipeline.production.detection.prepare import prepare_detector_frame_for_shape
-from pipeline.production.pipeline_contract import CANONICAL_TOPDOWN_POSE_INPUT
+from pipeline.production.config import DEFAULT_TOPDOWN_POSE_INPUT
 from pipeline.production.backends import create_person_tracker
 from pipeline.production.types import PersonTrack
 from pipeline.production.recording.publish import tracker_lifecycle_snapshot
@@ -24,8 +24,8 @@ from pipeline.passage.training.source_binding import sha256_file
 
 CAMERA_ROLES = {"A": "inside", "B": "outside"}
 REPLAY_DETECTOR_SHAPE = (
-    CANONICAL_TOPDOWN_POSE_INPUT[1],
-    CANONICAL_TOPDOWN_POSE_INPUT[0],
+    DEFAULT_TOPDOWN_POSE_INPUT[1],
+    DEFAULT_TOPDOWN_POSE_INPUT[0],
 )
 
 
@@ -676,7 +676,7 @@ def main(argv: Sequence[str] | None = None) -> None:
             "and preserve anonymous TrackTrack lifecycle evidence."
         ),
     )
-    parser.add_argument("--config", type=Path, default=Path("config.json"))
+    parser.add_argument("--config", type=Path, default=Path("pipeline/production/config.json"))
     parser.add_argument(
         "--session",
         type=Path,

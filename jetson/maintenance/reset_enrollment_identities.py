@@ -27,12 +27,12 @@ from pipeline.production.recognition.hosted_enrollment import (
     _hosted_enrollment_env,
 )  # noqa: E402
 from pipeline.production.recognition.identity import EnrollmentRegistry  # noqa: E402
-from pipeline.production.pipeline_contract import CANONICAL_ADAFACE_MODEL_SOURCE  # noqa: E402
+from pipeline.production.config import DEFAULT_ADAFACE_MODEL_SOURCE  # noqa: E402
 
 
-DEFAULT_CONFIG = ROOT_DIR / "config.json"
+DEFAULT_CONFIG = ROOT_DIR / "pipeline/production/config.json"
 DEFAULT_REGISTRY = ROOT_DIR / "data" / "runtime" / "enrollment_registry.json"
-DEFAULT_MODEL = ROOT_DIR / CANONICAL_ADAFACE_MODEL_SOURCE
+DEFAULT_MODEL = ROOT_DIR / DEFAULT_ADAFACE_MODEL_SOURCE
 CONFIRMATION = "DELETE_ALL_IDENTITIES"
 
 

@@ -12,7 +12,7 @@ powershell -ExecutionPolicy Bypass -File jetson\deploy\jetson_exec.ps1 -Command 
 cd ~/SmartCampus
 .venv/bin/python - <<'PY'
 from pipeline.production.config import load_production_config
-print(load_production_config("config.json").version)
+print(load_production_config("pipeline/production/config.json").version)
 PY
 '@
 

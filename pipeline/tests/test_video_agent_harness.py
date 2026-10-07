@@ -921,7 +921,8 @@ def test_saved_recorded_observations_benchmark_after_pixels_are_deleted(tmp_path
     assert frozen[11]["tracks"]["A"]["tracks"][0]["track_association"]["cost"] == .1
     audit = audit_installed_suite(manifest_path=manifest)
     assert audit["errors"] == []
-    model_path = Path(json.loads(Path("config.json").read_text())["passage"]["model_path"])
+    from pipeline.production.config import load_production_config, PRODUCTION_CONFIG_PATH
+    model_path = Path(load_production_config(PRODUCTION_CONFIG_PATH).passage.model_path)
     result = evaluate_installed_scene_crossing(
         trace_dir=observations, ground_truth_path=Path(row["ground_truth"]),
         model_path=model_path)

@@ -45,6 +45,7 @@ include = ["pipeline*", "jetson*", "classroom*", "ui.dashboard*"]
 namespaces = false
 
 [tool.setuptools.package-data]
+"pipeline.production" = ["config.json"]
 "pipeline.passage" = ["*.pt"]
 "pipeline.production.tracking" = ["*.yaml"]
 "pipeline.production.detection" = ["models/*.pt"]

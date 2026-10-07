@@ -2462,7 +2462,7 @@ def _benchmark_parser(subparsers: Any) -> None:
         "benchmark",
         help="Measure synthetic cost curves using the real production implementations.",
     )
-    default_config = Path("config.json")
+    default_config = Path("pipeline/production/config.json")
     parser.add_argument("--config", type=Path, default=default_config)
     parser.add_argument("--cpu-max-khz", type=int, default=1_497_600)
     parser.add_argument(
@@ -2538,7 +2538,7 @@ def _scenario_parser(subparsers: Any) -> None:
         "scenario",
         help="Benchmark one synthetic full-frame scene serially and with minimal CPU/GPU overlap.",
     )
-    default_config = Path("config.json")
+    default_config = Path("pipeline/production/config.json")
     parser.add_argument("--config", type=Path, default=default_config)
     parser.add_argument("--cpu-max-khz", type=int, default=1_497_600)
     parser.add_argument(

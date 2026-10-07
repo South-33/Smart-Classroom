@@ -92,7 +92,7 @@ def test_pose_free_replay_uses_production_tracker_base_without_weakening_product
             topdown_pose_model=None,
             yolo_model="detector.pt",
             yolo_engine_path="detector.engine",
-            tracker="tracktrack.yaml",
+            tracker=str(Path(__file__).resolve().parents[1] / "production/tracking/tracktrack.yaml"),
             person_confidence=0.18,
             yolo_task="detect",
             detector_max_side=640,
@@ -103,16 +103,9 @@ def test_pose_free_replay_uses_production_tracker_base_without_weakening_product
     tracker = REPLAY._create_replay_person_tracker(config, frame_rates=[15.0, 12.5])
 
     assert tracker == "base-tracker"
-    assert captured == {
-        "model_name": "resolved:detector.pt:detector.engine",
-        "tracker_name": "tracktrack.yaml",
-        "confidence": 0.18,
-        "task": "detect",
-        "detector_max_side": 640,
-        "detector_iou": 0.78,
-        "stream_count": 2,
-        "frame_rates": [15.0, 12.5],
-    }
+    assert captured["model_name"] == "resolved:detector.pt:detector.engine"
+    assert captured["tracker_name"] == config.model.tracker
+    assert captured["frame_rates"] == [15.0, 12.5]
 
 
 

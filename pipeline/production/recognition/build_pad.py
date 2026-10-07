@@ -11,9 +11,12 @@ import tempfile
 import time
 
 
-ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_MODEL = ROOT / "pipeline/production/recognition/models/minifasnetv2.onnx"
-DEFAULT_ENGINE = ROOT / "minifasnetv2_fp16.engine"
+ROOT = Path(__file__).resolve().parents[3]
+from pipeline.production.config import PRODUCTION_CONFIG_PATH, load_production_config
+
+_SELECTED = load_production_config(PRODUCTION_CONFIG_PATH).anti_spoof
+DEFAULT_MODEL = Path(_SELECTED.model_path)
+DEFAULT_ENGINE = Path(_SELECTED.engine_path)
 MAX_BATCH = 6
 
 

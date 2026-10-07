@@ -7,9 +7,9 @@ from typing import Any, Sequence
 
 import numpy as np
 
-from pipeline.production.pipeline_contract import (
-    CANONICAL_TOPDOWN_POSE_INPUT,
-    CANONICAL_TOPDOWN_POSE_ENGINE_BATCH,
+from pipeline.production.config import (
+    DEFAULT_TOPDOWN_POSE_INPUT,
+    DEFAULT_TOPDOWN_POSE_ENGINE_BATCH,
 )
 
 from pipeline.production.pose.body_pose import PoseKeypoints
@@ -155,7 +155,7 @@ class YoloPoseFrameRunner:
         self,
         model_path: str | Path,
         *,
-        input_size: tuple[int, int] = CANONICAL_TOPDOWN_POSE_INPUT,
+        input_size: tuple[int, int] = DEFAULT_TOPDOWN_POSE_INPUT,
         shared_graph_inputs: dict[tuple[int, ...], Any] | None = None,
     ) -> None:
         try:
@@ -193,7 +193,7 @@ class YoloPoseFrameRunner:
         self._cuda_graphs = YoloCudaGraphs.for_backend(
             self.model.predictor.model,
             shared_inputs=shared_graph_inputs,
-            max_batch_size=CANONICAL_TOPDOWN_POSE_ENGINE_BATCH,
+            max_batch_size=DEFAULT_TOPDOWN_POSE_ENGINE_BATCH,
         )
         if self._cuda_graphs is not None:
             # Measure the installed device once, using the buffers and graphs

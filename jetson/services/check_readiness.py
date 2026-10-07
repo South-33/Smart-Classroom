@@ -18,18 +18,18 @@ for path in (ROOT_DIR, SRC_DIR):
         sys.path.insert(0, str(path))
 
 from pipeline.production.logging_config import preload_onnxruntime  # noqa: E402
-from pipeline.production.pipeline_contract import (
-    CANONICAL_ADAFACE_MODEL_SOURCE,
-    CANONICAL_DETECTOR_ENGINE,
-    CANONICAL_DETECTOR_NMS,
-    CANONICAL_DETECTOR_SOURCE,
-    CANONICAL_YOLO_TASK,
-    CANONICAL_TOPDOWN_POSE_ENGINE,
-    CANONICAL_TOPDOWN_POSE_ENGINE_BATCH,
-    CANONICAL_TOPDOWN_POSE_MODEL_SOURCE,
-    CANONICAL_YOLO_ENGINE_BATCH,
-    CANONICAL_YOLO_ENGINE_DYNAMIC,
-    CANONICAL_YOLO_EXPORT_IMGSZ,
+from pipeline.production.config import (
+    DEFAULT_ADAFACE_MODEL_SOURCE,
+    PRODUCTION_CONFIG_PATH,
+    load_production_config,
+    DEFAULT_DETECTOR_NMS,
+    DEFAULT_DETECTOR_SOURCE,
+    DEFAULT_YOLO_TASK,
+    DEFAULT_TOPDOWN_POSE_ENGINE,
+    DEFAULT_TOPDOWN_POSE_ENGINE_BATCH,
+    DEFAULT_TOPDOWN_POSE_MODEL_SOURCE,
+    DEFAULT_YOLO_ENGINE_BATCH,
+    DEFAULT_YOLO_EXPORT_IMGSZ,
 )
 
 
@@ -139,12 +139,12 @@ def _yolo_engine_file_info(path: Path, *, task: str) -> dict[str, Any]:
         return info
     expected = {
         "task": task,
-        "imgsz": CANONICAL_YOLO_EXPORT_IMGSZ,
-        "batch": CANONICAL_TOPDOWN_POSE_ENGINE_BATCH if task == "pose" else CANONICAL_YOLO_ENGINE_BATCH,
-        "dynamic": CANONICAL_YOLO_ENGINE_DYNAMIC,
+        "imgsz": DEFAULT_YOLO_EXPORT_IMGSZ,
+        "batch": DEFAULT_TOPDOWN_POSE_ENGINE_BATCH if task == "pose" else DEFAULT_YOLO_ENGINE_BATCH,
+        "dynamic": True,
     }
-    if task == CANONICAL_YOLO_TASK:
-        expected["nms"] = CANONICAL_DETECTOR_NMS
+    if task == DEFAULT_YOLO_TASK:
+        expected["nms"] = DEFAULT_DETECTOR_NMS
     info["manifest"] = {
         key: manifest.get(key)
         for key in ("task", "imgsz", "batch", "dynamic", "nms", "precision")
@@ -154,12 +154,13 @@ def _yolo_engine_file_info(path: Path, *, task: str) -> dict[str, Any]:
 
 
 def _model_file_info() -> dict[str, Any]:
+    selected = load_production_config(PRODUCTION_CONFIG_PATH).app.model
     paths = {
-        "canonical_yolo_detect": ROOT_DIR / CANONICAL_DETECTOR_SOURCE,
-        "canonical_yolo_detect_engine": ROOT_DIR / CANONICAL_DETECTOR_ENGINE,
-        "canonical_yolo_pose": ROOT_DIR / CANONICAL_TOPDOWN_POSE_MODEL_SOURCE,
-        "canonical_yolo_pose_engine": ROOT_DIR / CANONICAL_TOPDOWN_POSE_ENGINE,
-        "adaface_ir101_webface12m": ROOT_DIR / CANONICAL_ADAFACE_MODEL_SOURCE,
+        "canonical_yolo_detect": ROOT_DIR / DEFAULT_DETECTOR_SOURCE,
+        "canonical_yolo_detect_engine": Path(selected.yolo_engine_path),
+        "canonical_yolo_pose": ROOT_DIR / DEFAULT_TOPDOWN_POSE_MODEL_SOURCE,
+        "canonical_yolo_pose_engine": ROOT_DIR / DEFAULT_TOPDOWN_POSE_ENGINE,
+        "adaface_ir101_webface12m": ROOT_DIR / DEFAULT_ADAFACE_MODEL_SOURCE,
     }
     info = {
         name: {

@@ -6,21 +6,34 @@ from pathlib import Path
 from typing import Any, Mapping
 
 from pipeline.production.recognition.enrollment_pose_targets import BACKEND_VERTICAL_PITCH_MIN_DEG
-from pipeline.production.pipeline_contract import (
-    CANONICAL_DETECTOR_MAX_SIDE,
-    CANONICAL_DETECTOR_SOURCE,
-    CANONICAL_FACE_PATH_MODE,
-    CANONICAL_TOPDOWN_ADAPTIVE_CONFIRM,
-    CANONICAL_TOPDOWN_DETECT_EVERY,
-    CANONICAL_TOPDOWN_POSE_BACKEND,
-    CANONICAL_TOPDOWN_POSE_CACHE_FRAMES,
-    CANONICAL_TOPDOWN_POSE_ENGINE,
-    CANONICAL_TOPDOWN_POSE_INPUT,
-    CANONICAL_TOPDOWN_POSE_MODEL_SOURCE,
-    CANONICAL_TOPDOWN_POSE_SCHEDULE,
-    CANONICAL_TRACKER_CONFIG,
-    CANONICAL_YOLO_TASK,
-)
+# The selected model defaults come from the same policy used at startup.
+PRODUCTION_CONFIG_PATH = Path(__file__).with_name("config.json")
+_SELECTED_POLICY = json.loads(PRODUCTION_CONFIG_PATH.read_text(encoding="utf-8"))
+_SELECTED_MODEL = _SELECTED_POLICY["model"]
+
+
+def _selected_path(section: str, name: str) -> str:
+    return str((PRODUCTION_CONFIG_PATH.parent / _SELECTED_POLICY[section][name]).resolve())
+
+
+DEFAULT_DETECTOR_MAX_SIDE = _SELECTED_MODEL["detector_max_side"]
+DEFAULT_DETECTOR_SOURCE = _selected_path("model", "yolo_model")
+DEFAULT_YOLO_TASK = _SELECTED_MODEL["yolo_task"]
+DEFAULT_TRACKER_CONFIG = _selected_path("model", "tracker")
+DEFAULT_TOPDOWN_POSE_BACKEND = _SELECTED_MODEL["topdown_pose_backend"]
+DEFAULT_TOPDOWN_POSE_MODEL_SOURCE = _selected_path("model", "topdown_pose_model")
+DEFAULT_TOPDOWN_POSE_ENGINE = _selected_path("model", "topdown_pose_engine_path")
+DEFAULT_TOPDOWN_POSE_INPUT = tuple(_SELECTED_MODEL["topdown_pose_input"])
+DEFAULT_TOPDOWN_DETECT_EVERY = _SELECTED_MODEL["topdown_detect_every"]
+DEFAULT_TOPDOWN_POSE_SCHEDULE = _SELECTED_MODEL["topdown_pose_schedule"]
+DEFAULT_TOPDOWN_POSE_CACHE_FRAMES = _SELECTED_MODEL["topdown_pose_cache_frames"]
+DEFAULT_TOPDOWN_ADAPTIVE_CONFIRM = _SELECTED_MODEL["topdown_adaptive_confirm"]
+DEFAULT_FACE_PATH_MODE = _SELECTED_POLICY["recognition"]["face_path_mode"]
+DEFAULT_ADAFACE_MODEL_SOURCE = _selected_path("model", "adaface_model_path")
+DEFAULT_DETECTOR_NMS = False
+DEFAULT_YOLO_EXPORT_IMGSZ = _SELECTED_MODEL["detector_max_side"]
+DEFAULT_YOLO_ENGINE_BATCH = 2
+DEFAULT_TOPDOWN_POSE_ENGINE_BATCH = 4
 
 
 DEFAULT_CAMERA_BACKEND_ORDER = ("MSMF", "DEFAULT", "DSHOW")
@@ -35,21 +48,21 @@ DEFAULT_CAMERA_PREFERRED_FPS = (30.0, 25.0, 20.0, 15.0)
 
 @dataclass(slots=True)
 class ModelConfig:
-    yolo_model: str = CANONICAL_DETECTOR_SOURCE
+    yolo_model: str = DEFAULT_DETECTOR_SOURCE
     yolo_engine_path: str | None = None
-    yolo_task: str = CANONICAL_YOLO_TASK
-    tracker: str = CANONICAL_TRACKER_CONFIG
+    yolo_task: str = DEFAULT_YOLO_TASK
+    tracker: str = DEFAULT_TRACKER_CONFIG
     person_confidence: float = 0.18
     detector_iou: float = 0.78
-    detector_max_side: int = CANONICAL_DETECTOR_MAX_SIDE
-    topdown_pose_backend: str = CANONICAL_TOPDOWN_POSE_BACKEND
-    topdown_pose_model: str | None = CANONICAL_TOPDOWN_POSE_MODEL_SOURCE
-    topdown_pose_engine_path: str | None = CANONICAL_TOPDOWN_POSE_ENGINE
-    topdown_pose_input: tuple[int, int] = CANONICAL_TOPDOWN_POSE_INPUT
-    topdown_detect_every: int = CANONICAL_TOPDOWN_DETECT_EVERY
-    topdown_pose_schedule: str = CANONICAL_TOPDOWN_POSE_SCHEDULE
-    topdown_pose_cache_frames: int = CANONICAL_TOPDOWN_POSE_CACHE_FRAMES
-    topdown_adaptive_confirm: bool = CANONICAL_TOPDOWN_ADAPTIVE_CONFIRM
+    detector_max_side: int = DEFAULT_DETECTOR_MAX_SIDE
+    topdown_pose_backend: str = DEFAULT_TOPDOWN_POSE_BACKEND
+    topdown_pose_model: str | None = DEFAULT_TOPDOWN_POSE_MODEL_SOURCE
+    topdown_pose_engine_path: str | None = DEFAULT_TOPDOWN_POSE_ENGINE
+    topdown_pose_input: tuple[int, int] = DEFAULT_TOPDOWN_POSE_INPUT
+    topdown_detect_every: int = DEFAULT_TOPDOWN_DETECT_EVERY
+    topdown_pose_schedule: str = DEFAULT_TOPDOWN_POSE_SCHEDULE
+    topdown_pose_cache_frames: int = DEFAULT_TOPDOWN_POSE_CACHE_FRAMES
+    topdown_adaptive_confirm: bool = DEFAULT_TOPDOWN_ADAPTIVE_CONFIRM
     face_backend: str = "adaface"
     adaface_model_path: str | None = None
     adaface_engine_path: str | None = None
@@ -562,10 +575,7 @@ def _validate(config: AppConfig) -> None:
         raise ValueError("model.detector_iou must be in (0, 1]")
     if model.detector_max_side < 32:
         raise ValueError("model.detector_max_side must be >= 32")
-    # Generic config loading remains able to read historical/research pose
-    # backends. Production startup applies the stricter canonical contract
-    # before importing model code, so keeping these readers here does not make
-    # them production-capable.
+    # Historical readers may inspect retired backends; live startup uses the implemented runner.
     if model.topdown_pose_backend not in {"rtmpose", "yolo_pose_frame"}:
         raise ValueError(
             "model.topdown_pose_backend must be 'rtmpose' or 'yolo_pose_frame'"
@@ -681,6 +691,7 @@ PRODUCTION_SECTIONS = frozenset(
         "enrollment",
         "passage",
         "resources",
+        "recording",
     }
 )
 
@@ -696,7 +707,7 @@ class EnginePolicy:
 
 @dataclass(frozen=True, slots=True)
 class RecognitionPolicy:
-    face_path_mode: str = CANONICAL_FACE_PATH_MODE
+    face_path_mode: str = DEFAULT_FACE_PATH_MODE
     pose_calibration_path: str | None = None
     pose_min_keypoint_confidence: float = 0.45
     pose_min_eye_span_ratio: float = 0.025
@@ -704,9 +715,9 @@ class RecognitionPolicy:
     pose_max_calibration_disagreement_ratio: float | None = None
 
     def __post_init__(self) -> None:
-        if self.face_path_mode != CANONICAL_FACE_PATH_MODE:
+        if self.face_path_mode != "pose":
             raise ValueError(
-                f"recognition.face_path_mode must be {CANONICAL_FACE_PATH_MODE!r}"
+                "the live recognizer supports recognition.face_path_mode='pose'"
             )
         if not 0.0 < self.pose_min_keypoint_confidence <= 1.0:
             raise ValueError("recognition pose keypoint confidence must be in (0, 1]")
@@ -876,7 +887,7 @@ def load_production_config(path: str | Path) -> ProductionConfig:
 
     recognition_policy = RecognitionPolicy(
         face_path_mode=str(
-            recognition.get("face_path_mode", CANONICAL_FACE_PATH_MODE)
+            recognition.get("face_path_mode", DEFAULT_FACE_PATH_MODE)
         ).strip().lower(),
         pose_calibration_path=_optional_config_path(
             config_path,
@@ -1014,3 +1025,29 @@ def load_production_config(path: str | Path) -> ProductionConfig:
 def _optional_config_path(config_path: Path, value: object) -> str | None:
     raw = "" if value is None else str(value).strip()
     return None if not raw else str((config_path.parent / raw).resolve())
+
+
+def check_production_config(path: str | Path = PRODUCTION_CONFIG_PATH) -> ProductionConfig:
+    """Read the selected policy and check interfaces used by the live engine."""
+    config = load_production_config(path)
+    if config.app.model.yolo_task != "detect":
+        raise ValueError("the live engine requires a detect model")
+    if config.app.model.topdown_pose_backend != "yolo_pose_frame":
+        raise ValueError("the live engine supports topdown_pose_backend='yolo_pose_frame'")
+    return config
+
+
+def main() -> int:
+    import argparse
+    from dataclasses import asdict
+
+    parser = argparse.ArgumentParser(description="Show the resolved production settings.")
+    parser.add_argument("--config", type=Path, default=PRODUCTION_CONFIG_PATH)
+    args = parser.parse_args()
+    config = check_production_config(args.config)
+    print(json.dumps(asdict(config), indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

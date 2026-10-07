@@ -126,6 +126,7 @@ function Test-SyncSourceAllowed {
     if ($WithGit -and ($path -eq ".git" -or $path.StartsWith(".git/"))) { return $true }
     if ($WithModels) {
         if ($path.StartsWith("pipeline/production/detection/models/")) { return $true }
+        if ($path.StartsWith("pipeline/production/pose/models/")) { return $true }
         if ($path.StartsWith("pipeline/production/recognition/models/")) { return $true }
         if (-not $path.Contains("/") -and $path -match '\.(engine|onnx|pt)$') { return $true }
     }

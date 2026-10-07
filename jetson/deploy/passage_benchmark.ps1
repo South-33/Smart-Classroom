@@ -114,7 +114,7 @@ try {
             pipeline/passage `
             pipeline/validation/reconstructions `
             $preparedRelative `
-            config.json `
+            pipeline/production/config.json `
             dev.ps1 `
             @extraModel
         if ($LASTEXITCODE -ne 0) {

@@ -394,7 +394,7 @@ function Invoke-Doctor {
         }
     }
 
-    foreach ($path in @("config.json", "ui\web\package.json", "backend\package.json", "jetson\deploy\jetson.ps1")) {
+    foreach ($path in @("pipeline/production/config.json", "ui\web\package.json", "backend\package.json", "jetson\deploy\jetson.ps1")) {
         if (-not (Test-Path -LiteralPath (Join-Path $repoRoot $path))) {
             $failures.Add("required project file is missing: $path")
         }
@@ -544,7 +544,7 @@ try {
         "doctor" { Invoke-Doctor }
         "check" {
             Require-VenvPython
-            Invoke-NativeChecked $venvPython @("-m", "pipeline.production.pipeline_contract", "--config", "config.json") "Pipeline contract check failed"
+            Invoke-NativeChecked $venvPython @("-m", "pipeline.production.config", "--config", "pipeline/production/config.json") "Production settings are invalid"
         }
         "validate" {
             $validationAction = if ($ActionArgs.Count) { $ActionArgs[0].ToLowerInvariant() } else { "help" }
@@ -584,8 +584,8 @@ try {
             $jetsonAction = if ($ActionArgs.Count) { [string]$ActionArgs[0] } else { "help" }
             if ($jetsonAction.ToLowerInvariant() -in @("deploy", "engine-deploy")) {
                 Require-VenvPython
-                $contractArgs = @("-m", "pipeline.production.pipeline_contract", "--config", "config.json")
-                Invoke-NativeChecked $venvPython $contractArgs "Refusing Jetson deployment because the pipeline contract is not deployable"
+                $configArgs = @("-m", "pipeline.production.config", "--config", "pipeline/production/config.json")
+                Invoke-NativeChecked $venvPython $configArgs "Production settings are invalid"
             }
             $jetson = Join-Path $repoRoot "jetson\deploy\jetson.ps1"
             & $jetson @ActionArgs

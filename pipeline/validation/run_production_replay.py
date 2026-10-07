@@ -58,7 +58,6 @@ from pipeline.production.config import (
     load_config,
     preferred_runtime_artifact,
 )
-from pipeline.production.pipeline_contract import tracker_config_matches_contract  # noqa: E402
 from pipeline.production.inference_batch import (
     DEFERRED_ANTI_SPOOF_BATCH_SIZE,
     DEFERRED_RECOGNITION_BATCH_SIZE,
@@ -1812,7 +1811,10 @@ def _create_replay_person_tracker(
     detector/tracker base without pretending that configuration is deployable.
     """
 
-    if not tracker_config_matches_contract(config.model.tracker):
+    import yaml
+
+    tracker_kind = yaml.safe_load(Path(config.model.tracker).read_text())["tracker_type"]
+    if tracker_kind != "tracktrack":
         # Alternate associations belong to an explicit offline experiment.
         from pipeline.experiments.vision.tracker_comparison import ComparisonPersonTracker
         from pipeline.production.backends import attach_pose

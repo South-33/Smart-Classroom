@@ -18,7 +18,7 @@ from pipeline.production.recognition.adaface_net import build_model
 from pipeline.production.config import FaceConfig
 from pipeline.production.timing_trace import stage_marker
 from pipeline.production.jetson_performance import is_jetson
-from pipeline.production.pipeline_contract import CANONICAL_ADAFACE_MODEL_SOURCE
+from pipeline.production.config import DEFAULT_ADAFACE_MODEL_SOURCE
 from pipeline.production.types import FaceObservation
 
 
@@ -41,7 +41,7 @@ class _FaceDetection:
 
 
 ADAFACE_MODEL_URL = "https://huggingface.co/minchul/cvlface_adaface_ir101_webface12m/resolve/main/pretrained_model/model.pt"
-DEFAULT_ADAFACE_MODEL_PATH = Path(__file__).resolve().parents[3] / CANONICAL_ADAFACE_MODEL_SOURCE
+DEFAULT_ADAFACE_MODEL_PATH = Path(__file__).resolve().parents[3] / DEFAULT_ADAFACE_MODEL_SOURCE
 # The active CVLFace IR101 checkpoints publish ``color_space: RGB``.  Capture,
 # OpenCV crops remain BGR; conversion happens once at this
 # model boundary so persisted embeddings follow the checkpoint contract.

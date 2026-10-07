@@ -18,7 +18,7 @@ from pipeline.production.detection.prepare import (
 )
 from pipeline.production.pose.body_pose import PoseKeypoints, estimate_pose_direction
 from pipeline.production.timing_trace import stage_marker
-from pipeline.production.pipeline_contract import CANONICAL_DETECTOR_NMS
+from pipeline.production.config import DEFAULT_DETECTOR_NMS
 from pipeline.production.types import PersonTrack
 
 
@@ -253,7 +253,7 @@ class BatchedPersonTracker:
             "verbose": False,
         }
         if task == "detect":
-            predict_kwargs["nms"] = CANONICAL_DETECTOR_NMS
+            predict_kwargs["nms"] = DEFAULT_DETECTOR_NMS
         if self.detector_iou is not None:
             predict_kwargs["iou"] = float(self.detector_iou)
         if imgsz is not None:

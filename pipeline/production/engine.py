@@ -60,12 +60,11 @@ from pipeline.production.config import AppConfig
 from pipeline.production.recognition.identity import EnrollmentRegistry
 from pipeline.production.recognition.pose_face_crop import pose_face_geometry
 from pipeline.production.jetson_performance import JetsonPerformanceLease
-from pipeline.production.pipeline_contract import (
-    CANONICAL_FACE_PATH_MODE,
-    CANONICAL_TOPDOWN_POSE_BACKEND,
-    CANONICAL_TOPDOWN_POSE_MODEL_SOURCE,
-    CANONICAL_YOLO_TASK,
-    CANONICAL_TOPDOWN_POSE_ENGINE_BATCH,
+from pipeline.production.config import (
+    DEFAULT_FACE_PATH_MODE,
+    DEFAULT_TOPDOWN_POSE_BACKEND,
+    DEFAULT_YOLO_TASK,
+    DEFAULT_TOPDOWN_POSE_ENGINE_BATCH,
 )
 from pipeline.production.preview.ipc import default_ipc_dir, remove_ipc_files, write_status
 from pipeline.production.system_resources import (
@@ -1580,7 +1579,7 @@ class ProductionEngine:
             for stream in self.streams.values()
         ):
             return 0
-        for batch in range(CANONICAL_TOPDOWN_POSE_ENGINE_BATCH, camera_count, -1):
+        for batch in range(DEFAULT_TOPDOWN_POSE_ENGINE_BATCH, camera_count, -1):
             seconds = self.tracker.pose.batch_seconds.get(batch)
             required = None if seconds is None else seconds + self.tracker.pose.enrollment_prepare_seconds + self._pose_tail_seconds
             if required is not None and self.scheduler.has_nominal_slack(required):
@@ -1670,7 +1669,7 @@ class ProductionEngine:
         assert self._status_metric_cache is not None
         model_config = None if self.config is None else self.config.model
         configured_pose_backend = (
-            CANONICAL_TOPDOWN_POSE_BACKEND
+            DEFAULT_TOPDOWN_POSE_BACKEND
             if model_config is None
             else model_config.topdown_pose_backend
         )
@@ -1743,7 +1742,7 @@ class ProductionEngine:
             "pipeline_execution_contract": PRODUCTION_BATCH_EXECUTION_CONTRACT,
             "model_batch_contract": self.model_batch_contract,
             "last_model_batch_input": model_batch_input,
-            "yolo_task": CANONICAL_YOLO_TASK if model_config is None else model_config.yolo_task,
+            "yolo_task": DEFAULT_YOLO_TASK if model_config is None else model_config.yolo_task,
             "yolo_model": None if model_config is None else model_config.yolo_model,
             "yolo_runtime": (
                 None
@@ -1765,7 +1764,7 @@ class ProductionEngine:
                 )
             ),
             "topdown_pose_model": (
-                CANONICAL_TOPDOWN_POSE_MODEL_SOURCE
+                None
                 if model_config is None
                 else model_config.topdown_pose_model
             ),
@@ -1782,7 +1781,7 @@ class ProductionEngine:
             "effective_config_sha256": self.effective_config_sha256,
             "recording_evidence": self.recording_evidence,
             "face_path_mode": (
-                CANONICAL_FACE_PATH_MODE
+                DEFAULT_FACE_PATH_MODE
                 if self.production_config is None
                 else self.production_config.recognition.face_path_mode
             ),
@@ -1849,7 +1848,7 @@ class ProductionEngine:
             "enrollment_pose_batch_max": (
                 None
                 if self.tracker is None
-                else CANONICAL_TOPDOWN_POSE_ENGINE_BATCH
+                else DEFAULT_TOPDOWN_POSE_ENGINE_BATCH
             ),
             "enrollment_pose_artifact": (
                 None

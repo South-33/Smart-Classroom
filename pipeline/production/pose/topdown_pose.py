@@ -9,7 +9,7 @@ import numpy as np
 from pipeline.production.tracking.tracker import BatchedTrackResult, BatchedPersonTracker
 from pipeline.production.pose.body_pose import PoseKeypoints, estimate_pose_direction
 from pipeline.production.types import PersonTrack
-from pipeline.production.pipeline_contract import CANONICAL_TOPDOWN_POSE_ENGINE_BATCH
+from pipeline.production.config import DEFAULT_TOPDOWN_POSE_ENGINE_BATCH
 
 
 @dataclass(slots=True)
@@ -211,7 +211,7 @@ class PoseEnricher:
                     "pose",
                     self.enrollment_pose_capacity(len(pose_output_indices))
                     if self.enrollment_pose_capacity is not None
-                    else CANONICAL_TOPDOWN_POSE_ENGINE_BATCH - len(pose_output_indices)
+                    else DEFAULT_TOPDOWN_POSE_ENGINE_BATCH - len(pose_output_indices)
                 )
                 if self.enrollment_gpu_queue is not None
                 else None

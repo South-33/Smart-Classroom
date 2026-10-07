@@ -18,6 +18,11 @@ from uuid import uuid4
 
 import cv2
 
+from pipeline.production.recording.policy import (
+    AutomaticRecordingPolicy,
+    _validation_audit_window_bounds,
+)
+
 from pipeline.production.doorway import PASSAGE_CONTACT_PAIR_SECONDS
 from pipeline.production.preview.ipc import default_ipc_dir, read_status
 from pipeline.production.recording.ipc import (
@@ -243,218 +248,21 @@ def _append_jsonl_durable(path: Path, payload: Mapping[str, Any]) -> None:
         os.fsync(handle.fileno())
 
 
-def _bool_env(name: str, default: bool) -> bool:
-    value = os.environ.get(name)
-    if value is None:
-        return default
-    return value.strip().lower() not in {"0", "false", "no", "off"}
 
 
-def _float_env(name: str, default: float) -> float:
-    value = os.environ.get(name)
-    return default if value in (None, "") else float(value)
 
 
-def _int_env(name: str, default: int) -> int:
-    value = os.environ.get(name)
-    return default if value in (None, "") else int(value)
 
 
-def default_automatic_recordings_dir() -> Path:
-    return Path(__file__).resolve().parents[3] / "output" / "automatic_recordings"
 
 
-def _validation_audit_weekdays_env(name: str) -> tuple[int, ...]:
-    raw = os.environ.get(name, "").strip()
-    if not raw:
-        return ()
-    try:
-        values = tuple(sorted({int(part.strip()) for part in raw.split(",") if part.strip()}))
-    except ValueError as exc:
-        raise ValueError(f"{name} must contain comma-separated ISO weekdays 1..7") from exc
-    if not values or any(value < 1 or value > 7 for value in values):
-        raise ValueError(f"{name} must contain comma-separated ISO weekdays 1..7")
-    return values
 
 
-def _validation_audit_clock_seconds(value: str, *, allow_24: bool = False) -> int:
-    parts = str(value).strip().split(":")
-    if len(parts) != 2:
-        raise ValueError(f"invalid validation-audit local clock {value!r}; expected HH:MM")
-    try:
-        hour, minute = (int(part) for part in parts)
-    except ValueError as exc:
-        raise ValueError(f"invalid validation-audit local clock {value!r}; expected HH:MM") from exc
-    if allow_24 and hour == 24 and minute == 0:
-        return 24 * 60 * 60
-    if hour < 0 or hour > 23 or minute < 0 or minute > 59:
-        raise ValueError(f"invalid validation-audit local clock {value!r}; expected HH:MM")
-    return hour * 60 * 60 + minute * 60
 
 
-def _validation_audit_window_bounds(value: str) -> tuple[int, int]:
-    parts = str(value).strip().split("-")
-    if len(parts) != 2:
-        raise ValueError(
-            f"invalid validation-audit local window {value!r}; expected HH:MM-HH:MM"
-        )
-    start = _validation_audit_clock_seconds(parts[0])
-    end = _validation_audit_clock_seconds(parts[1], allow_24=True)
-    if end <= start:
-        raise ValueError(
-            f"validation-audit local window must end after it starts on the same day: {value!r}"
-        )
-    return start, end
 
 
-def _validation_audit_windows_env(name: str) -> tuple[str, ...]:
-    raw = os.environ.get(name, "").strip()
-    if not raw:
-        return ()
-    values = tuple(part.strip() for part in raw.split(",") if part.strip())
-    for value in values:
-        _validation_audit_window_bounds(value)
-    return values
 
-@dataclass(frozen=True, slots=True)
-class AutomaticRecordingPolicy:
-    root: Path
-    background_fps: float = 2.0
-    event_fps: float = 15.0
-    degraded_event_fps: float = 5.0
-    background_chunk_seconds: float = 30.0
-    pre_roll_chunks: int = 2
-    event_chunk_seconds: float = 60.0
-    event_post_roll_seconds: float = 10.0
-    validation_audit_interval_seconds: float = 900.0
-    validation_audit_duration_seconds: float = 60.0
-    validation_audit_jitter_seconds: float = 300.0
-    validation_audit_min_retention_seconds: float = 7 * 24 * 60 * 60
-    validation_audit_require_passage_input_usable: bool = False
-    validation_audit_output_width: int = 0
-    validation_audit_output_height: int = 0
-    # Optional predeclared local-time sampling scope. ISO weekdays are 1=Mon
-    # through 7=Sun. Empty weekdays means every day; empty windows means all
-    # day. A fixed UTC offset is intentional for this installed-camera site so
-    # the acquisition claim does not depend on host timezone configuration.
-    validation_audit_local_utc_offset_minutes: int = 0
-    validation_audit_weekdays: tuple[int, ...] = ()
-    validation_audit_local_windows: tuple[str, ...] = ()
-    status_poll_seconds: float = 0.25
-    retention_check_seconds: float = 1800.0
-    health_suspend_seconds: float = 30.0
-    temperature_degrade_c: float = 65.0
-    temperature_suspend_c: float = 70.0
-    recording_reserve_bytes: int = 24 * GIB
-    enabled: bool = True
-
-    def __post_init__(self) -> None:
-        width = int(self.validation_audit_output_width)
-        height = int(self.validation_audit_output_height)
-        if (width == 0) != (height == 0):
-            raise ValueError(
-                "validation audit output width and height must both be zero or both be set"
-            )
-        if width < 0 or height < 0:
-            raise ValueError("validation audit output dimensions cannot be negative")
-        offset = int(self.validation_audit_local_utc_offset_minutes)
-        if offset < -12 * 60 or offset > 14 * 60:
-            raise ValueError("validation audit local UTC offset must be between -720 and +840 minutes")
-        weekdays = tuple(int(value) for value in self.validation_audit_weekdays)
-        if len(set(weekdays)) != len(weekdays) or any(value < 1 or value > 7 for value in weekdays):
-            raise ValueError("validation audit weekdays must be unique ISO weekdays 1..7")
-        for window in self.validation_audit_local_windows:
-            _validation_audit_window_bounds(window)
-        if int(self.pre_roll_chunks) < 1:
-            raise ValueError("pre-roll chunks must be at least one")
-
-    @classmethod
-    def from_environment(cls) -> "AutomaticRecordingPolicy":
-        audit_interval = max(
-            0.0,
-            _float_env("SMARTCAMPUS_RECORDING_VALIDATION_AUDIT_INTERVAL_SECONDS", 900.0),
-        )
-        audit_duration = max(
-            0.0,
-            _float_env("SMARTCAMPUS_RECORDING_VALIDATION_AUDIT_DURATION_SECONDS", 60.0),
-        )
-        return cls(
-            root=default_automatic_recordings_dir(),
-            background_fps=max(0.2, _float_env("SMARTCAMPUS_RECORDING_BACKGROUND_FPS", 2.0)),
-            event_fps=max(1.0, _float_env("SMARTCAMPUS_RECORDING_EVENT_FPS", 15.0)),
-            degraded_event_fps=max(
-                1.0,
-                _float_env("SMARTCAMPUS_RECORDING_DEGRADED_EVENT_FPS", 5.0),
-            ),
-            background_chunk_seconds=max(
-                10.0,
-                _float_env("SMARTCAMPUS_RECORDING_BACKGROUND_CHUNK_SECONDS", 30.0),
-            ),
-            pre_roll_chunks=max(
-                1,
-                _int_env("SMARTCAMPUS_RECORDING_PRE_ROLL_CHUNKS", 2),
-            ),
-            event_chunk_seconds=max(
-                30.0,
-                _float_env("SMARTCAMPUS_RECORDING_EVENT_CHUNK_SECONDS", 60.0),
-            ),
-            event_post_roll_seconds=max(
-                0.0,
-                _float_env("SMARTCAMPUS_RECORDING_POST_ROLL_SECONDS", 10.0),
-            ),
-            validation_audit_interval_seconds=audit_interval,
-            validation_audit_duration_seconds=audit_duration,
-            validation_audit_jitter_seconds=min(
-                max(
-                    0.0,
-                    _float_env("SMARTCAMPUS_RECORDING_VALIDATION_AUDIT_JITTER_SECONDS", 300.0),
-                ),
-                max(0.0, audit_interval - audit_duration - 1.0),
-            ),
-            validation_audit_min_retention_seconds=max(
-                0.0,
-                _float_env(
-                    "SMARTCAMPUS_RECORDING_VALIDATION_AUDIT_MIN_RETENTION_SECONDS",
-                    7 * 24 * 60 * 60,
-                ),
-            ),
-            validation_audit_require_passage_input_usable=_bool_env(
-                "SMARTCAMPUS_RECORDING_VALIDATION_AUDIT_REQUIRE_PASSAGE_INPUT_USABLE",
-                False,
-            ),
-            validation_audit_output_width=_int_env(
-                "SMARTCAMPUS_RECORDING_VALIDATION_AUDIT_OUTPUT_WIDTH", 0
-            ),
-            validation_audit_output_height=_int_env(
-                "SMARTCAMPUS_RECORDING_VALIDATION_AUDIT_OUTPUT_HEIGHT", 0
-            ),
-            validation_audit_local_utc_offset_minutes=_int_env(
-                "SMARTCAMPUS_RECORDING_VALIDATION_AUDIT_LOCAL_UTC_OFFSET_MINUTES", 0
-            ),
-            validation_audit_weekdays=_validation_audit_weekdays_env(
-                "SMARTCAMPUS_RECORDING_VALIDATION_AUDIT_WEEKDAYS"
-            ),
-            validation_audit_local_windows=_validation_audit_windows_env(
-                "SMARTCAMPUS_RECORDING_VALIDATION_AUDIT_LOCAL_WINDOWS"
-            ),
-            status_poll_seconds=max(
-                0.1,
-                _float_env("SMARTCAMPUS_RECORDING_STATUS_POLL_SECONDS", 0.25),
-            ),
-            retention_check_seconds=max(
-                30.0,
-                _float_env("SMARTCAMPUS_RECORDING_RETENTION_CHECK_SECONDS", 1800.0),
-            ),
-            health_suspend_seconds=max(
-                5.0,
-                _float_env("SMARTCAMPUS_RECORDING_HEALTH_SUSPEND_SECONDS", 30.0),
-            ),
-            recording_reserve_bytes=max(
-                0,
-                _int_env("SMARTCAMPUS_RECORDING_RESERVE_GIB", 24) * GIB,
-            ),
-            enabled=_bool_env("SMARTCAMPUS_RECORDING_ENABLED", True),
-        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -2124,6 +1932,7 @@ class AutomaticRecorder:
             "updated_at": _utc_now(),
             "mode": self.mode if mode is None else mode,
             "effective_fps": round(self._effective_fps, 3),
+            "settings": self.policy.payload(),
             "health_allowed": self._last_health.allowed,
             "health_reasons": list(self._last_health.reasons),
             "session": None if self.current_session is None else self.current_session.name,

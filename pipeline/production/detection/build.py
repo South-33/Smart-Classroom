@@ -17,18 +17,18 @@ warnings.filterwarnings(
 )
 
 
-ROOT_DIR = Path(__file__).resolve().parents[2]
+ROOT_DIR = Path(__file__).resolve().parents[3]
 SRC_DIR = ROOT_DIR / "."
 if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
-from pipeline.production.pipeline_contract import (
-    CANONICAL_DETECTOR_SOURCE,
-    CANONICAL_DETECTOR_NMS,
-    CANONICAL_YOLO_EXPORT_IMGSZ,
-    CANONICAL_YOLO_TASK,
-    CANONICAL_YOLO_ENGINE_BATCH,
-    CANONICAL_TOPDOWN_POSE_ENGINE_BATCH,
+from pipeline.production.config import (
+    DEFAULT_DETECTOR_SOURCE,
+    DEFAULT_DETECTOR_NMS,
+    DEFAULT_YOLO_EXPORT_IMGSZ,
+    DEFAULT_YOLO_TASK,
+    DEFAULT_YOLO_ENGINE_BATCH,
+    DEFAULT_TOPDOWN_POSE_ENGINE_BATCH,
 )
 
 
@@ -63,7 +63,7 @@ def _manifest(args: argparse.Namespace, model_path: Path) -> dict[str, Any]:
         "imgsz": int(args.imgsz),
         "batch": int(args.batch),
         "dynamic": bool(args.dynamic),
-        "nms": CANONICAL_DETECTOR_NMS if args.task == CANONICAL_YOLO_TASK else None,
+        "nms": DEFAULT_DETECTOR_NMS if args.task == DEFAULT_YOLO_TASK else None,
         "precision": "fp16",
         "ultralytics_version": str(ultralytics.__version__),
         "tensorrt_version": tensorrt_version,
@@ -89,9 +89,9 @@ def _export_engine(args: argparse.Namespace) -> Path:
             "Ultralytics is not installed. Activate the SmartCampus Jetson venv first."
         ) from exc
 
-    if args.task != CANONICAL_YOLO_TASK and not args.model:
+    if args.task != DEFAULT_YOLO_TASK and not args.model:
         raise ValueError("non-production YOLO tasks require an explicit --model")
-    default_model = CANONICAL_DETECTOR_SOURCE
+    default_model = DEFAULT_DETECTOR_SOURCE
     model_path = Path(args.model or default_model)
     output_path = Path(args.output) if args.output else model_path.with_suffix(".engine")
     if not model_path.is_absolute():
@@ -115,11 +115,11 @@ def _export_engine(args: argparse.Namespace) -> Path:
         "workspace": float(args.workspace),
         "verbose": bool(args.verbose),
     }
-    if args.task == CANONICAL_YOLO_TASK:
+    if args.task == DEFAULT_YOLO_TASK:
         # YOLO26 now defaults to raw one-to-many output when nms is omitted.
         # Production deliberately uses the NMS-free one-to-one head because it
         # returns compact BxNx6 detections and avoids generic host NMS.
-        export_kwargs["nms"] = CANONICAL_DETECTOR_NMS
+        export_kwargs["nms"] = DEFAULT_DETECTOR_NMS
     try:
         exported = Path(model.export(**export_kwargs, quantize=16))
     except (TypeError, SyntaxError, ValueError):
@@ -158,7 +158,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--task",
         choices=("detect", "pose"),
-        default=CANONICAL_YOLO_TASK,
+        default=DEFAULT_YOLO_TASK,
         help="Ultralytics task.",
     )
     parser.add_argument("--model", help="Source YOLO .pt model path. Defaults from --task.")
@@ -166,7 +166,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--imgsz",
         type=_positive_int,
-        default=CANONICAL_YOLO_EXPORT_IMGSZ,
+        default=DEFAULT_YOLO_EXPORT_IMGSZ,
         help="Export image size. Defaults to the production detector size.",
     )
     parser.add_argument("--batch", type=_positive_int, help="Maximum TensorRT batch size (detect B2, pose B4).")
@@ -177,7 +177,7 @@ def parse_args() -> argparse.Namespace:
     parser.set_defaults(dynamic=True)
     args = parser.parse_args()
     if args.batch is None:
-        args.batch = CANONICAL_TOPDOWN_POSE_ENGINE_BATCH if args.task == "pose" else CANONICAL_YOLO_ENGINE_BATCH
+        args.batch = DEFAULT_TOPDOWN_POSE_ENGINE_BATCH if args.task == "pose" else DEFAULT_YOLO_ENGINE_BATCH
     return args
 
 

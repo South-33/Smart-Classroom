@@ -21,7 +21,7 @@ def _arguments() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--image", type=Path, required=True, help="Still frame from the target camera")
     parser.add_argument("--role", choices=("inside", "outside"), required=True)
-    parser.add_argument("--config", type=Path, default=ROOT / "config.json")
+    parser.add_argument("--config", type=Path, default=ROOT / "pipeline/production/config.json")
     return parser.parse_args()
 
 

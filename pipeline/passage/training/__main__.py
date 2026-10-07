@@ -27,9 +27,10 @@ COMMANDS = {
 }
 
 def _status() -> None:
-    config = json.loads((_REPO_ROOT / "config.json").read_text(encoding="utf-8-sig"))
+    config = json.loads((_REPO_ROOT / "pipeline/production/config.json").read_text(encoding="utf-8-sig"))
     passage = config.get("passage") or {}
     model_path = str(passage.get("model_path") or "")
+    resolved_model = _REPO_ROOT / "pipeline/production" / model_path
     manifest = json.loads(_CURRENT_MANIFEST.read_text(encoding="utf-8-sig")) if _CURRENT_MANIFEST.is_file() else {"sessions": []}
     sessions = manifest.get("sessions") or []
     aggregate = [row for row in sessions if row.get("aggregate_metrics", True)]
@@ -38,7 +39,7 @@ def _status() -> None:
         "production": {
             "enabled": passage.get("enabled"),
             "model_path": passage.get("model_path"),
-            "model_present": bool(model_path) and (_REPO_ROOT / model_path).is_file(),
+            "model_present": bool(model_path) and resolved_model.is_file(),
         },
         "real_benchmark": {
             "manifest": str(_CURRENT_MANIFEST.relative_to(_REPO_ROOT)),
