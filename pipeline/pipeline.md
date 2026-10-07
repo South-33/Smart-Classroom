@@ -140,7 +140,7 @@ High-rate acquisition begins when person boxes touch the bottom 5% of both views
 
 Background recording is normally 2 FPS in 30-second files. Events use 15 FPS in 60-second files with post-roll. Two preceding background files can become event context; their earlier pixels remain 2 FPS. Inside darkness uses a cached placeholder for pairing while outside footage continues.
 
-The archive remains `output/automatic_recordings` until all readers, writers and deployment protection move together. Each session contains:
+The archive lives at `pipeline/production/recording/data`. The recorder, dashboard, attendance recovery and Passage review share that owner path, and normal Jetson sync protects it from deletion. Each session contains:
 
 - `manifest.json`: session summary, selected settings and source/model records.
 - `timing.jsonl`: wall time, source time and media frame alignment.

@@ -502,6 +502,7 @@ try {
         "**/tmp/**",
         "**/experiment/**",
         "**/data/**",
+        "/pipeline/production/recording/data/",
         "**/node_modules/**",
         "**/target/**",
         "/pipeline/src/smartcampus/person/models/",

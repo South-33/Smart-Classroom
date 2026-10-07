@@ -30,6 +30,7 @@ param(
 
 $ErrorActionPreference = "Stop"
 $repoRoot = Resolve-Path (Join-Path $PSScriptRoot "..\..")
+$recordingArchiveRelative = "pipeline/production/recording/data"
 
 $exclusiveJetsonActions = @(
     "deploy",
@@ -340,11 +341,11 @@ function Invoke-PassageVideoPrepare {
     }
     $sessionValue = ([string]$videoArgs[$sessionIndex + 1]).Replace("\", "/").TrimEnd("/")
     if (-not $sessionValue -or $sessionValue.Contains("..") -or [System.IO.Path]::IsPathRooted($sessionValue)) {
-        throw "Remote Passage video session must be a recording id or repo-relative output/automatic_recordings path."
+        throw "Remote Passage video session must be a recording id or a repo-relative recording archive path."
     }
-    $remoteSession = if ($sessionValue.Contains("/")) { $sessionValue } else { "output/automatic_recordings/$sessionValue" }
-    if (-not $remoteSession.StartsWith("output/automatic_recordings/", [System.StringComparison]::Ordinal)) {
-        throw "Remote Passage video sessions must live under output/automatic_recordings."
+    $remoteSession = if ($sessionValue.Contains("/")) { $sessionValue } else { "$recordingArchiveRelative/$sessionValue" }
+    if (-not $remoteSession.StartsWith("$recordingArchiveRelative/", [System.StringComparison]::Ordinal)) {
+        throw "Remote Passage video sessions must live under $recordingArchiveRelative."
     }
     $sessionId = ($remoteSession -split "/")[-1]
     if ($sessionId -notmatch '^[A-Za-z0-9_.-]+$') {
@@ -388,7 +389,7 @@ function Sync-JetsonReviewSource {
     New-Item -ItemType Directory -Force -Path $packageDir | Out-Null
     $incoming = "$packageDir.incoming-$PID-$([guid]::NewGuid().ToString('N'))"
     New-Item -ItemType Directory -Force -Path $incoming | Out-Null
-    $remoteRoot = $JetsonDefaults.RemotePath.TrimEnd("/") + "/output/automatic_recordings/$SessionId"
+    $remoteRoot = $JetsonDefaults.RemotePath.TrimEnd("/") + "/$recordingArchiveRelative/$SessionId"
     $remoteA = "$($JetsonDefaults.User)@$($JetsonDefaults.HostName)`:$remoteRoot/camera_a.mp4"
     $remoteB = "$($JetsonDefaults.User)@$($JetsonDefaults.HostName)`:$remoteRoot/camera_b.mp4"
     try {
@@ -666,7 +667,7 @@ trap - EXIT
                 $localPackage = Join-Path $repoRoot.Path "output\passage\video_reviews\$sessionId\package.json"
                 $needsClaim = -not (Test-Path -LiteralPath $localPackage -PathType Leaf)
                 if ($needsClaim) {
-                    Invoke-CurrentRemotePython "pipeline/passage/review/recordings.py" @("init-review", "--session", "output/automatic_recordings/$sessionId", "--review-root", "output/passage/reviews", "--claim-owner", $owner) -OutputFile "/dev/null"
+                    Invoke-CurrentRemotePython "pipeline/passage/review/recordings.py" @("init-review", "--session", "$recordingArchiveRelative/$sessionId", "--review-root", "output/passage/reviews", "--claim-owner", $owner) -OutputFile "/dev/null"
                 }
                 try {
                     Invoke-PassageVideoPrepare -Arguments @("--session", $sessionId, "--full-source", "--selection-integrity", "candidate_blind_navigation") *> $null

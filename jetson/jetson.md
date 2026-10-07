@@ -110,7 +110,7 @@ step then builds current engines under the selected stage paths.
 
 The recorder reads the paired 960x540 recording IPC stream. It does not open cameras or load models.
 
-The recorder uses one root, `output/automatic_recordings`, and one free-space reserve (24 GiB by default). Behavior settings come from `pipeline/production/config.json`. Existing overrides in `~/.config/smartcampus/recorder.env` remain supported and their source is reported. [Recording](../pipeline/pipeline.md#recording-and-telemetry) owns timing, protection and retention. The Jetson has one NVMe filesystem; separate mount selection and storage quotas add work. The reserve leaves operating and deployment space. Explicit device overrides survive installation.
+The recorder uses one root, `pipeline/production/recording/data`, and one free-space reserve (24 GiB by default). Behavior settings come from `pipeline/production/config.json`. Existing overrides in `~/.config/smartcampus/recorder.env` remain supported and their source is reported. [Recording](../pipeline/pipeline.md#recording-and-telemetry) owns timing, protection and retention. The Jetson has one NVMe filesystem; separate mount selection and storage quotas add work. The reserve leaves operating and deployment space. Explicit device overrides survive installation.
 
 Check recorder state with:
 
@@ -123,7 +123,7 @@ A `storage_pressure` suspension means retention could not restore the configured
 
 ```bash
 df -h /
-du -sh output/automatic_recordings
+du -sh pipeline/production/recording/data
 ```
 
 ## Health

@@ -193,7 +193,7 @@ Put generated files with the work that creates them. Examples are `jetson/benchm
 
 Store each large input once. Other tools refer to it. Do not copy recordings into every comparison run.
 
-The recording archive still uses `output/automatic_recordings`. Move it only after all writers, readers and deployment exclusions support the new recording-owned path. Preserve media, labels, source frame IDs and hashes. The host does not determine ownership.
+Done: the recording archive moved to `pipeline/production/recording/data` after its production, dashboard, attendance, Passage and Jetson readers were updated and normal deployment protection covered the new path. The Jetson move preserved the same file/inode/size inventory and recording-metadata digest before services restarted; the old path is absent and the recorder now writes directly to the new path. The small laptop archive also moved with full SHA-256 preserved for both files (27,121,908 bytes total). Media, labels, source frame IDs and hashes remain owned by recording, not by the host filesystem location.
 
 Before moving root `output`, `tmp` or identity data:
 
@@ -367,7 +367,8 @@ Git keeps retired code. New model-specific investigations belong in the changed 
 - [x] Put attendance evidence rules and footage resolution behind one attendance query owner. `ui/dashboard/server/server.py` calls `pipeline/production/attendance/store.py:read_attendance_day`. Checked with 24 attendance and remote-server tests.
 - [x] Reproduced and fixed the manual-correction/finalization race. One journal correction keyed by passage event survives recorder finalization and footage deletion for confirmed passages; unconfirmed labels remain review-only. The current Jetson archive had no existing correction manifests. Recording, attendance and remote-server checks pass: 162 tests.
 - [x] Python, SQLite and browser site-day behavior now agree on `Asia/Phnom_Penh`. A cross-timezone test verifies the browser selects the campus day while a Los Angeles client is still on the previous date. Recording, attendance and remote-server checks pass: 163 tests; dashboard typecheck and all 64 tests pass.
-- [ ] Move the recording archive and remaining root data/output with all readers, writers, saved references and deployment exclusions. Verify labels and protected data after the move.
+- [x] Move the recording archive with all readers, writers and deployment protection. Jetson before/after inventory and metadata digests matched, the old path is absent, recorder and remote services run from the new path, and the laptop copy kept both file SHA-256 values unchanged.
+- [ ] Finish ownership of the remaining root `output`/`tmp` data. Identify durable Passage/review evidence and other owner output before moving or deleting anything; update saved references and deployment rules with each owner.
 - [ ] Simplify changed-owner tests and update short notes. Keep dashboard behavior and attendance meaning.
 
 This is substantial implementation work. Read **Recording and attendance work** above for agreed decisions. Do not add a metadata service, another database, another config chain or copied correction files.

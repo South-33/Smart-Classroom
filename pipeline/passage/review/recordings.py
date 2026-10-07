@@ -38,6 +38,7 @@ if str(_PIPELINE_SRC) not in sys.path:
     sys.path.insert(0, str(_PIPELINE_SRC))
 
 from pipeline.production.recording.sidecars import open_jsonl_text
+from pipeline.production.recording.policy import default_automatic_recordings_dir
 from pipeline.production.recording.writer import (
     PASSAGE_CONTACT_PAIR_SECONDS,
     REVIEW_LEASE_MARKER,
@@ -7576,7 +7577,7 @@ def main() -> None:
     for command in ("save-sessions", "finish-sessions"):
         p = sub.add_parser(command, help=argparse.SUPPRESS)
         p.add_argument("--payload-base64", required=True)
-        p.add_argument("--root", type=Path, default=_REPO_ROOT / "output" / "automatic_recordings")
+        p.add_argument("--root", type=Path, default=default_automatic_recordings_dir())
         p.add_argument("--review-root", type=Path, default=_REPO_ROOT / "output" / "passage" / "reviews")
     p = sub.add_parser("wire-bundle", help=argparse.SUPPRESS)
     p.add_argument("--archive", type=Path, required=True)
@@ -7615,8 +7616,8 @@ def main() -> None:
     p.add_argument(
         "--root",
         type=Path,
-        default=_REPO_ROOT / "output" / "automatic_recordings",
-        help="recording archive root; defaults to output/automatic_recordings",
+        default=default_automatic_recordings_dir(),
+        help="recording archive root; defaults to pipeline/production/recording/data",
     )
     p.add_argument("--date", help="recording day, YYYY-MM-DD; omit for retained-archive coverage")
     p.add_argument("--benchmark-manifest", type=Path, default=_REPO_ROOT / "pipeline" / "passage" / "review" / "labels" / "passage_current_real_benchmark.json")
@@ -7674,7 +7675,7 @@ def main() -> None:
     p.add_argument(
         "--root",
         type=Path,
-        default=_REPO_ROOT / "output" / "automatic_recordings",
+        default=default_automatic_recordings_dir(),
     )
     p.add_argument("--date", required=True)
     p.add_argument("--count", type=int, default=4)

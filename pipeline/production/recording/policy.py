@@ -9,11 +9,11 @@ from pathlib import Path
 from typing import Mapping
 
 GIB = 1024**3
+RECORDING_ARCHIVE_RELATIVE = Path("pipeline/production/recording/data")
 
 
 def default_automatic_recordings_dir() -> Path:
-    # Keep the existing archive until all media readers have moved together.
-    return Path(__file__).resolve().parents[3] / "output" / "automatic_recordings"
+    return Path(__file__).resolve().parents[3] / RECORDING_ARCHIVE_RELATIVE
 
 
 def _validation_audit_clock_seconds(value: str, *, allow_24: bool = False) -> int:
