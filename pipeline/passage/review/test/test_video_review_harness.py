@@ -341,9 +341,14 @@ def test_current_benchmark_materialization_uses_canonical_output_roots() -> None
         source_dir = session.get("source_dir")
         trace_dir = session.get("trace_dir")
         if source_dir:
-            assert source_dir.startswith("output/passage/benchmark_sources/")
+            assert source_dir.startswith(
+                "pipeline/passage/review/output/benchmark_sources/"
+            )
         if trace_dir:
-            assert trace_dir.startswith(("output/passage/replays/", "output/passage/jetson_reviews/"))
+            assert trace_dir.startswith((
+                "pipeline/passage/review/output/replays/",
+                "pipeline/passage/review/data/reviews/",
+            ))
 
 
 @pytest.mark.parametrize("fps", [10, 15])

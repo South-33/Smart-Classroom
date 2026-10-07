@@ -16,7 +16,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260923_071725_e6362a98/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260923_071725_e6362a98/observations"
     },
     {
       "aggregate_metrics": true,
@@ -32,7 +32,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260923_072022_7c1d792a/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260923_072022_7c1d792a/observations"
     },
     {
       "aggregate_metrics": true,
@@ -49,7 +49,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260923_072151_22aa9835/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260923_072151_22aa9835/observations"
     },
     {
       "aggregate_metrics": true,
@@ -65,7 +65,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260923_072804_1a5648fb/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260923_072804_1a5648fb/observations"
     },
     {
       "aggregate_metrics": true,
@@ -81,7 +81,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260923_073023_cf22e30c/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260923_073023_cf22e30c/observations"
     },
     {
       "aggregate_metrics": true,
@@ -98,7 +98,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260923_073724_9ebf650c/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260923_073724_9ebf650c/observations"
     },
     {
       "aggregate_metrics": true,
@@ -114,7 +114,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260923_074333_04964485/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260923_074333_04964485/observations"
     },
     {
       "aggregate_metrics": true,
@@ -130,7 +130,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260923_074620_886dd161/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260923_074620_886dd161/observations"
     },
     {
       "aggregate_metrics": true,
@@ -147,7 +147,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260923_074900_dbdbe15e/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260923_074900_dbdbe15e/observations"
     },
     {
       "aggregate_metrics": true,
@@ -163,7 +163,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260923_075144_2a5aa0d8/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260923_075144_2a5aa0d8/observations"
     },
     {
       "aggregate_metrics": true,
@@ -179,7 +179,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260923_075209_87c0284c/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260923_075209_87c0284c/observations"
     },
     {
       "aggregate_metrics": true,
@@ -195,7 +195,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260923_075333_4591472b/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260923_075333_4591472b/observations"
     },
     {
       "aggregate_metrics": true,
@@ -211,7 +211,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260923_075556_2a3f219f/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260923_075556_2a3f219f/observations"
     },
     {
       "aggregate_metrics": true,
@@ -227,7 +227,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260923_075905_13ba9252/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260923_075905_13ba9252/observations"
     },
     {
       "aggregate_metrics": true,
@@ -243,7 +243,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260923_080100_df2b5f35/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260923_080100_df2b5f35/observations"
     },
     {
       "aggregate_metrics": true,
@@ -260,7 +260,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260923_080113_d395f955/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260923_080113_d395f955/observations"
     },
     {
       "aggregate_metrics": true,
@@ -276,7 +276,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260923_080953_b1d335a0/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260923_080953_b1d335a0/observations"
     },
     {
       "aggregate_metrics": true,
@@ -293,7 +293,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260923_083353_8a514ddc/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260923_083353_8a514ddc/observations"
     },
     {
       "aggregate_metrics": true,
@@ -309,7 +309,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260923_085834_94f2111b/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260923_085834_94f2111b/observations"
     },
     {
       "aggregate_metrics": true,
@@ -326,7 +326,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260923_085835_7d36618b/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260923_085835_7d36618b/observations"
     },
     {
       "aggregate_metrics": true,
@@ -343,7 +343,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260923_090339_f1fc32d7/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260923_090339_f1fc32d7/observations"
     },
     {
       "aggregate_metrics": true,
@@ -360,7 +360,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260923_090435_ae250d5b/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260923_090435_ae250d5b/observations"
     },
     {
       "aggregate_metrics": true,
@@ -378,7 +378,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260923_092139_8c05a946/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260923_092139_8c05a946/observations"
     },
     {
       "aggregate_metrics": true,
@@ -395,7 +395,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260923_092235_e297fbb6/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260923_092235_e297fbb6/observations"
     },
     {
       "aggregate_metrics": true,
@@ -411,7 +411,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260923_095203_f1e626c9/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260923_095203_f1e626c9/observations"
     },
     {
       "aggregate_metrics": true,
@@ -427,7 +427,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260923_100938_e11c0284/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260923_100938_e11c0284/observations"
     },
     {
       "aggregate_metrics": true,
@@ -443,7 +443,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260923_102137_6b2ea0ba/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260923_102137_6b2ea0ba/observations"
     },
     {
       "aggregate_metrics": true,
@@ -459,7 +459,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260925_100345_2b6288b1/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260925_100345_2b6288b1/observations"
     },
     {
       "aggregate_metrics": true,
@@ -475,7 +475,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260925_100948_62f0f45f/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260925_100948_62f0f45f/observations"
     },
     {
       "aggregate_metrics": true,
@@ -491,7 +491,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260925_101007_9f5c8636/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260925_101007_9f5c8636/observations"
     },
     {
       "aggregate_metrics": true,
@@ -507,7 +507,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260925_101025_c4214ef7/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260925_101025_c4214ef7/observations"
     },
     {
       "aggregate_metrics": true,
@@ -523,7 +523,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260925_101035_b960532a/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260925_101035_b960532a/observations"
     },
     {
       "aggregate_metrics": true,
@@ -539,7 +539,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260925_102213_7df76f77/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260925_102213_7df76f77/observations"
     },
     {
       "aggregate_metrics": true,
@@ -555,7 +555,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260925_113654_2375865c/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260925_113654_2375865c/observations"
     },
     {
       "aggregate_metrics": true,
@@ -571,7 +571,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260925_113950_211bde38/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260925_113950_211bde38/observations"
     },
     {
       "aggregate_metrics": true,
@@ -587,7 +587,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260925_114124_87cb0030/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260925_114124_87cb0030/observations"
     },
     {
       "aggregate_metrics": true,
@@ -603,7 +603,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260925_114149_dd541aaa/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260925_114149_dd541aaa/observations"
     },
     {
       "aggregate_metrics": true,
@@ -619,7 +619,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260925_131828_0d211ab5/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260925_131828_0d211ab5/observations"
     },
     {
       "aggregate_metrics": true,
@@ -635,7 +635,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260925_134519_cd526b2b/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260925_134519_cd526b2b/observations"
     },
     {
       "aggregate_metrics": true,
@@ -651,7 +651,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260925_151035_8665c90a/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260925_151035_8665c90a/observations"
     },
     {
       "aggregate_metrics": true,
@@ -667,7 +667,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260925_151635_760e7df0/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260925_151635_760e7df0/observations"
     },
     {
       "aggregate_metrics": true,
@@ -683,7 +683,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260925_152220_9fff010c/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260925_152220_9fff010c/observations"
     },
     {
       "aggregate_metrics": true,
@@ -699,7 +699,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260926_083123_10924f2b/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260926_083123_10924f2b/observations"
     },
     {
       "aggregate_metrics": true,
@@ -715,7 +715,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260926_083147_f264d15d/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260926_083147_f264d15d/observations"
     },
     {
       "aggregate_metrics": true,
@@ -731,7 +731,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260926_084428_d9584a9b/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260926_084428_d9584a9b/observations"
     },
     {
       "aggregate_metrics": true,
@@ -747,7 +747,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260926_084752_5460b988/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260926_084752_5460b988/observations"
     },
     {
       "aggregate_metrics": true,
@@ -763,7 +763,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260926_084831_8301b090/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260926_084831_8301b090/observations"
     },
     {
       "aggregate_metrics": true,
@@ -779,7 +779,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260926_084931_26850058/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260926_084931_26850058/observations"
     },
     {
       "aggregate_metrics": true,
@@ -795,7 +795,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260926_085031_3eddb4dc/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260926_085031_3eddb4dc/observations"
     },
     {
       "aggregate_metrics": true,
@@ -811,7 +811,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260926_085131_956368d0/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260926_085131_956368d0/observations"
     },
     {
       "aggregate_metrics": true,
@@ -827,7 +827,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260926_085231_20a80132/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260926_085231_20a80132/observations"
     },
     {
       "aggregate_metrics": true,
@@ -843,7 +843,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260926_085331_596a0d45/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260926_085331_596a0d45/observations"
     },
     {
       "aggregate_metrics": true,
@@ -859,7 +859,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260926_085431_7f6d9594/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260926_085431_7f6d9594/observations"
     },
     {
       "aggregate_metrics": true,
@@ -875,7 +875,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260926_085531_43989622/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260926_085531_43989622/observations"
     },
     {
       "aggregate_metrics": true,
@@ -891,7 +891,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260926_085631_7cea1b22/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260926_085631_7cea1b22/observations"
     },
     {
       "aggregate_metrics": true,
@@ -907,7 +907,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260926_085731_3c84ce42/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260926_085731_3c84ce42/observations"
     },
     {
       "aggregate_metrics": true,
@@ -923,7 +923,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260926_090041_5c899578/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260926_090041_5c899578/observations"
     },
     {
       "aggregate_metrics": true,
@@ -939,7 +939,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260926_090154_25efd59b/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260926_090154_25efd59b/observations"
     },
     {
       "aggregate_metrics": true,
@@ -955,7 +955,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260926_090855_791af53a/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260926_090855_791af53a/observations"
     },
     {
       "aggregate_metrics": true,
@@ -971,7 +971,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260926_090931_5d13d091/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260926_090931_5d13d091/observations"
     },
     {
       "aggregate_metrics": true,
@@ -987,7 +987,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260926_091826_7d12bda9/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260926_091826_7d12bda9/observations"
     },
     {
       "aggregate_metrics": true,
@@ -1003,7 +1003,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260926_092211_2e478691/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260926_092211_2e478691/observations"
     },
     {
       "aggregate_metrics": true,
@@ -1019,7 +1019,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260926_093229_9e108c6a/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260926_093229_9e108c6a/observations"
     },
     {
       "aggregate_metrics": true,
@@ -1035,7 +1035,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260926_093348_f1be73ec/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260926_093348_f1be73ec/observations"
     },
     {
       "aggregate_metrics": true,
@@ -1051,7 +1051,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260926_093455_b407993b/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260926_093455_b407993b/observations"
     },
     {
       "aggregate_metrics": true,
@@ -1067,7 +1067,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260926_093619_749be7d3/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260926_093619_749be7d3/observations"
     },
     {
       "aggregate_metrics": true,
@@ -1083,7 +1083,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260926_093809_51114d0a/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260926_093809_51114d0a/observations"
     },
     {
       "aggregate_metrics": true,
@@ -1099,7 +1099,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260926_094217_9c552179/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260926_094217_9c552179/observations"
     },
     {
       "aggregate_metrics": true,
@@ -1115,7 +1115,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260926_094445_789bb75c/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260926_094445_789bb75c/observations"
     },
     {
       "aggregate_metrics": true,
@@ -1131,7 +1131,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260926_094539_b1dc43b1/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260926_094539_b1dc43b1/observations"
     },
     {
       "aggregate_metrics": true,
@@ -1147,7 +1147,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260926_094714_ca3f0060/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260926_094714_ca3f0060/observations"
     },
     {
       "aggregate_metrics": true,
@@ -1163,7 +1163,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260926_094751_374963df/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260926_094751_374963df/observations"
     },
     {
       "aggregate_metrics": true,
@@ -1179,7 +1179,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260926_094818_c559e44a/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260926_094818_c559e44a/observations"
     },
     {
       "aggregate_metrics": true,
@@ -1195,7 +1195,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260926_094939_1c01082a/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260926_094939_1c01082a/observations"
     },
     {
       "aggregate_metrics": true,
@@ -1211,7 +1211,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260926_095108_0206225c/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260926_095108_0206225c/observations"
     },
     {
       "aggregate_metrics": true,
@@ -1227,7 +1227,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260926_095146_d8091710/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260926_095146_d8091710/observations"
     },
     {
       "aggregate_metrics": true,
@@ -1243,7 +1243,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260926_095410_069d71e1/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260926_095410_069d71e1/observations"
     },
     {
       "aggregate_metrics": true,
@@ -1259,7 +1259,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260926_095444_7e62e2c3/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260926_095444_7e62e2c3/observations"
     },
     {
       "aggregate_metrics": true,
@@ -1275,7 +1275,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260926_095507_45176e5b/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260926_095507_45176e5b/observations"
     },
     {
       "aggregate_metrics": true,
@@ -1291,7 +1291,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260926_095607_0572f5bd/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260926_095607_0572f5bd/observations"
     },
     {
       "aggregate_metrics": true,
@@ -1307,7 +1307,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260926_095707_df070208/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260926_095707_df070208/observations"
     },
     {
       "aggregate_metrics": true,
@@ -1323,7 +1323,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260926_095747_ba6a0471/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260926_095747_ba6a0471/observations"
     },
     {
       "aggregate_metrics": true,
@@ -1339,7 +1339,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260926_095900_cd7daba1/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260926_095900_cd7daba1/observations"
     },
     {
       "aggregate_metrics": true,
@@ -1355,7 +1355,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260926_095952_0f954166/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260926_095952_0f954166/observations"
     },
     {
       "aggregate_metrics": true,
@@ -1371,7 +1371,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260926_100059_24f86057/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260926_100059_24f86057/observations"
     },
     {
       "aggregate_metrics": true,
@@ -1387,7 +1387,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260926_100625_5fa4d982/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260926_100625_5fa4d982/observations"
     },
     {
       "aggregate_metrics": true,
@@ -1403,7 +1403,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260926_101050_3958a246/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260926_101050_3958a246/observations"
     },
     {
       "aggregate_metrics": true,
@@ -1419,7 +1419,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260926_103146_a2f5d2ee/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260926_103146_a2f5d2ee/observations"
     },
     {
       "aggregate_metrics": true,
@@ -1435,7 +1435,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260926_104223_5e954e40/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260926_104223_5e954e40/observations"
     },
     {
       "aggregate_metrics": true,
@@ -1451,7 +1451,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260926_104315_2bcffb06/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260926_104315_2bcffb06/observations"
     },
     {
       "aggregate_metrics": true,
@@ -1467,7 +1467,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260926_110509_5f783643/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260926_110509_5f783643/observations"
     },
     {
       "aggregate_metrics": true,
@@ -1483,7 +1483,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260926_140836_70d468a5/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260926_140836_70d468a5/observations"
     },
     {
       "aggregate_metrics": true,
@@ -1500,7 +1500,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260928_152835_778c690d/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260928_152835_778c690d/observations"
     },
     {
       "aggregate_metrics": true,
@@ -1516,7 +1516,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260928_155202_c41bad36/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260928_155202_c41bad36/observations"
     },
     {
       "aggregate_metrics": true,
@@ -1533,7 +1533,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260928_155235_507bf49e/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260928_155235_507bf49e/observations"
     },
     {
       "aggregate_metrics": true,
@@ -1549,7 +1549,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260928_160946_c13f3286/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260928_160946_c13f3286/observations"
     },
     {
       "aggregate_metrics": true,
@@ -1565,7 +1565,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260928_161035_fdf9953a/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260928_161035_fdf9953a/observations"
     },
     {
       "aggregate_metrics": false,
@@ -1582,7 +1582,7 @@
         "low_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260928_165135_6f3d1196/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260928_165135_6f3d1196/observations"
     },
     {
       "aggregate_metrics": true,
@@ -1598,7 +1598,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260928_165153_2626825f/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260928_165153_2626825f/observations"
     },
     {
       "aggregate_metrics": false,
@@ -1615,7 +1615,7 @@
         "low_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260928_165205_286959e7/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260928_165205_286959e7/observations"
     },
     {
       "aggregate_metrics": true,
@@ -1631,7 +1631,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260928_165233_3a6bb0ef/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260928_165233_3a6bb0ef/observations"
     },
     {
       "aggregate_metrics": true,
@@ -1647,7 +1647,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260928_165235_1714c7e5/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260928_165235_1714c7e5/observations"
     },
     {
       "aggregate_metrics": true,
@@ -1663,7 +1663,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260928_165843_c662e3da/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260928_165843_c662e3da/observations"
     },
     {
       "aggregate_metrics": true,
@@ -1679,7 +1679,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260929_065632_ace1eb7e/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260929_065632_ace1eb7e/observations"
     },
     {
       "aggregate_metrics": true,
@@ -1695,7 +1695,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260929_070120_543d0791/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260929_070120_543d0791/observations"
     },
     {
       "aggregate_metrics": true,
@@ -1711,7 +1711,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260929_070650_5fa054ba/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260929_070650_5fa054ba/observations"
     },
     {
       "aggregate_metrics": true,
@@ -1727,7 +1727,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260929_071216_995f9081/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260929_071216_995f9081/observations"
     },
     {
       "aggregate_metrics": true,
@@ -1743,7 +1743,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260929_071249_11843b9e/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260929_071249_11843b9e/observations"
     },
     {
       "aggregate_metrics": false,
@@ -1760,7 +1760,7 @@
         "low_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260929_071305_66ba0dea/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260929_071305_66ba0dea/observations"
     },
     {
       "aggregate_metrics": true,
@@ -1776,7 +1776,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260929_071405_64a40155/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260929_071405_64a40155/observations"
     },
     {
       "aggregate_metrics": true,
@@ -1792,7 +1792,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260929_071437_82285cf7/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260929_071437_82285cf7/observations"
     },
     {
       "aggregate_metrics": true,
@@ -1808,7 +1808,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260929_071529_2cc6cbfa/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260929_071529_2cc6cbfa/observations"
     },
     {
       "aggregate_metrics": true,
@@ -1824,7 +1824,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260929_071626_2ae1dd99/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260929_071626_2ae1dd99/observations"
     },
     {
       "aggregate_metrics": true,
@@ -1840,7 +1840,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260929_072121_768931e8/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260929_072121_768931e8/observations"
     },
     {
       "aggregate_metrics": true,
@@ -1856,7 +1856,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260929_072502_82475790/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260929_072502_82475790/observations"
     },
     {
       "aggregate_metrics": true,
@@ -1872,7 +1872,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260929_072529_74ff9678/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260929_072529_74ff9678/observations"
     },
     {
       "aggregate_metrics": true,
@@ -1888,7 +1888,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260929_072605_0f074fda/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260929_072605_0f074fda/observations"
     },
     {
       "aggregate_metrics": false,
@@ -1905,7 +1905,7 @@
         "low_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260929_072749_4e0280f2/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260929_072749_4e0280f2/observations"
     },
     {
       "aggregate_metrics": true,
@@ -1921,7 +1921,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260929_072759_a2ed8782/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260929_072759_a2ed8782/observations"
     },
     {
       "aggregate_metrics": false,
@@ -1938,7 +1938,7 @@
         "low_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260929_072822_9cc83313/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260929_072822_9cc83313/observations"
     },
     {
       "aggregate_metrics": true,
@@ -1954,7 +1954,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260929_072908_75a0d8d9/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260929_072908_75a0d8d9/observations"
     },
     {
       "aggregate_metrics": false,
@@ -1971,7 +1971,7 @@
         "low_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260929_073425_0fd7a3f1/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260929_073425_0fd7a3f1/observations"
     },
     {
       "aggregate_metrics": true,
@@ -1987,7 +1987,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260929_073547_cfd480cc/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260929_073547_cfd480cc/observations"
     },
     {
       "aggregate_metrics": false,
@@ -2004,7 +2004,7 @@
         "low_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260929_073605_44d6a191/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260929_073605_44d6a191/observations"
     },
     {
       "aggregate_metrics": true,
@@ -2020,7 +2020,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260929_073711_8915e588/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260929_073711_8915e588/observations"
     },
     {
       "aggregate_metrics": false,
@@ -2037,7 +2037,7 @@
         "low_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260929_073726_356226a6/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260929_073726_356226a6/observations"
     },
     {
       "aggregate_metrics": true,
@@ -2053,7 +2053,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260929_073959_8ce3a09f/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260929_073959_8ce3a09f/observations"
     },
     {
       "aggregate_metrics": false,
@@ -2070,7 +2070,7 @@
         "low_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260929_074235_7a4fa934/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260929_074235_7a4fa934/observations"
     },
     {
       "aggregate_metrics": true,
@@ -2086,7 +2086,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260929_074322_d9d77e44/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260929_074322_d9d77e44/observations"
     },
     {
       "aggregate_metrics": false,
@@ -2103,7 +2103,7 @@
         "low_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260929_074332_7fa6e126/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260929_074332_7fa6e126/observations"
     },
     {
       "aggregate_metrics": true,
@@ -2119,7 +2119,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260929_074334_53bcbc48/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260929_074334_53bcbc48/observations"
     },
     {
       "aggregate_metrics": false,
@@ -2136,7 +2136,7 @@
         "low_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260929_074350_8102b175/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260929_074350_8102b175/observations"
     },
     {
       "aggregate_metrics": true,
@@ -2152,7 +2152,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260929_074531_d445b0ee/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260929_074531_d445b0ee/observations"
     },
     {
       "aggregate_metrics": true,
@@ -2168,7 +2168,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260929_074723_2049a891/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260929_074723_2049a891/observations"
     },
     {
       "aggregate_metrics": false,
@@ -2185,7 +2185,7 @@
         "low_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260929_074745_0c08526e/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260929_074745_0c08526e/observations"
     },
     {
       "aggregate_metrics": true,
@@ -2201,7 +2201,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260929_074822_e590a803/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260929_074822_e590a803/observations"
     },
     {
       "aggregate_metrics": false,
@@ -2218,7 +2218,7 @@
         "low_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260929_074917_726397c0/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260929_074917_726397c0/observations"
     },
     {
       "aggregate_metrics": true,
@@ -2234,7 +2234,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260929_075309_a3e6b990/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260929_075309_a3e6b990/observations"
     },
     {
       "aggregate_metrics": false,
@@ -2251,7 +2251,7 @@
         "low_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260929_075338_f79982f8/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260929_075338_f79982f8/observations"
     },
     {
       "aggregate_metrics": true,
@@ -2267,7 +2267,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260929_075517_26dc0189/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260929_075517_26dc0189/observations"
     },
     {
       "aggregate_metrics": false,
@@ -2284,7 +2284,7 @@
         "low_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260929_075536_bc4ebc2a/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260929_075536_bc4ebc2a/observations"
     },
     {
       "aggregate_metrics": true,
@@ -2300,7 +2300,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260929_075608_0824dcc8/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260929_075608_0824dcc8/observations"
     },
     {
       "aggregate_metrics": false,
@@ -2317,7 +2317,7 @@
         "low_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260929_075619_be6647ee/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260929_075619_be6647ee/observations"
     },
     {
       "aggregate_metrics": true,
@@ -2333,7 +2333,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260929_075810_e45d859a/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260929_075810_e45d859a/observations"
     },
     {
       "aggregate_metrics": true,
@@ -2349,7 +2349,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260929_080435_7939cb8e/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260929_080435_7939cb8e/observations"
     },
     {
       "aggregate_metrics": true,
@@ -2365,7 +2365,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260929_081035_b226c63f/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260929_081035_b226c63f/observations"
     },
     {
       "aggregate_metrics": true,
@@ -2381,7 +2381,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260929_081635_aa6cbe46/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260929_081635_aa6cbe46/observations"
     },
     {
       "aggregate_metrics": false,
@@ -2398,7 +2398,7 @@
         "low_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260929_082135_069840b2/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260929_082135_069840b2/observations"
     },
     {
       "aggregate_metrics": true,
@@ -2414,7 +2414,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260929_082205_ad0ff099/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260929_082205_ad0ff099/observations"
     },
     {
       "aggregate_metrics": true,
@@ -2430,7 +2430,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260929_082235_cfe7af5f/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260929_082235_cfe7af5f/observations"
     },
     {
       "aggregate_metrics": true,
@@ -2446,7 +2446,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260929_082835_62e43d86/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260929_082835_62e43d86/observations"
     },
     {
       "aggregate_metrics": true,
@@ -2462,7 +2462,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260929_083435_c587eff5/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260929_083435_c587eff5/observations"
     },
     {
       "aggregate_metrics": true,
@@ -2478,7 +2478,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260929_084035_2bbdbf4b/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260929_084035_2bbdbf4b/observations"
     },
     {
       "aggregate_metrics": true,
@@ -2494,7 +2494,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260929_084635_5a16453e/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260929_084635_5a16453e/observations"
     },
     {
       "aggregate_metrics": true,
@@ -2510,7 +2510,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260929_085135_c10b3d9d/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260929_085135_c10b3d9d/observations"
     },
     {
       "aggregate_metrics": true,
@@ -2526,7 +2526,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260929_085235_0954d7c2/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260929_085235_0954d7c2/observations"
     },
     {
       "aggregate_metrics": true,
@@ -2542,7 +2542,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260929_085735_151476de/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260929_085735_151476de/observations"
     },
     {
       "aggregate_metrics": true,
@@ -2559,7 +2559,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260929_085835_526ce5ae/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260929_085835_526ce5ae/observations"
     },
     {
       "aggregate_metrics": false,
@@ -2576,7 +2576,7 @@
         "low_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260929_090335_9fad09eb/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260929_090335_9fad09eb/observations"
     },
     {
       "aggregate_metrics": true,
@@ -2593,7 +2593,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260929_090342_126b2373/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260929_090342_126b2373/observations"
     },
     {
       "aggregate_metrics": true,
@@ -2609,7 +2609,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260929_090435_14f9c903/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260929_090435_14f9c903/observations"
     },
     {
       "aggregate_metrics": true,
@@ -2625,7 +2625,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260929_091035_eb109121/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260929_091035_eb109121/observations"
     },
     {
       "aggregate_metrics": true,
@@ -2641,7 +2641,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260929_094549_b5f51536/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260929_094549_b5f51536/observations"
     },
     {
       "aggregate_metrics": true,
@@ -2657,7 +2657,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260929_094615_790e0535/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260929_094615_790e0535/observations"
     },
     {
       "aggregate_metrics": true,
@@ -2674,7 +2674,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260929_094635_4056d1af/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260929_094635_4056d1af/observations"
     },
     {
       "aggregate_metrics": true,
@@ -2690,7 +2690,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260929_102235_7652d850/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260929_102235_7652d850/observations"
     },
     {
       "aggregate_metrics": true,
@@ -2706,7 +2706,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260929_102835_ebd21d6e/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260929_102835_ebd21d6e/observations"
     },
     {
       "aggregate_metrics": true,
@@ -2722,7 +2722,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260929_103435_492d7f65/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260929_103435_492d7f65/observations"
     },
     {
       "aggregate_metrics": false,
@@ -2739,7 +2739,7 @@
         "low_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260929_134622_30e4d0cd/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260929_134622_30e4d0cd/observations"
     },
     {
       "aggregate_metrics": true,
@@ -2755,7 +2755,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260930_065943_a7974f40/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260930_065943_a7974f40/observations"
     },
     {
       "aggregate_metrics": true,
@@ -2771,7 +2771,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260930_072638_08797036/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260930_072638_08797036/observations"
     },
     {
       "aggregate_metrics": true,
@@ -2787,7 +2787,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260930_075056_c5371faf/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260930_075056_c5371faf/observations"
     },
     {
       "aggregate_metrics": true,
@@ -2804,7 +2804,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260930_081635_31045742/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260930_081635_31045742/observations"
     },
     {
       "aggregate_metrics": true,
@@ -2820,7 +2820,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260930_083950_d6982ada/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260930_083950_d6982ada/observations"
     },
     {
       "aggregate_metrics": true,
@@ -2836,7 +2836,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260930_085835_5de6c168/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260930_085835_5de6c168/observations"
     },
     {
       "aggregate_metrics": true,
@@ -2852,7 +2852,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260930_090429_59f92a7a/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260930_090429_59f92a7a/observations"
     },
     {
       "aggregate_metrics": true,
@@ -2868,7 +2868,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260930_090435_bdd15fa0/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260930_090435_bdd15fa0/observations"
     },
     {
       "aggregate_metrics": true,
@@ -2884,7 +2884,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260930_095235_abed7908/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260930_095235_abed7908/observations"
     },
     {
       "aggregate_metrics": true,
@@ -2900,7 +2900,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260930_095735_ab7965ce/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260930_095735_ab7965ce/observations"
     },
     {
       "aggregate_metrics": true,
@@ -2916,7 +2916,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20260930_103435_0636ad65/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20260930_103435_0636ad65/observations"
     },
     {
       "aggregate_metrics": true,
@@ -2932,7 +2932,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20261001_071110_33b301e0/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20261001_071110_33b301e0/observations"
     },
     {
       "aggregate_metrics": true,
@@ -2948,7 +2948,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20261001_071130_40d0d1e4/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20261001_071130_40d0d1e4/observations"
     },
     {
       "aggregate_metrics": true,
@@ -2964,7 +2964,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20261001_071601_0bbbd74c/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20261001_071601_0bbbd74c/observations"
     },
     {
       "aggregate_metrics": true,
@@ -2980,7 +2980,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20261001_072428_1cfbe852/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20261001_072428_1cfbe852/observations"
     },
     {
       "aggregate_metrics": true,
@@ -2996,7 +2996,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20261001_072450_42a82ebf/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20261001_072450_42a82ebf/observations"
     },
     {
       "aggregate_metrics": true,
@@ -3012,7 +3012,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20261001_072825_ea36124f/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20261001_072825_ea36124f/observations"
     },
     {
       "aggregate_metrics": false,
@@ -3029,7 +3029,7 @@
         "low_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20261001_072902_5f31f782/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20261001_072902_5f31f782/observations"
     },
     {
       "aggregate_metrics": true,
@@ -3045,7 +3045,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20261001_072923_7c2c4d1d/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20261001_072923_7c2c4d1d/observations"
     },
     {
       "aggregate_metrics": true,
@@ -3061,7 +3061,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20261001_073012_609c24ff/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20261001_073012_609c24ff/observations"
     },
     {
       "aggregate_metrics": true,
@@ -3077,7 +3077,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20261001_075647_ad647571/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20261001_075647_ad647571/observations"
     },
     {
       "aggregate_metrics": true,
@@ -3093,7 +3093,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20261001_080435_e4a18a9d/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20261001_080435_e4a18a9d/observations"
     },
     {
       "aggregate_metrics": true,
@@ -3109,7 +3109,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20261001_081022_b94442b7/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20261001_081022_b94442b7/observations"
     },
     {
       "aggregate_metrics": true,
@@ -3125,7 +3125,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20261001_083335_91aaa017/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20261001_083335_91aaa017/observations"
     },
     {
       "aggregate_metrics": true,
@@ -3141,7 +3141,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20261001_083435_7351d296/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20261001_083435_7351d296/observations"
     },
     {
       "aggregate_metrics": true,
@@ -3157,7 +3157,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20261001_083945_cff129ca/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20261001_083945_cff129ca/observations"
     },
     {
       "aggregate_metrics": true,
@@ -3173,7 +3173,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20261001_084035_f811c3d3/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20261001_084035_f811c3d3/observations"
     },
     {
       "aggregate_metrics": true,
@@ -3189,7 +3189,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20261001_084619_65b805df/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20261001_084619_65b805df/observations"
     },
     {
       "aggregate_metrics": true,
@@ -3205,7 +3205,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20261001_084635_a58bb7c8/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20261001_084635_a58bb7c8/observations"
     },
     {
       "aggregate_metrics": true,
@@ -3221,7 +3221,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20261001_094635_be0ef9a8/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20261001_094635_be0ef9a8/observations"
     },
     {
       "aggregate_metrics": true,
@@ -3238,7 +3238,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20261001_100435_aff2beb5/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20261001_100435_aff2beb5/observations"
     },
     {
       "aggregate_metrics": true,
@@ -3254,7 +3254,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20261001_101035_209a4a3d/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20261001_101035_209a4a3d/observations"
     },
     {
       "aggregate_metrics": true,
@@ -3271,7 +3271,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20261001_101635_81d3b9ef/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20261001_101635_81d3b9ef/observations"
     },
     {
       "aggregate_metrics": true,
@@ -3287,7 +3287,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20261001_102215_2828e67b/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20261001_102215_2828e67b/observations"
     },
     {
       "aggregate_metrics": true,
@@ -3304,7 +3304,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20261001_103435_eea4e230/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20261001_103435_eea4e230/observations"
     },
     {
       "aggregate_metrics": true,
@@ -3320,7 +3320,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20261001_110110_1076ce7d/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20261001_110110_1076ce7d/observations"
     },
     {
       "aggregate_metrics": true,
@@ -3336,7 +3336,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20261001_110151_418c5fed/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20261001_110151_418c5fed/observations"
     },
     {
       "aggregate_metrics": true,
@@ -3352,7 +3352,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20261001_121023_597e8c29/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20261001_121023_597e8c29/observations"
     },
     {
       "aggregate_metrics": true,
@@ -3368,7 +3368,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20261002_081414_ddb01213/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20261002_081414_ddb01213/observations"
     },
     {
       "aggregate_metrics": true,
@@ -3384,7 +3384,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20261002_085630_6cf6dfda/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20261002_085630_6cf6dfda/observations"
     },
     {
       "aggregate_metrics": true,
@@ -3400,7 +3400,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20261002_090222_96e64432/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20261002_090222_96e64432/observations"
     },
     {
       "aggregate_metrics": true,
@@ -3416,7 +3416,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20261002_091049_fa884e58/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20261002_091049_fa884e58/observations"
     },
     {
       "aggregate_metrics": true,
@@ -3432,7 +3432,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20261002_093907_d9b91a3a/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20261002_093907_d9b91a3a/observations"
     },
     {
       "aggregate_metrics": true,
@@ -3448,7 +3448,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20261002_094023_f06b26a2/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20261002_094023_f06b26a2/observations"
     },
     {
       "aggregate_metrics": true,
@@ -3464,7 +3464,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20261002_100435_33e7a205/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20261002_100435_33e7a205/observations"
     },
     {
       "aggregate_metrics": true,
@@ -3480,7 +3480,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20261002_100718_88175850/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20261002_100718_88175850/observations"
     },
     {
       "aggregate_metrics": true,
@@ -3496,7 +3496,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20261002_112320_96f45ffb/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20261002_112320_96f45ffb/observations"
     },
     {
       "aggregate_metrics": false,
@@ -3513,7 +3513,7 @@
         "low_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20261002_133111_c170c310/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20261002_133111_c170c310/observations"
     },
     {
       "aggregate_metrics": true,
@@ -3529,7 +3529,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20261002_133117_bd661a7f/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20261002_133117_bd661a7f/observations"
     },
     {
       "aggregate_metrics": false,
@@ -3546,7 +3546,7 @@
         "low_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20261002_152626_d5837fc9/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20261002_152626_d5837fc9/observations"
     },
     {
       "aggregate_metrics": true,
@@ -3562,7 +3562,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20261005_095135_b7929f7e/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20261005_095135_b7929f7e/observations"
     },
     {
       "aggregate_metrics": true,
@@ -3578,7 +3578,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20261005_095224_da5a9287/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20261005_095224_da5a9287/observations"
     },
     {
       "aggregate_metrics": true,
@@ -3594,7 +3594,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20261005_095419_2f79e877/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20261005_095419_2f79e877/observations"
     },
     {
       "aggregate_metrics": true,
@@ -3611,7 +3611,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20261005_100113_d9a075a2/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20261005_100113_d9a075a2/observations"
     },
     {
       "aggregate_metrics": true,
@@ -3627,7 +3627,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20261005_103116_748d166f/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20261005_103116_748d166f/observations"
     },
     {
       "aggregate_metrics": true,
@@ -3643,7 +3643,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20261005_135320_2508cd42/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20261005_135320_2508cd42/observations"
     },
     {
       "aggregate_metrics": true,
@@ -3659,7 +3659,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20261005_135613_9f9c964b/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20261005_135613_9f9c964b/observations"
     },
     {
       "aggregate_metrics": true,
@@ -3675,7 +3675,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20261005_142435_3f5019ca/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20261005_142435_3f5019ca/observations"
     },
     {
       "aggregate_metrics": true,
@@ -3691,7 +3691,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20261005_142544_22d3aa78/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20261005_142544_22d3aa78/observations"
     },
     {
       "aggregate_metrics": true,
@@ -3707,7 +3707,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20261005_150258_9218a52b/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20261005_150258_9218a52b/observations"
     },
     {
       "aggregate_metrics": true,
@@ -3723,7 +3723,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20261005_152232_d4b14415/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20261005_152232_d4b14415/observations"
     },
     {
       "aggregate_metrics": true,
@@ -3739,7 +3739,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20261005_152424_5f99520e/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20261005_152424_5f99520e/observations"
     },
     {
       "aggregate_metrics": true,
@@ -3755,7 +3755,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20261005_153905_70c6eecf/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20261005_153905_70c6eecf/observations"
     },
     {
       "aggregate_metrics": false,
@@ -3772,7 +3772,7 @@
         "low_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20261005_154818_fe6c9e26/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20261005_154818_fe6c9e26/observations"
     },
     {
       "aggregate_metrics": true,
@@ -3788,7 +3788,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20261005_154836_9c46bc35/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20261005_154836_9c46bc35/observations"
     },
     {
       "aggregate_metrics": false,
@@ -3805,7 +3805,7 @@
         "low_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20261005_154852_9b72fb39/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20261005_154852_9b72fb39/observations"
     },
     {
       "aggregate_metrics": true,
@@ -3821,7 +3821,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20261005_154859_d1a4ec72/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20261005_154859_d1a4ec72/observations"
     },
     {
       "aggregate_metrics": false,
@@ -3838,7 +3838,7 @@
         "low_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20261005_155208_bcb09424/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20261005_155208_bcb09424/observations"
     },
     {
       "aggregate_metrics": false,
@@ -3855,7 +3855,7 @@
         "low_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20261005_155308_cab2f3bf/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20261005_155308_cab2f3bf/observations"
     },
     {
       "aggregate_metrics": true,
@@ -3871,7 +3871,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20261005_155317_6738cd9d/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20261005_155317_6738cd9d/observations"
     },
     {
       "aggregate_metrics": true,
@@ -3887,7 +3887,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20261005_163333_1b8fe5d4/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20261005_163333_1b8fe5d4/observations"
     },
     {
       "aggregate_metrics": true,
@@ -3903,7 +3903,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20261005_163345_4a149352/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20261005_163345_4a149352/observations"
     },
     {
       "aggregate_metrics": true,
@@ -3919,7 +3919,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20261005_163532_6c29932e/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20261005_163532_6c29932e/observations"
     },
     {
       "aggregate_metrics": true,
@@ -3935,7 +3935,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20261005_163546_c8d20d57/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20261005_163546_c8d20d57/observations"
     },
     {
       "aggregate_metrics": true,
@@ -3951,7 +3951,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20261005_164322_eea68e14/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20261005_164322_eea68e14/observations"
     },
     {
       "aggregate_metrics": true,
@@ -3967,7 +3967,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20261005_164556_bc8a1c23/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20261005_164556_bc8a1c23/observations"
     },
     {
       "aggregate_metrics": true,
@@ -3983,7 +3983,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20261005_164625_e80eeaca/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20261005_164625_e80eeaca/observations"
     },
     {
       "aggregate_metrics": true,
@@ -4000,7 +4000,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20261005_164720_450c2743/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20261005_164720_450c2743/observations"
     },
     {
       "aggregate_metrics": true,
@@ -4016,7 +4016,7 @@
         "native_rate_source"
       ],
       "split": "diagnostic",
-      "trace_dir": "output/passage/jetson_reviews/20261005_171914_bebe12f5/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20261005_171914_bebe12f5/observations"
     }
   ]
 }

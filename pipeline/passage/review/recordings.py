@@ -34,6 +34,13 @@ import numpy as np
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 _PIPELINE_SRC = _REPO_ROOT / "."
+_REVIEW_OWNER_ROOT = _REPO_ROOT / "pipeline" / "passage" / "review"
+DEFAULT_REVIEW_ROOT = _REVIEW_OWNER_ROOT / "data" / "reviews"
+REVIEW_OUTPUT_ROOT = _REVIEW_OWNER_ROOT / "output"
+DEFAULT_REVIEW_BATCH_ROOT = REVIEW_OUTPUT_ROOT / "review_batches"
+DEFAULT_BENCHMARK_LABEL_AUDIT_ROOT = REVIEW_OUTPUT_ROOT / "benchmark_label_audit"
+DEFAULT_REVIEW_RELATIVE = DEFAULT_REVIEW_ROOT.relative_to(_REPO_ROOT).as_posix()
+REVIEW_OUTPUT_RELATIVE = REVIEW_OUTPUT_ROOT.relative_to(_REPO_ROOT).as_posix()
 if str(_PIPELINE_SRC) not in sys.path:
     sys.path.insert(0, str(_PIPELINE_SRC))
 
@@ -1129,7 +1136,7 @@ def day_plan(
             for row in manifest.get("sessions") or []
             if isinstance(row, Mapping) and row.get("session_id")
         }
-    review_root = (review_root or (_REPO_ROOT / "output" / "passage" / "reviews")).resolve()
+    review_root = (review_root or DEFAULT_REVIEW_ROOT).resolve()
     navigation_cache_root = review_root.parent / "review_cache"
 
     sessions: list[dict[str, Any]] = []
@@ -4301,7 +4308,7 @@ def init_review_state(
     review_root = (
         review_root.resolve()
         if review_root is not None
-        else (_REPO_ROOT / "output" / "passage" / "reviews").resolve()
+        else DEFAULT_REVIEW_ROOT.resolve()
     )
     claim = None
     if claim_owner is not None:
@@ -5590,9 +5597,9 @@ def wire_passage_benchmark_truth(
         tags.append("hard_negative")
     tags.append("native_rate_source" if min_fps >= 10.0 else "low_rate_source")
 
-    source_rel = f"output/passage/benchmark_sources/{session_id}"
+    source_rel = f"{REVIEW_OUTPUT_RELATIVE}/benchmark_sources/{session_id}"
     trace_rel = (trace_dir.relative_to(_REPO_ROOT).as_posix() if trace_dir is not None and trace_dir.is_relative_to(_REPO_ROOT)
-                 else str(trace_dir) if trace_dir is not None else f"output/passage/replays/{session_id}")
+                 else str(trace_dir) if trace_dir is not None else f"{REVIEW_OUTPUT_RELATIVE}/replays/{session_id}")
     try:
         truth_rel = canonical_truth.relative_to(_REPO_ROOT).as_posix()
     except ValueError:
@@ -6497,12 +6504,12 @@ def batch_first_look(
     review_root = (
         review_root.resolve()
         if review_root is not None
-        else (_REPO_ROOT / "output" / "passage" / "reviews").resolve()
+        else DEFAULT_REVIEW_ROOT.resolve()
     )
     batch_root = (
         batch_root.resolve()
         if batch_root is not None
-        else (_REPO_ROOT / "output" / "passage" / "review_batches").resolve()
+        else DEFAULT_REVIEW_BATCH_ROOT.resolve()
     )
     batch_dir = batch_root / batch_id
     if batch_dir.exists():
@@ -6853,7 +6860,7 @@ def batch_first_look(
         "errors": errors,
         "inventory_summary": plan.get("summary"),
         "note": (
-            "Per-session output/passage/reviews directories are authoritative. "
+            "Per-session pipeline/passage/review/data/reviews directories are authoritative. "
             "This batch directory is disposable transport evidence only."
         ),
     }
@@ -6914,7 +6921,7 @@ def refine_review_batch(
     batch_root = (
         batch_root.resolve()
         if batch_root is not None
-        else (_REPO_ROOT / "output" / "passage" / "review_batches").resolve()
+        else DEFAULT_REVIEW_BATCH_ROOT.resolve()
     )
     output_dir = batch_root / output_batch_id
     if output_dir.exists():
@@ -7176,7 +7183,7 @@ def label_review_batch(
     batch_root = (
         batch_root.resolve()
         if batch_root is not None
-        else (_REPO_ROOT / "output" / "passage" / "review_batches").resolve()
+        else DEFAULT_REVIEW_BATCH_ROOT.resolve()
     )
     output_dir = batch_root / output_batch_id
     if output_dir.exists():
@@ -7578,7 +7585,7 @@ def main() -> None:
         p = sub.add_parser(command, help=argparse.SUPPRESS)
         p.add_argument("--payload-base64", required=True)
         p.add_argument("--root", type=Path, default=default_automatic_recordings_dir())
-        p.add_argument("--review-root", type=Path, default=_REPO_ROOT / "output" / "passage" / "reviews")
+        p.add_argument("--review-root", type=Path, default=DEFAULT_REVIEW_ROOT)
     p = sub.add_parser("wire-bundle", help=argparse.SUPPRESS)
     p.add_argument("--archive", type=Path, required=True)
     p.add_argument("--mirror-root", type=Path, required=True)
@@ -7587,7 +7594,7 @@ def main() -> None:
     p.add_argument(
         "--review-root",
         type=Path,
-        default=_REPO_ROOT / "output" / "passage" / "reviews",
+        default=DEFAULT_REVIEW_ROOT,
     )
     p.add_argument("--date", help="optional recording day, YYYY-MM-DD")
     p.add_argument("--benchmark-manifest", type=Path)
@@ -7604,7 +7611,7 @@ def main() -> None:
     p.add_argument(
         "--output-dir",
         type=Path,
-        default=_REPO_ROOT / "output" / "passage" / "benchmark_label_audit",
+        default=DEFAULT_BENCHMARK_LABEL_AUDIT_ROOT,
     )
     p.add_argument("--frames", type=int, default=8, help="synchronized pixel samples per frozen interval")
     p.add_argument("--camera-width", type=int, default=240)
@@ -7761,7 +7768,7 @@ def main() -> None:
     )
     p = sub.add_parser("inspect", help="build the normal bounded coarse-to-fine agent review packet")
     p.add_argument("--session", type=Path, required=True)
-    p.add_argument("--output-dir", type=Path, help="defaults to output/passage/reviews/<session-id>")
+    p.add_argument("--output-dir", type=Path, help="defaults to pipeline/passage/review/data/reviews/<session-id>")
     p.add_argument("--transport-dir", type=Path, help=argparse.SUPPRESS)
     p.add_argument("--mode", choices=("discovery", "blind"), default="blind")
     p.add_argument("--signals", default="pose,event,id,track")
@@ -8032,7 +8039,7 @@ def main() -> None:
             claim_owner=args.claim_owner,
         )
     else:
-        output_dir = args.output_dir or (_REPO_ROOT / "output" / "passage" / "reviews" / args.session.name)
+        output_dir = args.output_dir or (DEFAULT_REVIEW_ROOT / args.session.name)
         signals = [v.strip() for v in args.signals.split(",") if v.strip()]
         if args.view == "meta":
             result = metadata_inspect(

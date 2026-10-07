@@ -35,7 +35,7 @@ def test_validation_discovery_needs_no_environment_and_starts_no_workload(tmp_pa
     else:
         assert result.returncode == 0, output
         assert "passage" in output
-        assert "profile" in output
+        assert "replay" in output
         assert "No workload runs without an explicit command" in output
     assert not (checkout / ".venv").exists()
     assert not (checkout / "output").exists()
@@ -85,7 +85,7 @@ function Invoke-LocalPassageVideoCache { return 'Watch and save inline.' }
 ''')
     for number in (1, 2):
         session_id = f"20260925_10221{number}_abcd1234"
-        package = checkout / "output/passage/video_reviews" / session_id
+        package = checkout / "pipeline/passage/review/output/video_reviews" / session_id
         package.mkdir(parents=True)
         (package / "package.json").write_text(json.dumps({"session_id": session_id,
             "clips": [{"path": "review.mp4", "duration_seconds": 12, "source_start_frame": 5, "source_end_frame": 6}],
