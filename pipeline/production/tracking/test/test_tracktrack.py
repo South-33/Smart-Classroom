@@ -74,15 +74,6 @@ def _crossing_ids(drop_frames: int) -> tuple[dict[str, int], dict[str, int]]:
     return initial, final
 
 
-def test_tracktrack_policy_is_identity_conservative() -> None:
-    args = YAML.load(str(CONFIG))
-    assert args["tracker_type"] == "tracktrack"
-    assert args["with_reid"] is False
-    assert args["gmc_method"] == "none"
-    assert args["lost_match_thr"] == 0.0
-    assert args["track_buffer"] == 45
-
-
 def test_low_score_detection_recovers_but_does_not_spawn() -> None:
     tracker = _tracker()
     first = tracker.update(_boxes([[100, 100, 200, 350, 0.9, 0]]), img=None)

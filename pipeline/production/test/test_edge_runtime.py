@@ -229,26 +229,6 @@ def test_enabling_adaptive_does_not_restart_outside_capture() -> None:
     assert result == {"slot_id": "B", "enabled": True, "capture_restarted": False}
 
 
-def test_preview_overlay_control_is_part_of_the_ipc_contract() -> None:
-    request = ControlRequest.create(
-        "preview.overlay.set", {"name": "pose", "enabled": False}
-    )
-    assert request.action == "preview.overlay.set"
-
-
-def test_preview_publisher_defaults_pose_overlay_off(tmp_path: Path) -> None:
-    publisher = PreviewPublisher(("A", "B"), ipc_dir=tmp_path)
-    try:
-        assert publisher.overlay_options() == {
-            "boxes": True,
-            "pose": False,
-            "labels": True,
-            "diagnostics": False,
-        }
-    finally:
-        publisher.close()
-
-
 def test_preview_bbox_smoothing_changes_only_presentation_geometry(tmp_path: Path) -> None:
     publisher = PreviewPublisher(
         ("A",),

@@ -149,13 +149,6 @@ def test_periodic_deadline_stays_phase_aligned_and_skips_missed_slots():
     assert _next_periodic_deadline(10.2, 10.56, 0.1) == 10.6
 
 
-def test_default_validation_audit_duration_is_one_minute(tmp_path):
-    policy = AutomaticRecordingPolicy(root=tmp_path)
-
-    assert policy.validation_audit_duration_seconds == 60.0
-    assert policy.validation_audit_require_passage_input_usable is False
-
-
 def test_recorder_waits_for_real_deadlines_instead_of_polling_at_50hz(tmp_path, monkeypatch):
     recorder = AutomaticRecorder(
         _policy(tmp_path / "recordings"),

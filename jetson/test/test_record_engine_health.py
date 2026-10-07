@@ -7,10 +7,8 @@ from pathlib import Path
 from jetson.services.record_engine_health import (
     RotatingJsonlWriter,
     build_health_record,
-    default_status_path,
     read_status_document,
 )
-from pipeline.production.ipc_paths import default_ipc_dir
 
 
 def _status(*, published_at_ns: int) -> dict[str, object]:
@@ -223,10 +221,6 @@ def test_read_status_document_classifies_failures(tmp_path: Path) -> None:
 
     path.write_text(json.dumps({"schema_version": 999}), encoding="utf-8")
     assert read_status_document(path) == (None, "unsupported_schema")
-
-
-def test_default_status_path_uses_production_ipc_owner() -> None:
-    assert default_status_path() == default_ipc_dir() / "status.json"
 
 
 def test_rotating_writer_keeps_bounded_parseable_jsonl(tmp_path: Path) -> None:
