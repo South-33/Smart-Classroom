@@ -97,9 +97,14 @@ Deployment builds the artifacts selected by `pipeline/production/config.json`. S
 Inspect installed manifests with:
 
 ```bash
-cat yolo26n.engine.json
-cat yolo26n-pose.engine.json
+cat pipeline/production/detection/models/yolo26n.engine.json
+cat pipeline/production/pose/models/yolo26n-pose.engine.json
 ```
+
+The first deploy after the owner-path migration reuses selected source model files
+from their protected legacy locations when the new target is absent. It copies the
+source bytes and leaves the legacy files in place; the normal model preparation
+step then builds current engines under the selected stage paths.
 
 ## Automatic recording
 
