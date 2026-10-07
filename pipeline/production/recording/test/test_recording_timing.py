@@ -7,7 +7,7 @@ import pytest
 from pipeline.production.recording.timing import (
     build_timing_summary,
     capture_clock_anchor,
-    select_timing_sample,
+    TimingIndex,
     timing_row,
 )
 
@@ -184,8 +184,7 @@ def test_selection_uses_source_time_and_ignores_truncated_video_tail() -> None:
         },
     ]
 
-    selected = select_timing_sample(
-        rows,
+    selected = TimingIndex(rows).select(
         requested_at_seconds=3.0,
         slot="A",
         frame_count=2,
@@ -197,3 +196,27 @@ def test_selection_uses_source_time_and_ignores_truncated_video_tail() -> None:
     assert selected.at_seconds == pytest.approx(0.5)
     assert selected.camera_at_seconds == pytest.approx(0.494)
     assert selected.encoded_at_seconds == pytest.approx(0.5)
+
+
+def test_index_preserves_duplicate_samples_clock_order_and_seek_ties() -> None:
+    index = TimingIndex([
+        {"sample_index": sample, "video_index": video, "pair_source_offset_ms": offset}
+        for video, (sample, offset) in enumerate([
+            (0, 2000), (8, 5000), (8, 2500), (3, 4000),
+            (4, None), (4, 6000), (6, 1500),
+        ])
+    ])
+    # Sample lookup keeps the first row; seek keeps encoded order on a tie.
+    assert index.sample_time_seconds(8) == 3.0
+    assert index.sample_time_seconds(4) is None
+    assert index.sample_time_seconds(6) == 0.0
+    assert index.sample_time_seconds(99) is None
+    selected = index.select(requested_at_seconds=2.5, slot="A")
+    assert selected is not None and selected.video_index == 1
+    selected = index.select(requested_at_seconds=0.5, slot="B")
+    assert selected is not None and selected.video_index == 2
+    selected = index.select(requested_at_seconds=3, slot="A", frame_count=1)
+    assert selected is not None and selected.video_index == 0
+    incomplete = TimingIndex([{"sample_index": 0}])
+    assert incomplete.sample_time_seconds(0) is None
+    assert incomplete.select(requested_at_seconds=0, slot="A") is None

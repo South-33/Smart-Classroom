@@ -19,11 +19,7 @@ from pipeline.production.recording.policy import default_automatic_recordings_di
 from pipeline.production.recording.status import read_recorder_status
 from pipeline.production.recording.writer import load_manifest, update_recording_metadata
 from pipeline.production.recording.sidecars import open_jsonl_binary, open_jsonl_text
-from pipeline.production.recording.timing import (
-    load_timing_rows,
-    sample_time_seconds,
-    select_timing_sample,
-)
+from pipeline.production.recording.timing import TimingIndex
 
 
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -102,7 +98,7 @@ class RecordingLibrary:
         self._sample_payload_key: tuple[tuple[str, int, int], int] | None = None
         self._sample_payload: Mapping[str, Any] | None = None
         self._timing_lock = threading.Lock()
-        self._timing_cache: OrderedDict[tuple[str, int, int], list[dict[str, Any]]] = OrderedDict()
+        self._timing_cache: OrderedDict[tuple[str, int, int], TimingIndex] = OrderedDict()
         self._session_lock = threading.Lock()
         self._session_cache: OrderedDict[
             str,
@@ -875,7 +871,7 @@ class RecordingLibrary:
         if not samples_path.is_file():
             return []
         fps = _number(manifest.get("target_fps"), 0.0)
-        timing_rows = load_timing_rows(session_dir, manifest)
+        timing_index = TimingIndex.load(session_dir, manifest)
         session_id = str(manifest.get("session_id") or session_dir.name)
         timing_quality = RecordingLibrary._timing_quality(manifest)
         endpoints: dict[tuple[str, str], dict[str, Any]] = {}
@@ -893,7 +889,7 @@ class RecordingLibrary:
                         sample_index = int(sample.get("sample_index", line_index))
                     except (TypeError, ValueError):
                         sample_index = line_index
-                    actual_sample_time = sample_time_seconds(timing_rows, sample_index)
+                    actual_sample_time = timing_index.sample_time_seconds(sample_index)
                     if actual_sample_time is not None:
                         sample_wall = started_at + actual_sample_time
                     else:
@@ -1014,7 +1010,8 @@ class RecordingLibrary:
         session_dir, manifest = self._session(session_id)
         video_path = self._video_path(session_dir, manifest, slot)
         requested = max(0.0, float(at_seconds))
-        timing_rows = self._timing_rows_for_session(session_dir, manifest)
+        timing_index = self._timing_index_for_session(session_dir, manifest)
+        timing_rows = timing_index.rows
 
         with self._decoder_lock:
             key = (str(video_path), slot)
@@ -1023,8 +1020,7 @@ class RecordingLibrary:
                 state = self._open_capture(slot, video_path, key)
             fps = state.fps
             frame_count = state.frame_count
-            timing_selection = select_timing_sample(
-                timing_rows,
+            timing_selection = timing_index.select(
                 requested_at_seconds=requested,
                 slot=slot,
                 frame_count=frame_count,
@@ -1256,33 +1252,33 @@ class RecordingLibrary:
             except OSError:
                 pass
 
-    def _timing_rows_for_session(
+    def _timing_index_for_session(
         self,
         session_dir: Path,
         manifest: Mapping[str, Any],
-    ) -> list[dict[str, Any]]:
+    ) -> TimingIndex:
         timing = manifest.get("timing")
         timing = timing if isinstance(timing, Mapping) else {}
         name = str(timing.get("index_file") or "").strip()
         if not name or Path(name).name != name:
-            return []
+            return TimingIndex([])
         path = session_dir / name
         try:
             stat = path.stat()
         except OSError:
-            return []
+            return TimingIndex([])
         key = (str(path), int(stat.st_mtime_ns), int(stat.st_size))
         with self._timing_lock:
             cached = self._timing_cache.get(key)
             if cached is not None:
                 self._timing_cache.move_to_end(key)
                 return cached
-            rows = load_timing_rows(session_dir, manifest)
-            self._timing_cache[key] = rows
+            index = TimingIndex.load(session_dir, manifest)
+            self._timing_cache[key] = index
             self._timing_cache.move_to_end(key)
             while len(self._timing_cache) > TIMING_CACHE_SIZE:
                 self._timing_cache.popitem(last=False)
-            return rows
+            return index
 
     @staticmethod
     def _source_timing(manifest: Mapping[str, Any]) -> Mapping[str, Any] | None:
@@ -1614,7 +1610,7 @@ class RecordingLibrary:
         )
         if fps <= 0.0 or started_at is None or not samples_path.is_file():
             return None
-        timing_rows = load_timing_rows(session_dir, manifest)
+        timing_index = TimingIndex.load(session_dir, manifest)
         try:
             with open_jsonl_text(samples_path) as handle:
                 for line_index, line in enumerate(handle):
@@ -1637,7 +1633,7 @@ class RecordingLibrary:
                         sample_index = int(sample.get("sample_index", line_index))
                     except (TypeError, ValueError):
                         sample_index = line_index
-                    actual_sample_time = sample_time_seconds(timing_rows, sample_index)
+                    actual_sample_time = timing_index.sample_time_seconds(sample_index)
                     sample_wall = started_at + (
                         max(0.0, actual_sample_time)
                         if actual_sample_time is not None

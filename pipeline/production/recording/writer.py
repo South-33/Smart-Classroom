@@ -23,8 +23,7 @@ from pipeline.production.recording.timing import (
     TIMING_INDEX_FILENAME,
     build_timing_summary,
     capture_clock_anchor,
-    load_timing_rows,
-    sample_time_seconds,
+    TimingIndex,
     timing_row,
 )
 
@@ -496,7 +495,7 @@ def build_recording_review_summary(session_dir: Path) -> dict[str, Any]:
         return RecordingReviewSummary(_safe_float(manifest.get("target_fps")) or 0.0).payload()
     samples_path = session_dir / samples_name
     summary = RecordingReviewSummary(_safe_float(manifest.get("target_fps")) or 0.0)
-    timing_rows = load_timing_rows(session_dir, manifest)
+    timing_index = TimingIndex.load(session_dir, manifest)
     if samples_path.is_file():
         with open_jsonl_text(samples_path) as samples:
             for line_index, line in enumerate(samples):
@@ -516,7 +515,7 @@ def build_recording_review_summary(session_dir: Path) -> dict[str, Any]:
                     sample_index,
                     tracks if isinstance(tracks, Mapping) else {},
                     captured_at_ns=captured_at_ns,
-                    at_seconds=sample_time_seconds(timing_rows, sample_index),
+                    at_seconds=timing_index.sample_time_seconds(sample_index),
                 )
     payload = summary.payload()
     manifest["review_summary"] = payload

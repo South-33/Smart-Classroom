@@ -25,6 +25,7 @@ Do not add another plan or handoff document. This file is the shared handoff. Do
 - All five services restored after the latest run. `dev.ps1 verify` passed. Later edits also need their relevant checks. The last full deployment matched 497 files; subsequent narrow updates do not establish current full alignment from that earlier count.
 - Final engine-only deployment verified both changed source files and preserved the recorder process and audit schedule. A later health check passed with all five services active, no service restarts, and about 30 processed FPS per camera in the quiet live scene. This does not replace the loaded scenario results.
 - The current runner adds separate spans for constructing controlled model outputs. The saved full run predates those new spans, so measure that overhead in the next run before attributing every slowdown to production.
+- `jetson/benchmark/output/overhead-check` is a 15-second-per-phase device diagnostic. Normal-scene output construction averaged about 1 ms per pair; detection, tracking and pose together averaged about 30 ms. Native test-frame generation averaged 3.7 ms per captured image. Normal processed rate remained about 18 FPS per camera. All services restored; combined enrollment still did not finish. Profile the remaining production loop before selecting a runtime change. This is not a fixed-duration baseline.
 
 ```powershell
 git status --short
@@ -68,6 +69,7 @@ In progress:
 - Fixed a busy-scene CPU reserve that did not recover when pose stopped running. A bounded one-item progress rule now lets enrollment finish when no camera frame or live face work is waiting. Combined face phases still block enrollment and miss the processed-FPS target. These runs are not accepted baselines.
 - Pipeline notes now describe each active stage with its current implementation, reason, measured evidence, other attempts and next question. Detailed dashboard behavior lives with `ui/dashboard`.
 - Review the remaining recording and attendance code, settings, tests and output paths.
+- Recording review and attendance recovery now reuse one `TimingIndex` sample-time lookup per file. Viewer caching preserves source-frame seeking, ties and truncated-video handling. All 143 recording checks passed. No saved-data format changed.
 
 ## Decisions we have made
 
@@ -317,7 +319,7 @@ Remaining work:
 
 - Complete shared recording settings. Capture publication, recorder, benchmark and reports must show the same effective policy.
 - Move saved data only after its readers and deployment protection are ready.
-- Reuse a parsed timing index for time lookup instead of scanning all rows for every lookup.
+- Done: review backfill and attendance recovery reuse a parsed timing index instead of scanning all rows for every sample.
 - Give attendance one public query function for evidence rules and footage links. The HTTP route should call it; it should not own those rules.
 - Reproduce the possible manual-correction/finalization race. If confirmed, keep one durable correction per event in the attendance journal and apply it when reading. Do not copy new edits into several video manifests.
 - Check existing repeated corrections for conflicts before moving them.
@@ -357,7 +359,7 @@ Finish after the replacement preserves useful work. Remove retired active code; 
 
 ### 4. Finish recording, attendance and data ownership
 
-- [ ] Reuse one parsed timing index for lookup. Start in `pipeline/production/recording/timing.py` and its callers; retain exact source-time/frame behavior.
+- [x] Reuse one parsed timing index for sample lookup. Review backfill, attendance recovery and viewer caching use `pipeline/production/recording/timing.py`; exact source-time/frame behavior is preserved. Checked with 143 recording tests.
 - [ ] Put attendance evidence rules and footage resolution behind one attendance query owner. Start in `ui/dashboard/server/server.py` and `pipeline/production/attendance/store.py`.
 - [ ] Reproduce the manual-correction/finalization race before choosing a change. If confirmed, keep one durable correction in the journal and apply it at read time. Audit existing conflicts first.
 - [ ] Make Python, SQLite and browser site-day behavior agree, including a client in another timezone.

@@ -277,82 +277,86 @@ def load_timing_rows(session_dir: Path, manifest: Mapping[str, Any]) -> list[dic
     return output
 
 
-def sample_time_seconds(
-    rows: Sequence[Mapping[str, Any]],
-    sample_index: int,
-) -> float | None:
-    if not rows:
-        return None
-    first = _number(rows[0].get("pair_source_offset_ms"))
-    if first is None:
-        return None
-    for row in rows:
-        try:
-            row_index = int(row.get("sample_index"))
-        except (TypeError, ValueError):
-            continue
-        if row_index != int(sample_index):
-            continue
-        current = _number(row.get("pair_source_offset_ms"))
-        if current is None:
+class TimingIndex:
+    """Keep parsed rows and build sample-time lookup once per recording."""
+
+    def __init__(self, rows: Sequence[Mapping[str, Any]]) -> None:
+        self.rows = rows
+        self._sample_times: dict[int, float | None] = {}
+        first = _number(rows[0].get("pair_source_offset_ms")) if rows else None
+        if first is None:
+            return
+        for row in rows:
+            sample_index = _integer(row.get("sample_index"))
+            if sample_index is None or sample_index in self._sample_times:
+                continue
+            current = _number(row.get("pair_source_offset_ms"))
+            # The first row for a sample owns its time, even if it is missing.
+            self._sample_times[sample_index] = (
+                None if current is None else max(0.0, (current - first) / 1000.0)
+            )
+
+    @classmethod
+    def load(cls, session_dir: Path, manifest: Mapping[str, Any]) -> TimingIndex:
+        return cls(load_timing_rows(session_dir, manifest))
+
+    def sample_time_seconds(self, sample_index: int) -> float | None:
+        return self._sample_times.get(int(sample_index))
+
+    def select(
+        self,
+        *,
+        requested_at_seconds: float,
+        slot: str,
+        frame_count: int | None = None,
+    ) -> TimingSelection | None:
+        """Select the closest saved source observation for a public timeline time."""
+
+        if not self.rows:
             return None
-        return max(0.0, (current - first) / 1000.0)
-    return None
-
-
-def select_timing_sample(
-    rows: Sequence[Mapping[str, Any]],
-    *,
-    requested_at_seconds: float,
-    slot: str,
-    frame_count: int | None = None,
-) -> TimingSelection | None:
-    """Select the closest saved source observation for a public timeline time."""
-
-    if not rows:
-        return None
-    first = _number(rows[0].get("pair_source_offset_ms"))
-    if first is None:
-        return None
-    requested = max(0.0, float(requested_at_seconds))
-    candidates: list[tuple[float, int, Mapping[str, Any], float]] = []
-    for order, row in enumerate(rows):
-        pair_offset = _number(row.get("pair_source_offset_ms"))
-        if pair_offset is None:
-            continue
-        local = (pair_offset - first) / 1000.0
-        video_index = _integer(row.get("video_index"))
+        first = _number(self.rows[0].get("pair_source_offset_ms"))
+        if first is None:
+            return None
+        requested = max(0.0, float(requested_at_seconds))
+        candidates: list[tuple[float, int, Mapping[str, Any], float]] = []
+        for order, row in enumerate(self.rows):
+            pair_offset = _number(row.get("pair_source_offset_ms"))
+            if pair_offset is None:
+                continue
+            local = (pair_offset - first) / 1000.0
+            video_index = _integer(row.get("video_index"))
+            if video_index is None:
+                video_index = order
+            if frame_count is not None and frame_count > 0 and video_index >= frame_count:
+                continue
+            candidates.append((abs(local - requested), order, row, local))
+        if not candidates:
+            return None
+        _, order, selected, local = min(candidates, key=lambda item: (item[0], item[1]))
+        video_index = _integer(selected.get("video_index"))
+        sample_index = _integer(selected.get("sample_index"))
         if video_index is None:
             video_index = order
-        if frame_count is not None and frame_count > 0 and video_index >= frame_count:
-            continue
-        candidates.append((abs(local - requested), order, row, local))
-    if not candidates:
-        return None
-    _, order, selected, local = min(candidates, key=lambda item: (item[0], item[1]))
-    video_index = _integer(selected.get("video_index"))
-    sample_index = _integer(selected.get("sample_index"))
-    if video_index is None:
-        video_index = order
-    if sample_index is None:
-        sample_index = order
-    camera_local: float | None = None
-    cameras = selected.get("cameras")
-    cameras = cameras if isinstance(cameras, Mapping) else {}
-    camera = cameras.get(str(slot).upper())
-    camera = camera if isinstance(camera, Mapping) else {}
-    camera_offset = _number(camera.get("source_offset_ms"))
-    if camera_offset is not None:
-        camera_local = (camera_offset - first) / 1000.0
-    return TimingSelection(
-        video_index=max(0, video_index),
-        sample_index=max(0, sample_index),
-        at_seconds=max(0.0, local),
-        encoded_at_seconds=max(0.0, _number(selected.get("encoded_at_seconds")) or 0.0),
-        camera_at_seconds=None if camera_local is None else camera_local,
-        pair_skew_ms=_number(selected.get("pair_skew_ms")),
-        timing_quality="source_indexed",
-    )
+        if sample_index is None:
+            sample_index = order
+        camera_local: float | None = None
+        cameras = selected.get("cameras")
+        cameras = cameras if isinstance(cameras, Mapping) else {}
+        camera = cameras.get(str(slot).upper())
+        camera = camera if isinstance(camera, Mapping) else {}
+        camera_offset = _number(camera.get("source_offset_ms"))
+        if camera_offset is not None:
+            camera_local = (camera_offset - first) / 1000.0
+        return TimingSelection(
+            video_index=max(0, video_index),
+            sample_index=max(0, sample_index),
+            at_seconds=max(0.0, local),
+            encoded_at_seconds=max(0.0, _number(selected.get("encoded_at_seconds")) or 0.0),
+            camera_at_seconds=None if camera_local is None else camera_local,
+            pair_skew_ms=_number(selected.get("pair_skew_ms")),
+            timing_quality="source_indexed",
+        )
+
 
 
 def _iso_from_unix_ns(value: int) -> str:

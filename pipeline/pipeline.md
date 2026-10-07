@@ -134,7 +134,7 @@ Journal observations take precedence. Recording evidence can fill missing facts 
 - **Why:** retain useful evidence without blocking capture or loading models again. Timing, observations and pixels have different roles.
 - **Measured cost:** [recording evidence](../jetson/receipts/recording-review-20261002.json) records encoder cost and recovery behavior. The device benchmark must report actual written pairs, gaps, dropped pairs and stop reasons. Selected FPS is a target, not proof of written FPS.
 - **Other attempts:** changing MP4 fragmentation improved recoverability, not encoder CPU cost. Throughput alone was removed as a recorder stop signal because stopping recording did not relieve the observed person-heavy slowdown.
-- **Next:** finish timing-index reuse, attendance query ownership and the archive path move together with all readers.
+- **Next:** finish attendance query ownership and the archive path move together with all readers.
 
 High-rate acquisition begins when person boxes touch the bottom 5% of both views within two source seconds. Either camera can touch first. The engine remembers every processed contact; slow status polling must not reconstruct it. Height, pose and tracker recovery add no trigger rules. This is candidate acquisition, not proof of a crossing. Passage predicts crossings separately.
 
@@ -150,6 +150,8 @@ The archive remains `output/automatic_recordings` until all readers, writers and
 Do not add another recording database or reconstruct time from filenames when source timing exists. Do not copy current settings into old missing metadata. Attendance persists independently of footage deletion. Catalog and calendar caches are derived data.
 
 Fragmented MP4 commits about one second at a time. Interrupted-session recovery keeps only the prefix present in both videos, samples and timing. A final unfinished fragment can be lost. Exact frame review uses the timing index; approximate encoded-video seeking must not replace it silently.
+
+`recording/timing.py` owns parsed timing and sample lookup. Review backfill and attendance recovery build one sample-time lookup per file, then use it for each saved sample. The viewer caches that index using file size and modification time. Seeking still uses the nearest source observation, with encoded order breaking ties and unsaved video tails excluded.
 
 The Jetson owns recorded wall time. Keep its `Asia/Phnom_Penh` timezone and operating-system NTP. Monotonic source timing preserves media order across clock corrections. Attendance links to footage only when its exact timestamp remains covered; a nearby clip is not a substitute.
 
