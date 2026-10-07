@@ -212,6 +212,8 @@ The runner checks the selected recording reserve before pausing the pilot. Repor
 
 Reports distinguish physical camera delivery, unique source images, prepared frames and processed frames. Missing source-rate telemetry stays unknown. A slow prepared-frame counter does not establish a slow physical camera.
 
+New runs trace deliveries for each viewer and camera through the existing writer. Reports show delivered FPS, bytes/bandwidth, source age and gaps including phase boundaries. Each requested client must receive frames. Old runs keep these measurements unknown. Delivery points are events, not stage CPU/GPU costs. The [viewer check](receipts/benchmark-viewer-delivery-20261007.json) verified one and three viewers with all requested work complete; its 20-second phases are a diagnostic.
+
 Complete reference videos and measurements are preserved on the laptop. Verified synthetic device videos may be removed; closed resource/stage traces may be gzip-compressed after checking their decompressed hashes. The report reader accepts either form and comparisons name changed source/model files. Device-only copies without their videos cannot establish retained recording coverage.
 
 The local test excludes cloud transport, physical classroom commands, external network delivery and physical camera exposure commands. Recorder and dashboard server clients use the installed systemd CPU, memory and scheduling controls. Their settings stay in the run record. The engine shares the controller process and does not reproduce its separate systemd controls. GPU load is a device total; stage elapsed time does not prove a stage's GPU percentage.

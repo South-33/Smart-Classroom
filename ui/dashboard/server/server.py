@@ -42,6 +42,7 @@ from pipeline.production.recording.status import read_recorder_status
 from pipeline.production.recording.library import RecordingLibrary
 from ui.dashboard.server.protocol import STREAM_HEADER, STREAM_MAGIC, STREAM_VERSION
 from ui.dashboard.server.resources import HostResourceSampler
+from pipeline.production.config import PRODUCTION_CONFIG_PATH, PreviewPolicy, load_production_config
 from pipeline.production.preview.ipc import PreviewStreamReader, default_ipc_dir, read_status
 
 from classroom.control import RoomController
@@ -50,8 +51,8 @@ from classroom.door import DoorAccess, LogicalDoorActuator
 
 
 DEFAULT_PORT = 8765
-DEFAULT_PREVIEW_FPS = 15.0
-DEFAULT_JPEG_QUALITY = 72
+DEFAULT_PREVIEW_FPS = PreviewPolicy().fps
+DEFAULT_JPEG_QUALITY = PreviewPolicy().jpeg_quality
 DEFAULT_PREVIEW_MAX_AGE_SECONDS = 1.0
 ENGINE_SERVICE = "smartcampus-engine.service"
 AUTO_ROOM_CONTROLLER = object()
@@ -942,8 +943,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--host", default="tailscale")
     parser.add_argument("--port", type=int, default=DEFAULT_PORT)
     parser.add_argument("--ipc-dir", type=Path, default=default_ipc_dir())
-    parser.add_argument("--preview-fps", type=float, default=DEFAULT_PREVIEW_FPS)
-    parser.add_argument("--jpeg-quality", type=int, default=DEFAULT_JPEG_QUALITY)
+    parser.add_argument("--config", type=Path, default=PRODUCTION_CONFIG_PATH)
     parser.add_argument("--token", default=os.environ.get("SMARTCAMPUS_REMOTE_TOKEN", ""))
     parser.add_argument(
         "--attendance-path",
@@ -970,13 +970,14 @@ def parse_args() -> argparse.Namespace:
 
 def main() -> int:
     args = parse_args()
+    preview = load_production_config(args.config).preview
     host = resolve_bind_host(args.host)
     server = RemoteServer(
         host=host,
         port=args.port,
         ipc_dir=args.ipc_dir.expanduser().resolve(),
-        preview_fps=args.preview_fps,
-        jpeg_quality=args.jpeg_quality,
+        preview_fps=preview.fps,
+        jpeg_quality=preview.jpeg_quality,
         token=args.token,
         attendance_path=args.attendance_path.expanduser(),
         tuya_env_file=args.tuya_env_file.expanduser(),
@@ -985,7 +986,7 @@ def main() -> int:
     )
     print(
         f"SmartCampus dashboard listening on http://{host}:{args.port} "
-        f"({args.preview_fps:g} fps, JPEG {args.jpeg_quality})",
+        f"({preview.fps:g} fps, JPEG {preview.jpeg_quality})",
         flush=True,
     )
     server.serve_forever()

@@ -1,0 +1,580 @@
+{
+  "date": "2026-10-07",
+  "purpose": "Check per-viewer delivered frames, bandwidth, gaps and source age through real local preview clients",
+  "run": "jetson/benchmark/output/viewer-delivery-check",
+  "scope": "Whole local workload with 20-second phases and 10-second warmup; diagnostic, not the fixed capacity reference or an external network test",
+  "coverage_complete": true,
+  "missing_work": [],
+  "services_restored": true,
+  "client_exit_codes": [
+    0,
+    0
+  ],
+  "enrollment_requested": 60,
+  "enrollment_completed": 60,
+  "written_pairs": 670,
+  "dropped_pairs": 0,
+  "trace_drops": 0,
+  "preview_selection": {
+    "fps": 30,
+    "jpeg_quality": 72,
+    "source_in_this_run": "existing device environment; shared production-config reader is the following change"
+  },
+  "sampling_gap_ms": {
+    "samples": 1436,
+    "mean": 109.94107348398327,
+    "p50": 100.37970899999999,
+    "p95": 261.71034775,
+    "max": 424.424733
+  },
+  "source_digest": "74fbc988f04fe166bf83187e6cf0a69d85325bbac9b342061ceed4e663bca415",
+  "artifact_digest": "92fb1632c8d2ab7741e86fd3fc9a8d413fa28bb60bb1d082b9e80ba01cb1f697",
+  "result_sha256": "0be0ecbd7589a41cda2dd4d25ed963fa3bf1a89b12470a40a12d5aa94ed042ad",
+  "preservation": {
+    "files_sha256_verified": 51,
+    "videos": 12,
+    "video_bytes": 252484630
+  },
+  "limits": [
+    "Local loopback delivery does not measure Wi-Fi/Tailscale bandwidth or latency.",
+    "Delivery points use the existing trace writer and add measurement work; no stage CPU/GPU cost is inferred from them.",
+    "Gap measurements include the phase start and end; client rate uses the whole phase duration.",
+    "Older runs have unknown per-viewer delivery data; aggregate counters cannot fill it.",
+    "A 30-FPS selection is a target. Delivered rate follows available processed previews.",
+    "This run predates preview-policy consolidation and cannot prove the new reader was deployed."
+  ],
+  "phases": {
+    "quiet": {
+      "requested_viewers": 1,
+      "preview": {
+        "A_0": {
+          "known": true,
+          "frames": 592,
+          "fps": 29.6,
+          "bytes": 54160243,
+          "mbps": 21.6640972,
+          "gap_ms": {
+            "samples": 593,
+            "mean": 33.72681281618887,
+            "p50": 33.51516,
+            "p95": 44.364294,
+            "max": 66.405595
+          },
+          "source_age_ms": {
+            "samples": 592,
+            "mean": 47.890365005067565,
+            "p50": 44.9696725,
+            "p95": 69.55124685,
+            "max": 109.702694
+          }
+        },
+        "B_0": {
+          "known": true,
+          "frames": 592,
+          "fps": 29.6,
+          "bytes": 54159140,
+          "mbps": 21.663656,
+          "gap_ms": {
+            "samples": 593,
+            "mean": 33.72681281618887,
+            "p50": 33.307344,
+            "p95": 43.5413572,
+            "max": 60.099786
+          },
+          "source_age_ms": {
+            "samples": 592,
+            "mean": 50.83155043074324,
+            "p50": 48.8692615,
+            "p95": 71.000103,
+            "max": 94.159127
+          }
+        }
+      },
+      "processed_fps": {
+        "A": 29.04591836734694,
+        "B": 29.04591836734694
+      },
+      "passage_inferences": 401
+    },
+    "normal": {
+      "requested_viewers": 1,
+      "preview": {
+        "A_0": {
+          "known": true,
+          "frames": 339,
+          "fps": 16.95,
+          "bytes": 31248396,
+          "mbps": 12.4993584,
+          "gap_ms": {
+            "samples": 340,
+            "mean": 58.8235294117647,
+            "p50": 57.3374285,
+            "p95": 78.3265934,
+            "max": 123.03835
+          },
+          "source_age_ms": {
+            "samples": 339,
+            "mean": 88.5663114837758,
+            "p50": 86.484924,
+            "p95": 114.9423782,
+            "max": 162.043964
+          }
+        },
+        "B_0": {
+          "known": true,
+          "frames": 339,
+          "fps": 16.95,
+          "bytes": 31247788,
+          "mbps": 12.499115199999999,
+          "gap_ms": {
+            "samples": 340,
+            "mean": 58.8235294117647,
+            "p50": 56.918197000000006,
+            "p95": 79.26499965000001,
+            "max": 123.836717
+          },
+          "source_age_ms": {
+            "samples": 339,
+            "mean": 90.41137454277288,
+            "p50": 89.184453,
+            "p95": 113.95799849999995,
+            "max": 144.532957
+          }
+        }
+      },
+      "processed_fps": {
+        "A": 17.856756756756756,
+        "B": 17.883783783783784
+      },
+      "passage_inferences": 325
+    },
+    "enrollment_only": {
+      "requested_viewers": 1,
+      "preview": {
+        "A_0": {
+          "known": true,
+          "frames": 580,
+          "fps": 29.0,
+          "bytes": 53061974,
+          "mbps": 21.2247896,
+          "gap_ms": {
+            "samples": 581,
+            "mean": 34.42340791738382,
+            "p50": 33.416059,
+            "p95": 46.984035,
+            "max": 76.725426
+          },
+          "source_age_ms": {
+            "samples": 580,
+            "mean": 50.032453841379315,
+            "p50": 47.3399495,
+            "p95": 74.39735924999995,
+            "max": 109.427082
+          }
+        },
+        "B_0": {
+          "known": true,
+          "frames": 580,
+          "fps": 29.0,
+          "bytes": 53061785,
+          "mbps": 21.224714,
+          "gap_ms": {
+            "samples": 581,
+            "mean": 34.42340791738382,
+            "p50": 33.554561,
+            "p95": 47.019361,
+            "max": 81.167164
+          },
+          "source_age_ms": {
+            "samples": 580,
+            "mean": 53.839803805172416,
+            "p50": 51.197154499999996,
+            "p95": 77.63567674999999,
+            "max": 100.450846
+          }
+        }
+      },
+      "processed_fps": {
+        "A": 28.55181347150259,
+        "B": 28.577720207253886
+      },
+      "passage_inferences": 389
+    },
+    "enrollment": {
+      "requested_viewers": 1,
+      "preview": {
+        "A_0": {
+          "known": true,
+          "frames": 343,
+          "fps": 17.15,
+          "bytes": 31671692,
+          "mbps": 12.6686768,
+          "gap_ms": {
+            "samples": 344,
+            "mean": 58.13953488372093,
+            "p50": 56.3237415,
+            "p95": 74.87112989999997,
+            "max": 118.598297
+          },
+          "source_age_ms": {
+            "samples": 343,
+            "mean": 87.49640258892127,
+            "p50": 86.689746,
+            "p95": 111.78355539999998,
+            "max": 160.744965
+          }
+        },
+        "B_0": {
+          "known": true,
+          "frames": 343,
+          "fps": 17.15,
+          "bytes": 31670322,
+          "mbps": 12.668128800000002,
+          "gap_ms": {
+            "samples": 344,
+            "mean": 58.13953488372093,
+            "p50": 56.9314085,
+            "p95": 76.22307955,
+            "max": 116.287079
+          },
+          "source_age_ms": {
+            "samples": 343,
+            "mean": 89.9223911516035,
+            "p50": 88.364851,
+            "p95": 117.34858529999995,
+            "max": 157.929305
+          }
+        }
+      },
+      "processed_fps": {
+        "A": 18.15921787709497,
+        "B": 18.189944134078214
+      },
+      "passage_inferences": 317
+    },
+    "busy": {
+      "requested_viewers": 3,
+      "preview": {
+        "A_0": {
+          "known": true,
+          "frames": 214,
+          "fps": 10.7,
+          "bytes": 19996802,
+          "mbps": 7.9987208,
+          "gap_ms": {
+            "samples": 215,
+            "mean": 93.02325581395348,
+            "p50": 90.955877,
+            "p95": 124.4884666,
+            "max": 145.200906
+          },
+          "source_age_ms": {
+            "samples": 214,
+            "mean": 127.64995277570092,
+            "p50": 125.135941,
+            "p95": 160.31977744999998,
+            "max": 195.106175
+          }
+        },
+        "A_1": {
+          "known": true,
+          "frames": 214,
+          "fps": 10.7,
+          "bytes": 19996802,
+          "mbps": 7.9987208,
+          "gap_ms": {
+            "samples": 215,
+            "mean": 93.02325581395348,
+            "p50": 91.758623,
+            "p95": 124.3025399,
+            "max": 145.974728
+          },
+          "source_age_ms": {
+            "samples": 214,
+            "mean": 127.68865775233645,
+            "p50": 126.6525525,
+            "p95": 160.96743424999997,
+            "max": 194.145402
+          }
+        },
+        "A_2": {
+          "known": true,
+          "frames": 214,
+          "fps": 10.7,
+          "bytes": 19996802,
+          "mbps": 7.9987208,
+          "gap_ms": {
+            "samples": 215,
+            "mean": 93.02325581395348,
+            "p50": 90.322152,
+            "p95": 126.83248779999997,
+            "max": 147.570176
+          },
+          "source_age_ms": {
+            "samples": 214,
+            "mean": 128.24459432242992,
+            "p50": 125.880075,
+            "p95": 164.1456468,
+            "max": 203.361115
+          }
+        },
+        "B_0": {
+          "known": true,
+          "frames": 214,
+          "fps": 10.7,
+          "bytes": 19996208,
+          "mbps": 7.9984832,
+          "gap_ms": {
+            "samples": 215,
+            "mean": 93.02325581395348,
+            "p50": 91.987886,
+            "p95": 121.76916219999991,
+            "max": 145.731166
+          },
+          "source_age_ms": {
+            "samples": 214,
+            "mean": 129.2144567897196,
+            "p50": 128.09248300000002,
+            "p95": 165.03813134999996,
+            "max": 191.299349
+          }
+        },
+        "B_1": {
+          "known": true,
+          "frames": 214,
+          "fps": 10.7,
+          "bytes": 19996208,
+          "mbps": 7.9984832,
+          "gap_ms": {
+            "samples": 215,
+            "mean": 93.02325581395348,
+            "p50": 92.067309,
+            "p95": 121.22863799999995,
+            "max": 146.967341
+          },
+          "source_age_ms": {
+            "samples": 214,
+            "mean": 129.48115727102802,
+            "p50": 128.339415,
+            "p95": 166.15470179999997,
+            "max": 191.986159
+          }
+        },
+        "B_2": {
+          "known": true,
+          "frames": 214,
+          "fps": 10.7,
+          "bytes": 19996208,
+          "mbps": 7.9984832,
+          "gap_ms": {
+            "samples": 215,
+            "mean": 93.02325581395348,
+            "p50": 92.372052,
+            "p95": 122.99734339999999,
+            "max": 142.489076
+          },
+          "source_age_ms": {
+            "samples": 214,
+            "mean": 129.5001393551402,
+            "p50": 127.72819150000001,
+            "p95": 164.69671789999995,
+            "max": 191.739558
+          }
+        }
+      },
+      "processed_fps": {
+        "A": 11.188622754491018,
+        "B": 11.188622754491018
+      },
+      "passage_inferences": 212
+    },
+    "overload": {
+      "requested_viewers": 3,
+      "preview": {
+        "A_0": {
+          "known": true,
+          "frames": 109,
+          "fps": 5.45,
+          "bytes": 10424797,
+          "mbps": 4.1699188,
+          "gap_ms": {
+            "samples": 110,
+            "mean": 181.8181818181818,
+            "p50": 175.40053699999999,
+            "p95": 222.54896885,
+            "max": 377.83403
+          },
+          "source_age_ms": {
+            "samples": 109,
+            "mean": 215.54350866972482,
+            "p50": 212.698289,
+            "p95": 261.8756406,
+            "max": 407.425547
+          }
+        },
+        "A_1": {
+          "known": true,
+          "frames": 109,
+          "fps": 5.45,
+          "bytes": 10424797,
+          "mbps": 4.1699188,
+          "gap_ms": {
+            "samples": 110,
+            "mean": 181.8181818181818,
+            "p50": 175.024509,
+            "p95": 219.15500999999998,
+            "max": 379.443948
+          },
+          "source_age_ms": {
+            "samples": 109,
+            "mean": 215.47029427522935,
+            "p50": 212.912762,
+            "p95": 260.2908366,
+            "max": 412.487725
+          }
+        },
+        "A_2": {
+          "known": true,
+          "frames": 109,
+          "fps": 5.45,
+          "bytes": 10424797,
+          "mbps": 4.1699188,
+          "gap_ms": {
+            "samples": 110,
+            "mean": 181.8181818181819,
+            "p50": 175.77655099999998,
+            "p95": 222.87489175,
+            "max": 377.699977
+          },
+          "source_age_ms": {
+            "samples": 109,
+            "mean": 216.21314181651374,
+            "p50": 213.086795,
+            "p95": 261.2170622,
+            "max": 414.454521
+          }
+        },
+        "B_0": {
+          "known": true,
+          "frames": 110,
+          "fps": 5.5,
+          "bytes": 10529311,
+          "mbps": 4.2117244000000005,
+          "gap_ms": {
+            "samples": 111,
+            "mean": 180.18018018018017,
+            "p50": 174.804255,
+            "p95": 222.941489,
+            "max": 390.940529
+          },
+          "source_age_ms": {
+            "samples": 110,
+            "mean": 224.95942960000002,
+            "p50": 223.378643,
+            "p95": 274.5134553,
+            "max": 434.122316
+          }
+        },
+        "B_1": {
+          "known": true,
+          "frames": 110,
+          "fps": 5.5,
+          "bytes": 10529311,
+          "mbps": 4.2117244000000005,
+          "gap_ms": {
+            "samples": 111,
+            "mean": 180.18018018018014,
+            "p50": 174.29436,
+            "p95": 225.11665399999998,
+            "max": 389.575164
+          },
+          "source_age_ms": {
+            "samples": 110,
+            "mean": 224.94019253636358,
+            "p50": 223.7241405,
+            "p95": 274.74344164999997,
+            "max": 432.190434
+          }
+        },
+        "B_2": {
+          "known": true,
+          "frames": 110,
+          "fps": 5.5,
+          "bytes": 10529311,
+          "mbps": 4.2117244000000005,
+          "gap_ms": {
+            "samples": 111,
+            "mean": 180.18018018018017,
+            "p50": 174.668474,
+            "p95": 225.837514,
+            "max": 391.094647
+          },
+          "source_age_ms": {
+            "samples": 110,
+            "mean": 224.89558892727266,
+            "p50": 223.7808035,
+            "p95": 274.02081489999995,
+            "max": 434.457273
+          }
+        }
+      },
+      "processed_fps": {
+        "A": 5.966867469879518,
+        "B": 6.033132530120482
+      },
+      "passage_inferences": 112
+    },
+    "recovery": {
+      "requested_viewers": 1,
+      "preview": {
+        "A_0": {
+          "known": true,
+          "frames": 360,
+          "fps": 18.0,
+          "bytes": 33117007,
+          "mbps": 13.246802800000001,
+          "gap_ms": {
+            "samples": 361,
+            "mean": 55.40166204986149,
+            "p50": 54.775618,
+            "p95": 73.942912,
+            "max": 101.488589
+          },
+          "source_age_ms": {
+            "samples": 360,
+            "mean": 83.97082850833334,
+            "p50": 82.2098115,
+            "p95": 107.57848740000001,
+            "max": 228.238583
+          }
+        },
+        "B_0": {
+          "known": true,
+          "frames": 360,
+          "fps": 18.0,
+          "bytes": 33126735,
+          "mbps": 13.250694,
+          "gap_ms": {
+            "samples": 361,
+            "mean": 55.40166204986149,
+            "p50": 54.255595,
+            "p95": 74.955783,
+            "max": 97.878111
+          },
+          "source_age_ms": {
+            "samples": 360,
+            "mean": 86.366366575,
+            "p50": 84.218047,
+            "p95": 111.289075,
+            "max": 252.263157
+          }
+        }
+      },
+      "processed_fps": {
+        "A": 17.403225806451612,
+        "B": 17.403225806451612
+      },
+      "passage_inferences": 320
+    }
+  }
+}

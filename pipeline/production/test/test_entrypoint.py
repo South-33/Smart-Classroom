@@ -50,8 +50,11 @@ def test_live_entrypoint_accepts_a_compatible_model_without_a_filename_gate(tmp_
     payload = json.loads((ROOT / "pipeline/production/config.json").read_text())
     payload["model"]["yolo_model"] = str(tmp_path / "another-detector.pt")
     payload["model"]["topdown_pose_model"] = str(tmp_path / "another-pose.pt")
+    payload["preview"].update(fps=9, jpeg_quality=65)
     path = tmp_path / "selected.json"
     path.write_text(json.dumps(payload))
     selected = check_production_config(path)
     assert selected.app.model.yolo_model == str(tmp_path / "another-detector.pt")
     assert selected.app.model.topdown_pose_model == str(tmp_path / "another-pose.pt")
+    assert selected.preview.fps == 9
+    assert selected.preview.jpeg_quality == 65

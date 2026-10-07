@@ -14,7 +14,7 @@ Attendance and recording dates use the campus `Asia/Phnom_Penh` day, not the bro
 
 ## Streaming
 
-Each camera preview is JPEG-encoded once at the selected rate. Viewers share the encoded frames. Another viewer adds socket and network work; it does not add a model or encoder. The normal default is 15 FPS. A device override can select 30 FPS. Neither changes camera capture FPS.
+Each camera preview is JPEG-encoded once at the selected rate. Viewers share the encoded frames. Another viewer adds socket and network work; it does not add a model or encoder. `pipeline/production/config.json:preview` owns rate, JPEG quality and size. Server startup and the device benchmark read that same selection. The current selection retains 30 FPS and JPEG quality 72; delivered rate follows available processed frames. These settings do not change camera capture FPS.
 
 Browsers read the framed HTTP stream with Fetch/ReadableStream. Status uses serial 1 Hz requests. Hidden pages stop page-specific polling.
 

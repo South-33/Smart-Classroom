@@ -83,6 +83,8 @@ def summarize(root: Path) -> tuple[dict,list,list]:
         pairs = [at for at in written_at if phase_start <= at < phase_end]
         timing = {}
         for stage, stage_events in stages[name].items():
+            if stage == "preview_delivery":
+                continue  # Delivery points measure rate and gaps, not CPU cost.
             timing[stage] = {"calls":len(stage_events),"items":sum(event["count"] for event in stage_events),
                 "wall_ms":stats((event["end"]["wall_ns"]-event["start"]["wall_ns"])/1e6 for event in stage_events),
                 "thread_cpu_ms":stats((event["end"]["thread_cpu_ns"]-event["start"]["thread_cpu_ns"])/1e6 for event in stage_events)}
@@ -92,6 +94,26 @@ def summarize(root: Path) -> tuple[dict,list,list]:
         inference_count = max(inferences)-min(inferences) if inferences else None
         # Submission alone does not prove that the worker ran its model.
         checks["passage"] = inference_count is not None and inference_count > 0
+        deliveries = defaultdict(list)
+        for event in stages[name]["preview_delivery"]:
+            if phase_start <= event["end"]["wall_ns"] < phase_end:
+                deliveries[event["slot"],event["viewer"]].append(event)
+        preview = {}
+        for slot in ("A","B"):
+            for viewer in range(definition.get("viewers",0)):
+                frames = sorted(deliveries[slot,viewer],key=lambda event:event["end"]["wall_ns"])
+                times = [phase_start]+[event["end"]["wall_ns"] for event in frames]+[phase_end]
+                amount = sum(event["bytes"] for event in frames)
+                key = f"{slot}_{viewer}"
+                known = bool(result.get("viewer_delivery_trace"))
+                preview[key] = {"known":known,"frames":len(frames) if known else None,
+                    "fps":len(frames)/duration if known and duration > 0 else None,
+                    "bytes":amount if known else None,
+                    "mbps":amount*8/duration/1e6 if known and duration > 0 else None,
+                    "gap_ms":stats((b-a)/1e6 for a,b in zip(times,times[1:])) if known else stats([]),
+                    "source_age_ms":stats(event.get("source_age_ms") for event in frames)}
+                if known:
+                    checks[f"preview_{key}"] = bool(frames)
         for slot in ("A","B"):
             # A few frames at phase start must not hide a later camera failure.
             checks[f"camera_{slot}"] = bool(phase) and all(
@@ -115,6 +137,7 @@ def summarize(root: Path) -> tuple[dict,list,list]:
             if not value:
                 missing.append(f"{name}: {key} did not complete")
         phases[name] = {"requested":definition,"coverage":checks,
+            "preview":preview,
             "passage_inferences":inference_count,
             "passage_worker_lag_ms":stats(row.get("worker",{}).get("lag_ms",{}).get("current_2s") for row in passage),
             "cpu_percent":stats(row["cpu_percent"] for row in phase),
@@ -157,6 +180,7 @@ def summarize(root: Path) -> tuple[dict,list,list]:
         "semantic_replacements":result["semantic_replacements"],"omitted":result["omitted"],
         "added_costs":result["added_costs"], "counts":counts,"recorder_error":recorder.get("last_error"),
         "settings":result.get("settings"),"recording_policy":_recording_policy(root),
+        "viewer_delivery_trace":bool(result.get("viewer_delivery_trace")),
         "service_settings":result.get("service_settings"),
         "software":result.get("software"),"provenance":result.get("provenance"),
         "sampling_gap_ms":stats((b["wall_ns"]-a["wall_ns"])/1e6 for a,b in zip(resources,resources[1:])),
@@ -208,7 +232,7 @@ def compare_runs(reference: Path, candidate: Path) -> dict:
     if not left["coverage_complete"] or not right["coverage_complete"]:
         reasons.append("At least one run has incomplete coverage")
     changes = {}
-    for field in ("settings","recording_policy","service_settings","software","semantic_replacements","omitted","added_costs"):
+    for field in ("settings","recording_policy","service_settings","software","semantic_replacements","omitted","added_costs","viewer_delivery_trace"):
         if left.get(field) != right.get(field):
             changes[field] = {"reference":left.get(field),"candidate":right.get(field)}
     for label, summary in (("Reference",left),("Candidate",right)):

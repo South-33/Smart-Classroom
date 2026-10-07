@@ -770,6 +770,8 @@ class AntiSpoofPolicy:
 
 @dataclass(frozen=True, slots=True)
 class PreviewPolicy:
+    fps: float = 15.0
+    jpeg_quality: int = 72
     max_width: int = 640
     max_height: int = 360
     bbox_smoothing_beta: float = 0.45
@@ -992,6 +994,8 @@ def load_production_config(path: str | Path) -> ProductionConfig:
             ),
         ),
         preview=PreviewPolicy(
+            fps=_bounded_float(preview, "fps", 15.0, minimum=1.0, maximum=30.0),
+            jpeg_quality=_bounded_int(preview, "jpeg_quality", 72, minimum=35, maximum=90),
             max_width=_bounded_int(
                 preview, "max_width", 640, minimum=320, maximum=1920
             ),

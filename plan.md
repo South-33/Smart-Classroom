@@ -18,8 +18,8 @@ Do not add a second plan or handoff document. Do not redesign the dashboard or a
 
 ## Current work
 
-- Full local verification passed on 2026-10-07: Python, backend types, both UI builds and the native shell. Later benchmark checks passed: 19 tests. Pose and tracking checks passed: 33 tests. Eight terminal checks passed after removing one color-only assertion.
-- The last full deploy passed at `ab4755c`. Full source sync/alignment passed at `ce56696`, with 508/508 files matched. The pose matcher and report reader were then selectively synced and their measured source hashes matched. The pilot now uses the accepted pose matcher. Complete source alignment must be refreshed after committing the current changes.
+- Full local verification passed on 2026-10-07: Python, backend types, both UI builds and the native shell. Later benchmark checks passed: 20 tests. The shared preview-selection and remote checks passed: 56 tests. Pose and tracking checks passed: 33 tests. Eight terminal checks passed after removing one color-only assertion.
+- The last full deploy passed at `ab4755c`. Full source sync/alignment passed at `ce56696`, with 508/508 files matched. The pose matcher and report reader were then selectively synced and their measured source hashes matched. The pilot now uses the accepted pose matcher. Full source alignment then passed at `0818d38`: 510/510 files. The later preview changes are not deployed yet; use full deployment because the service launcher also changes.
 - `fixed-scenario-reference03` and `fixed-scenario-repeat01` both completed the default scenario. Each completed 96/96 enrollment images, had no recording or trace drops, stopped both clients cleanly and restored all five services. Actual Passage inference counts advanced in every phase.
 - Both runs used the same production, model, config, scenario and installed client settings. Only `jetson/benchmark/report.py` changed between their source records. This postprocessing change separated physical capture from prepared frames. Read both runs with the current reader; do not treat the first run's old summary label as physical capture.
 - The largest phase mean processed-rate difference was 2.01%. This pair is now the engineering reference for this declared workload. It is not a confidence interval or proof of loaded 30 FPS. See `jetson/receipts/benchmark-repeat-20261007.json` and `benchmark-fixed-scenario-20261007.json`.
@@ -31,7 +31,10 @@ Do not add a second plan or handoff document. Do not redesign the dashboard or a
 - The pose-matching trial is accepted. Its complete default run, `pose-matching-check`, finished 96/96 enrollment images and 954 recorded pairs with no drops, clean clients and restored services. All 63 laptop files passed SHA-256. Device synthetic videos were removed after verification; traces remain compressed. See `jetson/receipts/benchmark-pose-matching-20261007.json`. Local/device trial code and empty trial folders are removed.
 - The report now checks actual Passage inference progress in each phase, using existing saved status. Submission counts alone cannot establish model execution. Both reference runs and the candidate pass that check.
 
-**Next action:** commit the accepted pose change and stronger Passage report check, then refresh full source alignment and health. Next, finish per-viewer delivery measurements and preview settings through the existing runner. Keep normal processing and camera freshness as the primary limits. The busy and overload scenes still fall far below 30 FPS; do not treat this small accepted CPU improvement as completion of runtime tuning.
+- `viewer-delivery-check` verified per-viewer frame counts, FPS, bytes, phase-boundary gaps and source age using the existing trace. It completed every required task with 60/60 enrollment images, 670 recorded pairs, zero trace/recording drops and clean restored clients. All 51 laptop files passed SHA-256; synthetic device videos were removed after verification and traces are compressed. See `jetson/receipts/benchmark-viewer-delivery-20261007.json`. It used 20-second phases and 10-second warmup, so it is a diagnostic, not the fixed reference.
+- Preview rate and JPEG quality now join size in the local production config. Server startup and benchmark clients use the same reader. Selected values stay at the device's existing 30 FPS / JPEG 72. Two old CLI flags and two device preview variables are removed; installation clears only those retired keys. Full local verification passed with these changes. Live migration still needs deployment and its API check.
+
+**Next action:** commit the shared preview selection and per-viewer measurements, then run full deployment and verify the remote API reports 30 FPS / JPEG 72 from the production config. Check installed launch arguments and absence of only the retired preview keys without printing device settings or credentials. Run a short whole-workload check for the new config reader before comparing settings. Then tune the normal-scene CPU/preparation limit and run secondary-setting trials with the same runner; recording override consolidation remains open.
 
 ## Worker and manager review
 
@@ -41,9 +44,9 @@ A worker needs a useful action, clear inputs and trustworthy results. A manager 
 | --- | --- | --- |
 | Change a model once | One production selection and its stage builder; no approved-name list | Complete; preserve compatible model changes |
 | Try an idea safely | An owner-local trial using production calls and existing inputs | Pose trial integrated and removed; use the same rule for the next trial |
-| Measure the whole device | One runner calls production and real clients | Fixed repeat complete; improve delivered-preview evidence |
+| Measure the whole device | One runner calls production and real clients | Fixed repeat and per-viewer delivery check complete |
 | Explain a comparison | Saved settings, hashes, actual work and time graphs | Comparison now names changed source/model files |
-| Change preview or recording behavior once | One selected policy shared by startup and benchmark | Remaining: consolidate preview rate/quality and device recording overrides |
+| Change preview or recording behavior once | One selected policy shared by startup and benchmark | Preview reader consolidated locally; deploy it, then consolidate recording overrides |
 | Find recording or attendance evidence | One timing reader and one attendance owner | Complete; preserve unknown/missing evidence |
 | Work in one area | Code, tests, data, generated files and notes with that owner | Main moves complete; review remaining commands and notes |
 | Finish or hand off work | Useful commit, cleanup and this current plan | Update after each useful result |
@@ -68,10 +71,10 @@ Profiling adds work. Nested CPU spans and overlapping stage times cannot be adde
 
 ### 2. Choose secondary settings and remove repeated settings
 
-- [ ] Add useful per-phase preview delivery evidence: executed viewer demand, delivered rate/bytes and gaps. Current totals combine clients; do not call them individual viewer rates.
+- [x] Add per-phase delivery evidence for each viewer/camera through the existing trace. Rates use full phase duration; gaps include phase boundaries. Older runs keep these fields unknown. One/three-viewer device coverage passed.
 - [ ] Run the whole pipeline with one to three viewers. Vary preview rate, size and JPEG quality one useful setting at a time, then check the combined choice.
 - [ ] Measure recording and enrollment tradeoffs with that same workload. Secondary work can reduce its rate, but must remain useful.
-- [ ] Put selected preview behavior in one shared policy. Size currently comes from production config; rate and JPEG quality come from remote device settings. The benchmark must use the same reader as startup.
+- [ ] Deploy and verify the shared preview policy. Local startup and benchmark now read rate, JPEG quality and size from production config. Current selected values are preserved; removed CLI/environment selectors must not remain active.
 - [ ] Consolidate recording overrides after preserving their effective values and updating their callers. Two research-audit commands still write `recorder.env` from `jetson/deploy/jetson.ps1`; handle those callers together. Keep meaningful research provenance and active-recording protection. Ordinary deployment must not require a research approval cycle.
 
 Use the existing run/report/compare commands. Add a setting-trial command only if it removes repeated work. Do not build another benchmark engine, generic plugin system or planner that sums isolated costs.

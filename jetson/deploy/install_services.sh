@@ -128,8 +128,6 @@ fi
 exec $(printf '%q' "$python") -m ui.dashboard.server.server \\
   --host "\${SMARTCAMPUS_REMOTE_HOST:-tailscale}" \\
   --port "\${SMARTCAMPUS_REMOTE_PORT:-8765}" \\
-  --preview-fps "\${SMARTCAMPUS_REMOTE_PREVIEW_FPS:-15}" \\
-  --jpeg-quality "\${SMARTCAMPUS_REMOTE_JPEG_QUALITY:-72}" \\
   --tuya-env-file "\${SMARTCAMPUS_TUYA_ENV_FILE:-\$HOME/.config/smartcampus/tuya.env}"
 EOF
 
@@ -168,13 +166,15 @@ if [[ ! -f "$settings_dir/remote.env" ]]; then
 # when the tailnet contains devices that should not operate SmartCampus.
 SMARTCAMPUS_REMOTE_HOST=tailscale
 SMARTCAMPUS_REMOTE_PORT=8765
-SMARTCAMPUS_REMOTE_PREVIEW_FPS=15
-SMARTCAMPUS_REMOTE_JPEG_QUALITY=72
 SMARTCAMPUS_REMOTE_TOKEN=
 SMARTCAMPUS_TUYA_ENV_FILE=
 EOF
 fi
-# Preserve deliberate preview-rate overrides, including 30 FPS diagnostics.
+# Preview behavior comes from the selected production config.
+sed -i \
+  -e '/^SMARTCAMPUS_REMOTE_PREVIEW_FPS=/d' \
+  -e '/^SMARTCAMPUS_REMOTE_JPEG_QUALITY=/d' \
+  "$settings_dir/remote.env"
 
 if [[ ! -f "$settings_dir/terminal.env" ]]; then
   cat >"$settings_dir/terminal.env" <<'EOF'

@@ -112,7 +112,6 @@ def service_settings() -> dict:
         for item in entries:
             key, _, value = item.partition("=")
             if key.startswith(("SMARTCAMPUS_JETSON_", "SMARTCAMPUS_RECORDING_")) or key in {
-                "SMARTCAMPUS_REMOTE_PREVIEW_FPS", "SMARTCAMPUS_REMOTE_JPEG_QUALITY",
                 "MALLOC_ARENA_MAX", "PYTORCH_CUDA_ALLOC_CONF"}:
                 values[key] = value
         settings[name] = {
@@ -504,7 +503,7 @@ def worker(kind: str, config: Path, root: Path, ipc: Path, port: int) -> None:
     settings = json.loads((root/"service-settings.json").read_text())[kind]
     os.environ.update(settings["environment"])
     os.nice(settings["nice"]-os.getpriority(os.PRIO_PROCESS, 0))
-    check_production_config(config)
+    selected = check_production_config(config)
     if kind == "recorder":
         from pipeline.production.recording.policy import AutomaticRecordingPolicy
         from pipeline.production.recording.recorder import AutomaticRecorder
@@ -515,8 +514,8 @@ def worker(kind: str, config: Path, root: Path, ipc: Path, port: int) -> None:
     else:
         from ui.dashboard.server.server import RemoteServer
         server = RemoteServer(host="127.0.0.1",port=port,ipc_dir=ipc,
-            preview_fps=float(os.environ.get("SMARTCAMPUS_REMOTE_PREVIEW_FPS", "15")),
-            jpeg_quality=int(os.environ.get("SMARTCAMPUS_REMOTE_JPEG_QUALITY", "72")),
+            preview_fps=selected.preview.fps,
+            jpeg_quality=selected.preview.jpeg_quality,
             attendance_path=root/"attendance.sqlite",recordings_root=root/"recordings",
             recorder_status_path=root/"recorder.json",room_controller=None,
             door_access_path=root/"door.json")
@@ -611,7 +610,7 @@ def enroll(engine, scene: Scene, trace: Trace, stop: threading.Event, errors: li
             engine.request_stop()
 
 
-def viewer(url: str, slot: str, stop: threading.Event, trace: Trace) -> None:
+def viewer(url: str, slot: str, viewer_index: int, scene: Scene, stop: threading.Event, trace: Trace) -> None:
     from ui.dashboard.server.protocol import STREAM_HEADER, STREAM_MAGIC, STREAM_VERSION, read_exact
     while not stop.is_set():
         try:
@@ -621,6 +620,12 @@ def viewer(url: str, slot: str, stop: threading.Event, trace: Trace) -> None:
                     if fields[0:2] != (STREAM_MAGIC, STREAM_VERSION) or not 0 < fields[-1] <= 4*1024*1024:
                         raise ValueError("Invalid preview frame")
                     read_exact(response, fields[-1])
+                    received = stage_marker()
+                    trace.put({"stage":"preview_delivery","phase":scene.phase()["name"],
+                               "slot":slot,"viewer":viewer_index,"sequence":fields[2],"frame_index":fields[3],
+                               "bytes":fields[-1]+STREAM_HEADER.size,
+                               "source_age_ms":(time.monotonic_ns()-fields[4])/1e6 if fields[4] else None,
+                               "start":received,"end":received,"count":1})
                     trace.add(f"preview_frames_{slot}")
                     trace.add("preview_bytes", fields[-1] + STREAM_HEADER.size)
         except (OSError, ValueError, EOFError, http.client.HTTPException) as exc:
@@ -659,7 +664,7 @@ def monitor(engine, scene: Scene, trace: Trace, root: Path, port: int, stop: thr
             while len(viewers) < wanted:
                 event = threading.Event()
                 slot = "A" if len(viewers)%2 == 0 else "B"
-                thread = threading.Thread(target=viewer,args=(f"http://127.0.0.1:{port}/api/v1/stream/{slot}",slot,event,trace),daemon=True)
+                thread = threading.Thread(target=viewer,args=(f"http://127.0.0.1:{port}/api/v1/stream/{slot}",slot,len(viewers)//2,scene,event,trace),daemon=True)
                 viewers.append((event,thread)); thread.start()
             values = [int(v) for v in cpu_path.read_text().splitlines()[0].split()[1:9]]
             idle, total = sum(values[3:5]), sum(values)
@@ -855,7 +860,7 @@ def run(config: Path, root: Path, definition: dict) -> dict:
                    "engine systemd cgroup resource controls; benchmark controller and engine share one process"],
         "added_costs":["seeded native-frame generation", "controlled model-output construction",
                        "stage tracing", "resource sampling", "loopback viewer clients"],
-        "run_id":engine.run_id,"service_settings":settings,"error":None, "errors":errors,"start_wall_ns":clock_start,
+        "run_id":engine.run_id,"viewer_delivery_trace":True,"service_settings":settings,"error":None, "errors":errors,"start_wall_ns":clock_start,
         "scenario_sha256":hashlib.sha256(json.dumps(definition,sort_keys=True).encode()).hexdigest()}
     # Hash actual source bytes and selected artifacts once, before timing.
     repo = Path(__file__).resolve().parents[2]
