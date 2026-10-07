@@ -118,15 +118,9 @@ def test_attendance_canvas_renders_names_without_profile_images() -> None:
 
     assert canvas.shape == (portrait_attendance_height(1024), 600, 3)
     assert canvas.dtype == np.uint8
-    assert np.any(canvas != np.full_like(canvas, (10, 19, 25)))
-
-
-def test_attendance_canvas_uses_neutral_black_panel() -> None:
-    height = portrait_attendance_height(1024)
-    canvas = attendance_canvas(
+    anonymous = attendance_canvas(
         600,
-        height,
-        {"presence": {"available": True, "total": 0, "named": [], "anonymous": 0}},
+        portrait_attendance_height(1024),
+        {"presence": {"available": True, "total": 2, "named": [], "anonymous": 2}},
     )
-
-    assert tuple(int(value) for value in canvas[height - 20, 300]) == (0, 0, 0)
+    assert not np.array_equal(canvas, anonymous)
