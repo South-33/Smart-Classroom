@@ -8,6 +8,16 @@ from jetson.deploy.prepare_models import migrate_legacy_model_sources
 
 def _selected(root: Path, *, pad_enabled: bool = True):
     return SimpleNamespace(
+        raw={
+            "model": {
+                "yolo_model": "detection/models/yolo26n.pt",
+                "topdown_pose_model": "pose/models/yolo26n-pose.pt",
+                "adaface_model_path": "recognition/models/adaface_ir101_webface12m.pt",
+            },
+            "anti_spoof": {
+                "model_path": "recognition/models/minifasnetv2.onnx",
+            },
+        },
         app=SimpleNamespace(
             model=SimpleNamespace(
                 yolo_model=str(root / "pipeline/production/detection/models/yolo26n.pt"),
@@ -43,7 +53,12 @@ def test_legacy_selected_model_sources_migrate_once_without_removing_sources(
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(payload)
 
-    migrated = migrate_legacy_model_sources(_selected(tmp_path), repo_root=tmp_path)
+    config = tmp_path / "pipeline/production/config.json"
+    config.parent.mkdir(parents=True, exist_ok=True)
+    config.write_text("{}", encoding="utf-8")
+    migrated = migrate_legacy_model_sources(
+        _selected(tmp_path), config_path=config, repo_root=tmp_path
+    )
 
     assert {path.relative_to(tmp_path).as_posix() for path in migrated} == {
         "pipeline/production/detection/models/yolo26n.pt",
@@ -60,7 +75,9 @@ def test_legacy_selected_model_sources_migrate_once_without_removing_sources(
         tmp_path / "pipeline/production/recognition/models/minifasnetv2.onnx"
     ).read_bytes() == b"pad"
     assert all((tmp_path / relative).is_file() for relative in legacy)
-    assert migrate_legacy_model_sources(_selected(tmp_path), repo_root=tmp_path) == []
+    assert migrate_legacy_model_sources(
+        _selected(tmp_path), config_path=config, repo_root=tmp_path
+    ) == []
 
 
 def test_legacy_migration_never_overwrites_current_target(tmp_path: Path) -> None:
@@ -71,7 +88,12 @@ def test_legacy_migration_never_overwrites_current_target(tmp_path: Path) -> Non
     current.parent.mkdir(parents=True, exist_ok=True)
     current.write_bytes(b"current")
 
-    migrated = migrate_legacy_model_sources(_selected(tmp_path), repo_root=tmp_path)
+    config = tmp_path / "pipeline/production/config.json"
+    config.parent.mkdir(parents=True, exist_ok=True)
+    config.write_text("{}", encoding="utf-8")
+    migrated = migrate_legacy_model_sources(
+        _selected(tmp_path), config_path=config, repo_root=tmp_path
+    )
 
     assert current.read_bytes() == b"current"
     assert current not in migrated
@@ -82,8 +104,11 @@ def test_disabled_pad_source_is_not_migrated(tmp_path: Path) -> None:
     legacy.parent.mkdir(parents=True, exist_ok=True)
     legacy.write_bytes(b"pad")
 
+    config = tmp_path / "pipeline/production/config.json"
+    config.parent.mkdir(parents=True, exist_ok=True)
+    config.write_text("{}", encoding="utf-8")
     migrated = migrate_legacy_model_sources(
-        _selected(tmp_path, pad_enabled=False), repo_root=tmp_path
+        _selected(tmp_path, pad_enabled=False), config_path=config, repo_root=tmp_path
     )
 
     assert migrated == []

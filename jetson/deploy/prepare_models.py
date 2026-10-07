@@ -37,23 +37,41 @@ _LEGACY_SOURCE_MIGRATIONS = (
 )
 
 
-def _selected_source_paths(selected) -> set[Path]:
-    model = selected.app.model
-    paths = {
-        Path(model.yolo_model).resolve(),
-        Path(model.topdown_pose_model).resolve(),
-        Path(model.adaface_model_path).resolve(),
-    }
-    pad = selected.anti_spoof
-    if pad.enabled and pad.model_path:
-        paths.add(Path(pad.model_path).resolve())
+def _selected_source_paths(selected, *, config_path: Path) -> set[Path]:
+    """Return explicitly selected source paths relative to the production config.
+
+    YOLO source paths deliberately remain aliases while the selected file is
+    absent. Read the raw config here so first-deploy migration can identify the
+    intended owner path before that file exists.
+    """
+    model = selected.raw.get("model") or {}
+    values = [
+        model.get("yolo_model"),
+        model.get("topdown_pose_model"),
+        model.get("adaface_model_path"),
+    ]
+    anti_spoof = selected.raw.get("anti_spoof") or {}
+    if selected.anti_spoof.enabled:
+        values.append(anti_spoof.get("model_path"))
+    base_dir = config_path.expanduser().resolve().parent
+    paths: set[Path] = set()
+    for value in values:
+        if not value:
+            continue
+        path = Path(str(value)).expanduser()
+        paths.add(path.resolve() if path.is_absolute() else (base_dir / path).resolve())
     return paths
 
 
-def migrate_legacy_model_sources(selected, *, repo_root: Path = _REPO_ROOT) -> list[Path]:
+def migrate_legacy_model_sources(
+    selected,
+    *,
+    config_path: Path = PRODUCTION_CONFIG_PATH,
+    repo_root: Path = _REPO_ROOT,
+) -> list[Path]:
     """Copy selected pre-owner-move model sources into their current owners."""
     root = repo_root.resolve()
-    selected_paths = _selected_source_paths(selected)
+    selected_paths = _selected_source_paths(selected, config_path=config_path)
     migrated: list[Path] = []
     for legacy_relative, current_relative in _LEGACY_SOURCE_MIGRATIONS:
         target = (root / current_relative).resolve()
@@ -75,8 +93,12 @@ def migrate_legacy_model_sources(selected, *, repo_root: Path = _REPO_ROOT) -> l
 
 
 def prepare(config_path: Path, *, force: bool = False) -> None:
+    config_path = config_path.expanduser().resolve()
     selected = check_production_config(config_path)
-    migrate_legacy_model_sources(selected)
+    if migrate_legacy_model_sources(selected, config_path=config_path):
+        # YOLO/pose paths preserve aliases while missing. Reload after migration
+        # so the normal config resolver turns those aliases into the new files.
+        selected = check_production_config(config_path)
     model = selected.app.model
     builds = [
         ("pipeline.production.detection.build", model.yolo_model, model.yolo_engine_path,
