@@ -244,6 +244,8 @@ def test_remote_bridge_exposes_room_control_without_sharing_credentials(tmp_path
 
 def test_remote_bridge_exposes_day_attendance_with_exact_recording_links(tmp_path, monkeypatch) -> None:
     attendance_path = tmp_path / "attendance.sqlite3"
+    recordings_root = tmp_path / "recordings"
+    recordings_root.mkdir()
     store = AttendanceStore(attendance_path, run_id="remote-test")
     store.record_presence(
         label="Alice",
@@ -258,6 +260,7 @@ def test_remote_bridge_exposes_day_attendance_with_exact_recording_links(tmp_pat
         port=0,
         ipc_dir=tmp_path / "ipc",
         attendance_path=attendance_path,
+        recordings_root=recordings_root,
     )
     monkeypatch.setattr(
         server.recordings,
