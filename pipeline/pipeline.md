@@ -61,7 +61,7 @@ Compact output does not guarantee correct detection. Overlap filtering can remov
 - **Other attempts:** customized SFSORT reproduced a raw-ID swap during a symmetric crossing. Always-on body ReID reduced the excess-ID proxy from 9 to 7 and high-overlap duplicate frames from 105 to 85, with little coverage change. Its Jetson encoder cost was about 7/10.5/16.8/30.8 ms for 1/2/4/8 people. That evidence did not justify its continuous cost. Relaxed lost-track rebind remains off.
 - **Next:** use labeled failures before adding an appearance model. A bounded trial during ambiguous association would be more useful than enabling it for every frame.
 
-Fixed cameras do not need global motion compensation. Offline tracker comparisons stay in `production/tracking/benchmark`; the live factory does not import them. Replay identical detector rows when comparing trackers.
+Fixed cameras do not need global motion compensation. Offline tracker comparisons stay in `production/tracking/benchmark`; the live factory does not import them. Reusable copied source clips live in `benchmark/data`, while generated caches, reports and review sheets live in `benchmark/output`. Replay identical detector rows when comparing trackers.
 
 A confirmed name follows its physical track ID, including short lost states. Missing faces or turning away do not clear it. A real ID swap can carry a name to the wrong person; later face evidence may correct it, but that evidence may never appear. Recognition retention does not prove tracking accuracy.
 
