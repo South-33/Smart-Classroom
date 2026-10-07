@@ -680,10 +680,16 @@ class RemoteServer:
                 return self._json({"error": "Jetson screen unavailable"}, status_code=503)
         generation = first_item.generation_key
 
+        def server_stopping() -> bool:
+            uvicorn_server = self._uvicorn
+            return self._shutdown_requested.is_set() or (
+                uvicorn_server is not None and uvicorn_server.should_exit
+            )
+
         def frames():
             sequence: int | None = None
             item: EncodedPreview | None = first_item
-            while True:
+            while not server_stopping():
                 if item is None:
                     item = self.previews.snapshot(
                         slot_id,
@@ -692,6 +698,8 @@ class RemoteServer:
                         wait_seconds=1.0,
                     )
                     continue
+                if server_stopping():
+                    return
                 if item.generation_key != generation:
                     return
                 source_age_ns = max(0, time.monotonic_ns() - item.captured_at_ns)

@@ -134,6 +134,40 @@ def test_remote_bridge_reuses_preview_status_and_control_ipc(tmp_path) -> None:
         writer.close(unlink=True)
 
 
+def test_remote_bridge_shutdown_closes_active_preview_stream(tmp_path) -> None:
+    writer = PreviewStreamWriter("A", ipc_dir=tmp_path, max_width=64, max_height=48)
+    server = RemoteServer(
+        host="127.0.0.1",
+        port=0,
+        ipc_dir=tmp_path,
+        preview_fps=30.0,
+        jpeg_quality=80,
+    )
+    server_thread = _server_thread(server)
+    reader = None
+    try:
+        frame = np.zeros((48, 64, 3), dtype=np.uint8)
+        frame[:, :, 1] = 180
+        writer.publish(frame, frame_index=1)
+        server_thread.start()
+        reader = RemoteClient(
+            f"http://127.0.0.1:{server.httpd.server_port}"
+        ).preview_reader("A")
+        assert _wait_for_preview(reader).frame_index == 1
+
+        server.shutdown()
+        server_thread.join(timeout=3.0)
+
+        assert not server_thread.is_alive()
+    finally:
+        if reader is not None:
+            reader.close()
+        if server_thread.is_alive():
+            server.httpd.shutdown()
+            server_thread.join(timeout=3.0)
+        writer.close(unlink=True)
+
+
 def test_remote_bridge_token_is_enforced(tmp_path) -> None:
     server = RemoteServer(
         host="127.0.0.1",

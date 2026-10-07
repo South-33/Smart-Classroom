@@ -121,6 +121,8 @@ systemctl --user status smartcampus-recorder.service
 
 A `storage_pressure` suspension means retention could not restore the configured reserve. Do not lower the reserve as the first fix. Check disk usage and retention behavior first.
 
+Historical device profiles stay under `benchmark/output`. Large text traces may use gzip; decompress them before using an older reader. These files preserve research evidence, not current full-device capacity.
+
 ```bash
 df -h /
 du -sh pipeline/production/recording/data

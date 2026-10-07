@@ -13,6 +13,7 @@ import math
 import os
 from pathlib import Path
 import queue
+import re
 import signal
 import shlex
 import shutil
@@ -33,6 +34,19 @@ from pipeline.production.timing_trace import stage_marker
 
 SCENARIO = Path(__file__).with_name("scenarios.json")
 UNITS = [f"smartcampus-{name}.service" for name in ("engine", "recorder", "remote", "terminal", "telemetry")]
+CLIENT_RESOURCE_PROPERTIES = (
+    "MemoryHigh",
+    "MemoryMax",
+    "MemorySwapMax",
+    "TasksMax",
+    "CPUQuota",
+    "CPUWeight",
+    "IOWeight",
+    "Nice",
+    "CPUSchedulingPolicy",
+    "IOSchedulingClass",
+    "OOMScoreAdjust",
+)
 
 
 @contextmanager
@@ -60,6 +74,23 @@ def device_lock(root: Path | None = None):
         yield
 
 
+def _service_resource_properties(unit: str) -> dict[str, str]:
+    """Read only installed resource controls that the benchmark can reproduce."""
+    text = subprocess.check_output(
+        ["systemctl", "--user", "cat", unit],
+        text=True,
+    )
+    properties: dict[str, str] = {}
+    for line in text.splitlines():
+        stripped = line.strip()
+        if not stripped or stripped.startswith(("#", "[")):
+            continue
+        key, separator, value = stripped.partition("=")
+        if separator and key in CLIENT_RESOURCE_PROPERTIES and value:
+            properties[key] = value
+    return properties
+
+
 def service_settings() -> dict:
     """Read allowed compute settings, never service credentials."""
     settings = {}
@@ -84,9 +115,81 @@ def service_settings() -> dict:
                 "SMARTCAMPUS_REMOTE_PREVIEW_FPS", "SMARTCAMPUS_REMOTE_JPEG_QUALITY",
                 "MALLOC_ARENA_MAX", "PYTORCH_CUDA_ALLOC_CONF"}:
                 values[key] = value
-        settings[name] = {"environment": values, "nice": nice,
-                          "source": "running process" if pid > 0 else "installed launch settings"}
+        settings[name] = {
+            "environment": values,
+            "nice": nice,
+            "systemd_properties": _service_resource_properties(unit),
+            "source": "running process" if pid > 0 else "installed launch settings",
+        }
     return settings
+
+
+def client_worker_command(
+    *,
+    kind: str,
+    settings: dict,
+    unit: str,
+    config: Path,
+    root: Path,
+    ipc: Path,
+    port: int,
+) -> list[str]:
+    """Launch a benchmark client with the installed service resource policy."""
+    repo = Path(__file__).resolve().parents[2]
+    command = [
+        "systemd-run",
+        "--user",
+        "--wait",
+        "--collect",
+        "--pipe",
+        "--quiet",
+        f"--unit={unit}",
+        f"--working-directory={repo}",
+    ]
+    command.extend(
+        f"--property={key}={value}"
+        for key, value in settings[kind]["systemd_properties"].items()
+    )
+    command.extend(
+        [
+            sys.executable,
+            "-m",
+            "jetson.benchmark",
+            "_worker",
+            kind,
+            str(config),
+            str(root),
+            str(ipc),
+            str(port),
+        ]
+    )
+    return command
+
+
+def _serve_remote_until_shutdown(server: Any, shutdown_requested: threading.Event) -> None:
+    """Let the benchmark process own SIGTERM instead of Uvicorn owning it."""
+    failures: list[BaseException] = []
+
+    def serve() -> None:
+        try:
+            server.serve_forever()
+        except BaseException as exc:
+            failures.append(exc)
+
+    thread = threading.Thread(target=serve, name="benchmark-remote-server")
+    thread.start()
+    while thread.is_alive() and not shutdown_requested.wait(.1):
+        pass
+    if thread.is_alive():
+        server.shutdown()
+        thread.join(timeout=5)
+    if thread.is_alive():
+        server.shutdown(force=True)
+        thread.join(timeout=5)
+    if thread.is_alive():
+        raise RuntimeError("Benchmark remote server did not stop")
+    if failures:
+        raise failures[0]
 
 
 def process_identity(pid: int) -> int | None:
@@ -106,7 +209,12 @@ def recover(root: Path) -> None:
     pid = state["pid"]
     if process_identity(pid) is not None:
         raise RuntimeError("The recorded process ID is in use. Stop the running benchmark or inspect the device first.")
-    # Every benchmark client and capture worker inherits this dedicated group.
+    if not set(state["active"]) <= set(UNITS):
+        raise ValueError("Recovery state contains an unknown pilot service")
+    clients = state.get("client_units", [])
+    if any(not re.fullmatch(r"smartcampus-benchmark-(recorder|remote)-[0-9a-f]{12}\.service", unit) for unit in clients):
+        raise ValueError("Recovery state contains an unknown benchmark client")
+    # Camera workers and systemd-run wrappers inherit this dedicated group.
     # A group cannot be reused while its orphan workers still occupy it.
     try:
         os.killpg(pid, signal.SIGTERM)
@@ -114,11 +222,13 @@ def recover(root: Path) -> None:
         os.killpg(pid, signal.SIGKILL)
     except ProcessLookupError:
         pass
+    # Transient services belong to systemd and survive the controller's group.
+    for unit in reversed(clients):
+        subprocess.run(["systemctl", "--user", "stop", unit], check=False,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     services = PilotServices(root/"services.json")
     services.state = state
     services.active = state["active"]
-    if not set(services.active) <= set(UNITS):
-        raise ValueError("Recovery state contains an unknown service")
     services.restore()
 
 
@@ -129,6 +239,15 @@ class PilotServices:
         self.active: list[str] = []
         self.state: dict = {}
 
+    def save(self) -> None:
+        temporary = self.state_path.with_suffix(".tmp")
+        temporary.write_text(json.dumps(self.state, indent=2))
+        temporary.replace(self.state_path)
+
+    def register_client(self, unit: str) -> None:
+        self.state.setdefault("client_units", []).append(unit)
+        self.save()
+
     def __enter__(self):
         for unit in UNITS:
             if subprocess.run(["systemctl", "--user", "is-active", "--quiet", unit]).returncode == 0:
@@ -138,7 +257,7 @@ class PilotServices:
         self.state = {"active":self.active,"restored":False, "pid":os.getpid(),
             "start_ticks":process_identity(os.getpid()),
             "boot_id":Path("/proc/sys/kernel/random/boot_id").read_text().strip()}
-        self.state_path.write_text(json.dumps(self.state, indent=2))
+        self.save()
         try:
             # These remain real service processes and consume the benchmark IPC.
             # Terminal Wants=engine can start the pilot even when terminal is
@@ -165,7 +284,7 @@ class PilotServices:
             ["systemctl", "--user", "is-active", "--quiet", unit]).returncode == 0]
         restored = restored and set(observed) == set(self.active)
         self.state["restored"] = restored
-        self.state_path.write_text(json.dumps(self.state, indent=2))
+        self.save()
         if not restored:
             raise RuntimeError(f"Could not restore all pilot services; recovery state: {self.state_path}")
 
@@ -390,8 +509,9 @@ def worker(kind: str, config: Path, root: Path, ipc: Path, port: int) -> None:
             attendance_path=root/"attendance.sqlite",recordings_root=root/"recordings",
             recorder_status_path=root/"recorder.json",room_controller=None,
             door_access_path=root/"door.json")
-        signal.signal(signal.SIGTERM, lambda *_: server.shutdown())
-        server.serve_forever()
+        shutdown_requested = threading.Event()
+        signal.signal(signal.SIGTERM, lambda *_: shutdown_requested.set())
+        _serve_remote_until_shutdown(server, shutdown_requested)
 
 
 def enroll(engine, scene: Scene, trace: Trace, stop: threading.Event, errors: list[str]) -> None:
@@ -633,11 +753,39 @@ def run(config: Path, root: Path, definition: dict) -> dict:
     wrap(trace,scene,prepare,"prepare_detector_frame","input_prepare")
     stop = threading.Event()
     children: list[subprocess.Popen] = []
+    client_units: list[str] = []
+    client_exit_codes: list[int] | None = None
     watchers = []
     errors: list[str] = []
     clock_start = time.perf_counter_ns()
     with socket.socket() as listener:
         listener.bind(("127.0.0.1",0)); port = listener.getsockname()[1]
+
+    def stop_clients() -> list[int]:
+        nonlocal client_exit_codes
+        if client_exit_codes is not None:
+            return client_exit_codes
+        # Stop HTTP viewers before the recorder. Keep engine IPC alive until
+        # both appliance clients have completed their normal shutdown.
+        for unit in reversed(client_units):
+            subprocess.run(
+                ["systemctl", "--user", "stop", unit],
+                check=False,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+        for child in children:
+            try:
+                child.wait(timeout=15)
+            except subprocess.TimeoutExpired:
+                child.terminate()
+                try:
+                    child.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    child.kill()
+                    child.wait()
+        client_exit_codes = [child.returncode for child in children]
+        return client_exit_codes
 
     class BenchmarkEngine(ProductionEngine):
         def _initialize(self):
@@ -648,14 +796,33 @@ def run(config: Path, root: Path, definition: dict) -> dict:
             # Start readers after production clears its previous IPC files.
             # A reader started earlier could hold the old shared-memory file.
             for kind in ("recorder","remote"):
+                unit = f"smartcampus-benchmark-{kind}-{self.run_id[:12]}.service"
+                services.register_client(unit)
                 with (root/f"{kind}.log").open("w") as log:
-                    child = subprocess.Popen([sys.executable,"-m","jetson.benchmark","_worker",kind,str(config),str(root),str(self.ipc_dir),str(port)],stdout=log,stderr=subprocess.STDOUT)
+                    child = subprocess.Popen(
+                        client_worker_command(
+                            kind=kind,
+                            settings=settings,
+                            unit=unit,
+                            config=config,
+                            root=root,
+                            ipc=self.ipc_dir,
+                            port=port,
+                        ),
+                        stdout=log,
+                        stderr=subprocess.STDOUT,
+                    )
+                client_units.append(unit)
                 children.append(child)
             scene.started = time.monotonic()+definition["warmup_seconds"]
 
         def _shutdown(self):
-            # End low-priority requests before closing models and their queue.
+            # End benchmark consumers before production tears down their IPC.
             stop.set()
+            for watcher in watchers:
+                if watcher is not threading.current_thread():
+                    watcher.join(timeout=5)
+            stop_clients()
             super()._shutdown()
             for watcher in watchers:
                 if watcher is not threading.current_thread():
@@ -673,7 +840,7 @@ def run(config: Path, root: Path, definition: dict) -> dict:
         "semantic_replacements":["detector boxes","pose landmarks","PAD classification","attendance identities", "camera exposure command readback"],
         "omitted":["external cloud download/claim/watch transport", "physical classroom actuator commands",
                    "external Wi-Fi/Tailscale delivery", "on-demand physical screen streaming", "camera exposure command I/O",
-                   "systemd client cgroup resource limits; process nice priorities are preserved"],
+                   "engine systemd cgroup resource controls; benchmark controller and engine share one process"],
         "added_costs":["seeded native-frame generation", "controlled model-output construction",
                        "stage tracing", "resource sampling", "loopback viewer clients"],
         "run_id":engine.run_id,"service_settings":settings,"error":None, "errors":errors,"start_wall_ns":clock_start,
@@ -697,7 +864,7 @@ def run(config: Path, root: Path, definition: dict) -> dict:
         try: result["software"][package] = importlib.metadata.version(package)
         except importlib.metadata.PackageNotFoundError: result["software"][package] = None
     try:
-        with device_lock(root), PilotServices(root/"services.json"):
+        with device_lock(root), PilotServices(root/"services.json") as services:
             try:
                 for target, args in (
                     (monitor,(engine,scene,trace,root,port,stop,children,errors)),
@@ -712,12 +879,15 @@ def run(config: Path, root: Path, definition: dict) -> dict:
                 stop.set()
                 for watcher in watchers:
                     watcher.join(timeout=10)
-                for child in children:
-                    child.terminate()
-                for child in children:
-                    try:child.wait(timeout=15)
-                    except subprocess.TimeoutExpired:child.kill();child.wait()
-                result["client_exit_codes"] = [child.returncode for child in children]
+                result["client_exit_codes"] = stop_clients()
+                failed_clients = [
+                    code for code in result["client_exit_codes"] if code != 0
+                ]
+                if failed_clients:
+                    errors.append(
+                        "Appliance clients did not stop cleanly: "
+                        f"{result['client_exit_codes']}. Read recorder.log and remote.log."
+                    )
                 result["recorder"] = read_recorder_status(path=root/"recorder.json")
                 result["engine_status"] = read_status(ipc_dir=engine.ipc_dir, max_age_seconds=30)
             if errors:

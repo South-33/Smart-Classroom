@@ -107,7 +107,7 @@ A face identity has one local owner. An enrollment revision clears stale match e
 - **Other attempts:** the benchmark found missing pose startup costs and a CPU reserve that stayed at its busy-scene value. Those causes are corrected; further enrollment progress needs device evidence.
 - **Next:** measure whether live-face work leaves useful enrollment capacity without losing camera freshness.
 
-When no camera frame or live face work is waiting, enrollment uses the existing 0.5-second one-item progress rule. Each completed item restarts the delay. This prevents one slow call from blocking the queue indefinitely; it can exceed the predicted next deadline. It does not give enrollment priority over waiting cameras or live faces.
+After 0.5 seconds without progress, enrollment gets one item before pending live faces when no camera frame is waiting. Each completed item restarts the delay. This can exceed the predicted next deadline; waiting cameras still take priority. The device benchmark must check completed enrollment and camera freshness together.
 
 Convex subscriptions use the async Python iterator. Its synchronous iterator can hold the GIL while waiting and stop inference. Local synthetic enrollment does not measure cloud download, claims or subscription transport.
 

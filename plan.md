@@ -14,13 +14,21 @@ Continue the implementation. Do not start a new planning pass. The user has auth
 
 Do not add another plan or handoff document. This file is the shared handoff. Do not redesign the dashboard or implement new classroom behavior during this pass.
 
+### Current work to resume
+
+- Full local verification passed on 2026-10-07, including Python, backend types, both UI builds and the native shell.
+- Finish the complete Jetson source deployment before another benchmark. The short `service-policy-check02` ran with mixed source versions: attendance requests failed because `RecordingLibrary.site_day` was missing on the device. The run restored all services and both clients stopped cleanly; it is not a baseline.
+- Then check interrupted-run recovery and repeat the scenario. The new enrollment fairness rule completed 36 images across the whole short run, but no request finished within its combined live-face phases. Keep that failure visible.
+- Device review ownership is complete. Older mixed root outputs still need their owners. Two profile sets were moved and compressed; selected model files and real footage were preserved. Free space remains close to the recording reserve.
+- Commit each useful result and update this section before stopping. A source commit alone does not prove which files or service processes are deployed.
+
 ### Evidence and commands
 
 - `jetson/receipts/full-device-benchmark-20261007.json` holds two full scenario checks and their limits. Neither is an accepted baseline.
 - The latest saved run is `jetson/benchmark/output/full-workload-progress-check`. The laptop copy includes timing, stage traces, source/model records and synthetic videos; all 64 copied files passed their SHA-256 check. Generated runs are ignored and do not arrive through Git. Check local and Jetson availability before using one.
 - The latest run completed 32 enrollment images: three eight-image requests finished in the enrollment-only phase; another finished in recovery. Enrollment did not finish within the combined live-face phases.
 - Processed FPS was about 29 per camera when empty, 17 with four people/two faces per camera, 10.6 in busy, and 5.3 in overload. Recording wrote pairs throughout. This does not meet the 30-FPS target under load.
-- The benchmark copies actual clock/preview/recording settings and client process priorities. It still omits client systemd resource limits, physical exposure-command I/O, cloud transport, physical classroom commands and external network delivery. Do not describe those as measured.
+- The benchmark copies actual clock/preview/recording settings, client priorities and installed recorder/remote systemd limits. It still omits separate engine systemd controls, physical exposure-command I/O, cloud transport, physical classroom commands and external network delivery. Do not describe those as measured.
 - A benchmark exits with code 2 for incomplete coverage. The SSH helper reports this as an error even when the scenario finished and services restored. Read `summary.json`, `result.json` and `services.json` before deciding what failed.
 - All five services restored after the latest run. `dev.ps1 verify` passed. Later edits also need their relevant checks. The last full deployment matched 497 files; subsequent narrow updates do not establish current full alignment from that earlier count.
 - Final engine-only deployment verified both changed source files and preserved the recorder process and audit schedule. A later health check passed with all five services active, no service restarts, and about 30 processed FPS per camera in the quiet live scene. This does not replace the loaded scenario results.
@@ -345,7 +353,7 @@ Preserve the meaning of visible now, observed inside earlier, outside-only obser
 
 - [ ] Continue the measured normal-scene bottleneck investigation. Controlled-output construction is small and the first duplicate pose-face solve is removed, but normal remains about 18.4 processed FPS per camera in the short check. Use the saved CPU/stage evidence to isolate TrackTrack, remaining face geometry and scheduler residual before changing behavior.
 - [ ] Check enrollment progress with live faces. Keep waiting cameras first. Do not force extra work in the benchmark, hide unfinished requests or loosen the report just to get a passing result.
-- [ ] Reproduce relevant client systemd resource settings, or retain the explicit limitation until evidence shows which settings matter.
+- [x] Reproduce installed recorder and remote resource settings. `service-policy-check02` verified live CPU, memory and scheduling properties, both clients exited with code 0, and all five services restored. `jetson/receipts/benchmark-client-policy-20261007.json` records the result. Engine systemd controls remain an explicit omission.
 - [ ] Repeat the fixed scenario and retain source/model/config records. Check completed work, freshness, recording, preview and service restoration. Select a baseline only when its workload and limits are honest and repeatable.
 
 Start in `jetson/benchmark/run.py`, `report.py` and the saved run. Read `pipeline/pipeline.md` before changing `engine.py`, `gpu_queue.py` or a stage. The benchmark must use production code. A runtime problem is not a reason to copy its loop into the benchmark.

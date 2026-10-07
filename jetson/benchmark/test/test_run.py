@@ -1,6 +1,7 @@
 """Keep benchmark claims honest and protect pilot restoration."""
 import json
 import sys
+import threading
 from types import SimpleNamespace
 
 import numpy as np
@@ -44,6 +45,109 @@ def test_semantic_adapter_keeps_actual_work(tmp_path):
         assert trace.counts["synthetic_model"] == 2
     finally:
         trace.close()
+
+
+def test_service_resource_properties_keep_only_reproducible_controls(monkeypatch):
+    unit = """
+[Service]
+Environment=SECRET_SHOULD_NOT_BE_SAVED=value
+MemoryHigh=256M
+MemoryMax=320M
+MemorySwapMax=0
+TasksMax=32
+CPUQuota=50%
+CPUWeight=1
+IOWeight=1
+Nice=19
+CPUSchedulingPolicy=idle
+IOSchedulingClass=idle
+OOMScoreAdjust=900
+Restart=always
+"""
+    monkeypatch.setattr(
+        benchmark.subprocess,
+        "check_output",
+        lambda *_args, **_kwargs: unit,
+    )
+
+    assert benchmark._service_resource_properties("smartcampus-recorder.service") == {
+        "MemoryHigh": "256M",
+        "MemoryMax": "320M",
+        "MemorySwapMax": "0",
+        "TasksMax": "32",
+        "CPUQuota": "50%",
+        "CPUWeight": "1",
+        "IOWeight": "1",
+        "Nice": "19",
+        "CPUSchedulingPolicy": "idle",
+        "IOSchedulingClass": "idle",
+        "OOMScoreAdjust": "900",
+    }
+
+
+def test_client_worker_command_reuses_saved_systemd_policy(tmp_path):
+    settings = {
+        "recorder": {
+            "systemd_properties": {
+                "CPUQuota": "50%",
+                "CPUWeight": "1",
+                "Nice": "19",
+            }
+        }
+    }
+    command = benchmark.client_worker_command(
+        kind="recorder",
+        settings=settings,
+        unit="smartcampus-benchmark-recorder-test.service",
+        config=tmp_path / "config.json",
+        root=tmp_path / "run",
+        ipc=tmp_path / "ipc",
+        port=4321,
+    )
+
+    assert command[:6] == [
+        "systemd-run",
+        "--user",
+        "--wait",
+        "--collect",
+        "--pipe",
+        "--quiet",
+    ]
+    assert "--unit=smartcampus-benchmark-recorder-test.service" in command
+    assert "--property=CPUQuota=50%" in command
+    assert "--property=CPUWeight=1" in command
+    assert "--property=Nice=19" in command
+    assert command[-9:] == [
+        sys.executable,
+        "-m",
+        "jetson.benchmark",
+        "_worker",
+        "recorder",
+        str(tmp_path / "config.json"),
+        str(tmp_path / "run"),
+        str(tmp_path / "ipc"),
+        "4321",
+    ]
+
+
+def test_remote_worker_owns_shutdown_and_exits_cleanly():
+    stopped = threading.Event()
+    calls = []
+
+    class Server:
+        def serve_forever(self):
+            stopped.wait(2)
+
+        def shutdown(self, *, force=False):
+            calls.append(force)
+            stopped.set()
+
+    shutdown_requested = threading.Event()
+    shutdown_requested.set()
+
+    benchmark._serve_remote_until_shutdown(Server(), shutdown_requested)
+
+    assert calls == [False]
 
 
 @pytest.mark.parametrize("failed",[False,True])
@@ -149,6 +253,49 @@ def test_new_run_requires_recovery_of_interrupted_service_state(tmp_path,monkeyp
     state.write_text('{"restored":true}')
     with benchmark.device_lock(tmp_path/"next"):
         pass
+
+
+@pytest.mark.parametrize("foreign_client", [False, True])
+def test_recovery_stops_transient_clients_before_restoring_pilot(tmp_path, monkeypatch, foreign_client):
+    clients = [f"smartcampus-benchmark-{kind}-abcdef012345.service" for kind in ("recorder", "remote")]
+    state = {"pid": 123, "boot_id": "test-boot", "active": benchmark.UNITS,
+             "restored": False, "client_units": clients if not foreign_client else ["unrelated.service"]}
+    (tmp_path / "services.json").write_text(json.dumps(state))
+    active = set(clients)
+    calls = []
+    read_text = benchmark.Path.read_text
+
+    def read(path, *args, **kwargs):
+        if path.as_posix() == "/proc/sys/kernel/random/boot_id":
+            return "test-boot"
+        return read_text(path, *args, **kwargs)
+
+    def systemctl(args, **kwargs):
+        action = args[2]
+        if action == "is-active":
+            return SimpleNamespace(returncode=0 if args[-1] in active else 3)
+        calls.append((action, args[3:]))
+        if action == "start":
+            assert not active.intersection(clients)
+            active.update(args[3:])
+        else:
+            active.difference_update(args[3:])
+        return SimpleNamespace(returncode=0)
+
+    monkeypatch.setattr(benchmark.Path, "read_text", read)
+    monkeypatch.setattr(benchmark, "process_identity", lambda _: None)
+    monkeypatch.setattr(benchmark.os, "killpg", lambda *_: None, raising=False)
+    monkeypatch.setattr(benchmark.signal, "SIGKILL", 9, raising=False)
+    monkeypatch.setattr(benchmark.time, "sleep", lambda _: None)
+    monkeypatch.setattr(benchmark.subprocess, "run", systemctl)
+    if foreign_client:
+        with pytest.raises(ValueError, match="unknown benchmark client"):
+            benchmark.recover(tmp_path)
+        assert calls == []
+    else:
+        benchmark.recover(tmp_path)
+        assert active == set(benchmark.UNITS)
+        assert json.loads((tmp_path / "services.json").read_text())["restored"]
 
 
 def test_recording_rate_uses_written_pairs_and_keeps_missing_video_unknown(tmp_path):
