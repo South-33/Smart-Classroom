@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import sqlite3
 import time
 
@@ -7,7 +8,9 @@ from pipeline.production.attendance.store import (
     AttendanceStore,
     merge_attendance_evidence,
     read_attendance_events,
+    read_attendance_day,
 )
+from pipeline.production.recording.library import RecordingLibrary
 
 
 def _event(kind: str, occurred_at: float, *, event_id: str, passage_id: str | None = None) -> dict:
@@ -49,6 +52,34 @@ def test_attendance_merge_uses_recording_when_journal_has_no_fact() -> None:
     ]
 
     assert merge_attendance_evidence([], recording) == recording
+
+
+def test_day_query_keeps_journal_without_footage_and_reports_unavailable_sources(tmp_path) -> None:
+    path = tmp_path / "attendance.sqlite3"
+    store = AttendanceStore(path, run_id="day-query")
+    store.record_presence(
+        label="Alice", camera_role="inside", track_id=1,
+        timestamp_ms=time.monotonic() * 1000, confidence=0.9,
+    )
+    store.flush()
+    recordings = RecordingLibrary(root=tmp_path / "missing-archive")
+    day = time.strftime("%Y-%m-%d")
+    payload = asyncio.run(read_attendance_day(day, path=path, recordings=recordings))
+    assert payload["available"] and payload["journal_complete"]
+    assert not payload["recording_available"]
+    assert payload["events"][0]["identity_label"] == "Alice"
+    assert "recording_session_id" not in payload["events"][0]
+
+    path.write_bytes(b"unreadable journal")
+    payload = asyncio.run(read_attendance_day(day, path=path, recordings=recordings))
+    assert not payload["available"] and not payload["journal_complete"]
+    assert payload["error"] and payload["events"] == []
+
+    (tmp_path / "missing-archive").mkdir()
+    payload = asyncio.run(read_attendance_day(day, path=path, recordings=recordings))
+    assert payload["available"] and payload["recording_available"]
+    assert not payload["journal_available"] and not payload["journal_complete"]
+    assert "error" not in payload
 
 
 def test_attendance_presence_is_throttled_but_side_changes_are_kept(tmp_path) -> None:

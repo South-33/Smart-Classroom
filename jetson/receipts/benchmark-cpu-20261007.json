@@ -1,0 +1,763 @@
+{
+  "date": "2026-10-07",
+  "purpose": "Separate benchmark construction from production CPU work before tuning",
+  "limits": [
+    "The short scenario is diagnostic, not the fixed-duration baseline.",
+    "CPU profiling uses time.thread_time on ProductionEngine._run_inference only; capture, pose worker and clients are separate threads/processes.",
+    "Profiling adds overhead. Use its call counts and relative CPU costs, not its frame rate as a production measurement.",
+    "Nested spans and cumulative CPU values overlap; do not add them.",
+    "Benchmark omissions from the full-device receipt still apply."
+  ],
+  "next": "Profile normal workload changes with the same production loop; measure accepted changes without the function profiler. Preserve camera priority and show unfinished enrollment.",
+  "runs": {
+    "overhead-check": {
+      "scenario": {
+        "version": 2,
+        "seed": 20261007,
+        "warmup_seconds": 10.0,
+        "phase_seconds": 15.0,
+        "sample_ms": 100,
+        "phases": [
+          {
+            "name": "quiet",
+            "people": 0,
+            "faces": 0,
+            "enrollment_images": 0,
+            "viewers": 1
+          },
+          {
+            "name": "normal",
+            "people": 4,
+            "faces": 2,
+            "enrollment_images": 0,
+            "viewers": 1
+          },
+          {
+            "name": "enrollment_only",
+            "people": 0,
+            "faces": 0,
+            "enrollment_images": 8,
+            "viewers": 1
+          },
+          {
+            "name": "enrollment",
+            "people": 4,
+            "faces": 2,
+            "enrollment_images": 8,
+            "viewers": 1
+          },
+          {
+            "name": "busy",
+            "people": 12,
+            "faces": 6,
+            "enrollment_images": 8,
+            "viewers": 3
+          },
+          {
+            "name": "overload",
+            "people": 30,
+            "faces": 20,
+            "enrollment_images": 12,
+            "viewers": 3
+          },
+          {
+            "name": "recovery",
+            "people": 2,
+            "faces": 1,
+            "enrollment_images": 0,
+            "viewers": 1
+          }
+        ]
+      },
+      "source_digest_sha256": "5790a3ff2a20657b3cdbbdd504798ec0d6ec15f4beae2862b08c6d8d39aa300f",
+      "artifacts": {
+        "file_count": 5,
+        "complete": true,
+        "missing_required": [],
+        "digest_sha256": "92fb1632c8d2ab7741e86fd3fc9a8d413fa28bb60bb1d082b9e80ba01cb1f697",
+        "files": [
+          {
+            "name": "detector",
+            "path": "pipeline/production/detection/models/yolo26n.engine",
+            "required": true,
+            "bytes": 9695817,
+            "sha256": "034ed3a1276291094c6ec01f8f4e7da5781a217f0f743480372ed071dca3dd89",
+            "status": "ok"
+          },
+          {
+            "name": "face_id",
+            "path": "pipeline/production/recognition/models/adaface_ir101_webface12m_fp16.engine",
+            "required": true,
+            "bytes": 131675612,
+            "sha256": "163b582483ff9491d2525a5b484468107fce387e641355bb72d914e8775d9fe3",
+            "status": "ok"
+          },
+          {
+            "name": "pad",
+            "path": "pipeline/production/recognition/models/minifasnetv2_fp16.engine",
+            "required": true,
+            "bytes": 1599884,
+            "sha256": "f96c059eb190e1e350ad77d94adf8149e5aa374877823058f6a1c3db8de72d60",
+            "status": "ok"
+          },
+          {
+            "name": "passage",
+            "path": "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt",
+            "required": true,
+            "bytes": 1708469,
+            "sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+            "status": "ok"
+          },
+          {
+            "name": "pose",
+            "path": "pipeline/production/pose/models/yolo26n-pose.engine",
+            "required": true,
+            "bytes": 10511307,
+            "sha256": "e7a2d78926eb71a1c23e523de2510159521742c6607685335782a007801ebc6b",
+            "status": "ok"
+          }
+        ]
+      },
+      "service_settings": {
+        "engine": {
+          "environment": {
+            "SMARTCAMPUS_JETSON_GPU_PROFILE": "turbo",
+            "SMARTCAMPUS_JETSON_CPU_MAX_KHZ": "1497600",
+            "MALLOC_ARENA_MAX": "2",
+            "SMARTCAMPUS_JETSON_PERFORMANCE": "1",
+            "PYTORCH_CUDA_ALLOC_CONF": "garbage_collection_threshold:0.80,max_split_size_mb:128"
+          },
+          "nice": 0,
+          "source": "running process"
+        },
+        "recorder": {
+          "environment": {
+            "SMARTCAMPUS_RECORDING_RESERVE_GIB": "24",
+            "SMARTCAMPUS_RECORDING_VALIDATION_AUDIT_REQUIRE_PASSAGE_INPUT_USABLE": "1",
+            "MALLOC_ARENA_MAX": "2",
+            "SMARTCAMPUS_RECORDING_VALIDATION_AUDIT_LOCAL_UTC_OFFSET_MINUTES": "420",
+            "SMARTCAMPUS_RECORDING_POST_ROLL_SECONDS": "10",
+            "SMARTCAMPUS_RECORDING_BACKGROUND_FPS": "2",
+            "SMARTCAMPUS_RECORDING_VALIDATION_AUDIT_INTERVAL_SECONDS": "0",
+            "SMARTCAMPUS_RECORDING_VALIDATION_AUDIT_LOCAL_WINDOWS": "08:00-11:00,14:00-17:00",
+            "SMARTCAMPUS_RECORDING_ENABLED": "1",
+            "SMARTCAMPUS_RECORDING_BACKGROUND_CHUNK_SECONDS": "30",
+            "SMARTCAMPUS_RECORDING_EVENT_CHUNK_SECONDS": "60",
+            "SMARTCAMPUS_RECORDING_VALIDATION_AUDIT_JITTER_SECONDS": "0",
+            "SMARTCAMPUS_RECORDING_VALIDATION_AUDIT_OUTPUT_HEIGHT": "270",
+            "SMARTCAMPUS_RECORDING_VALIDATION_AUDIT_WEEKDAYS": "1,2,3,4,5",
+            "SMARTCAMPUS_RECORDING_EVENT_FPS": "15",
+            "SMARTCAMPUS_RECORDING_PRE_ROLL_CHUNKS": "2",
+            "SMARTCAMPUS_RECORDING_VALIDATION_AUDIT_DURATION_SECONDS": "300",
+            "SMARTCAMPUS_RECORDING_VALIDATION_AUDIT_OUTPUT_WIDTH": "480",
+            "SMARTCAMPUS_RECORDING_DEGRADED_EVENT_FPS": "5"
+          },
+          "nice": 19,
+          "source": "running process"
+        },
+        "remote": {
+          "environment": {
+            "MALLOC_ARENA_MAX": "2",
+            "SMARTCAMPUS_REMOTE_JPEG_QUALITY": "72",
+            "SMARTCAMPUS_REMOTE_PREVIEW_FPS": "30"
+          },
+          "nice": 15,
+          "source": "running process"
+        }
+      },
+      "services_restored": true,
+      "coverage_complete": false,
+      "missing_work": [
+        "enrollment: enrollment did not complete",
+        "busy: enrollment did not complete",
+        "overload: enrollment did not complete"
+      ],
+      "sampling_gap_ms": {
+        "samples": 1126,
+        "mean": 108.73788059236234,
+        "p50": 100.390341,
+        "p95": 248.71083425,
+        "max": 421.947764
+      },
+      "added_costs": [
+        "seeded native-frame generation",
+        "controlled model-output construction",
+        "stage tracing",
+        "resource sampling",
+        "loopback viewer clients"
+      ],
+      "phases": {
+        "quiet": {
+          "processed_fps": {
+            "A": 28.91496598639456,
+            "B": 28.935374149659864
+          },
+          "cpu_percent": 50.872224392076475,
+          "gpu_percent": 43.60408163265307,
+          "stages": {
+            "tracking_cpu": {
+              "calls": 96,
+              "mean_wall_ms": 1.45500259375,
+              "mean_thread_cpu_ms": 0.9092210000000001
+            },
+            "pose": {
+              "calls": 1,
+              "mean_wall_ms": 9.408808,
+              "mean_thread_cpu_ms": 1.457536
+            },
+            "synthetic_pose": {
+              "calls": 1,
+              "mean_wall_ms": 0.108099,
+              "mean_thread_cpu_ms": 0.108864
+            },
+            "tracking_and_pose": {
+              "calls": 445,
+              "mean_wall_ms": 13.591234123595505,
+              "mean_thread_cpu_ms": 3.857312
+            },
+            "face_crop": {
+              "calls": 8,
+              "mean_wall_ms": 0.414269,
+              "mean_thread_cpu_ms": 0.375008
+            },
+            "scene_input": {
+              "calls": 890,
+              "mean_wall_ms": 2.7698275471910114,
+              "mean_thread_cpu_ms": 2.153613842696629
+            },
+            "input_prepare": {
+              "calls": 889,
+              "mean_wall_ms": 4.879498300337458,
+              "mean_thread_cpu_ms": 4.402800053993251
+            },
+            "detector": {
+              "calls": 444,
+              "mean_wall_ms": 12.238037536036035,
+              "mean_thread_cpu_ms": 2.793028828828829
+            },
+            "synthetic_detector": {
+              "calls": 444,
+              "mean_wall_ms": 0.3385971666666666,
+              "mean_thread_cpu_ms": 0.2358313513513514
+            }
+          }
+        },
+        "normal": {
+          "processed_fps": {
+            "A": 18.075,
+            "B": 18.110714285714284
+          },
+          "cpu_percent": 47.59053814110464,
+          "gpu_percent": 43.457142857142856,
+          "stages": {
+            "input_prepare": {
+              "calls": 503,
+              "mean_wall_ms": 5.152989075546721,
+              "mean_thread_cpu_ms": 4.415750298210736
+            },
+            "detector": {
+              "calls": 252,
+              "mean_wall_ms": 13.544948464285715,
+              "mean_thread_cpu_ms": 2.8784749206349205
+            },
+            "synthetic_detector": {
+              "calls": 252,
+              "mean_wall_ms": 0.6277950476190475,
+              "mean_thread_cpu_ms": 0.5061786666666667
+            },
+            "tracking_cpu": {
+              "calls": 504,
+              "mean_wall_ms": 4.318669442460317,
+              "mean_thread_cpu_ms": 3.225445650793651
+            },
+            "pose": {
+              "calls": 252,
+              "mean_wall_ms": 12.5242675,
+              "mean_thread_cpu_ms": 1.6547023492063493
+            },
+            "synthetic_pose": {
+              "calls": 252,
+              "mean_wall_ms": 0.37174475396825396,
+              "mean_thread_cpu_ms": 0.3531949206349206
+            },
+            "tracking_and_pose": {
+              "calls": 252,
+              "mean_wall_ms": 29.995083650793653,
+              "mean_thread_cpu_ms": 11.91365765079365
+            },
+            "scene_input": {
+              "calls": 502,
+              "mean_wall_ms": 3.679733848605578,
+              "mean_thread_cpu_ms": 2.5312829322709165
+            },
+            "face_crop": {
+              "calls": 2000,
+              "mean_wall_ms": 0.5114258195,
+              "mean_thread_cpu_ms": 0.393405296
+            }
+          }
+        },
+        "enrollment_only": {
+          "processed_fps": {
+            "A": 28.112244897959183,
+            "B": 28.12925170068027
+          },
+          "cpu_percent": 51.77257149029244,
+          "gpu_percent": 47.81700680272109,
+          "stages": {
+            "scene_input": {
+              "calls": 866,
+              "mean_wall_ms": 3.320658315242494,
+              "mean_thread_cpu_ms": 2.487812397228637
+            },
+            "input_prepare": {
+              "calls": 866,
+              "mean_wall_ms": 5.211960020785219,
+              "mean_thread_cpu_ms": 4.432159630484989
+            },
+            "detector": {
+              "calls": 432,
+              "mean_wall_ms": 12.338590060185185,
+              "mean_thread_cpu_ms": 2.829272
+            },
+            "synthetic_detector": {
+              "calls": 432,
+              "mean_wall_ms": 0.3187585162037037,
+              "mean_thread_cpu_ms": 0.22949985185185184
+            },
+            "tracking_cpu": {
+              "calls": 94,
+              "mean_wall_ms": 1.1919656914893617,
+              "mean_thread_cpu_ms": 0.8113610212765955
+            },
+            "tracking_and_pose": {
+              "calls": 432,
+              "mean_wall_ms": 13.640741104166667,
+              "mean_thread_cpu_ms": 3.871813037037037
+            },
+            "pose": {
+              "calls": 14,
+              "mean_wall_ms": 8.878204428571427,
+              "mean_thread_cpu_ms": 1.5669897142857145
+            },
+            "synthetic_pose": {
+              "calls": 14,
+              "mean_wall_ms": 0.16995064285714287,
+              "mean_thread_cpu_ms": 0.16442285714285715
+            }
+          }
+        },
+        "enrollment": {
+          "processed_fps": {
+            "A": 18.17142857142857,
+            "B": 18.189285714285713
+          },
+          "cpu_percent": 47.81221161713267,
+          "gpu_percent": 42.19071428571429,
+          "stages": {
+            "detector": {
+              "calls": 254,
+              "mean_wall_ms": 12.971965043307087,
+              "mean_thread_cpu_ms": 2.8725068346456695
+            },
+            "synthetic_detector": {
+              "calls": 254,
+              "mean_wall_ms": 0.6439834921259843,
+              "mean_thread_cpu_ms": 0.5196338897637796
+            },
+            "tracking_cpu": {
+              "calls": 508,
+              "mean_wall_ms": 4.3367529291338585,
+              "mean_thread_cpu_ms": 3.254023559055118
+            },
+            "pose": {
+              "calls": 254,
+              "mean_wall_ms": 12.440946818897638,
+              "mean_thread_cpu_ms": 1.6328697952755904
+            },
+            "synthetic_pose": {
+              "calls": 254,
+              "mean_wall_ms": 0.3856212677165355,
+              "mean_thread_cpu_ms": 0.36763048818897637
+            },
+            "tracking_and_pose": {
+              "calls": 254,
+              "mean_wall_ms": 29.27748901968504,
+              "mean_thread_cpu_ms": 11.973612094488189
+            },
+            "scene_input": {
+              "calls": 508,
+              "mean_wall_ms": 3.553721836614173,
+              "mean_thread_cpu_ms": 2.3518777322834645
+            },
+            "input_prepare": {
+              "calls": 508,
+              "mean_wall_ms": 5.303564998031495,
+              "mean_thread_cpu_ms": 4.424314645669291
+            },
+            "face_crop": {
+              "calls": 1677,
+              "mean_wall_ms": 0.5143318562909959,
+              "mean_thread_cpu_ms": 0.36877049970184855
+            }
+          }
+        },
+        "busy": {
+          "processed_fps": {
+            "A": 11.081395348837209,
+            "B": 11.081395348837209
+          },
+          "cpu_percent": 54.72017135758439,
+          "gpu_percent": 39.44806201550388,
+          "stages": {
+            "detector": {
+              "calls": 155,
+              "mean_wall_ms": 13.996690316129037,
+              "mean_thread_cpu_ms": 2.9860812387096773
+            },
+            "synthetic_detector": {
+              "calls": 155,
+              "mean_wall_ms": 1.1490989225806452,
+              "mean_thread_cpu_ms": 0.9774575483870968
+            },
+            "tracking_cpu": {
+              "calls": 310,
+              "mean_wall_ms": 10.046361283870969,
+              "mean_thread_cpu_ms": 6.60528784516129
+            },
+            "pose": {
+              "calls": 155,
+              "mean_wall_ms": 13.701686225806453,
+              "mean_thread_cpu_ms": 1.818100025806452
+            },
+            "synthetic_pose": {
+              "calls": 155,
+              "mean_wall_ms": 0.8907303483870966,
+              "mean_thread_cpu_ms": 0.8421188129032258
+            },
+            "tracking_and_pose": {
+              "calls": 155,
+              "mean_wall_ms": 40.33120747096774,
+              "mean_thread_cpu_ms": 21.282883096774192
+            },
+            "face_crop": {
+              "calls": 3461,
+              "mean_wall_ms": 0.5751959661947414,
+              "mean_thread_cpu_ms": 0.3611729696619474
+            },
+            "scene_input": {
+              "calls": 310,
+              "mean_wall_ms": 3.9575190290322584,
+              "mean_thread_cpu_ms": 1.9794438193548385
+            },
+            "input_prepare": {
+              "calls": 309,
+              "mean_wall_ms": 5.5597461197411,
+              "mean_thread_cpu_ms": 4.443526110032362
+            }
+          }
+        },
+        "overload": {
+          "processed_fps": {
+            "A": 5.439024390243903,
+            "B": 5.520325203252033
+          },
+          "cpu_percent": 47.693503411319824,
+          "gpu_percent": 18.61788617886179,
+          "stages": {
+            "input_prepare": {
+              "calls": 148,
+              "mean_wall_ms": 6.1584328581081085,
+              "mean_thread_cpu_ms": 4.440863783783784
+            },
+            "detector": {
+              "calls": 74,
+              "mean_wall_ms": 15.543235216216216,
+              "mean_thread_cpu_ms": 3.020715243243243
+            },
+            "synthetic_detector": {
+              "calls": 74,
+              "mean_wall_ms": 2.342115918918919,
+              "mean_thread_cpu_ms": 1.9794049729729728
+            },
+            "tracking_cpu": {
+              "calls": 147,
+              "mean_wall_ms": 20.811681959183677,
+              "mean_thread_cpu_ms": 14.231187809523812
+            },
+            "pose": {
+              "calls": 74,
+              "mean_wall_ms": 14.20553835135135,
+              "mean_thread_cpu_ms": 1.9526901621621624
+            },
+            "synthetic_pose": {
+              "calls": 74,
+              "mean_wall_ms": 2.435081054054054,
+              "mean_thread_cpu_ms": 2.1874300540540546
+            },
+            "tracking_and_pose": {
+              "calls": 74,
+              "mean_wall_ms": 72.51236091891892,
+              "mean_thread_cpu_ms": 45.67919308108108
+            },
+            "face_crop": {
+              "calls": 4191,
+              "mean_wall_ms": 0.5981737365783824,
+              "mean_thread_cpu_ms": 0.4180852989739918
+            },
+            "scene_input": {
+              "calls": 147,
+              "mean_wall_ms": 6.67521224489796,
+              "mean_thread_cpu_ms": 2.4975703945578234
+            }
+          }
+        },
+        "recovery": {
+          "processed_fps": {
+            "A": 15.907142857142857,
+            "B": 15.92142857142857
+          },
+          "cpu_percent": 57.38370532839914,
+          "gpu_percent": 42.71,
+          "stages": {
+            "detector": {
+              "calls": 252,
+              "mean_wall_ms": 13.715188849206351,
+              "mean_thread_cpu_ms": 2.9190048253968257
+            },
+            "synthetic_detector": {
+              "calls": 252,
+              "mean_wall_ms": 0.5471035515873015,
+              "mean_thread_cpu_ms": 0.40032457142857136
+            },
+            "tracking_cpu": {
+              "calls": 504,
+              "mean_wall_ms": 3.944170561507937,
+              "mean_thread_cpu_ms": 2.7497180317460317
+            },
+            "pose": {
+              "calls": 254,
+              "mean_wall_ms": 12.410906318897638,
+              "mean_thread_cpu_ms": 1.6562238740157478
+            },
+            "synthetic_pose": {
+              "calls": 254,
+              "mean_wall_ms": 0.27731820078740155,
+              "mean_thread_cpu_ms": 0.2576341417322835
+            },
+            "tracking_and_pose": {
+              "calls": 252,
+              "mean_wall_ms": 29.752847301587302,
+              "mean_thread_cpu_ms": 10.515038984126983
+            },
+            "face_crop": {
+              "calls": 821,
+              "mean_wall_ms": 0.5507964214372716,
+              "mean_thread_cpu_ms": 0.39555465042630933
+            },
+            "scene_input": {
+              "calls": 504,
+              "mean_wall_ms": 4.10211839484127,
+              "mean_thread_cpu_ms": 2.566953523809524
+            },
+            "input_prepare": {
+              "calls": 504,
+              "mean_wall_ms": 5.68788760515873,
+              "mean_thread_cpu_ms": 4.4515368253968255
+            }
+          }
+        }
+      }
+    },
+    "cpu-loop-file-check": {
+      "scenario": {
+        "version": 2,
+        "seed": 20261007,
+        "warmup_seconds": 5,
+        "phase_seconds": 30,
+        "sample_ms": 100,
+        "phases": [
+          {
+            "name": "normal",
+            "people": 4,
+            "faces": 2,
+            "enrollment_images": 0,
+            "viewers": 1
+          }
+        ]
+      },
+      "source_digest_sha256": "5790a3ff2a20657b3cdbbdd504798ec0d6ec15f4beae2862b08c6d8d39aa300f",
+      "artifacts": {
+        "file_count": 5,
+        "complete": true,
+        "missing_required": [],
+        "digest_sha256": "92fb1632c8d2ab7741e86fd3fc9a8d413fa28bb60bb1d082b9e80ba01cb1f697",
+        "files": [
+          {
+            "name": "detector",
+            "path": "pipeline/production/detection/models/yolo26n.engine",
+            "required": true,
+            "bytes": 9695817,
+            "sha256": "034ed3a1276291094c6ec01f8f4e7da5781a217f0f743480372ed071dca3dd89",
+            "status": "ok"
+          },
+          {
+            "name": "face_id",
+            "path": "pipeline/production/recognition/models/adaface_ir101_webface12m_fp16.engine",
+            "required": true,
+            "bytes": 131675612,
+            "sha256": "163b582483ff9491d2525a5b484468107fce387e641355bb72d914e8775d9fe3",
+            "status": "ok"
+          },
+          {
+            "name": "pad",
+            "path": "pipeline/production/recognition/models/minifasnetv2_fp16.engine",
+            "required": true,
+            "bytes": 1599884,
+            "sha256": "f96c059eb190e1e350ad77d94adf8149e5aa374877823058f6a1c3db8de72d60",
+            "status": "ok"
+          },
+          {
+            "name": "passage",
+            "path": "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt",
+            "required": true,
+            "bytes": 1708469,
+            "sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+            "status": "ok"
+          },
+          {
+            "name": "pose",
+            "path": "pipeline/production/pose/models/yolo26n-pose.engine",
+            "required": true,
+            "bytes": 10511307,
+            "sha256": "e7a2d78926eb71a1c23e523de2510159521742c6607685335782a007801ebc6b",
+            "status": "ok"
+          }
+        ]
+      },
+      "service_settings": {
+        "engine": {
+          "environment": {
+            "SMARTCAMPUS_JETSON_GPU_PROFILE": "turbo",
+            "SMARTCAMPUS_JETSON_CPU_MAX_KHZ": "1497600",
+            "MALLOC_ARENA_MAX": "2",
+            "SMARTCAMPUS_JETSON_PERFORMANCE": "1",
+            "PYTORCH_CUDA_ALLOC_CONF": "garbage_collection_threshold:0.80,max_split_size_mb:128"
+          },
+          "nice": 0,
+          "source": "running process"
+        },
+        "recorder": {
+          "environment": {
+            "SMARTCAMPUS_RECORDING_RESERVE_GIB": "24",
+            "SMARTCAMPUS_RECORDING_VALIDATION_AUDIT_REQUIRE_PASSAGE_INPUT_USABLE": "1",
+            "MALLOC_ARENA_MAX": "2",
+            "SMARTCAMPUS_RECORDING_VALIDATION_AUDIT_LOCAL_UTC_OFFSET_MINUTES": "420",
+            "SMARTCAMPUS_RECORDING_POST_ROLL_SECONDS": "10",
+            "SMARTCAMPUS_RECORDING_BACKGROUND_FPS": "2",
+            "SMARTCAMPUS_RECORDING_VALIDATION_AUDIT_INTERVAL_SECONDS": "0",
+            "SMARTCAMPUS_RECORDING_VALIDATION_AUDIT_LOCAL_WINDOWS": "08:00-11:00,14:00-17:00",
+            "SMARTCAMPUS_RECORDING_ENABLED": "1",
+            "SMARTCAMPUS_RECORDING_BACKGROUND_CHUNK_SECONDS": "30",
+            "SMARTCAMPUS_RECORDING_EVENT_CHUNK_SECONDS": "60",
+            "SMARTCAMPUS_RECORDING_VALIDATION_AUDIT_JITTER_SECONDS": "0",
+            "SMARTCAMPUS_RECORDING_VALIDATION_AUDIT_OUTPUT_HEIGHT": "270",
+            "SMARTCAMPUS_RECORDING_VALIDATION_AUDIT_WEEKDAYS": "1,2,3,4,5",
+            "SMARTCAMPUS_RECORDING_EVENT_FPS": "15",
+            "SMARTCAMPUS_RECORDING_PRE_ROLL_CHUNKS": "2",
+            "SMARTCAMPUS_RECORDING_VALIDATION_AUDIT_DURATION_SECONDS": "300",
+            "SMARTCAMPUS_RECORDING_VALIDATION_AUDIT_OUTPUT_WIDTH": "480",
+            "SMARTCAMPUS_RECORDING_DEGRADED_EVENT_FPS": "5"
+          },
+          "nice": 19,
+          "source": "running process"
+        },
+        "remote": {
+          "environment": {
+            "MALLOC_ARENA_MAX": "2",
+            "SMARTCAMPUS_REMOTE_JPEG_QUALITY": "72",
+            "SMARTCAMPUS_REMOTE_PREVIEW_FPS": "30"
+          },
+          "nice": 15,
+          "source": "running process"
+        }
+      },
+      "services_restored": true,
+      "coverage_complete": true,
+      "missing_work": [],
+      "sampling_gap_ms": {
+        "samples": 394,
+        "mean": 114.24282013705584,
+        "p50": 100.149697,
+        "p95": 307.49874199999994,
+        "max": 452.143199
+      },
+      "added_costs": [
+        "seeded native-frame generation",
+        "controlled model-output construction",
+        "stage tracing",
+        "resource sampling",
+        "loopback viewer clients",
+        "CPU function profiling of inference loop; diagnostic rates are not baseline rates"
+      ],
+      "phases": {
+        "normal": {
+          "processed_fps": {
+            "A": 12.978846153846154,
+            "B": 13.017307692307693
+          },
+          "cpu_percent": 45.255737809466645,
+          "gpu_percent": 34.04846153846154,
+          "stages": {
+            "pose": {
+              "calls": 386,
+              "mean_wall_ms": 14.989247331606219,
+              "mean_thread_cpu_ms": 1.8243627772020727
+            },
+            "synthetic_pose": {
+              "calls": 386,
+              "mean_wall_ms": 0.36328353108808287,
+              "mean_thread_cpu_ms": 0.3447159378238342
+            },
+            "tracking_and_pose": {
+              "calls": 386,
+              "mean_wall_ms": 37.243599256476685,
+              "mean_thread_cpu_ms": 21.621357015544042
+            },
+            "face_crop": {
+              "calls": 3088,
+              "mean_wall_ms": 0.87534978626943,
+              "mean_thread_cpu_ms": 0.6497898652849741
+            },
+            "scene_input": {
+              "calls": 772,
+              "mean_wall_ms": 3.3989575880829013,
+              "mean_thread_cpu_ms": 2.357020352331606
+            },
+            "input_prepare": {
+              "calls": 772,
+              "mean_wall_ms": 5.358233082901553,
+              "mean_thread_cpu_ms": 4.419112414507772
+            },
+            "detector": {
+              "calls": 385,
+              "mean_wall_ms": 14.08714852987013,
+              "mean_thread_cpu_ms": 3.6510555428571427
+            },
+            "synthetic_detector": {
+              "calls": 385,
+              "mean_wall_ms": 1.0224292051948052,
+              "mean_thread_cpu_ms": 0.9007334233766234
+            },
+            "tracking_cpu": {
+              "calls": 770,
+              "mean_wall_ms": 7.2939302961038965,
+              "mean_thread_cpu_ms": 5.743182171428572
+            }
+          }
+        }
+      },
+      "cpu_profile": "         3129658 function calls (3120796 primitive calls) in 17.870 seconds\n\n   Ordered by: internal time\n   List reduced from 735 to 45 due to restriction <45>\n\n   ncalls  tottime  percall  cumtime  percall filename:lineno(function)\n    10776    0.556    0.000    1.037    0.000 pose_face_crop.py:208(_normalize_eye_nose)\n     3584    0.468    0.000    2.193    0.001 track_tracker.py:303(update)\n    55587    0.443    0.000    0.443    0.000 {method 'reduce' of 'numpy.ufunc' objects}\n     1539    0.395    0.000    0.395    0.000 {method 'copy_' of 'torch._C.TensorBase' objects}\n    71780    0.391    0.000    0.391    0.000 {method 'copy' of 'numpy.ndarray' objects}\n    66568    0.382    0.000    0.382    0.000 {built-in method numpy.asarray}\n     2694    0.342    0.000    0.342    0.000 {estimateAffinePartial2D}\n   309425    0.340    0.000    0.345    0.000 {built-in method builtins.max}\n    13440    0.296    0.000    0.493    0.000 shape_base.py:372(stack)\n      449    0.280    0.001    8.336    0.019 tracker.py:562(track_frames)\n        1    0.278    0.278   18.043   18.043 engine.py:979(_run_inference)\n    22124    0.234    0.000    0.411    0.000 runtime_metrics.py:29(add)\n     8082    0.225    0.000    0.431    0.000 prepare.py:95(detector_to_original_xyxy)\n      898    0.214    0.000    5.063    0.006 track_tracker.py:454(update)\n8146/6350    0.211    0.000   14.273    0.002 run.py:269(call)\n   172015    0.197    0.000    0.197    0.000 {built-in method builtins.min}\n123870/122972    0.176    0.000    0.201    0.000 {built-in method builtins.getattr}\n    28704    0.176    0.000    0.287    0.000 bot_sort.py:98(tlwh)\n     3584    0.171    0.000    0.955    0.000 kalman_filter.py:201(update)\n     5388    0.171    0.000    2.776    0.001 pose_face_crop.py:354(pose_face_geometry)\n    14368    0.170    0.000    0.309    0.000 yolo_pose_frame.py:60(_iou)\n      896    0.166    0.000    0.329    0.000 kalman_filter.py:421(multi_predict)\n      898    0.161    0.000    0.987    0.001 yolo_pose_frame.py:76(match_pose_to_tracks)\n      449    0.157    0.000    0.656    0.001 tracker.py:352(_prepared_end2end_input)\n     3584    0.156    0.000    0.262    0.000 kalman_filter.py:388(project)\n    64656    0.149    0.000    0.149    0.000 yolo_pose_frame.py:140(<genexpr>)\n    25120    0.146    0.000    0.407    0.000 byte_tracker.py:172(xyxy)\n     5388    0.144    0.000    0.903    0.000 pose_face_crop.py:228(_ordered_pose_eye_nose)\n     3584    0.143    0.000    0.330    0.000 linalg.py:329(solve)\n      333    0.142    0.000    0.142    0.000 {method 'argsort' of 'numpy.ndarray' objects}\n127652/124060    0.137    0.000    0.147    0.000 {built-in method builtins.len}\n       64    0.136    0.002    0.244    0.004 anti_spoof_tensorrt.py:115(predict_batch)\n     3592    0.135    0.000    2.083    0.001 pose_face_crop.py:416(harvest_pose_face)\n      449    0.125    0.000    0.125    0.000 {built-in method torch.index_select}\n      449    0.122    0.000    9.725    0.022 topdown_pose.py:177(track_frames)\n      898    0.122    0.000    0.140    0.000 tracker.py:32(split_prepared_end2end_rows)\n     2694    0.119    0.000    0.929    0.000 pose_face_crop.py:270(_solve_three_point_landmarks)\n      896    0.119    0.000    0.565    0.001 track_tracker.py:44(_angle_distance)\n    19114    0.114    0.000    0.261    0.000 timing_trace.py:32(stage_marker)\n     8721    0.113    0.000    0.385    0.000 queue.py:122(put)\n      449    0.112    0.000    1.633    0.004 tracker.py:424(_predict_prepared_end2end)\n      898    0.101    0.000    2.933    0.003 live.py:427(prepare)\n     1796    0.100    0.000    0.171    0.000 dataclasses.py:1405(replace)\n     9108    0.096    0.000    0.147    0.000 run.py:223(phase)\n      902    0.091    0.000    1.099    0.001 track_tracker.py:425(_cost_matrix)\n\n\n"
+    }
+  }
+}

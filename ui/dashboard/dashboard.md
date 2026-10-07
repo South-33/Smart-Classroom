@@ -8,7 +8,7 @@ One React/Vite app runs in the browser. The existing Jetson remote service uses 
 
 The laptop can open that same URL in the small Tauri wrapper under `desktop`. It owns no API, authentication, camera transport, state or frontend assets. The installed `smartcampus` command opens that window.
 
-The engine owns cameras and models. The dashboard reads IPC and owner APIs. Attendance history comes from the resolved server query; the browser does not merge another ledger. Saved recording overlays use exact-frame observations and timing, not slower live status.
+The engine owns cameras and models. The dashboard reads IPC and owner APIs. Its attendance route calls `pipeline.production.attendance.store.read_attendance_day`; the attendance owner resolves the evidence and footage links. The browser does not merge another ledger. Saved recording overlays use exact-frame observations and timing, not slower live status.
 
 ## Streaming
 

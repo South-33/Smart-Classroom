@@ -26,6 +26,7 @@ Do not add another plan or handoff document. This file is the shared handoff. Do
 - Final engine-only deployment verified both changed source files and preserved the recorder process and audit schedule. A later health check passed with all five services active, no service restarts, and about 30 processed FPS per camera in the quiet live scene. This does not replace the loaded scenario results.
 - The current runner adds separate spans for constructing controlled model outputs. The saved full run predates those new spans, so measure that overhead in the next run before attributing every slowdown to production.
 - `jetson/benchmark/output/overhead-check` is a 15-second-per-phase device diagnostic. Normal-scene output construction averaged about 1 ms per pair; detection, tracking and pose together averaged about 30 ms. Native test-frame generation averaged 3.7 ms per captured image. Normal processed rate remained about 18 FPS per camera. All services restored; combined enrollment still did not finish. Profile the remaining production loop before selecting a runtime change. This is not a fixed-duration baseline.
+- `jetson/receipts/benchmark-cpu-20261007.json` records that diagnostic and a normal-scene CPU profile. Tracking, face geometry and exposure metering are major main-thread CPU costs. The profiler adds work and covers only the inference thread; do not use its FPS as production performance or add nested totals. Laptop copies passed all 46 and 29 transfer hashes. The failed standard-input profile trial restored services; run camera-process trials from a guarded Python file, since multiprocessing must reopen it.
 
 ```powershell
 git status --short
@@ -70,6 +71,7 @@ In progress:
 - Pipeline notes now describe each active stage with its current implementation, reason, measured evidence, other attempts and next question. Detailed dashboard behavior lives with `ui/dashboard`.
 - Review the remaining recording and attendance code, settings, tests and output paths.
 - Recording review and attendance recovery now reuse one `TimingIndex` sample-time lookup per file. Viewer caching preserves source-frame seeking, ties and truncated-video handling. All 143 recording checks passed. No saved-data format changed.
+- `attendance/store.py:read_attendance_day` now owns evidence merging and exact footage links. The dashboard route calls it. The attendance and remote-server checks passed: 24 tests, including journal history without footage and explicit source failure.
 
 ## Decisions we have made
 
@@ -320,7 +322,7 @@ Remaining work:
 - Complete shared recording settings. Capture publication, recorder, benchmark and reports must show the same effective policy.
 - Move saved data only after its readers and deployment protection are ready.
 - Done: review backfill and attendance recovery reuse a parsed timing index instead of scanning all rows for every sample.
-- Give attendance one public query function for evidence rules and footage links. The HTTP route should call it; it should not own those rules.
+- Done: `attendance/store.py:read_attendance_day` owns evidence rules and footage links. The HTTP route calls it.
 - Reproduce the possible manual-correction/finalization race. If confirmed, keep one durable correction per event in the attendance journal and apply it when reading. Do not copy new edits into several video manifests.
 - Check existing repeated corrections for conflicts before moving them.
 - Use one site-day definition in Python, SQLite and the browser. Check a client in a different timezone.
@@ -360,7 +362,7 @@ Finish after the replacement preserves useful work. Remove retired active code; 
 ### 4. Finish recording, attendance and data ownership
 
 - [x] Reuse one parsed timing index for sample lookup. Review backfill, attendance recovery and viewer caching use `pipeline/production/recording/timing.py`; exact source-time/frame behavior is preserved. Checked with 143 recording tests.
-- [ ] Put attendance evidence rules and footage resolution behind one attendance query owner. Start in `ui/dashboard/server/server.py` and `pipeline/production/attendance/store.py`.
+- [x] Put attendance evidence rules and footage resolution behind one attendance query owner. `ui/dashboard/server/server.py` calls `pipeline/production/attendance/store.py:read_attendance_day`. Checked with 24 attendance and remote-server tests.
 - [ ] Reproduce the manual-correction/finalization race before choosing a change. If confirmed, keep one durable correction in the journal and apply it at read time. Audit existing conflicts first.
 - [ ] Make Python, SQLite and browser site-day behavior agree, including a client in another timezone.
 - [ ] Move the recording archive and remaining root data/output with all readers, writers, saved references and deployment exclusions. Verify labels and protected data after the move.

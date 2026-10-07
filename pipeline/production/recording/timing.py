@@ -358,7 +358,6 @@ class TimingIndex:
         )
 
 
-
 def _iso_from_unix_ns(value: int) -> str:
     return datetime.fromtimestamp(value / 1_000_000_000.0, tz=timezone.utc).isoformat(
         timespec="milliseconds"

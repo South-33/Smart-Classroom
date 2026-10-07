@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 from bisect import bisect_left, insort
 import hashlib
 import itertools
@@ -9,7 +10,10 @@ from pathlib import Path
 import sqlite3
 import threading
 import time
-from typing import Any, Mapping, Sequence
+from typing import Any, Mapping, Sequence, TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from pipeline.production.recording.library import RecordingLibrary
 
 
 ATTENDANCE_SCHEMA_VERSION = 2
@@ -417,4 +421,79 @@ def read_attendance_events(
         "generated_at": time.time(),
         "range_start": start_epoch,
         "range_end": end_epoch,
+    }
+
+
+async def read_attendance_day(
+    day: str, *, path: Path, recordings: RecordingLibrary,
+) -> dict[str, Any]:
+    """Resolve journal and recording evidence with exact covered footage links."""
+    day = recordings._validate_day(day)
+    start_epoch, end_epoch = recordings.day_bounds(day)
+    journal, recording = await asyncio.gather(
+        asyncio.to_thread(
+            read_attendance_events,
+            path=path,
+            start_epoch=start_epoch,
+            end_epoch=end_epoch,
+            limit=20_000,
+        ),
+        asyncio.to_thread(recordings.attendance_evidence, day),
+    )
+    journal_events = journal.get("events")
+    if isinstance(journal_events, list) and journal_events:
+        links = await asyncio.to_thread(
+            recordings.footage_links,
+            day,
+            [
+                event.get("occurred_at") if isinstance(event, dict) else None
+                for event in journal_events
+            ],
+        )
+        enriched: list[Any] = []
+        for raw_event, link in zip(journal_events, links, strict=True):
+            if not isinstance(raw_event, dict) or link is None:
+                enriched.append(raw_event)
+                continue
+            event = dict(raw_event)
+            event["recording_session_id"] = link["session_id"]
+            event["recording_at_seconds"] = link["at_seconds"]
+            event["recording_timing_quality"] = link["timing_quality"]
+            enriched.append(event)
+        journal = {**journal, "events": enriched}
+    journal_available = bool(journal.get("available", True))
+    journal_complete = journal_available and bool(journal.get("complete", True))
+    recording_available = bool(recording.get("available", False))
+    recording_events = [
+        event
+        for key in ("events", "presence_events")
+        for event in (recording.get(key) if isinstance(recording.get(key), list) else [])
+        if isinstance(event, dict)
+    ]
+    journal_events = [
+        event
+        for event in (journal.get("events") if isinstance(journal.get("events"), list) else [])
+        if isinstance(event, dict)
+    ]
+    events = merge_attendance_evidence(journal_events, recording_events)
+    available = journal_available or recording_available
+    errors = [
+        str(payload.get("error") or "").strip()
+        for payload in (journal, recording)
+        if payload.get("available") is False and str(payload.get("error") or "").strip()
+    ]
+    return {
+        "available": available,
+        "date": day,
+        "journal_available": journal_available,
+        "journal_complete": journal_complete,
+        "recording_available": recording_available,
+        "events": events,
+        "movement_summary": recording.get("movement_summary") or {
+            "entries": 0,
+            "exits": 0,
+            "needs_review": 0,
+        },
+        "review_events": recording.get("review_events") or [],
+        **({"error": "; ".join(errors)} if errors and not available else {}),
     }
