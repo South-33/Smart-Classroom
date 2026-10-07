@@ -3,7 +3,7 @@
   "mode": "passage-real-failure-reconstruction",
   "case_id": "crowded-room-exit-crossing",
   "real_evidence": {
-    "source": "pipeline/validation/ground_truth/passage_20260923_085835_7d36618b_blind.json",
+    "source": "pipeline/passage/review/labels/passage_20260923_085835_7d36618b_blind.json",
     "camera_role": "both",
     "interval_ms": {
       "start": null,

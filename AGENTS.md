@@ -10,6 +10,7 @@ This is the project's AGENTS.md
 - Jetson iteration, including service restarts, is allowed. Prefer off-path `/tmp` benchmarks when live services are unnecessary, restore intended services afterward, and use Jetson evidence for Jetson performance claims.
 - Before adding a flag, mode, helper, model route or document, check whether an existing owner can do the job. Git history owns retired experiments; remove rejected active machinery rather than creating archive folders or parallel implementations.
 - Put a code trial in `experiment/<question>/` under the smallest changed owner. Before finishing, integrate accepted code, keep useful measurements and lessons with that owner, then remove the trial. Labels, observations and recordings are durable data; do not treat them as scratch files.
+- When finishing work, keep accepted code and useful evidence with its owner, remove your temporary code/output, and restore any services you stopped.
 
 ## Read the owner before changing its domain
 

@@ -152,7 +152,7 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description=(
             "Build a Jetson-local TensorRT YOLO artifact. Production policy "
-            "always comes from tracked config.json; this command never rewrites it."
+            "always comes from pipeline/production/config.json; this command never rewrites it."
         )
     )
     parser.add_argument(

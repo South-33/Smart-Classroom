@@ -21,7 +21,7 @@ powershell -ExecutionPolicy Bypass -File jetson\deploy\jetson.ps1 plan
 #>
 param(
     [Parameter(Position = 0)]
-    [ValidateSet("deploy", "alignment", "passage-benchmark", "passage-review", "passage-video", "engine-deploy", "recorder-deploy", "recorder-audit-policy", "recorder-audit-from-policy", "check", "doctor", "health", "diagnose", "soak", "profile", "capacity", "verify-restarts", "shell", "plan", "sync", "pull", "exec", "script", "run", "readiness", "help")]
+    [ValidateSet("deploy", "alignment", "passage-benchmark", "passage-review", "engine-deploy", "recorder-deploy", "recorder-audit-policy", "recorder-audit-from-policy", "check", "doctor", "health", "diagnose", "soak", "profile", "capacity", "verify-restarts", "shell", "plan", "sync", "pull", "exec", "script", "run", "readiness", "help")]
     [string]$Action = "help",
 
     [Parameter(Position = 1, ValueFromRemainingArguments = $true)]
@@ -155,7 +155,7 @@ function Invoke-LocalPassageVideoCache {
     if (-not (Test-Path -LiteralPath $python -PathType Leaf)) {
         $python = "python"
     }
-    $script = Join-Path $repoRoot.Path "pipeline\validation\video_review_harness.py"
+    $script = Join-Path $repoRoot.Path "pipeline\passage\review\package.py"
     $output = & $python $script @Arguments
     $exitCode = $LASTEXITCODE
     if ($exitCode -ne 0) {
@@ -196,7 +196,7 @@ function Invoke-LocalPassageReviewTool {
     if (-not (Test-Path -LiteralPath $python -PathType Leaf)) {
         $python = "python"
     }
-    $script = Join-Path $repoRoot.Path "pipeline\validation\video_agent_harness.py"
+    $script = Join-Path $repoRoot.Path "pipeline\passage\review\recordings.py"
     $output = & $python $script @Arguments
     $exitCode = $LASTEXITCODE
     if ($exitCode -ne 0) {
@@ -206,9 +206,15 @@ function Invoke-LocalPassageReviewTool {
 }
 
 function Assert-JetsonReviewClockHealthy {
-    $helper = Join-Path $PSScriptRoot "jetson_run.ps1"
     $command = "timedatectl show -p Timezone --value; timedatectl show -p NTPSynchronized --value; timedatectl show -p NTP --value"
-    $lines = @(& $helper -Command $command 6>$null)
+    $lines = @(
+        Invoke-HelperDirect "jetson_exec.ps1" @{
+            Command = $command
+            NoCd = $true
+            NoVenv = $true
+            CaptureOutput = $true
+        } 6>$null
+    )
     if ($LASTEXITCODE -ne 0 -or $lines.Count -lt 3) {
         throw "Could not verify Jetson clock synchronization before Passage review."
     }
@@ -314,6 +320,49 @@ function Sync-JetsonVideoReviewPackage {
     }
     catch {
         Write-Warning "Video review package was pulled, but local cache housekeeping failed: $($_.Exception.Message)"
+    }
+}
+
+function Invoke-PassageVideoPrepare {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string[]]$Arguments
+    )
+    $videoArgs = [System.Collections.Generic.List[string]]::new()
+    foreach ($value in $Arguments) {
+        [void]$videoArgs.Add([string]$value)
+    }
+    $sessionIndex = $videoArgs.IndexOf("--session")
+    if ($sessionIndex -lt 0 -or $sessionIndex + 1 -ge $videoArgs.Count) {
+        throw "Remote Passage video prepare requires --session <recording-session-id>."
+    }
+    if ($videoArgs.Contains("--output-dir")) {
+        throw "Remote Passage video prepare owns --output-dir."
+    }
+    $sessionValue = ([string]$videoArgs[$sessionIndex + 1]).Replace("\", "/").TrimEnd("/")
+    if (-not $sessionValue -or $sessionValue.Contains("..") -or [System.IO.Path]::IsPathRooted($sessionValue)) {
+        throw "Remote Passage video session must be a recording id or repo-relative output/automatic_recordings path."
+    }
+    $remoteSession = if ($sessionValue.Contains("/")) { $sessionValue } else { "output/automatic_recordings/$sessionValue" }
+    if (-not $remoteSession.StartsWith("output/automatic_recordings/", [System.StringComparison]::Ordinal)) {
+        throw "Remote Passage video sessions must live under output/automatic_recordings."
+    }
+    $sessionId = ($remoteSession -split "/")[-1]
+    if ($sessionId -notmatch '^[A-Za-z0-9_.-]+$') {
+        throw "Unsafe recording session id: $sessionId"
+    }
+    $videoArgs[$sessionIndex + 1] = $remoteSession
+    $remoteTransport = "output/passage/video_transports/$sessionId-$PID-$([guid]::NewGuid().ToString('N'))"
+    [void]$videoArgs.Add("--output-dir")
+    [void]$videoArgs.Add($remoteTransport)
+    try {
+        Invoke-CurrentRemotePython "pipeline/passage/review/package.py" (@("prepare") + $videoArgs.ToArray())
+        Sync-JetsonVideoReviewPackage -RemoteRelative $remoteTransport -SessionId $sessionId
+    }
+    finally {
+        Invoke-HelperDirect "jetson_exec.ps1" @{
+            Command = "rm -rf $(Quote-BashArgument $remoteTransport)"
+        }
     }
 }
 
@@ -565,56 +614,6 @@ trap - EXIT
     "passage-benchmark" {
         Invoke-Helper "passage_benchmark.ps1" $ForwardArgs
     }
-    "passage-video" {
-        if (-not $ForwardArgs -or $ForwardArgs.Count -eq 0 -or ([string]$ForwardArgs[0]).ToLowerInvariant() -in @("help", "--help", "-h")) {
-            Write-Host "Jetson Passage video-native review transport"
-            Write-Host "  .\dev.ps1 jetson passage-video prepare --session SESSION_ID [--camera-width 480] [--crf 24] [--selection-integrity candidate_blind_navigation]"
-            Write-Host "  Creates one temporary side-by-side MP4 on Jetson, pulls it to output/passage/video_reviews/<session-id>, then deletes the Jetson transport."
-            Write-Host "  Inspect a local package through passage-review refine; package.json contains its timestamp mapping."
-            break
-        }
-        $videoAction = ([string]$ForwardArgs[0]).ToLowerInvariant()
-        if ($videoAction -ne "prepare") {
-            throw "passage-video supports only prepare; use the local Passage video CLI for inventory, clean, and map-time"
-        }
-        $videoArgs = [System.Collections.Generic.List[string]]::new()
-        foreach ($value in @($ForwardArgs | Select-Object -Skip 1)) {
-            [void]$videoArgs.Add([string]$value)
-        }
-        $sessionIndex = $videoArgs.IndexOf("--session")
-        if ($sessionIndex -lt 0 -or $sessionIndex + 1 -ge $videoArgs.Count) {
-            throw "Remote Passage video prepare requires --session <recording-session-id>."
-        }
-        if ($videoArgs.Contains("--output-dir")) {
-            throw "Remote Passage video prepare owns --output-dir."
-        }
-        $sessionValue = ([string]$videoArgs[$sessionIndex + 1]).Replace("\", "/").TrimEnd("/")
-        if (-not $sessionValue -or $sessionValue.Contains("..") -or [System.IO.Path]::IsPathRooted($sessionValue)) {
-            throw "Remote Passage video session must be a recording id or repo-relative output/automatic_recordings path."
-        }
-        $remoteSession = if ($sessionValue.Contains("/")) { $sessionValue } else { "output/automatic_recordings/$sessionValue" }
-        if (-not $remoteSession.StartsWith("output/automatic_recordings/", [System.StringComparison]::Ordinal)) {
-            throw "Remote Passage video sessions must live under output/automatic_recordings."
-        }
-        $sessionId = ($remoteSession -split "/")[-1]
-        if ($sessionId -notmatch '^[A-Za-z0-9_.-]+$') {
-            throw "Unsafe recording session id: $sessionId"
-        }
-        $videoArgs[$sessionIndex + 1] = $remoteSession
-        $remoteTransport = "output/passage/video_transports/$sessionId-$PID-$([guid]::NewGuid().ToString('N'))"
-        [void]$videoArgs.Add("--output-dir")
-        [void]$videoArgs.Add($remoteTransport)
-        try {
-            Invoke-CurrentRemotePython "pipeline/passage/review/package.py" (@("prepare") + $videoArgs.ToArray())
-            Sync-JetsonVideoReviewPackage -RemoteRelative $remoteTransport -SessionId $sessionId
-        }
-        finally {
-            Invoke-HelperDirect "jetson_exec.ps1" @{
-                Command = "rm -rf $(Quote-BashArgument $remoteTransport)"
-            }
-        }
-        break
-    }
     "passage-review" {
         if (-not $ForwardArgs -or $ForwardArgs.Count -eq 0 -or ([string]$ForwardArgs[0]).ToLowerInvariant() -eq "help" -or ($ForwardArgs -contains "--help") -or ($ForwardArgs -contains "-h")) {
             Write-Host "Passage review for agents"
@@ -672,7 +671,7 @@ trap - EXIT
                     Invoke-CurrentRemotePython "pipeline/passage/review/recordings.py" @("init-review", "--session", "output/automatic_recordings/$sessionId", "--review-root", "output/passage/reviews", "--claim-owner", $owner) -OutputFile "/dev/null"
                 }
                 try {
-                    & powershell -NoProfile -ExecutionPolicy Bypass -File $PSCommandPath passage-video prepare --session $sessionId --full-source --selection-integrity candidate_blind_navigation *> $null
+                    Invoke-PassageVideoPrepare -Arguments @("--session", $sessionId, "--full-source", "--selection-integrity", "candidate_blind_navigation") *> $null
                     if ($LASTEXITCODE -ne 0) { throw "Could not pull source footage for $sessionId" }
                 }
                 catch {
@@ -774,7 +773,7 @@ trap - EXIT
             if ($dateValue -notmatch '^\d{4}-\d{2}-\d{2}$') {
                 throw "next --date must use YYYY-MM-DD."
             }
-            $benchmark = Join-Path $repoRoot.Path "pipeline\validation\ground_truth\passage_current_real_benchmark.json"
+            $benchmark = Join-Path $repoRoot.Path "pipeline\passage\review\labels\passage_current_real_benchmark.json"
             $benchmarkSha = (Get-FileHash -LiteralPath $benchmark -Algorithm SHA256).Hash.ToLowerInvariant()
             $owner = "remote-agent-" + [guid]::NewGuid().ToString("N")
             $planArgs = [System.Collections.Generic.List[string]]::new()
@@ -824,8 +823,8 @@ trap - EXIT
                 }
                 else {
                     & powershell -NoProfile -ExecutionPolicy Bypass -File $PSCommandPath `
-                        passage-video prepare --session $sessionId --selection-integrity $selection --inspection-fps $inspectionFps @windowArgs *> $null
-                    if ($LASTEXITCODE -ne 0) { throw "Could not prepare compact review video for $sessionId" }
+                        $prepareArgs = @("--session", $sessionId, "--selection-integrity", $selection, "--inspection-fps", [string]$inspectionFps) + $windowArgs
+                        Invoke-PassageVideoPrepare -Arguments $prepareArgs *> $null
                 }
             }
             catch {
@@ -940,7 +939,7 @@ trap - EXIT
                 try {
                     $locked = $mutex.WaitOne([TimeSpan]::FromSeconds(60))
                     if (-not $locked) { throw "Timed out waiting for Passage benchmark manifest lock." }
-                    $wired = Invoke-LocalPassageReviewTool @("wire-bundle", "--archive", $archive, "--mirror-root", (Join-Path $repoRoot.Path "output\passage\jetson_reviews"), "--benchmark-manifest", (Join-Path $repoRoot.Path "pipeline\validation\ground_truth\passage_current_real_benchmark.json")) | Out-String | ConvertFrom-Json
+                    $wired = Invoke-LocalPassageReviewTool @("wire-bundle", "--archive", $archive, "--mirror-root", (Join-Path $repoRoot.Path "output\passage\jetson_reviews"), "--benchmark-manifest", (Join-Path $repoRoot.Path "pipeline\passage\review\labels\passage_current_real_benchmark.json")) | Out-String | ConvertFrom-Json
                 }
                 finally {
                     if ($locked) { $mutex.ReleaseMutex() }
@@ -973,7 +972,7 @@ trap - EXIT
             ) {
                 throw "Remote day review owns --review-root and canonical benchmark selection so inventory tracking cannot drift."
             }
-            $benchmark = Join-Path $repoRoot.Path "pipeline\validation\ground_truth\passage_current_real_benchmark.json"
+            $benchmark = Join-Path $repoRoot.Path "pipeline\passage\review\labels\passage_current_real_benchmark.json"
             if (-not (Test-Path -LiteralPath $benchmark -PathType Leaf)) {
                 throw "Canonical Passage benchmark manifest is missing: $benchmark"
             }
@@ -1787,7 +1786,11 @@ rm -f "$backup" "$schedule_backup"
         if (-not $ForwardArgs -or -not ($ForwardArgs -join " ").Trim()) {
             throw "Usage: jetson\deploy\jetson.ps1 run `"raw ssh command`""
         }
-        Invoke-HelperDirect "jetson_run.ps1" @{ Command = ($ForwardArgs -join " ") }
+        Invoke-HelperDirect "jetson_exec.ps1" @{
+            Command = ($ForwardArgs -join " ")
+            NoCd = $true
+            NoVenv = $true
+        }
     }
     "shell" {
         Invoke-Helper "jetson_shell.ps1" $ForwardArgs

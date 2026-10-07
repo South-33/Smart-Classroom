@@ -1545,7 +1545,7 @@ def _arguments() -> argparse.Namespace:
         help=(
             "Validation-only switch for the shared top-down pose stage. Use "
             "--no-topdown-pose to measure a genuinely pose-free detector/tracker/face path "
-            "without changing production config.json."
+            "without changing pipeline/production/config.json."
         ),
     )
     parser.add_argument(
@@ -1613,7 +1613,7 @@ def _arguments() -> argparse.Namespace:
         default=None,
         help=(
             "Validation-only PAD override. By default replay follows anti_spoof.enabled "
-            "from the production config without modifying config.json."
+            "from the production config without modifying pipeline/production/config.json."
         ),
     )
     parser.add_argument(

@@ -1,6 +1,6 @@
 # Cameras
 
-This file keeps camera facts that are specific to the installed hardware. Production values still come from root `config.json`.
+This file keeps camera facts that are specific to the installed hardware. Production values come from `pipeline/production/config.json`.
 
 ## Installed hardware
 
@@ -21,7 +21,7 @@ not optical calibration. Vertical tilt, inside FOV, and exact wall-relative lens
 remain unmeasured; Passage must not substitute a corridor-facing B axis for this report.
 
 On Oct 6 the owner recovered a LiDAR-informed authored classroom and STEP mount
-in [the classroom reference](../../validation/scenes/classroom/scene.json).
+in [the classroom reference](../../passage/training/scenes/classroom/scene.json).
 The mount sits on the fixed **18 cm glass panel** beside the open door. Both
 approximate lens fronts are on its room side, and B looks outward through the
 glass. Glass blocks pedestrians but passes sight; an opaque partition centered
@@ -82,7 +82,7 @@ Current policy:
 
 | Setting | Value |
 | --- | ---: |
-| Startup shutter / gain | `70 / 0` from `config.json` controls |
+| Startup shutter / gain | `70 / 0` from production config controls |
 | Gain range | `0..100` |
 | Saturation | `128`, the control's maximum, kept pinned |
 | Startup shutter reference | `70` or 7 ms |
@@ -151,14 +151,14 @@ Thirty FPS cadence and motion-safe exposure are different constraints. A camera 
 - Exposure metering samples a sparse region from the original camera frame. It does not resize or copy the whole 1920x1080 image.
 - On Aug 31, a manual gain-0 shutter sweep under the live room lighting was monotonic and repeatable in both directions. The visible pumping was therefore controller feedback/ROI instability rather than random ELP UVC behavior.
 
-These measurements explain the policy. They are not a second copy of the policy itself. `config.json` remains authoritative.
+These measurements explain the policy. They are not a second copy of the policy itself. `pipeline/production/config.json` remains authoritative.
 
 ## Calibration and diagnostics
 
 Check the exact production capture boundary:
 
 ```bash
-python jetson/hardware/camera_diagnostics.py --config config.json
+python jetson/hardware/camera_diagnostics.py --config pipeline/production/config.json
 ```
 
 Use recorded pose-crop measurements and the engine's exposure readbacks when

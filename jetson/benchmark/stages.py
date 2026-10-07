@@ -9,22 +9,22 @@ curves for pipeline design rather than a recognition-accuracy benchmark.
 Typical Jetson usage:
 
     python jetson/benchmark/stages.py benchmark \
-        --config config.json \
+        --config pipeline/production/config.json \
         --counts 0,1,2,3,4,6,8,12,16,24,32,36 \
-        --output output/validation/pipeline_capacity/curves.json
+        --output jetson/benchmark/output/stages/curves.json
 
 Then compose the measured pieces against a frame budget without re-running the
 models:
 
     python jetson/benchmark/stages.py plan \
-        output/validation/pipeline_capacity/curves.json \
+        jetson/benchmark/output/stages/curves.json \
         --budget-ms 33.333 --people 4 --pose-people 4 --face-candidates 4
 
 For the rare overload boundary used during Jetson clock qualification:
 
     python jetson/benchmark/stages.py scenario \
         --preset hard-limit --gpu-profile turbo \
-        --output output/validation/pipeline_capacity/hard-limit.json
+        --output jetson/benchmark/output/stages/hard-limit.json
 
 `hard-limit` means 30 tracked people, 12 pose jobs, and 6 face/AdaFace jobs. It
 is a stress/torture workload, not the normal 30-FPS production acceptance case.
@@ -2468,7 +2468,7 @@ def _benchmark_parser(subparsers: Any) -> None:
     parser.add_argument(
         "--output",
         type=Path,
-        default=Path("output/validation/pipeline_capacity/curves.json"),
+        default=Path("jetson/benchmark/output/stages/curves.json"),
     )
     parser.add_argument("--stages", default=",".join(DEFAULT_STAGES))
     parser.add_argument("--counts", default=",".join(str(value) for value in DEFAULT_COUNTS))
@@ -2544,7 +2544,7 @@ def _scenario_parser(subparsers: Any) -> None:
     parser.add_argument(
         "--output",
         type=Path,
-        default=Path("output/validation/pipeline_capacity/scenario.json"),
+        default=Path("jetson/benchmark/output/stages/scenario.json"),
     )
     parser.add_argument(
         "--preset",

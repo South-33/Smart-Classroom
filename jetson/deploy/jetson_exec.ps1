@@ -4,8 +4,7 @@ Run a Bash script on the configured Jetson without PowerShell/SSH quote fights.
 
 .DESCRIPTION
 Streams the supplied command text or local script file to Bash over one SSH
-session. Prefer this helper over jetson\deploy\jetson_run.ps1 for multi-line
-commands, heredocs, regexes, or anything containing quotes/$ expansion.
+session. Use -NoCd -NoVenv for a raw host command that does not need the repo.
 
 .EXAMPLE
 powershell -ExecutionPolicy Bypass -File jetson\deploy\jetson_exec.ps1 -Command @'
