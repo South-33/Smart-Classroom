@@ -11,7 +11,8 @@
 /output/
 /pipeline/
 /tmp/
-/ui/dashboard/
+# Keep each pnpm workspace package.json available for frozen installs.
+/ui/dashboard/server/
 /ui/dashboard/desktop/
 /ui/dashboard/terminal/
 /ui/dashboard/client/
