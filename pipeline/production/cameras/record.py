@@ -10,7 +10,7 @@ without blocking capture or growing memory.
 
 Usage:
     python pipeline/production/cameras/record.py
-    python pipeline/production/cameras/record.py --output output/dataset_recordings
+    python pipeline/production/cameras/record.py --output pipeline/production/cameras/validation/data/dataset_recordings
 """
 
 from __future__ import annotations
@@ -92,7 +92,7 @@ QUEUE_MAX = 3   # bounded; captures run ahead of display at most this many frame
 # encoder stalls while keeping the recorder below roughly 150 MiB of queue memory.
 RECORD_QUEUE_MAX = 12
 
-OUTPUT_DIR = REPO_ROOT / "output" / "dataset_recordings"
+OUTPUT_DIR = REPO_ROOT / "pipeline" / "production" / "cameras" / "validation" / "data" / "dataset_recordings"
 
 
 @dataclass(frozen=True, slots=True)

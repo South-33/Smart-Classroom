@@ -197,6 +197,8 @@ Done: the recording archive moved to `pipeline/production/recording/data` after 
 
 In progress: local root `output` is now absent and root `tmp` is empty. Tracker data is under its tracking owner. Passage training caches and synthetic sources moved under `pipeline/passage/training/output` (including 34 scene-crossing cache files / 20,753,147,094 bytes, 704 source-support files / 1,006,183,566 bytes and 30 reference tapes / 8,713,134 bytes). Passage benchmark/device/legacy results moved under `pipeline/passage/benchmark/output`, and verified duplicate scratch/download staging was removed. Local canonical review data and disposable review media are under `pipeline/passage/review/{data,output}`. The remaining ownership move is the Jetson canonical review tree: it still has 1,261 files / about 264 MiB at `output/passage/reviews` and must move only after the concurrent review-path code is checkpointed and deployed.
 
+The last live repository-root output default outside those owners was camera dataset capture. `pipeline/production/cameras/record.py` now defaults to `pipeline/production/cameras/validation/data/dataset_recordings`; all 80 camera tests pass. A full Passage review-suite check currently has 146 passing tests and three stale `test_dev_cli.py` failures that still expect the intentionally retired `validate profile` help entry. Do not restore that retired command; update the stale assertions when the concurrent review-path work is checkpointed.
+
 Before moving root `output`, `tmp` or identity data:
 
 1. Identify its owner and whether it is durable.
