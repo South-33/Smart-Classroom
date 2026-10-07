@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from collections import defaultdict
+import gzip
 import html
 import json
 from pathlib import Path
@@ -17,7 +18,11 @@ def stats(values) -> dict:
 
 
 def rows(path: Path):
-    with path.open(encoding="utf-8") as handle:
+    if path.is_file():
+        handle = path.open(encoding="utf-8")
+    else:
+        handle = gzip.open(path.with_suffix(path.suffix + ".gz"), "rt", encoding="utf-8")
+    with handle:
         for line in handle:
             if line.strip():
                 yield json.loads(line)
@@ -207,6 +212,16 @@ def compare_runs(reference: Path, candidate: Path) -> dict:
         second = (right.get("provenance") or {}).get(section,{})
         if first.get("digest_sha256") != second.get("digest_sha256"):
             changes[section] = {"reference_digest":first.get("digest_sha256"),"candidate_digest":second.get("digest_sha256")}
+            # The saved manifest already contains the exact changed inputs.
+            # Show them so a worker does not have to compare opaque digests.
+            if "files" in first and "files" in second:
+                before = {item["path"]:item.get("sha256") for item in first["files"]}
+                after = {item["path"]:item.get("sha256") for item in second["files"]}
+                changes[section]["files"] = [
+                    {"path":path,"reference_sha256":before.get(path),"candidate_sha256":after.get(path)}
+                    for path in sorted(before.keys() | after.keys())
+                    if path not in before or path not in after or before[path] != after[path]
+                ]
     if left["scope"] != right["scope"] or any(field in changes for field in ("semantic_replacements","omitted","added_costs")):
         reasons.append("Measurement scope differs")
     differences = {}

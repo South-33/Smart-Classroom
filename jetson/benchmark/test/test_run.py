@@ -1,4 +1,5 @@
 """Keep benchmark claims honest and protect pilot restoration."""
+import gzip
 import json
 import sys
 import threading
@@ -261,7 +262,9 @@ def test_report_rejects_camera_stall_and_another_engine(tmp_path):
                       "capture_freshness":{"current_delivered_fps":30,"current_unique_fps":29.5}}},
                       "B":{"processed":{"current_2s":30}}}}
                  for index,owner,rate in ((1,"benchmark",30),(2,"pilot",0))]
-    (root/"resources.jsonl").write_text("\n".join(map(json.dumps,resources)))
+    (root/"resources.jsonl").unlink()
+    with gzip.open(root/"resources.jsonl.gz", "wt", encoding="utf-8") as handle:
+        handle.write("\n".join(map(json.dumps,resources)))
     summary,_,_ = summarize(root)
     assert not summary["phases"]["normal"]["coverage"]["camera_A"]
     assert not summary["phases"]["normal"]["coverage"]["engine_owner"]

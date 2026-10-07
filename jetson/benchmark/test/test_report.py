@@ -27,7 +27,11 @@ def test_compare_reports_recording_policy_change_without_rejecting_trial(
         "coverage_complete": True,
         "provenance": {
             "complete": True,
-            "source": {"digest_sha256": "source"},
+            "source": {"digest_sha256": "source", "files": [
+                {"path": "engine.py", "sha256": "unchanged"},
+                {"path": "report.py", "sha256": "old-reader"},
+                {"path": "removed.py", "sha256": "removed"},
+            ]},
             "artifacts": {"digest_sha256": "artifacts"},
         },
         "scope": "full-device synthetic scene",
@@ -41,6 +45,13 @@ def test_compare_reports_recording_policy_change_without_rejecting_trial(
     }
     reference = {**common, "run": "reference", "recording_policy": {"event_fps": 15}}
     candidate = {**common, "run": "candidate", "recording_policy": {"event_fps": 9}}
+    candidate["provenance"] = {**common["provenance"], "source": {
+        "digest_sha256": "changed-source", "files": [
+            {"path": "engine.py", "sha256": "unchanged"},
+            {"path": "report.py", "sha256": "new-reader"},
+            {"path": "added.py", "sha256": "added"},
+        ],
+    }}
 
     monkeypatch.setattr(
         report,
@@ -59,3 +70,8 @@ def test_compare_reports_recording_policy_change_without_rejecting_trial(
         "reference": {"event_fps": 15},
         "candidate": {"event_fps": 9},
     }
+    assert comparison["changed_inputs"]["source"]["files"] == [
+        {"path": "added.py", "reference_sha256": None, "candidate_sha256": "added"},
+        {"path": "removed.py", "reference_sha256": "removed", "candidate_sha256": None},
+        {"path": "report.py", "reference_sha256": "old-reader", "candidate_sha256": "new-reader"},
+    ]

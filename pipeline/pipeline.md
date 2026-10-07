@@ -186,6 +186,6 @@ Use CUDA events or NVIDIA profilers for a kernel-only question. Do not add devic
 
 Use the smallest useful check. Test behavior, buffer release, geometry, retained evidence and service recovery. Broaden checks when a shared interface changes. Ordinary deployment does not require a benchmark score.
 
-A Jetson performance claim needs matching Jetson evidence. The new full-load baseline is pending. Report requested and completed work, capture and processed FPS, freshness, memory, power, recording health and measurement limits. Isolated costs cannot be summed and called a complete device workload.
+A Jetson performance claim needs matching Jetson evidence. The [fixed synthetic workload and its repeat](../jetson/receipts/benchmark-repeat-20261007.json) establish the current engineering reference: complete work, phase mean processed rates within 2.01%, and unchanged measured runtime/settings/models. Loaded 30 FPS remains unmet. Report requested and completed work, capture and processed FPS, freshness, memory, power, recording health and measurement limits. Isolated costs cannot be summed and called a complete device workload.
 
 Use source-frame model outputs to investigate detection or identity. A screen recording can locate a visible fault but cannot prove detector output. Call a metric recall, false-positive rate or ID-switch rate only when the needed labels exist. Check that historical footage still exists before using an old dataset.

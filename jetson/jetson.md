@@ -200,15 +200,17 @@ Do not add a new live model owner to solve an enrollment problem.
 
 The runner pauses the pilot and restores its previous service state. It uses the production engine, real cameras, selected models, local recorder and dashboard server, terminal and telemetry. Seeded moving images replace camera pixels after real capture and decode. Actual models run before controlled boxes, landmarks and PAD results set the scene demand. Identity, attendance and recordings use isolated files.
 
-`benchmark/scenarios.json` owns the workload. Each run saves settings, source and model hashes, service state, stage times and resource samples. Reports show incomplete work and cannot accept another engine's status. Short runs check the runner; they do not establish performance. The first full-load baseline remains pending.
+`benchmark/scenarios.json` owns the workload. Each run saves settings, source and model hashes, service state, stage times and resource samples. Reports show incomplete work and cannot accept another engine's status. Short runs check the runner; they do not establish performance.
 
-The [first complete fixed run](receipts/benchmark-fixed-scenario-20261007.json) covered every task, including 96 enrollment images and 943 recorded pairs with no drops. It still needs an unchanged repeat. Physical cameras delivered about 30 FPS; processing averaged about 17.9 normal, 11.1 busy and 5.7 overload per camera. These are measurements of the declared synthetic workload and its limits, not proof of the loaded 30-FPS target.
+The [fixed run](receipts/benchmark-fixed-scenario-20261007.json) and its [repeat](receipts/benchmark-repeat-20261007.json) completed 96 enrollment images each, with no recording drops. Phase mean processed rates differed by at most 2.01%; these two runs establish the current engineering reference for the declared workload. Physical cameras delivered about 30 FPS; processing averaged about 17.7–17.9 normal, 10.8–11.1 busy and 5.7 overload per camera. This is not proof of the loaded 30-FPS target or a confidence interval.
 
 Warmup starts after both cameras publish fresh processed frames for this engine. Initialization still has a 180-second limit. Once measurement starts, a stalled camera fails coverage; readiness must not move the phase clock afterward.
 
 The runner checks the selected recording reserve before pausing the pilot. Reports read actual written pairs from the saved timing index and include the effective recorder policy with each setting's config/default/device-override source. Comparisons show recorder-policy changes as changed inputs so setting trials stay explicit. A new run refuses to start when an earlier run still needs service recovery. `report.html` shows device load and stage calls over time; one-second and five-second windows help inspect pauses and overlap.
 
 Reports distinguish physical camera delivery, unique source images, prepared frames and processed frames. Missing source-rate telemetry stays unknown. A slow prepared-frame counter does not establish a slow physical camera.
+
+Complete reference videos and measurements are preserved on the laptop. Verified synthetic device videos may be removed; closed resource/stage traces may be gzip-compressed after checking their decompressed hashes. The report reader accepts either form and comparisons name changed source/model files. Device-only copies without their videos cannot establish retained recording coverage.
 
 The local test excludes cloud transport, physical classroom commands, external network delivery and physical camera exposure commands. Recorder and dashboard server clients use the installed systemd CPU, memory and scheduling controls. Their settings stay in the run record. The engine shares the controller process and does not reproduce its separate systemd controls. GPU load is a device total; stage elapsed time does not prove a stage's GPU percentage.
 

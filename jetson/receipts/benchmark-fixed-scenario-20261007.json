@@ -2,8 +2,8 @@
   "date": "2026-10-07",
   "purpose": "First complete fixed-scenario reference; unchanged repeat still required",
   "run": "jetson/benchmark/output/fixed-scenario-reference03",
-  "reference_accepted": false,
-  "repeat_pending": true,
+  "reference_accepted": true,
+  "repeat_pending": false,
   "scenario": {
     "version": 2,
     "seed": 20261007,
@@ -388,5 +388,6 @@
     "One successful fixed run is not repeatability evidence",
     "Separate engine systemd limits remain omitted; client limits are reproduced",
     "Phase means include transitions; stage wall and CPU totals overlap"
-  ]
+  ],
+  "repeat_receipt": "benchmark-repeat-20261007.json"
 }

@@ -1,0 +1,249 @@
+{
+  "date": "2026-10-07",
+  "purpose": "Unchanged measured-runtime repeat establishes a provisional engineering reference, not the loaded 30-FPS target",
+  "reference": "jetson/benchmark/output/fixed-scenario-reference03",
+  "repeat": "jetson/benchmark/output/fixed-scenario-repeat01",
+  "reference_accepted": true,
+  "acceptance_basis": "Two complete fixed runs; unchanged measured production, model, config, scenario and installed client settings; all phase mean processed rates differ by at most the recorded observed variation. This is not a confidence interval or a guarantee about other scenes.",
+  "max_observed_phase_fps_change_percent": 2.0128855580450966,
+  "coverage_complete": true,
+  "missing_work": [],
+  "client_exit_codes": [
+    0,
+    0
+  ],
+  "services_restored": true,
+  "enrollment_requested": 96,
+  "enrollment_completed": 96,
+  "recording_written_pairs": 929,
+  "recording_dropped_pairs": 0,
+  "sampling_gap_ms": {
+    "samples": 2180,
+    "mean": 109.1553971119266,
+    "p50": 100.35413750000001,
+    "p95": 254.4940748,
+    "max": 448.818744
+  },
+  "changed_inputs": {
+    "source": {
+      "reference_digest": "2a61a527bd8f91699f291970049110f74999df9706ed57ded55f2eeb601453b0",
+      "candidate_digest": "c1c96cbb9831a8bff05d8db7e674f30e261f4f6c06b3c386c88f4cc9f218236c",
+      "files": [
+        {
+          "path": "jetson/benchmark/report.py",
+          "reference_sha256": "8670d6c5430b00a60f30dade3afc7414973a133e44bb01df68a09a64c07621f3",
+          "candidate_sha256": "4058dc189b0b56bd29bf7b819c11dbb390a1050e6179dccb2884a833bfbfb03a"
+        }
+      ]
+    }
+  },
+  "report_reader_sha256": "d26c482ae5eb0f1e498c139271835035903a7d1426a9c6ab19c5ad6afa31228e",
+  "source_digest": "c1c96cbb9831a8bff05d8db7e674f30e261f4f6c06b3c386c88f4cc9f218236c",
+  "artifacts_digest": "92fb1632c8d2ab7741e86fd3fc9a8d413fa28bb60bb1d082b9e80ba01cb1f697",
+  "result_sha256": "a592d09237a63629b890712a5f05f2b5a0f9f19f26738c4c071c2e2b79645a6b",
+  "scope": "full-device synthetic scene",
+  "omitted": [
+    "external cloud download/claim/watch transport",
+    "physical classroom actuator commands",
+    "external Wi-Fi/Tailscale delivery",
+    "on-demand physical screen streaming",
+    "camera exposure command I/O",
+    "engine systemd cgroup resource controls; benchmark controller and engine share one process"
+  ],
+  "added_costs": [
+    "seeded native-frame generation",
+    "controlled model-output construction",
+    "stage tracing",
+    "resource sampling",
+    "loopback viewer clients"
+  ],
+  "phases": {
+    "quiet": {
+      "processed_fps": {
+        "A": 29.149484536082475,
+        "B": 29.192439862542955
+      },
+      "change_percent": {
+        "A": -0.3290053463368747,
+        "B": -0.24659464537341025
+      },
+      "capture_fps": {
+        "A": 29.955807560137455,
+        "B": 30.00838487972508
+      },
+      "frame_age_p95_ms": {
+        "A": 45.278,
+        "B": 54.582
+      },
+      "cpu_percent": 50.928940995695235,
+      "gpu_percent": 45.71443298969072,
+      "written_pairs": 60,
+      "written_pair_fps": 2.0,
+      "pair_gap_max_ms": 578.854079,
+      "passage_inferences_within_observed_phase": 591,
+      "passage_max_dropped_batches": 0
+    },
+    "normal": {
+      "processed_fps": {
+        "A": 17.74548736462094,
+        "B": 17.767148014440433
+      },
+      "change_percent": {
+        "A": -0.859214482222237,
+        "B": -0.7382004016390553
+      },
+      "capture_fps": {
+        "A": 29.959747292418776,
+        "B": 30.007148014440432
+      },
+      "frame_age_p95_ms": {
+        "A": 70.58719999999998,
+        "B": 68.002
+      },
+      "cpu_percent": 46.55488817244645,
+      "gpu_percent": 42.59530685920578,
+      "written_pairs": 60,
+      "written_pair_fps": 2.0,
+      "pair_gap_max_ms": 555.512,
+      "passage_inferences_within_observed_phase": 476,
+      "passage_max_dropped_batches": 0
+    },
+    "enrollment_only": {
+      "processed_fps": {
+        "A": 29.141156462585034,
+        "B": 29.168367346938776
+      },
+      "change_percent": {
+        "A": 0.36740349346389145,
+        "B": 0.4313034207449773
+      },
+      "capture_fps": {
+        "A": 29.9571768707483,
+        "B": 30.008401360544223
+      },
+      "frame_age_p95_ms": {
+        "A": 50.321599999999975,
+        "B": 48.602
+      },
+      "cpu_percent": 50.97854997235261,
+      "gpu_percent": 47.97142857142857,
+      "written_pairs": 60,
+      "written_pair_fps": 2.0,
+      "pair_gap_max_ms": 598.641896,
+      "passage_inferences_within_observed_phase": 598,
+      "passage_max_dropped_batches": 0
+    },
+    "enrollment": {
+      "processed_fps": {
+        "A": 17.767025089605735,
+        "B": 17.77777777777778
+      },
+      "change_percent": {
+        "A": -0.265590251310277,
+        "B": -0.20523051170041606
+      },
+      "capture_fps": {
+        "A": 29.957025089605736,
+        "B": 30.005591397849468
+      },
+      "frame_age_p95_ms": {
+        "A": 94.53119999999998,
+        "B": 88.851
+      },
+      "cpu_percent": 46.76981876891113,
+      "gpu_percent": 41.127956989247316,
+      "written_pairs": 60,
+      "written_pair_fps": 2.0,
+      "pair_gap_max_ms": 566.121,
+      "passage_inferences_within_observed_phase": 465,
+      "passage_max_dropped_batches": 0
+    },
+    "busy": {
+      "processed_fps": {
+        "A": 10.827380952380953,
+        "B": 10.886904761904763
+      },
+      "change_percent": {
+        "A": -2.0128855580450966,
+        "B": -1.8634190972133147
+      },
+      "capture_fps": {
+        "A": 29.949761904761907,
+        "B": 30.00329365079365
+      },
+      "frame_age_p95_ms": {
+        "A": 80.244,
+        "B": 103.996
+      },
+      "cpu_percent": 55.02988788037481,
+      "gpu_percent": 37.19682539682539,
+      "written_pairs": 298,
+      "written_pair_fps": 9.933333333333334,
+      "pair_gap_max_ms": 303.391,
+      "passage_inferences_within_observed_phase": 314,
+      "passage_max_dropped_batches": 0
+    },
+    "overload": {
+      "processed_fps": {
+        "A": 5.736,
+        "B": 5.736
+      },
+      "change_percent": {
+        "A": 0.49053959355289667,
+        "B": 0.3850192509625261
+      },
+      "capture_fps": {
+        "A": 29.967,
+        "B": 30.008680000000002
+      },
+      "frame_age_p95_ms": {
+        "A": 273.404,
+        "B": 253.097
+      },
+      "cpu_percent": 46.231902665715054,
+      "gpu_percent": 20.9076,
+      "written_pairs": 158,
+      "written_pair_fps": 5.266666666666667,
+      "pair_gap_max_ms": 396.596,
+      "passage_inferences_within_observed_phase": 165,
+      "passage_max_dropped_batches": 0
+    },
+    "recovery": {
+      "processed_fps": {
+        "A": 18.169642857142858,
+        "B": 18.207142857142856
+      },
+      "change_percent": {
+        "A": -1.8985394272585498,
+        "B": -1.837027325986318
+      },
+      "capture_fps": {
+        "A": 29.955750000000002,
+        "B": 30.007607142857147
+      },
+      "frame_age_p95_ms": {
+        "A": 80.413,
+        "B": 72.82685
+      },
+      "cpu_percent": 51.950874960844594,
+      "gpu_percent": 44.00642857142857,
+      "written_pairs": 194,
+      "written_pair_fps": 6.466666666666667,
+      "pair_gap_max_ms": 553.71,
+      "passage_inferences_within_observed_phase": 499,
+      "passage_max_dropped_batches": 0
+    }
+  },
+  "preservation": {
+    "laptop_files_sha256_verified": 63,
+    "synthetic_videos": 16,
+    "synthetic_video_bytes": 356630066,
+    "device_videos_removed_after_verification": true
+  },
+  "open_limits": [
+    "Loaded 30 FPS on both cameras is not met.",
+    "Preview totals combine clients; individual viewer delivery gaps need the next report pass.",
+    "Identity registry uses isolated synthetic enrollment, not a sweep of full school gallery sizes.",
+    "Total used memory rose about 162-194 MiB between runs; two runs do not prove or rule out a leak."
+  ]
+}
