@@ -63,7 +63,7 @@ def _manifest(args: argparse.Namespace, model_path: Path) -> dict[str, Any]:
         "imgsz": int(args.imgsz),
         "batch": int(args.batch),
         "dynamic": bool(args.dynamic),
-        "nms": DEFAULT_DETECTOR_NMS if args.task == DEFAULT_YOLO_TASK else None,
+        "nms": DEFAULT_DETECTOR_NMS,
         "precision": "fp16",
         "ultralytics_version": str(ultralytics.__version__),
         "tensorrt_version": tensorrt_version,
@@ -115,11 +115,10 @@ def _export_engine(args: argparse.Namespace) -> Path:
         "workspace": float(args.workspace),
         "verbose": bool(args.verbose),
     }
-    if args.task == DEFAULT_YOLO_TASK:
-        # YOLO26 now defaults to raw one-to-many output when nms is omitted.
-        # Production deliberately uses the NMS-free one-to-one head because it
-        # returns compact BxNx6 detections and avoids generic host NMS.
-        export_kwargs["nms"] = DEFAULT_DETECTOR_NMS
+    # Both YOLO26 tasks need explicit head selection. Omitting nms also turns
+    # pose into raw output, disables its CUDA graphs and leaves cold enrollment
+    # without the batch timings required for deadline admission.
+    export_kwargs["nms"] = DEFAULT_DETECTOR_NMS
     try:
         exported = Path(model.export(**export_kwargs, quantize=16))
     except (TypeError, SyntaxError, ValueError):

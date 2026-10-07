@@ -195,17 +195,22 @@ class YoloPoseFrameRunner:
             shared_inputs=shared_graph_inputs,
             max_batch_size=DEFAULT_TOPDOWN_POSE_ENGINE_BATCH,
         )
-        if self._cuda_graphs is not None:
-            # Measure the installed device once, using the buffers and graphs
-            # that live inference will reuse. No fixed clock-dependent table.
-            for shape, model_input in self._cuda_graphs.input_buffers().items():
-                durations = []
-                for iteration in range(3):
-                    started = time.monotonic()
-                    self.infer_frames([warm] * shape[0], model_input=model_input)
-                    if iteration:
-                        durations.append(time.monotonic() - started)
-                self.batch_seconds[shape[0]] = max(durations)
+        # Enrollment needs measured costs before its first request. Measure the
+        # supported fallback too; otherwise a runner without CUDA graphs can
+        # never admit its first pose request in a quiet scene.
+        inputs = (
+            {shape[0]: model_input for shape, model_input in self._cuda_graphs.input_buffers().items()}
+            if self._cuda_graphs is not None
+            else {batch: None for batch in range(1, DEFAULT_TOPDOWN_POSE_ENGINE_BATCH + 1)}
+        )
+        for batch, model_input in inputs.items():
+            durations = []
+            for iteration in range(3):
+                started = time.monotonic()
+                self.infer_frames([warm] * batch, model_input=model_input)
+                if iteration:
+                    durations.append(time.monotonic() - started)
+            self.batch_seconds[batch] = max(durations)
 
     @property
     def runtime_artifact(self) -> str:

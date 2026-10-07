@@ -13,6 +13,24 @@ from pipeline.production.pose.yolo_pose_frame import (
 )
 
 
+def test_pose_without_cuda_graphs_measures_cost_before_enrollment(monkeypatch):
+    from itertools import count
+    from pipeline.production.pose import yolo_pose_frame
+    import ultralytics
+    ticks = count(step=.001)
+    monkeypatch.setattr(yolo_pose_frame,"time",SimpleNamespace(monotonic=lambda:next(ticks)))
+    model = SimpleNamespace(predict=lambda *_,**__: [], predictor=SimpleNamespace(model=SimpleNamespace(end2end=False)))
+    monkeypatch.setattr(ultralytics,"YOLO",lambda *_,**__: model)
+    measured = set()
+    def infer(self, frames, **_):
+        measured.add(len(frames))
+        return [],0,0,0
+    monkeypatch.setattr(YoloPoseFrameRunner,"infer_frames",infer)
+    runner = YoloPoseFrameRunner("unused",input_size=(640,384))
+    assert measured == {1,2,3,4}
+    assert all(cost > 0 for cost in runner.batch_seconds.values())
+
+
 def test_mixed_pose_input_preserves_camera_b_and_uploads_only_the_new_image() -> None:
     runner = YoloPoseFrameRunner.__new__(YoloPoseFrameRunner)
     runner.enrollment_prepare_seconds = .001
